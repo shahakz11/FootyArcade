@@ -115,7 +115,13 @@ import {
   buildEmojiGrid,
   remapEmojiGrid,
 } from './share.js';
-import { varState, showFeedback, startVarReview, FootyWrongGuesses } from './var.js';
+import {
+  varState,
+  createVarLifecycleController,
+  showFeedback,
+  startVarReview,
+  FootyWrongGuesses,
+} from './var.js';
 import { FootyModal } from './modal.js';
 
 function initFootyUIRuntime(global) {
@@ -172,6 +178,7 @@ function initFootyUIRuntime(global) {
     initReportBugForm,
     initSupportForms,
     startVarReview,
+    createVarLifecycleController,
     getVarState: () => varState,
     trackEvent,
     trackGuess: (params) => trackEvent('guess', params),

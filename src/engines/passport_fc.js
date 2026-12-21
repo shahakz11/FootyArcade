@@ -243,6 +243,14 @@ FootyUI.bootGamePermalink(
 
     // FootyUI Controller Instances
     let dropdown, livesCtrl, wrongGuesses, modal, storage;
+    const varLifecycle =
+      typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
+        ? FootyUI.createVarLifecycleController({
+            isGameOver: () => gameOver,
+            getLivesCtrl: () => livesCtrl,
+            onEndGame: () => endGame(false),
+          })
+        : null;
 
     FootyEngineKit.onReady(() => {
       const ui = FootyEngineKit.createStandardUI({
@@ -254,7 +262,9 @@ FootyUI.bootGamePermalink(
           addBtnId: 'add-life-btn',
           isGameOver: () => gameOver,
           onDead: () => {
-            if (!gameOver) endGame(false);
+            if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
+              endGame(false);
+            }
           },
         },
         modal: {
@@ -776,6 +786,11 @@ FootyUI.bootGamePermalink(
           }),
         });
 
+        if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
+          wrongGuesses.clear();
+        }
+        const wrongElSolved = document.getElementById('wrong-count');
+        if (wrongElSolved) wrongElSolved.textContent = '0';
         activeStepIndex++;
 
         if (activeStepIndex >= activeGameData.total_steps) {
@@ -809,6 +824,7 @@ FootyUI.bootGamePermalink(
         }
 
         // Incorrect
+        const guessStepIdx = activeStepIndex;
         wrongGuesses.add(matchedPlayer);
         FootyUI.shakeElement('fa-guess-panel');
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
@@ -816,15 +832,28 @@ FootyUI.bootGamePermalink(
         FootyUI.trackGuess({
           guess: playerName,
           isCorrect: false,
-          step: activeStepIndex + 1,
+          step: guessStepIdx + 1,
           target: currentStep.nationality,
           lives: remainingLives,
           score: currentScore,
           maxScore: activeGameData.total_steps,
         });
 
-        livesCtrl.lose(1);
-        saveCurrentProgress();
+        if (varLifecycle) {
+          varLifecycle.handleLifeLoss({
+            livesCtrl,
+            guessName: playerName,
+            onEndGame: () => endGame(false),
+            delayMs: 5800,
+          });
+        } else {
+          livesCtrl.lose(1);
+        }
+        const isDeadAfterMiss =
+          typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0;
+        if (!isDeadAfterMiss) {
+          saveCurrentProgress();
+        }
 
         FootyUI.showFeedback({
           isCorrect: false,
@@ -842,134 +871,165 @@ FootyUI.bootGamePermalink(
           player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
           theme: `Anchor Club: ${activeGameData.club}`,
           context: `Passport FC Step ${currentStep.step_number} (${currentStep.nationality}). Constraint: Represented ${activeGameData.club} and ${currentStep.nationality}.`,
-          onVarAccepted: (res) => handleVarApproved(matchedPlayer, res),
+          onVarAccepted: (res) => handleVarApproved(matchedPlayer, res, guessStepIdx),
+          onVarRejected: () => {
+            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
+              varLifecycle.schedulePendingLoss(1000);
+            }
+          },
         });
       }
     }
 
-    function handleVarApproved(matched, res) {
-      if (!res || typeof res !== 'object') return false;
-      const currentStep =
-        activeGameData && Array.isArray(activeGameData.steps)
-          ? activeGameData.steps[activeStepIndex]
-          : null;
-      if (!currentStep) return false;
+    function handleVarApproved(matched, res, expectedStep) {
+      const applyApproval = () => {
+        if (!res || typeof res !== 'object' || res.accepted === false) return false;
+        const currentStep =
+          activeGameData && Array.isArray(activeGameData.steps)
+            ? activeGameData.steps[activeStepIndex]
+            : null;
+        if (!currentStep) return false;
 
-      const normVal = (s) =>
-        typeof FootyUI !== 'undefined' && typeof FootyUI.normalizeStr === 'function'
-          ? FootyUI.normalizeStr(s || '')
-          : String(s || '')
-              .toLowerCase()
-              .trim();
-      const returnedClub = res.club || res.to_club || res.from_club || '';
-      const requiredClub = activeGameData.club || '';
-      const normRetClub = normVal(returnedClub);
-      const normReqClub = normVal(requiredClub);
-      const coreRetClub = FootyUI.stripClubAffixes(returnedClub) || normRetClub;
-      const coreReqClub = FootyUI.stripClubAffixes(requiredClub) || normReqClub;
-      const clubOk =
-        Boolean(normRetClub && normReqClub) &&
-        (normRetClub === normReqClub ||
-          coreRetClub === coreReqClub ||
-          (coreRetClub.length >= 4 &&
-            coreReqClub.length >= 4 &&
-            (normRetClub.includes(coreReqClub) || normReqClub.includes(coreRetClub))));
+        const normVal = (s) =>
+          typeof FootyUI !== 'undefined' && typeof FootyUI.normalizeStr === 'function'
+            ? FootyUI.normalizeStr(s || '')
+            : String(s || '')
+                .toLowerCase()
+                .trim();
+        const returnedClub = res.club || res.to_club || res.from_club || '';
+        const requiredClub = activeGameData.club || '';
+        const normRetClub = normVal(returnedClub);
+        const normReqClub = normVal(requiredClub);
+        const coreRetClub = FootyUI.stripClubAffixes(returnedClub) || normRetClub;
+        const coreReqClub = FootyUI.stripClubAffixes(requiredClub) || normReqClub;
+        const clubOk =
+          Boolean(normRetClub && normReqClub) &&
+          (normRetClub === normReqClub ||
+            coreRetClub === coreReqClub ||
+            (coreRetClub.length >= 4 &&
+              coreReqClub.length >= 4 &&
+              (normRetClub.includes(coreReqClub) || normReqClub.includes(coreRetClub))));
 
-      const normRetNat = normVal(res.nationality || '');
-      const normReqNat = normVal(currentStep.nationality || '');
-      const natGroups = [
-        ['england', 'english'],
-        ['spain', 'spanish'],
-        ['france', 'french'],
-        ['netherlands', 'dutch', 'holland'],
-        ['germany', 'german'],
-        ['italy', 'italian'],
-        ['portugal', 'portuguese'],
-        ['argentina', 'argentine', 'argentinian'],
-        ['brazil', 'brazilian'],
-        ['belgium', 'belgian'],
-        ['scotland', 'scottish'],
-        ['wales', 'welsh'],
-        ['ireland', 'irish'],
-        ['sweden', 'swedish'],
-        ['denmark', 'danish'],
-        ['norway', 'norwegian'],
-        ['poland', 'polish'],
-        ['turkey', 'turkish', 'turkiye'],
-        ['greece', 'greek'],
-        ['croatia', 'croatian'],
-        ['serbia', 'serbian'],
-        ['switzerland', 'swiss'],
-        ['austria', 'austrian'],
-        ['czech republic', 'czechia', 'czech'],
-        ['ivory coast', 'cote d ivoire', 'ivorian'],
-        ['south korea', 'korea republic', 'korean'],
-        ['united states', 'usa', 'american'],
-        ['japan', 'japanese'],
-        ['senegal', 'senegalese'],
-        ['nigeria', 'nigerian'],
-        ['morocco', 'moroccan'],
-        ['egypt', 'egyptian'],
-        ['colombia', 'colombian'],
-        ['uruguay', 'uruguayan'],
-        ['chile', 'chilean'],
-        ['mexico', 'mexican'],
-        ['canada', 'canadian'],
-        ['australia', 'australian'],
-      ];
-      const natOk =
-        Boolean(normRetNat && normReqNat) &&
-        (normRetNat === normReqNat ||
-          normRetNat.includes(normReqNat) ||
-          normReqNat.includes(normRetNat) ||
-          natGroups.some((g) => g.includes(normRetNat) && g.includes(normReqNat)));
+        const normRetNat = normVal(res.nationality || '');
+        const normReqNat = normVal(currentStep.nationality || '');
+        const natGroups = [
+          ['england', 'english'],
+          ['spain', 'spanish'],
+          ['france', 'french'],
+          ['netherlands', 'dutch', 'holland'],
+          ['germany', 'german'],
+          ['italy', 'italian'],
+          ['portugal', 'portuguese'],
+          ['argentina', 'argentine', 'argentinian'],
+          ['brazil', 'brazilian'],
+          ['belgium', 'belgian'],
+          ['scotland', 'scottish'],
+          ['wales', 'welsh'],
+          ['ireland', 'irish'],
+          ['sweden', 'swedish'],
+          ['denmark', 'danish'],
+          ['norway', 'norwegian'],
+          ['poland', 'polish'],
+          ['turkey', 'turkish', 'turkiye'],
+          ['greece', 'greek'],
+          ['croatia', 'croatian'],
+          ['serbia', 'serbian'],
+          ['switzerland', 'swiss'],
+          ['austria', 'austrian'],
+          ['czech republic', 'czechia', 'czech'],
+          ['ivory coast', 'cote d ivoire', 'ivorian'],
+          ['south korea', 'korea republic', 'korean'],
+          ['united states', 'usa', 'american'],
+          ['japan', 'japanese'],
+          ['senegal', 'senegalese'],
+          ['nigeria', 'nigerian'],
+          ['morocco', 'moroccan'],
+          ['egypt', 'egyptian'],
+          ['colombia', 'colombian'],
+          ['uruguay', 'uruguayan'],
+          ['chile', 'chilean'],
+          ['mexico', 'mexican'],
+          ['canada', 'canadian'],
+          ['australia', 'australian'],
+        ];
+        const natOk =
+          Boolean(normRetNat && normReqNat) &&
+          (normRetNat === normReqNat ||
+            normRetNat.includes(normReqNat) ||
+            normReqNat.includes(normRetNat) ||
+            natGroups.some((g) => g.includes(normRetNat) && g.includes(normReqNat)));
 
-      if (!clubOk || !natOk) {
-        return false;
-      }
+        if (!clubOk || !natOk) {
+          return false;
+        }
 
-      const matchedName =
-        matched && typeof matched === 'object' ? matched.Name || matched.name || '' : matched;
-      livesCtrl.add(1, 'var');
-      if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-        wrongGuesses.delete(matched);
-      }
+        const matchedName =
+          matched && typeof matched === 'object' ? matched.Name || matched.name || '' : matched;
+        livesCtrl.add(1, 'var');
+        if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
+          wrongGuesses.delete(matched);
+        }
+        if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
+          wrongGuesses.clear();
+        }
+        if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+          const wrongElVar = document.getElementById('wrong-count');
+          if (wrongElVar) wrongElVar.textContent = '0';
+        }
 
-      guessedPlayers.push(
-        matched && typeof matched === 'object' && matched.player_id != null
-          ? { Name: matchedName, player_id: matched.player_id }
-          : matchedName
-      );
-      stepRecords[activeStepIndex] = {
-        step: activeStepIndex,
-        won: true,
-        guessed: matchedName,
-        skipped: false,
-        isVar: true,
+        guessedPlayers.push(
+          matched && typeof matched === 'object' && matched.player_id != null
+            ? { Name: matchedName, player_id: matched.player_id }
+            : matchedName
+        );
+        stepRecords[activeStepIndex] = {
+          step: activeStepIndex,
+          won: true,
+          guessed: matchedName,
+          skipped: false,
+          isVar: true,
+        };
+
+        const localizedVarNat =
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
+            ? FootyI18n.translateNationality(currentStep.nationality)
+            : currentStep.nationality;
+        FootyUI.toast(
+          FootyI18n.t('pf_var_overruled_msg', {
+            nat: localizedVarNat,
+            player: matchedName,
+          }),
+          'success'
+        );
+
+        activeStepIndex++;
+        if (activeStepIndex >= activeGameData.total_steps) {
+          renderLadderUI();
+          endGame(true);
+        } else {
+          renderLadderUI();
+          updateActiveStepPanel();
+          saveCurrentProgress();
+        }
+        return true;
       };
 
-      const localizedVarNat =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
-          ? FootyI18n.translateNationality(currentStep.nationality)
-          : currentStep.nationality;
-      FootyUI.toast(
-        FootyI18n.t('pf_var_overruled_msg', {
-          nat: localizedVarNat,
-          player: matchedName,
-        }),
-        'success'
-      );
-
-      activeStepIndex++;
-      if (activeStepIndex >= activeGameData.total_steps) {
-        renderLadderUI();
-        endGame(true);
-      } else {
-        renderLadderUI();
-        updateActiveStepPanel();
-        saveCurrentProgress();
+      if (
+        typeof varLifecycle !== 'undefined' &&
+        varLifecycle &&
+        typeof varLifecycle.guardApproval === 'function'
+      ) {
+        return varLifecycle.guardApproval({
+          isGameOver: () => typeof gameOver !== 'undefined' && Boolean(gameOver),
+          expectedStep,
+          getCurrentStep: () => activeStepIndex,
+          res,
+          onApprove: applyApproval,
+        });
       }
-      return true;
+      if (typeof gameOver !== 'undefined' && gameOver) return false;
+      if (expectedStep !== undefined && expectedStep !== activeStepIndex) return false;
+      return applyApproval();
     }
 
     function skipCurrentStep() {
@@ -1000,6 +1060,11 @@ FootyUI.bootGamePermalink(
             skipped: true,
           };
           FootyUI.toast(FootyI18n.t('pf_stamp_skipped', 'Stamp skipped.'), 'info');
+          if (wrongGuesses && typeof wrongGuesses.clear === 'function') {
+            wrongGuesses.clear();
+          }
+          const wrongElSkipped = document.getElementById('wrong-count');
+          if (wrongElSkipped) wrongElSkipped.textContent = '0';
           activeStepIndex++;
 
           if (activeStepIndex >= activeGameData.total_steps) {
@@ -1116,6 +1181,7 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won) {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
       document.getElementById('fa-guess-panel').classList.add('hidden');
       const addLifeBtn = document.getElementById('add-life-btn');

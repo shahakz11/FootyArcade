@@ -79,6 +79,14 @@
       'wrong-guesses-container'
     );
     let livesCtrl, dropdown, modal;
+    const varLifecycle =
+      typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
+        ? FootyUI.createVarLifecycleController({
+            isGameOver: () => gameOver,
+            getLivesCtrl: () => livesCtrl,
+            onEndGame: () => endGame(false),
+          })
+        : null;
 
     function getVarSessionKey(phase) {
       const leagueScope =
@@ -98,7 +106,7 @@
           }) + leagueScope
         );
       }
-      const suffix = phase === 'save' ? puzzleId : puzzleNum;
+      const suffix = puzzleId != null && puzzleId !== '' ? puzzleId : puzzleNum;
       return `${VAR_STORAGE_PREFIX}_${GAME_ID}${leagueScope}_${suffix}`;
     }
 
@@ -643,8 +651,21 @@
           score: score,
           maxScore: items.length,
         });
-        livesCtrl.lose();
-        saveCurrentProgress();
+        if (varLifecycle) {
+          varLifecycle.handleLifeLoss({
+            livesCtrl,
+            guessName: matched.Name,
+            onEndGame: () => endGame(false),
+            delayMs: 5800,
+          });
+        } else {
+          livesCtrl.lose();
+        }
+        const isDeadAfterMiss =
+          typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0;
+        if (!isDeadAfterMiss) {
+          saveCurrentProgress();
+        }
         const varContext =
           typeof config.buildVarContext === 'function'
             ? config.buildVarContext(matched.Name, activeGameData)
@@ -664,91 +685,115 @@
           theme: activeGameData.name || '',
           context: varContext,
           onVarAccepted: (res) => handleVarApproved(matched, res),
+          onVarRejected: () => {
+            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
+              varLifecycle.schedulePendingLoss(1000);
+            }
+          },
         });
       }
     }
 
     function handleVarApproved(playerOrName, res) {
-      const playerName =
-        playerOrName && typeof playerOrName === 'object'
-          ? playerOrName.Name || playerOrName.name || ''
-          : playerOrName;
+      const applyApproval = () => {
+        const playerName =
+          playerOrName && typeof playerOrName === 'object'
+            ? playerOrName.Name || playerOrName.name || ''
+            : playerOrName;
 
-      const parsed =
-        typeof config.parseVarApproval === 'function'
-          ? config.parseVarApproval(playerName, res, activeGameData, allPlayersPool)
-          : null;
-      if (!parsed || !parsed.record) return false;
+        const parsed =
+          typeof config.parseVarApproval === 'function'
+            ? config.parseVarApproval(playerName, res, activeGameData, allPlayersPool)
+            : null;
+        if (!parsed || !parsed.record) return false;
 
-      livesCtrl.add(1, 'var');
-      if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-        wrongGuesses.delete(playerOrName);
-      }
-
-      const newRecord = parsed.record;
-      const sortValue = parsed.sortValue;
-
-      // Remove existing entry if player is somehow already in list
-      let items = getItems().filter(
-        (item) => FootyUI.normalizeStr(item.player_name) !== FootyUI.normalizeStr(playerName)
-      );
-      setItems(items);
-
-      // Find sorted position descending by metric (fee or goals)
-      let insertedIndex = items.length;
-      for (let i = 0; i < items.length; i++) {
-        if (sortValue >= config.getSortValue(items[i])) {
-          insertedIndex = i;
-          break;
+        livesCtrl.add(1, 'var');
+        if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
+          wrongGuesses.delete(playerOrName);
         }
-      }
-      items.splice(insertedIndex, 0, newRecord);
 
-      // Trim overflow player beyond the initial puzzle list length
-      const maxListLength = initialListLength > 0 ? initialListLength : 10;
-      let droppedItem = null;
-      if (items.length > maxListLength) {
-        droppedItem = items.pop();
-        if (droppedItem) {
-          const droppedKey = getItemKey(droppedItem, items.length);
-          guessedPlayers.delete(droppedKey);
-          manuallyRevealed.delete(droppedKey);
-          revealedHints.delete(droppedKey);
+        const newRecord = parsed.record;
+        const sortValue = parsed.sortValue;
+
+        // Remove existing entry if player is somehow already in list
+        let items = getItems().filter(
+          (item) => FootyUI.normalizeStr(item.player_name) !== FootyUI.normalizeStr(playerName)
+        );
+        setItems(items);
+
+        // Find sorted position descending by metric (fee or goals)
+        let insertedIndex = items.length;
+        for (let i = 0; i < items.length; i++) {
+          if (sortValue >= config.getSortValue(items[i])) {
+            insertedIndex = i;
+            break;
+          }
         }
+        items.splice(insertedIndex, 0, newRecord);
+
+        // Trim overflow player beyond the initial puzzle list length
+        const maxListLength = initialListLength > 0 ? initialListLength : 10;
+        let droppedItem = null;
+        if (items.length > maxListLength) {
+          droppedItem = items.pop();
+          if (droppedItem) {
+            const droppedKey = getItemKey(droppedItem, items.length);
+            guessedPlayers.delete(droppedKey);
+            manuallyRevealed.delete(droppedKey);
+            revealedHints.delete(droppedKey);
+          }
+        }
+
+        // Add newly inserted player to guessed set and compute solved-only score
+        guessedPlayers.add(getItemKey(newRecord, insertedIndex));
+        score = Array.from(guessedPlayers).filter((k) => !manuallyRevealed.has(k)).length;
+        document.getElementById('score-counter').textContent = score;
+
+        // Re-render the table with the new lineup
+        renderTable();
+
+        // Scroll & pulse glow on the inserted row
+        const newRow = document.getElementById(`row-${insertedIndex}`);
+        if (newRow) {
+          newRow.classList.add('correct-glow');
+          setTimeout(() => newRow.classList.remove('correct-glow'), 2500);
+          FootyUI.scrollToElement(newRow, { block: 'center' });
+        }
+
+        const droppedText = droppedItem
+          ? t(
+              'top10_var_dropped_suffix',
+              { dropped: droppedItem.player_name, max: maxListLength },
+              ` (${droppedItem.player_name} moved off top ${maxListLength})`
+            )
+          : '';
+        const toastMsg =
+          t(
+            'top10_var_overruled_msg',
+            { player: playerName, rank: insertedIndex + 1 },
+            `VAR Overruled: ${playerName} inserted at #${insertedIndex + 1}!`
+          ) + droppedText;
+        FootyUI.toast(toastMsg, 'success');
+
+        // Persist modified puzzle for this session
+        try {
+          sessionStorage.setItem(getVarSessionKey('save'), JSON.stringify(items));
+        } catch (e) {}
+
+        checkWinLoss();
+        saveCurrentProgress();
+        return true;
+      };
+
+      if (varLifecycle && typeof varLifecycle.guardApproval === 'function') {
+        return varLifecycle.guardApproval({
+          isGameOver: () => gameOver,
+          res,
+          onApprove: applyApproval,
+        });
       }
-
-      // Add newly inserted player to guessed set
-      guessedPlayers.add(getItemKey(newRecord, insertedIndex));
-      score = guessedPlayers.size;
-      document.getElementById('score-counter').textContent = score;
-
-      // Re-render the table with the new lineup
-      renderTable();
-
-      // Scroll & pulse glow on the inserted row
-      const newRow = document.getElementById(`row-${insertedIndex}`);
-      if (newRow) {
-        newRow.classList.add('correct-glow');
-        setTimeout(() => newRow.classList.remove('correct-glow'), 2500);
-        FootyUI.scrollToElement(newRow, { block: 'center' });
-      }
-
-      const droppedText = droppedItem
-        ? ` (${droppedItem.player_name} moved off top ${maxListLength})`
-        : '';
-      FootyUI.toast(
-        `VAR Overruled: ${playerName} inserted at #${insertedIndex + 1}!${droppedText}`,
-        'success'
-      );
-
-      // Persist modified puzzle for this session
-      try {
-        sessionStorage.setItem(getVarSessionKey('save'), JSON.stringify(items));
-      } catch (e) {}
-
-      checkWinLoss();
-      saveCurrentProgress();
-      return true;
+      if (gameOver || !res || typeof res !== 'object' || res.accepted === false) return false;
+      return applyApproval();
     }
 
     function revealRow(index, name, isManual) {
@@ -814,6 +859,7 @@
     }
 
     function endGame(_won) {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
       const items = getItems();
 
@@ -925,7 +971,11 @@
         initial: INITIAL_LIVES,
         addBtnId: 'add-life-btn',
         isGameOver: () => gameOver,
-        onDead: () => endGame(false),
+        onDead: () => {
+          if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
+            endGame(false);
+          }
+        },
       });
 
       // Dropdown

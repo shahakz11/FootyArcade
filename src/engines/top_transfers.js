@@ -324,10 +324,9 @@ FootyUI.bootGamePermalink(
         return parseFloat(tr.transfer_fee);
       },
 
-      getVarSessionKey(phase, ctx) {
-        return phase === 'save'
-          ? `var_transfers_${ctx.gameId}_${ctx.puzzleId}`
-          : `var_transfers_${ctx.gameId}_${ctx.puzzleNum}`;
+      getVarSessionKey(_phase, ctx) {
+        const key = ctx.puzzleId != null && ctx.puzzleId !== '' ? ctx.puzzleId : ctx.puzzleNum;
+        return `var_transfers_${ctx.gameId}_${key}`;
       },
 
       buildVarContext(playerName, activeGameData) {

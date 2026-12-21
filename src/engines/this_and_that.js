@@ -44,6 +44,14 @@ FootyUI.bootGamePermalink(
     let modal;
     let storage;
     let gameOver = false;
+    const varLifecycle =
+      typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
+        ? FootyUI.createVarLifecycleController({
+            isGameOver: () => gameOver,
+            getLivesCtrl: () => livesCtrl,
+            onEndGame: () => endGame(false),
+          })
+        : null;
     let gameSurrendered = false;
     let guessedPlayers = new Set();
     let revealedHints = new Set();
@@ -354,7 +362,9 @@ FootyUI.bootGamePermalink(
           initial: INITIAL_LIVES,
           isGameOver: () => gameOver,
           onDead: () => {
-            endGame(false);
+            if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
+              endGame(false);
+            }
           },
         },
         modal: {
@@ -702,52 +712,68 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(playerName, res) {
-      if (!res || typeof res !== 'object') return false;
-      const reason = String(res.reason || '').trim();
-      if (!reason || reason.length < 12 || reason === 'Appeal accepted after VAR review!') {
-        return false;
+      const applyApproval = () => {
+        if (!res || typeof res !== 'object' || res.accepted === false) return false;
+        const reason = String(res.reason || '').trim();
+        if (!reason || reason.length < 12 || reason === 'Appeal accepted after VAR review!') {
+          return false;
+        }
+
+        livesCtrl.add(1, 'var');
+        if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
+          wrongGuessesCtrl.delete(playerName);
+        }
+
+        const nVal = norm(playerName);
+        guessedPlayers.add(nVal);
+
+        let targetIndex;
+        if (nVal in validNormMap) {
+          targetIndex = validNormMap[nVal].index;
+        } else {
+          // VAR challenge accepted adds a new card slot (does not replace existing answer)
+          targetIndex = validAnswerNames.length;
+          validAnswerNames.push(playerName);
+          validNormMap[nVal] = { name: playerName, index: targetIndex };
+          totalAnswers = validAnswerNames.length;
+          document.getElementById('total-count').textContent = totalAnswers;
+
+          const grid = document.getElementById('answers-grid');
+          grid.appendChild(createAnswerCard(targetIndex));
+        }
+
+        revealPlayerCard(targetIndex, playerName, true);
+        score++;
+        document.getElementById('found-count').textContent = score;
+
+        const isEs = FootyUI.isSpanishLocale();
+        FootyUI.toast(
+          isEs
+            ? `¡VAR Aprobado! ${playerName} es válido.`
+            : `VAR Approved! ${playerName} matches both statements.`,
+          'success'
+        );
+        saveCurrentProgress();
+
+        if (score >= totalAnswers) {
+          endGame(true);
+        }
+        return true;
+      };
+
+      if (
+        typeof varLifecycle !== 'undefined' &&
+        varLifecycle &&
+        typeof varLifecycle.guardApproval === 'function'
+      ) {
+        return varLifecycle.guardApproval({
+          isGameOver: () => typeof gameOver !== 'undefined' && Boolean(gameOver),
+          res,
+          onApprove: applyApproval,
+        });
       }
-
-      livesCtrl.add(1, 'var');
-      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
-        wrongGuessesCtrl.delete(playerName);
-      }
-
-      const nVal = norm(playerName);
-      guessedPlayers.add(nVal);
-
-      let targetIndex;
-      if (nVal in validNormMap) {
-        targetIndex = validNormMap[nVal].index;
-      } else {
-        // VAR challenge accepted adds a new card slot (does not replace existing answer)
-        targetIndex = validAnswerNames.length;
-        validAnswerNames.push(playerName);
-        validNormMap[nVal] = { name: playerName, index: targetIndex };
-        totalAnswers = validAnswerNames.length;
-        document.getElementById('total-count').textContent = totalAnswers;
-
-        const grid = document.getElementById('answers-grid');
-        grid.appendChild(createAnswerCard(targetIndex));
-      }
-
-      revealPlayerCard(targetIndex, playerName, true);
-      score++;
-      document.getElementById('found-count').textContent = score;
-
-      const isEs = FootyUI.isSpanishLocale();
-      FootyUI.toast(
-        isEs
-          ? `¡VAR Aprobado! ${playerName} es válido.`
-          : `VAR Approved! ${playerName} matches both statements.`,
-        'success'
-      );
-      saveCurrentProgress();
-
-      if (score >= totalAnswers) {
-        endGame(true);
-      }
-      return true;
+      if (typeof gameOver !== 'undefined' && gameOver) return false;
+      return applyApproval();
     }
 
     async function submitGuess() {
@@ -900,7 +926,16 @@ FootyUI.bootGamePermalink(
             maxScore: totalAnswers,
           });
         }
-        livesCtrl.lose();
+        if (varLifecycle) {
+          varLifecycle.handleLifeLoss({
+            livesCtrl,
+            guessName: playerName,
+            onEndGame: () => endGame(false),
+            delayMs: 5800,
+          });
+        } else {
+          livesCtrl.lose();
+        }
 
         FootyUI.showFeedback({
           isCorrect: false,
@@ -916,9 +951,18 @@ FootyUI.bootGamePermalink(
           context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${playerName}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). If valid, set verified=true and provide exact career details.`,
           canVar: true,
           onVarAccepted: (res) => handleVarApproved(playerName, res),
+          onVarRejected: () => {
+            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
+              varLifecycle.schedulePendingLoss(1000);
+            }
+          },
         });
 
-        saveCurrentProgress();
+        const isDeadAfterMiss =
+          typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0;
+        if (!isDeadAfterMiss) {
+          saveCurrentProgress();
+        }
       }
     }
 
@@ -989,6 +1033,7 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won, isSurrender = false) {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
       gameSurrendered = Boolean(isSurrender);
 
