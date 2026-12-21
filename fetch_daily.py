@@ -843,8 +843,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             '<p><strong class="text-on-background font-title">3. Pistas de Tarjeta:</strong> Pulsa la bombilla en cualquier tarjeta visible para descubrir el club de origen y el coste de su traspaso.</p>',
         ),
         (
-            '<p><strong class="text-on-background font-title">4. Lives &amp; Penalties:</strong> Incorrect guesses deduct 1 life and automatically unlock the next player clue to help you connect the dots.</p>',
-            '<p><strong class="text-on-background font-title">4. Vidas y Penalizaciones:</strong> Cada fallo resta 1 vida y desbloquea automáticamente la siguiente pista para ayudarte a conectar los puntos.</p>',
+            '<p><strong class="text-on-background font-title">4. Lives &amp; Penalties:</strong> You start with 3 lives. Incorrect guesses deduct 1 life and automatically unlock the next player clue to help you connect the dots.</p>',
+            '<p><strong class="text-on-background font-title">4. Vidas y Penalizaciones:</strong> Empiezas con 3 vidas. Cada fallo resta 1 vida y desbloquea automáticamente la siguiente pista para ayudarte a conectar los puntos.</p>',
         ),
         (
             '<p><strong class="text-on-background font-title">5. Winning:</strong> Correctly identify the mystery club at any stage before lives run out to claim victory!</p>',
@@ -1546,16 +1546,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             'Score: <span id="current-score-num">0</span>/10',
             'Puntuación: <span id="current-score-num">0</span>/10',
         ),
-        (">Hint: Shared Clubs<", ">Pista: Clubes en Común<"),
-        (">Hint: Nationality<", ">Pista: Nacionalidad<"),
-        (">Shared Club(s)<", ">Club(es) en Común<"),
-        (
-            'placeholder="Type teammate\'s name..."',
-            'placeholder="Escribe el nombre del compañero..."',
-        ),
-        ('title="Skip this round"', 'title="Saltar esta ronda"'),
-        (">FINAL SCORE<", ">PUNTUACIÓN FINAL<"),
-        (">Portrait Unavailable<", ">Retrato No Disponible<"),
         (
             '<p><strong class="text-white font-title">1. Today\'s Star:</strong> Each daily puzzle features one star footballer and 10 of their career teammates.</p>',
             '<p><strong class="text-white font-title">1. La Estrella de Hoy:</strong> Cada reto diario presenta a una estrella del fútbol y a 10 de sus compañeros de carrera.</p>',
@@ -1572,6 +1562,16 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             '<p><strong class="text-white font-title">4. Per-Round Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see shared club(s) and co-appearances, or <em>Hint: Nationality</em> to reveal the teammate\'s country and flag.</p>',
             '<p><strong class="text-white font-title">4. Pistas por Ronda:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver los clubes y partidos compartidos, o <em>Pista: Nacionalidad</em> para revelar el país y la bandera del compañero.</p>',
         ),
+        (">Hint: Shared Clubs<", ">Pista: Clubes en Común<"),
+        (">Hint: Nationality<", ">Pista: Nacionalidad<"),
+        (">Shared Club(s)<", ">Club(es) en Común<"),
+        (
+            'placeholder="Type teammate\'s name..."',
+            'placeholder="Escribe el nombre del compañero..."',
+        ),
+        ('title="Skip this round"', 'title="Saltar esta ronda"'),
+        (">FINAL SCORE<", ">PUNTUACIÓN FINAL<"),
+        (">Portrait Unavailable<", ">Retrato No Disponible<"),
         # More or Less specific static template strings
         (">ANCHOR<", ">BASE<"),
         (">CHALLENGER<", ">RETADOR<"),
@@ -1724,6 +1724,18 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         (
             r">\s*FT\s*</span>",
             ">FIN</span>",
+        ),
+        (
+            r">\s*Guessed In\s*<",
+            ">Adivinado en<",
+        ),
+        (
+            r">\s*ANCHOR CLUB\s*<",
+            ">CLUB ANCLA<",
+        ),
+        (
+            r">\s*Found\s*</span>",
+            ">Encontrados</span>",
         ),
     ]
 
