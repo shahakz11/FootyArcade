@@ -182,6 +182,121 @@ def select_games_for_mode(
 
 FAILURE_STATUSES = frozenset({"Render Failed", "Upload Error", "Queue Error", "Auth Error"})
 
+_FAILURE_CLASSIFICATION_MAP = {
+    "Auth Error": "credential_error",
+    "Render Failed": "render_failure",
+    "Upload Error": "platform_upload_error",
+    "Queue Error": "platform_upload_error",
+}
+
+
+def classify_failure_status(status):
+    """Maps a pipeline status string to a structured CI failure category."""
+    return _FAILURE_CLASSIFICATION_MAP.get(status, "")
+
+
+def _sanitize_diagnostic_text(text, max_len=240):
+    """Redacts potential secrets/tokens and collapses newlines for Markdown summaries."""
+    if not text:
+        return "—"
+    raw = str(text)
+    try:
+        from scripts.ci_state_sync import sanitize_log_text
+    except ImportError:
+        from ci_state_sync import sanitize_log_text
+    cleaned = sanitize_log_text(raw)
+    cleaned = " ".join(cleaned.splitlines()).strip().replace("|", "\\|")
+    if len(cleaned) > max_len:
+        cleaned = cleaned[: max_len - 3] + "..."
+    return cleaned or "—"
+
+
+def format_step_summary_markdown(
+    results, mode="", selected_game="", lang="en", unexpected_error=None
+):
+    """Builds a structured Markdown diagnostic summary for $GITHUB_STEP_SUMMARY on failures."""
+    lines = ["## Daily Publisher Failure Diagnostics", ""]
+    context_parts = []
+    if mode:
+        context_parts.append(f"**Mode:** `{mode}`")
+    if selected_game:
+        context_parts.append(f"**Game:** `{selected_game}`")
+    if lang:
+        context_parts.append(f"**Lang:** `{lang}`")
+    if context_parts:
+        lines.append(" | ".join(context_parts))
+        lines.append("")
+
+    if unexpected_error is not None:
+        lines.append("**Failure Classification:** `render_failure` (unhandled pipeline exception)")
+        lines.append("")
+        lines.append(f"- **Error:** `{_sanitize_diagnostic_text(unexpected_error)}`")
+        lines.append("")
+        return "\n".join(lines)
+
+    classifications = []
+    rows = []
+    platform_cols = (
+        ("YouTube", "yt_status", "yt_url"),
+        ("Instagram", "ig_status", "ig_url"),
+        ("TikTok", "tt_status", "tt_url"),
+    )
+    for item in results or []:
+        if not isinstance(item, dict):
+            continue
+        game_label = _sanitize_diagnostic_text(item.get("game", "Unknown"), max_len=80)
+        for platform_name, status_key, detail_key in platform_cols:
+            status_val = item.get(status_key, "—")
+            category = classify_failure_status(status_val)
+            if category and category not in classifications:
+                classifications.append(category)
+            detail_val = _sanitize_diagnostic_text(item.get(detail_key, "—"))
+            rows.append(
+                f"| {game_label} | {platform_name} | `{status_val}` | "
+                f"`{category or 'ok'}` | {detail_val} |"
+            )
+
+    if classifications:
+        formatted_cats = ", ".join(f"`{c}`" for c in classifications)
+        lines.append(f"**Failure Classification:** {formatted_cats}")
+        lines.append("")
+
+    if rows:
+        lines.append("| Game | Platform | Status | Classification | Details |")
+        lines.append("| --- | --- | --- | --- | --- |")
+        lines.extend(rows)
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def write_step_summary(
+    results,
+    mode="",
+    selected_game="",
+    lang="en",
+    summary_path=None,
+    unexpected_error=None,
+):
+    """Appends structured failure diagnostics to $GITHUB_STEP_SUMMARY when a failure occurred."""
+    if unexpected_error is None and not has_pipeline_failures(results):
+        return False
+    target_path = (
+        summary_path if summary_path is not None else os.environ.get("GITHUB_STEP_SUMMARY", "")
+    )
+    if not target_path:
+        return False
+    markdown = format_step_summary_markdown(
+        results=results,
+        mode=mode,
+        selected_game=selected_game,
+        lang=lang,
+        unexpected_error=unexpected_error,
+    )
+    with open(target_path, "a", encoding="utf-8") as f:
+        f.write(markdown + "\n")
+    return True
+
 
 def has_pipeline_failures(results):
     """Returns True if any processed result recorded a render, upload, queue, or auth failure."""
@@ -1784,31 +1899,48 @@ def main():
     # By default, upload live immediately (immediate_first=True unless --schedule-future is passed)
     immediate_first = not args.schedule_future
 
-    results = asyncio.run(
-        process_all_games(
+    try:
+        results = asyncio.run(
+            process_all_games(
+                mode=mode,
+                slot_hours=slot_hours,
+                fast_mode=args.fast,
+                port=args.port,
+                dry_run=args.dry_run,
+                selected_game=selected_game,
+                all_games=args.all_games or (mode == "all"),
+                no_youtube=args.no_youtube,
+                no_instagram=args.no_instagram,
+                no_tiktok=args.no_tiktok,
+                instant_reels=True,
+                immediate_first=immediate_first,
+                wait_queue=args.wait_queue,
+                force=args.force,
+                trending_audio=not args.no_trending_audio,
+                youtube_audio=not args.youtube_strip_audio,
+                day=args.day,
+                date=args.date,
+                preview=args.preview,
+                lang=args.lang,
+            )
+        )
+    except Exception as exc:
+        write_step_summary(
+            results=[],
             mode=mode,
-            slot_hours=slot_hours,
-            fast_mode=args.fast,
-            port=args.port,
-            dry_run=args.dry_run,
             selected_game=selected_game,
-            all_games=args.all_games or (mode == "all"),
-            no_youtube=args.no_youtube,
-            no_instagram=args.no_instagram,
-            no_tiktok=args.no_tiktok,
-            instant_reels=True,
-            immediate_first=immediate_first,
-            wait_queue=args.wait_queue,
-            force=args.force,
-            trending_audio=not args.no_trending_audio,
-            youtube_audio=not args.youtube_strip_audio,
-            day=args.day,
-            date=args.date,
-            preview=args.preview,
+            lang=args.lang,
+            unexpected_error=exc,
+        )
+        raise
+
+    if has_pipeline_failures(results):
+        write_step_summary(
+            results=results,
+            mode=mode,
+            selected_game=selected_game,
             lang=args.lang,
         )
-    )
-    if has_pipeline_failures(results):
         sys.exit(1)
     return results
 

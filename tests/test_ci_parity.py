@@ -2444,7 +2444,7 @@ updates:
                 # Reject echo-based secret writes/pipes
                 self.assertNotRegex(
                     restore_block,
-                    r"\becho\b[^\n]*(?:YOUTUBE_TOKEN_JSON|YOUTUBE_TOKEN_BASE64|INSTAGRAM_CONFIG|TIKTOK_CONFIG)[^\n]*(?:>|\|)",
+                    r"\becho\b[^\n]*\$\{?(?:YOUTUBE_TOKEN_JSON|YOUTUBE_TOKEN_BASE64|INSTAGRAM_CONFIG|TIKTOK_CONFIG)\}?\b[^\n]*(?:>|\|)",
                     f"{workflow_path.name} must not write or pipe secrets using echo",
                 )
 

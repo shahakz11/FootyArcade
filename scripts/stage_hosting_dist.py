@@ -176,6 +176,8 @@ EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
         "footy-league-mode.js",
         "footy-engine-kit.js",
         "footy-top10-engine.js",
+        "footy-consent-init.js",
+        "footy-route-prefetch.js",
     }
 )
 

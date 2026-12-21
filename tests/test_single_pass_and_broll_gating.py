@@ -3,7 +3,10 @@
 tests/test_single_pass_and_broll_gating.py
 
 Unit and smoke tests verifying:
-- B-roll quality gating (portrait-only, minimum resolution 480x854, fallback with warning)
+- B-roll quality gating (portrait 9:16 +/- 0.05, minimum 576x1024, preferred 720x1280,
+  stdlib ISO BMFF header parsing without OpenCV, real assets/broll/ pool guardrail)
+- fetch_broll ingest validation (yt-dlp 9:16 HD filters, pre-write OpenCV dimension gating,
+  temp-file cleanup on rejection)
 - audio_sfx.mux_audio_to_video stream-copy (-c:v copy) and +faststart flags
 - render_this_and_that_final_video static hold frame deduplication (37 unique states / 270 frames)
 - PIL fallback aspect-ratio preservation in render_played_with_short and render_teammates_short
@@ -24,6 +27,43 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
 from scripts import broll_manager as bm
+from scripts import fetch_broll as fb
+
+
+def _make_mp4_box(box_type: bytes, payload: bytes) -> bytes:
+    return struct.pack(">I4s", 8 + len(payload), box_type) + payload
+
+
+def _make_synthetic_mp4_with_tkhd(
+    width: int,
+    height: int,
+    *,
+    version: int = 0,
+    handler: bytes = b"vide",
+    rotated_90: bool = False,
+    min_size: int = 120_000,
+) -> bytes:
+    """Builds a minimal valid ISO BMFF buffer with moov/trak/{tkhd,mdia/hdlr}."""
+    if rotated_90:
+        matrix = (0, 1 << 16, 0, (-1) << 16, 0, 0, 0, 0, 1 << 30)
+    else:
+        matrix = (1 << 16, 0, 0, 0, 1 << 16, 0, 0, 0, 1 << 30)
+    matrix_bytes = struct.pack(">9i", *matrix)
+    dims_bytes = struct.pack(">II", width << 16, height << 16)
+    if version == 0:
+        tkhd_payload = bytes([0]) + (b"\x00" * 39) + matrix_bytes + dims_bytes
+    else:
+        tkhd_payload = bytes([1]) + (b"\x00" * 51) + matrix_bytes + dims_bytes
+
+    tkhd = _make_mp4_box(b"tkhd", tkhd_payload)
+    hdlr = _make_mp4_box(b"hdlr", (b"\x00" * 8) + handler + (b"\x00" * 12))
+    mdia = _make_mp4_box(b"mdia", hdlr)
+    trak = _make_mp4_box(b"trak", tkhd + mdia)
+    moov = _make_mp4_box(b"moov", trak)
+    ftyp = _make_mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isom")
+    pad_len = max(0, min_size - len(ftyp) - len(moov) - 8)
+    mdat = _make_mp4_box(b"mdat", b"\x00" * pad_len)
+    return ftyp + moov + mdat
 
 
 def _find_top_level_mp4_atoms(path: str) -> list[str]:
@@ -53,77 +93,297 @@ def _find_top_level_mp4_atoms(path: str) -> list[str]:
 
 
 class TestBrollQualityGating(unittest.TestCase):
-    def test_rejects_square_and_landscape_clips_and_admits_portrait(self):
+    REMOVED_CLIPS = (
+        "clip_messi_freekick.mp4",
+        "clip_pvFiep6BOT4.mp4",
+        "clip_R9.mp4",
+        "clip_diego.mp4",
+        "clip_maxirodriguez.mp4",
+        "clip_arturovidal.mp4",
+        "clip_papiss.mp4",
+        "clip_Belleti.mp4",
+        "clip_Rivaldo.mp4",
+        "clip_falcao2.mp4",
+        "clip_nilmar.mp4",
+    )
+
+    def test_rejects_landscape_square_wide_portrait_and_sd_with_and_without_cv2(self):
+        specs = {
+            "portrait_hd_720.mp4": (720, 1280),
+            "portrait_hd_608.mp4": (608, 1080),
+            "portrait_hd_606.mp4": (606, 1080),
+            "portrait_hd_576.mp4": (576, 1024),
+            "portrait_sd_480.mp4": (480, 854),
+            "portrait_wide_4x5.mp4": (720, 878),
+            "portrait_wide_3x4.mp4": (720, 960),
+            "portrait_low_height.mp4": (576, 720),
+            "square_hd.mp4": (1080, 1080),
+            "square_small.mp4": (480, 480),
+            "landscape_16x9.mp4": (1920, 1080),
+        }
+        expected = [
+            "portrait_hd_576.mp4",
+            "portrait_hd_606.mp4",
+            "portrait_hd_608.mp4",
+            "portrait_hd_720.mp4",
+        ]
+
         with tempfile.TemporaryDirectory() as tmpdir:
-            specs = {
-                "portrait_hd.mp4": (608, 1080),
-                "portrait_min.mp4": (480, 854),
-                "square_hd.mp4": (1080, 1080),
-                "square_small.mp4": (480, 480),
-                "landscape_16x9.mp4": (1920, 1080),
-                "portrait_lowres.mp4": (360, 640),
-            }
-            for name in specs:
+            for name, (w, h) in specs.items():
                 with open(os.path.join(tmpdir, name), "wb") as f:
-                    f.write(b"\x00" * 150_000)
+                    f.write(_make_synthetic_mp4_with_tkhd(w, h))
 
-            def _fake_dims(path):
-                return specs[os.path.basename(path)]
+            # 1) With cv2 mocked as unavailable (stdlib ISO BMFF parser path)
+            with patch.dict(sys.modules, {"cv2": None}):
+                selected_stdlib = bm.get_all_available_broll(broll_dir=tmpdir)
+            self.assertEqual(sorted(os.path.basename(p) for p in selected_stdlib), expected)
+            # Preferred 720x1280 clip is ordered first
+            self.assertEqual(os.path.basename(selected_stdlib[0]), "portrait_hd_720.mp4")
 
-            with patch.object(bm, "_get_video_dimensions", side_effect=_fake_dims):
-                selected = bm.get_all_available_broll(broll_dir=tmpdir)
+            # 2) With prefer_hd=True, only 720x1280+ clips are returned when available
+            with patch.dict(sys.modules, {"cv2": None}):
+                selected_pref = bm.get_all_available_broll(broll_dir=tmpdir, prefer_hd=True)
+            self.assertEqual([os.path.basename(p) for p in selected_pref], ["portrait_hd_720.mp4"])
 
-            names = sorted(os.path.basename(p) for p in selected)
-            self.assertEqual(names, ["portrait_hd.mp4", "portrait_min.mp4"])
+            # 3) With mocked cv2 returning the exact same dimensions
+            fake_cv2 = MagicMock()
+            fake_cv2.CAP_PROP_FRAME_WIDTH = 3
+            fake_cv2.CAP_PROP_FRAME_HEIGHT = 4
 
-    def test_falls_back_to_any_portrait_with_warning_when_strict_empty(self):
+            def _fake_capture(path):
+                w, h = specs[os.path.basename(path)]
+                cap = MagicMock()
+                cap.isOpened.return_value = True
+                cap.get.side_effect = lambda prop: w if prop == 3 else h
+                return cap
+
+            fake_cv2.VideoCapture.side_effect = _fake_capture
+            with patch.dict(sys.modules, {"cv2": fake_cv2}):
+                selected_cv2 = bm.get_all_available_broll(broll_dir=tmpdir)
+            self.assertEqual(sorted(os.path.basename(p) for p in selected_cv2), expected)
+
+    def test_never_falls_back_to_degraded_readable_clips_and_keeps_synthetic_fallback(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            specs = {
-                "square.mp4": (1080, 1080),
-                "landscape.mp4": (1920, 1080),
-                "portrait_lowres.mp4": (360, 640),
-            }
-            for name in specs:
+            # Readable degraded MP4s must return [] (never fall back to SD or wide-portrait clips)
+            for name, (w, h) in (
+                ("square.mp4", (1080, 1080)),
+                ("landscape.mp4", (1920, 1080)),
+                ("sd_480.mp4", (480, 854)),
+                ("wide_portrait.mp4", (720, 878)),
+            ):
                 with open(os.path.join(tmpdir, name), "wb") as f:
-                    f.write(b"\x00" * 150_000)
+                    f.write(_make_synthetic_mp4_with_tkhd(w, h))
 
             buf = io.StringIO()
-            with (
-                patch.object(
-                    bm, "_get_video_dimensions", side_effect=lambda p: specs[os.path.basename(p)]
-                ),
-                redirect_stdout(buf),
-            ):
+            with patch.dict(sys.modules, {"cv2": None}), redirect_stdout(buf):
                 selected = bm.get_all_available_broll(broll_dir=tmpdir)
+            self.assertEqual(selected, [])
+            self.assertIn("No B-roll clips meet 9:16 portrait HD requirements", buf.getvalue())
 
-            self.assertEqual([os.path.basename(p) for p in selected], ["portrait_lowres.mp4"])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Zero-byte synthetic MP4s with no readable ISO BMFF header trigger fallback
+            for name in ("clip_a.mp4", "clip_b.mp4"):
+                with open(os.path.join(tmpdir, name), "wb") as f:
+                    f.write(b"\x00" * 120_000)
+
+            buf = io.StringIO()
+            with patch.dict(sys.modules, {"cv2": None}), redirect_stdout(buf):
+                selected = bm.get_all_available_broll(broll_dir=tmpdir)
+            self.assertEqual(
+                sorted(os.path.basename(p) for p in selected),
+                ["clip_a.mp4", "clip_b.mp4"],
+            )
             self.assertIn("Falling back", buf.getvalue())
 
-    def test_real_assets_broll_excludes_square_and_landscape(self):
-        try:
-            import cv2  # noqa: F401
-        except ImportError:
-            self.skipTest("OpenCV not installed")
+    def test_stdlib_iso_bmff_parser_handles_v0_v1_rotation_audio_and_invalid(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            v0_path = os.path.join(tmpdir, "v0.mp4")
+            with open(v0_path, "wb") as f:
+                f.write(_make_synthetic_mp4_with_tkhd(608, 1080, version=0))
+            self.assertEqual(bm._get_mp4_dimensions_stdlib(v0_path), (608, 1080))
 
-        clips = bm.get_all_available_broll()
-        self.assertGreater(len(clips), 0)
-        names = {os.path.basename(c) for c in clips}
-        for excluded in (
-            "clip_R9.mp4",
-            "clip_arturovidal.mp4",
-            "clip_diego.mp4",
-            "clip_maxirodriguez.mp4",
-            "clip_messi_freekick.mp4",
-            "clip_pvFiep6BOT4.mp4",
-            "clip_papiss.mp4",
-        ):
-            self.assertNotIn(excluded, names)
+            v1_path = os.path.join(tmpdir, "v1.mp4")
+            with open(v1_path, "wb") as f:
+                f.write(_make_synthetic_mp4_with_tkhd(720, 1280, version=1))
+            self.assertEqual(bm._get_mp4_dimensions_stdlib(v1_path), (720, 1280))
 
-        for clip in clips:
-            w, h = bm._get_video_dimensions(clip)
-            self.assertGreater(h, w, f"{clip} is not portrait ({w}x{h})")
-            self.assertGreaterEqual(w, 480)
-            self.assertGreaterEqual(h, 854)
+            rot_path = os.path.join(tmpdir, "rot90.mp4")
+            with open(rot_path, "wb") as f:
+                f.write(_make_synthetic_mp4_with_tkhd(1280, 720, rotated_90=True))
+            self.assertEqual(bm._get_mp4_dimensions_stdlib(rot_path), (720, 1280))
+
+            audio_path = os.path.join(tmpdir, "audio_only.mp4")
+            with open(audio_path, "wb") as f:
+                f.write(_make_synthetic_mp4_with_tkhd(608, 1080, handler=b"soun"))
+            self.assertIsNone(bm._get_mp4_dimensions_stdlib(audio_path))
+
+            zero_path = os.path.join(tmpdir, "zeros.mp4")
+            with open(zero_path, "wb") as f:
+                f.write(b"\x00" * 120_000)
+            self.assertIsNone(bm._get_mp4_dimensions_stdlib(zero_path))
+
+    def test_real_assets_broll_pool_is_strictly_9x16_hd_with_and_without_cv2(self):
+        committed = sorted(
+            f
+            for f in os.listdir(bm.BROLL_DIR)
+            if f.endswith((".mp4", ".mov")) and not f.startswith("temp_")
+        )
+        self.assertGreaterEqual(
+            len(committed),
+            15,
+            f"Expected at least 15 valid B-roll clips in assets/broll/, found {len(committed)}",
+        )
+        for removed in self.REMOVED_CLIPS:
+            self.assertNotIn(
+                removed,
+                committed,
+                f"Degraded clip {removed} must not be committed in assets/broll/",
+            )
+
+        with patch.dict(sys.modules, {"cv2": None}):
+            stdlib_clips = bm.get_all_available_broll()
+            for fname in committed:
+                fpath = os.path.join(bm.BROLL_DIR, fname)
+                dims = bm._get_video_dimensions(fpath)
+                self.assertIsNotNone(dims, f"Could not parse MP4 dimensions for {fname}")
+                w, h = dims
+                is_valid, reason = bm.validate_broll_dimensions(w, h)
+                self.assertTrue(is_valid, f"{fname} failed 9:16 HD guardrail: {reason}")
+                self.assertGreaterEqual(w, bm.MIN_BROLL_WIDTH)
+                self.assertGreaterEqual(h, bm.MIN_BROLL_HEIGHT)
+                ratio = w / h
+                self.assertGreaterEqual(ratio, bm.MIN_ASPECT_RATIO)
+                self.assertLessEqual(ratio, bm.MAX_ASPECT_RATIO)
+
+        self.assertEqual(sorted(os.path.basename(c) for c in stdlib_clips), committed)
+
+        # Verify parity when cv2 is available (no skip if cv2 is absent in stdlib CI)
+        default_clips = bm.get_all_available_broll()
+        self.assertEqual(
+            sorted(os.path.basename(c) for c in default_clips),
+            sorted(os.path.basename(c) for c in stdlib_clips),
+        )
+
+
+class TestFetchBrollIngestValidation(unittest.TestCase):
+    def _build_fake_cv2(self, width: int, height: int, total_frames: int = 30):
+        fake_cv2 = MagicMock()
+        fake_cv2.CAP_PROP_FPS = 5
+        fake_cv2.CAP_PROP_FRAME_WIDTH = 3
+        fake_cv2.CAP_PROP_FRAME_HEIGHT = 4
+        fake_cv2.CAP_PROP_FRAME_COUNT = 7
+        fake_cv2.VideoWriter_fourcc.return_value = 1234
+
+        cap = MagicMock()
+        cap.isOpened.return_value = True
+        prop_map = {5: 30.0, 3: width, 4: height, 7: total_frames}
+        cap.get.side_effect = lambda prop: prop_map.get(prop, 0)
+        cap.read.return_value = (True, b"frame")
+        fake_cv2.VideoCapture.return_value = cap
+
+        writer = MagicMock()
+        fake_cv2.VideoWriter.return_value = writer
+        return fake_cv2, cap, writer
+
+    def test_trim_video_opencv_rejects_non_9x16_and_sd_without_writing_output(self):
+        rejected_cases = [
+            (1920, 1080),
+            (1080, 1080),
+            (480, 480),
+            (720, 878),
+            (720, 960),
+            (480, 854),
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for w, h in rejected_cases:
+                in_path = os.path.join(tmpdir, f"in_{w}x{h}.mp4")
+                out_path = os.path.join(tmpdir, f"out_{w}x{h}.mp4")
+                open(in_path, "wb").close()
+                fake_cv2, cap, writer = self._build_fake_cv2(w, h)
+                buf = io.StringIO()
+                with patch.object(fb, "cv2", fake_cv2), redirect_stdout(buf):
+                    ok = fb.trim_video_opencv(in_path, out_path, max_duration_sec=5)
+                self.assertFalse(ok, f"Expected {w}x{h} to be rejected")
+                fake_cv2.VideoWriter.assert_not_called()
+                writer.write.assert_not_called()
+                cap.release.assert_called_once()
+                self.assertFalse(os.path.exists(out_path))
+                self.assertIn("Rejected B-roll", buf.getvalue())
+
+    def test_trim_video_opencv_accepts_valid_9x16_hd_clips(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for w, h in ((576, 1024), (720, 1280)):
+                in_path = os.path.join(tmpdir, f"in_{w}x{h}.mp4")
+                out_path = os.path.join(tmpdir, f"out_{w}x{h}.mp4")
+                open(in_path, "wb").close()
+                fake_cv2, cap, writer = self._build_fake_cv2(w, h, total_frames=10)
+                with patch.object(fb, "cv2", fake_cv2):
+                    ok = fb.trim_video_opencv(in_path, out_path, max_duration_sec=5)
+                self.assertTrue(ok, f"Expected {w}x{h} to be accepted")
+                fake_cv2.VideoWriter.assert_called_once()
+                self.assertEqual(writer.write.call_count, 10)
+                writer.release.assert_called_once()
+                cap.release.assert_called_once()
+
+    def test_download_and_search_enforce_filters_and_delete_rejected_temp_files(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            captured_cmds = []
+
+            def _fake_run_url(cmd, **kwargs):
+                captured_cmds.append(cmd)
+                temp_path = os.path.join(tmpdir, "temp_download_bad123.mp4")
+                with open(temp_path, "wb") as f:
+                    f.write(b"temp")
+                return MagicMock(returncode=0)
+
+            fake_cv2, _, _ = self._build_fake_cv2(1920, 1080)
+            buf = io.StringIO()
+            with (
+                patch.object(fb, "BROLL_DIR", tmpdir),
+                patch.object(fb, "cv2", fake_cv2),
+                patch.object(fb.subprocess, "run", side_effect=_fake_run_url),
+                redirect_stdout(buf),
+            ):
+                ok = fb.download_and_process_url(
+                    "https://youtube.com/shorts/bad123", output_name="bad123"
+                )
+
+            self.assertFalse(ok)
+            self.assertEqual(os.listdir(tmpdir), [])
+            self.assertIn("Discarded temp download", buf.getvalue())
+            url_cmd = captured_cmds[0]
+            self.assertIn(fb.YTDLP_FORMAT_SELECTOR, url_cmd)
+            self.assertIn(fb.YTDLP_URL_MATCH_FILTER, url_cmd)
+            self.assertIn("width>=720", fb.YTDLP_FORMAT_SELECTOR)
+            self.assertIn("height>=1280", fb.YTDLP_FORMAT_SELECTOR)
+            self.assertIn("width>=576", fb.YTDLP_URL_MATCH_FILTER)
+            self.assertIn("height>=1024", fb.YTDLP_URL_MATCH_FILTER)
+
+            captured_cmds.clear()
+
+            def _fake_run_search(cmd, **kwargs):
+                captured_cmds.append(cmd)
+                temp_path = os.path.join(tmpdir, "temp_search_sd480.mp4")
+                with open(temp_path, "wb") as f:
+                    f.write(b"temp")
+                return MagicMock(returncode=0)
+
+            fake_cv2_sd, _, _ = self._build_fake_cv2(480, 854)
+            buf2 = io.StringIO()
+            with (
+                patch.object(fb, "BROLL_DIR", tmpdir),
+                patch.object(fb, "cv2", fake_cv2_sd),
+                patch.object(fb.subprocess, "run", side_effect=_fake_run_search),
+                redirect_stdout(buf2),
+            ):
+                saved_count = fb.search_and_download_broll("football skills", limit=1)
+
+            self.assertEqual(saved_count, 0)
+            self.assertEqual(os.listdir(tmpdir), [])
+            self.assertIn("Discarded temp download", buf2.getvalue())
+            search_cmd = captured_cmds[0]
+            self.assertIn(fb.YTDLP_FORMAT_SELECTOR, search_cmd)
+            self.assertIn(fb.YTDLP_SEARCH_MATCH_FILTER, search_cmd)
 
 
 class TestAudioSfxStreamCopyMux(unittest.TestCase):
