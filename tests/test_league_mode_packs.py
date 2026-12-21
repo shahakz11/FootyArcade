@@ -403,11 +403,20 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 self.assertTrue(hub_path.is_file(), f"Missing hub page: {hub_path}")
                 html = hub_path.read_text(encoding="utf-8")
 
-                # Every challenge card must link to ?league={slug} and zero built packs may be orphaned
+                # Every challenge card must link to its promoted static canonical URL or ?league={slug}
+                from scripts import build_league_mode_pages
+
                 expected_mode_count = 9 if is_intl else 12
                 self.assertEqual(len(modes), expected_mode_count)
                 for mode in modes:
-                    expected_href = f'href="{game_prefix}{mode}.html?league={slug}"'
+                    promoted = build_league_mode_pages.get_promoted_league_mode_href(
+                        slug, mode, is_es=(lang == "es")
+                    )
+                    expected_href = (
+                        f'href="{promoted}"'
+                        if promoted
+                        else f'href="{game_prefix}{mode}.html?league={slug}"'
+                    )
                     self.assertIn(
                         expected_href,
                         html,
@@ -445,10 +454,17 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 self.assertEqual(item_lists[0].get("numberOfItems"), expected_mode_count)
                 ld_urls = [el["url"] for el in item_lists[0].get("itemListElement", [])]
                 self.assertEqual(len(ld_urls), expected_mode_count)
+                promoted_urls = {
+                    f"https://playmaker.best{build_league_mode_pages.get_promoted_league_mode_href(slug, m, is_es=(lang == 'es'))}"
+                    for m in modes
+                    if build_league_mode_pages.get_promoted_league_mode_href(
+                        slug, m, is_es=(lang == "es")
+                    )
+                }
                 for url in ld_urls:
                     self.assertTrue(
-                        url.endswith(f"?league={slug}"),
-                        f"JSON-LD ItemList URL missing ?league={slug} in {hub_path}: {url}",
+                        url.endswith(f"?league={slug}") or url in promoted_urls,
+                        f"JSON-LD ItemList URL missing ?league={slug} or promoted path in {hub_path}: {url}",
                     )
 
                 # Iconic match cards in domestic/continental hubs must link to ?league={slug}&match={game_id}

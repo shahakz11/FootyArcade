@@ -2321,5 +2321,116 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.strictEqual(ctaEvt.locale, 'es');
   }
 
+  // 21. Static League x Mode page binding (data-league-slug + nested /leagues/ and /es/ligas/ paths)
+  {
+    const testCases = [
+      {
+        pathname: '/leagues/premier-league/club-connect/',
+        lang: 'en',
+        leagueSlug: 'premier-league',
+        assetPrefix: '../../../',
+        expectedBase: '../../../games/league-packs',
+        expectedDailyUrl: '/games/club_connect.html',
+      },
+      {
+        pathname: '/es/ligas/champions-league/maximos-goleadores/',
+        lang: 'es',
+        leagueSlug: 'champions-league',
+        assetPrefix: '../../../../',
+        expectedBase: '../../../../games/league-packs',
+        expectedDailyUrl: '/es/games/top_scorers.html',
+      },
+    ];
+    for (const tc of testCases) {
+      const fetchedUrls = [];
+      const staticSandbox = {
+        console,
+        setTimeout,
+        clearTimeout,
+        URLSearchParams,
+        fetch: async (url) => {
+          fetchedUrls.push(url);
+          return {
+            ok: true,
+            json: async () =>
+              url.includes('index.json')
+                ? {
+                    league: tc.leagueSlug,
+                    name_en: tc.leagueSlug,
+                    name_es: tc.leagueSlug,
+                    hub_en: `/leagues/${tc.leagueSlug}/`,
+                    hub_es: `/es/ligas/${tc.leagueSlug}/`,
+                    game_id: 'club_connect',
+                    count: 1,
+                    chunk_size: 10,
+                    chunks: ['chunk0'],
+                  }
+                : { puzzles: [{ id: '1', puzzle_num: 1, data: { club: 'Arsenal', players: [] } }] },
+          };
+        },
+        document: {
+          readyState: 'complete',
+          documentElement: { lang: tc.lang },
+          body: {
+            dataset: { leagueSlug: tc.leagueSlug, assetPrefix: tc.assetPrefix },
+            getAttribute: (attr) => {
+              if (attr === 'data-league-slug') return tc.leagueSlug;
+              if (attr === 'data-asset-prefix') return tc.assetPrefix;
+              return null;
+            },
+          },
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          getElementById: () => null,
+          createElement: () => ({
+            id: '',
+            className: '',
+            innerHTML: '',
+            setAttribute: () => {},
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener: () => {},
+          }),
+        },
+        location: {
+          pathname: tc.pathname,
+          search: '',
+        },
+        FootyUI: {
+          FootyStorage: function MockStorage(id, opts) {
+            this.id = id;
+            this.opts = opts;
+          },
+          bootGamePermalink: () => {},
+        },
+      };
+      staticSandbox.window = staticSandbox;
+      staticSandbox.self = staticSandbox;
+      staticSandbox.globalThis = staticSandbox;
+      vm.createContext(staticSandbox);
+      vm.runInContext(LEAGUE_MODE_CODE, staticSandbox);
+
+      const parsed = staticSandbox.FootyLeagueMode.parseLeagueParams();
+      assert.strictEqual(parsed.league, tc.leagueSlug);
+      assert.strictEqual(parsed.isStatic, true);
+      assert.strictEqual(
+        staticSandbox.FootyLeagueMode.buildPuzzleHref('club_connect', tc.leagueSlug, 2),
+        '?p=3'
+      );
+      let booted = null;
+      await staticSandbox.FootyUI.bootGamePermalink(
+        { gameId: 'club_connect', embeddedData: {}, embeddedPuzzleNum: 1 },
+        (payload) => {
+          booted = payload;
+        }
+      );
+      assert.ok(booted, `Static page ${tc.pathname} must boot league pack`);
+      assert.ok(
+        fetchedUrls.some((u) => u.startsWith(`${tc.expectedBase}/${tc.leagueSlug}/club_connect/`)),
+        `Expected pack fetch starting with ${tc.expectedBase}/${tc.leagueSlug}/club_connect/, got ${JSON.stringify(fetchedUrls)}`
+      );
+    }
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();

@@ -74,10 +74,10 @@ FootyUI.bootGamePermalink(
     }
 
     function resolveAssetUrl(relPath) {
-      if (!relPath)
-        return (FootyUI.isSpanishLocale() ? '../../' : '../') + 'assets/badges/mystery_origin.png';
+      const ds = typeof document !== 'undefined' && document.body && document.body.dataset;
+      const prefix = (ds && ds.assetPrefix) || (FootyUI.isSpanishLocale() ? '../../' : '../');
+      if (!relPath) return prefix + 'assets/badges/mystery_origin.png';
       const clean = relPath.replace(/^(\.\.\/)+/, '').replace(/^\//, '');
-      const prefix = FootyUI.isSpanishLocale() ? '../../' : '../';
       return prefix + clean;
     }
 
