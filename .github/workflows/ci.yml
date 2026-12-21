@@ -310,6 +310,7 @@ jobs:
           AXE_CORE_PATH: ${{ github.workspace }}/node_modules/axe-core/axe.min.js
         run: |
           python3 scripts/run_unittest.py --fail-on-skip \
+            tests/test_challenge_links_e2e.py \
             tests/test_played_with_e2e.py \
             tests/test_teammates_e2e.py \
             tests/test_permalinks_e2e.py \
