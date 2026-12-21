@@ -255,9 +255,12 @@ class TestTextSpacing(unittest.TestCase):
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
                 try:
+                    from tests._playwright_e2e_helpers import install_external_route_blocker
+
                     # 1. All 12 core pages at 390x844 and 1280x800
                     for width, height in ((390, 844), (1280, 800)):
                         ctx = browser.new_context(viewport={"width": width, "height": height})
+                        install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                         )
@@ -276,6 +279,7 @@ class TestTextSpacing(unittest.TestCase):
 
                     # 2. Archive spot-checks & revealed states at 390x844
                     ctx = browser.new_context(viewport={"width": 390, "height": 844})
+                    install_external_route_blocker(ctx)
                     ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                     )

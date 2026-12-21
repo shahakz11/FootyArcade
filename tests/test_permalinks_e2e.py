@@ -128,10 +128,13 @@ class TestPermalinksE2E(unittest.TestCase):
             cls.httpd.server_close()
 
     def _new_page(self, viewport: dict[str, int] | None = None):
+        from tests._playwright_e2e_helpers import install_external_route_blocker
+
         ctx = self.browser.new_context(
             viewport=viewport or {"width": 1280, "height": 800},
             service_workers="block",
         )
+        install_external_route_blocker(ctx)
         ctx.add_init_script(
             """
             localStorage.setItem('playmaker_cookie_consent', 'granted');

@@ -165,10 +165,15 @@ class PageErrorGuard:
 
 
 def install_external_route_blocker(
-    page: Page,
+    target: Page | BrowserContext,
     blocked_requests: list[str] | None = None,
 ) -> None:
     """Intercept all non-local HTTP(S) requests and fulfill them cleanly offline.
+
+    Accepts either a ``Page`` or a ``BrowserContext``. Using a URL predicate
+    ensures local loopback (``127.0.0.1`` / ``localhost`` / ``::1``) and
+    non-network schemes bypass Playwright route interception completely,
+    preserving Service Worker and ``context.set_offline(True)`` behavior.
 
     Never calls ``route.abort()`` so Chromium does not emit ``net::ERR_FAILED``
     console errors that would conflict with strict console error assertions.
@@ -206,7 +211,7 @@ def install_external_route_blocker(
         else:
             route.fulfill(status=204, body="")
 
-    page.route("**/*", _handle_route)
+    target.route(lambda url: not is_local_url(url), _handle_route)
 
 
 def create_isolated_page(

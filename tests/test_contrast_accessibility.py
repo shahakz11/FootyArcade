@@ -143,6 +143,13 @@ class TestContrastAccessibility(unittest.TestCase):
             self.skipTest("playwright not installed")
         return self._browser, self._port
 
+    def _new_context(self, browser, **kwargs):
+        from tests._playwright_e2e_helpers import install_external_route_blocker
+
+        ctx = browser.new_context(**kwargs)
+        install_external_route_blocker(ctx)
+        return ctx
+
     def _require_axe_path(self):
         axe_candidates = [
             os.environ.get("AXE_CORE_PATH", ""),
@@ -420,7 +427,8 @@ class TestContrastAccessibility(unittest.TestCase):
         browser, port = self._require_browser()
         axe_path = self._require_axe_path()
 
-        context = browser.new_context(
+        context = self._new_context(
+            browser,
             viewport={"width": 1280, "height": 900},
             service_workers="block",
         )
@@ -470,7 +478,8 @@ class TestContrastAccessibility(unittest.TestCase):
                 "localStorage.setItem('playmaker_cookie_consent', 'granted');",
             ),
         ):
-            m_ctx = browser.new_context(
+            m_ctx = self._new_context(
+                browser,
                 viewport={"width": 1280, "height": 900},
                 service_workers="block",
             )
@@ -639,7 +648,8 @@ class TestContrastAccessibility(unittest.TestCase):
         def composite(fg_rgba, bg_rgb):
             return _composite_rgba_over_rgb(fg_rgba, bg_rgb)
 
-        context = browser.new_context(
+        context = self._new_context(
+            browser,
             viewport={"width": 1280, "height": 800},
             service_workers="block",
         )
@@ -1002,7 +1012,8 @@ class TestContrastAccessibility(unittest.TestCase):
             )
 
         for route in static_routes + game_routes + hub_routes:
-            ctx = browser.new_context(
+            ctx = self._new_context(
+                browser,
                 viewport={"width": 1280, "height": 800},
                 service_workers="block",
             )
@@ -1038,7 +1049,8 @@ class TestContrastAccessibility(unittest.TestCase):
 
         # 1. Verify Anyone But slot hint icons on both EN and ES pages
         for route in ("/games/anyone_but.html", "/es/games/anyone_but.html"):
-            ctx = browser.new_context(
+            ctx = self._new_context(
+                browser,
                 viewport={"width": 1280, "height": 900},
                 service_workers="block",
             )
@@ -1423,7 +1435,8 @@ class TestContrastAccessibility(unittest.TestCase):
         )
 
         for route, field_ids in routes_and_fields:
-            ctx = browser.new_context(
+            ctx = self._new_context(
+                browser,
                 viewport={"width": 1280, "height": 800},
                 service_workers="block",
             )
@@ -1526,7 +1539,8 @@ class TestContrastAccessibility(unittest.TestCase):
             ("/games/teammates.html", "Portrait Unavailable"),
             ("/es/games/teammates.html", "Retrato No Disponible"),
         ):
-            ctx = browser.new_context(
+            ctx = self._new_context(
+                browser,
                 viewport={"width": 1280, "height": 800},
                 service_workers="block",
             )
@@ -1615,7 +1629,8 @@ class TestContrastAccessibility(unittest.TestCase):
         browser, port = self._require_browser()
 
         for contrast_mode in ("default", "high"):
-            ctx = browser.new_context(
+            ctx = self._new_context(
+                browser,
                 viewport={"width": 390, "height": 844},
                 service_workers="block",
             )
@@ -1874,7 +1889,8 @@ class TestContrastAccessibility(unittest.TestCase):
         )
         for contrast in ("default", "high"):
             for w, h in ((390, 844), (1280, 800)):
-                ctx = browser.new_context(
+                ctx = self._new_context(
+                    browser,
                     viewport={"width": w, "height": h},
                     service_workers="block",
                 )
@@ -1991,7 +2007,8 @@ class TestContrastAccessibility(unittest.TestCase):
 
         for route in ("/games/more_or_less.html", "/es/games/more_or_less.html"):
             for contrast_mode in ("default", "high"):
-                ctx = browser.new_context(
+                ctx = self._new_context(
+                    browser,
                     viewport={"width": 1280, "height": 900},
                     service_workers="block",
                     reduced_motion="reduce",
@@ -2213,7 +2230,8 @@ class TestContrastAccessibility(unittest.TestCase):
                 "localStorage.setItem('playmaker_cookie_consent', 'granted');",
                 f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs)});",
             ] + [f"localStorage.setItem({json.dumps(k)}, '1');" for k in htp_seen_keys]
-            ctx = browser.new_context(
+            ctx = self._new_context(
+                browser,
                 viewport={"width": 1280, "height": 900},
                 service_workers="block",
             )
@@ -2362,7 +2380,8 @@ class TestContrastAccessibility(unittest.TestCase):
             "/games/linem_up.html",
             "/games/top_transfers.html",
         ):
-            ctx = browser.new_context(
+            ctx = self._new_context(
+                browser,
                 viewport={"width": 1280, "height": 800},
                 service_workers="block",
             )
@@ -2412,7 +2431,8 @@ class TestContrastAccessibility(unittest.TestCase):
             ("dark", (245, 121, 58), (56, 189, 248), (19, 19, 19)),
             ("light", (194, 65, 12), (3, 105, 161), (255, 255, 255)),
         ):
-            ctx = browser.new_context(
+            ctx = self._new_context(
+                browser,
                 viewport={"width": 1280, "height": 800},
                 service_workers="block",
             )
@@ -2570,7 +2590,8 @@ class TestContrastAccessibility(unittest.TestCase):
         for route in routes:
             for theme, contrast, expected_text_rgb, htp_surface_rgb in modes:
                 prefs = json.dumps({"theme": theme, "contrast": contrast})
-                ctx = browser.new_context(
+                ctx = self._new_context(
+                    browser,
                     viewport={"width": 1280, "height": 800},
                     service_workers="block",
                 )
@@ -2701,7 +2722,8 @@ class TestContrastAccessibility(unittest.TestCase):
         )
         for mode_name, theme, contrast, base_rgb in modes:
             prefs = json.dumps({"theme": theme, "contrast": contrast})
-            ctx = browser.new_context(
+            ctx = self._new_context(
+                browser,
                 viewport={"width": 1280, "height": 800},
                 service_workers="block",
             )
@@ -2716,14 +2738,6 @@ class TestContrastAccessibility(unittest.TestCase):
                     )
                 )
                 page = ctx.new_page()
-                page.route(
-                    "**/*",
-                    lambda route: (
-                        route.continue_()
-                        if f"127.0.0.1:{port}" in route.request.url
-                        else route.abort()
-                    ),
-                )
                 game_url = f"http://127.0.0.1:{port}/games/top_transfers.html"
 
                 # 1. Transient feedback card (correct & incorrect with VAR button)
