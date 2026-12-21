@@ -22,7 +22,10 @@ from narration_tts import (
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
+    composite_caption_on_bgr_frame,
+    get_active_caption_text,
     open_rawvideo_ffmpeg_pipe,
+    render_caption_overlay,
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -534,6 +537,7 @@ async def record_short_video(
             full_voice_script = get_game_voice_script(game_id, target_name, extra_data=extra_data)
             voice_script = filter_voice_script_for_ui_recorder(game_id, full_voice_script)
             cue_placements = []
+            cue_texts_by_wav = {}
 
             with tempfile.TemporaryDirectory(
                 prefix=f"voice_{game_id}_{os.getpid()}_"
@@ -550,6 +554,7 @@ async def record_short_video(
                         if info.get("wav_path") and os.path.exists(info["wav_path"]):
                             t_sec = len(frames) / FPS
                             cue_placements.append((info["wav_path"], t_sec))
+                            cue_texts_by_wav[info["wav_path"]] = info.get("text", "")
                             return float(info.get("duration", 0.0))
                     return 0.0
 
@@ -835,10 +840,15 @@ async def record_short_video(
                     f"🎙️ Building master narration track from {len(cue_placements)} cue placements..."
                 )
                 synthesized_voice = None
+                caption_schedule = []
                 try:
-                    synthesized_voice = generate_narration_audio_track_from_cues(
-                        cue_placements, total_dur, voice_wav_path
+                    synthesized_voice, resolved_timeline = generate_narration_audio_track_from_cues(
+                        cue_placements, total_dur, voice_wav_path, return_timeline=True
                     )
+                    for entry in resolved_timeline:
+                        cue_text = cue_texts_by_wav.get(entry.get("wav_path"), "")
+                        if cue_text:
+                            caption_schedule.append({**entry, "text": cue_text})
                     if synthesized_voice:
                         print(f"✅ Voiceover track ready: {synthesized_voice}")
                 except Exception as e:
@@ -855,6 +865,19 @@ async def record_short_video(
                     except Exception:
                         pass
 
+                # Pre-render unique caption overlays outside the frame loop
+                caption_overlays = {}
+                for entry in caption_schedule:
+                    txt = entry.get("text", "")
+                    if txt and txt not in caption_overlays:
+                        caption_overlays[txt] = render_caption_overlay(
+                            txt,
+                            width=WIDTH,
+                            height=HEIGHT,
+                            safe_x=(70, 1010),
+                            safe_y=(1465, 1650),
+                        )
+
                 print(f"📹 Piping {len(frames)} raw video frames + audio directly to FFmpeg...")
                 ffmpeg_cmd = build_rawvideo_pipe_cmd(
                     output_mp4,
@@ -869,7 +892,12 @@ async def record_short_video(
                 )
                 try:
                     with open_rawvideo_ffmpeg_pipe(ffmpeg_cmd) as pipe_stdin:
-                        for f in frames:
+                        for f_idx, f in enumerate(frames):
+                            active_caption = get_active_caption_text(caption_schedule, f_idx / FPS)
+                            if active_caption:
+                                f = composite_caption_on_bgr_frame(
+                                    f, caption_overlays.get(active_caption)
+                                )
                             pipe_stdin.write(np.ascontiguousarray(f).tobytes())
                 finally:
                     if os.path.exists(wav_track_path):

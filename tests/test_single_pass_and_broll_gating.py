@@ -156,8 +156,19 @@ class TestAudioSfxStreamCopyMux(unittest.TestCase):
             self.assertIn("-c:v", captured_cmd)
             self.assertEqual(captured_cmd[captured_cmd.index("-c:v") + 1], "copy")
             self.assertNotIn("libx264", captured_cmd)
+            self.assertIn("-af", captured_cmd)
+            self.assertEqual(
+                captured_cmd[captured_cmd.index("-af") + 1], "loudnorm=I=-14:TP=-1.5:LRA=11"
+            )
             self.assertIn("-movflags", captured_cmd)
             self.assertEqual(captured_cmd[captured_cmd.index("-movflags") + 1], "+faststart")
+
+            # Verify loudnorm=False omits -af
+            captured_cmd.clear()
+            open(vid, "wb").close()
+            with patch("audio_sfx.subprocess.run", side_effect=_fake_run):
+                audio_sfx.mux_audio_to_video(vid, wav, out, loudnorm=False)
+            self.assertNotIn("-af", captured_cmd)
 
 
 class TestThisAndThatDeduplication(unittest.TestCase):
