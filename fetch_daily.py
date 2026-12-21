@@ -47,7 +47,7 @@ from scripts.alias_utils import (
     normalize_entity_id,
     normalize_search_text,
 )
-from scripts.jsonld_graph import get_stable_file_lastmod
+from scripts.jsonld_graph import get_manifest_lastmod, get_stable_file_lastmod
 from scripts.name_normalization import (
     dedupe_canonical_names,
     dedupe_canonical_records,
@@ -451,9 +451,25 @@ def render_head_metadata_and_jsonld(
                 insert_after_pattern=r'<meta\b[^>]*name\s*=\s*["\']description["\'][^>]*>',
             )
         head_html = _set_or_insert_meta_tag(
+            head_html,
+            "property",
+            "og:site_name",
+            "Playmaker",
+            insert_after_pattern=r'<meta\b[^>]*property\s*=\s*["\']og:title["\'][^>]*>',
+        )
+        head_html = _set_or_insert_meta_tag(
             head_html, "property", "og:description", entry["og_description"]
         )
         head_html = _set_or_insert_meta_tag(head_html, "property", "og:url", entry["og_url"])
+        og_image_url = (
+            entry.get("og_image")
+            or entry.get("twitter_image")
+            or (f"https://playmaker.best/assets/og/game-{game_id}-{lang}.png")
+        )
+        head_html = _set_or_insert_meta_tag(head_html, "property", "og:image", og_image_url)
+        head_html = _set_or_insert_meta_tag(
+            head_html, "property", "og:image:secure_url", og_image_url
+        )
         head_html = _set_or_insert_meta_tag(
             head_html,
             "property",
@@ -478,8 +494,15 @@ def render_head_metadata_and_jsonld(
             head_html,
             "name",
             "twitter:image",
-            entry["twitter_image"],
+            entry.get("twitter_image") or og_image_url,
             insert_after_pattern=r'<meta\b[^>]*name\s*=\s*["\']twitter:description["\'][^>]*>',
+        )
+        head_html = _set_or_insert_meta_tag(
+            head_html,
+            "name",
+            "twitter:image:alt",
+            entry.get("twitter_image_alt") or entry["og_image_alt"],
+            insert_after_pattern=r'<meta\b[^>]*name\s*=\s*["\']twitter:image["\'][^>]*>',
         )
 
         # Render JSON-LD @graph via json.dumps(..., ensure_ascii=False)
@@ -3690,11 +3713,17 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
 
     sections.append("")
     sections.append("  <!-- English League Hubs & Evergreen Guides -->")
+    daily_content_hub_paths = {"answers/", "es/respuestas/"}
     for en_path, es_path, changefreq, priority in content_hub_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
-        sections.append(_url_block(en_url, daily_lastmod, changefreq, priority, alts))
+        en_lastmod = (
+            daily_lastmod
+            if en_path in daily_content_hub_paths
+            else get_manifest_lastmod(en_path, root_dir=root_dir, fallback_date=daily_lastmod)
+        )
+        sections.append(_url_block(en_url, en_lastmod, changefreq, priority, alts))
 
     sections.append("")
     sections.append("  <!-- Spanish Pages -->")
@@ -3713,7 +3742,12 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
-        sections.append(_url_block(es_url, daily_lastmod, changefreq, priority, alts))
+        es_lastmod = (
+            daily_lastmod
+            if es_path in daily_content_hub_paths
+            else get_manifest_lastmod(es_path, root_dir=root_dir, fallback_date=daily_lastmod)
+        )
+        sections.append(_url_block(es_url, es_lastmod, changefreq, priority, alts))
 
     sections.append("")
     sections.append("  <!-- Legal / Trust -->")
@@ -4249,20 +4283,16 @@ def main():
     build_base_date = (utc_now + timedelta(days=args.offset)).date()
     is_full_build = not (args.game or args.offset != 0 or args.puzzle > 0 or args.random)
     if is_full_build:
-        # Regenerate llms.txt, EN/ES homepage GEO surfaces, legal footers, and sitemap.xml deterministically
+        # Regenerate llms.txt, EN/ES homepage GEO surfaces, and legal footers deterministically
         geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(
             all_games, ROOT_DIR, build_date=build_base_date.isoformat()
         )
         sync_service_worker_and_homepages(ROOT_DIR, ASSET_VERSION)
-        sitemap_path = generate_sitemap_xml(
-            all_games, ROOT_DIR, build_date=build_base_date.isoformat()
-        )
         print(
             f"✓ Regenerated GEO surfaces: {geo_outputs['llms']}, "
             f"{geo_outputs['en_home']}, {geo_outputs['es_home']}"
         )
         print(f"✓ Synced sw.js and homepages to ASSET_VERSION={ASSET_VERSION}")
-        print(f"✓ Regenerated sitemap: {sitemap_path}")
     else:
         print(
             "ℹ Skipping hub, legal footer, and sitemap rewrites (partial/custom build flags active)"
@@ -4275,6 +4305,13 @@ def main():
         build_date=build_base_date,
     )
     print(f"✓ Regenerated {len(hub_outputs)} bilingual content hubs, trivia banks, and answer hubs")
+
+    if is_full_build:
+        # Regenerate sitemap.xml after all static hubs & trust pages have updated data/lastmod_manifest.json
+        sitemap_path = generate_sitemap_xml(
+            all_games, ROOT_DIR, build_date=build_base_date.isoformat()
+        )
+        print(f"✓ Regenerated sitemap: {sitemap_path}")
 
     print("=== Compilation complete ===\n")
 
