@@ -73,6 +73,7 @@ const ENGINE_GAMES = [
 
 const STANDALONE_TARGETS = [
   { src: 'games/footy-consent-init.js', out: 'games/footy-consent-init.min.js', js: true },
+  { src: 'games/footy-route-prefetch.js', out: 'games/footy-route-prefetch.min.js', js: true },
   {
     src: 'games/footy-i18n.js',
     out: 'games/footy-i18n.en.min.js',
@@ -290,8 +291,9 @@ function buildFootyUiCompatEntry() {
     FootyAnnouncer.init();
     initAnalyticsAndConsent();
     const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
     if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
-    if (!pendingLeague) trackEvent('page_view');
+    if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
     initFeedbackSystem();
     initSupportForms();
     initPWAInstall();
@@ -300,10 +302,15 @@ function buildFootyUiCompatEntry() {
     initHowToPlay();
     initStatsModal();
     initDisplaySettings();
-    initChallenge();
-    autoInitSuggestions();
+    if (!pendingLeague && !hasActiveLeague) {
+      initChallenge();
+      autoInitSuggestions();
+    }
   };
-  if (document.readyState === 'loading') {
+  if (
+    document.readyState === 'loading' ||
+    (document.readyState === 'interactive' && document.currentScript?.defer)
+  ) {
     document.addEventListener('DOMContentLoaded', _bootFootyUI);
   } else {
     _bootFootyUI();
