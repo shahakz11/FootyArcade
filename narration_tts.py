@@ -640,15 +640,17 @@ async def pre_synthesize_voice_script(
     if not items:
         return {}
 
-    resolved_voice = get_voice_for_lang(lang=lang, voice=voice)
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    resolved_voice = get_voice_for_lang(lang=norm_lang, voice=voice)
+    synth_kwargs = {"voice": resolved_voice, "rate": rate}
+    if norm_lang != "en":
+        synth_kwargs["lang"] = norm_lang
     semaphore = asyncio.Semaphore(max(1, int(max_concurrency)))
 
     async def _synth_cue(key, text):
         async with semaphore:
             out_wav = os.path.join(temp_dir, f"cue_{key}.wav")
-            res = await synthesize_text_to_wav(
-                text, out_wav, voice=resolved_voice, rate=rate, lang=lang
-            )
+            res = await synthesize_text_to_wav(text, out_wav, **synth_kwargs)
             if res and os.path.exists(res):
                 try:
                     sr, data = wavfile.read(res)
@@ -787,7 +789,11 @@ async def generate_narration_audio_track(
     if not valid_events:
         return (None, []) if return_timeline else None
 
-    resolved_voice = get_voice_for_lang(lang=lang, voice=voice)
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    resolved_voice = get_voice_for_lang(lang=norm_lang, voice=voice)
+    synth_kwargs = {"voice": resolved_voice, "rate": rate}
+    if norm_lang != "en":
+        synth_kwargs["lang"] = norm_lang
     semaphore = asyncio.Semaphore(max(1, int(max_concurrency)))
 
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -795,9 +801,7 @@ async def generate_narration_audio_track(
         async def _synth_event(idx, cue_text, time_sec):
             async with semaphore:
                 clip_wav = os.path.join(temp_dir, f"clip_{idx}.wav")
-                res_path = await synthesize_text_to_wav(
-                    cue_text, clip_wav, voice=resolved_voice, rate=rate, lang=lang
-                )
+                res_path = await synthesize_text_to_wav(cue_text, clip_wav, **synth_kwargs)
                 if res_path and os.path.exists(res_path):
                     return (res_path, time_sec)
                 return None
