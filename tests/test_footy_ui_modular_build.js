@@ -75,6 +75,7 @@ const EXPECTED_CSS_PARTIALS = [
   'onboarding.css',
   'settings.css',
   'challenge.css',
+  'hub-cards.css',
 ];
 
 function loadFootyUiInSandbox(relPath) {

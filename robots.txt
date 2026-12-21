@@ -24,7 +24,9 @@ Allow: /es/guias/*/$
 Allow: /trivia/$
 Allow: /es/trivia/$
 Allow: /answers/$
+Allow: /answers/*/$
 Allow: /es/respuestas/$
+Allow: /es/respuestas/*/$
 
 # Block parameterized challenge and UTM share URL variants to preserve crawl budget
 Disallow: /*?c=
@@ -65,7 +67,9 @@ Allow: /llms-full.txt$
 Allow: /trivia/$
 Allow: /es/trivia/$
 Allow: /answers/$
+Allow: /answers/*/$
 Allow: /es/respuestas/$
+Allow: /es/respuestas/*/$
 Disallow: /*?c=
 Disallow: /*&c=
 Disallow: /*?utm_

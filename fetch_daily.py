@@ -3681,6 +3681,20 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("answers/", "es/respuestas/", "daily", "0.85"),
     ]
 
+    try:
+        base_dt = datetime.strptime(daily_lastmod, "%Y-%m-%d").date()
+    except ValueError:
+        base_dt = datetime.now(UTC).date()
+    dated_answer_pairs = [
+        (
+            f"answers/{(base_dt - timedelta(days=d)).strftime('%Y-%m-%d')}/",
+            f"es/respuestas/{(base_dt - timedelta(days=d)).strftime('%Y-%m-%d')}/",
+            "weekly",
+            "0.75",
+        )
+        for d in range(1, 8)
+    ]
+
     for g in live_games:
         gid = g["id"]
         en_url = f"{site_url}/games/{gid}.html"
@@ -3691,6 +3705,14 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     sections.append("")
     sections.append("  <!-- English League Hubs & Evergreen Guides -->")
     for en_path, es_path, changefreq, priority in content_hub_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(en_url, daily_lastmod, changefreq, priority, alts))
+
+    sections.append("")
+    sections.append("  <!-- English Rolling 7-Day Dated Answer Archives -->")
+    for en_path, es_path, changefreq, priority in dated_answer_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
@@ -3710,6 +3732,14 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     sections.append("")
     sections.append("  <!-- Spanish League Hubs & Evergreen Guides -->")
     for en_path, es_path, changefreq, priority in content_hub_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(es_url, daily_lastmod, changefreq, priority, alts))
+
+    sections.append("")
+    sections.append("  <!-- Spanish Rolling 7-Day Dated Answer Archives -->")
+    for en_path, es_path, changefreq, priority in dated_answer_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]

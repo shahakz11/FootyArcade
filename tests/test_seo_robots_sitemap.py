@@ -686,13 +686,25 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/terms.html",
             "https://playmaker.best/es/terms.html",
         ]
+        dated_dirs = sorted(
+            d
+            for d in os.listdir(os.path.join(self.root_dir, "answers"))
+            if re.match(r"^\d{4}-\d{2}-\d{2}$", d)
+            and os.path.isdir(os.path.join(self.root_dir, "answers", d))
+        )
+        self.assertEqual(len(dated_dirs), 7, f"Expected 7 dated archive dirs, got {dated_dirs}")
+        en_dated_urls = [f"https://playmaker.best/answers/{d}/" for d in dated_dirs]
+        es_dated_urls = [f"https://playmaker.best/es/respuestas/{d}/" for d in dated_dirs]
+
         expected_pages = (
             ["https://playmaker.best/"]
             + en_game_urls
             + en_content_hub_urls
+            + en_dated_urls
             + ["https://playmaker.best/es/"]
             + es_game_urls
             + es_content_hub_urls
+            + es_dated_urls
             + utility_urls
         )
 
@@ -1038,7 +1050,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         }
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
-            len(url_nodes), 72, f"Expected 72 canonical URLs in sitemap.xml, found {len(url_nodes)}"
+            len(url_nodes), 86, f"Expected 86 canonical URLs in sitemap.xml, found {len(url_nodes)}"
         )
 
         for node in url_nodes:
@@ -1471,7 +1483,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 72)
+        self.assertEqual(len(url_nodes), 86)
 
         locs = []
         for node in url_nodes:

@@ -628,7 +628,7 @@ def render_llms_full_txt(games):
         f"- **Canonical Site:** {SITE_URL}/ (English) | {SITE_URL}/es/ (Spanish)",
         f"- **Summary Index:** {SITE_URL}/llms.txt",
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
-        f"- **Sitemap:** {SITE_URL}/sitemap.xml (72 canonical EN/ES URLs; zero archive URL leaks)",
+        f"- **Sitemap:** {SITE_URL}/sitemap.xml (86 canonical EN/ES URLs: 72 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
         f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.",
         f"- **Data Freshness:** Unified across all {mode_count} modes to {freshness_en} ({freshness_es}).",
@@ -1472,12 +1472,17 @@ FOOTER_HUB_LINKS = {
         ("/leagues/bundesliga/", "Bundesliga Trivia"),
         ("/leagues/ligue-1/", "Ligue 1 Trivia"),
         ("/leagues/world-cup/", "World Cup Trivia"),
+        ("/trivia/", "Football Trivia Bank"),
+        ("/answers/", "Yesterday's Answers"),
         ("/guides/", "All Guides"),
         ("/guides/football-wordle-games/", "Football Wordle Guide"),
         ("/guides/how-to-play/", "How to Play"),
         ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
-        ("/trivia/", "Football Trivia Bank"),
-        ("/answers/", "Yesterday's Answers"),
+        ("/guides/more-or-less-strategy/", "More or Less Strategy"),
+        ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy"),
+        ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
+        ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
+        ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
     ],
     "es": [
         ("/es/ligas/premier-league/", "Premier League"),
@@ -1487,13 +1492,40 @@ FOOTER_HUB_LINKS = {
         ("/es/ligas/bundesliga/", "Bundesliga"),
         ("/es/ligas/ligue-1/", "Ligue 1"),
         ("/es/ligas/mundial/", "Mundial"),
+        ("/es/trivia/", "Preguntas de Trivia"),
+        ("/es/respuestas/", "Respuestas de Ayer"),
         ("/es/guias/", "Todas las Guías"),
         ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
         ("/es/guias/como-jugar/", "Cómo Jugar"),
         ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
-        ("/es/trivia/", "Preguntas de Trivia"),
-        ("/es/respuestas/", "Respuestas de Ayer"),
+        ("/es/guias/estrategia-mas-o-menos/", "Estrategia Más o Menos"),
+        ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje"),
+        ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
+        ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
+        ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
     ],
+}
+
+MODE_STRATEGY_GUIDES = {
+    "more_or_less": {
+        "en": ("/guides/more-or-less-strategy/", "More or Less Strategy Guide"),
+        "es": ("/es/guias/estrategia-mas-o-menos/", "Guía de Estrategia Más o Menos"),
+    },
+    "transfer_destination": {
+        "en": ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy Guide"),
+        "es": (
+            "/es/guias/estrategia-destino-de-fichaje/",
+            "Guía de Estrategia Destino de Fichaje",
+        ),
+    },
+    "linem_up": {
+        "en": ("/guides/linem-up-strategy/", "Lin'em Up Strategy Guide"),
+        "es": ("/es/guias/estrategia-once-inicial/", "Guía de Estrategia Once Inicial"),
+    },
+    "top_transfers": {
+        "en": ("/guides/top-transfers-strategy/", "Top Transfers Strategy Guide"),
+        "es": ("/es/guias/estrategia-top-fichajes/", "Guía de Estrategia Top Fichajes"),
+    },
 }
 
 TRUST_FOOTER_PAGES = (
@@ -1511,15 +1543,23 @@ TRUST_FOOTER_PAGES = (
 
 
 def _render_hub_and_guide_footer_lines(lang="en"):
-    hub_links = FOOTER_HUB_LINKS["es" if lang == "es" else "en"]
-    lines = ['<div class="fa-footer-links mt-2">']
-    for idx, (href, label) in enumerate(hub_links):
-        if idx > 0:
-            lines.append('    <span aria-hidden="true">·</span>')
-        lines.append(
-            f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(label)}</a>'
-        )
-    lines.append("</div>")
+    lang_key = "es" if lang == "es" else "en"
+    hub_links = FOOTER_HUB_LINKS[lang_key]
+    guide_prefix = "/es/guias/" if lang_key == "es" else "/guides/"
+    hub_row = [item for item in hub_links if not item[0].startswith(guide_prefix)]
+    guide_row = [item for item in hub_links if item[0].startswith(guide_prefix)]
+    lines = []
+    for row in (hub_row, guide_row):
+        if not row:
+            continue
+        lines.append('<div class="fa-footer-links mt-2">')
+        for idx, (href, label) in enumerate(row):
+            if idx > 0:
+                lines.append('    <span aria-hidden="true">·</span>')
+            lines.append(
+                f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(label)}</a>'
+            )
+        lines.append("</div>")
     return lines
 
 
@@ -1650,6 +1690,20 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             ]
         )
 
+    guide_back_lines = [f'        <a href="{home_url}">{_escape_text(back_text)}</a>']
+    mode_guide = MODE_STRATEGY_GUIDES.get(current_game_id, {}).get("es" if is_es else "en")
+    if mode_guide:
+        g_href, g_label = mode_guide
+        guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+        guide_back_lines.append(f'        <a href="{g_href}">{_escape_text(g_label)}</a>')
+    alt_href, alt_label = (
+        ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria")
+        if is_es
+        else ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives")
+    )
+    guide_back_lines.append('        <span aria-hidden="true"> · </span>')
+    guide_back_lines.append(f'        <a href="{alt_href}">{_escape_text(alt_label)}</a>')
+
     raw = "\n".join(
         [
             '<section class="fa-suggestions-wrapper">',
@@ -1661,7 +1715,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             *card_lines,
             "    </div>",
             '    <div class="fa-suggestions-back">',
-            f'        <a href="{home_url}">{_escape_text(back_text)}</a>',
+            *guide_back_lines,
             "    </div>",
             "</section>",
         ]
