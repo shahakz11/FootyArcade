@@ -35,8 +35,12 @@ from scripts.jsonld_graph import (
     build_org_description,
     build_organization_node,
     build_website_node,
+    get_daily_cadence_time,
+    get_dataset_cutoff,
+    get_editorial_review_date,
     get_stable_file_lastmod,
     resolve_date_modified,
+    resolve_manifest_lastmod,
 )
 
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
@@ -66,10 +70,10 @@ def build_homepage_faqs(games, lang="en"):
     by_id = {g["id"]: g for g in live_games}
     linem_en = by_id.get("linem_up", {}).get("name", "Lin'em Up")
     linem_es = by_id.get("linem_up", {}).get("name_es", "Once Inicial")
-    freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
-    freshness_es = (
-        live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
-    )
+    freshness_en = get_dataset_cutoff(lang="en")
+    freshness_es = get_dataset_cutoff(lang="es")
+    mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less")
+    mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less")
 
     if lang == "es":
         return [
@@ -116,7 +120,8 @@ def build_homepage_faqs(games, lang="en"):
                 "answer": (
                     "Playmaker utiliza datos verificados de fichajes, apariciones y goles de "
                     "Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas "
-                    f"domésticas para {linem_es}), actualizados a {freshness_es}."
+                    f"domésticas para {linem_es}), con corte de datos de {freshness_es} "
+                    f"({mol_freshness_es} para Más o Menos)."
                 ),
             },
             {
@@ -172,7 +177,8 @@ def build_homepage_faqs(games, lang="en"):
             "answer": (
                 "Playmaker uses verified senior transfer, appearance, and goalscoring data "
                 "sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league "
-                f"records for {linem_en}), updated to {freshness_en}."
+                f"records for {linem_en}), with a dataset cutoff of {freshness_en} "
+                f"({mol_freshness_en} for More or Less)."
             ),
         },
         {
@@ -285,17 +291,21 @@ def _replace_between_markers(content, start_marker, end_marker, replacement):
 
 def render_llms_txt(games):
     live_games = get_live_games(games)
-    freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
-    freshness_es = (
-        live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
-    )
+    cadence = get_daily_cadence_time()
+    freshness_en = get_dataset_cutoff(lang="en")
+    freshness_es = get_dataset_cutoff(lang="es")
+    mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less")
+    mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less")
+    review_en = get_editorial_review_date(lang="en")
+    review_es = get_editorial_review_date(lang="es")
 
     lines = [
         "# Playmaker — Daily Football & Soccer Trivia Arcade",
         (
             f"> Playmaker ({SITE_URL}/) is a free web-based daily football and soccer trivia arcade "
             f"and football Wordle platform featuring {len(live_games)} daily browser puzzles in English ({SITE_URL}/) and "
-            f"Spanish ({SITE_URL}/es/), grounded in verified Transfermarkt records updated to {freshness_en}."
+            f"Spanish ({SITE_URL}/es/). Daily puzzles reset at {cadence}, grounded in verified Transfermarkt "
+            f"dataset records through {freshness_en} ({mol_freshness_en} for More or Less)."
         ),
         "",
         "## Hubs & Editorial Guides",
@@ -369,8 +379,10 @@ def render_llms_txt(games):
                 "La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments."
             ),
             (
-                f"- **Data Freshness & Sources:** Sourced from Transfermarkt (plus official UEFA, FIFA, "
-                f"and domestic league records for Lin'em Up), updated to {freshness_en} ({freshness_es})."
+                f"- **Data Freshness & Sources:** Verified Transfermarkt dataset snapshot through "
+                f"{freshness_en} ({freshness_es}) for 11 modes and {mol_freshness_en} ({mol_freshness_es}) "
+                f"for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league records for Lin'em Up). "
+                f"Editorial methodology reviewed {review_en} ({review_es})."
             ),
             (
                 "- **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system "
@@ -606,10 +618,13 @@ LLMS_FULL_GUIDES = [
 def render_llms_full_txt(games):
     """Deterministically renders the comprehensive /llms-full.txt digest from games.json and generated hub/guide metadata."""
     live_games = get_live_games(games)
-    freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
-    freshness_es = (
-        live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
-    )
+    cadence = get_daily_cadence_time()
+    freshness_en = get_dataset_cutoff(lang="en")
+    freshness_es = get_dataset_cutoff(lang="es")
+    mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less")
+    mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less")
+    review_en = get_editorial_review_date(lang="en")
+    review_es = get_editorial_review_date(lang="es")
     mode_count = len(live_games)
 
     var_modes_en, fixed_modes_en = get_var_mode_lists(live_games, lang="en")
@@ -620,8 +635,9 @@ def render_llms_full_txt(games):
         (
             f"> Playmaker ({SITE_URL}/) is an independent, 100% free, zero-sign-up daily football and soccer "
             f"trivia arcade featuring {mode_count} browser game modes in English ({SITE_URL}/) and Spanish "
-            f"({SITE_URL}/es/), grounded in verified Transfermarkt records (plus official UEFA, FIFA, and "
-            f"domestic league match sheets for Lin'em Up / Once Inicial), updated to {freshness_en} ({freshness_es})."
+            f"({SITE_URL}/es/). Daily puzzles reset at {cadence}, grounded in verified Transfermarkt dataset "
+            f"records through {freshness_en} ({freshness_es}) for 11 modes and {mol_freshness_en} ({mol_freshness_es}) "
+            f"for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial)."
         ),
         "",
         "## Platform Architecture & Verification Rules",
@@ -630,8 +646,13 @@ def render_llms_full_txt(games):
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
         f"- **Sitemap:** {SITE_URL}/sitemap.xml (72 canonical EN/ES URLs; zero archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
-        f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.",
-        f"- **Data Freshness:** Unified across all {mode_count} modes to {freshness_en} ({freshness_es}).",
+        f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at {cadence} every day, with a playable 7-day back-in-time archive.",
+        (
+            f"- **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at {cadence}; "
+            f"underlying Transfermarkt dataset snapshot covers records through {freshness_en} ({freshness_es}) "
+            f"for 11 modes and {mol_freshness_en} ({mol_freshness_es}) for More or Less / Más o Menos "
+            f"(editorial review: {review_en} / {review_es})."
+        ),
         "- **Transfer Fee Accounting:** Standardized in Euros (€) using Transfermarkt historical records. Top Transfers and Club Connect rank permanent non-loan transfers only (initial loan spells are excluded; permanent buyouts count in the permanent transfer year). Transfer Destination traces careers strictly in reverse chronological order.",
         "- **Nationality Rules:** Passport FC assigns each player to their primary FIFA nationality recorded on Transfermarkt across 1,440 verified club-nationality rows since 1990. Top Transfers tracks 50 FIFA nationalities including CONMEBOL, Copa América, and CONCACAF records.",
         f"- **VAR Appeal & Issue Reporting:** VAR-enabled modes ({var_modes_en_str}) provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes ({fixed_modes_en_str}) provide an in-game Report Issue button and /report-bug.html (/es/report-bug.html).",
@@ -1814,21 +1835,17 @@ def _sync_org_description_in_jsonld(content, games, lang="en", date_modified=Non
     )
 
 
-def sync_legal_footer(games, file_path, lang="en", root_dir=None):
+def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=None):
     """Updates the marked footer mode/hub/guide links and canonical JSON-LD in an EN or ES trust page."""
     with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
 
     base_dir = root_dir or _ROOT_DIR
     rel_path = os.path.relpath(file_path, base_dir).replace(os.sep, "/")
-    resolved_lastmod = get_stable_file_lastmod(rel_path, root_dir=base_dir)
 
     mode_count = len(get_live_games(games))
     if os.path.basename(file_path) == "about.html":
         content = _sync_mode_count_copy(content, mode_count, lang=lang)
-    content = _sync_org_description_in_jsonld(
-        content, games, lang=lang, date_modified=resolved_lastmod
-    )
 
     footer_html = render_homepage_footer_links(games, lang=lang, indent="        ")
     content, matched = _replace_between_markers(
@@ -1841,6 +1858,19 @@ def sync_legal_footer(games, file_path, lang="en", root_dir=None):
         raise ValueError(
             f"Missing GEO markers <!-- GEO:LEGAL_FOOTER_LINKS_START -->..<!-- GEO:LEGAL_FOOTER_LINKS_END --> in {file_path}"
         )
+
+    # First sync Organization/WebSite nodes without changing dateModified, then compute
+    # the normalized content hash (which strips dateModified) to resolve stable lastmod.
+    content = _sync_org_description_in_jsonld(content, games, lang=lang, date_modified=None)
+    resolved_lastmod = resolve_manifest_lastmod(
+        rel_path,
+        html_content=content,
+        build_date=build_date,
+        root_dir=base_dir,
+    )
+    content = _sync_org_description_in_jsonld(
+        content, games, lang=lang, date_modified=resolved_lastmod
+    )
 
     with open(file_path, "w", encoding="utf-8") as f:
         f.write(content)
@@ -1938,7 +1968,9 @@ def generate_all_geo_surfaces(games, root_dir, build_date=None):
     for rel_path, lang in TRUST_FOOTER_PAGES:
         trust_path = os.path.join(root_dir, *rel_path.split("/"))
         if os.path.exists(trust_path):
-            outputs[rel_path] = sync_legal_footer(games, trust_path, lang=lang, root_dir=root_dir)
+            outputs[rel_path] = sync_legal_footer(
+                games, trust_path, lang=lang, root_dir=root_dir, build_date=build_date
+            )
     return outputs
 
 

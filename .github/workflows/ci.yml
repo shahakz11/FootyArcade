@@ -224,6 +224,7 @@ jobs:
             tests/test_render_performance_and_cleanup.py \
             tests/test_short_video_timing.py \
             tests/test_shorts_pipeline_reliability.py \
+            tests/test_shorts_schedule_parity.py \
             tests/test_single_pass_and_broll_gating.py \
             tests/test_teammates_dataset.py \
             tests/test_teammates_short.py \
