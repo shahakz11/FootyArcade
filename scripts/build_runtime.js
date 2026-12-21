@@ -308,13 +308,12 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
   );
   return out;
 }
-async function buildFootyUiJs() {
+async function buildFootyUiJs(bilingualKeys) {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
   const minOutfile = path.join(ROOT, 'games', 'footy-ui.min.js');
   const manifestPath = path.join(ROOT, 'games', 'catalog', 'players', '_manifest.json');
   const playersManifestJson = JSON.stringify(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
-  const bilingualKeys = getBilingualI18nKeys();
 
   const chunks = [];
   for (const modName of FOOTY_UI_JS_MODULES) {
@@ -389,7 +388,7 @@ async function buildFootyUiJs() {
   ];
 }
 
-async function buildFootyShellJs() {
+async function buildFootyShellJs(bilingualKeys) {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-shell.js');
   const minOutfile = path.join(ROOT, 'games', 'footy-shell.min.js');
@@ -425,10 +424,30 @@ async function buildFootyShellJs() {
     target: 'es2022',
     minify: true,
     legalComments: 'none',
+    plugins: [
+      {
+        name: 'compact-shell-runtime-tables',
+        setup(build) {
+          build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
+            contents: compactRegistrySource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+          build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
+            contents: compactRedundantI18nFallbacks(
+              fs.readFileSync(args.path, 'utf8'),
+              bilingualKeys
+            ),
+            loader: 'js',
+          }));
+        },
+      },
+    ],
     write: false,
     outfile: minOutfile,
   });
-  const minContent = compactHtmlTemplateWhitespace(minResult.outputFiles[0].text);
+  const minContent = compactMinJsInlineStyles(
+    compactHtmlTemplateWhitespace(minResult.outputFiles[0].text)
+  );
 
   return [
     { relOut: 'games/footy-shell.js', absOut: devOutfile, content: devContent },
@@ -608,13 +627,13 @@ function buildStandaloneTarget(target, bilingualKeys) {
 
 async function main() {
   const checkOnly = process.argv.includes('--check');
+  const bilingualKeys = getBilingualI18nKeys();
   const outputs = [
-    ...(await buildFootyUiJs()),
-    ...(await buildFootyShellJs()),
+    ...(await buildFootyUiJs(bilingualKeys)),
+    ...(await buildFootyShellJs(bilingualKeys)),
     ...buildFootyUiCss(),
   ];
 
-  const bilingualKeys = getBilingualI18nKeys();
   for (const target of STANDALONE_TARGETS) {
     outputs.push(...buildStandaloneTarget(target, bilingualKeys));
   }
