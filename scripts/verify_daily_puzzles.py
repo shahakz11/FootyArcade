@@ -171,68 +171,6 @@ def footy_canonical_club(s):
     return stripped or norm
 
 
-def _extract_club_id(obj):
-    if not isinstance(obj, dict):
-        return None
-    raw = obj.get("club_id") if "club_id" in obj else obj.get("id")
-    if raw is None or raw == "":
-        return None
-    return str(raw)
-
-
-def footy_is_club_match(guess, target):
-    """Mirrors FootyUI.isClubMatch in games/footy-ui.js:L293-L333."""
-    if not guess or not target:
-        return False
-
-    id_g = _extract_club_id(guess)
-    id_t = _extract_club_id(target)
-    if id_g is not None and id_t is not None:
-        if id_g == id_t:
-            return True
-        if id_g.isdigit() and id_t.isdigit():
-            return False
-
-    str_g = (
-        (guess.get("name") or guess.get("Name") or "") if isinstance(guess, dict) else str(guess)
-    )
-    str_t = (
-        (target.get("name") or target.get("Name") or "")
-        if isinstance(target, dict)
-        else str(target)
-    )
-    if not str_g or not str_t:
-        return False
-
-    norm_g = footy_normalize_club_str(str_g)
-    norm_t = footy_normalize_club_str(str_t)
-    if norm_g and norm_t and norm_g == norm_t:
-        return True
-
-    canon_g = footy_canonical_club(norm_g)
-    canon_t = footy_canonical_club(norm_t)
-    if canon_g and canon_t and canon_g == canon_t:
-        return True
-
-    aliases_g = (
-        (guess.get("aliases") or guess.get("Aliases") or []) if isinstance(guess, dict) else []
-    )
-    aliases_t = (
-        (target.get("aliases") or target.get("Aliases") or []) if isinstance(target, dict) else []
-    )
-    if isinstance(aliases_g, list):
-        for alias in aliases_g:
-            norm_a = footy_normalize_club_str(alias)
-            if norm_a and (norm_a == norm_t or footy_canonical_club(norm_a) == canon_t):
-                return True
-    if isinstance(aliases_t, list):
-        for alias in aliases_t:
-            norm_a = footy_normalize_club_str(alias)
-            if norm_a and (norm_a == norm_g or footy_canonical_club(norm_a) == canon_g):
-                return True
-    return False
-
-
 FEEDBACK_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec"
 DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
 
