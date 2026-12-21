@@ -242,6 +242,7 @@ jobs:
             tests/test_single_pass_and_broll_gating.py \
             tests/test_teammates_dataset.py \
             tests/test_teammates_short.py \
+            tests/test_this_and_that_renderer.py \
             tests/test_top_scorers_integrity.py \
             tests/test_transfer_destination_filtering.py \
             tests/test_upload_daily_shorts.py \
@@ -282,6 +283,7 @@ jobs:
               tests/test_offline_recovery_e2e.py
               tests/test_lobby_and_i18n_e2e.py
               tests/test_pwa_offline_and_installability_e2e.py
+              tests/test_this_and_that_fonts_e2e.py
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

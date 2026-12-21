@@ -296,10 +296,10 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
     async def test_this_and_that_render_branch_passes_ledger_content_id(self):
         captured = {}
 
-        async def _fake_render_video(game_day, output_mp4, **kwargs):
+        async def _fake_render_video(game_day, output_mp4, lang="en"):
             captured["game_day"] = game_day
             captured["output_mp4"] = output_mp4
-            captured["lang"] = kwargs.get("lang")
+            captured["lang"] = lang
             with open(output_mp4, "wb") as f:
                 f.write(b"mock")
             return output_mp4

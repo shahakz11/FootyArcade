@@ -43,6 +43,7 @@ PYTHON_RENDERERS = [
     REPO_ROOT / "render_arcade_short.py",
     REPO_ROOT / "render_played_with_short.py",
     REPO_ROOT / "render_teammates_short.py",
+    REPO_ROOT / "render_this_and_that_final_video.py",
     REPO_ROOT / "render_ugc_short.py",
 ]
 
@@ -138,20 +139,64 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
             self.assertIn(f"fonts/{font_filename}", css)
 
     def test_tight_header_stadium_html_brand_and_safe_zone(self):
+        from scripts.render_helpers import render_caption_overlay
+        import render_this_and_that_final_video as tat
+
         html = (REPO_ROOT / "tight_header_stadium.html").read_text(encoding="utf-8")
+        self.assertNotIn("fonts.googleapis.com", html)
         self.assertNotIn("#060911", html.upper())
         self.assertNotIn("#00F0FF", html.upper())
         self.assertIn(PITCH_NEON, html.upper())
         self.assertIn(PITCH_BLACK, html.upper())
         for family in ("Anton", "Space Grotesk", "Archivo Narrow"):
             self.assertIn(family, html)
-        footer_match = re.search(
-            r"\.broadcast-footer\s*\{[^}]*bottom:\s*(\d+)px", html, flags=re.DOTALL
-        )
+
+        footer_block_match = re.search(r"\.broadcast-footer\s*\{([^}]*)\}", html, flags=re.DOTALL)
         self.assertIsNotNone(
-            footer_match, "Expected .broadcast-footer bottom offset in tight_header_stadium.html"
+            footer_block_match, "Expected .broadcast-footer rule in tight_header_stadium.html"
         )
-        self.assertGreaterEqual(int(footer_match.group(1)), 400)
+        footer_css = footer_block_match.group(1)
+        bottom_match = re.search(r"bottom:\s*(\d+)px", footer_css)
+        left_match = re.search(r"left:\s*(\d+)px", footer_css)
+        width_match = re.search(r"width:\s*(\d+)px", footer_css)
+        self.assertIsNotNone(bottom_match, "Expected bottom offset in .broadcast-footer")
+        self.assertIsNotNone(left_match, "Expected left offset in .broadcast-footer")
+        self.assertIsNotNone(width_match, "Expected width in .broadcast-footer")
+
+        footer_bottom = int(bottom_match.group(1))
+        footer_left = int(left_match.group(1))
+        footer_width = int(width_match.group(1))
+        self.assertGreaterEqual(footer_bottom, 400)
+        self.assertGreaterEqual(footer_left, SAFE_LEFT)
+        self.assertLessEqual(footer_left + footer_width, SAFE_RIGHT)
+        self.assertTrue(
+            is_rect_in_safe_zone(
+                footer_left,
+                FRAME_HEIGHT - footer_bottom - 140,
+                footer_left + footer_width,
+                FRAME_HEIGHT - footer_bottom,
+            )
+        )
+
+        # Verify rendered caption pills stay strictly inside [SAFE_LEFT, SAFE_RIGHT] x [SAFE_TOP, SAFE_BOTTOM]
+        for sample_caption in (
+            "This and That! Name players matching Played for Chelsea and Played for Bayern Munich!",
+            "¡Esto y Aquello! ¡Nombra jugadores que cumplan Jugó en el Chelsea y Jugó en el Bayern Munich!",
+        ):
+            pill = render_caption_overlay(
+                sample_caption,
+                width=FRAME_WIDTH,
+                height=FRAME_HEIGHT,
+                safe_x=DEFAULT_CAPTION_SAFE_X,
+                safe_y=tat.CAPTION_SAFE_Y,
+            )
+            alpha = np.asarray(pill)[:, :, 3]
+            ys, xs = np.where(alpha > 20)
+            self.assertGreater(len(xs), 0)
+            self.assertGreaterEqual(int(xs.min()), SAFE_LEFT)
+            self.assertLessEqual(int(xs.max()), SAFE_RIGHT)
+            self.assertGreaterEqual(int(ys.min()), SAFE_TOP)
+            self.assertLessEqual(int(ys.max()), SAFE_BOTTOM)
 
     def test_python_renderers_import_brand_tokens_and_drop_off_brand_colors(self):
         forbidden_tokens = [
