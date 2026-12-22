@@ -1024,6 +1024,7 @@ def run_discovery_pipeline(
     all_results: list[dict[str, any]] = []
     accepted_payloads: list[dict[str, any]] = []
     seen_run_domains: set[str] = set()
+    quota_allocations: dict[str, dict[str, any]] = {}
     skipped_duplicates = 0
     rejected_unreachable = 0
     rejected_parked = 0
@@ -1031,6 +1032,7 @@ def run_discovery_pipeline(
     scanned_count = 0
 
     for lang in languages:
+        lang_quota_summary: dict[str, any] = {}
         candidates = discover_candidate_domains(
             lang,
             validate_and_normalize_domain,
@@ -1038,17 +1040,34 @@ def run_discovery_pipeline(
             max_candidates=max(max_prospects * 3, 20),
             verified_seed_domains=verified_seed_list,
             dedupe_domains=dedupe_domains | seen_run_domains,
+            quota_summary_out=lang_quota_summary,
         )
+        discovered_by_region: dict[str, int] = dict(lang_quota_summary.get("by_region") or {})
+        discovered_by_bucket: dict[str, int] = dict(
+            lang_quota_summary.get("by_category_bucket") or {}
+        )
+        if not discovered_by_region and not discovered_by_bucket:
+            for cand in candidates:
+                reg = str(cand.get("region") or "GLOBAL")
+                bkt = str(cand.get("category_bucket") or "football_media")
+                discovered_by_region[reg] = discovered_by_region.get(reg, 0) + 1
+                discovered_by_bucket[bkt] = discovered_by_bucket.get(bkt, 0) + 1
+
+        accepted_by_region: dict[str, int] = {}
+        accepted_by_bucket: dict[str, int] = {}
         lang_accepted = 0
         print(
             f"🔎 Discovered {len(candidates)} raw candidates for language={lang.upper()} "
-            f"(deduping against {len(dedupe_domains)} known domains)..."
+            f"(deduping against {len(dedupe_domains)} known domains; "
+            f"regions={discovered_by_region}, buckets={discovered_by_bucket})..."
         )
 
         for cand in candidates:
             if lang_accepted >= max_prospects:
                 break
             domain = cand["domain"]
+            cand_region = str(cand.get("region") or "GLOBAL")
+            cand_bucket = str(cand.get("category_bucket") or "football_media")
             if domain in dedupe_domains or domain in seen_run_domains:
                 skipped_duplicates += 1
                 continue
@@ -1092,11 +1111,22 @@ def run_discovery_pipeline(
             payload_item = build_verified_prospect_payload(result)
             accepted_payloads.append(payload_item)
             lang_accepted += 1
+            accepted_by_region[cand_region] = accepted_by_region.get(cand_region, 0) + 1
+            accepted_by_bucket[cand_bucket] = accepted_by_bucket.get(cand_bucket, 0) + 1
             status_hint = "READY" if payload_item["mxVerified"] else "NEEDS_FALLBACK"
             print(
-                f"  ✓ [{lang.upper()}] {domain} ({result['company']}) -> "
+                f"  ✓ [{lang.upper()}/{cand_region}/{cand_bucket}] {domain} ({result['company']}) -> "
                 f"{primary_email or 'no-email'} [score={result['relevance_score']}, {status_hint}]"
             )
+
+        quota_allocations[lang] = {
+            "category_targets": dict(lang_quota_summary.get("category_targets") or {}),
+            "region_targets": dict(lang_quota_summary.get("region_targets") or {}),
+            "discovered_by_region": dict(sorted(discovered_by_region.items())),
+            "discovered_by_category_bucket": dict(sorted(discovered_by_bucket.items())),
+            "accepted_by_region": dict(sorted(accepted_by_region.items())),
+            "accepted_by_category_bucket": dict(sorted(accepted_by_bucket.items())),
+        }
 
     push_response = None
     if push_verified and not dry_run and accepted_payloads:
@@ -1116,6 +1146,7 @@ def run_discovery_pipeline(
         "rejected_unreachable": rejected_unreachable,
         "rejected_parked": rejected_parked,
         "rejected_low_relevance": rejected_low_relevance,
+        "quota_allocations": quota_allocations,
         "prospects": accepted_payloads,
         "push_response": push_response,
     }
