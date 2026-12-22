@@ -53,6 +53,8 @@ except ImportError:
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 WEBAPP_URL_ENV = "OUTREACH_WEBAPP_URL"
 API_TOKEN_ENV = "OUTREACH_API_TOKEN"
+INGEST_BATCH_CHUNK_SIZE = 50
+INGEST_BATCH_TIMEOUT_SECONDS = 60
 DOH_RESOLVE_URL = "https://dns.google/resolve"
 MAX_REDIRECT_HOPS = 3
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
@@ -740,6 +742,8 @@ def push_to_google_sheet(
 def fetch_existing_sheet_domains(
     webapp_url: str | None = None,
     api_token: str | None = None,
+    *,
+    raise_on_error: bool = False,
 ) -> tuple[set[str], set[str]]:
     """Queries the authenticated Apps Script Web App for domains and emails already in both tabs."""
     target_url = (
@@ -748,6 +752,11 @@ def fetch_existing_sheet_domains(
     token = (api_token if api_token is not None else os.environ.get(API_TOKEN_ENV, "")).strip()
 
     if not target_url or not token:
+        if raise_on_error:
+            missing = WEBAPP_URL_ENV if not target_url else API_TOKEN_ENV
+            raise RuntimeError(
+                f"Cannot fetch existing sheet domains: {missing} environment variable is not set."
+            )
         return set(), set()
 
     payload = {
@@ -761,7 +770,11 @@ def fetch_existing_sheet_domains(
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             res_json = json.loads(resp.read().decode("utf-8"))
-            if res_json.get("status") != "ok":
+            if not isinstance(res_json, dict) or res_json.get("status") != "ok":
+                msg = f"Unexpected list_existing_domains response: {res_json}"
+                if raise_on_error:
+                    raise RuntimeError(msg)
+                print(f"Warning: {msg}")
                 return set(), set()
             domains = {
                 str(d).strip().lower() for d in (res_json.get("domains") or []) if str(d).strip()
@@ -771,6 +784,8 @@ def fetch_existing_sheet_domains(
             }
             return domains, emails
     except Exception as e:
+        if raise_on_error:
+            raise RuntimeError(f"Could not fetch existing sheet domains: {e}") from e
         print(f"Warning: could not fetch existing sheet domains: {e}")
         return set(), set()
 
@@ -797,8 +812,10 @@ def push_verified_prospects_batch(
     prospects: list[dict[str, any]],
     webapp_url: str | None = None,
     api_token: str | None = None,
+    *,
+    chunk_size: int = INGEST_BATCH_CHUNK_SIZE,
 ) -> dict[str, any] | None:
-    """Pushes a verified batch of prospects to the Apps Script ingest_verified_prospects endpoint."""
+    """Pushes a verified batch of prospects in bounded chunks to ingest_verified_prospects."""
     target_url = (
         webapp_url if webapp_url is not None else os.environ.get(WEBAPP_URL_ENV, "")
     ).strip()
@@ -811,27 +828,85 @@ def push_verified_prospects_batch(
         print(f"Error pushing batch: {API_TOKEN_ENV} environment variable is not set.")
         return None
     if not prospects:
-        return {"status": "ok", "result": {"insertedReady": 0, "insertedPendingReview": 0}}
+        return {
+            "status": "ok",
+            "result": {
+                "insertedReady": 0,
+                "insertedPendingReview": 0,
+                "insertedNeedsFallback": 0,
+                "skippedDuplicate": 0,
+                "skippedSuppressed": 0,
+                "rejectedInvalid": 0,
+                "truncatedCount": 0,
+                "truncated": False,
+                "details": [],
+            },
+        }
 
-    payload = {
-        "action": "ingest_verified_prospects",
-        "token": token,
-        "prospects": prospects,
+    effective_chunk_size = max(1, int(chunk_size))
+    chunks = [
+        prospects[i : i + effective_chunk_size]
+        for i in range(0, len(prospects), effective_chunk_size)
+    ]
+
+    aggregated_result: dict[str, any] = {
+        "insertedReady": 0,
+        "insertedPendingReview": 0,
+        "insertedNeedsFallback": 0,
+        "skippedDuplicate": 0,
+        "skippedSuppressed": 0,
+        "rejectedInvalid": 0,
+        "truncatedCount": 0,
+        "truncated": False,
+        "details": [],
     }
-    try:
-        data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            target_url, data=data, headers={"Content-Type": "application/json"}
-        )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            res_json = json.loads(resp.read().decode("utf-8"))
-            if res_json.get("status") == "ok":
-                return res_json
-            print(f"Error pushing verified batch: {res_json}")
+
+    for idx, chunk in enumerate(chunks, start=1):
+        payload = {
+            "action": "ingest_verified_prospects",
+            "token": token,
+            "prospects": chunk,
+        }
+        try:
+            data = json.dumps(payload).encode("utf-8")
+            req = urllib.request.Request(
+                target_url, data=data, headers={"Content-Type": "application/json"}
+            )
+            with urllib.request.urlopen(req, timeout=INGEST_BATCH_TIMEOUT_SECONDS) as resp:
+                res_json = json.loads(resp.read().decode("utf-8"))
+                if not isinstance(res_json, dict) or res_json.get("status") != "ok":
+                    print(f"Error pushing verified batch chunk {idx}/{len(chunks)}: {res_json}")
+                    return None
+                chunk_result = res_json.get("result")
+                if isinstance(chunk_result, dict):
+                    for key in (
+                        "insertedReady",
+                        "insertedPendingReview",
+                        "insertedNeedsFallback",
+                        "skippedDuplicate",
+                        "skippedSuppressed",
+                        "rejectedInvalid",
+                        "truncatedCount",
+                    ):
+                        aggregated_result[key] += int(chunk_result.get(key, 0) or 0)
+                    if chunk_result.get("truncated"):
+                        aggregated_result["truncated"] = True
+                    chunk_details = chunk_result.get("details")
+                    if isinstance(chunk_details, list):
+                        aggregated_result["details"].extend(chunk_details)
+        except Exception as e:
+            print(
+                f"Error pushing verified batch chunk {idx}/{len(chunks)} "
+                f"to Google Sheet Web App: {e}"
+            )
             return None
-    except Exception as e:
-        print(f"Error pushing verified batch to Google Sheet Web App: {e}")
-        return None
+
+    return {
+        "status": "ok",
+        "action": "ingest_verified_prospects",
+        "chunks": len(chunks),
+        "result": aggregated_result,
+    }
 
 
 def _load_domains_from_file(path: str) -> list[str]:
@@ -1014,11 +1089,39 @@ def run_discovery_pipeline(
 
     dedupe_domains = _load_dedupe_domains_from_csv(csv_paths) if csv_paths else set()
     existing_emails: set[str] = set()
+    errors: list[str] = []
+    domain_fetch_ok = True
+    push_ok = True
 
     if not dry_run:
-        sheet_domains, sheet_emails = fetch_existing_sheet_domains()
-        dedupe_domains.update(sheet_domains)
-        existing_emails.update(sheet_emails)
+        try:
+            sheet_domains, sheet_emails = fetch_existing_sheet_domains(raise_on_error=push_verified)
+            dedupe_domains.update(sheet_domains)
+            existing_emails.update(sheet_emails)
+        except Exception as exc:
+            domain_fetch_ok = False
+            errors.append(str(exc))
+            print(f"❌ Error fetching existing sheet domains: {exc}")
+            summary = {
+                "ok": False,
+                "domain_fetch_ok": False,
+                "push_ok": False,
+                "errors": errors,
+                "languages": list(languages),
+                "dry_run": dry_run,
+                "scanned": 0,
+                "accepted": 0,
+                "skipped_duplicates": 0,
+                "rejected_unreachable": 0,
+                "rejected_parked": 0,
+                "rejected_low_relevance": 0,
+                "prospects": [],
+                "push_response": None,
+            }
+            if json_out:
+                with open(json_out, "w", encoding="utf-8") as fh:
+                    json.dump(summary, fh, indent=2, ensure_ascii=False)
+            return summary
 
     verified_seed_list = sorted(dedupe_domains)[:6]
     all_results: list[dict[str, any]] = []
@@ -1103,11 +1206,18 @@ def run_discovery_pipeline(
         print(f"📤 Pushing {len(accepted_payloads)} verified prospects to Google Sheet...")
         push_response = push_verified_prospects_batch(accepted_payloads)
         print(f"-> Batch push result: {'SUCCESS' if push_response else 'FAILED'}")
+        if push_response is None:
+            push_ok = False
+            errors.append("push_verified_prospects_batch failed")
 
     if csv_out:
         _write_results_csv(csv_out, all_results)
 
     summary = {
+        "ok": domain_fetch_ok and push_ok,
+        "domain_fetch_ok": domain_fetch_ok,
+        "push_ok": push_ok,
+        "errors": errors,
         "languages": list(languages),
         "dry_run": dry_run,
         "scanned": scanned_count,
@@ -1141,13 +1251,14 @@ def main(argv: list[str] | None = None) -> int:
         else:
             languages = ("es",) if parsed.is_spanish else ("en",)
 
+        push_verified_active = bool(parsed.push_verified or parsed.push)
         summary = run_discovery_pipeline(
             languages=languages,
             max_prospects=max(1, int(parsed.max_prospects)),
             dedupe_csv_paths=parsed.dedupe_csv,
             delay=delay,
             dry_run=bool(parsed.dry_run),
-            push_verified=bool(parsed.push_verified or parsed.push),
+            push_verified=push_verified_active,
             csv_out=parsed.csv_out,
             json_out=parsed.json_out,
         )
@@ -1158,6 +1269,10 @@ def main(argv: list[str] | None = None) -> int:
             f"rejected_parked={summary['rejected_parked']}, "
             f"rejected_low_relevance={summary['rejected_low_relevance']}."
         )
+        if push_verified_active and not parsed.dry_run and not summary.get("ok", True):
+            err_msg = "; ".join(summary.get("errors") or ["unknown error"])
+            print(f"❌ Outreach push failed: {err_msg}")
+            return 1
         return 0
 
     raw_domains: list[str] = list(parsed.domains)

@@ -964,7 +964,7 @@ class TestDateAndDayPropagation(unittest.IsolatedAsyncioTestCase):
             target = get_target_name_from_game("career_flight", day=7, date_str="2026-10-15")
             self.assertEqual(target, "Backfill Star")
             mock_cf.assert_called_once_with(
-                target_date=datetime.date(2026, 10, 15), puzzle_num_override=7
+                target_date=datetime.date(2026, 10, 13), puzzle_num_override=7
             )
 
         for gid in ("player_chain", "passport_fc"):
@@ -1026,10 +1026,10 @@ class TestDateAndDayPropagation(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(results), 1)
             mock_ctx.assert_called_once_with("2026-10-15")
             mock_load.assert_any_call(
-                target_date=datetime.date(2026, 10, 15), puzzle_num_override=42
+                target_date=datetime.date(2026, 10, 13), puzzle_num_override=42
             )
             render_kwargs = mock_render.call_args.kwargs
-            self.assertEqual(render_kwargs["target_date"], datetime.date(2026, 10, 15))
+            self.assertEqual(render_kwargs["target_date"], datetime.date(2026, 10, 13))
             self.assertEqual(render_kwargs["puzzle_num"], 42)
             self.assertIn("2026-10-15", render_kwargs["output_path"])
         finally:

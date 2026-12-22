@@ -93,20 +93,119 @@ class TestDeployGasOutreachScript(unittest.TestCase):
             self.assertIn("Dry Run", buf.getvalue())
             mock_run.assert_not_called()
 
-    def test_live_push_runs_clasp_push_force_from_repo_root(self):
+    def test_live_deploy_runs_push_deploy_and_smoke_test(self):
         fake_ok = subprocess.CompletedProcess(
-            args=["clasp"], returncode=0, stdout="Pushed 2 files.", stderr=""
+            args=["clasp"], returncode=0, stdout="Deployed successfully.", stderr=""
         )
-        with mock.patch(
-            "scripts.deploy_gas_outreach.subprocess.run", return_value=fake_ok
-        ) as mock_run:
+        captured_req = {}
+
+        def fake_urlopen(req, timeout=20):
+            captured_req["url"] = req.full_url
+            captured_req["body"] = json.loads(req.data.decode("utf-8"))
+            captured_req["timeout"] = timeout
+            return _FakeResponse(
+                200,
+                json.dumps(
+                    {
+                        "status": "ok",
+                        "action": "list_existing_domains",
+                        "domains": ["fotmob.com"],
+                        "emails": ["press@fotmob.com"],
+                    }
+                ),
+            )
+
+        env = {
+            "OUTREACH_DEPLOYMENT_ID": "AKfycbOutreachDeploy123",
+            "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/AKfycbOutreachDeploy123/exec",
+            "OUTREACH_API_TOKEN": "super-secret-outreach-token",
+        }
+        with (
+            mock.patch.dict(os.environ, env, clear=False),
+            mock.patch(
+                "scripts.deploy_gas_outreach.subprocess.run", return_value=fake_ok
+            ) as mock_run,
+            mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen", side_effect=fake_urlopen
+            ),
+        ):
             buf = io.StringIO()
             with redirect_stdout(buf):
-                deploy_gas_outreach.main([])
-            mock_run.assert_called_once()
-            cmd = mock_run.call_args.args[0]
-            self.assertEqual(cmd[-2:], ["push", "-f"])
-            self.assertEqual(mock_run.call_args.kwargs["cwd"], deploy_gas_outreach.ROOT_DIR)
+                deploy_gas_outreach.main(["--description", "CI deploy abc123"])
+
+        self.assertEqual(mock_run.call_count, 2)
+        push_call, deploy_call = mock_run.call_args_list
+        self.assertEqual(push_call.args[0][-2:], ["push", "-f"])
+        self.assertEqual(push_call.kwargs["cwd"], deploy_gas_outreach.ROOT_DIR)
+        self.assertEqual(
+            deploy_call.args[0][-5:],
+            ["deploy", "-i", "AKfycbOutreachDeploy123", "-d", "CI deploy abc123"],
+        )
+        self.assertEqual(deploy_call.kwargs["cwd"], deploy_gas_outreach.ROOT_DIR)
+        self.assertEqual(
+            captured_req["url"],
+            "https://script.google.com/macros/s/AKfycbOutreachDeploy123/exec",
+        )
+        self.assertEqual(
+            captured_req["body"],
+            {"action": "list_existing_domains", "token": "super-secret-outreach-token"},
+        )
+        self.assertNotIn("super-secret-outreach-token", buf.getvalue())
+
+    def test_live_deploy_exits_nonzero_when_smoke_test_fails(self):
+        fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="OK", stderr="")
+        env = {
+            "OUTREACH_DEPLOYMENT_ID": "AKfycbOutreachDeploy123",
+            "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/AKfycbOutreachDeploy123/exec",
+            "OUTREACH_API_TOKEN": "secret-token-should-not-leak",
+        }
+        with (
+            mock.patch.dict(os.environ, env, clear=False),
+            mock.patch("scripts.deploy_gas_outreach.subprocess.run", return_value=fake_ok),
+            mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                return_value=_FakeResponse(200, json.dumps({"status": "unauthorized"})),
+            ),
+        ):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                with self.assertRaises(SystemExit) as cm:
+                    deploy_gas_outreach.main([])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertIn("smoke test failed", buf.getvalue())
+            self.assertNotIn("secret-token-should-not-leak", buf.getvalue())
+
+    def test_live_deploy_exits_nonzero_when_deployment_id_or_token_missing(self):
+        with (
+            mock.patch.dict(
+                os.environ,
+                {
+                    "OUTREACH_DEPLOYMENT_ID": "",
+                    "OUTREACH_WEBAPP_URL": "",
+                    "OUTREACH_API_TOKEN": "",
+                },
+                clear=False,
+            ),
+            mock.patch("scripts.deploy_gas_outreach.subprocess.run") as mock_run,
+        ):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                with self.assertRaises(SystemExit) as cm:
+                    deploy_gas_outreach.main([])
+            self.assertEqual(cm.exception.code, 1)
+            mock_run.assert_not_called()
+
+    def test_resolve_deployment_id_falls_back_to_webapp_url(self):
+        self.assertEqual(
+            deploy_gas_outreach.resolve_deployment_id(
+                "", "https://script.google.com/macros/s/AKfycbFallbackId/exec"
+            ),
+            "AKfycbFallbackId",
+        )
+        self.assertEqual(
+            deploy_gas_outreach.resolve_webapp_url("", "AKfycbOnlyId"),
+            "https://script.google.com/macros/s/AKfycbOnlyId/exec",
+        )
 
     def test_build_clasp_cmd_prefers_local_bin_and_falls_back_to_pinned_npx(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -295,6 +394,9 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
         )
         self.assertIn("npm ci --no-audit --no-fund", job_block)
         self.assertIn("CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}", job_block)
+        self.assertIn("OUTREACH_DEPLOYMENT_ID: ${{ secrets.OUTREACH_DEPLOYMENT_ID }}", job_block)
+        self.assertIn("OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}", job_block)
+        self.assertIn("OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}", job_block)
         self.assertIn("umask 077", job_block)
         self.assertIn('chmod 600 "$HOME/.clasprc.json"', job_block)
         self.assertIn("python3 scripts/deploy_gas_outreach.py", job_block)
