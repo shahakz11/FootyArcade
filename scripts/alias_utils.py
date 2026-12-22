@@ -1931,11 +1931,20 @@ def separate_alias(
     if not found_group:
         return False, f"Group '{group_display_name}' not found in {target_key}.", config
 
-    # Remove alias from existing group
+    # Remove alias from existing group (fail if alias is not present)
     original_aliases = found_group.get("aliases", [])
+    target_alias_lower = alias_to_separate.strip().lower()
     new_aliases = [
-        a for a in original_aliases if a.strip().lower() != alias_to_separate.strip().lower()
+        a
+        for a in original_aliases
+        if not isinstance(a, str) or a.strip().lower() != target_alias_lower
     ]
+    if len(new_aliases) == len(original_aliases):
+        return (
+            False,
+            f"Alias '{alias_to_separate}' not found in group '{group_display_name}'.",
+            config,
+        )
     found_group["aliases"] = new_aliases
 
     # Create new independent group for the separated alias

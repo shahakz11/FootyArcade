@@ -1924,6 +1924,90 @@ class TestPuzzleVerifier(unittest.TestCase):
             messages,
         )
 
+    def test_audit_master_entities_flags_womens_club_and_cross_group_alias_conflicts(self):
+        poisoned_alias_cfg = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {
+                        "display_name": "Chelsea",
+                        "aliases": ["Chelsea FC", "Chelsea Women"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Alpha Synthetic FC",
+                        "aliases": ["Shared Club Alias"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Beta Synthetic FC",
+                        "aliases": ["shared-club alias"],
+                        "hidden": False,
+                    },
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Orphaned Player (All)",
+                        "aliases": ["Orphaned Player"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Player One",
+                        "aliases": ["Ángel Shared"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Player Two",
+                        "aliases": ["Angel Shared"],
+                        "hidden": False,
+                    },
+                ],
+                "hidden": [],
+            },
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.load_aliases_config",
+            return_value=poisoned_alias_cfg,
+        ):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_master_entities()
+            errors = [i for i in v.issues if i.get("severity") == "ERROR"]
+            self.assertTrue(
+                any(
+                    i.get("entity_type") == "club"
+                    and i.get("entity_val") == "Chelsea"
+                    and "Chelsea Women" in i.get("message", "")
+                    for i in errors
+                ),
+                errors,
+            )
+            self.assertTrue(
+                any(
+                    i.get("entity_type") == "club" and "shared club alias" in i.get("message", "")
+                    for i in errors
+                ),
+                errors,
+            )
+            self.assertTrue(
+                any(
+                    i.get("entity_type") == "player"
+                    and i.get("entity_val") == "Orphaned Player (All)"
+                    and "Orphaned '(All)'" in i.get("message", "")
+                    for i in errors
+                ),
+                errors,
+            )
+            self.assertTrue(
+                any(
+                    i.get("entity_type") == "player" and "angel shared" in i.get("message", "")
+                    for i in errors
+                ),
+                errors,
+            )
+
     def test_player_chain_flags_non_monotonic_pool_and_missing_target(self):
         bad_pc = {
             "target_player": "Lionel Messi",
