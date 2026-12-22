@@ -5226,10 +5226,7 @@ LEGEND_CROSSWALK = {
     "Pablo Zabaleta": {"player_id": 20007, "wikidata_qid": "Q244790"},
     "Paolo Maldini": {"player_id": 5803, "wikidata_qid": "Q483027"},
     "Paolo Montero": {"player_id": 5747, "wikidata_qid": "Q342484"},
-    "Park Ji-sung": {
-        "player_id": "custom:player:park-ji-sung-south-korea-midfield",
-        "wikidata_qid": "",
-    },
+    "Park Ji-sung": {"player_id": 4592, "wikidata_qid": ""},
     "Patrice Evra": {"player_id": 5285, "wikidata_qid": "Q1916"},
     "Patrick Kluivert": {
         "player_id": "custom:player:patrick-kluivert-netherlands-attack",
@@ -5273,10 +5270,7 @@ LEGEND_CROSSWALK = {
     },
     "Radamel Falcao": {"player_id": 39152, "wikidata_qid": "Q138172"},
     "Rafinha": {"player_id": 129473, "wikidata_qid": "Q455611"},
-    "Rafael Márquez": {
-        "player_id": "custom:player:rafael-marquez-mexico-defender",
-        "wikidata_qid": "Q186330",
-    },
+    "Rafael Márquez": {"player_id": 2904, "wikidata_qid": "Q186330"},
     "Rafael van der Vaart": {"player_id": 4192, "wikidata_qid": "Q163974"},
     "Raheem Sterling": {"player_id": 134425, "wikidata_qid": "Q312157"},
     "Raphaël Varane": {"player_id": 164770, "wikidata_qid": "Q489039"},
@@ -5373,19 +5367,13 @@ LEGEND_CROSSWALK = {
     "Shunsuke Nakamura": {"player_id": 6069, "wikidata_qid": "Q191138"},
     "Sidney Govou": {"player_id": 5357, "wikidata_qid": "Q1934"},
     "Simone Perrotta": {"player_id": 5922, "wikidata_qid": "Q232789"},
-    "Simão Sabrosa": {
-        "player_id": "custom:player:simao-sabrosa-portugal-attack",
-        "wikidata_qid": "Q203665",
-    },
+    "Simão Sabrosa": {"player_id": 8019, "wikidata_qid": "Q203665"},
     "Siniša Mihajlović": {
         "player_id": "custom:player:sinisa-mihajlovic-serbia-defender",
         "wikidata_qid": "Q294351",
     },
     "Sol Campbell": {"player_id": 3198, "wikidata_qid": "Q214734"},
-    "Son Heung-min": {
-        "player_id": "custom:player:son-heung-min-south-korea-attack",
-        "wikidata_qid": "Q439722",
-    },
+    "Son Heung-min": {"player_id": 91845, "wikidata_qid": "Q439722"},
     "Stefan Effenberg": {
         "player_id": "custom:player:stefan-effenberg-germany-midfield",
         "wikidata_qid": "Q44522",
@@ -5472,10 +5460,7 @@ LEGEND_CROSSWALK = {
     "Xabi Alonso": {"player_id": 7476, "wikidata_qid": "Q208104"},
     "Xavi": {"player_id": 7607, "wikidata_qid": "Q17500"},
     "Yaya Touré": {"player_id": 13091, "wikidata_qid": "Q184277"},
-    "Yevhen Konoplyanka": {
-        "player_id": "custom:player:yevhen-konoplyanka-ukraine-attack",
-        "wikidata_qid": "Q284078",
-    },
+    "Yevhen Konoplyanka": {"player_id": 58949, "wikidata_qid": "Q284078"},
     "Youri Djorkaeff": {"player_id": 4, "wikidata_qid": "Q217482"},
     "Zinedine Zidane": {
         "player_id": "custom:player:zinedine-zidane-france-midfield",
