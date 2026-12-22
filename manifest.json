@@ -4,7 +4,7 @@
   "short_name": "Playmaker",
   "description": "Daily football transfer challenges, player career chains, and trivia.",
   "lang": "en",
-  "start_url": "/",
+  "start_url": "/?utm_source=pwa&utm_medium=homescreen",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -48,7 +48,7 @@
       "name": "Top Transfers",
       "short_name": "Transfers",
       "description": "Guess the top 10 record football signings for today's club or nation.",
-      "url": "/games/top_transfers.html",
+      "url": "/games/top_transfers.html?utm_source=pwa&utm_medium=shortcut&utm_content=top_transfers",
       "icons": [
         {
           "src": "/assets/favicon-192.png",
@@ -61,7 +61,7 @@
       "name": "Player Chain",
       "short_name": "Chain",
       "description": "Deduce today's Mystery Player across an expanding chain of career clubs.",
-      "url": "/games/player_chain.html",
+      "url": "/games/player_chain.html?utm_source=pwa&utm_medium=shortcut&utm_content=player_chain",
       "icons": [
         {
           "src": "/assets/favicon-192.png",
@@ -74,7 +74,7 @@
       "name": "Lin'em Up",
       "short_name": "Lin'em Up",
       "description": "Guess the iconic starting XI from a classic football match.",
-      "url": "/games/linem_up.html",
+      "url": "/games/linem_up.html?utm_source=pwa&utm_medium=shortcut&utm_content=linem_up",
       "icons": [
         {
           "src": "/assets/favicon-192.png",
@@ -87,7 +87,7 @@
       "name": "Club Connect",
       "short_name": "Clubs",
       "description": "Name the single mystery club that signed all 5 revealed footballers.",
-      "url": "/games/club_connect.html",
+      "url": "/games/club_connect.html?utm_source=pwa&utm_medium=shortcut&utm_content=club_connect",
       "icons": [
         {
           "src": "/assets/favicon-192.png",

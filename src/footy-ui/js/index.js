@@ -30,6 +30,7 @@ import {
   scrollToElement,
   renderOutcomeBadge,
   DISPLAY_PREFS_STORAGE_KEY,
+  getDisplayMode,
   getDisplayPrefs,
   setDisplayPrefs,
   applyDisplayPrefs,
@@ -72,6 +73,7 @@ import {
   getVisitorId,
   getSessionId,
   getActiveGameMetadata,
+  replayOfflineTelemetryQueue,
   trackEvent,
   syncPuzzleOverrides,
   resolveOverrideSteps,
@@ -80,7 +82,6 @@ import {
   initDelegatedAnalyticsTracking,
   initLanguageSwitcher,
 } from './analytics.js';
-import { initPWAInstall, showIOSInstallSheet, renderPWABanner } from './pwa.js';
 import {
   buildBackInTimeLinks,
   FootyDailyProgress,
@@ -119,6 +120,7 @@ const loadOnboarding = _once(() =>
   })
 );
 const loadSettings = _once(() => import('./settings.js'));
+const loadPwa = _once(() => import('./pwa.js'));
 
 const GAME_ID_SET = new Set(GAMES_REGISTRY.map((g) => g.id));
 
@@ -298,6 +300,8 @@ function initFootyUIRuntime(global) {
     showGuessError,
     shakeElement,
     getUrlSource,
+    getDisplayMode,
+    replayOfflineTelemetryQueue,
     buildEmojiGrid,
     remapEmojiGrid,
     formatFee,
@@ -332,9 +336,6 @@ function initFootyUIRuntime(global) {
     isClubMatch,
     isPlayerMatch,
     dedupePlayers,
-    initPWAInstall,
-    showIOSInstallSheet,
-    renderPWABanner,
     initLanguageSwitcher,
     ONBOARDING_REGISTRY,
     resolveOnboardingGameId: resolveGameIdLight,
@@ -368,6 +369,7 @@ function initFootyUIRuntime(global) {
     [loadOnboarding, 'initHowToPlay'],
     [loadStats, 'initStatsModal,openStatsModal,closeStatsModal,computeGameStatsData'],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
+    [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
     [
       loadChallenge,
       'sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderChallengeBanner,initChallenge',
@@ -396,7 +398,12 @@ function initFootyUIRuntime(global) {
     if ($id('contact-form') || $id('report-bug-form')) {
       loadFeedback().then((m) => m.initSupportForms());
     }
-    initPWAInstall();
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const regSW = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
+      if (document.readyState === 'complete') regSW();
+      else window.addEventListener('load', regSW, { once: true });
+    }
+    loadPwa().then((m) => m.initPWAInstall(true));
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
     const htpModal = $id('how-to-play-modal');

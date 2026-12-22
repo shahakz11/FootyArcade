@@ -236,6 +236,8 @@ function buildFootyUiCompatEntry() {
     upsertOverridePlayer,
     getVisitorId,
     getSessionId,
+    getDisplayMode,
+    replayOfflineTelemetryQueue,
     normalizeStr,
     CLUB_ALIASES,
     canonicalClub,

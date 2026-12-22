@@ -17,6 +17,7 @@ import {
   clearPreConsentEvents,
   flushPreConsentEvents,
   getActiveGameMetadata,
+  replayOfflineTelemetryQueue,
   trackEvent,
 } from './analytics.js';
 
@@ -70,12 +71,14 @@ export const FootyConsent = {
       } catch (e) {}
       clearAttributionStorage();
       clearPreConsentEvents();
+      replayOfflineTelemetryQueue();
     }
 
     updateGtagConsent(normalized);
 
     if (isGranted) {
       flushPreConsentEvents();
+      replayOfflineTelemetryQueue();
       if (
         !runtimeState.hasTrackedPageView &&
         !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
@@ -250,18 +253,18 @@ export const FootyConsent = {
 
 export function initAnalyticsAndConsent() {
   const consent = FootyConsent.getConsent();
-  if (consent !== 'denied') {
-    captureLandingAttribution();
-  }
+  if (consent !== 'denied') captureLandingAttribution();
   if (!consent) {
     FootyConsent.showBanner();
   } else {
     updateGtagConsent(consent);
+    replayOfflineTelemetryQueue();
   }
   FootyConsent.bindSettingsTriggers();
 
   // Error tracking catcher (anonymous exception logging)
   if (typeof window !== 'undefined') {
+    window.addEventListener?.('online', replayOfflineTelemetryQueue);
     const logErr = (description, fatal) => {
       if (FootyConsent.getConsent() === 'granted') {
         window.gtag?.('event', 'exception', { description, fatal });

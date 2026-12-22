@@ -115,11 +115,15 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                 self.assertGreaterEqual(len(icons), 2, f"{rel_path} must declare at least 2 icons")
 
                 if rel_path == "manifest.json":
-                    self.assertEqual(data.get("start_url"), "/")
+                    self.assertEqual(
+                        data.get("start_url"), "/?utm_source=pwa&utm_medium=homescreen"
+                    )
                     self.assertEqual(data.get("scope"), "/")
                 elif rel_path == "es/manifest.json":
                     self.assertEqual(data.get("lang"), "es")
-                    self.assertEqual(data.get("start_url"), "/es/")
+                    self.assertEqual(
+                        data.get("start_url"), "/es/?utm_source=pwa&utm_medium=homescreen"
+                    )
                     self.assertEqual(data.get("scope"), "/es/")
 
     def test_manifest_icons_exist_and_match_png_dimensions(self) -> None:
