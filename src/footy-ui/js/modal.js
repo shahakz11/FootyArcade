@@ -1194,3 +1194,50 @@ export function FootyModal(cfg, facade) {
     }
   };
 }
+
+export function confirmModal(opts) {
+  const isEs = isSpanishLocale();
+  const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
+  const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
+
+  const backdrop = $el('div');
+  backdrop.className = 'fa-confirm-backdrop';
+
+  const card = $el('div');
+  card.className = 'fa-confirm-card';
+
+  card.innerHTML = `
+          <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
+          <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
+          <div class="flex gap-3 justify-center">
+              <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
+                  ${opts.cancelText || defaultCancel}
+              </button>
+              <button id="fa-confirm-ok" type="button" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
+                  ${opts.confirmText || defaultConfirm}
+              </button>
+          </div>
+      `;
+
+  backdrop.appendChild(card);
+  document.body.appendChild(backdrop);
+
+  let closed = false;
+  const close = (cb) => {
+    if (closed) return;
+    closed = true;
+    FootyDialog.close(backdrop);
+    backdrop.remove();
+    if (cb) cb();
+  };
+
+  const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
+  const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
+  if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
+  if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
+
+  FootyDialog.open(backdrop, {
+    labelledBy: 'fa-confirm-title',
+    onRequestClose: () => close(opts.onCancel),
+  });
+}

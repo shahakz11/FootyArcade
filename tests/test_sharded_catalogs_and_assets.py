@@ -741,11 +741,11 @@ function makeSandbox(scriptSrc) {{
 
 const i18nEnCode = fs.readFileSync('games/footy-i18n.en.min.js', 'utf8');
 const i18nEsCode = fs.readFileSync('games/footy-i18n.es.min.js', 'utf8');
-const shellCode = fs.readFileSync('games/footy-shell.min.js', 'utf8');
 const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
 const top10Code = fs.readFileSync('games/footy-top10-engine.min.js', 'utf8');
 const engineKitCode = fs.readFileSync('games/footy-engine-kit.min.js', 'utf8');
 const uiMinHref = pathToFileURL(path.resolve('games/footy-ui.min.js')).href;
+const shellMinHref = pathToFileURL(path.resolve('games/footy-shell.min.js')).href;
 
 async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBundle = i18nEnCode) {{
   const {{ sandbox, fetchedUrls }} = makeSandbox(scriptSrc);
@@ -810,12 +810,28 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
     'Unexpected import.meta.url fallback shard URL: ' + urls4[0]
   );
 
-  // Verify footy-shell.min.js executes cleanly with footy-lobby.min.js and feedback calls
+  // Verify footy-shell.min.js executes cleanly as ESM with footy-lobby.min.js and lazy feedback calls
   const {{ sandbox: sbShell }} = makeSandbox('games/footy-shell.min.js?v={expected_v}');
   sbShell.location.pathname = '/';
   sbShell.location.href = 'https://playmaker.best/';
   vm.runInContext(i18nEnCode, sbShell);
-  vm.runInContext(shellCode, sbShell);
+  const gShell = globalThis;
+  gShell.window = gShell;
+  gShell.self = gShell;
+  gShell.document = sbShell.document;
+  gShell.localStorage = sbShell.localStorage;
+  gShell.sessionStorage = sbShell.sessionStorage;
+  gShell.location = sbShell.location;
+  gShell.matchMedia = sbShell.matchMedia;
+  gShell.addEventListener = sbShell.addEventListener;
+  gShell.FootyI18n = sbShell.window.FootyI18n;
+  Object.defineProperty(gShell, 'navigator', {{ value: sbShell.navigator, configurable: true, writable: true }});
+  Object.defineProperty(gShell, 'fetch', {{ value: sbShell.fetch, configurable: true, writable: true }});
+  delete gShell.FootyUI;
+  delete gShell.FootyConsent;
+  await import(shellMinHref + '?v={expected_v}&case=shell');
+  sbShell.window.FootyUI = gShell.FootyUI;
+  sbShell.window.FootyConsent = gShell.FootyConsent;
   vm.runInContext(lobbyCode, sbShell);
   assert.strictEqual(typeof sbShell.window.FootyUI, 'object', 'Shell window.FootyUI missing');
   assert.strictEqual(typeof sbShell.window.FootyConsent, 'object', 'Shell window.FootyConsent missing');
@@ -1212,8 +1228,52 @@ async function checkBundle(bundlePath, isEsm) {{
             ui_total_raw_bytes += len(cbytes)
             ui_total_gz_bytes += len(gzip.compress(cbytes, compresslevel=6))
 
+        shell_min_text = shell_min_bytes.decode("utf-8")
+        ui_min_text = ui_min_bytes.decode("utf-8")
+        shell_static_chunks = sorted(
+            set(re.findall(r'from"\./chunks/([^"]+\.js)"', shell_min_text))
+        )
+        shell_dynamic_chunks = sorted(
+            set(re.findall(r'import\("\./chunks/([^"]+\.js)"\)', shell_min_text))
+        )
+        ui_static_chunks = sorted(set(re.findall(r'from"\./chunks/([^"]+\.js)"', ui_min_text)))
+
+        self.assertGreater(
+            len(shell_static_chunks),
+            0,
+            "games/footy-shell.min.js must statically import shared core chunk(s) from ./chunks/",
+        )
+        self.assertEqual(
+            shell_static_chunks,
+            ui_static_chunks,
+            f"games/footy-shell.min.js ({shell_static_chunks}) and games/footy-ui.min.js ({ui_static_chunks}) must share the exact same static core chunks",
+        )
+        for feature in ("feedback", "settings"):
+            self.assertTrue(
+                any(c.startswith(f"{feature}-") for c in shell_dynamic_chunks),
+                f"Expected dynamic import for {feature} chunk in games/footy-shell.min.js; got {shell_dynamic_chunks}",
+            )
+            self.assertFalse(
+                any(c.startswith(f"{feature}-") for c in shell_static_chunks),
+                f"Modal chunk {feature} must not be statically imported by games/footy-shell.min.js",
+            )
+
+        shell_initial_raw_bytes = len(shell_min_bytes)
+        shell_initial_gz_bytes = len(gzip.compress(shell_min_bytes, compresslevel=6))
+        shell_initial_texts = [shell_min_text]
+        for chunk_name in shell_static_chunks:
+            chunk_path = os.path.join(ROOT_DIR, "games", "chunks", chunk_name)
+            self.assertTrue(os.path.isfile(chunk_path), f"Missing static shell chunk {chunk_name}")
+            with open(chunk_path, "rb") as f:
+                cbytes = f.read()
+            shell_initial_raw_bytes += len(cbytes)
+            shell_initial_gz_bytes += len(gzip.compress(cbytes, compresslevel=6))
+            shell_initial_texts.append(cbytes.decode("utf-8"))
+
         shell_raw_kb = len(shell_min_bytes) / 1024.0
         shell_gz_kb = len(gzip.compress(shell_min_bytes, compresslevel=6)) / 1024.0
+        shell_initial_raw_kb = shell_initial_raw_bytes / 1024.0
+        shell_initial_gz_kb = shell_initial_gz_bytes / 1024.0
         ui_total_gz_kb = ui_total_gz_bytes / 1024.0
 
         self.assertLess(
@@ -1223,31 +1283,41 @@ async function checkBundle(bundlePath, isEsm) {{
         )
         self.assertLess(
             shell_raw_kb,
-            85.0,
-            f"footy-shell.min.js raw size too large: {shell_raw_kb:.2f} KB (cap 85 KB)",
+            6.0,
+            f"footy-shell.min.js ESM entry raw size too large: {shell_raw_kb:.2f} KB (cap 6 KB)",
         )
         self.assertLess(
             shell_gz_kb,
-            28.0,
-            f"footy-shell.min.js gz6 size too large: {shell_gz_kb:.2f} KB (cap 28 KB)",
+            3.0,
+            f"footy-shell.min.js ESM entry gz6 size too large: {shell_gz_kb:.2f} KB (cap 3 KB)",
+        )
+        self.assertLess(
+            shell_initial_raw_kb,
+            64.0,
+            f"footy-shell.min.js initial graph raw size too large: {shell_initial_raw_kb:.2f} KB (cap 64 KB)",
+        )
+        self.assertLess(
+            shell_initial_gz_kb,
+            25.0,
+            f"footy-shell.min.js initial graph gz6 size too large: {shell_initial_gz_kb:.2f} KB (cap 25 KB)",
         )
         self.assertGreaterEqual(
-            ui_total_gz_kb - shell_gz_kb,
+            ui_total_gz_kb - shell_initial_gz_kb,
             35.0,
-            f"footy-shell.min.js must save >=35 KB gz6 vs full footy-ui ESM runtime (saved {ui_total_gz_kb - shell_gz_kb:.2f} KB)",
+            f"footy-shell.min.js initial graph must save >=35 KB gz6 vs full footy-ui ESM runtime (saved {ui_total_gz_kb - shell_initial_gz_kb:.2f} KB)",
         )
         self.assertGreaterEqual(
-            1.0 - (len(shell_min_bytes) / ui_total_raw_bytes),
-            0.50,
-            "footy-shell.min.js must cut raw JS by >=50% vs full footy-ui ESM runtime",
+            1.0 - (shell_initial_raw_bytes / ui_total_raw_bytes),
+            0.55,
+            "footy-shell.min.js initial graph must cut raw JS by >=55% vs full footy-ui ESM runtime",
         )
         self.assertGreaterEqual(
-            1.0 - (shell_gz_kb / ui_total_gz_kb),
-            0.50,
-            "footy-shell.min.js must cut gz6 JS by >=50% vs full footy-ui ESM runtime",
+            1.0 - (shell_initial_gz_kb / ui_total_gz_kb),
+            0.55,
+            "footy-shell.min.js initial graph must cut gz6 JS by >=55% vs full footy-ui ESM runtime",
         )
 
-        shell_min_text = shell_min_bytes.decode("utf-8")
+        shell_initial_combined = "\n".join(shell_initial_texts)
         for gameplay_token in (
             "FAST_DIACRITIC_MAP",
             "FootyCatalog",
@@ -1262,14 +1332,16 @@ async function checkBundle(bundlePath, isEsm) {{
         ):
             self.assertNotIn(
                 gameplay_token,
-                shell_min_text,
-                f"Gameplay-only symbol {gameplay_token} leaked into games/footy-shell.min.js",
+                shell_initial_combined,
+                f"Gameplay-only symbol {gameplay_token} leaked into games/footy-shell.min.js or its static chunks",
             )
 
         node_script = f"""
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
+const {{ pathToFileURL }} = require('url');
 
 const store = {{}};
 const storage = {{
@@ -1315,7 +1387,21 @@ vm.createContext(sandbox);
 
 (async () => {{
   vm.runInContext(fs.readFileSync('games/footy-i18n.en.min.js', 'utf8'), sandbox);
-  vm.runInContext(fs.readFileSync('games/footy-shell.min.js', 'utf8'), sandbox);
+  const g = globalThis;
+  g.window = g;
+  g.self = g;
+  g.document = doc;
+  g.localStorage = storage;
+  g.sessionStorage = storage;
+  g.location = sandbox.location;
+  g.matchMedia = sandbox.matchMedia;
+  g.addEventListener = sandbox.addEventListener;
+  g.FootyI18n = sandbox.window.FootyI18n;
+  Object.defineProperty(g, 'navigator', {{ value: sandbox.navigator, configurable: true, writable: true }});
+  Object.defineProperty(g, 'fetch', {{ value: sandbox.fetch, configurable: true, writable: true }});
+  await import(pathToFileURL(path.resolve('games/footy-shell.min.js')).href);
+  sandbox.window.FootyUI = g.FootyUI;
+  sandbox.window.FootyConsent = g.FootyConsent;
   vm.runInContext(fs.readFileSync('games/footy-lobby.min.js', 'utf8'), sandbox);
 
   assert.strictEqual(typeof sandbox.window.FootyUI, 'object', 'Shell window.FootyUI missing');
@@ -1393,6 +1479,8 @@ vm.createContext(sandbox);
                     "marketing.html",
                     "es/marketing.html",
                     "404.html",
+                    "leagues/index.html",
+                    "es/ligas/index.html",
                 )
                 if os.path.isfile(os.path.join(ROOT_DIR, p))
             ]
@@ -1415,18 +1503,38 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            81,
-            f"Expected 81 non-game HTML pages, found {len(non_game_pages)}",
+            83,
+            f"Expected 83 non-game HTML pages, found {len(non_game_pages)}",
+        )
+        shell_mod_re = re.compile(
+            r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='
+            + re.escape(str(expected_v))
+            + r'"\s*></script>'
+        )
+        league_dep_re = re.compile(
+            r'<script\b([^>]*)src="([^"]*footy-league-mode\.min\.js[^"]*)"([^>]*)>'
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
-            self.assertIn(
-                f"games/footy-shell.min.js?v={expected_v}",
-                html,
-                f"Non-game page {rel} must load games/footy-shell.min.js?v={expected_v}",
+            m_shell = shell_mod_re.search(html)
+            self.assertIsNotNone(
+                m_shell,
+                f'Non-game page {rel} must load games/footy-shell.min.js?v={expected_v} with type="module"',
             )
+            for m_dep in league_dep_re.finditer(html):
+                attrs = (m_dep.group(1) or "") + " " + (m_dep.group(3) or "")
+                self.assertRegex(
+                    attrs,
+                    r"\bdefer\b",
+                    f"{rel}: footy-league-mode.min.js must have defer attribute",
+                )
+                self.assertGreater(
+                    m_dep.start(),
+                    m_shell.start(),
+                    f"{rel}: footy-league-mode.min.js must appear after footy-shell.min.js",
+                )
             self.assertNotIn(
                 "footy-ui.min.js",
                 html,
@@ -1510,17 +1618,21 @@ vm.createContext(sandbox);
             f"Initial ESM graph gz6 size {initial_gz} B must drop >=25% vs {baseline_gz} B",
         )
 
-        # Lazy-loaded FootyModal facade budget: entry must stay at least 18,000 B raw and 6,000 B gz6
-        # below the pre-split 6e67726d6 baseline (68,944 B raw, 25,428 B gz6).
+        # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
+        # must stay at least 13,500 B raw and 5,000 B gz6 below the pre-#518 split baseline
+        # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
+        # added to analytics.js in PR #525. Measuring the full initial graph (rather than entry
+        # alone) keeps the guard accurate now that footy-shell.min.js shares the core chunks and
+        # gameplay-only helpers live in footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
-            entry_raw,
-            68944 - 18000,
-            f"footy-ui.min.js raw size {entry_raw} B must stay <= {68944 - 18000} B with lazy FootyModal",
+            initial_raw,
+            133827 - 13500,
+            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 13500} B with lazy FootyModal",
         )
         self.assertLessEqual(
-            entry_gz,
-            25428 - 6000,
-            f"footy-ui.min.js gz6 size {entry_gz} B must stay <= {25428 - 6000} B with lazy FootyModal",
+            initial_gz,
+            52294 - 5000,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 5000} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

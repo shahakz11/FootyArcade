@@ -291,11 +291,9 @@ export function FootyStorage(gameId, opts) {
     writeRawInProgress(null);
   };
 
-  const normalizeSec = (v, min = 0) => {
-    const n = Number(v);
-    if (!Number.isFinite(n)) return null;
-    const r = Math.round(n);
-    return r >= min ? Math.min(3600, r) : null;
+  const normSec = (v, min = 0) => {
+    const r = Math.round(Number(v));
+    return Number.isFinite(r) && r >= min ? Math.min(3600, r) : null;
   };
 
   /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
@@ -304,16 +302,11 @@ export function FootyStorage(gameId, opts) {
     if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
     let payloadState = state;
     if (state && typeof state === 'object' && !Array.isArray(state)) {
-      const explicitSec = state.elapsedSec !== undefined ? normalizeSec(state.elapsedSec, 0) : null;
-      const timerSec =
-        explicitSec === null &&
-        (this._solveTimer?.isStarted?.() || (this._solveTimer?.getElapsedSec?.() || 0) > 0)
-          ? normalizeSec(this._solveTimer.getElapsedSec?.(), 0)
-          : null;
-      const elapsedSec = explicitSec !== null ? explicitSec : timerSec;
-      if (elapsedSec !== null) {
-        payloadState = { ...state, elapsedSec };
-      }
+      const t = this._solveTimer;
+      const es = normSec(
+        state.elapsedSec ?? (t?.isStarted?.() || t?.getElapsedSec?.() > 0 ? t.getElapsedSec() : NaN)
+      );
+      if (es !== null) payloadState = { ...state, elapsedSec: es };
     }
     if (archiveMode || isPersistentPack) {
       if (puzzleNum == null) return;
@@ -389,15 +382,8 @@ export function FootyStorage(gameId, opts) {
     extra = null
   ) => {
     const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
-    const explicitSolveSec =
-      extra && typeof extra === 'object' && !Array.isArray(extra) && extra.solveTimeSec != null
-        ? normalizeSec(extra.solveTimeSec, 1)
-        : null;
-    const timerSolveSec =
-      this._solveTimer && typeof this._solveTimer.stop === 'function'
-        ? normalizeSec(this._solveTimer.stop(), 1)
-        : null;
-    const solveTimeSec = explicitSolveSec !== null ? explicitSolveSec : timerSolveSec;
+    const tmSec = this._solveTimer?.stop?.();
+    const solveTimeSec = normSec(extra?.solveTimeSec, 1) ?? normSec(tmSec, 1);
     this.clearInProgress(puzzleNum, archiveMode);
     const d = load();
     const today = todayStr();
@@ -433,7 +419,7 @@ export function FootyStorage(gameId, opts) {
       score,
       maxScore,
       date: today,
-      ...(solveTimeSec !== null ? { solveTimeSec } : {}),
+      ...(solveTimeSec ? { solveTimeSec } : {}),
     };
     d.history[histKey] =
       extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...extra, ...base } : base;
@@ -452,178 +438,3 @@ export function FootyStorage(gameId, opts) {
 }
 
 FootyStorage.setScopeResolver = setStorageScopeResolver;
-
-const PAUSE_DIALOG_IDS = new Set([
-  'how-to-play-modal',
-  'fa-settings-modal',
-  'stats-modal',
-  'fa-feedback-modal',
-]);
-
-function isPauseDialogOpen() {
-  const stack =
-    typeof window !== 'undefined' && window.FootyUI?.FootyDialog?.getStack
-      ? window.FootyUI.FootyDialog.getStack()
-      : [];
-  return Array.isArray(stack) && stack.some((item) => PAUSE_DIALOG_IDS.has(item?.el?.id || ''));
-}
-
-export function createSolveTimer(opts) {
-  const cfg = opts || {};
-  const maxSec = Number.isFinite(cfg.maxSec) && cfg.maxSec > 0 ? Math.round(cfg.maxSec) : 3600;
-  const maxMs = maxSec * 1000;
-  const now = typeof cfg.now === 'function' ? cfg.now : () => Date.now();
-  let onPauseSave = typeof cfg.onPauseSave === 'function' ? cfg.onPauseSave : null;
-  let accumMs = 0;
-  let startedAt = null;
-  let started = false;
-  let stopped = false;
-  let finalSec = null;
-  let pausedByVis = false;
-  let pausedByDlg = false;
-  let bound = false;
-  let firstActionBound = false;
-
-  const flush = () => {
-    if (startedAt !== null) {
-      accumMs = Math.min(maxMs, accumMs + Math.max(0, now() - startedAt));
-      startedAt = null;
-    }
-  };
-
-  const syncRunState = () => {
-    if (!started || stopped || pausedByVis || pausedByDlg) {
-      flush();
-      return;
-    }
-    if (startedAt === null) startedAt = now();
-  };
-
-  const unbindFirstAction = () => {
-    if (!firstActionBound || typeof document === 'undefined' || !document.removeEventListener) {
-      return;
-    }
-    firstActionBound = false;
-    document.removeEventListener('focusin', onFirstAction, true);
-    document.removeEventListener('pointerdown', onFirstAction, true);
-    document.removeEventListener('keydown', onFirstAction, true);
-  };
-
-  const start = () => {
-    if (stopped) return false;
-    if (!started) {
-      started = true;
-      unbindFirstAction();
-    }
-    pausedByVis = Boolean(typeof document !== 'undefined' && document.hidden);
-    pausedByDlg = isPauseDialogOpen();
-    syncRunState();
-    return true;
-  };
-
-  const isGameplayTarget = (target) => {
-    if (!target || typeof target.closest !== 'function') return true;
-    if (target.closest('header, [role="dialog"], #fa-cookie-consent-banner')) return false;
-    return Boolean(target.id === 'guess-input' || target.closest('main'));
-  };
-
-  function onFirstAction(e) {
-    if (started || stopped || isPauseDialogOpen()) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
-    if (!isGameplayTarget(e?.target)) return;
-    start();
-  }
-
-  const onVisibilityChange = () => {
-    pausedByVis = Boolean(typeof document !== 'undefined' && document.hidden);
-    if (pausedByVis) {
-      flush();
-      if (started && !stopped && onPauseSave) onPauseSave();
-    } else {
-      syncRunState();
-    }
-  };
-
-  const onDialogChange = () => {
-    pausedByDlg = isPauseDialogOpen();
-    if (pausedByDlg) {
-      flush();
-      if (started && !stopped && onPauseSave) onPauseSave();
-    } else {
-      syncRunState();
-    }
-  };
-
-  const onPageHide = () => {
-    flush();
-    if (started && !stopped && onPauseSave) onPauseSave();
-  };
-
-  const detach = () => {
-    unbindFirstAction();
-    if (!bound) return;
-    bound = false;
-    if (typeof document !== 'undefined' && document.removeEventListener) {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    }
-    if (typeof window !== 'undefined' && window.removeEventListener) {
-      window.removeEventListener('footy:dialog-change', onDialogChange);
-      window.removeEventListener('pagehide', onPageHide);
-    }
-  };
-
-  if (cfg.autoBind !== false && typeof document !== 'undefined' && document.addEventListener) {
-    bound = true;
-    firstActionBound = true;
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    document.addEventListener('focusin', onFirstAction, true);
-    document.addEventListener('pointerdown', onFirstAction, true);
-    document.addEventListener('keydown', onFirstAction, true);
-    if (typeof window !== 'undefined' && window.addEventListener) {
-      window.addEventListener('footy:dialog-change', onDialogChange);
-      window.addEventListener('pagehide', onPageHide);
-    }
-  }
-
-  const getElapsedSec = () => {
-    if (finalSec !== null) return finalSec;
-    const liveMs = startedAt !== null ? Math.max(0, now() - startedAt) : 0;
-    return Math.min(maxSec, Math.round(Math.min(maxMs, accumMs + liveMs) / 1000));
-  };
-
-  return {
-    start,
-    pause: () => flush(),
-    resume: () => {
-      if (started && !stopped && !pausedByVis && !pausedByDlg && startedAt === null) {
-        startedAt = now();
-      }
-    },
-    restore: (sec) => {
-      const n = Number(sec);
-      if (stopped || !Number.isFinite(n) || n <= 0) return;
-      accumMs = Math.max(accumMs, Math.min(maxMs, Math.round(n) * 1000));
-    },
-    stop: () => {
-      if (stopped) return finalSec;
-      flush();
-      stopped = true;
-      detach();
-      finalSec =
-        started || accumMs > 0 ? Math.max(1, Math.min(maxSec, Math.round(accumMs / 1000))) : null;
-      return finalSec;
-    },
-    getElapsedSec,
-    getFinalSec: () => finalSec,
-    isStarted: () => started,
-    isRunning: () => started && !stopped && startedAt !== null,
-    setPauseSave: (fn) => {
-      onPauseSave = typeof fn === 'function' ? fn : null;
-    },
-    destroy: () => {
-      stopped = true;
-      flush();
-      detach();
-    },
-  };
-}
