@@ -22,6 +22,7 @@ const PRECACHE_ASSETS = [
   './games/fonts/material-symbols-outlined.woff2?v=21',
   './games/footy-shell.min.js?v=21',
   './games/footy-ui.min.js?v=21',
+  './games/chunks/chunk-D6CWH6CC.js',
   './games/footy-lobby.min.js?v=21',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
@@ -174,13 +175,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Versioned catalog shards under /games/catalog/ and published puzzle JSONs under /games/puzzles/
-  // are immutable -> Cache-First without background revalidation.
+  // Versioned catalog shards under /games/catalog/, published puzzle JSONs under /games/puzzles/,
+  // and content-hashed esbuild ESM chunks under /games/chunks/ are immutable -> Cache-First without
+  // background revalidation.
   // /games/league-packs/ manifests (index.json) use Stale-While-Revalidate, while chunks/pools
   // skip background revalidation only when versioned (?v=...).
   const isCatalogShard =
     (url.pathname.includes('/games/catalog/') || url.pathname.includes('/games/puzzles/')) &&
     url.pathname.endsWith('.json');
+  const isImmutableChunk = url.pathname.includes('/games/chunks/') && url.pathname.endsWith('.js');
   const isLeaguePackJson =
     url.pathname.includes('/games/league-packs/') && url.pathname.endsWith('.json');
   const isLeaguePackManifest = isLeaguePackJson && url.pathname.endsWith('/index.json');
@@ -344,7 +347,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
-        if (!isCatalogShard && !isVersionedAsset) {
+        if (!isCatalogShard && !isVersionedAsset && !isImmutableChunk) {
           // Fetch in background to revalidate non-immutable, unversioned static assets and unversioned league packs
           const bgRevalidate = fetch(request)
             .then((networkResponse) => {
