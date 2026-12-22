@@ -3103,13 +3103,13 @@
             (input.value || '').trim() === activeRenderQuery
           ) {
             const prev = activeIndex;
-            const refreshed = searchAndRankPools(activeRenderPools, activeRenderQuery).slice(
-              0,
-              maxResults
+            renderList(
+              searchAndRankPools(activeRenderPools, activeRenderQuery).slice(0, maxResults),
+              activeRenderQuery,
+              { fetchError: lastFetchError }
             );
-            renderList(refreshed, activeRenderQuery, { fetchError: lastFetchError });
-            if (prev >= 0 && currentItems.length) {
-              activeIndex = findNextSelectableIndex(Math.min(prev, currentItems.length - 1), 1);
+            if (prev >= 0) {
+              activeIndex = findNextSelectableIndex(prev, 1);
               highlight(activeIndex);
             }
           }
