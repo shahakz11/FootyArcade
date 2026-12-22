@@ -87,7 +87,7 @@ export function FootyLives(cfg, onDeadCb) {
     lives = n;
     update(prev, { announce: !opts?.silent, deferDead: Boolean(opts?.deferDead) });
   };
-  this.add = (n = 1, reason = 'bonus', opts) => {
+  this.add = (n = 1, reason = 'bonus', opts = {}) => {
     const before = lives;
     lives += n;
     // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
@@ -98,10 +98,11 @@ export function FootyLives(cfg, onDeadCb) {
       extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
     });
     if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-      toast(
-        _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
-        'success'
+      const toastMsg = _tKey(
+        'toast_life_added',
+        isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
       );
+      toast(toastMsg, 'success');
     }
   };
   this.lose = (n = 1, opts) => {
