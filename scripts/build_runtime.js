@@ -183,6 +183,18 @@ function buildFootyUiCompatEntry() {
     compareChallengeResults,
     getChallengeName,
     setChallengeName,
+    normalizeOpenChallengeId,
+    getOpenChallengeParticipantId,
+    buildOpenChallengeUrl,
+    rankOpenChallengeEntries,
+    createOpenChallenge,
+    fetchOpenChallenge,
+    submitOpenChallengeEntry,
+    getActiveOpenChallenge,
+    renderOpenChallengeBanner,
+    openOpenChallengeModal,
+    closeOpenChallengeModal,
+    initOpenChallenge,
   };
 
   // ────────────────────────────────────────────────────────
@@ -300,6 +312,18 @@ function buildFootyUiCompatEntry() {
     renderInvalidChallengeBanner,
     renderChallengeBanner,
     initChallenge,
+    normalizeOpenChallengeId,
+    getOpenChallengeParticipantId,
+    buildOpenChallengeUrl,
+    rankOpenChallengeEntries,
+    createOpenChallenge,
+    fetchOpenChallenge,
+    submitOpenChallengeEntry,
+    getActiveOpenChallenge,
+    renderOpenChallengeBanner,
+    openOpenChallengeModal,
+    closeOpenChallengeModal,
+    initOpenChallenge,
     _challengeApi,
     _loadChallenge: () => Promise.resolve(_challengeApi),
     initGameSuggestions,
@@ -334,9 +358,26 @@ function buildFootyUiCompatEntry() {
     initDelegatedAnalyticsTracking();
     initHowToPlay();
     initStatsModal();
+    if (typeof document !== 'undefined' && document.querySelector?.('header')) {
+      const ocGameId = getActiveGameMetadata().gameId;
+      const ocHtpBtn = $id('how-to-play-btn');
+      if (ocGameId && ocGameId !== 'lobby' && ocHtpBtn?.parentNode && !$id('fa-open-challenge-btn')) {
+        const ocIsEs = isSpanishLocale();
+        const ocBtn = createHeaderIconBtn(
+          'fa-open-challenge-btn',
+          'fa-header-oc-btn',
+          _tKey('oc_btn_aria', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
+          _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
+          ICON_EMOJI_EVENTS,
+          (b) => openOpenChallengeModal({ triggerEl: b })
+        );
+        ocHtpBtn.parentNode.insertBefore(ocBtn, ocHtpBtn.nextSibling || null);
+      }
+    }
     initDisplaySettings();
     if (!pendingLeague && !hasActiveLeague) {
       initChallenge();
+      initOpenChallenge();
       autoInitSuggestions();
     }
   };

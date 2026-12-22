@@ -13,6 +13,7 @@
     hasTrackedGameStart: false,
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
+    activeOpenChallenge: null,
     entryScriptUrl: '',
     delegatedTriggers: false,
   };
@@ -225,6 +226,46 @@
     return btn;
   }
 
+  function insertHeaderBtn(btn, anchors, header) {
+    for (const [id, after] of anchors) {
+      const anchor = $id(id);
+      if (anchor?.parentNode) {
+        anchor.parentNode.insertBefore(btn, after ? anchor.nextSibling || null : anchor);
+        return;
+      }
+    }
+    const h = header || document.querySelector?.('header');
+    if (!h) return;
+    const target = h.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || h;
+    target.appendChild?.(btn);
+  }
+
+  function mountStatsTrigger(gameId, onOpenStats) {
+    if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
+
+    const isEs = isSpanishLocale();
+    const statsBtn = createHeaderIconBtn(
+      'stats-btn',
+      'fa-header-stats-btn',
+      _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
+      _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
+      'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
+      onOpenStats
+    );
+
+    if (gameId !== 'lobby') {
+      const htpBtn = $id('how-to-play-btn');
+      if (htpBtn?.parentNode) htpBtn.parentNode.insertBefore(statsBtn, htpBtn);
+      return;
+    }
+
+    insertHeaderBtn(statsBtn, [
+      ['fa-settings-btn', 0],
+      ['lang-switcher', 1],
+      ['nav-back-lobby', 0],
+    ]);
+  }
+
   function mountSettingsTrigger(onOpenSettings) {
     if (typeof document === 'undefined') return;
     applyDisplayPrefs(getDisplayPrefs());
@@ -243,21 +284,16 @@
       onOpenSettings
     );
 
-    for (const [id, after] of [
-      ['how-to-play-btn', 1],
-      ['stats-btn', 1],
-      ['lang-switcher', 1],
-      ['nav-back-lobby', 0],
-    ]) {
-      const anchor = $id(id);
-      if (anchor?.parentNode) {
-        anchor.parentNode.insertBefore(btn, after ? anchor.nextSibling || null : anchor);
-        return;
-      }
-    }
-    const target =
-      header.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || header;
-    target.appendChild?.(btn);
+    insertHeaderBtn(
+      btn,
+      [
+        ['how-to-play-btn', 1],
+        ['stats-btn', 1],
+        ['lang-switcher', 1],
+        ['nav-back-lobby', 0],
+      ],
+      header
+    );
   }
 
   function mountFeedbackTrigger() {
@@ -2250,6 +2286,15 @@
     try {
       const getC = (s) => new URLSearchParams(s || '').get('c');
       return loc ? (getC((loc.hash || '').replace(/^#/, '')) ?? getC(loc.search)) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function readRawOpenChallengeParam(loc = typeof window !== 'undefined' ? window.location : null) {
+    try {
+      const getOc = (s) => new URLSearchParams(s || '').get('oc');
+      return loc ? (getOc(loc.search) ?? getOc((loc.hash || '').replace(/^#/, ''))) : null;
     } catch (_) {
       return null;
     }

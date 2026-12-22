@@ -66,6 +66,17 @@ export function readRawChallengeParam(
   }
 }
 
+export function readRawOpenChallengeParam(
+  loc = typeof window !== 'undefined' ? window.location : null
+) {
+  try {
+    const getOc = (s) => new URLSearchParams(s || '').get('oc');
+    return loc ? (getOc(loc.search) ?? getOc((loc.hash || '').replace(/^#/, ''))) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /**
  * Captures and returns non-identifying landing campaign attribution
  * (urlSource, utmMedium, utmCampaign, utmContent, utmTerm) in tab-scoped sessionStorage.
