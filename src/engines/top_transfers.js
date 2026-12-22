@@ -1,18 +1,3 @@
-function getTransferKey(transfer, index) {
-  if (
-    transfer &&
-    transfer.player_id !== undefined &&
-    transfer.player_id !== null &&
-    String(transfer.player_id).trim() !== ''
-  ) {
-    return String(transfer.player_id).trim();
-  }
-  if (transfer && transfer.is_var && transfer.player_name) {
-    return `var:${FootyUI.normalizeStr(transfer.player_name)}`;
-  }
-  return `row:${index}`;
-}
-
 function formatOrdinal(n) {
   const num = parseInt(n, 10);
   if (!num || num <= 0) return '10th';
@@ -52,6 +37,7 @@ FootyUI.bootGamePermalink(
       accentHex: '#00f0ff',
       initialLives: 5,
       dataKey: 'transfers',
+      poolMarketValueField: 'transfer_fee',
       varStoragePrefix: 'var_transfers',
       puzzleNum,
       puzzleId: resolvedPuzzleId,
@@ -62,158 +48,6 @@ FootyUI.bootGamePermalink(
       allPlayers: typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [],
 
       getGameData: () => activeTransferGame,
-      getItemKey: getTransferKey,
-
-      buildPoolFallback(activeGameData, activeAllPlayers) {
-        const pool = [...activeAllPlayers];
-        const addedIds = new Set(
-          pool
-            .filter(
-              (p) =>
-                p &&
-                p.player_id !== undefined &&
-                p.player_id !== null &&
-                String(p.player_id).trim() !== ''
-            )
-            .map((p) => String(p.player_id).trim())
-        );
-        const addedNames = new Set(pool.map((p) => p.Name.toLowerCase()));
-        activeGameData.transfers.forEach((tr) => {
-          const pid =
-            tr &&
-            tr.player_id !== undefined &&
-            tr.player_id !== null &&
-            String(tr.player_id).trim() !== ''
-              ? String(tr.player_id).trim()
-              : null;
-          const nl = tr.player_name.toLowerCase();
-          if (pid !== null) {
-            if (!addedIds.has(pid)) {
-              addedIds.add(pid);
-              addedNames.add(nl);
-              pool.push({
-                player_id: tr.player_id,
-                Name: tr.player_name,
-                Nationality: tr.nationality || '',
-                Position: tr.position || 'Player',
-                Age: 0,
-                MarketValue: parseFloat(tr.transfer_fee) || 50000000,
-              });
-            }
-          } else if (!addedNames.has(nl)) {
-            addedNames.add(nl);
-            pool.push({
-              Name: tr.player_name,
-              Nationality: tr.nationality || '',
-              Position: tr.position || 'Player',
-              Age: 0,
-              MarketValue: parseFloat(tr.transfer_fee) || 50000000,
-            });
-          }
-        });
-        return pool;
-      },
-
-      resolveSavedKeys(entries, targetSet, transfers) {
-        if (!Array.isArray(entries)) return;
-        const validKeys = new Set(transfers.map((tr, i) => getTransferKey(tr, i)));
-        entries.forEach((entry) => {
-          const rawKey = String(entry ?? '').trim();
-          if (!rawKey) return;
-          if (validKeys.has(rawKey)) {
-            targetSet.add(rawKey);
-          } else {
-            // Backward compatibility: legacy saves stored player_name strings
-            const matchIdx = transfers.findIndex((tr, i) => {
-              const k = getTransferKey(tr, i);
-              return !targetSet.has(k) && FootyUI.isPlayerMatch(rawKey, tr.player_name);
-            });
-            if (matchIdx !== -1) {
-              targetSet.add(getTransferKey(transfers[matchIdx], matchIdx));
-            }
-          }
-        });
-      },
-
-      resolveUnsolvedBoardMatch(raw, normRaw, transfers, guessedPlayers, allPlayersPool) {
-        const unsolvedBoardMatch = transfers.find((tr, idx) => {
-          const k = getTransferKey(tr, idx);
-          return (
-            !guessedPlayers.has(k) &&
-            (FootyUI.isPlayerMatch(tr.player_name, raw) ||
-              FootyUI.normalizeStr(tr.player_name) === normRaw)
-          );
-        });
-        if (
-          unsolvedBoardMatch &&
-          unsolvedBoardMatch.player_id !== undefined &&
-          unsolvedBoardMatch.player_id !== null &&
-          String(unsolvedBoardMatch.player_id).trim() !== ''
-        ) {
-          const targetPid = String(unsolvedBoardMatch.player_id).trim();
-          return (
-            allPlayersPool.find(
-              (p) => p && p.player_id != null && String(p.player_id).trim() === targetPid
-            ) || {
-              player_id: unsolvedBoardMatch.player_id,
-              Name: unsolvedBoardMatch.player_name,
-              Nationality: unsolvedBoardMatch.nationality || '',
-            }
-          );
-        }
-        return null;
-      },
-
-      matchGuess(matched, transfers, guessedPlayers, wrongGuesses) {
-        const matchedId =
-          matched.player_id !== undefined &&
-          matched.player_id !== null &&
-          String(matched.player_id).trim() !== ''
-            ? String(matched.player_id).trim()
-            : null;
-
-        // 1. Find matching unsolved row (prefer exact player_id match first)
-        let matchedIdx = -1;
-        if (matchedId !== null) {
-          matchedIdx = transfers.findIndex((tr, idx) => {
-            const trKey = getTransferKey(tr, idx);
-            if (guessedPlayers.has(trKey)) return false;
-            return (
-              tr.player_id !== undefined &&
-              tr.player_id !== null &&
-              String(tr.player_id).trim() === matchedId
-            );
-          });
-        }
-        if (matchedIdx === -1) {
-          matchedIdx = transfers.findIndex((tr, idx) => {
-            const trKey = getTransferKey(tr, idx);
-            if (guessedPlayers.has(trKey)) return false;
-            // If both carry distinct numeric player_ids, FootyUI.isPlayerMatch returns false
-            return FootyUI.isPlayerMatch(matched, tr);
-          });
-        }
-
-        // 2. Duplicate check: only block if this exact player_id (or legacy name-only entry) was already guessed
-        let alreadyCorrect = false;
-        if (matchedIdx === -1) {
-          if (matchedId !== null && guessedPlayers.has(matchedId)) {
-            alreadyCorrect = true;
-          } else {
-            alreadyCorrect = transfers.some((tr, idx) => {
-              const trKey = getTransferKey(tr, idx);
-              return guessedPlayers.has(trKey) && FootyUI.isPlayerMatch(matched, tr);
-            });
-          }
-        }
-        const alreadyWrong = matchedIdx === -1 && !alreadyCorrect && wrongGuesses.has(matched);
-
-        return {
-          alreadyCorrect,
-          alreadyWrong,
-          matchedIndices: matchedIdx !== -1 ? [matchedIdx] : [],
-        };
-      },
 
       applyHeaderLabels(activeGameData) {
         if (activeGameData.mode === 'club') {
@@ -318,11 +152,6 @@ FootyUI.bootGamePermalink(
 
       getSortValue(tr) {
         return parseFloat(tr.transfer_fee);
-      },
-
-      getVarSessionKey(_phase, ctx) {
-        const key = ctx.puzzleId != null && ctx.puzzleId !== '' ? ctx.puzzleId : ctx.puzzleNum;
-        return `var_transfers_${ctx.gameId}_${key}`;
       },
 
       buildVarContext(playerName, activeGameData) {
