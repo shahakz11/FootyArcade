@@ -946,6 +946,131 @@ async function runTests() {
     );
   }
 
+  // 8. GAS staging prefers frontend payload.step_number/stepNumber & payload.player_id/playerId over conflicting LLM varResult
+  {
+    const sheet = createMockSheet([]);
+    const { sandbox } = loadGasSandbox({
+      sheets: { 'Puzzle Overrides': sheet },
+      geminiVerdict: {
+        accepted: true,
+        reason: 'Confirmed career record for Barcelona (France).',
+        step_number: 5,
+        player_id: '999999',
+        club: 'Barcelona',
+        nationality: 'France',
+      },
+    });
+
+    // 8a. Conflicting payload.step_number and payload.player_id must override varResult
+    const res1 = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'var_check',
+              gameId: 'passport_fc',
+              puzzleNum: 1,
+              puzzleId: '1',
+              theme: 'Barcelona',
+              guess: 'Kylian Mbappé',
+              step_number: 2,
+              player_id: '342229',
+              context: 'Step 2 (France)',
+              visitorId: 'v-precedence-1',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(res1.accepted, true);
+    const headers = sheet._rows[0];
+    const stepCol = headers.indexOf('Step Number');
+    const pidCol = headers.indexOf('Player ID');
+    assert(
+      stepCol >= 0 && pidCol >= 0,
+      'Puzzle Overrides headers must include Step Number & Player ID'
+    );
+    assert.strictEqual(
+      sheet._rows[1][stepCol],
+      2,
+      'payload.step_number must override conflicting varResult.step_number'
+    );
+    assert.strictEqual(
+      sheet._rows[1][pidCol],
+      '342229',
+      'payload.player_id must override conflicting varResult.player_id'
+    );
+
+    // 8b. camelCase payload.stepNumber and payload.playerId must override varResult
+    const res2 = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'var_check',
+              gameId: 'passport_fc',
+              puzzleNum: 2,
+              puzzleId: '2',
+              theme: 'Barcelona',
+              guess: 'Thierry Henry',
+              stepNumber: 3,
+              playerId: 3207,
+              context: 'Step 3 (France)',
+              visitorId: 'v-precedence-2',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(res2.accepted, true);
+    assert.strictEqual(
+      sheet._rows[2][stepCol],
+      3,
+      'payload.stepNumber must override conflicting varResult.step_number'
+    );
+    assert.strictEqual(
+      sheet._rows[2][pidCol],
+      '3207',
+      'payload.playerId must override conflicting varResult.player_id'
+    );
+
+    // 8c. Empty / zero payload fields fall back cleanly to varResult.step_number and varResult.player_id
+    const res3 = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'var_check',
+              gameId: 'passport_fc',
+              puzzleNum: 3,
+              puzzleId: '3',
+              theme: 'Barcelona',
+              guess: 'Antoine Griezmann',
+              step_number: '',
+              player_id: '',
+              context: 'represented Barcelona and France.',
+              visitorId: 'v-precedence-3',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(res3.accepted, true);
+    assert.strictEqual(
+      sheet._rows[3][stepCol],
+      5,
+      'Empty payload.step_number must fall back cleanly to varResult.step_number'
+    );
+    assert.strictEqual(
+      sheet._rows[3][pidCol],
+      '999999',
+      'Empty payload.player_id must fall back cleanly to varResult.player_id'
+    );
+    console.log(
+      '  ✓ google-apps-script.js prefers payload.step_number/stepNumber and payload.player_id/playerId over conflicting varResult and falls back cleanly'
+    );
+  }
+
   console.log('\n✅ ALL OVERRIDE STAGING & CLIENT PLAYER_ID TESTS PASSED!');
 }
 
