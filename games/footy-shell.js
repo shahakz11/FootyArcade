@@ -220,6 +220,8 @@
     'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
   const ICON_SPORTS_SOCCER =
     'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
+  const ICON_WARNING =
+    'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 
   function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
     const c = className ? ` class="${className}"` : '';
@@ -493,6 +495,8 @@
       launchDate: '2026-07-27',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'transfer_destination',
@@ -503,6 +507,8 @@
       launchDate: '2026-07-27',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'top_scorers',
@@ -513,6 +519,8 @@
       launchDate: '2026-07-27',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 6,
+      lowerIsBetter: false,
     },
     {
       id: 'club_connect',
@@ -523,6 +531,8 @@
       launchDate: '2026-07-31',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 3,
+      lowerIsBetter: true,
     },
     {
       id: 'player_chain',
@@ -533,6 +543,8 @@
       launchDate: '2026-09-11',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'played_with',
@@ -543,6 +555,8 @@
       launchDate: '2026-09-27',
       cycleDays: 365,
       supportsVar: false,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'passport_fc',
@@ -553,6 +567,8 @@
       launchDate: '2026-09-14',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'this_and_that',
@@ -563,6 +579,8 @@
       launchDate: '2026-11-02',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'anyone_but',
@@ -573,6 +591,8 @@
       launchDate: '2026-10-31',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'linem_up',
@@ -583,6 +603,8 @@
       launchDate: '2026-11-23',
       cycleDays: 360,
       supportsVar: false,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'teammates',
@@ -593,6 +615,8 @@
       launchDate: '2026-12-16',
       cycleDays: 365,
       supportsVar: false,
+      initialLives: 0,
+      lowerIsBetter: false,
     },
     {
       id: 'more_or_less',
@@ -603,6 +627,8 @@
       launchDate: '2026-12-19',
       cycleDays: 365,
       supportsVar: false,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
   ];
   GAMES_REGISTRY.forEach((g) => {

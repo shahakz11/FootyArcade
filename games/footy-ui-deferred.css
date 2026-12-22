@@ -2715,6 +2715,14 @@ textarea.fa-feedback-input:focus-visible,
 #fa-challenge-banner.hidden {
   display: none;
 }
+#fa-challenge-banner.fa-challenge-banner--invalid {
+  background: rgba(var(--fa-partial-rgb), 0.12);
+  border-color: rgba(var(--fa-partial-rgb), 0.45);
+  box-shadow: 0 0 16px rgba(var(--fa-partial-rgb), 0.12);
+}
+#fa-challenge-banner.fa-challenge-banner--invalid .fa-challenge-banner-icon {
+  color: var(--fa-partial-text);
+}
 .fa-challenge-banner-body {
   display: flex;
   align-items: center;

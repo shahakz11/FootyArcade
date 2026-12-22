@@ -743,16 +743,30 @@ export function FootyModal(cfg, facade) {
                   : ' (Lost on Rarity)'
               : '';
           const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
-          const h2hCol = (lbl, sc, lv, r) =>
-            `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div>${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`;
+          const h2hCol = (lbl, sc, lv, out, r) => {
+            const fmt = challengeApi.formatChallengeStats({
+              gameId: comparison.gameId || activeGameId,
+              score: sc,
+              maxScore: comparison.maxScore,
+              lives: lv,
+              outcome: out,
+              lang: isEs ? 'es' : 'en',
+            });
+            return (
+              `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div>` +
+              `<div class="fa-h2h-score">${escapeStatsHtml(fmt.scoreText)}</div>` +
+              `${fmt.showLives ? `<div class="fa-h2h-lives">${fmt.livesText}</div>` : ''}` +
+              `${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`
+            );
+          };
           h2hEl.className = `is-${v}`;
           h2hEl.setAttribute?.('data-verdict', v);
           h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
           h2hEl.innerHTML =
             `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
-            `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerRarity)}` +
+            `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerOutcome, comparison.playerRarity)}` +
             `<div class="fa-h2h-vs">VS</div>` +
-            `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity)}</div>` +
+            `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerOutcome, comparison.challengerRarity)}</div>` +
             `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
           const challengeBackBtn = qId(h2hEl, 'fa-challenge-back-btn');
