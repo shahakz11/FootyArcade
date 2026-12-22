@@ -414,9 +414,11 @@ class TestVarMechanism(unittest.TestCase):
                         "statement_b": "Played for Real Madrid",
                         "statement_a_es": "Jugó en el Barcelona",
                         "statement_b_es": "Jugó en el Real Madrid",
-                        "answer_names": json.dumps(["Luis Figo"]),
-                        "valid_player_ids": json.dumps([3446]),
-                        "total_answers": "1",
+                        "answer_names": json.dumps(
+                            ["Luis Figo", "Michael Laudrup", "Luis Enrique", "Javier Saviola"]
+                        ),
+                        "valid_player_ids": json.dumps([3446, 8023, 7601, 7611]),
+                        "total_answers": "4",
                         "answer_details": json.dumps(
                             [
                                 {
@@ -476,7 +478,7 @@ class TestVarMechanism(unittest.TestCase):
                         tat_rows = list(csv.DictReader(f))
                     details = json.loads(tat_rows[0]["answer_details"])
                     valid_ids = json.loads(tat_rows[0]["valid_player_ids"])
-                    self.assertEqual(valid_ids, [3446, 3140])
+                    self.assertEqual(valid_ids, [3446, 8023, 7601, 7611, 3140])
                     added_detail = [d for d in details if d.get("name") == "Ronaldo Nazário"][0]
                     self.assertEqual(added_detail.get("player_id"), 3140)
             finally:
@@ -568,6 +570,11 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("gh pr create", content)
         self.assertIn("github.event.pull_request.merged == true", content)
         self.assertIn("--mark-applied-from-manifest", content)
+        self.assertIn("--require-non-empty-manifest", content)
+        self.assertIn("data/approved_override_ledger.json", content)
+        self.assertIn("git fetch", content)
+        self.assertIn("extract_applied_manifest_from_merge", content)
+        self.assertIn("fetch-depth: 2", content)
 
         # Ensure deploy.yml and verify_ci.py stay read-only (--no-fix)
         with open(os.path.join(REPO_ROOT, "scripts", "verify_ci.py"), "r", encoding="utf-8") as f:
@@ -844,6 +851,446 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                 self.assertEqual(f.read(), before_bytes, "CSV must be rolled back byte-for-byte")
 
         self._run_in_isolated_csv_workspace("daily_anyone_but_games.csv", _case_unknown_rollback)
+
+    def test_passport_fc_override_syncs_valid_player_ids_and_pool_size_without_rollback(self):
+        from scripts.verify_daily_puzzles import (
+            _POOL_FIELD_TO_ID_COL,
+            PuzzleVerifier,
+            apply_approved_override_to_csv,
+        )
+
+        self.assertEqual(
+            _POOL_FIELD_TO_ID_COL.get(("passport_fc", "valid_players")),
+            "valid_player_ids",
+        )
+
+        def _case_passport_fc(csv_path):
+            with open(csv_path, "r", encoding="utf-8") as f:
+                before_rows = [
+                    r
+                    for r in csv.DictReader(f)
+                    if r.get("game_day") == "1" and r.get("step_number") == "1"
+                ]
+            self.assertEqual(len(before_rows), 1)
+            before_count = len(json.loads(before_rows[0]["valid_players"]))
+
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "passport_fc",
+                    "puzzleId": "1",
+                    "step_number": 1,
+                    "player_name": "Kylian Mbappé",
+                    "player_id": "342229",
+                    "rowIndex": 12,
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok, f"Expected passport_fc override to pass without rollback: {msg}")
+
+            with open(csv_path, "r", encoding="utf-8") as f:
+                after_rows = [
+                    r
+                    for r in csv.DictReader(f)
+                    if r.get("game_day") == "1" and r.get("step_number") == "1"
+                ]
+            self.assertEqual(len(after_rows), 1)
+            valid_players = json.loads(after_rows[0]["valid_players"])
+            valid_ids = json.loads(after_rows[0]["valid_player_ids"])
+            self.assertEqual(len(valid_players), before_count + 1)
+            self.assertEqual(len(valid_ids), len(valid_players))
+            self.assertEqual(after_rows[0]["pool_size"], str(len(valid_players)))
+            idx = valid_players.index("Kylian Mbappé")
+            self.assertEqual(str(valid_ids[idx]), "342229")
+
+            # Deterministic audit_passport_fc must pass with zero ERRORs
+            verifier = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                override_ledger_path=os.path.join(
+                    os.path.dirname(csv_path), "approved_override_ledger.json"
+                ),
+            )
+            verifier.audit_passport_fc(1)
+            errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertEqual(errors, [], f"audit_passport_fc must pass: {errors}")
+
+        self._run_in_isolated_csv_workspace("daily_passport_fc_games.csv", _case_passport_fc)
+
+    def test_this_and_that_rejects_tenth_answer_and_ledger_exempts_valid_override_only(self):
+        from scripts.verify_daily_puzzles import (
+            PuzzleVerifier,
+            apply_approved_override_to_csv,
+        )
+
+        # 1) Reject 10th answer at apply time (puzzle #7 already has 9 answers)
+        def _case_reject_10th(csv_path):
+            with open(csv_path, "rb") as f:
+                before_bytes = f.read()
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "this_and_that",
+                    "puzzleId": "7",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "rowIndex": 21,
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok, "10th answer must be rejected at apply time")
+            self.assertIn("[4, 9]", msg)
+            with open(csv_path, "rb") as f:
+                self.assertEqual(f.read(), before_bytes, "CSV must remain untouched on fast fail")
+
+        self._run_in_isolated_csv_workspace("daily_this_and_that_games.csv", _case_reject_10th)
+
+        # 2) Valid ledger-backed override on puzzle #1 (6 -> 7 answers) passes full check_pool_parity=True,
+        #    while an unapproved CSV edit (without ledger entry) still fails audit_this_and_that.
+        def _case_ledger_parity(csv_path):
+            ledger_path = os.path.join(os.path.dirname(csv_path), "approved_override_ledger.json")
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "this_and_that",
+                    "puzzleId": "1",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "rowIndex": 22,
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertTrue(ok, f"Expected valid this_and_that override to pass: {msg}")
+            self.assertTrue(os.path.exists(ledger_path))
+
+            # Full parity audit WITH ledger passes
+            verifier_with_ledger = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                check_pool_parity=True,
+                override_ledger_path=ledger_path,
+            )
+            verifier_with_ledger.audit_this_and_that(1)
+            errors_with = [i for i in verifier_with_ledger.issues if i["severity"] == "ERROR"]
+            self.assertEqual(
+                errors_with,
+                [],
+                f"Ledger-backed this_and_that override must pass full parity audit: {errors_with}",
+            )
+
+            # Full parity audit WITHOUT ledger (simulating unapproved CSV edit) MUST fail
+            empty_ledger = os.path.join(os.path.dirname(csv_path), "empty_ledger.json")
+            with open(empty_ledger, "w", encoding="utf-8") as ef:
+                json.dump({"version": 1, "entries": []}, ef)
+            verifier_no_ledger = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                check_pool_parity=True,
+                override_ledger_path=empty_ledger,
+            )
+            verifier_no_ledger.audit_this_and_that(1)
+            errors_without = [i for i in verifier_no_ledger.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                len(errors_without) > 0,
+                "Unapproved this_and_that CSV edit without ledger entry must still fail audit",
+            )
+
+        self._run_in_isolated_csv_workspace("daily_this_and_that_games.csv", _case_ledger_parity)
+
+    def test_anyone_but_nat_goals_ledger_exemption_scoped_and_blocks_unapproved(self):
+        from scripts.verify_daily_puzzles import (
+            PuzzleVerifier,
+            apply_approved_override_to_csv,
+        )
+
+        # Puzzle #1 table 3 is "Portuguese with 100+ career goals" (nat_goals)
+        def _case_ab_nat_goals(csv_path):
+            ledger_path = os.path.join(os.path.dirname(csv_path), "approved_override_ledger.json")
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "anyone_but",
+                    "puzzleId": "1",
+                    "table_number": 3,
+                    "player_name": "Nuno Mendes",
+                    "player_id": "616341",
+                    "rowIndex": 31,
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertTrue(
+                ok, f"Expected ledger-backed anyone_but nat_goals override to pass: {msg}"
+            )
+
+            # Full audit WITH ledger passes
+            verifier_with_ledger = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                check_pool_parity=True,
+                override_ledger_path=ledger_path,
+            )
+            verifier_with_ledger.audit_anyone_but(1)
+            errors_with = [i for i in verifier_with_ledger.issues if i["severity"] == "ERROR"]
+            self.assertEqual(
+                errors_with,
+                [],
+                f"Ledger-backed anyone_but nat_goals override must pass audit: {errors_with}",
+            )
+
+            # Full audit WITHOUT ledger MUST fail
+            empty_ledger = os.path.join(os.path.dirname(csv_path), "empty_ledger.json")
+            with open(empty_ledger, "w", encoding="utf-8") as ef:
+                json.dump({"version": 1, "entries": []}, ef)
+            verifier_no_ledger = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                check_pool_parity=True,
+                override_ledger_path=empty_ledger,
+            )
+            verifier_no_ledger.audit_anyone_but(1)
+            errors_without = [i for i in verifier_no_ledger.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                len(errors_without) > 0,
+                "Unapproved anyone_but nat_goals CSV edit without ledger entry must still fail audit",
+            )
+
+        self._run_in_isolated_csv_workspace("daily_anyone_but_games.csv", _case_ab_nat_goals)
+
+    def test_already_present_override_stamps_applied_date_directly(self):
+        from unittest import mock
+
+        from scripts import verify_daily_puzzles as vdp
+
+        class _FakeResp:
+            def __init__(self, payload):
+                self._raw = json.dumps(payload).encode("utf-8")
+
+            def read(self):
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        approved_payload = {
+            "status": "success",
+            "approved": [
+                {
+                    "rowIndex": 42,
+                    "gameId": "passport_fc",
+                    "puzzleId": "1",
+                    "puzzleNum": 1,
+                    "step_number": 1,
+                    "player_name": "Antoine Griezmann",
+                    "appliedDate": "",
+                }
+            ],
+        }
+
+        def _case_already_present(csv_path):
+            manifest_path = os.path.join(os.path.dirname(csv_path), "applied_manifest.json")
+            with (
+                mock.patch.object(vdp, "get_admin_api_token", return_value="test-token"),
+                mock.patch.object(
+                    vdp.urllib.request, "urlopen", return_value=_FakeResp(approved_payload)
+                ),
+                mock.patch.object(vdp, "mark_override_applied", return_value=True) as mock_mark,
+            ):
+                applied = vdp.sync_approved_overrides(
+                    recompile=False,
+                    mark_applied=False,
+                    manifest_path=manifest_path,
+                )
+                self.assertEqual(applied, 1)
+                mock_mark.assert_called_once_with(
+                    42,
+                    "passport_fc",
+                    "1",
+                    puzzle_num=1,
+                    player_name="Antoine Griezmann",
+                )
+                with open(manifest_path, "r", encoding="utf-8") as mf:
+                    self.assertEqual(
+                        json.load(mf),
+                        [],
+                        "Already-stamped no-op override should not remain pending in PR manifest",
+                    )
+
+        self._run_in_isolated_csv_workspace("daily_passport_fc_games.csv", _case_already_present)
+
+    def test_extract_applied_manifest_from_merge_and_require_non_empty_failure(self):
+        from scripts import verify_daily_puzzles as vdp
+
+        with tempfile.TemporaryDirectory(prefix="test_merge_manifest_") as tmpdir:
+            ledger_path = os.path.join(tmpdir, "approved_override_ledger.json")
+            base_ledger_json = json.dumps(
+                {
+                    "version": 1,
+                    "entries": [
+                        {
+                            "gameId": "passport_fc",
+                            "puzzleNum": 1,
+                            "puzzleId": "1",
+                            "target_slot": "step:1",
+                            "player_name": "Existing Player",
+                            "normalized_player_name": "existing player",
+                            "rowIndex": 2,
+                        }
+                    ],
+                }
+            )
+            head_ledger = {
+                "version": 1,
+                "entries": [
+                    {
+                        "gameId": "passport_fc",
+                        "puzzleNum": 1,
+                        "puzzleId": "1",
+                        "target_slot": "step:1",
+                        "player_name": "Existing Player",
+                        "normalized_player_name": "existing player",
+                        "rowIndex": 2,
+                    },
+                    {
+                        "gameId": "this_and_that",
+                        "puzzleNum": 1,
+                        "puzzleId": "1",
+                        "target_slot": "answer_names",
+                        "player_name": "Casemiro",
+                        "normalized_player_name": "casemiro",
+                        "rowIndex": 15,
+                    },
+                ],
+            }
+            with open(ledger_path, "w", encoding="utf-8") as lf:
+                json.dump(head_ledger, lf)
+
+            # 1) Extracts new entry from committed ledger delta even when PR body is empty
+            entries = vdp.extract_applied_manifest_from_merge(
+                ledger_path=ledger_path,
+                base_ledger_json=base_ledger_json,
+                pr_body="",
+            )
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(entries[0]["rowIndex"], 15)
+            self.assertEqual(entries[0]["gameId"], "this_and_that")
+            self.assertEqual(entries[0]["player_name"], "Casemiro")
+
+            # 2) Raises ValueError when both ledger delta and PR body manifest are empty
+            with self.assertRaises(ValueError):
+                vdp.extract_applied_manifest_from_merge(
+                    ledger_path=ledger_path,
+                    base_ledger_json=json.dumps(head_ledger),
+                    pr_body="No manifest comment here",
+                )
+
+            # 3) mark_overrides_applied_from_manifest fails loudly when require_non_empty=True
+            missing_path = os.path.join(tmpdir, "does_not_exist.json")
+            self.assertEqual(
+                vdp.mark_overrides_applied_from_manifest(missing_path, require_non_empty=True),
+                (0, 1),
+            )
+            empty_path = os.path.join(tmpdir, "empty.json")
+            with open(empty_path, "w", encoding="utf-8") as ef:
+                json.dump([], ef)
+            self.assertEqual(
+                vdp.mark_overrides_applied_from_manifest(empty_path, require_non_empty=True),
+                (0, 1),
+            )
+
+    def test_bare_repo_fetch_before_force_with_lease_updates_existing_override_branch(self):
+        import subprocess
+
+        branch = "chore/sync-approved-overrides"
+        with tempfile.TemporaryDirectory(prefix="test_bare_override_push_") as tmpdir:
+            bare_dir = os.path.join(tmpdir, "origin.git")
+            seed_dir = os.path.join(tmpdir, "seed")
+            shallow_dir = os.path.join(tmpdir, "shallow")
+
+            def _git(cmd, cwd):
+                return subprocess.run(
+                    ["git", *cmd],
+                    cwd=cwd,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+            self.assertEqual(_git(["init", "--bare", bare_dir], tmpdir).returncode, 0)
+            self.assertEqual(_git(["clone", bare_dir, seed_dir], tmpdir).returncode, 0)
+            for cfg in (
+                ["config", "user.name", "Test Bot"],
+                ["config", "user.email", "bot@example.com"],
+            ):
+                self.assertEqual(_git(cfg, seed_dir).returncode, 0)
+
+            with open(os.path.join(seed_dir, "data.txt"), "w", encoding="utf-8") as f:
+                f.write("base\n")
+            self.assertEqual(_git(["checkout", "-b", "main"], seed_dir).returncode, 0)
+            self.assertEqual(_git(["add", "data.txt"], seed_dir).returncode, 0)
+            self.assertEqual(_git(["commit", "-m", "init"], seed_dir).returncode, 0)
+            self.assertEqual(_git(["push", "-u", "origin", "main"], seed_dir).returncode, 0)
+            self.assertEqual(
+                _git(["symbolic-ref", "HEAD", "refs/heads/main"], bare_dir).returncode, 0
+            )
+
+            # Create an existing remote chore/sync-approved-overrides branch
+            self.assertEqual(_git(["checkout", "-b", branch], seed_dir).returncode, 0)
+            with open(os.path.join(seed_dir, "data.txt"), "w", encoding="utf-8") as f:
+                f.write("run 1\n")
+            self.assertEqual(_git(["commit", "-am", "run 1"], seed_dir).returncode, 0)
+            self.assertEqual(_git(["push", "-u", "origin", branch], seed_dir).returncode, 0)
+
+            # Shallow single-branch clone of main (mirrors actions/checkout defaults)
+            self.assertEqual(
+                _git(
+                    [
+                        "clone",
+                        "--depth=1",
+                        "--single-branch",
+                        "--branch",
+                        "main",
+                        f"file://{bare_dir}",
+                        shallow_dir,
+                    ],
+                    tmpdir,
+                ).returncode,
+                0,
+            )
+            for cfg in (
+                ["config", "user.name", "Test Bot"],
+                ["config", "user.email", "bot@example.com"],
+            ):
+                self.assertEqual(_git(cfg, shallow_dir).returncode, 0)
+
+            self.assertEqual(_git(["checkout", "-B", branch], shallow_dir).returncode, 0)
+            with open(os.path.join(shallow_dir, "data.txt"), "w", encoding="utf-8") as f:
+                f.write("run 2\n")
+            self.assertEqual(_git(["commit", "-am", "run 2"], shallow_dir).returncode, 0)
+
+            # Without fetching origin/<branch>, --force-with-lease fails with (stale info)
+            stale_push = _git(["push", "--force-with-lease", "origin", branch], shallow_dir)
+            self.assertNotEqual(stale_push.returncode, 0)
+            self.assertIn("stale info", stale_push.stderr)
+
+            # Adding refspec + fetching origin/<branch> populates refs/remotes/origin/<branch> so push succeeds
+            ls_res = _git(["ls-remote", "--exit-code", "--heads", "origin", branch], shallow_dir)
+            self.assertEqual(ls_res.returncode, 0)
+            cfg_res = _git(
+                [
+                    "config",
+                    "--add",
+                    "remote.origin.fetch",
+                    f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
+                ],
+                shallow_dir,
+            )
+            self.assertEqual(cfg_res.returncode, 0, cfg_res.stderr)
+            fetch_res = _git(["fetch", "--depth=1", "origin", branch], shallow_dir)
+            self.assertEqual(fetch_res.returncode, 0, fetch_res.stderr)
+
+            good_push = _git(["push", "--force-with-lease", "origin", branch], shallow_dir)
+            self.assertEqual(good_push.returncode, 0, good_push.stderr)
 
 
 if __name__ == "__main__":

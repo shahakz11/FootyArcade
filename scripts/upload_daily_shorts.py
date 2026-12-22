@@ -12,26 +12,17 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
 try:
-    from scripts.social_uploader_utils import PLAYMAKER_TZ, apply_matchday_metadata
+    from scripts.social_uploader_utils import (
+        PLAYMAKER_TZ as PLAYMAKER_TZ,
+        apply_matchday_metadata,
+        get_operational_date as get_operational_date,
+    )
 except ImportError:
-    from social_uploader_utils import PLAYMAKER_TZ, apply_matchday_metadata
-
-
-def get_operational_date(date_override=None):
-    """
-    Returns the operational date in Playmaker's target timezone (Asia/Jerusalem, UTC+2 / UTC+3).
-    Ensures that night runs scheduled at 23:00 UTC (01:00 AM local) correctly evaluate to the
-    new calendar day instead of lagging in UTC yesterday.
-    """
-    if date_override:
-        if isinstance(date_override, datetime.date):
-            return date_override
-        return datetime.datetime.strptime(str(date_override), "%Y-%m-%d").date()
-    try:
-        return datetime.datetime.now(PLAYMAKER_TZ).date()
-    except Exception:
-        tz_offset = datetime.timezone(datetime.timedelta(hours=2))
-        return datetime.datetime.now(tz_offset).date()
+    from social_uploader_utils import (
+        PLAYMAKER_TZ as PLAYMAKER_TZ,
+        apply_matchday_metadata,
+        get_operational_date as get_operational_date,
+    )
 
 
 from record_real_ui_short import record_short_video, ensure_server_running
@@ -42,6 +33,7 @@ from render_ugc_short import (
 )
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import get_track_display_name
+from scripts.render_helpers import get_n_minus_2_date
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_config import build_utm_url, rewrite_utm_params
 from scripts.youtube_uploader import (
@@ -410,8 +402,10 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
         try:
             from render_career_flight_short import load_destination_puzzle
 
-            target_dt = get_operational_date(date_str) if date_str else None
-            p_data = load_destination_puzzle(target_date=target_dt, puzzle_num_override=day)
+            career_target_date = get_n_minus_2_date(get_operational_date(date_str))
+            p_data = load_destination_puzzle(
+                target_date=career_target_date, puzzle_num_override=day
+            )
             return p_data.get("player_name", "")
         except Exception:
             return ""
@@ -934,8 +928,9 @@ async def process_all_games(
                         generate_career_flight_metadata,
                     )
 
+                    career_target_date = get_n_minus_2_date(op_date)
                     puzzle_data = load_destination_puzzle(
-                        target_date=target_date_override, puzzle_num_override=day
+                        target_date=career_target_date, puzzle_num_override=day
                     )
                     target_name = puzzle_data["player_name"]
                     meta = generate_career_flight_metadata(puzzle_data, lang=norm_lang)
@@ -953,7 +948,7 @@ async def process_all_games(
                         f"career_flight_{clean_name}_{today_str}{lang_suffix}.mp4",
                     )
                     video_path = render_career_flight_video(
-                        target_date=target_date_override,
+                        target_date=career_target_date,
                         puzzle_num=day,
                         output_path=video_out,
                         force=force,

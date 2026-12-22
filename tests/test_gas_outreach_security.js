@@ -10,6 +10,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 function createMockSheet(name, initialRows = []) {
   const rows = initialRows.map((r) => [...r]);
   const setValuesCalls = [];
+  const setDataValidationCalls = [];
 
   function makeRange(startRow, startCol, numRows, numCols) {
     return {
@@ -66,7 +67,14 @@ function createMockSheet(name, initialRows = []) {
       setHorizontalAlignment() {
         return this;
       },
-      setDataValidation() {
+      setDataValidation(rule) {
+        setDataValidationCalls.push({
+          startRow,
+          startCol,
+          numRows,
+          numCols,
+          rule,
+        });
         return this;
       },
     };
@@ -77,6 +85,7 @@ function createMockSheet(name, initialRows = []) {
     _rows: rows,
     _appendedRows: [],
     _setValuesCalls: setValuesCalls,
+    _setDataValidationCalls: setDataValidationCalls,
     getName: () => name,
     clear: () => {
       rows.length = 0;
@@ -2620,7 +2629,7 @@ function runTests() {
       ],
     ]);
 
-    const { sandbox, appendedRows } = loadOutreachSandbox({
+    const { sandbox, appendedRows, lockEvents } = loadOutreachSandbox({
       apiToken: VALID_TOKEN,
       sheets: {
         'Outreach - English': enSheet,
@@ -2752,33 +2761,160 @@ function runTests() {
     assert.strictEqual(ingestRes.result.skippedDuplicate, 1);
     assert.strictEqual(ingestRes.result.skippedSuppressed, 1);
     assert.strictEqual(ingestRes.result.rejectedInvalid, 2);
+    assert.strictEqual(ingestRes.result.truncatedCount, 0);
+    assert.strictEqual(ingestRes.result.truncated, false);
 
-    const readyRow = appendedRows.find((r) => r.row[3] === 'partners@readyfooty.com');
-    assert.ok(readyRow);
-    assert.strictEqual(readyRow.sheet, 'Outreach - English');
-    assert.strictEqual(readyRow.row[0], 'READY');
-
-    const lowScoreRow = appendedRows.find((r) => r.row[3] === 'hola@lowscore.es');
-    assert.ok(lowScoreRow);
-    assert.strictEqual(lowScoreRow.sheet, 'Outreach - Spanish');
-    assert.strictEqual(lowScoreRow.row[0], 'PENDING_REVIEW');
-
-    const unverifiedRow = appendedRows.find((r) => r.row[3] === 'info@unverifiedmx.com');
-    assert.ok(unverifiedRow);
-    assert.strictEqual(unverifiedRow.row[0], 'PENDING_REVIEW');
-
-    const blockedRow = appendedRows.find((r) => r.row[5].includes('blockedprefix.com'));
-    assert.ok(blockedRow);
-    assert.strictEqual(blockedRow.row[0], 'NEEDS_FALLBACK');
+    // Rows must be written via batched setValues (one per tab), not per-row appendRow
     assert.strictEqual(
-      blockedRow.row[3],
+      appendedRows.length,
+      0,
+      'ingestVerifiedProspects must use setValues, not appendRow'
+    );
+    assert.strictEqual(
+      enSheet._setValuesCalls.length,
+      1,
+      'EN tab should receive one batched setValues call'
+    );
+    assert.strictEqual(
+      esSheet._setValuesCalls.length,
+      1,
+      'ES tab should receive one batched setValues call'
+    );
+    assert.strictEqual(enSheet._setValuesCalls[0].values.length, 3);
+    assert.strictEqual(esSheet._setValuesCalls[0].values.length, 1);
+    assert.strictEqual(
+      enSheet._setDataValidationCalls.length,
+      1,
+      'EN tab should receive one batched setDataValidation call'
+    );
+    assert.strictEqual(enSheet._setDataValidationCalls[0].numRows, 3);
+    assert.strictEqual(
+      esSheet._setDataValidationCalls.length,
+      1,
+      'ES tab should receive one batched setDataValidation call'
+    );
+    assert.strictEqual(esSheet._setDataValidationCalls[0].numRows, 1);
+
+    // LockService acquired and released
+    assert.ok(lockEvents.some((e) => e.action === 'tryLock' && e.acquired === true));
+    assert.ok(lockEvents.some((e) => e.action === 'releaseLock'));
+
+    const readyRow = enSheet._rows.find((r) => r[3] === 'partners@readyfooty.com');
+    assert.ok(readyRow);
+    assert.strictEqual(readyRow.length, 10);
+    assert.strictEqual(readyRow[0], 'READY');
+
+    const lowScoreRow = esSheet._rows.find((r) => r[3] === 'hola@lowscore.es');
+    assert.ok(lowScoreRow);
+    assert.strictEqual(lowScoreRow.length, 10);
+    assert.strictEqual(lowScoreRow[0], 'PENDING_REVIEW');
+
+    const unverifiedRow = enSheet._rows.find((r) => r[3] === 'info@unverifiedmx.com');
+    assert.ok(unverifiedRow);
+    assert.strictEqual(unverifiedRow[0], 'PENDING_REVIEW');
+
+    const blockedRow = enSheet._rows.find((r) => String(r[5] || '').includes('blockedprefix.com'));
+    assert.ok(blockedRow);
+    assert.strictEqual(blockedRow[0], 'NEEDS_FALLBACK');
+    assert.strictEqual(
+      blockedRow[3],
       '',
       'Blocked support@ prefix must not be saved as primary email'
     );
-    assert.strictEqual(blockedRow.row[1], "'=SUM(1,2)", 'Formula company name must be sanitized');
+    assert.strictEqual(blockedRow[1], "'=SUM(1,2)", 'Formula company name must be sanitized');
+
+    // 26d: Zero isDomainDuplicateAcrossTabs calls, truncatedCount reporting past MAX_INGEST_BATCH_SIZE, and LockService contention/release
+    {
+      const enBatchSheet = createMockSheet('Outreach - English', [headers]);
+      const esBatchSheet = createMockSheet('Outreach - Spanish', [headers]);
+      const { sandbox: batchSandbox, lockEvents: batchLockEvents } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: {
+          'Outreach - English': enBatchSheet,
+          'Outreach - Spanish': esBatchSheet,
+        },
+      });
+
+      let duplicateAcrossTabsCalls = 0;
+      batchSandbox.isDomainDuplicateAcrossTabs = () => {
+        duplicateAcrossTabsCalls++;
+        throw new Error(
+          'isDomainDuplicateAcrossTabs must not be called by ingestVerifiedProspects'
+        );
+      };
+
+      const oversizedProspects = [];
+      for (let i = 0; i < 105; i++) {
+        oversizedProspects.push({
+          domain: `club${i}.example`,
+          company: `Club ${i}`,
+          email: `partners@club${i}.example`,
+          mxVerified: true,
+          relevanceScore: 5,
+          isSpanish: i % 2 === 1,
+          source: 'batch_test',
+        });
+      }
+
+      const batchSummary = batchSandbox.ingestVerifiedProspects(oversizedProspects, false);
+      assert.strictEqual(
+        duplicateAcrossTabsCalls,
+        0,
+        'Must perform zero isDomainDuplicateAcrossTabs calls'
+      );
+      assert.strictEqual(batchSummary.insertedReady, 100);
+      assert.strictEqual(batchSummary.truncatedCount, 5);
+      assert.strictEqual(batchSummary.truncated, true);
+      assert.strictEqual(enBatchSheet._setValuesCalls.length, 1);
+      assert.strictEqual(esBatchSheet._setValuesCalls.length, 1);
+      assert.strictEqual(enBatchSheet._setValuesCalls[0].values.length, 50);
+      assert.strictEqual(esBatchSheet._setValuesCalls[0].values.length, 50);
+      assert.strictEqual(enBatchSheet._setDataValidationCalls.length, 1);
+      assert.strictEqual(enBatchSheet._setDataValidationCalls[0].numRows, 50);
+      assert.strictEqual(esBatchSheet._setDataValidationCalls.length, 1);
+      assert.strictEqual(esBatchSheet._setDataValidationCalls[0].numRows, 50);
+      assert.strictEqual(batchLockEvents.filter((e) => e.action === 'tryLock').length, 1);
+      assert.strictEqual(batchLockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+
+      // Contended lock fails cleanly via doPost without writing rows
+      const { sandbox: lockedSandbox, lockEvents: lockedEvents } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        lockAcquired: false,
+        sheets: {
+          'Outreach - English': createMockSheet('Outreach - English', [headers]),
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+        },
+      });
+      const lockedRes = JSON.parse(
+        lockedSandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                action: 'ingest_verified_prospects',
+                token: VALID_TOKEN,
+                prospects: [
+                  {
+                    domain: 'contended.example',
+                    company: 'Contended',
+                    email: 'partners@contended.example',
+                    mxVerified: true,
+                    relevanceScore: 5,
+                    isSpanish: false,
+                  },
+                ],
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(lockedRes.status, 'error');
+      assert.ok(lockedRes.message.toLowerCase().includes('lock'));
+      assert.strictEqual(lockedEvents.filter((e) => e.action === 'tryLock').length, 1);
+      assert.strictEqual(lockedEvents.filter((e) => e.action === 'releaseLock').length, 0);
+    }
 
     console.log(
-      '  ✓ ingest_verified_prospects and list_existing_domains enforce auth, cross-tab dedup, suppression, hygiene, and READY/PENDING_REVIEW/NEEDS_FALLBACK routing'
+      '  ✓ ingest_verified_prospects and list_existing_domains enforce auth, LockService, O(1) cross-tab dedup, batched setValues/validation, truncation reporting, and READY/PENDING_REVIEW/NEEDS_FALLBACK routing'
     );
   }
 
