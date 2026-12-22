@@ -32,6 +32,9 @@ jobs:
         with:
           python-version-file: '.python-version'
 
+      - name: Validate fixtures calendar and raw API cache
+        run: python3 scripts/sync_fixtures_calendar.py --validate --strict-raw-cache --max-cache-age-hours 336
+
       - name: Run Python stdlib test suites
         run: |
           python3 scripts/run_unittest.py --fail-on-skip \

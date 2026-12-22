@@ -128,10 +128,6 @@ export type LineUpVideoPayload = {
 
 // ----------------- Normalized Accessors -----------------
 
-export function getClubName(club?: Club): string {
-  return club?.name || 'Unknown Club';
-}
-
 export function getClubCrest(club?: Club): string {
   return club?.crestPath || club?.crest_path || 'assets/badges/real_madrid.png';
 }
@@ -239,10 +235,6 @@ export function getRoundLabel(r: Round, lang?: string): string {
   return suffixMatch ? `${translatedBase} • TITULAR OCULTO` : translatedBase;
 }
 
-export function getPositionZone(r: Round): string {
-  return r.positionZone || r.position_zone || 'MID';
-}
-
 export function getRoundTimings(r: Round, fallbackStart = 0) {
   const startSec = r.startSec ?? r.start_sec ?? fallbackStart;
   const decisionSec = r.decisionSec ?? r.decision_sec ?? startSec + 1.2;
@@ -260,14 +252,6 @@ export function getPlayerRight(r: Round): PlayerCard {
 
 export function getPlayerName(p: PlayerCard): string {
   return p.playerName || p.name || 'Unknown Player';
-}
-
-export function getPlayerImage(p: PlayerCard): string {
-  return p.imageUrl || p.image_url || '';
-}
-
-export function getPlayerClubCrest(p: PlayerCard): string {
-  return p.clubCrest || p.club_crest || p.crestPath || p.crest_path || '';
 }
 
 export function getPlayerFormattedValue(p: PlayerCard): string {
