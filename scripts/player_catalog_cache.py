@@ -66,7 +66,12 @@ try:
 except ImportError:
     from nationality_utils import normalize_nationality
 
-_DEFAULT_ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+def _canonical_path(path):
+    return os.path.realpath(path)
+
+
+_DEFAULT_ROOT_DIR = _canonical_path(os.path.join(os.path.dirname(_canonical_path(__file__)), ".."))
 _DEFAULT_ALL_PLAYERS_PATH = os.path.join(_DEFAULT_ROOT_DIR, "all_players.json")
 _DEFAULT_CAREER_DB_PATH = os.path.join(_DEFAULT_ROOT_DIR, ".player_career_db.pkl")
 _DEFAULT_SHARD_DIR = os.path.join(_DEFAULT_ROOT_DIR, "games", "catalog", "players")
@@ -102,13 +107,13 @@ _PASSPORT_CAREER_CLUB_INDEX_CACHE = {}
 def _resolve_players_path(path=None):
     if path is None:
         return _DEFAULT_ALL_PLAYERS_PATH
-    return os.path.abspath(path)
+    return _canonical_path(path)
 
 
 def _resolve_career_db_path(path=None):
     if path is None:
         return _DEFAULT_CAREER_DB_PATH
-    return os.path.abspath(path)
+    return _canonical_path(path)
 
 
 def _file_stat_key(abs_path):
@@ -139,7 +144,7 @@ def _passport_career_index_key_references_path(key, abs_path):
 def _alias_config_key(alias_config=None, root_dir=None):
     if alias_config is not None:
         return ("inline", json.dumps(alias_config, sort_keys=True, ensure_ascii=False))
-    cfg_path = os.path.abspath(get_config_path(root_dir))
+    cfg_path = _canonical_path(get_config_path(root_dir))
     try:
         st = os.stat(cfg_path)
         return ("file", cfg_path, st.st_mtime_ns, st.st_size)
@@ -195,7 +200,7 @@ def load_json_cached(path):
 
     Callers must treat returned dicts/lists as read-only and copy before mutating.
     """
-    abs_path = os.path.abspath(path)
+    abs_path = _canonical_path(path)
     key = _file_stat_key(abs_path)
     cached = _JSON_CACHE.get(key, _MISSING)
     if cached is not _MISSING:
@@ -211,7 +216,7 @@ def load_json_cached(path):
 
 def evict_json_cache_path(path):
     """Evicts any cached JSON and derived entries for `path` (useful immediately after atomic writes)."""
-    abs_path = os.path.abspath(path)
+    abs_path = _canonical_path(path)
     _evict_stale_path_entries(_JSON_CACHE, abs_path, None)
     _evict_stale_path_entries(_RAW_CACHE, abs_path, None)
     _evict_stale_path_entries(_CANONICAL_CACHE, abs_path, None)
@@ -254,7 +259,7 @@ def load_cached_derived_stat_view(view_name, path, builder):
     Caches a read-only derived view for `path` keyed by `(abspath, mtime_ns, size)`.
     Stale entries for `abs_path` under `view_name` are evicted automatically.
     """
-    abs_path = os.path.abspath(path)
+    abs_path = _canonical_path(path)
     key = _file_stat_key(abs_path)
     view_cache = _DERIVED_STAT_CACHE.setdefault(view_name, {})
     cached = view_cache.get(key, _MISSING)
@@ -616,7 +621,7 @@ def load_cached_player_resolver(path=None, alias_config=None, root_dir=None):
     `(abs_players_path, mtime_ns, size, alias_config_key, abs_root_dir)`.
     """
     abs_path = _resolve_players_path(path)
-    abs_root = os.path.abspath(root_dir) if root_dir is not None else _DEFAULT_ROOT_DIR
+    abs_root = _canonical_path(root_dir) if root_dir is not None else _DEFAULT_ROOT_DIR
     catalog_key = get_player_catalog_cache_key(
         path=abs_path,
         alias_config=alias_config,
@@ -645,7 +650,7 @@ def load_cached_shard_player_ids(shard_dir=None):
     `games/catalog/players/*.json`, keyed by `(abs_shard_dir, sorted_file_stat_signature)`
     computed in a single `os.scandir` pass.
     """
-    abs_dir = os.path.abspath(shard_dir) if shard_dir is not None else _DEFAULT_SHARD_DIR
+    abs_dir = _canonical_path(shard_dir) if shard_dir is not None else _DEFAULT_SHARD_DIR
     if not os.path.isdir(abs_dir):
         _evict_stale_path_entries(_SHARD_PLAYER_IDS_CACHE, abs_dir, None)
         return frozenset()
@@ -713,10 +718,12 @@ def load_cached_passport_career_club_index(base_dir=None, builder=None):
     `.player_career_db.pkl`, `historical_careers.json`, and
     `data/player_career_stats_summary.json`, and `_alias_config_key`.
     """
-    abs_base_dir = os.path.abspath(base_dir) if base_dir is not None else _DEFAULT_ROOT_DIR
-    pkl_path = os.path.join(abs_base_dir, ".player_career_db.pkl")
-    hist_path = os.path.join(abs_base_dir, "historical_careers.json")
-    stats_path = os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
+    abs_base_dir = _canonical_path(base_dir) if base_dir is not None else _DEFAULT_ROOT_DIR
+    pkl_path = _canonical_path(os.path.join(abs_base_dir, ".player_career_db.pkl"))
+    hist_path = _canonical_path(os.path.join(abs_base_dir, "historical_careers.json"))
+    stats_path = _canonical_path(
+        os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
+    )
     key = (
         abs_base_dir,
         _optional_file_stat_key(pkl_path),

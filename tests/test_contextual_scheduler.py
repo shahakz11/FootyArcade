@@ -604,6 +604,102 @@ class TestContextualScheduler(unittest.TestCase):
             # Must remain strictly bounded to 1..today_puzzle_num
             self.assertFalse(os.path.exists(os.path.join(archive_dir, "p143.json")))
 
+    def test_monotonic_puzzle_numbers_and_archive_retention_across_cycle_boundary(self):
+        """Simulates 2027-07-21, 2027-07-22, and 2027-07-23 across schedule_resolver and archive export."""
+        from scripts.schedule_resolver import resolve_game_puzzle_ids
+
+        with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        tt_cfg = next(g for g in games if g["id"] == "top_transfers")
+
+        # 1. Without a ledger override, content_id wraps 360 -> 1 -> 2 while chrono_pnum stays 360 -> 361 -> 362
+        empty_ledger = {}
+        self.assertEqual(
+            resolve_game_puzzle_ids(
+                "top_transfers", target_date="2027-07-21", schedule_ledger=empty_ledger
+            ),
+            (360, 360),
+        )
+        self.assertEqual(
+            resolve_game_puzzle_ids(
+                "top_transfers", target_date="2027-07-22", schedule_ledger=empty_ledger
+            ),
+            (361, 1),
+        )
+        self.assertEqual(
+            resolve_game_puzzle_ids(
+                "top_transfers", target_date="2027-07-23", schedule_ledger=empty_ledger
+            ),
+            (362, 2),
+        )
+
+        # 2. With a post-cutover ledger override on 2027-07-22, chrono_pnum stays 361 and content_id uses ledger
+        custom_ledger = {
+            "2027-07-22": {"puzzles": {"top_transfers": 77}},
+            "2027-07-23": {"puzzles": {"top_transfers": 88}},
+        }
+        self.assertEqual(
+            resolve_game_puzzle_ids(
+                "top_transfers", target_date="2027-07-22", schedule_ledger=custom_ledger
+            ),
+            (361, 77),
+        )
+        self.assertEqual(
+            resolve_game_puzzle_ids(
+                "top_transfers", target_date="2027-07-23", schedule_ledger=custom_ledger
+            ),
+            (362, 88),
+        )
+
+        # 3. Real committed ledger also keeps chrono_pnum monotonic (361) and content_id within 1..360
+        for gid in ("top_transfers", "transfer_destination", "top_scorers"):
+            chrono_360, cid_360 = resolve_game_puzzle_ids(gid, target_date="2027-07-21")
+            chrono_361, cid_361 = resolve_game_puzzle_ids(gid, target_date="2027-07-22")
+            chrono_362, cid_362 = resolve_game_puzzle_ids(gid, target_date="2027-07-23")
+            self.assertEqual((chrono_360, chrono_361, chrono_362), (360, 361, 362))
+            for cid in (cid_360, cid_361, cid_362):
+                self.assertGreaterEqual(cid, 1)
+                self.assertLessEqual(cid, 360)
+
+        # 4. export_published_puzzle_archive on day 361 retains p1..p360 and writes p361.json with wrapped puzzleId
+        with tempfile.TemporaryDirectory() as tmpdir:
+            archive_dir = os.path.join(tmpdir, "puzzles", "top_transfers")
+            os.makedirs(archive_dir, exist_ok=True)
+            for existing_num in range(1, 361):
+                with open(
+                    os.path.join(archive_dir, f"p{existing_num}.json"), "w", encoding="utf-8"
+                ) as f:
+                    json.dump(
+                        {"puzzleNum": existing_num, "puzzleId": existing_num, "data": {}},
+                        f,
+                    )
+
+            stats = fetch_daily.export_published_puzzle_archive(
+                tt_cfg,
+                today_puzzle_num=361,
+                output_dir=tmpdir,
+                force=False,
+                schedule_ledger=empty_ledger,
+            )
+            self.assertEqual(stats["removed"], 0, "Day 361 must remove zero existing archive files")
+            self.assertEqual(stats["skipped"], 360, "Existing p1..p360 must be preserved")
+            self.assertEqual(stats["written"], 1, "Only p361.json should be newly written")
+
+            for existing_num in range(1, 361):
+                self.assertTrue(
+                    os.path.isfile(os.path.join(archive_dir, f"p{existing_num}.json")),
+                    f"p{existing_num}.json must still exist on day 361",
+                )
+
+            p361_path = os.path.join(archive_dir, "p361.json")
+            self.assertTrue(os.path.isfile(p361_path))
+            with open(p361_path, "r", encoding="utf-8") as f:
+                p361 = json.load(f)
+            expected_p1_data, _ = fetch_daily.load_top_transfers(1)
+            self.assertEqual(p361["puzzleNum"], 361)
+            self.assertEqual(p361["puzzleId"], 1)
+            self.assertEqual(p361["data"], expected_p1_data)
+
     def test_trivia_and_verifier_match_fetch_daily_resolver(self):
         """Ensures fetch_daily, trivia/answers builder, and daily verifier resolve identical content IDs."""
         fixture_date = date(2026, 12, 19)
