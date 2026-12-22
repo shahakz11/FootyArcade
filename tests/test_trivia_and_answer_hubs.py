@@ -1031,6 +1031,38 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                 self.assertEqual(result["call_order"], ["hubs"])
                 self.assertIn("--rebuild-hubs", result["stdout"])
 
+    def test_infer_build_date_from_live_games_monotonic_past_cycle_boundary(self):
+        """infer_build_date_from_live_games returns 2027-07-21..23 cleanly for PUZZLE_NUMBER 360..362."""
+        from pathlib import Path
+
+        launch_modes = [
+            {"id": "top_transfers", "launchDate": "2026-07-27", "cycleDays": 360},
+            {"id": "transfer_destination", "launchDate": "2026-07-27", "cycleDays": 360},
+            {"id": "top_scorers", "launchDate": "2026-07-27", "cycleDays": 360},
+            {"id": "club_connect", "launchDate": "2026-07-31", "cycleDays": 360},
+        ]
+        cases = [
+            (date(2027, 7, 21), 360, 356, 360),
+            (date(2027, 7, 22), 361, 357, 1),
+            (date(2027, 7, 23), 362, 358, 2),
+        ]
+        for expected_date, launch_pnum, cc_pnum, wrapped_pid in cases:
+            with self.subTest(expected_date=expected_date.isoformat()):
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    games_dir = Path(tmpdir) / "games"
+                    games_dir.mkdir(parents=True, exist_ok=True)
+                    for g in launch_modes:
+                        pnum = cc_pnum if g["id"] == "club_connect" else launch_pnum
+                        html = (
+                            f"<script>const PUZZLE_NUMBER = {pnum}; "
+                            f"const PUZZLE_ID = {wrapped_pid};</script>"
+                        )
+                        (games_dir / f"{g['id']}.html").write_text(html, encoding="utf-8")
+                    inferred = build_trivia_and_answers.infer_build_date_from_live_games(
+                        tmpdir, launch_modes
+                    )
+                    self.assertEqual(inferred, expected_date)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -103,18 +103,26 @@ jobs:
   deploy_gas:
     name: Deploy Google Apps Script Backend
     needs:
-      - detect_changes
       - ci_gate
       - lint_gate
+      - detect_changes
+      - compile_and_stage
+      - attest_site
+      - verify_daily_puzzles
+      - verify_puzzle_integrity
     if: >-
       !cancelled() &&
       github.event_name != 'pull_request' &&
-      needs.detect_changes.result == 'success' &&
-      needs.detect_changes.outputs.deploy_gas == 'true' &&
       (
         (needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success') ||
         (github.event_name == 'schedule' && needs.ci_gate.result == 'skipped' && needs.lint_gate.result == 'skipped')
-      )
+      ) &&
+      needs.detect_changes.result == 'success' &&
+      needs.detect_changes.outputs.deploy_gas == 'true' &&
+      needs.compile_and_stage.result == 'success' &&
+      needs.attest_site.result == 'success' &&
+      needs.verify_daily_puzzles.result == 'success' &&
+      needs.verify_puzzle_integrity.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -164,9 +172,13 @@ jobs:
   deploy_gas_outreach:
     name: Deploy Google Apps Script Outreach
     needs:
-      - detect_changes
       - ci_gate
       - lint_gate
+      - detect_changes
+      - compile_and_stage
+      - attest_site
+      - verify_daily_puzzles
+      - verify_puzzle_integrity
     if: >-
       !cancelled() &&
       github.event_name != 'pull_request' && needs.detect_changes.outputs.deploy_gas_outreach == 'true' &&
@@ -174,7 +186,11 @@ jobs:
       (
         (needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success') ||
         (github.event_name == 'schedule' && needs.ci_gate.result == 'skipped' && needs.lint_gate.result == 'skipped')
-      )
+      ) &&
+      needs.compile_and_stage.result == 'success' &&
+      needs.attest_site.result == 'success' &&
+      needs.verify_daily_puzzles.result == 'success' &&
+      needs.verify_puzzle_integrity.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

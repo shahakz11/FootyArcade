@@ -368,6 +368,21 @@ function runMoreOrLessEnv({
 {
   const env = runMoreOrLessEnv({ lang: 'en', puzzleNum: 5, isBackInTime: false });
   assert.strictEqual(env.byId['give-up-btn-label'].textContent, 'Give Up');
+  assert.strictEqual(
+    env.byId['puzzle-badge'].textContent,
+    'PUZZLE #5',
+    'Daily EN puzzle must render PUZZLE #N without past suffix'
+  );
+  assert.strictEqual(
+    env.byId['give-up-btn'].classList.contains('hidden'),
+    false,
+    '#give-up-btn must be visible during active play'
+  );
+  assert.strictEqual(
+    env.byId['give-up-btn'].disabled,
+    false,
+    '#give-up-btn must be enabled during active play'
+  );
 
   // Round 1: 80 > 50 (correct: more)
   env.byId['btn-more'].click();
@@ -427,7 +442,17 @@ function runMoreOrLessEnv({
     'Inline share clipboard text must contain canonical permalink and challenge payload'
   );
 
-  // Clicking #give-up-btn after gameOver must be ignored
+  // Clicking #give-up-btn after gameOver must be ignored, and button must be hidden & disabled
+  assert.strictEqual(
+    env.byId['give-up-btn'].classList.contains('hidden'),
+    true,
+    '#give-up-btn must be hidden after gameOver'
+  );
+  assert.strictEqual(
+    env.byId['give-up-btn'].disabled,
+    true,
+    '#give-up-btn must be disabled after gameOver'
+  );
   env.byId['give-up-btn'].click();
   assert.strictEqual(env.confirmCalls.length, 0, '#give-up-btn must be ignored after gameOver');
 
@@ -440,6 +465,11 @@ function runMoreOrLessEnv({
 {
   const envEs = runMoreOrLessEnv({ lang: 'es', puzzleNum: 5, isBackInTime: true, dayOffset: 2 });
   assert.strictEqual(envEs.byId['give-up-btn-label'].textContent, 'Rendirse');
+  assert.strictEqual(
+    envEs.byId['puzzle-badge'].textContent,
+    'PUZZLE #5 — ANTERIOR',
+    'Back-in-time ES puzzle must render localized ANTERIOR badge'
+  );
 
   // Click #give-up-btn during active play
   envEs.byId['give-up-btn'].click();
@@ -474,6 +504,39 @@ function runMoreOrLessEnv({
 
   console.log(
     '✓ 2. More or Less give-up flow, back-in-time empty links, and Spanish /es/ share URL'
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Localized #puzzle-badge for EN past archive and ES daily puzzles
+// ---------------------------------------------------------------------------
+{
+  const envEnPast = runMoreOrLessEnv({
+    lang: 'en',
+    puzzleNum: 5,
+    isBackInTime: true,
+    dayOffset: 1,
+  });
+  assert.strictEqual(
+    envEnPast.byId['puzzle-badge'].textContent,
+    'PUZZLE #5 — PAST',
+    'Back-in-time EN puzzle must render PUZZLE #N — PAST'
+  );
+
+  const envEsDaily = runMoreOrLessEnv({
+    lang: 'es',
+    puzzleNum: 5,
+    isBackInTime: false,
+    dayOffset: 0,
+  });
+  assert.strictEqual(
+    envEsDaily.byId['puzzle-badge'].textContent,
+    'PUZZLE #5',
+    'Daily ES puzzle must render PUZZLE #N without past suffix'
+  );
+
+  console.log(
+    '✓ 3. Localized #puzzle-badge renders PAST / ANTERIOR only when isBackInTime is true'
   );
 }
 
