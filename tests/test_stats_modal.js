@@ -139,10 +139,22 @@ function createHarness(pathname) {
   }
 
   const body = createEl('body', 'body');
+  const header = createEl('header', 'site-header');
   const headerControls = createEl('div', 'header-controls');
+  const isLobbyRoute =
+    pathname === '/' ||
+    pathname === '/index.html' ||
+    pathname === '/es/' ||
+    pathname === '/es/index.html';
+  const langSwitcher = createEl('div', 'lang-switcher');
   const htpBtn = createEl('button', 'how-to-play-btn');
-  headerControls.appendChild(htpBtn);
-  body.appendChild(headerControls);
+  if (isLobbyRoute) {
+    headerControls.appendChild(langSwitcher);
+  } else {
+    headerControls.appendChild(htpBtn);
+  }
+  header.appendChild(headerControls);
+  body.appendChild(header);
 
   const document = {
     readyState: 'loading',
@@ -155,7 +167,8 @@ function createHarness(pathname) {
     createElement(tag) {
       return createEl(tag);
     },
-    querySelector() {
+    querySelector(sel) {
+      if (sel === 'header') return header;
       return null;
     },
     querySelectorAll() {
@@ -271,14 +284,142 @@ test('injects #stats-btn before #how-to-play-btn on game pages and is idempotent
   );
   assert.strictEqual(statsBtn.getAttribute('aria-label'), 'View statistics');
 
+  const countBefore = h.headerControls.children.length;
   h.FootyUI.initStatsModal();
-  assert.strictEqual(h.headerControls.children.length, 2, 'initStatsModal must be idempotent');
+  assert.strictEqual(
+    h.headerControls.children.length,
+    countBefore,
+    'initStatsModal must be idempotent'
+  );
 });
 
-test('does not inject #stats-btn on lobby pages', () => {
+test('mounts #stats-btn beside #fa-settings-btn on lobby pages and opens lobby overview modal', () => {
   const h = createHarness('/index.html');
   h.fireDOMContentLoaded();
-  assert.strictEqual(h.document.getElementById('stats-btn'), null);
+  const statsBtn = h.document.getElementById('stats-btn');
+  const settingsBtn = h.document.getElementById('fa-settings-btn');
+  assert.ok(statsBtn, '#stats-btn should mount in the lobby header');
+  assert.ok(settingsBtn, '#fa-settings-btn should mount in the lobby header');
+  assert.strictEqual(
+    h.headerControls.children.indexOf(statsBtn) + 1,
+    h.headerControls.children.indexOf(settingsBtn),
+    '#stats-btn should mount immediately before #fa-settings-btn on the lobby'
+  );
+
+  statsBtn.click();
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(modal && !modal.classList.contains('hidden'), '#stats-modal should open on lobby');
+  assert.ok(
+    modal.innerHTML.includes('data-stats-game="lobby"'),
+    'lobby modal should render in lobby overview mode'
+  );
+  assert.ok(
+    modal.innerHTML.includes('Arcade Statistics'),
+    'lobby modal should display Arcade Statistics heading'
+  );
+  assert.ok(
+    modal.innerHTML.includes('id="stats-lobby-empty-state"'),
+    'first-time visitor with 0 played should see empty state prompt'
+  );
+  for (const game of h.FootyUI.GAMES_REGISTRY) {
+    assert.ok(
+      modal.innerHTML.includes(`data-lobby-game-id="${game.id}"`),
+      `lobby modal must list ${game.id}`
+    );
+  }
+  h.FootyUI.closeStatsModal();
+});
+
+test('computes lobby aggregate metrics, arcade streak, per-game rows, and drill-down distributions', () => {
+  const h = createHarness('/index.html');
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 4,
+      won: 3,
+      streak: 2,
+      bestStreak: 3,
+      lastPlayedDate: today,
+      lastPuzzleNum: 150,
+      history: {
+        150: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        149: { won: true, outcome: 'partial', score: 8, maxScore: 10, date: yesterday },
+      },
+    })
+  );
+  h.localStorage.setItem(
+    'footy_v2_club_connect',
+    JSON.stringify({
+      played: 2,
+      won: 1,
+      streak: 1,
+      bestStreak: 1,
+      lastPlayedDate: today,
+      lastPuzzleNum: 80,
+      history: {
+        80: { won: true, outcome: 'win', score: 2, maxScore: 5, date: today },
+        79: { won: false, outcome: 'loss', score: 5, maxScore: 5, date: yesterday },
+      },
+    })
+  );
+
+  const lobbyData = h.FootyUI.computeLobbyStatsData(today);
+  assert.strictEqual(lobbyData.totalGames, 12);
+  assert.strictEqual(lobbyData.totalPlayed, 6);
+  assert.strictEqual(lobbyData.totalWon, 4);
+  assert.strictEqual(lobbyData.winPct, 67);
+  assert.strictEqual(lobbyData.arcadeStreak, 2);
+  assert.strictEqual(lobbyData.bestGameStreak, 3);
+  assert.strictEqual(lobbyData.playedTodayCount, 2);
+
+  h.FootyUI.openStatsModal('lobby');
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(modal.innerHTML.includes('id="stats-val-played"'), 'summary strip played metric');
+  assert.ok(modal.innerHTML.includes('id="stats-val-arcadestreak"'), 'summary strip arcade streak');
+  assert.ok(
+    modal.innerHTML.includes('id="stats-val-bestgamestreak"'),
+    'summary strip best game streak'
+  );
+  assert.ok(modal.innerHTML.includes('id="stats-countdown-timer"'), 'UTC countdown footer');
+
+  // Drill down into club_connect (clue distribution) without closing the modal
+  assert.strictEqual(typeof modal._faLobbySelectGame, 'function');
+  modal._faLobbySelectGame('club_connect');
+  const detailEl = modal.querySelector('#stats-lobby-detail');
+  assert.ok(detailEl, 'detail container should exist');
+  assert.ok(
+    detailEl.innerHTML.includes('Club Connect') &&
+      detailEl.innerHTML.includes('Clue Distribution') &&
+      detailEl.innerHTML.includes('id="stats-lobby-back-btn"'),
+    'drill-down should render selected game clue distribution and back button'
+  );
+  assert.ok(!modal.classList.contains('hidden'), 'modal must stay open during drill-down');
+
+  // Return to overview without closing modal
+  modal._faLobbyReturnToOverview();
+  assert.ok(!modal.classList.contains('hidden'), 'modal must stay open after clicking back');
+  h.FootyUI.closeStatsModal();
+});
+
+test('localizes lobby stats modal completely in Spanish on /es/', () => {
+  const h = createHarness('/es/');
+  h.fireDOMContentLoaded();
+  const statsBtn = h.document.getElementById('stats-btn');
+  assert.ok(statsBtn, '#stats-btn should mount on /es/');
+  assert.strictEqual(statsBtn.getAttribute('aria-label'), 'Ver estadísticas');
+
+  statsBtn.click();
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(modal.innerHTML.includes('Estadísticas Arcade'), 'Spanish lobby modal title');
+  assert.ok(modal.innerHTML.includes('Los 12 Modos Diarios'), 'Spanish lobby modal subtitle');
+  assert.ok(modal.innerHTML.includes('Racha Arcade'), 'Spanish arcade streak label');
+  assert.ok(modal.innerHTML.includes('Top Fichajes'), 'Spanish localized game name');
+  assert.ok(modal.innerHTML.includes('Jugar'), 'Spanish play action label');
+  assert.ok(modal.innerHTML.includes('Aún no has completado puzzles'), 'Spanish empty state');
+  h.FootyUI.closeStatsModal();
 });
 
 test('computes board-game metrics, Win %, score tiers, excludes bit_* archives, and highlights today', () => {

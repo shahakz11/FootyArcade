@@ -226,6 +226,46 @@
     return btn;
   }
 
+  function insertHeaderBtn(btn, anchors, header) {
+    for (const [id, after] of anchors) {
+      const anchor = $id(id);
+      if (anchor?.parentNode) {
+        anchor.parentNode.insertBefore(btn, after ? anchor.nextSibling || null : anchor);
+        return;
+      }
+    }
+    const h = header || document.querySelector?.('header');
+    if (!h) return;
+    const target = h.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || h;
+    target.appendChild?.(btn);
+  }
+
+  function mountStatsTrigger(gameId, onOpenStats) {
+    if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
+
+    const isEs = isSpanishLocale();
+    const statsBtn = createHeaderIconBtn(
+      'stats-btn',
+      'fa-header-stats-btn',
+      _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
+      _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
+      'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
+      onOpenStats
+    );
+
+    if (gameId !== 'lobby') {
+      const htpBtn = $id('how-to-play-btn');
+      if (htpBtn?.parentNode) htpBtn.parentNode.insertBefore(statsBtn, htpBtn);
+      return;
+    }
+
+    insertHeaderBtn(statsBtn, [
+      ['fa-settings-btn', 0],
+      ['lang-switcher', 1],
+      ['nav-back-lobby', 0],
+    ]);
+  }
+
   function mountSettingsTrigger(onOpenSettings) {
     if (typeof document === 'undefined') return;
     applyDisplayPrefs(getDisplayPrefs());
@@ -244,20 +284,16 @@
       onOpenSettings
     );
 
-    for (const [id, after] of [
-      ['how-to-play-btn', 1],
-      ['lang-switcher', 1],
-      ['nav-back-lobby', 0],
-    ]) {
-      const anchor = $id(id);
-      if (anchor?.parentNode) {
-        anchor.parentNode.insertBefore(btn, after ? anchor.nextSibling || null : anchor);
-        return;
-      }
-    }
-    const target =
-      header.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || header;
-    target.appendChild?.(btn);
+    insertHeaderBtn(
+      btn,
+      [
+        ['how-to-play-btn', 1],
+        ['stats-btn', 1],
+        ['lang-switcher', 1],
+        ['nav-back-lobby', 0],
+      ],
+      header
+    );
   }
 
   function mountFeedbackTrigger() {
@@ -8665,10 +8701,57 @@
   // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
   // ────────────────────────────────────────────────────────
   const CLUE_STATS_GAMES = new Set(['club_connect', 'played_with']);
+  const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
+  const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   let statsCountdownInterval = null;
   let activeStatsGameId = null;
+  let lobbyModalState = null;
 
   const statsT = uiT;
+
+  function shiftUtcDateStr(dateStr, deltaDays) {
+    const parts = String(dateStr || '')
+      .split('-')
+      .map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function collectPlayedDatesFromRecord(data, dateSet) {
+    if (!data || typeof data !== 'object') return;
+    if (typeof data.lastPlayedDate === 'string' && UTC_DATE_RE.test(data.lastPlayedDate)) {
+      dateSet.add(data.lastPlayedDate);
+    }
+    if (data.history && typeof data.history === 'object') {
+      for (const k of Object.keys(data.history)) {
+        if (k.startsWith('bit_')) continue;
+        const d = data.history[k]?.date;
+        if (typeof d === 'string' && UTC_DATE_RE.test(d)) dateSet.add(d);
+      }
+    }
+  }
+
+  function computeArcadeStreakFromRecords(records, referenceDate) {
+    const dates = new Set();
+    for (const data of records) {
+      collectPlayedDatesFromRecord(data, dates);
+    }
+    const today =
+      typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    const yesterday = shiftUtcDateStr(today, -1);
+    let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
+    if (!cursor) return 0;
+
+    let streak = 0;
+    while (cursor && dates.has(cursor)) {
+      streak++;
+      cursor = shiftUtcDateStr(cursor, -1);
+    }
+    return streak;
+  }
 
   function classifyStatsBucket(gameId, entry) {
     if (!entry || typeof entry !== 'object') return null;
@@ -8708,6 +8791,18 @@
     const bestStreak = Number(stats.bestStreak) || 0;
     const hasPlayedToday = storage.hasPlayedToday();
     const todayResult = hasPlayedToday ? storage.getTodayResult() : null;
+    const todayStatus =
+      typeof storage.getTodayStatus === 'function'
+        ? storage.getTodayStatus()
+        : {
+            status: hasPlayedToday
+              ? todayResult?.won || todayResult?.outcome === 'win'
+                ? 'won'
+                : todayResult?.outcome === 'partial'
+                  ? 'partial'
+                  : 'loss'
+              : 'unplayed',
+          };
     const todayBucket = todayResult ? classifyStatsBucket(gameId, todayResult) : null;
 
     const isClueGame = CLUE_STATS_GAMES.has(gameId);
@@ -8776,6 +8871,7 @@
       isClueGame,
       hasPlayedToday,
       todayResult,
+      todayStatus,
       todayBucket,
       totalDistributed,
       lastPuzzleNum: stats.lastPuzzleNum,
@@ -8783,6 +8879,51 @@
       avgTimeSec,
       timedWins,
       distribution,
+    };
+  }
+
+  function computeLobbyStatsData(referenceDate) {
+    const isEs = isSpanishLocale();
+    const lang = isEs ? 'es' : 'en';
+    let totalPlayed = 0;
+    let totalWon = 0;
+    let bestGameStreak = 0;
+    let playedTodayCount = 0;
+    const rawRecords = [];
+
+    const games = GAMES_REGISTRY.map((regEntry) => {
+      const storage = new FootyStorage(regEntry.id, { dailyOnly: true });
+      rawRecords.push(storage.getStats());
+      const data = computeGameStatsData(regEntry.id);
+      totalPlayed += data.played;
+      totalWon += data.won;
+      if (data.bestStreak > bestGameStreak) bestGameStreak = data.bestStreak;
+      const status = data.todayStatus?.status || 'unplayed';
+      if (COMPLETED_STATUSES.has(status)) playedTodayCount++;
+
+      return {
+        id: regEntry.id,
+        name: statsT(regEntry.nameKey, regEntry.defaultName),
+        icon: regEntry.icon || 'sports_soccer',
+        color: regEntry.color || '#00f0ff',
+        href: FootyDailyProgress.resolveGameUrl(regEntry, { context: 'hub', lang }),
+        status,
+        data,
+      };
+    });
+
+    const winPct = totalPlayed > 0 ? Math.round((totalWon / totalPlayed) * 100) : 0;
+    const arcadeStreak = computeArcadeStreakFromRecords(rawRecords, referenceDate);
+
+    return {
+      totalPlayed,
+      totalWon,
+      winPct,
+      arcadeStreak,
+      bestGameStreak,
+      playedTodayCount,
+      totalGames: games.length,
+      games,
     };
   }
 
@@ -8798,6 +8939,7 @@
 
   function closeStatsModal() {
     stopStatsCountdown();
+    lobbyModalState = null;
     const modal = $id('stats-modal');
     if (!modal) return;
     modal.classList.add('hidden');
@@ -8805,14 +8947,334 @@
   }
 
   function resolveStatsGameId(explicitGameId) {
+    if (explicitGameId) return explicitGameId;
     for (const id of [
-      explicitGameId,
       getActiveGameMetadata()?.gameId,
       typeof window !== 'undefined' && typeof window.GAME_ID === 'string' && window.GAME_ID,
     ]) {
-      if (id && id !== 'lobby') return id;
+      if (id && (id === 'lobby' || GAMES_REGISTRY.some((g) => g.id === id))) return id;
     }
     return null;
+  }
+
+  function ensureStatsModalContainer() {
+    let modal = $id('stats-modal');
+    if (!modal) {
+      modal = $el('div');
+      modal.id = 'stats-modal';
+      modal.className = 'hidden';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeStatsModal();
+      });
+      document.body.appendChild(modal);
+    }
+    return modal;
+  }
+
+  function renderDistributionBarsHtml(data, emptyStateText, idPrefix = 'stats') {
+    if (data.totalDistributed === 0) {
+      return `<p class="fa-stats-empty" id="${idPrefix}-empty-state">${escapeStatsHtml(emptyStateText)}</p>`;
+    }
+    return `<div class="fa-stats-bars" id="${idPrefix}-distribution-bars">${data.distribution
+      .map((row) => {
+        const widthStyle = row.count > 0 ? `width: ${row.pct}%` : 'width: 10%';
+        const labelCls = row.isToday ? 'fa-stats-bar-label is-today' : 'fa-stats-bar-label';
+        const barCls = row.isToday
+          ? 'fa-stats-bar-fill is-today'
+          : row.count === 0
+            ? 'fa-stats-bar-fill is-zero'
+            : 'fa-stats-bar-fill';
+        return `<div class="fa-stats-bar-row" data-bucket="${escapeStatsHtml(row.key)}"><span class="${labelCls}">${escapeStatsHtml(row.label)}</span><div class="fa-stats-bar-track"><div class="${barCls}" style="${widthStyle}">${row.count}</div></div></div>`;
+      })
+      .join('')}</div>`;
+  }
+
+  function getLobbyStatusMeta(status, isEs) {
+    if (status === 'won') {
+      return {
+        label: isEs ? 'Ganado' : 'Won',
+        cls: 'fa-status-badge-won',
+      };
+    }
+    if (status === 'partial') {
+      return {
+        label: isEs ? 'Parcial' : 'Partial',
+        cls: 'fa-status-badge-partial',
+      };
+    }
+    if (status === 'loss') {
+      return {
+        label: statsT('stats_missed', isEs ? 'Fallado' : 'Missed'),
+        cls: 'fa-status-badge-loss',
+      };
+    }
+    if (status === 'in_progress') {
+      return {
+        label: statsT('pf_in_progress', isEs ? 'En curso' : 'In Progress'),
+        cls: 'fa-status-badge-in-progress',
+      };
+    }
+    return {
+      label: isEs ? 'Sin jugar' : 'Unplayed',
+      cls: 'fa-lobby-status-unplayed',
+    };
+  }
+
+  function renderLobbyDetailHtml(lobbyData, selectedGameId, isEs) {
+    const backLabel = statsT('all_games', isEs ? 'Todos los Juegos' : 'All Games');
+    const playNowLabel = isEs ? 'Jugar' : 'Play';
+
+    if (!selectedGameId && lobbyData.totalPlayed === 0) {
+      const emptyTitle = isEs ? 'Aún no has completado puzzles' : 'No puzzles completed yet';
+      const emptyDesc = isEs
+        ? 'Juega cualquier reto diario para seguir tus victorias, rachas y puntuaciones.'
+        : 'Play any daily challenge to track your win rates, streaks, and score distributions.';
+      const startFirstLabel = isEs ? 'Jugar Primer Reto' : 'Start First Challenge';
+      const firstGame = lobbyData.games[0];
+      return (
+        `<div class="fa-lobby-stats-empty-panel" id="stats-lobby-empty-state">` +
+        `<div class="fa-lobby-stats-empty-icon"><span class="material-symbols-outlined" aria-hidden="true">emoji_events</span></div>` +
+        `<h3 class="font-headline fa-lobby-stats-empty-title">${escapeStatsHtml(emptyTitle)}</h3>` +
+        `<p class="fa-lobby-stats-empty-desc">${escapeStatsHtml(emptyDesc)}</p>` +
+        (firstGame
+          ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
+          : '') +
+        `</div>`
+      );
+    }
+
+    const game =
+      lobbyData.games.find((g) => g.id === selectedGameId) ||
+      lobbyData.games.find((g) => g.data.played > 0) ||
+      lobbyData.games[0];
+    if (!game) return '';
+
+    const d = game.data;
+    const statusMeta = getLobbyStatusMeta(game.status, isEs);
+    const todayPrefix = isEs ? 'Hoy' : 'Today';
+    const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
+    const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
+    const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
+    const bestShortLabel = isEs ? 'Mejor' : 'Best';
+    const distTitle = statsT(
+      d.isClueGame ? 'stats_clue_distribution' : 'stats_score_distribution',
+      d.isClueGame
+        ? isEs
+          ? 'Distribución de Pistas'
+          : 'Clue Distribution'
+        : isEs
+          ? 'Distribución de Puntuación'
+          : 'Score Distribution'
+    );
+    const emptyStateText = statsT(
+      'stats_empty_state',
+      isEs
+        ? 'Completa el puzzle de hoy para ver tu distribución de puntuaciones.'
+        : "Complete today's puzzle to see your score distribution."
+    );
+
+    let todayDetailText = `${todayPrefix}: ${statusMeta.label}`;
+    if (game.status === 'won' && d.todayBucket && d.todayBucket !== 'missed') {
+      const suffix = d.isClueGame ? `${d.todayBucket}/5` : d.todayBucket;
+      todayDetailText = `${todayPrefix}: ${statusMeta.label} (${suffix})`;
+    }
+
+    const playActionHtml =
+      game.status === 'unplayed' || game.status === 'in_progress'
+        ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+        : '';
+
+    return (
+      `<div class="fa-lobby-detail-inner" data-detail-game="${escapeStatsHtml(game.id)}">` +
+      `<div class="fa-lobby-detail-nav">` +
+      `<button id="stats-lobby-back-btn" type="button" class="fa-lobby-back-btn">${statsSvg(15, 2.2, ICON_ARROW_BACK)}<span>${escapeStatsHtml(backLabel)}</span></button>` +
+      playActionHtml +
+      `</div>` +
+      `<div class="fa-lobby-detail-head">` +
+      `<span class="fa-lobby-game-icon fa-lobby-game-icon--lg" style="--fa-row-color: ${escapeStatsHtml(game.color)}"><span class="material-symbols-outlined" aria-hidden="true">${escapeStatsHtml(game.icon)}</span></span>` +
+      `<div class="fa-lobby-detail-titles">` +
+      `<h3 id="stats-lobby-detail-title" class="font-headline fa-lobby-detail-title">${escapeStatsHtml(game.name)}</h3>` +
+      `<span class="fa-lobby-detail-status ${statusMeta.cls}">${escapeStatsHtml(todayDetailText)}</span>` +
+      `</div></div>` +
+      `<div class="fa-lobby-mini-grid" role="group" aria-label="${escapeStatsHtml(game.name)}">` +
+      `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val">${d.played}</span><span class="fa-lobby-mini-label">${escapeStatsHtml(playedLabel)}</span></div>` +
+      `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val">${d.winPct}%</span><span class="fa-lobby-mini-label">${escapeStatsHtml(winPctLabel)}</span></div>` +
+      `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val is-streak">${d.streak}</span><span class="fa-lobby-mini-label">${escapeStatsHtml(streakLabel)}</span></div>` +
+      `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val is-accent">${d.bestStreak}</span><span class="fa-lobby-mini-label">${escapeStatsHtml(bestShortLabel)}</span></div>` +
+      `</div>` +
+      `<div class="fa-lobby-detail-dist">` +
+      `<h4 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h4>` +
+      renderDistributionBarsHtml(d, emptyStateText, 'stats-lobby') +
+      `</div></div>`
+    );
+  }
+
+  function openLobbyStatsModal(triggerEl) {
+    const isEs = isSpanishLocale();
+    const lobbyData = computeLobbyStatsData();
+    const defaultSelectedId =
+      lobbyData.totalPlayed > 0
+        ? (lobbyData.games.find((g) => g.data.played > 0) || lobbyData.games[0]).id
+        : null;
+
+    lobbyModalState = {
+      lobbyData,
+      selectedGameId: defaultSelectedId,
+      isDrillDown: false,
+      isEs,
+    };
+
+    const title = isEs ? 'Estadísticas Arcade' : 'Arcade Statistics';
+    const subtitle = isEs ? 'Los 12 Modos Diarios' : 'All 12 Daily Modes';
+    const closeAria = statsT('stats_close_aria', isEs ? 'Cerrar estadísticas' : 'Close statistics');
+    const closeText = statsT('pwa_close_label', isEs ? 'Cerrar' : 'Close');
+    const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
+    const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
+    const arcadeStreakLabel = isEs ? 'Racha Arcade' : 'Arcade Streak';
+    const bestGameStreakLabel = isEs ? 'Mejor Racha' : 'Best Game Streak';
+    const playedShort = isEs ? 'jug.' : 'played';
+    const bestShort = isEs ? 'Mejor' : 'Best';
+    const playNowLabel = isEs ? 'Jugar' : 'Play';
+    const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
+
+    const summaryHtml = [
+      ['played', lobbyData.totalPlayed, playedLabel, ''],
+      ['winpct', `${lobbyData.winPct}%`, winPctLabel, ''],
+      ['arcadestreak', lobbyData.arcadeStreak, arcadeStreakLabel, ''],
+      ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent'],
+    ]
+      .map(
+        ([k, v, lbl, x]) =>
+          `<div class="fa-stats-metric${x ? ' is-accent-col' : ''}"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span></div>`
+      )
+      .join('');
+
+    const rowsHtml = lobbyData.games
+      .map((game) => {
+        const d = game.data;
+        const isSelected = lobbyModalState.selectedGameId === game.id;
+        const statusMeta = getLobbyStatusMeta(game.status, isEs);
+        const streakCls = d.streak > 0 ? 'fa-lobby-row-streak is-active' : 'fa-lobby-row-streak';
+        const rightActionHtml =
+          game.status === 'unplayed'
+            ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-stats-play-link" aria-label="${escapeStatsHtml(`${playNowLabel} ${game.name}`)}">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+            : `<span class="fa-lobby-status-pill ${statusMeta.cls}">${escapeStatsHtml(statusMeta.label)}</span>`;
+
+        return (
+          `<div class="fa-lobby-stats-row${isSelected ? ' is-selected' : ''}" data-row-game="${escapeStatsHtml(game.id)}">` +
+          `<button type="button" class="fa-lobby-stats-row-btn" data-lobby-game-id="${escapeStatsHtml(game.id)}" aria-pressed="${isSelected ? 'true' : 'false'}">` +
+          `<span class="fa-lobby-game-icon" style="--fa-row-color: ${escapeStatsHtml(game.color)}"><span class="material-symbols-outlined" aria-hidden="true">${escapeStatsHtml(game.icon)}</span></span>` +
+          `<span class="fa-lobby-row-info">` +
+          `<span class="fa-lobby-row-name">${escapeStatsHtml(game.name)}</span>` +
+          `<span class="fa-lobby-row-meta">${d.played} ${escapeStatsHtml(playedShort)} · ${d.winPct}% · ${escapeStatsHtml(bestShort)} ${d.bestStreak}</span>` +
+          `</span>` +
+          `<span class="${streakCls}" aria-label="${escapeStatsHtml(`${statsT('streak', 'Streak')}: ${d.streak}`)}"><span aria-hidden="true">🔥</span> ${d.streak}</span>` +
+          `</button>` +
+          `<div class="fa-lobby-row-status">${rightActionHtml}</div>` +
+          `</div>`
+        );
+      })
+      .join('');
+
+    const modal = ensureStatsModalContainer();
+    const countdownInitial = formatTimeUntilNextUtcDay();
+
+    const emptyCardCls = lobbyData.totalPlayed === 0 ? ' is-empty' : '';
+    modal.innerHTML =
+      `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}" data-stats-game="lobby">` +
+      `<div class="fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(title)}</h2>` +
+      `<p class="fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
+      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
+      `<div class="fa-stats-strip fa-lobby-stats-strip" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}</div>` +
+      `<div class="fa-lobby-stats-body" id="stats-lobby-body">` +
+      `<div class="fa-lobby-stats-list" id="stats-lobby-list" role="region" aria-label="${escapeStatsHtml(subtitle)}">${rowsHtml}</div>` +
+      `<div class="fa-lobby-stats-detail" id="stats-lobby-detail" role="region" aria-live="polite">${renderLobbyDetailHtml(lobbyData, lobbyModalState.selectedGameId, isEs)}</div>` +
+      `</div>` +
+      `<footer class="fa-stats-footer fa-lobby-stats-footer" id="stats-modal-footer">` +
+      `<div class="fa-lobby-countdown-wrap"><span class="fa-lobby-countdown-dot" aria-hidden="true"></span>` +
+      `<span class="fa-lobby-countdown-text">${escapeStatsHtml(nextPuzzleLabel)} <strong class="fa-lobby-countdown-val" id="stats-countdown-timer">${countdownInitial}</strong></span></div>` +
+      `<button id="stats-lobby-close-footer-btn" type="button" class="fa-lobby-close-footer-btn">${escapeStatsHtml(closeText)}</button>` +
+      `</footer></section>`;
+
+    const selectGame = (gameId) => {
+      if (!lobbyModalState) return;
+      lobbyModalState.selectedGameId = gameId;
+      lobbyModalState.isDrillDown = true;
+
+      const card = modal.querySelector('.fa-stats-card--lobby');
+      card?.classList?.add('is-drilldown');
+
+      const rows = modal.querySelectorAll?.('.fa-lobby-stats-row') || [];
+      rows.forEach((row) => {
+        const match = row.getAttribute?.('data-row-game') === gameId;
+        row.classList?.toggle?.('is-selected', match);
+        const btn = row.querySelector?.('.fa-lobby-stats-row-btn');
+        btn?.setAttribute?.('aria-pressed', match ? 'true' : 'false');
+      });
+
+      const detailEl = $id('stats-lobby-detail') || modal.querySelector?.('#stats-lobby-detail');
+      if (detailEl) {
+        detailEl.innerHTML = renderLobbyDetailHtml(lobbyData, gameId, isEs);
+        const backBtn = detailEl.querySelector?.('#stats-lobby-back-btn');
+        backBtn?.addEventListener?.('click', returnToOverview);
+        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+          backBtn?.focus?.();
+        }
+      }
+
+      trackEvent('stats_modal_game_select', { game_id: 'lobby', to_game: gameId });
+    };
+
+    const returnToOverview = () => {
+      if (!lobbyModalState) return;
+      const prevId = lobbyModalState.selectedGameId;
+      lobbyModalState.isDrillDown = false;
+      const card = modal.querySelector('.fa-stats-card--lobby');
+      card?.classList?.remove('is-drilldown');
+      if (prevId) {
+        const rowBtn = modal.querySelector?.(`button[data-lobby-game-id="${prevId}"]`);
+        rowBtn?.focus?.();
+      }
+    };
+
+    modal.querySelector('#stats-close-btn')?.addEventListener('click', closeStatsModal);
+    modal
+      .querySelector('#stats-lobby-close-footer-btn')
+      ?.addEventListener('click', closeStatsModal);
+    modal.querySelector('#stats-lobby-back-btn')?.addEventListener('click', returnToOverview);
+
+    const listEl = $id('stats-lobby-list') || modal.querySelector?.('#stats-lobby-list');
+    listEl?.addEventListener?.('click', (e) => {
+      const btn = e?.target?.closest?.('button[data-lobby-game-id]');
+      if (!btn) return;
+      const gid = btn.getAttribute('data-lobby-game-id');
+      if (gid) selectGame(gid);
+    });
+
+    // Expose lightweight hooks on modal for keyboard/unit-test drill-down verification
+    modal._faLobbySelectGame = selectGame;
+    modal._faLobbyReturnToOverview = returnToOverview;
+
+    stopStatsCountdown();
+    statsCountdownInterval = setInterval(() => {
+      const timerEl = $id('stats-countdown-timer');
+      if (timerEl) {
+        timerEl.textContent = formatTimeUntilNextUtcDay();
+      } else {
+        stopStatsCountdown();
+      }
+    }, 1000);
+    if (statsCountdownInterval && typeof statsCountdownInterval.unref === 'function') {
+      statsCountdownInterval.unref();
+    }
+
+    modal.classList.remove('hidden');
+    FootyDialog.open(modal, {
+      triggerEl: triggerEl || $id('stats-btn') || $id('lobby-stats-btn'),
+      labelledBy: 'stats-modal-title',
+      onRequestClose: closeStatsModal,
+    });
+    trackEvent('stats_modal_open', { game_id: 'lobby' });
   }
 
   function openStatsModal(explicitGameId, triggerEl) {
@@ -8820,6 +9282,12 @@
     if (!gameId || typeof document === 'undefined' || !document.body) return;
     activeStatsGameId = gameId;
 
+    if (gameId === 'lobby') {
+      openLobbyStatsModal(triggerEl);
+      return;
+    }
+
+    lobbyModalState = null;
     const data = computeGameStatsData(gameId);
     const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
     const isEs = isSpanishLocale();
@@ -8841,21 +9309,7 @@
     const nextPuzzleLabel = statsT('next_puzzle_in', '');
     const shareLabel = statsT('share', 'Share');
 
-    const distBodyHtml =
-      data.totalDistributed === 0
-        ? `<p class="fa-stats-empty" id="stats-empty-state">${escapeStatsHtml(emptyStateText)}</p>`
-        : `<div class="fa-stats-bars" id="stats-distribution-bars">${data.distribution
-            .map((row) => {
-              const widthStyle = row.count > 0 ? `width: ${row.pct}%` : 'width: 10%';
-              const labelCls = row.isToday ? 'fa-stats-bar-label is-today' : 'fa-stats-bar-label';
-              const barCls = row.isToday
-                ? 'fa-stats-bar-fill is-today'
-                : row.count === 0
-                  ? 'fa-stats-bar-fill is-zero'
-                  : 'fa-stats-bar-fill';
-              return `<div class="fa-stats-bar-row" data-bucket="${escapeStatsHtml(row.key)}"><span class="${labelCls}">${escapeStatsHtml(row.label)}</span><div class="fa-stats-bar-track"><div class="${barCls}" style="${widthStyle}">${row.count}</div></div></div>`;
-            })
-            .join('')}</div>`;
+    const distBodyHtml = renderDistributionBarsHtml(data, emptyStateText, 'stats');
 
     const activeLeague =
       typeof window !== 'undefined' && window.FootyLeagueMode?.active?.gameId === gameId
@@ -8871,16 +9325,7 @@
       ? ` data-league="${escapeStatsHtml(activeLeague.slug)}"`
       : '';
 
-    let modal = $id('stats-modal');
-    if (!modal) {
-      modal = $el('div');
-      modal.id = 'stats-modal';
-      modal.className = 'hidden';
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeStatsModal();
-      });
-      document.body.appendChild(modal);
-    }
+    const modal = ensureStatsModalContainer();
 
     const metricsHtml = [
       ['played', data.played, playedLabel, ''],
@@ -8913,7 +9358,7 @@
       `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
       `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
       `<p class="fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
-      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, 'M6 18L18 6M6 6l12 12')}</button></div>` +
+      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
       `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
       speedRowHtml +
       `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
@@ -8975,11 +9420,7 @@
   function initStatsModal() {
     if (typeof document === 'undefined') return;
     const gameId = resolveStatsGameId();
-    if (!gameId) return;
-
-    const htpBtn = $id('how-to-play-btn');
-    if (!htpBtn || !htpBtn.parentNode) return;
-    if ($id('stats-btn')) return;
+    if (!gameId || $id('stats-btn')) return;
 
     const isEs = isSpanishLocale();
     const btnAria = statsT('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics');
@@ -9002,7 +9443,29 @@
       openStatsModal(gameId, statsBtn);
     });
 
-    htpBtn.parentNode.insertBefore(statsBtn, htpBtn);
+    if (gameId !== 'lobby') {
+      const htpBtn = $id('how-to-play-btn');
+      if (!htpBtn || !htpBtn.parentNode) return;
+      htpBtn.parentNode.insertBefore(statsBtn, htpBtn);
+      return;
+    }
+
+    for (const [id, after] of [
+      ['fa-settings-btn', 0],
+      ['lang-switcher', 1],
+      ['nav-back-lobby', 0],
+    ]) {
+      const anchor = $id(id);
+      if (anchor?.parentNode) {
+        anchor.parentNode.insertBefore(statsBtn, after ? anchor.nextSibling || null : anchor);
+        return;
+      }
+    }
+    const header = document.querySelector?.('header');
+    if (!header) return;
+    const target =
+      header.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || header;
+    target.appendChild?.(statsBtn);
   }
 
   // ── Module: src/footy-ui/js/reminders.js ──
@@ -15739,6 +16202,7 @@
       openStatsModal,
       closeStatsModal,
       computeGameStatsData,
+      computeLobbyStatsData,
       DISPLAY_PREFS_STORAGE_KEY,
       getDisplayPrefs,
       setDisplayPrefs,
