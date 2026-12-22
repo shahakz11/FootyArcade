@@ -185,9 +185,12 @@ FootyUI.bootGamePermalink(
             : FootyI18n.t('top10_game_over_title', 'GAME OVER'),
           message: isWon
             ? FootyI18n.t('pw_deduced_restore', { player: pName })
-            : FootyI18n.t(isActiveLeagueMode() ? 'pw_loss_league' : 'pw_loss_restore', {
-                player: pName,
-              }),
+            : FootyI18n.t(
+                FootyEngineKit.isActiveLeagueMode(GAME_ID) ? 'pw_loss_league' : 'pw_loss_restore',
+                {
+                  player: pName,
+                }
+              ),
           extraText: pName,
           playerName: pName,
           targetName: pName,
@@ -763,28 +766,18 @@ FootyUI.bootGamePermalink(
           : FootyI18n.t('top10_game_over_title', 'GAME OVER'),
         message: won
           ? FootyI18n.t('pw_deduced_in_clues', { player: pName, count: cluesNeeded })
-          : FootyI18n.t(isActiveLeagueMode() ? 'pw_loss_league' : 'pw_loss_tomorrow', {
-              player: pName,
-            }),
+          : FootyI18n.t(
+              FootyEngineKit.isActiveLeagueMode(GAME_ID) ? 'pw_loss_league' : 'pw_loss_tomorrow',
+              {
+                player: pName,
+              }
+            ),
         extraText: pName,
         playerName: pName,
         targetName: pName,
         customEmojiGrid: generateEmojiGrid(won, score, total),
         backInTimeLinks: bitLinks,
       });
-    }
-
-    function isActiveLeagueMode() {
-      const pathname =
-        typeof window !== 'undefined' && window.location && window.location.pathname
-          ? window.location.pathname
-          : '';
-      if (/_(?:p|d)\d+\.html$/i.test(pathname)) return false;
-      const active =
-        typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
-          ? window.FootyLeagueMode.active
-          : null;
-      return Boolean(active && active.slug && (!active.gameId || active.gameId === GAME_ID));
     }
 
     function saveCurrentProgress() {

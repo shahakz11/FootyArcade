@@ -1257,12 +1257,7 @@ FootyUI.bootGamePermalink(
       // Clear in-progress state
       storage.clearInProgress(puzzleNum, isBackInTime);
       try {
-        const leagueScope =
-          typeof window !== 'undefined' &&
-          window.FootyLeagueMode &&
-          typeof window.FootyLeagueMode.getStorageScope === 'function'
-            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
-            : '';
+        const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
         if (leagueScope) {
           localStorage.removeItem(`footy_v2_${GAME_ID}${leagueScope}_progress_${puzzleNum}`);
         } else {

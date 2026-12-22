@@ -444,6 +444,68 @@ async function verifyFootyUiApiParity() {
     }
   }
 
+  // 6. Verify static ESM chunk extraction and HTML/sw.js sync helpers when build deps are installed
+  if (hasRuntimeBuildDeps()) {
+    const {
+      extractStaticFootyUiChunks,
+      syncModulePreloadsInHtml,
+      syncStaticChunksInSwSource,
+    } = require('../scripts/build_runtime.js');
+
+    const extracted = extractStaticFootyUiChunks([
+      {
+        relOut: 'games/footy-ui.min.js',
+        content:
+          'import{a}from"./chunks/chunk-BBB.js";import"./chunks/chunk-AAA.js";import("./chunks/var-LAZY.js");',
+      },
+      {
+        relOut: 'games/chunks/chunk-BBB.js',
+        content: 'import{b}from"./chunk-CCC.js";',
+      },
+      {
+        relOut: 'games/chunks/chunk-CCC.js',
+        content: 'export const b=1;',
+      },
+    ]);
+    assert.deepStrictEqual(
+      extracted,
+      ['chunk-AAA.js', 'chunk-BBB.js', 'chunk-CCC.js'],
+      'extractStaticFootyUiChunks must follow transitive static imports and exclude dynamic imports'
+    );
+
+    const sampleHtml = [
+      '<head>',
+      '    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=21"/>',
+      '    <link rel="modulepreload" href="../../games/chunks/chunk-STALE.js"/>',
+      '</head>',
+    ].join('\n');
+    const syncedHtml = syncModulePreloadsInHtml(sampleHtml, ['chunk-BBB.js', 'chunk-AAA.js']);
+    assert.strictEqual(
+      syncedHtml,
+      [
+        '<head>',
+        '    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=21"/>',
+        '    <link rel="modulepreload" href="../../games/chunks/chunk-AAA.js"/>',
+        '    <link rel="modulepreload" href="../../games/chunks/chunk-BBB.js"/>',
+        '</head>',
+      ].join('\n'),
+      'syncModulePreloadsInHtml must replace stale chunks and preserve relative prefix and indentation'
+    );
+
+    const sampleSw =
+      "const PRECACHE_ASSETS = [\n  './games.json',\n  './games/footy-ui.min.js?v=21',\n  './games/chunks/chunk-OLD.js',\n  './games/footy-lobby.min.js?v=21',\n];\n";
+    const syncedSw = await syncStaticChunksInSwSource(sampleSw, ['chunk-BBB.js', 'chunk-AAA.js']);
+    assert.ok(
+      syncedSw.includes("'./games/chunks/chunk-AAA.js'"),
+      'synced sw.js must include chunk-AAA.js'
+    );
+    assert.ok(
+      syncedSw.includes("'./games/chunks/chunk-BBB.js'"),
+      'synced sw.js must include chunk-BBB.js'
+    );
+    assert.ok(!syncedSw.includes('chunk-OLD.js'), 'synced sw.js must remove stale chunk-OLD.js');
+  }
+
   console.log(
     `✓ Modular FootyUI build verified (${EXPECTED_JS_MODULES.length} UI modules, ${EXPECTED_SHELL_JS_MODULES.length} shell modules, ${EXPECTED_CSS_PARTIALS.length - 1} CSS partials, ${devKeys.length} UI / ${shellDevKeys.length} shell API exports).`
   );
