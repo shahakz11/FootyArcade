@@ -235,24 +235,24 @@
    * @returns {string} HTML string for the badge
    */
   function renderOutcomeBadge(status, opts) {
-    const n = typeof status === 'string' ? status.trim().toLowerCase() : '';
+    const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
     const cfg = {
       solved: ['check_circle', 'Solved', 'Resuelto'],
       missed: ['cancel', 'Missed', 'Fallado'],
       revealed: ['visibility', 'Revealed', 'Revelado'],
-    }[n];
+    }[key];
     if (!cfg) return '';
     const o = opts && typeof opts === 'object' ? opts : {};
-    const label = _tKey(`outcome_${n}`, isSpanishLocale() ? cfg[2] : cfg[1]);
+    const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
     const cls = [
       'fa-outcome-badge',
-      `fa-outcome-badge--${n}`,
+      `fa-outcome-badge--${key}`,
       o.compact && 'fa-outcome-badge--compact',
       o.className && String(o.className).trim(),
     ]
       .filter(Boolean)
       .join(' ');
-    return `<span class="${cls}" data-outcome="${n}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
+    return `<span class="${cls}" data-outcome="${key}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
   }
 
   const COMPETITION_LABELS = {
