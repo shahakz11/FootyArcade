@@ -702,13 +702,13 @@ function runTests() {
     assert.strictEqual(sendRes.sent, 0, 'PENDING_REVIEW rows must not be emailed automatically');
     assert.strictEqual(sentEmails.length, 0);
 
-    // Verify sanitizeSheetCell handles all formula triggers (=, +, -, @) and leaves normal text unchanged
-    assert.strictEqual(sandbox.sanitizeSheetCell('=1+1'), "'=1+1");
-    assert.strictEqual(sandbox.sanitizeSheetCell('+1+1'), "'+1+1");
-    assert.strictEqual(sandbox.sanitizeSheetCell('-1+1'), "'-1+1");
-    assert.strictEqual(sandbox.sanitizeSheetCell('@SUM(A1)'), "'@SUM(A1)");
-    assert.strictEqual(sandbox.sanitizeSheetCell('  =CMD()'), "'  =CMD()");
-    assert.strictEqual(sandbox.sanitizeSheetCell('FotMob'), 'FotMob');
+    // Verify sanitizeCellValue handles all formula triggers (=, +, -, @) and leaves normal text unchanged
+    assert.strictEqual(sandbox.sanitizeCellValue('=1+1'), "'=1+1");
+    assert.strictEqual(sandbox.sanitizeCellValue('+1+1'), "'+1+1");
+    assert.strictEqual(sandbox.sanitizeCellValue('-1+1'), "'-1+1");
+    assert.strictEqual(sandbox.sanitizeCellValue('@SUM(A1)'), "'@SUM(A1)");
+    assert.strictEqual(sandbox.sanitizeCellValue('  =CMD()'), "'  =CMD()");
+    assert.strictEqual(sandbox.sanitizeCellValue('FotMob'), 'FotMob');
     console.log(
       '  ✓ Valid domain uses followRedirects: false, inserts PENDING_REVIEW, and sanitizes formula cells'
     );
