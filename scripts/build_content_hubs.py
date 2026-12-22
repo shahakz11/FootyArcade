@@ -2332,7 +2332,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
     extra_script_tags = ""
     if extra_scripts:
         extra_script_tags = "\n" + "\n".join(
-            f'    <script src="{asset_prefix}{script}?v={ASSET_VERSION}"></script>'
+            f'    <script defer src="{asset_prefix}{script}?v={ASSET_VERSION}"></script>'
             for script in extra_scripts
         )
 
@@ -2345,7 +2345,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
         <div class="fa-footer-links">{guide_html}</div>
     </footer>
     <script src="{asset_prefix}games/{i18n_bundle}?v={ASSET_VERSION}"></script>
-    <script src="{asset_prefix}games/footy-shell.min.js?v={ASSET_VERSION}"></script>{extra_script_tags}
+    <script type="module" src="{asset_prefix}games/footy-shell.min.js?v={ASSET_VERSION}"></script>{extra_script_tags}
 </body>
 </html>"""
 

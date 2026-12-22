@@ -1,1 +1,0 @@
-var i={split2:["al","an","ba","be","bo","br","ca","ch","co","da","de","di","ga","gi","ha","ja","jo","ka","le","lu","ma","mi","mo","ni","pa","pe","ra","ro","sa","se","st","to","va"],split3:["ale","and","mar","mat"]};export{i as a};

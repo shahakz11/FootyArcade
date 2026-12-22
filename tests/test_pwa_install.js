@@ -414,7 +414,13 @@ function runBundle(relPath, options = {}) {
 
 let esmImportNonce = 0;
 
-async function runEsmBundle(relPath, options = {}) {
+const ESM_BUNDLES = new Set(['games/footy-ui.min.js', 'games/footy-shell.min.js']);
+
+async function withBundle(relPath, options, fn) {
+  if (!ESM_BUNDLES.has(relPath)) {
+    const ctx = runBundle(relPath, options);
+    return await fn(ctx);
+  }
   const ctx = createPwaSandbox(options);
   const keys = [
     'window',
@@ -444,7 +450,12 @@ async function runEsmBundle(relPath, options = {}) {
   try {
     const fileUrl = `${pathToFileURL(path.join(ROOT, relPath)).href}?t=${++esmImportNonce}`;
     await import(fileUrl);
+    return await fn(ctx);
   } finally {
+    const openModal = ctx.doc.getElementById('fa-pwa-ios-modal');
+    if (openModal && ctx.sandbox.FootyUI?.dialog?.close) {
+      ctx.sandbox.FootyUI.dialog.close(openModal);
+    }
     for (const [k, desc] of saved.entries()) {
       if (desc) {
         Object.defineProperty(globalThis, k, desc);
@@ -453,7 +464,6 @@ async function runEsmBundle(relPath, options = {}) {
       }
     }
   }
-  return ctx;
 }
 
 async function runTests() {
@@ -464,21 +474,19 @@ async function runTests() {
     'games/footy-shell.js',
     'games/footy-shell.min.js',
   ]) {
-    const ctx =
-      bundle === 'games/footy-ui.min.js'
-        ? await runEsmBundle(bundle, { readyState: 'complete' })
-        : runBundle(bundle, { readyState: 'complete' });
-    assert.deepStrictEqual(
-      ctx.swRegistrations,
-      ['/sw.js'],
-      `${bundle}: should register /sw.js immediately when document.readyState === 'complete'`
-    );
-    const loadListeners = ctx.windowListeners.load || [];
-    assert.strictEqual(
-      loadListeners.length,
-      0,
-      `${bundle}: should not attach a window load listener when already complete`
-    );
+    await withBundle(bundle, { readyState: 'complete' }, async (ctx) => {
+      assert.deepStrictEqual(
+        ctx.swRegistrations,
+        ['/sw.js'],
+        `${bundle}: should register /sw.js immediately when document.readyState === 'complete'`
+      );
+      const loadListeners = ctx.windowListeners.load || [];
+      assert.strictEqual(
+        loadListeners.length,
+        0,
+        `${bundle}: should not attach a window load listener when already complete`
+      );
+    });
   }
   console.log('PASS: Service worker registers immediately when document.readyState === "complete"');
 
@@ -582,22 +590,23 @@ async function runTests() {
 
   // 4. Banner uses precached /assets/favicon-192.png without inline onerror
   for (const bundle of ['games/footy-ui.js', 'games/footy-shell.min.js']) {
-    const ctx = runBundle(bundle, { readyState: 'complete' });
-    ctx.sandbox.FootyUI.renderPWABanner();
-    const wrap = ctx.doc.getElementById('fa-pwa-banner-wrap');
-    assert.ok(wrap, `${bundle}: banner should render`);
-    assert.ok(
-      wrap.innerHTML.includes('src="/assets/favicon-192.png"'),
-      `${bundle}: banner icon must use precached /assets/favicon-192.png`
-    );
-    assert.ok(
-      !wrap.innerHTML.includes('/assets/favicon.png'),
-      `${bundle}: banner must not reference unprecached /assets/favicon.png`
-    );
-    assert.ok(
-      !wrap.innerHTML.includes('onerror='),
-      `${bundle}: banner img must not have inline onerror handler`
-    );
+    await withBundle(bundle, { readyState: 'complete' }, async (ctx) => {
+      await ctx.sandbox.FootyUI.renderPWABanner();
+      const wrap = ctx.doc.getElementById('fa-pwa-banner-wrap');
+      assert.ok(wrap, `${bundle}: banner should render`);
+      assert.ok(
+        wrap.innerHTML.includes('src="/assets/favicon-192.png"'),
+        `${bundle}: banner icon must use precached /assets/favicon-192.png`
+      );
+      assert.ok(
+        !wrap.innerHTML.includes('/assets/favicon.png'),
+        `${bundle}: banner must not reference unprecached /assets/favicon.png`
+      );
+      assert.ok(
+        !wrap.innerHTML.includes('onerror='),
+        `${bundle}: banner img must not have inline onerror handler`
+      );
+    });
   }
   console.log('PASS: Banner icon uses precached /assets/favicon-192.png without inline onerror');
 
@@ -679,33 +688,37 @@ async function runTests() {
 
   // 6. iOS install modal uses themed CSS classes and zero hardcoded inline colors/styles
   for (const bundle of ['games/footy-ui.js', 'games/footy-shell.min.js']) {
-    const ctx = runBundle(bundle, { readyState: 'complete' });
-    ctx.sandbox.FootyUI.showIOSInstallSheet();
-    const modal = ctx.doc.getElementById('fa-pwa-ios-modal');
-    assert.ok(modal, `${bundle}: iOS install modal should render`);
-    assert.ok(
-      !modal.innerHTML.includes('#39ff14'),
-      `${bundle}: iOS modal must not hardcode #39ff14`
-    );
-    assert.ok(
-      !modal.innerHTML.includes('rgba(255,255,255'),
-      `${bundle}: iOS modal must not hardcode rgba(255,255,255,...)`
-    );
-    assert.ok(
-      !modal.innerHTML.includes('style='),
-      `${bundle}: iOS modal must not use inline style attributes`
-    );
-    for (const cls of [
-      'fa-pwa-ios-head',
-      'fa-pwa-ios-brand',
-      'fa-pwa-ios-title',
-      'fa-pwa-ios-desc',
-      'fa-pwa-ios-ico',
-      'fa-pwa-ios-ico-inline',
-      'fa-pwa-ios-done',
-    ]) {
-      assert.ok(modal.innerHTML.includes(cls), `${bundle}: iOS modal should include class ${cls}`);
-    }
+    await withBundle(bundle, { readyState: 'complete' }, async (ctx) => {
+      await ctx.sandbox.FootyUI.showIOSInstallSheet();
+      const modal = ctx.doc.getElementById('fa-pwa-ios-modal');
+      assert.ok(modal, `${bundle}: iOS install modal should render`);
+      assert.ok(
+        !modal.innerHTML.includes('#39ff14'),
+        `${bundle}: iOS modal must not hardcode #39ff14`
+      );
+      assert.ok(
+        !modal.innerHTML.includes('rgba(255,255,255'),
+        `${bundle}: iOS modal must not hardcode rgba(255,255,255,...)`
+      );
+      assert.ok(
+        !modal.innerHTML.includes('style='),
+        `${bundle}: iOS modal must not use inline style attributes`
+      );
+      for (const cls of [
+        'fa-pwa-ios-head',
+        'fa-pwa-ios-brand',
+        'fa-pwa-ios-title',
+        'fa-pwa-ios-desc',
+        'fa-pwa-ios-ico',
+        'fa-pwa-ios-ico-inline',
+        'fa-pwa-ios-done',
+      ]) {
+        assert.ok(
+          modal.innerHTML.includes(cls),
+          `${bundle}: iOS modal should include class ${cls}`
+        );
+      }
+    });
   }
 
   const css = fs.readFileSync(path.join(ROOT, 'games/footy-ui-deferred.css'), 'utf8');
@@ -759,58 +772,62 @@ async function runTests() {
     for (const includeGuessInput of [true, false]) {
       const pageLabel = includeGuessInput ? 'game page' : 'hub page';
       for (const closeAction of ['escape', 'close-btn', 'done-btn', 'banner-close']) {
-        const ctx = runBundle(bundle, { userAgent: iosUa, readyState: 'complete' });
-        const { expectedFallbackId } = mountPageLandmarks(ctx, { includeGuessInput });
+        await withBundle(bundle, { userAgent: iosUa, readyState: 'complete' }, async (ctx) => {
+          const { expectedFallbackId } = mountPageLandmarks(ctx, { includeGuessInput });
 
-        ctx.sandbox.FootyUI.renderPWABanner();
-        assert.ok(ctx.doc.getElementById('fa-pwa-banner-wrap'), `${bundle}: banner should render`);
-
-        if (closeAction === 'banner-close') {
-          const closeBtn = ctx.doc.getElementById('fa-pwa-btn-close');
-          closeBtn.focus();
-          await closeBtn.click();
-        } else {
-          const installBtn = ctx.doc.getElementById('fa-pwa-btn-install');
-          installBtn.focus();
-          await installBtn.click();
+          await ctx.sandbox.FootyUI.renderPWABanner();
           assert.ok(
-            ctx.doc.getElementById('fa-pwa-ios-modal'),
-            `${bundle} (${pageLabel}): iOS modal should open`
+            ctx.doc.getElementById('fa-pwa-banner-wrap'),
+            `${bundle}: banner should render`
           );
 
-          if (closeAction === 'escape') {
-            ctx.doc.dispatchEvent('keydown', { key: 'Escape' });
-          } else if (closeAction === 'close-btn') {
-            const modalClose = ctx.doc.getElementById('fa-pwa-ios-close');
-            modalClose.focus();
-            await modalClose.click();
-          } else if (closeAction === 'done-btn') {
-            const modalDone = ctx.doc.getElementById('fa-pwa-ios-done');
-            modalDone.focus();
-            await modalDone.click();
-          }
-        }
+          if (closeAction === 'banner-close') {
+            const closeBtn = ctx.doc.getElementById('fa-pwa-btn-close');
+            closeBtn.focus();
+            await closeBtn.click();
+          } else {
+            const installBtn = ctx.doc.getElementById('fa-pwa-btn-install');
+            installBtn.focus();
+            await installBtn.click();
+            assert.ok(
+              ctx.doc.getElementById('fa-pwa-ios-modal'),
+              `${bundle} (${pageLabel}): iOS modal should open`
+            );
 
-        assert.strictEqual(
-          ctx.doc.getElementById('fa-pwa-banner-wrap'),
-          null,
-          `${bundle} (${pageLabel}, ${closeAction}): banner should be removed`
-        );
-        assert.strictEqual(
-          ctx.doc.getElementById('fa-pwa-ios-modal'),
-          null,
-          `${bundle} (${pageLabel}, ${closeAction}): iOS modal should be removed`
-        );
-        assert.notStrictEqual(
-          ctx.doc.activeElement,
-          ctx.doc.body,
-          `${bundle} (${pageLabel}, ${closeAction}): focus must never drop to document.body`
-        );
-        assert.strictEqual(
-          ctx.doc.activeElement && ctx.doc.activeElement.id,
-          expectedFallbackId,
-          `${bundle} (${pageLabel}, ${closeAction}): focus should move to #${expectedFallbackId}`
-        );
+            if (closeAction === 'escape') {
+              ctx.doc.dispatchEvent('keydown', { key: 'Escape' });
+            } else if (closeAction === 'close-btn') {
+              const modalClose = ctx.doc.getElementById('fa-pwa-ios-close');
+              modalClose.focus();
+              await modalClose.click();
+            } else if (closeAction === 'done-btn') {
+              const modalDone = ctx.doc.getElementById('fa-pwa-ios-done');
+              modalDone.focus();
+              await modalDone.click();
+            }
+          }
+
+          assert.strictEqual(
+            ctx.doc.getElementById('fa-pwa-banner-wrap'),
+            null,
+            `${bundle} (${pageLabel}, ${closeAction}): banner should be removed`
+          );
+          assert.strictEqual(
+            ctx.doc.getElementById('fa-pwa-ios-modal'),
+            null,
+            `${bundle} (${pageLabel}, ${closeAction}): iOS modal should be removed`
+          );
+          assert.notStrictEqual(
+            ctx.doc.activeElement,
+            ctx.doc.body,
+            `${bundle} (${pageLabel}, ${closeAction}): focus must never drop to document.body`
+          );
+          assert.strictEqual(
+            ctx.doc.activeElement && ctx.doc.activeElement.id,
+            expectedFallbackId,
+            `${bundle} (${pageLabel}, ${closeAction}): focus should move to #${expectedFallbackId}`
+          );
+        });
       }
     }
   }
@@ -837,21 +854,26 @@ async function runTests() {
 
   // Edge case: showIOSInstallSheet opened with no surviving trigger (activeElement === body) falls back safely
   {
-    const ctx = runBundle('games/footy-shell.min.js', { userAgent: iosUa, readyState: 'complete' });
-    mountPageLandmarks(ctx, { includeGuessInput: false });
-    ctx.doc.activeElement = ctx.doc.body;
-    ctx.sandbox.FootyUI.showIOSInstallSheet();
-    ctx.doc.dispatchEvent('keydown', { key: 'Escape' });
+    await withBundle(
+      'games/footy-shell.min.js',
+      { userAgent: iosUa, readyState: 'complete' },
+      async (ctx) => {
+        mountPageLandmarks(ctx, { includeGuessInput: false });
+        ctx.doc.activeElement = ctx.doc.body;
+        await ctx.sandbox.FootyUI.showIOSInstallSheet();
+        ctx.doc.dispatchEvent('keydown', { key: 'Escape' });
 
-    assert.notStrictEqual(
-      ctx.doc.activeElement,
-      ctx.doc.body,
-      'Closing iOS sheet with no surviving trigger must not leave focus on document.body'
-    );
-    assert.strictEqual(
-      ctx.doc.activeElement && ctx.doc.activeElement.id,
-      'fa-hub-next-game-cta',
-      'Closing iOS sheet with no surviving trigger should move focus to hub fallback control'
+        assert.notStrictEqual(
+          ctx.doc.activeElement,
+          ctx.doc.body,
+          'Closing iOS sheet with no surviving trigger must not leave focus on document.body'
+        );
+        assert.strictEqual(
+          ctx.doc.activeElement && ctx.doc.activeElement.id,
+          'fa-hub-next-game-cta',
+          'Closing iOS sheet with no surviving trigger should move focus to hub fallback control'
+        );
+      }
     );
   }
 

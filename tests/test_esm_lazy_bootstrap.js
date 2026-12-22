@@ -10,9 +10,7 @@
  */
 
 const assert = require('assert');
-const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const { pathToFileURL } = require('url');
 const { spawnSync } = require('child_process');
 
@@ -731,28 +729,32 @@ async function runScenario(name) {
       url: 'https://playmaker.best/',
       consent: 'granted',
     });
-    const sandbox = Object.assign(env.win, {
-      console,
-      setTimeout,
-      clearTimeout,
-      URL,
-      URLSearchParams,
-      encodeURIComponent,
-      decodeURIComponent,
-      Date,
-      Math,
-      JSON,
-    });
-    vm.createContext(sandbox);
-    const shellCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-shell.min.js'), 'utf8');
-    vm.runInContext(shellCode, sandbox, { filename: 'games/footy-shell.min.js' });
+    attachGlobals(env);
+    const shellEsmUrl = pathToFileURL(path.join(ROOT, 'games', 'footy-shell.min.js')).href;
+    await import(shellEsmUrl);
     env.fireDomReady();
 
     const footerBtn = env.doc.getElementById('fa-feedback-btn');
-    assert.ok(footerBtn, 'footy-shell.min.js must eagerly mount #fa-feedback-btn');
+    assert.ok(footerBtn, 'footy-shell.min.js must mount #fa-feedback-btn on DOMContentLoaded');
+    assert.strictEqual(
+      env.doc.getElementById('fa-feedback-modal'),
+      null,
+      'footy-shell.min.js must not eagerly mount #fa-feedback-modal before user interaction'
+    );
+    const settingsBtn = env.doc.getElementById('fa-settings-btn');
+    assert.ok(settingsBtn, 'footy-shell.min.js must mount #fa-settings-btn on DOMContentLoaded');
+    assert.strictEqual(
+      env.doc.getElementById('fa-settings-modal'),
+      null,
+      'footy-shell.min.js must not eagerly mount #fa-settings-modal before user interaction'
+    );
+
     env.dispatchClick(footerBtn);
     await flushMicrotasks();
-    sandbox.FootyUI?.flushAnalyticsBatch?.();
+    assert.ok(
+      env.doc.getElementById('fa-feedback-modal'),
+      'Clicking #fa-feedback-btn must lazily load and mount #fa-feedback-modal'
+    );
     assert.strictEqual(
       env.trackedEvents.filter((e) => e.eventName === 'feedback_open').length,
       1,
@@ -761,11 +763,23 @@ async function runScenario(name) {
 
     env.dispatchClick(env.headerFeedbackBtn);
     await flushMicrotasks();
-    sandbox.FootyUI?.flushAnalyticsBatch?.();
     assert.strictEqual(
       env.trackedEvents.filter((e) => e.eventName === 'feedback_open').length,
       2,
       'footy-shell.min.js [data-action="open-feedback"] click must emit 1 feedback_open event'
+    );
+
+    env.dispatchClick(settingsBtn);
+    await flushMicrotasks();
+    const settingsModal = env.doc.getElementById('fa-settings-modal');
+    assert.ok(
+      settingsModal,
+      'Clicking #fa-settings-btn must lazily load and mount #fa-settings-modal'
+    );
+    assert.strictEqual(
+      settingsModal.classList.contains('hidden'),
+      false,
+      '#fa-settings-modal must be visible after clicking #fa-settings-btn'
     );
     return;
   }

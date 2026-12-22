@@ -1059,7 +1059,10 @@ async function buildFootyUiJs(bilingualKeys) {
   });
 
   const minResult = await esbuild.build({
-    entryPoints: { 'footy-ui.min': path.join(jsDir, 'index.js') },
+    entryPoints: {
+      'footy-ui.min': path.join(jsDir, 'index.js'),
+      'footy-shell.min': path.join(jsDir, 'shell.js'),
+    },
     bundle: true,
     format: 'esm',
     splitting: true,
@@ -1069,9 +1072,6 @@ async function buildFootyUiJs(bilingualKeys) {
     minify: true,
     charset: 'utf8',
     legalComments: 'none',
-    define: {
-      __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
-    },
     plugins: [
       {
         name: 'compact-runtime-tables',
@@ -1092,6 +1092,15 @@ async function buildFootyUiJs(bilingualKeys) {
               bilingualKeys
             );
             const base = path.basename(args.path);
+            if (base === 'catalog.js') {
+              contents = contents.replace(/\b__FOOTY_PLAYERS_MANIFEST__\b/g, playersManifestJson);
+            }
+            if (base === 'var.js') {
+              contents = contents.replace(
+                /^import\s+\{\s*normalizeStr\s*\}\s+from\s+'\.\/normalization\.js';\n?/m,
+                'const normalizeStr = globalThis.FootyUI.normalizeStr;\n'
+              );
+            }
             if (base === 'stats.js' || base === 'onboarding.js') {
               contents = contents
                 .replace(
@@ -1122,14 +1131,98 @@ async function buildFootyUiJs(bilingualKeys) {
   return [{ relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent }, ...esmOutputs];
 }
 
-async function buildFootyShellJs(bilingualKeys) {
+function buildFootyShellCompatEntry() {
+  return `function initFootyShellRuntime(global) {
+  if (enforceCanonicalDomain()) {
+    return;
+  }
+
+  // ────────────────────────────────────────────────────────
+  // Public Shell API
+  // ────────────────────────────────────────────────────────
+  global.FootyUI = Object.assign(global.FootyUI || {}, {
+    FootyAnnouncer,
+    announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
+    FootyDialog,
+    FootyStorage,
+    initAccentColor,
+    isSpanishLocale,
+    getUrlSource,
+    getDisplayMode,
+    replayOfflineTelemetryQueue,
+    remapEmojiGrid,
+    todayStr,
+    toast,
+    openFeedback,
+    getActiveGameMetadata,
+    submitFeedbackPayload,
+    initContactForm,
+    initReportBugForm,
+    initSupportForms,
+    flushAnalyticsBatch,
+    trackEvent,
+    trackOutreachReferralLanding,
+    getVisitorId,
+    getSessionId,
+    initPWAInstall,
+    showIOSInstallSheet,
+    renderPWABanner,
+    initLanguageSwitcher,
+    DISPLAY_PREFS_STORAGE_KEY,
+    getDisplayPrefs,
+    setDisplayPrefs,
+    applyDisplayPrefs,
+    initDisplaySettings,
+    openSettingsModal,
+    closeSettingsModal,
+    GAMES_REGISTRY,
+    FootyDailyProgress,
+    isNewGame,
+    getGamePuzzleNum,
+    prefersReducedMotion,
+    scrollToElement,
+    FootyConsent,
+  });
+
+  global.FootyConsent = FootyConsent;
+
+  // DOM Ready Shell Auto-initializations
+  const _bootFootyShell = () => {
+    FootyAnnouncer.init();
+    initAnalyticsAndConsent();
+    if (FootyConsent.getConsent() === null) {
+      trackOutreachReferralLanding();
+    }
+    initFeedbackSystem();
+    initSupportForms();
+    initPWAInstall();
+    initLanguageSwitcher();
+    initDelegatedAnalyticsTracking();
+    initDisplaySettings();
+    autoInitSuggestions();
+    trackEvent('page_view');
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _bootFootyShell);
+  } else {
+    _bootFootyShell();
+  }
+}
+
+initFootyShellRuntime(window);`;
+}
+
+async function buildFootyShellJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-shell.js');
-  const minOutfile = path.join(ROOT, 'games', 'footy-shell.min.js');
   const registryMetaMap = loadGamesRegistryMetadataMap();
 
   const chunks = [];
   for (const modName of FOOTY_SHELL_JS_MODULES) {
+    if (modName === 'shell.js') {
+      chunks.push(`  // ── Module: src/footy-ui/js/shell.js ──\n${buildFootyShellCompatEntry()}`);
+      continue;
+    }
     let raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
     if (modName === 'registry.js') {
       raw = injectRegistryMetadataIntoSource(raw, registryMetaMap);
@@ -1155,45 +1248,7 @@ async function buildFootyShellJs(bilingualKeys) {
     parser: 'babel',
   });
 
-  const minResult = await esbuild.build({
-    entryPoints: [path.join(jsDir, 'shell.js')],
-    bundle: true,
-    format: 'iife',
-    target: 'es2022',
-    minify: true,
-    charset: 'utf8',
-    legalComments: 'none',
-    plugins: [
-      {
-        name: 'compact-shell-runtime-tables',
-        setup(build) {
-          build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
-            contents: compactRegistrySource(
-              injectRegistryMetadataIntoSource(fs.readFileSync(args.path, 'utf8'), registryMetaMap)
-            ),
-            loader: 'js',
-          }));
-          build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
-            contents: compactRedundantI18nFallbacks(
-              fs.readFileSync(args.path, 'utf8'),
-              bilingualKeys
-            ),
-            loader: 'js',
-          }));
-        },
-      },
-    ],
-    write: false,
-    outfile: minOutfile,
-  });
-  const minContent = compactMinJsInlineStyles(
-    compactHtmlTemplateWhitespace(minResult.outputFiles[0].text)
-  );
-
-  return [
-    { relOut: 'games/footy-shell.js', absOut: devOutfile, content: devContent },
-    { relOut: 'games/footy-shell.min.js', absOut: minOutfile, content: minContent },
-  ];
+  return [{ relOut: 'games/footy-shell.js', absOut: devOutfile, content: devContent }];
 }
 
 function compactMinifiedCss(minCss, sharedRootVars) {

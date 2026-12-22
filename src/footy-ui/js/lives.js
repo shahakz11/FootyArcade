@@ -1,10 +1,10 @@
 // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
-import { $id, $el, isSpanishLocale, uiT, _tKey } from './core.js';
+import { $id, $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey } from './core.js';
 import { normalizeStr } from './normalization.js';
 import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
-import { trackEvent } from './analytics.js';
+import { getActiveGameMetadata, trackEvent } from './analytics.js';
 
 // ────────────────────────────────────────────────────────
 // 2. FootyLives — Life counter with animation
@@ -477,4 +477,321 @@ export function resolveOverridePlayerId(ov, list, opts) {
     (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
     idOf(cat?.findCached?.('players', raw)?.player_id)
   );
+}
+
+export function upsertOverridePlayer(pool, ov, defaults) {
+  if (!Array.isArray(pool) || !ov?.player_name) return false;
+  const normName = normalizeStr(ov.player_name);
+  if (pool.some((p) => normalizeStr(p?.Name) === normName)) return false;
+  pool.push({
+    player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
+    Name: ov.player_name,
+    Nationality: ov.nationality || '',
+    Position: 'Player',
+    ...defaults,
+  });
+  return true;
+}
+
+// ── Global Puzzle Overrides (Real-time Cloud Sync) ───────
+const trimLowOverride = (v) =>
+  String(v || '')
+    .trim()
+    .toLowerCase();
+
+function sanitizeOverrideText(value, maxLen = 300) {
+  if (value == null) return '';
+  let str = String(value)
+    .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+    .replace(/<[^>]*>|[<>]/g, '')
+    .replace(/[\r\n\t]+/g, ' ')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (maxLen > 0 && str.length > maxLen) {
+    str = str.slice(0, maxLen).trim();
+  }
+  return str;
+}
+
+function sanitizeOverrideRecord(ov) {
+  if (!ov || typeof ov !== 'object') return null;
+  const t = sanitizeOverrideText;
+  const toInt = (v) => parseInt(v, 10) || 0;
+  const nonEmpty = (v) => v != null && String(v).trim() !== '';
+  const rawPuzzleId = nonEmpty(ov.puzzleId)
+    ? ov.puzzleId
+    : nonEmpty(ov.puzzleNum)
+      ? ov.puzzleNum
+      : '';
+  const sanitized = {
+    gameId: t(ov.gameId, 64),
+    puzzleNum: toInt(ov.puzzleNum),
+    puzzleId: t(rawPuzzleId, 120),
+    fee_amount: Number(ov.fee_amount) || 0,
+    goals: toInt(ov.goals),
+    step_number: toInt(ov.step_number),
+    player_id: nonEmpty(ov.player_id) ? t(ov.player_id, 64) : null,
+  };
+  for (const spec of 'player_name:150,stat:120,year:32,from_club:120,to_club:120,club:120,appearances:32,nationality:80,reason:400'.split(
+    ','
+  )) {
+    const [k, len] = spec.split(':');
+    sanitized[k] = t(ov[k], +len);
+  }
+  if (ov.table_number !== undefined) {
+    sanitized.table_number = toInt(ov.table_number);
+  }
+  let rawTables = ov.table_numbers;
+  if (typeof rawTables === 'string' && rawTables.trim()) {
+    try {
+      const s = rawTables.trim();
+      rawTables = s.startsWith('[') ? JSON.parse(s) : s.split(',');
+    } catch (_) {
+      rawTables = null;
+    }
+  }
+  if (Array.isArray(rawTables)) {
+    sanitized.table_numbers = rawTables.map(toInt).filter((n) => n > 0);
+  }
+  return sanitized;
+}
+
+function sanitizeOverrideList(list, puzzleKey) {
+  if (!Array.isArray(list)) return [];
+  const out = list.map(sanitizeOverrideRecord).filter(Boolean);
+  return puzzleKey ? out.filter((ov) => !ov.puzzleId || ov.puzzleId === puzzleKey) : out;
+}
+
+export function resolveOverrideSteps(steps, ov, opts) {
+  if (!Array.isArray(steps) || !ov || typeof ov !== 'object') return [];
+  const num =
+    parseInt(ov.step_number, 10) ||
+    +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
+  if (num > 0) {
+    const step = steps.find((s) => +s.step_number === num) || steps[num - 1];
+    return step ? [step] : [];
+  }
+  const nat = opts?.matchNationality && trimLowOverride(ov.nationality);
+  return nat ? steps.filter((s) => s.nationality && trimLowOverride(s.nationality) === nat) : [];
+}
+
+export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
+  const pk = puzzleIdOrNum != null ? String(puzzleIdOrNum).trim() : '';
+  if (!gameId || !pk || pk === '0' || !FEEDBACK_WEBHOOK_URL) return;
+  const ck = `fa_overrides_${gameId}_${pk}`,
+    tk = `fa_overrides_time_${gameId}_${pk}`,
+    now = Date.now(),
+    apply = (list) => list.length && typeof onApply === 'function' && onApply(list);
+  try {
+    const c = localStorage.getItem(ck),
+      ct = parseInt(localStorage.getItem(tk) || '0', 10);
+    if (c && ct > 0 && now - ct < 9e5) {
+      const p = JSON.parse(c);
+      if (Array.isArray(p)) {
+        try {
+          apply(sanitizeOverrideList(p, pk));
+        } catch (_) {}
+        return;
+      }
+    }
+  } catch (_) {}
+  try {
+    const enc = encodeURIComponent(pk);
+    const res = await fetch(
+      `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${encodeURIComponent(gameId)}&puzzleId=${enc}&puzzleNum=${enc}`
+    );
+    const data = res.ok && (await res.json());
+    if (data?.status === 'success' && Array.isArray(data.overrides)) {
+      const list = sanitizeOverrideList(data.overrides, pk);
+      try {
+        localStorage.setItem(ck, JSON.stringify(list));
+        localStorage.setItem(tk, String(now));
+      } catch (_) {}
+      apply(list);
+    }
+  } catch (_) {}
+}
+
+export function confirmModal(opts) {
+  const isEs = isSpanishLocale();
+  const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
+  const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
+
+  const backdrop = $el('div');
+  backdrop.className = 'fa-confirm-backdrop';
+
+  const card = $el('div');
+  card.className = 'fa-confirm-card';
+
+  card.innerHTML = `
+          <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
+          <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
+          <div class="flex gap-3 justify-center">
+              <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
+                  ${opts.cancelText || defaultCancel}
+              </button>
+              <button id="fa-confirm-ok" type="button" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
+                  ${opts.confirmText || defaultConfirm}
+              </button>
+          </div>
+      `;
+
+  backdrop.appendChild(card);
+  document.body.appendChild(backdrop);
+
+  let closed = false;
+  const close = (cb) => {
+    if (closed) return;
+    closed = true;
+    FootyDialog.close(backdrop);
+    backdrop.remove();
+    if (cb) cb();
+  };
+
+  const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
+  const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
+  if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
+  if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
+
+  FootyDialog.open(backdrop, {
+    labelledBy: 'fa-confirm-title',
+    onRequestClose: () => close(opts.onCancel),
+  });
+}
+
+export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
+  maxDays = maxDays || 7;
+  const isEs = isSpanishLocale();
+  const resolvedPuzzleNum =
+    typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
+      ? currentPuzzleNum
+      : getActiveGameMetadata().puzzleNum;
+  const links = [];
+  for (let d = 1; d <= maxDays; d++) {
+    if (resolvedPuzzleNum > 0) {
+      const targetPuzzleNum = resolvedPuzzleNum - d;
+      if (targetPuzzleNum < 1) break;
+      links.push({
+        label: _tKey(
+          'puzzle_pill',
+          `Puzzle #${targetPuzzleNum}`,
+          { num: targetPuzzleNum },
+          isEs ? 'es' : 'en'
+        ),
+        href: `${gameId}_p${targetPuzzleNum}.html`,
+        gameId,
+        daysAgo: d,
+      });
+    } else {
+      links.push({
+        label: d === 1 ? (isEs ? 'Ayer' : 'Yesterday') : isEs ? `Hace ${d} días` : `${d} days ago`,
+        href: `${gameId}_d${d}.html`,
+        gameId,
+        daysAgo: d,
+      });
+    }
+  }
+  return links;
+}
+
+export function formatFee(val, transferType) {
+  const es = isSpanishLocale();
+  const fee = parseFloat(val);
+  const t = String(transferType || '')
+    .trim()
+    .toLowerCase();
+  if (!isNaN(fee) && fee > 0) {
+    const f =
+      fee >= 1e6
+        ? `€${(fee / 1e6).toFixed(1)}M`
+        : fee >= 1e3
+          ? `€${(fee / 1e3).toFixed(0)}K`
+          : `€${fee}`;
+    return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
+  }
+  if (t === 'loan') return es ? 'Cesión' : 'Loan';
+  if (t === 'return from loan' || t === 'loan return') return es ? 'Fin de Cesión' : 'Loan Return';
+  if (t === 'transfer' || t === 'free' || t === 'free transfer')
+    return es ? 'Traspaso Libre' : 'Free Transfer';
+  return t === 'draft' ? 'Draft' : es ? 'Libre / Cesión' : 'Free / Loan';
+}
+
+export function renderOutcomeBadge(status, opts) {
+  const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+  const cfg = {
+    solved: ['check_circle', 'Solved', 'Resuelto'],
+    missed: ['cancel', 'Missed', 'Fallado'],
+    revealed: ['visibility', 'Revealed', 'Revelado'],
+  }[key];
+  if (!cfg) return '';
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
+  const cls = [
+    'fa-outcome-badge',
+    `fa-outcome-badge--${key}`,
+    o.compact && 'fa-outcome-badge--compact',
+    o.className && String(o.className).trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return `<span class="${cls}" data-outcome="${key}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
+}
+
+const COMPETITION_LABELS = {
+  'uefa-champions-league': 'UEFA Champions League',
+  laliga: 'LaLiga',
+  'fa-cup': 'FA Cup',
+  'premier-league': 'Premier League',
+  'serie-a': 'Serie A',
+  bundesliga: 'Bundesliga',
+  'ligue-1': 'Ligue 1',
+};
+
+const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
+
+export function formatCompetition(slug) {
+  const raw = slug == null ? '' : String(slug).trim();
+  if (!raw) return '';
+  const hit = COMPETITION_LABELS[raw.toLowerCase()];
+  if (typeof hit === 'string') return hit;
+  return raw
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
+    .join(' ');
+}
+
+export function formatMatchDate(isoDate, lang) {
+  const raw = isoDate == null ? '' : String(isoDate).trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return raw;
+  const [y, mo, d] = [+m[1], +m[2], +m[3]];
+  const u = new Date(Date.UTC(y, mo - 1, d));
+  if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
+  const isEs =
+    typeof lang === 'string' && lang.trim()
+      ? lang.trim().toLowerCase().startsWith('es')
+      : isSpanishLocale();
+  return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
+}
+
+export function initGameNote(note, opts) {
+  if (!note) return false;
+  const bar = $id(opts?.barId || 'game-note-bar');
+  const text = $id(opts?.textId || 'game-note-text');
+  if (!bar || !text) return false;
+  text.textContent = note;
+  bar.classList.remove('hidden');
+  return true;
+}
+
+export function shakeElement(elOrId, durationMs = 400) {
+  const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+  if (!el?.classList) return;
+  el.classList.add('animate-shake');
+  setTimeout(() => el.classList.remove('animate-shake'), durationMs);
 }
