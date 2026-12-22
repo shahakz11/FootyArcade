@@ -66,8 +66,6 @@ from scripts.jsonld_graph import (
     resolve_manifest_lastmod,
 )
 
-DATE_MODIFIED = resolve_date_modified()
-
 LEAGUE_CONFIGS = [
     {
         "slug": "premier-league",
@@ -4698,7 +4696,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             ),
             (
                 "Trampas de orden cronológico inverso en Destino de Fichaje",
-                "Avanzar desde el primer club juvenil hacia hoy o asumir que se incluyen cesiones y agentes libres en la trayectoria.",
+                "Avanzar desde el primer club juvenil hacia hoy o asumir que se incluyen cesiones y agentes libres en la trayectoria del plantel.",
                 "Destino de Fichaje retrocede estrictamente desde el club más reciente hacia atrás y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres (p. ej., Anthony Elanga: Newcastle → Nottingham Forest → Manchester United).",
             ),
             (

@@ -1101,7 +1101,6 @@ def cross_examine_pool_with_ai(
 
 
 _ANYONE_BUT_REF_CACHE = None
-_ANYONE_BUT_CAREER_DB_CACHE = None
 
 _AB_CLUB_CLUB_RE = re.compile(r"^Played for BOTH (.+?) & (.+)$", re.I)
 _AB_NAT_CLUB_RE = re.compile(r"^(.+?)\s+(?:players\s+)?who played for\s+(.+)$", re.I)

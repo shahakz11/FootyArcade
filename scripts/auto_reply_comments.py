@@ -182,18 +182,10 @@ NICKNAMES = {
 }
 
 # ── Dynamic Platform-Specific Rotating Reply Templates ───────────────────────
-YOUTUBE_REPLY_TEMPLATES = get_comment_reply_templates(platform="youtube", is_played_with=False)
-YOUTUBE_PLAYED_WITH_REPLY_TEMPLATES = get_comment_reply_templates(
-    platform="youtube", is_played_with=True
-)
 INSTAGRAM_REPLY_TEMPLATES = get_comment_reply_templates(platform="instagram", is_played_with=False)
 INSTAGRAM_PLAYED_WITH_REPLY_TEMPLATES = get_comment_reply_templates(
     platform="instagram", is_played_with=True
 )
-
-# Backwards-compatible aliases (Instagram bio-appropriate defaults)
-REPLY_TEMPLATES = INSTAGRAM_REPLY_TEMPLATES
-PLAYED_WITH_REPLY_TEMPLATES = INSTAGRAM_PLAYED_WITH_REPLY_TEMPLATES
 
 
 def build_reply_message(

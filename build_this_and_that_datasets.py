@@ -130,25 +130,6 @@ ELITE_CLUBS = [
     "CSKA Moscow",
 ]
 
-# Statement A template -> Statement B template mapping and display labels
-# (club_club archetype uses two clubs)
-CLUB_STATEMENTS_EN = {
-    "played_for": lambda club: f"Played for {club}",
-}
-
-NATION_STATEMENTS_EN = {
-    "represented": lambda nat: f"Represented {nat} internationally",
-}
-
-# Spanish translations
-CLUB_STATEMENTS_ES = {
-    "played_for": lambda club: f"Jugó en el {club}",
-}
-
-NATION_STATEMENTS_ES = {
-    "represented": lambda nat: f"Representó a {nat} a nivel internacional",
-}
-
 # Nationality display-name overrides for Spanish
 NAT_ES = {
     "Argentina": "Argentina",
@@ -761,14 +742,6 @@ class ThisAndThatEngine:
         self._league_roster_pids_cache[league_id] = roster_pids
         return roster_pids
 
-    def get_league_roster_players(self, league_id):
-        """Return set of canonical player names who played for any club in league_id via .player_career_db.pkl."""
-        league_info = LEAGUES.get(league_id, {})
-        roster_players = set()
-        for lclub in league_info.get("clubs", []):
-            roster_players.update(self.get_club_members(lclub).keys())
-        return roster_players
-
     def get_league_members(self, club_name, league_id):
         """Return {name: MV} for players who played for club AND appeared in the given league.
         Uses deterministic .player_career_db.pkl entity-ID club-roster intersections for
@@ -851,28 +824,6 @@ class ThisAndThatEngine:
         # Sort by market value descending (most famous first for evidence display)
         sorted_names = sorted(pool.keys(), key=lambda x: pool[x], reverse=True)
         return True, sorted_names
-
-    def build_answer_details(self, player_names, statement_a, statement_b, matched_pids=None):
-        """Build answer detail list with nationality + metadata keyed by matched entity_id."""
-        pid_map = matched_pids if matched_pids is not None else self._last_matched_pids
-        details = []
-        for name in player_names:
-            pid = pid_map.get(name) if pid_map else None
-            p = (
-                self._player_record_for_entity(pid, name)
-                if pid is not None
-                else self.player_info.get(name, {})
-            )
-            rec = {
-                "name": name,
-                "nationality": normalize_nationality(p.get("Nationality", "")),
-                "position": p.get("Position", ""),
-                "market_value": p.get("MarketValue", 0),
-            }
-            if pid is not None:
-                rec["player_id"] = pid
-            details.append(rec)
-        return details
 
     # ─────────────────────────────────────────────────────────
     # Puzzle candidate generation by archetype
