@@ -2064,6 +2064,66 @@ body.fa-consent-open {
   justify-content: space-between;
   gap: 8px;
 }
+.fa-feedback-backdrop--modal {
+  inset: 0;
+  top: 0;
+  left: 0;
+  transform: none;
+  z-index: 100002;
+  width: 100%;
+  max-width: none;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+  animation: fa-modal-in 0.2s ease-out;
+}
+.fa-feedback-backdrop--modal .fa-feedback-card {
+  padding: 20px 22px;
+  max-width: 440px;
+  align-items: flex-start;
+}
+.fa-feedback-backdrop--modal .fa-feedback-actions {
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.fa-feedback-backdrop--modal .fa-var-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+}
+.fa-feedback-end-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--fa-stats-bar-bg);
+  border: 1px solid var(--fa-border-default);
+  color: var(--fa-text-primary);
+  font-family: var(--fa-font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.fa-feedback-end-btn:hover {
+  background: var(--fa-surface-subtle-hover-bg);
+  border-color: var(--fa-text-muted);
+}
+.fa-feedback-backdrop--modal .fa-var-btn:focus-visible,
+.fa-feedback-backdrop--modal .fa-feedback-end-btn:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline-offset: 2px;
+}
 @keyframes fa-feedback-pop {
   0% {
     transform: translateY(-20px) scale(0.95);
