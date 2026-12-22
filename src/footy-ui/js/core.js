@@ -9,23 +9,16 @@ export const FEEDBACK_WEBHOOK_URL =
 
 // ── Canonical Domain & Route Enforcement ─────────────────
 export function enforceCanonicalDomain() {
-  if (typeof window !== 'undefined' && window.location) {
-    const host = window.location.hostname;
-    const path = window.location.pathname;
-
-    // Redirect Firebase default subdomains to official domain
-    if (host === 'footyarcade.web.app' || host === 'footyarcade.firebaseapp.com') {
-      window.location.replace(
-        'https://playmaker.best' + path + window.location.search + window.location.hash
-      );
-      return true;
-    }
-
-    // Redirect any direct template file access to homepage
-    if (path.startsWith('/templates/') || path.includes('_template.html')) {
-      window.location.replace('https://playmaker.best/');
-      return true;
-    }
+  const loc = typeof window !== 'undefined' && window.location;
+  if (!loc) return false;
+  const { hostname: h, pathname: p } = loc;
+  if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
+    loc.replace(`https://playmaker.best${p}${loc.search}${loc.hash}`);
+    return true;
+  }
+  if (p.startsWith('/templates/') || p.includes('_template.html')) {
+    loc.replace('https://playmaker.best/');
+    return true;
   }
   return false;
 }
@@ -73,30 +66,19 @@ export function _tKey(key, fallback, vars, lang) {
 }
 
 export function fetchGiphyGif(query, callback) {
-  const cleanQuery = String(query || '')
+  const q = String(query || '')
     .trim()
     .replace(/\s+/g, ' ')
     .slice(0, 80);
-  if (!cleanQuery || !FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
-    return callback(null);
-  }
-
-  const url = `${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(cleanQuery)}`;
-
-  fetch(url)
-    .then((res) => {
-      if (!res || !res.ok) {
-        throw new Error(`Giphy proxy HTTP ${res ? res.status : 'unknown'}`);
-      }
-      return res.json();
+  if (!q || !FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return callback(null);
+  fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
+    .then((r) => {
+      if (!r?.ok) throw new Error(`Giphy proxy HTTP ${r ? r.status : 'unknown'}`);
+      return r.json();
     })
-    .then((data) => {
-      const gifUrl = data && typeof data.gifUrl === 'string' ? data.gifUrl.trim() : '';
-      if (gifUrl && /^https?:\/\//i.test(gifUrl)) {
-        callback(gifUrl);
-      } else {
-        callback(null);
-      }
+    .then((d) => {
+      const u = typeof d?.gifUrl === 'string' ? d.gifUrl.trim() : '';
+      callback(/^https?:\/\//i.test(u) ? u : null);
     })
     .catch((err) => {
       console.warn('Giphy:', err);
@@ -114,48 +96,35 @@ export function fetchGiphyGif(query, callback) {
  * @param {string} hex — e.g. "#39ff14" or "#00f0ff"
  */
 export function initAccentColor(hex) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  document.documentElement.style.setProperty('--fa-accent-rgb', `${r},${g},${b}`);
-  document.documentElement.style.setProperty('--fa-accent-glow', `rgba(${r},${g},${b},0.25)`);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const st = document.documentElement.style;
+  st.setProperty('--fa-accent-rgb', `${r},${g},${b}`);
+  st.setProperty('--fa-accent-glow', `rgba(${r},${g},${b},0.25)`);
 }
 
 // ────────────────────────────────────────────────────────
 // 9. Utility helpers
 // ────────────────────────────────────────────────────────
 export function formatFee(val, transferType) {
-  const isEs = isSpanishLocale();
+  const es = isSpanishLocale();
   const fee = parseFloat(val);
-  const typeStr = (transferType || '').toString().trim().toLowerCase();
-
+  const t = String(transferType || '')
+    .trim()
+    .toLowerCase();
   if (!isNaN(fee) && fee > 0) {
-    const formatted =
-      fee >= 1000000
-        ? `€${(fee / 1000000).toFixed(1)}M`
-        : fee >= 1000
-          ? `€${(fee / 1000).toFixed(0)}K`
+    const f =
+      fee >= 1e6
+        ? `€${(fee / 1e6).toFixed(1)}M`
+        : fee >= 1e3
+          ? `€${(fee / 1e3).toFixed(0)}K`
           : `€${fee}`;
-    if (typeStr === 'loan') {
-      return isEs ? `${formatted} (Cesión)` : `${formatted} (Loan)`;
-    }
-    return formatted;
+    return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
   }
-
-  if (typeStr === 'loan') {
-    return isEs ? 'Cesión' : 'Loan';
-  }
-  if (typeStr === 'return from loan' || typeStr === 'loan return') {
-    return isEs ? 'Fin de Cesión' : 'Loan Return';
-  }
-  if (typeStr === 'transfer' || typeStr === 'free' || typeStr === 'free transfer') {
-    return isEs ? 'Traspaso Libre' : 'Free Transfer';
-  }
-  if (typeStr === 'draft') {
-    return isEs ? 'Draft' : 'Draft';
-  }
-
-  return isEs ? 'Libre / Cesión' : 'Free / Loan';
+  if (t === 'loan') return es ? 'Cesión' : 'Loan';
+  if (t === 'return from loan' || t === 'loan return') return es ? 'Fin de Cesión' : 'Loan Return';
+  if (t === 'transfer' || t === 'free' || t === 'free transfer')
+    return es ? 'Traspaso Libre' : 'Free Transfer';
+  return t === 'draft' ? 'Draft' : es ? 'Libre / Cesión' : 'Free / Loan';
 }
 
 export function todayStr() {
@@ -178,10 +147,10 @@ export function prefersReducedMotion() {
  */
 
 export function scrollToElement(el, opts) {
-  if (!el || typeof el.scrollIntoView !== 'function') return;
-  const options = Object.assign({}, opts || {});
-  options.behavior = prefersReducedMotion() ? 'auto' : options.behavior || 'smooth';
-  el.scrollIntoView(options);
+  el?.scrollIntoView?.({
+    ...opts,
+    behavior: prefersReducedMotion() ? 'auto' : opts?.behavior || 'smooth',
+  });
 }
 
 export const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
@@ -227,30 +196,24 @@ export function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
  * @returns {string} HTML string for the badge
  */
 export function renderOutcomeBadge(status, opts) {
-  const normalized = typeof status === 'string' ? status.trim().toLowerCase() : '';
-  if (normalized !== 'solved' && normalized !== 'missed' && normalized !== 'revealed') {
-    return '';
-  }
-
-  const options = opts && typeof opts === 'object' ? opts : {};
-  const isSolved = normalized === 'solved';
-  const isRevealed = normalized === 'revealed';
-  const iconName = isSolved ? 'check_circle' : isRevealed ? 'visibility' : 'cancel';
-
-  const keyMap = {
-    solved: { key: 'outcome_solved', en: 'Solved', es: 'Resuelto' },
-    missed: { key: 'outcome_missed', en: 'Missed', es: 'Fallado' },
-    revealed: { key: 'outcome_revealed', en: 'Revealed', es: 'Revelado' },
-  };
-  const cfg = keyMap[normalized];
-
-  const label = _tKey(cfg.key, isSpanishLocale() ? cfg.es : cfg.en);
-
-  const classes = ['fa-outcome-badge', `fa-outcome-badge--${normalized}`];
-  if (options.compact) classes.push('fa-outcome-badge--compact');
-  if (options.className) classes.push(String(options.className).trim());
-
-  return `<span class="${classes.join(' ')}" data-outcome="${normalized}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${iconName}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
+  const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+  const cfg = {
+    solved: ['check_circle', 'Solved', 'Resuelto'],
+    missed: ['cancel', 'Missed', 'Fallado'],
+    revealed: ['visibility', 'Revealed', 'Revelado'],
+  }[key];
+  if (!cfg) return '';
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
+  const cls = [
+    'fa-outcome-badge',
+    `fa-outcome-badge--${key}`,
+    o.compact && 'fa-outcome-badge--compact',
+    o.className && String(o.className).trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return `<span class="${cls}" data-outcome="${key}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
 }
 
 const COMPETITION_LABELS = {
@@ -275,19 +238,15 @@ const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(
  */
 
 export function formatCompetition(slug) {
-  if (slug == null) return '';
-  const raw = String(slug).trim();
+  const raw = slug == null ? '' : String(slug).trim();
   if (!raw) return '';
-  const key = raw.toLowerCase();
-  if (Object.prototype.hasOwnProperty.call(COMPETITION_LABELS, key)) {
-    return COMPETITION_LABELS[key];
-  }
+  const hit = COMPETITION_LABELS[raw.toLowerCase()];
+  if (typeof hit === 'string') return hit;
   return raw
     .replace(/[-_]+/g, ' ')
-    .replace(/\s+/g, ' ')
     .trim()
-    .split(' ')
-    .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ''))
+    .split(/\s+/)
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
     .join(' ');
 }
 
@@ -300,38 +259,17 @@ export function formatCompetition(slug) {
  * @returns {string}
  */
 export function formatMatchDate(isoDate, lang) {
-  if (isoDate == null) return '';
-  const raw = String(isoDate).trim();
-  if (!raw) return '';
-
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-  if (!match) return raw;
-
-  const year = parseInt(match[1], 10);
-  const month = parseInt(match[2], 10);
-  const day = parseInt(match[3], 10);
-
-  if (month < 1 || month > 12 || day < 1 || day > 31) return raw;
-  const utcDate = new Date(Date.UTC(year, month - 1, day));
-  if (
-    utcDate.getUTCFullYear() !== year ||
-    utcDate.getUTCMonth() !== month - 1 ||
-    utcDate.getUTCDate() !== day
-  ) {
-    return raw;
-  }
-
-  const resolvedLang =
+  const raw = isoDate == null ? '' : String(isoDate).trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return raw;
+  const [y, mo, d] = [+m[1], +m[2], +m[3]];
+  const u = new Date(Date.UTC(y, mo - 1, d));
+  if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
+  const isEs =
     typeof lang === 'string' && lang.trim()
-      ? lang.trim().toLowerCase()
-      : isSpanishLocale()
-        ? 'es'
-        : 'en';
-
-  if (resolvedLang.startsWith('es')) {
-    return `${day} ${ES_SHORT_MONTHS[month - 1]} ${year}`;
-  }
-  return `${EN_SHORT_MONTHS[month - 1]} ${day}, ${year}`;
+      ? lang.trim().toLowerCase().startsWith('es')
+      : isSpanishLocale();
+  return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
 }
 
 export function initGameNote(note, opts) {
@@ -368,39 +306,21 @@ export function _normalizePrefs(raw) {
 
 export function getDisplayPrefs() {
   try {
-    if (typeof localStorage !== 'undefined' && localStorage) {
-      const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const normalized = _normalizePrefs(parsed);
-        _memoryDisplayPrefs = normalized;
-        return { ...normalized };
-      }
-    }
-  } catch (e) {}
-
-  if (_memoryDisplayPrefs) {
-    return { ..._memoryDisplayPrefs };
-  }
-  return { ...DEFAULT_DISPLAY_PREFS };
+    const raw =
+      typeof localStorage !== 'undefined' && localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
+    if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
+  } catch (_) {}
+  return { ...(_memoryDisplayPrefs || DEFAULT_DISPLAY_PREFS) };
 }
 
 export function applyDisplayPrefs(prefs) {
-  const normalized = _normalizePrefs(prefs);
-  _memoryDisplayPrefs = normalized;
-
-  if (typeof document !== 'undefined' && document.documentElement) {
-    const root = document.documentElement;
-    if (typeof root.setAttribute === 'function') {
-      root.setAttribute('data-theme', normalized.theme);
-      root.setAttribute('data-contrast', normalized.contrast);
-    }
+  const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
+  const root = typeof document !== 'undefined' ? document.documentElement : null;
+  if (root) {
+    root.setAttribute?.('data-theme', n.theme);
+    root.setAttribute?.('data-contrast', n.contrast);
     if (root.classList) {
-      if (normalized.theme === 'light') {
-        root.classList.remove('dark');
-      } else {
-        root.classList.add('dark');
-      }
+      n.theme === 'light' ? root.classList.remove('dark') : root.classList.add('dark');
     }
     if (typeof document.querySelector === 'function') {
       let meta = document.querySelector('meta[name="theme-color"]');
@@ -409,11 +329,10 @@ export function applyDisplayPrefs(prefs) {
         meta.setAttribute('name', 'theme-color');
         document.head.appendChild(meta);
       }
-      meta?.setAttribute?.('content', normalized.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
+      meta?.setAttribute?.('content', n.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
     }
   }
-
-  return normalized;
+  return n;
 }
 
 export function _syncSettingsSwitchStates(prefs) {
@@ -429,29 +348,26 @@ export function _syncSettingsSwitchStates(prefs) {
 }
 
 export function setDisplayPrefs(partial) {
-  const current = getDisplayPrefs();
-  const next = _normalizePrefs({ ...current, ...(partial || {}) });
-  _memoryDisplayPrefs = next;
-
+  const next = (_memoryDisplayPrefs = _normalizePrefs({
+    ...getDisplayPrefs(),
+    ...(partial || {}),
+  }));
   try {
-    if (typeof localStorage !== 'undefined' && localStorage) {
-      localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
+    if (typeof localStorage !== 'undefined') {
+      localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
     }
-  } catch (e) {}
-
+  } catch (_) {}
   applyDisplayPrefs(next);
   _syncSettingsSwitchStates(next);
-
-  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    try {
-      const evt =
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(
         typeof CustomEvent === 'function'
           ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-          : { type: 'footy:display-prefs-changed', detail: { ...next } };
-      window.dispatchEvent(evt);
-    } catch (e) {}
-  }
-
+          : { type: 'footy:display-prefs-changed', detail: { ...next } }
+      );
+    }
+  } catch (_) {}
   return next;
 }
 
@@ -486,15 +402,12 @@ export function remapEmojiGrid(gridStr) {
 }
 
 export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
-  const cells = [];
+  let out = '';
   for (let i = 0; i < maxScore; i++) {
-    cells.push(i < score ? '🟩' : isPartial ? '🟨' : '⬛');
+    if (i && i % 5 === 0) out += '\n';
+    out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
   }
-  const rows = [];
-  for (let i = 0; i < cells.length; i += 5) {
-    rows.push(cells.slice(i, i + 5).join(''));
-  }
-  return remapEmojiGrid(rows.join('\n'));
+  return remapEmojiGrid(out);
 }
 
 export function extractRarityEventFields(opts) {

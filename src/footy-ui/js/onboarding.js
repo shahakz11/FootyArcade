@@ -187,6 +187,8 @@ export function resolveOnboardingGameId() {
   for (const v of [
     typeof document !== 'undefined' &&
       $id('fa-game-suggestions')?.getAttribute?.('data-current-game'),
+    typeof document !== 'undefined' &&
+      (document.body?.getAttribute?.('data-league-mode') || document.body?.dataset?.leagueMode),
     window.GAME_ID,
     ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/i) || [])[1],
   ]) {

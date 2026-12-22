@@ -123,13 +123,8 @@ const loadSettings = _once(() => import('./settings.js'));
 const GAME_ID_SET = new Set(GAMES_REGISTRY.map((g) => g.id));
 
 function resolveGameIdLight() {
-  const meta = getActiveGameMetadata();
-  if (meta?.gameId && GAME_ID_SET.has(meta.gameId)) return meta.gameId;
-  if (typeof window !== 'undefined' && window.location?.pathname) {
-    const m = window.location.pathname.match(/\/games\/([a-z0-9_]+?)(?:_(?:d|p)\d+)?\.html$/i);
-    if (m && GAME_ID_SET.has(m[1])) return m[1];
-  }
-  return '';
+  const id = getActiveGameMetadata()?.gameId;
+  return id && GAME_ID_SET.has(id) ? id : '';
 }
 
 function shouldAutoOpenHowToPlayLight(id) {
