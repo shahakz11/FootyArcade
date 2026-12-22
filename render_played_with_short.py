@@ -977,7 +977,7 @@ def main():
         bg_clip = (
             args.bg
             if (args.bg and os.path.exists(args.bg))
-            else select_broll_clip(game_id="played_with")
+            else select_broll_clip(game_id="played_with", record_usage=False)
         )
         cap = cv2.VideoCapture(bg_clip)
         frame = None
