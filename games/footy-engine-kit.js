@@ -503,6 +503,11 @@
     };
   }
 
+  /**
+   * Build badge tone class, tooltip title, and localized screen-reader text.
+   * Dynamic i18n keys: rarity_badge_popular_sr, rarity_badge_rarest_sr,
+   * rarity_badge_missed_sr, rarity_badge_pick_sr.
+   */
   function getRarityBadgeMeta(weight, variant) {
     const isEs = isEsLocale();
     const cfg =
