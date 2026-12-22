@@ -2241,6 +2241,172 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 ctx.close()
 
+    def test_hub_cards_css_uses_semantic_theme_tokens(self):
+        """Guard against re-introducing bare dark-only hex/rgba pairs in src/hub-cards.css."""
+        hub_css_path = os.path.join(PROJECT_ROOT, "src", "hub-cards.css")
+        with open(hub_css_path, "r", encoding="utf-8") as f:
+            css = f.read()
+
+        for required_selector in (
+            ":root[data-theme='light']",
+            ":root[data-contrast='high']",
+            ":root[data-theme='light'][data-contrast='high']",
+        ):
+            self.assertIn(
+                required_selector,
+                css,
+                f"Expected {required_selector} override in src/hub-cards.css",
+            )
+
+        bare_dark_only_re = re.compile(
+            r"(?:^|[;\s{])(?:"
+            r"background(?:-color)?\s*:\s*rgba\(\s*(?:17,\s*17,\s*17|0,\s*0,\s*0|255,\s*255,\s*255,\s*0\.[0-5])"
+            r"|border(?:-(?:top|bottom|left|right|color))?\s*:[^;]*rgba\(\s*255,\s*255,\s*255,\s*0\.[0-5]"
+            r"|color\s*:\s*#(?:ffffff|fff|adaaaa|39ff14|00f0ff|f59e0b)\b"
+            r")",
+            re.IGNORECASE,
+        )
+        offenders = []
+        for lineno, line in enumerate(css.splitlines(), start=1):
+            stripped = line.strip()
+            if stripped.startswith("/*") or stripped.startswith("*") or "var(" in line:
+                continue
+            if bare_dark_only_re.search(line):
+                offenders.append(f"src/hub-cards.css:{lineno}: {stripped}")
+        self.assertEqual(
+            offenders,
+            [],
+            "Found bare dark-only hex/rgba declarations in src/hub-cards.css:\n"
+            + "\n".join(offenders),
+        )
+
+    def test_hub_cards_light_and_high_contrast_accessibility(self):
+        """Verify 0 axe-core color-contrast violations and compliant computed ratios on Answers & Trivia hub pages."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+
+        routes = (
+            "/answers/index.html",
+            "/es/respuestas/index.html",
+            "/answers/2026-12-20/index.html",
+            "/trivia/index.html",
+            "/es/trivia/index.html",
+        )
+
+        for contrast_mode in ("default", "high"):
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+                reduced_motion="reduce",
+            )
+            try:
+                ctx.add_init_script(
+                    "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                    "localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({essential:true,analytics:false,timestamp:Date.now()}));"
+                    f"localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme:'light',contrast:'{contrast_mode}'}}));"
+                )
+                page = ctx.new_page()
+
+                def _measure_contrast(route_label, selector, min_ratio=4.5):
+                    data = page.evaluate(
+                        """(sel) => {
+                            const el = document.querySelector(sel);
+                            if (!el) return null;
+                            const st = getComputedStyle(el);
+                            const bgs = [];
+                            let cur = el;
+                            let op = 1.0;
+                            while (cur && cur.nodeType === 1) {
+                                const cst = getComputedStyle(cur);
+                                op *= parseFloat(cst.opacity || '1');
+                                const bg = cst.backgroundColor;
+                                if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') {
+                                    bgs.push(bg);
+                                }
+                                cur = cur.parentElement;
+                            }
+                            return { color: st.color, bgs, opacity: op };
+                        }""",
+                        selector,
+                    )
+                    self.assertIsNotNone(
+                        data,
+                        f"[{contrast_mode}] {route_label}: missing element for selector {selector}",
+                    )
+                    bg_rgb = (246, 247, 249)
+                    for bg_str in reversed(data["bgs"]):
+                        bg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(bg_str), bg_rgb)
+                    fr, fg, fb, fa = _parse_css_rgba(data["color"])
+                    fg_rgb = _composite_rgba_over_rgb((fr, fg, fb, fa * data["opacity"]), bg_rgb)
+                    ratio = contrast_ratio(fg_rgb, bg_rgb)
+                    self.assertGreaterEqual(
+                        ratio,
+                        min_ratio,
+                        f"[{contrast_mode}] {route_label} {selector}: fg={fg_rgb} bg={bg_rgb} contrast={ratio:.2f}:1 < {min_ratio}:1",
+                    )
+
+                for route in routes:
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    attrs = page.evaluate(
+                        "() => ({ theme: document.documentElement.getAttribute('data-theme'), contrast: document.documentElement.getAttribute('data-contrast') })"
+                    )
+                    self.assertEqual(attrs["theme"], "light")
+                    self.assertEqual(attrs["contrast"], contrast_mode)
+
+                    # Expand representative details elements (answer cards, trivia cards, FAQs)
+                    page.evaluate(
+                        "() => { document.querySelectorAll('main details').forEach((d, i) => { if (i < 3 || d.classList.contains('fa-faq')) d.open = true; }); }"
+                    )
+                    page.wait_for_timeout(100)
+
+                    page.add_script_tag(path=axe_path)
+                    violations = page.evaluate(
+                        """async () => {
+                            const res = await axe.run(document, {
+                                runOnly: { type: 'rule', values: ['color-contrast'] }
+                            });
+                            return res.violations;
+                        }"""
+                    )
+                    self.assertEqual(
+                        len(violations),
+                        0,
+                        f"{route} (light/{contrast_mode}) axe color-contrast violations: {json.dumps(violations, indent=2)}",
+                    )
+
+                    if "trivia" in route:
+                        for sel in (
+                            ".fa-qbadge-easy",
+                            ".fa-qbadge-medium",
+                            ".fa-qbadge-hard",
+                            ".fa-qlink",
+                            ".fa-qsum",
+                            ".fa-qbody > p",
+                            ".fa-qfoot",
+                            ".fa-qlink-acc",
+                            ".fa-faq > p",
+                        ):
+                            _measure_contrast(route, sel, 4.5)
+                    else:
+                        _measure_contrast(route, ".fa-atitle", 3.0)
+                        for sel in (
+                            ".fa-asub",
+                            ".fa-aprompt",
+                            ".fa-asum",
+                            ".fa-alist > li",
+                            ".fa-actl",
+                            ".fa-actr",
+                        ):
+                            _measure_contrast(route, sel, 4.5)
+                        if route.endswith("/answers/index.html") or route.endswith(
+                            "/es/respuestas/index.html"
+                        ):
+                            _measure_contrast(route, ".fa-faq > p", 4.5)
+                            _measure_contrast(route, ".fa-dlink .fa-asub", 4.5)
+            finally:
+                ctx.close()
+
     def test_semantic_accent_token_palette_wcag_aa(self):
         """Verify all 12 semantic accent tokens exist and pass WCAG AA in Light and Light High-Contrast modes."""
         tokens_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "tokens-and-base.css")

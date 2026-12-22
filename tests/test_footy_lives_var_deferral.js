@@ -113,8 +113,15 @@ function createFakeElement(tag, doc) {
     getAttribute(k) {
       return attrs[k] ?? null;
     },
+    hasAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(attrs, k);
+    },
     removeAttribute(k) {
       delete attrs[k];
+    },
+    contains(target) {
+      if (target === el) return true;
+      return children.some((ch) => ch.contains?.(target));
     },
     addEventListener(type, fn) {
       if (!listeners[type]) listeners[type] = [];
@@ -129,7 +136,9 @@ function createFakeElement(tag, doc) {
       if (typeof el.onclick === 'function') el.onclick(evt);
       (listeners.click || []).slice().forEach((fn) => fn(evt));
     },
-    focus() {},
+    focus() {
+      if (doc) doc.activeElement = el;
+    },
     closest() {
       return null;
     },
@@ -145,11 +154,37 @@ function createFakeElement(tag, doc) {
   return el;
 }
 
-function matchesSel(node, sel) {
-  if (!node || !sel) return false;
+function matchesSingleSel(node, rawSel) {
+  if (!node || !rawSel) return false;
+  const sel = rawSel.trim();
+  if (!sel) return false;
+  const attrMatch = sel.match(/^([^[]+)\[([^=\]]+)(?:="([^"]*)")?\]$/);
+  if (attrMatch) {
+    const base = attrMatch[1];
+    const attrName = attrMatch[2];
+    const attrVal = attrMatch[3];
+    if (!matchesSingleSel(node, base)) return false;
+    const actual = node.getAttribute?.(attrName);
+    return attrVal === undefined ? actual !== null : actual === attrVal;
+  }
+  if (sel.includes(':not(')) {
+    const base = sel.split(':not(')[0];
+    if (base && !matchesSingleSel(node, base)) return false;
+    if (sel.includes(':not([disabled])') && node.disabled) return false;
+    if (sel.includes(':not([tabindex="-1"])') && node.getAttribute?.('tabindex') === '-1')
+      return false;
+    return true;
+  }
   if (sel.startsWith('#')) return node.id === sel.slice(1);
   if (sel.startsWith('.')) return node.classList?.contains(sel.slice(1));
   return node.tagName === sel.toUpperCase();
+}
+
+function matchesSel(node, sel) {
+  if (!node || !sel) return false;
+  return String(sel)
+    .split(',')
+    .some((part) => matchesSingleSel(node, part));
 }
 
 function findFirst(root, sel) {
@@ -175,14 +210,24 @@ function loadFootyUIHarness(fetchHandler) {
   const body = createFakeElement('body', doc);
   const head = createFakeElement('head', doc);
 
+  const docListeners = {};
   Object.assign(doc, {
     readyState: 'loading',
     documentElement: { lang: 'en', style: { setProperty: () => {} } },
     body,
     head,
     activeElement: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (type, fn) => {
+      if (!docListeners[type]) docListeners[type] = [];
+      docListeners[type].push(fn);
+    },
+    removeEventListener: (type, fn) => {
+      if (!docListeners[type]) return;
+      docListeners[type] = docListeners[type].filter((f) => f !== fn);
+    },
+    dispatchEvent: (evt) => {
+      (docListeners[evt.type] || []).slice().forEach((fn) => fn(evt));
+    },
     getElementById: (id) => findFirst(body, `#${id}`),
     querySelector: (sel) => findFirst(body, sel),
     querySelectorAll: (sel) => {
@@ -307,7 +352,10 @@ function testShowFeedbackDeferralAndExpiration() {
   const { FootyUI, timers, document } = loadFootyUIHarness();
   const varState = FootyUI.getVarState();
 
-  // 1. With VAR token available, showFeedback holds onDead until feedback expires
+  const mainEl = document.createElement('main');
+  document.body.appendChild(mainEl);
+
+  // 1. Final-life wrong guess with VAR token opens an untimed FootyDialog focused on Check VAR
   varState.tokens = 1;
   varState.successfulUses = 0;
   varState.checkedPlayers.clear();
@@ -317,7 +365,12 @@ function testShowFeedbackDeferralAndExpiration() {
     initial: 1,
     onDead: () => deadCalls++,
   });
-  livesCtrl.lose(1, { deferDead: true });
+  const varLifecycle = FootyUI.createVarLifecycleController({
+    getLivesCtrl: () => livesCtrl,
+    defaultDelayMs: 5800,
+  });
+  varLifecycle.handleLifeLoss({ livesCtrl, guessName: 'Player X' });
+
   FootyUI.showFeedback({
     isCorrect: false,
     title: 'INCORRECT!',
@@ -327,13 +380,109 @@ function testShowFeedbackDeferralAndExpiration() {
     livesCtrl,
   });
 
-  assert.strictEqual(deadCalls, 0, 'showFeedback must hold onDead while Check VAR card is shown');
-  assert.ok(document.querySelector('#fa-feedback-var-btn'), 'Check VAR button must be rendered');
+  const backdrop = document.querySelector('.fa-feedback-backdrop');
+  assert.ok(backdrop, 'Final-life feedback backdrop must be mounted');
+  assert.strictEqual(backdrop.getAttribute('role'), 'dialog', 'Final-life prompt must be a dialog');
+  assert.strictEqual(
+    backdrop.getAttribute('aria-modal'),
+    'true',
+    'Final-life prompt must be modal'
+  );
+  assert.strictEqual(
+    backdrop.getAttribute('data-var-defer'),
+    'true',
+    'Final-life prompt must set data-var-defer="true"'
+  );
+  assert.strictEqual(
+    document.activeElement?.id,
+    'fa-feedback-var-btn',
+    'Focus must move immediately to #fa-feedback-var-btn'
+  );
+  assert.ok(document.querySelector('#fa-feedback-end-btn'), 'End Match button must be rendered');
+  assert.strictEqual(
+    mainEl.getAttribute('aria-hidden'),
+    'true',
+    'Background siblings must be marked inert/aria-hidden while final-life dialog is open'
+  );
 
+  // Flushing timers (including the 5800ms schedulePendingLoss fallback) must NOT dismiss or end match
   timers.flushAll();
-  assert.strictEqual(deadCalls, 1, 'Expiring feedback card without appeal must confirmDead');
+  assert.strictEqual(deadCalls, 0, 'Final-life VAR prompt must not auto-expire or fire onDead');
+  assert.ok(
+    document.querySelector('.fa-feedback-backdrop[data-var-defer="true"]'),
+    'Final-life VAR prompt must remain mounted until user acts'
+  );
 
-  // 2. With 0 VAR tokens left, showFeedback confirms pending defeat immediately
+  // Activating End Match closes the dialog, restores background state, and triggers onDead immediately
+  document.querySelector('#fa-feedback-end-btn').click();
+  assert.strictEqual(deadCalls, 1, 'Activating End Match must confirmDead immediately');
+  assert.strictEqual(
+    document.querySelector('.fa-feedback-backdrop'),
+    null,
+    'End Match must remove .fa-feedback-backdrop'
+  );
+  assert.strictEqual(
+    mainEl.getAttribute('aria-hidden'),
+    null,
+    'Closing final-life dialog must restore background aria-hidden/inert state'
+  );
+
+  // 2. Pressing Escape on final-life VAR prompt also closes dialog and triggers onDead immediately
+  let escDeadCalls = 0;
+  const escLives = new FootyUI.FootyLives({
+    initial: 1,
+    onDead: () => escDeadCalls++,
+  });
+  escLives.lose(1, { deferDead: true });
+  FootyUI.showFeedback({
+    isCorrect: false,
+    title: 'INCORRECT!',
+    message: 'Wrong guess',
+    guess: 'Player Esc',
+    gameId: 'top_transfers',
+    livesCtrl: escLives,
+  });
+  assert.strictEqual(document.activeElement?.id, 'fa-feedback-var-btn');
+  document.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault: () => {} });
+  assert.strictEqual(escDeadCalls, 1, 'Pressing Escape must confirmDead immediately');
+  assert.strictEqual(
+    document.querySelector('.fa-feedback-backdrop'),
+    null,
+    'Pressing Escape must remove .fa-feedback-backdrop'
+  );
+  assert.strictEqual(
+    mainEl.getAttribute('aria-hidden'),
+    null,
+    'Pressing Escape must restore background aria-hidden/inert state'
+  );
+
+  // 3. Mid-match (non-final-life) wrong guess stays non-modal and auto-dismisses
+  const midLives = new FootyUI.FootyLives({ initial: 3 });
+  midLives.lose(1, { deferDead: false });
+  FootyUI.showFeedback({
+    isCorrect: false,
+    title: 'INCORRECT!',
+    message: 'Wrong guess',
+    guess: 'Player Mid',
+    gameId: 'top_transfers',
+    livesCtrl: midLives,
+  });
+  const midBackdrop = document.querySelector('.fa-feedback-backdrop');
+  assert.ok(midBackdrop, 'Mid-match feedback banner must be rendered');
+  assert.strictEqual(midBackdrop.getAttribute('role'), null, 'Mid-match card must stay non-modal');
+  assert.strictEqual(
+    document.querySelector('#fa-feedback-end-btn'),
+    null,
+    'Mid-match card must not render End Match button'
+  );
+  timers.flushAll();
+  assert.strictEqual(
+    document.querySelector('.fa-feedback-backdrop'),
+    null,
+    'Mid-match feedback card must auto-dismiss'
+  );
+
+  // 4. With 0 VAR tokens left, showFeedback confirms pending defeat immediately
   varState.tokens = 0;
   let noTokenDeadCalls = 0;
   const noTokenLives = new FootyUI.FootyLives({
@@ -355,7 +504,9 @@ function testShowFeedbackDeferralAndExpiration() {
     'showFeedback with 0 VAR tokens must confirm pending defeat immediately'
   );
 
-  console.log('  ✓ showFeedback pending-loss hold, timeout, and no-token confirmation verified');
+  console.log(
+    '  ✓ showFeedback final-life FootyDialog, Escape/End Match, mid-match auto-dismiss, and no-token confirmation verified'
+  );
 }
 
 async function testStartVarReviewOutcomesWithFootyLives() {
@@ -371,6 +522,9 @@ async function testStartVarReviewOutcomesWithFootyLives() {
     varState.tokens = 1;
     varState.successfulUses = 0;
     varState.checkedPlayers.clear();
+
+    const mainEl = document.createElement('main');
+    document.body.appendChild(mainEl);
 
     let deadCalls = 0;
     const livesCtrl = new FootyUI.FootyLives({ initial: 1, onDead: () => deadCalls++ });
@@ -389,7 +543,17 @@ async function testStartVarReviewOutcomesWithFootyLives() {
       },
     });
 
+    assert.strictEqual(document.activeElement?.id, 'fa-feedback-var-btn');
     document.querySelector('#fa-feedback-var-btn').click();
+    assert.strictEqual(
+      document.querySelector('.fa-feedback-backdrop'),
+      null,
+      'Activating Check VAR must close and remove the final-life prompt before VAR review'
+    );
+    assert.ok(
+      document.querySelector('.fa-var-modal-backdrop'),
+      'Activating Check VAR must open .fa-var-modal-backdrop'
+    );
     await new Promise((r) => setImmediate(r));
     assert.strictEqual(livesCtrl.get(), 1, 'Upheld appeal must restore 1 life');
     assert.strictEqual(livesCtrl.hasPendingDead(), false);
@@ -397,6 +561,11 @@ async function testStartVarReviewOutcomesWithFootyLives() {
     document.querySelector('#var-dismiss-btn').click();
     timers.flushAll();
     assert.strictEqual(deadCalls, 0, 'Upheld appeal must NOT trigger onDead after modal close');
+    assert.strictEqual(
+      mainEl.getAttribute('aria-hidden'),
+      null,
+      'No stale inert/aria-hidden attribute may remain on body siblings after VAR modal closes'
+    );
   }
 
   // 2. Client-side rejection (onVarAccepted returns false) confirms dead on modal close
