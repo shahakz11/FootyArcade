@@ -4703,7 +4703,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             ),
             (
                 "Campeones mundiales sudamericanos (Argentina, Brasil y Uruguay)",
-                "Asumir que los antiguos récords de plantilla y camiseta siguen vigentes tras los mercados de 2023–2026.",
+                "Asumir que los antiguos récords de plantilla / plantel y camiseta siguen vigentes tras los mercados de 2023–2026.",
                 "En los campeones del mundo sudamericanos verificados en Transfermarkt (junio de 2026): Argentina lidera con Enzo Fernández (€121.0M), Higuaín (€90.0M), Di María (€75.0M) y Julián Alvarez (€75.0M); Brasil con Neymar (€222.0M), Coutinho (€135.0M), Antony (€95.0M), Arthur (€80.6M) y Matheus Cunha (€74.2M, 2025); Uruguay con Darwin Núñez (€85.0M), Luis Suárez (€81.72M), Edinson Cavani (€64.5M) y Manuel Ugarte (€60.0M). Porteros / arqueros con dorsal #1 como Alisson (€72.5M) siguen en la élite.",
             ),
         ]
