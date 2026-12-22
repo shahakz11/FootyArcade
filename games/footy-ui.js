@@ -1192,8 +1192,8 @@
   }
 
   /**
-   * Calculates the chronological puzzle number (1-based) for a given game.
-   * Matches the Python fetch_daily.py arithmetic: (target_date - launch_date).days % effective_cycle + 1
+   * Calculates the monotonic chronological puzzle number (1-based) for a given game.
+   * Matches the Python schedule_resolver.py arithmetic: (target_date - launch_date).days + 1
    */
   function getGamePuzzleNum(game, targetDate) {
     if (!game) return 0;
@@ -1207,8 +1207,7 @@
     const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
     const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
     if (daysDiff === null || daysDiff < 0) return 0;
-    const effectiveCycle = resolveGameCycleDays(game);
-    return (daysDiff % effectiveCycle) + 1;
+    return daysDiff + 1;
   }
 
   /**

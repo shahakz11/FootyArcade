@@ -10,7 +10,6 @@
   'use strict';
 
   const DEFAULT_LAUNCH_DATE = '2026-07-27';
-  const DEFAULT_CYCLE_DAYS = 180;
 
   const CATEGORIES = ['all', 'transfers', 'connections', 'records', 'logic'];
 
@@ -390,16 +389,6 @@
     return Math.floor((targetUtc - launchUtc) / 86400000);
   }
 
-  function resolveCycleDays(game) {
-    const parsePos = (v) => {
-      const n = v !== undefined ? parseInt(v, 10) : NaN;
-      return Number.isFinite(n) && n > 0 ? n : 0;
-    };
-    return (
-      parsePos(game?.cycleDays) || parsePos(findFallback(game?.id)?.cycleDays) || DEFAULT_CYCLE_DAYS
-    );
-  }
-
   function isNewGameFn(game, targetDate) {
     try {
       if (typeof FootyUI !== 'undefined' && typeof FootyUI.isNewGame === 'function') {
@@ -437,7 +426,7 @@
     }
     if (typeof g.puzzleNum === 'number' && g.puzzleNum > 0) return g.puzzleNum;
     const daysDiff = getLaunchDaysDiff(g.launchDate || DEFAULT_LAUNCH_DATE, targetDate);
-    return daysDiff === null || daysDiff < 0 ? 0 : (daysDiff % resolveCycleDays(g)) + 1;
+    return daysDiff === null || daysDiff < 0 ? 0 : daysDiff + 1;
   }
 
   function getUtcTodayStr(referenceDate) {

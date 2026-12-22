@@ -470,5 +470,86 @@ class TestArchiveLangSwitcherParity(unittest.TestCase):
         self.assertIn('href="/es/games/top_scorers_d3.html"', sw.group(1))
 
 
+class TestMonotonicPuzzleNumbersCycleBoundary(unittest.TestCase):
+    def test_resolve_game_puzzle_ids_monotonic_chrono_wrapped_content(self):
+        """Simulates 2027-07-21, 2027-07-22, and 2027-07-23 across resolve_game_puzzle_ids."""
+        from scripts.schedule_resolver import resolve_game_puzzle_ids
+
+        # Without ledger overrides, chrono_pnum increments 360 -> 361 -> 362 while content_id wraps 360 -> 1 -> 2
+        self.assertEqual(
+            resolve_game_puzzle_ids("top_transfers", target_date="2027-07-21", schedule_ledger={}),
+            (360, 360),
+        )
+        self.assertEqual(
+            resolve_game_puzzle_ids("top_transfers", target_date="2027-07-22", schedule_ledger={}),
+            (361, 1),
+        )
+        self.assertEqual(
+            resolve_game_puzzle_ids("top_transfers", target_date="2027-07-23", schedule_ledger={}),
+            (362, 2),
+        )
+
+        # Ledger override applies on/after cutover while keeping chrono_pnum monotonic
+        custom_ledger = {
+            "2027-07-22": {"puzzles": {"top_transfers": 77}},
+            "2027-07-23": {"puzzles": {"top_transfers": 88}},
+        }
+        self.assertEqual(
+            resolve_game_puzzle_ids(
+                "top_transfers", target_date="2027-07-22", schedule_ledger=custom_ledger
+            ),
+            (361, 77),
+        )
+        self.assertEqual(
+            resolve_game_puzzle_ids(
+                "top_transfers", target_date="2027-07-23", schedule_ledger=custom_ledger
+            ),
+            (362, 88),
+        )
+
+        # Pre-cutover immutability preserved (< 2026-09-16)
+        pre_cutover_ledger = {"2026-08-10": {"puzzles": {"top_transfers": 250}}}
+        self.assertEqual(
+            resolve_game_puzzle_ids(
+                "top_transfers", target_date="2026-08-10", schedule_ledger=pre_cutover_ledger
+            ),
+            (15, 15),
+        )
+
+    def test_export_published_puzzle_archive_retains_p1_to_p360_on_day_361(self):
+        """Day 361 export removes zero files from p1..p360 and writes p361.json with wrapped puzzleId."""
+        games = _active_games()
+        tt_cfg = next(g for g in games if g["id"] == "top_transfers")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            archive_dir = Path(tmpdir) / "puzzles" / "top_transfers"
+            archive_dir.mkdir(parents=True, exist_ok=True)
+            for existing_num in range(1, 361):
+                (archive_dir / f"p{existing_num}.json").write_text(
+                    json.dumps({"puzzleNum": existing_num, "puzzleId": existing_num, "data": {}}),
+                    encoding="utf-8",
+                )
+
+            stats = fetch_daily.export_published_puzzle_archive(
+                tt_cfg,
+                today_puzzle_num=361,
+                output_dir=tmpdir,
+                force=False,
+                schedule_ledger={},
+            )
+            self.assertEqual(stats["removed"], 0)
+            self.assertEqual(stats["skipped"], 360)
+            self.assertEqual(stats["written"], 1)
+
+            for existing_num in range(1, 361):
+                self.assertTrue((archive_dir / f"p{existing_num}.json").is_file())
+
+            p361 = json.loads((archive_dir / "p361.json").read_text(encoding="utf-8"))
+            expected_p1_data, _ = fetch_daily.load_top_transfers(1)
+            self.assertEqual(p361["puzzleNum"], 361)
+            self.assertEqual(p361["puzzleId"], 1)
+            self.assertEqual(p361["data"], expected_p1_data)
+
+
 if __name__ == "__main__":
     unittest.main()
