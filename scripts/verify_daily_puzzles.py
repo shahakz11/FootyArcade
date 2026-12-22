@@ -105,10 +105,10 @@ try:
         has_mixed_cyrillic_latin,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
-        is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
         normalize_text,
+        validate_aliases_config,
     )
 except ImportError:
     from alias_utils import (
@@ -120,10 +120,10 @@ except ImportError:
         has_mixed_cyrillic_latin,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
-        is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
         normalize_text,
+        validate_aliases_config,
     )
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
 from scripts.llm_verify_utils import (
@@ -2371,52 +2371,17 @@ class PuzzleVerifier:
                     cname,
                 )
 
-        # 3. Audit data/aliases_config.json for aliases colliding with distinct numeric clubs
+        # 3. Audit data/aliases_config.json using unified validate_aliases_config() rules
         alias_cfg = load_aliases_config(PROJECT_ROOT)
-        for group in alias_cfg.get("clubs", {}).get("groups", []):
-            display = (group.get("display_name") or "").strip()
-            if not display:
-                continue
-            d_norm = normalize_search_text(display)
-            d_canon = canonicalize_club_key(display)
-            group_numeric_ids = {
-                m[0]
-                for m in (
-                    numeric_clubs_by_norm.get(d_norm, []) + numeric_clubs_by_canon.get(d_canon, [])
-                )
-            }
-            for alias in group.get("aliases", []):
-                a_clean = (alias or "").strip()
-                if not a_clean:
-                    continue
-                if is_youth_or_reserve_club_name(a_clean):
-                    self.log_issue(
-                        "master_entities",
-                        0,
-                        "ERROR",
-                        f"data/aliases_config.json group '{display}': youth/reserve/amateur alias "
-                        f"'{a_clean}' must not be merged into a senior club",
-                        "club",
-                        display,
-                    )
-                a_norm = normalize_search_text(a_clean)
-                a_canon = canonicalize_club_key(a_clean)
-                colliding = []
-                for m in numeric_clubs_by_norm.get(a_norm, []) + numeric_clubs_by_canon.get(
-                    a_canon, []
-                ):
-                    if m[0] not in group_numeric_ids and m not in colliding:
-                        colliding.append(m)
-                if colliding:
-                    self.log_issue(
-                        "master_entities",
-                        0,
-                        "ERROR",
-                        f"data/aliases_config.json group '{display}': alias '{a_clean}' collides "
-                        f"with distinct numeric club(s) {colliding}",
-                        "club",
-                        display,
-                    )
+        for violation in validate_aliases_config(alias_cfg, all_clubs=self.all_clubs):
+            self.log_issue(
+                "master_entities",
+                0,
+                "ERROR",
+                f"data/aliases_config.json: {violation['message']}",
+                violation.get("entity_type") or "club",
+                violation.get("group") or "",
+            )
 
         # 4. Audit data/fixtures_calendar.json for non-canonical club names
         fixtures_path = os.path.join(PROJECT_ROOT, "data", "fixtures_calendar.json")

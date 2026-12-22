@@ -1278,6 +1278,318 @@ class TestAliasPortal(unittest.TestCase):
         with open(self.cfg_path, "r", encoding="utf-8") as f:
             self.assertEqual(f.read(), before_content)
 
+    def test_sanitize_groups_and_save_config_preserve_player_ids(self):
+        sanitized = _sanitize_groups(
+            [
+                {
+                    "display_name": "Rafinha",
+                    "player_id": "129473",
+                    "aliases": ["Rafael Alcantara"],
+                    "hidden": False,
+                },
+                {
+                    "display_name": "Scoped Multi",
+                    "player_ids": [101, "202", "101", True, "", None, "custom:player:abc"],
+                    "aliases": ["Multi Alias"],
+                    "hidden": False,
+                },
+                {
+                    "display_name": "Invalid Id Group",
+                    "player_id": True,
+                    "player_ids": [False, "", None],
+                    "aliases": ["Some Alias"],
+                    "hidden": False,
+                },
+            ]
+        )
+        self.assertEqual(sanitized[0]["player_id"], 129473)
+        self.assertNotIn("player_ids", sanitized[0])
+        self.assertEqual(sanitized[1]["player_ids"], [101, 202, "custom:player:abc"])
+        self.assertNotIn("player_id", sanitized[2])
+        self.assertNotIn("player_ids", sanitized[2])
+
+        # POST /api/config editing an unrelated club group must preserve Rafinha's player_id
+        curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
+        curr_cfg["clubs"]["groups"].append(
+            {
+                "display_name": "Temp Unrelated Preservation FC",
+                "aliases": ["Temp Preservation Alias"],
+                "hidden": False,
+            }
+        )
+        curr_cfg["players"]["groups"].append(
+            {
+                "display_name": "Temp Multi Scoped Player",
+                "player_ids": [129473, 555555],
+                "aliases": ["Temp Multi Alias"],
+                "hidden": False,
+            }
+        )
+        res = self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
+        self.assertEqual(res.status_code, 200)
+        saved_cfg = json.loads(res.data)["config"]
+
+        rafinha = next(g for g in saved_cfg["players"]["groups"] if g["display_name"] == "Rafinha")
+        self.assertEqual(rafinha.get("player_id"), 129473)
+        multi = next(
+            g
+            for g in saved_cfg["players"]["groups"]
+            if g["display_name"] == "Temp Multi Scoped Player"
+        )
+        self.assertEqual(multi.get("player_ids"), [129473, 555555])
+
+        # Verify persisted config on disk also retains player_id and player_ids
+        disk_cfg = load_aliases_config(ROOT_DIR)
+        disk_rafinha = next(
+            g for g in disk_cfg["players"]["groups"] if g["display_name"] == "Rafinha"
+        )
+        self.assertEqual(disk_rafinha.get("player_id"), 129473)
+
+        # Verify frontend saveGroupModal preserves player_id and player_ids
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("existingGroup.player_id", html)
+        self.assertIn("existingGroup.player_ids", html)
+
+    def test_separate_alias_rejects_missing_alias_and_invalid_config(self):
+        from scripts.alias_utils import separate_alias
+
+        # 1. Direct separate_alias() fails when alias_to_separate is absent from group
+        mock_cfg = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {"display_name": "Sporting CP", "aliases": ["Sporting Lisbon"], "hidden": False}
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+        ok, msg, returned_cfg = separate_alias(
+            "clubs", "Sporting CP", "Nonexistent Alias", config=mock_cfg
+        )
+        self.assertFalse(ok)
+        self.assertIn("not found in group", msg)
+        self.assertEqual(len(returned_cfg["clubs"]["groups"]), 1)
+
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            before_content = f.read()
+
+        # 2. POST /api/alias/separate rejects missing alias -> 400, disk unchanged
+        res_missing = self.client.post(
+            "/api/alias/separate",
+            json={
+                "entity_type": "clubs",
+                "group_display_name": "Hull City",
+                "alias_to_separate": "Not An Alias",
+                "new_display_name": "Not An Alias",
+            },
+            headers=self._post_headers(),
+        )
+        self.assertEqual(res_missing.status_code, 400)
+        self.assertIn("not found in group", json.loads(res_missing.data)["message"])
+
+        # 3. POST /api/alias/separate rejects disallowed women's squad display name -> 400
+        res_womens = self.client.post(
+            "/api/alias/separate",
+            json={
+                "entity_type": "clubs",
+                "group_display_name": "Hull City",
+                "alias_to_separate": "Hull",
+                "new_display_name": "Chelsea Women",
+            },
+            headers=self._post_headers(),
+        )
+        self.assertEqual(res_womens.status_code, 400)
+        body_womens = json.loads(res_womens.data)
+        self.assertEqual(body_womens["status"], "error")
+        self.assertIn("Chelsea Women", body_womens["rejected_aliases"])
+        self.assertTrue(any(v["code"] == "womens_club" for v in body_womens["violations"]))
+
+        # 4. POST /api/alias/separate rejects youth/reserve display name -> 400
+        res_youth = self.client.post(
+            "/api/alias/separate",
+            json={
+                "entity_type": "clubs",
+                "group_display_name": "Hull City",
+                "alias_to_separate": "Hull",
+                "new_display_name": "Barça Atlètic",
+            },
+            headers=self._post_headers(),
+        )
+        self.assertEqual(res_youth.status_code, 400)
+        body_youth = json.loads(res_youth.data)
+        self.assertIn("Barça Atlètic", body_youth["rejected_aliases"])
+        self.assertTrue(any(v["code"] == "youth_or_reserve_club" for v in body_youth["violations"]))
+
+        # 5. POST /api/alias/separate rejects orphaned '(All)' player group -> 400
+        res_all = self.client.post(
+            "/api/alias/separate",
+            json={
+                "entity_type": "players",
+                "group_display_name": "Edin Dzeko",
+                "alias_to_separate": "Edin Džeko",
+                "new_display_name": "Edin Dzeko (All)",
+            },
+            headers=self._post_headers(),
+        )
+        self.assertEqual(res_all.status_code, 400)
+        body_all = json.loads(res_all.data)
+        self.assertTrue(
+            any(v["code"] == "orphaned_all_player_group" for v in body_all["violations"])
+        )
+
+        # Disk must still be completely untouched after all rejected attempts
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), before_content)
+
+        # 6. Valid separation returns sync_status
+        res_ok = self.client.post(
+            "/api/alias/separate",
+            json={
+                "entity_type": "clubs",
+                "group_display_name": "Hull City",
+                "alias_to_separate": "Hull",
+                "new_display_name": "Separated Valid Club FC",
+            },
+            headers=self._post_headers(),
+        )
+        self.assertEqual(res_ok.status_code, 200)
+        body_ok = json.loads(res_ok.data)
+        self.assertEqual(body_ok["status"], "success")
+        self.assertIn("sync_status", body_ok)
+        self.assertIn("state", body_ok["sync_status"])
+
+    def test_trigger_game_sync_single_flight_lock_and_coalescing(self):
+        import threading
+        import scripts.alias_portal as ap
+
+        reset_sync_status()
+        first_entered = threading.Event()
+        release_first = threading.Event()
+        second_finished = threading.Event()
+
+        active_lock = threading.Lock()
+        active_subprocesses = 0
+        max_concurrent = 0
+        fetch_runs = 0
+
+        def fake_subprocess_run(cmd, **kwargs):
+            nonlocal active_subprocesses, max_concurrent, fetch_runs
+            with active_lock:
+                active_subprocesses += 1
+                max_concurrent = max(max_concurrent, active_subprocesses)
+            try:
+                script_name = cmd[1] if len(cmd) > 1 else ""
+                if script_name == "fetch_daily.py":
+                    fetch_runs += 1
+                    run_num = fetch_runs
+                    if run_num == 1:
+                        first_entered.set()
+                        release_first.wait(timeout=5)
+                        # Simulate failed first run; lock must still release and honor coalesced rerun
+                        return MagicMock(returncode=1, stdout="", stderr="transient fetch error")
+                    return MagicMock(returncode=0, stdout="fetch ok", stderr="")
+                # verify_daily_puzzles.py
+                res = MagicMock(returncode=0, stdout="verify ok", stderr="")
+                if fetch_runs >= 2:
+                    second_finished.set()
+                return res
+            finally:
+                with active_lock:
+                    active_subprocesses -= 1
+
+        prev_testing = app.config.get("TESTING")
+        prev_env_testing = os.environ.pop("TESTING", None)
+        app.config["TESTING"] = False
+        try:
+            with patch("scripts.alias_portal.subprocess.run", side_effect=fake_subprocess_run):
+                ap.trigger_game_sync()
+                self.assertTrue(first_entered.wait(timeout=5), "First sync run did not start")
+
+                # Rapid mid-sync saves should coalesce into a single follow-up run
+                ap.trigger_game_sync()
+                ap.trigger_game_sync()
+                ap.trigger_game_sync()
+
+                # Release first (failing) run; coalesced second run should execute sequentially
+                release_first.set()
+                self.assertTrue(
+                    second_finished.wait(timeout=5),
+                    "Coalesced follow-up sync run did not execute after failed first run",
+                )
+
+                # Wait briefly for worker loop to settle
+                for _ in range(50):
+                    with ap._SYNC_COORD_LOCK:
+                        if ap._SYNC_ACTIVE_COUNT == 0 and not ap._SYNC_RERUN_PENDING:
+                            break
+                    import time
+
+                    time.sleep(0.02)
+
+                self.assertEqual(max_concurrent, 1, "Sync subprocesses must never overlap")
+                self.assertEqual(
+                    fetch_runs, 2, "Multiple mid-sync triggers must coalesce to 1 rerun"
+                )
+                self.assertEqual(ap.get_sync_status()["state"], "passed")
+        finally:
+            app.config["TESTING"] = prev_testing
+            if prev_env_testing is not None:
+                os.environ["TESTING"] = prev_env_testing
+            reset_sync_status()
+
+    def test_api_save_config_and_search_input_validation(self):
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            before_content = f.read()
+
+        malformed_payloads = [
+            {"clubs": "not-a-dict", "players": {"groups": [], "hidden": []}},
+            {"clubs": {"groups": [], "hidden_standalone": []}, "players": "not-a-dict"},
+            {
+                "clubs": {"groups": "", "hidden_standalone": []},
+                "players": {"groups": [], "hidden": []},
+            },
+            {
+                "clubs": {"groups": None, "hidden_standalone": []},
+                "players": {"groups": [], "hidden": []},
+            },
+            {
+                "clubs": {"groups": {}, "hidden_standalone": []},
+                "players": {"groups": [], "hidden": []},
+            },
+            {
+                "clubs": {"groups": [], "hidden_standalone": "bad"},
+                "players": {"groups": [], "hidden": []},
+            },
+            {
+                "clubs": {"groups": [], "hidden_standalone": []},
+                "players": {"groups": "bad", "hidden": []},
+            },
+            {
+                "clubs": {"groups": [], "hidden_standalone": []},
+                "players": {"groups": [], "hidden": "bad"},
+            },
+        ]
+        for payload in malformed_payloads:
+            res = self.client.post("/api/config", json=payload, headers=self._post_headers())
+            self.assertEqual(
+                res.status_code, 400, f"Expected 400 for malformed payload {payload!r}"
+            )
+
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), before_content)
+
+        # Search endpoints must safely handle non-numeric and out-of-range limits
+        for endpoint in ("/api/search/clubs?q=madrid", "/api/search/players?q=messi"):
+            for bad_limit in ("abc", "", "-5", "0", "99999"):
+                res = self.client.get(f"{endpoint}&limit={bad_limit}")
+                self.assertEqual(
+                    res.status_code, 200, f"Expected 200 for {endpoint}&limit={bad_limit}"
+                )
+                results = json.loads(res.data)
+                self.assertIsInstance(results, list)
+                self.assertLessEqual(len(results), 200)
+
 
 if __name__ == "__main__":
     unittest.main()
