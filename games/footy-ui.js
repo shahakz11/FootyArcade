@@ -7533,11 +7533,9 @@
     return true;
   }
 
-  // Auto-init on DOM ready
-  function initHowToPlay(opts) {
-    const isEl = Boolean(opts && typeof opts.nodeType === 'number');
-    const shouldOpen = isEl || Boolean(opts?.open);
-    const triggerElArg = isEl ? opts : opts?.triggerEl;
+  function _initHowToPlay(opts) {
+    const shouldOpen = Boolean(opts?.open);
+    const triggerElArg = opts?.triggerEl;
     const htpBtn = $id('how-to-play-btn');
     const htpModal = $id('how-to-play-modal');
     if (!htpModal) return;
@@ -7625,8 +7623,13 @@
     }
   }
 
+  // Auto-init on DOM ready
+  function initHowToPlay() {
+    _initHowToPlay();
+  }
+
   function openHowToPlay(triggerEl) {
-    initHowToPlay({ open: true, triggerEl });
+    _initHowToPlay({ open: true, triggerEl });
   }
 
   // ── Module: src/footy-ui/js/daily-progress.js ──

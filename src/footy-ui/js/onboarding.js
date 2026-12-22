@@ -296,11 +296,9 @@ function hydrateHowToPlayModal(htpModal, gameId) {
   return true;
 }
 
-// Auto-init on DOM ready
-export function initHowToPlay(opts) {
-  const isEl = Boolean(opts && typeof opts.nodeType === 'number');
-  const shouldOpen = isEl || Boolean(opts?.open);
-  const triggerElArg = isEl ? opts : opts?.triggerEl;
+function _initHowToPlay(opts) {
+  const shouldOpen = Boolean(opts?.open);
+  const triggerElArg = opts?.triggerEl;
   const htpBtn = $id('how-to-play-btn');
   const htpModal = $id('how-to-play-modal');
   if (!htpModal) return;
@@ -388,6 +386,11 @@ export function initHowToPlay(opts) {
   }
 }
 
+// Auto-init on DOM ready
+export function initHowToPlay() {
+  _initHowToPlay();
+}
+
 export function openHowToPlay(triggerEl) {
-  initHowToPlay({ open: true, triggerEl });
+  _initHowToPlay({ open: true, triggerEl });
 }

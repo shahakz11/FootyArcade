@@ -263,7 +263,7 @@ function initFootyUIRuntime(global) {
         return;
       }
       const htp = el?.closest?.('#how-to-play-btn');
-      if (htp) loadOnboarding().then((m) => m.initHowToPlay(htp));
+      if (htp) loadOnboarding().then((m) => m.openHowToPlay(htp));
     });
   }
 
