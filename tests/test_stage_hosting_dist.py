@@ -779,6 +779,50 @@ class TestStageHostingDist(unittest.TestCase):
                 f"Expected live PUZZLE_NUMBER spoiler error, got: {errors}",
             )
 
+    def test_verify_fails_when_modulepreload_chunk_missing_or_drifted(self):
+        """Verification fails if a staged game HTML page omits a static chunk modulepreload or points to a missing chunk."""
+        import re
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            game_page = dist_dir / "games" / "anyone_but.html"
+            orig_html = game_page.read_text(encoding="utf-8")
+
+            # 1. Strip modulepreload tags -> verify_staged_dist must report missing static chunk preload
+            stripped_html = re.sub(
+                r'<link\s+rel="modulepreload"\s+href="[^"]*games/chunks/[^"]+\.js"\s*/?>\r?\n?',
+                "",
+                orig_html,
+            )
+            game_page.write_text(stripped_html, encoding="utf-8")
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "games/anyone_but.html missing modulepreload for static footy-ui.min.js chunk"
+                    in err
+                    for err in errors
+                ),
+                f"Expected missing modulepreload error, got {errors}",
+            )
+
+            # 2. Inject a bogus chunk filename -> verify_staged_dist must report missing chunk file
+            drifted_html = orig_html.replace(
+                "</head>",
+                '<link rel="modulepreload" href="../games/chunks/chunk-NONEXISTENT.js"/>\n</head>',
+            )
+            game_page.write_text(drifted_html, encoding="utf-8")
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "Missing modulepreload chunk referenced by games/anyone_but.html: games/chunks/chunk-NONEXISTENT.js"
+                    in err
+                    for err in errors
+                ),
+                f"Expected drifted modulepreload chunk error, got {errors}",
+            )
+
     def test_compute_live_today_puzzle_num_monotonic_past_cycle_boundary(self):
         """_compute_live_today_puzzle_num stays monotonic (360, 361, 362) on 2027-07-21..23."""
         from datetime import date
