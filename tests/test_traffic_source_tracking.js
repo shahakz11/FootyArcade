@@ -462,7 +462,13 @@ function createAnalyticsTestEnv(opts = {}) {
           bodyObj = JSON.parse(init.body);
         } catch (_) {}
       }
-      fetchCalls.push({ url: u, init, body: bodyObj });
+      if (bodyObj && bodyObj.type === 'analytics_batch' && Array.isArray(bodyObj.events)) {
+        for (const ev of bodyObj.events) {
+          fetchCalls.push({ url: u, init, body: ev });
+        }
+      } else {
+        fetchCalls.push({ url: u, init, body: bodyObj });
+      }
       if (typeof u === 'string' && u.includes('games.json')) {
         return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve([]) });
       }
@@ -790,6 +796,7 @@ async function runLobbyTrackingTests() {
   assert.strictEqual(landingEnv.mockWin.sessionStorage.getItem('fa_utm_term'), 'daily_quiz');
 
   landingEnv.FootyUI.trackEvent('guess', { guess: 'Messi', isCorrect: true });
+  landingEnv.FootyUI.flushAnalyticsBatch();
 
   const guessWebhook = landingEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'guess');
   assert.ok(guessWebhook, 'guess webhook should fire');
@@ -830,6 +837,7 @@ async function runShareAttributionTests() {
     maxScore: 5,
   });
   await new Promise((resolve) => setImmediate(resolve));
+  shareEnv.FootyUI.flushAnalyticsBatch();
 
   const clipWebhook = shareEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
   assert.ok(clipWebhook, 'share() must emit share webhook event');
@@ -856,6 +864,7 @@ async function runShareAttributionTests() {
     score: 5,
     maxScore: 5,
   });
+  shareEnv.FootyUI.flushAnalyticsBatch();
 
   const waWebhook = shareEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
   assert.ok(waWebhook, 'shareWhatsApp() must emit share webhook event');
@@ -873,6 +882,7 @@ async function runShareAttributionTests() {
   // trackEvent() must not allow params.urlSource to clobber session acquisition source
   shareEnv.fetchCalls.length = 0;
   shareEnv.FootyUI.trackEvent('share', { urlSource: 'clobber_attempt', shareChannel: 'copy' });
+  shareEnv.FootyUI.flushAnalyticsBatch();
   assert.strictEqual(shareEnv.fetchCalls[0].body.urlSource, 'tiktok');
   assert.strictEqual(shareEnv.fetchCalls[0].body.trafficSource, 'tiktok');
   assert.strictEqual(shareEnv.fetchCalls[0].body.shareChannel, 'copy');

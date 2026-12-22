@@ -810,11 +810,14 @@ console.log(
       },
     };
     const mockFetch = (u, opts) => {
-      localFetchCalls.push({
-        url: u,
-        opts,
-        body: opts && opts.body ? JSON.parse(opts.body) : null,
-      });
+      const parsed = opts && opts.body ? JSON.parse(opts.body) : null;
+      if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+        for (const ev of parsed.events) {
+          localFetchCalls.push({ url: u, opts, body: ev });
+        }
+      } else {
+        localFetchCalls.push({ url: u, opts, body: parsed });
+      }
       return Promise.resolve({
         ok: true,
         text: () => Promise.resolve('{}'),
@@ -1335,6 +1338,7 @@ console.log(
     );
     // Because clearPreConsentEvents reset hasQueuedGameStart and listeners stayed attached, new interaction fires game_start
     denyGameplayEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
+    denyGameplayEnv.FootyUI.flushAnalyticsBatch();
     assert.strictEqual(
       denyGameplayEnv.fetchCalls.filter((c) => c.body.eventName === 'game_start').length,
       1,

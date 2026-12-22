@@ -356,7 +356,13 @@ function createDomEnv({ url, consent = 'granted', htpSeen = true }) {
     if (opts?.body) {
       try {
         const parsedBody = JSON.parse(opts.body);
-        if (parsedBody && parsedBody.type === 'event') {
+        if (
+          parsedBody &&
+          parsedBody.type === 'analytics_batch' &&
+          Array.isArray(parsedBody.events)
+        ) {
+          trackedEvents.push(...parsedBody.events);
+        } else if (parsedBody && parsedBody.type === 'event') {
           trackedEvents.push(parsedBody);
         }
       } catch (_) {}
@@ -450,6 +456,7 @@ async function flushMicrotasks(ticks = 6) {
     await Promise.resolve();
   }
   await new Promise((r) => setTimeout(r, 15));
+  globalThis.window?.FootyUI?.flushAnalyticsBatch?.();
 }
 
 async function runScenario(name) {
