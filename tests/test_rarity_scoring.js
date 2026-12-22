@@ -671,4 +671,96 @@ function getAllText(el) {
   assert.ok(esStripText.includes('Más Raro Posible:'));
 }
 
+// 7. Test getRarityWeightAtIndex, createRarityLookup, and getSlotRarityBenchmarks memoization
+{
+  const { sandbox } = createRuntime('en');
+  const kit = sandbox.FootyEngineKit;
+  const buckets = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
+
+  // 7a. getRarityWeightAtIndex
+  assert.strictEqual(typeof kit.getRarityWeightAtIndex, 'function');
+  assert.strictEqual(kit.getRarityWeightAtIndex(0, '925', buckets), 95);
+  assert.strictEqual(kit.getRarityWeightAtIndex(1, '925', buckets), 15);
+  assert.strictEqual(kit.getRarityWeightAtIndex(2, '925', buckets), 50);
+  // Default buckets when omitted
+  assert.strictEqual(kit.getRarityWeightAtIndex(0, '09'), 5);
+  assert.strictEqual(kit.getRarityWeightAtIndex(1, '09'), 95);
+  // Out of bounds / invalid indices / invalid weightStr / non-digit chars -> neutral 50
+  assert.strictEqual(kit.getRarityWeightAtIndex(-1, '925', buckets), 50);
+  assert.strictEqual(kit.getRarityWeightAtIndex(3, '925', buckets), 50);
+  assert.strictEqual(kit.getRarityWeightAtIndex(1.5, '925', buckets), 50);
+  assert.strictEqual(kit.getRarityWeightAtIndex(NaN, '925', buckets), 50);
+  assert.strictEqual(kit.getRarityWeightAtIndex('0', '925', buckets), 50);
+  assert.strictEqual(kit.getRarityWeightAtIndex(0, null, buckets), 50);
+  assert.strictEqual(kit.getRarityWeightAtIndex(0, ' x9', buckets), 50);
+  assert.strictEqual(kit.getRarityWeightAtIndex(1, ' x9', buckets), 50);
+  assert.strictEqual(kit.getRarityWeightAtIndex(2, ' x9', buckets), 95);
+
+  // 7b. createRarityLookup (exact, normalized, duplicates, object entries, invalid inputs)
+  assert.strictEqual(typeof kit.createRarityLookup, 'function');
+  const pool = ['Kaka', 'Kaká', 'Erling Haaland', { Name: 'Patrick Kluivert' }];
+  const poolWeights = '3895';
+  const lookup = kit.createRarityLookup(pool, poolWeights, buckets);
+  assert.strictEqual(lookup('Kaka'), 25);
+  assert.strictEqual(lookup('Kaká'), 85);
+  // Normalized fallback matches first occurrence
+  assert.strictEqual(lookup('kaka'), 25);
+  assert.strictEqual(lookup('erling haaland'), 95);
+  assert.strictEqual(lookup('Patrick Kluivert'), 50);
+  assert.strictEqual(lookup('Unknown'), 50);
+  assert.strictEqual(lookup(''), 50);
+  // Parity with lookupPlayerRarityWeight across all queries
+  for (const q of [
+    'Kaka',
+    'Kaká',
+    'kaka',
+    'Erling Haaland',
+    'erling haaland',
+    'Patrick Kluivert',
+    'Unknown',
+  ]) {
+    assert.strictEqual(
+      lookup(q),
+      kit.lookupPlayerRarityWeight(q, pool, poolWeights, buckets),
+      `Parity mismatch for ${q}`
+    );
+  }
+  const emptyLookup = kit.createRarityLookup(null, undefined, buckets);
+  assert.strictEqual(emptyLookup('Anyone'), 50);
+
+  // 7c. getSlotRarityBenchmarks WeakMap memoization & cache key invalidation
+  let elementReads = 0;
+  const rawCandidates = ['Goncalo Guedes', 'Nani', 'Ruben Vezo'];
+  const proxiedCandidates = new Proxy(rawCandidates, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string' && /^\d+$/.test(prop)) elementReads++;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  const bucketsCopy = buckets.slice();
+  const bm1 = kit.getSlotRarityBenchmarks(proxiedCandidates, '840', bucketsCopy);
+  assert.strictEqual(elementReads, 3, 'First call should scan candidate array once');
+  const bm2 = kit.getSlotRarityBenchmarks(proxiedCandidates, '840', bucketsCopy);
+  const bm3 = kit.getSlotRarityBenchmarks(proxiedCandidates, '840', buckets.slice());
+  assert.strictEqual(elementReads, 3, 'Repeat calls must hit WeakMap cache without re-scanning');
+  assert.strictEqual(bm2, bm1, 'Repeat call must return memoized benchmark object');
+  assert.strictEqual(bm3, bm1, 'Equivalent buckets values must hit memoized cache');
+  assert.deepStrictEqual(bucketsCopy, buckets, 'Caller buckets must not be mutated');
+
+  // Different weightStr invalidates cache key
+  const bmDiffWeights = kit.getSlotRarityBenchmarks(proxiedCandidates, '048', bucketsCopy);
+  assert.strictEqual(elementReads, 6, 'Different weightStr must trigger a fresh scan');
+  assert.strictEqual(bmDiffWeights.mostPopular.name, 'Ruben Vezo');
+  assert.strictEqual(bmDiffWeights.rarestPossible.name, 'Goncalo Guedes');
+
+  // Different buckets values invalidate cache key
+  const altBuckets = [90, 80, 70, 60, 50, 40, 30, 20, 10, 5];
+  const bmDiffBuckets = kit.getSlotRarityBenchmarks(proxiedCandidates, '840', altBuckets);
+  assert.strictEqual(elementReads, 9, 'Different buckets must trigger a fresh scan');
+  assert.strictEqual(bmDiffBuckets.mostPopular.name, 'Ruben Vezo');
+  assert.strictEqual(bmDiffBuckets.mostPopular.weight, 90);
+  assert.strictEqual(bmDiffBuckets.rarestPossible.name, 'Goncalo Guedes');
+  assert.strictEqual(bmDiffBuckets.rarestPossible.weight, 10);
+}
+
 console.log('test_rarity_scoring.js: all assertions passed');
