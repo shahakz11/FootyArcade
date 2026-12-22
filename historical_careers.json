@@ -4339,7 +4339,7 @@
     "player_id": 132098,
     "wikidata_qid": "Q969725"
   },
-  "Son Heung-min": {
+  "Heung-min Son": {
     "nationality": "South Korea",
     "position": "Attack",
     "clubs": [
@@ -4347,7 +4347,7 @@
       "Bayer Leverkusen",
       "Tottenham Hotspur"
     ],
-    "player_id": "custom:player:son-heung-min-south-korea-attack",
+    "player_id": 91845,
     "wikidata_qid": "Q439722"
   },
   "Ledley King": {
@@ -5868,7 +5868,7 @@
     "player_id": 89230,
     "wikidata_qid": "Q162043"
   },
-  "Simão Sabrosa": {
+  "Simão": {
     "nationality": "Portugal",
     "position": "Attack",
     "clubs": [
@@ -5880,7 +5880,7 @@
       "Espanyol",
       "NorthEast United"
     ],
-    "player_id": "custom:player:simao-sabrosa-portugal-attack",
+    "player_id": 8019,
     "wikidata_qid": "Q203665"
   },
   "Óscar Cardozo": {
@@ -6239,7 +6239,7 @@
     "player_id": 69015,
     "wikidata_qid": "Q310328"
   },
-  "Yevhen Konoplyanka": {
+  "Yevgen Konoplyanka": {
     "nationality": "Ukraine",
     "position": "Attack",
     "clubs": [
@@ -6250,7 +6250,7 @@
       "Cracovia",
       "CFR Cluj"
     ],
-    "player_id": "custom:player:yevhen-konoplyanka-ukraine-attack",
+    "player_id": 58949,
     "wikidata_qid": "Q284078"
   },
   "Nemanja Matić": {
@@ -6536,7 +6536,7 @@
     "player_id": 50935,
     "wikidata_qid": "Q165125"
   },
-  "Rafael Márquez": {
+  "Rafa Márquez": {
     "nationality": "Mexico",
     "position": "Defender",
     "clubs": [
@@ -6547,7 +6547,7 @@
       "León",
       "Hellas Verona"
     ],
-    "player_id": "custom:player:rafael-marquez-mexico-defender",
+    "player_id": 2904,
     "wikidata_qid": "Q186330"
   },
   "Cuauhtémoc Blanco": {
@@ -6951,7 +6951,7 @@
     "player_id": 81785,
     "wikidata_qid": "Q154708"
   },
-  "Park Ji-sung": {
+  "Ji-sung Park": {
     "nationality": "South Korea",
     "position": "Midfield",
     "clubs": [
@@ -6960,7 +6960,7 @@
       "Manchester United",
       "Queens Park Rangers"
     ],
-    "player_id": "custom:player:park-ji-sung-south-korea-midfield"
+    "player_id": 4592
   },
   "Cha Bum-kun": {
     "nationality": "South Korea",
