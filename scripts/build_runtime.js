@@ -105,6 +105,7 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
   { src: 'games/footy-pass-and-play.js', out: 'games/footy-pass-and-play.min.js', js: true },
+  { src: 'games/footy-sfx.js', out: 'games/footy-sfx.min.js', js: true },
   {
     src: 'src/footy-ui/js/scorecard-image.js',
     out: 'games/footy-scorecard-image.min.js',
@@ -236,7 +237,10 @@ function buildFootyUiCompatEntry() {
     getVarState: () => varState,
     trackEvent,
     trackOutreachReferralLanding,
-    trackGuess: _te('guess'),
+    trackGuess: (params) => {
+      if (params?.isCorrect && !params?.isDuplicate) playSfx('correct');
+      return trackEvent('guess', params);
+    },
     trackHint: _te('hint'),
     trackSkip: _te('skip'),
     trackGiveUp: _te('give_up'),
@@ -306,6 +310,7 @@ function buildFootyUiCompatEntry() {
     prefersReducedMotion,
     scrollToElement,
     renderOutcomeBadge,
+    playSfx,
     FootyConsent,
   });
 

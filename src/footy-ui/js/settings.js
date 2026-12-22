@@ -80,6 +80,13 @@ export function openSettingsModal(triggerEl) {
           : 'For improved color vision. Uses orange and sky blue for states and shared grids.'
       )
     ) +
+    renderRow(
+      'sfx',
+      'fa-toggle-sound-effects',
+      prefs.sound !== 'off',
+      _tKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
+      _tKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
+    ) +
     `</div></div>`;
 
   modal.querySelector('#fa-settings-close-btn')?.addEventListener('click', closeSettingsModal);
@@ -116,6 +123,14 @@ export function openSettingsModal(triggerEl) {
       'High contrast mode disabled.',
       'Modo de alto contraste desactivado.',
     ]
+  );
+  bindToggle(
+    '#fa-toggle-sound-effects',
+    'sound',
+    'on',
+    'off',
+    ['sfx_on', 'Sound on.', 'Sonido activado.'],
+    ['sfx_off', 'Sound off.', 'Sonido desactivado.']
   );
 
   modal.classList.remove('hidden');

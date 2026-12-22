@@ -1066,6 +1066,9 @@
   function onGuessResult(payload) {
     if (!isActive() || matchState.ended) return null;
     const info = payload || {};
+    if (typeof info.isCorrect === 'boolean') {
+      global.FootyUI?.playSfx?.(info.isCorrect ? 'correct' : 'wrong');
+    }
     const activePlayer = matchState.players[matchState.activeIndex];
     const owner = {
       index: activePlayer.index,

@@ -22,6 +22,7 @@ import {
   remapEmojiGrid,
   extractRarityEventFields,
   formatSolveTime,
+  playSfx,
 } from './core.js';
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
@@ -244,6 +245,7 @@ export function FootyModal(cfg, facade) {
         : null;
     if (!isRestore && !hasTrackedGameEnd) {
       hasTrackedGameEnd = true;
+      playSfx(outcome);
       let storageStats = null;
       try {
         if (activeGameId && activeGameId !== 'lobby') {
