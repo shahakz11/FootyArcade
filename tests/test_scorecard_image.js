@@ -610,6 +610,183 @@ async function runTests() {
     );
   }
 
+  // 12. 2-Player Pass & Play Head-to-Head 1080x1080 Canvas 2D renderer (EN Win, ES Draw, name sanitization)
+  {
+    const { factory } = createMockCanvasFactory();
+    const canvasEn = scorecardMod.renderPassAndPlayScorecardCanvas(
+      {
+        gameId: 'this_and_that',
+        gameName: 'This & That',
+        puzzleNum: 51,
+        puzzleLabel: 'Daily Puzzle #51',
+        p1: { name: '<b>Alex</b>', score: 4, lives: 5, maxLives: 5 },
+        p2: { name: 'SamWithAVeryLongPlayerName', score: 2, lives: 3, maxLives: 5 },
+        winnerIndex: 0,
+        isDraw: false,
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'default' },
+      },
+      factory
+    );
+    assert.strictEqual(canvasEn.width, 1080);
+    assert.strictEqual(canvasEn.height, 1080);
+    assert.ok(canvasEn._texts.includes('PLAYMAKER'));
+    assert.ok(canvasEn._texts.includes('2P PASS & PLAY'));
+    assert.ok(canvasEn._texts.includes('THIS & THAT'));
+    assert.ok(canvasEn._texts.includes('Daily Puzzle #51'));
+    assert.ok(canvasEn._texts.includes('ALEX WINS!'));
+    assert.ok(canvasEn._texts.includes('WINNER'));
+    assert.ok(canvasEn._texts.includes('4'));
+    assert.ok(canvasEn._texts.includes('2'));
+    assert.ok(canvasEn._texts.includes('Lives: 5/5'));
+    assert.ok(canvasEn._texts.includes('Lives: 3/5'));
+    assert.ok(canvasEn._texts.includes('VS'));
+    assert.ok(canvasEn._texts.includes('playmaker.best'));
+    assert.ok(
+      !canvasEn._texts.some((t) => t.includes('<b>')),
+      'Canvas 2D renderer must strip HTML tags from player names'
+    );
+
+    const canvasEsDraw = scorecardMod.renderPassAndPlayScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 88,
+        puzzleLabel: 'Reto Diario #88',
+        p1: { name: 'Lucía', score: 3, lives: 2, maxLives: 5 },
+        p2: { name: 'Mateo', score: 3, lives: 2, maxLives: 5 },
+        winnerIndex: -1,
+        isDraw: true,
+        lang: 'es',
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      factory
+    );
+    assert.strictEqual(canvasEsDraw.width, 1080);
+    assert.strictEqual(canvasEsDraw.height, 1080);
+    assert.ok(canvasEsDraw._texts.includes('2J PASAR Y JUGAR'));
+    assert.ok(canvasEsDraw._texts.includes('¡EMPATE!'));
+    assert.ok(canvasEsDraw._texts.includes('EMPATE'));
+    assert.ok(canvasEsDraw._texts.includes('Vidas: 2/5'));
+  }
+
+  // 13. share.js Pass & Play URL preservation, share text, WhatsApp, and shareImage integration
+  {
+    const uiSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    let openedWaUrl = '';
+    const mockWin = {
+      location: {
+        hostname: 'playmaker.best',
+        pathname: '/games/this_and_that.html',
+        search: '?mode=pass-and-play',
+        href: 'https://playmaker.best/games/this_and_that.html?mode=pass-and-play',
+      },
+      open(u) {
+        openedWaUrl = String(u);
+      },
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const mockDoc = {
+      readyState: 'loading',
+      documentElement: { lang: 'en', getAttribute: () => 'dark' },
+      body: { appendChild() {}, removeChild() {} },
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({
+        style: {},
+        classList: { add() {}, remove() {}, contains: () => false },
+        setAttribute() {},
+        getAttribute: () => null,
+        appendChild() {},
+        removeChild() {},
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+        click() {},
+        remove() {},
+      }),
+      addEventListener() {},
+    };
+    const sb = vm.createContext({
+      window: mockWin,
+      globalThis: mockWin,
+      document: mockDoc,
+      navigator: { clipboard: { writeText: async () => {} } },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      URL,
+      URLSearchParams,
+      console,
+      setTimeout,
+      clearTimeout,
+    });
+    vm.runInContext(uiSrc, sb);
+    const ui = mockWin.FootyUI;
+    mockWin.FootyScorecardImage = scorecardMod;
+
+    const pnpOpts = {
+      gameId: 'this_and_that',
+      puzzleNum: 51,
+      includeChallenge: false,
+      passAndPlay: {
+        p1: { name: 'Alex', score: 4, lives: 5, maxLives: 5 },
+        p2: { name: 'Sam', score: 2, lives: 3, maxLives: 5 },
+        winnerIndex: 0,
+        isDraw: false,
+        puzzleLabel: 'Daily Puzzle #51',
+      },
+    };
+
+    const shareText = ui.buildShareText(pnpOpts, 'share');
+    assert.ok(
+      shareText.includes('Playmaker Pass & Play'),
+      'Share text must include Pass & Play header'
+    );
+    assert.ok(shareText.includes('Alex wins!'), 'Share text must include winner banner');
+    assert.ok(shareText.includes('Alex: 4'), 'Share text must include P1 score');
+    assert.ok(shareText.includes('Sam: 2'), 'Share text must include P2 score');
+    assert.ok(
+      shareText.includes('mode=pass-and-play'),
+      'Share text URL must include mode=pass-and-play'
+    );
+    assert.ok(
+      shareText.includes('utm_source=share') && shareText.includes('utm_medium=social_share'),
+      'Share text URL must include UTM parameters'
+    );
+    assert.ok(
+      !shareText.includes('#c='),
+      'Pass & Play share URL must not include solo #c= challenge hash'
+    );
+
+    ui.shareWhatsApp(pnpOpts);
+    assert.ok(
+      openedWaUrl.startsWith('https://api.whatsapp.com/send?text='),
+      'WhatsApp share must open api.whatsapp.com/send'
+    );
+    assert.ok(
+      decodeURIComponent(openedWaUrl).includes('mode=pass-and-play') &&
+        decodeURIComponent(openedWaUrl).includes('utm_source=whatsapp'),
+      'WhatsApp share URL must include mode=pass-and-play and utm_source=whatsapp'
+    );
+
+    const { factory } = createMockCanvasFactory();
+    let dlFilename = '';
+    const imgRes = await ui.shareImage({
+      ...pnpOpts,
+      canvasFactory: factory,
+      navigatorObj: { canShare: () => false },
+      FileCtor: MockFile,
+      downloadImpl: (_b, name) => {
+        dlFilename = name;
+        return true;
+      },
+    });
+    assert.strictEqual(imgRes.method, 'image_download');
+    assert.strictEqual(dlFilename, 'playmaker-2p-this_and_that-51.png');
+  }
+
   console.log('✓ All scorecard image generator tests passed!');
 }
 

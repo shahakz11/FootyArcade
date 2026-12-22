@@ -93,7 +93,8 @@
     "rulesFormat": "Top 10 transfer fee leaderboard with fee and year hints",
     "rulesFormat_es": "Top 10 histórico de fichajes con pistas de coste y año",
     "supportsVar": true,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "transfer_destination",
@@ -285,7 +286,8 @@
     "rulesFormat": "Golden boot leaderboard with goal count and nationality hints",
     "rulesFormat_es": "Tabla de máximos goleadores con pistas de goles y nacionalidad",
     "supportsVar": true,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "club_connect",
@@ -669,7 +671,8 @@
     "rulesFormat": "4 progressive tiers from common footballing nations to rare 1-player Unicorns",
     "rulesFormat_es": "4 niveles progresivos desde grandes potencias hasta Unicornios de 1 jugador",
     "supportsVar": true,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "this_and_that",
@@ -765,7 +768,8 @@
     "rulesFormat": "Dual-criteria intersection board with club and position hints",
     "rulesFormat_es": "Tablero de doble intersección con pistas de club y posición",
     "supportsVar": true,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "anyone_but",
@@ -861,7 +865,8 @@
     "rulesFormat": "3-table crossover matrix with multi-hit combo guesses",
     "rulesFormat_es": "Matriz cruzada de 3 tablas con aciertos múltiples simultáneos",
     "supportsVar": true,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "linem_up",
@@ -1151,6 +1156,7 @@
     "rulesFormat": "10-round sliding stat comparison chain across distinct players and count metrics with 5 lives",
     "rulesFormat_es": "Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas",
     "supportsVar": false,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   }
 ]

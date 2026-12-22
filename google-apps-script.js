@@ -48,6 +48,35 @@ const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent 
 const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
 const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
 const OUTREACH_UTM_MEDIUM = 'outreach_email';
+const OPEN_CHALLENGES_SHEET_NAME = 'Open_Challenges';
+const OPEN_CHALLENGE_ENTRIES_SHEET_NAME = 'Open_Challenge_Entries';
+const OPEN_CHALLENGE_CACHE_PREFIX = 'open_challenge_v1_';
+const OPEN_CHALLENGE_CACHE_TTL_SECONDS = 300;
+const OPEN_CHALLENGE_MAX_ENTRIES = 200;
+const OPEN_CHALLENGE_HEADERS = [
+  'Challenge ID',
+  'Created At',
+  'Game ID',
+  'Puzzle Number',
+  'League Slug',
+  'Creator Name',
+  'Creator Participant ID',
+  'Puzzle URL',
+  'Lang',
+];
+const OPEN_CHALLENGE_ENTRIES_HEADERS = [
+  'Challenge ID',
+  'Participant ID',
+  'Player Name',
+  'Score',
+  'Max Score',
+  'Lives',
+  'Attempts',
+  'Outcome',
+  'Solve Time Sec',
+  'Rarity Score',
+  'Submitted At',
+];
 const OUTREACH_REFERRALS_HEADERS = [
   'UTC Date',
   'UTM Source',
@@ -1844,6 +1873,14 @@ function doPost(e) {
     // ── 1i. Batched Analytics Events ─────────────────────────────
     if (type === 'analytics_batch' || payload.action === 'analytics_batch') {
       return handleAnalyticsBatch_(payload);
+    }
+
+    // ── 1j. Open Challenge Create & Entry Submission ─────────────
+    if (type === 'create_open_challenge') {
+      return handleCreateOpenChallenge_(payload);
+    }
+    if (type === 'submit_open_challenge_entry') {
+      return handleSubmitOpenChallengeEntry_(payload);
     }
 
     // ── 2. Guard for general feedback/events ─────────────────────
@@ -4386,6 +4423,11 @@ function doGet(e) {
       return handleGiphySearch(params);
     }
 
+    // ── 0b. Open Challenge Fetch ────────────────────────────────────
+    if (params && params.action === 'get_open_challenge') {
+      return handleGetOpenChallenge_(params);
+    }
+
     // ── 1. Get Global Overrides for Runtime App (Human-Approved ONLY) ──
     if (params && params.action === 'get_overrides') {
       const targetGameId = String(params.gameId || '').trim();
@@ -5930,4 +5972,439 @@ function installOutreachRollupTrigger() {
   }
   ScriptApp.newTrigger('runOutreachAttributionRollup').timeBased().everyDays(1).atHour(3).create();
   return { installed: true };
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Open Challenge Multi-Player Persistence (Google Sheets + CacheService)
+// ──────────────────────────────────────────────────────────────────────────
+
+function sanitizeOpenChallengeName_(raw) {
+  if (raw === undefined || raw === null) return '';
+  return (
+    String(raw)
+      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 16)
+      .trim()
+  );
+}
+
+function normalizeOpenChallengeId_(raw) {
+  if (raw === undefined || raw === null) return '';
+  const cleaned = String(raw).trim().toLowerCase();
+  return /^[a-z0-9_-]{6,24}$/.test(cleaned) ? cleaned : '';
+}
+
+function sanitizeOpenChallengeParticipantId_(raw) {
+  if (raw === undefined || raw === null) return '';
+  const cleaned = String(raw)
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 64);
+  return cleaned;
+}
+
+function generateOpenChallengeId_() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let suffix = '';
+  for (let i = 0; i < 8; i++) {
+    suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return 'oc_' + suffix;
+}
+
+function getOrCreateOpenChallengeSheet_(doc, sheetName, headers) {
+  let sheet = doc.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = doc.insertSheet(sheetName);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    if (typeof sheet.setFrozenRows === 'function') {
+      sheet.setFrozenRows(1);
+    }
+  }
+  return sheet;
+}
+
+function parseOpenChallengeEntryInput_(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const playerName = sanitizeOpenChallengeName_(raw.playerName || raw.name || '');
+  if (!playerName) return null;
+  const participantId =
+    sanitizeOpenChallengeParticipantId_(raw.participantId) ||
+    'p_' + computeSha256Hex_(playerName.toLowerCase() + ':' + Date.now()).slice(0, 16);
+
+  const score = Number(raw.score);
+  const maxScore = Number(raw.maxScore);
+  const lives =
+    raw.lives !== undefined && raw.lives !== null && raw.lives !== '' ? Number(raw.lives) : 0;
+  if (
+    !Number.isInteger(maxScore) ||
+    maxScore < 1 ||
+    maxScore > 100 ||
+    !Number.isInteger(score) ||
+    score < 0 ||
+    score > maxScore ||
+    !Number.isInteger(lives) ||
+    lives < 0 ||
+    lives > 20
+  ) {
+    return null;
+  }
+
+  const rawOutcome = String(raw.outcome || '')
+    .trim()
+    .toLowerCase();
+  const outcome =
+    rawOutcome === 'win' || rawOutcome === 'partial' || rawOutcome === 'loss'
+      ? rawOutcome
+      : raw.won
+        ? 'win'
+        : 'loss';
+
+  let attempts = null;
+  if (raw.attempts !== undefined && raw.attempts !== null && raw.attempts !== '') {
+    const parsedAttempts = Math.round(Number(raw.attempts));
+    if (Number.isInteger(parsedAttempts) && parsedAttempts >= 0 && parsedAttempts <= 100) {
+      attempts = parsedAttempts;
+    }
+  }
+
+  let solveTimeSec = null;
+  if (raw.solveTimeSec !== undefined && raw.solveTimeSec !== null && raw.solveTimeSec !== '') {
+    const parsedTime = Math.round(Number(raw.solveTimeSec));
+    if (Number.isInteger(parsedTime) && parsedTime >= 1 && parsedTime <= 86400) {
+      solveTimeSec = parsedTime;
+    }
+  }
+
+  let rarityScore = null;
+  if (raw.rarityScore !== undefined && raw.rarityScore !== null && raw.rarityScore !== '') {
+    const parsedRarity = Math.round(Number(raw.rarityScore));
+    if (Number.isInteger(parsedRarity) && parsedRarity >= 0 && parsedRarity <= 10000) {
+      rarityScore = parsedRarity;
+    }
+  }
+
+  return {
+    participantId: participantId,
+    playerName: playerName,
+    score: score,
+    maxScore: maxScore,
+    lives: lives,
+    attempts: attempts,
+    outcome: outcome,
+    solveTimeSec: solveTimeSec,
+    rarityScore: rarityScore,
+    submittedAt: new Date().toISOString(),
+  };
+}
+
+function unquoteSheetCell_(val) {
+  const s = val === undefined || val === null ? '' : String(val);
+  return s.charAt(0) === "'" ? s.slice(1) : s;
+}
+
+function readOpenChallengeFromSheets_(doc, challengeId) {
+  const challengesSheet = doc.getSheetByName(OPEN_CHALLENGES_SHEET_NAME);
+  if (!challengesSheet || challengesSheet.getLastRow() < 2) {
+    return null;
+  }
+  const cData = challengesSheet.getDataRange().getValues();
+  let meta = null;
+  for (let i = 1; i < cData.length; i++) {
+    const row = cData[i];
+    const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row[0]));
+    if (rowId === challengeId) {
+      meta = {
+        id: rowId,
+        createdAt: unquoteSheetCell_(row[1]),
+        gameId: unquoteSheetCell_(row[2]),
+        puzzleNum: Number(row[3]) || 0,
+        leagueSlug: unquoteSheetCell_(row[4]),
+        creatorName: sanitizeOpenChallengeName_(unquoteSheetCell_(row[5])),
+        creatorParticipantId: sanitizeOpenChallengeParticipantId_(unquoteSheetCell_(row[6])),
+        puzzleUrl: unquoteSheetCell_(row[7]),
+        lang: unquoteSheetCell_(row[8]) === 'es' ? 'es' : 'en',
+        entries: [],
+      };
+      break;
+    }
+  }
+  if (!meta) return null;
+
+  const entriesSheet = doc.getSheetByName(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
+  if (entriesSheet && entriesSheet.getLastRow() >= 2) {
+    const eData = entriesSheet.getDataRange().getValues();
+    for (let j = 1; j < eData.length; j++) {
+      const r = eData[j];
+      const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(r[0]));
+      if (rowId !== challengeId) continue;
+      const rawAttempts = r[6];
+      const rawTime = r[8];
+      const rawRarity = r[9];
+      const entry = {
+        participantId: sanitizeOpenChallengeParticipantId_(unquoteSheetCell_(r[1])),
+        playerName: sanitizeOpenChallengeName_(unquoteSheetCell_(r[2])),
+        score: Number(r[3]) || 0,
+        maxScore: Number(r[4]) || 1,
+        lives: Number(r[5]) || 0,
+        outcome: unquoteSheetCell_(r[7]) || 'loss',
+        submittedAt: unquoteSheetCell_(r[10]),
+      };
+      if (
+        rawAttempts !== '' &&
+        rawAttempts !== null &&
+        rawAttempts !== undefined &&
+        Number.isFinite(Number(rawAttempts))
+      ) {
+        entry.attempts = Number(rawAttempts);
+      }
+      if (
+        rawTime !== '' &&
+        rawTime !== null &&
+        rawTime !== undefined &&
+        Number.isFinite(Number(rawTime)) &&
+        Number(rawTime) > 0
+      ) {
+        entry.solveTimeSec = Number(rawTime);
+      }
+      if (
+        rawRarity !== '' &&
+        rawRarity !== null &&
+        rawRarity !== undefined &&
+        Number.isFinite(Number(rawRarity))
+      ) {
+        entry.rarityScore = Number(rawRarity);
+      }
+      meta.entries.push(entry);
+    }
+  }
+
+  return meta;
+}
+
+function handleGetOpenChallenge_(params) {
+  const challengeId = normalizeOpenChallengeId_(params && params.id);
+  if (!challengeId) {
+    return jsonResponse_({ status: 'error', message: 'Invalid challenge ID' });
+  }
+  const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challengeId;
+  const cached = safeCacheGetJson_(cacheKey);
+  if (cached && cached.id === challengeId) {
+    return jsonResponse_({ status: 'success', challenge: cached });
+  }
+
+  const doc = getActiveSpreadsheetAndPersistId_();
+  const challenge = readOpenChallengeFromSheets_(doc, challengeId);
+  if (!challenge) {
+    return jsonResponse_({ status: 'not_found', message: 'Challenge not found' });
+  }
+  safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
+  return jsonResponse_({ status: 'success', challenge: challenge });
+}
+
+function handleCreateOpenChallenge_(payload) {
+  const creatorName = sanitizeOpenChallengeName_(payload.creatorName || payload.name || '');
+  if (!creatorName) {
+    return jsonResponse_({ status: 'error', message: 'Creator name is required' });
+  }
+  const gameId = String(payload.gameId || '')
+    .trim()
+    .toLowerCase();
+  if (!/^[a-z0-9_-]{2,40}$/.test(gameId)) {
+    return jsonResponse_({ status: 'error', message: 'Invalid gameId' });
+  }
+  const puzzleNum = Number(payload.puzzleNum) || 0;
+  if (!Number.isInteger(puzzleNum) || puzzleNum < 0 || puzzleNum > 100000) {
+    return jsonResponse_({ status: 'error', message: 'Invalid puzzleNum' });
+  }
+  const leagueSlug = String(payload.leagueSlug || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '')
+    .slice(0, 40);
+  const lang =
+    String(payload.lang || '')
+      .trim()
+      .toLowerCase() === 'es'
+      ? 'es'
+      : 'en';
+  const rawPuzzleUrl = String(payload.puzzleUrl || '')
+    .trim()
+    .slice(0, 300);
+  const puzzleUrl = /^https?:\/\//i.test(rawPuzzleUrl) ? rawPuzzleUrl : '';
+  const creatorParticipantId =
+    sanitizeOpenChallengeParticipantId_(payload.participantId) ||
+    'p_' + computeSha256Hex_(creatorName.toLowerCase() + ':' + Date.now()).slice(0, 16);
+
+  const initialEntry = payload.initialEntry
+    ? parseOpenChallengeEntryInput_(
+        Object.assign({}, payload.initialEntry, {
+          playerName: creatorName,
+          participantId: creatorParticipantId,
+        })
+      )
+    : null;
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+  }
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const challengesSheet = getOrCreateOpenChallengeSheet_(
+      doc,
+      OPEN_CHALLENGES_SHEET_NAME,
+      OPEN_CHALLENGE_HEADERS
+    );
+    const challengeId = generateOpenChallengeId_();
+    const createdAt = new Date().toISOString();
+
+    challengesSheet.appendRow(
+      sanitizeRow([
+        challengeId,
+        createdAt,
+        gameId,
+        puzzleNum,
+        leagueSlug,
+        creatorName,
+        creatorParticipantId,
+        puzzleUrl,
+        lang,
+      ])
+    );
+
+    const entries = [];
+    if (initialEntry) {
+      const entriesSheet = getOrCreateOpenChallengeSheet_(
+        doc,
+        OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
+        OPEN_CHALLENGE_ENTRIES_HEADERS
+      );
+      entriesSheet.appendRow(
+        sanitizeRow([
+          challengeId,
+          initialEntry.participantId,
+          initialEntry.playerName,
+          initialEntry.score,
+          initialEntry.maxScore,
+          initialEntry.lives,
+          initialEntry.attempts !== null ? initialEntry.attempts : '',
+          initialEntry.outcome,
+          initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
+          initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
+          initialEntry.submittedAt,
+        ])
+      );
+      entries.push(initialEntry);
+    }
+
+    const challenge = {
+      id: challengeId,
+      createdAt: createdAt,
+      gameId: gameId,
+      puzzleNum: puzzleNum,
+      leagueSlug: leagueSlug,
+      creatorName: creatorName,
+      creatorParticipantId: creatorParticipantId,
+      puzzleUrl: puzzleUrl,
+      lang: lang,
+      entries: entries,
+    };
+    safeCachePutJson_(
+      OPEN_CHALLENGE_CACHE_PREFIX + challengeId,
+      challenge,
+      OPEN_CHALLENGE_CACHE_TTL_SECONDS
+    );
+    return jsonResponse_({ status: 'success', challenge: challenge });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleSubmitOpenChallengeEntry_(payload) {
+  const challengeId = normalizeOpenChallengeId_(payload.challengeId || payload.id);
+  if (!challengeId) {
+    return jsonResponse_({ status: 'error', message: 'Invalid challenge ID' });
+  }
+  const entry = parseOpenChallengeEntryInput_(payload);
+  if (!entry) {
+    return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+  }
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const challenge = readOpenChallengeFromSheets_(doc, challengeId);
+    if (!challenge) {
+      return jsonResponse_({ status: 'not_found', message: 'Challenge not found' });
+    }
+
+    // Idempotent check: if this participant already submitted, preserve their original entry
+    const existing = challenge.entries.find(
+      (e) => e.participantId && e.participantId === entry.participantId
+    );
+    if (existing) {
+      safeCachePutJson_(
+        OPEN_CHALLENGE_CACHE_PREFIX + challengeId,
+        challenge,
+        OPEN_CHALLENGE_CACHE_TTL_SECONDS
+      );
+      return jsonResponse_({
+        status: 'success',
+        duplicate: true,
+        entry: existing,
+        challenge: challenge,
+      });
+    }
+
+    if (challenge.entries.length >= OPEN_CHALLENGE_MAX_ENTRIES) {
+      return jsonResponse_({ status: 'error', message: 'Challenge participant limit reached' });
+    }
+
+    const entriesSheet = getOrCreateOpenChallengeSheet_(
+      doc,
+      OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
+      OPEN_CHALLENGE_ENTRIES_HEADERS
+    );
+    entriesSheet.appendRow(
+      sanitizeRow([
+        challengeId,
+        entry.participantId,
+        entry.playerName,
+        entry.score,
+        entry.maxScore,
+        entry.lives,
+        entry.attempts !== null ? entry.attempts : '',
+        entry.outcome,
+        entry.solveTimeSec !== null ? entry.solveTimeSec : '',
+        entry.rarityScore !== null ? entry.rarityScore : '',
+        entry.submittedAt,
+      ])
+    );
+
+    challenge.entries.push(entry);
+    safeCachePutJson_(
+      OPEN_CHALLENGE_CACHE_PREFIX + challengeId,
+      challenge,
+      OPEN_CHALLENGE_CACHE_TTL_SECONDS
+    );
+    return jsonResponse_({
+      status: 'success',
+      duplicate: false,
+      entry: entry,
+      challenge: challenge,
+    });
+  } finally {
+    lock.releaseLock();
+  }
 }

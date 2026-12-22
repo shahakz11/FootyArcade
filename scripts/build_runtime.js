@@ -182,6 +182,18 @@ function buildFootyUiCompatEntry() {
     compareChallengeResults,
     getChallengeName,
     setChallengeName,
+    normalizeOpenChallengeId,
+    getOpenChallengeParticipantId,
+    buildOpenChallengeUrl,
+    rankOpenChallengeEntries,
+    createOpenChallenge,
+    fetchOpenChallenge,
+    submitOpenChallengeEntry,
+    getActiveOpenChallenge,
+    renderOpenChallengeBanner,
+    openOpenChallengeModal,
+    closeOpenChallengeModal,
+    initOpenChallenge,
   };
 
   // ────────────────────────────────────────────────────────
@@ -298,6 +310,18 @@ function buildFootyUiCompatEntry() {
     renderInvalidChallengeBanner,
     renderChallengeBanner,
     initChallenge,
+    normalizeOpenChallengeId,
+    getOpenChallengeParticipantId,
+    buildOpenChallengeUrl,
+    rankOpenChallengeEntries,
+    createOpenChallenge,
+    fetchOpenChallenge,
+    submitOpenChallengeEntry,
+    getActiveOpenChallenge,
+    renderOpenChallengeBanner,
+    openOpenChallengeModal,
+    closeOpenChallengeModal,
+    initOpenChallenge,
     _challengeApi,
     _loadChallenge: () => Promise.resolve(_challengeApi),
     initGameSuggestions,
@@ -332,9 +356,26 @@ function buildFootyUiCompatEntry() {
     initDelegatedAnalyticsTracking();
     initHowToPlay();
     initStatsModal();
+    if (typeof document !== 'undefined' && document.querySelector?.('header')) {
+      const ocGameId = getActiveGameMetadata().gameId;
+      const ocHtpBtn = $id('how-to-play-btn');
+      if (ocGameId && ocGameId !== 'lobby' && ocHtpBtn?.parentNode && !$id('fa-open-challenge-btn')) {
+        const ocIsEs = isSpanishLocale();
+        const ocBtn = createHeaderIconBtn(
+          'fa-open-challenge-btn',
+          'fa-header-oc-btn',
+          _tKey('oc_btn_aria', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
+          _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
+          ICON_EMOJI_EVENTS,
+          (b) => openOpenChallengeModal({ triggerEl: b })
+        );
+        ocHtpBtn.parentNode.insertBefore(ocBtn, ocHtpBtn.nextSibling || null);
+      }
+    }
     initDisplaySettings();
     if (!pendingLeague && !hasActiveLeague) {
       initChallenge();
+      initOpenChallenge();
       autoInitSuggestions();
     }
   };
@@ -921,6 +962,7 @@ function compactFallbackGamesSource(rawSource) {
     'livesLabel_es',
     'launchDate',
     'cycleDays',
+    'supportsPassAndPlay',
   ]);
   const canPack = list.every((g) => {
     const ks = Object.keys(g);
@@ -945,15 +987,17 @@ function compactFallbackGamesSource(rawSource) {
         g.cycleDays === 360 ? '' : g.cycleDays,
         g.livesLabel || '',
         g.livesLabel_es || '',
+        g.supportsPassAndPlay ? '1' : '',
       ].join('\t')
     )
     .join('\n');
   const replacement = [
     `const FALLBACK_GAMES = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
-    "  const [id, category, name, name_es, description, description_es, icon, accentHex, _l, launchDate, _c, _ll, _lles] = _r.split('\\t');",
+    "  const [id, category, name, name_es, description, description_es, icon, accentHex, _l, launchDate, _c, _ll, _lles, _pnp] = _r.split('\\t');",
     '  const _g = { id, category, name, name_es, description, description_es, link: `games/${id}.html`, link_es: `es/games/${id}.html`, icon, accentHex, initialLives: _l === "" ? 5 : +_l, launchDate, cycleDays: _c ? +_c : 360 };',
     '  if (_ll) _g.livesLabel = _ll;',
     '  if (_lles) _g.livesLabel_es = _lles;',
+    '  if (_pnp) _g.supportsPassAndPlay = true;',
     '  return _g;',
     '});',
   ].join('\n');
