@@ -375,4 +375,24 @@ for (const lang of ['en', 'es']) {
   }
 }
 
+// 7. Indexed rarity helpers and benchmark cache exports
+{
+  const { kit } = loadKit();
+  assert.strictEqual(typeof kit.getRarityWeightAtIndex, 'function');
+  assert.strictEqual(typeof kit.createRarityLookup, 'function');
+  assert.strictEqual(kit.getRarityWeightAtIndex(0, '09'), 5);
+  assert.strictEqual(kit.getRarityWeightAtIndex(1, '09'), 95);
+  assert.strictEqual(kit.getRarityWeightAtIndex(5, '09'), 50);
+
+  const lookup = kit.createRarityLookup(['Alpha', 'Beta'], '28');
+  assert.strictEqual(lookup('Alpha'), 15);
+  assert.strictEqual(lookup('beta'), 85);
+  assert.strictEqual(lookup('Missing'), 50);
+
+  const pool = ['Alpha', 'Beta'];
+  const b1 = kit.getSlotRarityBenchmarks(pool, '28');
+  const b2 = kit.getSlotRarityBenchmarks(pool, '28');
+  assert.strictEqual(b1, b2, 'getSlotRarityBenchmarks must memoize by candidates reference');
+}
+
 console.log('test_footy_engine_kit.js: all checks passed');
