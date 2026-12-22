@@ -472,6 +472,66 @@ test('showFeedback() avoids double-speaking and appends VAR note when VAR appeal
   );
 });
 
+// 6b. Final-life showFeedback() opens FootyDialog, focuses #fa-feedback-var-btn, and announces EN/ES guidance once
+test('Final-life showFeedback() opens FootyDialog with focused Check VAR and localized EN/ES announcement', () => {
+  const hEn = createHarness('en');
+  const politeEn = hEn.document.getElementById('fa-live-polite');
+  const assertiveEn = hEn.document.getElementById('fa-live-assertive');
+  const livesEn = new hEn.FootyUI.FootyLives({ initial: 1 });
+  livesEn.lose(1, { deferDead: true });
+  hEn.flushTimeouts();
+  politeEn.textContent = '';
+
+  hEn.FootyUI.showFeedback({
+    isCorrect: false,
+    title: 'WRONG GUESS',
+    message: 'Lionel Messi is not on this list.',
+    guess: 'Lionel Messi',
+    gameId: 'top_transfers',
+    canVar: true,
+    livesCtrl: livesEn,
+  });
+  hEn.flushTimeouts();
+
+  assert.strictEqual(assertiveEn.textContent, '');
+  assert.strictEqual(
+    politeEn.textContent,
+    'WRONG GUESS — Lionel Messi is not on this list. Final life. Check VAR or End Match.'
+  );
+  const bdEn = hEn.document.querySelector('.fa-feedback-backdrop');
+  assert.ok(bdEn, 'EN final-life backdrop should exist');
+  assert.strictEqual(bdEn.getAttribute('role'), 'dialog');
+  assert.strictEqual(bdEn.getAttribute('aria-modal'), 'true');
+  assert.strictEqual(bdEn.getAttribute('data-var-defer'), 'true');
+  assert.strictEqual(hEn.document.activeElement?.id, 'fa-feedback-var-btn');
+  assert.ok(hEn.document.querySelector('#fa-feedback-end-btn'));
+
+  const hEs = createHarness('es');
+  const politeEs = hEs.document.getElementById('fa-live-polite');
+  const livesEs = new hEs.FootyUI.FootyLives({ initial: 1 });
+  livesEs.lose(1, { deferDead: true });
+  hEs.flushTimeouts();
+  politeEs.textContent = '';
+
+  hEs.FootyUI.showFeedback({
+    isCorrect: false,
+    title: '¡INCORRECTO!',
+    message: 'Lionel Messi no está en la lista.',
+    guess: 'Lionel Messi',
+    gameId: 'top_transfers',
+    canVar: true,
+    livesCtrl: livesEs,
+  });
+  hEs.flushTimeouts();
+
+  assert.strictEqual(
+    politeEs.textContent,
+    '¡INCORRECTO! — Lionel Messi no está en la lista. Última vida. Revisar VAR o Terminar partido.'
+  );
+  assert.strictEqual(hEs.document.activeElement?.id, 'fa-feedback-var-btn');
+  assert.ok(hEs.document.querySelector('#fa-feedback-end-btn'));
+});
+
 // 7. FootyLives announces lose() and set(), skips initial render and add() bonus-life duplicate
 test('FootyLives announces localized life changes on lose()/set() and skips duplicate on add()', () => {
   const h = createHarness('es');
