@@ -32,6 +32,76 @@
     const maxBackDays = config.maxBackDays !== undefined ? config.maxBackDays : 7;
     const gameNote = config.gameNote || '';
 
+    const $ = (id) => document.getElementById(id);
+    const HINT_BTN_BASE =
+      'w-10 h-10 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors';
+    const HINT_BTN_USED = `${HINT_BTN_BASE} bg-correct/10 border-correct/20 text-correct/50 cursor-default`;
+    const hideRowBtns = (i) => {
+      ['row-actions-', 'hint-btn-', 'reveal-btn-'].forEach((p) =>
+        $(`${p}${i}`)?.style.setProperty('display', 'none')
+      );
+    };
+    const setRowPlayerName = (el, name, isVar) => {
+      if (isVar) {
+        el.innerHTML = `<span class="inline-flex items-center gap-2"><span>${name}</span><span class="var-approved-badge">VAR</span></span>`;
+      } else {
+        el.textContent = name;
+      }
+    };
+    const insertAndTrim = (items, record, sortValue) => {
+      let insertedIndex = items.length;
+      for (let i = 0; i < items.length; i++) {
+        if (sortValue >= config.getSortValue(items[i])) {
+          insertedIndex = i;
+          break;
+        }
+      }
+      items.splice(insertedIndex, 0, record);
+      const maxListLength = initialListLength > 0 ? initialListLength : 10;
+      let droppedItem = null;
+      if (items.length > maxListLength) {
+        droppedItem = items.pop();
+        if (droppedItem) {
+          const droppedKey = getItemKey(droppedItem, items.length);
+          guessedPlayers.delete(droppedKey);
+          manuallyRevealed.delete(droppedKey);
+          revealedHints.delete(droppedKey);
+        }
+      }
+      return { insertedIndex, droppedItem, maxListLength };
+    };
+
+    const mk = (tag, cls, txt) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (txt != null) el.textContent = txt;
+      return el;
+    };
+    const showResultModal = (opts) => {
+      const extraFields = config.getExtraModalFields?.(activeGameData) || {};
+      modal.show({
+        gameId: GAME_ID,
+        lives: livesCtrl.get(),
+        initialLives: INITIAL_LIVES,
+        targetName: activeGameData.name,
+        ...extraFields,
+        ...opts,
+      });
+      if (opts.backInTimeLinks?.length) $('bit-wrapper')?.classList.remove('hidden');
+    };
+    const revealUnrevealedRow = (item, i, withVar, markError) => {
+      const row = $(`row-${i}`);
+      const textEl = row?.querySelector('.player-name');
+      const rEl = row?.querySelector('.redacted-box');
+      if (textEl) {
+        setRowPlayerName(textEl, item.player_name, withVar && item.is_var);
+        textEl.classList.remove('hidden');
+        if (markError) textEl.classList.add('text-error/80');
+      }
+      if (rEl) rEl.classList.add('hidden');
+      if (markError) row?.classList.add('bg-error/5');
+    };
+
     const getItems = () =>
       Array.isArray(activeGameData[DATA_KEY]) ? activeGameData[DATA_KEY] : [];
     const setItems = (arr) => {
@@ -45,16 +115,15 @@
       return null;
     };
     const getItemKey =
-      typeof config.getItemKey === 'function'
-        ? config.getItemKey
-        : (item, index) => {
-            const pid = getPlayerId(item);
-            if (pid !== null) return pid;
-            if (item && item.is_var && item.player_name) {
-              return `var:${FootyUI.normalizeStr(item.player_name)}`;
-            }
-            return `row:${index}`;
-          };
+      config.getItemKey ||
+      ((item, index) => {
+        const pid = getPlayerId(item);
+        if (pid !== null) return pid;
+        if (item && item.is_var && item.player_name) {
+          return `var:${FootyUI.normalizeStr(item.player_name)}`;
+        }
+        return `row:${index}`;
+      });
 
     const defaultBuildPoolFallback = (gameData, basePlayers) => {
       const pool = [...basePlayers];
@@ -71,29 +140,18 @@
         const pid = getPlayerId(item);
         const nl = item.player_name.toLowerCase();
         const mv = POOL_MV_FIELD ? parseFloat(item[POOL_MV_FIELD]) || 50000000 : 50000000;
-        if (pid !== null) {
-          if (!addedIds.has(pid)) {
-            addedIds.add(pid);
-            addedNames.add(nl);
-            pool.push({
-              player_id: item.player_id,
-              Name: item.player_name,
-              Nationality: item.nationality || '',
-              Position: item.position || 'Player',
-              Age: 0,
-              MarketValue: mv,
-            });
-          }
-        } else if (!addedNames.has(nl)) {
-          addedNames.add(nl);
-          pool.push({
-            Name: item.player_name,
-            Nationality: item.nationality || '',
-            Position: item.position || 'Player',
-            Age: 0,
-            MarketValue: mv,
-          });
-        }
+        if (pid !== null ? addedIds.has(pid) : addedNames.has(nl)) return;
+        if (pid !== null) addedIds.add(pid);
+        addedNames.add(nl);
+        const entry = {
+          Name: item.player_name,
+          Nationality: item.nationality || '',
+          Position: item.position || 'Player',
+          Age: 0,
+          MarketValue: mv,
+        };
+        if (pid !== null) entry.player_id = item.player_id;
+        pool.push(entry);
       });
       return pool;
     };
@@ -174,10 +232,7 @@
           });
         }
       }
-      const alreadyWrong =
-        matchedIdx === -1 &&
-        !alreadyCorrect &&
-        Boolean(wrong && typeof wrong.has === 'function' && wrong.has(matched));
+      const alreadyWrong = matchedIdx === -1 && !alreadyCorrect && Boolean(wrong?.has?.(matched));
 
       return {
         alreadyCorrect,
@@ -186,8 +241,7 @@
       };
     };
 
-    const matchGuessFn =
-      typeof config.matchGuess === 'function' ? config.matchGuess : defaultMatchGuess;
+    const matchGuessFn = config.matchGuess || defaultMatchGuess;
 
     // ── Game State ────────────────────────────────────────────
     let score = 0;
@@ -207,22 +261,15 @@
     );
     let livesCtrl, dropdown, modal, solveTimer;
     const varLifecycle =
-      typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
-        ? FootyUI.createVarLifecycleController({
-            isGameOver: () => gameOver,
-            getLivesCtrl: () => livesCtrl,
-            onEndGame: () => endGame(false),
-          })
-        : null;
+      FootyUI.createVarLifecycleController?.({
+        isGameOver: () => gameOver,
+        getLivesCtrl: () => livesCtrl,
+        onEndGame: () => endGame(false),
+      }) || null;
 
     function getVarSessionKey(phase) {
-      const leagueScope =
-        typeof window !== 'undefined' &&
-        window.FootyLeagueMode &&
-        typeof window.FootyLeagueMode.getStorageScope === 'function'
-          ? window.FootyLeagueMode.getStorageScope(GAME_ID)
-          : '';
-      if (typeof config.getVarSessionKey === 'function') {
+      const leagueScope = global.FootyLeagueMode?.getStorageScope?.(GAME_ID) || '';
+      if (config.getVarSessionKey) {
         return (
           config.getVarSessionKey(phase, {
             gameId: GAME_ID,
@@ -233,8 +280,7 @@
           }) + leagueScope
         );
       }
-      const suffix = puzzleId != null && puzzleId !== '' ? puzzleId : puzzleNum;
-      return `${VAR_STORAGE_PREFIX}_${GAME_ID}${leagueScope}_${suffix}`;
+      return `${VAR_STORAGE_PREFIX}_${GAME_ID}${leagueScope}_${puzzleId ?? puzzleNum}`;
     }
 
     function checkAlreadyPlayed() {
@@ -243,26 +289,19 @@
 
       gameOver = true;
       score = result.score;
-      document.getElementById('score-counter').textContent = score;
+      $('score-counter').textContent = score;
 
       // Reveal all rows
       const items = getItems();
       items.forEach((item, i) => {
         revealHint(i, true);
-        const row = document.getElementById(`row-${i}`);
-        const textEl = row?.querySelector('.player-name');
-        const rEl = row?.querySelector('.redacted-box');
-        if (textEl) {
-          textEl.textContent = item.player_name;
-          textEl.classList.remove('hidden');
-        }
-        if (rEl) rEl.classList.add('hidden');
-        document.getElementById(`hint-btn-${i}`)?.style.setProperty('display', 'none');
-        document.getElementById(`reveal-btn-${i}`)?.style.setProperty('display', 'none');
+        revealUnrevealedRow(item, i, false, false);
+        $(`hint-btn-${i}`)?.style.setProperty('display', 'none');
+        $(`reveal-btn-${i}`)?.style.setProperty('display', 'none');
       });
 
       // Hide guess panel
-      const guessPanel = document.getElementById('fa-guess-panel');
+      const guessPanel = $('fa-guess-panel');
       if (guessPanel) guessPanel.style.display = 'none';
 
       // Show result modal
@@ -274,14 +313,9 @@
       const isPartial =
         result.outcome === 'partial' || (!result.won && result.score > 0 && result.score < total);
       const outcome = result.outcome || (result.won ? 'win' : isPartial ? 'partial' : 'loss');
-      const extraFields =
-        typeof config.getExtraModalFields === 'function'
-          ? config.getExtraModalFields(activeGameData)
-          : {};
 
-      modal.show({
+      showResultModal({
         isRestore: true,
-        gameId: GAME_ID,
         won: result.won,
         outcome,
         isPartial,
@@ -299,17 +333,11 @@
             ),
         score: result.score,
         maxScore: total,
-        lives: livesCtrl.get(),
-        initialLives: INITIAL_LIVES,
         streak: stats.streak,
         solveTimeSec: result.solveTimeSec,
-        targetName: activeGameData.name,
-        ...extraFields,
         backInTimeLinks: bitLinks,
       });
       solveTimer?.destroy?.();
-
-      if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
     }
 
     let pnpPromise = null;
@@ -340,12 +368,12 @@
 
     function tagRowOwner(index, owner) {
       if (!owner) return;
-      const outcomeEl = document.getElementById(`row-outcome-${index}`);
+      const outcomeEl = $(`row-outcome-${index}`);
       if (outcomeEl && getPnp()?.renderOwnerBadgeHtml) {
         outcomeEl.innerHTML = getPnp().renderOwnerBadgeHtml(owner);
         outcomeEl.classList.remove('hidden');
       }
-      const row = document.getElementById(`row-${index}`);
+      const row = $(`row-${index}`);
       if (row) {
         row.classList.remove('fa-pnp-slot-p1', 'fa-pnp-slot-p2');
         row.classList.add(owner.index === 0 ? 'fa-pnp-slot-p1' : 'fa-pnp-slot-p2');
@@ -363,23 +391,21 @@
       manuallyRevealed = new Set();
       revealedHints = new Set();
       initialListLength = getItems().length;
-      if (wrongGuesses && typeof wrongGuesses.restore === 'function') wrongGuesses.restore([]);
-      if (livesCtrl && typeof livesCtrl.set === 'function') {
-        livesCtrl.set(nextLives != null ? nextLives : INITIAL_LIVES);
-      }
-      allPlayersPool =
-        typeof config.buildPoolFallback === 'function'
-          ? config.buildPoolFallback(activeGameData, activeAllPlayers)
-          : defaultBuildPoolFallback(activeGameData, activeAllPlayers);
-      if (dropdown && typeof dropdown.setData === 'function') dropdown.setData(allPlayersPool);
-      const scoreEl = document.getElementById('score-counter');
+      wrongGuesses?.restore?.([]);
+      livesCtrl?.set?.(nextLives ?? INITIAL_LIVES);
+      allPlayersPool = (config.buildPoolFallback || defaultBuildPoolFallback)(
+        activeGameData,
+        activeAllPlayers
+      );
+      dropdown?.setData?.(allPlayersPool);
+      const scoreEl = $('score-counter');
       if (scoreEl) scoreEl.textContent = '0';
-      const targetEl = document.getElementById('target-name');
+      const targetEl = $('target-name');
       if (targetEl) targetEl.textContent = activeGameData.name || '';
-      const totalEl = document.getElementById('total-rows-counter');
+      const totalEl = $('total-rows-counter');
       if (totalEl) totalEl.textContent = getItems().length;
-      if (typeof config.applyHeaderLabels === 'function') config.applyHeaderLabels(activeGameData);
-      const gp = document.getElementById('fa-guess-panel');
+      config.applyHeaderLabels?.(activeGameData);
+      const gp = $('fa-guess-panel');
       if (gp) gp.style.display = '';
       renderTable();
     }
@@ -407,7 +433,7 @@
 
       if (typeof saved.score === 'number') {
         score = saved.score;
-        const scoreEl = document.getElementById('score-counter');
+        const scoreEl = $('score-counter');
         if (scoreEl) scoreEl.textContent = score;
       }
       if (typeof saved.lives === 'number' && livesCtrl) {
@@ -415,10 +441,7 @@
       }
 
       const items = getItems();
-      const resolveKeys =
-        typeof config.resolveSavedKeys === 'function'
-          ? config.resolveSavedKeys
-          : defaultResolveSavedKeys;
+      const resolveKeys = config.resolveSavedKeys || defaultResolveSavedKeys;
       resolveKeys(saved.guessedPlayers, guessedPlayers, items);
       resolveKeys(saved.manuallyRevealed, manuallyRevealed, items);
       resolveKeys(saved.revealedHints, revealedHints, items);
@@ -444,15 +467,13 @@
     }
 
     function initUI() {
-      document.getElementById('puzzle-badge').textContent = isBackInTime
+      $('puzzle-badge').textContent = isBackInTime
         ? FootyI18n.tr('puzzle_badge_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
         : FootyI18n.tr('puzzle_badge_current', `PUZZLE #${puzzleNum}`, { num: puzzleNum });
-      document.getElementById('target-name').textContent = activeGameData.name;
-      document.getElementById('total-rows-counter').textContent = getItems().length;
+      $('target-name').textContent = activeGameData.name;
+      $('total-rows-counter').textContent = getItems().length;
 
-      if (typeof config.applyHeaderLabels === 'function') {
-        config.applyHeaderLabels(activeGameData);
-      }
+      config.applyHeaderLabels?.(activeGameData);
 
       // Show game note if available
       FootyUI.initGameNote(gameNote);
@@ -468,7 +489,7 @@
     }
 
     function renderTable() {
-      const tbody = document.getElementById('table-body');
+      const tbody = $('table-body');
       tbody.textContent = '';
 
       getItems().forEach((item, i) => {
@@ -483,16 +504,11 @@
         const isManual = manuallyRevealed.has(itemKey);
         const hasHints = isGuessed || isManual || revealedHints.has(itemKey);
 
-        const row = document.createElement('tr');
+        const row = mk(
+          'tr',
+          `hover:bg-white/[0.01] transition-colors h-14${isGuessed ? (isManual ? ' bg-error/5' : ' bg-correct/10') : ''}${item.is_var ? ' var-approved-row' : ''}`
+        );
         row.id = `row-${i}`;
-        let rowClass = 'hover:bg-white/[0.01] transition-colors h-14';
-        if (isGuessed) {
-          rowClass += isManual ? ' bg-error/5' : ' bg-correct/10';
-        }
-        if (item.is_var) {
-          rowClass += ' var-approved-row';
-        }
-        row.className = rowClass;
 
         const nameColorClass = isManual ? 'text-error/80' : 'text-white';
         const outcomeStatus = isGuessed
@@ -509,106 +525,90 @@
         const hintStateClass = hasHints ? 'hint-revealed' : 'hint-blur';
 
         // 1. Rank cell
-        const rankTd = document.createElement('td');
-        rankTd.className =
-          'py-3 px-2 font-mono text-xs font-bold text-center text-on-surface-variant';
-        rankTd.textContent = String(i + 1);
-        row.appendChild(rankTd);
+        row.appendChild(
+          mk(
+            'td',
+            'py-3 px-2 font-mono text-xs font-bold text-center text-on-surface-variant',
+            String(i + 1)
+          )
+        );
 
         // 2. Player name + mobile hints cell
-        const nameTd = document.createElement('td');
-        nameTd.className = `py-3 px-3 font-bold ${nameColorClass} relative`;
-
-        const playerNameWrap = document.createElement('span');
-        playerNameWrap.className = `player-name ${isGuessed ? '' : 'hidden'}`;
-        const inlineWrap = document.createElement('span');
-        inlineWrap.className = 'inline-flex items-center gap-2';
-        const nameTextSpan = document.createElement('span');
-        nameTextSpan.textContent = item.player_name || '';
-        inlineWrap.appendChild(nameTextSpan);
-        if (item.is_var) {
-          const varBadge = document.createElement('span');
-          varBadge.className = 'var-approved-badge';
-          varBadge.textContent = 'VAR';
-          inlineWrap.appendChild(varBadge);
-        }
+        const nameTd = mk('td', `py-3 px-3 font-bold ${nameColorClass} relative`);
+        const playerNameWrap = mk('span', `player-name ${isGuessed ? '' : 'hidden'}`);
+        const inlineWrap = mk('span', 'inline-flex items-center gap-2');
+        inlineWrap.appendChild(mk('span', '', item.player_name || ''));
+        if (item.is_var) inlineWrap.appendChild(mk('span', 'var-approved-badge', 'VAR'));
         playerNameWrap.appendChild(inlineWrap);
         nameTd.appendChild(playerNameWrap);
+        nameTd.appendChild(
+          mk(
+            'div',
+            `redacted-box w-full max-w-[7rem] sm:w-32 sm:max-w-none h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}`
+          )
+        );
 
-        const redactedBox = document.createElement('div');
-        redactedBox.className = `redacted-box w-full max-w-[7rem] sm:w-32 sm:max-w-none h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}`;
-        nameTd.appendChild(redactedBox);
-
-        const mobHints = document.createElement('div');
-        mobHints.className =
-          'sm:hidden text-[10px] font-normal text-on-surface-variant mt-1 space-x-2';
+        const mobHints = mk(
+          'div',
+          'sm:hidden text-[10px] font-normal text-on-surface-variant mt-1 space-x-2'
+        );
         nameTd.appendChild(mobHints);
         row.appendChild(nameTd);
 
         // Game-specific mobile hints and middle table cells
-        if (typeof config.renderRowCells === 'function') {
-          config.renderRowCells({
-            item,
-            index: i,
-            row,
-            mobHints,
-            hintStateClass,
-          });
-        }
+        config.renderRowCells?.({ item, index: i, row, mobHints, hintStateClass });
 
         // Last cell: Actions & outcome
-        const actionsTd = document.createElement('td');
-        actionsTd.className = 'py-2 px-1.5 sm:py-3 sm:px-3 text-center';
-
-        const actionsDiv = document.createElement('div');
+        const actionsTd = mk('td', 'py-2 px-1.5 sm:py-3 sm:px-3 text-center');
+        const actionsDiv = mk('div', 'flex items-center justify-center gap-2');
         actionsDiv.id = `row-actions-${i}`;
-        actionsDiv.className = 'flex items-center justify-center gap-2';
-        if (isGuessed || gameOver) {
-          actionsDiv.style.display = 'none';
-        }
+        if (isGuessed || gameOver) actionsDiv.style.display = 'none';
 
-        const hintBtnBaseClass =
-          'w-10 h-10 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors';
-        const hintBtnActiveClass = `${hintBtnBaseClass} bg-accent/10 border-accent/30 text-accent hover:bg-accent/20 hover:border-accent/50`;
-        const hintBtnUsedClass = `${hintBtnBaseClass} bg-correct/10 border-correct/20 text-correct/50 cursor-default`;
+        const mkActionBtn = (id, cls, iconCls, iconName, onClick, disabled) => {
+          const b = mk('button', cls);
+          b.type = 'button';
+          b.id = id;
+          if (disabled) b.disabled = true;
+          b.addEventListener('click', onClick);
+          const ic = mk('span', iconCls, iconName);
+          ic.setAttribute('aria-hidden', 'true');
+          b.appendChild(ic);
+          return b;
+        };
 
-        const hintBtn = document.createElement('button');
-        hintBtn.type = 'button';
-        hintBtn.id = `hint-btn-${i}`;
-        hintBtn.className = hasHints ? hintBtnUsedClass : hintBtnActiveClass;
+        const hintBtn = mkActionBtn(
+          `hint-btn-${i}`,
+          hasHints
+            ? HINT_BTN_USED
+            : `${HINT_BTN_BASE} bg-accent/10 border-accent/30 text-accent hover:bg-accent/20 hover:border-accent/50`,
+          hasHints
+            ? 'material-symbols-outlined text-lg text-correct/50'
+            : 'material-symbols-outlined text-lg',
+          hasHints ? 'check_circle' : 'lightbulb',
+          () => revealHint(i),
+          hasHints
+        );
         hintBtn.title = hintAria;
         hintBtn.setAttribute('aria-label', hintAria);
-        if (hasHints) hintBtn.disabled = true;
-        hintBtn.addEventListener('click', () => revealHint(i));
-        const hintIcon = document.createElement('span');
-        hintIcon.className = hasHints
-          ? 'material-symbols-outlined text-lg text-correct/50'
-          : 'material-symbols-outlined text-lg';
-        hintIcon.setAttribute('aria-hidden', 'true');
-        hintIcon.textContent = hasHints ? 'check_circle' : 'lightbulb';
-        hintBtn.appendChild(hintIcon);
+        actionsDiv.appendChild(hintBtn);
 
-        const revealBtn = document.createElement('button');
-        revealBtn.type = 'button';
-        revealBtn.id = `reveal-btn-${i}`;
-        revealBtn.className =
-          'w-10 h-10 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 text-on-surface-variant hover:bg-white/10 hover:text-white hover:border-white/25 transition-colors';
+        const revealBtn = mkActionBtn(
+          `reveal-btn-${i}`,
+          `${HINT_BTN_BASE} border-white/15 bg-white/5 text-on-surface-variant hover:bg-white/10 hover:text-white hover:border-white/25`,
+          'material-symbols-outlined text-lg',
+          'visibility',
+          () => revealPlayerRow(i)
+        );
         revealBtn.title = revealAria;
         revealBtn.setAttribute('aria-label', revealAria);
-        revealBtn.addEventListener('click', () => revealPlayerRow(i));
-        const revealIcon = document.createElement('span');
-        revealIcon.className = 'material-symbols-outlined text-lg';
-        revealIcon.setAttribute('aria-hidden', 'true');
-        revealIcon.textContent = 'visibility';
-        revealBtn.appendChild(revealIcon);
-
-        actionsDiv.appendChild(hintBtn);
         actionsDiv.appendChild(revealBtn);
         actionsTd.appendChild(actionsDiv);
 
-        const outcomeDiv = document.createElement('div');
+        const outcomeDiv = mk(
+          'div',
+          `flex items-center justify-center ${outcomeStatus ? '' : 'hidden'}`
+        );
         outcomeDiv.id = `row-outcome-${i}`;
-        outcomeDiv.className = `flex items-center justify-center ${outcomeStatus ? '' : 'hidden'}`;
         const pnpOwner = isPnpActive() ? getPnp()?.getOwner?.(i) : null;
         if (pnpOwner && getPnp()?.renderOwnerBadgeHtml) {
           outcomeDiv.innerHTML = getPnp().renderOwnerBadgeHtml(pnpOwner);
@@ -643,26 +643,20 @@
         });
       }
 
-      const ids = typeof config.hintElementIds === 'function' ? config.hintElementIds(index) : [];
-      ids.forEach((id) => {
-        document.getElementById(id)?.classList.add('hint-revealed');
+      (config.hintElementIds?.(index) || []).forEach((id) => {
+        $(id)?.classList.add('hint-revealed');
       });
 
-      const btn = document.getElementById(`hint-btn-${index}`);
+      const btn = $(`hint-btn-${index}`);
       const disableHintBtn = () => {
         if (btn) {
           btn.disabled = true;
-          btn.className =
-            'w-10 h-10 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors bg-correct/10 border-correct/20 text-correct/50 cursor-default';
+          btn.className = HINT_BTN_USED;
           btn.innerHTML =
             '<span class="material-symbols-outlined text-lg text-correct/50" aria-hidden="true">check_circle</span>';
         }
       };
-      if (
-        !silent &&
-        typeof FootyUI !== 'undefined' &&
-        typeof FootyUI.preserveFocusOnRemoval === 'function'
-      ) {
+      if (!silent && FootyUI.preserveFocusOnRemoval) {
         FootyUI.preserveFocusOnRemoval(btn, disableHintBtn, {
           container: '#table-body',
           preferredTarget: `#reveal-btn-${index}`,
@@ -680,12 +674,8 @@
               ? '¡Pista revelada! 💡'
               : 'Hint revealed! 💡';
         FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
-        if (item && typeof config.getHintAnnouncementParts === 'function') {
-          const parts = config.getHintAnnouncementParts(item, isEs);
-          if (Array.isArray(parts)) {
-            FootyUI.announceHint(parts);
-          }
-        }
+        const parts = item && config.getHintAnnouncementParts?.(item, isEs);
+        if (Array.isArray(parts)) FootyUI.announceHint(parts);
         saveCurrentProgress();
       }
     }
@@ -741,38 +731,36 @@
         gameOver ||
         (!pnpMode &&
           livesCtrl &&
-          ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
-            (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
+          ((livesCtrl.isDead ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
+            livesCtrl.hasPendingDead?.()))
       )
         return;
-      const input = document.getElementById('guess-input');
-      const errEl = document.getElementById('error-message');
+      const input = $('guess-input');
+      const errEl = $('error-message');
       const raw = input.value.trim();
       if (!raw) return;
 
       const normRaw = FootyUI.normalizeStr(raw);
-      const selected = dropdown.getSelected();
-      let matched = selected;
+      let matched = dropdown.getSelected();
       const items = getItems();
 
       if (!matched) {
-        const resolveUnsolved =
-          typeof config.resolveUnsolvedBoardMatch === 'function'
-            ? config.resolveUnsolvedBoardMatch
-            : defaultResolveUnsolvedBoardMatch;
-        matched = resolveUnsolved(raw, normRaw, items, guessedPlayers, allPlayersPool);
+        matched = (config.resolveUnsolvedBoardMatch || defaultResolveUnsolvedBoardMatch)(
+          raw,
+          normRaw,
+          items,
+          guessedPlayers,
+          allPlayersPool
+        );
       }
       if (!matched) {
         matched =
           allPlayersPool.find(
             (p) => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw
           ) ||
-          (dropdown && typeof dropdown.resolveMatch === 'function'
-            ? await dropdown.resolveMatch(raw)
-            : null) ||
-          (dropdown && typeof dropdown.getTopMatch === 'function'
-            ? dropdown.getTopMatch(raw)
-            : null);
+          (await dropdown?.resolveMatch?.(raw)) ||
+          dropdown?.getTopMatch?.(raw) ||
+          null;
       }
       if (!matched) {
         FootyUI.reportCatalogError(dropdown, { entity: 'players', errorEl: errEl });
@@ -781,7 +769,7 @@
       errEl.classList.add('hidden');
 
       input.value = '';
-      document.getElementById('autocomplete-list').classList.add('hidden');
+      $('autocomplete-list').classList.add('hidden');
       dropdown.clearSelection();
 
       const matchRes = matchGuessFn(matched, items, guessedPlayers, wrongGuesses);
@@ -893,15 +881,9 @@
         } else {
           livesCtrl.lose();
         }
-        const isDeadAfterMiss =
-          typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0;
-        if (!isDeadAfterMiss) {
-          saveCurrentProgress();
-        }
-        const varContext =
-          typeof config.buildVarContext === 'function'
-            ? config.buildVarContext(matched.Name, activeGameData)
-            : '';
+        const isDeadAfterMiss = livesCtrl.isDead ? livesCtrl.isDead() : livesCtrl.get() <= 0;
+        if (!isDeadAfterMiss) saveCurrentProgress();
+        const varContext = config.buildVarContext?.(matched.Name, activeGameData) || '';
         FootyUI.showFeedback({
           isCorrect: false,
           title: FootyI18n.tr('top10_incorrect_title', 'INCORRECT!'),
@@ -931,16 +913,17 @@
             ? playerOrName.Name || playerOrName.name || ''
             : playerOrName;
 
-        const parsed =
-          typeof config.parseVarApproval === 'function'
-            ? config.parseVarApproval(playerName, res, activeGameData, allPlayersPool, playerOrName)
-            : null;
-        if (!parsed || !parsed.record) return false;
+        const parsed = config.parseVarApproval?.(
+          playerName,
+          res,
+          activeGameData,
+          allPlayersPool,
+          playerOrName
+        );
+        if (!parsed?.record) return false;
 
         livesCtrl.add(1, 'var');
-        if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-          wrongGuesses.delete(playerOrName);
-        }
+        wrongGuesses?.delete?.(playerOrName);
 
         const newRecord = parsed.record;
         const sortValue = parsed.sortValue;
@@ -951,39 +934,23 @@
         );
         setItems(items);
 
-        // Find sorted position descending by metric (fee or goals)
-        let insertedIndex = items.length;
-        for (let i = 0; i < items.length; i++) {
-          if (sortValue >= config.getSortValue(items[i])) {
-            insertedIndex = i;
-            break;
-          }
-        }
-        items.splice(insertedIndex, 0, newRecord);
-
-        // Trim overflow player beyond the initial puzzle list length
-        const maxListLength = initialListLength > 0 ? initialListLength : 10;
-        let droppedItem = null;
-        if (items.length > maxListLength) {
-          droppedItem = items.pop();
-          if (droppedItem) {
-            const droppedKey = getItemKey(droppedItem, items.length);
-            guessedPlayers.delete(droppedKey);
-            manuallyRevealed.delete(droppedKey);
-            revealedHints.delete(droppedKey);
-          }
-        }
+        // Insert in sorted position descending by metric (fee or goals) and trim overflow
+        const { insertedIndex, droppedItem, maxListLength } = insertAndTrim(
+          items,
+          newRecord,
+          sortValue
+        );
 
         // Add newly inserted player to guessed set and compute solved-only score
         guessedPlayers.add(getItemKey(newRecord, insertedIndex));
         score = Array.from(guessedPlayers).filter((k) => !manuallyRevealed.has(k)).length;
-        document.getElementById('score-counter').textContent = score;
+        $('score-counter').textContent = score;
 
         // Re-render the table with the new lineup
         renderTable();
 
         // Scroll & pulse glow on the inserted row
-        const newRow = document.getElementById(`row-${insertedIndex}`);
+        const newRow = $(`row-${insertedIndex}`);
         if (newRow) {
           newRow.classList.add('correct-glow');
           setTimeout(() => newRow.classList.remove('correct-glow'), 2500);
@@ -1027,44 +994,30 @@
     }
 
     function revealRow(index, name, isManual) {
-      const row = document.getElementById(`row-${index}`);
+      const row = $(`row-${index}`);
       if (!row) return;
       const textEl = row.querySelector('.player-name');
       const redactEl = row.querySelector('.redacted-box');
       const item = getItems()[index];
 
-      if (item && item.is_var) {
-        textEl.innerHTML = `<span class="inline-flex items-center gap-2"><span>${name}</span><span class="var-approved-badge">VAR</span></span>`;
-      } else {
-        textEl.textContent = name;
-      }
+      setRowPlayerName(textEl, name, item && item.is_var);
       textEl.classList.remove('hidden');
       if (redactEl) redactEl.classList.add('hidden');
 
       const hideRowActions = () => {
         revealHint(index, true);
-        document.getElementById(`row-actions-${index}`)?.style.setProperty('display', 'none');
-        document.getElementById(`hint-btn-${index}`)?.style.setProperty('display', 'none');
-        document.getElementById(`reveal-btn-${index}`)?.style.setProperty('display', 'none');
+        hideRowBtns(index);
       };
-      if (
-        isManual &&
-        typeof FootyUI !== 'undefined' &&
-        typeof FootyUI.preserveFocusOnRemoval === 'function'
-      ) {
-        FootyUI.preserveFocusOnRemoval(
-          document.getElementById(`reveal-btn-${index}`),
-          hideRowActions,
-          {
-            container: '#table-body',
-            fallbackSelectors: ['#guess-input'],
-          }
-        );
+      if (isManual && FootyUI.preserveFocusOnRemoval) {
+        FootyUI.preserveFocusOnRemoval($(`reveal-btn-${index}`), hideRowActions, {
+          container: '#table-body',
+          fallbackSelectors: ['#guess-input'],
+        });
       } else {
         hideRowActions();
       }
 
-      const outcomeEl = document.getElementById(`row-outcome-${index}`);
+      const outcomeEl = $(`row-outcome-${index}`);
       if (outcomeEl && FootyUI.renderOutcomeBadge) {
         outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(isManual ? 'revealed' : 'solved');
         outcomeEl.classList.remove('hidden');
@@ -1097,22 +1050,9 @@
       items.forEach((item, i) => {
         revealHint(i, true);
         const itemKey = getItemKey(item, i);
-        const outcomeEl = document.getElementById(`row-outcome-${i}`);
+        const outcomeEl = $(`row-outcome-${i}`);
         if (!guessedPlayers.has(itemKey)) {
-          const row = document.getElementById(`row-${i}`);
-          const textEl = row?.querySelector('.player-name');
-          const rEl = row?.querySelector('.redacted-box');
-          if (textEl) {
-            if (item.is_var) {
-              textEl.innerHTML = `<span class="inline-flex items-center gap-2"><span>${item.player_name}</span><span class="var-approved-badge">VAR</span></span>`;
-            } else {
-              textEl.textContent = item.player_name;
-            }
-            textEl.classList.remove('hidden');
-            textEl.classList.add('text-error/80');
-          }
-          if (rEl) rEl.classList.add('hidden');
-          row?.classList.add('bg-error/5');
+          revealUnrevealedRow(item, i, true, true);
           if (outcomeEl && FootyUI.renderOutcomeBadge) {
             outcomeEl.innerHTML = FootyUI.renderOutcomeBadge('missed');
             outcomeEl.classList.remove('hidden');
@@ -1123,12 +1063,10 @@
           );
           outcomeEl.classList.remove('hidden');
         }
-        document.getElementById(`row-actions-${i}`)?.style.setProperty('display', 'none');
-        document.getElementById(`hint-btn-${i}`)?.style.setProperty('display', 'none');
-        document.getElementById(`reveal-btn-${i}`)?.style.setProperty('display', 'none');
+        hideRowBtns(i);
       });
 
-      document.getElementById('fa-guess-panel').style.display = 'none';
+      $('fa-guess-panel').style.display = 'none';
 
       if (isPnpActive()) {
         getPnp()?.onMatchEnd?.({ reason: 'board_complete' });
@@ -1142,20 +1080,15 @@
 
       const stats = storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome);
 
-      document.getElementById('modal-best').textContent = stats.bestStreak;
+      $('modal-best').textContent = stats.bestStreak;
 
       const bitLinks = isBackInTime
         ? []
         : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
 
       const copy = config.getEndModalCopy({ isFullWin, isPartial, score, total });
-      const extraFields =
-        typeof config.getExtraModalFields === 'function'
-          ? config.getExtraModalFields(activeGameData)
-          : {};
 
-      modal.show({
-        gameId: GAME_ID,
+      showResultModal({
         won: isFullWin,
         outcome,
         isPartial,
@@ -1163,15 +1096,9 @@
         message: copy.message,
         score,
         maxScore: total,
-        lives: livesCtrl.get(),
-        initialLives: INITIAL_LIVES,
         streak: stats.streak,
-        targetName: activeGameData.name,
-        ...extraFields,
         backInTimeLinks: bitLinks,
       });
-
-      if (bitLinks.length) document.getElementById('bit-wrapper').classList.remove('hidden');
     }
 
     // ── Init on DOMContentLoaded (or immediately if DOM is already ready) ──
@@ -1194,10 +1121,10 @@
       } catch (e) {}
 
       // Build guaranteed player pool
-      allPlayersPool =
-        typeof config.buildPoolFallback === 'function'
-          ? config.buildPoolFallback(activeGameData, activeAllPlayers)
-          : defaultBuildPoolFallback(activeGameData, activeAllPlayers);
+      allPlayersPool = (config.buildPoolFallback || defaultBuildPoolFallback)(
+        activeGameData,
+        activeAllPlayers
+      );
 
       // Lives
       livesCtrl = new FootyUI.FootyLives({
@@ -1266,31 +1193,10 @@
             );
             if (exists) return;
 
-            const parsedOv =
-              typeof config.parseCloudOverride === 'function'
-                ? config.parseCloudOverride(ov, activeGameData, allPlayersPool)
-                : null;
-            if (!parsedOv || !parsedOv.record) return;
+            const parsedOv = config.parseCloudOverride?.(ov, activeGameData, allPlayersPool);
+            if (!parsedOv?.record) return;
 
-            let insertedIndex = items.length;
-            for (let i = 0; i < items.length; i++) {
-              if (parsedOv.sortValue >= config.getSortValue(items[i])) {
-                insertedIndex = i;
-                break;
-              }
-            }
-            items.splice(insertedIndex, 0, parsedOv.record);
-
-            const maxListLength = initialListLength > 0 ? initialListLength : 10;
-            if (items.length > maxListLength) {
-              const dropped = items.pop();
-              if (dropped) {
-                const droppedKey = getItemKey(dropped, items.length);
-                guessedPlayers.delete(droppedKey);
-                manuallyRevealed.delete(droppedKey);
-                revealedHints.delete(droppedKey);
-              }
-            }
+            insertAndTrim(items, parsedOv.record, parsedOv.sortValue);
 
             if (parsedOv.poolEntry) {
               FootyUI.upsertOverridePlayer(allPlayersPool, ov, parsedOv.poolEntry);
@@ -1318,19 +1224,8 @@
                 getItems().forEach((item, i) => {
                   revealHint(i, true);
                   const itemKey = getItemKey(item, i);
-                  if (!guessedPlayers.has(itemKey)) {
-                    const row = document.getElementById(`row-${i}`);
-                    const textEl = row?.querySelector('.player-name');
-                    const rEl = row?.querySelector('.redacted-box');
-                    if (textEl) {
-                      textEl.textContent = item.player_name;
-                      textEl.classList.remove('hidden');
-                      textEl.classList.add('text-error/80');
-                    }
-                    if (rEl) rEl.classList.add('hidden');
-                    row?.classList.add('bg-error/5');
-                  }
-                  document.getElementById(`row-actions-${i}`)?.style.setProperty('display', 'none');
+                  if (!guessedPlayers.has(itemKey)) revealUnrevealedRow(item, i, false, true);
+                  $(`row-actions-${i}`)?.style.setProperty('display', 'none');
                 });
               },
               resetBoardForMatch: (newData, meta) => {
@@ -1350,22 +1245,21 @@
             })
           )
           .catch(() => {});
-      document.getElementById('pnp-trigger-btn')?.addEventListener('click', openPnp);
+      $('pnp-trigger-btn')?.addEventListener('click', openPnp);
       try {
         if (new URLSearchParams(window.location?.search || '').get('mode') === 'pass-and-play') {
           setTimeout(openPnp, 0);
         }
       } catch (_) {}
 
-      document.getElementById('submit-btn').addEventListener('click', submitGuess);
-      document.getElementById('guess-input').addEventListener('keydown', (e) => {
+      $('submit-btn').addEventListener('click', submitGuess);
+      $('guess-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           // Only submit if dropdown is hidden or no item is keyboard-highlighted
-          const list = document.getElementById('autocomplete-list');
-          if (list.classList.contains('hidden')) submitGuess();
+          if ($('autocomplete-list').classList.contains('hidden')) submitGuess();
         }
       });
-      document.getElementById('give-up-btn').addEventListener('click', () => {
+      $('give-up-btn').addEventListener('click', () => {
         if (gameOver) return;
         FootyUI.confirm({
           title: FootyI18n.tr('top10_give_up_title', 'GIVE UP?'),
