@@ -25,6 +25,7 @@ import unittest
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOOTY_UI_CSS = os.path.join(PROJECT_ROOT, "games", "footy-ui.css")
+FOOTY_UI_DEFERRED_CSS = os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css")
 
 AUDITED_ROUTES = [
     "/index.html",
@@ -77,6 +78,9 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
     def setUpClass(cls):
         with open(FOOTY_UI_CSS, "r", encoding="utf-8") as f:
             cls.css = f.read()
+        with open(FOOTY_UI_DEFERRED_CSS, "r", encoding="utf-8") as f:
+            cls.deferred_css = f.read()
+        cls.all_css = cls.css + "\n" + cls.deferred_css
 
     def test_root_declares_dark_color_scheme(self):
         match = re.search(r":root\s*\{([^}]+)\}", self.css)
@@ -113,12 +117,12 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
             "Shared :focus-visible rule must set dark #0b0d0e inner separation halo",
         )
 
-        # Guardrail: no rule in games/footy-ui.css may suppress focus outlines (Failure F78)
-        css_no_comments = re.sub(r"/\*[\s\S]*?\*/", "", self.css)
+        # Guardrail: no rule in games/footy-ui*.css may suppress focus outlines (Failure F78)
+        css_no_comments = re.sub(r"/\*[\s\S]*?\*/", "", self.all_css)
         self.assertNotRegex(
             css_no_comments,
             r"\boutline\s*:\s*(?:none|0)(?:\s*!important)?\s*(?:;|\}|$)",
-            "games/footy-ui.css must not remove outlines with `outline: none` or `outline: 0` (F78)",
+            "games/footy-ui*.css must not remove outlines with `outline: none` or `outline: 0` (F78)",
         )
 
         # Element-qualified form input focus rules must remain preserved over Tailwind Play CDN / Forms
@@ -135,13 +139,14 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         ]
         for cls_name in focusable_classes:
             pattern = re.escape(cls_name) + r"\s*\{([^}]+)\}"
-            match = re.search(pattern, self.css)
-            self.assertIsNotNone(match, f"{cls_name} rule must exist in games/footy-ui.css")
-            self.assertNotRegex(
-                match.group(1),
-                r"transition\s*:\s*all\b",
-                f"{cls_name} must not use `transition: all` (interpolates focus outlines)",
-            )
+            matches = list(re.finditer(pattern, self.all_css))
+            self.assertTrue(matches, f"{cls_name} rule must exist in games/footy-ui*.css")
+            for match in matches:
+                self.assertNotRegex(
+                    match.group(1),
+                    r"transition\s*:\s*all\b",
+                    f"{cls_name} must not use `transition: all` (interpolates focus outlines)",
+                )
 
     def test_forced_colors_preserves_focus_outline(self):
         match = re.search(r"@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}", self.css)
