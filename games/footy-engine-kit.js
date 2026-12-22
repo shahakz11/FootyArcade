@@ -61,6 +61,10 @@
     }
   }
 
+  function createSolveTimer(opts) {
+    return isFn(FootyUI.createSolveTimer) ? FootyUI.createSolveTimer(opts) : null;
+  }
+
   /**
    * Initialize standard FootyUI widgets from per-game configuration options.
    *
@@ -119,6 +123,13 @@
       });
     }
 
+    let solveTimer = null;
+    if (storage && cfg.solveTimer !== false) {
+      solveTimer = createSolveTimer();
+      storage._solveTimer = solveTimer;
+      if (modal) modal._solveTimer = solveTimer;
+    }
+
     if (cfg.dayNavigation && typeof FootyUI !== 'undefined' && isFn(FootyUI.initDayNavigation)) {
       FootyUI.initDayNavigation(cfg.dayNavigation);
     }
@@ -128,6 +139,7 @@
       wrongGuesses,
       livesCtrl,
       modal,
+      solveTimer,
     };
   }
 
@@ -286,6 +298,9 @@
         if (!saved || (isFn(cfg.validateInProgress) && !cfg.validateInProgress(saved))) {
           return false;
         }
+        if (saved && isNum(saved.elapsedSec) && saved.elapsedSec > 0) {
+          store._solveTimer?.restore?.(saved.elapsedSec);
+        }
         cfg.onRestoreInProgress(saved, { isRestore: true });
         return true;
       });
@@ -299,6 +314,7 @@
       const isBit = Boolean(resolve(cfg.isBackInTime));
       const result = store.getPuzzleResult(pNum, isBit);
       if (!result || (isFn(cfg.validateResult) && !cfg.validateResult(result))) return false;
+      store._solveTimer?.destroy?.();
 
       const stats = isFn(store.getStats)
         ? store.getStats()
@@ -317,7 +333,13 @@
 
     function hydrate() {
       const played = checkPlayed();
-      if (!played && !(isFn(cfg.isGameOver) && cfg.isGameOver())) restore();
+      if (!played && !(isFn(cfg.isGameOver) && cfg.isGameOver())) {
+        restore();
+        const store = getStorage();
+        store?._solveTimer?.setPauseSave?.(() => {
+          if (!(isFn(cfg.isGameOver) && cfg.isGameOver())) save();
+        });
+      }
       return played;
     }
 
@@ -758,6 +780,7 @@
 
   window.FootyEngineKit = {
     onReady,
+    createSolveTimer,
     createStandardUI,
     bindGiveUpButton,
     bindGuessEnter,

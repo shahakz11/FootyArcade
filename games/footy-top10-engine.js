@@ -203,7 +203,12 @@
       'wrong-guesses-section',
       'wrong-guesses-container'
     );
-    let livesCtrl, dropdown, modal;
+    let livesCtrl, dropdown, modal, solveTimer;
+    function createTop10SolveTimer(onPauseSave) {
+      return typeof FootyUI !== 'undefined' && typeof FootyUI.createSolveTimer === 'function'
+        ? FootyUI.createSolveTimer({ onPauseSave })
+        : null;
+    }
     const varLifecycle =
       typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
         ? FootyUI.createVarLifecycleController({
@@ -300,16 +305,22 @@
         lives: livesCtrl.get(),
         initialLives: INITIAL_LIVES,
         streak: stats.streak,
+        solveTimeSec: result.solveTimeSec,
         targetName: activeGameData.name,
         ...extraFields,
         backInTimeLinks: bitLinks,
       });
+      solveTimer?.destroy?.();
 
       if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
     }
 
     function saveCurrentProgress() {
       if (gameOver) return;
+      const elapsedSec =
+        solveTimer && (solveTimer.isStarted() || solveTimer.getElapsedSec() > 0)
+          ? solveTimer.getElapsedSec()
+          : undefined;
       storage.saveInProgress(
         puzzleNum,
         {
@@ -319,6 +330,7 @@
           manuallyRevealed: Array.from(manuallyRevealed),
           revealedHints: Array.from(revealedHints),
           wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
+          ...(elapsedSec !== undefined ? { elapsedSec } : {}),
         },
         isBackInTime
       );
@@ -327,6 +339,9 @@
     function restoreInProgressState() {
       const saved = storage.getInProgress(puzzleNum, isBackInTime);
       if (!saved) return;
+      if (typeof saved.elapsedSec === 'number' && saved.elapsedSec > 0) {
+        solveTimer?.restore?.(saved.elapsedSec);
+      }
 
       if (typeof saved.score === 'number') {
         score = saved.score;
@@ -544,6 +559,7 @@
       const item = getItems()[index];
       if (item) revealedHints.add(getItemKey(item, index));
       if (!silent) {
+        solveTimer?.start?.();
         FootyUI.trackHint({
           step: index + 1,
           hintType: 'row_hints',
@@ -615,6 +631,7 @@
         confirmText: FootyI18n.tr('top10_reveal_player_confirm', 'REVEAL'),
         cancelText: FootyI18n.tr('top10_reveal_player_cancel', 'CANCEL'),
         onConfirm: () => {
+          solveTimer?.start?.();
           FootyUI.trackHint({
             step: index + 1,
             hintType: 'player_reveal',
@@ -643,6 +660,7 @@
       const errEl = document.getElementById('error-message');
       const raw = input.value.trim();
       if (!raw) return;
+      solveTimer?.start?.();
 
       const normRaw = FootyUI.normalizeStr(raw);
       const selected = dropdown.getSelected();
@@ -1004,7 +1022,16 @@
       const isPartial = !isFullWin && score >= total / 2;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
-      const stats = storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome);
+      const solveTimeSec = solveTimer ? solveTimer.stop() : null;
+      const stats = storage.recordResult(
+        puzzleNum,
+        isFullWin,
+        score,
+        total,
+        isBackInTime,
+        outcome,
+        solveTimeSec ? { solveTimeSec } : null
+      );
 
       document.getElementById('modal-best').textContent = stats.bestStreak;
 
@@ -1030,6 +1057,7 @@
         lives: livesCtrl.get(),
         initialLives: INITIAL_LIVES,
         streak: stats.streak,
+        solveTimeSec,
         targetName: activeGameData.name,
         ...extraFields,
         backInTimeLinks: bitLinks,
@@ -1104,6 +1132,12 @@
         streakId: 'modal-streak',
         backInTimeContainerId: 'back-in-time-container',
       });
+
+      solveTimer = createTop10SolveTimer(() => {
+        if (!gameOver) saveCurrentProgress();
+      });
+      storage._solveTimer = solveTimer;
+      modal._solveTimer = solveTimer;
 
       initUI();
       renderTable();

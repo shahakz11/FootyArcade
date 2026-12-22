@@ -403,6 +403,19 @@ export const FootyDialog = (() => {
     return null;
   }
 
+  function notifyDialogChange() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        const detail = { open: stack.length > 0, ids: stack.map((i) => i.el?.id || '') };
+        window.dispatchEvent(
+          typeof CustomEvent === 'function'
+            ? new CustomEvent('footy:dialog-change', { detail })
+            : { type: 'footy:dialog-change', detail }
+        );
+      }
+    } catch (_) {}
+  }
+
   function open(el, opts = {}) {
     if (!el) return null;
     ensureKeydownBound();
@@ -429,6 +442,7 @@ export const FootyDialog = (() => {
 
     stack.push(entry);
     syncBackgroundInert();
+    notifyDialogChange();
 
     let target = resolveInitialFocus(el, opts.initialFocus);
     if (target && !isElementVisible(target, el)) target = null;
@@ -457,6 +471,7 @@ export const FootyDialog = (() => {
 
     // Restore background inert/aria-hidden BEFORE restoring focus
     syncBackgroundInert();
+    notifyDialogChange();
 
     const trigger = entry.triggerEl;
     if (

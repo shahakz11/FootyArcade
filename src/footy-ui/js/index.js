@@ -26,6 +26,7 @@ import {
   formatCompetition,
   formatMatchDate,
   todayStr,
+  formatSolveTime,
   prefersReducedMotion,
   scrollToElement,
   renderOutcomeBadge,
@@ -66,7 +67,7 @@ import {
   FootyWrongGuesses,
   resolveOverridePlayerId,
 } from './lives.js';
-import { FootyStorage } from './storage.js';
+import { FootyStorage, createSolveTimer } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
 import {
   getUrlSource,
@@ -372,6 +373,7 @@ function initFootyUIRuntime(global) {
     FootyLives,
     FootyModal,
     FootyStorage,
+    createSolveTimer,
     FootyWrongGuesses,
     buildBackInTimeLinks,
     initAccentColor,
@@ -388,6 +390,7 @@ function initFootyUIRuntime(global) {
     formatCompetition,
     formatMatchDate,
     todayStr,
+    formatSolveTime,
     toast,
     confirm: confirmModal,
     getActiveGameMetadata,

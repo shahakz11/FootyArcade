@@ -7,6 +7,7 @@ import {
   remapEmojiGrid,
   buildEmojiGrid,
   extractRarityEventFields,
+  formatSolveTime,
 } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
@@ -167,6 +168,13 @@ function _buildChallengePayloadFromOpts(opts) {
   const payload = { score, maxScore, lives, outcome, name };
   if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
     payload.rarityScore = Math.round(Number(opts.rarityScore));
+  }
+  if (
+    opts.solveTimeSec != null &&
+    Number.isFinite(Number(opts.solveTimeSec)) &&
+    Number(opts.solveTimeSec) > 0
+  ) {
+    payload.solveTimeSec = Math.round(Number(opts.solveTimeSec));
   }
   return payload;
 }
@@ -467,6 +475,11 @@ export function buildShareText(opts, source) {
       statusLine = statusFor(`✅ ${ratio} ${unit}`, `🎖️ ${ratio} ${unit}`, `❌ ${ratio} ${unit}`);
       break;
     }
+  }
+
+  const timeStr = formatSolveTime(opts.solveTimeSec);
+  if (timeStr && statusLine) {
+    statusLine = `${statusLine} · ⏱ ${timeStr}`;
   }
 
   let rarityLine = '';

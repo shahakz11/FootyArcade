@@ -131,6 +131,13 @@ export function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
 
+export function formatSolveTime(sec) {
+  const n = Number(sec);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const s = Math.round(n);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 /**
  * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
  */

@@ -171,6 +171,13 @@
     return new Date().toISOString().slice(0, 10);
   }
 
+  function formatSolveTime(sec) {
+    const n = Number(sec);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    const s = Math.round(n);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
   /**
    * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
    */
@@ -2098,6 +2105,19 @@
       return null;
     }
 
+    function notifyDialogChange() {
+      try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          const detail = { open: stack.length > 0, ids: stack.map((i) => i.el?.id || '') };
+          window.dispatchEvent(
+            typeof CustomEvent === 'function'
+              ? new CustomEvent('footy:dialog-change', { detail })
+              : { type: 'footy:dialog-change', detail }
+          );
+        }
+      } catch (_) {}
+    }
+
     function open(el, opts = {}) {
       if (!el) return null;
       ensureKeydownBound();
@@ -2124,6 +2144,7 @@
 
       stack.push(entry);
       syncBackgroundInert();
+      notifyDialogChange();
 
       let target = resolveInitialFocus(el, opts.initialFocus);
       if (target && !isElementVisible(target, el)) target = null;
@@ -2152,6 +2173,7 @@
 
       // Restore background inert/aria-hidden BEFORE restoring focus
       syncBackgroundInert();
+      notifyDialogChange();
 
       const trigger = entry.triggerEl;
       if (
@@ -4928,10 +4950,31 @@
       writeRawInProgress(null);
     };
 
+    const normalizeSec = (v, min = 0) => {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return null;
+      const r = Math.round(n);
+      return r >= min ? Math.min(3600, r) : null;
+    };
+
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
+      let payloadState = state;
+      if (state && typeof state === 'object' && !Array.isArray(state)) {
+        const explicitSec =
+          state.elapsedSec !== undefined ? normalizeSec(state.elapsedSec, 0) : null;
+        const timerSec =
+          explicitSec === null &&
+          (this._solveTimer?.isStarted?.() || (this._solveTimer?.getElapsedSec?.() || 0) > 0)
+            ? normalizeSec(this._solveTimer.getElapsedSec?.(), 0)
+            : null;
+        const elapsedSec = explicitSec !== null ? explicitSec : timerSec;
+        if (elapsedSec !== null) {
+          payloadState = { ...state, elapsedSec };
+        }
+      }
       if (archiveMode || isPersistentPack) {
         if (puzzleNum == null) return;
         try {
@@ -4942,13 +4985,13 @@
             puzzleNum: Number(puzzleNum),
             date: todayStr(),
             updatedAt: nowTs,
-            state,
+            state: payloadState,
           };
           saveInProgressMap(pruneInProgressMap(map, archiveMode), archiveMode);
         } catch (_) {}
         return;
       }
-      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state });
+      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state: payloadState });
     };
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
@@ -5006,6 +5049,15 @@
       extra = null
     ) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      const explicitSolveSec =
+        extra && typeof extra === 'object' && !Array.isArray(extra) && extra.solveTimeSec != null
+          ? normalizeSec(extra.solveTimeSec, 1)
+          : null;
+      const timerSolveSec =
+        this._solveTimer && typeof this._solveTimer.stop === 'function'
+          ? normalizeSec(this._solveTimer.stop(), 1)
+          : null;
+      const solveTimeSec = explicitSolveSec !== null ? explicitSolveSec : timerSolveSec;
       this.clearInProgress(puzzleNum, archiveMode);
       const d = load();
       const today = todayStr();
@@ -5035,7 +5087,14 @@
         d.lastPuzzleNum = puzzleNum;
       }
       // Always record in history (even back-in-time, separately keyed)
-      const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+      const base = {
+        won,
+        outcome: resolvedOutcome,
+        score,
+        maxScore,
+        date: today,
+        ...(solveTimeSec !== null ? { solveTimeSec } : {}),
+      };
       d.history[histKey] =
         extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...extra, ...base } : base;
       save(d);
@@ -5053,6 +5112,181 @@
   }
 
   FootyStorage.setScopeResolver = setStorageScopeResolver;
+
+  const PAUSE_DIALOG_IDS = new Set([
+    'how-to-play-modal',
+    'fa-settings-modal',
+    'stats-modal',
+    'fa-feedback-modal',
+  ]);
+
+  function isPauseDialogOpen() {
+    const stack =
+      typeof window !== 'undefined' && window.FootyUI?.FootyDialog?.getStack
+        ? window.FootyUI.FootyDialog.getStack()
+        : [];
+    return Array.isArray(stack) && stack.some((item) => PAUSE_DIALOG_IDS.has(item?.el?.id || ''));
+  }
+
+  function createSolveTimer(opts) {
+    const cfg = opts || {};
+    const maxSec = Number.isFinite(cfg.maxSec) && cfg.maxSec > 0 ? Math.round(cfg.maxSec) : 3600;
+    const maxMs = maxSec * 1000;
+    const now = typeof cfg.now === 'function' ? cfg.now : () => Date.now();
+    let onPauseSave = typeof cfg.onPauseSave === 'function' ? cfg.onPauseSave : null;
+    let accumMs = 0;
+    let startedAt = null;
+    let started = false;
+    let stopped = false;
+    let finalSec = null;
+    let pausedByVis = false;
+    let pausedByDlg = false;
+    let bound = false;
+    let firstActionBound = false;
+
+    const flush = () => {
+      if (startedAt !== null) {
+        accumMs = Math.min(maxMs, accumMs + Math.max(0, now() - startedAt));
+        startedAt = null;
+      }
+    };
+
+    const syncRunState = () => {
+      if (!started || stopped || pausedByVis || pausedByDlg) {
+        flush();
+        return;
+      }
+      if (startedAt === null) startedAt = now();
+    };
+
+    const unbindFirstAction = () => {
+      if (!firstActionBound || typeof document === 'undefined' || !document.removeEventListener) {
+        return;
+      }
+      firstActionBound = false;
+      document.removeEventListener('focusin', onFirstAction, true);
+      document.removeEventListener('pointerdown', onFirstAction, true);
+      document.removeEventListener('keydown', onFirstAction, true);
+    };
+
+    const start = () => {
+      if (stopped) return false;
+      if (!started) {
+        started = true;
+        unbindFirstAction();
+      }
+      pausedByVis = Boolean(typeof document !== 'undefined' && document.hidden);
+      pausedByDlg = isPauseDialogOpen();
+      syncRunState();
+      return true;
+    };
+
+    const isGameplayTarget = (target) => {
+      if (!target || typeof target.closest !== 'function') return true;
+      if (target.closest('header, [role="dialog"], #fa-cookie-consent-banner')) return false;
+      return Boolean(target.id === 'guess-input' || target.closest('main'));
+    };
+
+    function onFirstAction(e) {
+      if (started || stopped || isPauseDialogOpen()) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (!isGameplayTarget(e?.target)) return;
+      start();
+    }
+
+    const onVisibilityChange = () => {
+      pausedByVis = Boolean(typeof document !== 'undefined' && document.hidden);
+      if (pausedByVis) {
+        flush();
+        if (started && !stopped && onPauseSave) onPauseSave();
+      } else {
+        syncRunState();
+      }
+    };
+
+    const onDialogChange = () => {
+      pausedByDlg = isPauseDialogOpen();
+      if (pausedByDlg) {
+        flush();
+        if (started && !stopped && onPauseSave) onPauseSave();
+      } else {
+        syncRunState();
+      }
+    };
+
+    const onPageHide = () => {
+      flush();
+      if (started && !stopped && onPauseSave) onPauseSave();
+    };
+
+    const detach = () => {
+      unbindFirstAction();
+      if (!bound) return;
+      bound = false;
+      if (typeof document !== 'undefined' && document.removeEventListener) {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (typeof window !== 'undefined' && window.removeEventListener) {
+        window.removeEventListener('footy:dialog-change', onDialogChange);
+        window.removeEventListener('pagehide', onPageHide);
+      }
+    };
+
+    if (cfg.autoBind !== false && typeof document !== 'undefined' && document.addEventListener) {
+      bound = true;
+      firstActionBound = true;
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      document.addEventListener('focusin', onFirstAction, true);
+      document.addEventListener('pointerdown', onFirstAction, true);
+      document.addEventListener('keydown', onFirstAction, true);
+      if (typeof window !== 'undefined' && window.addEventListener) {
+        window.addEventListener('footy:dialog-change', onDialogChange);
+        window.addEventListener('pagehide', onPageHide);
+      }
+    }
+
+    const getElapsedSec = () => {
+      if (finalSec !== null) return finalSec;
+      const liveMs = startedAt !== null ? Math.max(0, now() - startedAt) : 0;
+      return Math.min(maxSec, Math.round(Math.min(maxMs, accumMs + liveMs) / 1000));
+    };
+
+    return {
+      start,
+      pause: () => flush(),
+      resume: () => {
+        if (started && !stopped && !pausedByVis && !pausedByDlg && startedAt === null) {
+          startedAt = now();
+        }
+      },
+      restore: (sec) => {
+        const n = Number(sec);
+        if (stopped || !Number.isFinite(n) || n <= 0) return;
+        accumMs = Math.max(accumMs, Math.min(maxMs, Math.round(n) * 1000));
+      },
+      stop: () => {
+        if (stopped) return finalSec;
+        flush();
+        stopped = true;
+        detach();
+        finalSec =
+          started || accumMs > 0 ? Math.max(1, Math.min(maxSec, Math.round(accumMs / 1000))) : null;
+        return finalSec;
+      },
+      getElapsedSec,
+      getFinalSec: () => finalSec,
+      isStarted: () => started,
+      isRunning: () => started && !stopped && startedAt !== null,
+      setPauseSave: (fn) => {
+        onPauseSave = typeof fn === 'function' ? fn : null;
+      },
+      destroy: () => {
+        stopped = true;
+        flush();
+        detach();
+      },
+    };
+  }
 
   // ── Module: src/footy-ui/js/consent.js ──
   // GDPR Cookie Consent & Google Consent Mode v2
@@ -8243,14 +8477,28 @@
 
     const history = stats.history || {};
     let totalDistributed = 0;
+    let bestTimeSec = null;
+    let totalTimeSec = 0;
+    let timedWins = 0;
     Object.keys(history).forEach((k) => {
       if (typeof k === 'string' && k.startsWith('bit_')) return;
-      const bucket = classifyStatsBucket(gameId, history[k]);
+      const entry = history[k];
+      const bucket = classifyStatsBucket(gameId, entry);
       if (bucket && Object.prototype.hasOwnProperty.call(counts, bucket)) {
         counts[bucket]++;
         totalDistributed++;
       }
+      if (entry && (entry.won === true || entry.outcome === 'win')) {
+        const t = Number(entry.solveTimeSec);
+        if (Number.isFinite(t) && t > 0) {
+          const sec = Math.round(t);
+          if (bestTimeSec === null || sec < bestTimeSec) bestTimeSec = sec;
+          totalTimeSec += sec;
+          timedWins++;
+        }
+      }
     });
+    const avgTimeSec = timedWins > 0 ? Math.round(totalTimeSec / timedWins) : null;
 
     let maxCount = 0;
     bucketDefs.forEach((b) => {
@@ -8281,6 +8529,9 @@
       todayBucket,
       totalDistributed,
       lastPuzzleNum: stats.lastPuzzleNum,
+      bestTimeSec,
+      avgTimeSec,
+      timedWins,
       distribution,
     };
   }
@@ -8393,12 +8644,28 @@
       )
       .join('');
 
+    const bestTimeLabel = statsT('stats_best_time', isEs ? 'Mejor Tiempo' : 'Best Time');
+    const avgTimeLabel = statsT('stats_avg_time', isEs ? 'Tiempo Medio' : 'Avg Time');
+    const bestTimeText = data.bestTimeSec ? formatSolveTime(data.bestTimeSec) : '--';
+    const avgTimeText = data.avgTimeSec ? formatSolveTime(data.avgTimeSec) : '--';
+    const stopwatchIcon = statsSvg(
+      16,
+      2.2,
+      'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16m0 4v4l2.5 1.5M9.5 3h5M12 3v2'
+    );
+    const speedRowHtml =
+      `<div class="fa-stats-speed-row" id="stats-speed-row" role="group" aria-label="${escapeStatsHtml(bestTimeLabel)} / ${escapeStatsHtml(avgTimeLabel)}">` +
+      `<div class="fa-stats-speed-col"><div class="fa-stats-speed-val-wrap"><span class="fa-stats-speed-icon">${stopwatchIcon}</span><span id="stats-val-besttime" class="font-headline fa-stats-speed-val is-accent">${escapeStatsHtml(bestTimeText)}</span></div><span class="fa-stats-metric-label">${escapeStatsHtml(bestTimeLabel)}</span></div>` +
+      `<div class="fa-stats-speed-col"><span id="stats-val-avgtime" class="font-headline fa-stats-speed-val">${escapeStatsHtml(avgTimeText)}</span><span class="fa-stats-metric-label">${escapeStatsHtml(avgTimeLabel)}</span></div>` +
+      `</div>`;
+
     modal.innerHTML =
       `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
       `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
       `<p class="fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
       `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, 'M6 18L18 6M6 6l12 12')}</button></div>` +
       `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
+      speedRowHtml +
       `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
       `<footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer"><div><p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>` +
       `<p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p></div>` +
@@ -8424,6 +8691,9 @@
           shareSurface: 'stats_modal_share_btn',
         };
         if (r.lives !== undefined) fallbackOpts.lives = r.lives;
+        if (Number.isFinite(Number(r.solveTimeSec)) && Number(r.solveTimeSec) > 0) {
+          fallbackOpts.solveTimeSec = Math.round(Number(r.solveTimeSec));
+        }
         window.FootyUI?.share?.(fallbackOpts);
       }
     });
@@ -8683,6 +8953,7 @@
   const MAX_REASONABLE_SCORE = 100;
   const MAX_REASONABLE_LIVES = 20;
   const MAX_REASONABLE_RARITY = 10000;
+  const MAX_REASONABLE_TIME_SEC = 86400;
   const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
   const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
@@ -8772,6 +9043,7 @@
     l <= MAX_REASONABLE_LIVES;
 
   const isValidRarity = (r) => Number.isInteger(r) && r >= 0 && r <= MAX_REASONABLE_RARITY;
+  const isValidTimeSec = (t) => Number.isInteger(t) && t >= 1 && t <= MAX_REASONABLE_TIME_SEC;
 
   function encodeChallengePayload(payload) {
     if (!payload || typeof payload !== 'object') return '';
@@ -8788,6 +9060,11 @@
     if (payload.rarityScore != null && payload.rarityScore !== '') {
       const r = Number(payload.rarityScore);
       if (isValidRarity(r)) compact.r = r;
+    }
+    const rawTime = payload.solveTimeSec ?? payload.t;
+    if (rawTime != null && rawTime !== '') {
+      const t = Math.round(Number(rawTime));
+      if (isValidTimeSec(t)) compact.t = t;
     }
     try {
       return toBase64Url(JSON.stringify(compact));
@@ -8813,6 +9090,7 @@
       isValidStats(parsed.s, parsed.m, parsed.l) &&
       (parsed.n === undefined || typeof parsed.n === 'string') &&
       (parsed.r === undefined || isValidRarity(parsed.r)) &&
+      (parsed.t === undefined || isValidTimeSec(parsed.t)) &&
       typeof parsed.o === 'string'
         ? CODE_TO_OUTCOME[parsed.o]
         : null;
@@ -8827,6 +9105,7 @@
       name: parsed.n ? sanitizeChallengeName(parsed.n) : '',
     };
     if (parsed.r !== undefined) decoded.rarityScore = parsed.r;
+    if (parsed.t !== undefined) decoded.solveTimeSec = parsed.t;
     return decoded;
   }
 
@@ -8869,10 +9148,26 @@
       challenge.rarityScore != null && Number.isFinite(Number(challenge.rarityScore))
         ? Number(challenge.rarityScore)
         : null;
+    const pTime =
+      playerResult.solveTimeSec != null &&
+      Number.isFinite(Number(playerResult.solveTimeSec)) &&
+      Number(playerResult.solveTimeSec) > 0
+        ? Math.round(Number(playerResult.solveTimeSec))
+        : null;
+    const cTime =
+      challenge.solveTimeSec != null &&
+      Number.isFinite(Number(challenge.solveTimeSec)) &&
+      Number(challenge.solveTimeSec) > 0
+        ? Math.round(Number(challenge.solveTimeSec))
+        : null;
     let tieBreaker = null;
     if (diff === 0 && pRarity !== null && cRarity !== null && pRarity !== cRarity) {
       diff = cRarity - pRarity;
       tieBreaker = 'rarity';
+    }
+    if (diff === 0 && pTime !== null && cTime !== null && pTime !== cTime) {
+      diff = cTime - pTime;
+      tieBreaker = 'time';
     }
     const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
@@ -8887,6 +9182,8 @@
     };
     if (pRarity !== null) res.playerRarity = pRarity;
     if (cRarity !== null) res.challengerRarity = cRarity;
+    if (pTime !== null) res.playerTimeSec = pTime;
+    if (cTime !== null) res.challengerTimeSec = cTime;
     if (tieBreaker) res.tieBreaker = tieBreaker;
     return res;
   }
@@ -9082,7 +9379,7 @@
       const isSameAsStored =
         existing &&
         normSlug(existing.leagueSlug) === leagueSlug &&
-        'score,maxScore,lives,outcome,name,rarityScore'
+        'score,maxScore,lives,outcome,name,rarityScore,solveTimeSec'
           .split(',')
           .every((f) => existing[f] === decoded[f]);
       const record = Object.assign(decoded, {
@@ -9271,6 +9568,13 @@
     const payload = { score, maxScore, lives, outcome, name };
     if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
       payload.rarityScore = Math.round(Number(opts.rarityScore));
+    }
+    if (
+      opts.solveTimeSec != null &&
+      Number.isFinite(Number(opts.solveTimeSec)) &&
+      Number(opts.solveTimeSec) > 0
+    ) {
+      payload.solveTimeSec = Math.round(Number(opts.solveTimeSec));
     }
     return payload;
   }
@@ -9590,6 +9894,11 @@
         statusLine = statusFor(`✅ ${ratio} ${unit}`, `🎖️ ${ratio} ${unit}`, `❌ ${ratio} ${unit}`);
         break;
       }
+    }
+
+    const timeStr = formatSolveTime(opts.solveTimeSec);
+    if (timeStr && statusLine) {
+      statusLine = `${statusLine} · ⏱ ${timeStr}`;
     }
 
     let rarityLine = '';
@@ -10912,11 +11221,60 @@
       if (msgEl) {
         msgEl.textContent = resolvedMsg;
       }
+      const resolvedPuzzleNum =
+        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
+      const rawSolveTime =
+        opts.solveTimeSec ??
+        (!isRestore
+          ? (host?._solveTimer?.getFinalSec?.() ?? self._solveTimer?.getFinalSec?.())
+          : null);
+      let resolvedSolveTimeSec =
+        Number.isFinite(Number(rawSolveTime)) && Number(rawSolveTime) > 0
+          ? Math.round(Number(rawSolveTime))
+          : null;
+      if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
+        try {
+          const st = new FootyStorage(activeGameId);
+          const stored =
+            (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
+            st.getTodayResult();
+          if (
+            stored &&
+            Number.isFinite(Number(stored.solveTimeSec)) &&
+            Number(stored.solveTimeSec) > 0
+          ) {
+            resolvedSolveTimeSec = Math.round(Number(stored.solveTimeSec));
+          }
+        } catch (_) {}
+      }
+      if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
+        opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
+      }
+
       if (scoreEl) {
         scoreEl.textContent = `${opts.score}/${opts.maxScore}`;
         scoreEl.className = `font-headline text-2xl sm:text-3xl ${isPartial ? 'text-amber-400' : isWin ? 'text-correct' : 'text-on-surface-variant'}`;
       }
       if (streakEl) streakEl.textContent = opts.streak;
+
+      let timeWrap = $id('modal-time-wrap');
+      const statsBox = scoreEl?.parentElement?.parentElement;
+      if (resolvedSolveTimeSec !== null && statsBox) {
+        if (!timeWrap && typeof document.createElement === 'function') {
+          timeWrap = $el('div');
+          timeWrap.id = 'modal-time-wrap';
+          statsBox.appendChild?.(timeWrap);
+        }
+        if (timeWrap) {
+          timeWrap.classList?.remove('hidden');
+          const timeLabel = uiT('modal_time_label', isEs ? 'Tiempo' : 'Time');
+          timeWrap.innerHTML =
+            `<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">${escapeStatsHtml(timeLabel)}</span>` +
+            `<span id="modal-time" class="font-headline text-2xl sm:text-3xl text-accent tabular-nums">${formatSolveTime(resolvedSolveTimeSec)}</span>`;
+        }
+      } else if (timeWrap) {
+        timeWrap.classList?.add('hidden');
+      }
 
       if (cfg.extraInfoId && opts.extraText) {
         const el = $id(cfg.extraInfoId);
@@ -11045,8 +11403,6 @@
         }
       }
 
-      const resolvedPuzzleNum =
-        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
       if (emojiPreviewEl) {
         const safeLeagueName = activeLeague?.leagueName
           ? escapeStatsHtml(String(activeLeague.leagueName).trim())
@@ -11200,6 +11556,7 @@
                     won: Boolean(opts.won),
                     outcome,
                     rarityScore: opts.rarityScore,
+                    solveTimeSec: resolvedSolveTimeSec,
                   },
                   activeChallenge
                 )
@@ -11261,18 +11618,26 @@
                   : isEs
                     ? ' (Perdido por Rareza)'
                     : ' (Lost on Rarity)'
-                : '';
+                : comparison.tieBreaker === 'time'
+                  ? v === 'win'
+                    ? isEs
+                      ? ' (Ganado por Tiempo)'
+                      : ' (Won on Time)'
+                    : isEs
+                      ? ' (Perdido por Tiempo)'
+                      : ' (Lost on Time)'
+                  : '';
             const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
-            const h2hCol = (lbl, sc, lv, r) =>
-              `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div>${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`;
+            const h2hCol = (lbl, sc, lv, r, tSec) =>
+              `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div>${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}${Number.isFinite(tSec) && tSec > 0 ? `<div class="fa-h2h-lives">⏱ ${formatSolveTime(tSec)}</div>` : ''}</div>`;
             h2hEl.className = `is-${v}`;
             h2hEl.setAttribute?.('data-verdict', v);
             h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
             h2hEl.innerHTML =
               `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
-              `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerRarity)}` +
+              `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerRarity, comparison.playerTimeSec)}` +
               `<div class="fa-h2h-vs">VS</div>` +
-              `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity)}</div>` +
+              `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity, comparison.challengerTimeSec)}</div>` +
               `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
             const challengeBackBtn = qId(h2hEl, 'fa-challenge-back-btn');
@@ -11716,6 +12081,8 @@
       formatCompetition,
       formatMatchDate,
       todayStr,
+      formatSolveTime,
+      createSolveTimer,
       toast,
       confirm: confirmModal,
       showFeedback,
