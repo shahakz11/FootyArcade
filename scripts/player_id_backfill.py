@@ -33,6 +33,10 @@ from scripts.alias_utils import (  # noqa: E402
     normalize_nationality,
     normalize_search_text,
 )
+from scripts.nationality_utils import (  # noqa: E402
+    get_canonical_nationalities,
+    is_entity_allowed_for_country,
+)
 
 _AB_CLUB_CLUB_RE = re.compile(r"^Played for BOTH (.+?) & (.+)$", re.I)
 _AB_NAT_CLUB_RE = re.compile(r"^(.+?)\s+(?:players\s+)?who played for\s+(.+)$", re.I)
@@ -549,10 +553,30 @@ def backfill_player_chain_csv_player_ids(
         target_norm = normalize_search_text(target_name)
 
         # Populate each step's parallel (valid_players, valid_player_ids) preserving all qualifying homonym IDs
+        canonical_countries = get_canonical_nationalities(root_dir=resolver.root_dir)
         prev_step_pids = None
         for r in day_rows:
             active_clubs = json.loads(r.get("active_clubs", "[]"))
             valid_players = json.loads(r.get("valid_players", "[]"))
+            country_constraints = [
+                c for c in active_clubs if c in canonical_countries and c != "Monaco"
+            ]
+
+            def _passes_country_constraints(info_rec):
+                if not country_constraints or not info_rec:
+                    return True
+                rec_nat = info_rec.get("nationality") or ""
+                if not rec_nat:
+                    return True
+                return all(
+                    is_entity_allowed_for_country(
+                        info_rec.get("pid_key"),
+                        ct,
+                        canonical_nationality=rec_nat,
+                        root_dir=resolver.root_dir,
+                    )
+                    for ct in country_constraints
+                )
 
             step_inter = None
             if active_clubs and all(c in resolver.club_to_entities for c in active_clubs):
@@ -568,7 +592,7 @@ def backfill_player_chain_csv_player_ids(
                     if neid is None:
                         continue
                     info = resolver.by_id.get(str(neid))
-                    if not info:
+                    if not info or not _passes_country_constraints(info):
                         continue
                     inter_by_norm[info["norm_name"]].append(info)
                     raw_en = resolver.entity_name.get(eid, "")
@@ -598,11 +622,14 @@ def backfill_player_chain_csv_player_ids(
                     vpid = resolver.resolve(
                         vp,
                         clubs=active_clubs,
+                        nationality=country_constraints[0] if len(country_constraints) == 1 else "",
                         preferred_entity_ids=pref_eids,
                     )
                     pk = str(vpid)
+                    info = resolver.by_id.get(pk)
+                    if info and not _passes_country_constraints(info):
+                        continue
                     if pk not in pairs_by_pid:
-                        info = resolver.by_id.get(pk)
                         disp = info["name"] if info else vp
                         pairs_by_pid[pk] = (disp, vpid)
 

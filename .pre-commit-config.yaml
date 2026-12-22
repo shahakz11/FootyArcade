@@ -18,6 +18,7 @@ exclude: |
     data/|
     supabase/|
     games/footy-ui\.css$|
+    games/footy-ui-deferred\.css$|
     .*\.min\.(js|css)$|
     package-lock\.json$|
     video_engine/package-lock\.json$|

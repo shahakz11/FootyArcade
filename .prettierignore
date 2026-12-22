@@ -13,6 +13,7 @@ gas/Code.js
 *.min.css
 games/chunks/
 games/footy-ui.css
+games/footy-ui-deferred.css
 games/catalog/
 games/league-packs/
 assets/

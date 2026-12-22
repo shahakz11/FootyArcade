@@ -77,6 +77,7 @@ from fetch_daily import (
 from scripts.nationality_utils import (
     normalize_nationality,
     is_known_nationality,
+    is_entity_allowed_for_country,
     get_canonical_nationalities,
     get_nation_from_demonym,
 )
@@ -1954,6 +1955,11 @@ class PuzzleVerifier:
                         sample_name,
                     )
 
+        # 1a-ii. Fuzzy custom:player:* collision gate against numeric Transfermarkt IDs:
+        # Flag any custom:player:* record sharing nationality, >= 2 senior clubs, and a
+        # token-reordered, mononym, prefix, or transliterated name match with a numeric player_id.
+        self._audit_fuzzy_custom_legend_collisions()
+
         # 1b. Audit cloned high-tier MarketValue (>= €5M) across same-name homonyms
         #     and ensure every colliding (Name, Nationality, Position) group has distinct Disambiguators
         players_by_norm_name = {}
@@ -3264,6 +3270,157 @@ class PuzzleVerifier:
         summary_str = f"Target Club: {club}\n" + "\n".join(summary_lines)
         return question, summary_str, {"type": "standard"}
 
+    def _get_entity_senior_clubs_map(self):
+        """
+        Returns a mapping {str(entity_id): set[str]} of senior clubs (excluding non-Monaco
+        country tokens) built from .player_career_db.pkl and historical_careers.json.
+        """
+        if hasattr(self, "_entity_senior_clubs_cache"):
+            return self._entity_senior_clubs_cache
+        canon_nats = get_canonical_nationalities(root_dir=PROJECT_ROOT)
+        clubs_by_pid = {}
+        _c2e, _ename, eclubs = self._get_career_db_entities()
+        if eclubs:
+            for eid, clubs in eclubs.items():
+                senior = {c for c in clubs if c and (c == "Monaco" or c not in canon_nats)}
+                if senior:
+                    clubs_by_pid[str(eid)] = senior
+        hist_path = os.path.join(PROJECT_ROOT, "historical_careers.json")
+        if os.path.exists(hist_path):
+            hist_data = load_json_cached(hist_path)
+            if isinstance(hist_data, dict):
+                for _lname, info in hist_data.items():
+                    if not isinstance(info, dict):
+                        continue
+                    pid = info.get("player_id")
+                    if pid is None:
+                        continue
+                    senior = {
+                        c
+                        for c in (info.get("clubs") or [])
+                        if c and (c == "Monaco" or c not in canon_nats)
+                    }
+                    if senior:
+                        clubs_by_pid.setdefault(str(pid), set()).update(senior)
+        self._entity_senior_clubs_cache = clubs_by_pid
+        return clubs_by_pid
+
+    @staticmethod
+    def _fuzzy_legend_name_match(name_a, name_b):
+        """
+        Returns match reason ('token-reordered', 'mononym', 'prefix/transliterated',
+        'transliterated') when two normalized player names are fuzzy variants of the same
+        person, or None otherwise. Exact matches are already caught by exact key checks.
+        """
+        from difflib import SequenceMatcher
+
+        na = normalize_search_text(name_a)
+        nb = normalize_search_text(name_b)
+        if not na or not nb or na == nb:
+            return None
+        ta = na.split()
+        tb = nb.split()
+        if len(ta) >= 2 and sorted(ta) == sorted(tb):
+            return "token-reordered"
+        if len(ta) == 1 and len(tb) >= 2 and (tb[0] == ta[0] or tb[-1] == ta[0]):
+            return "mononym"
+        if len(tb) == 1 and len(ta) >= 2 and (ta[0] == tb[0] or ta[-1] == tb[0]):
+            return "mononym"
+        if len(ta) == len(tb) and len(ta) >= 2:
+            surname_ok = ta[-1] == tb[-1] or SequenceMatcher(None, ta[-1], tb[-1]).ratio() >= 0.80
+            first_ok = (
+                ta[0].startswith(tb[0])
+                or tb[0].startswith(ta[0])
+                or SequenceMatcher(None, ta[0], tb[0]).ratio() >= 0.75
+            )
+            if surname_ok and first_ok:
+                return "prefix/transliterated"
+        if len(ta) == 1 and len(tb) == 1 and SequenceMatcher(None, na, nb).ratio() >= 0.85:
+            return "transliterated"
+        return None
+
+    def _audit_fuzzy_custom_legend_collisions(self):
+        """
+        Flags custom:player:* entries in all_players.json that share nationality, >= 2 senior
+        clubs, and a token-reordered, mononym, prefix, or transliterated name match with a
+        numeric Transfermarkt player_id.
+        """
+        clubs_by_pid = self._get_entity_senior_clubs_map()
+        if not clubs_by_pid:
+            return
+
+        numeric_by_nat_club = {}
+        numeric_info_by_key = {}
+        custom_entries = []
+        nat_cache = {}
+
+        for idx, p in enumerate(self.all_players):
+            if not isinstance(p, dict):
+                continue
+            pid = p.get("player_id")
+            name = p.get("Name", "")
+            nat = p.get("Nationality", "")
+            if not name or not nat:
+                continue
+            norm_nat = nat_cache.get(nat)
+            if norm_nat is None:
+                norm_nat = canonicalize_country(nat).strip().lower()
+                nat_cache[nat] = norm_nat
+            if not norm_nat:
+                continue
+            pid_key = str(pid)
+            if is_numeric_entity_id(pid):
+                n_clubs = clubs_by_pid.get(pid_key)
+                if not n_clubs or len(n_clubs) < 2:
+                    continue
+                numeric_info_by_key[pid_key] = (pid, name, n_clubs)
+                for club in n_clubs:
+                    numeric_by_nat_club.setdefault((norm_nat, club), []).append(pid_key)
+            elif isinstance(pid, str) and pid.startswith("custom:player:"):
+                custom_entries.append((idx, pid, pid_key, name, norm_nat))
+
+        for idx, cpid, cpid_key, cname, cnat in custom_entries:
+            c_clubs = clubs_by_pid.get(cpid_key)
+            if not c_clubs or len(c_clubs) < 2:
+                continue
+            overlap_counts = {}
+            for club in c_clubs:
+                for npid_key in numeric_by_nat_club.get((cnat, club), ()):
+                    overlap_counts[npid_key] = overlap_counts.get(npid_key, 0) + 1
+
+            for npid_key, count in overlap_counts.items():
+                if count < 2:
+                    continue
+                npid, nname, n_clubs = numeric_info_by_key[npid_key]
+                reason = self._fuzzy_legend_name_match(cname, nname)
+                if not reason:
+                    continue
+                overlap = sorted(c_clubs & n_clubs)
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}] ('{cname}', {cnat}): custom player_id '{cpid}' "
+                    f"has fuzzy ({reason}) legend collision with numeric player_id {npid} "
+                    f"('{nname}') sharing {len(overlap)} senior clubs {overlap[:4]}",
+                    "player",
+                    cname,
+                )
+
+    def _get_player_id_nationality_map(self):
+        """Lazily maps str(player_id) -> canonical nationality from self.all_players."""
+        if hasattr(self, "_pid_to_nationality_cache"):
+            return self._pid_to_nationality_cache
+        mapping = {}
+        for p in self.all_players:
+            if not isinstance(p, dict) or p.get("player_id") is None:
+                continue
+            nat = normalize_nationality(p.get("Nationality", ""), root_dir=PROJECT_ROOT)
+            if nat:
+                mapping[str(p["player_id"]).strip()] = nat
+        self._pid_to_nationality_cache = mapping
+        return mapping
+
     def audit_player_chain(self, puzzle_num):
         game_data, _ = load_player_chain(puzzle_num)
         if not game_data:
@@ -3331,10 +3488,37 @@ class PuzzleVerifier:
                     prev_valid_id_keys = None
                 else:
                     valid_id_keys = set()
+                    canonical_countries = get_canonical_nationalities(root_dir=PROJECT_ROOT)
+                    country_constraints = [
+                        c for c in active_clubs if c in canonical_countries and c != "Monaco"
+                    ]
+                    pid_to_nat = (
+                        self._get_player_id_nationality_map() if country_constraints else {}
+                    )
                     for vp, vpid in zip(valid, valid_ids):
                         self.verify_player_id_in_catalog(vpid, vp, "player_chain", puzzle_num)
                         if vpid is not None and str(vpid).strip():
-                            valid_id_keys.add(str(vpid).strip())
+                            vpid_key = str(vpid).strip()
+                            valid_id_keys.add(vpid_key)
+                            if country_constraints and vpid_key in pid_to_nat:
+                                p_nat = pid_to_nat[vpid_key]
+                                for ct in country_constraints:
+                                    if not is_entity_allowed_for_country(
+                                        vpid_key,
+                                        ct,
+                                        canonical_nationality=p_nat,
+                                        root_dir=PROJECT_ROOT,
+                                    ):
+                                        self.log_issue(
+                                            "player_chain",
+                                            puzzle_num,
+                                            "ERROR",
+                                            f"Step {s_num} wrong-country answer '{vp}' "
+                                            f"(player_id={vpid_key}, nationality='{p_nat}') "
+                                            f"on national-team step '{ct}'",
+                                            "player",
+                                            vp,
+                                        )
                     target_pid_key = (
                         str(target_player_id).strip()
                         if target_player_id is not None and str(target_player_id).strip()
@@ -8413,6 +8597,82 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
                         if nat and nat not in seen_tm_nested:
                             seen_tm_nested.add(nat)
                             _check_value("daily_teammates_games.csv[teammates[].nationality]", nat)
+
+    # 8. daily_player_chain_games.csv step country labels (club, active_clubs, new_constraint, active_constraints)
+    def _check_step_country_label(source, raw_val):
+        if raw_val is None:
+            return
+        val = str(raw_val).strip()
+        if not val:
+            return
+        if val.startswith("Played for "):
+            val = val[len("Played for ") :].strip()
+        if not val:
+            return
+        if val in GERMAN_TRANSFERMARKT_LABELS:
+            errors.append(f"{source}: German Transfermarkt label found: '{val}'")
+            return
+        if is_known_nationality(val, root_dir=root_dir):
+            canon = normalize_nationality(val, root_dir=root_dir)
+            if canon and canon != val:
+                errors.append(
+                    f"{source}: Non-canonical/split country label '{val}' (expected '{canon}')"
+                )
+
+    pc_csv_path = os.path.join(root_dir, "daily_player_chain_games.csv")
+    if os.path.exists(pc_csv_path):
+        seen_pc_step = set()
+        with open(pc_csv_path, "r", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                for col in ("club", "new_constraint"):
+                    val = (row.get(col) or "").strip()
+                    if val and (col, val) not in seen_pc_step:
+                        seen_pc_step.add((col, val))
+                        _check_step_country_label(f"daily_player_chain_games.csv[{col}]", val)
+                for col in ("active_clubs", "active_constraints"):
+                    raw_list = row.get(col)
+                    if not raw_list:
+                        continue
+                    for item in json.loads(raw_list):
+                        if item and (col, item) not in seen_pc_step:
+                            seen_pc_step.add((col, item))
+                            _check_step_country_label(f"daily_player_chain_games.csv[{col}]", item)
+
+    # 9. League-pack player_chain JSON files
+    lp_root = os.path.join(root_dir, "games", "league-packs")
+    if os.path.isdir(lp_root):
+        for league_slug in sorted(os.listdir(lp_root)):
+            pc_dir = os.path.join(lp_root, league_slug, "player_chain")
+            if not os.path.isdir(pc_dir):
+                continue
+            for fname in sorted(os.listdir(pc_dir)):
+                if not fname.endswith(".json"):
+                    continue
+                jf = os.path.join(pc_dir, fname)
+                rel_src = os.path.relpath(jf, root_dir)
+                try:
+                    with open(jf, "r", encoding="utf-8") as f:
+                        payload = json.load(f)
+                except Exception:
+                    continue
+                seen_lp = set()
+                for puzzle in payload.get("puzzles", []):
+                    pdata = puzzle.get("data") or {}
+                    tnat = pdata.get("target_nationality", "")
+                    if tnat and ("target_nationality", tnat) not in seen_lp:
+                        seen_lp.add(("target_nationality", tnat))
+                        _check_value(f"{rel_src}[target_nationality]", tnat)
+                    for st in pdata.get("steps", []):
+                        for col in ("club", "new_constraint"):
+                            val = (st.get(col) or "").strip()
+                            if val and (col, val) not in seen_lp:
+                                seen_lp.add((col, val))
+                                _check_step_country_label(f"{rel_src}[{col}]", val)
+                        for col in ("active_clubs", "active_constraints"):
+                            for item in st.get(col) or []:
+                                if item and (col, item) not in seen_lp:
+                                    seen_lp.add((col, item))
+                                    _check_step_country_label(f"{rel_src}[{col}]", item)
 
     if verifier is not None:
         for err in errors:

@@ -195,6 +195,128 @@ class TestNationalityTaxonomy(unittest.TestCase):
                         found[key] = p["flag"]
         self.assertEqual(found, checks)
 
+    def test_clean_club_name_preserves_kuwait_sc_and_qatar_sc(self):
+        from build_player_chain_datasets import clean_club_name
+
+        self.assertEqual(clean_club_name("Kuwait SC"), "Kuwait SC")
+        self.assertEqual(clean_club_name("Qatar SC"), "Qatar SC")
+
+    def test_player_chain_csv_and_serie_a_pack_use_canonical_country_labels(self):
+        with open(
+            os.path.join(ROOT_DIR, "daily_player_chain_games.csv"), "r", encoding="utf-8"
+        ) as f:
+            rows = list(csv.DictReader(f))
+        day122 = [r for r in rows if r["game_day"] == "122"]
+        day127 = [r for r in rows if r["game_day"] == "127"]
+        self.assertTrue(any(r["club"] == "Ivory Coast" for r in day122))
+        self.assertTrue(any(r["club"] == "Bosnia and Herzegovina" for r in day127))
+        for r in day122 + day127:
+            for col in ("club", "new_constraint", "active_clubs", "active_constraints"):
+                self.assertNotIn("Cote d'Ivoire", r[col])
+                self.assertNotIn("Bosnia-Herzegovina", r[col])
+
+        serie_a_path = os.path.join(
+            ROOT_DIR, "games", "league-packs", "serie-a", "player_chain", "c0.json"
+        )
+        with open(serie_a_path, "r", encoding="utf-8") as f:
+            raw = f.read()
+        self.assertNotIn("Bosnia-Herzegovina", raw)
+        self.assertIn("Bosnia and Herzegovina", raw)
+
+    def test_verify_nationality_taxonomy_catches_injected_step_and_league_pack_labels(self):
+        import shutil
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "data"), exist_ok=True)
+            shutil.copy2(
+                os.path.join(ROOT_DIR, "data", "nationality_taxonomy.json"),
+                os.path.join(tmp, "data", "nationality_taxonomy.json"),
+            )
+            with open(
+                os.path.join(tmp, "daily_player_chain_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                w = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "game_day",
+                        "target_player",
+                        "target_nationality",
+                        "club",
+                        "new_constraint",
+                        "active_clubs",
+                        "active_constraints",
+                    ],
+                )
+                w.writeheader()
+                w.writerow(
+                    {
+                        "game_day": "122",
+                        "target_player": "Ibrahim Sangaré",
+                        "target_nationality": "Ivory Coast",
+                        "club": "Cote d'Ivoire",
+                        "new_constraint": "Played for Cote d'Ivoire",
+                        "active_clubs": json.dumps(["Toulouse", "Cote d'Ivoire"]),
+                        "active_constraints": json.dumps(
+                            ["Played for Toulouse", "Played for Cote d'Ivoire"]
+                        ),
+                    }
+                )
+            lp_dir = os.path.join(tmp, "games", "league-packs", "serie-a", "player_chain")
+            os.makedirs(lp_dir, exist_ok=True)
+            with open(os.path.join(lp_dir, "c0.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "puzzles": [
+                            {
+                                "id": "edin-dzeko-8",
+                                "data": {
+                                    "target_nationality": "Bosnia and Herzegovina",
+                                    "steps": [
+                                        {
+                                            "step_number": 4,
+                                            "club": "Bosnia-Herzegovina",
+                                            "new_constraint": "Played for Bosnia-Herzegovina",
+                                            "active_clubs": ["Inter", "Bosnia-Herzegovina"],
+                                            "active_constraints": [
+                                                "Played for Inter",
+                                                "Played for Bosnia-Herzegovina",
+                                            ],
+                                        }
+                                    ],
+                                },
+                            }
+                        ]
+                    },
+                    f,
+                )
+
+            errors = verify_nationality_taxonomy(root_dir=tmp)
+            self.assertTrue(
+                any(
+                    "daily_player_chain_games.csv[club]" in e and "Cote d'Ivoire" in e
+                    for e in errors
+                ),
+                errors,
+            )
+            self.assertTrue(
+                any(
+                    "daily_player_chain_games.csv[active_constraints]" in e and "Cote d'Ivoire" in e
+                    for e in errors
+                ),
+                errors,
+            )
+            self.assertTrue(
+                any(
+                    "serie-a/player_chain/c0.json[club]" in e and "Bosnia-Herzegovina" in e
+                    for e in errors
+                ),
+                errors,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
