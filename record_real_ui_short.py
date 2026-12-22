@@ -11,7 +11,11 @@ import tempfile
 import argparse
 import cv2
 import numpy as np
-from playwright.async_api import async_playwright
+
+try:
+    from playwright.async_api import async_playwright
+except ModuleNotFoundError:  # pragma: no cover - optional in non-browser pipeline tests
+    async_playwright = None
 from audio_sfx import build_audio_track, mux_audio_to_video
 from narration_tts import (
     DEFAULT_MIN_CUE_GAP_SEC,
@@ -222,6 +226,11 @@ async def record_short_video(
         print(
             f"🎬 Initializing Universal Video Generator (Game: {game_id}, Day Offset: {day_offset}, Lang: {norm_lang})..."
         )
+
+        if async_playwright is None:
+            raise ModuleNotFoundError(
+                "playwright is required to record UI short frames; install playwright to run record_short_video."
+            )
 
         async with async_playwright() as p:
             browser = await p.chromium.launch(headless=True)

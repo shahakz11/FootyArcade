@@ -917,7 +917,17 @@ class TestCiParity(unittest.TestCase):
 
     def test_runner_fails_fast_when_node_missing(self):
         stderr = io.StringIO()
+        synthetic_stages = {
+            "compile_and_stage": (
+                Check(
+                    name="Synthetic Node check",
+                    runtime="node",
+                    args=("tests/test_example.js",),
+                ),
+            ),
+        }
         with (
+            mock.patch.dict("scripts.verify_ci.STAGES", synthetic_stages, clear=True),
             mock.patch("scripts.verify_ci.shutil.which", return_value=None),
             mock.patch("scripts.verify_ci.subprocess.run") as mock_run,
             redirect_stderr(stderr),
@@ -957,12 +967,14 @@ class TestCiParity(unittest.TestCase):
             build_command(first_python_check, python_executable="/custom/python")[0],
             "/custom/python",
         )
-        first_node_check = next(
-            check for check in STAGES["compile_and_stage"] if check.runtime == "node"
+        synthetic_node_check = Check(
+            name="Synthetic Node check",
+            runtime="node",
+            args=("tests/test_example.js",),
         )
         self.assertEqual(
-            build_command(first_node_check, node_executable="/custom/node")[0],
-            "/custom/node",
+            build_command(synthetic_node_check, node_executable="/custom/node"),
+            ["/custom/node", "tests/test_example.js"],
         )
 
     def test_package_json_wires_test_js(self):
@@ -1071,6 +1083,36 @@ class TestCiParity(unittest.TestCase):
             f"Python test targets duplicated across both ci.yml and deploy.yml: {overlap}",
         )
 
+        # Reject intra-workflow duplicate Python test targets across jobs in ci.yml
+        ci_blocks = _parse_workflow_job_blocks(ci_text)
+        ci_job_by_file: dict[str, list[tuple[str, set[str | None]]]] = {}
+        intra_ci_overlap: list[str] = []
+        for job_id, block in ci_blocks.items():
+            job_targets = _extract_python_test_targets(block)
+            by_file: dict[str, set[str | None]] = {}
+            for test_file, cls_name in job_targets:
+                by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
+            for rel_path, classes in sorted(by_file.items()):
+                if None in classes and len(classes) > 1:
+                    intra_ci_overlap.append(f"{rel_path} (file + class in {job_id})")
+                ci_job_by_file.setdefault(rel_path, []).append((job_id, classes))
+
+        for rel_path, job_entries in sorted(ci_job_by_file.items()):
+            if len(job_entries) < 2:
+                continue
+            for idx, (job_a, classes_a) in enumerate(job_entries):
+                for job_b, classes_b in job_entries[idx + 1 :]:
+                    if None in classes_a or None in classes_b:
+                        intra_ci_overlap.append(f"{rel_path} ({job_a} & {job_b})")
+                    else:
+                        for shared_cls in sorted(classes_a & classes_b):
+                            intra_ci_overlap.append(f"{rel_path}::{shared_cls} ({job_a} & {job_b})")
+        self.assertEqual(
+            intra_ci_overlap,
+            [],
+            f"Python test targets duplicated across jobs inside ci.yml: {intra_ci_overlap}",
+        )
+
     def test_video_engine_build_enables_pip_cache_and_daily_shorts_aligns_caches(self):
         ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
         video_start = ci_text.index("  video-engine-build:")
@@ -1078,8 +1120,17 @@ class TestCiParity(unittest.TestCase):
         video_block = ci_text[video_start:video_end]
 
         self.assertIn("name: Video Engine TypeScript & Remotion Build", video_block)
-        self.assertIn("cache: 'pip'", video_block)
-        self.assertIn("cache-dependency-path: 'requirements.txt'", video_block)
+        self.assertNotIn("cache: 'pip'", video_block)
+        self.assertIn("uses: actions/cache@", video_block)
+        self.assertIn("path: ~/.cache/pip", video_block)
+        self.assertIn(
+            "key: ${{ runner.os }}-pip-video-engine-${{ hashFiles('.python-version') }}-${{ steps.video-pip-pins.outputs.pins }}",
+            video_block,
+        )
+        self.assertIn(
+            "pip install --disable-pip-version-check -c requirements.txt numpy Pillow",
+            video_block,
+        )
         self.assertNotIn("--no-cache-dir", video_block)
         self.assertNotIn("npx tsc --noEmit", video_block)
         self.assertIn("uses: ./.github/actions/setup-ffmpeg", video_block)
@@ -1578,8 +1629,20 @@ jobs:
                 f".github/workflows/lint.yml job {job_id!r} must set timeout-minutes: 10",
             )
         self.assertIn("  workflow_dispatch:", lint_text)
-        self.assertIn("cache: 'pip'", lint_text)
-        self.assertIn("cache-dependency-path: '.github/workflows/lint.yml'", lint_text)
+        self.assertNotIn("cache: 'pip'", lint_text)
+        self.assertNotIn("cache-dependency-path: '.github/workflows/lint.yml'", lint_text)
+
+        lint_blocks = _parse_workflow_job_blocks(lint_text)
+        python_block = lint_blocks["python"]
+        ruff_ver_match = re.search(r"ruff==(\d+\.\d+\.\d+)", python_block)
+        self.assertIsNotNone(ruff_ver_match, "lint.yml python job must pin ruff==X.Y.Z")
+        assert ruff_ver_match is not None
+        self.assertIn("uses: actions/cache@", python_block)
+        self.assertIn("path: ~/.cache/pip", python_block)
+        self.assertIn(
+            f"key: ${{{{ runner.os }}}}-pip-ruff-${{{{ hashFiles('.python-version') }}}}-{ruff_ver_match.group(1)}",
+            python_block,
+        )
 
         hygiene_start = lint_text.index("  repo-hygiene:")
         hygiene_block = lint_text[hygiene_start:]
@@ -1589,12 +1652,21 @@ jobs:
         self.assertIn("shellcheck", hygiene_block)
         self.assertIn("sha256sum -c -", hygiene_block)
         self.assertIn("uses: actions/cache@", hygiene_block)
+        self.assertIn("path: ~/.cache/pip", hygiene_block)
         self.assertIn("path: ~/.cache/pre-commit", hygiene_block)
         self.assertIn(
             "hashFiles('.python-version', '.pre-commit-config.yaml')",
             hygiene_block,
         )
-        self.assertRegex(hygiene_block, r"pre-commit==\d+\.\d+\.\d+")
+        pre_commit_ver_match = re.search(r"pre-commit==(\d+\.\d+\.\d+)", hygiene_block)
+        self.assertIsNotNone(
+            pre_commit_ver_match, "lint.yml repo-hygiene job must pin pre-commit==X.Y.Z"
+        )
+        assert pre_commit_ver_match is not None
+        self.assertIn(
+            f"key: ${{{{ runner.os }}}}-pip-pre-commit-${{{{ hashFiles('.python-version') }}}}-{pre_commit_ver_match.group(1)}",
+            hygiene_block,
+        )
         self.assertIn("--all-files", hygiene_block)
         for hook_id in (
             "check-yaml",
@@ -1784,6 +1856,26 @@ jobs:
             "Expected at least one pip install command in .github/workflows/ci.yml",
         )
 
+        # Reject unpinned `pip install --upgrade pip` / `-U pip` across all workflows
+        workflow_files = sorted(
+            p for p in WORKFLOWS_DIR.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
+        )
+        pip_upgrade_re = re.compile(r"\bpip\s+install\b[^\n]*(?:--upgrade|-U)\s+pip\b")
+        for wf_path in workflow_files:
+            wf_text = wf_path.read_text(encoding="utf-8")
+            self.assertNotRegex(
+                wf_text,
+                pip_upgrade_re,
+                f".github/workflows/{wf_path.name} must not run unpinned `pip install --upgrade pip`",
+            )
+
+        ci_blocks = _parse_workflow_job_blocks(ci_text)
+        pipeline_job_block = ci_blocks["python-pipeline-tests"]
+        has_filtered_pipeline_reqs = (
+            "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\""
+            in pipeline_job_block
+        )
+
         value_flags = {"-r", "--requirement", "-c", "--constraint"}
         for line_no, args_str in pip_commands:
             tokens = shlex.split(args_str)
@@ -1813,12 +1905,16 @@ jobs:
                 positional.append(tok)
                 idx += 1
 
-            # Allow `pip install --upgrade pip`
-            if is_upgrade and positional == ["pip"] and not req_files and not constraint_files:
-                continue
+            self.assertFalse(
+                is_upgrade and positional == ["pip"],
+                f".github/workflows/ci.yml:{line_no} must not run unpinned `pip install --upgrade pip`",
+            )
 
-            # Allow `pip install -r requirements.txt` with no extra unpinned packages
-            if req_files == ["requirements.txt"] and not positional:
+            # Allow `pip install -r requirements.txt` or filtered `$PIPELINE_REQS` derived from requirements.txt
+            if (
+                req_files == ["requirements.txt"]
+                or (req_files == ["$PIPELINE_REQS"] and has_filtered_pipeline_reqs)
+            ) and not positional:
                 continue
 
             # Allow `pip install ... -c requirements.txt <pkgs...>` when every pkg is pinned
@@ -1838,8 +1934,16 @@ jobs:
                 f"`pip install {args_str}`"
             )
 
-        # Verify playwright-e2e-shard delegates Chromium caching to setup-playwright-chromium
-        ci_blocks = _parse_workflow_job_blocks(ci_text)
+        # Verify ci.yml uses scoped per-job actions/cache keys instead of broad cache: 'pip'
+        self.assertNotIn("cache: 'pip'", ci_text)
+        self.assertIn(
+            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            pipeline_job_block,
+            "python-pipeline-tests must key its pip cache on .python-version and filtered requirements hash",
+        )
+
+        # Verify playwright-e2e-shard derives its pip cache key from requirements.txt
+        # and delegates Chromium caching to setup-playwright-chromium
         playwright_job_block = ci_blocks["playwright-e2e-shard"]
         self.assertIn(
             "uses: ./.github/actions/setup-playwright-chromium",
@@ -1853,6 +1957,16 @@ jobs:
             "grep -iE '^playwright==' requirements.txt",
             playwright_action_text,
             "setup-playwright-chromium action must extract the pinned playwright version from requirements.txt",
+        )
+        self.assertIn(
+            "grep -iE '^greenlet==' requirements.txt",
+            playwright_job_block,
+            "playwright-e2e-shard must extract the pinned greenlet version from requirements.txt",
+        )
+        self.assertIn(
+            "key: ${{ runner.os }}-pip-playwright-${{ hashFiles('.python-version') }}-${{ steps.playwright-version.outputs.version }}-${{ steps.playwright-version.outputs.greenlet }}",
+            playwright_job_block,
+            "playwright-e2e-shard must key its pip cache on .python-version, playwright, and greenlet pins",
         )
         self.assertIn(
             "${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
@@ -3241,25 +3355,23 @@ updates:
                     elif _PY_DOTTED_TEST_RE.fullmatch(arg):
                         expected_py_suites.append(arg)
 
-        self.assertGreater(
-            len(expected_js_suites),
-            0,
-            "Expected JS test suites in scripts/verify_ci.py compile_and_stage",
+        self.assertEqual(
+            expected_js_suites,
+            [],
+            (
+                "scripts/verify_ci.py compile_and_stage must not duplicate JS test suites "
+                f"already executed by npm run test:js: {expected_js_suites}"
+            ),
         )
         self.assertGreater(
             len(expected_py_suites),
             0,
             "Expected Python test suites in scripts/verify_ci.py compile_and_stage",
         )
-
-        missing_js = [suite for suite in expected_js_suites if suite not in summary_line]
-        self.assertEqual(
-            missing_js,
-            [],
-            (
-                "AGENTS.md `deploy.yml` stages summary is missing compile_and_stage JS test "
-                f"suite(s): {missing_js}"
-            ),
+        self.assertIn(
+            "npm run test:js",
+            summary_line,
+            "AGENTS.md `deploy.yml` stages summary must note that JS contract suites run via npm run test:js",
         )
         missing_py = [suite for suite in expected_py_suites if suite not in summary_line]
         self.assertEqual(
