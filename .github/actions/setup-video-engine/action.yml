@@ -1,0 +1,26 @@
+name: Set up Video Engine
+description: Install video_engine dependencies, symlink shared assets and data into public/, and optionally build the Remotion bundle.
+
+inputs:
+  build:
+    description: Whether to run `npm run build` after installing dependencies and linking assets.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Install video_engine dependencies and link shared assets
+      shell: bash
+      working-directory: video_engine
+      run: |
+        npm ci --no-audit --no-fund
+        mkdir -p public
+        ln -sfn ../../assets public/assets
+        ln -sfn ../../data public/data
+
+    - name: Build Remotion bundle
+      if: inputs.build == 'true'
+      shell: bash
+      working-directory: video_engine
+      run: npm run build

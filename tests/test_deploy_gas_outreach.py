@@ -392,17 +392,22 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
             "github.event_name != 'pull_request' && needs.detect_changes.outputs.deploy_gas_outreach == 'true'",
             job_block,
         )
-        self.assertIn("npm ci --no-audit --no-fund", job_block)
-        self.assertIn("CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}", job_block)
+        self.assertIn("uses: ./.github/actions/deploy-clasp", job_block)
+        self.assertIn("clasprc-json: ${{ secrets.CLASPRC_JSON }}", job_block)
         self.assertIn("OUTREACH_DEPLOYMENT_ID: ${{ secrets.OUTREACH_DEPLOYMENT_ID }}", job_block)
         self.assertIn("OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}", job_block)
         self.assertIn("OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}", job_block)
-        self.assertIn("umask 077", job_block)
-        self.assertIn('chmod 600 "$HOME/.clasprc.json"', job_block)
         self.assertIn("python3 scripts/deploy_gas_outreach.py", job_block)
+
+        action_path = os.path.join(ROOT_DIR, ".github", "actions", "deploy-clasp", "action.yml")
+        with open(action_path, "r", encoding="utf-8") as fh:
+            action_text = fh.read()
+        self.assertIn("npm ci --no-audit --no-fund", action_text)
+        self.assertIn("umask 077", action_text)
+        self.assertIn('chmod 600 "$HOME/.clasprc.json"', action_text)
         self.assertRegex(
-            job_block,
-            r"name: Clean up clasp credentials\n        if: always\(\)\n        run: \|\n          rm -f \"\$HOME/\.clasprc\.json\"",
+            action_text,
+            r"name: Clean up clasp credentials\n      if: always\(\)\n      shell: bash\n      run: rm -f \"\$HOME/\.clasprc\.json\"",
         )
 
         # Hosting deploy job must stay independent of deploy_gas_outreach

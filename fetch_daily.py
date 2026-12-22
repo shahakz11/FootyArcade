@@ -62,7 +62,7 @@ from scripts.player_catalog_cache import (
     load_json_cached,
     load_sorted_canonical_all_players,
 )
-from scripts import build_geo_surfaces
+from scripts import build_geo_surfaces, build_offline_pages
 from scripts.schedule_resolver import (
     DEFAULT_LAUNCH_DATE as SHARED_DEFAULT_LAUNCH_DATE,
     LEDGER_CUTOVER_DATE,
@@ -4696,11 +4696,13 @@ def main():
         geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(
             all_games, ROOT_DIR, build_date=build_base_date.isoformat()
         )
+        offline_outputs = build_offline_pages.generate_offline_pages(ROOT_DIR)
         sync_service_worker_and_homepages(ROOT_DIR, ASSET_VERSION)
         print(
             f"✓ Regenerated GEO surfaces: {geo_outputs['llms']}, "
             f"{geo_outputs['en_home']}, {geo_outputs['es_home']}"
         )
+        print(f"✓ Regenerated offline pages: {offline_outputs['en']}, {offline_outputs['es']}")
         print(f"✓ Synced sw.js and homepages to ASSET_VERSION={ASSET_VERSION}")
     elif args.rebuild_hubs:
         print(

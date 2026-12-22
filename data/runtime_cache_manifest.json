@@ -20,9 +20,9 @@
     "games/footy-i18n.es.min.js": "09a68acf3f87314d",
     "games/footy-lobby.min.js": "d21a707eba079a91",
     "games/footy-permalink.min.js": "58c762ae653045ba",
-    "games/footy-league-mode.min.js": "c374ea730b426fd0",
+    "games/footy-league-mode.min.js": "163ecf9eee83496f",
     "games/footy-engine-kit.min.js": "7d4484e852f068ab",
     "games/footy-top10-engine.min.js": "f01b43bc38066898"
   },
-  "runtimeFingerprint": "1030649b998fa2de"
+  "runtimeFingerprint": "22cc39fd474f7177"
 }
