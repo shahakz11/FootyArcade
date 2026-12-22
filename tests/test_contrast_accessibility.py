@@ -553,11 +553,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             deferred_css = f.read()
 
         # .fa-feedback-input resting border uses --fa-input-border-resting without !important
-        # (defined in the deferred bundle since the critical/deferred CSS split)
         feedback_block = re.search(r"\.fa-feedback-input\s*\{([^}]*)\}", deferred_css)
-        self.assertIsNotNone(
-            feedback_block, ".fa-feedback-input rule block not found in games/footy-ui-deferred.css"
-        )
+        self.assertIsNotNone(feedback_block, ".fa-feedback-input rule block not found")
         self.assertIn(
             "border: 1px solid var(--fa-input-border-resting, #8a8a8a);",
             feedback_block.group(1),

@@ -655,6 +655,117 @@
     return performClipboardFallback();
   }
 
+  let _lobbyScorecardPromise = null;
+  function resolveScorecardImageUrl() {
+    let baseUrl = '';
+    if (typeof document !== 'undefined') {
+      const scripts = document.querySelectorAll?.('script[src]') || [];
+      for (const s of scripts) {
+        const src = s.getAttribute?.('src') || s.src || '';
+        if (/footy-(?:lobby|shell)(?:\.min)?\.js/i.test(src)) {
+          baseUrl = src;
+          break;
+        }
+      }
+    }
+    if (baseUrl) {
+      const replaced = baseUrl.replace(
+        /footy-(?:lobby|shell)(?:\.min)?\.js/i,
+        'footy-scorecard-image.min.js'
+      );
+      try {
+        return new URL(replaced, global.location?.href || 'https://playmaker.best/').href;
+      } catch (_) {
+        return replaced;
+      }
+    }
+    const isEsPath = Boolean(global.location?.pathname?.includes('/es/'));
+    return isEsPath
+      ? '../games/footy-scorecard-image.min.js'
+      : 'games/footy-scorecard-image.min.js';
+  }
+
+  function loadScorecardImageModule(customLoader) {
+    if (typeof customLoader === 'function') return Promise.resolve(customLoader());
+    if (global.FootyScorecardImage) return Promise.resolve(global.FootyScorecardImage);
+    return (_lobbyScorecardPromise ??= import(resolveScorecardImageUrl()));
+  }
+
+  async function shareDailyScorecardImage(opts) {
+    const cfg = opts || {};
+    const { lang, snapshot, arcadeStreak } = resolveScorecardContext(cfg);
+    const isEs = lang === 'es';
+    const dateStr = getUtcTodayStr(cfg.dateStr);
+    const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
+    const shareUrl = buildDailyScorecardUrl(lang, 'image');
+    const filename = `playmaker-daily-${dateStr}.png`;
+
+    const trackShare = (method) => {
+      if (typeof FootyUI !== 'undefined') {
+        FootyUI.trackEvent?.('daily_scorecard_share', {
+          method,
+          shareChannel: 'image',
+          share_surface: 'lobby_daily_scorecard_image',
+          shareUrl,
+          daily_completed: snapshot.completed,
+          streak: arcadeStreak,
+          locale: lang,
+        });
+      }
+    };
+
+    try {
+      const renderer = await loadScorecardImageModule(cfg.loadRenderer);
+      const titleFb = isEs ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard';
+      const title = hasTr ? FootyI18n.tr('daily_scorecard_title', titleFb, null, lang) : titleFb;
+      const shareBody = buildDailyScorecardText({
+        snapshot,
+        arcadeStreak,
+        lang,
+        dateStr,
+        utmSource: 'image',
+        includeUrl: true,
+      });
+      const result = await renderer.renderAndShareDailyScorecard(
+        {
+          games: snapshot.games || [],
+          completed: snapshot.completed,
+          total: snapshot.total,
+          arcadeStreak,
+          dateStr,
+          lang,
+          displayPrefs: cfg.displayPrefs || ui()?.getDisplayPrefs?.(),
+        },
+        {
+          filename,
+          title,
+          text: shareBody,
+          canvasFactory: cfg.canvasFactory,
+          navigatorObj: cfg.navigatorObj,
+          FileCtor: cfg.FileCtor,
+          downloadImpl: cfg.downloadImpl,
+        }
+      );
+
+      if (result.method === 'web_share_image') {
+        trackShare('web_share_image');
+      } else if (result.method === 'cancelled') {
+        trackShare('native_share_cancelled');
+      } else {
+        const savedFb = isEs ? '¡PNG listo!' : 'PNG saved!';
+        const savedMsg = hasTr ? FootyI18n.tr('img_ok', savedFb, null, lang) : savedFb;
+        ui()?.toast?.(savedMsg, 'success');
+        trackShare('image_download');
+      }
+      return result;
+    } catch (err) {
+      const errFb = isEs ? 'Error PNG.' : 'PNG error.';
+      const errMsg = hasTr ? FootyI18n.tr('img_err', errFb, null, lang) : errFb;
+      ui()?.toast?.(errMsg, 'error');
+      return { method: 'error', error: err };
+    }
+  }
+
   function renderDailyProgressStrip(opts) {
     const cfg = opts || {};
     const lang = cfg.lang === 'es' ? 'es' : 'en';
@@ -736,8 +847,13 @@
     const shareLabel = hasTr
       ? FootyI18n.tr('daily_share_scorecard_btn', shareLabelFb, null, lang)
       : shareLabelFb;
+    const imageLabelFb = isEs ? 'IMAGEN' : 'IMAGE';
+    const imageLabel = hasTr ? FootyI18n.tr('img_btn', imageLabelFb, null, lang) : imageLabelFb;
+    const downloadSvg =
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>';
     const buildShareBtnHtml = (isPrimary) =>
-      `<button id="fa-hub-share-scorecard-btn" type="button" class="fa-daily-strip-share-btn${isPrimary ? ' fa-daily-strip-share-btn--primary' : ''}"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${shareLabel}</span></button>`;
+      `<button id="fa-hub-share-scorecard-btn" type="button" class="fa-daily-strip-share-btn${isPrimary ? ' fa-daily-strip-share-btn--primary' : ''}"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${shareLabel}</span></button>` +
+      `<button id="fa-hub-share-image-btn" type="button" class="fa-daily-strip-share-btn fa-daily-strip-share-image-btn">${downloadSvg}<span>${imageLabel}</span></button>`;
 
     let actionHtml;
     if (!snapshot.allCompleted && snapshot.nextGame) {
@@ -782,9 +898,36 @@
     }
 
     const shareBtnEl = findEl('fa-hub-share-scorecard-btn');
+    const shareImageBtnEl = findEl('fa-hub-share-image-btn');
     if (snapshot.completed > 0) {
       shareBtnEl?.addEventListener?.('click', () => {
         shareDailyScorecard({ snapshot, arcadeStreak, lang });
+      });
+      shareImageBtnEl?.addEventListener?.('click', () => {
+        if (shareImageBtnEl.disabled) return;
+        const defaultHtml = shareImageBtnEl.innerHTML;
+        const genFb = isEs ? 'CREANDO...' : 'CREATING...';
+        const genLabel = hasTr ? FootyI18n.tr('img_wait', genFb, null, lang) : genFb;
+        const savedBtnLabel = isEs ? '¡LISTO!' : 'SAVED!';
+        shareImageBtnEl.disabled = true;
+        shareImageBtnEl.innerHTML = `${downloadSvg}<span>${genLabel}</span>`;
+        Promise.resolve(shareDailyScorecardImage({ snapshot, arcadeStreak, lang }))
+          .then((res) => {
+            if (res && (res.method === 'image_download' || res.method === 'web_share_image')) {
+              shareImageBtnEl.innerHTML = `${downloadSvg}<span>${savedBtnLabel}</span>`;
+              setTimeout(() => {
+                shareImageBtnEl.innerHTML = defaultHtml;
+                shareImageBtnEl.disabled = false;
+              }, 1400);
+            } else {
+              shareImageBtnEl.innerHTML = defaultHtml;
+              shareImageBtnEl.disabled = false;
+            }
+          })
+          .catch(() => {
+            shareImageBtnEl.innerHTML = defaultHtml;
+            shareImageBtnEl.disabled = false;
+          });
       });
     }
 
@@ -1667,6 +1810,7 @@
     buildDailyScorecardUrl,
     buildDailyScorecardText,
     shareDailyScorecard,
+    shareDailyScorecardImage,
     renderDailyProgressStrip,
     getCatalogSignature,
     formatCardMeta,
