@@ -2031,7 +2031,7 @@ function runTests() {
       puzzleId: 'tt-10',
       theme: 'Real Madrid',
       guess: 'Eden Hazard',
-      context: 'Cutoff fee is €30.0M',
+      context: 'Club mode. Cutoff fee is €30.0M',
       visitorId: 'v-ov-v4-1',
     });
     assert.strictEqual(coldAcceptedRes.accepted, true);
@@ -2085,7 +2085,7 @@ function runTests() {
       puzzleId: 'tt-10',
       theme: 'Real Madrid',
       guess: 'Gareth Bale',
-      context: 'Cutoff fee is €30.0M',
+      context: 'Club mode. Cutoff fee is €30.0M',
       visitorId: 'v-ov-v4-2',
     });
     assert.strictEqual(warmAcceptedRes.accepted, true);
@@ -2109,7 +2109,7 @@ function runTests() {
       puzzleId: 'tt-10',
       theme: 'Real Madrid',
       guess: 'gareth bale',
-      context: 'Cutoff fee is €30.0M (second appeal)',
+      context: 'Club mode. Cutoff fee is €30.0M (second appeal)',
       visitorId: 'v-ov-v4-3',
     });
     assert.strictEqual(dupAcceptedRes.accepted, true);
@@ -2128,7 +2128,7 @@ function runTests() {
       puzzleId: 'tt-10',
       theme: 'Real Madrid',
       guess: 'Jude Bellingham',
-      context: 'Cutoff fee is €30.0M',
+      context: 'Club mode. Cutoff fee is €30.0M',
       visitorId: 'v-ov-v4-4',
     });
     assert.strictEqual(fallbackAcceptedRes.accepted, true);

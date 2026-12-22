@@ -683,6 +683,26 @@ async function syncTaxonomiesInGasSource(rawSource, clubSpec, natSpec) {
   });
 }
 
+function syncClubAliasesInAliasUtilsSource(rawSource, clubSpec) {
+  const beginMarker =
+    '# BEGIN GENERATED: CLUB_CANONICAL_ALIASES (from data/aliases_config.json; npm run build:runtime)';
+  const endMarker = '# END GENERATED: CLUB_CANONICAL_ALIASES';
+  const entries = [];
+  for (const group of clubSpec.split(';')) {
+    const parts = group.split('|').filter(Boolean);
+    if (parts.length === 0) continue;
+    const canon = parts[0];
+    for (const term of parts) {
+      entries.push([term, canon]);
+    }
+  }
+  const lines = entries.map(
+    ([term, canon]) => `    ${JSON.stringify(term)}: ${JSON.stringify(canon)},`
+  );
+  const body = `CLUB_CANONICAL_ALIASES = {\n${lines.join('\n')}\n}`;
+  return replaceBoundedBlock(rawSource, beginMarker, endMarker, body, 'scripts/alias_utils.py');
+}
+
 function loadGamesSupportsVarMap() {
   const gamesPath = path.join(ROOT, 'games.json');
   const gamesList = JSON.parse(fs.readFileSync(gamesPath, 'utf8'));
@@ -1383,10 +1403,13 @@ async function main() {
   const natSpec = buildNationalitySpecFromTaxonomy(ROOT);
   const normPath = path.join(ROOT, 'src', 'footy-ui', 'js', 'normalization.js');
   const gasPath = path.join(ROOT, 'google-apps-script.js');
+  const aliasUtilsPath = path.join(ROOT, 'scripts', 'alias_utils.py');
   const normExisting = fs.readFileSync(normPath, 'utf8');
   const gasExisting = fs.readFileSync(gasPath, 'utf8');
+  const aliasUtilsExisting = fs.readFileSync(aliasUtilsPath, 'utf8');
   const normSynced = await syncClubAliasesInNormalizationSource(normExisting, clubSpec);
   const gasSynced = await syncTaxonomiesInGasSource(gasExisting, clubSpec, natSpec);
+  const aliasUtilsSynced = syncClubAliasesInAliasUtilsSource(aliasUtilsExisting, clubSpec);
 
   const syncedSources = [
     {
@@ -1396,6 +1419,12 @@ async function main() {
       content: normSynced,
     },
     { relOut: 'google-apps-script.js', absOut: gasPath, existing: gasExisting, content: gasSynced },
+    {
+      relOut: 'scripts/alias_utils.py',
+      absOut: aliasUtilsPath,
+      existing: aliasUtilsExisting,
+      content: aliasUtilsSynced,
+    },
   ];
 
   const stale = [];
@@ -1519,6 +1548,7 @@ module.exports = {
   buildClubAliasSpecFromConfig,
   buildNationalitySpecFromTaxonomy,
   syncClubAliasesInNormalizationSource,
+  syncClubAliasesInAliasUtilsSource,
   syncTaxonomiesInGasSource,
   loadGamesSupportsVarMap,
   injectSupportsVarIntoRegistrySource,
