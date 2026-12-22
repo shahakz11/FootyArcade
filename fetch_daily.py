@@ -2934,13 +2934,26 @@ def load_top_transfers(puzzle_num):
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
+    _, _, by_player_id = _get_player_catalog_index()
+
     for r in index["rows_by_day"].get(puzzle_num, ()):
         if not game_data["name"]:
             game_data["name"] = r.get(name_field, "")
+        pid = normalize_entity_id(r.get("player_id"))
+        nationality = (r.get("nationality_name") or "").strip()
+        if not nationality and pid is not None:
+            cat_player = by_player_id.get(str(pid))
+            if cat_player:
+                nationality = (
+                    cat_player.get("Nationality") or cat_player.get("nationality") or ""
+                ).strip()
+        if not nationality and game_mode == "nationality":
+            nationality = (r.get("selected_nationality") or "").strip()
         game_data["transfers"].append(
             {
-                "player_id": normalize_entity_id(r.get("player_id")),
+                "player_id": pid,
                 "player_name": r.get("player_name", ""),
+                "nationality": nationality,
                 "from_club_name": r.get("from_club_name", ""),
                 "to_club_name": r.get("to_club_name", ""),
                 "transfer_fee": r.get("transfer_fee", "0"),

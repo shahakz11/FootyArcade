@@ -20,11 +20,13 @@ FootyUI.bootGamePermalink(
     const rawPlayers = typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [];
     const allPlayersList = FootyUI.dedupePlayers(rawPlayers);
     if (activeGameData && activeGameData.mystery_player) {
-      const targetPid = activeGameData.mystery_player_id;
+      const targetPid = activeGameData.mystery_id;
+      const hasTargetPid =
+        targetPid !== undefined && targetPid !== null && String(targetPid).trim() !== '';
       const normTarget = FootyUI.normalizeStr(activeGameData.mystery_player);
       const hasTarget = allPlayersList.some((p) =>
-        targetPid != null && p.player_id != null
-          ? String(p.player_id) === String(targetPid)
+        hasTargetPid
+          ? p.player_id != null && String(p.player_id).trim() === String(targetPid).trim()
           : FootyUI.normalizeStr(p.Name) === normTarget
       );
       if (!hasTarget) {
@@ -34,7 +36,7 @@ FootyUI.bootGamePermalink(
           Position: activeGameData.mystery_position || 'Player',
           MarketValue: 50000000,
         };
-        if (targetPid != null) entry.player_id = targetPid;
+        if (hasTargetPid) entry.player_id = targetPid;
         allPlayersList.push(entry);
       }
     }
