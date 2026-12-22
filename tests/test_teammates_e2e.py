@@ -234,6 +234,20 @@ class TestTeammatesE2E(PlaywrightE2ETestCase):
             f"Submit button touch height must be >= 44px, got {submit_box['height']}",
         )
 
+        skip_box = mobile_page.locator("#skip-btn").bounding_box()
+        self.assertIsNotNone(skip_box, "Skip button bounding box should be available")
+        assert skip_box is not None
+        self.assertGreaterEqual(
+            skip_box["height"],
+            44,
+            f"Skip button touch height must be >= 44px on mobile, got {skip_box['height']}",
+        )
+        self.assertGreaterEqual(
+            skip_box["y"],
+            submit_box["y"] + submit_box["height"] - 1,
+            f"Skip button should be positioned below Submit button on mobile: skip={skip_box}, submit={submit_box}",
+        )
+
         self.assert_no_page_errors(guard, "teammates mobile")
 
     def test_spanish_localization(self) -> None:

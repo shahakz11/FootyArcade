@@ -139,16 +139,17 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         ]
         for cls_name in focusable_classes:
             pattern = re.escape(cls_name) + r"\s*\{([^}]+)\}"
-            match = re.search(pattern, self.css)
-            self.assertIsNotNone(
-                match,
+            matches = list(re.finditer(pattern, self.css))
+            self.assertTrue(
+                matches,
                 f"{cls_name} rule must exist in games/footy-ui.css or games/footy-ui-deferred.css",
             )
-            self.assertNotRegex(
-                match.group(1),
-                r"transition\s*:\s*all\b",
-                f"{cls_name} must not use `transition: all` (interpolates focus outlines)",
-            )
+            for match in matches:
+                self.assertNotRegex(
+                    match.group(1),
+                    r"transition\s*:\s*all\b",
+                    f"{cls_name} must not use `transition: all` (interpolates focus outlines)",
+                )
 
     def test_forced_colors_preserves_focus_outline(self):
         match = re.search(r"@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}", self.css)
