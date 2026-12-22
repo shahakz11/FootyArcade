@@ -19,6 +19,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const CSS_DIR = path.join(ROOT, 'src', 'footy-ui', 'css');
 const BUILT_CSS = path.join(ROOT, 'games', 'footy-ui.css');
+const BUILT_DEFERRED_CSS = path.join(ROOT, 'games', 'footy-ui-deferred.css');
 const OUTLINE_SUPPRESSION_RE = /\boutline\s*:\s*(?:none|0)(?:\s*!important)?\s*(?:;|\}|$)/i;
 
 function stripCssCommentsPreservingLines(css) {
@@ -50,7 +51,7 @@ const cssFiles = fs
   .map((name) => path.join(CSS_DIR, name));
 
 assert.ok(cssFiles.length > 0, 'Expected CSS files in src/footy-ui/css/');
-cssFiles.push(BUILT_CSS);
+cssFiles.push(BUILT_CSS, BUILT_DEFERRED_CSS);
 
 const allViolations = [];
 for (const filePath of cssFiles) {

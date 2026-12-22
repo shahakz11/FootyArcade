@@ -1,0 +1,21 @@
+/*
+ * footy-ui-deferred.css — Playmaker Off-Screen Modal & Below-the-Fold Stylesheet Entrypoint
+ *
+ * Loaded asynchronously after initial paint via media="print" onload="this.media='all'"
+ * (with a <noscript> fallback). Imports preserve the exact relative cascade order from
+ * src/footy-ui/css/index.css.
+ * Bundled into games/footy-ui-deferred.css and games/footy-ui-deferred.min.css by `npm run build:runtime`.
+ */
+
+@import './modals.css';
+@import './lobby-secondary.css';
+@import './notifications-modal.css';
+@import './feedback-modal.css';
+@import './var.css';
+@import './pwa.css';
+@import './suggestions.css';
+@import './stats-modal.css';
+@import './modal-daily-progress.css';
+@import './onboarding.css';
+@import './settings.css';
+@import './challenge.css';
