@@ -196,7 +196,14 @@ function loadOutreachSandbox({
     },
   };
 
-  const propsMap = Object.assign({}, scriptProperties);
+  const propsMap = Object.assign(
+    {
+      OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+      OUTREACH_REPLY_TO: 'alex@playmaker.best',
+      OUTREACH_POSTAL_ADDRESS: '123 Football Way, Suite 400, London EC1A 1BB, UK',
+    },
+    scriptProperties
+  );
   if (apiToken !== '' || !('OUTREACH_API_TOKEN' in propsMap)) {
     propsMap.OUTREACH_API_TOKEN = apiToken;
   }
@@ -2367,7 +2374,19 @@ function runTests() {
     assert.strictEqual(res.stoppedReason, 'completed');
     assert.strictEqual(sentEmails.length, 2);
     assert.strictEqual(sentEmails[0].subject, 'Hello 1', 'Subject must be trimmed before sending');
-    assert.strictEqual(sentEmails[0].body, 'Body 1', 'Body must be trimmed before sending');
+    assert.ok(
+      sentEmails[0].body.startsWith('Body 1\n\n'),
+      'Body must be trimmed before appending compliance footer'
+    );
+    assert.strictEqual(
+      sentEmails[0].body,
+      sentEmails[0].body.trim(),
+      'Sent body must have no leading or trailing whitespace'
+    );
+    assert.ok(
+      sentEmails[0].body.includes('123 Football Way, Suite 400, London EC1A 1BB, UK'),
+      'Sent body must include configured physical postal address'
+    );
 
     for (const [rowNum, expectedSnippet] of [
       [2, 'blank email subject'],

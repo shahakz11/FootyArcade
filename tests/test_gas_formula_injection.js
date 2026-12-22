@@ -241,7 +241,15 @@ function loadOutreachSandbox({
     },
     PropertiesService: {
       getScriptProperties: () => ({
-        getProperty: (key) => (key === 'OUTREACH_API_TOKEN' ? apiToken : null),
+        getProperty: (key) => {
+          if (key === 'OUTREACH_API_TOKEN') return apiToken;
+          if (key === 'OUTREACH_SENDER_NAME') return 'Alex Rivera (Playmaker)';
+          if (key === 'OUTREACH_REPLY_TO') return 'alex@playmaker.best';
+          if (key === 'OUTREACH_POSTAL_ADDRESS') {
+            return '123 Football Way, Suite 400, London EC1A 1BB, UK';
+          }
+          return null;
+        },
       }),
     },
     SpreadsheetApp: {

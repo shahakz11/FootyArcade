@@ -56,14 +56,14 @@ The `deploy_gas_outreach` job is intentionally independent of the Firebase Hosti
 
 ## One-Time Manual OAuth Re-Authorization (After Scope Changes)
 
-`gas_outreach/appsscript.json` declares `https://www.googleapis.com/auth/script.scriptapp` so batch sends can schedule deduplicated `ScriptApp` auto-resume triggers.
+`gas_outreach/appsscript.json` declares `https://www.googleapis.com/auth/script.scriptapp` (for deduplicated `ScriptApp` triggers) and `https://www.googleapis.com/auth/userinfo.email` (so `Session.getEffectiveUser().getEmail()` works in time-driven trigger runs and skips self-sent messages during reply/opt-out scanning).
 
 Whenever a new OAuth scope is added to `appsscript.json`, Google Apps Script requires a **one-time manual re-authorization** by the script owner:
 
 1. Open the bound Google Spreadsheet (`1ZNJ57i7kVUYrdW4q4S3lRe4NqYUM7-lL4RQtSzX0_8Q`).
 2. Navigate to **Extensions → Apps Script**.
 3. Run any function from the editor (or click an item in the **⚽ Playmaker Outreach** Sheets menu).
-4. Complete the Google OAuth consent prompt to grant the new `script.scriptapp` (manage triggers) permission.
+4. Complete the Google OAuth consent prompt to grant the updated `script.scriptapp` and `userinfo.email` permissions.
 
 Until this one-time authorization is completed, batch sends still deliver emails and flush `SENT` rows safely, logging a non-fatal warning if trigger creation is denied.
 
@@ -74,11 +74,18 @@ Configure these in **Apps Script → Project Settings → Script Properties**:
 | Property | Default | Purpose |
 | --- | --- | --- |
 | `OUTREACH_API_TOKEN` | *(unset — fails closed)* | Shared secret required in JSON body (`token`) for `doPost()` web app requests. `doGet()` always fails closed. |
+| `OUTREACH_SENDER_NAME` | *(required — blocks send if empty)* | Named human sender displayed in the `From` header (passed as `name` to `GmailApp.sendEmail()` and dynamic signatures). |
+| `OUTREACH_REPLY_TO` | *(required — blocks send if empty/invalid)* | Valid reply-to email address passed as `replyTo` to `GmailApp.sendEmail()` and recognized as a self-sent address in thread scanning. |
+| `OUTREACH_POSTAL_ADDRESS` | *(required — blocks send if empty)* | Physical mailing address required for CAN-SPAM compliance; injected into outbound emails and dynamic templates without hardcoding personal addresses in source control. |
 | `OUTREACH_BATCH_SEND_CAP` | `25` | Maximum emails sent per single execution of `batchSendActiveTabOutreach()`. |
 | `OUTREACH_QUOTA_RESERVE` | `15` | Minimum `MailApp.getRemainingDailyQuota()` buffer preserved; sending halts at or below this threshold. |
 | `OUTREACH_AUTO_RESUME_ENABLED` | `true` | When `true`, schedules a deduplicated one-shot trigger (`resumeBatchSendOutreach`) 2 minutes later if a batch stops on `time_limit` (270s execution budget). Set to `false` to disable automatic time-limit resumes. |
 | `OUTREACH_AUTO_RESUME_BATCH_CAP` | `false` | When `true`, schedules a deduplicated one-shot trigger (`resumeBatchSendOutreach`) for the next 24-hour window if a batch stops on `batch_cap`. Keep `false` for manual operator pacing. |
 | `OUTREACH_RESUME_TAB` | *(managed automatically)* | Stores the target tab name (`Outreach - Spanish` or `Outreach - English`) for headless `resumeBatchSendOutreach` trigger invocations; cleared automatically on completion. |
+
+### Optional Bulk-Volume `List-Unsubscribe` Headers
+
+Standard `GmailApp.sendEmail()` supports `name` and `replyTo` (both configured above) plus localized body opt-out and GDPR privacy disclosures, but does not expose arbitrary custom MIME headers such as `List-Unsubscribe` / `List-Unsubscribe-Post`. If outbound volume scales to bulk thresholds requiring RFC 8058 one-click `List-Unsubscribe` headers, enable the **Gmail Advanced Service** (`Gmail` v1) in Apps Script and dispatch raw RFC 2822 MIME payloads via `Gmail.Users.Messages.send()`.
 
 ## Operator Workflow in Google Sheets
 

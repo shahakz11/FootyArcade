@@ -67,6 +67,7 @@ function makeLeadRow(status, company, email, notes = '') {
 
 function loadOutreachSandbox({
   apiToken = '',
+  scriptProperties = {},
   sheets = {},
   activeSheetName = null,
   gmailThreads = [],
@@ -83,8 +84,21 @@ function loadOutreachSandbox({
   const sentEmails = [];
   const uiAlerts = [];
   const menuItems = [];
+  const logMessages = [];
   const triggers = initialTriggers.map((t) => ({ ...t }));
   let quotaCounter = remainingQuota;
+
+  const propsMap = Object.assign(
+    {
+      OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+      OUTREACH_REPLY_TO: 'alex@playmaker.best',
+      OUTREACH_POSTAL_ADDRESS: '123 Football Way, Suite 400, London EC1A 1BB, UK',
+    },
+    scriptProperties
+  );
+  if (apiToken !== '' || !('OUTREACH_API_TOKEN' in propsMap)) {
+    propsMap.OUTREACH_API_TOKEN = apiToken;
+  }
 
   const mockSpreadsheet = {
     getSheetByName: (name) => sheets[name] || null,
@@ -119,7 +133,11 @@ function loadOutreachSandbox({
 
   const sandbox = {
     console: { log: () => {}, warn: () => {}, error: () => {} },
-    Logger: { log: () => {} },
+    Logger: {
+      log: (msg) => {
+        logMessages.push(String(msg));
+      },
+    },
     Utilities: { sleep: () => {} },
     Session: {
       getActiveUser: () => ({ getEmail: () => activeUserEmail }),
@@ -136,7 +154,8 @@ function loadOutreachSandbox({
     },
     PropertiesService: {
       getScriptProperties: () => ({
-        getProperty: (key) => (key === 'OUTREACH_API_TOKEN' ? apiToken : null),
+        getProperty: (key) =>
+          Object.prototype.hasOwnProperty.call(propsMap, key) ? propsMap[key] : null,
       }),
     },
     SpreadsheetApp: {
@@ -228,6 +247,7 @@ function loadOutreachSandbox({
     sentEmails,
     uiAlerts,
     menuItems,
+    logMessages,
     triggers,
   };
 }
@@ -249,6 +269,7 @@ function runTests() {
       'https://www.googleapis.com/auth/script.container.ui',
       'https://www.googleapis.com/auth/script.external_request',
       'https://www.googleapis.com/auth/script.scriptapp',
+      'https://www.googleapis.com/auth/userinfo.email',
     ];
     for (const scope of requiredScopes) {
       assert.ok(
@@ -256,7 +277,9 @@ function runTests() {
         `gas_outreach/appsscript.json must include scope: ${scope}`
       );
     }
-    console.log('  ✓ Manifest includes script.scriptapp and preserves all 6 existing OAuth scopes');
+    console.log(
+      '  ✓ Manifest includes userinfo.email and script.scriptapp while preserving all existing OAuth scopes'
+    );
   }
 
   // 2. Expanded DSN query covers mailer-daemon, postmaster, Exchange/M365/Proofpoint/Spanish phrases, newer_than:14d, and page size 50
@@ -1072,6 +1095,421 @@ function runTests() {
     );
     console.log(
       '  ✓ Daily monitor trigger deduplicates cleanly, runs replies before bounces, and is wired in onOpen()'
+    );
+  }
+
+  // 12. Thread-aware role-inbox reply matching & UNSUBSCRIBED precedence across personal replies
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      makeLeadRow('SENT', 'Partner Editorial', 'editorial@partner.com'),
+      makeLeadRow('SENT', 'Club Media', 'info@club.com'),
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      makeLeadRow('SENT', 'Diario Deportivo', 'redaccion@diario.es'),
+    ]);
+
+    const { sandbox } = loadOutreachSandbox({
+      activeUserEmail: 'playmaker.team@gmail.com',
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+      gmailThreads: [
+        // Thread 1: Outbound sent to editorial@partner.com, personal editor replies from jane@partner.com
+        {
+          getMessages: () => [
+            {
+              getFrom: () => 'Alex Rivera (Playmaker) <playmaker.team@gmail.com>',
+              getTo: () => 'Editorial Desk <editorial@partner.com>',
+              getPlainBody: () =>
+                'Hi Partner Editorial Team,\n\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+            },
+            {
+              getFrom: () => 'Jane Doe <jane@partner.com>',
+              getTo: () => 'playmaker.team@gmail.com',
+              getPlainBody: () => 'Hi Alex, love Playmaker! Let us discuss a feature.',
+            },
+          ],
+        },
+        // Thread 2: Outbound sent to redaccion@diario.es, editor opts out from carlos@diario.es
+        {
+          getMessages: () => [
+            {
+              getFrom: () => 'Alex Rivera (Playmaker) <playmaker.team@gmail.com>',
+              getTo: () => 'redaccion@diario.es',
+              getPlainBody: () => 'Hola equipo de Diario Deportivo...',
+            },
+            {
+              getFrom: () => 'Carlos <carlos@diario.es>',
+              getTo: () => 'playmaker.team@gmail.com',
+              getPlainBody: () => 'Por favor dar de baja a esta dirección.',
+            },
+          ],
+        },
+        // Thread 3: Earlier positive reply then later opt-out from a different colleague on info@club.com thread
+        {
+          getMessages: () => [
+            {
+              getFrom: () => 'Alex Rivera (Playmaker) <playmaker.team@gmail.com>',
+              getTo: () => 'info@club.com',
+              getPlainBody: () => 'Hi Club Media Team...',
+            },
+            {
+              getFrom: () => 'colleague1@club.com',
+              getTo: () => 'playmaker.team@gmail.com',
+              getPlainBody: () => 'Interesting, forwarding to our editor.',
+            },
+            {
+              getFrom: () => 'colleague2@club.com',
+              getTo: () => 'playmaker.team@gmail.com',
+              getPlainBody: () => 'Please remove us from your mailing list.',
+            },
+          ],
+        },
+      ],
+    });
+
+    const res = sandbox.scanRepliesAndOptOuts();
+    assert.strictEqual(
+      res.replied,
+      1,
+      'Role-inbox personal reply must mark editorial@partner.com REPLIED'
+    );
+    assert.strictEqual(
+      res.unsubscribed,
+      2,
+      'Role-inbox personal opt-outs must mark redaccion@diario.es and info@club.com UNSUBSCRIBED'
+    );
+    assert.strictEqual(enSheet._rows[1][0], 'REPLIED');
+    assert.strictEqual(enSheet._rows[2][0], 'UNSUBSCRIBED');
+    assert.strictEqual(esSheet._rows[1][0], 'UNSUBSCRIBED');
+    console.log(
+      '  ✓ Thread-aware scanner maps personal replies & opt-outs on role-inbox threads back to column D with UNSUBSCRIBED precedence'
+    );
+  }
+
+  // 13. RFC 3834 auto-responders and EN/ES out-of-office subjects are skipped
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      makeLeadRow('SENT', 'AutoSub Co', 'autosub@example.com'),
+      makeLeadRow('SENT', 'PrecBulk Co', 'precbulk@example.com'),
+      makeLeadRow('SENT', 'XSuppress Co', 'xsuppress@example.com'),
+      makeLeadRow('SENT', 'XAutoreply Co', 'xautoreply@example.com'),
+      makeLeadRow('SENT', 'XAutorespond Co', 'xautorespond@example.com'),
+      makeLeadRow('SENT', 'En OOO Co', 'en-ooo@example.com'),
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      makeLeadRow('SENT', 'Es OOO Co', 'es-ooo@example.es'),
+    ]);
+
+    const { sandbox } = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      gmailThreads: [
+        {
+          getMessages: () => [
+            {
+              getFrom: () => 'autosub@example.com',
+              getHeader: (h) => (h === 'Auto-Submitted' ? 'auto-replied' : ''),
+              getPlainBody: () => 'I am out of office. Reply stop to cancel.',
+            },
+            {
+              getFrom: () => 'precbulk@example.com',
+              getHeader: (h) => (h === 'Precedence' ? 'bulk' : ''),
+              getPlainBody: () => 'Automated bulk receipt.',
+            },
+            {
+              getFrom: () => 'xsuppress@example.com',
+              getHeader: (h) => (h === 'X-Auto-Response-Suppress' ? 'OOF, AutoReply' : ''),
+              getPlainBody: () => 'On vacation until Monday.',
+            },
+            {
+              getFrom: () => 'xautoreply@example.com',
+              getHeader: (h) => (h === 'X-Autoreply' ? 'yes' : ''),
+              getPlainBody: () => 'Thank you for your email.',
+            },
+            {
+              getFrom: () => 'xautorespond@example.com',
+              getHeader: (h) => (h === 'X-Autorespond' ? 'yes' : ''),
+              getPlainBody: () => 'Auto-response received.',
+            },
+            {
+              getFrom: () => 'en-ooo@example.com',
+              getSubject: () => 'Automatic reply: Out of office until Jan 5',
+              getPlainBody: () => 'Thanks for reaching out, I am away.',
+            },
+            {
+              getFrom: () => 'es-ooo@example.es',
+              getSubject: () => 'Respuesta automática: Fuera de la oficina',
+              getPlainBody: () => 'Estoy de vacaciones hasta el lunes.',
+            },
+          ],
+        },
+      ],
+    });
+
+    const res = sandbox.scanRepliesAndOptOuts();
+    assert.strictEqual(res.replied, 0, 'Auto-responders must never mark rows REPLIED');
+    assert.strictEqual(res.unsubscribed, 0, 'Auto-responders must never mark rows UNSUBSCRIBED');
+    for (let i = 1; i <= 6; i++) {
+      assert.strictEqual(enSheet._rows[i][0], 'SENT', `EN row ${i} must remain SENT`);
+    }
+    assert.strictEqual(esSheet._rows[1][0], 'SENT', 'ES OOO row must remain SENT');
+    console.log(
+      '  ✓ RFC 3834 auto-responder headers and EN/ES out-of-office subjects are skipped cleanly'
+    );
+  }
+
+  // 14. Phrase-level EN/ES opt-outs vs casual positive replies ("stop", "remove", "baja") and unquoted privacy/opt-out footers
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      makeLeadRow('SENT', 'Casual Stop Remove', 'casual-en@example.com'),
+      makeLeadRow('SENT', 'Unquoted Footer Reply', 'unquoted-footer@example.com'),
+      makeLeadRow('SENT', 'Standalone Stop', 'standalone-stop@example.com'),
+      makeLeadRow('SENT', 'Phrase Stop Contacting', 'phrase-stop@example.com'),
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      makeLeadRow('SENT', 'Casual Baja ES', 'casual-es@example.es'),
+      makeLeadRow('SENT', 'Standalone Baja ES', 'standalone-baja@example.es'),
+    ]);
+
+    const { sandbox } = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+      gmailThreads: [
+        {
+          getMessages: () => [
+            {
+              getFrom: () => 'casual-en@example.com',
+              getPlainBody: () =>
+                "We can't stop playing Playmaker, can we remove the UTM parameter?",
+            },
+            {
+              getFrom: () => 'unquoted-footer@example.com',
+              getPlainBody: () =>
+                'Sounds awesome, let us set up a call!\n\n' +
+                'Mailing address: 123 Football Way, Suite 400, London EC1A 1BB, UK\n' +
+                'You are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\n' +
+                'If you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+            },
+            {
+              getFrom: () => 'standalone-stop@example.com',
+              getPlainBody: () => 'STOP!',
+            },
+            {
+              getFrom: () => 'phrase-stop@example.com',
+              getPlainBody: () => 'Please stop contacting us.',
+            },
+            {
+              getFrom: () => 'casual-es@example.es',
+              getPlainBody: () =>
+                'La baja de Pedri nos complica el partido, pero nos encanta Playmaker.',
+            },
+            {
+              getFrom: () => 'standalone-baja@example.es',
+              getPlainBody: () => '  Baja.  ',
+            },
+          ],
+        },
+      ],
+    });
+
+    const res = sandbox.scanRepliesAndOptOuts();
+    assert.strictEqual(
+      res.replied,
+      3,
+      'Casual EN/ES replies and unquoted-footer reply must be REPLIED'
+    );
+    assert.strictEqual(
+      res.unsubscribed,
+      3,
+      'Standalone stop/baja and explicit opt-out phrase must be UNSUBSCRIBED'
+    );
+    assert.strictEqual(enSheet._rows[1][0], 'REPLIED');
+    assert.strictEqual(enSheet._rows[2][0], 'REPLIED');
+    assert.strictEqual(enSheet._rows[3][0], 'UNSUBSCRIBED');
+    assert.strictEqual(enSheet._rows[4][0], 'UNSUBSCRIBED');
+    assert.strictEqual(esSheet._rows[1][0], 'REPLIED');
+    assert.strictEqual(esSheet._rows[2][0], 'UNSUBSCRIBED');
+    console.log(
+      '  ✓ Phrase-level opt-outs avoid false positives on casual stop/remove/baja and strip unquoted compliance footers'
+    );
+  }
+
+  // 15. Status gating: READY / PENDING_REVIEW / BOUNCED rows are never mutated by unrelated inbox threads; FALLBACK_SENT can become REPLIED
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      makeLeadRow('READY', 'Unsent Ready', 'ready-lead@example.com'),
+      makeLeadRow('PENDING_REVIEW', 'Unsent Pending', 'pending-lead@example.com'),
+      makeLeadRow('READY', 'Unsent Ready OptOut', 'ready-optout@example.com'),
+      makeLeadRow('BOUNCED', 'Bounced Lead', 'bounced-lead@example.com', 'BOUNCED: 550'),
+      makeLeadRow('FALLBACK_SENT', 'Fallback Lead', 'fallback-lead@example.com', 'DM sent'),
+    ]);
+
+    const { sandbox } = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      gmailThreads: [
+        {
+          getMessages: () => [
+            {
+              getFrom: () => 'ready-lead@example.com',
+              getPlainBody: () => 'Unrelated newsletter or inbound email.',
+            },
+            {
+              getFrom: () => 'pending-lead@example.com',
+              getPlainBody: () => 'Unrelated inbox thread.',
+            },
+            {
+              getFrom: () => 'ready-optout@example.com',
+              getPlainBody: () => 'Click here to unsubscribe from our newsletter.',
+            },
+            {
+              getFrom: () => 'bounced-lead@example.com',
+              getPlainBody: () => 'Hello from bounced lead.',
+            },
+            {
+              getFrom: () => 'fallback-lead@example.com',
+              getPlainBody: () => 'Saw your DM, happy to chat by email!',
+            },
+          ],
+        },
+      ],
+    });
+
+    const res = sandbox.scanRepliesAndOptOuts();
+    assert.strictEqual(res.replied, 1, 'Only FALLBACK_SENT row should transition to REPLIED');
+    assert.strictEqual(
+      res.unsubscribed,
+      0,
+      'Unrelated inbox message must not unsubscribe unsent READY row'
+    );
+    assert.strictEqual(enSheet._rows[1][0], 'READY');
+    assert.strictEqual(enSheet._rows[2][0], 'PENDING_REVIEW');
+    assert.strictEqual(enSheet._rows[3][0], 'READY');
+    assert.strictEqual(enSheet._rows[4][0], 'BOUNCED');
+    assert.strictEqual(enSheet._rows[5][0], 'REPLIED');
+    console.log(
+      '  ✓ Status gating prevents READY/PENDING_REVIEW/BOUNCED rows from mutating on unrelated inbox threads while allowing FALLBACK_SENT -> REPLIED'
+    );
+  }
+
+  // 16. CAN-SPAM compliance config: both send paths pass name + replyTo + postal address, and block sends when properties are missing
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      makeLeadRow('READY', 'Partner One', 'partner1@example.com'),
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      makeLeadRow('READY', 'Socio Uno', 'socio1@example.es'),
+    ]);
+
+    // Missing postal address blocks batchSendActiveTabOutreach()
+    const {
+      sandbox: missingAddrSb,
+      sentEmails: missingAddrSent,
+      logMessages: missingAddrLogs,
+    } = loadOutreachSandbox({
+      scriptProperties: { OUTREACH_POSTAL_ADDRESS: '' },
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+    });
+    const blockedActiveRes = missingAddrSb.batchSendActiveTabOutreach();
+    assert.strictEqual(blockedActiveRes.sent, 0);
+    assert.strictEqual(blockedActiveRes.stoppedReason, 'missing_compliance_config');
+    assert.strictEqual(
+      missingAddrSent.length,
+      0,
+      'Must not call GmailApp.sendEmail when postal address is missing'
+    );
+    assert.ok(
+      missingAddrLogs.some((m) => m.includes('OUTREACH_POSTAL_ADDRESS')),
+      'Must log explicit configuration error mentioning OUTREACH_POSTAL_ADDRESS'
+    );
+    assert.strictEqual(
+      enSheet._rows[1][0],
+      'READY',
+      'Row must remain READY when config blocks send'
+    );
+
+    // Missing sender name blocks sendDailyBilingualBatch()
+    const {
+      sandbox: missingSenderSb,
+      sentEmails: missingSenderSent,
+      logMessages: missingSenderLogs,
+    } = loadOutreachSandbox({
+      scriptProperties: { OUTREACH_SENDER_NAME: '' },
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+    });
+    const blockedDailyRes = missingSenderSb.sendDailyBilingualBatch();
+    assert.strictEqual(blockedDailyRes.sent, 0);
+    assert.strictEqual(blockedDailyRes.stoppedReason, 'missing_compliance_config');
+    assert.strictEqual(
+      missingSenderSent.length,
+      0,
+      'Daily batch must not send when sender name is missing'
+    );
+    assert.ok(
+      missingSenderLogs.some((m) => m.includes('OUTREACH_SENDER_NAME')),
+      'Must log explicit configuration error mentioning OUTREACH_SENDER_NAME'
+    );
+
+    // Valid config passes name + replyTo and appends postal address & privacy/opt-out footers on both send paths
+    const { sandbox: okActiveSb, sentEmails: okActiveSent } = loadOutreachSandbox({
+      scriptProperties: {
+        OUTREACH_SENDER_NAME: 'Jordan Lee (Playmaker)',
+        OUTREACH_REPLY_TO: 'jordan@playmaker.best',
+        OUTREACH_POSTAL_ADDRESS: '42 Pitch Lane, Austin, TX 78701, USA',
+      },
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+    });
+    const okActiveRes = okActiveSb.batchSendActiveTabOutreach();
+    assert.strictEqual(okActiveRes.sent, 1);
+    assert.strictEqual(okActiveSent.length, 1);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(okActiveSent[0].opts)), {
+      name: 'Jordan Lee (Playmaker)',
+      replyTo: 'jordan@playmaker.best',
+    });
+    assert.ok(
+      okActiveSent[0].body.includes('42 Pitch Lane, Austin, TX 78701, USA'),
+      'Dispatched EN email must include physical postal address'
+    );
+    assert.ok(
+      okActiveSent[0].body.includes('GDPR Art. 6(1)(f)'),
+      'Dispatched EN email must include GDPR privacy notice'
+    );
+
+    const { sandbox: okDailySb, sentEmails: okDailySent } = loadOutreachSandbox({
+      scriptProperties: {
+        OUTREACH_SENDER_NAME: 'Jordan Lee (Playmaker)',
+        OUTREACH_REPLY_TO: 'jordan@playmaker.best',
+        OUTREACH_POSTAL_ADDRESS: '42 Pitch Lane, Austin, TX 78701, USA',
+      },
+      sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+    });
+    const okDailyRes = okDailySb.sendDailyBilingualBatch();
+    assert.strictEqual(okDailyRes.sent, 1);
+    assert.strictEqual(okDailySent.length, 1);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(okDailySent[0].opts)), {
+      name: 'Jordan Lee (Playmaker)',
+      replyTo: 'jordan@playmaker.best',
+    });
+    assert.ok(
+      okDailySent[0].body.includes('Dirección postal: 42 Pitch Lane, Austin, TX 78701, USA'),
+      'Dispatched ES email must include localized physical postal address'
+    );
+    assert.ok(
+      okDailySent[0].body.includes('RGPD art. 6.1.f'),
+      'Dispatched ES email must include ES GDPR privacy notice'
+    );
+    console.log(
+      '  ✓ Both GmailApp.sendEmail() paths pass name + replyTo + compliance footers and block dispatch when Script Properties are missing'
     );
   }
 

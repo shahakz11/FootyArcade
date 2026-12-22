@@ -61,18 +61,32 @@ function parseCsv(text) {
   });
 }
 
-function loadOutreachCode() {
+function loadOutreachCode(scriptProperties = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
+  const propsMap = Object.assign(
+    {
+      OUTREACH_SENDER_NAME: 'Alex Rivera (Playmaker)',
+      OUTREACH_REPLY_TO: 'alex@playmaker.best',
+      OUTREACH_POSTAL_ADDRESS: '123 Football Way, Suite 400, London EC1A 1BB, UK',
+    },
+    scriptProperties
+  );
   const sandbox = {
     console,
     encodeURIComponent,
     decodeURIComponent,
     Logger: { log: () => {} },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (key) =>
+          Object.prototype.hasOwnProperty.call(propsMap, key) ? propsMap[key] : null,
+      }),
+    },
   };
   vm.createContext(sandbox);
   vm.runInContext(
     code +
-      '\nthis.__OUTREACH_EXPORTS = { SPANISH_LEADS, ENGLISH_LEADS, sanitizeUtmSlug, buildPlaymakerUtmUrl, detectProspectCategory, buildDynamicOutreachPitch };',
+      '\nthis.__OUTREACH_EXPORTS = { SPANISH_LEADS, ENGLISH_LEADS, OUTREACH_PRIVACY_EN, OUTREACH_PRIVACY_ES, OUTREACH_OPTOUT_EN, OUTREACH_OPTOUT_ES, sanitizeUtmSlug, buildPlaymakerUtmUrl, detectProspectCategory, buildDynamicOutreachPitch };',
     sandbox,
     { filename: 'gas_outreach/Code.js' }
   );
@@ -288,6 +302,14 @@ function run() {
 
   for (const lead of outreach.ENGLISH_LEADS) {
     auditPitch(`EN:${lead.company}`, lead.subject, lead.body, false, games);
+    assert.ok(
+      lead.body.includes(outreach.OUTREACH_PRIVACY_EN),
+      `EN:${lead.company} must include EN GDPR privacy notice`
+    );
+    assert.ok(
+      lead.body.includes(outreach.OUTREACH_OPTOUT_EN),
+      `EN:${lead.company} must include EN opt-out instruction`
+    );
     const hasOptInPilotNote = /opt-in pilots only after an initial call/i.test(lead.body);
     assert.strictEqual(
       hasOptInPilotNote,
@@ -298,6 +320,14 @@ function run() {
 
   for (const lead of outreach.SPANISH_LEADS) {
     auditPitch(`ES:${lead.company}`, lead.subject, lead.body, true, games);
+    assert.ok(
+      lead.body.includes(outreach.OUTREACH_PRIVACY_ES),
+      `ES:${lead.company} must include ES GDPR privacy notice`
+    );
+    assert.ok(
+      lead.body.includes(outreach.OUTREACH_OPTOUT_ES),
+      `ES:${lead.company} must include ES opt-out instruction`
+    );
     const hasOptInPilotNote = /pilotos dedicados únicamente tras una llamada inicial/i.test(
       lead.body
     );
@@ -308,11 +338,13 @@ function run() {
     );
   }
   console.log(
-    `  ✓ Audited all ${enCsvRows.length + esCsvRows.length} static leads: zero embed promises, valid UTMs, live routes, all ${games.length} modes, scoped opt-in pilot notes`
+    `  ✓ Audited all ${enCsvRows.length + esCsvRows.length} static leads: zero embed promises, valid UTMs, live routes, all ${games.length} modes, privacy/opt-out footers, scoped opt-in pilot notes`
   );
 
   // 3. Audit dynamic pitch builders across all 4 archetypes in EN & ES
   const archetypes = ['creator', 'fantasy', 'enterprise_scores', 'editorial'];
+  const expectedPostalAddress = '123 Football Way, Suite 400, London EC1A 1BB, UK';
+  const expectedSenderName = 'Alex Rivera (Playmaker)';
   for (const isSpanish of [false, true]) {
     for (const categoryKey of archetypes) {
       const pitch = outreach.buildDynamicOutreachPitch({
@@ -324,6 +356,25 @@ function run() {
       const tag = `DYNAMIC:${isSpanish ? 'ES' : 'EN'}:${categoryKey}`;
       auditPitch(tag, pitch.subject, pitch.body, isSpanish, games);
 
+      assert.ok(
+        pitch.body.includes(expectedSenderName),
+        `${tag}: must include configured human sender name`
+      );
+      assert.ok(
+        pitch.body.includes(expectedPostalAddress),
+        `${tag}: must include configured physical postal address`
+      );
+      assert.ok(
+        pitch.body.includes(
+          isSpanish ? outreach.OUTREACH_PRIVACY_ES : outreach.OUTREACH_PRIVACY_EN
+        ),
+        `${tag}: must include localized GDPR privacy notice`
+      );
+      assert.ok(
+        pitch.body.includes(isSpanish ? outreach.OUTREACH_OPTOUT_ES : outreach.OUTREACH_OPTOUT_EN),
+        `${tag}: must include localized opt-out instruction`
+      );
+
       const hasOptInPilot = isSpanish
         ? /pilotos dedicados únicamente tras una llamada inicial/i.test(pitch.body)
         : /opt-in pilots only after an initial call/i.test(pitch.body);
@@ -334,7 +385,9 @@ function run() {
       );
     }
   }
-  console.log('  ✓ Audited all 8 dynamic pitch combinations (4 archetypes × EN/ES)');
+  console.log(
+    '  ✓ Audited all 8 dynamic pitch combinations (4 archetypes × EN/ES) with postal address, privacy notice, and opt-out footer'
+  );
 
   // 4. Verify category detection heuristics
   assert.strictEqual(
