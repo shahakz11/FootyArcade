@@ -3169,8 +3169,15 @@ function handleVarCheck(payload) {
       normalizeOverridePuzzleId_(puzzleId, puzzleNum),
       120
     );
+    const parsePositiveStep_ = (val) => {
+      const parsed = parseInt(val, 10);
+      return parsed > 0 ? parsed : 0;
+    };
     let resolvedStepNumber =
-      parseInt(varResult.step_number || payload.step_number || payload.stepNumber || 0, 10) || 0;
+      parsePositiveStep_(payload.step_number) ||
+      parsePositiveStep_(payload.stepNumber) ||
+      parsePositiveStep_(varResult.step_number) ||
+      0;
     if (
       !resolvedStepNumber &&
       (gameId === 'passport_fc' || gameId === 'player_chain' || gameId === 'transfer_destination')
@@ -3187,16 +3194,15 @@ function handleVarCheck(payload) {
     const resolvedTableNumber =
       parseInt(varResult.table_number, 10) ||
       (resolvedTableNumbers.length > 0 ? resolvedTableNumbers[0] : 0);
-    const rawPlayerId =
-      varResult.player_id !== undefined &&
-      varResult.player_id !== null &&
-      String(varResult.player_id).trim() !== ''
-        ? varResult.player_id
-        : payload.player_id !== undefined && payload.player_id !== null
-          ? payload.player_id
-          : payload.playerId !== undefined && payload.playerId !== null
-            ? payload.playerId
-            : '';
+    const hasUsablePlayerId_ = (val) =>
+      val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== '0';
+    const rawPlayerId = hasUsablePlayerId_(payload.player_id)
+      ? payload.player_id
+      : hasUsablePlayerId_(payload.playerId)
+        ? payload.playerId
+        : hasUsablePlayerId_(varResult.player_id)
+          ? varResult.player_id
+          : '';
     const resolvedPlayerId = sanitizeVarText(String(rawPlayerId), 64);
 
     if (varResult.accepted && !varResult.isError) {
