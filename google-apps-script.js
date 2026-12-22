@@ -40,6 +40,7 @@ const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
 const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v8_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
+const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
 const SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v2_puzzle_overrides';
 const OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
 const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent stale dedup keys)
@@ -2900,13 +2901,6 @@ function handleVarCheck(payload) {
   // Log to "VAR Reviews" tab in Google Sheet
   const sheetsStartMs = Date.now();
   try {
-    const doc = SpreadsheetApp.getActiveSpreadsheet();
-    let sheet = doc.getSheetByName('VAR Reviews');
-    if (!sheet) {
-      sheet = doc.insertSheet('VAR Reviews');
-      safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
-    }
-
     const sensitiveSecrets = [geminiApiKey];
     const safeErrorDetails = redactSensitiveText(errorDetails, sensitiveSecrets);
     const safeRawResponse = truncateLogText_(
@@ -2925,8 +2919,7 @@ function handleVarCheck(payload) {
       VAR_LOG_MAX_REQUEST_PAYLOAD_CHARS
     );
 
-    const varHeaders = ensureVarReviewsHeaders(sheet);
-    const varRow = buildVarReviewsRow(varHeaders, {
+    const varRowData = {
       timestamp: timestamp,
       visitorId: visitorId,
       sessionId: sessionId,
@@ -2955,9 +2948,68 @@ function handleVarCheck(payload) {
       requestPayload: safeRequestPayload,
       errorDetails: safeErrorDetails,
       url: url,
-    });
+    };
 
-    sheet.appendRow(sanitizeRow(varRow));
+    let appendedVarReviewFast = false;
+    if (
+      typeof Sheets !== 'undefined' &&
+      Sheets &&
+      Sheets.Spreadsheets &&
+      Sheets.Spreadsheets.Values &&
+      typeof Sheets.Spreadsheets.Values.append === 'function'
+    ) {
+      const cachedSheetMeta = safeCacheGetJson_(SHEET_SPREADSHEET_ID_CACHE_KEY);
+      const cachedVarHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
+      if (
+        cachedSheetMeta &&
+        typeof cachedSheetMeta.id === 'string' &&
+        cachedSheetMeta.id &&
+        Array.isArray(cachedVarHeaders) &&
+        cachedVarHeaders.length > 0
+      ) {
+        try {
+          const fastVarRow = buildVarReviewsRow(cachedVarHeaders, varRowData);
+          Sheets.Spreadsheets.Values.append(
+            { values: [sanitizeRow(fastVarRow)] },
+            cachedSheetMeta.id,
+            "'VAR Reviews'!A1",
+            { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+          );
+          appendedVarReviewFast = true;
+        } catch (sheetsApiErr) {
+          console.warn(
+            'Sheets v4 fast append failed; falling back to SpreadsheetApp:',
+            sheetsApiErr
+          );
+        }
+      }
+    }
+
+    let doc = null;
+    if (!appendedVarReviewFast || (varResult.accepted && !varResult.isError)) {
+      doc = SpreadsheetApp.getActiveSpreadsheet();
+      if (doc && typeof doc.getId === 'function') {
+        const activeSpreadsheetId = doc.getId();
+        if (activeSpreadsheetId) {
+          safeCachePutJson_(
+            SHEET_SPREADSHEET_ID_CACHE_KEY,
+            { id: activeSpreadsheetId },
+            SHEET_HEADERS_CACHE_TTL_SECONDS
+          );
+        }
+      }
+    }
+
+    if (!appendedVarReviewFast && doc) {
+      let sheet = doc.getSheetByName('VAR Reviews');
+      if (!sheet) {
+        sheet = doc.insertSheet('VAR Reviews');
+        safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
+      }
+      const varHeaders = ensureVarReviewsHeaders(sheet);
+      const varRow = buildVarReviewsRow(varHeaders, varRowData);
+      sheet.appendRow(sanitizeRow(varRow));
+    }
 
     // If accepted, stage in "Puzzle Overrides" with Status = 'Pending' until human approval
     const resolvedOverridePuzzleId = sanitizeVarText(
