@@ -44,7 +44,13 @@ FootyUI.bootGamePermalink(
         const mobGoalsSpan = document.createElement('span');
         mobGoalsSpan.className = `hint-cell ${hintStateClass}`;
         mobGoalsSpan.id = `hint-goals-mob-${i}`;
-        mobGoalsSpan.textContent = `(${scorer.goals} goals)`;
+        mobGoalsSpan.textContent = FootyI18n.tr(
+          'top_scorers_mob_goals',
+          `(${scorer.goals} goals)`,
+          {
+            goals: scorer.goals,
+          }
+        );
         mobHints.appendChild(mobClubSpan);
         mobHints.appendChild(mobGoalsSpan);
 

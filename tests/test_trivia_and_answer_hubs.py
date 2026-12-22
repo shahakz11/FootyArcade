@@ -1134,6 +1134,95 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                     )
                     self.assertEqual(inferred, expected_date)
 
+    def test_spanish_answers_archives_and_trivia_zero_english_metadata_leaks(self):
+        """Verify /es/respuestas/, all 7 dated /es/respuestas/YYYY-MM-DD/ pages, and /es/trivia/ contain zero raw English metadata, tier headers, clue tiers, or Anyone But rules."""
+        from scripts import i18n_es
+
+        dated_pages = sorted(
+            str(p.relative_to(REPO_ROOT)) for p in REPO_ROOT.glob("es/respuestas/*/index.html")
+        )
+        self.assertGreaterEqual(
+            len(dated_pages), 7, f"Expected at least 7 dated Spanish archives, got {dated_pages}"
+        )
+        es_pages = [
+            "es/respuestas/index.html",
+            "es/trivia/index.html",
+            *dated_pages,
+        ]
+
+        forbidden_patterns = [
+            r"\bTier\s+\d+\s*\((?:Easy|Medium|Hard|The Unicorn)\)",
+            r"\b(?:20th|10th|5th|2nd)\s+Most Frequent\b",
+            r"(?:^|[\s>•])Most Frequent:",
+            r"\bPlayed for BOTH\b",
+            r"\bPlayed for [^<\n]+ \(peak (?:market value )?[≥>=]+",
+            r"\bwho played for\b",
+            r"\bwith \d+\+ career goals\b",
+            r"\bclub & European competitions\b",
+            r"\btop European competitions\b",
+        ]
+        # Raw English position labels that should never appear in Spanish hubs
+        for pos_en in i18n_es.POSITIONS_ES:
+            forbidden_patterns.append(rf"\b{re.escape(pos_en)}\b")
+
+        # Nationalities whose Spanish translation differs from English, checked in metadata contexts
+        diff_nats = [en for en, es in i18n_es.NATIONALITIES_ES.items() if en != es]
+        nat_union = "|".join(re.escape(n) for n in sorted(diff_nats, key=len, reverse=True))
+        nat_context_re = re.compile(
+            rf"(?:\((?:{nat_union}),\s|\bde (?:{nat_union})(?![A-Za-zÀ-ÿ])|— (?:{nat_union}) \(|\((?:{nat_union}) — |(?:^|→ )(?:{nat_union})(?: →|$))"
+        )
+
+        for rel_path in es_pages:
+            raw = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            main_m = re.search(r"<main[^>]*>(.*?)</main>", raw, flags=re.S)
+            self.assertIsNotNone(main_m, f"{rel_path} missing <main>")
+            vis = re.sub(r"<[^>]+>", " ", main_m.group(1))
+            vis = re.sub(r"\s+", " ", vis)
+
+            for pat in forbidden_patterns:
+                self.assertNotRegex(
+                    vis,
+                    pat,
+                    f"{rel_path} leaked untranslated English copy matching {pat!r}",
+                )
+
+            # Allow known proper-noun stadium names like "Stade de France"
+            vis_no_proper_nouns = vis.replace("Stade de France", "")
+            m = nat_context_re.search(vis_no_proper_nouns)
+            self.assertIsNone(
+                m,
+                f"{rel_path} leaked raw English nationality in Spanish context: {m.group(0)!r}"
+                if m
+                else "",
+            )
+
+    def test_i18n_es_helper_and_glossary_contract(self):
+        """Verify scripts/i18n_es.py helpers and backward-compatible fetch_daily re-exports."""
+        from scripts import i18n_es
+
+        self.assertIs(fetch_daily.DEMONYM_EN_TO_ES, i18n_es.DEMONYM_EN_TO_ES)
+        self.assertIs(
+            fetch_daily.localize_anyone_but_label_es, i18n_es.localize_anyone_but_label_es
+        )
+        self.assertEqual(i18n_es.translate_nationality_es("Germany"), "Alemania")
+        self.assertEqual(i18n_es.translate_nationality_es("North Macedonia"), "Macedonia del Norte")
+        self.assertEqual(i18n_es.translate_nationality_es("Cape Verde"), "Cabo Verde")
+        self.assertEqual(i18n_es.translate_nationality_es("Real Madrid"), "Real Madrid")
+        self.assertEqual(i18n_es.translate_position_es("Attack"), "Delantero")
+        self.assertEqual(i18n_es.translate_position_es("Midfield"), "Centrocampista")
+        self.assertEqual(i18n_es.translate_clue_tier_es("20th Most Frequent"), "20.º más frecuente")
+        self.assertEqual(i18n_es.translate_clue_tier_es("Most Frequent"), "Más frecuente")
+        self.assertEqual(i18n_es.translate_passport_tier_es("Easy"), "Fácil")
+        self.assertEqual(i18n_es.translate_passport_tier_es("The Unicorn"), "El Unicornio")
+        self.assertEqual(
+            i18n_es.localize_anyone_but_label_es("Spanish who played for Bayern Munich"),
+            "Español que jugó en Bayern Munich",
+        )
+        self.assertEqual(
+            i18n_es.localize_anyone_but_label_es("Played for Benfica (peak market value ≥ €80M)"),
+            "Jugó en Benfica (valor de mercado máx. ≥ €80M)",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
