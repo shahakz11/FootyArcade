@@ -547,10 +547,17 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         """Verify .fa-feedback-input and .fa-icon-action-btn SC 1.4.11 CSS rules, forced-colors, and Anyone But compilation."""
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
             css = f.read()
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), "r", encoding="utf-8"
+        ) as f:
+            deferred_css = f.read()
 
         # .fa-feedback-input resting border uses --fa-input-border-resting without !important
-        feedback_block = re.search(r"\.fa-feedback-input\s*\{([^}]*)\}", css)
-        self.assertIsNotNone(feedback_block, ".fa-feedback-input rule block not found")
+        # (defined in the deferred bundle since the critical/deferred CSS split)
+        feedback_block = re.search(r"\.fa-feedback-input\s*\{([^}]*)\}", deferred_css)
+        self.assertIsNotNone(
+            feedback_block, ".fa-feedback-input rule block not found in games/footy-ui-deferred.css"
+        )
         self.assertIn(
             "border: 1px solid var(--fa-input-border-resting, #8a8a8a);",
             feedback_block.group(1),
@@ -561,10 +568,10 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             "Resting .fa-feedback-input border must not use !important",
         )
         self.assertRegex(
-            css,
+            deferred_css,
             r"\.fa-feedback-input:hover\s*\{\s*border-color:\s*#a3a3a3;\s*\}",
         )
-        self.assertIn(".fa-feedback-input:focus-visible", css)
+        self.assertIn(".fa-feedback-input:focus-visible", deferred_css)
 
         # Shared .fa-icon-action-btn resting, hover, and focus-visible rules
         icon_btn_block = re.search(r"\.fa-icon-action-btn\s*\{([^}]*)\}", css)
