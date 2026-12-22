@@ -41,6 +41,12 @@ DEFAULT_ES_CSV = REPO_ROOT / "outreach_spanish_leads.csv"
 
 MIN_EN_LEADS = 50
 MIN_ES_LEADS = 50
+MIN_FOOTBALL_TRIVIA_DIRECTORIES = 6
+MIN_EN_US_NA_LEADS = 10
+MIN_ES_LATAM_LEADS = 24
+MIN_ES_LATAM_PODCASTS = 4
+REQUIRED_ES_LATAM_COUNTRIES = ("argentina", "mexico", "colombia", "peru", "chile")
+MIN_ES_LEADS_PER_LATAM_COUNTRY = 2
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -149,6 +155,7 @@ class VerificationReport:
     warnings: list[str] = field(default_factory=list)
     en_count: int = 0
     es_count: int = 0
+    coverage: dict[str, Any] = field(default_factory=dict)
     live_checked: bool = False
     mx_checked: int = 0
     fallback_urls_checked: int = 0
@@ -164,6 +171,7 @@ class VerificationReport:
             "en_count": self.en_count,
             "es_count": self.es_count,
             "total_count": self.en_count + self.es_count,
+            "coverage": self.coverage,
             "live_checked": self.live_checked,
             "mx_checked": self.mx_checked,
             "fallback_urls_checked": self.fallback_urls_checked,
@@ -171,6 +179,122 @@ class VerificationReport:
             "errors": self.errors,
             "warnings": self.warnings,
         }
+
+
+def _ascii_lower(text: str) -> str:
+    nfd = unicodedata.normalize("NFD", str(text or ""))
+    return "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn").lower()
+
+
+_FOOTBALL_TERM_RE = re.compile(r"\b(football|soccer|futbol|footy)\b")
+_TRIVIA_TERM_RE = re.compile(
+    r"\b(trivia|quiz|grid|daily\s+football\s+game|juegos\s+diarios\s+de\s+futbol|juegos\s+de\s+futbol)\b"
+)
+_EN_US_NA_SIGNAL_RE = re.compile(
+    r"(\(\s*us\b|\(\s*usa\b|\(\s*canada\b|\bnorth\s+america\b|\bmls\b|\busmnt\b|\bnwsl\b|"
+    r"\busl\b|\bamerican\s+soccer\b|\bus\s+soccer\b|\bcanadian\s+soccer\b|\bworld\s+cup\s+2026\b|"
+    r"\bmen\s+in\s+blazers\b|\bsoccer\s+america\b|\bfront\s+office\s+sports\b)"
+)
+_ES_LATAM_COUNTRY_PATTERNS: dict[str, re.Pattern[str]] = {
+    "argentina": re.compile(r"(\bargentin[ao]?\b|\.com\.ar\b|\.ar/)"),
+    "mexico": re.compile(r"(\bmexic[ao]n?[ao]?\b|\bliga\s+mx\b|\.com\.mx\b|\.mx/)"),
+    "colombia": re.compile(r"(\bcolombi[ao]n?[ao]?\b|\.com\.co\b)"),
+    "peru": re.compile(r"(\bperu\b|\bperuan[ao]\b|\.com\.pe\b|\.pe\b)"),
+    "chile": re.compile(r"(\bchile\b|\bchilen[ao]\b|\.cl\b)"),
+}
+_ES_OTHER_LATAM_RE = re.compile(
+    r"(\buruguay\b|\becuador\b|\bparaguay\b|\bbolivia\b|\bvenezuela\b|\blatam\b|\blatinoamerica\b|\.com\.uy\b|\.uy\b)"
+)
+_ES_SPAIN_RE = re.compile(r"(\bespana\b|\bespanol[a]?\b)")
+
+
+def is_football_trivia_directory(row: dict[str, str]) -> bool:
+    """Returns True if row represents a dedicated football trivia or daily football game directory/hub."""
+    company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
+    return bool(
+        _FOOTBALL_TERM_RE.search(company_and_cat) and _TRIVIA_TERM_RE.search(company_and_cat)
+    )
+
+
+def is_en_us_na_lead(row: dict[str, str]) -> bool:
+    """Returns True if an English lead targets US or North America football/soccer audiences."""
+    meta = _ascii_lower(
+        f"{row.get('Target Company', '')} {row.get('Category', '')} "
+        f"{row.get('Recipient Email', '')} {row.get('Fallback URL / Handle', '')}"
+    )
+    if _EN_US_NA_SIGNAL_RE.search(meta):
+        return True
+    email = (row.get("Recipient Email") or "").strip().lower()
+    if "@" in email:
+        dom = email.rsplit("@", 1)[1]
+        if dom.endswith(".ca") or dom.endswith(".us"):
+            return True
+    return False
+
+
+def detect_es_latam_countries(row: dict[str, str]) -> set[str]:
+    """Detects target LatAm countries (Argentina, Mexico, Colombia, Peru, Chile) for an ES lead."""
+    meta = _ascii_lower(
+        f"{row.get('Target Company', '')} {row.get('Category', '')} "
+        f"{row.get('Recipient Email', '')} {row.get('Fallback URL / Handle', '')}"
+    )
+    found: set[str] = set()
+    for country, pat in _ES_LATAM_COUNTRY_PATTERNS.items():
+        if pat.search(meta):
+            found.add(country)
+    return found
+
+
+def is_es_latam_lead(row: dict[str, str]) -> bool:
+    """Returns True if a Spanish lead targets non-Spain LatAm markets."""
+    countries = detect_es_latam_countries(row)
+    if countries:
+        return True
+    company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
+    # Exclude Spain-headquartered entries that merely mention Spain / LatAm without a LatAm country.
+    if _ES_SPAIN_RE.search(company_and_cat):
+        return False
+    meta = _ascii_lower(
+        f"{company_and_cat} {row.get('Recipient Email', '')} {row.get('Fallback URL / Handle', '')}"
+    )
+    return bool(_ES_OTHER_LATAM_RE.search(meta))
+
+
+def is_es_podcast_lead(row: dict[str, str]) -> bool:
+    """Returns True if a Spanish lead is a football podcast or podcast network."""
+    company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
+    return "podcast" in company_and_cat
+
+
+def compute_portfolio_coverage(
+    en_rows: list[dict[str, str]],
+    es_rows: list[dict[str, str]],
+) -> dict[str, Any]:
+    """Computes deterministic offline category and regional portfolio coverage metrics."""
+    trivia_count = sum(1 for row in en_rows if is_football_trivia_directory(row)) + sum(
+        1 for row in es_rows if is_football_trivia_directory(row)
+    )
+    en_us_na_count = sum(1 for row in en_rows if is_en_us_na_lead(row))
+    es_latam_count = 0
+    es_latam_podcasts = 0
+    country_counts: dict[str, int] = {c: 0 for c in REQUIRED_ES_LATAM_COUNTRIES}
+
+    for row in es_rows:
+        if is_es_latam_lead(row):
+            es_latam_count += 1
+            if is_es_podcast_lead(row):
+                es_latam_podcasts += 1
+        for country in detect_es_latam_countries(row):
+            if country in country_counts:
+                country_counts[country] += 1
+
+    return {
+        "football_trivia_directories": trivia_count,
+        "en_us_na_leads": en_us_na_count,
+        "es_latam_leads": es_latam_count,
+        "es_latam_podcasts": es_latam_podcasts,
+        "es_latam_countries": country_counts,
+    }
 
 
 def normalize_prospect_slug(raw_name: str) -> str:
@@ -205,8 +329,19 @@ def validate_offline_rows(
     es_fieldnames: list[str] | None = None,
     min_en: int = MIN_EN_LEADS,
     min_es: int = MIN_ES_LEADS,
+    enforce_coverage_quotas: bool | None = None,
+    min_trivia_directories: int = MIN_FOOTBALL_TRIVIA_DIRECTORIES,
+    min_en_us_na: int = MIN_EN_US_NA_LEADS,
+    min_es_latam: int = MIN_ES_LATAM_LEADS,
+    min_es_latam_podcasts: int = MIN_ES_LATAM_PODCASTS,
+    required_es_latam_countries: tuple[str, ...] = REQUIRED_ES_LATAM_COUNTRIES,
+    min_per_latam_country: int = MIN_ES_LEADS_PER_LATAM_COUNTRY,
 ) -> VerificationReport:
-    report = VerificationReport(en_count=len(en_rows), es_count=len(es_rows))
+    report = VerificationReport(
+        en_count=len(en_rows),
+        es_count=len(es_rows),
+        coverage=compute_portfolio_coverage(en_rows, es_rows),
+    )
 
     for label, fnames in (("EN CSV", en_fieldnames), ("ES CSV", es_fieldnames)):
         if fnames is not None:
@@ -325,6 +460,44 @@ def validate_offline_rows(
                     report.errors.append(
                         f"{row_label}: Email Body must end with exact localized opt-out footer"
                     )
+
+    should_enforce_quotas = (
+        enforce_coverage_quotas
+        if enforce_coverage_quotas is not None
+        else (min_en >= MIN_EN_LEADS and min_es >= MIN_ES_LEADS)
+    )
+    if should_enforce_quotas:
+        cov = report.coverage
+        if cov["football_trivia_directories"] < min_trivia_directories:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{min_trivia_directories} dedicated football trivia or daily football game "
+                f"directories/hubs, found {cov['football_trivia_directories']}"
+            )
+        if cov["en_us_na_leads"] < min_en_us_na:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{min_en_us_na} US or North America English leads, found {cov['en_us_na_leads']}"
+            )
+        if cov["es_latam_leads"] < min_es_latam:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{min_es_latam} non-Spain LatAm Spanish leads, found {cov['es_latam_leads']}"
+            )
+        if cov["es_latam_podcasts"] < min_es_latam_podcasts:
+            report.errors.append(
+                "Portfolio coverage quota unmet: expected at least "
+                f"{min_es_latam_podcasts} LatAm Spanish football podcasts, "
+                f"found {cov['es_latam_podcasts']}"
+            )
+        country_counts = cov.get("es_latam_countries") or {}
+        for country in required_es_latam_countries:
+            actual = country_counts.get(country, 0)
+            if actual < min_per_latam_country:
+                report.errors.append(
+                    "Portfolio coverage quota unmet: expected at least "
+                    f"{min_per_latam_country} Spanish lead(s) in {country.title()}, found {actual}"
+                )
 
     return report
 
@@ -590,6 +763,11 @@ def verify_files(
     live: bool = False,
     min_en: int = MIN_EN_LEADS,
     min_es: int = MIN_ES_LEADS,
+    min_trivia_directories: int = MIN_FOOTBALL_TRIVIA_DIRECTORIES,
+    min_en_us_na: int = MIN_EN_US_NA_LEADS,
+    min_es_latam: int = MIN_ES_LATAM_LEADS,
+    min_es_latam_podcasts: int = MIN_ES_LATAM_PODCASTS,
+    min_per_latam_country: int = MIN_ES_LEADS_PER_LATAM_COUNTRY,
     timeout: int = 10,
 ) -> VerificationReport:
     en_fields, en_rows = load_csv_rows(en_csv)
@@ -601,6 +779,11 @@ def verify_files(
         es_fieldnames=es_fields,
         min_en=min_en,
         min_es=min_es,
+        min_trivia_directories=min_trivia_directories,
+        min_en_us_na=min_en_us_na,
+        min_es_latam=min_es_latam,
+        min_es_latam_podcasts=min_es_latam_podcasts,
+        min_per_latam_country=min_per_latam_country,
     )
     if live:
         run_live_checks(en_rows, es_rows, report, timeout=timeout)
@@ -615,6 +798,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--es-csv", type=pathlib.Path, default=DEFAULT_ES_CSV)
     parser.add_argument("--min-en", type=int, default=MIN_EN_LEADS)
     parser.add_argument("--min-es", type=int, default=MIN_ES_LEADS)
+    parser.add_argument("--min-trivia", type=int, default=MIN_FOOTBALL_TRIVIA_DIRECTORIES)
+    parser.add_argument("--min-en-us-na", type=int, default=MIN_EN_US_NA_LEADS)
+    parser.add_argument("--min-es-latam", type=int, default=MIN_ES_LATAM_LEADS)
+    parser.add_argument("--min-es-latam-podcasts", type=int, default=MIN_ES_LATAM_PODCASTS)
+    parser.add_argument("--min-per-latam-country", type=int, default=MIN_ES_LEADS_PER_LATAM_COUNTRY)
     parser.add_argument(
         "--live",
         action="store_true",
@@ -630,6 +818,11 @@ def main(argv: list[str] | None = None) -> int:
         live=args.live,
         min_en=args.min_en,
         min_es=args.min_es,
+        min_trivia_directories=args.min_trivia,
+        min_en_us_na=args.min_en_us_na,
+        min_es_latam=args.min_es_latam,
+        min_es_latam_podcasts=args.min_es_latam_podcasts,
+        min_per_latam_country=args.min_per_latam_country,
         timeout=args.timeout,
     )
 
@@ -637,11 +830,20 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
     else:
         mode = "LIVE + OFFLINE" if args.live else "OFFLINE"
+        cov = report.coverage
+        latam_str = ", ".join(
+            f"{c.title()}={cnt}" for c, cnt in (cov.get("es_latam_countries") or {}).items()
+        )
         print(
             f"=== Outreach Leads Hygiene Check ({mode}) ===\n"
             f"  English leads: {report.en_count} (min {args.min_en})\n"
             f"  Spanish leads: {report.es_count} (min {args.min_es})\n"
-            f"  Total leads:   {report.en_count + report.es_count}"
+            f"  Total leads:   {report.en_count + report.es_count}\n"
+            f"  Coverage:      trivia_dirs={cov.get('football_trivia_directories', 0)} (min {args.min_trivia}), "
+            f"en_us_na={cov.get('en_us_na_leads', 0)} (min {args.min_en_us_na}), "
+            f"es_latam={cov.get('es_latam_leads', 0)} (min {args.min_es_latam}), "
+            f"es_latam_podcasts={cov.get('es_latam_podcasts', 0)} (min {args.min_es_latam_podcasts})\n"
+            f"  LatAm markets: {latam_str} (min {args.min_per_latam_country}/country)"
         )
         if args.live:
             print(

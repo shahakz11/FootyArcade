@@ -57,17 +57,33 @@ jobs:
             --defer-mark-applied \
             --applied-manifest /tmp/applied_overrides.json
 
-      - name: Check for tracked daily CSV changes
+      - name: Check for tracked daily CSV or override ledger changes
         id: changes
         run: |
-          CHANGED="$(git status --porcelain -- daily_*_games.csv)"
+          CHANGED="$(git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json)"
           if [ -n "$CHANGED" ]; then
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
-            echo "Detected daily CSV override updates:"
+            echo "Detected daily CSV or override ledger updates:"
             echo "$CHANGED"
           else
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
-            echo "No daily CSV override changes detected."
+            echo "No daily CSV or override ledger changes detected."
+          fi
+
+      - name: Stamp Applied Date for already-present overrides (no git diff)
+        if: steps.changes.outputs.has_changes == 'false'
+        env:
+          ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
+        run: |
+          if [ -z "$ADMIN_API_TOKEN" ] || [ ! -s /tmp/applied_overrides.json ]; then
+            exit 0
+          fi
+          HAS_ENTRIES="$(python3 -c 'import json; d=json.load(open("/tmp/applied_overrides.json", encoding="utf-8")); print("true" if isinstance(d, list) and len(d) > 0 else "false")')"
+          if [ "$HAS_ENTRIES" = "true" ]; then
+            echo "Found already-present override(s) with no git diff; stamping Applied Date directly."
+            python3 scripts/verify_daily_puzzles.py \
+              --mark-applied-from-manifest /tmp/applied_overrides.json \
+              --require-non-empty-manifest
           fi
 
       - name: Validate synced CSVs with read-only verify_ci.py
@@ -84,14 +100,24 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Keep the PR focused solely on the updated daily_*_games.csv files
+          # Keep the PR focused solely on the updated daily_*_games.csv and override ledger files
           git checkout -- games/ es/games/ sitemap.xml 2>/dev/null || true
 
           git checkout -B "$BRANCH"
-          git add -- daily_*_games.csv
+          git add -- daily_*_games.csv data/approved_override_ledger.json
           git commit -m "chore(overrides): sync human-approved AI VAR overrides into daily CSVs"
 
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          if GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+            git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git config --add remote.origin.fetch "+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+              git fetch --depth=1 origin "$BRANCH"
+          fi
           GIT_CONFIG_COUNT=1 \
           GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
           GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
@@ -158,6 +184,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up Python
@@ -165,28 +192,53 @@ jobs:
         with:
           python-version-file: '.python-version'
 
-      - name: Extract applied overrides manifest from merged PR body
+      - name: Extract applied overrides manifest from committed ledger delta and merged PR body
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           python3 - <<'PY'
           import json
           import os
-          import re
+          import subprocess
+          import sys
           from pathlib import Path
 
-          body = os.environ.get("PR_BODY", "")
-          match = re.search(
-              r"<!--\s*OVERRIDE_SYNC_MANIFEST_START\s*(.*?)\s*OVERRIDE_SYNC_MANIFEST_END\s*-->",
-              body,
-              re.DOTALL,
+          from scripts.verify_daily_puzzles import (
+              DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH,
+              extract_applied_manifest_from_merge,
           )
-          entries = json.loads(match.group(1)) if match else []
+
+          base_ledger_json = None
+          try:
+              res = subprocess.run(
+                  ["git", "show", "HEAD~1:data/approved_override_ledger.json"],
+                  capture_output=True,
+                  text=True,
+                  check=False,
+              )
+              if res.returncode == 0 and res.stdout.strip():
+                  base_ledger_json = res.stdout
+          except Exception as err:
+              print(f"Warning: could not read base ledger from HEAD~1: {err}", file=sys.stderr)
+
+          pr_body = os.environ.get("PR_BODY", "")
+          try:
+              entries = extract_applied_manifest_from_merge(
+                  ledger_path=DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH,
+                  base_ledger_json=base_ledger_json,
+                  pr_body=pr_body,
+              )
+          except ValueError as err:
+              print(f"❌ {err}", file=sys.stderr)
+              sys.exit(1)
+
           Path("/tmp/applied_overrides.json").write_text(
-              json.dumps(entries, indent=2, ensure_ascii=False),
+              json.dumps(entries, indent=2, ensure_ascii=False) + "\n",
               encoding="utf-8",
           )
-          print(f"Extracted {len(entries)} override manifest entry(ies) from merged PR body.")
+          print(
+              f"Extracted {len(entries)} override manifest entry(ies) from committed ledger delta / merged PR body."
+          )
           PY
 
       - name: Stamp Applied Date in Google Sheets
@@ -198,4 +250,5 @@ jobs:
             exit 1
           fi
           python3 scripts/verify_daily_puzzles.py \
-            --mark-applied-from-manifest /tmp/applied_overrides.json
+            --mark-applied-from-manifest /tmp/applied_overrides.json \
+            --require-non-empty-manifest

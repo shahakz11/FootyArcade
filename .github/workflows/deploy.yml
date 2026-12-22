@@ -210,9 +210,14 @@ jobs:
           printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
           chmod 600 "$HOME/.clasprc.json"
 
-      - name: Push Outreach Apps Script via clasp
+      - name: Deploy Outreach Apps Script via clasp with live smoke test
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          OUTREACH_DEPLOYMENT_ID: ${{ secrets.OUTREACH_DEPLOYMENT_ID }}
+          OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
+          OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
         run: |
-          python3 scripts/deploy_gas_outreach.py
+          python3 scripts/deploy_gas_outreach.py --description "CI deploy ${GITHUB_SHA}"
 
       - name: Clean up clasp credentials
         if: always()

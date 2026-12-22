@@ -12,6 +12,25 @@ PLAYMAKER_TZ = ZoneInfo("Asia/Jerusalem")
 _UNSET = object()
 
 
+def get_operational_date(date_override=None):
+    """
+    Returns the operational date in Playmaker's target timezone (Asia/Jerusalem, UTC+2 / UTC+3).
+    Ensures that night runs scheduled at 23:00 UTC (01:00 AM local) correctly evaluate to the
+    new calendar day instead of lagging in UTC yesterday.
+    """
+    if date_override:
+        if isinstance(date_override, datetime.datetime):
+            return date_override.date()
+        if isinstance(date_override, datetime.date):
+            return date_override
+        return datetime.datetime.strptime(str(date_override), "%Y-%m-%d").date()
+    try:
+        return datetime.datetime.now(PLAYMAKER_TZ).date()
+    except Exception:
+        tz_offset = datetime.timezone(datetime.timedelta(hours=2))
+        return datetime.datetime.now(tz_offset).date()
+
+
 def to_playmaker_date_str(iso_timestamp):
     """Converts a UTC ISO 8601 timestamp string into an Asia/Jerusalem YYYY-MM-DD date string."""
     if not iso_timestamp:
@@ -29,9 +48,9 @@ def to_playmaker_date_str(iso_timestamp):
 
 
 def load_matchday_context_for_date(date_str=None, base_dir=None):
-    """Loads matchday context for the given date (default today) from the schedule ledger."""
+    """Loads matchday context for the given date (default operational today) from the schedule ledger."""
     if not date_str:
-        date_str = datetime.date.today().strftime("%Y-%m-%d")
+        date_str = get_operational_date().strftime("%Y-%m-%d")
     root_dir = BASE_DIR if base_dir is None else base_dir
     ledger_path = os.path.join(root_dir, "data", "puzzle_schedule_ledger.json")
     if os.path.exists(ledger_path):

@@ -134,6 +134,89 @@ class TestVerifyOutreachLeadsOffline(unittest.TestCase):
         self.assertGreaterEqual(data["en_count"], 50)
         self.assertGreaterEqual(data["es_count"], 50)
         self.assertFalse(data["live_checked"])
+        self.assertIn("coverage", data)
+        cov = data["coverage"]
+        self.assertGreaterEqual(
+            cov["football_trivia_directories"], verifier.MIN_FOOTBALL_TRIVIA_DIRECTORIES
+        )
+        self.assertGreaterEqual(cov["en_us_na_leads"], verifier.MIN_EN_US_NA_LEADS)
+        self.assertGreaterEqual(cov["es_latam_leads"], verifier.MIN_ES_LATAM_LEADS)
+        self.assertGreaterEqual(cov["es_latam_podcasts"], verifier.MIN_ES_LATAM_PODCASTS)
+        for country in verifier.REQUIRED_ES_LATAM_COUNTRIES:
+            self.assertGreaterEqual(
+                cov["es_latam_countries"][country], verifier.MIN_ES_LEADS_PER_LATAM_COUNTRY
+            )
+
+    def test_offline_coverage_quotas_fail_when_unmet_and_pass_when_met(self):
+        # Unbalanced cohort: 1 UK EN lead + 1 Spain ES lead -> fails all coverage quotas
+        uk_en = _make_valid_row("UK Footy Blog", "hello@ukfooty.co.uk")
+        uk_en["Category"] = "Digital Football Media (UK)"
+        spain_es = _make_valid_row("Medio España", "hola@medioespana.es", is_spanish=True)
+        spain_es["Category"] = "Medio Deportivo (España)"
+
+        fail_report = verifier.validate_offline_rows(
+            [uk_en],
+            [spain_es],
+            min_en=1,
+            min_es=1,
+            enforce_coverage_quotas=True,
+            min_trivia_directories=1,
+            min_en_us_na=1,
+            min_es_latam=5,
+            min_es_latam_podcasts=1,
+            min_per_latam_country=1,
+        )
+        self.assertFalse(fail_report.ok)
+        joined = "\n".join(fail_report.errors)
+        self.assertIn("dedicated football trivia or daily football game directories", joined)
+        self.assertIn("US or North America English leads", joined)
+        self.assertIn("non-Spain LatAm Spanish leads", joined)
+        self.assertIn("LatAm Spanish football podcasts", joined)
+        for country in ("Argentina", "Mexico", "Colombia", "Peru", "Chile"):
+            self.assertIn(f"Spanish lead(s) in {country}", joined)
+
+        # Balanced cohort meeting every quota passes offline without network calls
+        trivia_en = _make_valid_row("Daily Footy Trivia Hub", "hello@dailyfootytrivia.example")
+        trivia_en["Category"] = "Football Trivia & Daily Football Game Directory"
+        us_en = _make_valid_row("US Soccer Daily", "editor@ussoccerdaily.example")
+        us_en["Category"] = "US Soccer & MLS Newsletter (US / North America)"
+
+        latam_specs = [
+            ("Pod Argentina", "Podcast de Fútbol (Argentina / LatAm)", "hola@podarg.com.ar"),
+            ("Medio México", "Medio Deportivo (México / LatAm)", "hola@mediomx.com.mx"),
+            ("Medio Colombia", "Medio Deportivo (Colombia / LatAm)", "hola@medioco.com.co"),
+            ("Medio Perú", "Medio Deportivo (Perú / LatAm)", "hola@mediope.pe"),
+            ("Medio Chile", "Medio Deportivo (Chile / LatAm)", "hola@mediocl.cl"),
+        ]
+        es_balanced = []
+        for comp, cat, em in latam_specs:
+            row = _make_valid_row(comp, em, is_spanish=True)
+            row["Category"] = cat
+            es_balanced.append(row)
+
+        pass_report = verifier.validate_offline_rows(
+            [trivia_en, us_en],
+            es_balanced,
+            min_en=1,
+            min_es=1,
+            enforce_coverage_quotas=True,
+            min_trivia_directories=1,
+            min_en_us_na=1,
+            min_es_latam=5,
+            min_es_latam_podcasts=1,
+            min_per_latam_country=1,
+        )
+        self.assertTrue(
+            pass_report.ok, f"Expected balanced cohort to pass, got: {pass_report.errors}"
+        )
+        self.assertEqual(pass_report.coverage["football_trivia_directories"], 1)
+        self.assertEqual(pass_report.coverage["en_us_na_leads"], 1)
+        self.assertEqual(pass_report.coverage["es_latam_leads"], 5)
+        self.assertEqual(pass_report.coverage["es_latam_podcasts"], 1)
+        self.assertEqual(
+            pass_report.coverage["es_latam_countries"],
+            {"argentina": 1, "mexico": 1, "colombia": 1, "peru": 1, "chile": 1},
+        )
 
 
 class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):

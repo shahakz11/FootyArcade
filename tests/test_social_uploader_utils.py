@@ -6,7 +6,6 @@ Unit tests for scripts/social_uploader_utils.py and preserved thin-wrapper bindi
 on scripts/instagram_uploader.py and scripts/tiktok_uploader.py.
 """
 
-import datetime
 import io
 import json
 import os
@@ -27,6 +26,7 @@ from scripts.social_uploader_utils import (
     append_unique_hashtags,
     apply_matchday_metadata,
     fit_youtube_title,
+    get_operational_date,
     load_json_config,
     load_json_file,
     load_matchday_context_for_date,
@@ -79,8 +79,8 @@ class TestSocialUploaderUtils(unittest.TestCase):
             )
             self.assertIsNone(load_matchday_context_for_date("2026-10-26", base_dir=tmpdir))
 
-            # Default date_str=None uses today's date
-            today_str = datetime.date.today().strftime("%Y-%m-%d")
+            # Default date_str=None uses operational today's date
+            today_str = get_operational_date().strftime("%Y-%m-%d")
             with open(ledger_path, "w", encoding="utf-8") as f:
                 json.dump({today_str: {"matchday_context": expected_context}}, f)
             self.assertEqual(
