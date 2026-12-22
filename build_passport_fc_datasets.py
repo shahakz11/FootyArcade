@@ -16,12 +16,13 @@ Outputs: daily_passport_fc_games.csv
 
 import os
 import csv
+import gc
 import json
 import math
-import pickle
 import re
 import sys
 from collections import defaultdict, Counter
+from types import MappingProxyType
 
 try:
     import pandas as pd
@@ -42,6 +43,11 @@ from scripts.name_normalization import (
     dedupe_canonical_names,
 )
 from scripts.nationality_utils import normalize_nationality
+from scripts.player_catalog_cache import (
+    load_cached_passport_career_club_index,
+    load_career_db_cached,
+    load_json_cached,
+)
 
 
 def clean_nation_name(val):
@@ -559,74 +565,122 @@ def normalize_passport_club_key(club_name, club_alias_norm=None):
     return norm
 
 
-def load_offline_career_club_index(base_dir=None):
-    """
-    Build an offline {str(player_id): set(canonical_club_keys)} index from
-    .player_career_db.pkl, historical_careers.json, and data/player_career_stats_summary.json.
-    Returns (entity_to_clubs, club_alias_norm).
-    """
-    if base_dir is None:
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-
-    cfg = load_aliases_config()
+def _build_offline_career_club_index(base_dir):
+    cfg = load_aliases_config(base_dir)
     club_alias_map = get_club_alias_map(cfg)
     club_alias_norm = {
         normalize_name(k).lower(): normalize_name(v).lower() for k, v in club_alias_map.items()
     }
-    entity_to_clubs = defaultdict(set)
+    entity_to_clubs = {}
+    club_key_cache = {}
+    club_key_cache_get = club_key_cache.get
 
-    pkl_path = os.path.join(base_dir, ".player_career_db.pkl")
-    if os.path.exists(pkl_path):
-        with open(pkl_path, "rb") as f:
-            career_db = pickle.load(f)
-        if isinstance(career_db, tuple) and len(career_db) >= 5:
-            entity_clubs = career_db[4]
-            for eid, clubs in entity_clubs.items():
-                neid = normalize_entity_id(eid)
-                if neid is None:
-                    continue
-                pid_key = str(neid)
-                for club in clubs or ():
-                    ckey = normalize_passport_club_key(club, club_alias_norm)
-                    if ckey:
-                        entity_to_clubs[pid_key].add(ckey)
-
-    hist_path = os.path.join(base_dir, "historical_careers.json")
-    if os.path.exists(hist_path):
-        with open(hist_path, "r", encoding="utf-8") as f:
-            hist_careers = json.load(f)
-        for _h_name, data in hist_careers.items():
-            if not isinstance(data, dict):
-                continue
-            neid = normalize_entity_id(data.get("player_id"))
-            if neid is None:
-                continue
-            pid_key = str(neid)
-            for club in data.get("clubs") or ():
+    def _map_clubs_to_frozenset(clubs):
+        mapped = []
+        for club in clubs:
+            ckey = club_key_cache_get(club)
+            if ckey is None:
                 ckey = normalize_passport_club_key(club, club_alias_norm)
-                if ckey:
-                    entity_to_clubs[pid_key].add(ckey)
+                club_key_cache[club] = ckey
+            if ckey:
+                mapped.append(ckey)
+        return frozenset(mapped) if mapped else None
 
-    stats_path = os.path.join(base_dir, "data", "player_career_stats_summary.json")
-    if os.path.exists(stats_path):
-        with open(stats_path, "r", encoding="utf-8") as f:
-            stats_data = json.load(f)
-        profiles = stats_data.get("profiles", {}) if isinstance(stats_data, dict) else {}
-        if isinstance(profiles, dict):
-            for pid_str, prof in profiles.items():
-                if not isinstance(prof, dict):
+    gc_was_enabled = gc.isenabled()
+    if gc_was_enabled:
+        gc.disable()
+    try:
+        pkl_path = os.path.join(base_dir, ".player_career_db.pkl")
+        if os.path.exists(pkl_path):
+            career_db = load_career_db_cached(pkl_path)
+            if isinstance(career_db, tuple) and len(career_db) >= 5:
+                entity_clubs = career_db[4]
+                all_raw_clubs = set()
+                for clubs in entity_clubs.values():
+                    if clubs:
+                        all_raw_clubs.update(clubs)
+                for club in all_raw_clubs:
+                    if club not in club_key_cache:
+                        club_key_cache[club] = normalize_passport_club_key(club, club_alias_norm)
+                cache_getitem = club_key_cache.__getitem__
+                has_empty = any(not club_key_cache[c] for c in all_raw_clubs)
+                for eid, clubs in entity_clubs.items():
+                    if not clubs:
+                        continue
+                    if type(eid) is int:
+                        if eid <= 0:
+                            continue
+                        pid_key = str(eid)
+                    else:
+                        neid = normalize_entity_id(eid)
+                        if neid is None:
+                            continue
+                        pid_key = str(neid)
+                    if has_empty:
+                        mapped = frozenset(filter(None, map(cache_getitem, clubs)))
+                    else:
+                        mapped = frozenset(map(cache_getitem, clubs))
+                    if mapped:
+                        prev = entity_to_clubs.get(pid_key)
+                        entity_to_clubs[pid_key] = mapped if prev is None else (prev | mapped)
+
+        hist_path = os.path.join(base_dir, "historical_careers.json")
+        if os.path.exists(hist_path):
+            hist_careers = load_json_cached(hist_path)
+            for _h_name, data in hist_careers.items():
+                if not isinstance(data, dict):
                     continue
-                neid = normalize_entity_id(prof.get("player_id", pid_str))
+                clubs = data.get("clubs")
+                if not clubs:
+                    continue
+                neid = normalize_entity_id(data.get("player_id"))
                 if neid is None:
                     continue
                 pid_key = str(neid)
-                clubs = (prof.get("club") or {}).get("clubs") or ()
-                for club in clubs:
-                    ckey = normalize_passport_club_key(club, club_alias_norm)
-                    if ckey:
-                        entity_to_clubs[pid_key].add(ckey)
+                mapped = _map_clubs_to_frozenset(clubs)
+                if mapped:
+                    prev = entity_to_clubs.get(pid_key)
+                    entity_to_clubs[pid_key] = mapped if prev is None else (prev | mapped)
 
-    return entity_to_clubs, club_alias_norm
+        stats_path = os.path.join(base_dir, "data", "player_career_stats_summary.json")
+        if os.path.exists(stats_path):
+            stats_data = load_json_cached(stats_path)
+            profiles = stats_data.get("profiles", {}) if isinstance(stats_data, dict) else {}
+            if isinstance(profiles, dict):
+                for pid_str, prof in profiles.items():
+                    if not isinstance(prof, dict):
+                        continue
+                    clubs = (prof.get("club") or {}).get("clubs")
+                    if not clubs:
+                        continue
+                    neid = normalize_entity_id(prof.get("player_id", pid_str))
+                    if neid is None:
+                        continue
+                    pid_key = str(neid)
+                    mapped = _map_clubs_to_frozenset(clubs)
+                    if mapped:
+                        prev = entity_to_clubs.get(pid_key)
+                        entity_to_clubs[pid_key] = mapped if prev is None else (prev | mapped)
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+    return MappingProxyType(entity_to_clubs), MappingProxyType(club_alias_norm)
+
+
+def load_offline_career_club_index(base_dir=None):
+    """
+    Build and cache a read-only offline {str(player_id): frozenset(canonical_club_keys)}
+    index from .player_career_db.pkl, historical_careers.json, and
+    data/player_career_stats_summary.json.
+    Returns (entity_to_clubs, club_alias_norm).
+    """
+    if base_dir is None:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+    return load_cached_passport_career_club_index(
+        base_dir=base_dir,
+        builder=_build_offline_career_club_index,
+    )
 
 
 def _dedupe_player_entries_by_id(entries):

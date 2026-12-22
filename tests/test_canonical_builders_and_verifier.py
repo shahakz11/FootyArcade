@@ -173,6 +173,68 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             self.assertNotIn("Luís Figo", vps)
             self.assertNotIn("Diego Maradona", vps)
 
+    def test_verifier_passport_fc_shares_cached_career_index_and_invalidates_on_change(self):
+        import pickle
+        from scripts import player_catalog_cache as pcc
+        from scripts import verify_daily_puzzles as vdp
+
+        fake_db = (
+            {},
+            {},
+            {},
+            {},
+            {1001: {"Real Madrid", "Arsenal"}},
+        )
+        hist_v1 = {"Sample Legend": {"player_id": 1002, "clubs": ["Barcelona"]}}
+        hist_v2 = {"Sample Legend": {"player_id": 1002, "clubs": ["Barcelona", "Juventus"]}}
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pkl_path = os.path.join(tmpdir, ".player_career_db.pkl")
+            hist_path = os.path.join(tmpdir, "historical_careers.json")
+            with open(pkl_path, "wb") as f:
+                pickle.dump(fake_db, f)
+            with open(hist_path, "w", encoding="utf-8") as f:
+                json.dump(hist_v1, f)
+
+            try:
+                with (
+                    patch.object(vdp, "PROJECT_ROOT", tmpdir),
+                    patch.object(
+                        bpfc,
+                        "_build_offline_career_club_index",
+                        wraps=bpfc._build_offline_career_club_index,
+                    ) as mock_build,
+                ):
+                    verifier_1 = self._new_verifier()
+                    verifier_2 = self._new_verifier()
+                    e2c_1, alias_1, homonyms_1, pid_to_nat_1 = (
+                        verifier_1._get_passport_fc_career_index()
+                    )
+                    e2c_2, alias_2, homonyms_2, pid_to_nat_2 = (
+                        verifier_2._get_passport_fc_career_index()
+                    )
+
+                    self.assertEqual(mock_build.call_count, 1)
+                    self.assertIs(e2c_1, e2c_2)
+                    self.assertIs(alias_1, alias_2)
+                    self.assertIsNot(homonyms_1, homonyms_2)
+                    self.assertIsNot(pid_to_nat_1, pid_to_nat_2)
+                    self.assertIn("barcelona", e2c_1["1002"])
+                    self.assertNotIn("juventus", e2c_1["1002"])
+
+                    # Modifying a source file invalidates the shared cache for subsequent verifiers
+                    with open(hist_path, "w", encoding="utf-8") as f:
+                        json.dump(hist_v2, f)
+                    st = os.stat(hist_path)
+                    os.utime(hist_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+                    verifier_3 = self._new_verifier()
+                    e2c_3, _, _, _ = verifier_3._get_passport_fc_career_index()
+                    self.assertEqual(mock_build.call_count, 2)
+                    self.assertIn("juventus", e2c_3["1002"])
+            finally:
+                pcc.evict_json_cache_path(tmpdir)
+
     # ── 2. Player Chain ─────────────────────────────────────────────────
 
     def test_player_chain_csv_monotonic_and_exact_target_membership(self):

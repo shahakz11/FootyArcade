@@ -603,6 +603,183 @@ class TestPlayerCatalogCache(unittest.TestCase):
             self.assertEqual(len(player_catalog_cache._SHARD_PLAYER_IDS_CACHE), 0)
             self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 0)
 
+    def test_passport_career_club_index_memoizes_caches_and_invalidates(self):
+        import build_passport_fc_datasets as bpfc
+
+        fake_db_v1 = (
+            {},
+            {},
+            {},
+            {},
+            {
+                101: {"FC Bayern München", "Real Madrid", "Arsenal"},
+                102: {"FC Bayern München", "Real Madrid", ""},
+                103: {"Arsenal", "Custom Alias FC"},
+            },
+        )
+        fake_db_v2 = (
+            {},
+            {},
+            {},
+            {},
+            {
+                101: {"FC Bayern München", "Liverpool"},
+            },
+        )
+        hist_v1 = {
+            "Legend One": {"player_id": 101, "clubs": ["Real Madrid", "Inter Milan"]},
+            "Legend Two": {"player_id": 104, "clubs": ["Arsenal", "Inter Milan"]},
+        }
+        hist_v2 = {
+            "Legend One": {"player_id": 101, "clubs": ["Real Madrid", "Juventus"]},
+            "Legend Two": {"player_id": 104, "clubs": ["Arsenal", "Inter Milan"]},
+        }
+        stats_v1 = {
+            "profiles": {
+                "102": {"player_id": 102, "club": {"clubs": ["Chelsea", "Real Madrid"]}},
+                "105": {"player_id": 105, "club": {"clubs": ["Chelsea", "FC Bayern München"]}},
+            }
+        }
+        stats_v2 = {
+            "profiles": {
+                "102": {"player_id": 102, "club": {"clubs": ["Chelsea", "AC Milan"]}},
+            }
+        }
+        cfg_v1 = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {"display_name": "Canonical Custom", "aliases": ["Custom Alias FC"]},
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+        cfg_v2 = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {"display_name": "Renamed Custom", "aliases": ["Custom Alias FC"]},
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pkl_path = os.path.join(tmp_dir, ".player_career_db.pkl")
+            hist_path = os.path.join(tmp_dir, "historical_careers.json")
+            stats_path = os.path.join(tmp_dir, "data", "player_career_stats_summary.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+
+            with open(pkl_path, "wb") as f:
+                pickle.dump(fake_db_v1, f)
+            _write_json(hist_path, hist_v1)
+            _write_json(stats_path, stats_v1)
+            _write_json(cfg_path, cfg_v1)
+
+            unique_raw_clubs = {
+                "FC Bayern München",
+                "Real Madrid",
+                "Arsenal",
+                "",
+                "Custom Alias FC",
+                "Inter Milan",
+                "Chelsea",
+            }
+
+            with (
+                mock.patch.object(
+                    bpfc,
+                    "normalize_passport_club_key",
+                    wraps=bpfc.normalize_passport_club_key,
+                ) as mock_norm_club,
+                mock.patch(
+                    "scripts.player_catalog_cache.pickle.load", wraps=pickle.load
+                ) as mock_pickle_load,
+            ):
+                e2c_1, alias_1 = bpfc.load_offline_career_club_index(tmp_dir)
+                e2c_2, alias_2 = bpfc.load_offline_career_club_index(tmp_dir)
+
+                # Cache hit returns exact same read-only objects without rebuilding
+                self.assertIs(e2c_1, e2c_2)
+                self.assertIs(alias_1, alias_2)
+                self.assertEqual(mock_pickle_load.call_count, 1)
+                self.assertEqual(
+                    mock_norm_club.call_count,
+                    len(unique_raw_clubs),
+                    f"Expected at most one normalize_passport_club_key call per unique raw club "
+                    f"({len(unique_raw_clubs)}), got {mock_norm_club.call_count}",
+                )
+
+                # Verify exact contents and read-only immutability
+                self.assertEqual(
+                    e2c_1["101"],
+                    frozenset({"fc bayern munchen", "real madrid", "arsenal", "inter"}),
+                )
+                self.assertEqual(
+                    e2c_1["102"],
+                    frozenset({"fc bayern munchen", "real madrid", "chelsea"}),
+                )
+                self.assertEqual(e2c_1["103"], frozenset({"arsenal", "canonical custom"}))
+                self.assertEqual(e2c_1["104"], frozenset({"arsenal", "inter"}))
+                self.assertEqual(e2c_1["105"], frozenset({"chelsea", "fc bayern munchen"}))
+                self.assertIsInstance(e2c_1["101"], frozenset)
+                with self.assertRaises(TypeError):
+                    e2c_1["999"] = frozenset({"test"})
+                with self.assertRaises(TypeError):
+                    alias_1["test"] = "mutated"
+
+                # Modifying historical_careers.json invalidates derived index without re-unpickling .pkl
+                _write_json(hist_path, hist_v2)
+                st = os.stat(hist_path)
+                os.utime(hist_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+                e2c_3, _ = bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertIn("juventus", e2c_3["101"])
+                self.assertNotIn("inter", e2c_3["101"])
+                self.assertEqual(mock_pickle_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 1)
+
+                # Modifying player_career_stats_summary.json invalidates derived index
+                _write_json(stats_path, stats_v2)
+                st = os.stat(stats_path)
+                os.utime(stats_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+                e2c_4, _ = bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertIn("ac milan", e2c_4["102"])
+                self.assertNotIn("105", e2c_4)
+
+                # Modifying aliases_config.json invalidates derived index
+                _write_json(cfg_path, cfg_v2)
+                st = os.stat(cfg_path)
+                os.utime(cfg_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+                e2c_5, alias_5 = bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertIn("renamed custom", e2c_5["103"])
+                self.assertEqual(alias_5.get("custom alias fc"), "renamed custom")
+
+                # Modifying .player_career_db.pkl invalidates both career DB and derived index
+                with open(pkl_path, "wb") as f:
+                    pickle.dump(fake_db_v2, f)
+                st = os.stat(pkl_path)
+                os.utime(pkl_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+                e2c_6, _ = bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertIn("liverpool", e2c_6["101"])
+                self.assertEqual(mock_pickle_load.call_count, 2)
+
+                # evict_json_cache_path evicts entries referencing any tracked file
+                player_catalog_cache.evict_json_cache_path(hist_path)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 0)
+
+                bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 1)
+                player_catalog_cache.evict_json_cache_path(cfg_path)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 0)
+
+                # clear_player_catalog_cache clears derived index cache
+                bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 1)
+                player_catalog_cache.clear_player_catalog_cache()
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
