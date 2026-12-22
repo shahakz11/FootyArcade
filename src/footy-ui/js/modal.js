@@ -9,6 +9,7 @@ import {
   escapeStatsHtml,
   faIconSvg,
   ICON_CHECK_CIRCLE,
+  ICON_EMOJI_EVENTS,
   ICON_LEADERBOARD,
   ICON_LINK,
   ICON_SHARE,
@@ -872,6 +873,170 @@ export function FootyModal(cfg, facade) {
     } else {
       const h2hEl = $id('fa-modal-h2h');
       if (h2hEl) h2hEl.classList?.add('hidden');
+    }
+
+    // Open Challenge End-Game Card (#fa-modal-open-challenge):
+    // - If playing an active Open Challenge: auto-submit result & show live rank + Leaderboard + Copy Link
+    // - Otherwise: show a clean "Create Open Challenge" CTA button so players can invite friends
+    const renderOpenChallengeCard = (challengeApi) => {
+      try {
+        if (!modal || !modalCard || typeof document.createElement !== 'function') return;
+        const activeOc = challengeApi?.getActiveOpenChallenge?.(
+          activeGameId,
+          resolvedPuzzleNum,
+          meta.leagueSlug
+        );
+        const ocEl = ensureBox(
+          'fa-modal-open-challenge',
+          'fa-modal-open-challenge',
+          inCard(bitWrapper)
+            ? bitWrapper
+            : inCard(shareActionRow)
+              ? shareActionRow.nextSibling || null
+              : null
+        );
+        if (modalCard.insertBefore && inCard(shareActionRow)) {
+          modalCard.insertBefore(ocEl, shareActionRow.nextSibling || null);
+        }
+        ocEl.classList?.remove('hidden');
+
+        const drawActiveCard = (challenge) => {
+          const ranked = challengeApi.rankOpenChallengeEntries(
+            challenge.entries || [],
+            challenge.gameId || activeGameId
+          );
+          const myPid = challengeApi.getOpenChallengeParticipantId();
+          const myRow = ranked.find((r) => r.participantId === myPid);
+          const total = ranked.length;
+          const rankLabel = myRow
+            ? uiT(
+                'oc_modal_rank_of',
+                { rank: myRow.rank, total },
+                isEs ? `Puesto #${myRow.rank} de ${total}` : `Rank #${myRow.rank} of ${total}`
+              )
+            : uiT('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge');
+          const boardLabel = uiT('oc_view_board', isEs ? 'Ver Clasificación' : 'View Leaderboard');
+          const copyLabel = uiT('oc_copy_link', isEs ? 'Copiar Enlace' : 'Copy Link');
+          const creatorSub = uiT(
+            'oc_created_by',
+            { name: challenge.creatorName || '' },
+            isEs
+              ? `Creado por ${challenge.creatorName || ''}`
+              : `Created by ${challenge.creatorName || ''}`
+          );
+
+          ocEl.className = 'fa-modal-open-challenge is-active';
+          ocEl.innerHTML =
+            `<div class="fa-modal-oc-head">` +
+            `<span class="fa-modal-oc-badge">${faIconSvg(ICON_EMOJI_EVENTS, 15)}<span>${escapeStatsHtml(rankLabel)}</span></span>` +
+            `<span class="fa-modal-oc-sub">${escapeStatsHtml(creatorSub)}</span>` +
+            `</div>` +
+            `<div class="fa-modal-oc-actions">` +
+            `<button id="fa-open-challenge-view-board-btn" type="button" class="fa-modal-oc-btn fa-modal-oc-btn--primary">${faIconSvg(ICON_LEADERBOARD, 15)}<span>${escapeStatsHtml(boardLabel)}</span></button>` +
+            `<button id="fa-open-challenge-copy-link-btn" type="button" class="fa-modal-oc-btn">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
+            `</div>`;
+
+          const viewBtn = qId(ocEl, 'fa-open-challenge-view-board-btn');
+          if (viewBtn) {
+            viewBtn.onclick = () => {
+              challengeApi.openOpenChallengeModal({
+                mode: 'dashboard',
+                challenge: runtimeState.activeOpenChallenge || challenge,
+                triggerEl: viewBtn,
+              });
+            };
+          }
+          const copyBtn = qId(ocEl, 'fa-open-challenge-copy-link-btn');
+          if (copyBtn) {
+            copyBtn.onclick = () => {
+              const shareUrl = challengeApi.buildOpenChallengeUrl(challenge.id, challenge);
+              if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(shareUrl).catch(() => {});
+              }
+              window.FootyUI?.toast?.(
+                uiT('oc_link_copied', isEs ? '¡Enlace del reto copiado!' : 'Challenge link copied!')
+              );
+            };
+          }
+        };
+
+        if (activeOc) {
+          drawActiveCard(activeOc);
+          if (opts.score !== undefined) {
+            const entryPayload = {
+              score: opts.score,
+              maxScore: opts.maxScore ?? 10,
+              lives: opts.lives ?? 0,
+              won: Boolean(opts.won),
+              outcome,
+              rarityScore: opts.rarityScore,
+              solveTimeSec: resolvedSolveTimeSec,
+              attempts: opts.attempts,
+            };
+            Promise.resolve(challengeApi.submitOpenChallengeEntry(activeOc.id, entryPayload))
+              .then((res) => {
+                if (res?.status === 'success' && res.challenge) {
+                  challengeApi.renderOpenChallengeBanner?.(res.challenge);
+                  drawActiveCard(res.challenge);
+                }
+              })
+              .catch(() => {});
+          }
+        } else {
+          const createLabel = uiT(
+            'oc_modal_create_cta',
+            isEs ? 'Crear Reto Abierto' : 'Create Open Challenge'
+          );
+          ocEl.className = 'fa-modal-open-challenge is-cta';
+          ocEl.innerHTML =
+            `<button id="fa-open-challenge-create-btn" type="button" class="fa-modal-oc-create-btn">` +
+            `${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(createLabel)}</span>` +
+            `</button>`;
+          const createBtn = qId(ocEl, 'fa-open-challenge-create-btn');
+          if (createBtn) {
+            createBtn.onclick = () => {
+              const openFn = (api) =>
+                api?.openOpenChallengeModal?.({
+                  mode: 'create',
+                  gameId: activeGameId,
+                  puzzleNum: resolvedPuzzleNum,
+                  leagueSlug: meta.leagueSlug,
+                  triggerEl: createBtn,
+                  initialEntry:
+                    opts.score !== undefined
+                      ? {
+                          score: opts.score,
+                          maxScore: opts.maxScore ?? 10,
+                          lives: opts.lives ?? 0,
+                          won: Boolean(opts.won),
+                          outcome,
+                          rarityScore: opts.rarityScore,
+                          solveTimeSec: resolvedSolveTimeSec,
+                          attempts: opts.attempts,
+                        }
+                      : null,
+                });
+              if (challengeApi?.openOpenChallengeModal) {
+                openFn(challengeApi);
+              } else {
+                window.FootyUI?._loadChallenge?.()
+                  .then(openFn)
+                  .catch(() => {});
+              }
+            };
+          }
+        }
+      } catch (_) {}
+    };
+
+    if (window.FootyUI?._challengeApi) {
+      renderOpenChallengeCard(window.FootyUI._challengeApi);
+    } else if (runtimeState.activeOpenChallenge) {
+      window.FootyUI?._loadChallenge?.()
+        .then(renderOpenChallengeCard)
+        .catch(() => {});
+    } else {
+      renderOpenChallengeCard(null);
     }
 
     const bindShare = (btn, fn) => {

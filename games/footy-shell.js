@@ -13,6 +13,7 @@
     hasTrackedGameStart: false,
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
+    activeOpenChallenge: null,
     entryScriptUrl: '',
     delegatedTriggers: false,
   };
@@ -2249,6 +2250,15 @@
     try {
       const getC = (s) => new URLSearchParams(s || '').get('c');
       return loc ? (getC((loc.hash || '').replace(/^#/, '')) ?? getC(loc.search)) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function readRawOpenChallengeParam(loc = typeof window !== 'undefined' ? window.location : null) {
+    try {
+      const getOc = (s) => new URLSearchParams(s || '').get('oc');
+      return loc ? (getOc(loc.search) ?? getOc((loc.hash || '').replace(/^#/, ''))) : null;
     } catch (_) {
       return null;
     }

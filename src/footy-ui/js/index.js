@@ -17,6 +17,7 @@ import {
   isSpanishLocale,
   _tKey,
   createHeaderIconBtn,
+  ICON_EMOJI_EVENTS,
   mountSettingsTrigger as _mountSettingsTrigger,
   mountFeedbackTrigger,
   initAccentColor,
@@ -222,8 +223,20 @@ function shouldAutoOpenHowToPlayLight(id) {
   }
 }
 
+function hasPendingOpenChallengeSignal() {
+  try {
+    const { hash = '', search = '' } = (typeof window !== 'undefined' && window.location) || {};
+    if (/[?&]oc=/.test(search) || /[#&]oc=/.test(hash)) return true;
+    for (let i = 0; typeof sessionStorage !== 'undefined' && i < sessionStorage.length; i++) {
+      if (String(sessionStorage.key(i) || '').startsWith('fa_oc_scope_')) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 function hasPendingChallengeSignal() {
   try {
+    if (hasPendingOpenChallengeSignal()) return true;
     const { hash = '', search = '' } = (typeof window !== 'undefined' && window.location) || {};
     if (/[?#&]c=/.test(search) || /[#&]c=/.test(hash)) return true;
     for (let i = 0; typeof sessionStorage !== 'undefined' && i < sessionStorage.length; i++) {
@@ -231,6 +244,26 @@ function hasPendingChallengeSignal() {
     }
   } catch (_) {}
   return false;
+}
+
+function mountOpenChallengeTrigger() {
+  if (typeof document === 'undefined') return;
+  const gameId = resolveGameIdLight();
+  if (!gameId) return;
+  if (!document.querySelector?.('header')) return;
+  const htpBtn = $id('how-to-play-btn');
+  if (!htpBtn?.parentNode || $id('fa-open-challenge-btn')) return;
+
+  const isEs = isSpanishLocale();
+  const ocBtn = createHeaderIconBtn(
+    'fa-open-challenge-btn',
+    'fa-header-oc-btn',
+    _tKey('oc_btn_aria', isEs ? 'Reto Abierto' : 'Open Challenge'),
+    _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge'),
+    ICON_EMOJI_EVENTS,
+    (b) => loadChallenge().then((m) => m.openOpenChallengeModal({ triggerEl: b }))
+  );
+  htpBtn.parentNode.insertBefore(ocBtn, htpBtn.nextSibling || null);
 }
 
 const mountSettingsTrigger = () =>
@@ -391,7 +424,7 @@ function initFootyUIRuntime(global) {
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
     [
       loadChallenge,
-      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge',
+      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
     ],
   ]) {
     _bindLazy(global.FootyUI, load, names);
@@ -426,15 +459,24 @@ function initFootyUIRuntime(global) {
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
     const htpModal = $id('how-to-play-modal');
-    if (htpModal && !htpModal.dataset?.htp && shouldAutoOpenHowToPlayLight(resolveGameIdLight())) {
+    if (
+      htpModal &&
+      !htpModal.dataset?.htp &&
+      !hasPendingOpenChallengeSignal() &&
+      shouldAutoOpenHowToPlayLight(resolveGameIdLight())
+    ) {
       loadOnboarding().then((m) => m.initHowToPlay());
     }
     mountStatsTrigger();
+    mountOpenChallengeTrigger();
     mountSettingsTrigger();
     scheduleModalPrefetch();
     if (!pendingLeague && !hasActiveLeague) {
       if (hasPendingChallengeSignal()) {
-        loadChallenge().then((m) => m.initChallenge());
+        loadChallenge().then((m) => {
+          m.initChallenge();
+          m.initOpenChallenge();
+        });
       }
       autoInitSuggestions();
     }
