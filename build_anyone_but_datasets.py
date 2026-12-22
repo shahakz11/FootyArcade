@@ -48,7 +48,7 @@ from scripts.alias_utils import (
     normalize_search_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
-from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
+from scripts.name_normalization import normalize_player_name
 from scripts.nationality_utils import (
     normalize_nationality,
     get_demonym,
@@ -73,7 +73,7 @@ MAX_TOTAL_UNIQUE = 50
 MIN_EXCLUDED_VAL = 30_000_000  # excluded player peak value floor
 MIN_MAJOR_CLUBS = 2  # excluded player must have ≥2 major clubs
 
-VALUE_THRESHOLDS = [30_000_000, 50_000_000, 80_000_000, 100_000_000]
+VALUE_THRESHOLDS = [30_000_000, 50_000_000, 80_000_000, 90_000_000, 100_000_000]
 GOAL_THRESHOLDS = [30, 50, 75, 100, 150, 200, 250, 300]
 
 _INVISIBLE_MARKS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
@@ -266,23 +266,27 @@ def load_player_whitelist(whitelist_file=None):
     return players
 
 
-def load_dc_market_values(whitelist):
-    """Augment with Transfermarkt peak values from Davidcariboo for value criteria."""
+def load_dc_market_values(whitelist=None, by_id=None):
+    """Augment with Transfermarkt peak values from Davidcariboo keyed strictly by player_id."""
     dc_path = resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
 
     p_file = os.path.join(dc_path, "players.csv")
     if pd is None or not os.path.exists(p_file):
         return {}
 
-    df = pd.read_csv(p_file, usecols=["name", "highest_market_value_in_eur"], low_memory=False)
+    df = pd.read_csv(p_file, usecols=["player_id", "highest_market_value_in_eur"], low_memory=False)
     dc_mv = {}
     for r in df.itertuples(index=False):
-        if pd.isna(r.name) or pd.isna(r.highest_market_value_in_eur):
+        if pd.isna(r.player_id) or pd.isna(r.highest_market_value_in_eur):
             continue
-        clean_name = re.sub(r"\s*\(\d+\)$", "", str(r.name)).strip()
+        pid = normalize_entity_id(r.player_id)
+        if pid is None:
+            continue
+        pid_key = str(pid)
+        if by_id is not None and pid_key not in by_id:
+            continue
         val = float(r.highest_market_value_in_eur)
-        if clean_name in whitelist:
-            dc_mv[clean_name] = max(dc_mv.get(clean_name, 0.0), val)
+        dc_mv[pid_key] = max(dc_mv.get(pid_key, 0.0), val)
     return dc_mv
 
 
@@ -551,13 +555,17 @@ class PlayerIndex:
         # Eligible answers: all players in whitelist (NO peak market value floor!)
         self.eligible_answers = set(players.keys())
 
-        # club -> set of entity_ids
+        # club -> set of whitelisted entity_ids (strictly ID-verified when by_id is available)
         self.club_entities = defaultdict(set)
         for club, eids in club_to_entities.items():
             for eid in eids:
-                pname = _clean_display_name(entity_name.get(eid, ""))
-                if pname and (pname in self.eligible_answers or str(eid) in self.by_id):
-                    self.club_entities[club].add(eid)
+                if self.by_id:
+                    if str(eid) in self.by_id:
+                        self.club_entities[club].add(eid)
+                else:
+                    pname = _clean_display_name(entity_name.get(eid, ""))
+                    if pname and pname in self.eligible_answers:
+                        self.club_entities[club].add(eid)
 
         # nationality -> set of player names (canonicalized)
         self.nat_players = defaultdict(set)
@@ -589,61 +597,73 @@ class PlayerIndex:
             if cn:
                 self.name_to_eids[normalize_search_text(cn)].append(eid)
 
-        # (club, thresh) -> set of player names (evaluated strictly per entity_id)
+        # (club, thresh) -> set of (player_id, canonical_name) evaluated strictly per entity_id
         self.club_thresh_players = defaultdict(set)
         for club, eids in self.club_entities.items():
             for t in VALUE_THRESHOLDS:
                 matched = set()
                 for eid in eids:
                     rec = self.by_id.get(str(eid))
-                    raw_ename = _clean_display_name(
-                        rec["name"] if rec else entity_name.get(eid, "")
-                    )
-                    ename = self.resolver.resolve_name(player_id=eid, name=raw_ename)
-                    if not ename or ename not in self.eligible_answers:
+                    if rec is None:
                         continue
-                    mv = (
-                        rec.get("market_value", 0.0)
-                        if rec is not None
-                        else self.get_player_peak_value(ename)
-                    )
-                    if max(mv, self.dc_mv.get(ename, 0.0) if rec is None else mv) >= t:
-                        matched.add(ename)
+                    pid = normalize_entity_id(rec.get("player_id", eid))
+                    raw_ename = _clean_display_name(rec["name"])
+                    ename = self.resolver.resolve_name(player_id=pid, name=raw_ename)
+                    if not ename:
+                        continue
+                    if self.get_player_peak_value(ename, player_id=pid) >= t:
+                        matched.add((pid, ename))
                 self.club_thresh_players[(club, t)] = matched
 
-        # (nat, thresh) -> set of player names, indexed strictly from canonical player_id goal records
+        # (nat, thresh) -> set of (player_id, canonical_name), indexed strictly from canonical player_id goal records
         self.nat_goals_players = defaultdict(set)
         self._id_goals_by_nat = defaultdict(list)
         sample_val = next(iter(player_goals.values()), None) if player_goals else None
         if isinstance(sample_val, dict):
             for rec_pid, rec in player_goals.items():
                 nat = normalize_nationality(rec.get("nationality", ""))
+                pid = normalize_entity_id(rec.get("player_id", rec_pid))
+                if self.by_id and (pid is None or str(pid) not in self.by_id):
+                    continue
+                if self.by_id and pid is not None:
+                    cat_nat = normalize_nationality(self.by_id[str(pid)].get("nationality", ""))
+                    if cat_nat and nat and cat_nat != nat:
+                        continue
                 raw_name = _clean_display_name(rec.get("name", ""))
                 name = self.resolver.resolve_name(
-                    player_id=rec.get("player_id", rec_pid),
+                    player_id=pid,
                     name=raw_name,
                     nationality=nat,
                 )
                 goals = int(rec.get("goals", 0) or 0)
                 if not nat or not name or goals <= 0:
                     continue
-                self._id_goals_by_nat[nat].append((name, goals))
+                self._id_goals_by_nat[nat].append((pid, name, goals))
                 for t in GOAL_THRESHOLDS:
                     if goals >= t:
-                        self.nat_goals_players[(nat, t)].add(name)
+                        self.nat_goals_players[(nat, t)].add((pid, name))
         else:
             for nat, names in self.nat_players.items():
                 for name in names:
                     goals = int(self.player_goals.get(name, 0) or 0)
+                    pid = self.resolve_canonical_entity_id(name)
                     if goals > 0:
-                        self._id_goals_by_nat[nat].append((name, goals))
+                        self._id_goals_by_nat[nat].append((pid, name, goals))
                     for t in GOAL_THRESHOLDS:
                         if goals >= t:
-                            self.nat_goals_players[(nat, t)].add(name)
+                            self.nat_goals_players[(nat, t)].add((pid, name))
 
-    def get_player_peak_value(self, name):
-        """Returns player's peak market value in EUR."""
-        return max(self.dc_mv.get(name, 0.0), self.players.get(name, {}).get("market_value", 0.0))
+    def get_player_peak_value(self, name=None, player_id=None):
+        """Returns player's peak market value in EUR keyed strictly by player_id."""
+        pid = normalize_entity_id(player_id)
+        if pid is None and name:
+            pid = self.resolve_canonical_entity_id(name)
+        if pid is None:
+            return 0.0
+        pid_key = str(pid)
+        dc_val = float(self.dc_mv.get(pid_key, 0.0) or 0.0)
+        cat_val = float(self.by_id.get(pid_key, {}).get("market_value", 0.0) or 0.0)
+        return max(dc_val, cat_val)
 
     def resolve_canonical_entity_id(self, name, existing_pid=None):
         """Resolve a player display name to its single canonical entity_id (prefers crosswalk & catalog ID)."""
@@ -675,11 +695,12 @@ class PlayerIndex:
     def canonicalize_and_filter_answers(
         self, raw_answers, excluded_name, excluded_pid=None, nationality=None
     ):
-        """Resolve answers by player_id/alias, exclude featured star by ID & alias group, and dedupe by ID."""
+        """Resolve answers by player_id/alias, exclude featured star by ID & alias group,
+        and return parallel (answers, answer_player_ids) lists deduplicated by ID."""
         excl_pid = self.resolve_canonical_entity_id(excluded_name, existing_pid=excluded_pid)
         excl_norm = normalize_player_name(excluded_name)
         seen_keys = set()
-        resolved_names = []
+        by_norm_name = {}
         for item in raw_answers:
             if isinstance(item, tuple) and len(item) == 2:
                 raw_pid, raw_name = item
@@ -706,8 +727,18 @@ class PlayerIndex:
             if ident_key in seen_keys:
                 continue
             seen_keys.add(ident_key)
-            resolved_names.append(canon_name)
-        return sorted(dedupe_canonical_names(resolved_names))
+            norm_n = normalize_player_name(canon_name)
+            rank = (
+                self.get_player_peak_value(canon_name, player_id=ans_pid),
+                1 if isinstance(ans_pid, int) else 0,
+                -ans_pid if isinstance(ans_pid, int) else 0,
+            )
+            prev = by_norm_name.get(norm_n)
+            if prev is None or rank > prev[0]:
+                by_norm_name[norm_n] = (rank, canon_name, ans_pid)
+        resolved_pairs = [(n, p) for _, n, p in by_norm_name.values()]
+        resolved_pairs.sort(key=lambda pair: (pair[0], str(pair[1]) if pair[1] is not None else ""))
+        return [n for n, _ in resolved_pairs], [p for _, p in resolved_pairs]
 
     def crit_nat_club(self, nat, club, xname, excluded_pid=None):
         canon_nat = normalize_nationality(nat)
@@ -715,65 +746,77 @@ class PlayerIndex:
         eids = self.club_entities.get(club, set())
         raw_ans = []
         for e in eids:
-            ename = self.resolver.resolve_name(
-                player_id=e,
-                name=_clean_display_name(self.entity_name.get(e, "")),
-                nationality=canon_nat,
-            )
-            if not ename:
-                continue
-            # Prefer exact entity_id / player_id nationality over raw name lookup
             rec = self.by_id.get(str(e))
             if rec is None:
-                rec = self.players.get(ename) or self.by_norm_name_nat.get(
-                    (normalize_search_text(ename), canon_nat)
-                )
-            if rec and normalize_nationality(rec.get("nationality", "")) == canon_nat:
+                continue
+            if normalize_nationality(rec.get("nationality", "")) == canon_nat:
                 raw_ans.append((rec.get("player_id", e), _clean_display_name(rec["name"])))
-        return label, set(
-            self.canonicalize_and_filter_answers(
-                raw_ans, xname, excluded_pid=excluded_pid, nationality=canon_nat
-            )
+        answers, answer_pids = self.canonicalize_and_filter_answers(
+            raw_ans, xname, excluded_pid=excluded_pid, nationality=canon_nat
         )
+        return label, answers, answer_pids
 
     def crit_club_club(self, ca, cb, xname, excluded_pid=None):
         label = f"Played for BOTH {ca} & {cb}"
         both_eids = self.club_entities.get(ca, set()) & self.club_entities.get(cb, set())
-        raw_ans = [(e, _clean_display_name(self.entity_name[e])) for e in both_eids]
-        return label, set(
-            self.canonicalize_and_filter_answers(raw_ans, xname, excluded_pid=excluded_pid)
+        raw_ans = []
+        for e in both_eids:
+            rec = self.by_id.get(str(e))
+            if rec is not None:
+                raw_ans.append((rec.get("player_id", e), _clean_display_name(rec["name"])))
+            else:
+                raw_ans.append((e, _clean_display_name(self.entity_name.get(e, ""))))
+        answers, answer_pids = self.canonicalize_and_filter_answers(
+            raw_ans, xname, excluded_pid=excluded_pid
         )
+        return label, answers, answer_pids
 
     def crit_club_value(self, club, thresh, xname, excluded_pid=None):
         label = f"Played for {club} (peak market value ≥ €{thresh // 1_000_000}M)"
-        raw_ans = list(self.club_thresh_players.get((club, thresh), set()))
-        return label, set(
-            self.canonicalize_and_filter_answers(raw_ans, xname, excluded_pid=excluded_pid)
+        if (club, thresh) in self.club_thresh_players:
+            raw_ans = list(self.club_thresh_players[(club, thresh)])
+        else:
+            raw_ans = []
+            for eid in self.club_entities.get(club, set()):
+                rec = self.by_id.get(str(eid))
+                if rec is None:
+                    continue
+                pid = normalize_entity_id(rec.get("player_id", eid))
+                ename = self.resolver.resolve_name(
+                    player_id=pid, name=_clean_display_name(rec["name"])
+                )
+                if ename and self.get_player_peak_value(ename, player_id=pid) >= thresh:
+                    raw_ans.append((pid, ename))
+        answers, answer_pids = self.canonicalize_and_filter_answers(
+            raw_ans, xname, excluded_pid=excluded_pid
         )
+        return label, answers, answer_pids
 
     def crit_nat_goals(self, nat, thresh, xname, excluded_pid=None):
         canon_nat = normalize_nationality(nat)
         label = f"{get_demonym(canon_nat)} with {thresh}+ career goals"
         if (canon_nat, thresh) in self.nat_goals_players:
-            candidates = self.nat_goals_players[(canon_nat, thresh)]
+            candidates = list(self.nat_goals_players[(canon_nat, thresh)])
         else:
-            candidates = {
-                name for name, g in self._id_goals_by_nat.get(canon_nat, []) if g >= thresh
-            }
-        return label, set(
-            self.canonicalize_and_filter_answers(
-                candidates, xname, excluded_pid=excluded_pid, nationality=canon_nat
-            )
+            candidates = [
+                (pid, name)
+                for pid, name, g in self._id_goals_by_nat.get(canon_nat, [])
+                if g >= thresh
+            ]
+        answers, answer_pids = self.canonicalize_and_filter_answers(
+            candidates, xname, excluded_pid=excluded_pid, nationality=canon_nat
         )
+        return label, answers, answer_pids
 
 
 # ── Puzzle generation ────────────────────────────────────────────────────
 
 
-def _all_criteria(pname, players, pc, pg, index):
+def _all_criteria(pname, players, pc, pg, index, excluded_pid=None):
     """Generate every valid criterion (MIN_ANSWERS–MAX_ANSWERS) for an excluded player."""
     m = players[pname]
-    clubs = index.get_entity_clubs(pname)
+    excl_pid = index.resolve_canonical_entity_id(pname, existing_pid=excluded_pid)
+    clubs = index.get_entity_clubs(pname, existing_pid=excl_pid)
     nat = m.get("nationality", "")
     majors = sorted(clubs & MAJOR_CLUBS)
     out = []
@@ -781,42 +824,43 @@ def _all_criteria(pname, players, pc, pg, index):
     # 1. nat_club
     if nat:
         for club in majors:
-            lbl, ans = index.crit_nat_club(nat, club, pname)
+            lbl, ans, pids = index.crit_nat_club(nat, club, pname, excluded_pid=excl_pid)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
-                out.append(("nat_club", lbl, ans))
+                out.append(("nat_club", lbl, ans, pids))
 
     # 2. club_club
     for i, ca in enumerate(majors):
         for cb in majors[i + 1 :]:
-            lbl, ans = index.crit_club_club(ca, cb, pname)
+            lbl, ans, pids = index.crit_club_club(ca, cb, pname, excluded_pid=excl_pid)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
-                out.append(("club_club", lbl, ans))
+                out.append(("club_club", lbl, ans, pids))
 
     # 3. club_value
     for club in majors:
         for t in VALUE_THRESHOLDS:
-            if index.get_player_peak_value(pname) >= t:
-                lbl, ans = index.crit_club_value(club, t, pname)
+            if index.get_player_peak_value(pname, player_id=excl_pid) >= t:
+                lbl, ans, pids = index.crit_club_value(club, t, pname, excluded_pid=excl_pid)
                 if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
-                    out.append(("club_value", lbl, ans))
+                    out.append(("club_value", lbl, ans, pids))
 
     # 4. nat_goals
     if nat:
         excl_goals = get_player_goals_by_identity(pname, nat, pg, index.by_norm_name_nat)
         for t in GOAL_THRESHOLDS:
             if excl_goals >= t:
-                lbl, ans = index.crit_nat_goals(nat, t, pname)
+                lbl, ans, pids = index.crit_nat_goals(nat, t, pname, excluded_pid=excl_pid)
                 if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
-                    out.append(("nat_goals", lbl, ans))
+                    out.append(("nat_goals", lbl, ans, pids))
 
     return out
 
 
 def _score_combo(c1, c2, c3):
     """Higher = better puzzle. Returns −999 for invalid combos."""
-    t1, _, a1 = c1
-    t2, _, a2 = c2
-    t3, _, a3 = c3
+    t1, _, a1_list, _ = c1
+    t2, _, a2_list, _ = c2
+    t3, _, a3_list, _ = c3
+    a1, a2, a3 = set(a1_list), set(a2_list), set(a3_list)
 
     union = a1 | a2 | a3
     total = len(union)
@@ -907,11 +951,17 @@ FIELDS = [
 
 
 def write_csv(puzzles, path):
+    needs_backfill = False
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
         for p in puzzles:
             for idx, tbl in enumerate(p["tables"], 1):
+                answers = tbl["answers"]
+                answer_pids = tbl.get("answer_player_ids")
+                if not isinstance(answer_pids, list) or len(answer_pids) != len(answers):
+                    needs_backfill = True
+                    answer_pids = []
                 w.writerow(
                     {
                         "game_day": p["game_day"],
@@ -920,16 +970,15 @@ def write_csv(puzzles, path):
                         "table_number": idx,
                         "total_tables": len(p["tables"]),
                         "table_label": tbl["label"],
-                        "answers": json.dumps(tbl["answers"], ensure_ascii=False),
-                        "answer_player_ids": json.dumps(
-                            tbl.get("answer_player_ids", []), ensure_ascii=False
-                        ),
-                        "answer_count": len(tbl["answers"]),
+                        "answers": json.dumps(answers, ensure_ascii=False),
+                        "answer_player_ids": json.dumps(answer_pids, ensure_ascii=False),
+                        "answer_count": len(answers),
                     }
                 )
-    from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
+    if needs_backfill:
+        from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
 
-    backfill_anyone_but_csv_player_ids(path)
+        backfill_anyone_but_csv_player_ids(path)
 
 
 # ── Holistic Enrichment Engine ───────────────────────────────────────────
@@ -947,57 +996,78 @@ def _classify_label(lbl):
     return "other"
 
 
-def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index):
+def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index, excluded_pid=None):
     """
-    Deterministically select a naturally bounded nat_club, club_club, or club_value
+    Deterministically select a naturally bounded nat_club, club_club, club_value, or nat_goals
     replacement criterion for `excluded` that satisfies all table and puzzle bounds.
+    Returns (label, answers, answer_player_ids) or None.
     """
-    if excluded not in players:
+    excl_pid = index.resolve_canonical_entity_id(excluded, existing_pid=excluded_pid)
+    m = (
+        index.by_id.get(str(excl_pid))
+        if excl_pid is not None and str(excl_pid) in index.by_id
+        else players.get(excluded)
+    )
+    if m is None:
         return None
     existing_labels = {t["label"] for t in other_tables}
     existing_types = {_classify_label(t["label"]) for t in other_tables}
     other_sets = [set(t["answers"]) for t in other_tables]
 
-    m = players[excluded]
-    clubs = index.get_entity_clubs(excluded)
+    clubs = index.get_entity_clubs(excluded, existing_pid=excl_pid)
     nat = m.get("nationality", "")
     majors = sorted(clubs & MAJOR_CLUBS)
 
     candidates = []
     if nat:
         for club in majors:
-            lbl, ans = index.crit_nat_club(nat, club, excluded)
+            lbl, ans, pids = index.crit_nat_club(nat, club, excluded, excluded_pid=excl_pid)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
-                candidates.append(("nat_club", lbl, ans))
+                candidates.append(("nat_club", lbl, ans, pids))
 
     for i, ca in enumerate(majors):
         for cb in majors[i + 1 :]:
-            lbl, ans = index.crit_club_club(ca, cb, excluded)
+            lbl, ans, pids = index.crit_club_club(ca, cb, excluded, excluded_pid=excl_pid)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
-                candidates.append(("club_club", lbl, ans))
+                candidates.append(("club_club", lbl, ans, pids))
 
     for club in majors:
         for t in VALUE_THRESHOLDS:
-            if index.get_player_peak_value(excluded) >= t:
-                lbl, ans = index.crit_club_value(club, t, excluded)
+            if index.get_player_peak_value(excluded, player_id=excl_pid) >= t:
+                lbl, ans, pids = index.crit_club_value(club, t, excluded, excluded_pid=excl_pid)
                 if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
-                    candidates.append(("club_value", lbl, ans))
+                    candidates.append(("club_value", lbl, ans, pids))
 
+    if nat:
+        excl_goals = get_player_goals_by_identity(
+            excluded, nat, index.player_goals, index.by_norm_name_nat
+        )
+        for t in GOAL_THRESHOLDS:
+            if excl_goals >= t:
+                lbl, ans, pids = index.crit_nat_goals(nat, t, excluded, excluded_pid=excl_pid)
+                if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
+                    candidates.append(("nat_goals", lbl, ans, pids))
+
+    has_unbounded_sibling = any(
+        len(t["answers"]) < MIN_ANSWERS or len(t["answers"]) > MAX_ANSWERS for t in other_tables
+    )
     best = None
     best_score = (-10_000, "")
-    for ctype, lbl, ans in candidates:
-        union_all = set(ans)
-        for s in other_sets:
-            union_all |= s
-        total_unique = len(union_all)
-        if total_unique < MIN_TOTAL_UNIQUE or total_unique > MAX_TOTAL_UNIQUE:
-            continue
+    for ctype, lbl, ans, pids in candidates:
+        ans_set = set(ans)
+        if not has_unbounded_sibling:
+            union_all = set(ans_set)
+            for s in other_sets:
+                union_all |= s
+            total_unique = len(union_all)
+            if total_unique < MIN_TOTAL_UNIQUE or total_unique > MAX_TOTAL_UNIQUE:
+                continue
 
         max_jaccard = 0.0
         for s in other_sets:
-            u = len(ans | s)
+            u = len(ans_set | s)
             if u:
-                max_jaccard = max(max_jaccard, len(ans & s) / u)
+                max_jaccard = max(max_jaccard, len(ans_set & s) / u)
         if max_jaccard > 0.7:
             continue
 
@@ -1007,20 +1077,20 @@ def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index):
         score = (type_bonus + size_score, -max_jaccard, lbl)
         if best is None or score > best_score:
             best_score = score
-            best = (lbl, sorted(ans))
+            best = (lbl, ans, pids)
 
     return best
 
 
 def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
     """
-    Enriches all 180 puzzles in daily_anyone_but_games.csv:
-    - Uses canonical player_id career-goal aggregation (zero raw-name homonym leaks)
-    - Recomputes every nat_goals table cleanly without arbitrary 14-player caps
-    - Filters wrong-nationality homonyms from nat_club tables
-    - Naturally bounds any table exceeding MAX_ANSWERS (25) by raising goal thresholds
-      or substituting a bounded nat_club / club_club / club_value criterion
-    - Preserves all 180 scheduled game_day assignments and excluded_player values
+    Enriches all 360 puzzles in daily_anyone_but_games.csv:
+    - Uses canonical player_id career-goal, career-club, and peak market value lookups
+    - Recomputes every nat_goals, nat_club, club_club, and club_value table cleanly by player_id
+    - Naturally bounds any table outside [MIN_ANSWERS, MAX_ANSWERS] or puzzle outside
+      [MIN_TOTAL_UNIQUE, MAX_TOTAL_UNIQUE]
+    - Preserves all 360 scheduled game_day assignments and excluded_player values
+    - Writes synchronized answers, answer_player_ids, and answer_count columns
     """
     if not os.path.exists(csv_path):
         print(f"Error: {csv_path} not found.")
@@ -1029,7 +1099,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
     print(f"\n🔄 Running ID-keyed Anyone But enrichment on {csv_path}...")
     p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
-    dc_mv = load_dc_market_values(players)
+    dc_mv = load_dc_market_values(players, by_id=by_id)
     player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
     index = PlayerIndex(
         players,
@@ -1073,75 +1143,60 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             r["excluded_player"] = excluded
             if excl_pid is not None:
                 r["excluded_player_id"] = str(excl_pid)
-            cur_ans = set(json.loads(r["answers"]))
-            row_nat = None
+            cur_ans = json.loads(r["answers"])
+            cur_pids = json.loads(r.get("answer_player_ids") or "[]")
 
             m_cc = re.match(r"^Played for BOTH (.+?) & (.+)$", lbl)
-            m_nc = re.match(r"^(.+?)\s+who played for\s+(.+)$", lbl)
-            m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl)
+            m_nc = re.match(r"^(.+?)\s+(?:players\s+)?who played for\s+(.+)$", lbl)
+            m_ng = re.match(r"^(.+?)\s+(?:players\s+)?with\s+(\d+)\+\s*career goals$", lbl)
+            m_cv = re.match(r"^Played for (.+?)\s*\(peak market value\s*[≥>=]+\s*€(\d+)M\)$", lbl)
 
             if m_ng:
-                # Recompute nat_goals cleanly from ID-keyed index (never merge stale cur_ans)
                 adj = m_ng.group(1).strip()
                 n = int(m_ng.group(2))
                 nat = get_nation_from_demonym(adj)
-                row_nat = nat
                 if nat:
-                    lbl, combined = index.crit_nat_goals(nat, n, excluded, excluded_pid=excl_pid)
+                    lbl, deduped, deduped_pids = index.crit_nat_goals(
+                        nat, n, excluded, excluded_pid=excl_pid
+                    )
                 else:
-                    combined = set()
+                    deduped, deduped_pids = [], []
             elif m_nc:
                 adj = m_nc.group(1).strip()
-                club = clean_club_name(m_nc.group(2).strip())
+                club = clean_club_name(m_nc.group(2).strip()) or m_nc.group(2).strip()
                 nat = get_nation_from_demonym(adj)
-                row_nat = nat
                 if nat:
-                    _, valid = index.crit_nat_club(nat, club, excluded, excluded_pid=excl_pid)
-                    # Retain only cur_ans entries verified for this nationality (drops leaked homonyms)
-                    kept_cur = set()
-                    for a in cur_ans:
-                        clean_a = index.resolver.resolve_name(
-                            name=_clean_display_name(a), nationality=nat
-                        )
-                        if clean_a in valid:
-                            kept_cur.add(clean_a)
-                        elif clean_a in players and players[clean_a].get("nationality") == nat:
-                            kept_cur.add(clean_a)
-                        elif (
-                            clean_a not in players
-                            and (normalize_search_text(clean_a), nat) in by_norm_name_nat
-                        ):
-                            kept_cur.add(clean_a)
-                    combined = valid | kept_cur
-                else:
-                    combined = set(cur_ans)
-            elif m_cc:
-                ca = clean_club_name(m_cc.group(1).strip())
-                cb = clean_club_name(m_cc.group(2).strip())
-                _, valid = index.crit_club_club(ca, cb, excluded, excluded_pid=excl_pid)
-                combined = set(cur_ans) | valid
-            else:
-                combined = set(cur_ans)
-
-            # Explicit legend additions for notable non-goal puzzles
-            if gday == "3":
-                if r["table_number"] == "1":
-                    combined.add("Jonas Rouhi")
-                elif r["table_number"] == "2":
-                    combined.update(
-                        [
-                            "Gianluca Zambrotta",
-                            "Thierry Henry",
-                            "Lilian Thuram",
-                            "Edgar Davids",
-                            "Michael Laudrup",
-                        ]
+                    _, deduped, deduped_pids = index.crit_nat_club(
+                        nat, club, excluded, excluded_pid=excl_pid
                     )
-
-            # Strictly resolve by player_id, exclude by ID & alias group, and deduplicate by player_id
-            deduped = index.canonicalize_and_filter_answers(
-                combined, excluded, excluded_pid=excl_pid, nationality=row_nat
-            )
+                else:
+                    raw_pairs = (
+                        list(zip(cur_pids, cur_ans))
+                        if len(cur_pids) == len(cur_ans)
+                        else list(cur_ans)
+                    )
+                    deduped, deduped_pids = index.canonicalize_and_filter_answers(
+                        raw_pairs, excluded, excluded_pid=excl_pid
+                    )
+            elif m_cc:
+                ca = clean_club_name(m_cc.group(1).strip()) or m_cc.group(1).strip()
+                cb = clean_club_name(m_cc.group(2).strip()) or m_cc.group(2).strip()
+                _, deduped, deduped_pids = index.crit_club_club(
+                    ca, cb, excluded, excluded_pid=excl_pid
+                )
+            elif m_cv:
+                club = clean_club_name(m_cv.group(1).strip()) or m_cv.group(1).strip()
+                thresh = int(m_cv.group(2)) * 1_000_000
+                _, deduped, deduped_pids = index.crit_club_value(
+                    club, thresh, excluded, excluded_pid=excl_pid
+                )
+            else:
+                raw_pairs = (
+                    list(zip(cur_pids, cur_ans)) if len(cur_pids) == len(cur_ans) else list(cur_ans)
+                )
+                deduped, deduped_pids = index.canonicalize_and_filter_answers(
+                    raw_pairs, excluded, excluded_pid=excl_pid
+                )
 
             processed.append(
                 {
@@ -1149,6 +1204,8 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                     "orig_count": len(cur_ans),
                     "label": lbl,
                     "answers": deduped,
+                    "answer_player_ids": deduped_pids,
+                    "excl_pid": excl_pid,
                 }
             )
 
@@ -1157,6 +1214,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             lbl = item["label"]
             answers = item["answers"]
             excluded = item["row"]["excluded_player"]
+            excl_pid = item["excl_pid"]
 
             if MIN_ANSWERS <= len(answers) <= MAX_ANSWERS:
                 continue
@@ -1179,7 +1237,9 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                             continue
                         if excl_goals < next_t:
                             break
-                        new_lbl, new_ans = index.crit_nat_goals(nat, next_t, excluded)
+                        new_lbl, new_ans, new_pids = index.crit_nat_goals(
+                            nat, next_t, excluded, excluded_pid=excl_pid
+                        )
                         if (
                             MIN_ANSWERS <= len(new_ans) <= MAX_ANSWERS
                             and new_lbl not in other_labels
@@ -1188,43 +1248,52 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                                 f"  Day {gday} T{item['row']['table_number']} ({excluded}): raised '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})"
                             )
                             item["label"] = new_lbl
-                            item["answers"] = sorted(new_ans)
+                            item["answers"] = new_ans
+                            item["answer_player_ids"] = new_pids
                             replaced = True
                             rebound_count += 1
                             break
 
             if not replaced:
-                sub = _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index)
+                sub = _pick_bounded_replacement(
+                    excluded, other_tables, players, p_clubs, index, excluded_pid=excl_pid
+                )
                 if sub is not None:
-                    new_lbl, new_ans = sub
+                    new_lbl, new_ans, new_pids = sub
                     print(
                         f"  Day {gday} T{item['row']['table_number']} ({excluded}): substituted '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})"
                     )
                     item["label"] = new_lbl
                     item["answers"] = new_ans
+                    item["answer_player_ids"] = new_pids
                     rebound_count += 1
                 else:
                     print(
                         f"  WARNING: Day {gday} T{item['row']['table_number']} ({excluded}) '{lbl}' has {len(answers)} answers and no bounded replacement found"
                     )
 
-        # Puzzle-level bounding pass: keep total unique answers across the 3 tables <= MAX_TOTAL_UNIQUE
+        # Puzzle-level bounding pass: keep total unique answers across the 3 tables in [MIN_TOTAL_UNIQUE, MAX_TOTAL_UNIQUE]
         for _ in range(len(processed)):
             total_unique = len(set().union(*(p["answers"] for p in processed)))
-            if total_unique <= MAX_TOTAL_UNIQUE:
+            if MIN_TOTAL_UNIQUE <= total_unique <= MAX_TOTAL_UNIQUE:
                 break
             fixed_unique = False
-            for idx in sorted(range(len(processed)), key=lambda i: -len(processed[i]["answers"])):
+            if total_unique > MAX_TOTAL_UNIQUE:
+                order = sorted(range(len(processed)), key=lambda i: -len(processed[i]["answers"]))
+            else:
+                order = sorted(range(len(processed)), key=lambda i: len(processed[i]["answers"]))
+            for idx in order:
                 item = processed[idx]
                 lbl = item["label"]
                 answers = item["answers"]
                 excluded = item["row"]["excluded_player"]
+                excl_pid = item["excl_pid"]
                 other_tables = [p for j, p in enumerate(processed) if j != idx]
                 other_labels = {p["label"] for p in other_tables}
                 other_union = set().union(*(p["answers"] for p in other_tables))
 
                 m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl)
-                if m_ng:
+                if m_ng and total_unique > MAX_TOTAL_UNIQUE:
                     adj = m_ng.group(1).strip()
                     cur_n = int(m_ng.group(2))
                     nat = get_nation_from_demonym(adj)
@@ -1237,31 +1306,39 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                                 continue
                             if excl_goals < next_t:
                                 break
-                            new_lbl, new_ans = index.crit_nat_goals(nat, next_t, excluded)
+                            new_lbl, new_ans, new_pids = index.crit_nat_goals(
+                                nat, next_t, excluded, excluded_pid=excl_pid
+                            )
                             if (
                                 MIN_ANSWERS <= len(new_ans) <= MAX_ANSWERS
                                 and new_lbl not in other_labels
-                                and len(other_union | set(new_ans)) <= MAX_TOTAL_UNIQUE
+                                and MIN_TOTAL_UNIQUE
+                                <= len(other_union | set(new_ans))
+                                <= MAX_TOTAL_UNIQUE
                             ):
                                 print(
                                     f"  Day {gday} T{item['row']['table_number']} ({excluded}): raised '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)}) to cap unique <= {MAX_TOTAL_UNIQUE}"
                                 )
                                 item["label"] = new_lbl
-                                item["answers"] = sorted(new_ans)
+                                item["answers"] = new_ans
+                                item["answer_player_ids"] = new_pids
                                 rebound_count += 1
                                 fixed_unique = True
                                 break
                 if fixed_unique:
                     break
 
-                sub = _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index)
+                sub = _pick_bounded_replacement(
+                    excluded, other_tables, players, p_clubs, index, excluded_pid=excl_pid
+                )
                 if sub is not None:
-                    new_lbl, new_ans = sub
+                    new_lbl, new_ans, new_pids = sub
                     print(
-                        f"  Day {gday} T{item['row']['table_number']} ({excluded}): substituted '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)}) to cap unique <= {MAX_TOTAL_UNIQUE}"
+                        f"  Day {gday} T{item['row']['table_number']} ({excluded}): substituted '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)}) to bound unique in [{MIN_TOTAL_UNIQUE}, {MAX_TOTAL_UNIQUE}]"
                     )
                     item["label"] = new_lbl
                     item["answers"] = new_ans
+                    item["answer_player_ids"] = new_pids
                     rebound_count += 1
                     fixed_unique = True
                     break
@@ -1282,16 +1359,22 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                 if len(group) >= 2:
                     indices = [idx for idx, _ in group]
                     sorted_payloads = [
-                        (processed[idx]["label"], processed[idx]["answers"])
+                        (
+                            processed[idx]["label"],
+                            processed[idx]["answers"],
+                            processed[idx]["answer_player_ids"],
+                        )
                         for idx, _ in sorted(group, key=lambda pair: pair[1])
                     ]
-                    for idx, (new_lbl, new_ans) in zip(indices, sorted_payloads):
+                    for idx, (new_lbl, new_ans, new_pids) in zip(indices, sorted_payloads):
                         processed[idx]["label"] = new_lbl
                         processed[idx]["answers"] = new_ans
+                        processed[idx]["answer_player_ids"] = new_pids
 
         for item in processed:
             r = item["row"]
             sorted_ans = item["answers"]
+            sorted_pids = item["answer_player_ids"]
             total_added += len(sorted_ans) - item["orig_count"]
             resolved_ex_id = index.resolve_canonical_entity_id(
                 r["excluded_player"], existing_pid=r.get("excluded_player_id")
@@ -1303,6 +1386,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                 )
             r["table_label"] = item["label"]
             r["answers"] = json.dumps(sorted_ans, ensure_ascii=False)
+            r["answer_player_ids"] = json.dumps(sorted_pids, ensure_ascii=False)
             r["answer_count"] = str(len(sorted_ans))
             updated_rows.append(r)
 
@@ -1310,9 +1394,6 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
         w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
         w.writeheader()
         w.writerows(updated_rows)
-    from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
-
-    backfill_anyone_but_csv_player_ids(csv_path)
 
     print(
         f"✅ Successfully enriched {len(updated_rows)} tables (delta {total_added:+d} answers, {rebound_count} tables naturally bounded)"
@@ -1349,7 +1430,7 @@ def append_expand_dataset(
     rng = random.Random(SEED + 180)
     p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
-    dc_mv = load_dc_market_values(players)
+    dc_mv = load_dc_market_values(players, by_id=by_id)
     player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
     index = PlayerIndex(
         players,
@@ -1393,11 +1474,12 @@ def append_expand_dataset(
             {
                 "excluded_player": pname,
                 "excluded_player_id": ex_pid,
-                "val": index.get_player_peak_value(pname),
+                "val": index.get_player_peak_value(pname, player_id=ex_pid),
                 "tables": [
                     {
                         "label": c[1],
-                        "answers": sorted(c[2]),
+                        "answers": c[2],
+                        "answer_player_ids": c[3],
                     }
                     for c in combo
                 ],
@@ -1411,7 +1493,8 @@ def append_expand_dataset(
     for idx_p, puz in enumerate(scheduled):
         gday = existing_max_day + idx_p + 1
         for tnum, tbl in enumerate(puz["tables"], start=1):
-            ans = sorted(tbl["answers"])
+            ans = tbl["answers"]
+            ans_pids = tbl.get("answer_player_ids", [])
             new_rows.append(
                 {
                     "game_day": gday,
@@ -1422,6 +1505,7 @@ def append_expand_dataset(
                     "table_label": tbl["label"],
                     "answer_count": len(ans),
                     "answers": json.dumps(ans, ensure_ascii=False),
+                    "answer_player_ids": json.dumps(ans_pids, ensure_ascii=False),
                 }
             )
 
@@ -1429,9 +1513,6 @@ def append_expand_dataset(
         f_out.write(raw_prefix)
         writer = csv.DictWriter(f_out, fieldnames=cols, extrasaction="ignore")
         writer.writerows(new_rows)
-    from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
-
-    backfill_anyone_but_csv_player_ids(csv_path)
 
     print(
         f"✅ Appended {len(scheduled)} new Anyone But puzzles (total {existing_max_day + len(scheduled)} days, preserved 1..{existing_max_day}) to {csv_path}"
@@ -1488,14 +1569,19 @@ def canonicalize_existing_puzzles(csv_path="daily_anyone_but_games.csv"):
             row_nat = get_nation_from_demonym(m_ng.group(1).strip())
 
         orig_ans = json.loads(r.get("answers") or "[]")
+        raw_pids = json.loads(r.get("answer_player_ids") or "[]")
+        has_aligned_pids = isinstance(raw_pids, list) and len(raw_pids) == len(orig_ans)
         ex_norm = normalize_player_name(canon_ex_name or raw_ex_name)
         seen_keys = set()
-        new_ans = []
-        for raw_a in orig_ans:
+        by_norm_name = {}
+        for idx_a, raw_a in enumerate(orig_ans):
             clean_a = _clean_display_name(raw_a)
-            if not clean_a:
+            raw_aid = raw_pids[idx_a] if has_aligned_pids else None
+            if not clean_a and raw_aid is None:
                 continue
-            ans_pid = resolver.resolve_player_id(name=clean_a, nationality=row_nat)
+            ans_pid = resolver.resolve_player_id(
+                player_id=raw_aid, name=clean_a, nationality=row_nat
+            )
             canon_a = resolver.resolve_name(player_id=ans_pid, name=clean_a, nationality=row_nat)
             if not canon_a:
                 continue
@@ -1513,10 +1599,29 @@ def canonicalize_existing_puzzles(csv_path="daily_anyone_but_games.csv"):
             seen_keys.add(ident_key)
             if canon_a != raw_a:
                 updated_answers += 1
-            new_ans.append(canon_a)
+            norm_a = normalize_player_name(canon_a)
+            rec = resolver.id_to_record.get(str(ans_pid)) if ans_pid is not None else None
+            mv = float(rec.get("MarketValue") or 0.0) if isinstance(rec, dict) else 0.0
+            rank = (
+                mv,
+                1 if isinstance(ans_pid, int) else 0,
+                -ans_pid if isinstance(ans_pid, int) else 0,
+            )
+            prev = by_norm_name.get(norm_a)
+            if prev is None:
+                by_norm_name[norm_a] = (rank, canon_a, ans_pid)
+            else:
+                removed_dupes += 1
+                if rank > prev[0]:
+                    by_norm_name[norm_a] = (rank, canon_a, ans_pid)
 
-        deduped = sorted(dedupe_canonical_names(new_ans))
+        new_pairs = [(n, p) for _, n, p in by_norm_name.values()]
+        new_pairs.sort(key=lambda pair: (pair[0], str(pair[1]) if pair[1] is not None else ""))
+        deduped = [n for n, _ in new_pairs]
+        deduped_pids = [p for _, p in new_pairs]
         r["answers"] = json.dumps(deduped, ensure_ascii=False)
+        if "answer_player_ids" in fieldnames:
+            r["answer_player_ids"] = json.dumps(deduped_pids, ensure_ascii=False)
         r["answer_count"] = str(len(deduped))
 
     with open(csv_path, "w", encoding="utf-8", newline="") as f:
@@ -1553,7 +1658,7 @@ def main():
     rng = random.Random(SEED)
     p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
-    dc_mv = load_dc_market_values(players)
+    dc_mv = load_dc_market_values(players, by_id=by_id)
     player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
     index = PlayerIndex(
         players,
@@ -1594,11 +1699,12 @@ def main():
             {
                 "excluded_player": pname,
                 "excluded_player_id": ex_pid,
-                "val": index.get_player_peak_value(pname),
+                "val": index.get_player_peak_value(pname, player_id=ex_pid),
                 "tables": [
                     {
                         "label": c[1],
-                        "answers": sorted(c[2]),
+                        "answers": c[2],
+                        "answer_player_ids": c[3],
                     }
                     for c in combo
                 ],
