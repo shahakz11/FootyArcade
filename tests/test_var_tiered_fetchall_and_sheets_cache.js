@@ -1629,6 +1629,90 @@ function runTests() {
     );
   }
 
+  // 8. Sheets API v4 fast-path skips SpreadsheetApp.getActiveSpreadsheet() on warm VAR Reviews appends and falls back on error
+  {
+    const varSheet = createTrackedSheet([]);
+    const fastAppends = [];
+    let getActiveCount = 0;
+    let throwOnSheetsApi = false;
+    const env = loadGasSandbox({
+      sheets: { 'VAR Reviews': varSheet },
+      fetchHandler: () =>
+        makeGeminiOkResponse({
+          accepted: false,
+          reason: 'Rejected via Gemini.',
+        }),
+    });
+    const origGetActive = env.sandbox.SpreadsheetApp.getActiveSpreadsheet;
+    env.sandbox.SpreadsheetApp.getActiveSpreadsheet = () => {
+      getActiveCount++;
+      const doc = origGetActive();
+      doc.getId = () => 'spreadsheet-test-id-123';
+      return doc;
+    };
+    env.sandbox.Sheets = {
+      Spreadsheets: {
+        Values: {
+          append: (body, spreadsheetId, range, opts) => {
+            if (throwOnSheetsApi) {
+              throw new Error('Simulated Sheets API error');
+            }
+            fastAppends.push({ body, spreadsheetId, range, opts });
+          },
+        },
+      },
+    };
+
+    // Cold call warms spreadsheetId + VAR Reviews headers caches via SpreadsheetApp
+    const coldRes = invokeVarCheck(env.sandbox, {
+      gameId: 'passport_fc',
+      puzzleNum: 101,
+      theme: 'Argentina + Barcelona',
+      guess: 'Cold FastPath Check',
+      visitorId: 'v-fp-1',
+    });
+    assert.strictEqual(coldRes.isError, false);
+    assert.strictEqual(getActiveCount, 1);
+    assert.strictEqual(fastAppends.length, 0);
+    assert.strictEqual(varSheet.stats.appendCalls, 2); // headers + row 1
+
+    // Warm rejected call uses Sheets v4 fast-path with 0 SpreadsheetApp.getActiveSpreadsheet() calls
+    const warmRes = invokeVarCheck(env.sandbox, {
+      gameId: 'passport_fc',
+      puzzleNum: 102,
+      theme: 'Argentina + Barcelona',
+      guess: 'Warm FastPath Check',
+      visitorId: 'v-fp-2',
+    });
+    assert.strictEqual(warmRes.isError, false);
+    assert.strictEqual(
+      getActiveCount,
+      1,
+      'Warm VAR Reviews append must skip SpreadsheetApp.getActiveSpreadsheet()'
+    );
+    assert.strictEqual(fastAppends.length, 1);
+    assert.strictEqual(fastAppends[0].spreadsheetId, 'spreadsheet-test-id-123');
+    assert.strictEqual(fastAppends[0].range, "'VAR Reviews'!A1");
+    assert.strictEqual(fastAppends[0].opts.valueInputOption, 'RAW');
+    assert.strictEqual(fastAppends[0].body.values[0].length, 24);
+
+    // If Sheets API throws, seamlessly falls back to SpreadsheetApp
+    throwOnSheetsApi = true;
+    const fallbackRes = invokeVarCheck(env.sandbox, {
+      gameId: 'passport_fc',
+      puzzleNum: 103,
+      theme: 'Argentina + Barcelona',
+      guess: 'Fallback FastPath Check',
+      visitorId: 'v-fp-3',
+    });
+    assert.strictEqual(fallbackRes.isError, false);
+    assert.strictEqual(getActiveCount, 2, 'Sheets API error must fall back to SpreadsheetApp');
+    assert.strictEqual(varSheet.stats.appendCalls, 3);
+    console.log(
+      '  ✓ Sheets API v4 fast-path skips SpreadsheetApp workbook load on warm VAR appends and falls back cleanly on error'
+    );
+  }
+
   console.log(
     '\n✅ All sequential VAR waterfall, backoff, scoped prompt, Sheets caching & telemetry tests passed!'
   );
