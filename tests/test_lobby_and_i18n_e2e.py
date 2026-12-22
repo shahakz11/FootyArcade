@@ -199,7 +199,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
     def _wait_for_lobby_cards(self, page, expected_count: int = 12) -> None:
         page.wait_for_function(
-            f"() => document.querySelectorAll('#games-grid a[data-game-id]').length === {expected_count}",
+            f"() => document.querySelectorAll('#games-grid a[data-game-id]:not([hidden])').length === {expected_count}",
             timeout=5000,
         )
 
@@ -279,6 +279,13 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
                 self._wait_for_lobby_cards(page, 12)
 
+                page.evaluate(
+                    """() => {
+                        window.__faInitialCards = Array.from(document.querySelectorAll('#games-grid a[data-game-id]'));
+                        window.__faInitialTimer = document.getElementById('fa-hub-reset-timer');
+                    }"""
+                )
+
                 for cat, expected_count in CATEGORY_EXPECTATIONS:
                     btn = page.locator(f"#fa-lobby-filters button[data-category='{cat}']")
                     btn.click()
@@ -296,15 +303,43 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         showing_fmt(expected_count, 12),
                         f"{route} showing count mismatch for category {cat}",
                     )
+                    dom_check = page.evaluate(
+                        """() => {
+                            const allCards = Array.from(document.querySelectorAll('#games-grid a[data-game-id]'));
+                            const visibleCards = Array.from(document.querySelectorAll('#games-grid a[data-game-id]:not([hidden])'));
+                            const hiddenCards = Array.from(document.querySelectorAll('#games-grid a[data-game-id][hidden]'));
+                            return {
+                                sameCardNodes: allCards.length === window.__faInitialCards.length &&
+                                    allCards.every((el, idx) => el === window.__faInitialCards[idx]),
+                                sameTimerNode: document.getElementById('fa-hub-reset-timer') === window.__faInitialTimer,
+                                hiddenAllDisplayNone: hiddenCards.every((el) => getComputedStyle(el).display === 'none'),
+                                visibleRanks: visibleCards.map((el) => el.getAttribute('data-sort-rank')),
+                                visibleCats: visibleCards.map((el) => el.getAttribute('data-category')),
+                            };
+                        }"""
+                    )
+                    self.assertTrue(
+                        dom_check["sameCardNodes"],
+                        f"{route} category {cat} must keep all game cards mounted without recreation",
+                    )
+                    self.assertTrue(
+                        dom_check["sameTimerNode"],
+                        f"{route} category {cat} must keep #fa-hub-reset-timer mounted without teardown",
+                    )
+                    self.assertTrue(
+                        dom_check["hiddenAllDisplayNone"],
+                        f"{route} category {cat} hidden cards must compute display:none",
+                    )
+                    self.assertEqual(
+                        dom_check["visibleRanks"],
+                        [str(i) for i in range(1, expected_count + 1)],
+                        f"{route} category {cat} visible cards must have 1-based data-sort-rank",
+                    )
                     if cat != "all":
-                        card_cats = page.evaluate(
-                            """() => Array.from(document.querySelectorAll('#games-grid a[data-game-id]'))
-                                .map((el) => el.getAttribute('data-category'))"""
-                        )
                         self.assertEqual(
-                            card_cats,
+                            dom_check["visibleCats"],
                             [cat] * expected_count,
-                            f"{route} cards did not all match category {cat}: {card_cats}",
+                            f"{route} cards did not all match category {cat}: {dom_check['visibleCats']}",
                         )
 
                 self._assert_clean_session(page_errors, http_errors, f"category filters {route}")
@@ -428,7 +463,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     cfg["unplayed_showing"],
                 )
                 remaining_ids = page.evaluate(
-                    """() => Array.from(document.querySelectorAll('#games-grid a[data-game-id]'))
+                    """() => Array.from(document.querySelectorAll('#games-grid a[data-game-id]:not([hidden])'))
                         .map((el) => el.getAttribute('data-game-id'))"""
                 )
                 self.assertNotIn("top_transfers", remaining_ids)

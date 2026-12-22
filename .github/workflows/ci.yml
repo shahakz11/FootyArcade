@@ -166,8 +166,23 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
-          cache: 'pip'
-          cache-dependency-path: 'requirements.txt'
+
+      - name: Extract pinned numpy and Pillow versions
+        id: video-pip-pins
+        run: |
+          NUMPY_VERSION="$(grep -iE '^numpy==' requirements.txt | head -n 1 | sed -E 's/^numpy==([^ ;#]+).*/\1/I')"
+          PILLOW_VERSION="$(grep -iE '^pillow==' requirements.txt | head -n 1 | sed -E 's/^pillow==([^ ;#]+).*/\1/I')"
+          if [ -z "$NUMPY_VERSION" ] || [ -z "$PILLOW_VERSION" ]; then
+            echo "❌ Error: Could not determine pinned numpy/pillow versions from requirements.txt" >&2
+            exit 1
+          fi
+          echo "pins=numpy-${NUMPY_VERSION}-pillow-${PILLOW_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pip packages (numpy, Pillow)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-video-engine-${{ hashFiles('.python-version') }}-${{ steps.video-pip-pins.outputs.pins }}
 
       - name: Ensure FFmpeg is installed
         uses: ./.github/actions/setup-ffmpeg
@@ -179,7 +194,7 @@ jobs:
 
       - name: Run Remotion composition unit tests
         run: |
-          pip install -c requirements.txt numpy Pillow
+          pip install --disable-pip-version-check -c requirements.txt numpy Pillow
           python3 scripts/run_unittest.py --fail-on-skip tests/test_remotion_composition.py
 
   python-pipeline-tests:
@@ -199,13 +214,27 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
-          cache: 'pip'
-          cache-dependency-path: 'requirements.txt'
+
+      - name: Prepare pipeline requirements (exclude playwright and greenlet)
+        id: pipeline-reqs
+        run: |
+          PIPELINE_REQS="${RUNNER_TEMP}/requirements-pipeline.txt"
+          grep -ivE '^(playwright|greenlet)==' requirements.txt > "$PIPELINE_REQS"
+          REQS_SHA="$(sha256sum "$PIPELINE_REQS" | awk '{print $1}')"
+          echo "path=${PIPELINE_REQS}" >> "$GITHUB_OUTPUT"
+          echo "sha=${REQS_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pip packages (pipeline)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}
 
       - name: Install Python pipeline dependencies
+        env:
+          PIPELINE_REQS: ${{ steps.pipeline-reqs.outputs.path }}
         run: |
-          pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install --disable-pip-version-check -r "$PIPELINE_REQS"
 
       - name: Run Python pipeline test suites
         run: |
@@ -215,7 +244,6 @@ jobs:
             tests/test_avatar_assets.py \
             tests/test_career_flight_short.py \
             tests/test_contextual_scheduler.py \
-            tests/test_csv_prefix_utils.py \
             tests/test_end_to_end_pipeline.py \
             tests/test_extract_linem_up_video_payload.py \
             tests/test_h2h_carousel_pipeline.py \
@@ -232,7 +260,6 @@ jobs:
             tests/test_short_video_timing.py \
             tests/test_shorts_pipeline_reliability.py \
             tests/test_shorts_schedule_parity.py \
-            tests/test_single_pass_and_broll_gating.py \
             tests/test_teammates_dataset.py \
             tests/test_teammates_short.py \
             tests/test_this_and_that_renderer.py \
@@ -241,7 +268,12 @@ jobs:
             tests/test_upload_daily_shorts.py \
             tests/test_upload_scheduling.py
           python3 scripts/run_unittest.py --fail-on-skip \
-            tests.test_seo_robots_sitemap.TestSocialSharePngHelper
+            tests.test_csv_prefix_utils.TestReadExistingCsvPrefixRealPandas \
+            tests.test_seo_robots_sitemap.TestSocialSharePngHelper \
+            tests.test_single_pass_and_broll_gating.TestAudioSfxStreamCopyMux \
+            tests.test_single_pass_and_broll_gating.TestThisAndThatDeduplication \
+            tests.test_single_pass_and_broll_gating.TestPilFallbackAspectPreservation \
+            tests.test_single_pass_and_broll_gating.TestSinglePassRendererContracts
 
   playwright-e2e-shard:
     name: Playwright E2E (${{ matrix.name }})
@@ -295,8 +327,6 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
-          cache: 'pip'
-          cache-dependency-path: 'requirements.txt'
 
       - name: Set up Node.js 22
         if: ${{ matrix.needs_axe }}
@@ -309,10 +339,28 @@ jobs:
         if: ${{ matrix.needs_axe }}
         run: npm ci --no-audit --no-fund
 
+      - name: Extract pinned Playwright and greenlet versions
+        id: playwright-version
+        run: |
+          PLAYWRIGHT_VERSION="$(grep -iE '^playwright==' requirements.txt | head -n 1 | sed -E 's/^playwright==([^ ;#]+).*/\1/I')"
+          GREENLET_VERSION="$(grep -iE '^greenlet==' requirements.txt | head -n 1 | sed -E 's/^greenlet==([^ ;#]+).*/\1/I')"
+          if [ -z "$PLAYWRIGHT_VERSION" ] || [ -z "$GREENLET_VERSION" ]; then
+            echo "❌ Error: Could not determine pinned playwright/greenlet versions from requirements.txt" >&2
+            exit 1
+          fi
+          echo "version=${PLAYWRIGHT_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "greenlet=${GREENLET_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Pinned Playwright version: ${PLAYWRIGHT_VERSION} (greenlet: ${GREENLET_VERSION})"
+
+      - name: Cache pip packages (Playwright)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-playwright-${{ hashFiles('.python-version') }}-${{ steps.playwright-version.outputs.version }}-${{ steps.playwright-version.outputs.greenlet }}
+
       - name: Install Playwright
         run: |
-          pip install --upgrade pip
-          pip install -c requirements.txt playwright
+          pip install --disable-pip-version-check -c requirements.txt playwright
 
       - name: Set up Playwright Chromium
         uses: ./.github/actions/setup-playwright-chromium

@@ -3646,16 +3646,27 @@
           announceStatus(errMsg);
           return;
         }
-        closeList(false);
-        if (input.value && input.value.trim()) {
-          announceStatus(
-            i18nText(
-              isClubDropdown ? 'no_matches_club' : 'no_matches',
-              null,
-              `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
-            )
+        const trimmedQuery = String(typeof query === 'string' ? query : input.value || '').trim();
+        if (trimmedQuery.length >= getMinQueryLength()) {
+          const emptyMsg = i18nText(
+            isClubDropdown ? 'no_matches_club' : 'no_matches',
+            null,
+            `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
           );
-        } else if (statusEl) {
+          const row = $el('div');
+          row.className = 'fa-dropdown-empty';
+          row.textContent = emptyMsg;
+          listboxEl.classList.add('hidden');
+          feedbackEl.appendChild(row);
+          feedbackEl.classList.remove('hidden');
+          list.classList.remove('hidden');
+          positionList();
+          input.setAttribute('aria-expanded', 'false');
+          announceStatus(emptyMsg);
+          return;
+        }
+        closeList(false);
+        if (statusEl) {
           statusEl.textContent = '';
         }
         return;
@@ -3916,6 +3927,8 @@
       if (!currentItems.length) {
         if (e.key === 'Escape') {
           e.preventDefault();
+          closeList(false);
+        } else if (e.key === 'Tab' && !lastFetchError) {
           closeList(false);
         }
         return;
@@ -4371,9 +4384,13 @@
       clearPendingLoss();
       return out === undefined ? true : !!out;
     };
+    const handleRejection = (delayMs = 1000) => {
+      if (!isOver() && getLc()?.isDead?.()) schedulePendingLoss(toMs(delayMs, 1000));
+    };
     return {
       canOfferVar,
       handleLifeLoss,
+      handleRejection,
       schedulePendingLoss,
       clearPendingLoss,
       guardApproval,
@@ -10665,17 +10682,14 @@
         _trackShareEvent('native_share_cancelled', 'image', shareUrl, resolvedGameId, opts);
       } else {
         toast(
-          _tKey('img_ok', isEs ? '¡PNG guardado! 📸' : 'PNG saved! 📸', {}, isEs ? 'es' : 'en'),
+          _tKey('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', {}, isEs ? 'es' : 'en'),
           'success'
         );
         _trackShareEvent('image_download', 'image', shareUrl, resolvedGameId, opts);
       }
       return result;
     } catch (err) {
-      toast(
-        _tKey('img_err', isEs ? 'Error de imagen.' : 'Image error.', {}, isEs ? 'es' : 'en'),
-        'error'
-      );
+      toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, isEs ? 'es' : 'en'), 'error');
       return { method: 'error', error: err };
     }
   }

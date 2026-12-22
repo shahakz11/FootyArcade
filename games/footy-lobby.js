@@ -752,14 +752,14 @@
       } else if (result.method === 'cancelled') {
         trackShare('native_share_cancelled');
       } else {
-        const savedFb = isEs ? '¡PNG guardado! 📸' : 'PNG saved! 📸';
+        const savedFb = isEs ? '¡PNG listo!' : 'PNG saved!';
         const savedMsg = hasTr ? FootyI18n.tr('img_ok', savedFb, null, lang) : savedFb;
         ui()?.toast?.(savedMsg, 'success');
         trackShare('image_download');
       }
       return result;
     } catch (err) {
-      const errFb = isEs ? 'Error de imagen.' : 'Image error.';
+      const errFb = isEs ? 'Error PNG.' : 'PNG error.';
       const errMsg = hasTr ? FootyI18n.tr('img_err', errFb, null, lang) : errFb;
       ui()?.toast?.(errMsg, 'error');
       return { method: 'error', error: err };
@@ -995,10 +995,30 @@
       }
     };
 
-    filterEl._faSyncFilterOverflow = update;
+    const scheduleUpdate = () => {
+      if (typeof global !== 'undefined' && typeof global.requestAnimationFrame === 'function') {
+        if (filterEl._faOverflowRafId) return;
+        filterEl._faOverflowRafId = global.requestAnimationFrame(() => {
+          filterEl._faOverflowRafId = 0;
+          update();
+        });
+      } else {
+        update();
+      }
+    };
+
+    filterEl._faSyncFilterOverflow = scheduleUpdate;
     if (!pills._faOverflowScrollBound && typeof pills.addEventListener === 'function') {
       pills._faOverflowScrollBound = true;
-      pills.addEventListener('scroll', update, { passive: true });
+      pills.addEventListener(
+        'scroll',
+        () => {
+          if (typeof filterEl._faSyncFilterOverflow === 'function') {
+            filterEl._faSyncFilterOverflow();
+          }
+        },
+        { passive: true }
+      );
     }
     if (
       !filterEl._faFilterResizeBound &&
@@ -1017,10 +1037,7 @@
       );
     }
 
-    update();
-    if (typeof global !== 'undefined' && typeof global.requestAnimationFrame === 'function') {
-      global.requestAnimationFrame(update);
-    }
+    scheduleUpdate();
   }
 
   function mountFilterBar(filterEl) {
@@ -1098,13 +1115,20 @@
   }
 
   function setButtonActiveState(btn, baseClass, active) {
-    btn.className = active ? `${baseClass} is-active` : baseClass;
-    if (btn.classList) {
-      if (active) btn.classList.add('is-active');
-      else btn.classList.remove('is-active');
+    const nextClass = active ? `${baseClass} is-active` : baseClass;
+    const nextPressed = active ? 'true' : 'false';
+    if (btn.className !== nextClass) {
+      btn.className = nextClass;
+      if (btn.classList) {
+        if (active) btn.classList.add('is-active');
+        else btn.classList.remove('is-active');
+      }
     }
-    if (typeof btn.setAttribute === 'function') {
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    if (
+      typeof btn.setAttribute === 'function' &&
+      (typeof btn.getAttribute !== 'function' || btn.getAttribute('aria-pressed') !== nextPressed)
+    ) {
+      btn.setAttribute('aria-pressed', nextPressed);
     }
   }
 
@@ -1130,12 +1154,18 @@
     if (!isMounted) {
       nodes = mountFilterBar(filterEl);
     }
+    const langChanged = nodes.lang !== lang;
+    nodes.lang = lang;
 
     const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
     const catAria = hasTr
       ? FootyI18n.tr('lobby_filter_categories_aria', copy.filterCategoriesAria, null, lang)
       : copy.filterCategoriesAria;
-    if (typeof nodes.pillsEl.setAttribute === 'function') {
+    if (
+      typeof nodes.pillsEl.setAttribute === 'function' &&
+      (typeof nodes.pillsEl.getAttribute !== 'function' ||
+        nodes.pillsEl.getAttribute('aria-label') !== catAria)
+    ) {
       nodes.pillsEl.setAttribute('aria-label', catAria);
     }
 
@@ -1170,7 +1200,9 @@
       nodes.countEl.textContent = showingLabel;
     }
 
-    syncFilterPillsOverflow(filterEl);
+    if (!isMounted || langChanged) {
+      syncFilterPillsOverflow(filterEl);
+    }
   }
 
   function appendCardsBatched(grid, cards) {
@@ -1183,15 +1215,220 @@
     }
   }
 
-  function renderGamesCatalog(games, { lang, grid, copy, storageMap, filterEl, filterState }) {
-    const statsByGameId = new Map();
-    const statusByGameId = new Map();
+  const ACCENT_HEX_TO_HUE = {
+    '#00f0ff': 'cyan',
+    '#39ff14': 'green',
+    '#f59e0b': 'amber',
+    '#a3e635': 'lime',
+    '#e879f9': 'fuchsia',
+    '#38bdf8': 'sky',
+    '#f97316': 'orange',
+    '#10b981': 'emerald',
+    '#c084fc': 'purple',
+    '#a855f7': 'purple',
+    '#ff6699': 'pink',
+    '#ec4899': 'pink',
+    '#06b6d4': 'teal',
+    '#f43f5e': 'rose',
+    '#fb7185': 'rose',
+  };
+
+  function resolveAccentHue(hex) {
+    return ACCENT_HEX_TO_HUE[(hex || '').toLowerCase()] || 'green';
+  }
+
+  function buildEmptyStateNode(lang, copy) {
+    const emptyEl = document.createElement('div');
+    emptyEl.className = 'fa-lobby-empty col-span-full';
+    const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
+    const emptyTitle = hasTr
+      ? FootyI18n.tr('lobby_empty_title', copy.emptyTitle, null, lang)
+      : copy.emptyTitle;
+    const emptySubtitle = hasTr
+      ? FootyI18n.tr('lobby_empty_subtitle', copy.emptySubtitle, null, lang)
+      : copy.emptySubtitle;
+    const resetFilters = hasTr
+      ? FootyI18n.tr('lobby_reset_filters', copy.resetFilters, null, lang)
+      : copy.resetFilters;
+    emptyEl.innerHTML = `<p class="fa-lobby-empty-title">${emptyTitle}</p><p class="fa-lobby-empty-subtitle">${emptySubtitle}</p><button type="button" class="fa-filter-reset-btn" data-filter-reset="true">${resetFilters}</button>`;
+    emptyEl.hidden = true;
+    return emptyEl;
+  }
+
+  function buildGameCard(game, lang, copy) {
+    const hue = resolveAccentHue(game.accentHex || '#39ff14');
+    const isComingSoon = game.status === 'coming_soon';
+    const todayStatus = game.todayStatus || { status: 'unplayed' };
+    const stats = game.stats || { streak: 0 };
+    const isNew =
+      !isComingSoon && (typeof game.isNew === 'boolean' ? game.isNew : isNewGameFn(game));
+    const metaCue = formatCardMeta(game, lang, copy);
+
+    const renderBadge = (cls, icon, label, iconCls) =>
+      `<span class="font-mono text-[10px] font-bold ${cls} rounded-full uppercase tracking-wider flex items-center gap-1"><span class="material-symbols-outlined${iconCls ? ' ' + iconCls : ''}" style="font-size:11px" aria-hidden="true">${icon}</span> ${label}</span>`;
+    const newBadgeHtml = isNew
+      ? renderBadge(
+          'fa-new-game-tag fa-accent-badge-cyan border px-2.5 py-1 shadow-sm',
+          'auto_awesome',
+          copy.newBadge,
+          'fa-accent-cyan'
+        )
+      : '';
+
+    let badgeHtml = '';
+    let ctaText = copy.playCta;
+    let ctaColorClass = `fa-accent-${hue}`;
+    let ctaStyleAttr = '';
+    const scoreStr =
+      todayStatus.score !== undefined && todayStatus.maxScore !== undefined
+        ? ` (${todayStatus.score}/${todayStatus.maxScore})`
+        : '';
+
+    const statusCfg = {
+      won: [
+        'won',
+        'bg-[#39ff14]/15 border border-[#39ff14]/30 text-[#39ff14]',
+        'check_circle',
+        `${copy.solvedBadge}${scoreStr}`,
+        'text-[#39ff14]',
+      ],
+      partial: [
+        'partial',
+        'bg-amber-500/15 border border-amber-500/30 text-amber-400',
+        'military_tech',
+        `${copy.partialBadge}${scoreStr}`,
+        'text-amber-400',
+      ],
+      loss: [
+        'loss',
+        'bg-[#ff4d4d]/15 border border-[#ff4d4d]/30 text-[#ff4d4d]',
+        'dangerous',
+        copy.missedBadge,
+        'text-[#ff4d4d]',
+      ],
+      in_progress: [
+        'in-progress',
+        'bg-orange-500/15 border border-orange-500/35 text-orange-400 animate-pulse',
+        'timelapse',
+        copy.inProgressBadge,
+        'text-orange-400',
+      ],
+    }[todayStatus.status];
+
+    if (isComingSoon) {
+      badgeHtml = renderBadge(
+        'bg-white/5 border border-white/10 text-on-surface-variant/60 px-3 py-1',
+        'schedule',
+        copy.comingSoonBadge
+      );
+      ctaText = copy.comingSoonCta;
+    } else if (statusCfg) {
+      badgeHtml = renderBadge(
+        `fa-status-badge-${statusCfg[0]} ${statusCfg[1]} px-3 py-1 shadow-sm`,
+        statusCfg[2],
+        statusCfg[3],
+        statusCfg[4]
+      );
+      if (todayStatus.status === 'in_progress') {
+        ctaText = copy.continueCta;
+        ctaColorClass = '';
+        ctaStyleAttr = ' style="color:var(--fa-in-progress-text, #fb923c);"';
+      } else {
+        ctaText = copy.viewResultCta;
+      }
+    }
+
+    const card = document.createElement(isComingSoon ? 'div' : 'a');
+    if (!isComingSoon) {
+      card.href = game.link;
+      if (typeof card.setAttribute === 'function') {
+        card.setAttribute('data-game-id', game.id);
+        card.setAttribute('data-card-status', todayStatus.status || 'unplayed');
+        if (game.category) card.setAttribute('data-category', game.category);
+      }
+    }
+    card.className = `glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] ${isComingSoon ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer group'} block`;
+    if (isComingSoon) card.title = copy.comingSoonTitle;
+
+    const metaCueHtml = metaCue ? `<div class="fa-card-format-cue">${metaCue}</div>` : '';
+    const ctaCls = `text-xs font-mono uppercase tracking-wider font-bold${ctaColorClass ? ' ' + ctaColorClass : ''}`;
+    card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 rounded-xl fa-lobby-card-icon fa-accent-badge-${hue}" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide fa-accent-${hue} ${isComingSoon ? '' : 'group-hover:transition-colors'}">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="${ctaCls}"${ctaStyleAttr}>${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
+    return card;
+  }
+
+  function applyCatalogFilter(catalogState, { filterEl, lang, copy, filterState }) {
     const activeCategory =
       filterState && CATEGORIES.includes(filterState.category) ? filterState.category : 'all';
     const unplayedOnly = Boolean(filterState && filterState.unplayedOnly);
+
+    let shownCount = 0;
+    let visibleTotal = 0;
+    let playableRank = 0;
+
+    catalogState.cardEntries.forEach((entry) => {
+      let isVisible;
+      if (entry.isComingSoon) {
+        isVisible = activeCategory === 'all' && !unplayedOnly;
+      } else {
+        isVisible =
+          (activeCategory === 'all' || entry.game.category === activeCategory) &&
+          (!unplayedOnly || !entry.isCompleted);
+      }
+
+      const nextHidden = !isVisible;
+      if (Boolean(entry.card.hidden) !== nextHidden) {
+        entry.card.hidden = nextHidden;
+      }
+
+      if (isVisible) {
+        visibleTotal += 1;
+        if (!entry.isComingSoon) {
+          shownCount += 1;
+          playableRank += 1;
+          const nextRank = String(playableRank);
+          if (
+            typeof entry.card.setAttribute === 'function' &&
+            (typeof entry.card.getAttribute !== 'function' ||
+              entry.card.getAttribute('data-sort-rank') !== nextRank)
+          ) {
+            entry.card.setAttribute('data-sort-rank', nextRank);
+          }
+        }
+      }
+    });
+
+    if (catalogState.emptyEl) {
+      const nextEmptyHidden = visibleTotal > 0;
+      if (Boolean(catalogState.emptyEl.hidden) !== nextEmptyHidden) {
+        catalogState.emptyEl.hidden = nextEmptyHidden;
+      }
+    }
+
+    const totalCount = catalogState.liveGames.length;
+    renderFilterBar({
+      filterEl,
+      lang,
+      copy,
+      activeCategory,
+      unplayedOnly,
+      shownCount,
+      totalCount,
+    });
+
+    return {
+      shownCount,
+      totalCount,
+      dailyCompleted: catalogState.dailyCompleted,
+    };
+  }
+
+  function renderGamesCatalog(games, { lang, grid, copy, storageMap, filterEl, filterState }) {
+    const statsByGameId = new Map();
+    const statusByGameId = new Map();
     let shownCount;
     let totalCount;
     let dailyCompleted = 0;
+    let catalogState;
 
     try {
       // Separate live vs coming-soon for ordering (live first, sorted by status)
@@ -1253,174 +1490,54 @@
         return a.originalIndex - b.originalIndex;
       });
 
-      const filteredLiveGames = liveGames.filter((game) => {
-        if (activeCategory !== 'all' && game.category !== activeCategory) return false;
-        if (unplayedOnly && isCompletedStatus(game.todayStatus?.status || 'unplayed')) return false;
-        return true;
+      const cardEntries = [];
+      const nodesToMount = [];
+
+      liveGames.forEach((game) => {
+        const card = buildGameCard(game, lang, copy);
+        cardEntries.push({
+          card,
+          game,
+          isComingSoon: false,
+          isCompleted: isCompletedStatus(game.todayStatus?.status || 'unplayed'),
+        });
+        nodesToMount.push(card);
       });
 
-      const visibleFutureGames = activeCategory === 'all' && !unplayedOnly ? futureGames : [];
-      const orderedGames = [...filteredLiveGames, ...visibleFutureGames];
-
-      shownCount = filteredLiveGames.length;
-      totalCount = liveGames.length;
-
-      renderFilterBar({
-        filterEl,
-        lang,
-        copy,
-        activeCategory,
-        unplayedOnly,
-        shownCount,
-        totalCount,
+      futureGames.forEach((game) => {
+        const card = buildGameCard(game, lang, copy);
+        cardEntries.push({
+          card,
+          game,
+          isComingSoon: true,
+          isCompleted: false,
+        });
+        nodesToMount.push(card);
       });
 
-      const cards = [];
-      if (orderedGames.length === 0) {
-        const emptyEl = document.createElement('div');
-        emptyEl.className = 'fa-lobby-empty col-span-full';
-        const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
-        const emptyTitle = hasTr
-          ? FootyI18n.tr('lobby_empty_title', copy.emptyTitle, null, lang)
-          : copy.emptyTitle;
-        const emptySubtitle = hasTr
-          ? FootyI18n.tr('lobby_empty_subtitle', copy.emptySubtitle, null, lang)
-          : copy.emptySubtitle;
-        const resetFilters = hasTr
-          ? FootyI18n.tr('lobby_reset_filters', copy.resetFilters, null, lang)
-          : copy.resetFilters;
-        emptyEl.innerHTML = `<p class="fa-lobby-empty-title">${emptyTitle}</p><p class="fa-lobby-empty-subtitle">${emptySubtitle}</p><button type="button" class="fa-filter-reset-btn" data-filter-reset="true">${resetFilters}</button>`;
-        cards.push(emptyEl);
+      let emptyEl = null;
+      if (filterEl || nodesToMount.length === 0) {
+        emptyEl = buildEmptyStateNode(lang, copy);
+        nodesToMount.push(emptyEl);
       }
 
-      const ACCENT_HEX_TO_HUE = {
-        '#00f0ff': 'cyan',
-        '#39ff14': 'green',
-        '#f59e0b': 'amber',
-        '#a3e635': 'lime',
-        '#e879f9': 'fuchsia',
-        '#38bdf8': 'sky',
-        '#f97316': 'orange',
-        '#10b981': 'emerald',
-        '#c084fc': 'purple',
-        '#a855f7': 'purple',
-        '#ff6699': 'pink',
-        '#ec4899': 'pink',
-        '#06b6d4': 'teal',
-        '#f43f5e': 'rose',
-        '#fb7185': 'rose',
+      catalogState = {
+        liveGames,
+        futureGames,
+        cardEntries,
+        emptyEl,
+        dailyCompleted,
       };
-      const resolveAccentHue = (hex) => ACCENT_HEX_TO_HUE[(hex || '').toLowerCase()] || 'green';
 
-      let playableRank = 0;
-      orderedGames.forEach((game) => {
-        const hue = resolveAccentHue(game.accentHex || '#39ff14');
-
-        const isComingSoon = game.status === 'coming_soon';
-        const todayStatus = game.todayStatus || { status: 'unplayed' };
-        const stats = game.stats || { streak: 0 };
-        const isNew =
-          !isComingSoon && (typeof game.isNew === 'boolean' ? game.isNew : isNewGameFn(game));
-        const metaCue = formatCardMeta(game, lang, copy);
-
-        const renderBadge = (cls, icon, label, iconCls) =>
-          `<span class="font-mono text-[10px] font-bold ${cls} rounded-full uppercase tracking-wider flex items-center gap-1"><span class="material-symbols-outlined${iconCls ? ' ' + iconCls : ''}" style="font-size:11px" aria-hidden="true">${icon}</span> ${label}</span>`;
-        const newBadgeHtml = isNew
-          ? renderBadge(
-              'fa-new-game-tag fa-accent-badge-cyan border px-2.5 py-1 shadow-sm',
-              'auto_awesome',
-              copy.newBadge,
-              'fa-accent-cyan'
-            )
-          : '';
-
-        let badgeHtml = '';
-        let ctaText = copy.playCta;
-        let ctaColorClass = `fa-accent-${hue}`;
-        let ctaStyleAttr = '';
-        const scoreStr =
-          todayStatus.score !== undefined && todayStatus.maxScore !== undefined
-            ? ` (${todayStatus.score}/${todayStatus.maxScore})`
-            : '';
-
-        const statusCfg = {
-          won: [
-            'won',
-            'bg-[#39ff14]/15 border border-[#39ff14]/30 text-[#39ff14]',
-            'check_circle',
-            `${copy.solvedBadge}${scoreStr}`,
-            'text-[#39ff14]',
-          ],
-          partial: [
-            'partial',
-            'bg-amber-500/15 border border-amber-500/30 text-amber-400',
-            'military_tech',
-            `${copy.partialBadge}${scoreStr}`,
-            'text-amber-400',
-          ],
-          loss: [
-            'loss',
-            'bg-[#ff4d4d]/15 border border-[#ff4d4d]/30 text-[#ff4d4d]',
-            'dangerous',
-            copy.missedBadge,
-            'text-[#ff4d4d]',
-          ],
-          in_progress: [
-            'in-progress',
-            'bg-orange-500/15 border border-orange-500/35 text-orange-400 animate-pulse',
-            'timelapse',
-            copy.inProgressBadge,
-            'text-orange-400',
-          ],
-        }[todayStatus.status];
-
-        if (isComingSoon) {
-          badgeHtml = renderBadge(
-            'bg-white/5 border border-white/10 text-on-surface-variant/60 px-3 py-1',
-            'schedule',
-            copy.comingSoonBadge
-          );
-          ctaText = copy.comingSoonCta;
-        } else if (statusCfg) {
-          badgeHtml = renderBadge(
-            `fa-status-badge-${statusCfg[0]} ${statusCfg[1]} px-3 py-1 shadow-sm`,
-            statusCfg[2],
-            statusCfg[3],
-            statusCfg[4]
-          );
-          if (todayStatus.status === 'in_progress') {
-            ctaText = copy.continueCta;
-            ctaColorClass = '';
-            ctaStyleAttr = ' style="color:var(--fa-in-progress-text, #fb923c);"';
-          } else {
-            ctaText = copy.viewResultCta;
-          }
-        }
-
-        const card = document.createElement(isComingSoon ? 'div' : 'a');
-        if (!isComingSoon) {
-          playableRank += 1;
-          card.href = game.link;
-          if (typeof card.setAttribute === 'function') {
-            card.setAttribute('data-game-id', game.id);
-            card.setAttribute('data-card-status', todayStatus.status || 'unplayed');
-            card.setAttribute('data-sort-rank', String(playableRank));
-            if (game.category) card.setAttribute('data-category', game.category);
-          }
-        }
-        card.className = `glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] ${isComingSoon ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer group'} block`;
-        if (isComingSoon) card.title = copy.comingSoonTitle;
-
-        const metaCueHtml = metaCue ? `<div class="fa-card-format-cue">${metaCue}</div>` : '';
-        const ctaCls = `text-xs font-mono uppercase tracking-wider font-bold${ctaColorClass ? ' ' + ctaColorClass : ''}`;
-        card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 rounded-xl fa-lobby-card-icon fa-accent-badge-${hue}" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide fa-accent-${hue} ${isComingSoon ? '' : 'group-hover:transition-colors'}">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="${ctaCls}"${ctaStyleAttr}>${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
-        cards.push(card);
-      });
+      const filtered = applyCatalogFilter(catalogState, { filterEl, lang, copy, filterState });
+      shownCount = filtered.shownCount;
+      totalCount = filtered.totalCount;
 
       grid.innerHTML = '';
-      appendCardsBatched(grid, cards);
+      appendCardsBatched(grid, nodesToMount);
     } catch (renderError) {
       console.error(copy.renderErrorLog, renderError);
+      catalogState = null;
       const fallbackCards = FALLBACK_GAMES.map((rawGame, idx) => {
         const game = localizeGame(rawGame, lang);
         const card = document.createElement('a');
@@ -1441,7 +1558,15 @@
       appendCardsBatched(grid, fallbackCards);
     }
 
-    return { storageMap, statsByGameId, statusByGameId, shownCount, totalCount, dailyCompleted };
+    return {
+      storageMap,
+      statsByGameId,
+      statusByGameId,
+      shownCount,
+      totalCount,
+      dailyCompleted,
+      catalogState,
+    };
   }
 
   function findClickTarget(target, selector, attr) {
@@ -1468,8 +1593,10 @@
     let currentGames = FALLBACK_GAMES.map((g) => localizeGame(g, lang));
     let renderedSignature = getCatalogSignature(currentGames);
 
-    const renderCurrent = () =>
-      renderGamesCatalog(currentGames, {
+    let catalogState = null;
+
+    const renderCurrent = () => {
+      const rendered = renderGamesCatalog(currentGames, {
         lang,
         grid,
         copy,
@@ -1477,6 +1604,9 @@
         filterEl,
         filterState,
       });
+      catalogState = rendered.catalogState || null;
+      return rendered;
+    };
 
     const initialRender = renderCurrent();
 
@@ -1484,7 +1614,9 @@
       `category: ${CATEGORIES.includes(f?.category) ? f.category : 'all'} | unplayed_only: ${Boolean(f?.unplayedOnly)}`;
 
     const applyFilterChange = (setting, value) => {
-      const r = renderCurrent();
+      const r = catalogState
+        ? applyCatalogFilter(catalogState, { filterEl, lang, copy, filterState })
+        : renderCurrent();
       if (typeof FootyUI !== 'undefined') {
         FootyUI.trackEvent?.('lobby_filter_change', {
           setting,

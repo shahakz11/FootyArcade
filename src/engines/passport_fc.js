@@ -933,11 +933,7 @@ FootyUI.bootGamePermalink(
           context: `Passport FC Step ${currentStep.step_number} (${currentStep.nationality}). Constraint: Represented ${activeGameData.club} and ${currentStep.nationality}.`,
           livesCtrl,
           onVarAccepted: (res) => handleVarApproved(matchedPlayer, res, guessStepIdx),
-          onVarRejected: () => {
-            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
-              varLifecycle.schedulePendingLoss(1000);
-            }
-          },
+          onVarRejected: () => varLifecycle?.handleRejection(),
         });
       }
     }
@@ -1292,12 +1288,7 @@ FootyUI.bootGamePermalink(
         ...(resolvedReason ? { outcomeReason: resolvedReason } : {}),
       });
       try {
-        const leagueScope =
-          typeof window !== 'undefined' &&
-          window.FootyLeagueMode &&
-          typeof window.FootyLeagueMode.getStorageScope === 'function'
-            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
-            : '';
+        const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
         const stepKey = `passport_fc${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
         localStorage.setItem(stepKey, JSON.stringify(stepRecords));
       } catch (_) {}

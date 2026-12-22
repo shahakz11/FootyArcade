@@ -743,17 +743,14 @@ export async function shareImage(opts) {
       _trackShareEvent('native_share_cancelled', 'image', shareUrl, resolvedGameId, opts);
     } else {
       toast(
-        _tKey('img_ok', isEs ? '¡PNG guardado! 📸' : 'PNG saved! 📸', {}, isEs ? 'es' : 'en'),
+        _tKey('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', {}, isEs ? 'es' : 'en'),
         'success'
       );
       _trackShareEvent('image_download', 'image', shareUrl, resolvedGameId, opts);
     }
     return result;
   } catch (err) {
-    toast(
-      _tKey('img_err', isEs ? 'Error de imagen.' : 'Image error.', {}, isEs ? 'es' : 'en'),
-      'error'
-    );
+    toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, isEs ? 'es' : 'en'), 'error');
     return { method: 'error', error: err };
   }
 }
