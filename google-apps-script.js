@@ -37,7 +37,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v8_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v9_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -778,6 +778,13 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.rarestPick
           : '';
     }
+    if (h === 'display mode' || h === 'display_mode') {
+      return payload.display_mode !== undefined && payload.display_mode !== null
+        ? payload.display_mode
+        : payload.displayMode !== undefined && payload.displayMode !== null
+          ? payload.displayMode
+          : '';
+    }
     if (h.includes('detail') || h.includes('extra')) return payload.extraDetails || '';
     if (h.includes('utm medium') || h === 'utm_medium' || h === 'medium') {
       return payload.utmMedium || payload.utm_medium || '';
@@ -973,6 +980,7 @@ function ensureEventsHeaders(sheet) {
       'Rarity Score',
       'Rarity Tier',
       'Rarest Pick',
+      'Display Mode',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1028,6 +1036,7 @@ function ensureEventsHeaders(sheet) {
       { name: 'Rarity Score', exact: ['rarity score', 'rarity_score'] },
       { name: 'Rarity Tier', exact: ['rarity tier', 'rarity_tier'] },
       { name: 'Rarest Pick', exact: ['rarest pick', 'rarest_pick'] },
+      { name: 'Display Mode', exact: ['display mode', 'display_mode'] },
     ],
   });
 }

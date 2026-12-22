@@ -935,6 +935,7 @@ async function runShareAttributionTests() {
     'Rarity Score',
     'Rarity Tier',
     'Rarest Pick',
+    'Display Mode',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share
