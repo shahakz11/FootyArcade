@@ -110,10 +110,10 @@
       .trim()
       .replace(/\s+/g, ' ')
       .slice(0, 80);
-    if (!q || !FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return callback(null);
+    if (!q || !FEEDBACK_WEBHOOK_URL) return callback(null);
     fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
       .then((r) => {
-        if (!r?.ok) throw new Error(`Giphy proxy HTTP ${r ? r.status : 'unknown'}`);
+        if (!r?.ok) throw new Error(r?.status);
         return r.json();
       })
       .then((d) => {
@@ -320,20 +320,20 @@
   const DEFAULT_DISPLAY_PREFS = Object.freeze({
     theme: 'dark',
     contrast: 'default',
+    sound: 'on',
   });
 
   let _memoryDisplayPrefs = null;
 
-  function _normalizePrefs(raw) {
-    const theme = raw && raw.theme === 'light' ? 'light' : 'dark';
-    const contrast = raw && raw.contrast === 'high' ? 'high' : 'default';
-    return { theme, contrast };
-  }
+  const _normalizePrefs = (r) => ({
+    theme: r?.theme === 'light' ? 'light' : 'dark',
+    contrast: r?.contrast === 'high' ? 'high' : 'default',
+    sound: r?.sound === 'off' ? 'off' : 'on',
+  });
 
   function getDisplayPrefs() {
     try {
-      const raw =
-        typeof localStorage !== 'undefined' && localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
+      const raw = localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
       if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
     } catch (_) {}
     return { ...(_memoryDisplayPrefs || DEFAULT_DISPLAY_PREFS) };
@@ -341,58 +341,59 @@
 
   function applyDisplayPrefs(prefs) {
     const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
-    const root = typeof document !== 'undefined' ? document.documentElement : null;
+    const root = typeof document !== 'undefined' && document.documentElement;
     if (root) {
       root.setAttribute?.('data-theme', n.theme);
       root.setAttribute?.('data-contrast', n.contrast);
-      if (root.classList) {
-        n.theme === 'light' ? root.classList.remove('dark') : root.classList.add('dark');
+      root.classList?.[n.theme === 'light' ? 'remove' : 'add']('dark');
+      let meta = document.querySelector?.('meta[name="theme-color"]');
+      if (!meta && document.head && document.createElement) {
+        meta = $el('meta');
+        meta.setAttribute('name', 'theme-color');
+        document.head.appendChild(meta);
       }
-      if (typeof document.querySelector === 'function') {
-        let meta = document.querySelector('meta[name="theme-color"]');
-        if (!meta && document.head && typeof document.createElement === 'function') {
-          meta = document.createElement('meta');
-          meta.setAttribute('name', 'theme-color');
-          document.head.appendChild(meta);
-        }
-        meta?.setAttribute?.('content', n.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
-      }
+      meta?.setAttribute?.('content', n.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
     }
     return n;
   }
 
   function _syncSettingsSwitchStates(prefs) {
-    const current = _normalizePrefs(prefs);
-    $id('fa-toggle-dark-theme')?.setAttribute?.(
-      'aria-checked',
-      current.theme === 'dark' ? 'true' : 'false'
-    );
-    $id('fa-toggle-high-contrast')?.setAttribute?.(
-      'aria-checked',
-      current.contrast === 'high' ? 'true' : 'false'
-    );
+    const c = _normalizePrefs(prefs);
+    [
+      ['dark-theme', c.theme === 'dark'],
+      ['high-contrast', c.contrast === 'high'],
+      ['sound-effects', c.sound !== 'off'],
+    ].forEach(([k, v]) => $id(`fa-toggle-${k}`)?.setAttribute?.('aria-checked', String(v)));
+  }
+
+  let _sfxS;
+  function playSfx(cue) {
+    if (getDisplayPrefs().sound === 'off') return;
+    if (typeof window !== 'undefined' && window.FootySfx?.play)
+      return cue && window.FootySfx.play(cue);
+    if (typeof document === 'undefined') return;
+    if (!_sfxS) {
+      _sfxS = $el('script');
+      _sfxS.src = `${(runtimeState.entryScriptUrl || '/games/').replace(/[^/]+$/, '')}footy-sfx.min.js`;
+      _sfxS.onerror = () => (_sfxS = 0);
+      document.head?.appendChild?.(_sfxS);
+    }
+    if (cue) _sfxS.addEventListener?.('load', () => playSfx(cue), { once: true });
   }
 
   function setDisplayPrefs(partial) {
-    const next = (_memoryDisplayPrefs = _normalizePrefs({
-      ...getDisplayPrefs(),
-      ...(partial || {}),
-    }));
+    const next = (_memoryDisplayPrefs = _normalizePrefs({ ...getDisplayPrefs(), ...partial }));
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
-      }
+      localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
     } catch (_) {}
     applyDisplayPrefs(next);
     _syncSettingsSwitchStates(next);
     try {
-      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-        window.dispatchEvent(
-          typeof CustomEvent === 'function'
-            ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-            : { type: 'footy:display-prefs-changed', detail: { ...next } }
-        );
-      }
+      window?.dispatchEvent?.(
+        typeof CustomEvent === 'function'
+          ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
+          : { type: 'footy:display-prefs-changed', detail: { ...next } }
+      );
     } catch (_) {}
     return next;
   }
@@ -450,10 +451,9 @@
   function getDisplayMode() {
     try {
       if (
-        typeof window !== 'undefined' &&
-        (window.matchMedia?.('(display-mode: standalone)')?.matches ||
-          window.navigator?.standalone === true ||
-          (typeof document !== 'undefined' && document.referrer?.includes?.('android-app://')))
+        window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        window.navigator?.standalone === true ||
+        document.referrer?.includes?.('android-app://')
       )
         return 'standalone';
     } catch (_) {}
@@ -4243,15 +4243,15 @@
       typeof cfg === 'number'
         ? { initial: cfg, counterId: 'lives-counter', heartId: 'fa-heart-icon', onDead: onDeadCb }
         : cfg || {};
-    const initialLives = options.initial !== undefined ? options.initial : 5;
+    const initialLives = options.initial ?? 5;
     let lives = initialLives;
     let pendingDead = false;
-    const counterEl = options.counterId ? $id(options.counterId) : $id('lives-counter');
+    const counterEl = $id(options.counterId || 'lives-counter');
     const heartEl = options.heartId ? $id(options.heartId) : null;
     const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
-    const maxForAdd = options.maxLivesForAdd !== undefined ? options.maxLivesForAdd : initialLives;
+    const maxForAdd = options.maxLivesForAdd ?? initialLives;
 
-    const isOver = () => typeof options.isGameOver === 'function' && Boolean(options.isGameOver());
+    const isOver = () => Boolean(options.isGameOver?.());
 
     function syncAddBtn() {
       if (!addBtn?.classList) return;
@@ -4274,10 +4274,8 @@
     }
 
     function update(prevLives, updateOpts) {
-      const deferDead = Boolean(updateOpts && updateOpts.deferDead);
-      if (lives > 0) {
-        pendingDead = false;
-      }
+      const deferDead = Boolean(updateOpts?.deferDead);
+      if (lives > 0) pendingDead = false;
 
       if (counterEl) counterEl.textContent = lives;
 
@@ -4290,35 +4288,34 @@
         target.classList.add('fa-heart-pulse');
       }
 
-      if (updateOpts && updateOpts.announce && lives !== prevLives) {
-        announceLivesCount(lives);
-      }
+      if (updateOpts?.announce && lives !== prevLives) announceLivesCount(lives);
 
-      if (options.onChange) options.onChange(lives);
+      options.onChange?.(lives);
       if (lives <= 0) {
         if (deferDead) {
           pendingDead = true;
         } else {
           pendingDead = false;
-          if (options.onDead) options.onDead();
+          options.onDead?.();
         }
       }
       syncAddBtn();
     }
 
     this.get = () => lives;
-    this.set = (n, opts = {}) => {
+    this.set = (n, opts) => {
       const prev = lives;
       lives = n;
-      update(prev, { announce: !opts?.silent, deferDead: Boolean(opts && opts.deferDead) });
+      update(prev, { announce: !opts?.silent, deferDead: Boolean(opts?.deferDead) });
     };
     this.add = (n = 1, reason = 'bonus', opts = {}) => {
       const before = lives;
       lives += n;
       // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
       update(before, { announce: false });
+      if (!opts?.silent && n > 0) playSfx('bonus');
       trackEvent('extra_life', {
-        lives: lives,
+        lives,
         extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
       });
       if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
@@ -4329,10 +4326,11 @@
         toast(toastMsg, 'success');
       }
     };
-    this.lose = (n = 1, opts = {}) => {
+    this.lose = (n = 1, opts) => {
       const prev = lives;
       lives = Math.max(0, lives - n);
-      update(prev, { announce: true, deferDead: Boolean(opts && opts.deferDead) });
+      if (lives < prev) playSfx('wrong');
+      update(prev, { announce: true, deferDead: Boolean(opts?.deferDead) });
     };
     this.loseLife = this.lose;
     this.isDead = () => lives <= 0;
@@ -4343,7 +4341,7 @@
     this.confirmDead = () => {
       if (!pendingDead || lives > 0) return false;
       pendingDead = false;
-      if (options.onDead) options.onDead();
+      options.onDead?.();
       syncAddBtn();
       return true;
     };
@@ -4351,13 +4349,11 @@
 
     runtimeState.activeLivesController = this;
 
-    if (addBtn?.addEventListener) {
-      addBtn.addEventListener('click', () => {
-        if (isOver() || lives >= maxForAdd) return;
-        this.add();
-        if (typeof options.onAddLife === 'function') options.onAddLife();
-      });
-    }
+    addBtn?.addEventListener?.('click', () => {
+      if (isOver() || lives >= maxForAdd) return;
+      this.add();
+      options.onAddLife?.();
+    });
 
     // Render initial value
     if (counterEl) counterEl.textContent = lives;
@@ -4475,16 +4471,8 @@
     let container = $id(containerId);
 
     // Auto-correct if arguments were passed in reverse
-    if (
-      section &&
-      typeof sectionId === 'string' &&
-      sectionId.includes('container') &&
-      typeof containerId === 'string' &&
-      containerId.includes('section')
-    ) {
-      const tmp = section;
-      section = container;
-      container = tmp;
+    if (section && sectionId?.includes?.('container') && containerId?.includes?.('section')) {
+      [section, container] = [container, section];
     }
 
     const entries = new Map();
@@ -4560,37 +4548,27 @@
       badge.appendChild?.(btn);
     }
 
-    this.has = (item) => {
-      const parsed = parseEntry(item);
-      return parsed ? findMatchKey(parsed) !== null : false;
-    };
+    this.has = (item) => findMatchKey(parseEntry(item)) !== null;
 
     this.getAll = () =>
-      Array.from(entries.values()).map((e) =>
+      Array.from(entries.values(), (e) =>
         e.id !== null ? { name: e.label, player_id: e.id } : e.norm
       );
     this.getGuesses = this.getAll;
 
     this.setVarAppeal = (item, appealOpts) => {
-      if (!item || !appealOpts) return;
-      const key = findMatchKey(parseEntry(item));
+      const key = item && appealOpts && findMatchKey(parseEntry(item));
       if (!key) return;
       varAppeals.set(key, appealOpts);
       renderBadgeVarButton(badgeElements.get(key), key);
     };
 
     this.refreshVarButtons = () => {
-      badgeElements.forEach((badge, key) => {
-        renderBadgeVarButton(badge, key);
-      });
+      badgeElements.forEach(renderBadgeVarButton);
     };
 
     this.restore = (list) => {
-      if (Array.isArray(list)) {
-        list.forEach((item) => {
-          if (item) this.add(item);
-        });
-      }
+      if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
     };
 
     this.add = (item, appealOpts) => {
@@ -4611,13 +4589,9 @@
       section?.classList.remove('hidden');
       const badge = $el('span');
       badge.className = 'fa-wrong-badge';
-      if (badge.dataset) {
-        badge.dataset.guessNorm = parsed.norm;
-        badge.dataset.guessKey = parsed.key;
-      } else {
-        badge._guessNorm = parsed.norm;
-        badge._guessKey = parsed.key;
-      }
+      const metaTarget = badge.dataset || badge;
+      metaTarget[badge.dataset ? 'guessNorm' : '_guessNorm'] = parsed.norm;
+      metaTarget[badge.dataset ? 'guessKey' : '_guessKey'] = parsed.key;
 
       if (typeof badge.appendChild === 'function') {
         const nameSpan = $el('span');
@@ -4643,20 +4617,12 @@
       varAppeals.delete(key);
       badgeElements.delete(key);
 
-      if (container) {
-        const badges = container.querySelectorAll('.fa-wrong-badge');
-        badges.forEach((b) => {
-          const badgeKey = (b.dataset && b.dataset.guessKey) || b._guessKey;
-          const badgeNorm =
-            (b.dataset && b.dataset.guessNorm) || b._guessNorm || normalizeStr(b.textContent);
-          if (badgeKey ? badgeKey === key : removed && badgeNorm === removed.norm) {
-            b.remove();
-          }
-        });
-      }
-      if (entries.size === 0 && section) {
-        section.classList.add('hidden');
-      }
+      container?.querySelectorAll('.fa-wrong-badge').forEach((b) => {
+        const bk = b.dataset?.guessKey || b._guessKey;
+        const bn = b.dataset?.guessNorm || b._guessNorm || normalizeStr(b.textContent);
+        if (bk ? bk === key : removed && bn === removed.norm) b.remove();
+      });
+      if (!entries.size) section?.classList.add('hidden');
     };
     this.remove = this.delete;
 
@@ -4874,10 +4840,8 @@
   function formatFee(val, transferType) {
     const es = isSpanishLocale();
     const fee = parseFloat(val);
-    const t = String(transferType || '')
-      .trim()
-      .toLowerCase();
-    if (!isNaN(fee) && fee > 0) {
+    const t = trimLowOverride(transferType);
+    if (fee > 0) {
       const f =
         fee >= 1e6
           ? `€${(fee / 1e6).toFixed(1)}M`
@@ -4919,17 +4883,13 @@
     'uefa-champions-league': 'UEFA Champions League',
     laliga: 'LaLiga',
     'fa-cup': 'FA Cup',
-    'premier-league': 'Premier League',
-    'serie-a': 'Serie A',
-    bundesliga: 'Bundesliga',
-    'ligue-1': 'Ligue 1',
   };
 
   const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
   const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 
   function formatCompetition(slug) {
-    const raw = slug == null ? '' : String(slug).trim();
+    const raw = String(slug ?? '').trim();
     if (!raw) return '';
     const hit = COMPETITION_LABELS[raw.toLowerCase()];
     if (typeof hit === 'string') return hit;
@@ -4942,7 +4902,7 @@
   }
 
   function formatMatchDate(isoDate, lang) {
-    const raw = isoDate == null ? '' : String(isoDate).trim();
+    const raw = String(isoDate ?? '').trim();
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
     if (!m) return raw;
     const [y, mo, d] = [+m[1], +m[2], +m[3]];
@@ -9788,6 +9748,13 @@
             : 'For improved color vision. Uses orange and sky blue for states and shared grids.'
         )
       ) +
+      renderRow(
+        'sfx',
+        'fa-toggle-sound-effects',
+        prefs.sound !== 'off',
+        _tKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
+        _tKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
+      ) +
       `</div><div class="fa-settings-section fa-reminders-section">` +
       `<h3 class="fa-settings-section-title">${esc(_tKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
       `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
@@ -9865,6 +9832,14 @@
         'High contrast mode disabled.',
         'Modo de alto contraste desactivado.',
       ]
+    );
+    bindToggle(
+      '#fa-toggle-sound-effects',
+      'sound',
+      'on',
+      'off',
+      ['sfx_on', 'Sound on.', 'Sonido activado.'],
+      ['sfx_off', 'Sound off.', 'Sonido desactivado.']
     );
 
     modal.classList.remove('hidden');
@@ -14849,6 +14824,7 @@
           : null;
       if (!isRestore && !hasTrackedGameEnd) {
         hasTrackedGameEnd = true;
+        playSfx(outcome);
         let storageStats = null;
         try {
           if (activeGameId && activeGameId !== 'lobby') {
@@ -16165,7 +16141,10 @@
       getVarState: () => varState,
       trackEvent,
       trackOutreachReferralLanding,
-      trackGuess: _te('guess'),
+      trackGuess: (params) => {
+        if (params?.isCorrect && !params?.isDuplicate) playSfx('correct');
+        return trackEvent('guess', params);
+      },
       trackHint: _te('hint'),
       trackSkip: _te('skip'),
       trackGiveUp: _te('give_up'),
@@ -16248,6 +16227,7 @@
       prefersReducedMotion,
       scrollToElement,
       renderOutcomeBadge,
+      playSfx,
       FootyConsent,
     });
 

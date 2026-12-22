@@ -108,6 +108,7 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
   { src: 'games/footy-pass-and-play.js', out: 'games/footy-pass-and-play.min.js', js: true },
+  { src: 'games/footy-sfx.js', out: 'games/footy-sfx.min.js', js: true },
   {
     src: 'src/footy-ui/js/scorecard-image.js',
     out: 'games/footy-scorecard-image.min.js',
@@ -251,7 +252,10 @@ function buildFootyUiCompatEntry() {
     getVarState: () => varState,
     trackEvent,
     trackOutreachReferralLanding,
-    trackGuess: _te('guess'),
+    trackGuess: (params) => {
+      if (params?.isCorrect && !params?.isDuplicate) playSfx('correct');
+      return trackEvent('guess', params);
+    },
     trackHint: _te('hint'),
     trackSkip: _te('skip'),
     trackGiveUp: _te('give_up'),
@@ -334,6 +338,7 @@ function buildFootyUiCompatEntry() {
     prefersReducedMotion,
     scrollToElement,
     renderOutcomeBadge,
+    playSfx,
     FootyConsent,
   });
 
@@ -1495,8 +1500,7 @@ function buildEsGlossaryMapsSource(glossary) {
   return [
     'const POSITIONS_ES = {};',
     '  const _fill = (t, s) =>',
-    "    s.split('\\n').forEach((r) => {",
-    "      const [k, v] = r.split(';');",
+    '    _each(s, (k, v) => {',
     "      k.split('|').forEach((n) => {",
     '        t[n] = v;',
     '      });',
@@ -1508,17 +1512,16 @@ function buildEsGlossaryMapsSource(glossary) {
     '',
     '  const NATIONALITIES_ES = {};',
     '  const DEMONYMS_ES = {};',
-    '  (',
+    '  _each(',
     ...countryLines,
-    '  )',
-    "    .split('\\n')",
-    '    .forEach((row) => {',
-    "      const [keys, nat, dem] = row.split(';');",
+    '    ,',
+    '    (keys, nat, dem) => {',
     "      keys.split('|').forEach((k) => {",
     "        if (nat !== '-') NATIONALITIES_ES[k] = nat || k;",
     '        DEMONYMS_ES[k] = dem;',
     '      });',
-    '    });',
+    '    }',
+    '  );',
     '',
     '  const ZONES_ES = {',
     ...zoneLines,

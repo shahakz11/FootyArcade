@@ -31,6 +31,7 @@ import {
   getDisplayPrefs,
   setDisplayPrefs,
   applyDisplayPrefs,
+  playSfx,
   isPendingLeagueLoad,
   buildEmojiGrid,
   remapEmojiGrid,
@@ -138,38 +139,30 @@ function FootyModal(cfg) {
     if (impl) impl.resetTracking();
   };
 
-  this.hide = () => {
-    seq += 1;
-    if (impl) {
-      impl.hide();
-      return;
-    }
+  const hideEl = () => {
     const modalEl = $id(safeCfg.modalId || 'result-modal');
     modalEl?.classList?.add('hidden');
     if (modalEl) FootyDialog.close(modalEl);
   };
 
+  this.hide = () => {
+    seq += 1;
+    if (impl) return impl.hide();
+    hideEl();
+  };
+
   this.show = (opts) => {
     const reqSeq = ++seq;
-    if (impl) {
-      return impl.show(opts);
-    }
+    if (impl) return impl.show(opts);
     return loadModal()
       .then((mod) => {
         if (reqSeq !== seq) return;
-        if (!impl) {
-          const RealFootyModal = mod.FootyModal;
-          impl = new RealFootyModal(safeCfg, facade);
-        }
+        impl ??= new mod.FootyModal(safeCfg, facade);
         return impl.show(opts);
       })
       .catch((err) => {
-        if (typeof console !== 'undefined' && console.error) {
-          console.error('[FootyModal] Failed to load modal chunk:', err);
-        }
-        const modalEl = $id(safeCfg.modalId || 'result-modal');
-        modalEl?.classList?.add('hidden');
-        if (modalEl) FootyDialog.close(modalEl);
+        console?.error?.('[FootyModal]', err);
+        hideEl();
       });
   };
 }
@@ -194,13 +187,15 @@ function scheduleModalPrefetch() {
       setTimeout(run, 1500);
     }
   };
+  const evs = ['pointerdown', 'keydown'];
   const onFirstInteract = () => {
-    document.removeEventListener('pointerdown', onFirstInteract, true);
-    document.removeEventListener('keydown', onFirstInteract, true);
+    evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
+    playSfx();
     triggerPrefetch();
   };
-  document.addEventListener('pointerdown', onFirstInteract, { capture: true, passive: true });
-  document.addEventListener('keydown', onFirstInteract, { capture: true, passive: true });
+  evs.forEach((ev) =>
+    document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
+  );
 }
 
 const GAME_ID_SET = new Set(GAMES_REGISTRY.map((g) => g.id));
@@ -357,7 +352,10 @@ function initFootyUIRuntime(global) {
     getVarState: () => varState,
     flushAnalyticsBatch,
     trackEvent,
-    trackGuess: _te('guess'),
+    trackGuess: (params) => {
+      if (params?.isCorrect && !params?.isDuplicate) playSfx('correct');
+      return trackEvent('guess', params);
+    },
     trackHint: _te('hint'),
     trackSkip: _te('skip'),
     trackGiveUp: _te('give_up'),
@@ -399,6 +397,7 @@ function initFootyUIRuntime(global) {
     prefersReducedMotion,
     scrollToElement,
     renderOutcomeBadge,
+    playSfx,
     FootyConsent,
   });
 

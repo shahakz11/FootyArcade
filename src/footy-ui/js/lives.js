@@ -1,5 +1,5 @@
 // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
-import { $id, $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey } from './core.js';
+import { $id, $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey, playSfx } from './core.js';
 import { normalizeStr } from './normalization.js';
 import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
@@ -22,15 +22,15 @@ export function FootyLives(cfg, onDeadCb) {
     typeof cfg === 'number'
       ? { initial: cfg, counterId: 'lives-counter', heartId: 'fa-heart-icon', onDead: onDeadCb }
       : cfg || {};
-  const initialLives = options.initial !== undefined ? options.initial : 5;
+  const initialLives = options.initial ?? 5;
   let lives = initialLives;
   let pendingDead = false;
-  const counterEl = options.counterId ? $id(options.counterId) : $id('lives-counter');
+  const counterEl = $id(options.counterId || 'lives-counter');
   const heartEl = options.heartId ? $id(options.heartId) : null;
   const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
-  const maxForAdd = options.maxLivesForAdd !== undefined ? options.maxLivesForAdd : initialLives;
+  const maxForAdd = options.maxLivesForAdd ?? initialLives;
 
-  const isOver = () => typeof options.isGameOver === 'function' && Boolean(options.isGameOver());
+  const isOver = () => Boolean(options.isGameOver?.());
 
   function syncAddBtn() {
     if (!addBtn?.classList) return;
@@ -53,10 +53,8 @@ export function FootyLives(cfg, onDeadCb) {
   }
 
   function update(prevLives, updateOpts) {
-    const deferDead = Boolean(updateOpts && updateOpts.deferDead);
-    if (lives > 0) {
-      pendingDead = false;
-    }
+    const deferDead = Boolean(updateOpts?.deferDead);
+    if (lives > 0) pendingDead = false;
 
     if (counterEl) counterEl.textContent = lives;
 
@@ -69,35 +67,34 @@ export function FootyLives(cfg, onDeadCb) {
       target.classList.add('fa-heart-pulse');
     }
 
-    if (updateOpts && updateOpts.announce && lives !== prevLives) {
-      announceLivesCount(lives);
-    }
+    if (updateOpts?.announce && lives !== prevLives) announceLivesCount(lives);
 
-    if (options.onChange) options.onChange(lives);
+    options.onChange?.(lives);
     if (lives <= 0) {
       if (deferDead) {
         pendingDead = true;
       } else {
         pendingDead = false;
-        if (options.onDead) options.onDead();
+        options.onDead?.();
       }
     }
     syncAddBtn();
   }
 
   this.get = () => lives;
-  this.set = (n, opts = {}) => {
+  this.set = (n, opts) => {
     const prev = lives;
     lives = n;
-    update(prev, { announce: !opts?.silent, deferDead: Boolean(opts && opts.deferDead) });
+    update(prev, { announce: !opts?.silent, deferDead: Boolean(opts?.deferDead) });
   };
   this.add = (n = 1, reason = 'bonus', opts = {}) => {
     const before = lives;
     lives += n;
     // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
     update(before, { announce: false });
+    if (!opts?.silent && n > 0) playSfx('bonus');
     trackEvent('extra_life', {
-      lives: lives,
+      lives,
       extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
     });
     if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
@@ -108,10 +105,11 @@ export function FootyLives(cfg, onDeadCb) {
       toast(toastMsg, 'success');
     }
   };
-  this.lose = (n = 1, opts = {}) => {
+  this.lose = (n = 1, opts) => {
     const prev = lives;
     lives = Math.max(0, lives - n);
-    update(prev, { announce: true, deferDead: Boolean(opts && opts.deferDead) });
+    if (lives < prev) playSfx('wrong');
+    update(prev, { announce: true, deferDead: Boolean(opts?.deferDead) });
   };
   this.loseLife = this.lose;
   this.isDead = () => lives <= 0;
@@ -122,7 +120,7 @@ export function FootyLives(cfg, onDeadCb) {
   this.confirmDead = () => {
     if (!pendingDead || lives > 0) return false;
     pendingDead = false;
-    if (options.onDead) options.onDead();
+    options.onDead?.();
     syncAddBtn();
     return true;
   };
@@ -130,13 +128,11 @@ export function FootyLives(cfg, onDeadCb) {
 
   runtimeState.activeLivesController = this;
 
-  if (addBtn?.addEventListener) {
-    addBtn.addEventListener('click', () => {
-      if (isOver() || lives >= maxForAdd) return;
-      this.add();
-      if (typeof options.onAddLife === 'function') options.onAddLife();
-    });
-  }
+  addBtn?.addEventListener?.('click', () => {
+    if (isOver() || lives >= maxForAdd) return;
+    this.add();
+    options.onAddLife?.();
+  });
 
   // Render initial value
   if (counterEl) counterEl.textContent = lives;
@@ -254,16 +250,8 @@ export function FootyWrongGuesses(sectionId, containerId) {
   let container = $id(containerId);
 
   // Auto-correct if arguments were passed in reverse
-  if (
-    section &&
-    typeof sectionId === 'string' &&
-    sectionId.includes('container') &&
-    typeof containerId === 'string' &&
-    containerId.includes('section')
-  ) {
-    const tmp = section;
-    section = container;
-    container = tmp;
+  if (section && sectionId?.includes?.('container') && containerId?.includes?.('section')) {
+    [section, container] = [container, section];
   }
 
   const entries = new Map();
@@ -339,37 +327,27 @@ export function FootyWrongGuesses(sectionId, containerId) {
     badge.appendChild?.(btn);
   }
 
-  this.has = (item) => {
-    const parsed = parseEntry(item);
-    return parsed ? findMatchKey(parsed) !== null : false;
-  };
+  this.has = (item) => findMatchKey(parseEntry(item)) !== null;
 
   this.getAll = () =>
-    Array.from(entries.values()).map((e) =>
+    Array.from(entries.values(), (e) =>
       e.id !== null ? { name: e.label, player_id: e.id } : e.norm
     );
   this.getGuesses = this.getAll;
 
   this.setVarAppeal = (item, appealOpts) => {
-    if (!item || !appealOpts) return;
-    const key = findMatchKey(parseEntry(item));
+    const key = item && appealOpts && findMatchKey(parseEntry(item));
     if (!key) return;
     varAppeals.set(key, appealOpts);
     renderBadgeVarButton(badgeElements.get(key), key);
   };
 
   this.refreshVarButtons = () => {
-    badgeElements.forEach((badge, key) => {
-      renderBadgeVarButton(badge, key);
-    });
+    badgeElements.forEach(renderBadgeVarButton);
   };
 
   this.restore = (list) => {
-    if (Array.isArray(list)) {
-      list.forEach((item) => {
-        if (item) this.add(item);
-      });
-    }
+    if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
   };
 
   this.add = (item, appealOpts) => {
@@ -390,13 +368,9 @@ export function FootyWrongGuesses(sectionId, containerId) {
     section?.classList.remove('hidden');
     const badge = $el('span');
     badge.className = 'fa-wrong-badge';
-    if (badge.dataset) {
-      badge.dataset.guessNorm = parsed.norm;
-      badge.dataset.guessKey = parsed.key;
-    } else {
-      badge._guessNorm = parsed.norm;
-      badge._guessKey = parsed.key;
-    }
+    const metaTarget = badge.dataset || badge;
+    metaTarget[badge.dataset ? 'guessNorm' : '_guessNorm'] = parsed.norm;
+    metaTarget[badge.dataset ? 'guessKey' : '_guessKey'] = parsed.key;
 
     if (typeof badge.appendChild === 'function') {
       const nameSpan = $el('span');
@@ -422,20 +396,12 @@ export function FootyWrongGuesses(sectionId, containerId) {
     varAppeals.delete(key);
     badgeElements.delete(key);
 
-    if (container) {
-      const badges = container.querySelectorAll('.fa-wrong-badge');
-      badges.forEach((b) => {
-        const badgeKey = (b.dataset && b.dataset.guessKey) || b._guessKey;
-        const badgeNorm =
-          (b.dataset && b.dataset.guessNorm) || b._guessNorm || normalizeStr(b.textContent);
-        if (badgeKey ? badgeKey === key : removed && badgeNorm === removed.norm) {
-          b.remove();
-        }
-      });
-    }
-    if (entries.size === 0 && section) {
-      section.classList.add('hidden');
-    }
+    container?.querySelectorAll('.fa-wrong-badge').forEach((b) => {
+      const bk = b.dataset?.guessKey || b._guessKey;
+      const bn = b.dataset?.guessNorm || b._guessNorm || normalizeStr(b.textContent);
+      if (bk ? bk === key : removed && bn === removed.norm) b.remove();
+    });
+    if (!entries.size) section?.classList.add('hidden');
   };
   this.remove = this.delete;
 
@@ -652,10 +618,8 @@ export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum)
 export function formatFee(val, transferType) {
   const es = isSpanishLocale();
   const fee = parseFloat(val);
-  const t = String(transferType || '')
-    .trim()
-    .toLowerCase();
-  if (!isNaN(fee) && fee > 0) {
+  const t = trimLowOverride(transferType);
+  if (fee > 0) {
     const f =
       fee >= 1e6
         ? `€${(fee / 1e6).toFixed(1)}M`
@@ -696,17 +660,13 @@ const COMPETITION_LABELS = {
   'uefa-champions-league': 'UEFA Champions League',
   laliga: 'LaLiga',
   'fa-cup': 'FA Cup',
-  'premier-league': 'Premier League',
-  'serie-a': 'Serie A',
-  bundesliga: 'Bundesliga',
-  'ligue-1': 'Ligue 1',
 };
 
 const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 
 export function formatCompetition(slug) {
-  const raw = slug == null ? '' : String(slug).trim();
+  const raw = String(slug ?? '').trim();
   if (!raw) return '';
   const hit = COMPETITION_LABELS[raw.toLowerCase()];
   if (typeof hit === 'string') return hit;
@@ -719,7 +679,7 @@ export function formatCompetition(slug) {
 }
 
 export function formatMatchDate(isoDate, lang) {
-  const raw = isoDate == null ? '' : String(isoDate).trim();
+  const raw = String(isoDate ?? '').trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
   if (!m) return raw;
   const [y, mo, d] = [+m[1], +m[2], +m[3]];

@@ -44,6 +44,10 @@
       settings_dark_theme_off_announce: 'Light mode enabled.',
       settings_high_contrast_on_announce: 'High contrast mode enabled.',
       settings_high_contrast_off_announce: 'High contrast mode disabled.',
+      sfx_label: 'Sound Effects',
+      sfx_desc: 'Audio cues & haptics.',
+      sfx_on: 'Sound on.',
+      sfx_off: 'Sound off.',
       rem_sub: 'DAILY REMINDERS',
       rem_lbl: 'Daily Reminder Time',
       rem_desc: 'Choose when to get reminded before the 00:00 UTC reset',
@@ -641,6 +645,10 @@
       settings_dark_theme_off_announce: 'Modo claro activado.',
       settings_high_contrast_on_announce: 'Modo de alto contraste activado.',
       settings_high_contrast_off_announce: 'Modo de alto contraste desactivado.',
+      sfx_label: 'Efectos de Sonido',
+      sfx_desc: 'Sonidos y háptica al jugar.',
+      sfx_on: 'Sonido activado.',
+      sfx_off: 'Sonido desactivado.',
       rem_sub: 'RECORDATORIOS DIARIOS',
       rem_lbl: 'Hora del Recordatorio Diario',
       rem_desc: 'Elige la hora antes del reinicio 00:00 UTC',
@@ -1215,27 +1223,28 @@
   };
 
   function detectLang() {
-    const p = typeof window !== 'undefined' && window.location?.pathname;
-    return p === '/es' || (typeof p === 'string' && p.startsWith('/es/')) ? 'es' : 'en';
+    const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
+    return p === '/es' || p.startsWith('/es/') ? 'es' : 'en';
   }
 
   let currentLang = detectLang();
   const getLang = () => currentLang || 'en';
 
   function isSpanish() {
-    const p = typeof window !== 'undefined' && window.location?.pathname;
+    const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
     return (
       getLang() === 'es' ||
       (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
-      (typeof p === 'string' && (p === '/es' || p.includes('/es/')))
+      p === '/es' ||
+      p.includes('/es/')
     );
   }
 
   function setLang(lang) {
     currentLang = lang === 'es' ? 'es' : 'en';
     try {
-      if (typeof localStorage !== 'undefined') localStorage.setItem('playmaker_lang', currentLang);
-    } catch (_) {}
+      localStorage.setItem('playmaker_lang', currentLang);
+    } catch {}
   }
 
   const ATTR_ESC = { '&': '&amp;', '"': '&quot;', "'": '&#39;', '<': '&lt;', '>': '&gt;' };
@@ -1260,58 +1269,51 @@
     R_EN[e] = s;
     R_ES[s] = e;
   };
-  (
+  const _each = (s, fn) => s.split('\n').forEach((r, i) => fn(...r.split(';'), i));
+  _each(
     '/leagues/world-cup/;/es/ligas/mundial/\n' +
-    '/guides/;/es/guias/\n' +
-    '/trivia/;/es/trivia/\n' +
-    '/answers/;/es/respuestas/'
-  )
-    .split('\n')
-    .forEach((r) => addRoute(...r.split(';')));
-  (
+      '/guides/;/es/guias/\n' +
+      '/trivia/;/es/trivia/\n' +
+      '/answers/;/es/respuestas/',
+    addRoute
+  );
+  _each(
     'football-wordle-games;juegos-wordle-futbol\n' +
-    'how-to-play;como-jugar\n' +
-    'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
-    'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria'
-  )
-    .split('\n')
-    .forEach((r) => {
-      const [e, s] = r.split(';');
-      addRoute(`/guides/${e}/`, `/es/guias/${s}/`);
-    });
-  (
+      'how-to-play;como-jugar\n' +
+      'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
+      'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria',
+    (e, s) => addRoute(`/guides/${e}/`, `/es/guias/${s}/`)
+  );
+  _each(
     'linem-up;once-inicial\n' +
-    'top-transfers;top-fichajes\n' +
-    'club-connect;conexion-de-clubes\n' +
-    'top-scorers;maximos-goleadores\n' +
-    'more-or-less;mas-o-menos\n' +
-    'transfer-destination;destino-de-fichaje\n' +
-    'player-chain;cadena-de-jugadores\n' +
-    'teammates;companeros\n' +
-    'this-and-that;esto-y-aquello\n' +
-    'played-with;jugo-con\n' +
-    'passport-fc;pasaporte-fc\n' +
-    'anyone-but;cualquiera-menos'
-  )
-    .split('\n')
-    .forEach((r, i) => {
-      const [e, s] = r.split(';');
+      'top-transfers;top-fichajes\n' +
+      'club-connect;conexion-de-clubes\n' +
+      'top-scorers;maximos-goleadores\n' +
+      'more-or-less;mas-o-menos\n' +
+      'transfer-destination;destino-de-fichaje\n' +
+      'player-chain;cadena-de-jugadores\n' +
+      'teammates;companeros\n' +
+      'this-and-that;esto-y-aquello\n' +
+      'played-with;jugo-con\n' +
+      'passport-fc;pasaporte-fc\n' +
+      'anyone-but;cualquiera-menos',
+    (e, s, i) => {
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
       if (i < 4) {
         'premier-league,la-liga,champions-league'
           .split(',')
           .forEach((l) => addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`));
       }
-    });
+    }
+  );
 
   function getHreflangCounterpart(lang) {
-    const href =
-      typeof document !== 'undefined' &&
-      document.querySelector?.(`link[rel="alternate"][hreflang="${lang}"]`)?.getAttribute('href');
-    if (!href) return null;
     try {
-      return new URL(href, window.location.origin).pathname;
-    } catch (_) {
+      const href = document
+        .querySelector(`link[rel="alternate"][hreflang="${lang}"]`)
+        ?.getAttribute('href');
+      return href ? new URL(href, window.location.origin).pathname : null;
+    } catch {
       return null;
     }
   }
@@ -1361,8 +1363,7 @@
    */
   const POSITIONS_ES = {};
   const _fill = (t, s) =>
-    s.split('\n').forEach((r) => {
-      const [k, v] = r.split(';');
+    _each(s, (k, v) => {
       k.split('|').forEach((n) => {
         t[n] = v;
       });
@@ -1387,97 +1388,95 @@
 
   const NATIONALITIES_ES = {};
   const DEMONYMS_ES = {};
-  (
+  _each(
     'Germany;Alemania;alemán\n' +
-    'Spain;España;español\n' +
-    'France;Francia;francés\n' +
-    'Italy;Italia;italiano\n' +
-    'England;Inglaterra;inglés\n' +
-    'Brazil;Brasil;brasileño\n' +
-    'Argentina;;argentino\n' +
-    'Portugal;;portugués\n' +
-    'Netherlands;Países Bajos;holandés\n' +
-    'Belgium;Bélgica;belga\n' +
-    'Croatia;Croacia;croata\n' +
-    'Uruguay;;uruguayo\n' +
-    'Colombia;;colombiano\n' +
-    'Senegal;;senegalés\n' +
-    'Japan;Japón;japonés\n' +
-    'Morocco;Marruecos;marroquí\n' +
-    'Nigeria;;nigeriano\n' +
-    'Cameroon;Camerún;camerunés\n' +
-    "Ivory Coast|Côte d'Ivoire;Costa de Marfil;marfileño\n" +
-    'Mexico;México;mexicano\n' +
-    'USA|United States;Estados Unidos;estadounidense\n' +
-    'Wales;Gales;galés\n' +
-    'Scotland;Escocia;escocés\n' +
-    'Northern Ireland;Irlanda del Norte;norirlandés\n' +
-    'Republic of Ireland|Ireland;Irlanda;irlandés\n' +
-    'Poland;Polonia;polaco\n' +
-    'Denmark;Dinamarca;danés\n' +
-    'Sweden;Suecia;sueco\n' +
-    'Switzerland;Suiza;suizo\n' +
-    'Austria;;austriaco\n' +
-    'Norway;Noruega;noruego\n' +
-    'Algeria;Argelia;argelino\n' +
-    'Egypt;Egipto;egipcio\n' +
-    'Ghana;;ghanés\n' +
-    'Turkey;Turquía;turco\n' +
-    'Greece;Grecia;griego\n' +
-    'Czech Republic|Czechia;República Checa;checo\n' +
-    'Serbia;;serbio\n' +
-    'Ukraine;Ucrania;ucraniano\n' +
-    'Chile;;chileno\n' +
-    'Peru;Perú;peruano\n' +
-    'Ecuador;;ecuatoriano\n' +
-    'Paraguay;;paraguayo\n' +
-    'Venezuela;;venezolano\n' +
-    'South Korea|Korea, South;Corea del Sur;surcoreano\n' +
-    'Australia;;australiano\n' +
-    'Canada;Canadá;canadiense\n' +
-    'Hungary;Hungría;húngaro\n' +
-    'Romania;Rumanía;rumano\n' +
-    'Bulgaria;;búlgaro\n' +
-    'Slovakia;Eslovaquia;eslovaco\n' +
-    'Slovenia;Eslovenia;esloveno\n' +
-    'Bosnia-Herzegovina|Bosnia and Herzegovina;Bosnia y Herzegovina;bosnio\n' +
-    'Finland;Finlandia;finlandés\n' +
-    'Iceland;Islandia;islandés\n' +
-    'Albania;;albanés\n' +
-    'Georgia;;georgiano\n' +
-    'Mali;Malí;maliense\n' +
-    'Guinea;;guineano\n' +
-    'Gabon;Gabón;gabonés\n' +
-    'DR Congo|Democratic Republic of the Congo;RD Congo;congoleño\n' +
-    'South Africa;Sudáfrica;sudafricano\n' +
-    'Jamaica;;jamaicano\n' +
-    'Costa Rica;;costarricense\n' +
-    'Montenegro;;montenegrino\n' +
-    'North Macedonia;Macedonia del Norte;macedonio\n' +
-    'Kosovo;;kosovar\n' +
-    'Israel;;israelí\n' +
-    'Iran;Irán;iraní\n' +
-    'Saudi Arabia;Arabia Saudí;saudí\n' +
-    'Qatar;Catar;catarí\n' +
-    'Tunisia;Túnez;tunecino\n' +
-    'Armenia;;armenio\n' +
-    'New Zealand;Nueva Zelanda;neozelandés\n' +
-    'Honduras;;hondureño\n' +
-    'Panama;Panamá;panameño\n' +
-    'Bolivia;;boliviano\n' +
-    'Trinidad and Tobago;Trinidad y Tobago;trinitense\n' +
-    'Türkiye;-;turco\n' +
-    'Bosnia & Herzegovina;-;bosnio\n' +
-    'Guinea-Bissau;-;bisauguineano'
-  )
-    .split('\n')
-    .forEach((row) => {
-      const [keys, nat, dem] = row.split(';');
+      'Spain;España;español\n' +
+      'France;Francia;francés\n' +
+      'Italy;Italia;italiano\n' +
+      'England;Inglaterra;inglés\n' +
+      'Brazil;Brasil;brasileño\n' +
+      'Argentina;;argentino\n' +
+      'Portugal;;portugués\n' +
+      'Netherlands;Países Bajos;holandés\n' +
+      'Belgium;Bélgica;belga\n' +
+      'Croatia;Croacia;croata\n' +
+      'Uruguay;;uruguayo\n' +
+      'Colombia;;colombiano\n' +
+      'Senegal;;senegalés\n' +
+      'Japan;Japón;japonés\n' +
+      'Morocco;Marruecos;marroquí\n' +
+      'Nigeria;;nigeriano\n' +
+      'Cameroon;Camerún;camerunés\n' +
+      "Ivory Coast|Côte d'Ivoire;Costa de Marfil;marfileño\n" +
+      'Mexico;México;mexicano\n' +
+      'USA|United States;Estados Unidos;estadounidense\n' +
+      'Wales;Gales;galés\n' +
+      'Scotland;Escocia;escocés\n' +
+      'Northern Ireland;Irlanda del Norte;norirlandés\n' +
+      'Republic of Ireland|Ireland;Irlanda;irlandés\n' +
+      'Poland;Polonia;polaco\n' +
+      'Denmark;Dinamarca;danés\n' +
+      'Sweden;Suecia;sueco\n' +
+      'Switzerland;Suiza;suizo\n' +
+      'Austria;;austriaco\n' +
+      'Norway;Noruega;noruego\n' +
+      'Algeria;Argelia;argelino\n' +
+      'Egypt;Egipto;egipcio\n' +
+      'Ghana;;ghanés\n' +
+      'Turkey;Turquía;turco\n' +
+      'Greece;Grecia;griego\n' +
+      'Czech Republic|Czechia;República Checa;checo\n' +
+      'Serbia;;serbio\n' +
+      'Ukraine;Ucrania;ucraniano\n' +
+      'Chile;;chileno\n' +
+      'Peru;Perú;peruano\n' +
+      'Ecuador;;ecuatoriano\n' +
+      'Paraguay;;paraguayo\n' +
+      'Venezuela;;venezolano\n' +
+      'South Korea|Korea, South;Corea del Sur;surcoreano\n' +
+      'Australia;;australiano\n' +
+      'Canada;Canadá;canadiense\n' +
+      'Hungary;Hungría;húngaro\n' +
+      'Romania;Rumanía;rumano\n' +
+      'Bulgaria;;búlgaro\n' +
+      'Slovakia;Eslovaquia;eslovaco\n' +
+      'Slovenia;Eslovenia;esloveno\n' +
+      'Bosnia-Herzegovina|Bosnia and Herzegovina;Bosnia y Herzegovina;bosnio\n' +
+      'Finland;Finlandia;finlandés\n' +
+      'Iceland;Islandia;islandés\n' +
+      'Albania;;albanés\n' +
+      'Georgia;;georgiano\n' +
+      'Mali;Malí;maliense\n' +
+      'Guinea;;guineano\n' +
+      'Gabon;Gabón;gabonés\n' +
+      'DR Congo|Democratic Republic of the Congo;RD Congo;congoleño\n' +
+      'South Africa;Sudáfrica;sudafricano\n' +
+      'Jamaica;;jamaicano\n' +
+      'Costa Rica;;costarricense\n' +
+      'Montenegro;;montenegrino\n' +
+      'North Macedonia;Macedonia del Norte;macedonio\n' +
+      'Kosovo;;kosovar\n' +
+      'Israel;;israelí\n' +
+      'Iran;Irán;iraní\n' +
+      'Saudi Arabia;Arabia Saudí;saudí\n' +
+      'Qatar;Catar;catarí\n' +
+      'Tunisia;Túnez;tunecino\n' +
+      'Armenia;;armenio\n' +
+      'New Zealand;Nueva Zelanda;neozelandés\n' +
+      'Honduras;;hondureño\n' +
+      'Panama;Panamá;panameño\n' +
+      'Bolivia;;boliviano\n' +
+      'Trinidad and Tobago;Trinidad y Tobago;trinitense\n' +
+      'Türkiye;-;turco\n' +
+      'Bosnia & Herzegovina;-;bosnio\n' +
+      'Guinea-Bissau;-;bisauguineano',
+    (keys, nat, dem) => {
       keys.split('|').forEach((k) => {
         if (nat !== '-') NATIONALITIES_ES[k] = nat || k;
         DEMONYMS_ES[k] = dem;
       });
-    });
+    }
+  );
 
   const ZONES_ES = {
     GK: 'POR',
@@ -1556,7 +1555,7 @@
 
   function applyTranslations(root) {
     const scope = root || (typeof document !== 'undefined' && document);
-    if (!scope || typeof scope.querySelectorAll !== 'function') return;
+    if (!scope?.querySelectorAll) return;
     const dict = TRANSLATIONS[getLang()] || TRANSLATIONS.en;
     scope.querySelectorAll('[data-i18n]').forEach((el) => {
       const v = dict[el.getAttribute('data-i18n')];
@@ -1564,7 +1563,7 @@
     });
   }
 
-  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  if (typeof document !== 'undefined' && document.addEventListener) {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => applyTranslations(document));
     } else {

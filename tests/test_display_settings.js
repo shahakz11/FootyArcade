@@ -20,6 +20,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const consentInitCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-consent-init.js'), 'utf8');
 const i18nCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-i18n.js'), 'utf8');
 const uiCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-ui.js'), 'utf8');
+const sfxCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-sfx.js'), 'utf8');
 
 function createHarness(pathname, opts = {}) {
   const elementsById = new Map();
@@ -169,6 +170,7 @@ function createHarness(pathname, opts = {}) {
       focus() {
         document.activeElement = el;
       },
+      remove() {},
       querySelector(sel) {
         if (sel && sel.startsWith('#')) {
           return elementsById.get(sel.slice(1)) || null;
@@ -294,8 +296,14 @@ function createHarness(pathname, opts = {}) {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => {},
-    matchMedia: () => ({ matches: false }),
-    navigator: { clipboard: { writeText: () => Promise.resolve() } },
+    matchMedia: (q) => ({
+      matches: Boolean(opts.reducedMotion && String(q).includes('prefers-reduced-motion')),
+    }),
+    navigator: {
+      clipboard: { writeText: () => Promise.resolve() },
+      ...(opts.vibrate ? { vibrate: opts.vibrate } : {}),
+    },
+    ...(opts.AudioContext ? { AudioContext: opts.AudioContext } : {}),
   };
 
   const sandbox = {
@@ -323,6 +331,7 @@ function createHarness(pathname, opts = {}) {
     RegExp,
     Error,
     Promise,
+    fetch: () => Promise.resolve({ ok: false, status: 404 }),
   };
   windowObj.window = windowObj;
 
@@ -331,6 +340,9 @@ function createHarness(pathname, opts = {}) {
   vm.runInContext(i18nCode, sandbox);
   sandbox.FootyI18n = windowObj.FootyI18n;
   vm.runInContext(uiCode, sandbox);
+  if (opts.loadSfx) {
+    vm.runInContext(sfxCode, sandbox);
+  }
 
   function fireDOMContentLoaded() {
     document.readyState = 'complete';
@@ -340,6 +352,11 @@ function createHarness(pathname, opts = {}) {
   function fireKeydown(key) {
     const evt = { key, preventDefault() {}, stopPropagation() {} };
     (docListeners.get('keydown') || []).forEach((fn) => fn(evt));
+  }
+
+  function firePointerdown() {
+    const evt = { type: 'pointerdown', preventDefault() {}, stopPropagation() {} };
+    (docListeners.get('pointerdown') || []).forEach((fn) => fn(evt));
   }
 
   return {
@@ -353,8 +370,10 @@ function createHarness(pathname, opts = {}) {
     langSwitcher,
     fireDOMContentLoaded,
     fireKeydown,
+    firePointerdown,
     FootyUI: windowObj.FootyUI,
     FootyI18n: windowObj.FootyI18n,
+    FootySfx: windowObj.FootySfx,
   };
 }
 
@@ -417,10 +436,13 @@ test('opens #fa-settings-modal, toggles Dark Theme and High Contrast, persists, 
 
   const darkSwitch = h.document.getElementById('fa-toggle-dark-theme');
   const hcSwitch = h.document.getElementById('fa-toggle-high-contrast');
+  const sfxSwitch = h.document.getElementById('fa-toggle-sound-effects');
   assert.strictEqual(darkSwitch.getAttribute('role'), 'switch');
   assert.strictEqual(darkSwitch.getAttribute('aria-checked'), 'true');
   assert.strictEqual(hcSwitch.getAttribute('role'), 'switch');
   assert.strictEqual(hcSwitch.getAttribute('aria-checked'), 'false');
+  assert.strictEqual(sfxSwitch.getAttribute('role'), 'switch');
+  assert.strictEqual(sfxSwitch.getAttribute('aria-checked'), 'true');
 
   // Toggle Dark Theme OFF -> Light Mode
   darkSwitch.click();
@@ -433,8 +455,16 @@ test('opens #fa-settings-modal, toggles Dark Theme and High Contrast, persists, 
   assert.strictEqual(hcSwitch.getAttribute('aria-checked'), 'true');
   assert.strictEqual(h.documentElement.getAttribute('data-contrast'), 'high');
 
+  // Toggle Sound Effects OFF -> ON -> OFF
+  sfxSwitch.click();
+  assert.strictEqual(sfxSwitch.getAttribute('aria-checked'), 'false');
+  sfxSwitch.click();
+  assert.strictEqual(sfxSwitch.getAttribute('aria-checked'), 'true');
+  sfxSwitch.click();
+  assert.strictEqual(sfxSwitch.getAttribute('aria-checked'), 'false');
+
   const saved = JSON.parse(h.localStore.get('footy_v2_display_prefs'));
-  assert.deepStrictEqual(saved, { theme: 'light', contrast: 'high' });
+  assert.deepStrictEqual(saved, { theme: 'light', contrast: 'high', sound: 'off' });
 
   // Escape closes modal and restores focus to trigger
   h.fireKeydown('Escape');
@@ -450,14 +480,16 @@ test('falls back safely when localStorage is unavailable or corrupted', () => {
     {
       theme: 'dark',
       contrast: 'default',
+      sound: 'on',
     }
   );
-  blocked.FootyUI.setDisplayPrefs({ theme: 'light', contrast: 'high' });
+  blocked.FootyUI.setDisplayPrefs({ theme: 'light', contrast: 'high', sound: 'off' });
   assert.deepStrictEqual(
     { ...blocked.FootyUI.getDisplayPrefs() },
     {
       theme: 'light',
       contrast: 'high',
+      sound: 'off',
     }
   );
 
@@ -483,8 +515,13 @@ test('renders full Spanish localization on /es/ routes', () => {
     modal.innerHTML.includes('Modo Alto Contraste'),
     'Should render Spanish High Contrast label'
   );
+  assert.ok(
+    modal.innerHTML.includes('Efectos de Sonido'),
+    'Should render Spanish Sound Effects label'
+  );
   assert.ok(modal.innerHTML.includes('PREFERENCIAS DE PANTALLA'), 'Should render Spanish subtitle');
   assert.ok(!modal.innerHTML.includes('Dark Theme'), 'Must not leak English labels on /es/');
+  assert.ok(!modal.innerHTML.includes('Sound Effects'), 'Must not leak English SFX label on /es/');
 });
 
 test('remaps share emoji grids for High Contrast Mode and Light Mode (standard and custom)', () => {
@@ -607,6 +644,191 @@ test('syncs <meta name="theme-color"> during pre-paint init and live Dark/Light 
     darkHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
     '#0e0e0e'
   );
+});
+
+test('announces Sound Effects toggle state in EN and ES via FootyAnnouncer', () => {
+  const en = createHarness('/games/top_transfers.html', { pageType: 'game' });
+  en.fireDOMContentLoaded();
+  const enAnnouncements = [];
+  en.FootyUI.FootyAnnouncer.announce = (msg, politeness) =>
+    enAnnouncements.push({ msg, politeness });
+  en.document.getElementById('fa-settings-btn').click();
+  const enSfx = en.document.getElementById('fa-toggle-sound-effects');
+  enSfx.click();
+  enSfx.click();
+  assert.deepStrictEqual(enAnnouncements, [
+    { msg: 'Sound off.', politeness: 'polite' },
+    { msg: 'Sound on.', politeness: 'polite' },
+  ]);
+
+  const es = createHarness('/es/games/top_transfers.html', { pageType: 'game' });
+  es.fireDOMContentLoaded();
+  const esAnnouncements = [];
+  es.FootyUI.FootyAnnouncer.announce = (msg, politeness) =>
+    esAnnouncements.push({ msg, politeness });
+  es.document.getElementById('fa-settings-btn').click();
+  const esSfx = es.document.getElementById('fa-toggle-sound-effects');
+  esSfx.click();
+  esSfx.click();
+  assert.deepStrictEqual(esAnnouncements, [
+    { msg: 'Sonido desactivado.', politeness: 'polite' },
+    { msg: 'Sonido activado.', politeness: 'polite' },
+  ]);
+});
+
+test('synthesizes Web Audio cues and haptics, respects sound=off, reduced-motion, and absent APIs', () => {
+  function makeMockAudioContext(initialState = 'running', autoResume = true) {
+    const oscillators = [];
+    let resumeCalls = 0;
+    class MockAudioContext {
+      constructor() {
+        this.state = initialState;
+        this.currentTime = 1.0;
+        this.destination = {};
+      }
+      resume() {
+        resumeCalls++;
+        if (autoResume) this.state = 'running';
+        return Promise.resolve();
+      }
+      createOscillator() {
+        const osc = {
+          type: 'sine',
+          frequency: { setValueAtTime() {} },
+          connect() {},
+          start() {
+            this.started = true;
+          },
+          stop() {
+            this.stopped = true;
+          },
+        };
+        oscillators.push(osc);
+        return osc;
+      }
+      createGain() {
+        return {
+          gain: {
+            setValueAtTime() {},
+            linearRampToValueAtTime() {},
+            exponentialRampToValueAtTime() {},
+          },
+          connect() {},
+        };
+      }
+    }
+    return { MockAudioContext, oscillators, getResumeCalls: () => resumeCalls };
+  }
+
+  // 1. Plays all 6 cues and triggers haptics when enabled & motion allowed
+  const vibrates = [];
+  const mockAudio = makeMockAudioContext('running');
+  const h = createHarness('/games/top_transfers.html', {
+    pageType: 'game',
+    loadSfx: true,
+    AudioContext: mockAudio.MockAudioContext,
+    vibrate: (p) => vibrates.push(p),
+  });
+  h.fireDOMContentLoaded();
+  for (const cue of ['correct', 'wrong', 'bonus', 'win', 'partial', 'loss']) {
+    assert.strictEqual(h.FootySfx.play(cue), true, `Expected cue ${cue} to play`);
+  }
+  assert.ok(mockAudio.oscillators.length >= 15, 'Should schedule oscillators across all 6 cues');
+  assert.strictEqual(vibrates.length, 6, 'Should trigger haptic pulse for each cue');
+
+  // 2. Respects sound: 'off' (mutes both audio and haptics)
+  const oscBeforeMute = mockAudio.oscillators.length;
+  h.FootyUI.setDisplayPrefs({ sound: 'off' });
+  assert.strictEqual(h.FootySfx.play('correct'), false);
+  assert.strictEqual(mockAudio.oscillators.length, oscBeforeMute);
+  assert.strictEqual(vibrates.length, 6);
+
+  // 3. Suppresses haptics when prefers-reduced-motion: reduce is active
+  const rmVibrates = [];
+  const rmAudio = makeMockAudioContext('running');
+  const rm = createHarness('/games/top_transfers.html', {
+    pageType: 'game',
+    loadSfx: true,
+    reducedMotion: true,
+    AudioContext: rmAudio.MockAudioContext,
+    vibrate: (p) => rmVibrates.push(p),
+  });
+  rm.fireDOMContentLoaded();
+  assert.strictEqual(rm.FootyUI.prefersReducedMotion(), true);
+  assert.strictEqual(rm.FootySfx.play('win'), true, 'Audio cue should still play');
+  assert.strictEqual(rmVibrates.length, 0, 'Haptics must be suppressed under reduced motion');
+
+  // 4. Suspended AudioContext calls resume and silently no-ops if still suspended
+  const suspAudio = makeMockAudioContext('suspended', false);
+  const susp = createHarness('/games/top_transfers.html', {
+    pageType: 'game',
+    loadSfx: true,
+    AudioContext: suspAudio.MockAudioContext,
+  });
+  susp.fireDOMContentLoaded();
+  susp.firePointerdown();
+  assert.ok(suspAudio.getResumeCalls() >= 1, 'First gesture should attempt AudioContext.resume()');
+  assert.strictEqual(susp.FootySfx.play('correct'), false, 'Should no-op while still suspended');
+  assert.strictEqual(suspAudio.oscillators.length, 0, 'Must not schedule audio while suspended');
+
+  // 5. Silent fallback when AudioContext and navigator.vibrate are absent
+  const bare = createHarness('/games/top_transfers.html', { pageType: 'game', loadSfx: true });
+  bare.fireDOMContentLoaded();
+  assert.doesNotThrow(() => {
+    bare.FootySfx.unlock();
+    bare.FootySfx.play('win');
+  });
+});
+
+test('dispatches SFX cues from FootyLives, trackGuess, and FootyModal with !isRestore gating', () => {
+  const h = createHarness('/games/top_transfers.html', { pageType: 'game' });
+  h.fireDOMContentLoaded();
+  const played = [];
+  h.window.FootySfx = {
+    play(cue) {
+      played.push(cue);
+      return true;
+    },
+  };
+
+  // FootyLives lose ('wrong') and add ('bonus')
+  const lives = new h.FootyUI.FootyLives({ initial: 3 });
+  lives.lose();
+  lives.add(1, 'bonus');
+  lives.add(1, 'bonus', { silent: true });
+
+  // trackGuess positive guess ('correct'), duplicate ignored
+  h.FootyUI.trackGuess({ isCorrect: true, guess: 'Messi' });
+  h.FootyUI.trackGuess({ isCorrect: true, isDuplicate: true, guess: 'Messi' });
+
+  // FootyModal live completions vs restored completion (!isRestore gating)
+  const modalEl = h.document.createElement('div');
+  modalEl.id = 'result-modal';
+  const modalCard = h.document.createElement('div');
+  modalCard.className = 'fa-modal-card';
+  modalEl.appendChild(modalCard);
+  modalEl.firstElementChild = modalCard;
+  h.document.body.appendChild(modalEl);
+
+  const restoredModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
+  restoredModal.show({ won: true, score: 10, maxScore: 10, isRestore: true });
+
+  const winModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
+  winModal.show({ won: true, score: 10, maxScore: 10 });
+
+  const partialModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
+  partialModal.show({ won: false, isPartial: true, score: 6, maxScore: 10 });
+
+  const lossModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
+  lossModal.show({ won: false, score: 0, maxScore: 10 });
+
+  assert.deepStrictEqual(played, ['wrong', 'bonus', 'correct', 'win', 'partial', 'loss']);
+
+  // When sound is off, none of the hooks play cues
+  h.FootyUI.setDisplayPrefs({ sound: 'off' });
+  lives.lose();
+  h.FootyUI.trackGuess({ isCorrect: true, guess: 'Ronaldo' });
+  assert.deepStrictEqual(played, ['wrong', 'bonus', 'correct', 'win', 'partial', 'loss']);
 });
 
 console.log(`\nAll ${passed} display settings tests passed!`);
