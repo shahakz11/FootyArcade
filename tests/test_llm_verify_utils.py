@@ -574,6 +574,100 @@ class TestLlmVerifyUtils(unittest.TestCase):
         self.assertFalse(is_daily_quota_exhausted(err_429, ""))
         self.assertFalse(is_daily_quota_exhausted(err_500, daily_body))
 
+    def test_call_gemini_sets_thinking_config_for_gemini_3_4_helium_and_omits_for_2_5(self):
+        from scripts.llm_verify_utils import supports_gemini_thinking_level
+
+        captured_bodies = []
+
+        def fake_urlopen(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            body = json.loads(req.data.decode("utf-8"))
+            captured_bodies.append((model_name, body))
+            return _FakeResponse('{"ok": true}')
+
+        test_models = [
+            ("gemini-3.8-flash", True),
+            ("gemini-3.6-flash", True),
+            ("gemini-3.5-flash-lite", True),
+            ("gemini-3.1-flash-lite", True),
+            ("gemini-helium", True),
+            ("gemini-4-hydrogen", True),
+            ("gemini-3-flash-preview", True),
+            ("gemini-2.5-flash", False),
+            ("gemini-2.5-flash-lite", False),
+        ]
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            for model_name, expect_thinking in test_models:
+                self.assertEqual(supports_gemini_thinking_level(model_name), expect_thinking)
+                res = call_gemini("sys", "usr", api_key="KEY", models=[model_name])
+                self.assertEqual(res.get("model_used"), model_name)
+
+        self.assertEqual(len(captured_bodies), len(test_models))
+        for (model_name, body), (_, expect_thinking) in zip(captured_bodies, test_models):
+            gen_cfg = body.get("generationConfig", {})
+            if expect_thinking:
+                self.assertEqual(
+                    gen_cfg.get("thinkingConfig"),
+                    {"thinkingLevel": "LOW"},
+                    f"Expected thinkingConfig LOW for {model_name}",
+                )
+            else:
+                self.assertNotIn(
+                    "thinkingConfig",
+                    gen_cfg,
+                    f"Expected no thinkingConfig for legacy model {model_name}",
+                )
+
+    def test_load_all_players_catalog_preserves_highest_ranked_homonym(self):
+        json_path = os.path.join(self.tmpdir, "homonyms.json")
+        sample = [
+            {
+                "Name": "Rodri",
+                "Aliases": ["Rodrigo Hernandez"],
+                "player_id": 357565,
+                "MarketValue": 130_000_000,
+            },
+            {
+                "Name": "Rodri",
+                "Aliases": [],
+                "player_id": 999999,
+                "MarketValue": 2_000_000,
+            },
+        ]
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(sample, f)
+
+        catalog = load_all_players_catalog(catalog_path=json_path, include_aliases=True)
+        self.assertIn("rodri", catalog)
+        self.assertEqual(catalog["rodri"]["player_id"], 357565)
+        self.assertEqual(catalog["rodri"]["MarketValue"], 130_000_000)
+
+    def test_provider_rate_limiter_paces_calls(self):
+        from scripts.llm_verify_utils import ProviderRateLimiter
+
+        limiter = ProviderRateLimiter(min_interval_sec=2.0)
+        sleeps = []
+        now = {"t": 100.0}
+
+        def fake_monotonic():
+            return now["t"]
+
+        def fake_sleep(sec):
+            sleeps.append(sec)
+            now["t"] += sec
+
+        with (
+            patch("scripts.llm_verify_utils.time.monotonic", side_effect=fake_monotonic),
+            patch("scripts.llm_verify_utils.time.sleep", side_effect=fake_sleep),
+        ):
+            limiter.acquire("gemini")
+            limiter.acquire("gemini")
+            limiter.backoff("gemini", 5.0)
+            limiter.acquire("gemini")
+
+        self.assertEqual(sleeps, [2.0, 5.0])
+
 
 if __name__ == "__main__":
     unittest.main()

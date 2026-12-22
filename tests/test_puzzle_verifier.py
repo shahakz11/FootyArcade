@@ -1286,10 +1286,13 @@ class TestPuzzleVerifier(unittest.TestCase):
             def __exit__(self, *args):
                 return False
 
+        first_model = PRIMARY_AI_MODELS[0]["model"]
+        second_model = PRIMARY_AI_MODELS[1]["model"]
+
         def fake_urlopen(req, timeout=25):
             model_name = req.full_url.split("/models/")[1].split(":")[0]
             call_counts[model_name] = call_counts.get(model_name, 0) + 1
-            if model_name == "gemini-2.5-flash":
+            if model_name == first_model:
                 raise urllib.error.HTTPError(req.full_url, 404, "Not Found", Message(), None)
             return FakeResp()
 
@@ -1306,11 +1309,11 @@ class TestPuzzleVerifier(unittest.TestCase):
                     rate_limiter=limiter,
                 )
                 self.assertTrue(res.get("all_factual"))
-                self.assertIn("gemini-2.5-flash-lite", res.get("model_used", ""))
+                self.assertIn(second_model, res.get("model_used", ""))
 
-        self.assertEqual(call_counts.get("gemini-2.5-flash"), 1)
-        self.assertEqual(call_counts.get("gemini-2.5-flash-lite"), 4)
-        self.assertTrue(tracker.is_unhealthy("gemini", "gemini-2.5-flash"))
+        self.assertEqual(call_counts.get(first_model), 1)
+        self.assertEqual(call_counts.get(second_model), 4)
+        self.assertTrue(tracker.is_unhealthy("gemini", first_model))
 
     def test_call_ai_api_honors_retry_after_header_on_429(self):
         """HTTP 429 honors Retry-After header instead of sleeping a fixed 2.0s."""
@@ -1406,10 +1409,13 @@ class TestPuzzleVerifier(unittest.TestCase):
             }
         ).encode("utf-8")
 
+        first_model = PRIMARY_AI_MODELS[0]["model"]
+        second_model = PRIMARY_AI_MODELS[1]["model"]
+
         def fake_urlopen(req, timeout=25):
             model_name = req.full_url.split("/models/")[1].split(":")[0]
             call_counts[model_name] = call_counts.get(model_name, 0) + 1
-            if model_name == "gemini-2.5-flash":
+            if model_name == first_model:
                 raise urllib.error.HTTPError(
                     req.full_url,
                     429,
@@ -1435,13 +1441,13 @@ class TestPuzzleVerifier(unittest.TestCase):
                     rate_limiter=limiter,
                 )
                 self.assertTrue(res.get("all_factual"))
-                self.assertIn("gemini-2.5-flash-lite", res.get("model_used", ""))
+                self.assertIn(second_model, res.get("model_used", ""))
 
-        self.assertEqual(call_counts.get("gemini-2.5-flash"), 1)
-        self.assertEqual(call_counts.get("gemini-2.5-flash-lite"), 3)
+        self.assertEqual(call_counts.get(first_model), 1)
+        self.assertEqual(call_counts.get(second_model), 3)
         self.assertEqual(sleeps, [])
-        self.assertTrue(tracker.is_unhealthy("gemini", "gemini-2.5-flash"))
-        self.assertEqual(tracker.get_unhealthy()[("gemini", "gemini-2.5-flash")]["code"], 429)
+        self.assertTrue(tracker.is_unhealthy("gemini", first_model))
+        self.assertEqual(tracker.get_unhealthy()[("gemini", first_model)]["code"], 429)
 
     def test_model_health_tracker_trips_on_repeated_transient_429_and_resets_on_success(self):
         """Transient 429s reset on retry success, while repeated 429s trip ModelHealthTracker."""
@@ -1463,10 +1469,13 @@ class TestPuzzleVerifier(unittest.TestCase):
             def __exit__(self, *args):
                 return False
 
+        first_model = PRIMARY_AI_MODELS[0]["model"]
+        second_model = PRIMARY_AI_MODELS[1]["model"]
+
         # First call: 1 transient 429 then 200 OK -> streak resets, model stays healthy.
         def fake_transient_then_ok(req, timeout=25):
             model_name = req.full_url.split("/models/")[1].split(":")[0]
-            if model_name == "gemini-2.5-flash":
+            if model_name == first_model:
                 flash_calls["count"] += 1
                 if flash_calls["count"] == 1:
                     raise urllib.error.HTTPError(
@@ -1487,15 +1496,15 @@ class TestPuzzleVerifier(unittest.TestCase):
                 rate_limiter=limiter,
             )
             self.assertTrue(res_ok.get("verified"))
-            self.assertFalse(tracker.is_unhealthy("gemini", "gemini-2.5-flash"))
+            self.assertFalse(tracker.is_unhealthy("gemini", first_model))
 
-        # Subsequent calls: gemini-2.5-flash returns 429 repeatedly -> trips circuit breaker.
+        # Subsequent calls: first_model returns 429 repeatedly -> trips circuit breaker.
         repeated_counts = {}
 
         def fake_repeated_429(req, timeout=25):
             model_name = req.full_url.split("/models/")[1].split(":")[0]
             repeated_counts[model_name] = repeated_counts.get(model_name, 0) + 1
-            if model_name == "gemini-2.5-flash":
+            if model_name == first_model:
                 raise urllib.error.HTTPError(
                     req.full_url, 429, "Too Many Requests", Message(), None
                 )
@@ -1515,12 +1524,12 @@ class TestPuzzleVerifier(unittest.TestCase):
                     rate_limiter=limiter,
                 )
                 self.assertTrue(res.get("verified"))
-                self.assertIn("gemini-2.5-flash-lite", res.get("model_used", ""))
+                self.assertIn(second_model, res.get("model_used", ""))
 
         # Probed twice on the first failing call (attempt 0 + retry attempt 1), then skipped on calls 2 & 3.
-        self.assertEqual(repeated_counts.get("gemini-2.5-flash"), 2)
-        self.assertEqual(repeated_counts.get("gemini-2.5-flash-lite"), 3)
-        self.assertTrue(tracker.is_unhealthy("gemini", "gemini-2.5-flash"))
+        self.assertEqual(repeated_counts.get(first_model), 2)
+        self.assertEqual(repeated_counts.get(second_model), 3)
+        self.assertTrue(tracker.is_unhealthy("gemini", first_model))
 
     def test_batched_player_chain_csv_rewrites_once_for_three_steps(self):
         """Updating 3 steps of daily_player_chain_games.csv triggers exactly 1 file write instead of 3."""
@@ -3463,7 +3472,7 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual(len(overflow_warnings), 1)
 
     def test_cross_examine_fact_with_ai_excludes_model1_on_429_and_404(self):
-        """When gemini-2.5-flash fails with 429 or 404, Step 2 excludes gemini-2.5-flash-lite and returns single_model_unconfirmed."""
+        """When only 1 model is healthy, Step 2 excludes Model 1 and returns single_model_unconfirmed; when only 1 model fails with 429/404, consensus still succeeds."""
         import urllib.error
         from scripts.verify_daily_puzzles import (
             ModelHealthTracker,
@@ -3486,15 +3495,18 @@ class TestPuzzleVerifier(unittest.TestCase):
             def __exit__(self, *args):
                 return False
 
-        for fail_code in (429, 404):
-            with self.subTest(fail_code=fail_code):
-                requested_urls = []
-                tracker = ModelHealthTracker()
+        sole_survivor = PRIMARY_AI_MODELS[1]["model"]
+        first_model = PRIMARY_AI_MODELS[0]["model"]
 
-                def _fake_urlopen(req, timeout=25):
+        for fail_code in (429, 404):
+            # Case A: Single model failure (429/404) must NOT degrade to single_model_unconfirmed
+            with self.subTest(case="single_model_failure_keeps_consensus", fail_code=fail_code):
+                tracker = ModelHealthTracker()
+                limiter = ProviderRateLimiter(min_interval_sec=0.0)
+
+                def _fake_single_fail(req, timeout=25):
                     url = req.full_url
-                    requested_urls.append(url)
-                    if "gemini-2.5-flash:" in url:
+                    if f"/{first_model}:" in url:
                         raise urllib.error.HTTPError(url, fail_code, f"HTTP {fail_code}", {}, None)
                     return _FakeResp(
                         {
@@ -3502,7 +3514,53 @@ class TestPuzzleVerifier(unittest.TestCase):
                             "confidence": 0.9,
                             "discrepancies": ["Test discrepancy"],
                             "suggested_corrections": [],
-                            "notes": "Flagged by flash-lite",
+                            "notes": "Confirmed discrepancy",
+                        }
+                    )
+
+                with (
+                    patch(
+                        "scripts.verify_daily_puzzles.get_gemini_api_key",
+                        return_value="test-key",
+                    ),
+                    patch(
+                        "scripts.llm_verify_utils.urllib.request.urlopen",
+                        side_effect=_fake_single_fail,
+                    ),
+                    patch("scripts.verify_daily_puzzles.time.sleep", return_value=None),
+                ):
+                    res = cross_examine_fact_with_ai(
+                        "top_transfers",
+                        1,
+                        "Real Madrid transfers",
+                        "Summary",
+                        health_tracker=tracker,
+                        rate_limiter=limiter,
+                    )
+
+                self.assertNotEqual(res.get("status"), "single_model_unconfirmed")
+                self.assertIs(res.get("consensus"), True)
+                self.assertIs(res.get("confirmed_discrepancy"), True)
+                self.assertNotEqual(res.get("primary_model"), res.get("secondary_model"))
+
+            # Case B: All models except 1 fail -> Step 2 excludes Model 1 and returns single_model_unconfirmed
+            with self.subTest(case="only_one_healthy_model", fail_code=fail_code):
+                requested_urls = []
+                tracker = ModelHealthTracker()
+                limiter = ProviderRateLimiter(min_interval_sec=0.0)
+
+                def _fake_urlopen(req, timeout=25):
+                    url = req.full_url
+                    requested_urls.append(url)
+                    if f"/{sole_survivor}:" not in url:
+                        raise urllib.error.HTTPError(url, fail_code, f"HTTP {fail_code}", {}, None)
+                    return _FakeResp(
+                        {
+                            "all_factual": False,
+                            "confidence": 0.9,
+                            "discrepancies": ["Test discrepancy"],
+                            "suggested_corrections": [],
+                            "notes": "Flagged by sole survivor",
                         }
                     )
 
@@ -3523,15 +3581,16 @@ class TestPuzzleVerifier(unittest.TestCase):
                         "Real Madrid transfers",
                         "Summary",
                         health_tracker=tracker,
+                        rate_limiter=limiter,
                     )
 
                 self.assertEqual(res.get("status"), "single_model_unconfirmed")
                 self.assertIs(res.get("consensus"), False)
                 self.assertIs(res.get("confirmed_discrepancy"), False)
-                self.assertIn("gemini-2.5-flash-lite", res.get("primary_model", ""))
-                # Step 2 must NEVER query gemini-2.5-flash-lite a second time
-                lite_calls = [u for u in requested_urls if "gemini-2.5-flash-lite:" in u]
-                self.assertEqual(len(lite_calls), 1)
+                self.assertIn(sole_survivor, res.get("primary_model", ""))
+                # Step 2 must NEVER query the sole survivor a second time
+                survivor_calls = [u for u in requested_urls if f"/{sole_survivor}:" in u]
+                self.assertEqual(len(survivor_calls), 1)
 
     def test_cross_examine_pool_with_ai_single_model_unconfirmed_adds_zero_players(self):
         """When only 1 model is healthy, cross_examine_pool_with_ai adds 0 players and reports single_model_unconfirmed."""
@@ -3554,19 +3613,21 @@ class TestPuzzleVerifier(unittest.TestCase):
             def __exit__(self, *args):
                 return False
 
+        sole_survivor = PRIMARY_AI_MODELS[1]["model"]
         requested_urls = []
         tracker = ModelHealthTracker()
+        limiter = ProviderRateLimiter(min_interval_sec=0.0)
 
         def _fake_urlopen(req, timeout=25):
             url = req.full_url
             requested_urls.append(url)
-            if "gemini-2.5-flash:" in url:
+            if f"/{sole_survivor}:" not in url:
                 raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
             return _FakeResp(
                 {
                     "qualifying_players": ["Candidate Alpha", "Candidate Beta"],
                     "confidence": 0.9,
-                    "notes": "Found by flash-lite",
+                    "notes": "Found by sole survivor",
                 }
             )
 
@@ -3588,6 +3649,7 @@ class TestPuzzleVerifier(unittest.TestCase):
                 "Played for Arsenal & Chelsea",
                 ["Existing Player"],
                 health_tracker=tracker,
+                rate_limiter=limiter,
                 consensus_max_workers=1,
             )
 
@@ -3595,8 +3657,8 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertIs(res.get("consensus"), False)
         self.assertIs(res.get("confirmed_discrepancy"), False)
         self.assertEqual(res.get("missing_added"), [])
-        lite_calls = [u for u in requested_urls if "gemini-2.5-flash-lite:" in u]
-        self.assertEqual(len(lite_calls), 1)
+        survivor_calls = [u for u in requested_urls if f"/{sole_survivor}:" in u]
+        self.assertEqual(len(survivor_calls), 1)
 
     def test_execute_tier2_tasks_logs_single_model_unconfirmed_as_warning(self):
         """execute_tier2_tasks logs single_model_unconfirmed as WARNING rather than ERROR."""
@@ -4610,6 +4672,342 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             v_tmp_next = PuzzleVerifier(fix_mode=False, dry_run=True)
             self.assertIn("Saved Temp FC", v_tmp_next.all_clubs)
             self.assertTrue(v_tmp_next.is_selectable_club_match("Saved Temp FC"))
+
+    def test_filter_distinct_consensus_models_preserves_at_least_five_fallbacks(self):
+        from scripts.verify_daily_puzzles import _filter_distinct_consensus_models
+
+        for entry in PRIMARY_AI_MODELS:
+            model_name = entry["model"]
+            remaining = _filter_distinct_consensus_models(f"{model_name} (Search Grounded)")
+            remaining_names = [m["model"] for m in remaining]
+            self.assertNotIn(model_name, remaining_names)
+            self.assertGreaterEqual(
+                len(remaining_names),
+                5,
+                f"Expected >= 5 fallback models after excluding {model_name}, got {remaining_names}",
+            )
+
+    def test_apply_approved_review_parses_scoped_pool_fields_and_rejects_more_or_less(self):
+        from scripts.verify_daily_puzzles import (
+            GAME_CSV_SCHEMAS,
+            apply_approved_review_to_csv,
+        )
+
+        # 1. more_or_less must be rejected with a clear non-CSV message
+        ok_mol, msg_mol = apply_approved_review_to_csv(
+            {
+                "gameId": "more_or_less",
+                "puzzleNum": 1,
+                "field": "goals",
+                "current": "100",
+                "correct": "105",
+            },
+            recompile=False,
+        )
+        self.assertFalse(ok_mol)
+        self.assertIn("player_career_stats_summary.json", msg_mol)
+
+        # 2. Scoped anyone_but 'answers (Table 2)' updates only Table 2 + answer_count + answer_player_ids
+        tmpdir = tempfile.mkdtemp(prefix="test_scoped_review_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+
+        ab_csv = os.path.join(tmpdir, "daily_anyone_but_games.csv")
+        ab_fields = [
+            "game_day",
+            "excluded_player",
+            "table_number",
+            "table_label",
+            "answers",
+            "answer_player_ids",
+            "answer_count",
+        ]
+        with open(ab_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=ab_fields)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "excluded_player": "Bernardo Silva",
+                    "table_number": "1",
+                    "table_label": "Played for Benfica",
+                    "answers": json.dumps(["Ederson"]),
+                    "answer_player_ids": json.dumps([238223]),
+                    "answer_count": "1",
+                }
+            )
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "excluded_player": "Bernardo Silva",
+                    "table_number": "2",
+                    "table_label": "Played for Manchester City",
+                    "answers": json.dumps(["Rodri"]),
+                    "answer_player_ids": json.dumps([357565]),
+                    "answer_count": "1",
+                }
+            )
+
+        pfc_csv = os.path.join(tmpdir, "daily_passport_fc_games.csv")
+        pfc_fields = [
+            "game_day",
+            "club",
+            "difficulty",
+            "step_number",
+            "nationality",
+            "valid_players",
+            "valid_player_ids",
+            "pool_size",
+        ]
+        with open(pfc_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=pfc_fields)
+            w.writeheader()
+            for step_num, nat, players in [
+                (1, "Brazil", ["Ederson"]),
+                (2, "Spain", ["Rodri"]),
+                (3, "Argentina", ["Sergio Agüero"]),
+            ]:
+                w.writerow(
+                    {
+                        "game_day": "1",
+                        "club": "Manchester City",
+                        "difficulty": "medium",
+                        "step_number": str(step_num),
+                        "nationality": nat,
+                        "valid_players": json.dumps(players),
+                        "valid_player_ids": json.dumps([1]),
+                        "pool_size": str(len(players)),
+                    }
+                )
+
+        orig_ab_resolver = GAME_CSV_SCHEMAS["anyone_but"]["csv_resolver"]
+        orig_pfc_resolver = GAME_CSV_SCHEMAS["passport_fc"]["csv_resolver"]
+
+        def _fake_audit(self_verifier, gid, pnum):
+            return None, None, {}
+
+        with (
+            patch.dict(
+                GAME_CSV_SCHEMAS["anyone_but"],
+                {"csv_resolver": lambda _p: ab_csv},
+            ),
+            patch.dict(
+                GAME_CSV_SCHEMAS["passport_fc"],
+                {"csv_resolver": lambda _p: pfc_csv},
+            ),
+            patch.object(PuzzleVerifier, "run_deterministic_audit", _fake_audit),
+        ):
+            ok_ab, msg_ab = apply_approved_review_to_csv(
+                {
+                    "gameId": "anyone_but",
+                    "puzzleNum": 1,
+                    "field": "answers (Table 2)",
+                    "current": "Missing from Table 2",
+                    "correct": "Kevin De Bruyne",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_ab, msg_ab)
+
+            ok_pfc, msg_pfc = apply_approved_review_to_csv(
+                {
+                    "gameId": "passport_fc",
+                    "puzzleNum": 1,
+                    "field": "valid_players (Step 3)",
+                    "current": "Missing from Step 3",
+                    "correct": "Julián Álvarez",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_pfc, msg_pfc)
+
+        self.assertIs(GAME_CSV_SCHEMAS["anyone_but"]["csv_resolver"], orig_ab_resolver)
+        self.assertIs(GAME_CSV_SCHEMAS["passport_fc"]["csv_resolver"], orig_pfc_resolver)
+
+        with open(ab_csv, "r", encoding="utf-8") as f:
+            ab_rows = list(csv.DictReader(f))
+        self.assertEqual(json.loads(ab_rows[0]["answers"]), ["Ederson"])
+        self.assertEqual(ab_rows[0]["answer_count"], "1")
+        self.assertEqual(json.loads(ab_rows[1]["answers"]), ["Rodri", "Kevin De Bruyne"])
+        self.assertEqual(ab_rows[1]["answer_count"], "2")
+
+        with open(pfc_csv, "r", encoding="utf-8") as f:
+            pfc_rows = list(csv.DictReader(f))
+        self.assertEqual(json.loads(pfc_rows[0]["valid_players"]), ["Ederson"])
+        self.assertEqual(json.loads(pfc_rows[1]["valid_players"]), ["Rodri"])
+        self.assertEqual(
+            json.loads(pfc_rows[2]["valid_players"]), ["Sergio Agüero", "Julián Álvarez"]
+        )
+        self.assertEqual(pfc_rows[2]["pool_size"], "2")
+
+    def test_sync_approved_reviews_deferred_manifest_and_pr_body_extraction(self):
+        from scripts.verify_daily_puzzles import (
+            extract_applied_reviews_manifest_from_pr_body,
+            mark_reviews_applied_from_manifest,
+            sync_approved_reviews,
+        )
+
+        tmpdir = tempfile.mkdtemp(prefix="test_review_manifest_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        manifest_path = os.path.join(tmpdir, "applied_reviews.json")
+
+        fake_reviews = [
+            {
+                "rowIndex": 7,
+                "gameId": "anyone_but",
+                "puzzleNum": 1,
+                "field": "answers (Table 2)",
+                "current": "Missing from Table 2",
+                "correct": "Kevin De Bruyne",
+                "reason": "Confirmed by human reviewer",
+            }
+        ]
+
+        class _FakeResp:
+            def __init__(self, payload):
+                self._bytes = json.dumps(payload).encode("utf-8")
+
+            def read(self):
+                return self._bytes
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with (
+            patch.dict(os.environ, {"ADMIN_API_TOKEN": "test-admin-token"}, clear=False),
+            patch(
+                "scripts.verify_daily_puzzles.urllib.request.urlopen",
+                return_value=_FakeResp({"status": "success", "approved": fake_reviews}),
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.apply_approved_review_to_csv",
+                return_value=(True, "Updated daily_anyone_but_games.csv [anyone_but #1] answers"),
+            ),
+            patch("scripts.verify_daily_puzzles.mark_review_applied") as mock_mark,
+        ):
+            applied = sync_approved_reviews(
+                recompile=False, mark_applied=False, manifest_path=manifest_path
+            )
+
+        self.assertEqual(applied, 1)
+        mock_mark.assert_not_called()
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            written = json.load(f)
+        self.assertEqual(len(written), 1)
+        self.assertEqual(written[0]["rowIndex"], 7)
+        self.assertEqual(written[0]["field"], "answers (Table 2)")
+
+        pr_body = (
+            "Summary\n<!-- REVIEW_SYNC_MANIFEST_START\n"
+            + json.dumps(written)
+            + "\nREVIEW_SYNC_MANIFEST_END -->\n"
+        )
+        extracted = extract_applied_reviews_manifest_from_pr_body(pr_body)
+        self.assertEqual(len(extracted), 1)
+        self.assertEqual(extracted[0]["rowIndex"], 7)
+
+        with patch("scripts.verify_daily_puzzles.mark_review_applied", return_value=True) as m_mark:
+            marked, failed = mark_reviews_applied_from_manifest(
+                manifest_path, require_non_empty=True
+            )
+        self.assertEqual((marked, failed), (1, 0))
+        m_mark.assert_called_once_with(7, "anyone_but", 1)
+
+    def test_cross_examine_fact_with_ai_selects_mode_specific_prompts_for_all_8_modes(self):
+        from scripts.verify_daily_puzzles import cross_examine_fact_with_ai
+
+        expected_mode_markers = {
+            "top_transfers": ("Transfermarkt", "transfer direction"),
+            "transfer_destination": ("Transfermarkt", "transfer direction"),
+            "club_connect": ("Transfermarkt", "transfer direction"),
+            "top_scorers": ("goal totals", "ranking order"),
+            "more_or_less": ("player_career_stats_summary.json", "comparison direction"),
+            "linem_up": ("starting XI", "stadium"),
+            "played_with": ("shared club overlap", "co-appearance"),
+            "teammates": ("shared club overlap", "co-appearance"),
+        }
+
+        for gid, (sys_marker, usr_marker) in expected_mode_markers.items():
+            captured = {}
+
+            def _fake_call_ai_api(models, sys_p, usr_p, **kwargs):
+                captured["sys"] = sys_p
+                captured["usr"] = usr_p
+                return {
+                    "all_factual": True,
+                    "model_used": PRIMARY_AI_MODELS[0]["model"],
+                    "notes": "ok",
+                }
+
+            with patch("scripts.verify_daily_puzzles.call_ai_api", side_effect=_fake_call_ai_api):
+                res = cross_examine_fact_with_ai(gid, 5, f"{gid} question", "summary data")
+
+            self.assertTrue(res.get("all_factual"))
+            self.assertIn(sys_marker.lower(), captured["sys"].lower(), f"Mode {gid} system prompt")
+            self.assertIn(usr_marker.lower(), captured["usr"].lower(), f"Mode {gid} user prompt")
+            self.assertIn(gid, captured["sys"])
+
+    def test_multi_offset_1_to_3_populates_tier2_tasks_for_all_three_offsets(self):
+        from scripts.verify_daily_puzzles import (
+            build_tier2_tasks,
+            parse_offsets_arg,
+            record_game_meta_entry,
+        )
+
+        offsets = parse_offsets_arg("1-3", 1)
+        self.assertEqual(offsets, [1, 2, 3])
+
+        game_meta = {}
+        for off in offsets:
+            p_num = 100 + off
+            record_game_meta_entry(
+                game_meta,
+                "top_scorers",
+                p_num,
+                f"Top scorers #{p_num}",
+                f"Summary #{p_num}",
+                {"type": "standard"},
+            )
+            record_game_meta_entry(
+                game_meta,
+                "anyone_but",
+                p_num,
+                f"Anyone But #{p_num}",
+                f"AB summary #{p_num}",
+                {
+                    "type": "anyone_but",
+                    "excluded_player": "Messi",
+                    "tables": [
+                        {"table_number": 1, "label": "Played for Barca", "answers": ["Xavi"]}
+                    ],
+                },
+            )
+
+        tasks = build_tier2_tasks(game_meta)
+        ts_pnums = [t["puzzle_num"] for t in tasks if t["game_id"] == "top_scorers"]
+        ab_pnums = [t["puzzle_num"] for t in tasks if t["game_id"] == "anyone_but"]
+        self.assertEqual(ts_pnums, [101, 102, 103])
+        self.assertEqual(ab_pnums, [101, 102, 103])
+
+    def test_ci_workflows_wire_review_sync_and_3_day_lookahead(self):
+        sync_wf = open(
+            os.path.join(PROJECT_ROOT, ".github", "workflows", "sync_approved_overrides.yml"),
+            "r",
+            encoding="utf-8",
+        ).read()
+        self.assertIn("--sync-overrides-only", sync_wf)
+        self.assertIn("--sync-reviews-only", sync_wf)
+        self.assertIn("--mark-reviews-applied-from-manifest", sync_wf)
+        self.assertIn("REVIEW_SYNC_MANIFEST_START", sync_wf)
+
+        deploy_wf = open(
+            os.path.join(PROJECT_ROOT, ".github", "workflows", "deploy.yml"),
+            "r",
+            encoding="utf-8",
+        ).read()
+        self.assertIn("verify_daily_puzzles.py --offsets 1-3 --no-fix --report-sheet", deploy_wf)
 
 
 if __name__ == "__main__":
