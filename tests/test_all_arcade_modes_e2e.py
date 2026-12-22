@@ -466,8 +466,15 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                             timeout=5000,
                         )
 
-                    # Final life may have a short VAR deferral before #result-modal appears
-                    expect(page.locator("#result-modal")).to_be_visible(timeout=15000)
+                    # Final life with a VAR token opens an untimed FootyDialog prompt;
+                    # activating End Match dismisses it and opens #result-modal.
+                    var_prompt = page.locator('.fa-feedback-backdrop[data-var-defer="true"]')
+                    expect(var_prompt).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-feedback-var-btn")).to_be_focused(timeout=5000)
+                    page.locator("#fa-feedback-end-btn").click()
+                    expect(var_prompt).to_be_hidden(timeout=5000)
+
+                    expect(page.locator("#result-modal")).to_be_visible(timeout=5000)
                     expect(page.locator("#modal-title")).to_have_text(expected_title, timeout=5000)
                     expect(page.locator("#modal-share-btn")).to_be_visible(timeout=5000)
                     guard.assert_no_errors(context=f"passport_fc out-of-lives [{locale}]")
