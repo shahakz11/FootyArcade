@@ -92,7 +92,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
               'fa_cookie_consent_v1',
               JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
             );
-            for (const gid of ['played_with', 'top_transfers', 'more_or_less']) {
+            for (const gid of ['played_with', 'top_transfers', 'more_or_less', 'club_connect', 'teammates']) {
               localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
             }
             """
@@ -370,8 +370,8 @@ class TestChallengeLinksE2E(unittest.TestCase):
 
         self._assert_no_page_errors(page_errors, "dismiss persistence")
 
-    def test_malformed_truncated_and_oversized_params_fail_silently(self):
-        """Verify malformed, truncated, and oversized #c= and ?c= payloads fail silently."""
+    def test_malformed_truncated_and_oversized_params_show_dismissible_notice(self):
+        """Verify malformed, truncated, and oversized #c= and ?c= payloads show a dismissible notice banner and stay solo."""
         valid_encoded = _encode_raw_challenge_payload(
             {"v": 1, "s": 5, "m": 10, "l": 3, "o": "p", "n": "Clara"}
         )
@@ -391,12 +391,21 @@ class TestChallengeLinksE2E(unittest.TestCase):
                     page, page_errors, _ = self._new_isolated_page()
                     page.goto(url, wait_until="domcontentloaded")
                     self._wait_for_challenge_module(page)
-                    page.wait_for_timeout(150)
 
-                    self.assertEqual(
-                        page.locator("#fa-challenge-banner").count(),
-                        0,
-                        f"Malformed payload {label} ({param_style}) must not render banner",
+                    banner = page.locator("#fa-challenge-banner")
+                    banner.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(banner.get_attribute("role"), "status")
+                    self.assertEqual(banner.get_attribute("aria-live"), "polite")
+                    self.assertIn(
+                        "fa-challenge-banner--invalid", banner.get_attribute("class") or ""
+                    )
+                    banner_text = banner.inner_text()
+                    self.assertIn("invalid or expired", banner_text.lower())
+                    self.assertNotIn(bad_val[:12], banner_text)
+
+                    page.locator("#fa-challenge-dismiss-btn").click()
+                    page.wait_for_function(
+                        "() => !document.getElementById('fa-challenge-banner')", timeout=3000
                     )
 
                     state = page.evaluate(
@@ -415,6 +424,83 @@ class TestChallengeLinksE2E(unittest.TestCase):
                     self.assertIsNone(state["active"])
                     self.assertEqual(state["keys"], [])
                     self._assert_no_page_errors(page_errors, f"malformed {label} ({param_style})")
+
+        # Also verify Spanish localized invalid-link notice banner.
+        page, page_errors, _ = self._new_isolated_page()
+        page.goto(
+            f"{self.base_url}/es/games/top_transfers.html?c=invalid-link!!!",
+            wait_until="domcontentloaded",
+        )
+        banner = page.locator("#fa-challenge-banner")
+        banner.wait_for(state="visible", timeout=5000)
+        self.assertEqual(banner.get_attribute("role"), "status")
+        self.assertEqual(banner.get_attribute("aria-live"), "polite")
+        self.assertIn("no es válido", banner.inner_text().lower())
+        self._assert_no_page_errors(page_errors, "malformed ES notice")
+
+    def test_club_connect_and_teammates_metadata_h2h_en_and_es(self):
+        """Verify lower-is-better clue/missed display on club_connect and no-hearts display on teammates in EN & ES."""
+        # 1. Club Connect (EN & ES): challenger lost (5/5, 0 lives) vs player win (2/5 clues)
+        cc_loss_encoded = _encode_raw_challenge_payload(
+            {"v": 1, "s": 5, "m": 5, "l": 0, "o": "l", "n": "Alex"}
+        )
+        for route, lang, expected_clues, expected_missed in [
+            ("/games/club_connect.html", "en", "2/5 clues", "Missed"),
+            ("/es/games/club_connect.html", "es", "2/5 pistas", "Fallado"),
+        ]:
+            with self.subTest(mode="club_connect", lang=lang):
+                page, page_errors, _ = self._new_isolated_page()
+                page.goto(
+                    f"{self.base_url}{route}#c={cc_loss_encoded}",
+                    wait_until="domcontentloaded",
+                )
+                banner = page.locator("#fa-challenge-banner")
+                banner.wait_for(state="visible", timeout=5000)
+                banner_text = banner.inner_text()
+                self.assertIn(expected_missed, banner_text)
+                self.assertNotIn("5/5", banner_text)
+
+                self._show_result_modal(
+                    page, score=2, max_score=5, lives=2, won=True, outcome="win"
+                )
+                h2h = page.locator("#fa-modal-h2h")
+                self.assertEqual(h2h.get_attribute("data-verdict"), "win")
+                h2h_text = h2h.inner_text()
+                self.assertIn(expected_clues, h2h_text)
+                self.assertIn(expected_missed, h2h_text)
+                self.assertNotIn("5/5", h2h_text)
+                self._assert_no_page_errors(page_errors, f"club_connect {lang}")
+
+        # 2. Teammates (EN & ES): initialLives === 0 must hide heart icons everywhere
+        tm_encoded = _encode_raw_challenge_payload(
+            {"v": 1, "s": 8, "m": 10, "l": 0, "o": "p", "n": "Sam"}
+        )
+        for route, lang in [
+            ("/games/teammates.html", "en"),
+            ("/es/games/teammates.html", "es"),
+        ]:
+            with self.subTest(mode="teammates", lang=lang):
+                page, page_errors, _ = self._new_isolated_page()
+                page.goto(
+                    f"{self.base_url}{route}#c={tm_encoded}",
+                    wait_until="domcontentloaded",
+                )
+                banner = page.locator("#fa-challenge-banner")
+                banner.wait_for(state="visible", timeout=5000)
+                banner_text = banner.inner_text()
+                self.assertIn("8/10", banner_text)
+                self.assertNotIn("❤️", banner_text)
+
+                self._show_result_modal(
+                    page, score=9, max_score=10, lives=0, won=False, outcome="partial"
+                )
+                h2h = page.locator("#fa-modal-h2h")
+                self.assertEqual(h2h.get_attribute("data-verdict"), "win")
+                h2h_text = h2h.inner_text()
+                self.assertIn("9/10", h2h_text)
+                self.assertIn("8/10", h2h_text)
+                self.assertNotIn("❤️", h2h_text)
+                self._assert_no_page_errors(page_errors, f"teammates {lang}")
 
     def test_h2h_verdicts_win_tie_loss_across_engines_and_locales(self):
         """Verify win, tie, and loss #fa-modal-h2h verdicts and #fa-challenge-back-btn."""

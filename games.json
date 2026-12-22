@@ -92,7 +92,8 @@
     "rulesSummary_es": "Adivina los 10 fichajes récord históricos de un club o nacionalidad destacada.",
     "rulesFormat": "Top 10 transfer fee leaderboard with fee and year hints",
     "rulesFormat_es": "Top 10 histórico de fichajes con pistas de coste y año",
-    "supportsVar": true
+    "supportsVar": true,
+    "lowerIsBetter": false
   },
   {
     "id": "transfer_destination",
@@ -187,7 +188,8 @@
     "rulesSummary_es": "Adivina los clubes anteriores de una estrella del fútbol paso a paso en orden cronológico inverso.",
     "rulesFormat": "Reverse chronological career timeline revealed step-by-step",
     "rulesFormat_es": "Cronología inversa de traspasos revelada paso a paso",
-    "supportsVar": true
+    "supportsVar": true,
+    "lowerIsBetter": false
   },
   {
     "id": "top_scorers",
@@ -282,7 +284,8 @@
     "rulesSummary_es": "Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13 a 2025/26).",
     "rulesFormat": "Golden boot leaderboard with goal count and nationality hints",
     "rulesFormat_es": "Tabla de máximos goleadores con pistas de goles y nacionalidad",
-    "supportsVar": true
+    "supportsVar": true,
+    "lowerIsBetter": false
   },
   {
     "id": "club_connect",
@@ -377,7 +380,8 @@
     "rulesSummary_es": "Descubre el único club misterioso que fichó a los 5 futbolistas revelados.",
     "rulesFormat": "5 player cards revealed one-by-one from cheapest to most expensive signing",
     "rulesFormat_es": "5 cartas reveladas una a una del fichaje más barato al más caro",
-    "supportsVar": true
+    "supportsVar": true,
+    "lowerIsBetter": true
   },
   {
     "id": "player_chain",
@@ -472,7 +476,8 @@
     "rulesSummary_es": "Deduce al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes.",
     "rulesFormat": "Expanding career club ladder with hints and instant-win guess option",
     "rulesFormat_es": "Escalera progresiva de clubes con pistas y opción de victoria directa",
-    "supportsVar": true
+    "supportsVar": true,
+    "lowerIsBetter": false
   },
   {
     "id": "played_with",
@@ -567,7 +572,8 @@
     "rulesSummary_es": "Adivina al futbolista misterioso mediante 5 compañeros ordenados del 20.º al #1 con más partidos juntos.",
     "rulesFormat": "5 teammate clue cards ordered from 20th to #1 most shared matches",
     "rulesFormat_es": "5 cartas de compañeros ordenadas del 20.º al #1 en partidos compartidos",
-    "supportsVar": false
+    "supportsVar": false,
+    "lowerIsBetter": false
   },
   {
     "id": "passport_fc",
@@ -662,7 +668,8 @@
     "rulesSummary_es": "Consigue 4 sellos progresivos de nacionalidad para el club ancla, desde potencias hasta unicornios únicos.",
     "rulesFormat": "4 progressive tiers from common footballing nations to rare 1-player Unicorns",
     "rulesFormat_es": "4 niveles progresivos desde grandes potencias hasta Unicornios de 1 jugador",
-    "supportsVar": true
+    "supportsVar": true,
+    "lowerIsBetter": false
   },
   {
     "id": "this_and_that",
@@ -757,7 +764,8 @@
     "rulesSummary_es": "Nombra a todos los futbolistas que cumplen dos condiciones deportivas simultáneamente.",
     "rulesFormat": "Dual-criteria intersection board with club and position hints",
     "rulesFormat_es": "Tablero de doble intersección con pistas de club y posición",
-    "supportsVar": true
+    "supportsVar": true,
+    "lowerIsBetter": false
   },
   {
     "id": "anyone_but",
@@ -852,7 +860,8 @@
     "rulesSummary_es": "Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día.",
     "rulesFormat": "3-table crossover matrix with multi-hit combo guesses",
     "rulesFormat_es": "Matriz cruzada de 3 tablas con aciertos múltiples simultáneos",
-    "supportsVar": true
+    "supportsVar": true,
+    "lowerIsBetter": false
   },
   {
     "id": "linem_up",
@@ -947,7 +956,8 @@
     "rulesSummary_es": "Adivina los 6 titulares faltantes (3 por equipo) en alineaciones de partidos históricos legendarios.",
     "rulesFormat": "Full tactical starting XI pitch with position, shirt number, and nationality hints",
     "rulesFormat_es": "Once inicial táctico en campo con pistas de posición, dorsal y nacionalidad",
-    "supportsVar": false
+    "supportsVar": false,
+    "lowerIsBetter": false
   },
   {
     "id": "teammates",
@@ -1044,7 +1054,8 @@
     "rulesSummary_es": "Identifica a 10 compañeros de carrera de la estrella del día por sus fotos y clubes compartidos, de más fácil a más difícil.",
     "rulesFormat": "10 sequential portrait rounds ordered from highest to lowest peak market value with shared club hints",
     "rulesFormat_es": "10 rondas secuenciales de retratos ordenadas de mayor a menor valor de mercado máximo con pistas de clubes compartidos",
-    "supportsVar": false
+    "supportsVar": false,
+    "lowerIsBetter": false
   },
   {
     "id": "more_or_less",
@@ -1139,6 +1150,7 @@
     "rulesSummary_es": "Compara estadísticas verificadas de fútbol en una cadena deslizante de 10 rondas de Mayor o Menor y predice Más o Menos con 5 vidas.",
     "rulesFormat": "10-round sliding stat comparison chain across distinct players and count metrics with 5 lives",
     "rulesFormat_es": "Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas",
-    "supportsVar": false
+    "supportsVar": false,
+    "lowerIsBetter": false
   }
 ]
