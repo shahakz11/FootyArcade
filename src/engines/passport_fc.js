@@ -1461,32 +1461,46 @@ FootyUI.bootGamePermalink(
             : '';
         const poolList = document.createElement('div');
         poolList.className = 'mt-2.5 flex flex-wrap gap-1.5 pt-1';
-        canonicalPool.forEach((p) => {
-          const normP = FootyUI.normalizeStr(p);
-          const isRarest = Boolean(rareNorm && normP === rareNorm);
-          const isPop = Boolean(popNorm && normP === popNorm && !isRarest);
-          const pill = document.createElement('span');
-          pill.className = isRarest
-            ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent/15 border border-accent/40 text-xs font-mono text-accent font-bold'
-            : isPop
-              ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 border border-white/25 text-xs font-mono text-white font-semibold'
-              : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-on-surface-variant';
-          pill.textContent = p;
-          if (hasKit && typeof FootyEngineKit.lookupPlayerRarityWeight === 'function') {
-            const pw = FootyEngineKit.lookupPlayerRarityWeight(
-              p,
-              st.valid_players,
-              st.rarity_weights,
-              buckets
-            );
-            const wSpan = document.createElement('span');
-            wSpan.className = isRarest
-              ? 'text-[10px] font-bold text-accent'
-              : 'text-[10px] opacity-75';
-            wSpan.textContent = String(pw);
-            pill.appendChild(wSpan);
-          }
-          poolList.appendChild(pill);
+        let poolInitialized = false;
+        details.addEventListener('toggle', () => {
+          if (!details.open || poolInitialized) return;
+          poolInitialized = true;
+          const fragment = document.createDocumentFragment();
+          const lookupWeight =
+            hasKit && typeof FootyEngineKit.createRarityLookup === 'function'
+              ? FootyEngineKit.createRarityLookup(st.valid_players, st.rarity_weights, buckets)
+              : hasKit && typeof FootyEngineKit.lookupPlayerRarityWeight === 'function'
+                ? (name) =>
+                    FootyEngineKit.lookupPlayerRarityWeight(
+                      name,
+                      st.valid_players,
+                      st.rarity_weights,
+                      buckets
+                    )
+                : null;
+          canonicalPool.forEach((p) => {
+            const normP = FootyUI.normalizeStr(p);
+            const isRarest = Boolean(rareNorm && normP === rareNorm);
+            const isPop = Boolean(popNorm && normP === popNorm && !isRarest);
+            const pill = document.createElement('span');
+            pill.className = isRarest
+              ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent/15 border border-accent/40 text-xs font-mono text-accent font-bold'
+              : isPop
+                ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 border border-white/25 text-xs font-mono text-white font-semibold'
+                : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-on-surface-variant';
+            pill.textContent = p;
+            if (lookupWeight) {
+              const pw = lookupWeight(p);
+              const wSpan = document.createElement('span');
+              wSpan.className = isRarest
+                ? 'text-[10px] font-bold text-accent'
+                : 'text-[10px] opacity-75';
+              wSpan.textContent = String(pw);
+              pill.appendChild(wSpan);
+            }
+            fragment.appendChild(pill);
+          });
+          poolList.appendChild(fragment);
         });
         details.appendChild(poolList);
 

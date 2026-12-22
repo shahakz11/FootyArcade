@@ -347,6 +347,7 @@ function bootPlayerChain({
 
   return {
     FootyUI,
+    FootyEngineKit: sandbox.FootyEngineKit,
     getEl,
     submit,
     giveUp: () => giveUpConfirm(),
@@ -637,6 +638,67 @@ async function runTests() {
   assert(esBtn, 'Spanish panel must render Show more button');
   assert.strictEqual(esBtn.textContent, 'Mostrar más (150 restantes)');
   console.log('✓ Spanish localization verified');
+
+  // ── Test 6: Regression guard — renderNextPage uses O(1) getRarityWeightAtIndex, not lookupPlayerRarityWeight ──
+  console.log('Test 6: renderNextPage O(1) indexed rarity lookup regression guard');
+  const poolSize = 250;
+  const playersWithWeights = Array.from({ length: poolSize }, (_, i) => `Weighted Player ${i}`);
+  const rarityWeights = Array.from({ length: poolSize }, (_, i) => String(i % 10)).join('');
+  const buckets = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
+  const weightedGame = {
+    puzzle_num: 203,
+    target_player: 'Weighted Player 0',
+    target_nationality: 'Spain',
+    target_position: 'Midfielder',
+    total_steps: 1,
+    rarity_buckets: buckets,
+    steps: [
+      {
+        step_number: 1,
+        club: 'Club W',
+        active_clubs: ['Club W'],
+        valid_players: playersWithWeights,
+        rarity_weights: rarityWeights,
+      },
+    ],
+  };
+
+  const wSession = bootPlayerChain({ gameData: weightedGame });
+  wSession.giveUp();
+
+  let linearCalls = 0;
+  let indexedCalls = 0;
+  const origLookup = wSession.FootyEngineKit.lookupPlayerRarityWeight;
+  const origIndexed = wSession.FootyEngineKit.getRarityWeightAtIndex;
+  wSession.FootyEngineKit.lookupPlayerRarityWeight = (...args) => {
+    linearCalls++;
+    return origLookup(...args);
+  };
+  wSession.FootyEngineKit.getRarityWeightAtIndex = (...args) => {
+    indexedCalls++;
+    return origIndexed(...args);
+  };
+
+  const wPanels = wSession.getStepPanels();
+  wPanels[0].details.open = true;
+  await wPanels[0].details._dispatch('toggle');
+
+  assert.strictEqual(
+    linearCalls,
+    0,
+    `renderNextPage must not call O(N) lookupPlayerRarityWeight (called ${linearCalls} times)`
+  );
+  assert.strictEqual(
+    indexedCalls,
+    100,
+    `renderNextPage must call O(1) getRarityWeightAtIndex once per rendered pill (got ${indexedCalls})`
+  );
+  const wSpans = wPanels[0].content.children.filter((c) => c.tagName === 'SPAN');
+  assert.strictEqual(wSpans.length, 100);
+  assert.strictEqual(wSpans[0].children[0].textContent, '5');
+  assert.strictEqual(wSpans[1].children[0].textContent, '10');
+  assert.strictEqual(wSpans[9].children[0].textContent, '95');
+  console.log('✓ renderNextPage O(1) indexed rarity lookup verified');
 
   console.log('\n✅ ALL PLAYER CHAIN END-GAME SUMMARY TESTS PASSED!');
 }

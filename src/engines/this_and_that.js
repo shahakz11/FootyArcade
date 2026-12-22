@@ -1183,13 +1183,17 @@ FootyUI.bootGamePermalink(
 
       if (
         typeof FootyEngineKit !== 'undefined' &&
-        typeof FootyEngineKit.lookupPlayerRarityWeight === 'function' &&
+        (typeof FootyEngineKit.getRarityWeightAtIndex === 'function' ||
+          typeof FootyEngineKit.lookupPlayerRarityWeight === 'function') &&
         typeof FootyEngineKit.createRarityBadge === 'function'
       ) {
         const names = (puzzleData && puzzleData.answer_names) || validAnswerNames || [];
         const weightStr = puzzleData && puzzleData.rarity_weights;
         const buckets = puzzleData && puzzleData.rarity_buckets;
-        const w = FootyEngineKit.lookupPlayerRarityWeight(name, names, weightStr, buckets, norm);
+        const w =
+          typeof FootyEngineKit.getRarityWeightAtIndex === 'function' && names[index] === name
+            ? FootyEngineKit.getRarityWeightAtIndex(index, weightStr, buckets)
+            : FootyEngineKit.lookupPlayerRarityWeight(name, names, weightStr, buckets, norm);
         const existingBadge = statusEl.querySelector?.('.fa-pick-rarity-badge');
         if (existingBadge && typeof existingBadge.remove === 'function') existingBadge.remove();
         const benchmarks =
@@ -1338,7 +1342,10 @@ FootyUI.bootGamePermalink(
       names.forEach((name, idx) => {
         const slotKey = getAnswerSlotKey(idx);
         if (guessedPlayers.has(slotKey) || guessedPlayers.has(norm(name))) {
-          const w = FootyEngineKit.lookupPlayerRarityWeight(name, names, weightStr, buckets, norm);
+          const w =
+            typeof FootyEngineKit.getRarityWeightAtIndex === 'function'
+              ? FootyEngineKit.getRarityWeightAtIndex(idx, weightStr, buckets)
+              : FootyEngineKit.lookupPlayerRarityWeight(name, names, weightStr, buckets, norm);
           picks.push({
             name,
             weight: w,
