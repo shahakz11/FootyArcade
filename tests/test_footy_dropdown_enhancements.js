@@ -1449,6 +1449,279 @@ async function runTests() {
     '✓ Test 11 passed: Visible no-matches empty state in feedbackEl (EN/ES player & club, ARIA, keyboard)'
   );
 
+  // ── Test 12: Inline clear button, two-step Escape reset, disabled/readOnly, missing parentNode, re-init ──
+  const clearWrap = createMockElement('clear-wrap', 'div');
+  const clearInput = createMockElement('clear-test-input', 'input');
+  const clearList = createMockElement('clear-test-list', 'div');
+  clearList.classList.add('hidden');
+  clearWrap.appendChild(clearInput);
+  clearWrap.appendChild(clearList);
+  body.appendChild(clearWrap);
+
+  const errMsg = createMockElement('error-message', 'div');
+  body.appendChild(errMsg);
+
+  const clearDropdown = new FootyUI.FootyDropdown({
+    inputId: 'clear-test-input',
+    listId: 'clear-test-list',
+    data: players,
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+
+  const clearBtn = document.getElementById('clear-test-input-clear-btn');
+  assert(clearBtn, 'Clear button must be created and mounted inside input.parentNode');
+  assert.strictEqual(
+    clearBtn.parentNode,
+    clearWrap,
+    'Clear button must be mounted in input.parentNode'
+  );
+  assert.strictEqual(
+    clearBtn.getAttribute('type'),
+    'button',
+    'Clear button must have type="button"'
+  );
+  assert.strictEqual(
+    clearBtn.getAttribute('aria-label'),
+    'Clear search',
+    'EN clear button aria-label must be "Clear search"'
+  );
+  assert.strictEqual(
+    clearBtn.classList.contains('fa-dropdown-clear-btn'),
+    true,
+    'Clear button must have .fa-dropdown-clear-btn'
+  );
+  assert.strictEqual(
+    clearBtn.classList.contains('hidden'),
+    true,
+    'Clear button must start hidden when input is empty'
+  );
+  assert.strictEqual(
+    clearInput.classList.contains('fa-has-clear-btn'),
+    true,
+    'Input must receive .fa-has-clear-btn when clear button is mounted'
+  );
+
+  // Typing shows clear button
+  clearInput.value = 'ronal';
+  clearInput._dispatch('input');
+  await wait(120);
+  assert.strictEqual(
+    clearBtn.classList.contains('hidden'),
+    false,
+    'Clear button must be visible when input has non-empty value'
+  );
+  assert.strictEqual(clearList.classList.contains('hidden'), false, 'Dropdown list must be open');
+
+  // Selecting an item keeps clear button visible because input.value is populated
+  const clearListbox = document.getElementById('clear-test-list-listbox');
+  clearListbox.children[0]._dispatch('click');
+  assert.strictEqual(clearInput.value, 'Cristiano Ronaldo');
+  assert.strictEqual(
+    clearBtn.classList.contains('hidden'),
+    false,
+    'Clear button must remain visible after select() populates input.value'
+  );
+
+  // mousedown prevents default so input does not blur before click
+  let mouseDownPrevented = false;
+  clearBtn._dispatch('mousedown', {
+    preventDefault: () => {
+      mouseDownPrevented = true;
+    },
+  });
+  assert.strictEqual(mouseDownPrevented, true, 'Clear button mousedown must call preventDefault()');
+
+  // Click clears input, hides #error-message, restores focus, and hides clear button
+  errMsg.classList.remove('hidden');
+  clearInput.focusCalls = 0;
+  let clickPrevented = false;
+  let clickStopped = false;
+  clearBtn._dispatch('click', {
+    preventDefault: () => {
+      clickPrevented = true;
+    },
+    stopPropagation: () => {
+      clickStopped = true;
+    },
+  });
+  assert.strictEqual(clickPrevented, true, 'Clear button click must call preventDefault()');
+  assert.strictEqual(clickStopped, true, 'Clear button click must call stopPropagation()');
+  assert.strictEqual(clearInput.value, '', 'Clicking clear button must reset input.value');
+  assert.strictEqual(
+    clearDropdown.getSelected(),
+    null,
+    'Clicking clear button must clear selection'
+  );
+  assert.strictEqual(
+    errMsg.classList.contains('hidden'),
+    true,
+    'Clicking clear button must hide #error-message'
+  );
+  assert.strictEqual(clearInput.focusCalls, 1, 'Clicking clear button must return focus to input');
+  assert.strictEqual(
+    clearBtn.classList.contains('hidden'),
+    true,
+    'Clear button must hide after clearing'
+  );
+
+  // Two-step Escape clearing: first Escape closes open list without clearing value
+  clearInput.value = 'Messi';
+  clearInput._dispatch('input');
+  await wait(120);
+  assert.strictEqual(clearList.classList.contains('hidden'), false, 'Dropdown must be open');
+  let esc1Prevented = false;
+  clearInput._dispatch('keydown', {
+    key: 'Escape',
+    preventDefault: () => {
+      esc1Prevented = true;
+    },
+  });
+  assert.strictEqual(esc1Prevented, true, 'First Escape must preventDefault while list is open');
+  assert.strictEqual(clearList.classList.contains('hidden'), true, 'First Escape must close list');
+  assert.strictEqual(clearInput.value, 'Messi', 'First Escape must preserve input.value');
+  assert.strictEqual(
+    clearBtn.classList.contains('hidden'),
+    false,
+    'Clear button must remain visible after first Escape'
+  );
+
+  // Second Escape clears value, hides error-message, keeps focus, hides clear button
+  errMsg.classList.remove('hidden');
+  clearInput.focusCalls = 0;
+  let esc2Prevented = false;
+  clearInput._dispatch('keydown', {
+    key: 'Escape',
+    preventDefault: () => {
+      esc2Prevented = true;
+    },
+  });
+  assert.strictEqual(esc2Prevented, true, 'Second Escape must preventDefault on non-empty input');
+  assert.strictEqual(clearInput.value, '', 'Second Escape must clear input.value');
+  assert.strictEqual(clearInput.focusCalls, 1, 'Second Escape must keep focus on input');
+  assert.strictEqual(
+    errMsg.classList.contains('hidden'),
+    true,
+    'Second Escape must hide #error-message'
+  );
+  assert.strictEqual(
+    clearBtn.classList.contains('hidden'),
+    true,
+    'Clear button must hide after second Escape'
+  );
+
+  // Third Escape on empty input with closed list must NOT call preventDefault (modal passthrough)
+  let esc3Prevented = false;
+  clearInput._dispatch('keydown', {
+    key: 'Escape',
+    preventDefault: () => {
+      esc3Prevented = true;
+    },
+  });
+  assert.strictEqual(
+    esc3Prevented,
+    false,
+    'Escape on empty input with closed list must not call preventDefault'
+  );
+
+  // Disabled and readOnly states hide clear button and block Escape clear
+  clearInput.value = 'Messi';
+  clearInput.disabled = true;
+  clearInput._dispatch('input');
+  assert.strictEqual(
+    clearBtn.classList.contains('hidden'),
+    true,
+    'Clear button must be hidden when input.disabled is true'
+  );
+  let escDisabledPrevented = false;
+  clearInput._dispatch('keydown', {
+    key: 'Escape',
+    preventDefault: () => {
+      escDisabledPrevented = true;
+    },
+  });
+  assert.strictEqual(escDisabledPrevented, false, 'Escape must not clear disabled input');
+  assert.strictEqual(clearInput.value, 'Messi', 'Disabled input value must remain unchanged');
+  clearInput.disabled = false;
+
+  clearInput.readOnly = true;
+  clearInput._dispatch('input');
+  assert.strictEqual(
+    clearBtn.classList.contains('hidden'),
+    true,
+    'Clear button must be hidden when input.readOnly is true'
+  );
+  clearInput.readOnly = false;
+  clearDropdown.reset();
+
+  // Spanish aria-label on clear button
+  global.FootyI18n.setLang('es');
+  global.document.documentElement.lang = 'es';
+  clearInput.value = 'Messi';
+  clearInput._dispatch('input');
+  assert.strictEqual(
+    clearBtn.getAttribute('aria-label'),
+    'Borrar búsqueda',
+    'ES clear button aria-label must be "Borrar búsqueda"'
+  );
+  global.FootyI18n.setLang('en');
+  global.document.documentElement.lang = 'en';
+
+  // Re-initialization on the same input does not duplicate the clear button
+  const clearBtnCountBefore = clearWrap.children.filter((c) =>
+    c.classList.contains('fa-dropdown-clear-btn')
+  ).length;
+  const reinitDropdown = new FootyUI.FootyDropdown({
+    inputId: 'clear-test-input',
+    listId: 'clear-test-list',
+    data: players,
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+  const clearBtnCountAfter = clearWrap.children.filter((c) =>
+    c.classList.contains('fa-dropdown-clear-btn')
+  ).length;
+  assert.strictEqual(clearBtnCountBefore, 1);
+  assert.strictEqual(
+    clearBtnCountAfter,
+    1,
+    'Re-initializing FootyDropdown on the same input must not duplicate the clear button'
+  );
+  clearDropdown.destroy();
+  reinitDropdown.destroy();
+
+  // Missing parentNode safety: must not throw when input has no parentNode
+  const detachedInput = createMockElement('detached-input', 'input');
+  const detachedList = createMockElement('detached-list', 'div');
+  detachedList.classList.add('hidden');
+  assert.strictEqual(detachedInput.parentNode, null, 'Detached input must have null parentNode');
+  const detachedDropdown = new FootyUI.FootyDropdown({
+    inputId: 'detached-input',
+    listId: 'detached-list',
+    data: players,
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+  assert.strictEqual(
+    detachedInput.classList.contains('fa-has-clear-btn'),
+    false,
+    'Detached input without parentNode must not receive .fa-has-clear-btn'
+  );
+  assert.strictEqual(
+    document.getElementById('detached-input-clear-btn'),
+    null,
+    'Detached input must not mount a clear button'
+  );
+  detachedInput.value = 'Messi';
+  detachedInput._dispatch('input');
+  detachedDropdown.reset();
+  assert.strictEqual(detachedInput.value, '', 'Detached dropdown reset must work safely');
+  detachedDropdown.destroy();
+
+  console.log(
+    '✓ Test 12 passed: Inline clear button, two-step Escape reset, disabled/readOnly, EN/ES aria-label, re-init, and detached input safety'
+  );
+
   console.log('\n🎉 ALL FOOTYDROPDOWN ENHANCEMENT TESTS PASSED!');
 }
 
