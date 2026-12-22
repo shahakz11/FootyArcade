@@ -248,7 +248,17 @@ function loadGasOutreach({ urlFetchHandler = null, sheets = {} } = {}) {
 
 const PLAYMAKER_URL_REGEX = /https?:\/\/playmaker\.best[^\s)"'<>]*/gi;
 const LOWERCASE_UTM_TOKEN_REGEX = /^[a-z0-9_]+$/;
-const ALLOWED_UTM_CONTENT_SLOTS = new Set(['hero', 'league_hub', 'game_link', 'cta', 'signature']);
+const MAX_PLAYMAKER_URLS_PER_EMAIL = 2;
+const LIVE_GAMES = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'games.json'), 'utf8'));
+const LIVE_GAME_IDS = new Set(LIVE_GAMES.map((g) => g.id));
+const ALLOWED_UTM_CONTENT_SLOTS = new Set([
+  'hero',
+  'league_hub',
+  'press_kit',
+  'cta',
+  'signature',
+  ...LIVE_GAMES.map((g) => `game_${g.id}`),
+]);
 const EMAIL_SYNTAX_REGEX =
   /^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
 const HTTP_URL_REGEX = /https?:\/\/[^\s)"'<>]+/gi;
@@ -328,16 +338,29 @@ function validateTemplateCompliance({ body, expectedSlug, isSpanish, optOutFoote
     matches.length >= 1,
     `${label}: expected at least one playmaker.best URL in email body`
   );
+  assert.ok(
+    matches.length <= MAX_PLAYMAKER_URLS_PER_EMAIL,
+    `${label}: expected at most ${MAX_PLAYMAKER_URLS_PER_EMAIL} playmaker.best URLs in email body, found ${matches.length}`
+  );
 
   const expectedCampaign = isSpanish ? 'partner_outreach_es' : 'partner_outreach_en';
+  const seenPaths = new Set();
+  const seenUtmContents = new Set();
 
   for (const rawUrl of matches) {
     const cleanUrl = rawUrl.replace(/[.,;:!?]+$/, '');
     const parsed = new URL(cleanUrl);
+    const normalizedPath = parsed.pathname.replace(/\/+$/, '') || '/';
     const utmSource = parsed.searchParams.get('utm_source');
     const utmMedium = parsed.searchParams.get('utm_medium');
     const utmCampaign = parsed.searchParams.get('utm_campaign');
     const utmContent = parsed.searchParams.get('utm_content');
+
+    assert.ok(
+      !seenPaths.has(normalizedPath),
+      `${label}: duplicate playmaker.best URL path ${JSON.stringify(normalizedPath)} in email body`
+    );
+    seenPaths.add(normalizedPath);
 
     assert.strictEqual(
       utmSource,
@@ -358,6 +381,34 @@ function validateTemplateCompliance({ body, expectedSlug, isSpanish, optOutFoote
       utmContent && ALLOWED_UTM_CONTENT_SLOTS.has(utmContent),
       `${label}: URL ${cleanUrl} has invalid utm_content=${JSON.stringify(utmContent)}, expected one of ${Array.from(ALLOWED_UTM_CONTENT_SLOTS).join(', ')}`
     );
+    assert.ok(
+      !seenUtmContents.has(utmContent),
+      `${label}: duplicate utm_content=${JSON.stringify(utmContent)} in email body`
+    );
+    seenUtmContents.add(utmContent);
+
+    if (utmContent === 'press_kit') {
+      const expectedPressKitPath = isSpanish ? '/es/marketing.html' : '/marketing.html';
+      assert.strictEqual(
+        normalizedPath,
+        expectedPressKitPath,
+        `${label}: press_kit URL must resolve to ${expectedPressKitPath}, got ${normalizedPath}`
+      );
+    }
+
+    if (utmContent.startsWith('game_')) {
+      const gameSlug = utmContent.slice('game_'.length);
+      assert.ok(
+        LIVE_GAME_IDS.has(gameSlug),
+        `${label}: unknown game slug ${JSON.stringify(gameSlug)} in utm_content=${JSON.stringify(utmContent)}`
+      );
+      const expectedGamePath = isSpanish ? `/es/games/${gameSlug}.html` : `/games/${gameSlug}.html`;
+      assert.strictEqual(
+        normalizedPath,
+        expectedGamePath,
+        `${label}: utm_content=${JSON.stringify(utmContent)} must match route ${expectedGamePath}, got ${normalizedPath}`
+      );
+    }
 
     for (const [paramName, paramVal] of [
       ['utm_source', utmSource],
@@ -641,6 +692,71 @@ function runTests() {
         }),
       /opt-out footer/i,
       'Compliance validator must fail when a template omits the opt-out footer'
+    );
+
+    assert.throws(
+      () =>
+        validateTemplateCompliance({
+          body: [
+            'Link 1: https://playmaker.best/games/top_scorers.html?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_top_scorers',
+            'Link 2: https://playmaker.best/games/linem_up.html?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_linem_up',
+            'Link 3: https://playmaker.best/marketing.html?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit',
+            gas.OUTREACH_OPTOUT_EN,
+          ].join('\n\n'),
+          expectedSlug: 'fotmob',
+          isSpanish: false,
+          optOutFooter: gas.OUTREACH_OPTOUT_EN,
+          label: 'Too many links',
+        }),
+      /at most 2 playmaker\.best URLs/i,
+      'Compliance validator must fail when an email contains 3 or more playmaker.best URLs'
+    );
+
+    assert.throws(
+      () =>
+        validateTemplateCompliance({
+          body: [
+            'Link 1: https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero',
+            'Link 2: https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=cta',
+            gas.OUTREACH_OPTOUT_EN,
+          ].join('\n\n'),
+          expectedSlug: 'fotmob',
+          isSpanish: false,
+          optOutFooter: gas.OUTREACH_OPTOUT_EN,
+          label: 'Duplicate URL path',
+        }),
+      /duplicate playmaker\.best URL path/i,
+      'Compliance validator must fail when an email repeats the same URL path'
+    );
+
+    assert.throws(
+      () =>
+        validateTemplateCompliance({
+          body: [
+            'Link 1: https://playmaker.best/leagues/champions-league/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=league_hub',
+            'Link 2: https://playmaker.best/leagues/premier-league/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=league_hub',
+            gas.OUTREACH_OPTOUT_EN,
+          ].join('\n\n'),
+          expectedSlug: 'fotmob',
+          isSpanish: false,
+          optOutFooter: gas.OUTREACH_OPTOUT_EN,
+          label: 'Duplicate utm_content',
+        }),
+      /duplicate utm_content/i,
+      'Compliance validator must fail when an email reuses a utm_content value'
+    );
+
+    assert.throws(
+      () =>
+        validateTemplateCompliance({
+          body: `Play: https://playmaker.best/games/top_scorers.html?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_link\n\n${gas.OUTREACH_OPTOUT_EN}`,
+          expectedSlug: 'fotmob',
+          isSpanish: false,
+          optOutFooter: gas.OUTREACH_OPTOUT_EN,
+          label: 'Generic game_link disallowed',
+        }),
+      /invalid utm_content/i,
+      'Compliance validator must reject generic utm_content=game_link in favor of per-game tokens'
     );
     assert.throws(
       () =>
