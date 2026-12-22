@@ -98,6 +98,18 @@ function createMockSheet(name, initialRows = []) {
         rows[startRow - 1][startCol - 1] = val;
         return this;
       },
+      setValues(matrix) {
+        for (let r = 0; r < matrix.length; r++) {
+          const targetRow = startRow - 1 + r;
+          while (rows.length <= targetRow) rows.push([]);
+          for (let c = 0; c < matrix[r].length; c++) {
+            const targetCol = startCol - 1 + c;
+            while (rows[targetRow].length <= targetCol) rows[targetRow].push('');
+            rows[targetRow][targetCol] = matrix[r][c];
+          }
+        }
+        return this;
+      },
       setFontWeight() {
         return this;
       },
@@ -117,6 +129,7 @@ function createMockSheet(name, initialRows = []) {
   }
 
   return {
+    _rows: rows,
     getName: () => name,
     clear: () => {
       rows.length = 0;
@@ -168,12 +181,19 @@ function loadGasOutreach({ urlFetchHandler = null, sheets = {} } = {}) {
     console: { log: () => {}, warn: () => {}, error: () => {} },
     Logger: { log: () => {} },
     Utilities: { sleep: () => {} },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+    },
     PropertiesService: {
       getScriptProperties: () => ({ getProperty: () => '' }),
     },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,
+      flush: () => {},
       newDataValidation: () => ({
         requireValueInList() {
           return this;
@@ -697,11 +717,7 @@ function runTests() {
     ];
     const enSheet = createMockSheet('Outreach - English', [headers]);
     const esSheet = createMockSheet('Outreach - Spanish', [headers]);
-    const {
-      sandbox: ingestSandbox,
-      exports: ingestGas,
-      appendedRows,
-    } = loadGasOutreach({
+    const { sandbox: ingestSandbox, exports: ingestGas } = loadGasOutreach({
       sheets: {
         'Outreach - English': enSheet,
         'Outreach - Spanish': esSheet,
@@ -732,9 +748,10 @@ function runTests() {
     ]);
 
     assert.strictEqual(ingestResult.insertedReady, 2);
-    assert.strictEqual(appendedRows.length, 2);
+    assert.strictEqual(enSheet._rows.length, 2);
+    assert.strictEqual(esSheet._rows.length, 2);
 
-    const enRow = appendedRows[0].row;
+    const enRow = enSheet._rows[1];
     validateTemplateCompliance({
       body: enRow[7],
       expectedSlug: ingestSandbox.normalizeProspectSlug('Premier Quiz', 'premierquiz.co.uk'),
@@ -743,7 +760,7 @@ function runTests() {
       label: 'Ingested EN prospect (Premier Quiz)',
     });
 
-    const esRow = appendedRows[1].row;
+    const esRow = esSheet._rows[1];
     validateTemplateCompliance({
       body: esRow[7],
       expectedSlug: ingestSandbox.normalizeProspectSlug('Fútbol Podcast', 'futbolpodcast.es'),
