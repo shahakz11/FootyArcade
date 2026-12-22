@@ -249,7 +249,13 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertIn("/games/catalog/", sw)
         self.assertNotIn("ignoreSearch: true", sw)
 
-        # Only core shell bundles and localized offline fallbacks must be precached
+        # Only core shell bundles, static footy-ui ESM chunks, and localized offline fallbacks must be precached
+        static_ui_chunks = fetch_daily.get_static_footy_ui_chunks(ROOT_DIR)
+        self.assertGreaterEqual(
+            len(static_ui_chunks),
+            1,
+            "Expected at least one static ESM chunk imported by games/footy-ui.min.js",
+        )
         precache_match = re.search(r"const\s+PRECACHE_ASSETS\s*=\s*\[(.*?)\];", sw, re.DOTALL)
         self.assertIsNotNone(precache_match, "PRECACHE_ASSETS not found in sw.js")
         precache_entries = re.findall(r"'([^']+)'", precache_match.group(1))
@@ -265,13 +271,26 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"./games/fonts/material-symbols-outlined.woff2?v={expected_v}",
             f"./games/footy-shell.min.js?v={expected_v}",
             f"./games/footy-ui.min.js?v={expected_v}",
+            *[f"./games/chunks/{chunk}" for chunk in static_ui_chunks],
             f"./games/footy-lobby.min.js?v={expected_v}",
         ]
         self.assertEqual(
             precache_entries,
             expected_precache_entries,
-            "sw.js PRECACHE_ASSETS must contain only the 12 core shell, icon font, and offline fallback entries",
+            "sw.js PRECACHE_ASSETS must contain only core shell, static footy-ui ESM chunks, icon font, and offline fallback entries",
         )
+        # On-demand modal chunks and modal-only shared chunks must never be precached
+        all_disk_chunks = sorted(
+            os.path.basename(p)
+            for p in glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))
+        )
+        for chunk_name in all_disk_chunks:
+            if chunk_name not in static_ui_chunks:
+                self.assertNotIn(
+                    f"./games/chunks/{chunk_name}",
+                    precache_entries,
+                    f"Lazy/modal-only chunk {chunk_name} must not be precached in sw.js",
+                )
         for removed_entry in (
             "./",
             "./es/",
@@ -334,7 +353,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "sw.js must not precache unminified footy-engine-kit.js",
         )
         self.assertIn("url.searchParams.has('v')", sw)
-        self.assertIn("!isCatalogShard && !isVersionedAsset", sw)
+        self.assertIn("const isImmutableChunk =", sw)
+        self.assertIn("url.pathname.includes('/games/chunks/') && url.pathname.endsWith('.js')", sw)
+        self.assertIn("!isCatalogShard && !isVersionedAsset && !isImmutableChunk", sw)
 
         # scripts/build_content_hubs.py must share fetch_daily.ASSET_VERSION
         from scripts import build_content_hubs
@@ -1472,12 +1493,36 @@ vm.createContext(sandbox);
         dep_script_re = re.compile(
             r'<script\b([^>]*)src="([^"]*(?:footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-top10-engine\.min\.js|games/engines/[^"]+\.min\.js)[^"]*)"([^>]*)>'
         )
+        preload_re = re.compile(
+            r'<link\s+rel="modulepreload"\s+href="([^"]*games/chunks/([^"]+\.js))"\s*/?>'
+        )
         for path in game_pages:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
             if "footy-ui.min.js" not in html:
                 continue
+            rel_posix = rel.replace(os.sep, "/")
+            if rel_posix.startswith("es/ligas/"):
+                expected_prefix = "../../../../"
+            elif rel_posix.startswith("leagues/"):
+                expected_prefix = "../../../"
+            elif rel_posix.startswith("es/games/"):
+                expected_prefix = "../../"
+            else:
+                expected_prefix = "../"
+
+            head_end = html.lower().find("</head>")
+            self.assertGreater(head_end, 0, f"{rel} missing </head>")
+            head_html = html[:head_end]
+            found_preload_hrefs = [m.group(1) for m in preload_re.finditer(head_html)]
+            expected_preload_hrefs = [f"{expected_prefix}games/chunks/{c}" for c in static_chunks]
+            self.assertEqual(
+                found_preload_hrefs,
+                expected_preload_hrefs,
+                f"{rel} <head> modulepreload links must match static footy-ui.min.js chunks with depth prefix {expected_prefix!r}",
+            )
+
             m_ui = ui_mod_re.search(html)
             self.assertIsNotNone(
                 m_ui,
@@ -1497,6 +1542,73 @@ vm.createContext(sandbox);
                     ui_pos,
                     f"{rel}: dependent script {dep_src} must appear after footy-ui.min.js",
                 )
+
+    def test_static_chunk_modulepreload_and_sw_sync_propagation(self):
+        """Verify fetch_daily and build_league_mode_pages preserve and sync static chunk modulepreloads and sw.js precache."""
+        import tempfile
+
+        from scripts.build_league_mode_pages import _rewrite_relative_paths
+
+        static_chunks = fetch_daily.get_static_footy_ui_chunks(ROOT_DIR)
+        self.assertGreaterEqual(len(static_chunks), 1)
+        sample_chunk = static_chunks[0]
+
+        sample_en_head = (
+            '<!DOCTYPE html><html lang="en"><head>\n'
+            '    <link rel="stylesheet" href="../games/footy-ui.min.css?v=21"/>\n'
+            '    <link rel="modulepreload" href="../games/chunks/chunk-STALE000.js"/>\n'
+            '</head><body><script type="module" src="../games/footy-ui.min.js?v=21"></script></body></html>'
+        )
+        synced_en = fetch_daily.inject_static_chunk_modulepreloads(
+            sample_en_head, ROOT_DIR, static_chunks=static_chunks
+        )
+        self.assertNotIn("chunk-STALE000.js", synced_en)
+        self.assertIn(
+            f'<link rel="modulepreload" href="../games/chunks/{sample_chunk}"/>', synced_en
+        )
+
+        # Spanish localization rewrites ../games/ -> ../../games/
+        es_html = synced_en.replace('href="../games/', 'href="../../games/')
+        synced_es = fetch_daily.inject_static_chunk_modulepreloads(
+            es_html, ROOT_DIR, static_chunks=static_chunks
+        )
+        self.assertIn(
+            f'<link rel="modulepreload" href="../../games/chunks/{sample_chunk}"/>', synced_es
+        )
+
+        # League x Mode relative path rewriting upgrades depth 1 -> 3 (EN) and depth 2 -> 4 (ES)
+        en_league_html = _rewrite_relative_paths(synced_en, is_es=False)
+        self.assertIn(
+            f'<link rel="modulepreload" href="../../../games/chunks/{sample_chunk}"/>',
+            en_league_html,
+        )
+        es_league_html = _rewrite_relative_paths(synced_es, is_es=True)
+        self.assertIn(
+            f'<link rel="modulepreload" href="../../../../games/chunks/{sample_chunk}"/>',
+            es_league_html,
+        )
+
+        # sync_service_worker_and_homepages replaces stale chunk entries with current static chunks
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.makedirs(os.path.join(tmpdir, "games", "chunks"), exist_ok=True)
+            with open(os.path.join(tmpdir, "games", "footy-ui.min.js"), "w", encoding="utf-8") as f:
+                f.write('import{a}from"./chunks/chunk-NEW11111.js";import("./chunks/var-LAZY.js");')
+            with open(os.path.join(tmpdir, "sw.js"), "w", encoding="utf-8") as f:
+                f.write(
+                    "const CACHE_NAME = 'playmaker-v20';\n"
+                    "const PRECACHE_ASSETS = [\n"
+                    "  './games.json',\n"
+                    "  './games/footy-ui.min.js?v=20',\n"
+                    "  './games/chunks/chunk-OLD00000.js',\n"
+                    "  './games/footy-lobby.min.js?v=20',\n"
+                    "];\n"
+                )
+            fetch_daily.sync_service_worker_and_homepages(root_dir=tmpdir, version="21")
+            with open(os.path.join(tmpdir, "sw.js"), "r", encoding="utf-8") as f:
+                updated_sw = f.read()
+            self.assertIn("'./games/chunks/chunk-NEW11111.js'", updated_sw)
+            self.assertNotIn("chunk-OLD00000.js", updated_sw)
+            self.assertNotIn("var-LAZY.js", updated_sw)
 
     def test_compiled_daily_and_archive_pages_emit_static_nav_hrefs(self):
         """Compiled EN and ES daily/archive pages must carry static fallback hrefs on #nav-back-btn / #nav-front-btn."""

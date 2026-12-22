@@ -188,10 +188,31 @@ async function runTests() {
   const precacheAssets = [...precacheMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   assert.ok(precacheAssets.length >= 10, 'PRECACHE_ASSETS should list core app shell assets');
 
-  // 1. install: precaches every asset in PRECACHE_ASSETS and calls self.skipWaiting()
+  // 1. install: precaches every asset in PRECACHE_ASSETS (including static footy-ui ESM chunks) and calls self.skipWaiting()
   {
+    const footyUiMinCode = fs.readFileSync(
+      path.join(__dirname, '..', 'games', 'footy-ui.min.js'),
+      'utf8'
+    );
+    const staticChunks = [
+      ...new Set(
+        [...footyUiMinCode.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/chunks\/([^"']+\.js)["']/g)].map(
+          (m) => m[1]
+        )
+      ),
+    ].sort();
+    assert.ok(staticChunks.length >= 1, 'Expected at least one static chunk in footy-ui.min.js');
+    for (const chunkName of staticChunks) {
+      assert.ok(
+        precacheAssets.includes(`./games/chunks/${chunkName}`),
+        `PRECACHE_ASSETS must include static footy-ui.min.js chunk ./games/chunks/${chunkName}`
+      );
+    }
+
     const fetchedAssets = [];
+    let online = true;
     const harness = createSwHarness(async (asset) => {
+      if (!online) throw new Error('Network offline');
       fetchedAssets.push(asset);
       return createMockResponse(`precached:${asset}`, { status: 200 });
     });
@@ -212,7 +233,29 @@ async function runTests() {
       );
     }
     assert.strictEqual(harness.getSkipWaitingCalls(), 1, 'install must invoke self.skipWaiting()');
-    console.log('✓ 1. sw.js install precaches all PRECACHE_ASSETS and invokes skipWaiting()');
+
+    // Simulate offline startup after lobby SW install: static chunk serves directly from precache with 0 network fetches
+    online = false;
+    const callsBeforeOfflineChunk = fetchedAssets.length;
+    for (const chunkName of staticChunks) {
+      const chunkUrl = `https://playmaker.best/games/chunks/${chunkName}`;
+      store.set(chunkUrl, store.get(`./games/chunks/${chunkName}`));
+      const offlineChunkRes = await harness.dispatchFetch(chunkUrl, { destination: 'script' });
+      assert.strictEqual(offlineChunkRes.response.status, 200);
+      assert.strictEqual(
+        offlineChunkRes.response._body,
+        `precached:./games/chunks/${chunkName}`,
+        `Offline fetch for static chunk ${chunkName} must resolve from precache`
+      );
+    }
+    assert.strictEqual(
+      fetchedAssets.length,
+      callsBeforeOfflineChunk,
+      'Offline precached static chunks must not trigger network fetches'
+    );
+    console.log(
+      '✓ 1. sw.js install precaches all PRECACHE_ASSETS (including static ESM chunks) and invokes skipWaiting()'
+    );
   }
 
   // 2. activate: deletes stale caches, preserves active CACHE_NAME, and calls self.clients.claim()
@@ -468,6 +511,33 @@ async function runTests() {
       fetchCalls,
       callsAfterShardMiss,
       'Catalog shard must skip background revalidation'
+    );
+
+    // Immutable esbuild ESM chunks (/games/chunks/*.js): warm hits must skip background revalidation
+    const staticChunkUrl = 'https://playmaker.best/games/chunks/chunk-D6CWH6CC.js';
+    const chunkFirst = await harness.dispatchFetch(staticChunkUrl, { destination: 'script' });
+    assert.strictEqual(chunkFirst.response.status, 200);
+    const callsAfterChunkMiss = fetchCalls;
+
+    const chunkSecond = await harness.dispatchFetch(staticChunkUrl, { destination: 'script' });
+    assert.strictEqual(chunkSecond.response._body, chunkFirst.response._body);
+    assert.strictEqual(
+      fetchCalls,
+      callsAfterChunkMiss,
+      'Immutable /games/chunks/*.js static chunk must skip background revalidation'
+    );
+
+    const lazyModalChunkUrl = 'https://playmaker.best/games/chunks/var-UZP6ZHM2.js';
+    const lazyFirst = await harness.dispatchFetch(lazyModalChunkUrl, { destination: 'script' });
+    assert.strictEqual(lazyFirst.response.status, 200);
+    const callsAfterLazyMiss = fetchCalls;
+
+    const lazySecond = await harness.dispatchFetch(lazyModalChunkUrl, { destination: 'script' });
+    assert.strictEqual(lazySecond.response._body, lazyFirst.response._body);
+    assert.strictEqual(
+      fetchCalls,
+      callsAfterLazyMiss,
+      'Immutable /games/chunks/*.js lazy modal chunk must skip background revalidation'
     );
 
     // Offline misses on static assets and catalog shards return HTTP 503
