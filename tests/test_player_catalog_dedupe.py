@@ -708,6 +708,120 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
             err_msgs,
         )
 
+    def test_sanitize_non_identical_homonym_leaks_and_preserve_legends(self):
+        from scripts.enrich_player_market_values import sanitize_cloned_homonym_valuations
+
+        players_by_id = {
+            # Non-identical homonym leak: legend Alexis Sánchez (80M) vs obscure namesake (70M, zero clubs)
+            "40433": {
+                "player_id": 40433,
+                "Name": "Alexis Sánchez",
+                "Nationality": "Chile",
+                "Position": "Attack",
+                "MarketValue": 80000000,
+            },
+            "943238": {
+                "player_id": 943238,
+                "Name": "Alexis Sanchez",
+                "Nationality": "Argentina",
+                "Position": "Goalkeeper",
+                "MarketValue": 70000000,
+            },
+            # Non-identical homonym leak: prominent Giovanni Leoni (25M) vs obscure namesake (29.45M, non-prominent clubs)
+            "1086619": {
+                "player_id": 1086619,
+                "Name": "Giovanni Leoni",
+                "Nationality": "Italy",
+                "Position": "Defender",
+                "MarketValue": 25000000,
+            },
+            "956555": {
+                "player_id": 956555,
+                "Name": "Giovanni Leoni",
+                "Nationality": "Italy",
+                "Position": "Goalkeeper",
+                "MarketValue": 29450000,
+            },
+            # Retired custom-ID legend in legend_pids with zero pkl club records must be preserved
+            "custom:player:pele-brazil-attack": {
+                "player_id": "custom:player:pele-brazil-attack",
+                "Name": "Pelé",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 180000000,
+            },
+            "106987": {
+                "player_id": 106987,
+                "Name": "Pelé",
+                "Nationality": "Guinea-Bissau",
+                "Position": "Midfield",
+                "MarketValue": 10000000,
+            },
+            # Legitimate distinct homonyms: both have senior club prominence or authoritative MV
+            "100": {
+                "player_id": 100,
+                "Name": "Danilo",
+                "Nationality": "Brazil",
+                "Position": "Defender",
+                "MarketValue": 25000000,
+            },
+            "200": {
+                "player_id": 200,
+                "Name": "Danilo",
+                "Nationality": "Portugal",
+                "Position": "Midfield",
+                "MarketValue": 18000000,
+            },
+        }
+        authoritative_mv_by_id = {
+            40433: 80000000,
+            943238: 0,
+            1086619: 25000000,
+            956555: 25000,
+            "custom:player:pele-brazil-attack": 180000000,
+            106987: 10000000,
+            100: 25000000,
+            200: 18000000,
+        }
+        legend_pids = {40433, "custom:player:pele-brazil-attack"}
+        pkl_clubs_by_id = {
+            40433: {"Arsenal", "Barcelona"},
+            1086619: {"Liverpool", "Parma"},
+            956555: {"Acireale", "Fermana"},
+            106987: {"Monaco"},
+            100: {"Juventus"},
+            200: {"PSG"},
+        }
+        club_mv_by_norm = {
+            "arsenal": 1000000000,
+            "barcelona": 1000000000,
+            "liverpool": 1200000000,
+            "monaco": 300000000,
+            "juventus": 600000000,
+            "psg": 1100000000,
+        }
+
+        reset_count = sanitize_cloned_homonym_valuations(
+            players_by_id=players_by_id,
+            authoritative_mv_by_id=authoritative_mv_by_id,
+            legend_pids=legend_pids,
+            pkl_clubs_by_id=pkl_clubs_by_id,
+            club_mv_by_norm=club_mv_by_norm,
+            country_norms=set(),
+        )
+
+        self.assertEqual(reset_count, 2)
+        self.assertEqual(players_by_id["943238"]["MarketValue"], 0)
+        self.assertEqual(players_by_id["956555"]["MarketValue"], 25000)
+        self.assertEqual(players_by_id["40433"]["MarketValue"], 80000000)
+        self.assertEqual(players_by_id["1086619"]["MarketValue"], 25000000)
+        self.assertEqual(
+            players_by_id["custom:player:pele-brazil-attack"]["MarketValue"], 180000000
+        )
+        self.assertEqual(players_by_id["106987"]["MarketValue"], 10000000)
+        self.assertEqual(players_by_id["100"]["MarketValue"], 25000000)
+        self.assertEqual(players_by_id["200"]["MarketValue"], 18000000)
+
 
 if __name__ == "__main__":
     unittest.main()

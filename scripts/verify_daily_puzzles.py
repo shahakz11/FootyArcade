@@ -4128,12 +4128,16 @@ class PuzzleVerifier:
         _check_nation_statement("statement_a", st_a)
         _check_nation_statement("statement_b", st_b)
 
+        from scripts.alias_utils import normalize_entity_id as _norm_ent_id
+        from scripts.enrich_player_market_values import to_macro_pos as _to_macro_pos
+
         for idx, detail in enumerate(game_data.get("answer_details") or [], start=1):
             if not isinstance(detail, dict):
                 continue
+            d_name = (detail.get("name") or "").strip()
             self.verify_player_id_in_catalog(
                 detail.get("player_id"),
-                (detail.get("name") or "").strip(),
+                d_name,
                 "this_and_that",
                 puzzle_num,
             )
@@ -4146,6 +4150,44 @@ class PuzzleVerifier:
                     "ERROR",
                     f"Non-canonical country '{d_nat}' in answer_details[{idx}].nationality (expected '{expected_nat}')",
                 )
+            norm_pid = _norm_ent_id(detail.get("player_id"))
+            catalog_rec = self.players_by_id.get(str(norm_pid)) if norm_pid is not None else None
+            if catalog_rec:
+                cat_nat = normalize_nationality(str(catalog_rec.get("Nationality") or "").strip())
+                if cat_nat and d_nat != cat_nat:
+                    self.log_issue(
+                        "this_and_that",
+                        puzzle_num,
+                        "ERROR",
+                        f"Metadata nationality mismatch for answer_details[{idx}] '{d_name}' (player_id={norm_pid}): "
+                        f"'{d_nat}' vs all_players.json '{cat_nat}'",
+                        "player",
+                        d_name,
+                    )
+                d_pos = _to_macro_pos(str(detail.get("position") or "").strip())
+                cat_pos = _to_macro_pos(str(catalog_rec.get("Position") or "").strip())
+                if cat_pos and cat_pos != "Player" and d_pos != cat_pos:
+                    self.log_issue(
+                        "this_and_that",
+                        puzzle_num,
+                        "ERROR",
+                        f"Metadata position mismatch for answer_details[{idx}] '{d_name}' (player_id={norm_pid}): "
+                        f"'{d_pos}' vs all_players.json '{cat_pos}'",
+                        "player",
+                        d_name,
+                    )
+                d_mv = int(detail.get("market_value") or 0)
+                cat_mv = int(catalog_rec.get("MarketValue") or 0)
+                if d_mv != cat_mv:
+                    self.log_issue(
+                        "this_and_that",
+                        puzzle_num,
+                        "ERROR",
+                        f"Metadata market_value mismatch for answer_details[{idx}] '{d_name}' (player_id={norm_pid}): "
+                        f"{d_mv} vs all_players.json {cat_mv}",
+                        "player",
+                        d_name,
+                    )
             for dk in ("detail_a", "detail_b"):
                 d_stmt = (detail.get(dk) or "").strip()
                 if d_stmt:
@@ -6396,6 +6438,28 @@ def _resolve_override_player_id(item, player_name):
     return _resolve_catalog_player_id(player_name)
 
 
+def _resolve_catalog_player_record(player_id):
+    """Returns the canonical all_players.json record for player_id, or None if unavailable."""
+    if player_id is None or str(player_id).strip() == "":
+        return None
+    norm_pid = normalize_entity_id(player_id)
+    if norm_pid is None:
+        return None
+    try:
+        catalog_path = "all_players.json"
+        if not os.path.exists(catalog_path):
+            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            catalog_path = os.path.join(repo_root, "all_players.json")
+        if not os.path.exists(catalog_path):
+            return None
+        players_by_id = load_cached_verifier_player_indexes(os.path.realpath(catalog_path)).get(
+            "players_by_id", {}
+        )
+        return players_by_id.get(str(norm_pid))
+    except Exception:
+        return None
+
+
 def _sync_pool_player_ids(
     row, fieldnames, id_col, old_names, new_names, extra_name_to_id=None, explicit_ids=None
 ):
@@ -7518,11 +7582,34 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                             for d in details
                         )
                         if not has_detail:
+                            detail_nat = str(item.get("nationality") or "").strip()
+                            detail_pos = ""
+                            detail_mv = 0
+                            cat_rec = _resolve_catalog_player_record(resolved_pid)
+                            if isinstance(cat_rec, dict):
+                                from scripts.enrich_player_market_values import (
+                                    to_macro_pos as _to_macro_pos,
+                                )
+
+                                cat_nat = normalize_nationality(
+                                    str(cat_rec.get("Nationality") or "").strip()
+                                )
+                                if cat_nat:
+                                    detail_nat = cat_nat
+                                raw_cat_pos = str(cat_rec.get("Position") or "").strip()
+                                cat_pos = _to_macro_pos(raw_cat_pos)
+                                detail_pos = (
+                                    cat_pos if cat_pos and cat_pos != "Player" else raw_cat_pos
+                                )
+                                try:
+                                    detail_mv = int(cat_rec.get("MarketValue") or 0)
+                                except (TypeError, ValueError):
+                                    detail_mv = 0
                             detail_entry = {
                                 "name": player_name,
-                                "nationality": str(item.get("nationality") or "").strip(),
-                                "position": "",
-                                "market_value": 0,
+                                "nationality": detail_nat,
+                                "position": detail_pos,
+                                "market_value": detail_mv,
                                 "detail_a": r.get("statement_a", ""),
                                 "detail_b": r.get("statement_b", ""),
                                 "detail_a_es": r.get("statement_a_es", ""),

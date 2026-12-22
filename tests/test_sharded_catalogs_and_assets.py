@@ -1510,8 +1510,30 @@ vm.createContext(sandbox);
             f"Initial ESM graph gz6 size {initial_gz} B must drop >=25% vs {baseline_gz} B",
         )
 
-        # All 7 modal feature chunks must be dynamically imported and never statically imported by entry
-        for feature in ("settings", "stats", "onboarding", "feedback", "share", "challenge", "var"):
+        # Lazy-loaded FootyModal facade budget: entry must stay at least 18,000 B raw and 6,000 B gz6
+        # below the pre-split 6e67726d6 baseline (68,944 B raw, 25,428 B gz6).
+        self.assertLessEqual(
+            entry_raw,
+            68944 - 18000,
+            f"footy-ui.min.js raw size {entry_raw} B must stay <= {68944 - 18000} B with lazy FootyModal",
+        )
+        self.assertLessEqual(
+            entry_gz,
+            25428 - 6000,
+            f"footy-ui.min.js gz6 size {entry_gz} B must stay <= {25428 - 6000} B with lazy FootyModal",
+        )
+
+        # All 8 modal feature chunks must be dynamically imported and never statically imported by entry
+        for feature in (
+            "modal",
+            "settings",
+            "stats",
+            "onboarding",
+            "feedback",
+            "share",
+            "challenge",
+            "var",
+        ):
             self.assertTrue(
                 any(c.startswith(f"{feature}-") for c in dynamic_chunks),
                 f"Expected dynamic import for {feature} chunk in games/footy-ui.min.js; got {dynamic_chunks}",
