@@ -1,0 +1,791 @@
+'use strict';
+
+/**
+ * End-to-end unit tests for:
+ * 1. Client-side cookieless outreach_referral pings (games/footy-ui.js & games/footy-shell.js)
+ * 2. Analytics backend (google-apps-script.js) Outreach_Referrals counter & rollup endpoints
+ * 3. Outreach sheet backend (gas_outreach/Code.js) sync_outreach_attribution action
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+// ── 1. Client-side Cookieless Outreach Referral Ping Tests ──────────────────
+
+function createMockBrowser(url, { consent = null, bundle = 'games/footy-ui.js' } = {}) {
+  const parsed = new URL(url);
+  const localStore = {};
+  const sessionStore = {};
+  if (consent === 'granted' || consent === 'denied') {
+    localStore.playmaker_cookie_consent = consent;
+  }
+
+  const fetchCalls = [];
+  const noopEl = () => ({
+    id: '',
+    tagName: 'DIV',
+    style: {},
+    dataset: {},
+    className: '',
+    innerHTML: '',
+    textContent: '',
+    classList: { add: () => {}, remove: () => {}, contains: () => false },
+    appendChild: () => {},
+    insertBefore: () => {},
+    querySelector: () => noopEl(),
+    querySelectorAll: () => [],
+    getAttribute: () => null,
+    setAttribute: () => {},
+    hasAttribute: () => false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    remove: () => {},
+  });
+
+  const mockDoc = {
+    referrer: '',
+    readyState: 'complete',
+    documentElement: {
+      lang: parsed.pathname.startsWith('/es') ? 'es' : 'en',
+      style: { setProperty: () => {} },
+    },
+    body: noopEl(),
+    head: noopEl(),
+    getElementById: (id) =>
+      id === 'fa-feedback-btn' || id === 'fa-feedback-modal' || id === 'fa-cookie-consent-banner'
+        ? null
+        : noopEl(),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createElement: () => noopEl(),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+
+  const mockWin = {
+    location: {
+      href: url,
+      origin: parsed.origin,
+      hostname: parsed.hostname,
+      pathname: parsed.pathname,
+      search: parsed.search,
+      hash: parsed.hash,
+      replace: () => {},
+    },
+    document: mockDoc,
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(localStore, k) ? localStore[k] : null),
+      setItem: (k, v) => {
+        localStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete localStore[k];
+      },
+    },
+    sessionStorage: {
+      getItem: (k) =>
+        Object.prototype.hasOwnProperty.call(sessionStore, k) ? sessionStore[k] : null,
+      setItem: (k, v) => {
+        sessionStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete sessionStore[k];
+      },
+      get length() {
+        return Object.keys(sessionStore).length;
+      },
+      key: (i) => Object.keys(sessionStore)[i] || null,
+    },
+    fetch: (targetUrl, opts) => {
+      fetchCalls.push({ url: targetUrl, opts });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
+    },
+    navigator: {
+      userAgent: 'Mozilla/5.0',
+      clipboard: { writeText: () => Promise.resolve() },
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    requestAnimationFrame: () => {},
+    URL,
+    URLSearchParams,
+    Date,
+    Math,
+    JSON,
+    console,
+    crypto: { randomUUID: () => '11111111-2222-3333-4444-555555555555' },
+  };
+  mockDoc.defaultView = mockWin;
+  mockWin.window = mockWin;
+  mockWin.global = mockWin;
+  mockWin.globalThis = mockWin;
+
+  const code = fs.readFileSync(path.join(REPO_ROOT, bundle), 'utf8');
+  const ctx = vm.createContext(mockWin);
+  vm.runInContext(code, ctx);
+  return { mockWin, fetchCalls, localStore, sessionStore };
+}
+
+console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
+
+// Test 1: Clean browser (consent === null) on playmaker.best with utm_medium=outreach_email sends 1 cookieless ping
+{
+  const url =
+    'https://playmaker.best/es/?utm_source=Panenka%20Mag&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=hero_cta';
+  const { mockWin, fetchCalls } = createMockBrowser(url, {
+    consent: null,
+    bundle: 'games/footy-shell.js',
+  });
+
+  const outreachCalls = fetchCalls.filter((c) => {
+    try {
+      return JSON.parse(c.opts.body).type === 'outreach_referral';
+    } catch (_) {
+      return false;
+    }
+  });
+  assert.strictEqual(
+    outreachCalls.length,
+    1,
+    'Expected exactly one outreach_referral ping on initial load'
+  );
+  assert.strictEqual(
+    outreachCalls[0].opts.credentials,
+    'omit',
+    'Must omit cookies via credentials: omit'
+  );
+  assert.strictEqual(outreachCalls[0].opts.mode, 'no-cors');
+
+  const payload = JSON.parse(outreachCalls[0].opts.body);
+  assert.strictEqual(payload.type, 'outreach_referral');
+  assert.match(payload.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.strictEqual(payload.utm_source, 'panenka_mag');
+  assert.strictEqual(payload.utm_medium, 'outreach_email');
+  assert.strictEqual(payload.utm_campaign, 'partner_outreach_es');
+  assert.strictEqual(payload.utm_content, 'hero_cta');
+  assert.strictEqual(payload.locale, 'es');
+  assert.strictEqual(payload.path, '/es/');
+  assert.strictEqual(payload.host, 'playmaker.best');
+  assert.strictEqual('visitorId' in payload, false, 'Must never include visitorId');
+  assert.strictEqual('sessionId' in payload, false, 'Must never include sessionId');
+  assert.strictEqual('url' in payload, false, 'Must not include raw URL with query params');
+
+  // Calling trackOutreachReferralLanding() a second time on the same page load must be a no-op
+  const second = mockWin.FootyUI.trackOutreachReferralLanding();
+  assert.strictEqual(second, false, 'Must send at most one ping per page load');
+  assert.strictEqual(fetchCalls.length, 1);
+  console.log(
+    '  ✓ Clean browser pre-consent outreach landing sends 1 cookieless ping with zero user IDs'
+  );
+}
+
+// Test 2: Declined consent sends ZERO outreach_referral pings
+{
+  const url =
+    'https://playmaker.best/?utm_source=the_athletic&utm_medium=outreach_email&utm_campaign=partner_outreach_en';
+  const { fetchCalls } = createMockBrowser(url, {
+    consent: 'denied',
+    bundle: 'games/footy-ui.js',
+  });
+  assert.strictEqual(
+    fetchCalls.length,
+    0,
+    'Declined consent must send zero outreach_referral pings'
+  );
+  console.log('  ✓ Declined consent sends zero outreach_referral pings');
+}
+
+// Test 3: Granted consent sends normal consented page_view, NOT cookieless outreach_referral
+{
+  const url =
+    'https://playmaker.best/?utm_source=the_athletic&utm_medium=outreach_email&utm_campaign=partner_outreach_en';
+  const { fetchCalls } = createMockBrowser(url, {
+    consent: 'granted',
+    bundle: 'games/footy-shell.js',
+  });
+  const outreachCalls = fetchCalls.filter(
+    (c) => JSON.parse(c.opts.body).type === 'outreach_referral'
+  );
+  const eventCalls = fetchCalls.filter((c) => JSON.parse(c.opts.body).type === 'event');
+  assert.strictEqual(
+    outreachCalls.length,
+    0,
+    'Granted consent must not send cookieless outreach_referral'
+  );
+  assert.strictEqual(
+    eventCalls.length,
+    1,
+    'Granted consent should still send normal consented page_view'
+  );
+  console.log(
+    '  ✓ Granted consent sends consented page_view and zero cookieless outreach_referral pings'
+  );
+}
+
+// Test 4: Non-production host, template route, and non-outreach utm_medium are ignored
+{
+  const blockedUrls = [
+    'http://localhost:8000/?utm_source=the_athletic&utm_medium=outreach_email',
+    'https://playmaker.best/templates/game_template.html?utm_source=the_athletic&utm_medium=outreach_email',
+    'https://playmaker.best/?utm_source=instagram&utm_medium=social',
+    'https://playmaker.best/?utm_medium=outreach_email',
+  ];
+  for (const url of blockedUrls) {
+    const { fetchCalls } = createMockBrowser(url, {
+      consent: null,
+      bundle: 'games/footy-shell.js',
+    });
+    assert.strictEqual(fetchCalls.length, 0, `Expected 0 pings for ${url}`);
+  }
+  console.log('  ✓ Non-production host, template routes, and non-outreach traffic send zero pings');
+}
+
+// ── 2. Analytics GAS Backend Tests (google-apps-script.js) ─────────────────
+
+function createMockSheet(name, initialRows = []) {
+  const rows = initialRows.map((r) => [...r]);
+
+  function makeRange(startRow, startCol, numRows = 1, numCols = 1) {
+    return {
+      getValue() {
+        const row = rows[startRow - 1] || [];
+        return row[startCol - 1] !== undefined ? row[startCol - 1] : '';
+      },
+      getValues() {
+        const out = [];
+        for (let r = 0; r < numRows; r++) {
+          const row = rows[startRow - 1 + r] || [];
+          const slice = [];
+          for (let c = 0; c < numCols; c++) {
+            slice.push(row[startCol - 1 + c] !== undefined ? row[startCol - 1 + c] : '');
+          }
+          out.push(slice);
+        }
+        return out;
+      },
+      setValue(val) {
+        while (rows.length < startRow) rows.push([]);
+        while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
+        rows[startRow - 1][startCol - 1] = val;
+        return this;
+      },
+      setValues(vals) {
+        for (let r = 0; r < vals.length; r++) {
+          while (rows.length < startRow + r) rows.push([]);
+          for (let c = 0; c < vals[r].length; c++) {
+            while (rows[startRow + r - 1].length < startCol + c) {
+              rows[startRow + r - 1].push('');
+            }
+            rows[startRow + r - 1][startCol + c - 1] = vals[r][c];
+          }
+        }
+        return this;
+      },
+      setFontWeight() {
+        return this;
+      },
+      setBackground() {
+        return this;
+      },
+      setFontColor() {
+        return this;
+      },
+      setHorizontalAlignment() {
+        return this;
+      },
+    };
+  }
+
+  return {
+    getName: () => name,
+    getLastRow: () => rows.length,
+    getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
+    getRange: (r, c, nr, nc) => makeRange(r, c, nr || 1, nc || 1),
+    getDataRange: () =>
+      makeRange(
+        1,
+        1,
+        Math.max(rows.length, 1),
+        Math.max(
+          rows.reduce((m, r) => Math.max(m, r.length), 0),
+          1
+        )
+      ),
+    appendRow: (row) => {
+      rows.push([...row]);
+    },
+    clearContents: () => {
+      rows.length = 0;
+    },
+    _rows: rows,
+  };
+}
+
+function loadAnalyticsGas(initialSheets = {}, scriptProps = {}) {
+  const sheets = {};
+  for (const [k, v] of Object.entries(initialSheets)) {
+    sheets[k] = createMockSheet(k, v);
+  }
+  const urlFetchCalls = [];
+
+  const mockSpreadsheet = {
+    getSheetByName: (name) => sheets[name] || null,
+    insertSheet: (name) => {
+      sheets[name] = createMockSheet(name, []);
+      return sheets[name];
+    },
+  };
+
+  const sandbox = {
+    console,
+    Date,
+    Math,
+    JSON,
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => mockSpreadsheet,
+      flush: () => {},
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) =>
+          Object.prototype.hasOwnProperty.call(scriptProps, k) ? scriptProps[k] : null,
+        setProperty: (k, v) => {
+          scriptProps[k] = String(v);
+        },
+      }),
+    },
+    CacheService: {
+      getScriptCache: () => ({ get: () => null, put: () => {} }),
+    },
+    LockService: {
+      getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }),
+    },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (str) => ({
+        _content: str,
+        setMimeType() {
+          return this;
+        },
+        getContent() {
+          return this._content;
+        },
+      }),
+    },
+    UrlFetchApp: {
+      fetch: (url, opts) => {
+        urlFetchCalls.push({ url, opts });
+        return { getResponseCode: () => 200, getContentText: () => '{"status":"ok"}' };
+      },
+    },
+    Logger: { log: () => {} },
+  };
+
+  const code = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(code, ctx);
+  return { ctx, sheets, urlFetchCalls };
+}
+
+// Test 5: google-apps-script.js increments Outreach_Referrals counter without raw visitor IDs
+{
+  const { ctx, sheets } = loadAnalyticsGas({}, { ADMIN_API_TOKEN: 'admin-secret' });
+
+  const makePost = (obj) =>
+    JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(obj) } }).getContent());
+
+  // Non-prod / template rejected
+  assert.strictEqual(
+    makePost({
+      type: 'outreach_referral',
+      host: 'localhost',
+      path: '/',
+      utm_source: 'the_athletic',
+      utm_medium: 'outreach_email',
+    }).status,
+    'ignored'
+  );
+  assert.strictEqual(
+    makePost({
+      type: 'outreach_referral',
+      host: 'playmaker.best',
+      path: '/templates/game_template.html',
+      utm_source: 'the_athletic',
+      utm_medium: 'outreach_email',
+    }).status,
+    'ignored'
+  );
+
+  // Valid production ping creates row with landings=1
+  const res1 = makePost({
+    type: 'outreach_referral',
+    date: '2026-12-22',
+    utm_source: 'The Athletic',
+    utm_medium: 'outreach_email',
+    utm_campaign: 'partner_outreach_en',
+    utm_content: 'hero_cta',
+    locale: 'en',
+    path: '/',
+    host: 'playmaker.best',
+    visitorId: 'should-never-be-stored',
+    sessionId: 'should-never-be-stored',
+  });
+  assert.strictEqual(res1.status, 'success');
+  assert.strictEqual(res1.landings, 1);
+
+  // Second identical ping increments same row to landings=2
+  const res2 = makePost({
+    type: 'outreach_referral',
+    date: '2026-12-22',
+    utm_source: 'the_athletic',
+    utm_medium: 'outreach_email',
+    utm_campaign: 'partner_outreach_en',
+    utm_content: 'hero_cta',
+    locale: 'en',
+    path: '/',
+    host: 'playmaker.best',
+  });
+  assert.strictEqual(res2.status, 'success');
+  assert.strictEqual(res2.landings, 2);
+
+  const refSheet = sheets.Outreach_Referrals;
+  assert.ok(refSheet, 'Outreach_Referrals sheet must be created');
+  assert.strictEqual(refSheet._rows.length, 2, 'Header + 1 aggregated row');
+  assert.strictEqual(refSheet._rows[1][7], 2, 'Landings count must be incremented to 2');
+  const serializedSheet = JSON.stringify(refSheet._rows);
+  assert.strictEqual(serializedSheet.includes('should-never-be-stored'), false);
+  console.log(
+    '  ✓ google-apps-script.js increments Outreach_Referrals aggregate counter without user IDs'
+  );
+}
+
+// Test 6: Rollup aggregates Outreach_Referrals + consented Events separately & enforces admin auth
+{
+  const initialSheets = {
+    Outreach_Referrals: [
+      [
+        'UTC Date',
+        'UTM Source',
+        'UTM Medium',
+        'UTM Campaign',
+        'UTM Content',
+        'Locale',
+        'Path',
+        'Landings',
+        'Last Updated',
+      ],
+      [
+        '2026-12-22',
+        'the_athletic',
+        'outreach_email',
+        'partner_outreach_en',
+        'hero_cta',
+        'en',
+        '/',
+        5,
+        '2026-12-22T10:00:00.000Z',
+      ],
+      [
+        '2026-12-22',
+        'panenka',
+        'outreach_email',
+        'partner_outreach_es',
+        'press_kit',
+        'es',
+        '/es/',
+        3,
+        '2026-12-22T11:00:00.000Z',
+      ],
+    ],
+    Events: [
+      ['Timestamp', 'Event Name', 'URL Source', 'UTM Medium', 'UTM Campaign', 'UTM Content'],
+      [
+        '2026-12-22T10:05:00.000Z',
+        'page_view',
+        'the_athletic',
+        'outreach_email',
+        'partner_outreach_en',
+        'hero_cta',
+      ],
+      [
+        '2026-12-22T10:06:00.000Z',
+        'game_start',
+        'the_athletic',
+        'outreach_email',
+        'partner_outreach_en',
+        'hero_cta',
+      ],
+      [
+        '2026-12-22T10:08:00.000Z',
+        'press_kit_download',
+        'the_athletic',
+        'outreach_email',
+        'partner_outreach_en',
+        'hero_cta',
+      ],
+      [
+        '2026-12-22T10:09:00.000Z',
+        'guess',
+        'the_athletic',
+        'outreach_email',
+        'partner_outreach_en',
+        'hero_cta',
+      ],
+      ['2026-12-22T10:10:00.000Z', 'page_view', 'instagram', 'social', 'daily_short', 'bio'],
+    ],
+  };
+
+  const { ctx, sheets, urlFetchCalls } = loadAnalyticsGas(initialSheets, {
+    ADMIN_API_TOKEN: 'admin-secret',
+    OUTREACH_WEBHOOK_URL: 'https://script.google.com/macros/s/outreach/exec',
+    OUTREACH_API_TOKEN: 'outreach-secret',
+  });
+
+  // Unauthorized admin request rejected
+  const unauth = JSON.parse(
+    ctx
+      .doPost({
+        postData: {
+          contents: JSON.stringify({ type: 'get_outreach_attribution', adminToken: 'wrong' }),
+        },
+      })
+      .getContent()
+  );
+  assert.strictEqual(unauth.status, 'error');
+  assert.strictEqual(unauth.message, 'Unauthorized');
+
+  // Authorized admin request succeeds
+  const auth = JSON.parse(
+    ctx
+      .doPost({
+        postData: {
+          contents: JSON.stringify({
+            type: 'get_outreach_attribution',
+            adminToken: 'admin-secret',
+          }),
+        },
+      })
+      .getContent()
+  );
+  assert.strictEqual(auth.status, 'success');
+  assert.strictEqual(auth.totals.cookieless_landings, 8);
+  assert.strictEqual(auth.totals.consented_visits, 1);
+  assert.strictEqual(auth.totals.game_starts, 1);
+  assert.strictEqual(auth.totals.press_kit_downloads, 1);
+  assert.strictEqual(auth.byPartner.the_athletic.cookieless_landings, 5);
+  assert.strictEqual(auth.byPartner.the_athletic.consented_visits, 1);
+  assert.strictEqual(auth.byPartner.the_athletic.game_starts, 1);
+  assert.strictEqual(auth.byPartner.the_athletic.press_kit_downloads, 1);
+  assert.strictEqual(auth.byPartner.panenka.cookieless_landings, 3);
+  assert.strictEqual(auth.byPartner.panenka.consented_visits, 0);
+
+  // Scheduled rollup writes summary tab and pushes sync_outreach_attribution to gas_outreach
+  const runRes = ctx.runOutreachAttributionRollup();
+  assert.strictEqual(runRes.partnerCount, 2);
+  assert.strictEqual(runRes.sync.synced, true);
+  assert.ok(
+    sheets.Outreach_Attribution_Rollup,
+    'Outreach_Attribution_Rollup sheet must be written'
+  );
+  assert.strictEqual(urlFetchCalls.length, 1);
+  const pushed = JSON.parse(urlFetchCalls[0].opts.payload);
+  assert.strictEqual(pushed.action, 'sync_outreach_attribution');
+  assert.strictEqual(pushed.token, 'outreach-secret');
+  assert.strictEqual(pushed.partners.the_athletic.cookieless_landings, 5);
+  console.log(
+    '  ✓ Rollup summarizes cookieless landings & consented conversions separately and enforces admin auth'
+  );
+}
+
+// ── 3. Outreach Sheet GAS Backend Tests (gas_outreach/Code.js) ──────────────
+
+function loadOutreachGas(initialSheets = {}, scriptProps = {}) {
+  const sheets = {};
+  for (const [k, v] of Object.entries(initialSheets)) {
+    sheets[k] = createMockSheet(k, v);
+  }
+  const mockSpreadsheet = {
+    getSheetByName: (name) => sheets[name] || null,
+    insertSheet: (name) => {
+      sheets[name] = createMockSheet(name, []);
+      return sheets[name];
+    },
+  };
+
+  const sandbox = {
+    console,
+    Date,
+    Math,
+    JSON,
+    SpreadsheetApp: {
+      openById: () => mockSpreadsheet,
+      getActiveSpreadsheet: () => mockSpreadsheet,
+      flush: () => {},
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) =>
+          Object.prototype.hasOwnProperty.call(scriptProps, k) ? scriptProps[k] : null,
+      }),
+    },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (str) => ({
+        _content: str,
+        setMimeType() {
+          return this;
+        },
+        getContent() {
+          return this._content;
+        },
+      }),
+    },
+    Logger: { log: () => {} },
+  };
+
+  const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach/Code.js'), 'utf8');
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(code, ctx);
+  return { ctx, sheets };
+}
+
+// Test 7: sync_outreach_attribution enforces token auth and updates matching rows in EN & ES tabs
+{
+  const baseHeaders = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+  ];
+  const initialSheets = {
+    'Outreach - English': [
+      baseHeaders,
+      [
+        'SENT',
+        'The Athletic',
+        'editorial',
+        'tips@theathletic.com',
+        '',
+        'https://theathletic.com',
+        'Subj',
+        'Body',
+        '2026-12-20',
+        '',
+      ],
+      [
+        'READY',
+        'FourFourTwo',
+        'editorial',
+        'ed@fourfourtwo.com',
+        '',
+        'https://fourfourtwo.com',
+        'Subj',
+        'Body',
+        '',
+        '',
+      ],
+    ],
+    'Outreach - Spanish': [
+      baseHeaders,
+      [
+        'SENT',
+        'Panenka',
+        'editorial',
+        'redaccion@panenka.org',
+        '',
+        'https://panenka.org',
+        'Asunto',
+        'Cuerpo',
+        '2026-12-20',
+        '',
+      ],
+    ],
+  };
+
+  const { ctx, sheets } = loadOutreachGas(initialSheets, { OUTREACH_API_TOKEN: 'outreach-secret' });
+
+  // Unauthorized request rejected
+  const unauth = JSON.parse(
+    ctx
+      .doPost({
+        postData: {
+          contents: JSON.stringify({
+            action: 'sync_outreach_attribution',
+            token: 'wrong-token',
+            partners: {},
+          }),
+        },
+      })
+      .getContent()
+  );
+  assert.strictEqual(unauth.status, 'unauthorized');
+
+  // Authorized request updates both EN and ES sheets
+  const res = JSON.parse(
+    ctx
+      .doPost({
+        postData: {
+          contents: JSON.stringify({
+            action: 'sync_outreach_attribution',
+            token: 'outreach-secret',
+            partners: {
+              the_athletic: {
+                utm_source: 'the_athletic',
+                cookieless_landings: 12,
+                consented_visits: 4,
+                game_starts: 3,
+                press_kit_downloads: 1,
+                last_referral_at: '2026-12-22T10:08:00.000Z',
+              },
+              panenka: {
+                utm_source: 'panenka',
+                cookieless_landings: 6,
+                consented_visits: 2,
+                game_starts: 2,
+                press_kit_downloads: 0,
+                last_referral_at: '2026-12-22T11:00:00.000Z',
+              },
+            },
+          }),
+        },
+      })
+      .getContent()
+  );
+
+  assert.strictEqual(res.status, 'ok');
+  assert.strictEqual(res.action, 'sync_outreach_attribution');
+  assert.strictEqual(res.result.updatedRows, 2);
+  assert.strictEqual(res.result.matchedPartners, 2);
+
+  const enRow = sheets['Outreach - English']._rows[1];
+  assert.strictEqual(enRow[0], 'SENT', 'Must preserve existing status column');
+  assert.strictEqual(enRow[10], 12, 'Cookieless Landings');
+  assert.strictEqual(enRow[11], 4, 'Consented Visits');
+  assert.strictEqual(enRow[12], 3, 'Game Starts');
+  assert.strictEqual(enRow[13], 1, 'Press Kit Downloads');
+  assert.strictEqual(enRow[14], '2026-12-22T10:08:00.000Z', 'Last Referral At');
+
+  const esRow = sheets['Outreach - Spanish']._rows[1];
+  assert.strictEqual(esRow[10], 6);
+  assert.strictEqual(esRow[11], 2);
+  assert.strictEqual(esRow[12], 2);
+  assert.strictEqual(esRow[13], 0);
+  assert.strictEqual(esRow[14], '2026-12-22T11:00:00.000Z');
+  console.log(
+    '  ✓ gas_outreach/Code.js sync_outreach_attribution enforces auth and updates EN & ES tabs'
+  );
+}
+
+console.log('✅ All Cookieless Outreach Referral & Rollup Tests passed!');
