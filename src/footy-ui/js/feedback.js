@@ -14,6 +14,7 @@ import { FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, getVisitorId, getSessionId, trackEvent } from './analytics.js';
+export { trackOutreachReferralLanding } from './outreach-referral.js';
 
 let openFeedbackModalHandler = null;
 const getFeedbackPreviewNotice = (isEs) =>
