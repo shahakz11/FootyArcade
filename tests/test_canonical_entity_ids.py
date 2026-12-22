@@ -1451,6 +1451,134 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
             )
         self.assertEqual(hc["Robinho"]["clubs"].count("Santos"), 1)
 
+    def test_five_unified_legends_resolve_to_numeric_ids_without_custom_duplicates(self):
+        expected = {
+            4592: ("custom:player:park-ji-sung-south-korea-midfield", "Park Ji-sung"),
+            2904: ("custom:player:rafael-marquez-mexico-defender", "Rafael Márquez"),
+            8019: ("custom:player:simao-sabrosa-portugal-attack", "Simão Sabrosa"),
+            91845: ("custom:player:son-heung-min-south-korea-attack", "Son Heung-min"),
+            58949: ("custom:player:yevhen-konoplyanka-ukraine-attack", "Yevhen Konoplyanka"),
+        }
+        by_id = {p.get("player_id"): p for p in self.all_players}
+        for num_id, (custom_id, alias_name) in expected.items():
+            self.assertNotIn(
+                custom_id, by_id, f"Duplicate custom record still in all_players.json: {custom_id}"
+            )
+            self.assertIn(num_id, by_id, f"Expected numeric legend record missing: {num_id}")
+            aliases = by_id[num_id].get("Aliases") or []
+            self.assertIn(
+                alias_name,
+                aliases,
+                f"Expected alias {alias_name!r} preserved on numeric record {num_id}",
+            )
+
+        with open(os.path.join(ROOT_DIR, "historical_careers.json"), encoding="utf-8") as f:
+            hc = json.load(f)
+        hc_ids = {info.get("player_id") for info in hc.values() if isinstance(info, dict)}
+        for num_id, (custom_id, _alias_name) in expected.items():
+            self.assertNotIn(
+                custom_id,
+                hc_ids,
+                f"Duplicate custom legend ID still in historical_careers.json: {custom_id}",
+            )
+            self.assertIn(
+                num_id,
+                hc_ids,
+                f"Expected unified numeric legend ID missing from historical_careers.json: {num_id}",
+            )
+
+    def test_audit_master_entities_catches_injected_fuzzy_legend_collisions(self):
+        from unittest.mock import patch
+        from scripts import verify_daily_puzzles as vdp
+
+        verifier = vdp.PuzzleVerifier(dry_run=True)
+        verifier.issues.clear()
+        injected_players = [
+            # Token-reordered collision (Park Ji-sung vs Ji-sung Park)
+            {
+                "player_id": 4592,
+                "Name": "Ji-sung Park",
+                "Nationality": "South Korea",
+                "Position": "Midfield",
+            },
+            {
+                "player_id": "custom:player:park-ji-sung-south-korea-midfield",
+                "Name": "Park Ji-sung",
+                "Nationality": "South Korea",
+                "Position": "Midfield",
+            },
+            # Mononym collision (Simão Sabrosa vs Simão)
+            {
+                "player_id": 8019,
+                "Name": "Simão",
+                "Nationality": "Portugal",
+                "Position": "Attack",
+            },
+            {
+                "player_id": "custom:player:simao-sabrosa-portugal-attack",
+                "Name": "Simão Sabrosa",
+                "Nationality": "Portugal",
+                "Position": "Attack",
+            },
+            # Prefix / transliterated collision (Yevhen vs Yevgen Konoplyanka)
+            {
+                "player_id": 58949,
+                "Name": "Yevgen Konoplyanka",
+                "Nationality": "Ukraine",
+                "Position": "Midfield",
+            },
+            {
+                "player_id": "custom:player:yevhen-konoplyanka-ukraine-attack",
+                "Name": "Yevhen Konoplyanka",
+                "Nationality": "Ukraine",
+                "Position": "Attack",
+            },
+            # Non-colliding distinct players sharing 2 clubs (Sebastian Kehl vs Sebastian Kerk)
+            {
+                "player_id": 124517,
+                "Name": "Sebastian Kerk",
+                "Nationality": "Germany",
+                "Position": "Midfield",
+            },
+            {
+                "player_id": "custom:player:sebastian-kehl-germany-midfield",
+                "Name": "Sebastian Kehl",
+                "Nationality": "Germany",
+                "Position": "Midfield",
+            },
+        ]
+        injected_clubs = {
+            "4592": {"PSV Eindhoven", "Manchester United"},
+            "custom:player:park-ji-sung-south-korea-midfield": {
+                "PSV Eindhoven",
+                "Manchester United",
+            },
+            "8019": {"Benfica", "Atletico Madrid"},
+            "custom:player:simao-sabrosa-portugal-attack": {"Benfica", "Atletico Madrid"},
+            "58949": {"Sevilla", "Schalke"},
+            "custom:player:yevhen-konoplyanka-ukraine-attack": {"Sevilla", "Schalke"},
+            "124517": {"Freiburg", "Hannover 96"},
+            "custom:player:sebastian-kehl-germany-midfield": {"Freiburg", "Hannover 96"},
+        }
+        with (
+            patch.object(verifier, "all_players", injected_players),
+            patch.object(verifier, "_get_entity_senior_clubs_map", return_value=injected_clubs),
+        ):
+            verifier._audit_fuzzy_custom_legend_collisions()
+
+        msgs = [
+            i["message"]
+            for i in verifier.issues
+            if i.get("game_id") == "master_entities" and i.get("severity") == "ERROR"
+        ]
+        self.assertTrue(any("park-ji-sung" in m and "token-reordered" in m for m in msgs), msgs)
+        self.assertTrue(any("simao-sabrosa" in m and "mononym" in m for m in msgs), msgs)
+        self.assertTrue(
+            any("yevhen-konoplyanka" in m and "prefix/transliterated" in m for m in msgs),
+            msgs,
+        )
+        self.assertFalse(any("sebastian-kehl" in m for m in msgs), msgs)
+
 
 if __name__ == "__main__":
     unittest.main()

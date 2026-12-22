@@ -291,6 +291,203 @@ class TestVerifierPlayerIdEnforcement(unittest.TestCase):
         self.assertTrue(any("Table 3" in m and "405768" in m and "below" in m for m in msgs), msgs)
         self.assertTrue(any("Table 4" in m and "57229" in m for m in msgs), msgs)
 
+    def test_audit_player_chain_flags_wrong_country_homonym_and_allows_dual_citizenship(self):
+        auditor = self._make_auditor()
+        test_game = {
+            "target_player": "Cristiano Ronaldo",
+            "target_player_id": 8198,
+            "target_nationality": "Portugal",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Portugal",
+                    "active_clubs": ["Portugal"],
+                    # Alex (18537) is Brazilian in all_players.json -> must be flagged on Portugal step
+                    "valid_players": ["Alex", "Cristiano Ronaldo"],
+                    "valid_player_ids": [18537, 8198],
+                }
+            ],
+        }
+        with patch.object(vdp, "load_player_chain", return_value=(test_game, 1)):
+            auditor.audit_player_chain(998)
+        msgs = self._error_messages(auditor, "player_chain")
+        self.assertTrue(
+            any("18537" in m and "wrong-country" in m and "Portugal" in m for m in msgs),
+            msgs,
+        )
+
+        # Verified dual-citizenship international Neven Subotic (40995, Germany -> Serbia) must pass
+        auditor = self._make_auditor()
+        serbia_game = {
+            "target_player": "Nemanja Matic",
+            "target_player_id": 74683,
+            "target_nationality": "Serbia",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Serbia",
+                    "active_clubs": ["Serbia"],
+                    "valid_players": ["Nemanja Matic", "Neven Subotic"],
+                    "valid_player_ids": [74683, 40995],
+                }
+            ],
+        }
+        with patch.object(vdp, "load_player_chain", return_value=(serbia_game, 1)):
+            auditor.audit_player_chain(997)
+        msgs = self._error_messages(auditor, "player_chain")
+        self.assertFalse(any("wrong-country" in m for m in msgs), msgs)
+
+    def test_career_db_fingerprint_invalidates_and_reconciles_automatically(self):
+        import pickle
+        import tempfile
+        from collections import defaultdict
+        import build_player_chain_datasets as bpcd
+
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "data"), exist_ok=True)
+            ap_path = os.path.join(tmp, "all_players.json")
+            hc_path = os.path.join(tmp, "historical_careers.json")
+            ac_path = os.path.join(tmp, "data", "aliases_config.json")
+            pkl_path = os.path.join(tmp, ".player_career_db.pkl")
+
+            with open(ap_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    [
+                        {
+                            "player_id": 18537,
+                            "Name": "Alex",
+                            "Nationality": "Brazil",
+                            "Position": "Defender",
+                            "MarketValue": 15000000,
+                        },
+                        {
+                            "player_id": 40995,
+                            "Name": "Neven Subotic",
+                            "Nationality": "Germany",
+                            "Position": "Defender",
+                            "MarketValue": 20000000,
+                        },
+                    ],
+                    f,
+                )
+            with open(hc_path, "w", encoding="utf-8") as f:
+                json.dump({}, f)
+            with open(ac_path, "w", encoding="utf-8") as f:
+                json.dump({}, f)
+
+            # Seed stale pickle containing wrong-country 'Portugal' on Brazilian Alex (18537)
+            # and 'Monaco' (must remain exempt)
+            c2e = defaultdict(set)
+            c2e["Portugal"].add(18537)
+            c2e["Monaco"].add(18537)
+            c2e["Chelsea"].add(18537)
+            c2e["Borussia Dortmund"].add(40995)
+            ename = {18537: "Alex", 40995: "Neven Subotic"}
+            eclubs = defaultdict(
+                set,
+                {
+                    18537: {"Portugal", "Monaco", "Chelsea"},
+                    40995: {"Borussia Dortmund"},
+                },
+            )
+            with open(pkl_path, "wb") as f:
+                pickle.dump(({}, {}, c2e, ename, eclubs), f)
+
+            # No fingerprint file yet -> build_player_career_database must auto-reconcile
+            _p_clubs, _meta, new_c2e, _new_ename, new_eclubs = bpcd.build_player_career_database(
+                cache_path=pkl_path
+            )
+            self.assertNotIn("Portugal", new_eclubs[18537])
+            self.assertIn("Brazil", new_eclubs[18537])
+            self.assertIn("Monaco", new_eclubs[18537])
+            self.assertIn("Serbia", new_eclubs[40995])
+
+            fp1 = bpcd._read_career_db_fingerprint(pkl_path)
+            self.assertEqual(fp1, bpcd.compute_career_db_input_fingerprint(tmp))
+
+            # Modify all_players.json -> fingerprint changes -> reconcile triggers again
+            with open(ap_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    [
+                        {
+                            "player_id": 18537,
+                            "Name": "Alex",
+                            "Nationality": "Brazil",
+                            "Position": "Defender",
+                            "MarketValue": 16000000,
+                        },
+                        {
+                            "player_id": 40995,
+                            "Name": "Neven Subotic",
+                            "Nationality": "Germany",
+                            "Position": "Defender",
+                            "MarketValue": 20000000,
+                        },
+                    ],
+                    f,
+                )
+            with patch.object(
+                bpcd, "reconcile_cached_career_db", wraps=bpcd.reconcile_cached_career_db
+            ) as spy:
+                bpcd.build_player_career_database(cache_path=pkl_path)
+                self.assertEqual(spy.call_count, 1)
+            self.assertNotEqual(bpcd._read_career_db_fingerprint(pkl_path), fp1)
+
+    def test_backfill_player_chain_filters_wrong_country_homonyms(self):
+        import tempfile
+        from scripts.player_id_backfill import (
+            PlayerIdResolver,
+            backfill_player_chain_csv_player_ids,
+        )
+
+        resolver = PlayerIdResolver(root_dir=PROJECT_ROOT)
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".csv", encoding="utf-8", newline="", delete=False
+        ) as tf:
+            tmp_csv = tf.name
+            w = csv.DictWriter(
+                tf,
+                fieldnames=[
+                    "game_day",
+                    "target_player",
+                    "target_nationality",
+                    "target_position",
+                    "total_steps",
+                    "step_number",
+                    "new_constraint",
+                    "club",
+                    "active_constraints",
+                    "active_clubs",
+                    "valid_players",
+                ],
+            )
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "target_player": "Cristiano Ronaldo",
+                    "target_nationality": "Portugal",
+                    "target_position": "Attack",
+                    "total_steps": "1",
+                    "step_number": "1",
+                    "new_constraint": "Played for Portugal",
+                    "club": "Portugal",
+                    "active_constraints": json.dumps(["Played for Portugal"]),
+                    "active_clubs": json.dumps(["Portugal"]),
+                    "valid_players": json.dumps(["Alex", "Cristiano Ronaldo"]),
+                }
+            )
+        try:
+            backfill_player_chain_csv_player_ids(tmp_csv, resolver=resolver)
+            with open(tmp_csv, "r", encoding="utf-8", newline="") as f:
+                rows = list(csv.DictReader(f))
+            vids = [str(x) for x in json.loads(rows[0]["valid_player_ids"])]
+            self.assertIn("8198", vids)
+            self.assertNotIn("18537", vids)
+        finally:
+            if os.path.exists(tmp_csv):
+                os.unlink(tmp_csv)
+
 
 if __name__ == "__main__":
     unittest.main()
