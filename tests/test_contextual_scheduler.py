@@ -805,6 +805,257 @@ class TestContextualScheduler(unittest.TestCase):
         valid, issues = audit_schedule_freeze(out, entity_freeze_after="2026-07-26")
         self.assertTrue(valid, f"International schedule violated freeze: {issues}")
 
+    def test_passport_fc_fixture_lookahead_prevents_burn(self):
+        """Non-matchday rotation must not burn upcoming passport_fc fixture clubs within the 40-day window."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        # Seed day 0 with puzzle #360 so rotation_cursor["passport_fc"] starts at #1 (Barcelona) & #2 (Arsenal)
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {"passport_fc": 360},
+                "matchday_context": None,
+            }
+        }
+        upcoming_fixtures = {
+            "2026-08-06": [
+                {
+                    "date": "2026-08-06",
+                    "clash_name": "Barcelona vs Arsenal",
+                    "competition": "UEFA Champions League",
+                    "home_club": "Barcelona",
+                    "away_club": "Arsenal",
+                    "hook": "⚔️ UCL SHOWDOWN!",
+                    "hashtags": ["#Barcelona", "#Arsenal"],
+                }
+            ]
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=upcoming_fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=12,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        # Days 2026-07-28 .. 2026-08-05 must NOT burn Barcelona or Arsenal in passport_fc
+        for d_str in sorted(out.keys()):
+            if "2026-07-28" <= d_str <= "2026-08-05":
+                pfc_club = meta["puzzle_to_passport_club"].get(out[d_str]["puzzles"]["passport_fc"])
+                self.assertNotIn(
+                    pfc_club,
+                    {"barcelona", "arsenal"},
+                    f"passport_fc burned upcoming fixture club '{pfc_club}' on non-matchday {d_str}",
+                )
+
+        # Matchday 2026-08-06 must align passport_fc to Barcelona or Arsenal
+        matchday_club = meta["puzzle_to_passport_club"].get(
+            out["2026-08-06"]["puzzles"]["passport_fc"]
+        )
+        self.assertIn(matchday_club, {"barcelona", "arsenal"})
+
+    def test_top_transfers_international_lookahead_prevents_burn_including_matchday_fallback(self):
+        """Non-matchday rotation and matchday fallback must not burn upcoming international nationalities."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        # Seed 2026-07-27 with top_transfers=#1 so cursor starts at #2 (Italy, even) and #4 (Croatia, even).
+        # Also include a club matchday on 2026-07-28 whose clubs have no odd transfer puzzles, forcing
+        # top_transfers matchday fallback into select_from_rotation(preferred_parity=0).
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {"top_transfers": 1},
+                "matchday_context": None,
+            }
+        }
+        fixtures = {
+            "2026-07-28": [
+                {
+                    "date": "2026-07-28",
+                    "clash_name": "Unknown FC vs Mystery Utd",
+                    "competition": "Premier League",
+                    "home_club": "Unknown FC",
+                    "away_club": "Mystery Utd",
+                    "hook": "⚔️ MATCHDAY!",
+                    "hashtags": ["#Matchday"],
+                }
+            ],
+            "2026-08-06": [
+                {
+                    "date": "2026-08-06",
+                    "clash_name": "Italy vs Croatia",
+                    "competition": "UEFA Nations League",
+                    "home_club": "Italy",
+                    "away_club": "Croatia",
+                    "hook": "🌍 INTERNATIONAL SHOWDOWN!",
+                    "hashtags": ["#Italy", "#Croatia"],
+                }
+            ],
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=12,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        for d_str in sorted(out.keys()):
+            if "2026-07-28" <= d_str <= "2026-08-05":
+                tt = out[d_str]["puzzles"]["top_transfers"]
+                if tt % 2 == 0:
+                    nat = meta["puzzle_to_transfer_nat"].get(tt)
+                    self.assertNotIn(
+                        nat,
+                        {"italy", "croatia"},
+                        f"top_transfers burned upcoming nationality '{nat}' on {d_str}",
+                    )
+
+        tt_intl = out["2026-08-06"]["puzzles"]["top_transfers"]
+        self.assertEqual(tt_intl % 2, 0)
+        self.assertIn(meta["puzzle_to_transfer_nat"].get(tt_intl), {"italy", "croatia"})
+
+    def test_dynamic_marquee_derivation_protects_non_static_fixture_clubs(self):
+        """Clubs absent from static MARQUEE_CLUBS are automatically protected when present in fixtures_map."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        # Backward compatibility: MARQUEE_CLUBS remains exported
+        self.assertIsInstance(cps.MARQUEE_CLUBS, set)
+        static_canon = {canonicalize_club_name(c) for c in cps.MARQUEE_CLUBS}
+        for dynamic_club in ("napoli", "leipzig", "bayer leverkusen", "lille"):
+            self.assertNotIn(dynamic_club, static_canon)
+
+        # Real fixtures_calendar.json dynamically derives all four previously omitted clubs
+        _, real_dynamic_clubs = cps._build_fixture_lookahead_index(
+            cps.load_fixtures_map(), cps.DEFAULT_START_DATE, 365
+        )
+        for dynamic_club in ("napoli", "leipzig", "bayer leverkusen", "lille"):
+            self.assertIn(dynamic_club, real_dynamic_clubs)
+
+        # Synthetic test: Genoa is puzzle #1 in daily_transfer_games.csv and not in MARQUEE_CLUBS.
+        # Placing Genoa vs Napoli on 2026-08-06 must protect both from burning on days 1..9.
+        meta = load_puzzle_metadata()
+        self.assertEqual(meta["puzzle_to_transfer_club"].get(1), "genoa")
+        fixtures = {
+            "2026-08-06": [
+                {
+                    "date": "2026-08-06",
+                    "clash_name": "Genoa vs Napoli",
+                    "competition": "Serie A",
+                    "home_club": "Genoa",
+                    "away_club": "Napoli",
+                    "hook": "⚔️ SERIE A CLASH!",
+                    "hashtags": ["#Genoa", "#Napoli"],
+                }
+            ]
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=12,
+                freeze_before="2026-07-26",
+                existing_ledger={},
+            )
+
+        for d_str in sorted(out.keys()):
+            if "2026-07-27" <= d_str <= "2026-08-05":
+                cc_club = meta["puzzle_to_transfer_club"].get(out[d_str]["puzzles"]["club_connect"])
+                self.assertNotIn(
+                    cc_club,
+                    {"genoa", "napoli"},
+                    f"club_connect burned dynamically derived fixture club '{cc_club}' on {d_str}",
+                )
+                tt = out[d_str]["puzzles"]["top_transfers"]
+                if tt % 2 == 1:
+                    tt_club = meta["puzzle_to_transfer_club"].get(tt)
+                    self.assertNotIn(
+                        tt_club,
+                        {"genoa", "napoli"},
+                        f"top_transfers burned dynamically derived fixture club '{tt_club}' on {d_str}",
+                    )
+
+        cc_md = meta["puzzle_to_transfer_club"].get(out["2026-08-06"]["puzzles"]["club_connect"])
+        tt_md = out["2026-08-06"]["puzzles"]["top_transfers"]
+        self.assertIn(cc_md, {"genoa", "napoli"})
+        self.assertEqual(tt_md % 2, 1)
+        self.assertIn(meta["puzzle_to_transfer_club"].get(tt_md), {"genoa", "napoli"})
+
+    def test_upcoming_ledger_lookahead_alignment_targets(self):
+        """Verifies regenerated ledger hits passport_fc (>85%), international top_transfers (100%), and dynamic club targets."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        club_days = 0
+        pfc_aligned = 0
+        intl_days = 0
+        tt_intl_aligned = 0
+
+        for d_str, entry in sorted(self.ledger.items()):
+            if d_str < "2026-12-22":
+                continue
+            ctx = entry.get("matchday_context")
+            if not ctx:
+                continue
+            comp = canonicalize_competition_name(ctx.get("competition", ""))
+            puzzles = entry["puzzles"]
+            if comp in cps.INTERNATIONAL_COMPETITIONS:
+                intl_days += 1
+                nations = {
+                    cps.canonicalize_nationality(ctx.get("home_club", "")),
+                    cps.canonicalize_nationality(ctx.get("away_club", "")),
+                }
+                tt = puzzles["top_transfers"]
+                if tt % 2 == 0 and meta["puzzle_to_transfer_nat"].get(tt) in nations:
+                    tt_intl_aligned += 1
+            else:
+                club_days += 1
+                clubs = {
+                    canonicalize_club_name(ctx.get("home_club", "")),
+                    canonicalize_club_name(ctx.get("away_club", "")),
+                }
+                if meta["puzzle_to_passport_club"].get(puzzles["passport_fc"]) in clubs:
+                    pfc_aligned += 1
+
+        self.assertGreater(club_days, 0)
+        self.assertGreater(
+            pfc_aligned / club_days,
+            0.85,
+            f"Expected >85% passport_fc club matchday alignment, got {pfc_aligned}/{club_days}",
+        )
+        self.assertEqual(intl_days, 2)
+        self.assertEqual(
+            tt_intl_aligned,
+            intl_days,
+            f"Expected 100% top_transfers international alignment, got {tt_intl_aligned}/{intl_days}",
+        )
+
+        # Verify dynamic fixture clubs align on their scheduled matchdays
+        for d_str, expected_club in (
+            ("2027-01-13", "bayer leverkusen"),
+            ("2027-01-27", "lille"),
+            ("2027-02-13", "leipzig"),
+            ("2027-02-21", "napoli"),
+        ):
+            puzzles = self.ledger[d_str]["puzzles"]
+            self.assertEqual(
+                meta["puzzle_to_transfer_club"].get(puzzles["club_connect"]),
+                expected_club,
+                f"Expected club_connect to align with {expected_club} on {d_str}",
+            )
+            tt = puzzles["top_transfers"]
+            self.assertEqual(tt % 2, 1)
+            self.assertEqual(
+                meta["puzzle_to_transfer_club"].get(tt),
+                expected_club,
+                f"Expected top_transfers to align with {expected_club} on {d_str}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

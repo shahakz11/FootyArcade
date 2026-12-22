@@ -625,6 +625,91 @@ def _entity_for_puzzle(game_id, pnum, metadata):
     return (None, None, None)
 
 
+def _build_fixture_lookahead_index(fixtures_map, start_date, total_days):
+    """
+    Precompute per-day upcoming fixture entities and dynamically derived fixture clubs.
+
+    Returns:
+      - upcoming_by_day: list of length `total_days`, where `upcoming_by_day[day_idx]` maps
+        each club/nationality bucket in `ENTITY_FREEZE_CONFIG` (`club_connect`,
+        `top_transfers_club`, `passport_fc`, `top_transfers_nationality`) to a dict mapping
+        each canonical entity appearing in any fixture within the next `min_days` days
+        (`day_idx < fx_day_idx < day_idx + min_days`) to its list of upcoming fixture
+        entries `(fx_day_idx, is_primary, opponent_entity)`.
+      - dynamic_marquee_clubs: frozenset of canonical non-international club names present
+        anywhere in `fixtures_map`.
+    """
+    fixture_clubs_by_day = defaultdict(list)
+    fixture_nations_by_day = defaultdict(list)
+    dynamic_marquee_clubs = set()
+
+    for fx_date_str, raw_fxs in (fixtures_map or {}).items():
+        try:
+            fx_date = _parse_date(fx_date_str)
+        except (TypeError, ValueError):
+            continue
+        if fx_date is None:
+            continue
+        fx_day_idx = (fx_date - start_date).days
+        if isinstance(raw_fxs, dict):
+            fxs = [raw_fxs]
+        elif isinstance(raw_fxs, list):
+            fxs = raw_fxs
+        else:
+            continue
+
+        for fx_rank, fx in enumerate(fxs):
+            if not isinstance(fx, dict):
+                continue
+            comp = canonicalize_competition_name(fx.get("competition", ""))
+            is_intl = comp in INTERNATIONAL_COMPETITIONS
+            is_primary = fx_rank == 0
+            if is_intl:
+                home_e = canonicalize_nationality(fx.get("home_club", ""))
+                away_e = canonicalize_nationality(fx.get("away_club", ""))
+                if home_e or away_e:
+                    fixture_nations_by_day[fx_day_idx].append((is_primary, home_e, away_e))
+            else:
+                home_e = canonicalize_club_name(fx.get("home_club", ""))
+                away_e = canonicalize_club_name(fx.get("away_club", ""))
+                if home_e or away_e:
+                    fixture_clubs_by_day[fx_day_idx].append((is_primary, home_e, away_e))
+                    if home_e:
+                        dynamic_marquee_clubs.add(home_e)
+                    if away_e:
+                        dynamic_marquee_clubs.add(away_e)
+
+    lookahead_buckets = [
+        (bucket, cfg["entity_type"], cfg["min_days"])
+        for bucket, cfg in ENTITY_FREEZE_CONFIG.items()
+        if cfg.get("entity_type") in ("club", "nationality")
+    ]
+    club_fixture_days = sorted(fixture_clubs_by_day.items())
+    nation_fixture_days = sorted(fixture_nations_by_day.items())
+
+    upcoming_by_day = []
+    for d_idx in range(total_days):
+        day_upcoming = {}
+        for bucket, entity_type, min_days in lookahead_buckets:
+            source = club_fixture_days if entity_type == "club" else nation_fixture_days
+            end_idx = d_idx + min_days
+            entities = defaultdict(list)
+            for fx_day_idx, fx_pairs in source:
+                if fx_day_idx <= d_idx:
+                    continue
+                if fx_day_idx >= end_idx:
+                    break
+                for is_primary, home_e, away_e in fx_pairs:
+                    if home_e:
+                        entities[home_e].append((fx_day_idx, is_primary, away_e))
+                    if away_e:
+                        entities[away_e].append((fx_day_idx, is_primary, home_e))
+            day_upcoming[bucket] = dict(entities)
+        upcoming_by_day.append(day_upcoming)
+
+    return upcoming_by_day, frozenset(dynamic_marquee_clubs)
+
+
 def _deterministic_historical_puzzle(game_id, c_date, launch_date, cycle_days):
     """Compute a deterministic puzzle ID for a historical date when absent from existing ledger."""
     diff = (c_date - launch_date).days
@@ -711,10 +796,14 @@ def build_schedule_ledger(
             return last_used_clashes["linem_up"]
         return None
 
-    # Marquee club puzzles reserved for matchdays on non-matchday rotation passes
+    # Precompute upcoming fixture entity lookahead index and dynamically derive
+    # reserved fixture clubs from fixtures_map (covering all scheduled non-intl clubs).
+    upcoming_fixture_entities, dynamic_marquee_clubs = _build_fixture_lookahead_index(
+        fixtures_map, start_date, total_days
+    )
     marquee_puzzles = set()
-    for club_name in MARQUEE_CLUBS:
-        marquee_puzzles.update(club_puzzles.get(canonicalize_club_name(club_name), []))
+    for canon_club in dynamic_marquee_clubs:
+        marquee_puzzles.update(club_puzzles.get(canon_club, []))
 
     ledger = {}
     freeze_idx = max(-1, min(total_days - 1, (freeze_before_date - start_date).days))
@@ -800,14 +889,23 @@ def build_schedule_ledger(
             if last_p is not None and (day_idx - last_p) < FREEZE_DAYS:
                 return False
 
-            # 2. On non-matchdays in club transfer/connect games, reserve marquee clubs first
-            if (
-                not is_matchday
-                and not allow_marquee
-                and game_id in ("top_transfers", "club_connect")
-                and pnum in marquee_puzzles
-            ):
-                if game_id == "club_connect" or pnum % 2 == 1:
+            bucket, entity_key, _ = _entity_for_puzzle(game_id, pnum, metadata)
+
+            # 2. On non-matchday rotation passes (including matchday fallbacks),
+            #    reserve dynamically derived fixture clubs and enforce per-mode
+            #    fixture lookahead windows matching ENTITY_FREEZE_CONFIG.
+            if not is_matchday and not allow_marquee:
+                if (
+                    game_id in ("top_transfers", "club_connect")
+                    and pnum in marquee_puzzles
+                    and (game_id == "club_connect" or pnum % 2 == 1)
+                ):
+                    return False
+                if (
+                    bucket
+                    and entity_key
+                    and entity_key in upcoming_fixture_entities[day_idx].get(bucket, ())
+                ):
                     return False
 
             # 3. top_transfers parity: odd = club mode, even = nationality mode
@@ -816,7 +914,6 @@ def build_schedule_ledger(
 
             # 4. Entity repeat freeze enforcement (clubs & nationalities)
             if enforce_entity_freeze:
-                bucket, entity_key, _ = _entity_for_puzzle(game_id, pnum, metadata)
                 if bucket and entity_key:
                     min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
                     store = _entity_store(bucket)
@@ -991,18 +1088,63 @@ def build_schedule_ledger(
                     rotation_cursor[game_id] = (candidate % g_cycle) + 1
                     return candidate
 
-            # Pass 2: Strict freeze, allowing marquee puzzles if non-marquee pool is exhausted
-            for candidate in parity_ordered:
-                if is_puzzle_valid(
+            # Pass 2: Strict freeze, relaxing marquee/lookahead reservation if Pass 1 pool is
+            # exhausted; prefer candidates that do not burn the last alignable club/nation of
+            # an upcoming fixture (then furthest upcoming fixture, then cursor order).
+            pass2_candidates = []
+            for idx_pos, candidate in enumerate(parity_ordered):
+                if not is_puzzle_valid(
                     game_id,
                     candidate,
                     is_matchday=False,
                     allow_marquee=True,
                     enforce_entity_freeze=True,
                 ):
-                    record_selection(game_id, candidate)
-                    rotation_cursor[game_id] = (candidate % g_cycle) + 1
-                    return candidate
+                    continue
+                bucket, entity_key, _ = _entity_for_puzzle(game_id, candidate, metadata)
+                upcoming_list = (
+                    upcoming_fixture_entities[day_idx].get(bucket, {}).get(entity_key, [])
+                    if (bucket and entity_key)
+                    else []
+                )
+                if not upcoming_list:
+                    pass2_candidates.append((0, 0, 0, -(10**9), idx_pos, candidate))
+                    continue
+
+                store = _entity_store(bucket)
+                min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
+                kills_primary = 0
+                kills_any = 0
+                nearest_delta = 10**9
+                for fx_day_idx, is_primary, opponent in upcoming_list:
+                    delta = fx_day_idx - day_idx
+                    if delta < nearest_delta:
+                        nearest_delta = delta
+                    opp_last = store.get(opponent) if (store is not None and opponent) else None
+                    opp_frozen = (not opponent) or (
+                        opp_last is not None and (fx_day_idx - opp_last) < min_gap
+                    )
+                    if opp_frozen:
+                        kills_any += 1
+                        if is_primary:
+                            kills_primary += 1
+                pass2_candidates.append(
+                    (
+                        kills_any,
+                        kills_primary,
+                        len(upcoming_list),
+                        -nearest_delta,
+                        idx_pos,
+                        candidate,
+                    )
+                )
+
+            if pass2_candidates:
+                pass2_candidates.sort()
+                chosen = pass2_candidates[0][5]
+                record_selection(game_id, chosen)
+                rotation_cursor[game_id] = (chosen % g_cycle) + 1
+                return chosen
 
             # Pass 3: Deterministic LRU entity fallback (always preserving 100-day puzzle-ID freeze)
             lru_candidates = []
