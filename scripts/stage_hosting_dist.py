@@ -343,7 +343,7 @@ def _extract_active_game_paths(games_json_path: Path) -> list[str]:
 
 
 def _compute_live_today_puzzle_num(game_entry: dict, today_date: date | None = None) -> int:
-    """Compute today's live 1-based puzzle number matching fetch_daily.py and registry.js."""
+    """Compute today's live monotonic 1-based puzzle number matching schedule_resolver.py and registry.js."""
     launch_str = str(game_entry.get("launchDate") or DEFAULT_LAUNCH_DATE)
     try:
         launch_dt = date.fromisoformat(launch_str)
@@ -353,14 +353,7 @@ def _compute_live_today_puzzle_num(game_entry: dict, today_date: date | None = N
     days_diff = (ref_date - launch_dt).days
     if days_diff < 0:
         return 0
-    raw_cycle = game_entry.get("cycleDays")
-    try:
-        effective_cycle = (
-            int(raw_cycle) if raw_cycle is not None and int(raw_cycle) > 0 else DEFAULT_CYCLE_DAYS
-        )
-    except (TypeError, ValueError):
-        effective_cycle = DEFAULT_CYCLE_DAYS
-    return (days_diff % effective_cycle) + 1
+    return days_diff + 1
 
 
 def _verify_puzzle_archive_dir(

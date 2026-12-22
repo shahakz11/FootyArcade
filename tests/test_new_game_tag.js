@@ -272,7 +272,7 @@ it('1. Puzzle number calculation matches launch date offset and per-game cycleDa
     'top_scorers on 2027-01-23 must be Puzzle #181'
   );
 
-  // Day-360 wrap for 360-day modes
+  // Monotonic progression past day-360 boundary for 360-day modes (no wraparound)
   assert.strictEqual(
     FootyUI.getGamePuzzleNum('top_transfers', '2027-07-21'),
     360,
@@ -280,11 +280,16 @@ it('1. Puzzle number calculation matches launch date offset and per-game cycleDa
   );
   assert.strictEqual(
     FootyUI.getGamePuzzleNum('top_transfers', '2027-07-22'),
-    1,
-    'top_transfers day 360 must wrap to Puzzle #1'
+    361,
+    'top_transfers day 360 must stay monotonic at Puzzle #361'
+  );
+  assert.strictEqual(
+    FootyUI.getGamePuzzleNum('top_transfers', '2027-07-23'),
+    362,
+    'top_transfers day 361 must stay monotonic at Puzzle #362'
   );
 
-  // Day-365 wrap for 365-day modes
+  // Monotonic progression past day-365 boundary for 365-day modes (no wraparound)
   assert.strictEqual(
     FootyUI.getGamePuzzleNum('played_with', '2027-09-26'),
     365,
@@ -292,8 +297,8 @@ it('1. Puzzle number calculation matches launch date offset and per-game cycleDa
   );
   assert.strictEqual(
     FootyUI.getGamePuzzleNum('played_with', '2027-09-27'),
-    1,
-    'played_with day 365 must wrap to Puzzle #1'
+    366,
+    'played_with day 365 must stay monotonic at Puzzle #366'
   );
   assert.strictEqual(
     FootyUI.getGamePuzzleNum('teammates', '2027-12-15'),
@@ -302,8 +307,8 @@ it('1. Puzzle number calculation matches launch date offset and per-game cycleDa
   );
   assert.strictEqual(
     FootyUI.getGamePuzzleNum('teammates', '2027-12-16'),
-    1,
-    'teammates day 365 must wrap to Puzzle #1'
+    366,
+    'teammates day 365 must stay monotonic at Puzzle #366'
   );
 
   // Backward compatibility: explicit puzzleNum override

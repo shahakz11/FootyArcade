@@ -200,8 +200,12 @@ FootyUI.bootGamePermalink(
     }
 
     function initUI() {
-      document.getElementById('puzzle-badge').textContent =
-        `${FootyI18n.tr('puzzle', 'PUZZLE')} #${puzzleNum}`;
+      const puzzleBadge = document.getElementById('puzzle-badge');
+      if (puzzleBadge) {
+        puzzleBadge.textContent = isBackInTime
+          ? FootyI18n.tr('puzzle_badge_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
+          : FootyI18n.tr('puzzle_badge_current', `PUZZLE #${puzzleNum}`, { num: puzzleNum });
+      }
 
       const titleEl = document.getElementById('game-title-heading');
       if (titleEl) titleEl.textContent = FootyI18n.tr('mol_title', 'MORE OR LESS');
@@ -314,9 +318,14 @@ FootyUI.bootGamePermalink(
 
       const arena = document.getElementById('arena-section');
       const inlineSummary = document.getElementById('inline-summary-card');
+      const giveUpBtn = document.getElementById('give-up-btn');
 
       if (gameOver || currentRoundIdx >= totalRounds) {
         if (arena) arena.classList.add('hidden');
+        if (giveUpBtn) {
+          giveUpBtn.classList.add('hidden');
+          giveUpBtn.disabled = true;
+        }
         if (inlineSummary) {
           inlineSummary.classList.remove('hidden');
           document.getElementById('inline-score-display').textContent = `${score}/${totalRounds}`;
@@ -326,6 +335,10 @@ FootyUI.bootGamePermalink(
       }
 
       if (arena) arena.classList.remove('hidden');
+      if (giveUpBtn) {
+        giveUpBtn.classList.remove('hidden');
+        giveUpBtn.disabled = false;
+      }
       if (inlineSummary) inlineSummary.classList.add('hidden');
 
       const anchor = chain[currentRoundIdx];
