@@ -22,7 +22,11 @@ import tempfile
 
 import pandas as pd
 from PIL import Image
-from playwright.async_api import async_playwright
+
+try:
+    from playwright.async_api import async_playwright
+except ModuleNotFoundError:  # pragma: no cover - optional in non-browser pipeline tests
+    async_playwright = None
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
@@ -839,6 +843,11 @@ async def render_video(game_day: int = 2, output_mp4: str | None = None, lang: s
         if custom_chrome:
             launch_kwargs["executable_path"] = custom_chrome
             launch_kwargs["args"] = ["--no-sandbox"]
+
+        if async_playwright is None:
+            raise ModuleNotFoundError(
+                "playwright is required to render This & That video frames; install playwright to run render_video."
+            )
 
         async with async_playwright() as p:
             browser = await p.chromium.launch(**launch_kwargs)

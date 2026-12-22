@@ -1,4 +1,7 @@
 /* ── Glass card (for lobby) ───────────────────────────────── */
+#games-grid > [hidden] {
+  display: none;
+}
 .glass-card {
   background: rgba(30, 41, 59, 0.4);
   backdrop-filter: blur(20px);
