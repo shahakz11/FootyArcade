@@ -17,7 +17,6 @@ Traces an iconic footballer's transfers across the globe:
 import os
 import sys
 import math
-import json
 import argparse
 import datetime
 import tempfile
@@ -64,6 +63,8 @@ from scripts.render_helpers import (
     open_rawvideo_ffmpeg_pipe,
     prepare_narrated_audio_and_captions,
 )
+from scripts.schedule_resolver import resolve_game_puzzle_ids
+from scripts.social_uploader_utils import get_operational_date
 from audio_sfx import (
     SAMPLE_RATE,
     generate_whoosh_sound,
@@ -84,7 +85,6 @@ DEFAULT_GLOBE_R = 640
 EARTH_TEX_PATH = os.path.join(BASE_DIR, "assets", "map", "earth_day_2048.jpg")
 AIRPLANE_PATH = os.path.join(BASE_DIR, "assets", "map", "airplane.png")
 CAR_PATH = os.path.join(BASE_DIR, "assets", "map", "car.png")
-LEDGER_PATH = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
 DESTINATION_CSV = os.path.join(BASE_DIR, "daily_destination_games.csv")
 
 
@@ -323,45 +323,16 @@ def load_destination_puzzle(target_date=None, puzzle_num_override=None):
     """
     if puzzle_num_override:
         puzzle_id = int(puzzle_num_override)
-        target_dt = target_date if target_date else datetime.date.today()
+        target_dt = target_date if target_date else get_operational_date()
     else:
         target_dt = target_date if target_date else get_n_minus_2_date()
-        date_str = target_dt.strftime("%Y-%m-%d")
-        puzzle_id = None
-        if os.path.exists(LEDGER_PATH):
-            try:
-                with open(LEDGER_PATH, "r", encoding="utf-8") as f:
-                    ledger = json.load(f)
-                    entry = ledger.get(date_str, {})
-                    puzzle_id = entry.get("puzzles", {}).get("transfer_destination")
-            except Exception:
-                pass
-        if not puzzle_id:
-            launch_dt = datetime.date(2026, 7, 27)
-            cycle_days = 180
-            games_json_path = os.path.join(BASE_DIR, "games.json")
-            if os.path.exists(games_json_path):
-                try:
-                    with open(games_json_path, "r", encoding="utf-8") as f:
-                        for g in json.load(f):
-                            if g.get("id") == "transfer_destination":
-                                if g.get("launchDate"):
-                                    launch_dt = datetime.datetime.strptime(
-                                        g["launchDate"], "%Y-%m-%d"
-                                    ).date()
-                                if g.get("cycleDays") and int(g["cycleDays"]) > 0:
-                                    cycle_days = int(g["cycleDays"])
-                                break
-                except Exception:
-                    pass
-            diff = (target_dt - launch_dt).days
-            puzzle_id = (diff % cycle_days) + 1
+        _, puzzle_id = resolve_game_puzzle_ids("transfer_destination", target_date=target_dt)
 
     if not os.path.exists(DESTINATION_CSV):
         raise FileNotFoundError(f"Missing {DESTINATION_CSV}")
 
     df = pd.read_csv(DESTINATION_CSV)
-    p_df = df[df["game_day"] == puzzle_id].copy()
+    p_df = df[df["game_day"] == puzzle_id].copy() if puzzle_id is not None else df.iloc[0:0].copy()
     if p_df.empty:
         # Fallback to puzzle #75 (Pogba) if day out of range
         p_df = df[df["game_day"] == 75].copy()
@@ -1663,7 +1634,7 @@ def main():
     if args.date:
         target_dt = datetime.datetime.strptime(args.date, "%Y-%m-%d").date()
     elif args.days_back:
-        target_dt = datetime.date.today() - datetime.timedelta(days=args.days_back)
+        target_dt = get_operational_date() - datetime.timedelta(days=args.days_back)
 
     render_career_flight_video(
         target_date=target_dt,
