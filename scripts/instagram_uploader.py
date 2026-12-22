@@ -25,6 +25,7 @@ except ImportError:
 
 try:
     from scripts.social_uploader_utils import (
+        GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ as PLAYMAKER_TZ,
         load_json_config,
         load_json_file,
@@ -35,6 +36,7 @@ try:
     )
 except ImportError:
     from social_uploader_utils import (
+        GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ as PLAYMAKER_TZ,
         load_json_config,
         load_json_file,
@@ -275,79 +277,7 @@ def is_already_posted(game_id, date_str, target_name="", lang="en"):
         with urllib.request.urlopen(req, timeout=12) as resp:
             data = json.loads(resp.read().decode("utf-8"))
 
-            game_patterns = {
-                "top_transfers": [
-                    "record transfers",
-                    "top transfers",
-                    "fichaje #1",
-                    "fichajes récord",
-                ],
-                "transfer_destination": [
-                    "career path backwards",
-                    "transfer destination",
-                    "carrera de",
-                ],
-                "career_flight": [
-                    "career flight",
-                    "flight path",
-                    "career journey",
-                    "flight map",
-                    "ruta de vuelos",
-                    "mapa de vuelos",
-                ],
-                "player_chain": [
-                    "player chain",
-                    "teammate chain",
-                    "cadena de compañeros",
-                    "cadena de jugadores",
-                ],
-                "club_connect": [
-                    "club connect",
-                    "which team all of these players transferred to",
-                    "a qué equipo ficharon",
-                ],
-                "top_scorers": ["scored the most goals", "top scorers", "marcó más goles"],
-                "passport_fc": [
-                    "passport fc",
-                    "club passport",
-                    "pasaporte fc",
-                    "pasaporte de clubes",
-                ],
-                "h2h_carousel": [
-                    "prime vs prime",
-                    "who had the better career",
-                    "career numbers",
-                    "head to head",
-                ],
-                "played_with": [
-                    "who am i?",
-                    "i played with",
-                    "guess this footballer from 5 teammates",
-                    "#playedwith",
-                    "¿quién soy?",
-                    "jugué con",
-                    "jugó con",
-                    "#jugocon",
-                ],
-                "this_and_that": [
-                    "this & that",
-                    "this and that",
-                    "who match both",
-                    "#thisandthat",
-                    "esto y aquello",
-                    "jugó en ambos",
-                    "#estoyaquello",
-                ],
-                "linem_up": [
-                    "line'm up",
-                    "lin'em up",
-                    "linem up",
-                    "who was better in their prime",
-                    "#linemup",
-                    "¿quién fue mejor en su prime",
-                ],
-            }
-            patterns = game_patterns.get(game_id, [])
+            patterns = GAME_DEDUP_PATTERNS.get(game_id, ())
 
             for item in data.get("data", []):
                 pub_date = _to_playmaker_date_str(item.get("timestamp", ""))
