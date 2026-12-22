@@ -1,5 +1,6 @@
 import glob
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -1474,6 +1475,189 @@ vm.createContext(sandbox);
                     ui_pos,
                     f"{rel}: dependent script {dep_src} must appear after footy-ui.min.js",
                 )
+
+    def test_compiled_daily_and_archive_pages_emit_static_nav_hrefs(self):
+        """Compiled EN and ES daily/archive pages must carry static fallback hrefs on #nav-back-btn / #nav-front-btn."""
+        anchor_games = (
+            "top_transfers",
+            "top_scorers",
+            "anyone_but",
+            "club_connect",
+            "linem_up",
+            "more_or_less",
+            "passport_fc",
+            "played_with",
+            "player_chain",
+            "teammates",
+            "transfer_destination",
+        )
+        nav_tag_re = {
+            "back": re.compile(r'<a\b[^>]*\bid="nav-back-btn"[^>]*>', re.IGNORECASE),
+            "front": re.compile(r'<a\b[^>]*\bid="nav-front-btn"[^>]*>', re.IGNORECASE),
+        }
+        href_re = re.compile(r'\bhref="([^"]+)"', re.IGNORECASE)
+
+        checked_pages = 0
+        for prefix_dir in ("games", os.path.join("es", "games")):
+            for game_id in anchor_games:
+                for path in sorted(
+                    glob.glob(os.path.join(ROOT_DIR, prefix_dir, f"{game_id}*.html"))
+                ):
+                    base = os.path.basename(path)
+                    if base == f"{game_id}.html":
+                        day_offset = 0
+                    else:
+                        m_day = re.match(rf"^{re.escape(game_id)}_d(\d+)\.html$", base)
+                        if not m_day:
+                            continue
+                        day_offset = int(m_day.group(1))
+
+                    with open(path, "r", encoding="utf-8") as f:
+                        html = f.read()
+                    rel = os.path.relpath(path, ROOT_DIR)
+                    m_pnum = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html)
+                    m_max = re.search(r"const\s+MAX_BACK_DAYS\s*=\s*(\d+)\s*;", html)
+                    self.assertIsNotNone(m_pnum, f"Missing PUZZLE_NUMBER in {rel}")
+                    self.assertIsNotNone(m_max, f"Missing MAX_BACK_DAYS in {rel}")
+                    puzzle_num = int(m_pnum.group(1))
+                    max_back_days = int(m_max.group(1))
+
+                    expected_back = (
+                        f"{game_id}_d{day_offset + 1}.html"
+                        if (day_offset + 1 <= max_back_days and puzzle_num > 1)
+                        else None
+                    )
+                    if day_offset > 1:
+                        expected_front = f"{game_id}_d{day_offset - 1}.html"
+                    elif day_offset == 1:
+                        expected_front = f"{game_id}.html"
+                    else:
+                        expected_front = None
+
+                    back_tag = nav_tag_re["back"].search(html)
+                    front_tag = nav_tag_re["front"].search(html)
+                    self.assertIsNotNone(back_tag, f"Missing #nav-back-btn in {rel}")
+                    self.assertIsNotNone(front_tag, f"Missing #nav-front-btn in {rel}")
+
+                    back_href_m = href_re.search(back_tag.group(0))
+                    front_href_m = href_re.search(front_tag.group(0))
+                    if expected_back is not None:
+                        self.assertIsNotNone(
+                            back_href_m, f"Missing static href on #nav-back-btn in {rel}"
+                        )
+                        self.assertEqual(
+                            back_href_m.group(1),
+                            expected_back,
+                            f"Wrong #nav-back-btn href in {rel}",
+                        )
+                    else:
+                        self.assertIsNone(
+                            back_href_m, f"Boundary #nav-back-btn should omit href in {rel}"
+                        )
+                        self.assertIn('aria-disabled="true"', back_tag.group(0))
+
+                    if expected_front is not None:
+                        self.assertIsNotNone(
+                            front_href_m, f"Missing static href on #nav-front-btn in {rel}"
+                        )
+                        self.assertEqual(
+                            front_href_m.group(1),
+                            expected_front,
+                            f"Wrong #nav-front-btn href in {rel}",
+                        )
+                    else:
+                        self.assertIsNone(
+                            front_href_m, f"Boundary #nav-front-btn should omit href in {rel}"
+                        )
+                        self.assertIn('aria-disabled="true"', front_tag.group(0))
+                    checked_pages += 1
+
+        self.assertGreaterEqual(
+            checked_pages, 150, f"Expected >=150 compiled pages checked, got {checked_pages}"
+        )
+
+    def test_runtime_cache_manifest_guardrail(self):
+        """Verify data/runtime_cache_manifest.json matches disk chunks/bundles and ASSET_VERSION."""
+        manifest_path = os.path.join(ROOT_DIR, "data", "runtime_cache_manifest.json")
+        self.assertTrue(
+            os.path.isfile(manifest_path),
+            "Missing data/runtime_cache_manifest.json — run `npm run build:runtime`",
+        )
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+
+        expected_v = str(fetch_daily.ASSET_VERSION)
+        self.assertEqual(
+            str(manifest.get("assetVersion")),
+            expected_v,
+            f"data/runtime_cache_manifest.json assetVersion={manifest.get('assetVersion')!r} "
+            f"does not match fetch_daily.ASSET_VERSION={expected_v!r}",
+        )
+
+        disk_chunks = sorted(
+            os.path.basename(p)
+            for p in glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))
+        )
+        self.assertGreater(len(disk_chunks), 0, "Expected hashed ESM chunks under games/chunks/")
+        self.assertEqual(
+            manifest.get("chunks"),
+            disk_chunks,
+            "games/chunks/*.js filenames changed without updating data/runtime_cache_manifest.json "
+            "and bumping fetch_daily.ASSET_VERSION",
+        )
+
+        tracked_bundles = manifest.get("bundles")
+        self.assertIsInstance(tracked_bundles, dict)
+        self.assertIn("games/footy-ui.min.js", tracked_bundles)
+        self.assertIn("games/footy-i18n.en.min.js", tracked_bundles)
+        self.assertIn("games/footy-top10-engine.min.js", tracked_bundles)
+
+        computed_bundles = {}
+        for rel_path in tracked_bundles:
+            abs_path = os.path.join(ROOT_DIR, rel_path)
+            self.assertTrue(os.path.isfile(abs_path), f"Tracked runtime bundle missing: {rel_path}")
+            with open(abs_path, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()[:16]
+            computed_bundles[rel_path] = digest
+            self.assertEqual(
+                tracked_bundles[rel_path],
+                digest,
+                f"Runtime bundle {rel_path} changed without bumping ASSET_VERSION and refreshing "
+                f"data/runtime_cache_manifest.json",
+            )
+
+        expected_fp = hashlib.sha256(
+            json.dumps(
+                {"chunks": disk_chunks, "bundles": computed_bundles},
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()[:16]
+        self.assertEqual(manifest.get("runtimeFingerprint"), expected_fp)
+
+        # Verify guardrail catches unbumped chunk rotation and unbumped bundle changes
+        def _validate_bump(committed, candidate):
+            changed = (
+                committed.get("chunks") != candidate.get("chunks")
+                or committed.get("bundles") != candidate.get("bundles")
+                or committed.get("runtimeFingerprint") != candidate.get("runtimeFingerprint")
+            )
+            if changed and str(committed.get("assetVersion")) == str(candidate.get("assetVersion")):
+                return False
+            return True
+
+        rotated_chunk_manifest = json.loads(json.dumps(manifest))
+        rotated_chunk_manifest["chunks"][0] = "chunk-ROTATED00.js"
+        self.assertFalse(
+            _validate_bump(manifest, rotated_chunk_manifest),
+            "Guardrail must reject rotated games/chunks/* filenames when ASSET_VERSION is unchanged",
+        )
+
+        bumped_manifest = json.loads(json.dumps(rotated_chunk_manifest))
+        bumped_manifest["assetVersion"] = str(int(expected_v) + 1)
+        self.assertTrue(
+            _validate_bump(manifest, bumped_manifest),
+            "Guardrail must allow chunk rotation when ASSET_VERSION is incremented",
+        )
 
 
 if __name__ == "__main__":

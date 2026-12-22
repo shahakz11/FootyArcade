@@ -4757,7 +4757,7 @@
     // ────────────────────────────────────────────────────────
     // Public Shell API
     // ────────────────────────────────────────────────────────
-    global.FootyUI = {
+    global.FootyUI = Object.assign(global.FootyUI || {}, {
       FootyAnnouncer,
       announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
       FootyDialog,
@@ -4795,7 +4795,7 @@
       prefersReducedMotion,
       scrollToElement,
       FootyConsent,
-    };
+    });
 
     global.FootyConsent = FootyConsent;
 
