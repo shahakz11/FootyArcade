@@ -210,7 +210,7 @@ LEAGUE_CONFIGS = [
                 "counts ruin casual quiz apps. Playmaker eliminates guesswork by grounding every Premier "
                 "League table on this page in the exact Transfermarkt records updated to June 2026 that "
                 "power our daily game boards. Top Transfers excludes temporary loans, Transfer Destination "
-                "tracks official senior transfers, free transfers, and loans, and Top Scorers logs official league "
+                "tracks verified paid permanent senior transfers (excluding loans and free transfers), and Top Scorers logs official league "
                 "goals and appearances across all 13 verified seasons from 2012/13 through 2024/25. "
                 "Reviewing the verified tables above before or after your daily run sharpens your recall "
                 "of era-defining strikers, club record fees, and iconic starting lineups.",
@@ -275,8 +275,8 @@ LEAGUE_CONFIGS = [
                 "Las cifras contradictorias entre cesiones, variables y goles en copas suelen arruinar "
                 "otras trivias. En Playmaker cada tabla de esta página utiliza exactamente los mismos "
                 "registros de Transfermarkt actualizados a junio de 2026 que alimentan los juegos "
-                "diarios: Top Fichajes excluye cesiones, Destino de Fichaje recoge traspasos oficiales "
-                "sénior, agentes libres y cesiones, y Máximos Goleadores cubre las 13 temporadas verificadas de 2012/13 a "
+                "diarios: Top Fichajes excluye cesiones, Destino de Fichaje recoge traspasos sénior "
+                "permanentes con coste (sin cesiones ni agentes libres), y Máximos Goleadores cubre las 13 temporadas verificadas de 2012/13 a "
                 "2024/25. Consultar estas tablas consolida tu memoria de goleadores, récords de clubes y "
                 "onces históricos.",
             ),
@@ -421,8 +421,8 @@ LEAGUE_CONFIGS = [
                 "Verified Transfermarkt Grounding Across 13 La Liga Seasons",
                 "Every single Pichichi goal count, permanent transfer fee, and starting XI on this hub "
                 "is pulled directly from Playmaker's Transfermarkt datasets updated to June 2026. "
-                "Because Top Transfers excludes loans and Transfer Destination tracks official senior "
-                "transfers, free transfers, and loans in reverse chronological order, every club move on the "
+                "Because Top Transfers excludes loans and Transfer Destination tracks verified paid permanent "
+                "senior transfers (excluding loans and free transfers) in reverse chronological order, every club move on the "
                 "timeline is transparent and verified. Use the verified tables above to sharpen your recall of "
                 "Spanish football's greatest goalscoring campaigns, record club signings, and classic "
                 "El Clásico lineups before launching today's live challenge.",
@@ -484,8 +484,8 @@ LEAGUE_CONFIGS = [
                 "Datos verificados de Transfermarkt en 13 temporadas de LaLiga",
                 "Cada cifra del Trofeo Pichichi, cada traspaso récord y cada once inicial mostrado en "
                 "este hub procede directamente de las bases de datos de Transfermarkt usadas por "
-                "Playmaker, actualizadas a junio de 2026. Al excluir cesiones en Top Fichajes e "
-                "incluir traspasos oficiales sénior, agentes libres y cesiones en Destino de Fichaje, las reglas son siempre "
+                "Playmaker, actualizadas a junio de 2026. Al excluir cesiones en Top Fichajes y "
+                "cubrir traspasos sénior permanentes con coste (sin cesiones ni agentes libres) en Destino de Fichaje, las reglas son siempre "
                 "transparentes y coherentes en cada reto diario. Además, puedes repasar las tablas de "
                 "goleadores, fichajes históricos y alineaciones verificadas de LaLiga antes de iniciar tu racha "
                 "para refrescar temporadas concretas, dorsales clásicos y cruces entre clubes españoles "
@@ -835,8 +835,8 @@ LEAGUE_CONFIGS = [
                 "Grounded in Verified Transfermarkt Italian Football Records",
                 "Every Capocannoniere tally, permanent transfer fee, and lineup detail on this Serie A "
                 "hub is generated directly from Playmaker's Transfermarkt datasets updated to June 2026. "
-                "Top Transfers excludes loans, Transfer Destination includes official senior transfers, "
-                "free transfers, and loans, and Top Scorers spans 13 complete Serie A campaigns from 2012/13 "
+                "Top Transfers excludes loans, Transfer Destination covers verified paid permanent senior "
+                "transfers (excluding loans and free transfers), and Top Scorers spans 13 complete Serie A campaigns from 2012/13 "
                 "through 2024/25. Study the verified records above to strengthen your Calcio memory "
                 "before launching today's live daily puzzle. Whether you are recalling veteran Italian "
                 "number 9s, blockbuster arrivals in Turin, Milan, and Naples, or classic tactical "
@@ -895,7 +895,7 @@ LEAGUE_CONFIGS = [
                 "Cada marca del Capocannoniere, cada traspaso permanente y cada ficha de partido en este "
                 "hub se calcula directamente desde las bases de datos de Transfermarkt actualizadas a "
                 "junio de 2026 que alimentan Playmaker. Top Fichajes excluye cesiones, Destino de Fichaje "
-                "contempla traspasos oficiales sénior, agentes libres y cesiones, y Máximos Goleadores abarca las 13 "
+                "contempla traspasos sénior permanentes con coste (sin cesiones ni agentes libres), y Máximos Goleadores abarca las 13 "
                 "temporadas verificadas de 2012/13 a 2024/25. Consultar estos registros verificados antes "
                 "de jugar te permite repasar los grandes arietes del Calcio, comparar las inversiones "
                 "históricas de Juventus, Inter, AC Milan, Napoli y Roma en euros y proteger tu racha "
@@ -1042,7 +1042,7 @@ LEAGUE_CONFIGS = [
                 "Every Torjägerkanone goal tally, permanent club transfer fee, and starting lineup "
                 "displayed on this hub comes directly from the verified Transfermarkt datasets updated "
                 "to June 2026 that power Playmaker's daily puzzles. Top Transfers excludes temporary "
-                "loans, Transfer Destination traces official senior transfers, free transfers, and loans "
+                "loans, Transfer Destination traces verified paid permanent senior transfers (excluding loans and free transfers) "
                 "in reverse chronological order, and Top Scorers logs official Bundesliga goals across "
                 "all 13 archived campaigns from 2012/13 through 2024/25. Studying the verified scoring "
                 "champions, club-record investments, and Der Klassiker lineup above before launching "
@@ -1106,7 +1106,7 @@ LEAGUE_CONFIGS = [
                 "Cada marca de la Torjägerkanone, cada traspaso permanente en euros y cada alineación "
                 "de este hub se genera directamente desde las bases de datos de Transfermarkt "
                 "actualizadas a junio de 2026 que alimentan Playmaker. Top Fichajes excluye cesiones, "
-                "Destino de Fichaje recoge traspasos oficiales sénior, agentes libres y cesiones, y "
+                "Destino de Fichaje recoge traspasos sénior permanentes con coste (sin cesiones ni agentes libres), y "
                 "Máximos Goleadores cubre las 13 temporadas verificadas de 2012/13 a 2024/25. Repasar "
                 "las tablas de campeones de goleo, fichajes récord de Bayern Munich, RB Leipzig, "
                 "Wolfsburg, Borussia Dortmund, Bayer Leverkusen y Frankfurt y el once de Der Klassiker "
@@ -1255,7 +1255,7 @@ LEAGUE_CONFIGS = [
                 "2026. We never fabricate domestic lineup counts or unverified cup totals: Top Scorers "
                 "reflects official Ligue 1 league goals across all 13 verified seasons from 2012/13 "
                 "through 2024/25, Top Transfers excludes loan spells, and Transfer Destination tracks "
-                "official senior transfers, free transfers, and loans. Reviewing the verified tables "
+                "verified paid permanent senior transfers (excluding loans and free transfers). Reviewing the verified tables "
                 "above sharpens your recall before today's daily run.",
             ),
         ],
@@ -1318,7 +1318,7 @@ LEAGUE_CONFIGS = [
                 "usadas por Playmaker hasta junio de 2026. Nunca inventamos cifras ni partidos no "
                 "verificados: Máximos Goleadores cubre exclusivamente las 13 temporadas oficiales de "
                 "Ligue 1 de 2012/13 a 2024/25, Top Fichajes excluye cesiones y Destino de Fichaje "
-                "recoge traspasos oficiales sénior, agentes libres y cesiones. Consultar estas tablas "
+                "recoge traspasos sénior permanentes con coste (sin cesiones ni agentes libres). Consultar estas tablas "
                 "consolida tu memoria antes de iniciar la partida diaria.",
             ),
         ],
@@ -1449,8 +1449,8 @@ LEAGUE_CONFIGS = [
                 "Tracing International Stars in Transfer Destination and This & That",
                 "World Cup winners and national-team regulars rarely spend their entire careers in "
                 "a single country. In Transfer Destination, you reconstruct a star international's "
-                "senior career in reverse chronological order across official paid transfers, free "
-                "transfers, and loans—moving from Premier League or La Liga giants back to boyhood "
+                "senior career in reverse chronological order across verified paid permanent senior "
+                "transfers (excluding loans and free transfers)—moving from Premier League or La Liga giants back to boyhood "
                 "academies in Buenos Aires, São Paulo, Montevideo, or Paris. Meanwhile, This & That "
                 "and Anyone But test dual-criteria intersections between national-team nationalities "
                 "and elite European clubs, rewarding fans who connect international squads to club "
@@ -1546,8 +1546,8 @@ LEAGUE_CONFIGS = [
                 "Rastrea carreras internacionales en Destino de Fichaje y Esto y Aquello",
                 "Los campeones del mundo e internacionales absolutos rara vez pasan toda su carrera "
                 "en un solo país. En Destino de Fichaje debes reconstruir en orden cronológico "
-                "inverso la trayectoria sénior de una estrella a través de traspasos oficiales, "
-                "agentes libres y cesiones, viajando desde gigantes europeos hasta canteras de "
+                "inverso la trayectoria sénior de una estrella a través de traspasos sénior permanentes "
+                "con coste (sin cesiones ni agentes libres), viajando desde gigantes europeos hasta canteras de "
                 "Buenos Aires, São Paulo, Montevideo o París. Además, Esto y Aquello y Cualquiera "
                 "Menos cruzan nacionalidades con clubes históricos para premiar tu memoria global.",
             ),
@@ -1723,8 +1723,8 @@ MODE_STRATEGY_TIPS = {
         "es": "Empieza por las grandes etapas de inversión del club, recuerda que los importes están en euros (€) sin cesiones y usa la pista de año antes de arriesgar tu última vida.",
     },
     "transfer_destination": {
-        "en": "Work strictly backward from the player's most recent senior club (including paid transfers, free transfers, and loans). Use the transfer year and fee clues to spot intermediate stepping-stone clubs.",
-        "es": "Retrocede estrictamente desde el club sénior más reciente (incluyendo traspasos, agentes libres y cesiones). Usa las pistas de año e importe para detectar clubes puente intermedios.",
+        "en": "Work strictly backward from the player's most recent senior club across verified paid permanent transfers (excluding loans and free transfers). Use the transfer year and fee clues to spot intermediate stepping-stone clubs.",
+        "es": "Retrocede estrictamente desde el club sénior más reciente por traspasos permanentes con coste verificado (sin cesiones ni agentes libres). Usa las pistas de año e importe para detectar clubes puente intermedios.",
     },
     "top_scorers": {
         "en": "You get 6 lives—start with obvious Golden Boot winners and club penalty-takers, then use nationality hints to unlock mid-table or historic finishers.",
@@ -3747,7 +3747,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
             ),
             (
                 "¿Los traspasos de cesión cuentan en Top Fichajes o Destino de Fichaje?",
-                "Top Fichajes excluye cesiones, mientras que Destino de Fichaje incluye traspasos oficiales sénior, agentes libres y cesiones según Transfermarkt.",
+                "No. Tanto Top Fichajes como Destino de Fichaje excluyen cesiones y agentes libres, cubriendo únicamente traspasos sénior permanentes con coste verificado en Transfermarkt.",
             ),
             (
                 "¿Cómo puedo ganar al instante en Cadena de Jugadores?",
@@ -3796,7 +3796,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
             ),
             (
                 "Do loan moves count in Top Transfers or Transfer Destination?",
-                "Top Transfers excludes loan moves, while Transfer Destination includes official senior transfers, free transfers, and loans based on Transfermarkt records updated to June 2026.",
+                "No. Both Top Transfers and Transfer Destination exclude loans and free transfers, covering verified paid permanent senior transfers from Transfermarkt updated to June 2026.",
             ),
             (
                 "How do you get an instant win in Player Chain?",
@@ -4027,7 +4027,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             "Los debates en trivia de fútbol casi siempre nacen de cinco fuentes de confusión: "
             "confundir cesiones con traspasos permanentes en Top Fichajes, mezclar titulares en "
             "libras esterlinas con cifras oficiales en euros (€), asumir dobles nacionalidades en "
-            "Pasaporte FC, olvidar que Destino de Fichaje incluye cesiones y agentes libres en "
+            "Pasaporte FC, olvidar que Destino de Fichaje cubre solo traspasos permanentes con coste en "
             "orden cronológico inverso, o ignorar el botón Revisar VAR. Esta guía documenta "
             f"cada regla con cifras exactas extraídas de los archivos CSV verificados de los "
             f"{mode_count} modos activos de Playmaker, actualizados a junio de 2026."
@@ -4187,14 +4187,14 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 "num": "04",
                 "badge": "DESTINO DE FICHAJE EN ORDEN INVERSO",
                 "accent": "#f59e0b",
-                "title": "Por qué Destino de Fichaje incluye cesiones y agentes libres en orden cronológico inverso",
-                "myth": "Mito habitual: «Destino de Fichaje solo cuenta fichajes millonarios y avanza desde el primer club juvenil hasta hoy».",
+                "title": "Por qué Destino de Fichaje cubre traspasos permanentes con coste en orden cronológico inverso",
+                "myth": "Mito habitual: «Destino de Fichaje incluye cesiones o agentes libres y avanza desde el primer club juvenil hasta hoy».",
                 "verdict": (
-                    "Hecho verificado: A diferencia de Top Fichajes, Destino de Fichaje recorre "
+                    "Hecho verificado: Destino de Fichaje recorre "
                     "estrictamente hacia atrás la trayectoria sénior del futbolista —desde su "
-                    "club más reciente hasta su punto de partida— e incluye traspasos pagados, "
-                    "agentes libres y cesiones sénior oficiales según Transfermarkt. Por ejemplo, "
-                    "en nuestro CSV verificado de Destino de Fichaje (1,028 movimientos), Anthony "
+                    "club más reciente hasta su punto de partida— cubriendo traspasos sénior "
+                    "permanentes con coste verificado en Transfermarkt y excluyendo cesiones y agentes libres. Por ejemplo, "
+                    "en nuestro CSV verificado de Destino de Fichaje (1,024 movimientos), Anthony "
                     "Elanga se reconstruye hacia atrás desde Newcastle United (€61.4M, 2025) "
                     "pasando por Nottingham Forest (€22.93M, 2023) hasta Manchester United; James "
                     "Maddison retrocede desde Tottenham (€46.3M, 2023) y Leicester City (€25.0M, "
@@ -4202,7 +4202,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                     "Real Madrid (€48.0M, 2019), Lyon (€5.0M, 2017) y Le Havre AC; y Sam Beukema "
                     "conecta Napoli (€31.0M, 2025), Bologna (€10.88M, 2023) y AZ Alkmaar."
                 ),
-                "tip": "Lee siempre el año y el importe de cada salto antes de elegir: un movimiento a coste cero o una cifra modesta suele revelar el club puente intermedio.",
+                "tip": "Lee siempre el año y el importe de cada salto antes de elegir: una cifra modesta suele revelar el club puente intermedio.",
             },
             {
                 "num": "05",
@@ -4297,8 +4297,8 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 "Transfermarkt registra todos los traspasos internacionales en euros (€) usando la tasa histórica del movimiento, lo que permite comparar con precisión clubes de la Premier League, LaLiga, Serie A, Bundesliga, Ligue 1 y ligas americanas.",
             ),
             (
-                "¿Por qué no cuentan las cesiones en Top Fichajes pero sí en Destino de Fichaje?",
-                "Top Fichajes clasifica únicamente tarifas de traspaso permanente sin cesiones, mientras que Destino de Fichaje reconstruye toda la trayectoria sénior inversa incluyendo traspasos pagados, agentes libres y cesiones.",
+                "¿Por qué no cuentan las cesiones ni los agentes libres en Top Fichajes ni en Destino de Fichaje?",
+                "Tanto Top Fichajes como Destino de Fichaje excluyen cesiones y agentes libres para centrarse en traspasos sénior permanentes con coste verificado en Transfermarkt.",
             ),
             (
                 "¿Cómo decide Pasaporte FC el país de un futbolista con doble nacionalidad?",
@@ -4347,7 +4347,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             "Disputed football trivia answers almost always trace back to five recurring traps: "
             "counting loan spells inside Top Transfers, comparing British pound (£) tabloid "
             "headlines against Transfermarkt Euro (€) fees, assuming dual-nationality eligibility "
-            "in Passport FC, forgetting that Transfer Destination includes loans and free moves "
+            "in Passport FC, forgetting that Transfer Destination covers verified paid permanent transfers only "
             "in reverse chronological order, or skipping the live Check VAR button. This guide "
             "documents every rule with verified numbers pulled directly from Playmaker's CSV "
             f"ledgers powering all {mode_count} active daily modes, updated to June 2026."
@@ -4502,13 +4502,13 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 "num": "04",
                 "badge": "REVERSE-CHRONOLOGICAL TRANSFER DESTINATION",
                 "accent": "#f59e0b",
-                "title": "Why Transfer Destination Includes Loans & Free Moves in Reverse Chronological Order",
-                "myth": "Common misconception: 'Transfer Destination only lists paid permanent transfers and runs forward from a player's youth academy.'",
+                "title": "Why Transfer Destination Covers Paid Permanent Transfers in Reverse Chronological Order",
+                "myth": "Common misconception: 'Transfer Destination includes loans or free transfers and runs forward from a player's youth academy.'",
                 "verdict": (
-                    "Verified fact: Unlike Top Transfers, Transfer Destination moves strictly "
+                    "Verified fact: Transfer Destination moves strictly "
                     "backward from a player's most recent senior club to their earlier career "
-                    "stops, including paid transfers, free transfers, and official senior loans "
-                    "recorded on Transfermarkt. Across our verified 1,028-row Transfer "
+                    "stops, covering verified paid permanent senior transfers recorded on "
+                    "Transfermarkt and excluding loans and free transfers. Across our verified 1,024-row Transfer "
                     "Destination dataset, Anthony Elanga traces backward from Newcastle United "
                     "(€61.4M, 2025) through Nottingham Forest (€22.93M, 2023) to Manchester "
                     "United; James Maddison steps back from Tottenham (€46.3M, 2023) and "
@@ -4517,7 +4517,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                     "Havre AC; and Sam Beukema connects Napoli (€31.0M, 2025), Bologna (€10.88M, "
                     "2023), and AZ Alkmaar."
                 ),
-                "tip": "Check the transfer year and fee clue on every step: a free transfer or modest fee almost always signals an intermediate stepping-stone club.",
+                "tip": "Check the transfer year and fee clue on every step: a modest paid fee almost always signals an intermediate stepping-stone club.",
             },
             {
                 "num": "05",
@@ -4611,8 +4611,8 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 "Transfermarkt standardizes international transfers in Euros (€) at the historical transfer rate, allowing consistent comparison across Premier League, La Liga, Serie A, Bundesliga, Ligue 1, and Americas clubs.",
             ),
             (
-                "Why are loans excluded from Top Transfers but included in Transfer Destination?",
-                "Top Transfers ranks permanent non-loan transfer fees only, whereas Transfer Destination reconstructs a player's full reverse-chronological senior career including paid transfers, free moves, and loans.",
+                "Why are loans and free transfers excluded from Top Transfers and Transfer Destination?",
+                "Both Top Transfers and Transfer Destination exclude loans and free transfers, focusing on verified paid permanent senior transfers recorded on Transfermarkt.",
             ),
             (
                 "How does Passport FC handle players with dual nationality?",
@@ -4733,8 +4733,8 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             ),
             (
                 "Trampas de orden cronológico inverso en Destino de Fichaje",
-                "Avanzar desde el primer club juvenil hacia hoy o ignorar cesiones y agentes libres en la trayectoria del plantel.",
-                "Destino de Fichaje retrocede estrictamente desde el club más reciente hacia atrás e incluye traspasos pagados, cesiones y agentes libres (p. ej., Anthony Elanga: Newcastle → Nottingham Forest → Manchester United).",
+                "Avanzar desde el primer club juvenil hacia hoy o asumir que se incluyen cesiones y agentes libres en la trayectoria.",
+                "Destino de Fichaje retrocede estrictamente desde el club más reciente hacia atrás y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres (p. ej., Anthony Elanga: Newcastle → Nottingham Forest → Manchester United).",
             ),
             (
                 "Campeones mundiales sudamericanos (Argentina, Brasil y Uruguay)",
@@ -4766,8 +4766,8 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             ),
             (
                 "Reverse-chronological traps in Transfer Destination",
-                "Tracing forward from a player's youth academy or skipping free transfers and senior loans.",
-                "Transfer Destination moves strictly backward from the most recent senior club and includes paid moves, free transfers, and loans (e.g., Anthony Elanga: Newcastle → Nottingham Forest → Manchester United).",
+                "Tracing forward from a player's youth academy or expecting loan spells and free transfers to appear on the path.",
+                "Transfer Destination moves strictly backward from the most recent senior club and covers verified paid permanent senior transfers, excluding loans and free transfers (e.g., Anthony Elanga: Newcastle → Nottingham Forest → Manchester United).",
             ),
             (
                 "South American World Cup champion nation records (Argentina, Brazil, Uruguay)",

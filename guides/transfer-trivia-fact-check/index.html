@@ -126,7 +126,7 @@
             "url": "https://www.transfermarkt.com/"
           },
           "temporalCoverage": "1990/2026-06 (June 2026); More or Less: 1990/2025-09 (September 2025)",
-          "dateModified": "2026-12-21",
+          "dateModified": "2026-12-22",
           "variableMeasured": [
             "Transfer fees in Euros (EUR)",
             "Senior club appearances",
@@ -141,7 +141,7 @@
           "url": "https://playmaker.best/guides/transfer-trivia-fact-check/",
           "inLanguage": "en",
           "datePublished": "2026-06-01",
-          "dateModified": "2026-12-21",
+          "dateModified": "2026-12-22",
           "image": "https://playmaker.best/assets/social_share.png",
           "isPartOf": {
             "@id": "https://playmaker.best/#website"
@@ -189,10 +189,10 @@
             },
             {
               "@type": "Question",
-              "name": "Why are loans excluded from Top Transfers but included in Transfer Destination?",
+              "name": "Why are loans and free transfers excluded from Top Transfers and Transfer Destination?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Top Transfers ranks permanent non-loan transfer fees only, whereas Transfer Destination reconstructs a player's full reverse-chronological senior career including paid transfers, free moves, and loans."
+                "text": "Both Top Transfers and Transfer Destination exclude loans and free transfers, focusing on verified paid permanent senior transfers recorded on Transfermarkt."
               }
             },
             {
@@ -273,7 +273,7 @@
 
         <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
             <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">TRANSFERMARKT FACT-CHECK OVERVIEW</div>
-            <p class="font-body text-base text-on-background leading-relaxed">Disputed football trivia answers almost always trace back to five recurring traps: counting loan spells inside Top Transfers, comparing British pound (£) tabloid headlines against Transfermarkt Euro (€) fees, assuming dual-nationality eligibility in Passport FC, forgetting that Transfer Destination includes loans and free moves in reverse chronological order, or skipping the live Check VAR button. This guide documents every rule with verified numbers pulled directly from Playmaker's CSV ledgers powering all 12 active daily modes, updated to June 2026.</p>
+            <p class="font-body text-base text-on-background leading-relaxed">Disputed football trivia answers almost always trace back to five recurring traps: counting loan spells inside Top Transfers, comparing British pound (£) tabloid headlines against Transfermarkt Euro (€) fees, assuming dual-nationality eligibility in Passport FC, forgetting that Transfer Destination covers verified paid permanent transfers only in reverse chronological order, or skipping the live Check VAR button. This guide documents every rule with verified numbers pulled directly from Playmaker's CSV ledgers powering all 12 active daily modes, updated to June 2026.</p>
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -401,8 +401,8 @@
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background align-top">Reverse-chronological traps in Transfer Destination</td>
-                            <td class="py-3 px-4 text-on-surface-variant align-top">Tracing forward from a player's youth academy or skipping free transfers and senior loans.</td>
-                            <td class="py-3 pl-4 text-on-background align-top">Transfer Destination moves strictly backward from the most recent senior club and includes paid moves, free transfers, and loans (e.g., Anthony Elanga: Newcastle → Nottingham Forest → Manchester United).</td>
+                            <td class="py-3 px-4 text-on-surface-variant align-top">Tracing forward from a player's youth academy or expecting loan spells and free transfers to appear on the path.</td>
+                            <td class="py-3 pl-4 text-on-background align-top">Transfer Destination moves strictly backward from the most recent senior club and covers verified paid permanent senior transfers, excluding loans and free transfers (e.g., Anthony Elanga: Newcastle → Nottingham Forest → Manchester United).</td>
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background align-top">South American World Cup champion nation records (Argentina, Brazil, Uruguay)</td>
@@ -456,11 +456,11 @@
                     <span class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-amber">#04 · REVERSE-CHRONOLOGICAL TRANSFER DESTINATION</span>
                     <span class="material-symbols-outlined text-[20px] fa-accent-amber" aria-hidden="true">shield</span>
                 </div>
-                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Why Transfer Destination Includes Loans &amp; Free Moves in Reverse Chronological Order</h2>
-                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4 fa-accent-border-amber">Common misconception: 'Transfer Destination only lists paid permanent transfers and runs forward from a player's youth academy.'</p>
-                <p class="font-body text-base text-on-background leading-relaxed">Verified fact: Unlike Top Transfers, Transfer Destination moves strictly backward from a player's most recent senior club to their earlier career stops, including paid transfers, free transfers, and official senior loans recorded on Transfermarkt. Across our verified 1,028-row Transfer Destination dataset, Anthony Elanga traces backward from Newcastle United (€61.4M, 2025) through Nottingham Forest (€22.93M, 2023) to Manchester United; James Maddison steps back from Tottenham (€46.3M, 2023) and Leicester City (€25.0M, 2018) to Norwich City (€2.65M, 2016) and Coventry; Ferland Mendy links Real Madrid (€48.0M, 2019), Lyon (€5.0M, 2017), and Le Havre AC; and Sam Beukema connects Napoli (€31.0M, 2025), Bologna (€10.88M, 2023), and AZ Alkmaar.</p>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Why Transfer Destination Covers Paid Permanent Transfers in Reverse Chronological Order</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4 fa-accent-border-amber">Common misconception: 'Transfer Destination includes loans or free transfers and runs forward from a player's youth academy.'</p>
+                <p class="font-body text-base text-on-background leading-relaxed">Verified fact: Transfer Destination moves strictly backward from a player's most recent senior club to their earlier career stops, covering verified paid permanent senior transfers recorded on Transfermarkt and excluding loans and free transfers. Across our verified 1,024-row Transfer Destination dataset, Anthony Elanga traces backward from Newcastle United (€61.4M, 2025) through Nottingham Forest (€22.93M, 2023) to Manchester United; James Maddison steps back from Tottenham (€46.3M, 2023) and Leicester City (€25.0M, 2018) to Norwich City (€2.65M, 2016) and Coventry; Ferland Mendy links Real Madrid (€48.0M, 2019), Lyon (€5.0M, 2017), and Le Havre AC; and Sam Beukema connects Napoli (€31.0M, 2025), Bologna (€10.88M, 2023), and AZ Alkmaar.</p>
                 <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
-                    <strong class="fa-accent-amber">PRACTICAL TIP:</strong> Check the transfer year and fee clue on every step: a free transfer or modest fee almost always signals an intermediate stepping-stone club.
+                    <strong class="fa-accent-amber">PRACTICAL TIP:</strong> Check the transfer year and fee clue on every step: a modest paid fee almost always signals an intermediate stepping-stone club.
                 </p>
             </article>
             <article id="fact-check-05" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
@@ -611,8 +611,8 @@
                     <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Transfermarkt standardizes international transfers in Euros (€) at the historical transfer rate, allowing consistent comparison across Premier League, La Liga, Serie A, Bundesliga, Ligue 1, and Americas clubs.</p></div>
                 </details>
                 <details class="glass-card rounded-xl p-4 group">
-                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Why are loans excluded from Top Transfers but included in Transfer Destination?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Top Transfers ranks permanent non-loan transfer fees only, whereas Transfer Destination reconstructs a player's full reverse-chronological senior career including paid transfers, free moves, and loans.</p></div>
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Why are loans and free transfers excluded from Top Transfers and Transfer Destination?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Both Top Transfers and Transfer Destination exclude loans and free transfers, focusing on verified paid permanent senior transfers recorded on Transfermarkt.</p></div>
                 </details>
                 <details class="glass-card rounded-xl p-4 group">
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How does Passport FC handle players with dual nationality?</summary>

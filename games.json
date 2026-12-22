@@ -109,12 +109,12 @@
     "templateFile": "transfer_destination_template.html",
     "dataVariable": "DAILY_DESTINATION_GAME",
     "storageKey": "footy_v2_transfer_destination",
-    "note": "Transfer data updated to June 2026. Includes official senior transfers, free transfers, and loans.",
+    "note": "Transfer data updated to June 2026. Covers verified paid permanent senior transfers (excludes loans and free transfers).",
     "name_es": "Destino de Fichaje",
     "title_es": "Quiz de Trayectorias de Fútbol - Destino de Fichaje | Playmaker",
     "description_es": "Adivina la trayectoria de un futbolista paso a paso en orden cronológico inverso.",
     "link_es": "es/games/transfer_destination.html",
-    "note_es": "Datos actualizados a junio de 2026. Incluye traspasos oficiales sénior, agentes libres y cesiones.",
+    "note_es": "Datos actualizados a junio de 2026. Cubre traspasos sénior permanentes con coste verificado (excluye cesiones y agentes libres).",
     "freshnessDate": "June 2026",
     "freshnessDate_es": "junio de 2026",
     "dataSource": "Transfermarkt",
@@ -134,7 +134,7 @@
       },
       {
         "name": "Complete the Career Path",
-        "text": "Use transfer fee and year clues to trace every official senior transfer, free transfer, and loan back to where the player's career began."
+        "text": "Use transfer fee and year clues to trace every verified paid permanent senior transfer (excluding loans and free transfers) back to where the player's career began."
       }
     ],
     "howToSteps_es": [
@@ -148,7 +148,7 @@
       },
       {
         "name": "Completa la trayectoria",
-        "text": "Usa las pistas de coste y año para recorrer cada traspaso sénior, fichaje libre y cesión hasta el inicio de su carrera."
+        "text": "Usa las pistas de coste y año para recorrer cada traspaso sénior permanente con coste verificado (sin cesiones ni agentes libres) hasta el inicio de su carrera."
       }
     ],
     "faqs": [
@@ -162,7 +162,7 @@
       },
       {
         "question": "Which transfers count in Transfer Destination?",
-        "answer": "Transfer Destination uses Transfermarkt records updated to June 2026 and includes official senior transfers, free transfers, and loans."
+        "answer": "Transfer Destination uses Transfermarkt records updated to June 2026 and covers verified paid permanent senior transfers, excluding loans and free transfers."
       }
     ],
     "faqs_es": [
@@ -176,13 +176,13 @@
       },
       {
         "question": "¿Qué traspasos se incluyen en Destino de Fichaje?",
-        "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 e incluye traspasos oficiales sénior, agentes libres y cesiones."
+        "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres."
       }
     ],
-    "articleBody": "Transfer Destination is a daily football and soccer career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Inspired by daily Wordle puzzles, each challenge starts from the footballer's most recent club and asks you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records include official senior transfers, free transfers, and loans across top leagues. Track your daily streak and replay the last 7 days with daily resets at 00:00 UTC.",
-    "articleBody_es": "Destino de Fichaje es un quiz diario de trayectorias de fútbol de Playmaker donde adivinas los clubes anteriores de una estrella paso a paso en orden cronológico inverso. Cada reto comienza en el club más reciente del futbolista y te desafía a retroceder por cada movimiento válido hasta sus inicios. Dispones de 5 vidas para completar la línea temporal apoyándote en pistas de años e importes. Los registros verificados de Transfermarkt incluyen traspasos oficiales sénior, agentes libres y cesiones para reflejar historiales completos. Mantén tu racha diaria, comparte resultados sin spoilers y disfruta de 7 días de archivo con reinicio a las 00:00 UTC.",
-    "databaseCoverage": "Verified official senior transfers, free transfers, and loans sourced from Transfermarkt, updated to June 2026.",
-    "databaseCoverage_es": "Traspasos oficiales sénior, agentes libres y cesiones verificados en Transfermarkt, actualizados a junio de 2026.",
+    "articleBody": "Transfer Destination is a daily football and soccer career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Inspired by daily Wordle puzzles, each challenge starts from the footballer's most recent club and asks you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records cover paid permanent senior transfers updated to June 2026 and exclude loans and free transfers across top leagues. Track your daily streak and replay the last 7 days with daily resets at 00:00 UTC.",
+    "articleBody_es": "Destino de Fichaje es un quiz diario de trayectorias de fútbol de Playmaker donde adivinas los clubes anteriores de una estrella paso a paso en orden cronológico inverso. Cada reto comienza en el club más reciente del futbolista y te desafía a retroceder por cada movimiento válido hasta sus inicios. Dispones de 5 vidas para completar la línea temporal apoyándote en pistas de años e importes. Los registros verificados de Transfermarkt cubren traspasos sénior permanentes con coste actualizados a junio de 2026 y excluyen cesiones y agentes libres. Mantén tu racha diaria, comparte resultados sin spoilers y disfruta de 7 días de archivo con reinicio a las 00:00 UTC.",
+    "databaseCoverage": "Verified paid permanent senior transfers sourced from Transfermarkt, updated to June 2026 (excludes loans and free transfers).",
+    "databaseCoverage_es": "Traspasos sénior permanentes con coste verificados en Transfermarkt, actualizados a junio de 2026 (excluye cesiones y agentes libres).",
     "rulesSummary": "Predict a star footballer's previous clubs step-by-step in reverse chronological order.",
     "rulesSummary_es": "Adivina los clubes anteriores de una estrella del fútbol paso a paso en orden cronológico inverso.",
     "rulesFormat": "Reverse chronological career timeline revealed step-by-step",
