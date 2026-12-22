@@ -56,6 +56,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'feedback.js',
   'pwa.js',
   'daily-progress.js',
+  'stats.js',
   'settings.js',
   'shell.js',
 ];
@@ -273,6 +274,7 @@ function buildFootyUiCompatEntry() {
     openStatsModal,
     closeStatsModal,
     computeGameStatsData,
+    computeLobbyStatsData,
     DISPLAY_PREFS_STORAGE_KEY,
     getDisplayPrefs,
     setDisplayPrefs,
@@ -1171,6 +1173,11 @@ function buildFootyShellCompatEntry() {
     showIOSInstallSheet,
     renderPWABanner,
     initLanguageSwitcher,
+    initStatsModal,
+    openStatsModal,
+    closeStatsModal,
+    computeGameStatsData,
+    computeLobbyStatsData,
     DISPLAY_PREFS_STORAGE_KEY,
     getDisplayPrefs,
     setDisplayPrefs,
@@ -1201,6 +1208,7 @@ function buildFootyShellCompatEntry() {
     initPWAInstall();
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
+    initStatsModal();
     initDisplaySettings();
     autoInitSuggestions();
     trackEvent('page_view');

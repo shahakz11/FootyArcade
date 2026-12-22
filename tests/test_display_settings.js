@@ -390,8 +390,13 @@ test('injects #fa-settings-btn on lobby and game pages with inline SVG and is id
   assert.ok(lobbyBtn, '#fa-settings-btn should be injected in lobby header');
   assert.ok(lobbyBtn.innerHTML.includes('<svg'), 'Settings trigger must use an inline SVG icon');
   assert.strictEqual(lobbyBtn.getAttribute('aria-label'), 'Display settings');
+  const countBefore = lobby.headerControls.children.length;
   lobby.FootyUI.initDisplaySettings();
-  assert.strictEqual(lobby.headerControls.children.length, 2, 'lobby injection must be idempotent');
+  assert.strictEqual(
+    lobby.headerControls.children.length,
+    countBefore,
+    'lobby injection must be idempotent'
+  );
 
   const game = createHarness('/games/top_transfers.html', { pageType: 'game' });
   game.fireDOMContentLoaded();

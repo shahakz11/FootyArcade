@@ -206,6 +206,7 @@ export function mountSettingsTrigger(onOpenSettings) {
 
   for (const [id, after] of [
     ['how-to-play-btn', 1],
+    ['stats-btn', 1],
     ['lang-switcher', 1],
     ['nav-back-lobby', 0],
   ]) {
