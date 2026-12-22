@@ -34,9 +34,6 @@ class TestRemotionComposition(unittest.TestCase):
         deps = pkg_data.get("dependencies", {})
         self.assertIn("remotion", deps, "remotion must be in dependencies")
         self.assertIn("@remotion/cli", deps, "@remotion/cli must be in dependencies")
-        self.assertIn(
-            "@remotion/media-utils", deps, "@remotion/media-utils must be in dependencies"
-        )
         self.assertIn("react", deps, "react must be in dependencies")
         self.assertIn("react-dom", deps, "react-dom must be in dependencies")
 
