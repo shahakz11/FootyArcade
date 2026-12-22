@@ -1222,6 +1222,102 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
             i18n_es.localize_anyone_but_label_es("Played for Benfica (peak market value ≥ €80M)"),
             "Jugó en Benfica (valor de mercado máx. ≥ €80M)",
         )
+        self.assertEqual(
+            i18n_es.localize_anyone_but_label_es("Played for BOTH AC Milan & Newcastle United"),
+            "Jugó tanto en AC Milan como en Newcastle United",
+        )
+        self.assertEqual(
+            i18n_es.localize_anyone_but_label_es(
+                "Played for Brighton & Hove Albion (peak market value >= €50M)"
+            ),
+            "Jugó en Brighton & Hove Albion (valor de mercado máx. ≥ €50M)",
+        )
+
+    def test_localize_for_spanish_decodes_escaped_anyone_but_labels(self):
+        """Verify localize_for_spanish decodes JSON-escaped Anyone But labels and re-escapes safely."""
+        game_data = {
+            "excluded_player": "Sandro Tonali",
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Played for BOTH AC Milan & Newcastle United",
+                },
+                {
+                    "table_number": 2,
+                    "label": "Played for Brighton & Hove Albion (peak market value >= €50M)",
+                },
+                {
+                    "table_number": 3,
+                    "label": 'Custom "quoted" & </script> label',
+                },
+            ],
+        }
+        escaped_json = fetch_daily._escape_inline_script_json(
+            json.dumps(game_data, ensure_ascii=False)
+        )
+        self.assertIn(r"\u0026", escaped_json)
+        self.assertIn(r"\u003e=", escaped_json)
+
+        sample_html = (
+            '<!doctype html><html lang="en"><head><title>Anyone But</title></head>'
+            "<body>"
+            '<script id="daily-game-data">'
+            f"const DAILY_ANYONEBUT_GAME = {escaped_json};"
+            "const MAX_BACK_DAYS = 7;"
+            "</script>"
+            "</body></html>"
+        )
+        all_games = fetch_daily.load_all_games()
+        game_cfg = next(g for g in all_games if g["id"] == "anyone_but")
+
+        es_html = fetch_daily.localize_for_spanish(
+            sample_html,
+            game_cfg,
+            puzzle_num=53,
+            is_back_in_time=False,
+            all_games=all_games,
+            day_offset=0,
+        )
+
+        match = re.search(
+            r"const DAILY_ANYONEBUT_GAME = (\{.*?\});\s*if \(typeof FootyI18n",
+            es_html,
+            flags=re.S,
+        )
+        self.assertIsNotNone(match, "Expected DAILY_ANYONEBUT_GAME inline JSON in Spanish HTML")
+        raw_payload = match.group(1)
+
+        # Inline script safety: no raw &, <, >, or </script> inside the JSON payload
+        self.assertNotIn("</script>", raw_payload.lower())
+        self.assertNotIn("&", raw_payload)
+        self.assertNotIn("<", raw_payload)
+        self.assertNotIn(">", raw_payload)
+        self.assertNotIn("Played for BOTH", raw_payload)
+
+        parsed = json.loads(raw_payload)
+        labels = [tbl["label"] for tbl in parsed["tables"]]
+        self.assertEqual(
+            labels,
+            [
+                "Jugó tanto en AC Milan como en Newcastle United",
+                "Jugó en Brighton & Hove Albion (valor de mercado máx. ≥ €50M)",
+                'Custom "quoted" & </script> label',
+            ],
+        )
+
+    def test_compiled_spanish_anyone_but_pages_have_no_played_for_both_leaks(self):
+        """Verify all compiled Spanish Anyone But live and archive pages translate dual-club labels."""
+        es_pages = sorted((REPO_ROOT / "es" / "games").glob("anyone_but*.html"))
+        self.assertGreaterEqual(
+            len(es_pages), 8, "Expected live + 7 archive Spanish Anyone But HTML pages"
+        )
+        for page_path in es_pages:
+            html_text = page_path.read_text(encoding="utf-8")
+            self.assertNotIn(
+                "Played for BOTH",
+                html_text,
+                f"Untranslated 'Played for BOTH' label leaked in {page_path.relative_to(REPO_ROOT)}",
+            )
 
 
 if __name__ == "__main__":

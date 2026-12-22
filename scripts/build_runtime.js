@@ -32,6 +32,7 @@ const FOOTY_UI_JS_MODULES = [
   'onboarding.js',
   'daily-progress.js',
   'stats.js',
+  'reminders.js',
   'settings.js',
   'challenge.js',
   'scorecard-image.js',
@@ -57,6 +58,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'pwa.js',
   'daily-progress.js',
   'stats.js',
+  'reminders.js',
   'settings.js',
   'shell.js',
 ];
@@ -1396,8 +1398,12 @@ function buildEsGlossaryMapsSource(glossary) {
     if (!posGroups.has(val)) posGroups.set(val, []);
     posGroups.get(val).push(key);
   }
-  const posEntries = Array.from(posGroups.entries()).map(
-    ([label, keys]) => `    [${JSON.stringify(keys.join('|'))}, ${JSON.stringify(label)}],`
+  const posRows = Array.from(posGroups.entries()).map(
+    ([label, keys]) => `${keys.join('|')};${label}`
+  );
+  const posLines = posRows.map(
+    (row, idx) =>
+      `    ${JSON.stringify(row + (idx < posRows.length - 1 ? '\n' : ''))}${idx < posRows.length - 1 ? ' +' : ''}`
   );
 
   const natMap = glossary.nationalities || {};
@@ -1444,13 +1450,17 @@ function buildEsGlossaryMapsSource(glossary) {
 
   return [
     'const POSITIONS_ES = {};',
-    '  [',
-    ...posEntries,
-    '  ].forEach(([keys, label]) => {',
-    "    keys.split('|').forEach((k) => {",
-    '      POSITIONS_ES[k] = label;',
+    '  const _fill = (t, s) =>',
+    "    s.split('\\n').forEach((r) => {",
+    "      const [k, v] = r.split(';');",
+    "      k.split('|').forEach((n) => {",
+    '        t[n] = v;',
+    '      });',
     '    });',
-    '  });',
+    '  _fill(',
+    '    POSITIONS_ES,',
+    ...posLines,
+    '  );',
     '',
     '  const NATIONALITIES_ES = {};',
     '  const DEMONYMS_ES = {};',
@@ -1482,16 +1492,10 @@ function buildEsGlossaryMapsSource(glossary) {
     '  const translateDemonym = (n, l) => _tx(DEMONYMS_ES, n, l);',
     '',
     '  const MATCH_ROUNDS_ES = {};',
-    '  (',
+    '  _fill(',
+    '    MATCH_ROUNDS_ES,',
     ...roundLines,
-    '  )',
-    "    .split('\\n')",
-    '    .forEach((r) => {',
-    "      const [k, v] = r.split(';');",
-    "      k.split('|').forEach((n) => {",
-    '        MATCH_ROUNDS_ES[n] = v;',
-    '      });',
-    '    });',
+    '  );',
     '',
     '  function translateMatchRound(round, lang) {',
     "    if (!round) return '';",
@@ -1588,7 +1592,7 @@ function compactI18nSource(rawSource, locale, glossary) {
       `    const _c = k.charCodeAt(0);\n` +
       `    if (_c >= 65 && _c <= 90) k = _pre.slice(0, _c - 63) + k.slice(1);\n` +
       `    _pre = k;\n` +
-      `    if (_p[i + _n]) TRANSLATIONS.${activeLocale}[k] = _p[i + _n];\n` +
+      `    TRANSLATIONS.${activeLocale}[k] = _p[i + _n];\n` +
       `  }`;
   } else {
     replacement =
