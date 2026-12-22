@@ -4620,6 +4620,11 @@ def main():
         action="store_true",
         help="Force recompiling existing puzzle-numbered _p{N}.html archive files.",
     )
+    parser.add_argument(
+        "--rebuild-hubs",
+        action="store_true",
+        help="Regenerate bilingual content hubs, trivia banks, and answer hubs even on partial/custom builds.",
+    )
     args = parser.parse_args()
 
     # Load games registry
@@ -4749,6 +4754,7 @@ def main():
 
     build_base_date = (utc_now + timedelta(days=args.offset)).date()
     is_full_build = not (args.game or args.offset != 0 or args.puzzle > 0 or args.random)
+    should_rebuild_hubs = is_full_build or args.rebuild_hubs
     if is_full_build:
         # Regenerate llms.txt, EN/ES homepage GEO surfaces, and legal footers deterministically
         geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(
@@ -4760,18 +4766,27 @@ def main():
             f"{geo_outputs['en_home']}, {geo_outputs['es_home']}"
         )
         print(f"✓ Synced sw.js and homepages to ASSET_VERSION={ASSET_VERSION}")
+    elif args.rebuild_hubs:
+        print(
+            "ℹ Skipping GEO surface, legal footer, and sitemap rewrites "
+            "(partial/custom build flags active; rebuilding content hubs via --rebuild-hubs)"
+        )
     else:
         print(
-            "ℹ Skipping hub, legal footer, and sitemap rewrites (partial/custom build flags active)"
+            "ℹ Skipping content hub, GEO surface, legal footer, and sitemap rewrites "
+            "(partial/custom build flags active)"
         )
 
-    # Regenerate bilingual league hubs, evergreen guides, trivia banks, and yesterday answer hubs
-    hub_outputs = build_content_hubs.generate_all_content_hubs(
-        ROOT_DIR,
-        puzzle_for_offset_fn=_puzzle_for_offset,
-        build_date=build_base_date,
-    )
-    print(f"✓ Regenerated {len(hub_outputs)} bilingual content hubs, trivia banks, and answer hubs")
+    if should_rebuild_hubs:
+        # Regenerate bilingual league hubs, evergreen guides, trivia banks, and yesterday answer hubs
+        hub_outputs = build_content_hubs.generate_all_content_hubs(
+            ROOT_DIR,
+            puzzle_for_offset_fn=_puzzle_for_offset,
+            build_date=build_base_date,
+        )
+        print(
+            f"✓ Regenerated {len(hub_outputs)} bilingual content hubs, trivia banks, and answer hubs"
+        )
 
     if is_full_build:
         # Regenerate sitemap.xml after all static hubs & trust pages have updated data/lastmod_manifest.json
