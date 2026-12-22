@@ -2797,7 +2797,7 @@ _CLUB_ALIAS_MAP_CACHE = {}
 
 def _get_file_signature(path):
     """Returns (abs_path, st_mtime_ns, st_size, st_ino) for an existing file, or None."""
-    abs_path = os.path.abspath(path)
+    abs_path = os.path.realpath(path)
     try:
         st = os.stat(abs_path)
     except OSError:
@@ -2821,7 +2821,7 @@ def clear_csv_loader_cache():
 
 def _get_cached_aliases_config():
     """Returns cached aliases_config.json payload keyed on file signature."""
-    cfg_path = os.path.abspath(get_config_path())
+    cfg_path = os.path.realpath(get_config_path())
     file_sig = _get_file_signature(cfg_path)
     cached = _ALIASES_CONFIG_CACHE.get(cfg_path)
     if cached is not None and cached[0] == file_sig:
@@ -2834,7 +2834,7 @@ def _get_cached_aliases_config():
 
 def _get_cached_club_alias_maps():
     """Returns cached (alias_map, normalized_alias_map) keyed on aliases_config.json file signature."""
-    cfg_path = os.path.abspath(get_config_path())
+    cfg_path = os.path.realpath(get_config_path())
     file_sig = _get_file_signature(cfg_path)
     cached = _CLUB_ALIAS_MAP_CACHE.get(cfg_path)
     if cached is not None and cached[0] == file_sig:
@@ -2853,7 +2853,7 @@ def _get_csv_row_index(csv_path, default_day=1):
     (abs_path, st_mtime_ns, st_size, st_ino). Returns None if csv_path does not exist.
     Superseded entries for the same abs_path are evicted automatically on change.
     """
-    abs_path = os.path.abspath(csv_path)
+    abs_path = os.path.realpath(csv_path)
     file_sig = _get_file_signature(abs_path)
     if file_sig is None:
         _CSV_ROW_INDEX_CACHE.pop(abs_path, None)
@@ -2890,7 +2890,7 @@ def _get_csv_row_index(csv_path, default_day=1):
 def _get_club_connect_answer_clubs_json(csv_index):
     """Returns cached sorted ANSWER_CLUBS JSON string keyed on CSV and all_clubs.json signatures."""
     csv_sig = csv_index["signature"]
-    clubs_sig = _get_file_signature("all_clubs.json") or (os.path.abspath("all_clubs.json"), None)
+    clubs_sig = _get_file_signature("all_clubs.json") or (os.path.realpath("all_clubs.json"), None)
     cache_key = (csv_sig, clubs_sig)
     csv_abs_path = csv_sig[0]
     cached = _CLUB_CONNECT_ANSWER_CLUBS_CACHE.get(csv_abs_path)
