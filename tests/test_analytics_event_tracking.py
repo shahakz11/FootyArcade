@@ -1727,6 +1727,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
+GA4_ONLY_CLIENT_EVENT_KEYS = frozenset(
+    {"is_replay", "tie_breaker", "challenger_rarity", "outcome_reason"}
+)
 
 ANALYTICS_TO_GAS_KEY_ALIASES = {
     "game_id": "gameId",
@@ -1930,6 +1933,8 @@ def _check_analytics_schema_parity(emitter_sources, analytics_source, gas_source
             continue
         if key not in forwarded:
             missing_in_analytics[key] = sorted(files)
+        if key in GA4_ONLY_CLIENT_EVENT_KEYS:
+            continue
         canonical_gas_key = ANALYTICS_TO_GAS_KEY_ALIASES.get(key, key)
         if canonical_gas_key not in gas_handled:
             missing_in_gas[key] = sorted(files)

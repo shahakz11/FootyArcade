@@ -433,10 +433,13 @@ export function initChallenge() {
     writeSessionChallenge(key, record);
     renderChallengeBanner(record);
     if (!isSameAsStored) {
+      const r = decoded.rarityScore;
+      const hasR = Number.isFinite(r);
       trackEvent('challenge_link_opened', {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
-        extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}`,
+        ...(hasR && { challenger_rarity: r }),
+        extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}${hasR ? ` | challenger_rarity: ${r}` : ''}`,
       });
     }
     return record;
