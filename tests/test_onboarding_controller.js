@@ -279,7 +279,13 @@ function createDomHarness({
     try {
       payload = opts && opts.body ? JSON.parse(opts.body) : null;
     } catch (_) {}
-    fetchCalls.push({ url, payload });
+    if (payload && payload.type === 'analytics_batch' && Array.isArray(payload.events)) {
+      for (const ev of payload.events) {
+        fetchCalls.push({ url, payload: ev });
+      }
+    } else {
+      fetchCalls.push({ url, payload });
+    }
     return Promise.resolve({
       ok: true,
       text: () => Promise.resolve('{}'),
@@ -354,6 +360,7 @@ function createDomHarness({
   );
   assert(bodyHost.innerHTML.includes('Multi-Hit'), 'Must render multi-hit crossover caption');
 
+  h.FootyUI.flushAnalyticsBatch();
   const autoEvents = h.fetchCalls.filter(
     (c) => c.payload && c.payload.eventName === 'how_to_play_auto_open'
   );
@@ -374,6 +381,7 @@ function createDomHarness({
 
   // Manual re-open via #how-to-play-btn emits how_to_play_open (not auto_open)
   h.htpBtn._dispatch('click');
+  h.FootyUI.flushAnalyticsBatch();
   assert(!h.htpModal.classList.contains('hidden'), 'Manual button must re-open modal');
   const manualEvents = h.fetchCalls.filter(
     (c) => c.payload && c.payload.eventName === 'how_to_play_open'
@@ -625,11 +633,13 @@ function createDomHarness({
   ];
 
   for (const [method, triggerClose] of paths) {
+    h.FootyUI.flushAnalyticsBatch();
     h.fetchCalls.length = 0;
     h.gtagCalls.length = 0;
 
     h.htpBtn._dispatch('click');
     triggerClose();
+    h.FootyUI.flushAnalyticsBatch();
 
     const webhookNames = h.fetchCalls.map((c) => c.payload && c.payload.eventName);
     assert.deepStrictEqual(
@@ -728,6 +738,7 @@ function createDomHarness({
     !hLeague.htpModal.classList.contains('hidden'),
     'Modal must auto-open after league hydration calls initHowToPlay()'
   );
+  hLeague.FootyUI.flushAnalyticsBatch();
   const autoOpens = hLeague.fetchCalls.filter(
     (c) => c.payload && c.payload.eventName === 'how_to_play_auto_open'
   );
@@ -784,6 +795,7 @@ function createDomHarness({
   hFallback.win.PUZZLE_ID = 42;
   hFallback.FootyUI.initHowToPlay();
   assert(!hFallback.htpModal.classList.contains('hidden'), 'Daily fallback must trigger auto-open');
+  hFallback.FootyUI.flushAnalyticsBatch();
   const fbAuto = hFallback.fetchCalls.find(
     (c) => c.payload && c.payload.eventName === 'how_to_play_auto_open'
   );

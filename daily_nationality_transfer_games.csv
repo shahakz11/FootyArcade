@@ -97,8 +97,8 @@ Jérémy Doku,486049,Belgium,Stade Rennais,Manchester City,60000000.0,2023-08-24
 Amadou Onana,485706,Belgium,Everton,Aston Villa,59350000.0,2024-07-22,10,Belgium
 Christian Benteke,50201,Belgium,Aston Villa,Liverpool,46500000.0,2015-07-22,10,Belgium
 Youri Tielemans,249565,Belgium,AS Monaco,Leicester City,45000000.0,2019-07-08,10,Belgium
-Loïs Openda,368887,Belgium,Leipzig,Juventus,42750000.0,2026-07-01,10,Belgium
 Axel Witsel,35047,Belgium,Benfica,Zenit S-Pb,40000000.0,2012-09-03,10,Belgium
+Loïs Openda,368887,Belgium,Lens,Leipzig,40000000.0,2023-07-14,10,Belgium
 Dušan Vlahović,357498,Serbia,Fiorentina,Juventus,85400000.0,2022-01-28,11,Serbia
 Luka Jović,257462,Serbia,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,11,Serbia
 Aleksandar Mitrović,51152,Serbia,Fulham,Al-Hilal,52600000.0,2023-08-19,11,Serbia
@@ -117,9 +117,9 @@ Asmir Begovic,33873,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-0
 Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,12,Bosnia and Herzegovina
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,12,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,12,Bosnia and Herzegovina
-Kerim Alajbegovic,929994,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,12,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,12,Bosnia and Herzegovina
-Orkun Kökçü,454567,Turkey,Benfica,Beşiktaş,30000000.0,2026-07-01,13,Turkey
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,12,Bosnia and Herzegovina
+Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,13,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,13,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,13,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,13,Turkey
@@ -136,14 +136,14 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,14,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,14,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,14,Morocco
-Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,14,Morocco
+Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,14,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,14,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,14,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,15,Czech Republic
 Patrik Schick,242086,Czech Republic,Sampdoria,Roma,42000000.0,2018-07-01,15,Czech Republic
 Adam Hlozek,552057,Czech Republic,Bayer Leverkusen,Hoffenheim,18000000.0,2024-08-17,15,Czech Republic
 Antonín Kinský,725912,Czech Republic,Slavia Prague,Tottenham,16500000.0,2025-01-05,15,Czech Republic
-Tomáš Souček,283628,Czech Republic,Slavia Praha,West Ham United,16200000.0,2020-07-27,15,Czech Republic
+Tomáš Souček,283628,Czech Republic,Slavia Prague,West Ham United,16200000.0,2020-07-27,15,Czech Republic
 Tomas Rosicky,132,Czech Republic,Sparta Prague,Borussia Dortmund,14500000.0,2001-01-01,15,Czech Republic
 Jakub Jankto,319160,Czech Republic,Udinese,Sampdoria,14500000.0,2019-07-01,15,Czech Republic
 Petr Cech,5658,Czech Republic,Chelsea,Arsenal,14000000.0,2015-07-01,15,Czech Republic
@@ -155,9 +155,9 @@ Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,16,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,16,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,16,Romania
 Nicolae Stanciu,148372,Romania,Steaua Bucharest,RSC Anderlecht,11000000.0,2016-08-29,16,Romania
-Valentin Mihăilă,535469,Romania,Univ. Craiova,Parma,9500000.0,2020-10-05,16,Romania
+Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,16,Romania
 Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,16,Romania
-Alexandru Mitriță,209649,Romania,Univ. Craiova,New York City,8000000.0,2019-02-04,16,Romania
+Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,16,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,16,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,17,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,17,Scotland
@@ -193,7 +193,7 @@ Robert Lewandowski,38253,Poland,Bayern Munich,Barcelona,45000000.0,2022-07-19,20
 Krzysztof Piatek,327757,Poland,Genoa,Milan,35000000.0,2019-01-23,20,Poland
 Arkadiusz Milik,191891,Poland,Ajax,Napoli,32000000.0,2016-08-01,20,Poland
 Grzegorz Krychowiak,45184,Poland,Sevilla,Paris Saint-Germain,27500000.0,2016-07-03,20,Poland
-Jakub Kiwior,425918,Poland,Spezia Calcio,Arsenal,19500000.0,2023-01-23,20,Poland
+Jakub Kiwior,425918,Poland,Spezia,Arsenal,19500000.0,2023-01-23,20,Poland
 Wojciech Szczesny,44058,Poland,Arsenal,Juventus,18400000.0,2017-07-19,20,Poland
 Nicola Zalewski,550108,Poland,Inter,Atalanta BC,17500000.0,2025-08-18,20,Poland
 Piotr Zielinski,181136,Poland,Udinese,Napoli,16000000.0,2016-08-04,20,Poland
@@ -267,8 +267,8 @@ Oleksandr Zinchenko,203853,Ukraine,Manchester City,Arsenal,35000000.0,2022-07-22
 Andriy Yarmolenko,69015,Ukraine,Dynamo Kyiv,Borussia Dortmund,25000000.0,2017-08-28,27,Ukraine
 Dmytro Chygrynskyi,25732,Ukraine,Shakhtar D.,Barcelona,25000000.0,2009-08-31,27,Ukraine
 Vitaliy Mykolenko,404842,Ukraine,Dynamo Kyiv,Everton,23500000.0,2022-01-01,27,Ukraine
-Georgiy Sudakov,623325,Ukraine,Shakhtar D.,Benfica,20250000.0,2026-07-01,27,Ukraine
 Roman Yaremchuk,221958,Ukraine,KAA Gent,Benfica,17000000.0,2021-07-31,27,Ukraine
+Vladyslav Vanat,631821,Ukraine,Dynamo Kyiv,Girona,15000000.0,2025-09-01,27,Ukraine
 Riyad Mahrez,171424,Algeria,Leicester City,Manchester City,67800000.0,2018-07-10,28,Algeria
 Rayan Aït-Nouri,578391,Algeria,Wolves,Manchester City,36800000.0,2025-06-09,28,Algeria
 Islam Slimani,174915,Algeria,Sporting CP,Leicester City,31000000.0,2016-08-31,28,Algeria
@@ -303,12 +303,12 @@ Darwin Núñez,546543,Uruguay,Benfica,Liverpool,85000000.0,2022-07-01,31,Uruguay
 Luis Suárez,44352,Uruguay,Liverpool,Barcelona,81720000.0,2014-07-11,31,Uruguay
 Edinson Cavani,48280,Uruguay,Napoli,Paris Saint-Germain,64500000.0,2013-07-16,31,Uruguay
 Manuel Ugarte,476701,Uruguay,Sporting CP,Paris Saint-Germain,60000000.0,2023-07-07,31,Uruguay
-Rodrigo Zalazar,606752,Uruguay,Braga,Sporting CP,30000000.0,2026-07-01,31,Uruguay
 Lucas Torreira,318077,Uruguay,Sampdoria,Arsenal,28650000.0,2018-07-10,31,Uruguay
 Matías Vecino,143812,Uruguay,Fiorentina,Inter,24000000.0,2017-08-02,31,Uruguay
 Rodrigo Bentancur,354362,Uruguay,Boca Juniors,Juventus,23500000.0,2017-07-01,31,Uruguay
 Diego Forlán,3408,Uruguay,Villarreal,Atletico Madrid,21000000.0,2007-07-01,31,Uruguay
 Luciano Rodríguez,856143,Uruguay,EC Bahia,NEOM,20000000.0,2025-09-10,31,Uruguay
+Diego Laxalt,230552,Uruguay,Genoa,Milan,19000000.0,2018-08-17,31,Uruguay
 Rasmus Højlund,610442,Denmark,Atalanta BC,Manchester United,79800000.0,2023-08-05,32,Denmark
 Patrick Dorgu,926952,Denmark,Lecce,Manchester United,30000000.0,2025-02-02,32,Denmark
 Jesper Lindstrøm,513245,Denmark,Eintracht Frankfurt,Napoli,30000000.0,2023-08-29,32,Denmark
@@ -348,17 +348,17 @@ Carney Chukwuemeka,659459,Austria,Chelsea,Borussia Dortmund,20000000.0,2025-08-2
 Nicolas Seiwald,404950,Austria,Salzburg,Leipzig,20000000.0,2023-07-01,35,Austria
 Kevin Wimmer,122675,Austria,Tottenham,Stoke City,19400000.0,2017-08-29,35,Austria
 Marcel Sabitzer,106987,Austria,Bayern Munich,Borussia Dortmund,19000000.0,2023-07-24,35,Austria
-Jannik Schuster,915418,Austria,Salzburg,Brentford,18000000.0,2026-07-01,35,Austria
+Sasa Kalajdzic,369567,Austria,VfB Stuttgart,Wolves,18000000.0,2022-08-31,35,Austria
 Victor Osimhen,401923,Nigeria,Lille,Napoli,78900000.0,2020-09-01,36,Nigeria
 Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02,36,Nigeria
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,36,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,36,Nigeria
-Zadok Yohanna,1421433,Nigeria,AIK,Brighton,28000000.0,2026-07-01,36,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,36,Nigeria
 Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,36,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,36,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,36,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,36,Nigeria
+Victor Boniface,656681,Nigeria,Union SG,Bayer Leverkusen,22600000.0,2023-07-22,36,Nigeria
 Neymar,68290,Brazil,Barcelona,Paris Saint-Germain,222000000.0,2017-08-03,37,Brazil
 Philippe Coutinho,80444,Brazil,Liverpool,Barcelona,135000000.0,2018-01-08,37,Brazil
 Antony,602105,Brazil,Ajax,Manchester United,95000000.0,2022-08-30,37,Brazil
@@ -400,7 +400,6 @@ Juan Cuadrado,91970,Colombia,Fiorentina,Chelsea,31000000.0,2015-02-02,40,Colombi
 Jefferson Lerma,262980,Colombia,Levante,Bournemouth,30500000.0,2018-08-07,40,Colombia
 Yerry Mina,289446,Colombia,Barcelona,Everton,30250000.0,2018-08-09,40,Colombia
 Moisés Caicedo,687626,Ecuador,Brighton,Chelsea,116000000.0,2023-08-14,41,Ecuador
-Piero Hincapié,659813,Ecuador,Bayer Leverkusen,Arsenal,52000000.0,2026-07-01,41,Ecuador
 Willian Pacho,661171,Ecuador,Eintracht Frankfurt,Paris Saint-Germain,40000000.0,2024-08-09,41,Ecuador
 Antonio Valencia,33544,Ecuador,Wigan,Manchester United,18800000.0,2009-07-01,41,Ecuador
 Pervis Estupiñán,349599,Ecuador,Villarreal,Brighton,17800000.0,2022-08-16,41,Ecuador
@@ -409,16 +408,17 @@ Enner Valencia,139503,Ecuador,Pachuca,West Ham United,15000000.0,2014-07-17,41,E
 Gonzalo Plata,592735,Ecuador,Real Valladolid,Al-Sadd,12000000.0,2023-07-23,41,Ecuador
 Kendry Páez,1052439,Ecuador,Independiente,Chelsea,10000000.0,2025-07-01,41,Ecuador
 Keny Arroyo,1074584,Ecuador,Beşiktaş,Cruzeiro,8500000.0,2025-09-02,41,Ecuador
+Christian Noboa,45858,Ecuador,Rubin Kazan,Dynamo Moscow,8000000.0,2012-01-19,41,Ecuador
 Jude Bellingham,581678,England,Borussia Dortmund,Real Madrid,127000000.0,2023-07-01,42,England
 Jack Grealish,203460,England,Aston Villa,Manchester City,117500000.0,2021-08-05,42,England
 Declan Rice,357662,England,West Ham United,Arsenal,116600000.0,2023-07-15,42,England
 Harry Kane,132098,England,Tottenham,Bayern Munich,95000000.0,2023-08-12,42,England
 Harry Maguire,177907,England,Leicester City,Manchester United,87000000.0,2019-08-05,42,England
 Jadon Sancho,401173,England,Borussia Dortmund,Manchester United,85000000.0,2021-07-23,42,England
-Anthony Gordon,503733,England,Newcastle United,Barcelona,80000000.0,2026-07-01,42,England
 Eberechi Eze,479999,England,Crystal Palace,Arsenal,69300000.0,2025-08-23,42,England
 Mason Mount,346483,England,Chelsea,Manchester United,67700000.0,2023-07-05,42,England
 Dominic Solanke,258889,England,Bournemouth,Tottenham,64300000.0,2024-08-10,42,England
+Raheem Sterling,134425,England,Liverpool,Manchester City,63700000.0,2015-07-14,42,England
 Florian Wirtz,598577,Germany,Bayer Leverkusen,Liverpool,125000000.0,2025-07-01,43,Germany
 Kai Havertz,309400,Germany,Bayer Leverkusen,Chelsea,100000000.0,2020-09-04,43,Germany
 Nick Woltemade,455661,Germany,VfB Stuttgart,Newcastle United,75000000.0,2025-08-30,43,Germany
@@ -469,16 +469,16 @@ Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,47,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,47,South Korea
 Chu-young Park,30982,South Korea,AS Monaco,Arsenal,6500000.0,2011-08-30,47,South Korea
-Munas Dabbur,145866,Israel,Salzburg,Sevilla,17000000.0,2019-07-01,48,Israel
-Oscar Gloukh,930571,Israel,Salzburg,Ajax,14750000.0,2025-08-01,48,Israel
-Eyal Berkovic,3231,Israel,West Ham United,Celtic,8800000.0,1999-07-01,48,Israel
-Daniel Peretz,468539,Israel,Bayern Munich,Southampton,8000000.0,2026-07-01,48,Israel
-Liel Abada,519514,Israel,Celtic,Charlotte,8000000.0,2024-03-07,48,Israel
-Yossi Benayoun,7858,Israel,West Ham United,Liverpool,7300000.0,2007-07-12,48,Israel
-Eran Zahavi,85093,Israel,M. Tel Aviv,GZ R&F,7230000.0,2016-07-01,48,Israel
-Anan Khalaili,945021,Israel,Maccabi Haifa,Union SG,6500000.0,2024-07-01,48,Israel
-Manor Solomon,396638,Israel,M. Petah Tikva,Shakhtar D.,6500000.0,2019-01-11,48,Israel
-Tal Ben Haim,20714,Israel,Chelsea,Manchester City,6400000.0,2008-07-30,48,Israel
+Naby Keïta,302215,Guinea,Leipzig,Liverpool,60000000.0,2018-07-01,48,Guinea
+Thierno Barry,937941,Guinea,Villarreal,Everton,30000000.0,2025-07-09,48,Guinea
+Amadou Diawara,355501,Guinea,Napoli,Roma,21000000.0,2019-07-01,48,Guinea
+Serhou Guirassy,270541,Guinea,VfB Stuttgart,Borussia Dortmund,18000000.0,2024-07-18,48,Guinea
+Ilaix Moriba,617074,Guinea,Barcelona,Leipzig,16600000.0,2021-08-31,48,Guinea
+Mohamed Camara,543382,Guinea,AS Monaco,Al-Sadd,16500000.0,2024-07-30,48,Guinea
+Mouctar Diakhaby,346289,Guinea,Lyon,Valencia,15000000.0,2018-07-01,48,Guinea
+Mohamed Bayo,594991,Guinea,Clermont Foot,Lille,14000000.0,2022-07-13,48,Guinea
+Ibrahima Diallo,413032,Guinea,Stade Brestois,Southampton,12000000.0,2020-10-04,48,Guinea
+Ismaël Bangoura,34529,Guinea,Dynamo Kyiv,Stade Rennais,11000000.0,2009-07-01,48,Guinea
 Milan Škriniar,204069,Slovakia,Sampdoria,Inter,34000000.0,2017-07-07,49,Slovakia
 Dávid Hancko,404418,Slovakia,Feyenoord,Atletico Madrid,26000000.0,2025-07-24,49,Slovakia
 Stanislav Lobotka,192735,Slovakia,Celta Vigo,Napoli,24000000.0,2020-01-15,49,Slovakia
@@ -597,8 +597,8 @@ Jérémy Doku,486049,Belgium,Stade Rennais,Manchester City,60000000.0,2023-08-24
 Amadou Onana,485706,Belgium,Everton,Aston Villa,59350000.0,2024-07-22,60,Belgium
 Christian Benteke,50201,Belgium,Aston Villa,Liverpool,46500000.0,2015-07-22,60,Belgium
 Youri Tielemans,249565,Belgium,AS Monaco,Leicester City,45000000.0,2019-07-08,60,Belgium
-Loïs Openda,368887,Belgium,Leipzig,Juventus,42750000.0,2026-07-01,60,Belgium
 Axel Witsel,35047,Belgium,Benfica,Zenit S-Pb,40000000.0,2012-09-03,60,Belgium
+Loïs Openda,368887,Belgium,Lens,Leipzig,40000000.0,2023-07-14,60,Belgium
 Dušan Vlahović,357498,Serbia,Fiorentina,Juventus,85400000.0,2022-01-28,61,Serbia
 Luka Jović,257462,Serbia,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,61,Serbia
 Aleksandar Mitrović,51152,Serbia,Fulham,Al-Hilal,52600000.0,2023-08-19,61,Serbia
@@ -617,9 +617,9 @@ Asmir Begovic,33873,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-0
 Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,62,Bosnia and Herzegovina
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,62,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,62,Bosnia and Herzegovina
-Kerim Alajbegovic,929994,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,62,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,62,Bosnia and Herzegovina
-Orkun Kökçü,454567,Turkey,Benfica,Beşiktaş,30000000.0,2026-07-01,63,Turkey
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,62,Bosnia and Herzegovina
+Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,63,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,63,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,63,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,63,Turkey
@@ -636,14 +636,14 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,64,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,64,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,64,Morocco
-Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,64,Morocco
+Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,64,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,64,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,64,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,65,Czech Republic
 Patrik Schick,242086,Czech Republic,Sampdoria,Roma,42000000.0,2018-07-01,65,Czech Republic
 Adam Hlozek,552057,Czech Republic,Bayer Leverkusen,Hoffenheim,18000000.0,2024-08-17,65,Czech Republic
 Antonín Kinský,725912,Czech Republic,Slavia Prague,Tottenham,16500000.0,2025-01-05,65,Czech Republic
-Tomáš Souček,283628,Czech Republic,Slavia Praha,West Ham United,16200000.0,2020-07-27,65,Czech Republic
+Tomáš Souček,283628,Czech Republic,Slavia Prague,West Ham United,16200000.0,2020-07-27,65,Czech Republic
 Tomas Rosicky,132,Czech Republic,Sparta Prague,Borussia Dortmund,14500000.0,2001-01-01,65,Czech Republic
 Jakub Jankto,319160,Czech Republic,Udinese,Sampdoria,14500000.0,2019-07-01,65,Czech Republic
 Petr Cech,5658,Czech Republic,Chelsea,Arsenal,14000000.0,2015-07-01,65,Czech Republic
@@ -655,9 +655,9 @@ Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,66,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,66,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,66,Romania
 Nicolae Stanciu,148372,Romania,Steaua Bucharest,RSC Anderlecht,11000000.0,2016-08-29,66,Romania
-Valentin Mihăilă,535469,Romania,Univ. Craiova,Parma,9500000.0,2020-10-05,66,Romania
+Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,66,Romania
 Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,66,Romania
-Alexandru Mitriță,209649,Romania,Univ. Craiova,New York City,8000000.0,2019-02-04,66,Romania
+Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,66,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,66,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,67,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,67,Scotland
@@ -693,7 +693,7 @@ Robert Lewandowski,38253,Poland,Bayern Munich,Barcelona,45000000.0,2022-07-19,70
 Krzysztof Piatek,327757,Poland,Genoa,Milan,35000000.0,2019-01-23,70,Poland
 Arkadiusz Milik,191891,Poland,Ajax,Napoli,32000000.0,2016-08-01,70,Poland
 Grzegorz Krychowiak,45184,Poland,Sevilla,Paris Saint-Germain,27500000.0,2016-07-03,70,Poland
-Jakub Kiwior,425918,Poland,Spezia Calcio,Arsenal,19500000.0,2023-01-23,70,Poland
+Jakub Kiwior,425918,Poland,Spezia,Arsenal,19500000.0,2023-01-23,70,Poland
 Wojciech Szczesny,44058,Poland,Arsenal,Juventus,18400000.0,2017-07-19,70,Poland
 Nicola Zalewski,550108,Poland,Inter,Atalanta BC,17500000.0,2025-08-18,70,Poland
 Piotr Zielinski,181136,Poland,Udinese,Napoli,16000000.0,2016-08-04,70,Poland
@@ -767,8 +767,8 @@ Oleksandr Zinchenko,203853,Ukraine,Manchester City,Arsenal,35000000.0,2022-07-22
 Andriy Yarmolenko,69015,Ukraine,Dynamo Kyiv,Borussia Dortmund,25000000.0,2017-08-28,77,Ukraine
 Dmytro Chygrynskyi,25732,Ukraine,Shakhtar D.,Barcelona,25000000.0,2009-08-31,77,Ukraine
 Vitaliy Mykolenko,404842,Ukraine,Dynamo Kyiv,Everton,23500000.0,2022-01-01,77,Ukraine
-Georgiy Sudakov,623325,Ukraine,Shakhtar D.,Benfica,20250000.0,2026-07-01,77,Ukraine
 Roman Yaremchuk,221958,Ukraine,KAA Gent,Benfica,17000000.0,2021-07-31,77,Ukraine
+Vladyslav Vanat,631821,Ukraine,Dynamo Kyiv,Girona,15000000.0,2025-09-01,77,Ukraine
 Riyad Mahrez,171424,Algeria,Leicester City,Manchester City,67800000.0,2018-07-10,78,Algeria
 Rayan Aït-Nouri,578391,Algeria,Wolves,Manchester City,36800000.0,2025-06-09,78,Algeria
 Islam Slimani,174915,Algeria,Sporting CP,Leicester City,31000000.0,2016-08-31,78,Algeria
@@ -803,12 +803,12 @@ Darwin Núñez,546543,Uruguay,Benfica,Liverpool,85000000.0,2022-07-01,81,Uruguay
 Luis Suárez,44352,Uruguay,Liverpool,Barcelona,81720000.0,2014-07-11,81,Uruguay
 Edinson Cavani,48280,Uruguay,Napoli,Paris Saint-Germain,64500000.0,2013-07-16,81,Uruguay
 Manuel Ugarte,476701,Uruguay,Sporting CP,Paris Saint-Germain,60000000.0,2023-07-07,81,Uruguay
-Rodrigo Zalazar,606752,Uruguay,Braga,Sporting CP,30000000.0,2026-07-01,81,Uruguay
 Lucas Torreira,318077,Uruguay,Sampdoria,Arsenal,28650000.0,2018-07-10,81,Uruguay
 Matías Vecino,143812,Uruguay,Fiorentina,Inter,24000000.0,2017-08-02,81,Uruguay
 Rodrigo Bentancur,354362,Uruguay,Boca Juniors,Juventus,23500000.0,2017-07-01,81,Uruguay
 Diego Forlán,3408,Uruguay,Villarreal,Atletico Madrid,21000000.0,2007-07-01,81,Uruguay
 Luciano Rodríguez,856143,Uruguay,EC Bahia,NEOM,20000000.0,2025-09-10,81,Uruguay
+Diego Laxalt,230552,Uruguay,Genoa,Milan,19000000.0,2018-08-17,81,Uruguay
 Rasmus Højlund,610442,Denmark,Atalanta BC,Manchester United,79800000.0,2023-08-05,82,Denmark
 Patrick Dorgu,926952,Denmark,Lecce,Manchester United,30000000.0,2025-02-02,82,Denmark
 Jesper Lindstrøm,513245,Denmark,Eintracht Frankfurt,Napoli,30000000.0,2023-08-29,82,Denmark
@@ -848,17 +848,17 @@ Carney Chukwuemeka,659459,Austria,Chelsea,Borussia Dortmund,20000000.0,2025-08-2
 Nicolas Seiwald,404950,Austria,Salzburg,Leipzig,20000000.0,2023-07-01,85,Austria
 Kevin Wimmer,122675,Austria,Tottenham,Stoke City,19400000.0,2017-08-29,85,Austria
 Marcel Sabitzer,106987,Austria,Bayern Munich,Borussia Dortmund,19000000.0,2023-07-24,85,Austria
-Jannik Schuster,915418,Austria,Salzburg,Brentford,18000000.0,2026-07-01,85,Austria
+Sasa Kalajdzic,369567,Austria,VfB Stuttgart,Wolves,18000000.0,2022-08-31,85,Austria
 Victor Osimhen,401923,Nigeria,Lille,Napoli,78900000.0,2020-09-01,86,Nigeria
 Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02,86,Nigeria
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,86,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,86,Nigeria
-Zadok Yohanna,1421433,Nigeria,AIK,Brighton,28000000.0,2026-07-01,86,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,86,Nigeria
 Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,86,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,86,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,86,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,86,Nigeria
+Victor Boniface,656681,Nigeria,Union SG,Bayer Leverkusen,22600000.0,2023-07-22,86,Nigeria
 Neymar,68290,Brazil,Barcelona,Paris Saint-Germain,222000000.0,2017-08-03,87,Brazil
 Philippe Coutinho,80444,Brazil,Liverpool,Barcelona,135000000.0,2018-01-08,87,Brazil
 Antony,602105,Brazil,Ajax,Manchester United,95000000.0,2022-08-30,87,Brazil
@@ -900,7 +900,6 @@ Juan Cuadrado,91970,Colombia,Fiorentina,Chelsea,31000000.0,2015-02-02,90,Colombi
 Jefferson Lerma,262980,Colombia,Levante,Bournemouth,30500000.0,2018-08-07,90,Colombia
 Yerry Mina,289446,Colombia,Barcelona,Everton,30250000.0,2018-08-09,90,Colombia
 Moisés Caicedo,687626,Ecuador,Brighton,Chelsea,116000000.0,2023-08-14,91,Ecuador
-Piero Hincapié,659813,Ecuador,Bayer Leverkusen,Arsenal,52000000.0,2026-07-01,91,Ecuador
 Willian Pacho,661171,Ecuador,Eintracht Frankfurt,Paris Saint-Germain,40000000.0,2024-08-09,91,Ecuador
 Antonio Valencia,33544,Ecuador,Wigan,Manchester United,18800000.0,2009-07-01,91,Ecuador
 Pervis Estupiñán,349599,Ecuador,Villarreal,Brighton,17800000.0,2022-08-16,91,Ecuador
@@ -909,16 +908,17 @@ Enner Valencia,139503,Ecuador,Pachuca,West Ham United,15000000.0,2014-07-17,91,E
 Gonzalo Plata,592735,Ecuador,Real Valladolid,Al-Sadd,12000000.0,2023-07-23,91,Ecuador
 Kendry Páez,1052439,Ecuador,Independiente,Chelsea,10000000.0,2025-07-01,91,Ecuador
 Keny Arroyo,1074584,Ecuador,Beşiktaş,Cruzeiro,8500000.0,2025-09-02,91,Ecuador
+Christian Noboa,45858,Ecuador,Rubin Kazan,Dynamo Moscow,8000000.0,2012-01-19,91,Ecuador
 Jude Bellingham,581678,England,Borussia Dortmund,Real Madrid,127000000.0,2023-07-01,92,England
 Jack Grealish,203460,England,Aston Villa,Manchester City,117500000.0,2021-08-05,92,England
 Declan Rice,357662,England,West Ham United,Arsenal,116600000.0,2023-07-15,92,England
 Harry Kane,132098,England,Tottenham,Bayern Munich,95000000.0,2023-08-12,92,England
 Harry Maguire,177907,England,Leicester City,Manchester United,87000000.0,2019-08-05,92,England
 Jadon Sancho,401173,England,Borussia Dortmund,Manchester United,85000000.0,2021-07-23,92,England
-Anthony Gordon,503733,England,Newcastle United,Barcelona,80000000.0,2026-07-01,92,England
 Eberechi Eze,479999,England,Crystal Palace,Arsenal,69300000.0,2025-08-23,92,England
 Mason Mount,346483,England,Chelsea,Manchester United,67700000.0,2023-07-05,92,England
 Dominic Solanke,258889,England,Bournemouth,Tottenham,64300000.0,2024-08-10,92,England
+Raheem Sterling,134425,England,Liverpool,Manchester City,63700000.0,2015-07-14,92,England
 Florian Wirtz,598577,Germany,Bayer Leverkusen,Liverpool,125000000.0,2025-07-01,93,Germany
 Kai Havertz,309400,Germany,Bayer Leverkusen,Chelsea,100000000.0,2020-09-04,93,Germany
 Nick Woltemade,455661,Germany,VfB Stuttgart,Newcastle United,75000000.0,2025-08-30,93,Germany
@@ -969,16 +969,16 @@ Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,97,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,97,South Korea
 Chu-young Park,30982,South Korea,AS Monaco,Arsenal,6500000.0,2011-08-30,97,South Korea
-Munas Dabbur,145866,Israel,Salzburg,Sevilla,17000000.0,2019-07-01,98,Israel
-Oscar Gloukh,930571,Israel,Salzburg,Ajax,14750000.0,2025-08-01,98,Israel
-Eyal Berkovic,3231,Israel,West Ham United,Celtic,8800000.0,1999-07-01,98,Israel
-Daniel Peretz,468539,Israel,Bayern Munich,Southampton,8000000.0,2026-07-01,98,Israel
-Liel Abada,519514,Israel,Celtic,Charlotte,8000000.0,2024-03-07,98,Israel
-Yossi Benayoun,7858,Israel,West Ham United,Liverpool,7300000.0,2007-07-12,98,Israel
-Eran Zahavi,85093,Israel,M. Tel Aviv,GZ R&F,7230000.0,2016-07-01,98,Israel
-Anan Khalaili,945021,Israel,Maccabi Haifa,Union SG,6500000.0,2024-07-01,98,Israel
-Manor Solomon,396638,Israel,M. Petah Tikva,Shakhtar D.,6500000.0,2019-01-11,98,Israel
-Tal Ben Haim,20714,Israel,Chelsea,Manchester City,6400000.0,2008-07-30,98,Israel
+Benjamin Sesko,627442,Slovenia,Leipzig,Manchester United,76500000.0,2025-08-09,98,Slovenia
+Kevin Kampl,53418,Slovenia,Bayer Leverkusen,Leipzig,20000000.0,2017-08-31,98,Slovenia
+Jaka Bijol,371851,Slovenia,Udinese,Leeds United,18000000.0,2025-07-01,98,Slovenia
+Jan Oblak,121483,Slovenia,Benfica,Atletico Madrid,16000000.0,2014-07-16,98,Slovenia
+Samir Handanovic,28021,Slovenia,Udinese,Inter,15000000.0,2012-07-09,98,Slovenia
+Zlatko Zahovic,13234,Slovenia,Porto,Olympiacos,13500000.0,1999-07-01,98,Slovenia
+Josip Ilicic,80351,Slovenia,US Palermo,Fiorentina,9000000.0,2013-07-23,98,Slovenia
+Robert Beric,91415,Slovenia,Rapid Vienna,Saint-Étienne,7500000.0,2015-08-31,98,Slovenia
+Tim Matavz,50303,Slovenia,FC Groningen,PSV Eindhoven,7000000.0,2011-08-31,98,Slovenia
+Andraz Sporar,179860,Slovenia,Slo. Bratislava,Sporting CP,6000000.0,2020-01-23,98,Slovenia
 Milan Škriniar,204069,Slovakia,Sampdoria,Inter,34000000.0,2017-07-07,99,Slovakia
 Dávid Hancko,404418,Slovakia,Feyenoord,Atletico Madrid,26000000.0,2025-07-24,99,Slovakia
 Stanislav Lobotka,192735,Slovakia,Celta Vigo,Napoli,24000000.0,2020-01-15,99,Slovakia
@@ -1097,8 +1097,8 @@ Jérémy Doku,486049,Belgium,Stade Rennais,Manchester City,60000000.0,2023-08-24
 Amadou Onana,485706,Belgium,Everton,Aston Villa,59350000.0,2024-07-22,110,Belgium
 Christian Benteke,50201,Belgium,Aston Villa,Liverpool,46500000.0,2015-07-22,110,Belgium
 Youri Tielemans,249565,Belgium,AS Monaco,Leicester City,45000000.0,2019-07-08,110,Belgium
-Loïs Openda,368887,Belgium,Leipzig,Juventus,42750000.0,2026-07-01,110,Belgium
 Axel Witsel,35047,Belgium,Benfica,Zenit S-Pb,40000000.0,2012-09-03,110,Belgium
+Loïs Openda,368887,Belgium,Lens,Leipzig,40000000.0,2023-07-14,110,Belgium
 Dušan Vlahović,357498,Serbia,Fiorentina,Juventus,85400000.0,2022-01-28,111,Serbia
 Luka Jović,257462,Serbia,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,111,Serbia
 Aleksandar Mitrović,51152,Serbia,Fulham,Al-Hilal,52600000.0,2023-08-19,111,Serbia
@@ -1117,9 +1117,9 @@ Asmir Begovic,33873,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-0
 Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,112,Bosnia and Herzegovina
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,112,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,112,Bosnia and Herzegovina
-Kerim Alajbegovic,929994,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,112,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,112,Bosnia and Herzegovina
-Orkun Kökçü,454567,Turkey,Benfica,Beşiktaş,30000000.0,2026-07-01,113,Turkey
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,112,Bosnia and Herzegovina
+Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,113,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,113,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,113,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,113,Turkey
@@ -1136,14 +1136,14 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,114,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,114,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,114,Morocco
-Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,114,Morocco
+Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,114,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,114,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,114,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,115,Czech Republic
 Patrik Schick,242086,Czech Republic,Sampdoria,Roma,42000000.0,2018-07-01,115,Czech Republic
 Adam Hlozek,552057,Czech Republic,Bayer Leverkusen,Hoffenheim,18000000.0,2024-08-17,115,Czech Republic
 Antonín Kinský,725912,Czech Republic,Slavia Prague,Tottenham,16500000.0,2025-01-05,115,Czech Republic
-Tomáš Souček,283628,Czech Republic,Slavia Praha,West Ham United,16200000.0,2020-07-27,115,Czech Republic
+Tomáš Souček,283628,Czech Republic,Slavia Prague,West Ham United,16200000.0,2020-07-27,115,Czech Republic
 Tomas Rosicky,132,Czech Republic,Sparta Prague,Borussia Dortmund,14500000.0,2001-01-01,115,Czech Republic
 Jakub Jankto,319160,Czech Republic,Udinese,Sampdoria,14500000.0,2019-07-01,115,Czech Republic
 Petr Cech,5658,Czech Republic,Chelsea,Arsenal,14000000.0,2015-07-01,115,Czech Republic
@@ -1155,9 +1155,9 @@ Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,116,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,116,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,116,Romania
 Nicolae Stanciu,148372,Romania,Steaua Bucharest,RSC Anderlecht,11000000.0,2016-08-29,116,Romania
-Valentin Mihăilă,535469,Romania,Univ. Craiova,Parma,9500000.0,2020-10-05,116,Romania
+Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,116,Romania
 Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,116,Romania
-Alexandru Mitriță,209649,Romania,Univ. Craiova,New York City,8000000.0,2019-02-04,116,Romania
+Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,116,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,116,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,117,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,117,Scotland
@@ -1193,7 +1193,7 @@ Robert Lewandowski,38253,Poland,Bayern Munich,Barcelona,45000000.0,2022-07-19,12
 Krzysztof Piatek,327757,Poland,Genoa,Milan,35000000.0,2019-01-23,120,Poland
 Arkadiusz Milik,191891,Poland,Ajax,Napoli,32000000.0,2016-08-01,120,Poland
 Grzegorz Krychowiak,45184,Poland,Sevilla,Paris Saint-Germain,27500000.0,2016-07-03,120,Poland
-Jakub Kiwior,425918,Poland,Spezia Calcio,Arsenal,19500000.0,2023-01-23,120,Poland
+Jakub Kiwior,425918,Poland,Spezia,Arsenal,19500000.0,2023-01-23,120,Poland
 Wojciech Szczesny,44058,Poland,Arsenal,Juventus,18400000.0,2017-07-19,120,Poland
 Nicola Zalewski,550108,Poland,Inter,Atalanta BC,17500000.0,2025-08-18,120,Poland
 Piotr Zielinski,181136,Poland,Udinese,Napoli,16000000.0,2016-08-04,120,Poland
@@ -1267,8 +1267,8 @@ Oleksandr Zinchenko,203853,Ukraine,Manchester City,Arsenal,35000000.0,2022-07-22
 Andriy Yarmolenko,69015,Ukraine,Dynamo Kyiv,Borussia Dortmund,25000000.0,2017-08-28,127,Ukraine
 Dmytro Chygrynskyi,25732,Ukraine,Shakhtar D.,Barcelona,25000000.0,2009-08-31,127,Ukraine
 Vitaliy Mykolenko,404842,Ukraine,Dynamo Kyiv,Everton,23500000.0,2022-01-01,127,Ukraine
-Georgiy Sudakov,623325,Ukraine,Shakhtar D.,Benfica,20250000.0,2026-07-01,127,Ukraine
 Roman Yaremchuk,221958,Ukraine,KAA Gent,Benfica,17000000.0,2021-07-31,127,Ukraine
+Vladyslav Vanat,631821,Ukraine,Dynamo Kyiv,Girona,15000000.0,2025-09-01,127,Ukraine
 Riyad Mahrez,171424,Algeria,Leicester City,Manchester City,67800000.0,2018-07-10,128,Algeria
 Rayan Aït-Nouri,578391,Algeria,Wolves,Manchester City,36800000.0,2025-06-09,128,Algeria
 Islam Slimani,174915,Algeria,Sporting CP,Leicester City,31000000.0,2016-08-31,128,Algeria
@@ -1303,12 +1303,12 @@ Darwin Núñez,546543,Uruguay,Benfica,Liverpool,85000000.0,2022-07-01,131,Urugua
 Luis Suárez,44352,Uruguay,Liverpool,Barcelona,81720000.0,2014-07-11,131,Uruguay
 Edinson Cavani,48280,Uruguay,Napoli,Paris Saint-Germain,64500000.0,2013-07-16,131,Uruguay
 Manuel Ugarte,476701,Uruguay,Sporting CP,Paris Saint-Germain,60000000.0,2023-07-07,131,Uruguay
-Rodrigo Zalazar,606752,Uruguay,Braga,Sporting CP,30000000.0,2026-07-01,131,Uruguay
 Lucas Torreira,318077,Uruguay,Sampdoria,Arsenal,28650000.0,2018-07-10,131,Uruguay
 Matías Vecino,143812,Uruguay,Fiorentina,Inter,24000000.0,2017-08-02,131,Uruguay
 Rodrigo Bentancur,354362,Uruguay,Boca Juniors,Juventus,23500000.0,2017-07-01,131,Uruguay
 Diego Forlán,3408,Uruguay,Villarreal,Atletico Madrid,21000000.0,2007-07-01,131,Uruguay
 Luciano Rodríguez,856143,Uruguay,EC Bahia,NEOM,20000000.0,2025-09-10,131,Uruguay
+Diego Laxalt,230552,Uruguay,Genoa,Milan,19000000.0,2018-08-17,131,Uruguay
 Rasmus Højlund,610442,Denmark,Atalanta BC,Manchester United,79800000.0,2023-08-05,132,Denmark
 Patrick Dorgu,926952,Denmark,Lecce,Manchester United,30000000.0,2025-02-02,132,Denmark
 Jesper Lindstrøm,513245,Denmark,Eintracht Frankfurt,Napoli,30000000.0,2023-08-29,132,Denmark
@@ -1348,17 +1348,17 @@ Carney Chukwuemeka,659459,Austria,Chelsea,Borussia Dortmund,20000000.0,2025-08-2
 Nicolas Seiwald,404950,Austria,Salzburg,Leipzig,20000000.0,2023-07-01,135,Austria
 Kevin Wimmer,122675,Austria,Tottenham,Stoke City,19400000.0,2017-08-29,135,Austria
 Marcel Sabitzer,106987,Austria,Bayern Munich,Borussia Dortmund,19000000.0,2023-07-24,135,Austria
-Jannik Schuster,915418,Austria,Salzburg,Brentford,18000000.0,2026-07-01,135,Austria
+Sasa Kalajdzic,369567,Austria,VfB Stuttgart,Wolves,18000000.0,2022-08-31,135,Austria
 Victor Osimhen,401923,Nigeria,Lille,Napoli,78900000.0,2020-09-01,136,Nigeria
 Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02,136,Nigeria
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,136,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,136,Nigeria
-Zadok Yohanna,1421433,Nigeria,AIK,Brighton,28000000.0,2026-07-01,136,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,136,Nigeria
 Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,136,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,136,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,136,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,136,Nigeria
+Victor Boniface,656681,Nigeria,Union SG,Bayer Leverkusen,22600000.0,2023-07-22,136,Nigeria
 Neymar,68290,Brazil,Barcelona,Paris Saint-Germain,222000000.0,2017-08-03,137,Brazil
 Philippe Coutinho,80444,Brazil,Liverpool,Barcelona,135000000.0,2018-01-08,137,Brazil
 Antony,602105,Brazil,Ajax,Manchester United,95000000.0,2022-08-30,137,Brazil
@@ -1400,7 +1400,6 @@ Juan Cuadrado,91970,Colombia,Fiorentina,Chelsea,31000000.0,2015-02-02,140,Colomb
 Jefferson Lerma,262980,Colombia,Levante,Bournemouth,30500000.0,2018-08-07,140,Colombia
 Yerry Mina,289446,Colombia,Barcelona,Everton,30250000.0,2018-08-09,140,Colombia
 Moisés Caicedo,687626,Ecuador,Brighton,Chelsea,116000000.0,2023-08-14,141,Ecuador
-Piero Hincapié,659813,Ecuador,Bayer Leverkusen,Arsenal,52000000.0,2026-07-01,141,Ecuador
 Willian Pacho,661171,Ecuador,Eintracht Frankfurt,Paris Saint-Germain,40000000.0,2024-08-09,141,Ecuador
 Antonio Valencia,33544,Ecuador,Wigan,Manchester United,18800000.0,2009-07-01,141,Ecuador
 Pervis Estupiñán,349599,Ecuador,Villarreal,Brighton,17800000.0,2022-08-16,141,Ecuador
@@ -1409,16 +1408,17 @@ Enner Valencia,139503,Ecuador,Pachuca,West Ham United,15000000.0,2014-07-17,141,
 Gonzalo Plata,592735,Ecuador,Real Valladolid,Al-Sadd,12000000.0,2023-07-23,141,Ecuador
 Kendry Páez,1052439,Ecuador,Independiente,Chelsea,10000000.0,2025-07-01,141,Ecuador
 Keny Arroyo,1074584,Ecuador,Beşiktaş,Cruzeiro,8500000.0,2025-09-02,141,Ecuador
+Christian Noboa,45858,Ecuador,Rubin Kazan,Dynamo Moscow,8000000.0,2012-01-19,141,Ecuador
 Jude Bellingham,581678,England,Borussia Dortmund,Real Madrid,127000000.0,2023-07-01,142,England
 Jack Grealish,203460,England,Aston Villa,Manchester City,117500000.0,2021-08-05,142,England
 Declan Rice,357662,England,West Ham United,Arsenal,116600000.0,2023-07-15,142,England
 Harry Kane,132098,England,Tottenham,Bayern Munich,95000000.0,2023-08-12,142,England
 Harry Maguire,177907,England,Leicester City,Manchester United,87000000.0,2019-08-05,142,England
 Jadon Sancho,401173,England,Borussia Dortmund,Manchester United,85000000.0,2021-07-23,142,England
-Anthony Gordon,503733,England,Newcastle United,Barcelona,80000000.0,2026-07-01,142,England
 Eberechi Eze,479999,England,Crystal Palace,Arsenal,69300000.0,2025-08-23,142,England
 Mason Mount,346483,England,Chelsea,Manchester United,67700000.0,2023-07-05,142,England
 Dominic Solanke,258889,England,Bournemouth,Tottenham,64300000.0,2024-08-10,142,England
+Raheem Sterling,134425,England,Liverpool,Manchester City,63700000.0,2015-07-14,142,England
 Florian Wirtz,598577,Germany,Bayer Leverkusen,Liverpool,125000000.0,2025-07-01,143,Germany
 Kai Havertz,309400,Germany,Bayer Leverkusen,Chelsea,100000000.0,2020-09-04,143,Germany
 Nick Woltemade,455661,Germany,VfB Stuttgart,Newcastle United,75000000.0,2025-08-30,143,Germany
@@ -1469,16 +1469,16 @@ Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,147,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,147,South Korea
 Chu-young Park,30982,South Korea,AS Monaco,Arsenal,6500000.0,2011-08-30,147,South Korea
-Munas Dabbur,145866,Israel,Salzburg,Sevilla,17000000.0,2019-07-01,148,Israel
-Oscar Gloukh,930571,Israel,Salzburg,Ajax,14750000.0,2025-08-01,148,Israel
-Eyal Berkovic,3231,Israel,West Ham United,Celtic,8800000.0,1999-07-01,148,Israel
-Daniel Peretz,468539,Israel,Bayern Munich,Southampton,8000000.0,2026-07-01,148,Israel
-Liel Abada,519514,Israel,Celtic,Charlotte,8000000.0,2024-03-07,148,Israel
-Yossi Benayoun,7858,Israel,West Ham United,Liverpool,7300000.0,2007-07-12,148,Israel
-Eran Zahavi,85093,Israel,M. Tel Aviv,GZ R&F,7230000.0,2016-07-01,148,Israel
-Anan Khalaili,945021,Israel,Maccabi Haifa,Union SG,6500000.0,2024-07-01,148,Israel
-Manor Solomon,396638,Israel,M. Petah Tikva,Shakhtar D.,6500000.0,2019-01-11,148,Israel
-Tal Ben Haim,20714,Israel,Chelsea,Manchester City,6400000.0,2008-07-30,148,Israel
+Naby Keïta,302215,Guinea,Leipzig,Liverpool,60000000.0,2018-07-01,148,Guinea
+Thierno Barry,937941,Guinea,Villarreal,Everton,30000000.0,2025-07-09,148,Guinea
+Amadou Diawara,355501,Guinea,Napoli,Roma,21000000.0,2019-07-01,148,Guinea
+Serhou Guirassy,270541,Guinea,VfB Stuttgart,Borussia Dortmund,18000000.0,2024-07-18,148,Guinea
+Ilaix Moriba,617074,Guinea,Barcelona,Leipzig,16600000.0,2021-08-31,148,Guinea
+Mohamed Camara,543382,Guinea,AS Monaco,Al-Sadd,16500000.0,2024-07-30,148,Guinea
+Mouctar Diakhaby,346289,Guinea,Lyon,Valencia,15000000.0,2018-07-01,148,Guinea
+Mohamed Bayo,594991,Guinea,Clermont Foot,Lille,14000000.0,2022-07-13,148,Guinea
+Ibrahima Diallo,413032,Guinea,Stade Brestois,Southampton,12000000.0,2020-10-04,148,Guinea
+Ismaël Bangoura,34529,Guinea,Dynamo Kyiv,Stade Rennais,11000000.0,2009-07-01,148,Guinea
 Milan Škriniar,204069,Slovakia,Sampdoria,Inter,34000000.0,2017-07-07,149,Slovakia
 Dávid Hancko,404418,Slovakia,Feyenoord,Atletico Madrid,26000000.0,2025-07-24,149,Slovakia
 Stanislav Lobotka,192735,Slovakia,Celta Vigo,Napoli,24000000.0,2020-01-15,149,Slovakia
@@ -1587,8 +1587,8 @@ Jérémy Doku,486049,Belgium,Stade Rennais,Manchester City,60000000.0,2023-08-24
 Amadou Onana,485706,Belgium,Everton,Aston Villa,59350000.0,2024-07-22,159,Belgium
 Christian Benteke,50201,Belgium,Aston Villa,Liverpool,46500000.0,2015-07-22,159,Belgium
 Youri Tielemans,249565,Belgium,AS Monaco,Leicester City,45000000.0,2019-07-08,159,Belgium
-Loïs Openda,368887,Belgium,Leipzig,Juventus,42750000.0,2026-07-01,159,Belgium
 Axel Witsel,35047,Belgium,Benfica,Zenit S-Pb,40000000.0,2012-09-03,159,Belgium
+Loïs Openda,368887,Belgium,Lens,Leipzig,40000000.0,2023-07-14,159,Belgium
 Yoane Wissa,388165,DR Congo,Brentford,Newcastle United,57700000.0,2025-09-01,160,DR Congo
 Aaron Wan-Bissaka,477758,DR Congo,Crystal Palace,Manchester United,55000000.0,2019-07-01,160,DR Congo
 Cédric Bakambu,127048,DR Congo,Villarreal,BJ Guoan,40000000.0,2018-01-17,160,DR Congo
@@ -1607,8 +1607,8 @@ Asmir Begovic,33873,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-0
 Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,161,Bosnia and Herzegovina
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,161,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,161,Bosnia and Herzegovina
-Kerim Alajbegovic,929994,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,161,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,161,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,161,Bosnia and Herzegovina
 Dušan Vlahović,357498,Serbia,Fiorentina,Juventus,85400000.0,2022-01-28,162,Serbia
 Luka Jović,257462,Serbia,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,162,Serbia
 Aleksandar Mitrović,51152,Serbia,Fulham,Al-Hilal,52600000.0,2023-08-19,162,Serbia
@@ -1626,10 +1626,10 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,163,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,163,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,163,Morocco
-Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,163,Morocco
+Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,163,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,163,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,163,Morocco
-Orkun Kökçü,454567,Turkey,Benfica,Beşiktaş,30000000.0,2026-07-01,164,Turkey
+Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,164,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,164,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,164,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,164,Turkey
@@ -1645,15 +1645,15 @@ Dennis Man,397486,Romania,FCSB,Parma,12600000.0,2021-01-29,165,Romania
 Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,165,Romania
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,165,Romania
 Nicolae Stanciu,148372,Romania,Steaua Bucharest,RSC Anderlecht,11000000.0,2016-08-29,165,Romania
-Valentin Mihăilă,535469,Romania,Univ. Craiova,Parma,9500000.0,2020-10-05,165,Romania
+Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,165,Romania
 Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,165,Romania
-Alexandru Mitriță,209649,Romania,Univ. Craiova,New York City,8000000.0,2019-02-04,165,Romania
+Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,165,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,165,Romania
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,166,Czech Republic
 Patrik Schick,242086,Czech Republic,Sampdoria,Roma,42000000.0,2018-07-01,166,Czech Republic
 Adam Hlozek,552057,Czech Republic,Bayer Leverkusen,Hoffenheim,18000000.0,2024-08-17,166,Czech Republic
 Antonín Kinský,725912,Czech Republic,Slavia Prague,Tottenham,16500000.0,2025-01-05,166,Czech Republic
-Tomáš Souček,283628,Czech Republic,Slavia Praha,West Ham United,16200000.0,2020-07-27,166,Czech Republic
+Tomáš Souček,283628,Czech Republic,Slavia Prague,West Ham United,16200000.0,2020-07-27,166,Czech Republic
 Tomas Rosicky,132,Czech Republic,Sparta Prague,Borussia Dortmund,14500000.0,2001-01-01,166,Czech Republic
 Jakub Jankto,319160,Czech Republic,Udinese,Sampdoria,14500000.0,2019-07-01,166,Czech Republic
 Petr Cech,5658,Czech Republic,Chelsea,Arsenal,14000000.0,2015-07-01,166,Czech Republic
@@ -1683,7 +1683,7 @@ Robert Lewandowski,38253,Poland,Bayern Munich,Barcelona,45000000.0,2022-07-19,16
 Krzysztof Piatek,327757,Poland,Genoa,Milan,35000000.0,2019-01-23,169,Poland
 Arkadiusz Milik,191891,Poland,Ajax,Napoli,32000000.0,2016-08-01,169,Poland
 Grzegorz Krychowiak,45184,Poland,Sevilla,Paris Saint-Germain,27500000.0,2016-07-03,169,Poland
-Jakub Kiwior,425918,Poland,Spezia Calcio,Arsenal,19500000.0,2023-01-23,169,Poland
+Jakub Kiwior,425918,Poland,Spezia,Arsenal,19500000.0,2023-01-23,169,Poland
 Wojciech Szczesny,44058,Poland,Arsenal,Juventus,18400000.0,2017-07-19,169,Poland
 Nicola Zalewski,550108,Poland,Inter,Atalanta BC,17500000.0,2025-08-18,169,Poland
 Piotr Zielinski,181136,Poland,Udinese,Napoli,16000000.0,2016-08-04,169,Poland
@@ -1777,8 +1777,8 @@ Oleksandr Zinchenko,203853,Ukraine,Manchester City,Arsenal,35000000.0,2022-07-22
 Andriy Yarmolenko,69015,Ukraine,Dynamo Kyiv,Borussia Dortmund,25000000.0,2017-08-28,178,Ukraine
 Dmytro Chygrynskyi,25732,Ukraine,Shakhtar D.,Barcelona,25000000.0,2009-08-31,178,Ukraine
 Vitaliy Mykolenko,404842,Ukraine,Dynamo Kyiv,Everton,23500000.0,2022-01-01,178,Ukraine
-Georgiy Sudakov,623325,Ukraine,Shakhtar D.,Benfica,20250000.0,2026-07-01,178,Ukraine
 Roman Yaremchuk,221958,Ukraine,KAA Gent,Benfica,17000000.0,2021-07-31,178,Ukraine
+Vladyslav Vanat,631821,Ukraine,Dynamo Kyiv,Girona,15000000.0,2025-09-01,178,Ukraine
 Kylian Mbappé,342229,France,AS Monaco,Paris Saint-Germain,180000000.0,2018-07-01,179,France
 Ousmane Dembélé,288230,France,Borussia Dortmund,Barcelona,148000000.0,2017-08-25,179,France
 Antoine Griezmann,125781,France,Atletico Madrid,Barcelona,120000000.0,2019-07-14,179,France
@@ -1813,12 +1813,12 @@ Darwin Núñez,546543,Uruguay,Benfica,Liverpool,85000000.0,2022-07-01,182,Urugua
 Luis Suárez,44352,Uruguay,Liverpool,Barcelona,81720000.0,2014-07-11,182,Uruguay
 Edinson Cavani,48280,Uruguay,Napoli,Paris Saint-Germain,64500000.0,2013-07-16,182,Uruguay
 Manuel Ugarte,476701,Uruguay,Sporting CP,Paris Saint-Germain,60000000.0,2023-07-07,182,Uruguay
-Rodrigo Zalazar,606752,Uruguay,Braga,Sporting CP,30000000.0,2026-07-01,182,Uruguay
 Lucas Torreira,318077,Uruguay,Sampdoria,Arsenal,28650000.0,2018-07-10,182,Uruguay
 Matías Vecino,143812,Uruguay,Fiorentina,Inter,24000000.0,2017-08-02,182,Uruguay
 Rodrigo Bentancur,354362,Uruguay,Boca Juniors,Juventus,23500000.0,2017-07-01,182,Uruguay
 Diego Forlán,3408,Uruguay,Villarreal,Atletico Madrid,21000000.0,2007-07-01,182,Uruguay
 Luciano Rodríguez,856143,Uruguay,EC Bahia,NEOM,20000000.0,2025-09-10,182,Uruguay
+Diego Laxalt,230552,Uruguay,Genoa,Milan,19000000.0,2018-08-17,182,Uruguay
 Christian Pulisic,315779,United States,Borussia Dortmund,Chelsea,64000000.0,2019-01-02,183,United States
 Malik Tillman,467437,United States,PSV Eindhoven,Bayer Leverkusen,35000000.0,2025-07-12,183,United States
 Brenden Aaronson,393323,United States,Salzburg,Leeds United,32840000.0,2022-07-01,183,United States
@@ -1843,12 +1843,12 @@ Victor Osimhen,401923,Nigeria,Lille,Napoli,78900000.0,2020-09-01,185,Nigeria
 Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02,185,Nigeria
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,185,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,185,Nigeria
-Zadok Yohanna,1421433,Nigeria,AIK,Brighton,28000000.0,2026-07-01,185,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,185,Nigeria
 Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,185,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,185,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,185,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,185,Nigeria
+Victor Boniface,656681,Nigeria,Union SG,Bayer Leverkusen,22600000.0,2023-07-22,185,Nigeria
 Christoph Baumgartner,324278,Austria,Hoffenheim,Leipzig,25500000.0,2023-07-01,186,Austria
 Kevin Danso,263236,Austria,Lens,Tottenham,25000000.0,2025-07-01,186,Austria
 Marko Arnautovic,41384,Austria,West Ham United,SH SIPG,25000000.0,2019-07-08,186,Austria
@@ -1905,12 +1905,11 @@ Declan Rice,357662,England,West Ham United,Arsenal,116600000.0,2023-07-15,191,En
 Harry Kane,132098,England,Tottenham,Bayern Munich,95000000.0,2023-08-12,191,England
 Harry Maguire,177907,England,Leicester City,Manchester United,87000000.0,2019-08-05,191,England
 Jadon Sancho,401173,England,Borussia Dortmund,Manchester United,85000000.0,2021-07-23,191,England
-Anthony Gordon,503733,England,Newcastle United,Barcelona,80000000.0,2026-07-01,191,England
 Eberechi Eze,479999,England,Crystal Palace,Arsenal,69300000.0,2025-08-23,191,England
 Mason Mount,346483,England,Chelsea,Manchester United,67700000.0,2023-07-05,191,England
 Dominic Solanke,258889,England,Bournemouth,Tottenham,64300000.0,2024-08-10,191,England
+Raheem Sterling,134425,England,Liverpool,Manchester City,63700000.0,2015-07-14,191,England
 Moisés Caicedo,687626,Ecuador,Brighton,Chelsea,116000000.0,2023-08-14,192,Ecuador
-Piero Hincapié,659813,Ecuador,Bayer Leverkusen,Arsenal,52000000.0,2026-07-01,192,Ecuador
 Willian Pacho,661171,Ecuador,Eintracht Frankfurt,Paris Saint-Germain,40000000.0,2024-08-09,192,Ecuador
 Antonio Valencia,33544,Ecuador,Wigan,Manchester United,18800000.0,2009-07-01,192,Ecuador
 Pervis Estupiñán,349599,Ecuador,Villarreal,Brighton,17800000.0,2022-08-16,192,Ecuador
@@ -1919,6 +1918,7 @@ Enner Valencia,139503,Ecuador,Pachuca,West Ham United,15000000.0,2014-07-17,192,
 Gonzalo Plata,592735,Ecuador,Real Valladolid,Al-Sadd,12000000.0,2023-07-23,192,Ecuador
 Kendry Páez,1052439,Ecuador,Independiente,Chelsea,10000000.0,2025-07-01,192,Ecuador
 Keny Arroyo,1074584,Ecuador,Beşiktaş,Cruzeiro,8500000.0,2025-09-02,192,Ecuador
+Christian Noboa,45858,Ecuador,Rubin Kazan,Dynamo Moscow,8000000.0,2012-01-19,192,Ecuador
 Enzo Fernández,648195,Argentina,Benfica,Chelsea,121000000.0,2023-01-31,193,Argentina
 Gonzalo Higuaín,39153,Argentina,Napoli,Juventus,90000000.0,2016-07-26,193,Argentina
 Julián Alvarez,576024,Argentina,Manchester City,Atletico Madrid,75000000.0,2024-08-12,193,Argentina
@@ -1959,16 +1959,16 @@ Eduardo Vargas,89718,Chile,U. de Chile,Napoli,13500000.0,2012-01-09,196,Chile
 Charles Aránguiz,89701,Chile,Internacional,Bayer Leverkusen,13000000.0,2015-08-13,196,Chile
 Gary Medel,60889,Chile,Sevilla,Cardiff City,13000000.0,2013-08-11,196,Chile
 Erick Pulgar,215616,Chile,Bologna,Fiorentina,12300000.0,2019-08-09,196,Chile
-Munas Dabbur,145866,Israel,Salzburg,Sevilla,17000000.0,2019-07-01,197,Israel
-Oscar Gloukh,930571,Israel,Salzburg,Ajax,14750000.0,2025-08-01,197,Israel
-Eyal Berkovic,3231,Israel,West Ham United,Celtic,8800000.0,1999-07-01,197,Israel
-Daniel Peretz,468539,Israel,Bayern Munich,Southampton,8000000.0,2026-07-01,197,Israel
-Liel Abada,519514,Israel,Celtic,Charlotte,8000000.0,2024-03-07,197,Israel
-Yossi Benayoun,7858,Israel,West Ham United,Liverpool,7300000.0,2007-07-12,197,Israel
-Eran Zahavi,85093,Israel,M. Tel Aviv,GZ R&F,7230000.0,2016-07-01,197,Israel
-Anan Khalaili,945021,Israel,Maccabi Haifa,Union SG,6500000.0,2024-07-01,197,Israel
-Manor Solomon,396638,Israel,M. Petah Tikva,Shakhtar D.,6500000.0,2019-01-11,197,Israel
-Tal Ben Haim,20714,Israel,Chelsea,Manchester City,6400000.0,2008-07-30,197,Israel
+Benjamin Sesko,627442,Slovenia,Leipzig,Manchester United,76500000.0,2025-08-09,197,Slovenia
+Kevin Kampl,53418,Slovenia,Bayer Leverkusen,Leipzig,20000000.0,2017-08-31,197,Slovenia
+Jaka Bijol,371851,Slovenia,Udinese,Leeds United,18000000.0,2025-07-01,197,Slovenia
+Jan Oblak,121483,Slovenia,Benfica,Atletico Madrid,16000000.0,2014-07-16,197,Slovenia
+Samir Handanovic,28021,Slovenia,Udinese,Inter,15000000.0,2012-07-09,197,Slovenia
+Zlatko Zahovic,13234,Slovenia,Porto,Olympiacos,13500000.0,1999-07-01,197,Slovenia
+Josip Ilicic,80351,Slovenia,US Palermo,Fiorentina,9000000.0,2013-07-23,197,Slovenia
+Robert Beric,91415,Slovenia,Rapid Vienna,Saint-Étienne,7500000.0,2015-08-31,197,Slovenia
+Tim Matavz,50303,Slovenia,FC Groningen,PSV Eindhoven,7000000.0,2011-08-31,197,Slovenia
+Andraz Sporar,179860,Slovenia,Slo. Bratislava,Sporting CP,6000000.0,2020-01-23,197,Slovenia
 Min-jae Kim,503482,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,198,South Korea
 Heung-min Son,91845,South Korea,Bayer Leverkusen,Tottenham,30000000.0,2015-08-28,198,South Korea
 Kang-in Lee,557149,South Korea,RCD Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,198,South Korea
@@ -2097,8 +2097,8 @@ Jérémy Doku,486049,Belgium,Stade Rennais,Manchester City,60000000.0,2023-08-24
 Amadou Onana,485706,Belgium,Everton,Aston Villa,59350000.0,2024-07-22,210,Belgium
 Christian Benteke,50201,Belgium,Aston Villa,Liverpool,46500000.0,2015-07-22,210,Belgium
 Youri Tielemans,249565,Belgium,AS Monaco,Leicester City,45000000.0,2019-07-08,210,Belgium
-Loïs Openda,368887,Belgium,Leipzig,Juventus,42750000.0,2026-07-01,210,Belgium
 Axel Witsel,35047,Belgium,Benfica,Zenit S-Pb,40000000.0,2012-09-03,210,Belgium
+Loïs Openda,368887,Belgium,Lens,Leipzig,40000000.0,2023-07-14,210,Belgium
 Dušan Vlahović,357498,Serbia,Fiorentina,Juventus,85400000.0,2022-01-28,211,Serbia
 Luka Jović,257462,Serbia,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,211,Serbia
 Aleksandar Mitrović,51152,Serbia,Fulham,Al-Hilal,52600000.0,2023-08-19,211,Serbia
@@ -2116,12 +2116,12 @@ Amar Dedić,519184,Bosnia and Herzegovina,Salzburg,Benfica,12000000.0,2025-07-14
 Asmir Begovic,33873,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,212,Bosnia and Herzegovina
 Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,212,Bosnia and Herzegovina
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,212,Bosnia and Herzegovina
-Kerim Alajbegovic,929994,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,212,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,212,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,212,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,212,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,213,Turkey
-Orkun Kökçü,454567,Turkey,Benfica,Beşiktaş,30000000.0,2026-07-01,213,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,213,Turkey
+Orkun Kökçü,454567,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01,213,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,213,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,213,Turkey
 Hakan Çalhanoğlu,126414,Turkey,Bayer Leverkusen,Milan,23300000.0,2017-07-03,213,Turkey
@@ -2136,7 +2136,7 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,214,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,214,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,214,Morocco
-Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,214,Morocco
+Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,214,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,214,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,214,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,215,Czech Republic
@@ -2146,7 +2146,7 @@ Antonín Kinský,725912,Czech Republic,Slavia Prague,Tottenham,16500000.0,2025-0
 Tomáš Souček,283628,Czech Republic,Slavia Prague,West Ham United,16200000.0,2020-07-27,215,Czech Republic
 Tomas Rosicky,132,Czech Republic,Sparta Prague,Borussia Dortmund,14500000.0,2001-01-01,215,Czech Republic
 Jakub Jankto,319160,Czech Republic,Udinese,Sampdoria,14500000.0,2019-07-01,215,Czech Republic
-David Jurásek,500054,Czech Republic,Slavia Praha,Benfica,14000000.0,2023-07-10,215,Czech Republic
+David Jurásek,500054,Czech Republic,Slavia Prague,Benfica,14000000.0,2023-07-10,215,Czech Republic
 Petr Cech,5658,Czech Republic,Chelsea,Arsenal,14000000.0,2015-07-01,215,Czech Republic
 Matej Vydra,101500,Czech Republic,Derby,Burnley,12200000.0,2018-08-07,215,Czech Republic
 Radu Drăgușin,568559,Romania,Genoa,Tottenham,28000000.0,2024-01-11,216,Romania
@@ -2156,7 +2156,7 @@ Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,216,Roma
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,216,Romania
 Nicolae Stanciu,148372,Romania,Steaua Bucharest,RSC Anderlecht,11000000.0,2016-08-29,216,Romania
 Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,216,Romania
-Valentin Mihăilă,535469,Romania,Univ. Craiova,Parma,9500000.0,2020-10-05,216,Romania
+Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,216,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,216,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,216,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,217,Scotland
@@ -2267,8 +2267,8 @@ Oleksandr Zinchenko,203853,Ukraine,Manchester City,Arsenal,35000000.0,2022-07-22
 Andriy Yarmolenko,69015,Ukraine,Dynamo Kyiv,Borussia Dortmund,25000000.0,2017-08-28,227,Ukraine
 Dmytro Chygrynskyi,25732,Ukraine,Shakhtar D.,Barcelona,25000000.0,2009-08-31,227,Ukraine
 Vitaliy Mykolenko,404842,Ukraine,Dynamo Kyiv,Everton,23500000.0,2022-01-01,227,Ukraine
-Georgiy Sudakov,623325,Ukraine,Shakhtar D.,Benfica,20250000.0,2026-07-01,227,Ukraine
 Roman Yaremchuk,221958,Ukraine,Benfica,Club Brugge,17000000.0,2022-08-29,227,Ukraine
+Vladyslav Vanat,631821,Ukraine,Dynamo Kyiv,Girona,15000000.0,2025-09-01,227,Ukraine
 Riyad Mahrez,171424,Algeria,Leicester City,Manchester City,67800000.0,2018-07-10,228,Algeria
 Rayan Aït-Nouri,578391,Algeria,Wolves,Manchester City,36800000.0,2025-06-09,228,Algeria
 Islam Slimani,174915,Algeria,Sporting CP,Leicester City,31000000.0,2016-08-31,228,Algeria
@@ -2303,12 +2303,12 @@ Darwin Núñez,546543,Uruguay,Benfica,Liverpool,85000000.0,2022-07-01,231,Urugua
 Luis Suárez,44352,Uruguay,Liverpool,Barcelona,81720000.0,2014-07-11,231,Uruguay
 Edinson Cavani,48280,Uruguay,Napoli,Paris Saint-Germain,64500000.0,2013-07-16,231,Uruguay
 Manuel Ugarte,476701,Uruguay,Sporting CP,Paris Saint-Germain,60000000.0,2023-07-07,231,Uruguay
-Rodrigo Zalazar,606752,Uruguay,Braga,Sporting CP,30000000.0,2026-07-01,231,Uruguay
 Lucas Torreira,318077,Uruguay,Sampdoria,Arsenal,28650000.0,2018-07-10,231,Uruguay
 Matías Vecino,143812,Uruguay,Fiorentina,Inter,24000000.0,2017-08-02,231,Uruguay
 Rodrigo Bentancur,354362,Uruguay,Boca Juniors,Juventus,23500000.0,2017-07-01,231,Uruguay
 Diego Forlán,3408,Uruguay,Villarreal,Atletico Madrid,21000000.0,2007-07-01,231,Uruguay
 Luciano Rodríguez,856143,Uruguay,EC Bahia,NEOM,20000000.0,2025-09-10,231,Uruguay
+Diego Laxalt,230552,Uruguay,Genoa,Milan,19000000.0,2018-08-17,231,Uruguay
 Rasmus Højlund,610442,Denmark,Atalanta BC,Manchester United,79800000.0,2023-08-05,232,Denmark
 Patrick Dorgu,926952,Denmark,Lecce,Manchester United,30000000.0,2025-02-02,232,Denmark
 Jesper Lindstrøm,513245,Denmark,Eintracht Frankfurt,Napoli,30000000.0,2023-08-29,232,Denmark
@@ -2353,12 +2353,12 @@ Victor Osimhen,401923,Nigeria,Lille,Napoli,78900000.0,2020-09-01,236,Nigeria
 Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02,236,Nigeria
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,236,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,236,Nigeria
-Zadok Yohanna,1421433,Nigeria,AIK,Brighton,28000000.0,2026-07-01,236,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,236,Nigeria
 Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,236,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,236,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,236,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,236,Nigeria
+Victor Boniface,656681,Nigeria,Union SG,Bayer Leverkusen,22600000.0,2023-07-22,236,Nigeria
 Neymar,68290,Brazil,Barcelona,Paris Saint-Germain,222000000.0,2017-08-03,237,Brazil
 Philippe Coutinho,80444,Brazil,Liverpool,Barcelona,135000000.0,2018-01-08,237,Brazil
 Antony,602105,Brazil,Ajax,Manchester United,95000000.0,2022-08-30,237,Brazil
@@ -2400,7 +2400,6 @@ Juan Cuadrado,91970,Colombia,Fiorentina,Chelsea,31000000.0,2015-02-02,240,Colomb
 Jefferson Lerma,262980,Colombia,Levante,Bournemouth,30500000.0,2018-08-07,240,Colombia
 Yerry Mina,289446,Colombia,Barcelona,Everton,30250000.0,2018-08-09,240,Colombia
 Moisés Caicedo,687626,Ecuador,Brighton,Chelsea,116000000.0,2023-08-14,241,Ecuador
-Piero Hincapié,659813,Ecuador,Bayer Leverkusen,Arsenal,52000000.0,2026-07-01,241,Ecuador
 Willian Pacho,661171,Ecuador,Eintracht Frankfurt,Paris Saint-Germain,40000000.0,2024-08-09,241,Ecuador
 Antonio Valencia,33544,Ecuador,Wigan,Manchester United,18800000.0,2009-07-01,241,Ecuador
 Pervis Estupiñán,349599,Ecuador,Villarreal,Brighton,17800000.0,2022-08-16,241,Ecuador
@@ -2409,16 +2408,17 @@ Enner Valencia,139503,Ecuador,Pachuca,West Ham United,15000000.0,2014-07-17,241,
 Gonzalo Plata,592735,Ecuador,Real Valladolid,Al-Sadd,12000000.0,2023-07-23,241,Ecuador
 Kendry Páez,1052439,Ecuador,Independiente,Chelsea,10000000.0,2025-07-01,241,Ecuador
 Keny Arroyo,1074584,Ecuador,Beşiktaş,Cruzeiro,8500000.0,2025-09-02,241,Ecuador
+Christian Noboa,45858,Ecuador,Rubin Kazan,Dynamo Moscow,8000000.0,2012-01-19,241,Ecuador
 Jude Bellingham,581678,England,Borussia Dortmund,Real Madrid,127000000.0,2023-07-01,242,England
 Jack Grealish,203460,England,Aston Villa,Manchester City,117500000.0,2021-08-05,242,England
 Declan Rice,357662,England,West Ham United,Arsenal,116600000.0,2023-07-15,242,England
 Harry Kane,132098,England,Tottenham,Bayern Munich,95000000.0,2023-08-12,242,England
 Harry Maguire,177907,England,Leicester City,Manchester United,87000000.0,2019-08-05,242,England
 Jadon Sancho,401173,England,Borussia Dortmund,Manchester United,85000000.0,2021-07-23,242,England
-Anthony Gordon,503733,England,Newcastle United,Barcelona,80000000.0,2026-07-01,242,England
 Eberechi Eze,479999,England,Crystal Palace,Arsenal,69300000.0,2025-08-23,242,England
 Mason Mount,346483,England,Chelsea,Manchester United,67700000.0,2023-07-05,242,England
 Dominic Solanke,258889,England,Bournemouth,Tottenham,64300000.0,2024-08-10,242,England
+Raheem Sterling,134425,England,Liverpool,Manchester City,63700000.0,2015-07-14,242,England
 Florian Wirtz,598577,Germany,Bayer Leverkusen,Liverpool,125000000.0,2025-07-01,243,Germany
 Kai Havertz,309400,Germany,Bayer Leverkusen,Chelsea,100000000.0,2020-09-04,243,Germany
 Nick Woltemade,455661,Germany,VfB Stuttgart,Newcastle United,75000000.0,2025-08-30,243,Germany
@@ -2469,16 +2469,16 @@ Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,247,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,247,South Korea
 Chu-young Park,30982,South Korea,AS Monaco,Arsenal,6500000.0,2011-08-30,247,South Korea
-Munas Dabbur,145866,Israel,Salzburg,Sevilla,17000000.0,2019-07-01,248,Israel
-Oscar Gloukh,930571,Israel,Salzburg,Ajax,14750000.0,2025-08-01,248,Israel
-Eyal Berkovic,3231,Israel,West Ham United,Celtic,8800000.0,1999-07-01,248,Israel
-Daniel Peretz,468539,Israel,Bayern Munich,Southampton,8000000.0,2026-07-01,248,Israel
-Liel Abada,519514,Israel,Celtic,Charlotte,8000000.0,2024-03-07,248,Israel
-Yossi Benayoun,7858,Israel,West Ham United,Liverpool,7300000.0,2007-07-12,248,Israel
-Eran Zahavi,85093,Israel,M. Tel Aviv,GZ R&F,7230000.0,2016-07-01,248,Israel
-Anan Khalaili,945021,Israel,Maccabi Haifa,Union SG,6500000.0,2024-07-01,248,Israel
-Manor Solomon,396638,Israel,M. Petah Tikva,Shakhtar D.,6500000.0,2019-01-11,248,Israel
-Tal Ben Haim,20714,Israel,Chelsea,Manchester City,6400000.0,2008-07-30,248,Israel
+Naby Keïta,302215,Guinea,Leipzig,Liverpool,60000000.0,2018-07-01,248,Guinea
+Thierno Barry,937941,Guinea,Villarreal,Everton,30000000.0,2025-07-09,248,Guinea
+Amadou Diawara,355501,Guinea,Napoli,Roma,21000000.0,2019-07-01,248,Guinea
+Serhou Guirassy,270541,Guinea,VfB Stuttgart,Borussia Dortmund,18000000.0,2024-07-18,248,Guinea
+Ilaix Moriba,617074,Guinea,Barcelona,Leipzig,16600000.0,2021-08-31,248,Guinea
+Mohamed Camara,543382,Guinea,AS Monaco,Al-Sadd,16500000.0,2024-07-30,248,Guinea
+Mouctar Diakhaby,346289,Guinea,Lyon,Valencia,15000000.0,2018-07-01,248,Guinea
+Mohamed Bayo,594991,Guinea,Clermont Foot,Lille,14000000.0,2022-07-13,248,Guinea
+Ibrahima Diallo,413032,Guinea,Stade Brestois,Southampton,12000000.0,2020-10-04,248,Guinea
+Ismaël Bangoura,34529,Guinea,Dynamo Kyiv,Stade Rennais,11000000.0,2009-07-01,248,Guinea
 Milan Škriniar,204069,Slovakia,Sampdoria,Inter,34000000.0,2017-07-07,249,Slovakia
 Dávid Hancko,404418,Slovakia,Feyenoord,Atletico Madrid,26000000.0,2025-07-24,249,Slovakia
 Stanislav Lobotka,192735,Slovakia,Celta Vigo,Napoli,24000000.0,2020-01-15,249,Slovakia
@@ -2587,8 +2587,8 @@ Jérémy Doku,486049,Belgium,Stade Rennais,Manchester City,60000000.0,2023-08-24
 Amadou Onana,485706,Belgium,Everton,Aston Villa,59350000.0,2024-07-22,259,Belgium
 Christian Benteke,50201,Belgium,Aston Villa,Liverpool,46500000.0,2015-07-22,259,Belgium
 Youri Tielemans,249565,Belgium,AS Monaco,Leicester City,45000000.0,2019-07-08,259,Belgium
-Loïs Openda,368887,Belgium,Leipzig,Juventus,42750000.0,2026-07-01,259,Belgium
 Axel Witsel,35047,Belgium,Benfica,Zenit S-Pb,40000000.0,2012-09-03,259,Belgium
+Loïs Openda,368887,Belgium,Lens,Leipzig,40000000.0,2023-07-14,259,Belgium
 Yoane Wissa,388165,DR Congo,Brentford,Newcastle United,57700000.0,2025-09-01,260,DR Congo
 Aaron Wan-Bissaka,477758,DR Congo,Crystal Palace,Manchester United,55000000.0,2019-07-01,260,DR Congo
 Cédric Bakambu,127048,DR Congo,Villarreal,BJ Guoan,40000000.0,2018-01-17,260,DR Congo
@@ -2606,9 +2606,9 @@ Amar Dedić,519184,Bosnia and Herzegovina,Salzburg,Benfica,12000000.0,2025-07-14
 Asmir Begovic,33873,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,261,Bosnia and Herzegovina
 Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,261,Bosnia and Herzegovina
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,261,Bosnia and Herzegovina
-Kerim Alajbegovic,929994,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,261,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,261,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,261,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,261,Bosnia and Herzegovina
 Dušan Vlahović,357498,Serbia,Fiorentina,Juventus,85400000.0,2022-01-28,262,Serbia
 Luka Jović,257462,Serbia,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,262,Serbia
 Aleksandar Mitrović,51152,Serbia,Fulham,Al-Hilal,52600000.0,2023-08-19,262,Serbia
@@ -2626,12 +2626,12 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,263,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,263,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,263,Morocco
-Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,263,Morocco
+Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,263,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,263,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,263,Morocco
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,264,Turkey
-Orkun Kökçü,454567,Turkey,Benfica,Beşiktaş,30000000.0,2026-07-01,264,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,264,Turkey
+Orkun Kökçü,454567,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01,264,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,264,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,264,Turkey
 Hakan Çalhanoğlu,126414,Turkey,Bayer Leverkusen,Milan,23300000.0,2017-07-03,264,Turkey
@@ -2646,7 +2646,7 @@ Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,265,Roma
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,265,Romania
 Nicolae Stanciu,148372,Romania,Steaua Bucharest,RSC Anderlecht,11000000.0,2016-08-29,265,Romania
 Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,265,Romania
-Valentin Mihăilă,535469,Romania,Univ. Craiova,Parma,9500000.0,2020-10-05,265,Romania
+Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,265,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,265,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,265,Romania
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,266,Czech Republic
@@ -2656,7 +2656,7 @@ Antonín Kinský,725912,Czech Republic,Slavia Prague,Tottenham,16500000.0,2025-0
 Tomáš Souček,283628,Czech Republic,Slavia Prague,West Ham United,16200000.0,2020-07-27,266,Czech Republic
 Tomas Rosicky,132,Czech Republic,Sparta Prague,Borussia Dortmund,14500000.0,2001-01-01,266,Czech Republic
 Jakub Jankto,319160,Czech Republic,Udinese,Sampdoria,14500000.0,2019-07-01,266,Czech Republic
-David Jurásek,500054,Czech Republic,Slavia Praha,Benfica,14000000.0,2023-07-10,266,Czech Republic
+David Jurásek,500054,Czech Republic,Slavia Prague,Benfica,14000000.0,2023-07-10,266,Czech Republic
 Petr Cech,5658,Czech Republic,Chelsea,Arsenal,14000000.0,2015-07-01,266,Czech Republic
 Matej Vydra,101500,Czech Republic,Derby,Burnley,12200000.0,2018-08-07,266,Czech Republic
 Alexander Isak,349066,Sweden,Newcastle United,Liverpool,145000000.0,2025-09-01,267,Sweden
@@ -2777,8 +2777,8 @@ Oleksandr Zinchenko,203853,Ukraine,Manchester City,Arsenal,35000000.0,2022-07-22
 Andriy Yarmolenko,69015,Ukraine,Dynamo Kyiv,Borussia Dortmund,25000000.0,2017-08-28,278,Ukraine
 Dmytro Chygrynskyi,25732,Ukraine,Shakhtar D.,Barcelona,25000000.0,2009-08-31,278,Ukraine
 Vitaliy Mykolenko,404842,Ukraine,Dynamo Kyiv,Everton,23500000.0,2022-01-01,278,Ukraine
-Georgiy Sudakov,623325,Ukraine,Shakhtar D.,Benfica,20250000.0,2026-07-01,278,Ukraine
 Roman Yaremchuk,221958,Ukraine,Benfica,Club Brugge,17000000.0,2022-08-29,278,Ukraine
+Vladyslav Vanat,631821,Ukraine,Dynamo Kyiv,Girona,15000000.0,2025-09-01,278,Ukraine
 Kylian Mbappé,342229,France,AS Monaco,Paris Saint-Germain,180000000.0,2018-07-01,279,France
 Ousmane Dembélé,288230,France,Borussia Dortmund,Barcelona,148000000.0,2017-08-25,279,France
 Antoine Griezmann,125781,France,Atletico Madrid,Barcelona,120000000.0,2019-07-14,279,France
@@ -2813,12 +2813,12 @@ Darwin Núñez,546543,Uruguay,Benfica,Liverpool,85000000.0,2022-07-01,282,Urugua
 Luis Suárez,44352,Uruguay,Liverpool,Barcelona,81720000.0,2014-07-11,282,Uruguay
 Edinson Cavani,48280,Uruguay,Napoli,Paris Saint-Germain,64500000.0,2013-07-16,282,Uruguay
 Manuel Ugarte,476701,Uruguay,Sporting CP,Paris Saint-Germain,60000000.0,2023-07-07,282,Uruguay
-Rodrigo Zalazar,606752,Uruguay,Braga,Sporting CP,30000000.0,2026-07-01,282,Uruguay
 Lucas Torreira,318077,Uruguay,Sampdoria,Arsenal,28650000.0,2018-07-10,282,Uruguay
 Matías Vecino,143812,Uruguay,Fiorentina,Inter,24000000.0,2017-08-02,282,Uruguay
 Rodrigo Bentancur,354362,Uruguay,Boca Juniors,Juventus,23500000.0,2017-07-01,282,Uruguay
 Diego Forlán,3408,Uruguay,Villarreal,Atletico Madrid,21000000.0,2007-07-01,282,Uruguay
 Luciano Rodríguez,856143,Uruguay,EC Bahia,NEOM,20000000.0,2025-09-10,282,Uruguay
+Diego Laxalt,230552,Uruguay,Genoa,Milan,19000000.0,2018-08-17,282,Uruguay
 Christian Pulisic,315779,United States,Borussia Dortmund,Chelsea,64000000.0,2019-01-02,283,United States
 Malik Tillman,467437,United States,PSV Eindhoven,Bayer Leverkusen,35000000.0,2025-07-12,283,United States
 Brenden Aaronson,393323,United States,Salzburg,Leeds United,32840000.0,2022-07-01,283,United States
@@ -2843,12 +2843,12 @@ Victor Osimhen,401923,Nigeria,Lille,Napoli,78900000.0,2020-09-01,285,Nigeria
 Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02,285,Nigeria
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,285,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,285,Nigeria
-Zadok Yohanna,1421433,Nigeria,AIK,Brighton,28000000.0,2026-07-01,285,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,285,Nigeria
 Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,285,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,285,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,285,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,285,Nigeria
+Victor Boniface,656681,Nigeria,Union SG,Bayer Leverkusen,22600000.0,2023-07-22,285,Nigeria
 Christoph Baumgartner,324278,Austria,Hoffenheim,Leipzig,25500000.0,2023-07-01,286,Austria
 Kevin Danso,263236,Austria,Lens,Tottenham,25000000.0,2025-07-01,286,Austria
 Marko Arnautovic,41384,Austria,West Ham United,SH SIPG,25000000.0,2019-07-08,286,Austria
@@ -2905,12 +2905,11 @@ Declan Rice,357662,England,West Ham United,Arsenal,116600000.0,2023-07-15,291,En
 Harry Kane,132098,England,Tottenham,Bayern Munich,95000000.0,2023-08-12,291,England
 Harry Maguire,177907,England,Leicester City,Manchester United,87000000.0,2019-08-05,291,England
 Jadon Sancho,401173,England,Borussia Dortmund,Manchester United,85000000.0,2021-07-23,291,England
-Anthony Gordon,503733,England,Newcastle United,Barcelona,80000000.0,2026-07-01,291,England
 Eberechi Eze,479999,England,Crystal Palace,Arsenal,69300000.0,2025-08-23,291,England
 Mason Mount,346483,England,Chelsea,Manchester United,67700000.0,2023-07-05,291,England
 Dominic Solanke,258889,England,Bournemouth,Tottenham,64300000.0,2024-08-10,291,England
+Raheem Sterling,134425,England,Liverpool,Manchester City,63700000.0,2015-07-14,291,England
 Moisés Caicedo,687626,Ecuador,Brighton,Chelsea,116000000.0,2023-08-14,292,Ecuador
-Piero Hincapié,659813,Ecuador,Bayer Leverkusen,Arsenal,52000000.0,2026-07-01,292,Ecuador
 Willian Pacho,661171,Ecuador,Eintracht Frankfurt,Paris Saint-Germain,40000000.0,2024-08-09,292,Ecuador
 Antonio Valencia,33544,Ecuador,Wigan,Manchester United,18800000.0,2009-07-01,292,Ecuador
 Pervis Estupiñán,349599,Ecuador,Villarreal,Brighton,17800000.0,2022-08-16,292,Ecuador
@@ -2919,6 +2918,7 @@ Enner Valencia,139503,Ecuador,Pachuca,West Ham United,15000000.0,2014-07-17,292,
 Gonzalo Plata,592735,Ecuador,Real Valladolid,Al-Sadd,12000000.0,2023-07-23,292,Ecuador
 Kendry Páez,1052439,Ecuador,Independiente,Chelsea,10000000.0,2025-07-01,292,Ecuador
 Keny Arroyo,1074584,Ecuador,Beşiktaş,Cruzeiro,8500000.0,2025-09-02,292,Ecuador
+Christian Noboa,45858,Ecuador,Rubin Kazan,Dynamo Moscow,8000000.0,2012-01-19,292,Ecuador
 Enzo Fernández,648195,Argentina,Benfica,Chelsea,121000000.0,2023-01-31,293,Argentina
 Gonzalo Higuaín,39153,Argentina,Napoli,Juventus,90000000.0,2016-07-26,293,Argentina
 Julián Alvarez,576024,Argentina,Manchester City,Atletico Madrid,75000000.0,2024-08-12,293,Argentina
@@ -2959,16 +2959,16 @@ Eduardo Vargas,89718,Chile,U. de Chile,Napoli,13500000.0,2012-01-09,296,Chile
 Charles Aránguiz,89701,Chile,Internacional,Bayer Leverkusen,13000000.0,2015-08-13,296,Chile
 Gary Medel,60889,Chile,Sevilla,Cardiff City,13000000.0,2013-08-11,296,Chile
 Erick Pulgar,215616,Chile,Bologna,Fiorentina,12300000.0,2019-08-09,296,Chile
-Munas Dabbur,145866,Israel,Salzburg,Sevilla,17000000.0,2019-07-01,297,Israel
-Oscar Gloukh,930571,Israel,Salzburg,Ajax,14750000.0,2025-08-01,297,Israel
-Eyal Berkovic,3231,Israel,West Ham United,Celtic,8800000.0,1999-07-01,297,Israel
-Daniel Peretz,468539,Israel,Bayern Munich,Southampton,8000000.0,2026-07-01,297,Israel
-Liel Abada,519514,Israel,Celtic,Charlotte,8000000.0,2024-03-07,297,Israel
-Yossi Benayoun,7858,Israel,West Ham United,Liverpool,7300000.0,2007-07-12,297,Israel
-Eran Zahavi,85093,Israel,M. Tel Aviv,GZ R&F,7230000.0,2016-07-01,297,Israel
-Anan Khalaili,945021,Israel,Maccabi Haifa,Union SG,6500000.0,2024-07-01,297,Israel
-Manor Solomon,396638,Israel,M. Petah Tikva,Shakhtar D.,6500000.0,2019-01-11,297,Israel
-Tal Ben Haim,20714,Israel,Chelsea,Manchester City,6400000.0,2008-07-30,297,Israel
+Benjamin Sesko,627442,Slovenia,Leipzig,Manchester United,76500000.0,2025-08-09,297,Slovenia
+Kevin Kampl,53418,Slovenia,Bayer Leverkusen,Leipzig,20000000.0,2017-08-31,297,Slovenia
+Jaka Bijol,371851,Slovenia,Udinese,Leeds United,18000000.0,2025-07-01,297,Slovenia
+Jan Oblak,121483,Slovenia,Benfica,Atletico Madrid,16000000.0,2014-07-16,297,Slovenia
+Samir Handanovic,28021,Slovenia,Udinese,Inter,15000000.0,2012-07-09,297,Slovenia
+Zlatko Zahovic,13234,Slovenia,Porto,Olympiacos,13500000.0,1999-07-01,297,Slovenia
+Josip Ilicic,80351,Slovenia,US Palermo,Fiorentina,9000000.0,2013-07-23,297,Slovenia
+Robert Beric,91415,Slovenia,Rapid Vienna,Saint-Étienne,7500000.0,2015-08-31,297,Slovenia
+Tim Matavz,50303,Slovenia,FC Groningen,PSV Eindhoven,7000000.0,2011-08-31,297,Slovenia
+Andraz Sporar,179860,Slovenia,Slo. Bratislava,Sporting CP,6000000.0,2020-01-23,297,Slovenia
 Min-jae Kim,503482,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,298,South Korea
 Heung-min Son,91845,South Korea,Bayer Leverkusen,Tottenham,30000000.0,2015-08-28,298,South Korea
 Kang-in Lee,557149,South Korea,RCD Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,298,South Korea
@@ -3097,8 +3097,8 @@ Jérémy Doku,486049,Belgium,Stade Rennais,Manchester City,60000000.0,2023-08-24
 Amadou Onana,485706,Belgium,Everton,Aston Villa,59350000.0,2024-07-22,310,Belgium
 Christian Benteke,50201,Belgium,Aston Villa,Liverpool,46500000.0,2015-07-22,310,Belgium
 Youri Tielemans,249565,Belgium,AS Monaco,Leicester City,45000000.0,2019-07-08,310,Belgium
-Loïs Openda,368887,Belgium,Leipzig,Juventus,42750000.0,2026-07-01,310,Belgium
 Axel Witsel,35047,Belgium,Benfica,Zenit S-Pb,40000000.0,2012-09-03,310,Belgium
+Loïs Openda,368887,Belgium,Lens,Leipzig,40000000.0,2023-07-14,310,Belgium
 Dušan Vlahović,357498,Serbia,Fiorentina,Juventus,85400000.0,2022-01-28,311,Serbia
 Luka Jović,257462,Serbia,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,311,Serbia
 Aleksandar Mitrović,51152,Serbia,Fulham,Al-Hilal,52600000.0,2023-08-19,311,Serbia
@@ -3116,12 +3116,12 @@ Amar Dedić,519184,Bosnia and Herzegovina,Salzburg,Benfica,12000000.0,2025-07-14
 Asmir Begovic,33873,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,312,Bosnia and Herzegovina
 Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,312,Bosnia and Herzegovina
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,312,Bosnia and Herzegovina
-Kerim Alajbegovic,929994,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,312,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,312,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,312,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,312,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,313,Turkey
-Orkun Kökçü,454567,Turkey,Benfica,Beşiktaş,30000000.0,2026-07-01,313,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,313,Turkey
+Orkun Kökçü,454567,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01,313,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,313,Turkey
 Uğurcan Çakır,292199,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,313,Turkey
 Hakan Çalhanoğlu,126414,Turkey,Bayer Leverkusen,Milan,23300000.0,2017-07-03,313,Turkey
@@ -3136,7 +3136,7 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,314,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,314,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,314,Morocco
-Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,314,Morocco
+Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,314,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,314,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,314,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,315,Czech Republic
@@ -3146,7 +3146,7 @@ Antonín Kinský,725912,Czech Republic,Slavia Prague,Tottenham,16500000.0,2025-0
 Tomáš Souček,283628,Czech Republic,Slavia Prague,West Ham United,16200000.0,2020-07-27,315,Czech Republic
 Tomas Rosicky,132,Czech Republic,Sparta Prague,Borussia Dortmund,14500000.0,2001-01-01,315,Czech Republic
 Jakub Jankto,319160,Czech Republic,Udinese,Sampdoria,14500000.0,2019-07-01,315,Czech Republic
-David Jurásek,500054,Czech Republic,Slavia Praha,Benfica,14000000.0,2023-07-10,315,Czech Republic
+David Jurásek,500054,Czech Republic,Slavia Prague,Benfica,14000000.0,2023-07-10,315,Czech Republic
 Petr Cech,5658,Czech Republic,Chelsea,Arsenal,14000000.0,2015-07-01,315,Czech Republic
 Matej Vydra,101500,Czech Republic,Derby,Burnley,12200000.0,2018-08-07,315,Czech Republic
 Radu Drăgușin,568559,Romania,Genoa,Tottenham,28000000.0,2024-01-11,316,Romania
@@ -3156,7 +3156,7 @@ Răzvan Marin,295183,Romania,Standard Liège,Ajax,12500000.0,2019-07-01,316,Roma
 Ionuț Radu,303657,Romania,Genoa,Inter,11500000.0,2019-07-12,316,Romania
 Nicolae Stanciu,148372,Romania,Steaua Bucharest,RSC Anderlecht,11000000.0,2016-08-29,316,Romania
 Vlad Chiricheș,123261,Romania,Steaua Bucharest,Tottenham,9500000.0,2013-08-30,316,Romania
-Valentin Mihăilă,535469,Romania,Univ. Craiova,Parma,9500000.0,2020-10-05,316,Romania
+Valentin Mihăilă,535469,Romania,U Craiova,Parma,9500000.0,2020-10-05,316,Romania
 Alexandru Mitriță,209649,Romania,U Craiova,New York City,8000000.0,2019-02-04,316,Romania
 George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,316,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,317,Scotland
@@ -3267,8 +3267,8 @@ Oleksandr Zinchenko,203853,Ukraine,Manchester City,Arsenal,35000000.0,2022-07-22
 Andriy Yarmolenko,69015,Ukraine,Dynamo Kyiv,Borussia Dortmund,25000000.0,2017-08-28,327,Ukraine
 Dmytro Chygrynskyi,25732,Ukraine,Shakhtar D.,Barcelona,25000000.0,2009-08-31,327,Ukraine
 Vitaliy Mykolenko,404842,Ukraine,Dynamo Kyiv,Everton,23500000.0,2022-01-01,327,Ukraine
-Georgiy Sudakov,623325,Ukraine,Shakhtar D.,Benfica,20250000.0,2026-07-01,327,Ukraine
 Roman Yaremchuk,221958,Ukraine,Benfica,Club Brugge,17000000.0,2022-08-29,327,Ukraine
+Vladyslav Vanat,631821,Ukraine,Dynamo Kyiv,Girona,15000000.0,2025-09-01,327,Ukraine
 Riyad Mahrez,171424,Algeria,Leicester City,Manchester City,67800000.0,2018-07-10,328,Algeria
 Rayan Aït-Nouri,578391,Algeria,Wolves,Manchester City,36800000.0,2025-06-09,328,Algeria
 Islam Slimani,174915,Algeria,Sporting CP,Leicester City,31000000.0,2016-08-31,328,Algeria
@@ -3303,12 +3303,12 @@ Darwin Núñez,546543,Uruguay,Benfica,Liverpool,85000000.0,2022-07-01,331,Urugua
 Luis Suárez,44352,Uruguay,Liverpool,Barcelona,81720000.0,2014-07-11,331,Uruguay
 Edinson Cavani,48280,Uruguay,Napoli,Paris Saint-Germain,64500000.0,2013-07-16,331,Uruguay
 Manuel Ugarte,476701,Uruguay,Sporting CP,Paris Saint-Germain,60000000.0,2023-07-07,331,Uruguay
-Rodrigo Zalazar,606752,Uruguay,Braga,Sporting CP,30000000.0,2026-07-01,331,Uruguay
 Lucas Torreira,318077,Uruguay,Sampdoria,Arsenal,28650000.0,2018-07-10,331,Uruguay
 Matías Vecino,143812,Uruguay,Fiorentina,Inter,24000000.0,2017-08-02,331,Uruguay
 Rodrigo Bentancur,354362,Uruguay,Boca Juniors,Juventus,23500000.0,2017-07-01,331,Uruguay
 Diego Forlán,3408,Uruguay,Villarreal,Atletico Madrid,21000000.0,2007-07-01,331,Uruguay
 Luciano Rodríguez,856143,Uruguay,EC Bahia,NEOM,20000000.0,2025-09-10,331,Uruguay
+Diego Laxalt,230552,Uruguay,Genoa,Milan,19000000.0,2018-08-17,331,Uruguay
 Rasmus Højlund,610442,Denmark,Atalanta BC,Manchester United,79800000.0,2023-08-05,332,Denmark
 Patrick Dorgu,926952,Denmark,Lecce,Manchester United,30000000.0,2025-02-02,332,Denmark
 Jesper Lindstrøm,513245,Denmark,Eintracht Frankfurt,Napoli,30000000.0,2023-08-29,332,Denmark
@@ -3353,12 +3353,12 @@ Victor Osimhen,401923,Nigeria,Lille,Napoli,78900000.0,2020-09-01,336,Nigeria
 Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02,336,Nigeria
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,336,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,336,Nigeria
-Zadok Yohanna,1421433,Nigeria,AIK,Brighton,28000000.0,2026-07-01,336,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,336,Nigeria
 Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,336,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,336,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,336,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,336,Nigeria
+Victor Boniface,656681,Nigeria,Union SG,Bayer Leverkusen,22600000.0,2023-07-22,336,Nigeria
 Neymar,68290,Brazil,Barcelona,Paris Saint-Germain,222000000.0,2017-08-03,337,Brazil
 Philippe Coutinho,80444,Brazil,Liverpool,Barcelona,135000000.0,2018-01-08,337,Brazil
 Antony,602105,Brazil,Ajax,Manchester United,95000000.0,2022-08-30,337,Brazil
@@ -3400,7 +3400,6 @@ Juan Cuadrado,91970,Colombia,Fiorentina,Chelsea,31000000.0,2015-02-02,340,Colomb
 Jefferson Lerma,262980,Colombia,Levante,Bournemouth,30500000.0,2018-08-07,340,Colombia
 Yerry Mina,289446,Colombia,Barcelona,Everton,30250000.0,2018-08-09,340,Colombia
 Moisés Caicedo,687626,Ecuador,Brighton,Chelsea,116000000.0,2023-08-14,341,Ecuador
-Piero Hincapié,659813,Ecuador,Bayer Leverkusen,Arsenal,52000000.0,2026-07-01,341,Ecuador
 Willian Pacho,661171,Ecuador,Eintracht Frankfurt,Paris Saint-Germain,40000000.0,2024-08-09,341,Ecuador
 Antonio Valencia,33544,Ecuador,Wigan,Manchester United,18800000.0,2009-07-01,341,Ecuador
 Pervis Estupiñán,349599,Ecuador,Villarreal,Brighton,17800000.0,2022-08-16,341,Ecuador
@@ -3409,16 +3408,17 @@ Enner Valencia,139503,Ecuador,Pachuca,West Ham United,15000000.0,2014-07-17,341,
 Gonzalo Plata,592735,Ecuador,Real Valladolid,Al-Sadd,12000000.0,2023-07-23,341,Ecuador
 Kendry Páez,1052439,Ecuador,Independiente,Chelsea,10000000.0,2025-07-01,341,Ecuador
 Keny Arroyo,1074584,Ecuador,Beşiktaş,Cruzeiro,8500000.0,2025-09-02,341,Ecuador
+Christian Noboa,45858,Ecuador,Rubin Kazan,Dynamo Moscow,8000000.0,2012-01-19,341,Ecuador
 Jude Bellingham,581678,England,Borussia Dortmund,Real Madrid,127000000.0,2023-07-01,342,England
 Jack Grealish,203460,England,Aston Villa,Manchester City,117500000.0,2021-08-05,342,England
 Declan Rice,357662,England,West Ham United,Arsenal,116600000.0,2023-07-15,342,England
 Harry Kane,132098,England,Tottenham,Bayern Munich,95000000.0,2023-08-12,342,England
 Harry Maguire,177907,England,Leicester City,Manchester United,87000000.0,2019-08-05,342,England
 Jadon Sancho,401173,England,Borussia Dortmund,Manchester United,85000000.0,2021-07-23,342,England
-Anthony Gordon,503733,England,Newcastle United,Barcelona,80000000.0,2026-07-01,342,England
 Eberechi Eze,479999,England,Crystal Palace,Arsenal,69300000.0,2025-08-23,342,England
 Mason Mount,346483,England,Chelsea,Manchester United,67700000.0,2023-07-05,342,England
 Dominic Solanke,258889,England,Bournemouth,Tottenham,64300000.0,2024-08-10,342,England
+Raheem Sterling,134425,England,Liverpool,Manchester City,63700000.0,2015-07-14,342,England
 Florian Wirtz,598577,Germany,Bayer Leverkusen,Liverpool,125000000.0,2025-07-01,343,Germany
 Kai Havertz,309400,Germany,Bayer Leverkusen,Chelsea,100000000.0,2020-09-04,343,Germany
 Nick Woltemade,455661,Germany,VfB Stuttgart,Newcastle United,75000000.0,2025-08-30,343,Germany
@@ -3469,16 +3469,16 @@ Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,347,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,347,South Korea
 Chu-young Park,30982,South Korea,AS Monaco,Arsenal,6500000.0,2011-08-30,347,South Korea
-Munas Dabbur,145866,Israel,Salzburg,Sevilla,17000000.0,2019-07-01,348,Israel
-Oscar Gloukh,930571,Israel,Salzburg,Ajax,14750000.0,2025-08-01,348,Israel
-Eyal Berkovic,3231,Israel,West Ham United,Celtic,8800000.0,1999-07-01,348,Israel
-Daniel Peretz,468539,Israel,Bayern Munich,Southampton,8000000.0,2026-07-01,348,Israel
-Liel Abada,519514,Israel,Celtic,Charlotte,8000000.0,2024-03-07,348,Israel
-Yossi Benayoun,7858,Israel,West Ham United,Liverpool,7300000.0,2007-07-12,348,Israel
-Eran Zahavi,85093,Israel,M. Tel Aviv,GZ R&F,7230000.0,2016-07-01,348,Israel
-Anan Khalaili,945021,Israel,Maccabi Haifa,Union SG,6500000.0,2024-07-01,348,Israel
-Manor Solomon,396638,Israel,M. Petah Tikva,Shakhtar D.,6500000.0,2019-01-11,348,Israel
-Tal Ben Haim,20714,Israel,Chelsea,Manchester City,6400000.0,2008-07-30,348,Israel
+Naby Keïta,302215,Guinea,Leipzig,Liverpool,60000000.0,2018-07-01,348,Guinea
+Thierno Barry,937941,Guinea,Villarreal,Everton,30000000.0,2025-07-09,348,Guinea
+Amadou Diawara,355501,Guinea,Napoli,Roma,21000000.0,2019-07-01,348,Guinea
+Serhou Guirassy,270541,Guinea,VfB Stuttgart,Borussia Dortmund,18000000.0,2024-07-18,348,Guinea
+Ilaix Moriba,617074,Guinea,Barcelona,Leipzig,16600000.0,2021-08-31,348,Guinea
+Mohamed Camara,543382,Guinea,AS Monaco,Al-Sadd,16500000.0,2024-07-30,348,Guinea
+Mouctar Diakhaby,346289,Guinea,Lyon,Valencia,15000000.0,2018-07-01,348,Guinea
+Mohamed Bayo,594991,Guinea,Clermont Foot,Lille,14000000.0,2022-07-13,348,Guinea
+Ibrahima Diallo,413032,Guinea,Stade Brestois,Southampton,12000000.0,2020-10-04,348,Guinea
+Ismaël Bangoura,34529,Guinea,Dynamo Kyiv,Stade Rennais,11000000.0,2009-07-01,348,Guinea
 Milan Škriniar,204069,Slovakia,Sampdoria,Inter,34000000.0,2017-07-07,349,Slovakia
 Dávid Hancko,404418,Slovakia,Feyenoord,Atletico Madrid,26000000.0,2025-07-24,349,Slovakia
 Stanislav Lobotka,192735,Slovakia,Celta Vigo,Napoli,24000000.0,2020-01-15,349,Slovakia
@@ -3587,8 +3587,8 @@ Jérémy Doku,486049,Belgium,Stade Rennais,Manchester City,60000000.0,2023-08-24
 Amadou Onana,485706,Belgium,Everton,Aston Villa,59350000.0,2024-07-22,359,Belgium
 Christian Benteke,50201,Belgium,Aston Villa,Liverpool,46500000.0,2015-07-22,359,Belgium
 Youri Tielemans,249565,Belgium,AS Monaco,Leicester City,45000000.0,2019-07-08,359,Belgium
-Loïs Openda,368887,Belgium,Leipzig,Juventus,42750000.0,2026-07-01,359,Belgium
 Axel Witsel,35047,Belgium,Benfica,Zenit S-Pb,40000000.0,2012-09-03,359,Belgium
+Loïs Openda,368887,Belgium,Lens,Leipzig,40000000.0,2023-07-14,359,Belgium
 Yoane Wissa,388165,DR Congo,Brentford,Newcastle United,57700000.0,2025-09-01,360,DR Congo
 Aaron Wan-Bissaka,477758,DR Congo,Crystal Palace,Manchester United,55000000.0,2019-07-01,360,DR Congo
 Cédric Bakambu,127048,DR Congo,Villarreal,BJ Guoan,40000000.0,2018-01-17,360,DR Congo

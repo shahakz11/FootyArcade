@@ -12,6 +12,8 @@ import {
 import { runtimeState } from './state.js';
 import { toast } from './notifications.js';
 import {
+  bindAnalyticsFlushListeners,
+  clearAnalyticsBatchQueue,
   clearAttributionStorage,
   captureLandingAttribution,
   clearPreConsentEvents,
@@ -19,6 +21,7 @@ import {
   getActiveGameMetadata,
   replayOfflineTelemetryQueue,
   trackEvent,
+  withBatchHold,
 } from './analytics.js';
 
 // ────────────────────────────────────────────────────────
@@ -71,21 +74,24 @@ export const FootyConsent = {
       } catch (e) {}
       clearAttributionStorage();
       clearPreConsentEvents();
+      clearAnalyticsBatchQueue();
       replayOfflineTelemetryQueue();
     }
 
     updateGtagConsent(normalized);
 
     if (isGranted) {
-      flushPreConsentEvents();
-      replayOfflineTelemetryQueue();
-      if (
-        !runtimeState.hasTrackedPageView &&
-        !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
-      ) {
-        trackEvent('page_view');
-      }
-      trackEvent('cookie_consent_decision', { consent_status: normalized });
+      withBatchHold(() => {
+        flushPreConsentEvents();
+        replayOfflineTelemetryQueue();
+        if (
+          !runtimeState.hasTrackedPageView &&
+          !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
+        ) {
+          trackEvent('page_view');
+        }
+        trackEvent('cookie_consent_decision', { consent_status: normalized });
+      });
     }
 
     this.hideBanner();
@@ -252,6 +258,7 @@ export const FootyConsent = {
 };
 
 export function initAnalyticsAndConsent() {
+  bindAnalyticsFlushListeners();
   const consent = FootyConsent.getConsent();
   if (consent !== 'denied') captureLandingAttribution();
   if (!consent) {
