@@ -15,6 +15,7 @@ import {
   $id,
   enforceCanonicalDomain,
   isSpanishLocale,
+  mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
   mountFeedbackTrigger,
   initAccentColor,
@@ -57,11 +58,18 @@ const _once = (fn) => {
   return () => (p ??= fn());
 };
 const loadFeedback = _once(() => import('./feedback.js'));
+const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => loadSettings().then((m) => m.openSettingsModal(b)));
+
+const mountLobbyStatsTrigger = () => {
+  if (getActiveGameMetadata()?.gameId === 'lobby') {
+    _mountStatsTrigger('lobby', (b) => loadStats().then((m) => m.openStatsModal('lobby', b)));
+  }
+};
 
 function initFootyShellRuntime(global) {
   if (enforceCanonicalDomain()) {
@@ -73,9 +81,14 @@ function initFootyShellRuntime(global) {
     document.addEventListener?.('click', (e) => {
       const t = e?.target;
       const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-        '#fa-feedback-btn,[data-action="open-feedback"]'
+        '#fa-feedback-btn,[data-action="open-feedback"],#lobby-stats-btn,[data-action="open-lobby-stats"]'
       );
       if (!el) return;
+      if (el.id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats') {
+        e.preventDefault?.();
+        loadStats().then((m) => m.openStatsModal('lobby', el));
+        return;
+      }
       if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
       loadFeedback().then((m) => m.openFeedback(el));
     });
@@ -128,6 +141,7 @@ function initFootyShellRuntime(global) {
       loadFeedback,
       'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
     ],
+    [loadStats, 'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData'],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
   ]) {
@@ -158,6 +172,7 @@ function initFootyShellRuntime(global) {
     loadPwa().then((m) => m.initPWAInstall(true));
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
+    mountLobbyStatsTrigger();
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
