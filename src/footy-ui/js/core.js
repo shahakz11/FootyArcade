@@ -105,28 +105,6 @@ export function initAccentColor(hex) {
 // ────────────────────────────────────────────────────────
 // 9. Utility helpers
 // ────────────────────────────────────────────────────────
-export function formatFee(val, transferType) {
-  const es = isSpanishLocale();
-  const fee = parseFloat(val);
-  const t = String(transferType || '')
-    .trim()
-    .toLowerCase();
-  if (!isNaN(fee) && fee > 0) {
-    const f =
-      fee >= 1e6
-        ? `€${(fee / 1e6).toFixed(1)}M`
-        : fee >= 1e3
-          ? `€${(fee / 1e3).toFixed(0)}K`
-          : `€${fee}`;
-    return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
-  }
-  if (t === 'loan') return es ? 'Cesión' : 'Loan';
-  if (t === 'return from loan' || t === 'loan return') return es ? 'Fin de Cesión' : 'Loan Return';
-  if (t === 'transfer' || t === 'free' || t === 'free transfer')
-    return es ? 'Traspaso Libre' : 'Free Transfer';
-  return t === 'draft' ? 'Draft' : es ? 'Libre / Cesión' : 'Free / Loan';
-}
-
 export function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -189,106 +167,69 @@ export function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${c}${s} aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
 }
 
-/**
- * Renders an accessible, localized outcome status badge pairing an
- * aria-hidden Material Symbols icon with visible text (WCAG 2.2 SC 1.4.1 / G14 / G205).
- *
- * @param {'solved'|'missed'|'revealed'} status
- * @param {{ compact?: boolean, className?: string }} [opts]
- * @returns {string} HTML string for the badge
- */
-export function renderOutcomeBadge(status, opts) {
-  const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
-  const cfg = {
-    solved: ['check_circle', 'Solved', 'Resuelto'],
-    missed: ['cancel', 'Missed', 'Fallado'],
-    revealed: ['visibility', 'Revealed', 'Revelado'],
-  }[key];
-  if (!cfg) return '';
-  const o = opts && typeof opts === 'object' ? opts : {};
-  const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
-  const cls = [
-    'fa-outcome-badge',
-    `fa-outcome-badge--${key}`,
-    o.compact && 'fa-outcome-badge--compact',
-    o.className && String(o.className).trim(),
-  ]
-    .filter(Boolean)
-    .join(' ');
-  return `<span class="${cls}" data-outcome="${key}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
+export function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
+  const btn = $el('button');
+  btn.id = id;
+  btn.type = 'button';
+  btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
+  btn.setAttribute('aria-label', ariaLabel);
+  btn.setAttribute('title', title);
+  btn.innerHTML = faIconSvg(iconPath, 20);
+  btn.addEventListener('click', () => onClick(btn));
+  return btn;
 }
 
-const COMPETITION_LABELS = {
-  'uefa-champions-league': 'UEFA Champions League',
-  laliga: 'LaLiga',
-  'fa-cup': 'FA Cup',
-  'premier-league': 'Premier League',
-  'serie-a': 'Serie A',
-  bundesliga: 'Bundesliga',
-  'ligue-1': 'Ligue 1',
-};
+export function mountSettingsTrigger(onOpenSettings) {
+  if (typeof document === 'undefined') return;
+  applyDisplayPrefs(getDisplayPrefs());
+  if ($id('fa-settings-btn')) return;
 
-const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
-const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
+  const header = document.querySelector?.('header');
+  if (!header) return;
 
-/**
- * Formats a competition slug (e.g. "uefa-champions-league") into a clean display title.
- * Falls back to hyphen-to-space title case for unknown slugs.
- *
- * @param {string} slug
- * @returns {string}
- */
+  const isEs = isSpanishLocale();
+  const btn = createHeaderIconBtn(
+    'fa-settings-btn',
+    'fa-header-settings-btn',
+    _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
+    _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
+    'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+    onOpenSettings
+  );
 
-export function formatCompetition(slug) {
-  const raw = slug == null ? '' : String(slug).trim();
-  if (!raw) return '';
-  const hit = COMPETITION_LABELS[raw.toLowerCase()];
-  if (typeof hit === 'string') return hit;
-  return raw
-    .replace(/[-_]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
-    .join(' ');
+  for (const [id, after] of [
+    ['how-to-play-btn', 1],
+    ['lang-switcher', 1],
+    ['nav-back-lobby', 0],
+  ]) {
+    const anchor = $id(id);
+    if (anchor?.parentNode) {
+      anchor.parentNode.insertBefore(btn, after ? anchor.nextSibling || null : anchor);
+      return;
+    }
+  }
+  const target =
+    header.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || header;
+  target.appendChild?.(btn);
 }
 
-/**
- * Formats an ISO YYYY-MM-DD date string into a localized human-readable date
- * (e.g. "May 17, 2023" in English, "17 may 2023" in Spanish).
- *
- * @param {string} isoDate
- * @param {string} [lang]
- * @returns {string}
- */
-export function formatMatchDate(isoDate, lang) {
-  const raw = isoDate == null ? '' : String(isoDate).trim();
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-  if (!m) return raw;
-  const [y, mo, d] = [+m[1], +m[2], +m[3]];
-  const u = new Date(Date.UTC(y, mo - 1, d));
-  if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
-  const isEs =
-    typeof lang === 'string' && lang.trim()
-      ? lang.trim().toLowerCase().startsWith('es')
-      : isSpanishLocale();
-  return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
-}
-
-export function initGameNote(note, opts) {
-  if (!note) return false;
-  const bar = $id(opts?.barId || 'game-note-bar');
-  const text = $id(opts?.textId || 'game-note-text');
-  if (!bar || !text) return false;
-  text.textContent = note;
-  bar.classList.remove('hidden');
-  return true;
-}
-
-export function shakeElement(elOrId, durationMs = 400) {
-  const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
-  if (!el?.classList) return;
-  el.classList.add('animate-shake');
-  setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+export function mountFeedbackTrigger() {
+  if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) {
+    return;
+  }
+  const trigger = $el('button');
+  trigger.type = 'button';
+  trigger.className = 'fa-feedback-trigger';
+  trigger.id = 'fa-feedback-btn';
+  trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`;
+  const dock = $el('div');
+  dock.className = 'fa-feedback-dock';
+  dock.appendChild(trigger);
+  (
+    document.querySelector?.('footer') ||
+    document.querySelector?.('main') ||
+    document.body
+  )?.appendChild?.(dock);
 }
 
 // ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
