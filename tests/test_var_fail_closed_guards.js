@@ -91,11 +91,26 @@ function loadGasSandbox(llmPayload) {
     CacheService: {
       getScriptCache: () => ({
         get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+        getAll: (keys) => {
+          const out = {};
+          for (const k of keys) {
+            if (cacheStore.has(k)) out[k] = cacheStore.get(k);
+          }
+          return out;
+        },
         put: (k, v) => {
           cacheStore.set(k, String(v));
         },
+        putAll: (entries) => {
+          for (const [k, v] of Object.entries(entries)) {
+            cacheStore.set(k, String(v));
+          }
+        },
         remove: (k) => {
           cacheStore.delete(k);
+        },
+        removeAll: (keys) => {
+          for (const k of keys) cacheStore.delete(k);
         },
       }),
     },
@@ -104,10 +119,15 @@ function loadGasSandbox(llmPayload) {
         tryLock: () => true,
         releaseLock: () => {},
       }),
+      getDocumentLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
     },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (key) => (key === 'GEMINI_API_KEY' ? 'test-gemini-key' : ''),
+        getProperties: () => ({ GEMINI_API_KEY: 'test-gemini-key' }),
       }),
     },
     SpreadsheetApp: {
