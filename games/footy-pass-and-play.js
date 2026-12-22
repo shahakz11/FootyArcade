@@ -1,0 +1,1296 @@
+/**
+ * FootyPassAndPlay — Standalone lazy-loaded local 2-player Pass & Play controller.
+ *
+ * Loaded on demand when the user clicks "Pass & Play" or visits ?mode=pass-and-play
+ * on any of the 6 turn-friendly modes:
+ *   this_and_that, anyone_but, passport_fc, top_transfers, top_scorers, more_or_less
+ *
+ * Holds all match state strictly in memory — never mutates FootyStorage / localStorage.
+ */
+(function (global) {
+  'use strict';
+
+  const MAX_NAME_LEN = 16;
+  const DEFAULT_LIVES_OPTIONS = [3, 5, 7];
+  const LEAGUE_PACKS = [
+    { slug: '', en: 'Current Puzzle', es: 'Reto Actual' },
+    { slug: 'champions-league', en: 'Champions League Pack', es: 'Pack Champions League' },
+    { slug: 'premier-league', en: 'Premier League Pack', es: 'Pack Premier League' },
+    { slug: 'la-liga', en: 'La Liga Pack', es: 'Pack La Liga' },
+    { slug: 'serie-a', en: 'Serie A Pack', es: 'Pack Serie A' },
+    { slug: 'bundesliga', en: 'Bundesliga Pack', es: 'Pack Bundesliga' },
+    { slug: 'ligue-1', en: 'Ligue 1 Pack', es: 'Pack Ligue 1' },
+    { slug: 'world-cup', en: 'World Cup Pack', es: 'Pack Mundial' },
+  ];
+
+  const PLAYER_STYLES = [
+    {
+      index: 0,
+      accent: '#b76dff',
+      text: '#ddb7ff',
+      bg: 'rgba(183, 109, 255, 0.2)',
+      border: 'rgba(183, 109, 255, 0.55)',
+      glow: '0 0 18px rgba(183, 109, 255, 0.28)',
+      cls: 'fa-pnp-owner-p1',
+    },
+    {
+      index: 1,
+      accent: '#4edea3',
+      text: '#4edea3',
+      bg: 'rgba(78, 222, 163, 0.16)',
+      border: 'rgba(78, 222, 163, 0.5)',
+      glow: '0 0 18px rgba(78, 222, 163, 0.24)',
+      cls: 'fa-pnp-owner-p2',
+    },
+  ];
+
+  const STRINGS = {
+    en: {
+      badge: 'Pass & Play',
+      setupTitle: 'PASS & PLAY',
+      setupSubtitle: '2-Player Local Match · Same Device',
+      setupNote: 'Solo daily streaks & archive progress stay untouched.',
+      p1Label: 'Player 1 Name',
+      p2Label: 'Player 2 Name',
+      p1Default: 'Player 1',
+      p2Default: 'Player 2',
+      livesLabel: 'Lives Per Player',
+      packLabel: 'Puzzle Source (Optional League Pack)',
+      startBtn: 'START MATCH',
+      cancelBtn: 'Cancel',
+      turnSuffix: "'S TURN",
+      waiting: 'WAITING',
+      out: 'OUT',
+      soloExit: 'Solo Exit',
+      endMatch: 'End Match',
+      dailyPuzzle: 'Daily Puzzle',
+      puzzleHash: 'Puzzle #',
+      promptSuffix: 'ENTER A QUALIFYING FOOTBALLER:',
+      promptMoreOrLess: 'MORE OR LESS?',
+      turnAnnounce: '{name} — your turn!',
+      winsTitle: '{name} WINS!',
+      drawTitle: "IT'S A DRAW!",
+      matchOverSub: 'Pass & Play Match Complete',
+      scoreLabel: 'Score',
+      livesLeftLabel: 'Lives Left',
+      rematchBtn: 'Rematch (Next Puzzle)',
+      backToSoloBtn: 'Back to Solo',
+      loadingNext: 'Loading next puzzle...',
+      packLoadErr: 'Could not load League Pack. Using current puzzle.',
+      noMorePuzzles: 'No more unplayed puzzles in this pack — starting fresh!',
+      heartsAria: '{n} lives remaining',
+      winnerTag: 'WINNER',
+      drawTag: 'DRAW',
+    },
+    es: {
+      badge: 'Pasar y Jugar',
+      setupTitle: 'PASAR Y JUGAR',
+      setupSubtitle: 'Duelo Local 2 Jugadores · Mismo Dispositivo',
+      setupNote: 'Tus rachas diarias y el archivo en solitario no cambian.',
+      p1Label: 'Nombre Jugador 1',
+      p2Label: 'Nombre Jugador 2',
+      p1Default: 'Jugador 1',
+      p2Default: 'Jugador 2',
+      livesLabel: 'Vidas por Jugador',
+      packLabel: 'Fuente de Retos (Pack de Liga Opcional)',
+      startBtn: 'EMPEZAR DUELO',
+      cancelBtn: 'Cancelar',
+      turnPrefix: 'TURNO DE ',
+      waiting: 'ESPERANDO',
+      out: 'ELIMINADO',
+      soloExit: 'Salir a Solo',
+      endMatch: 'Terminar',
+      dailyPuzzle: 'Reto Diario',
+      puzzleHash: 'Reto #',
+      promptSuffix: 'ESCRIBE UN FUTBOLISTA VÁLIDO:',
+      promptMoreOrLess: '¿MÁS O MENOS?',
+      turnAnnounce: '¡Turno de {name}!',
+      winsTitle: '¡GANA {name}!',
+      drawTitle: '¡EMPATE!',
+      matchOverSub: 'Duelo Pasar y Jugar Finalizado',
+      scoreLabel: 'Puntos',
+      livesLeftLabel: 'Vidas',
+      rematchBtn: 'Revancha (Siguiente Reto)',
+      backToSoloBtn: 'Volver a Solo',
+      loadingNext: 'Cargando siguiente reto...',
+      packLoadErr: 'No se pudo cargar el Pack de Liga. Usando el reto actual.',
+      noMorePuzzles: '¡No quedan retos sin jugar en este pack — empezando de nuevo!',
+      heartsAria: '{n} vidas restantes',
+      winnerTag: 'GANADOR',
+      drawTag: 'EMPATE',
+    },
+  };
+
+  function isEs() {
+    if (global.FootyI18n && typeof global.FootyI18n.isSpanish === 'function') {
+      return Boolean(global.FootyI18n.isSpanish());
+    }
+    if (global.FootyUI && typeof global.FootyUI.isSpanishLocale === 'function') {
+      return Boolean(global.FootyUI.isSpanishLocale());
+    }
+    return (
+      typeof document !== 'undefined' &&
+      String(document.documentElement?.lang || '')
+        .toLowerCase()
+        .startsWith('es')
+    );
+  }
+
+  function t(key, vars) {
+    const lang = isEs() ? 'es' : 'en';
+    let str = STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
+    if (vars) {
+      Object.keys(vars).forEach((k) => {
+        str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(vars[k]));
+      });
+    }
+    return str;
+  }
+
+  /**
+   * Sanitize player name using the exact 16-character rule from src/footy-ui/js/challenge.js.
+   */
+  function sanitizePlayerName(raw, fallback) {
+    if (raw == null) return fallback || '';
+    const cleaned = String(raw)
+      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, MAX_NAME_LEN)
+      .trim();
+    return cleaned || fallback || '';
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str).replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    );
+  }
+
+  function resolveGamesBase() {
+    const path = (global.location && global.location.pathname) || '';
+    return path.includes('/es/games/') ? '../../games/' : '../games/';
+  }
+
+  function resolveAssetVersionQuery() {
+    if (typeof document === 'undefined') return '';
+    const link = document.querySelector?.('link[href*="footy-ui.min.css"]');
+    const href = link?.getAttribute?.('href') || '';
+    const m = href.match(/[?&]v=([^&]+)/);
+    return m ? `?v=${encodeURIComponent(m[1])}` : '';
+  }
+
+  function track(eventName, params) {
+    if (global.FootyUI && typeof global.FootyUI.trackEvent === 'function') {
+      global.FootyUI.trackEvent(eventName, params || {});
+    }
+  }
+
+  function injectStyles() {
+    if (typeof document === 'undefined' || document.getElementById('fa-pnp-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'fa-pnp-styles';
+    style.textContent = `
+      .fa-pnp-hud {
+        margin: 0 auto 1rem;
+        max-width: 42rem;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .fa-pnp-meta-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .fa-pnp-pack-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.3rem 0.75rem;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #cfc2d6;
+      }
+      .fa-pnp-live-dot {
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 9999px;
+        background: #b76dff;
+        box-shadow: 0 0 8px #b76dff;
+      }
+      .fa-pnp-meta-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .fa-pnp-link-btn {
+        background: transparent;
+        border: none;
+        padding: 0.2rem 0.35rem;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #988d9f;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        cursor: pointer;
+      }
+      .fa-pnp-link-btn:hover { color: #ffffff; }
+      .fa-pnp-board {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+      }
+      .fa-pnp-tile {
+        border-radius: 0.85rem;
+        background: rgba(28, 27, 29, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        padding: 0.8rem 0.9rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 0.55rem;
+        transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+      .fa-pnp-tile.is-waiting {
+        opacity: 0.68;
+      }
+      .fa-pnp-tile.is-active-p1 {
+        border-width: 1.5px;
+        border-color: #b76dff;
+        box-shadow: 0 0 18px rgba(183, 109, 255, 0.25);
+        opacity: 1;
+      }
+      .fa-pnp-tile.is-active-p2 {
+        border-width: 1.5px;
+        border-color: #4edea3;
+        box-shadow: 0 0 18px rgba(78, 222, 163, 0.22);
+        opacity: 1;
+      }
+      .fa-pnp-tile-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.35rem;
+      }
+      .fa-pnp-turn-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.15rem 0.5rem;
+        border-radius: 9999px;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 80%;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #cfc2d6;
+      }
+      .fa-pnp-tile.is-active-p1 .fa-pnp-turn-pill {
+        background: rgba(183, 109, 255, 0.2);
+        border-color: rgba(183, 109, 255, 0.55);
+        color: #ddb7ff;
+      }
+      .fa-pnp-tile.is-active-p2 .fa-pnp-turn-pill {
+        background: rgba(78, 222, 163, 0.16);
+        border-color: rgba(78, 222, 163, 0.5);
+        color: #4edea3;
+      }
+      .fa-pnp-tile.is-out .fa-pnp-turn-pill {
+        background: rgba(239, 68, 68, 0.16);
+        border-color: rgba(239, 68, 68, 0.45);
+        color: #fca5a5;
+      }
+      .fa-pnp-score {
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 1.05rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: #ffffff;
+      }
+      .fa-pnp-tile-bottom {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.35rem;
+      }
+      .fa-pnp-name {
+        font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
+        font-size: 1rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: #ffffff;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .fa-pnp-tile.is-waiting .fa-pnp-name { color: #cfc2d6; }
+      .fa-pnp-hearts {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.1rem;
+        color: #ff5451;
+        font-size: 0.85rem;
+        flex-shrink: 0;
+      }
+      .fa-pnp-heart-lost { opacity: 0.22; }
+      .fa-pnp-owner-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.12rem 0.5rem;
+        border-radius: 9999px;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        line-height: 1.3;
+        white-space: nowrap;
+      }
+      .fa-pnp-owner-p1 {
+        background: rgba(183, 109, 255, 0.22);
+        border: 1px solid rgba(183, 109, 255, 0.55);
+        color: #ddb7ff;
+      }
+      .fa-pnp-owner-p2 {
+        background: rgba(78, 222, 163, 0.18);
+        border: 1px solid rgba(78, 222, 163, 0.5);
+        color: #4edea3;
+      }
+      .fa-pnp-slot-p1 {
+        border-color: rgba(183, 109, 255, 0.55) !important;
+      }
+      .fa-pnp-slot-p2 {
+        border-color: rgba(78, 222, 163, 0.5) !important;
+      }
+      .fa-pnp-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 90;
+        background: rgba(8, 8, 12, 0.78);
+        backdrop-filter: blur(6px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+      }
+      .fa-pnp-dialog {
+        width: 100%;
+        max-width: 26rem;
+        border-radius: 1.25rem;
+        background: #17161a;
+        border: 1px solid rgba(183, 109, 255, 0.35);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        padding: 1.35rem;
+        color: #e5e1e4;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .fa-pnp-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      .fa-pnp-label {
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: #cfc2d6;
+      }
+      .fa-pnp-input, .fa-pnp-select {
+        width: 100%;
+        border-radius: 0.75rem;
+        background: #222126;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        padding: 0.65rem 0.85rem;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #ffffff;
+        outline: none;
+      }
+      .fa-pnp-input:focus, .fa-pnp-select:focus {
+        border-color: #b76dff;
+        box-shadow: 0 0 0 2px rgba(183, 109, 255, 0.25);
+      }
+      .fa-pnp-lives-group {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+      .fa-pnp-life-opt {
+        border-radius: 0.7rem;
+        padding: 0.55rem 0.5rem;
+        background: #222126;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #cfc2d6;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .fa-pnp-life-opt.is-selected {
+        background: rgba(183, 109, 255, 0.22);
+        border-color: #b76dff;
+        color: #ffffff;
+      }
+      .fa-pnp-btn-primary {
+        width: 100%;
+        border-radius: 0.85rem;
+        background: #b76dff;
+        color: #140524;
+        border: none;
+        padding: 0.8rem 1rem;
+        font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
+        font-size: 1rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        cursor: pointer;
+      }
+      .fa-pnp-btn-primary:hover { filter: brightness(1.08); }
+      .fa-pnp-btn-primary:disabled { opacity: 0.6; cursor: wait; }
+      .fa-pnp-btn-secondary {
+        width: 100%;
+        border-radius: 0.85rem;
+        background: rgba(255, 255, 255, 0.06);
+        color: #e5e1e4;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        padding: 0.7rem 1rem;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        cursor: pointer;
+      }
+      .fa-pnp-btn-secondary:hover { background: rgba(255, 255, 255, 0.12); }
+      .fa-pnp-res-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+      }
+      .fa-pnp-res-card {
+        border-radius: 0.85rem;
+        background: #222126;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 0.85rem;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+      }
+      .fa-pnp-res-card.is-winner-p1 {
+        border-color: #b76dff;
+        background: rgba(183, 109, 255, 0.14);
+      }
+      .fa-pnp-res-card.is-winner-p2 {
+        border-color: #4edea3;
+        background: rgba(78, 222, 163, 0.12);
+      }
+      html[data-theme="light"] .fa-pnp-tile,
+      html[data-theme="light"] .fa-pnp-dialog {
+        background: #ffffff;
+        color: #18181b;
+        border-color: rgba(24, 24, 27, 0.14);
+      }
+      html[data-theme="light"] .fa-pnp-name,
+      html[data-theme="light"] .fa-pnp-score { color: #18181b; }
+      html[data-theme="light"] .fa-pnp-input,
+      html[data-theme="light"] .fa-pnp-select,
+      html[data-theme="light"] .fa-pnp-life-opt,
+      html[data-theme="light"] .fa-pnp-res-card {
+        background: #f4f4f5;
+        color: #18181b;
+        border-color: rgba(24, 24, 27, 0.16);
+      }
+      html[data-theme="light"] .fa-pnp-pack-pill {
+        background: #f4f4f5;
+        color: #3f3f46;
+        border-color: rgba(24, 24, 27, 0.14);
+      }
+      html[data-theme="light"] .fa-pnp-label { color: #52525b; }
+      html[data-theme="light"] .fa-pnp-turn-pill {
+        background: #f4f4f5;
+        color: #52525b;
+      }
+      html[data-theme="light"] .fa-pnp-btn-secondary {
+        background: #f4f4f5;
+        color: #18181b;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  // ── Internal State (Strictly In-Memory) ───────────────────
+  let activeAdapter = null;
+  let matchState = null;
+  let packCache = Object.create(null); // slug:gameId -> { manifest, chunks: {} }
+  let originalPromptText = null;
+  let hiddenSoloNodes = [];
+
+  function isActive() {
+    return Boolean(matchState && matchState.active);
+  }
+
+  function getActivePlayer() {
+    if (!matchState) return null;
+    const p = matchState.players[matchState.activeIndex];
+    const style = PLAYER_STYLES[matchState.activeIndex] || PLAYER_STYLES[0];
+    return p ? { ...p, ...style } : null;
+  }
+
+  function getOwner(slotId) {
+    if (!matchState) return null;
+    return matchState.slotOwners[String(slotId)] || null;
+  }
+
+  function createOwnerBadgeElement(owner) {
+    if (!owner || typeof document === 'undefined') return null;
+    const span = document.createElement('span');
+    const st = PLAYER_STYLES[owner.index] || PLAYER_STYLES[0];
+    span.className = `fa-pnp-owner-badge ${st.cls}`;
+    span.setAttribute('data-pnp-owner', String(owner.index));
+    span.textContent = owner.name;
+    return span;
+  }
+
+  function renderOwnerBadgeHtml(owner) {
+    if (!owner) return '';
+    const st = PLAYER_STYLES[owner.index] || PLAYER_STYLES[0];
+    return `<span class="fa-pnp-owner-badge ${st.cls}" data-pnp-owner="${owner.index}">${escapeHtml(owner.name)}</span>`;
+  }
+
+  function hideSoloControls() {
+    hiddenSoloNodes = [];
+    if (typeof document === 'undefined') return;
+    const livesBar = document.getElementById('fa-lives-bar');
+    if (livesBar) {
+      hiddenSoloNodes.push({ el: livesBar, prevDisplay: livesBar.style.display });
+      livesBar.style.display = 'none';
+    } else {
+      // More or Less uses #status-hud with [data-fa-heart]
+      const hud = document.getElementById('status-hud');
+      const heartBox = hud?.querySelector?.('[data-fa-heart]');
+      if (heartBox) {
+        hiddenSoloNodes.push({ el: heartBox, prevDisplay: heartBox.style.display });
+        heartBox.style.display = 'none';
+      }
+    }
+    const triggerBtn = document.getElementById('pnp-trigger-btn');
+    if (triggerBtn) {
+      triggerBtn.setAttribute('aria-pressed', 'true');
+      triggerBtn.classList.add('fa-pnp-trigger-active');
+    }
+  }
+
+  function restoreSoloControls() {
+    hiddenSoloNodes.forEach(({ el, prevDisplay }) => {
+      if (el) el.style.display = prevDisplay || '';
+    });
+    hiddenSoloNodes = [];
+    if (typeof document === 'undefined') return;
+    const promptEl =
+      document.getElementById('active-step-label') ||
+      document.querySelector?.('#fa-guess-panel label') ||
+      document.getElementById('comparison-prompt');
+    if (promptEl && originalPromptText !== null) {
+      promptEl.textContent = originalPromptText;
+      originalPromptText = null;
+    }
+    const triggerBtn = document.getElementById('pnp-trigger-btn');
+    if (triggerBtn) {
+      triggerBtn.setAttribute('aria-pressed', 'false');
+      triggerBtn.classList.remove('fa-pnp-trigger-active');
+    }
+  }
+
+  function updatePromptLabel() {
+    if (!matchState || typeof document === 'undefined') return;
+    const active = getActivePlayer();
+    if (!active) return;
+    const promptEl =
+      document.getElementById('active-step-label') ||
+      document.querySelector?.('#fa-guess-panel label') ||
+      document.getElementById('comparison-prompt');
+    if (!promptEl) return;
+    if (originalPromptText === null) {
+      originalPromptText = promptEl.textContent;
+    }
+    const basePrompt =
+      activeAdapter?.gameId === 'more_or_less'
+        ? t('promptMoreOrLess')
+        : originalPromptText || t('promptSuffix');
+    promptEl.textContent = `${active.name.toUpperCase()} — ${basePrompt.replace(/^[^—]+—\s*/, '')}`;
+  }
+
+  function buildHeartsHtml(lives, maxLives) {
+    const cap = Math.max(lives, maxLives || 5);
+    const items = [];
+    for (let i = 0; i < cap; i++) {
+      const lost = i >= lives ? ' fa-pnp-heart-lost' : '';
+      items.push(`<span class="fa-pnp-heart${lost}" aria-hidden="true">♥</span>`);
+    }
+    return `<div class="fa-pnp-hearts" aria-label="${escapeHtml(t('heartsAria', { n: lives }))}">${items.join('')}</div>`;
+  }
+
+  function getTurnPillText(player, isTurn) {
+    if (player.lives <= 0) return t('out');
+    if (!isTurn) return t('waiting');
+    return isEs()
+      ? `${t('turnPrefix')}${player.name.toUpperCase()}`
+      : `${player.name.toUpperCase()}${t('turnSuffix')}`;
+  }
+
+  function renderHud() {
+    if (!matchState || typeof document === 'undefined') return;
+    let hud = document.getElementById('fa-pnp-hud');
+    if (!hud) {
+      hud = document.createElement('section');
+      hud.id = 'fa-pnp-hud';
+      hud.className = 'fa-pnp-hud';
+      hud.setAttribute('aria-label', t('badge'));
+      const anchor =
+        document.getElementById('fa-guess-panel') ||
+        document.getElementById('arena-section') ||
+        document.querySelector?.('main');
+      if (anchor && anchor.parentNode) {
+        anchor.parentNode.insertBefore(hud, anchor);
+      } else if (document.body) {
+        document.body.appendChild(hud);
+      }
+    }
+
+    const packLabel = matchState.puzzleLabel || `${t('dailyPuzzle')} #${matchState.puzzleNum || 1}`;
+    const p1 = matchState.players[0];
+    const p2 = matchState.players[1];
+    const p1Active = !matchState.ended && matchState.activeIndex === 0;
+    const p2Active = !matchState.ended && matchState.activeIndex === 1;
+
+    const tileClass = (idx, active, player) => {
+      const parts = ['fa-pnp-tile'];
+      if (player.lives <= 0) parts.push('is-out', 'is-waiting');
+      else if (active) parts.push(idx === 0 ? 'is-active-p1' : 'is-active-p2');
+      else parts.push('is-waiting');
+      return parts.join(' ');
+    };
+
+    hud.innerHTML = `
+      <div class="fa-pnp-meta-bar">
+        <span class="fa-pnp-pack-pill" id="fa-pnp-pack-badge">
+          <span class="fa-pnp-live-dot" aria-hidden="true"></span>
+          <span>${escapeHtml(packLabel)}</span>
+        </span>
+        <div class="fa-pnp-meta-actions">
+          <button type="button" id="fa-pnp-end-btn" class="fa-pnp-link-btn">${escapeHtml(t('endMatch'))}</button>
+          <button type="button" id="fa-pnp-exit-btn" class="fa-pnp-link-btn">${escapeHtml(t('soloExit'))}</button>
+        </div>
+      </div>
+      <div class="fa-pnp-board" role="status" aria-live="polite">
+        <div class="${tileClass(0, p1Active, p1)}" id="fa-pnp-tile-0" data-pnp-active="${p1Active ? 'true' : 'false'}">
+          <div class="fa-pnp-tile-top">
+            <span class="fa-pnp-turn-pill" id="fa-pnp-turn-0">${escapeHtml(getTurnPillText(p1, p1Active))}</span>
+            <span class="fa-pnp-score" id="fa-pnp-score-0">${p1.score}</span>
+          </div>
+          <div class="fa-pnp-tile-bottom">
+            <span class="fa-pnp-name">${escapeHtml(p1.name)}</span>
+            ${buildHeartsHtml(p1.lives, p1.maxLives)}
+          </div>
+        </div>
+        <div class="${tileClass(1, p2Active, p2)}" id="fa-pnp-tile-1" data-pnp-active="${p2Active ? 'true' : 'false'}">
+          <div class="fa-pnp-tile-top">
+            <span class="fa-pnp-turn-pill" id="fa-pnp-turn-1">${escapeHtml(getTurnPillText(p2, p2Active))}</span>
+            <span class="fa-pnp-score" id="fa-pnp-score-1">${p2.score}</span>
+          </div>
+          <div class="fa-pnp-tile-bottom">
+            <span class="fa-pnp-name">${escapeHtml(p2.name)}</span>
+            ${buildHeartsHtml(p2.lives, p2.maxLives)}
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('fa-pnp-exit-btn')?.addEventListener('click', () => exitToSolo());
+    document.getElementById('fa-pnp-end-btn')?.addEventListener('click', () => {
+      if (matchState && !matchState.ended) onMatchEnd({ reason: 'manual_end' });
+    });
+    updatePromptLabel();
+  }
+
+  function removeModal(id) {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById(id);
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  function removeHud() {
+    removeModal('fa-pnp-hud');
+  }
+
+  function closeSetupModal() {
+    removeModal('fa-pnp-setup-modal');
+  }
+
+  function closeResultModal() {
+    removeModal('fa-pnp-result-modal');
+  }
+
+  // ── League Pack & Archive Puzzle Loader (In-Memory) ───────
+  async function fetchJson(url) {
+    if (typeof fetch !== 'function') throw new Error('fetch unavailable');
+    const res = await fetch(url);
+    if (!res || !res.ok) throw new Error(`HTTP ${res?.status || 0}`);
+    return res.json();
+  }
+
+  async function loadLeaguePackPuzzle(slug, gameId, puzzleIndex) {
+    const cacheKey = `${slug}:${gameId}`;
+    const base = `${resolveGamesBase()}league-packs/${encodeURIComponent(slug)}/${encodeURIComponent(gameId)}`;
+    let entry = packCache[cacheKey];
+    if (!entry) {
+      const manifest = await fetchJson(`${base}/index.json${resolveAssetVersionQuery()}`);
+      entry = { manifest, chunks: Object.create(null) };
+      packCache[cacheKey] = entry;
+    }
+    const count = Math.max(0, Number(entry.manifest?.count) || 0);
+    if (count <= 0) throw new Error('Empty league pack');
+    const idx = ((puzzleIndex % count) + count) % count;
+    const chunkSize =
+      Number(entry.manifest?.chunk_size) > 0 ? Number(entry.manifest.chunk_size) : 10;
+    const chunkIdx = Math.floor(idx / chunkSize);
+    if (!entry.chunks[chunkIdx]) {
+      const ver = entry.manifest?.chunks?.[chunkIdx] || entry.manifest?.version || '';
+      const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
+      entry.chunks[chunkIdx] = await fetchJson(`${base}/c${chunkIdx}.json${q}`);
+    }
+    const chunk = entry.chunks[chunkIdx];
+    const items = Array.isArray(chunk) ? chunk : Array.isArray(chunk?.puzzles) ? chunk.puzzles : [];
+    const puzzle = items[idx % chunkSize];
+    if (!puzzle) throw new Error('Puzzle missing in chunk');
+    const packObj = LEAGUE_PACKS.find((p) => p.slug === slug);
+    const packName = packObj ? (isEs() ? packObj.es : packObj.en) : slug;
+    const pNum = Number(puzzle.puzzle_num) || idx + 1;
+    return {
+      puzzleData: puzzle,
+      meta: {
+        puzzleNum: pNum,
+        puzzleId: puzzle.puzzle_id || pNum,
+        packSlug: slug,
+        packIndex: idx,
+        packCount: count,
+        label: `${packName} · ${t('puzzleHash')}${idx + 1}`,
+      },
+    };
+  }
+
+  async function loadNextRematchPuzzle() {
+    if (!matchState || !activeAdapter) return null;
+    const gameId = activeAdapter.gameId;
+    const played = matchState.playedKeys;
+
+    // 1. If a league pack was chosen, advance within that pack
+    if (matchState.packSlug) {
+      const startIdx = (matchState.packIndex || 0) + 1;
+      const total = matchState.packCount || 10;
+      for (let offset = 0; offset < total; offset++) {
+        const candidateIdx = (startIdx + offset) % total;
+        const key = `league:${matchState.packSlug}:${candidateIdx}`;
+        if (!played.has(key)) {
+          played.add(key);
+          return loadLeaguePackPuzzle(matchState.packSlug, gameId, candidateIdx);
+        }
+      }
+      played.clear();
+      const wrapKey = `league:${matchState.packSlug}:${startIdx % total}`;
+      played.add(wrapKey);
+      return loadLeaguePackPuzzle(matchState.packSlug, gameId, startIdx % total);
+    }
+
+    // 2. Try 7-day archive puzzles (games/puzzles/{gameId}/p{N}.json)
+    const curNum = Number(matchState.puzzleNum) || Number(activeAdapter.getPuzzleNum?.()) || 1;
+    const base = resolveGamesBase();
+    for (let step = 1; step <= 7; step++) {
+      const candidateNum = curNum - step;
+      if (candidateNum < 1) break;
+      const key = `archive:${candidateNum}`;
+      if (played.has(key)) continue;
+      try {
+        const data = await fetchJson(
+          `${base}puzzles/${encodeURIComponent(gameId)}/p${candidateNum}.json`
+        );
+        if (data && typeof data === 'object') {
+          played.add(key);
+          return {
+            puzzleData: data,
+            meta: {
+              puzzleNum: candidateNum,
+              puzzleId: data.puzzle_id || candidateNum,
+              packSlug: '',
+              label: `${t('dailyPuzzle')} #${candidateNum}`,
+            },
+          };
+        }
+      } catch (_) {
+        // Archive JSON may not exist for this puzzle number; fall through to league pack
+      }
+    }
+
+    // 3. Fallback to Champions League pack in memory
+    try {
+      const fallbackSlug = 'champions-league';
+      const idx = matchState.fallbackPackIndex || 0;
+      matchState.fallbackPackIndex = idx + 1;
+      const loaded = await loadLeaguePackPuzzle(fallbackSlug, gameId, idx);
+      matchState.packSlug = fallbackSlug;
+      matchState.packIndex = loaded.meta.packIndex;
+      matchState.packCount = loaded.meta.packCount;
+      played.add(`league:${fallbackSlug}:${loaded.meta.packIndex}`);
+      return loaded;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Setup Sheet ───────────────────────────────────────────
+  function openSetup(adapter) {
+    if (adapter) activeAdapter = adapter;
+    if (!activeAdapter || typeof document === 'undefined') return;
+    injectStyles();
+    closeSetupModal();
+    closeResultModal();
+
+    const defaultLives = DEFAULT_LIVES_OPTIONS.includes(activeAdapter.initialLives)
+      ? activeAdapter.initialLives
+      : 5;
+    let selectedLives = defaultLives;
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'fa-pnp-setup-modal';
+    backdrop.className = 'fa-pnp-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-labelledby', 'fa-pnp-setup-title');
+
+    const packOptionsHtml = LEAGUE_PACKS.map(
+      (p) => `<option value="${p.slug}">${escapeHtml(isEs() ? p.es : p.en)}</option>`
+    ).join('');
+
+    const lifeButtonsHtml = DEFAULT_LIVES_OPTIONS.map(
+      (n) =>
+        `<button type="button" class="fa-pnp-life-opt${n === selectedLives ? ' is-selected' : ''}" data-lives="${n}">${n} ♥</button>`
+    ).join('');
+
+    backdrop.innerHTML = `
+      <div class="fa-pnp-dialog">
+        <div style="text-align:center;display:flex;flex-direction:column;gap:0.25rem;">
+          <h2 id="fa-pnp-setup-title" style="margin:0;font-family:var(--fa-font-display,'Space Grotesk',sans-serif);font-size:1.55rem;font-weight:800;font-style:italic;letter-spacing:0.04em;color:#b76dff;">${escapeHtml(t('setupTitle'))}</h2>
+          <p style="margin:0;font-size:0.8rem;color:#cfc2d6;font-weight:600;">${escapeHtml(t('setupSubtitle'))}</p>
+          <p style="margin:0;font-size:0.72rem;color:#988d9f;">${escapeHtml(t('setupNote'))}</p>
+        </div>
+        <form id="fa-pnp-setup-form" style="display:flex;flex-direction:column;gap:0.85rem;">
+          <div class="fa-pnp-field">
+            <label class="fa-pnp-label" for="fa-pnp-p1-input">${escapeHtml(t('p1Label'))}</label>
+            <input id="fa-pnp-p1-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(t('p1Default'))}" autocomplete="off" />
+          </div>
+          <div class="fa-pnp-field">
+            <label class="fa-pnp-label" for="fa-pnp-p2-input">${escapeHtml(t('p2Label'))}</label>
+            <input id="fa-pnp-p2-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(t('p2Default'))}" autocomplete="off" />
+          </div>
+          <div class="fa-pnp-field">
+            <span class="fa-pnp-label">${escapeHtml(t('livesLabel'))}</span>
+            <div class="fa-pnp-lives-group" id="fa-pnp-lives-group">${lifeButtonsHtml}</div>
+          </div>
+          <div class="fa-pnp-field">
+            <label class="fa-pnp-label" for="fa-pnp-pack-select">${escapeHtml(t('packLabel'))}</label>
+            <select id="fa-pnp-pack-select" class="fa-pnp-select">${packOptionsHtml}</select>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.5rem;margin-top:0.25rem;">
+            <button type="submit" id="fa-pnp-start-btn" class="fa-pnp-btn-primary">${escapeHtml(t('startBtn'))}</button>
+            <button type="button" id="fa-pnp-cancel-btn" class="fa-pnp-btn-secondary">${escapeHtml(t('cancelBtn'))}</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+
+    const p1Input = document.getElementById('fa-pnp-p1-input');
+    const p2Input = document.getElementById('fa-pnp-p2-input');
+    const packSelect = document.getElementById('fa-pnp-pack-select');
+    const startBtn = document.getElementById('fa-pnp-start-btn');
+    const livesGroup = document.getElementById('fa-pnp-lives-group');
+
+    livesGroup?.addEventListener('click', (e) => {
+      const btn = e.target?.closest?.('[data-lives]');
+      if (!btn) return;
+      const val = parseInt(btn.getAttribute('data-lives'), 10);
+      if (!Number.isFinite(val)) return;
+      selectedLives = val;
+      livesGroup.querySelectorAll('[data-lives]').forEach((el) => {
+        el.classList.toggle('is-selected', el === btn);
+      });
+    });
+
+    document.getElementById('fa-pnp-cancel-btn')?.addEventListener('click', closeSetupModal);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeSetupModal();
+    });
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        closeSetupModal();
+        document.removeEventListener('keydown', onKey);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+
+    document.getElementById('fa-pnp-setup-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p1Name = sanitizePlayerName(p1Input?.value, t('p1Default'));
+      const p2Name = sanitizePlayerName(p2Input?.value, t('p2Default'));
+      const packSlug = (packSelect?.value || '').trim();
+      if (startBtn) startBtn.disabled = true;
+
+      let loaded = null;
+      if (packSlug) {
+        try {
+          loaded = await loadLeaguePackPuzzle(packSlug, activeAdapter.gameId, 0);
+        } catch (_) {
+          if (global.FootyUI?.toast) global.FootyUI.toast(t('packLoadErr'), 'info');
+        }
+      }
+
+      document.removeEventListener('keydown', onKey);
+      closeSetupModal();
+      startMatch({
+        p1Name,
+        p2Name,
+        livesPerPlayer: selectedLives,
+        packSlug: loaded ? packSlug : '',
+        loadedPuzzle: loaded,
+      });
+    });
+
+    p1Input?.focus?.();
+  }
+
+  // ── Match Lifecycle ───────────────────────────────────────
+  function startMatch(adapterOrOpts, maybeOpts) {
+    let cfg;
+    if (maybeOpts !== undefined || (adapterOrOpts && typeof adapterOrOpts.gameId === 'string')) {
+      activeAdapter = adapterOrOpts;
+      cfg = maybeOpts || {};
+    } else {
+      cfg = adapterOrOpts || {};
+    }
+    if (!activeAdapter) return null;
+    injectStyles();
+    const p1Name = sanitizePlayerName(cfg.p1Name, t('p1Default'));
+    const p2Name = sanitizePlayerName(cfg.p2Name, t('p2Default'));
+    const livesPerPlayer = Math.max(
+      1,
+      Number(cfg.livesPerPlayer) || activeAdapter.initialLives || 5
+    );
+    const loaded = cfg.loadedPuzzle || null;
+    const curPuzzleNum = loaded?.meta?.puzzleNum || Number(activeAdapter.getPuzzleNum?.()) || 1;
+    const puzzleLabel = loaded?.meta?.label || `${t('dailyPuzzle')} #${curPuzzleNum}`;
+
+    const playedKeys = new Set();
+    if (loaded && cfg.packSlug) {
+      playedKeys.add(`league:${cfg.packSlug}:${loaded.meta.packIndex || 0}`);
+    } else {
+      playedKeys.add(`archive:${curPuzzleNum}`);
+    }
+
+    matchState = {
+      active: true,
+      ended: false,
+      gameId: activeAdapter.gameId,
+      roundNumber: 1,
+      startingIndex: 0,
+      activeIndex: 0,
+      livesPerPlayer,
+      packSlug: cfg.packSlug || '',
+      packIndex: loaded?.meta?.packIndex || 0,
+      packCount: loaded?.meta?.packCount || 0,
+      fallbackPackIndex: 0,
+      puzzleNum: curPuzzleNum,
+      puzzleLabel,
+      playedKeys,
+      slotOwners: Object.create(null),
+      players: [
+        { index: 0, name: p1Name, score: 0, lives: livesPerPlayer, maxLives: livesPerPlayer },
+        { index: 1, name: p2Name, score: 0, lives: livesPerPlayer, maxLives: livesPerPlayer },
+      ],
+    };
+
+    hideSoloControls();
+    if (typeof activeAdapter.resetBoardForMatch === 'function') {
+      activeAdapter.resetBoardForMatch(loaded ? loaded.puzzleData : null, {
+        puzzleNum: curPuzzleNum,
+        puzzleId: loaded?.meta?.puzzleId || curPuzzleNum,
+        livesPerPlayer,
+        isRematch: false,
+      });
+    }
+    renderHud();
+
+    track('pass_and_play_start', {
+      game_id: activeAdapter.gameId,
+      league_pack: matchState.packSlug || 'current',
+      lives_per_player: livesPerPlayer,
+    });
+    return matchState;
+  }
+
+  function onGuessResult(payload) {
+    if (!isActive() || matchState.ended) return null;
+    const info = payload || {};
+    const activePlayer = matchState.players[matchState.activeIndex];
+    const owner = {
+      index: activePlayer.index,
+      name: activePlayer.name,
+      accent: PLAYER_STYLES[activePlayer.index].accent,
+    };
+
+    if (info.isCorrect) {
+      const pts = Number.isFinite(info.points) ? info.points : 1;
+      activePlayer.score += pts;
+      const slotIds = Array.isArray(info.slotIds)
+        ? info.slotIds
+        : info.slotId !== undefined && info.slotId !== null
+          ? [info.slotId]
+          : [];
+      slotIds.forEach((sid) => {
+        matchState.slotOwners[String(sid)] = owner;
+        if (typeof activeAdapter?.tagSlot === 'function') {
+          activeAdapter.tagSlot(sid, owner);
+        }
+      });
+    } else {
+      activePlayer.lives = Math.max(0, activePlayer.lives - 1);
+    }
+
+    const bothOut = matchState.players.every((p) => p.lives <= 0);
+    const ended = Boolean(info.boardExhausted) || bothOut;
+
+    if (ended) {
+      onMatchEnd({ reason: bothOut ? 'out_of_lives' : 'board_complete' });
+      return { ended: true, owner, activePlayer: getActivePlayer() };
+    }
+
+    onTurnAdvance();
+    return { ended: false, owner, activePlayer: getActivePlayer() };
+  }
+
+  function onTurnAdvance() {
+    if (!isActive() || matchState.ended) return null;
+    const otherIdx = matchState.activeIndex === 0 ? 1 : 0;
+    if (matchState.players[otherIdx].lives > 0) {
+      matchState.activeIndex = otherIdx;
+    } else if (matchState.players[matchState.activeIndex].lives <= 0) {
+      onMatchEnd({ reason: 'out_of_lives' });
+      return null;
+    }
+    renderHud();
+    const active = getActivePlayer();
+    if (active && global.FootyUI?.announce) {
+      global.FootyUI.announce(t('turnAnnounce', { name: active.name }));
+    }
+    return active;
+  }
+
+  function getWinnerInfo() {
+    const p1 = matchState.players[0];
+    const p2 = matchState.players[1];
+    if (p1.score > p2.score) return { winnerIndex: 0, winner: p1, isDraw: false };
+    if (p2.score > p1.score) return { winnerIndex: 1, winner: p2, isDraw: false };
+    return { winnerIndex: -1, winner: null, isDraw: true };
+  }
+
+  function onMatchEnd(info) {
+    if (!matchState) return null;
+    if (matchState.ended) return getWinnerInfo();
+    matchState.ended = true;
+    const reason = (info && info.reason) || 'completed';
+
+    if (typeof activeAdapter?.revealAllRemaining === 'function') {
+      activeAdapter.revealAllRemaining();
+    }
+    if (typeof document !== 'undefined') {
+      const gp = document.getElementById('fa-guess-panel');
+      if (gp) gp.style.display = 'none';
+    }
+
+    renderHud();
+    const winnerInfo = getWinnerInfo();
+    const { winnerIndex, winner, isDraw } = winnerInfo;
+    const p1 = matchState.players[0];
+    const p2 = matchState.players[1];
+
+    track('pass_and_play_complete', {
+      game_id: matchState.gameId,
+      league_pack: matchState.packSlug || 'current',
+      winner: isDraw ? 'draw' : winnerIndex === 0 ? 'player_1' : 'player_2',
+      p1_score: p1.score,
+      p2_score: p2.score,
+      reason,
+    });
+
+    renderResultModal({ winnerIndex, winner, isDraw, p1, p2 });
+    return winnerInfo;
+  }
+
+  function renderResultModal({ winnerIndex, winner, isDraw, p1, p2 }) {
+    if (typeof document === 'undefined') return;
+    closeResultModal();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'fa-pnp-result-modal';
+    backdrop.className = 'fa-pnp-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-labelledby', 'fa-pnp-result-title');
+
+    const titleText = isDraw ? t('drawTitle') : t('winsTitle', { name: winner.name.toUpperCase() });
+    const titleColor = isDraw ? '#f59e0b' : winnerIndex === 0 ? '#b76dff' : '#4edea3';
+
+    backdrop.innerHTML = `
+      <div class="fa-pnp-dialog">
+        <div style="text-align:center;display:flex;flex-direction:column;gap:0.25rem;">
+          <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#988d9f;">${escapeHtml(t('matchOverSub'))}</span>
+          <h2 id="fa-pnp-result-title" style="margin:0;font-family:var(--fa-font-display,'Space Grotesk',sans-serif);font-size:1.75rem;font-weight:800;font-style:italic;letter-spacing:0.04em;color:${titleColor};">${escapeHtml(titleText)}</h2>
+          <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:0.72rem;color:#cfc2d6;">${escapeHtml(matchState.puzzleLabel)}</span>
+        </div>
+        <div class="fa-pnp-res-grid">
+          <div class="fa-pnp-res-card${winnerIndex === 0 ? ' is-winner-p1' : ''}">
+            <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:0.65rem;font-weight:700;text-transform:uppercase;color:${winnerIndex === 0 ? '#ddb7ff' : '#988d9f'};">${escapeHtml(winnerIndex === 0 ? t('winnerTag') : isDraw ? t('drawTag') : 'P1')}</span>
+            <strong style="font-size:1.05rem;text-transform:uppercase;">${escapeHtml(p1.name)}</strong>
+            <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:1.75rem;font-weight:800;font-variant-numeric:tabular-nums;">${p1.score}</span>
+            <span style="font-size:0.72rem;color:#988d9f;">${escapeHtml(t('livesLeftLabel'))}: ${p1.lives}/${p1.maxLives}</span>
+          </div>
+          <div class="fa-pnp-res-card${winnerIndex === 1 ? ' is-winner-p2' : ''}">
+            <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:0.65rem;font-weight:700;text-transform:uppercase;color:${winnerIndex === 1 ? '#4edea3' : '#988d9f'};">${escapeHtml(winnerIndex === 1 ? t('winnerTag') : isDraw ? t('drawTag') : 'P2')}</span>
+            <strong style="font-size:1.05rem;text-transform:uppercase;">${escapeHtml(p2.name)}</strong>
+            <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:1.75rem;font-weight:800;font-variant-numeric:tabular-nums;">${p2.score}</span>
+            <span style="font-size:0.72rem;color:#988d9f;">${escapeHtml(t('livesLeftLabel'))}: ${p2.lives}/${p2.maxLives}</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.5rem;">
+          <button type="button" id="fa-pnp-rematch-btn" class="fa-pnp-btn-primary">${escapeHtml(t('rematchBtn'))}</button>
+          <button type="button" id="fa-pnp-back-solo-btn" class="fa-pnp-btn-secondary">${escapeHtml(t('backToSoloBtn'))}</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+
+    const rematchBtn = document.getElementById('fa-pnp-rematch-btn');
+    rematchBtn?.addEventListener('click', () => rematch(rematchBtn));
+    document.getElementById('fa-pnp-back-solo-btn')?.addEventListener('click', () => exitToSolo());
+    rematchBtn?.focus?.();
+  }
+
+  async function rematch(btnEl) {
+    if (!matchState || !activeAdapter) return;
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = t('loadingNext');
+    }
+
+    const next = await loadNextRematchPuzzle();
+    matchState.roundNumber += 1;
+    matchState.startingIndex = matchState.startingIndex === 0 ? 1 : 0;
+    matchState.activeIndex = matchState.startingIndex;
+    matchState.ended = false;
+    matchState.slotOwners = Object.create(null);
+    matchState.players.forEach((p) => {
+      p.score = 0;
+      p.lives = matchState.livesPerPlayer;
+    });
+
+    if (next) {
+      matchState.puzzleNum = next.meta.puzzleNum;
+      matchState.puzzleLabel = next.meta.label;
+      if (next.meta.packIndex !== undefined) matchState.packIndex = next.meta.packIndex;
+      if (next.meta.packCount !== undefined) matchState.packCount = next.meta.packCount;
+    }
+
+    closeResultModal();
+
+    if (typeof activeAdapter.resetBoardForMatch === 'function') {
+      activeAdapter.resetBoardForMatch(next ? next.puzzleData : null, {
+        puzzleNum: matchState.puzzleNum,
+        puzzleId: next?.meta?.puzzleId || matchState.puzzleNum,
+        livesPerPlayer: matchState.livesPerPlayer,
+        isRematch: true,
+      });
+    }
+
+    renderHud();
+
+    track('pass_and_play_rematch', {
+      game_id: matchState.gameId,
+      league_pack: matchState.packSlug || 'current',
+      round_number: matchState.roundNumber,
+      puzzle_num: matchState.puzzleNum,
+    });
+  }
+
+  function exitToSolo() {
+    closeSetupModal();
+    closeResultModal();
+    removeHud();
+    restoreSoloControls();
+    const adapter = activeAdapter;
+    matchState = null;
+    if (adapter && typeof adapter.exitToSolo === 'function') {
+      adapter.exitToSolo();
+    }
+  }
+
+  global.FootyPassAndPlay = {
+    openSetup,
+    startMatch,
+    isActive,
+    getActivePlayer,
+    getOwner,
+    getState: () =>
+      matchState
+        ? {
+            ...matchState,
+            players: matchState.players.map((p) => ({ ...p })),
+            slotOwners: { ...matchState.slotOwners },
+          }
+        : null,
+    onGuessResult,
+    onTurnAdvance,
+    onMatchEnd,
+    rematch,
+    exitToSolo,
+    sanitizePlayerName,
+    createOwnerBadgeElement,
+    renderOwnerBadgeHtml,
+    LEAGUE_PACKS,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
