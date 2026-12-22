@@ -279,6 +279,12 @@ function loadOutreachSandbox({
       sendEmail: (recipient, subject, body, opts) => {
         if (gmailSendHandler) return gmailSendHandler(recipient, subject, body, opts);
       },
+      createDraft: (recipient, subject, body, opts) => ({
+        send: () => {
+          if (gmailSendHandler) gmailSendHandler(recipient, subject, body, opts);
+          return { getThread: () => ({ getId: () => 'thr_formula_test' }) };
+        },
+      }),
     },
     ContentService: {
       MimeType: { JSON: 'application/json' },

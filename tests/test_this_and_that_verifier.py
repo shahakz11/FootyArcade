@@ -511,6 +511,27 @@ class TestThisAndThatVerifier(unittest.TestCase):
         details = json.loads(row["answer_details"])
         self.assertEqual(details[1]["player_id"], 3876)
 
+    def test_build_catalog_lookup_preserves_highest_ranked_homonym(self):
+        from scripts.verify_this_and_that_llm import _build_catalog_lookup
+
+        homonym_list = [
+            {"Name": "Rodri", "player_id": 357565, "MarketValue": 130_000_000, "Aliases": []},
+            {"Name": "Rodri", "player_id": 999999, "MarketValue": 1_500_000, "Aliases": []},
+        ]
+        lookup = _build_catalog_lookup(homonym_list)
+        self.assertEqual(lookup["rodri"]["player_id"], 357565)
+        self.assertEqual(lookup["rodri"]["MarketValue"], 130_000_000)
+
+    def test_call_gemini_uses_rate_limiter(self):
+        from scripts.verify_this_and_that_llm import call_gemini
+
+        with patch(
+            "scripts.verify_this_and_that_llm._call_gemini", return_value={"qualifying_players": []}
+        ) as mock_call:
+            call_gemini("sys", "usr", api_key="KEY")
+
+        self.assertIsNotNone(mock_call.call_args.kwargs.get("rate_limiter"))
+
 
 if __name__ == "__main__":
     unittest.main()

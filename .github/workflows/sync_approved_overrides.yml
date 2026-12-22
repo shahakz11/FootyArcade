@@ -43,19 +43,24 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Sync approved overrides into daily CSVs (defer Applied Date until PR merge)
+      - name: Sync approved overrides and reviews into daily CSVs (defer Applied Date until PR merge)
         env:
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
         run: |
           if [ -z "$ADMIN_API_TOKEN" ]; then
-            echo "⚠️ ADMIN_API_TOKEN secret is not configured; skipping approved overrides sync."
+            echo "⚠️ ADMIN_API_TOKEN secret is not configured; skipping approved overrides and reviews sync."
             echo '[]' > /tmp/applied_overrides.json
+            echo '[]' > /tmp/applied_reviews.json
             exit 0
           fi
           python3 scripts/verify_daily_puzzles.py \
             --sync-overrides-only \
             --defer-mark-applied \
             --applied-manifest /tmp/applied_overrides.json
+          python3 scripts/verify_daily_puzzles.py \
+            --sync-reviews-only \
+            --defer-mark-applied \
+            --applied-manifest /tmp/applied_reviews.json
 
       - name: Check for tracked daily CSV or override ledger changes
         id: changes
@@ -70,20 +75,31 @@ jobs:
             echo "No daily CSV or override ledger changes detected."
           fi
 
-      - name: Stamp Applied Date for already-present overrides (no git diff)
+      - name: Stamp Applied Date for already-present overrides or reviews (no git diff)
         if: steps.changes.outputs.has_changes == 'false'
         env:
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
         run: |
-          if [ -z "$ADMIN_API_TOKEN" ] || [ ! -s /tmp/applied_overrides.json ]; then
+          if [ -z "$ADMIN_API_TOKEN" ]; then
             exit 0
           fi
-          HAS_ENTRIES="$(python3 -c 'import json; d=json.load(open("/tmp/applied_overrides.json", encoding="utf-8")); print("true" if isinstance(d, list) and len(d) > 0 else "false")')"
-          if [ "$HAS_ENTRIES" = "true" ]; then
-            echo "Found already-present override(s) with no git diff; stamping Applied Date directly."
-            python3 scripts/verify_daily_puzzles.py \
-              --mark-applied-from-manifest /tmp/applied_overrides.json \
-              --require-non-empty-manifest
+          if [ -s /tmp/applied_overrides.json ]; then
+            HAS_OVERRIDES="$(python3 -c 'import json; d=json.load(open("/tmp/applied_overrides.json", encoding="utf-8")); print("true" if isinstance(d, list) and len(d) > 0 else "false")')"
+            if [ "$HAS_OVERRIDES" = "true" ]; then
+              echo "Found already-present override(s) with no git diff; stamping Applied Date directly."
+              python3 scripts/verify_daily_puzzles.py \
+                --mark-applied-from-manifest /tmp/applied_overrides.json \
+                --require-non-empty-manifest
+            fi
+          fi
+          if [ -s /tmp/applied_reviews.json ]; then
+            HAS_REVIEWS="$(python3 -c 'import json; d=json.load(open("/tmp/applied_reviews.json", encoding="utf-8")); print("true" if isinstance(d, list) and len(d) > 0 else "false")')"
+            if [ "$HAS_REVIEWS" = "true" ]; then
+              echo "Found already-present review(s) with no git diff; stamping Applied Date directly."
+              python3 scripts/verify_daily_puzzles.py \
+                --mark-reviews-applied-from-manifest /tmp/applied_reviews.json \
+                --require-non-empty-manifest
+            fi
           fi
 
       - name: Validate synced CSVs with read-only verify_ci.py
@@ -105,7 +121,7 @@ jobs:
 
           git checkout -B "$BRANCH"
           git add -- daily_*_games.csv data/approved_override_ledger.json
-          git commit -m "chore(overrides): sync human-approved AI VAR overrides into daily CSVs"
+          git commit -m "chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs"
 
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           if GIT_CONFIG_COUNT=1 \
@@ -127,32 +143,54 @@ jobs:
           import json
           from pathlib import Path
 
-          manifest_path = Path("/tmp/applied_overrides.json")
-          entries = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else []
+          override_manifest_path = Path("/tmp/applied_overrides.json")
+          review_manifest_path = Path("/tmp/applied_reviews.json")
+          override_entries = (
+              json.loads(override_manifest_path.read_text(encoding="utf-8"))
+              if override_manifest_path.exists()
+              else []
+          )
+          review_entries = (
+              json.loads(review_manifest_path.read_text(encoding="utf-8"))
+              if review_manifest_path.exists()
+              else []
+          )
           lines = [
-              "Automated sync of human-approved `Puzzle Overrides` rows into `daily_*_games.csv`.",
+              "Automated sync of human-approved `Puzzle Overrides` and `Puzzle Review` rows into `daily_*_games.csv`.",
               "",
-              "### Applied Overrides",
           ]
-          if entries:
-              for entry in entries:
+          if override_entries:
+              lines.append("### Applied Overrides")
+              for entry in override_entries:
                   lines.append(
                       f"- `{entry.get('gameId')}` puzzle `#{entry.get('puzzleId')}` (Sheet row `{entry.get('rowIndex')}`): **{entry.get('player_name')}**"
                   )
-          else:
-              lines.append("- Updated daily puzzle CSV files.")
+              lines.append("")
+          if review_entries:
+              lines.append("### Applied Reviews")
+              for entry in review_entries:
+                  lines.append(
+                      f"- `{entry.get('gameId')}` puzzle `#{entry.get('puzzleNum')}` `{entry.get('field')}` (Sheet row `{entry.get('rowIndex')}`): **{entry.get('correct')}**"
+                  )
+              lines.append("")
+          if not override_entries and not review_entries:
+              lines.extend(["### Applied Updates", "- Updated daily puzzle CSV files.", ""])
           lines.extend(
               [
-                  "",
                   "### Verification",
                   "- `python3 scripts/verify_daily_puzzles.py --sync-overrides-only --defer-mark-applied`",
+                  "- `python3 scripts/verify_daily_puzzles.py --sync-reviews-only --defer-mark-applied`",
                   "- `python3 scripts/verify_ci.py` (read-only `--no-fix` validation passed)",
                   "",
                   "> `Applied Date` in Google Sheets will be stamped automatically after this PR merges to `main`.",
                   "",
                   "<!-- OVERRIDE_SYNC_MANIFEST_START",
-                  json.dumps(entries, indent=2, ensure_ascii=False),
+                  json.dumps(override_entries, indent=2, ensure_ascii=False),
                   "OVERRIDE_SYNC_MANIFEST_END -->",
+                  "",
+                  "<!-- REVIEW_SYNC_MANIFEST_START",
+                  json.dumps(review_entries, indent=2, ensure_ascii=False),
+                  "REVIEW_SYNC_MANIFEST_END -->",
               ]
           )
           Path("/tmp/override_pr_body.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -166,7 +204,7 @@ jobs:
             gh pr create \
               --base main \
               --head "$BRANCH" \
-              --title "chore(overrides): sync human-approved AI VAR overrides" \
+              --title "chore(overrides): sync human-approved AI VAR overrides & puzzle reviews" \
               --body-file /tmp/override_pr_body.md
           fi
 
@@ -192,7 +230,7 @@ jobs:
         with:
           python-version-file: '.python-version'
 
-      - name: Extract applied overrides manifest from committed ledger delta and merged PR body
+      - name: Extract applied overrides and reviews manifests from committed ledger delta and merged PR body
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
@@ -206,6 +244,7 @@ jobs:
           from scripts.verify_daily_puzzles import (
               DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH,
               extract_applied_manifest_from_merge,
+              extract_applied_reviews_manifest_from_pr_body,
           )
 
           base_ledger_json = None
@@ -222,22 +261,41 @@ jobs:
               print(f"Warning: could not read base ledger from HEAD~1: {err}", file=sys.stderr)
 
           pr_body = os.environ.get("PR_BODY", "")
+          override_entries = []
           try:
-              entries = extract_applied_manifest_from_merge(
+              override_entries = extract_applied_manifest_from_merge(
                   ledger_path=DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH,
                   base_ledger_json=base_ledger_json,
                   pr_body=pr_body,
               )
           except ValueError as err:
+              if "Invalid JSON" in str(err):
+                  print(f"❌ {err}", file=sys.stderr)
+                  sys.exit(1)
+
+          try:
+              review_entries = extract_applied_reviews_manifest_from_pr_body(pr_body=pr_body)
+          except ValueError as err:
               print(f"❌ {err}", file=sys.stderr)
               sys.exit(1)
 
+          if not override_entries and not review_entries:
+              print(
+                  "❌ No applied override or review manifest entries found in committed ledger delta or PR body.",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
           Path("/tmp/applied_overrides.json").write_text(
-              json.dumps(entries, indent=2, ensure_ascii=False) + "\n",
+              json.dumps(override_entries, indent=2, ensure_ascii=False) + "\n",
+              encoding="utf-8",
+          )
+          Path("/tmp/applied_reviews.json").write_text(
+              json.dumps(review_entries, indent=2, ensure_ascii=False) + "\n",
               encoding="utf-8",
           )
           print(
-              f"Extracted {len(entries)} override manifest entry(ies) from committed ledger delta / merged PR body."
+              f"Extracted {len(override_entries)} override and {len(review_entries)} review manifest entry(ies)."
           )
           PY
 
@@ -246,9 +304,18 @@ jobs:
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
         run: |
           if [ -z "$ADMIN_API_TOKEN" ]; then
-            echo "❌ ADMIN_API_TOKEN secret is required to mark overrides applied." >&2
+            echo "❌ ADMIN_API_TOKEN secret is required to mark overrides and reviews applied." >&2
             exit 1
           fi
-          python3 scripts/verify_daily_puzzles.py \
-            --mark-applied-from-manifest /tmp/applied_overrides.json \
-            --require-non-empty-manifest
+          HAS_OVERRIDES="$(python3 -c 'import json; d=json.load(open("/tmp/applied_overrides.json", encoding="utf-8")); print("true" if isinstance(d, list) and len(d) > 0 else "false")')"
+          if [ "$HAS_OVERRIDES" = "true" ]; then
+            python3 scripts/verify_daily_puzzles.py \
+              --mark-applied-from-manifest /tmp/applied_overrides.json \
+              --require-non-empty-manifest
+          fi
+          HAS_REVIEWS="$(python3 -c 'import json; d=json.load(open("/tmp/applied_reviews.json", encoding="utf-8")); print("true" if isinstance(d, list) and len(d) > 0 else "false")')"
+          if [ "$HAS_REVIEWS" = "true" ]; then
+            python3 scripts/verify_daily_puzzles.py \
+              --mark-reviews-applied-from-manifest /tmp/applied_reviews.json \
+              --require-non-empty-manifest
+          fi

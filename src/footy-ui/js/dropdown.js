@@ -465,6 +465,7 @@ export function FootyDropdown(cfg) {
     let cancelled = false;
     const pool = {
       items: poolItems,
+      len: poolItems.length,
       b: new Map(),
       n: 0,
       d: false,
@@ -606,14 +607,19 @@ export function FootyDropdown(cfg) {
   function getPoolIndex(items) {
     if (!Array.isArray(items)) return null;
     if (items === cfg.data) {
-      if (!localPoolIndex || localPoolIndex.items !== items) {
+      if (
+        !localPoolIndex ||
+        localPoolIndex.items !== items ||
+        localPoolIndex.len !== items.length
+      ) {
         if (localPoolIndex) localPoolIndex.cancel();
         localPoolIndex = createPoolIndex(items);
       }
       return localPoolIndex;
     }
     let idx = poolIndexCache.get(items);
-    if (!idx) {
+    if (!idx || idx.len !== items.length) {
+      if (idx) idx.cancel();
       idx = createPoolIndex(items);
       poolIndexCache.set(items, idx);
     }

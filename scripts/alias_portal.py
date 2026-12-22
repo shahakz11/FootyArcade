@@ -28,6 +28,7 @@ from scripts.alias_utils import (
     save_aliases_config,
     get_config_path,
     is_youth_or_reserve_club_name,
+    normalize_entity_id,
     normalize_search_text,
     separate_alias,
     validate_aliases_config,
@@ -79,6 +80,10 @@ def enforce_local_post_security():
 
 
 _SYNC_STATUS_LOCK = threading.Lock()
+_SYNC_EXEC_LOCK = threading.Lock()
+_SYNC_COORD_LOCK = threading.Lock()
+_SYNC_ACTIVE_COUNT = 0
+_SYNC_RERUN_PENDING = False
 
 
 def _default_sync_status():
@@ -113,6 +118,9 @@ def get_sync_status():
 
 
 def reset_sync_status():
+    global _SYNC_RERUN_PENDING
+    with _SYNC_COORD_LOCK:
+        _SYNC_RERUN_PENDING = False
     with _SYNC_STATUS_LOCK:
         SYNC_STATUS.clear()
         SYNC_STATUS.update(_default_sync_status())
@@ -141,8 +149,8 @@ VERIFY_DAILY_PUZZLES_FLAGS = [
 VERIFY_DAILY_PUZZLES_CMD_LABEL = "verify_daily_puzzles.py " + " ".join(VERIFY_DAILY_PUZZLES_FLAGS)
 
 
-def _run_sync_and_verify():
-    """Runs fetch_daily.py followed immediately by read-only CI-aligned puzzle verification."""
+def _execute_sync_and_verify():
+    """Single-flight body running fetch_daily.py followed by CI-aligned puzzle verification."""
     started = _utc_now_iso()
     with _SYNC_STATUS_LOCK:
         SYNC_STATUS.clear()
@@ -275,13 +283,60 @@ def _run_sync_and_verify():
     return get_sync_status()
 
 
+def _background_sync_worker():
+    global _SYNC_ACTIVE_COUNT, _SYNC_RERUN_PENDING
+    while True:
+        try:
+            with _SYNC_EXEC_LOCK:
+                _execute_sync_and_verify()
+        finally:
+            with _SYNC_COORD_LOCK:
+                if _SYNC_RERUN_PENDING:
+                    _SYNC_RERUN_PENDING = False
+                    keep_running = True
+                else:
+                    _SYNC_ACTIVE_COUNT = max(0, _SYNC_ACTIVE_COUNT - 1)
+                    keep_running = False
+        if not keep_running:
+            return
+
+
+def _run_sync_and_verify():
+    """Runs fetch_daily.py followed immediately by read-only CI-aligned puzzle verification."""
+    global _SYNC_ACTIVE_COUNT, _SYNC_RERUN_PENDING
+    with _SYNC_COORD_LOCK:
+        _SYNC_ACTIVE_COUNT += 1
+    try:
+        with _SYNC_EXEC_LOCK:
+            status = _execute_sync_and_verify()
+    finally:
+        spawn_followup = False
+        with _SYNC_COORD_LOCK:
+            _SYNC_ACTIVE_COUNT = max(0, _SYNC_ACTIVE_COUNT - 1)
+            if _SYNC_ACTIVE_COUNT == 0 and _SYNC_RERUN_PENDING:
+                _SYNC_RERUN_PENDING = False
+                _SYNC_ACTIVE_COUNT += 1
+                spawn_followup = True
+    if spawn_followup:
+        t = threading.Thread(target=_background_sync_worker, daemon=True)
+        t.start()
+    return status
+
+
 def trigger_game_sync():
-    """Runs fetch_daily.py and read-only CI-aligned verify_daily_puzzles.py in a background thread."""
+    """Runs fetch_daily.py and read-only CI-aligned verify_daily_puzzles.py in a single-flight background thread."""
+    global _SYNC_ACTIVE_COUNT, _SYNC_RERUN_PENDING
     if app.config.get("TESTING") or os.environ.get("TESTING") == "1":
         print("[alias_portal] ℹ️ Skipping game sync during test execution.")
         return
 
-    t = threading.Thread(target=_run_sync_and_verify, daemon=True)
+    with _SYNC_COORD_LOCK:
+        if _SYNC_ACTIVE_COUNT > 0:
+            _SYNC_RERUN_PENDING = True
+            return
+        _SYNC_ACTIVE_COUNT += 1
+
+    t = threading.Thread(target=_background_sync_worker, daemon=True)
     t.start()
 
 
@@ -793,12 +848,17 @@ def _sanitize_groups(raw_groups, validate_youth_clubs=False):
     for g in raw_groups:
         if not isinstance(g, dict):
             continue
-        d_name = (g.get("display_name") or "").strip()
+        d_name = (
+            (g.get("display_name") or "").strip() if isinstance(g.get("display_name"), str) else ""
+        )
         if not d_name:
             continue
+        raw_aliases = g.get("aliases", [])
+        if not isinstance(raw_aliases, list):
+            raw_aliases = []
         aliases = [
             a.strip()
-            for a in g.get("aliases", [])
+            for a in raw_aliases
             if isinstance(a, str) and a.strip() and a.strip() != d_name
         ]
         seen_a = set()
@@ -813,9 +873,26 @@ def _sanitize_groups(raw_groups, validate_youth_clubs=False):
             for a in clean_a:
                 if is_youth_or_reserve_club_name(a):
                     violations.append({"group": d_name, "alias": a})
-        clean_groups.append(
-            {"display_name": d_name, "aliases": clean_a, "hidden": bool(g.get("hidden", False))}
-        )
+        clean_group = {
+            "display_name": d_name,
+            "aliases": clean_a,
+            "hidden": bool(g.get("hidden", False)),
+        }
+        norm_pid = normalize_entity_id(g.get("player_id"))
+        if norm_pid is not None:
+            clean_group["player_id"] = norm_pid
+        raw_pids = g.get("player_ids")
+        if isinstance(raw_pids, (list, tuple, set)):
+            clean_pids = []
+            seen_pids = set()
+            for raw_pid in raw_pids:
+                norm_item = normalize_entity_id(raw_pid)
+                if norm_item is not None and str(norm_item) not in seen_pids:
+                    seen_pids.add(str(norm_item))
+                    clean_pids.append(norm_item)
+            if clean_pids:
+                clean_group["player_ids"] = clean_pids
+        clean_groups.append(clean_group)
     if validate_youth_clubs and violations:
         raise YouthClubAliasError(violations)
     return clean_groups
@@ -857,6 +934,16 @@ def _sanitize_hidden_players(raw_hidden):
     return clean
 
 
+def _parse_search_limit(raw_limit, default=25, min_limit=1, max_limit=200):
+    if raw_limit is None or str(raw_limit).strip() == "":
+        return default
+    try:
+        parsed = int(raw_limit)
+    except (TypeError, ValueError):
+        return default
+    return max(min_limit, min(parsed, max_limit))
+
+
 @app.route("/api/config", methods=["POST"])
 def api_save_config():
     data = request.get_json(silent=True)
@@ -865,23 +952,41 @@ def api_save_config():
 
     clubs_data = data.get("clubs", {})
     players_data = data.get("players", {})
+    if not isinstance(clubs_data, dict):
+        return jsonify({"status": "error", "message": "Invalid 'clubs' object"}), 400
+    if not isinstance(players_data, dict):
+        return jsonify({"status": "error", "message": "Invalid 'players' object"}), 400
 
-    sanitized_club_groups = _sanitize_groups(clubs_data.get("groups", []))
-    sanitized_player_groups = _sanitize_groups(players_data.get("groups", []))
+    club_groups_raw = clubs_data.get("groups", [])
+    hidden_standalone_raw = clubs_data.get("hidden_standalone", [])
+    player_groups_raw = players_data.get("groups", [])
+    hidden_players_raw = players_data.get("hidden", [])
+
+    if not isinstance(club_groups_raw, list):
+        return jsonify({"status": "error", "message": "Invalid 'clubs.groups' list"}), 400
+    if not isinstance(hidden_standalone_raw, list):
+        return jsonify(
+            {"status": "error", "message": "Invalid 'clubs.hidden_standalone' list"}
+        ), 400
+    if not isinstance(player_groups_raw, list):
+        return jsonify({"status": "error", "message": "Invalid 'players.groups' list"}), 400
+    if not isinstance(hidden_players_raw, list):
+        return jsonify({"status": "error", "message": "Invalid 'players.hidden' list"}), 400
+
+    sanitized_club_groups = _sanitize_groups(club_groups_raw)
+    sanitized_player_groups = _sanitize_groups(player_groups_raw)
 
     sanitized = {
         "version": data.get("version", 1),
         "clubs": {
             "groups": sanitized_club_groups,
             "hidden_standalone": [
-                c.strip()
-                for c in clubs_data.get("hidden_standalone", [])
-                if isinstance(c, str) and c.strip()
+                c.strip() for c in hidden_standalone_raw if isinstance(c, str) and c.strip()
             ],
         },
         "players": {
             "groups": sanitized_player_groups,
-            "hidden": _sanitize_hidden_players(players_data.get("hidden", [])),
+            "hidden": _sanitize_hidden_players(hidden_players_raw),
         },
     }
 
@@ -916,28 +1021,61 @@ def api_separate_alias():
         return jsonify({"status": "error", "message": "Invalid JSON body"}), 400
 
     entity_type = data.get("entity_type", "clubs")
-    group_display_name = (data.get("group_display_name") or "").strip()
-    alias_to_separate = (data.get("alias_to_separate") or "").strip()
-    new_display_name = (data.get("new_display_name") or alias_to_separate).strip()
+    if entity_type not in ("clubs", "players"):
+        return jsonify({"status": "error", "message": "Invalid entity_type"}), 400
+
+    raw_group_name = data.get("group_display_name")
+    raw_alias = data.get("alias_to_separate")
+    raw_new_name = data.get("new_display_name")
+
+    group_display_name = raw_group_name.strip() if isinstance(raw_group_name, str) else ""
+    alias_to_separate = raw_alias.strip() if isinstance(raw_alias, str) else ""
+    new_display_name = (
+        raw_new_name.strip()
+        if isinstance(raw_new_name, str) and raw_new_name.strip()
+        else alias_to_separate
+    )
 
     if not group_display_name or not alias_to_separate:
         return jsonify(
             {"status": "error", "message": "Missing group_display_name or alias_to_separate"}
         ), 400
 
+    candidate_cfg = copy.deepcopy(load_aliases_config(ROOT_DIR))
     ok, msg, updated_cfg = separate_alias(
         entity_type=entity_type,
         group_display_name=group_display_name,
         alias_to_separate=alias_to_separate,
         new_display_name=new_display_name,
+        config=candidate_cfg,
         root_dir=ROOT_DIR,
     )
 
     if not ok:
         return jsonify({"status": "error", "message": msg}), 400
 
+    violations = validate_aliases_config(updated_cfg, all_clubs=get_all_clubs())
+    if violations:
+        rejected_aliases = list(dict.fromkeys(v["alias"] for v in violations if v.get("alias")))
+        return jsonify(
+            {
+                "status": "error",
+                "message": "; ".join(v["message"] for v in violations),
+                "rejected_aliases": rejected_aliases,
+                "violations": violations,
+            }
+        ), 400
+
+    save_aliases_config(updated_cfg, ROOT_DIR)
     trigger_game_sync()
-    return jsonify({"status": "success", "message": msg, "config": updated_cfg})
+    return jsonify(
+        {
+            "status": "success",
+            "message": msg,
+            "config": updated_cfg,
+            "sync_status": get_sync_status(),
+        }
+    )
 
 
 @app.route("/api/sync-status", methods=["GET"])
@@ -969,7 +1107,7 @@ def api_sync_games():
 def api_search_clubs():
     raw_q = (request.args.get("q") or "").strip()
     norm_q = normalize_search_text(raw_q)
-    limit = int(request.args.get("limit", 25))
+    limit = _parse_search_limit(request.args.get("limit"), default=25)
     if not norm_q:
         return jsonify([])
 
@@ -1001,7 +1139,7 @@ def api_search_clubs():
 def api_search_players():
     raw_q = (request.args.get("q") or "").strip()
     norm_q = normalize_search_text(raw_q)
-    limit = int(request.args.get("limit", 25))
+    limit = _parse_search_limit(request.args.get("limit"), default=25)
     if not norm_q:
         return jsonify([])
 
@@ -1661,6 +1799,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
             if (newName === null) return;
 
             try {
+                hidePortalError();
                 const res = await fetch('/api/alias/separate', {
                     method: 'POST',
                     headers: {
@@ -1675,17 +1814,25 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                     })
                 });
                 const data = await res.json();
-                if (data.status === 'success') {
+                if (res.ok && data.status === 'success') {
                     config = data.config;
                     updateStats();
                     renderGroups();
                     renderPlayerGroups();
-                    showSavedBanner();
+                    showSavedBanner('Separated & Syncing! ⚡');
+                    if (data.sync_status) {
+                        renderSyncStatus(data.sync_status);
+                    }
+                    fetchSyncStatus();
                 } else {
-                    alert('Error separating alias: ' + data.message);
+                    const rejected = Array.isArray(data.rejected_aliases) ? data.rejected_aliases : [];
+                    const title = rejected.length > 0
+                        ? `Separation Rejected: ${rejected.length} Alias Validation Issue${rejected.length === 1 ? '' : 's'}`
+                        : 'Error Separating Alias';
+                    showPortalError(title, data.message || 'Could not separate alias.', rejected);
                 }
             } catch (err) {
-                alert('Network error separating alias: ' + err);
+                showPortalError('Network Error Separating Alias', String(err));
             }
         }
 
@@ -1982,6 +2129,13 @@ PORTAL_HTML = r"""<!DOCTYPE html>
 
             const list = modalEntityType === 'players' ? config.players.groups : config.clubs.groups;
             if (editingIndex >= 0) {
+                const existingGroup = list[editingIndex] || {};
+                if (existingGroup.player_id !== undefined && existingGroup.player_id !== null) {
+                    newGroup.player_id = existingGroup.player_id;
+                }
+                if (Array.isArray(existingGroup.player_ids) && existingGroup.player_ids.length > 0) {
+                    newGroup.player_ids = [...existingGroup.player_ids];
+                }
                 list[editingIndex] = newGroup;
             } else {
                 list.unshift(newGroup);
