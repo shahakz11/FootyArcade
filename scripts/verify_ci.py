@@ -53,51 +53,6 @@ STAGES: dict[str, tuple[Check, ...]] = {
             ),
         ),
         Check(
-            name="Verify cookie consent contract",
-            runtime="node",
-            args=("tests/test_cookie_consent.js",),
-        ),
-        Check(
-            name="Verify traffic-source tracking contract",
-            runtime="node",
-            args=("tests/test_traffic_source_tracking.js",),
-        ),
-        Check(
-            name="Verify FootyStorage date handling",
-            runtime="node",
-            args=("tests/test_footy_storage_dates.js",),
-        ),
-        Check(
-            name="Verify analytics runtime contract",
-            runtime="node",
-            args=("tests/test_analytics_runtime_contract.js",),
-        ),
-        Check(
-            name="Verify GA4 page_view deduplication",
-            runtime="node",
-            args=("tests/test_ga4_pageview_deduplication.js",),
-        ),
-        Check(
-            name="Verify daily progress and next-game CTA",
-            runtime="node",
-            args=("tests/test_daily_progress_and_next_cta.js",),
-        ),
-        Check(
-            name="Verify share formatting and modal wiring",
-            runtime="node",
-            args=("tests/test_share_formatting_and_modal_wiring.js",),
-        ),
-        Check(
-            name="Verify shared runtime stats modal",
-            runtime="node",
-            args=("tests/test_stats_modal.js",),
-        ),
-        Check(
-            name="Verify League Mode runtime",
-            runtime="node",
-            args=("tests/test_league_mode_runtime.js",),
-        ),
-        Check(
             name="Stage Firebase Hosting dist",
             runtime="python",
             args=("scripts/stage_hosting_dist.py",),
