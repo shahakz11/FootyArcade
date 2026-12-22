@@ -30,10 +30,15 @@ export function enforceCanonicalDomain() {
   return false;
 }
 
-export const isSpanishLocale = () =>
-  (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.() === 'es') ||
-  (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
-  Boolean(window.location?.pathname?.includes('/es/'));
+export const isSpanishLocale = () => {
+  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function') {
+    return FootyI18n.isSpanish();
+  }
+  return (
+    (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
+    Boolean(typeof window !== 'undefined' && window.location?.pathname?.includes('/es/'))
+  );
+};
 
 export function escapeStatsHtml(str) {
   return String(str == null ? '' : str)
@@ -55,9 +60,14 @@ export const uiT = (key, paramsOrFallback, fallbackStr) =>
   );
 
 export function _tKey(key, fallback, vars, lang) {
-  if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-    const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
-    if (val && val !== key) return val;
+  if (typeof FootyI18n !== 'undefined') {
+    if (typeof FootyI18n.tr === 'function') {
+      return FootyI18n.tr(key, fallback, vars, lang);
+    }
+    if (typeof FootyI18n.t === 'function') {
+      const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
+      if (val && val !== key) return val;
+    }
   }
   return fallback;
 }
@@ -115,7 +125,7 @@ export function initAccentColor(hex) {
 // 9. Utility helpers
 // ────────────────────────────────────────────────────────
 export function formatFee(val, transferType) {
-  const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+  const isEs = isSpanishLocale();
   const fee = parseFloat(val);
   const typeStr = (transferType || '').toString().trim().toLowerCase();
 

@@ -216,33 +216,29 @@ FootyUI.bootGamePermalink(
       },
 
       applyHeaderLabels(activeGameData) {
-        const trText = (key, fallback) =>
-          typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-            ? FootyI18n.t(key)
-            : fallback;
         if (activeGameData.mode === 'club') {
-          document.getElementById('game-title').textContent = trText(
+          document.getElementById('game-title').textContent = FootyI18n.tr(
             'top_transfers_club_title',
             'Club Record Signings'
           );
-          document.getElementById('target-label').textContent = trText(
+          document.getElementById('target-label').textContent = FootyI18n.tr(
             'top_transfers_club_label',
             'RECORD SIGNINGS FOR'
           );
-          document.getElementById('th-club-header').textContent = trText(
+          document.getElementById('th-club-header').textContent = FootyI18n.tr(
             'top_transfers_th_transfer',
             'Transfer'
           );
         } else {
-          document.getElementById('game-title').textContent = trText(
+          document.getElementById('game-title').textContent = FootyI18n.tr(
             'top_transfers_nat_title',
             'Nationality Transfer Records'
           );
-          document.getElementById('target-label').textContent = trText(
+          document.getElementById('target-label').textContent = FootyI18n.tr(
             'top_transfers_nat_label',
             'MOST EXPENSIVE TRANSFERS FOR'
           );
-          document.getElementById('th-club-header').textContent = trText(
+          document.getElementById('th-club-header').textContent = FootyI18n.tr(
             'top_transfers_th_transfer',
             'Transfer'
           );
@@ -563,30 +559,27 @@ FootyUI.bootGamePermalink(
       },
 
       getEndModalCopy({ isFullWin, isPartial, score, total }) {
-        const t = (key, params, fallback) =>
-          typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t(key, params) : fallback;
         return {
           title: isFullWin
-            ? t('top_transfers_win_title', null, 'MASTERMIND')
+            ? FootyI18n.tr('top_transfers_win_title', 'MASTERMIND')
             : isPartial
-              ? t('top10_solid_effort_title', null, 'SOLID EFFORT!')
-              : t('top10_game_over_title', null, 'GAME OVER'),
+              ? FootyI18n.tr('top10_solid_effort_title', 'SOLID EFFORT!')
+              : FootyI18n.tr('top10_game_over_title', 'GAME OVER'),
           message: isFullWin
-            ? t(
+            ? FootyI18n.tr(
                 'top_transfers_win_msg',
-                null,
                 'Incredible! You solved the transfer grid flawlessly.'
               )
             : isPartial
-              ? t(
+              ? FootyI18n.tr(
                   'top_transfers_partial_msg',
-                  { score, total },
-                  `Hard-fought shift! You cleared the board and found ${score} out of ${total} record transfers.`
+                  `Hard-fought shift! You cleared the board and found ${score} out of ${total} record transfers.`,
+                  { score, total }
                 )
-              : t(
+              : FootyI18n.tr(
                   'top_transfers_loss_msg',
-                  { score, total },
-                  `You found ${score} out of ${total} record transfers.`
+                  `You found ${score} out of ${total} record transfers.`,
+                  { score, total }
                 ),
         };
       },

@@ -29,9 +29,15 @@ Allow: /answers/*/$
 Allow: /es/respuestas/$
 Allow: /es/respuestas/*/$
 
-# Block parameterized challenge and UTM share URL variants to preserve crawl budget
+# Block parameterized challenge, league, day, and UTM share URL variants to preserve crawl budget
 Disallow: /*?c=
 Disallow: /*&c=
+Disallow: /*?challenge=
+Disallow: /*&challenge=
+Disallow: /*?league=
+Disallow: /*&league=
+Disallow: /*?d=
+Disallow: /*&d=
 Disallow: /*?utm_
 Disallow: /*&utm_
 
@@ -73,6 +79,12 @@ Allow: /es/respuestas/$
 Allow: /es/respuestas/*/$
 Disallow: /*?c=
 Disallow: /*&c=
+Disallow: /*?challenge=
+Disallow: /*&challenge=
+Disallow: /*?league=
+Disallow: /*&league=
+Disallow: /*?d=
+Disallow: /*&d=
 Disallow: /*?utm_
 Disallow: /*&utm_
 Disallow: /templates/

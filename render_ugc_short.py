@@ -26,6 +26,7 @@ from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import (
     PITCH_NEON_RGBA,
     SAFE_BOTTOM,
+    SAFE_LEFT,
     SAFE_RIGHT,
     TEXT_CRISP_RGBA,
 )
@@ -37,9 +38,9 @@ from scripts.render_helpers import (
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     draw_caption_overlay,
-    draw_text_with_outline_and_shadow,
+    draw_fitted_text,
+    fit_text_to_box,
     get_active_caption_text,
-    get_font,
     open_rawvideo_ffmpeg_pipe,
     prepare_narrated_audio_and_captions,
 )
@@ -180,193 +181,220 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None)
 def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
     """Builds the 1080x1920 RGBA typography overlay for UGC shorts strictly inside safe zones."""
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    font_header = get_font(62, bold=True, role="headline")
-    font_main = get_font(50 if norm_lang == "es" else 54, bold=True, role="ui")
-    font_highlight = get_font(58 if norm_lang == "es" else 62, bold=True, role="headline")
-    font_seed = get_font(50 if norm_lang == "es" else 54, bold=True, role="ui")
-    font_cta = get_font(40, bold=True, role="ui")
-    font_url = get_font(34 if norm_lang == "es" else 36, bold=True, role="data")
 
     static_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 50))
     draw = ImageDraw.Draw(static_overlay)
 
-    # Center text inside x <= SAFE_RIGHT (920) for rows y >= 900
-    text_cx = WIDTH // 2
-    lower_cx = (60 + SAFE_RIGHT) // 2  # 490
+    # Center all typography inside x = SAFE_LEFT..SAFE_RIGHT (48..920)
+    safe_cx = (SAFE_LEFT + SAFE_RIGHT) // 2  # 484
+    safe_max_w = (SAFE_RIGHT - SAFE_LEFT) - 24  # 848px inner budget for stroke + shadow clearance
+    ugc_shadow = (0, 0, 0, 150)
+
+    def _fit_and_draw(
+        text: str,
+        cy: float,
+        *,
+        max_size: int,
+        min_size: int = 24,
+        role: str = "ui",
+        fill_color: tuple[int, ...] = TEXT_CRISP_RGBA,
+        stroke_width: int = 5,
+        max_lines: int = 2,
+        line_spacing: int = 10,
+        min_top: float | None = None,
+        max_bottom: float | None = None,
+    ) -> tuple[float, float, float, float]:
+        fitted = fit_text_to_box(
+            text,
+            safe_max_w,
+            max_size=max_size,
+            min_size=min_size,
+            max_lines=max_lines,
+            line_spacing=line_spacing,
+            bold=True,
+            role=role,
+            stroke_width=stroke_width,
+            shadow_offset=stroke_width + 4,
+            center_x=safe_cx,
+            center_y=cy,
+            enforce_right_rail=True,
+        )
+        half_h = fitted["height"] / 2.0
+        resolved_cy = cy
+        if min_top is not None:
+            resolved_cy = max(resolved_cy, min_top + half_h)
+        if max_bottom is not None:
+            resolved_cy = min(resolved_cy, max_bottom - half_h)
+        return draw_fitted_text(
+            draw,
+            fitted,
+            (safe_cx, resolved_cy),
+            fill_color=fill_color,
+            stroke_width=stroke_width,
+            shadow_color=ugc_shadow,
+            with_outline_and_shadow=True,
+        )
 
     # 1. TOP HEADER (strictly below SAFE_TOP = 240)
-    ugc_shadow = (0, 0, 0, 150)
-    draw_text_with_outline_and_shadow(
-        draw,
-        (text_cx, 460),
+    _fit_and_draw(
         "TEST DE FÚTBOL" if norm_lang == "es" else "BALL KNOWLEDGE TEST",
-        font_header,
+        460,
+        max_size=62,
+        min_size=36,
+        role="headline",
         fill_color=TEXT_CRISP_RGBA,
         stroke_width=6,
-        shadow_color=ugc_shadow,
+        max_lines=1,
     )
 
+    main_max_size = 50 if norm_lang == "es" else 54
+    highlight_max_size = 58 if norm_lang == "es" else 62
+    seed_max_size = 50 if norm_lang == "es" else 54
+    sub_prompt = (
+        "que nadie más dirá en comentarios"
+        if norm_lang == "es"
+        else "no one else in the comments will say"
+    )
+    seed_text = (
+        f"Empiezo yo... {data['seed_player']}"
+        if norm_lang == "es"
+        else f"I'll start... {data['seed_player']}"
+    )
+    cta_top_guard = SAFE_BOTTOM - 285  # Keep seed line clear of CTA footer at SAFE_BOTTOM - 240
+
     # 2. MAIN PROMPT
-    if data["mode"] == "player_chain":
-        if data.get("is_country"):
-            line1 = (
-                f"Nombra UN jugador de {data['entity_2']}"
-                if norm_lang == "es"
-                else f"Name ONE {data['entity_2']} player"
-            )
-            line2 = (
-                f"que jugó en {data['entity_1']}"
-                if norm_lang == "es"
-                else f"who played for {data['entity_1']}"
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (text_cx, 660),
-                line1,
-                font_main,
-                fill_color=TEXT_CRISP_RGBA,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (text_cx, 750),
-                line2,
-                font_highlight,
-                fill_color=PITCH_NEON_RGBA,
-                stroke_width=6,
-                shadow_color=ugc_shadow,
-            )
-        else:
-            draw_text_with_outline_and_shadow(
-                draw,
-                (text_cx, 650),
-                "Nombra UN jugador" if norm_lang == "es" else "Name ONE player",
-                font_main,
-                fill_color=TEXT_CRISP_RGBA,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (text_cx, 735),
-                "que jugó en AMBOS" if norm_lang == "es" else "who played for BOTH",
-                font_main,
-                fill_color=TEXT_CRISP_RGBA,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-            clubs_text = (
-                f"{data['entity_1']} y {data['entity_2']}"
-                if norm_lang == "es"
-                else f"{data['entity_1']} & {data['entity_2']}"
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (text_cx, 835),
-                clubs_text,
-                font_highlight,
-                fill_color=PITCH_NEON_RGBA,
-                stroke_width=6,
-                shadow_color=ugc_shadow,
-            )
-
-        draw_text_with_outline_and_shadow(
-            draw,
-            (lower_cx, 955),
-            "que nadie más dirá en comentarios"
-            if norm_lang == "es"
-            else "no one else in the comments will say",
-            get_font(44, bold=True, role="ui"),
-            fill_color=TEXT_CRISP_RGBA,
+    if data["mode"] == "player_chain" and not data.get("is_country"):
+        b1 = _fit_and_draw(
+            "Nombra UN jugador" if norm_lang == "es" else "Name ONE player",
+            635,
+            max_size=main_max_size,
+            min_size=28,
+            role="ui",
             stroke_width=5,
-            shadow_color=ugc_shadow,
+            max_lines=1,
         )
-
-        seed_text = (
-            f"Empiezo yo... {data['seed_player']}"
-            if norm_lang == "es"
-            else f"I'll start... {data['seed_player']}"
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (lower_cx, 1140),
-            seed_text,
-            font_seed,
-            fill_color=TEXT_CRISP_RGBA,
+        b2 = _fit_and_draw(
+            "que jugó en AMBOS" if norm_lang == "es" else "who played for BOTH",
+            715,
+            max_size=main_max_size,
+            min_size=28,
+            role="ui",
             stroke_width=5,
-            shadow_color=ugc_shadow,
+            max_lines=1,
+            min_top=b1[3] + 18,
         )
-    else:
-        draw_text_with_outline_and_shadow(
-            draw,
-            (text_cx, 660),
-            f"Nombra UN jugador de {data['entity_2']}"
+        clubs_text = (
+            f"{data['entity_1']} y {data['entity_2']}"
             if norm_lang == "es"
-            else f"Name ONE {data['entity_2']} player",
-            font_main,
-            fill_color=TEXT_CRISP_RGBA,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
+            else f"{data['entity_1']} & {data['entity_2']}"
         )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (text_cx, 750),
-            f"que jugó en {data['entity_1']}"
-            if norm_lang == "es"
-            else f"who played for {data['entity_1']}",
-            font_highlight,
+        b3 = _fit_and_draw(
+            clubs_text,
+            835,
+            max_size=highlight_max_size,
+            min_size=26,
+            role="headline",
             fill_color=PITCH_NEON_RGBA,
             stroke_width=6,
-            shadow_color=ugc_shadow,
+            max_lines=2,
+            min_top=b2[3] + 24,
         )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (lower_cx, 915),
-            "que nadie más dirá en comentarios"
-            if norm_lang == "es"
-            else "no one else in the comments will say",
-            get_font(44, bold=True, role="ui"),
-            fill_color=TEXT_CRISP_RGBA,
+        b4 = _fit_and_draw(
+            sub_prompt,
+            970,
+            max_size=44,
+            min_size=24,
+            role="ui",
             stroke_width=5,
-            shadow_color=ugc_shadow,
+            max_lines=2,
+            min_top=b3[3] + 28,
         )
-
-        seed_text = (
-            f"Empiezo yo... {data['seed_player']}"
-            if norm_lang == "es"
-            else f"I'll start... {data['seed_player']}"
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (lower_cx, 1100),
+        _fit_and_draw(
             seed_text,
-            font_seed,
-            fill_color=TEXT_CRISP_RGBA,
+            1140,
+            max_size=seed_max_size,
+            min_size=26,
+            role="ui",
             stroke_width=5,
-            shadow_color=ugc_shadow,
+            max_lines=2,
+            min_top=b4[3] + 40,
+            max_bottom=cta_top_guard,
+        )
+    else:
+        line1 = (
+            f"Nombra UN jugador de {data['entity_2']}"
+            if norm_lang == "es"
+            else f"Name ONE {data['entity_2']} player"
+        )
+        line2 = (
+            f"que jugó en {data['entity_1']}"
+            if norm_lang == "es"
+            else f"who played for {data['entity_1']}"
+        )
+        b1 = _fit_and_draw(
+            line1,
+            650,
+            max_size=main_max_size,
+            min_size=26,
+            role="ui",
+            stroke_width=5,
+            max_lines=2,
+        )
+        b2 = _fit_and_draw(
+            line2,
+            765,
+            max_size=highlight_max_size,
+            min_size=26,
+            role="headline",
+            fill_color=PITCH_NEON_RGBA,
+            stroke_width=6,
+            max_lines=2,
+            min_top=b1[3] + 24,
+        )
+        b3 = _fit_and_draw(
+            sub_prompt,
+            930,
+            max_size=44,
+            min_size=24,
+            role="ui",
+            stroke_width=5,
+            max_lines=2,
+            min_top=b2[3] + 32,
+        )
+        _fit_and_draw(
+            seed_text,
+            1110,
+            max_size=seed_max_size,
+            min_size=26,
+            role="ui",
+            stroke_width=5,
+            max_lines=2,
+            min_top=b3[3] + 44,
+            max_bottom=cta_top_guard,
         )
 
     # 3. CTA FOOTER + VISIBLE PLAYMAKER.BEST LINE (strictly above caption safe zone & SAFE_BOTTOM = 1520)
-    draw_text_with_outline_and_shadow(
-        draw,
-        (lower_cx, SAFE_BOTTOM - 240),
+    _fit_and_draw(
         "Deja el tuyo en comentarios" if norm_lang == "es" else "Drop yours in the comments",
-        font_cta,
+        SAFE_BOTTOM - 240,
+        max_size=40,
+        min_size=24,
+        role="ui",
         fill_color=TEXT_CRISP_RGBA,
         stroke_width=4,
-        shadow_color=ugc_shadow,
+        max_lines=1,
     )
-    draw_text_with_outline_and_shadow(
-        draw,
-        (lower_cx, SAFE_BOTTOM - 175),
+    _fit_and_draw(
         "JUEGA DIARIO EN PLAYMAKER.BEST/ES"
         if norm_lang == "es"
         else "PLAY DAILY AT PLAYMAKER.BEST",
-        font_url,
+        SAFE_BOTTOM - 175,
+        max_size=34 if norm_lang == "es" else 36,
+        min_size=22,
+        role="data",
         fill_color=PITCH_NEON_RGBA,
         stroke_width=4,
-        shadow_color=ugc_shadow,
+        max_lines=1,
     )
 
     return static_overlay

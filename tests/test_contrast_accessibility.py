@@ -83,7 +83,7 @@ def contrast_ratio(rgb1, rgb2):
     return (lighter + 0.05) / (darker + 0.05)
 
 
-class TestContrastAccessibility(unittest.TestCase):
+class _ContrastAccessibilityMixin:
     _httpd = None
     _port = None
     _playwright = None
@@ -161,6 +161,8 @@ class TestContrastAccessibility(unittest.TestCase):
             self.skipTest("axe-core bundle not found (set AXE_CORE_PATH to run live axe audit)")
         return axe_path
 
+
+class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCase):
     def test_wcag_aa_contrast_ratios(self):
         """Verify all updated text/button color pairs meet WCAG 2.2 AA (>= 4.5:1)."""
         # This & That pairs
@@ -1597,6 +1599,513 @@ class TestContrastAccessibility(unittest.TestCase):
             finally:
                 ctx.close()
 
+    def test_more_or_less_template_compiled_and_registry_accessibility(self):
+        """Verify More or Less uses #fb7185 (251, 113, 133), aria-hidden #lives-container, and focusable #modal-breakdown-list."""
+        paths = [
+            os.path.join(PROJECT_ROOT, "templates", "more_or_less_template.html"),
+            os.path.join(PROJECT_ROOT, "games", "more_or_less.html"),
+            os.path.join(PROJECT_ROOT, "es", "games", "more_or_less.html"),
+        ]
+
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "engines", "more_or_less.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            mol_engine = f.read()
+        self.assertIn("#fb7185", mol_engine, "Expected #fb7185 in src/engines/more_or_less.js")
+        self.assertNotIn(
+            "#f43f5e", mol_engine, "Legacy #f43f5e found in src/engines/more_or_less.js"
+        )
+
+        for path in paths:
+            rel = os.path.relpath(path, PROJECT_ROOT)
+            with open(path, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertNotIn("#f43f5e", content, f"Legacy #f43f5e found in {rel}")
+            self.assertNotIn("244, 63, 94", content, f"Legacy RGB 244, 63, 94 found in {rel}")
+            self.assertIn("251, 113, 133", content, f"Expected RGB 251, 113, 133 in {rel}")
+            self.assertIn("engines/more_or_less.min.js?v=", content, f"Missing engine ref in {rel}")
+
+            lives_match = re.search(r'<div[^>]*id="lives-container"[^>]*>', content)
+            self.assertIsNotNone(lives_match, f"#lives-container missing in {rel}")
+            lives_tag = lives_match.group(0)
+            self.assertIn(
+                'aria-hidden="true"', lives_tag, f"#lives-container must be aria-hidden in {rel}"
+            )
+            self.assertNotIn(
+                "aria-label=", lives_tag, f"Prohibited aria-label on #lives-container in {rel}"
+            )
+
+            breakdown_match = re.search(r'<div[^>]*id="modal-breakdown-list"[^>]*>', content)
+            self.assertIsNotNone(breakdown_match, f"#modal-breakdown-list missing in {rel}")
+            breakdown_tag = breakdown_match.group(0)
+            self.assertIn(
+                'tabindex="0"',
+                breakdown_tag,
+                f"#modal-breakdown-list missing tabindex='0' in {rel}",
+            )
+            self.assertIn(
+                'role="region"',
+                breakdown_tag,
+                f"#modal-breakdown-list missing role='region' in {rel}",
+            )
+            self.assertIn(
+                'aria-labelledby="modal-breakdown-heading"',
+                breakdown_tag,
+                f"#modal-breakdown-list missing aria-labelledby in {rel}",
+            )
+
+        # Registry & guide metadata sync
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        mol = next(g for g in games if g["id"] == "more_or_less")
+        self.assertEqual(mol["accentHex"].lower(), "#fb7185")
+
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), "r", encoding="utf-8") as f:
+            ui_js = f.read()
+        self.assertRegex(ui_js, r"id:\s*'more_or_less'[\s\S]*?color:\s*'#fb7185'")
+
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "registry.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            reg_js = f.read()
+        self.assertRegex(reg_js, r"id:\s*'more_or_less'[\s\S]*?color:\s*'#fb7185'")
+
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), "r", encoding="utf-8"
+        ) as f:
+            lobby_js = f.read()
+        self.assertRegex(lobby_js, r"id:\s*'more_or_less'[\s\S]*?accentHex:\s*'#fb7185'")
+
+    def test_axe_core_more_or_less_accessibility(self):
+        """Run axe-core on EN & ES More or Less in default dark, high-contrast dark, and Game Over modal states, plus verify round focus restoration."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+
+        axe_rules = ["color-contrast", "aria-prohibited-attr", "scrollable-region-focusable"]
+
+        for route in ("/games/more_or_less.html", "/es/games/more_or_less.html"):
+            for contrast_mode in ("default", "high"):
+                ctx = self._new_context(
+                    browser,
+                    viewport={"width": 1280, "height": 900},
+                    service_workers="block",
+                    reduced_motion="reduce",
+                )
+                try:
+                    ctx.add_init_script(
+                        f"""
+                        localStorage.setItem('playmaker_cookie_consent', 'granted');
+                        localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');
+                        localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{
+                            theme: 'dark', contrast: '{contrast_mode}'
+                        }}));
+                        """
+                    )
+                    page = ctx.new_page()
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    page.wait_for_timeout(200)
+                    page.add_script_tag(path=axe_path)
+                    violations = page.evaluate(
+                        """async (rules) => {
+                            const res = await axe.run(document, {
+                                runOnly: { type: 'rule', values: rules }
+                            });
+                            return res.violations;
+                        }""",
+                        axe_rules,
+                    )
+                    self.assertEqual(
+                        len(violations),
+                        0,
+                        f"axe-core violations on {route} (contrast={contrast_mode}): "
+                        f"{json.dumps(violations, indent=2)}",
+                    )
+
+                    # In default dark mode, also verify keyboard focus restoration and Game Over modal
+                    if contrast_mode == "default":
+                        page.locator("#btn-more").focus()
+                        page.keyboard.press("Enter")
+                        page.wait_for_timeout(350)
+                        active_id = page.evaluate(
+                            "() => document.activeElement && document.activeElement.id"
+                        )
+                        self.assertEqual(
+                            active_id,
+                            "btn-more",
+                            f"{route}: expected focus restored to #btn-more after round 1 reveal",
+                        )
+
+                        for _ in range(12):
+                            modal_hidden = page.evaluate(
+                                "() => document.getElementById('result-modal')?.classList.contains('hidden')"
+                            )
+                            if not modal_hidden:
+                                break
+                            btn = page.locator("#btn-more")
+                            if btn.is_enabled():
+                                btn.click()
+                            page.wait_for_timeout(300)
+
+                        page.wait_for_timeout(250)
+                        modal_violations = page.evaluate(
+                            """async (rules) => {
+                                const res = await axe.run(document, {
+                                    runOnly: { type: 'rule', values: rules }
+                                });
+                                return res.violations;
+                            }""",
+                            axe_rules,
+                        )
+                        self.assertEqual(
+                            len(modal_violations),
+                            0,
+                            f"axe-core Game Over modal violations on {route}: "
+                            f"{json.dumps(modal_violations, indent=2)}",
+                        )
+                finally:
+                    ctx.close()
+
+    def test_onboarding_active_badge_css_rule_and_contrast_tokens(self):
+        """WCAG 2.2 SC 1.4.3: .htp-v.htp-c-a restores --fa-text-strong and prevents duplicate translucent compositing."""
+        for rel_path in ("src/footy-ui/css/onboarding.css", "games/footy-ui.css"):
+            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as fh:
+                css = fh.read()
+            match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)
+            self.assertIsNotNone(
+                match,
+                f"{rel_path}: missing .htp-v.htp-c-a compound selector rule",
+            )
+            body = match.group(1)
+            self.assertIn(
+                "color: var(--fa-text-strong)",
+                body,
+                f"{rel_path}: .htp-v.htp-c-a must set color: var(--fa-text-strong)",
+            )
+            self.assertIn(
+                "background: transparent",
+                body,
+                f"{rel_path}: .htp-v.htp-c-a must set background: transparent to avoid double-compositing",
+            )
+
+        # Verify expected single-composite contrast ratios in dark/HC-dark and light/HC-light modes
+        dark_tile_bg = composite_rgba("#ffffff", 0.1, "#0c0d10")
+        self.assertGreaterEqual(
+            contrast_ratio(hex_to_rgb("#ffffff"), dark_tile_bg),
+            15.0,
+            "Dark / HC-dark .htp-v.htp-c-a contrast must exceed 15:1",
+        )
+        light_tile_bg = composite_rgba("#0f172a", 0.09, "#f1f5f9")
+        self.assertGreaterEqual(
+            contrast_ratio(hex_to_rgb("#0f172a"), light_tile_bg),
+            13.0,
+            "Light / HC-light .htp-v.htp-c-a contrast must exceed 13:1",
+        )
+
+    def test_onboarding_active_badge_playwright_axe_core_all_modes(self):
+        """WCAG 2.2 SC 1.4.3: passport_fc and linem_up onboarding active badges compute --fa-text-strong with zero axe color-contrast violations across all four theme modes."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+
+        modes = (
+            ("dark", "default", (255, 255, 255), (12, 13, 16)),
+            ("dark", "high", (255, 255, 255), (12, 13, 16)),
+            ("light", "default", (15, 23, 42), (241, 245, 249)),
+            ("light", "high", (15, 23, 42), (241, 245, 249)),
+        )
+        routes = ("/games/passport_fc.html", "/games/linem_up.html")
+
+        for route in routes:
+            for theme, contrast, expected_text_rgb, htp_surface_rgb in modes:
+                prefs = json.dumps({"theme": theme, "contrast": contrast})
+                ctx = self._new_context(
+                    browser,
+                    viewport={"width": 1280, "height": 800},
+                    service_workers="block",
+                )
+                try:
+                    ctx.add_init_script(
+                        f"""
+                        localStorage.setItem('playmaker_cookie_consent', 'granted');
+                        localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs)});
+                        """
+                    )
+                    page = ctx.new_page()
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    page.wait_for_selector(".htp-v.htp-c-a", state="visible", timeout=10000)
+
+                    badge_state = page.evaluate(
+                        """() => {
+                            const badge = document.querySelector('.htp-v.htp-c-a');
+                            const tile = badge?.closest('.htp-c.htp-c-a');
+                            const bs = getComputedStyle(badge);
+                            const ts = getComputedStyle(tile);
+                            const rootCs = getComputedStyle(document.documentElement);
+                            return {
+                                color: bs.color,
+                                bg: bs.backgroundColor,
+                                borderStyle: bs.borderTopStyle,
+                                tileBg: ts.backgroundColor,
+                                textStrongVar: rootCs.getPropertyValue('--fa-text-strong').trim(),
+                            };
+                        }"""
+                    )
+
+                    fg_rgba = _parse_css_rgba(badge_state["color"])
+                    self.assertEqual(
+                        tuple(round(c) for c in fg_rgba[:3]),
+                        expected_text_rgb,
+                        f"{route} ({theme}/{contrast}): .htp-v.htp-c-a must compute --fa-text-strong ({expected_text_rgb}), got {badge_state['color']}",
+                    )
+                    badge_bg_rgba = _parse_css_rgba(badge_state["bg"])
+                    self.assertEqual(
+                        badge_bg_rgba[3],
+                        0.0,
+                        f"{route} ({theme}/{contrast}): .htp-v.htp-c-a background must be transparent, got {badge_state['bg']}",
+                    )
+                    self.assertEqual(
+                        badge_state["borderStyle"],
+                        "dashed",
+                        f"{route} ({theme}/{contrast}): .htp-v.htp-c-a must preserve dashed accent border",
+                    )
+
+                    eff_bg = _composite_rgba_over_rgb(
+                        _parse_css_rgba(badge_state["tileBg"]), htp_surface_rgb
+                    )
+                    ratio = contrast_ratio(fg_rgba[:3], eff_bg)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"{route} ({theme}/{contrast}): .htp-v.htp-c-a contrast {ratio:.2f}:1 < 4.5:1",
+                    )
+
+                    page.add_script_tag(path=axe_path)
+                    violations = page.evaluate(
+                        """async () => {
+                            const res = await axe.run(document, {
+                                runOnly: { type: 'rule', values: ['color-contrast'] }
+                            });
+                            return res.violations;
+                        }"""
+                    )
+                    self.assertEqual(
+                        violations,
+                        [],
+                        f"{route} ({theme}/{contrast}): axe-core color-contrast violations: {json.dumps(violations, indent=2)}",
+                    )
+                finally:
+                    ctx.close()
+
+    def test_offline_pages_contrast_and_lang_attributes(self):
+        """WCAG 2.2 SC 1.4.3 & SC 3.1.2: verify offline.html and es/offline.html tokens, lang attrs, and >= 4.5:1 contrast across all 4 theme/contrast modes."""
+        offline_specs = (
+            ("offline.html", "/offline.html", "en", "es", "/es/", "Español"),
+            (os.path.join("es", "offline.html"), "/es/offline.html", "es", "en", "/", "English"),
+        )
+
+        # 1. Static token & cross-language markup assertions
+        for rel_path, _route, page_lang, other_lang, other_href, other_label in offline_specs:
+            with open(os.path.join(PROJECT_ROOT, rel_path), "r", encoding="utf-8") as f:
+                html = f.read()
+
+            self.assertIn(f'<html lang="{page_lang}">', html)
+            self.assertIn(
+                "--footer-muted: #475569;",
+                html,
+                f"{rel_path} must use #475569 footer-muted in light mode",
+            )
+            self.assertNotIn(
+                "--footer-muted: #64748b;",
+                html,
+                f"{rel_path} must not use legacy #64748b footer-muted",
+            )
+
+            hc_light_match = re.search(
+                r':root\[data-theme="light"\]\[data-contrast="high"\]\s*\{([^}]+)\}', html
+            )
+            self.assertIsNotNone(
+                hc_light_match, f"{rel_path} missing light high-contrast token block"
+            )
+            hc_block = hc_light_match.group(1)
+            for expected_decl in (
+                "--accent: #9a3412;",
+                "--accent-dark: #ffffff;",
+                "--accent-soft: rgba(154, 52, 18, 0.1);",
+                "--accent-soft-hover: rgba(154, 52, 18, 0.18);",
+                "--accent-border: rgba(154, 52, 18, 0.45);",
+                "--accent-shadow: rgba(154, 52, 18, 0.22);",
+                "--bg-glow: rgba(154, 52, 18, 0.08);",
+            ):
+                self.assertIn(expected_decl, hc_block, f"{rel_path} missing {expected_decl}")
+            self.assertNotIn("#c2410c", hc_block, f"{rel_path} must not use legacy #c2410c accent")
+            self.assertNotIn(
+                "194, 65, 12", hc_block, f"{rel_path} must not use legacy 194, 65, 12 rgba"
+            )
+
+            self.assertIn(
+                f'<div class="lang-row" lang="{other_lang}">',
+                html,
+                f"{rel_path} .lang-row must declare lang={other_lang!r}",
+            )
+            self.assertIn(
+                f'<a href="{other_href}" lang="{other_lang}">{other_label}</a>',
+                html,
+                f"{rel_path} footer language link must declare lang={other_lang!r}",
+            )
+
+        # 2. Live browser contrast audit across all 4 theme/contrast modes
+        browser, port = self._require_browser()
+        axe_candidates = [
+            os.environ.get("AXE_CORE_PATH", ""),
+            os.path.join(PROJECT_ROOT, "node_modules", "axe-core", "axe.min.js"),
+            "/tmp/axe_pkg/node_modules/axe-core/axe.min.js",
+        ]
+        axe_path = next((p for p in axe_candidates if p and os.path.exists(p)), None)
+
+        modes = (
+            ("dark", "default", (8, 11, 18)),
+            ("dark", "high", (8, 11, 18)),
+            ("light", "default", (246, 247, 249)),
+            ("light", "high", (246, 247, 249)),
+        )
+        selectors = [
+            ".brand",
+            ".header-link",
+            ".badge",
+            "h1",
+            ".card p",
+            ".btn-primary",
+            ".lang-row",
+            ".lang-row a",
+            "footer",
+            "footer a",
+        ]
+
+        def resolve_bg(bg_stack, canvas_rgb):
+            rgb = canvas_rgb
+            for bg_str in reversed(bg_stack):
+                rgba = _parse_css_rgba(bg_str)
+                if rgba[3] > 0:
+                    rgb = _composite_rgba_over_rgb(rgba, rgb)
+            return rgb
+
+        for theme, contrast, canvas_rgb in modes:
+            prefs_json = json.dumps({"theme": theme, "contrast": contrast})
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+            )
+            try:
+                ctx.add_init_script(
+                    f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs_json)});"
+                )
+                page = ctx.new_page()
+                for (
+                    _rel_path,
+                    route,
+                    _page_lang,
+                    other_lang,
+                    other_href,
+                    _other_label,
+                ) in offline_specs:
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="load")
+
+                    attrs = page.evaluate(
+                        """({ otherHref }) => ({
+                            theme: document.documentElement.getAttribute('data-theme'),
+                            contrast: document.documentElement.getAttribute('data-contrast'),
+                            langRowLang: document.querySelector('.lang-row')?.getAttribute('lang'),
+                            footerOtherLang: document.querySelector(`footer a[href="${otherHref}"]`)?.getAttribute('lang'),
+                        })""",
+                        {"otherHref": other_href},
+                    )
+                    self.assertEqual(attrs["theme"], theme)
+                    self.assertEqual(attrs["contrast"], contrast)
+                    self.assertEqual(attrs["langRowLang"], other_lang)
+                    self.assertEqual(attrs["footerOtherLang"], other_lang)
+
+                    # Measure resting contrast for all key text elements
+                    metrics = page.evaluate(
+                        """(sels) => {
+                            const out = [];
+                            for (const sel of sels) {
+                                for (const el of document.querySelectorAll(sel)) {
+                                    const s = getComputedStyle(el);
+                                    if (s.display === 'none' || s.visibility === 'hidden') continue;
+                                    const stack = [s.backgroundColor];
+                                    let cur = el.parentElement;
+                                    while (cur) {
+                                        stack.push(getComputedStyle(cur).backgroundColor);
+                                        cur = cur.parentElement;
+                                    }
+                                    out.push({ sel, fg: s.color, stack });
+                                }
+                            }
+                            return out;
+                        }""",
+                        selectors,
+                    )
+                    for item in metrics:
+                        bg_rgb = resolve_bg(item["stack"], canvas_rgb)
+                        fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(item["fg"]), bg_rgb)
+                        ratio = contrast_ratio(fg_rgb, bg_rgb)
+                        self.assertGreaterEqual(
+                            ratio,
+                            4.5,
+                            f"{route} ({theme}/{contrast}) {item['sel']}: {fg_rgb} on {bg_rgb} = {ratio:.2f}:1 < 4.5:1",
+                        )
+
+                    # Measure .header-link hover contrast
+                    page.hover(".header-link")
+                    hover_metric = page.evaluate(
+                        """() => {
+                            const el = document.querySelector('.header-link');
+                            const s = getComputedStyle(el);
+                            const stack = [s.backgroundColor];
+                            let cur = el.parentElement;
+                            while (cur) {
+                                stack.push(getComputedStyle(cur).backgroundColor);
+                                cur = cur.parentElement;
+                            }
+                            return { fg: s.color, stack };
+                        }"""
+                    )
+                    hover_bg = resolve_bg(hover_metric["stack"], canvas_rgb)
+                    hover_fg = _composite_rgba_over_rgb(
+                        _parse_css_rgba(hover_metric["fg"]), hover_bg
+                    )
+                    hover_ratio = contrast_ratio(hover_fg, hover_bg)
+                    self.assertGreaterEqual(
+                        hover_ratio,
+                        4.5,
+                        f"{route} ({theme}/{contrast}) .header-link:hover: {hover_fg} on {hover_bg} = {hover_ratio:.2f}:1 < 4.5:1",
+                    )
+
+                    if axe_path:
+                        page.add_script_tag(path=axe_path)
+                        violations = page.evaluate(
+                            """async () => {
+                                const res = await axe.run(document, {
+                                    runOnly: { type: 'rule', values: ['color-contrast'] }
+                                });
+                                return res.violations;
+                            }"""
+                        )
+                        self.assertEqual(
+                            len(violations),
+                            0,
+                            f"{route} ({theme}/{contrast}) axe color-contrast violations: {json.dumps(violations, indent=2)}",
+                        )
+            finally:
+                ctx.close()
+
+
+class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, unittest.TestCase):
     def test_shared_css_modules_use_semantic_theme_tokens(self):
         """Guard against re-introducing bare dark-only hex pairs in shared CSS component modules."""
         css_dir = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css")
@@ -1912,177 +2421,6 @@ class TestContrastAccessibility(unittest.TestCase):
                             res["fails"],
                             [],
                             f"Light ({contrast}) {w}x{h} {route} accent contrast failures: {res['fails']}",
-                        )
-                finally:
-                    ctx.close()
-
-    def test_more_or_less_template_compiled_and_registry_accessibility(self):
-        """Verify More or Less uses #fb7185 (251, 113, 133), aria-hidden #lives-container, and focusable #modal-breakdown-list."""
-        paths = [
-            os.path.join(PROJECT_ROOT, "templates", "more_or_less_template.html"),
-            os.path.join(PROJECT_ROOT, "games", "more_or_less.html"),
-            os.path.join(PROJECT_ROOT, "es", "games", "more_or_less.html"),
-        ]
-
-        with open(
-            os.path.join(PROJECT_ROOT, "src", "engines", "more_or_less.js"),
-            "r",
-            encoding="utf-8",
-        ) as f:
-            mol_engine = f.read()
-        self.assertIn("#fb7185", mol_engine, "Expected #fb7185 in src/engines/more_or_less.js")
-        self.assertNotIn(
-            "#f43f5e", mol_engine, "Legacy #f43f5e found in src/engines/more_or_less.js"
-        )
-
-        for path in paths:
-            rel = os.path.relpath(path, PROJECT_ROOT)
-            with open(path, "r", encoding="utf-8") as f:
-                content = f.read()
-
-            self.assertNotIn("#f43f5e", content, f"Legacy #f43f5e found in {rel}")
-            self.assertNotIn("244, 63, 94", content, f"Legacy RGB 244, 63, 94 found in {rel}")
-            self.assertIn("251, 113, 133", content, f"Expected RGB 251, 113, 133 in {rel}")
-            self.assertIn("engines/more_or_less.min.js?v=", content, f"Missing engine ref in {rel}")
-
-            lives_match = re.search(r'<div[^>]*id="lives-container"[^>]*>', content)
-            self.assertIsNotNone(lives_match, f"#lives-container missing in {rel}")
-            lives_tag = lives_match.group(0)
-            self.assertIn(
-                'aria-hidden="true"', lives_tag, f"#lives-container must be aria-hidden in {rel}"
-            )
-            self.assertNotIn(
-                "aria-label=", lives_tag, f"Prohibited aria-label on #lives-container in {rel}"
-            )
-
-            breakdown_match = re.search(r'<div[^>]*id="modal-breakdown-list"[^>]*>', content)
-            self.assertIsNotNone(breakdown_match, f"#modal-breakdown-list missing in {rel}")
-            breakdown_tag = breakdown_match.group(0)
-            self.assertIn(
-                'tabindex="0"',
-                breakdown_tag,
-                f"#modal-breakdown-list missing tabindex='0' in {rel}",
-            )
-            self.assertIn(
-                'role="region"',
-                breakdown_tag,
-                f"#modal-breakdown-list missing role='region' in {rel}",
-            )
-            self.assertIn(
-                'aria-labelledby="modal-breakdown-heading"',
-                breakdown_tag,
-                f"#modal-breakdown-list missing aria-labelledby in {rel}",
-            )
-
-        # Registry & guide metadata sync
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
-            games = json.load(f)
-        mol = next(g for g in games if g["id"] == "more_or_less")
-        self.assertEqual(mol["accentHex"].lower(), "#fb7185")
-
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), "r", encoding="utf-8") as f:
-            ui_js = f.read()
-        self.assertRegex(ui_js, r"id:\s*'more_or_less'[\s\S]*?color:\s*'#fb7185'")
-
-        with open(
-            os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "registry.js"),
-            "r",
-            encoding="utf-8",
-        ) as f:
-            reg_js = f.read()
-        self.assertRegex(reg_js, r"id:\s*'more_or_less'[\s\S]*?color:\s*'#fb7185'")
-
-        with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), "r", encoding="utf-8"
-        ) as f:
-            lobby_js = f.read()
-        self.assertRegex(lobby_js, r"id:\s*'more_or_less'[\s\S]*?accentHex:\s*'#fb7185'")
-
-    def test_axe_core_more_or_less_accessibility(self):
-        """Run axe-core on EN & ES More or Less in default dark, high-contrast dark, and Game Over modal states, plus verify round focus restoration."""
-        browser, port = self._require_browser()
-        axe_path = self._require_axe_path()
-
-        axe_rules = ["color-contrast", "aria-prohibited-attr", "scrollable-region-focusable"]
-
-        for route in ("/games/more_or_less.html", "/es/games/more_or_less.html"):
-            for contrast_mode in ("default", "high"):
-                ctx = self._new_context(
-                    browser,
-                    viewport={"width": 1280, "height": 900},
-                    service_workers="block",
-                    reduced_motion="reduce",
-                )
-                try:
-                    ctx.add_init_script(
-                        f"""
-                        localStorage.setItem('playmaker_cookie_consent', 'granted');
-                        localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');
-                        localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{
-                            theme: 'dark', contrast: '{contrast_mode}'
-                        }}));
-                        """
-                    )
-                    page = ctx.new_page()
-                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
-                    page.wait_for_timeout(200)
-                    page.add_script_tag(path=axe_path)
-                    violations = page.evaluate(
-                        """async (rules) => {
-                            const res = await axe.run(document, {
-                                runOnly: { type: 'rule', values: rules }
-                            });
-                            return res.violations;
-                        }""",
-                        axe_rules,
-                    )
-                    self.assertEqual(
-                        len(violations),
-                        0,
-                        f"axe-core violations on {route} (contrast={contrast_mode}): "
-                        f"{json.dumps(violations, indent=2)}",
-                    )
-
-                    # In default dark mode, also verify keyboard focus restoration and Game Over modal
-                    if contrast_mode == "default":
-                        page.locator("#btn-more").focus()
-                        page.keyboard.press("Enter")
-                        page.wait_for_timeout(350)
-                        active_id = page.evaluate(
-                            "() => document.activeElement && document.activeElement.id"
-                        )
-                        self.assertEqual(
-                            active_id,
-                            "btn-more",
-                            f"{route}: expected focus restored to #btn-more after round 1 reveal",
-                        )
-
-                        for _ in range(12):
-                            modal_hidden = page.evaluate(
-                                "() => document.getElementById('result-modal')?.classList.contains('hidden')"
-                            )
-                            if not modal_hidden:
-                                break
-                            btn = page.locator("#btn-more")
-                            if btn.is_enabled():
-                                btn.click()
-                            page.wait_for_timeout(300)
-
-                        page.wait_for_timeout(250)
-                        modal_violations = page.evaluate(
-                            """async (rules) => {
-                                const res = await axe.run(document, {
-                                    runOnly: { type: 'rule', values: rules }
-                                });
-                                return res.violations;
-                            }""",
-                            axe_rules,
-                        )
-                        self.assertEqual(
-                            len(modal_violations),
-                            0,
-                            f"axe-core Game Over modal violations on {route}: "
-                            f"{json.dumps(modal_violations, indent=2)}",
                         )
                 finally:
                     ctx.close()
@@ -2538,136 +2876,6 @@ class TestContrastAccessibility(unittest.TestCase):
             finally:
                 ctx.close()
 
-    def test_onboarding_active_badge_css_rule_and_contrast_tokens(self):
-        """WCAG 2.2 SC 1.4.3: .htp-v.htp-c-a restores --fa-text-strong and prevents duplicate translucent compositing."""
-        for rel_path in ("src/footy-ui/css/onboarding.css", "games/footy-ui.css"):
-            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as fh:
-                css = fh.read()
-            match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)
-            self.assertIsNotNone(
-                match,
-                f"{rel_path}: missing .htp-v.htp-c-a compound selector rule",
-            )
-            body = match.group(1)
-            self.assertIn(
-                "color: var(--fa-text-strong)",
-                body,
-                f"{rel_path}: .htp-v.htp-c-a must set color: var(--fa-text-strong)",
-            )
-            self.assertIn(
-                "background: transparent",
-                body,
-                f"{rel_path}: .htp-v.htp-c-a must set background: transparent to avoid double-compositing",
-            )
-
-        # Verify expected single-composite contrast ratios in dark/HC-dark and light/HC-light modes
-        dark_tile_bg = composite_rgba("#ffffff", 0.1, "#0c0d10")
-        self.assertGreaterEqual(
-            contrast_ratio(hex_to_rgb("#ffffff"), dark_tile_bg),
-            15.0,
-            "Dark / HC-dark .htp-v.htp-c-a contrast must exceed 15:1",
-        )
-        light_tile_bg = composite_rgba("#0f172a", 0.09, "#f1f5f9")
-        self.assertGreaterEqual(
-            contrast_ratio(hex_to_rgb("#0f172a"), light_tile_bg),
-            13.0,
-            "Light / HC-light .htp-v.htp-c-a contrast must exceed 13:1",
-        )
-
-    def test_onboarding_active_badge_playwright_axe_core_all_modes(self):
-        """WCAG 2.2 SC 1.4.3: passport_fc and linem_up onboarding active badges compute --fa-text-strong with zero axe color-contrast violations across all four theme modes."""
-        browser, port = self._require_browser()
-        axe_path = self._require_axe_path()
-
-        modes = (
-            ("dark", "default", (255, 255, 255), (12, 13, 16)),
-            ("dark", "high", (255, 255, 255), (12, 13, 16)),
-            ("light", "default", (15, 23, 42), (241, 245, 249)),
-            ("light", "high", (15, 23, 42), (241, 245, 249)),
-        )
-        routes = ("/games/passport_fc.html", "/games/linem_up.html")
-
-        for route in routes:
-            for theme, contrast, expected_text_rgb, htp_surface_rgb in modes:
-                prefs = json.dumps({"theme": theme, "contrast": contrast})
-                ctx = self._new_context(
-                    browser,
-                    viewport={"width": 1280, "height": 800},
-                    service_workers="block",
-                )
-                try:
-                    ctx.add_init_script(
-                        f"""
-                        localStorage.setItem('playmaker_cookie_consent', 'granted');
-                        localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs)});
-                        """
-                    )
-                    page = ctx.new_page()
-                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
-                    page.wait_for_selector(".htp-v.htp-c-a", state="visible", timeout=10000)
-
-                    badge_state = page.evaluate(
-                        """() => {
-                            const badge = document.querySelector('.htp-v.htp-c-a');
-                            const tile = badge?.closest('.htp-c.htp-c-a');
-                            const bs = getComputedStyle(badge);
-                            const ts = getComputedStyle(tile);
-                            const rootCs = getComputedStyle(document.documentElement);
-                            return {
-                                color: bs.color,
-                                bg: bs.backgroundColor,
-                                borderStyle: bs.borderTopStyle,
-                                tileBg: ts.backgroundColor,
-                                textStrongVar: rootCs.getPropertyValue('--fa-text-strong').trim(),
-                            };
-                        }"""
-                    )
-
-                    fg_rgba = _parse_css_rgba(badge_state["color"])
-                    self.assertEqual(
-                        tuple(round(c) for c in fg_rgba[:3]),
-                        expected_text_rgb,
-                        f"{route} ({theme}/{contrast}): .htp-v.htp-c-a must compute --fa-text-strong ({expected_text_rgb}), got {badge_state['color']}",
-                    )
-                    badge_bg_rgba = _parse_css_rgba(badge_state["bg"])
-                    self.assertEqual(
-                        badge_bg_rgba[3],
-                        0.0,
-                        f"{route} ({theme}/{contrast}): .htp-v.htp-c-a background must be transparent, got {badge_state['bg']}",
-                    )
-                    self.assertEqual(
-                        badge_state["borderStyle"],
-                        "dashed",
-                        f"{route} ({theme}/{contrast}): .htp-v.htp-c-a must preserve dashed accent border",
-                    )
-
-                    eff_bg = _composite_rgba_over_rgb(
-                        _parse_css_rgba(badge_state["tileBg"]), htp_surface_rgb
-                    )
-                    ratio = contrast_ratio(fg_rgba[:3], eff_bg)
-                    self.assertGreaterEqual(
-                        ratio,
-                        4.5,
-                        f"{route} ({theme}/{contrast}): .htp-v.htp-c-a contrast {ratio:.2f}:1 < 4.5:1",
-                    )
-
-                    page.add_script_tag(path=axe_path)
-                    violations = page.evaluate(
-                        """async () => {
-                            const res = await axe.run(document, {
-                                runOnly: { type: 'rule', values: ['color-contrast'] }
-                            });
-                            return res.violations;
-                        }"""
-                    )
-                    self.assertEqual(
-                        violations,
-                        [],
-                        f"{route} ({theme}/{contrast}): axe-core color-contrast violations: {json.dumps(violations, indent=2)}",
-                    )
-                finally:
-                    ctx.close()
-
     def test_var_feedback_and_ios_pwa_overlays_contrast(self):
         """WCAG 2.2 SC 1.4.3, SC 1.4.11 & Failure F24: VAR modal states, transient feedback card, and iOS PWA sheet pass axe color-contrast and >=3:1 icon contrast across all 4 display modes."""
         # Static Failure F24 check: no hardcoded dark inline colors on tokenized overlays
@@ -2988,207 +3196,254 @@ class TestContrastAccessibility(unittest.TestCase):
             finally:
                 ctx.close()
 
-    def test_offline_pages_contrast_and_lang_attributes(self):
-        """WCAG 2.2 SC 1.4.3 & SC 3.1.2: verify offline.html and es/offline.html tokens, lang attrs, and >= 4.5:1 contrast across all 4 theme/contrast modes."""
-        offline_specs = (
-            ("offline.html", "/offline.html", "en", "es", "/es/", "Español"),
-            (os.path.join("es", "offline.html"), "/es/offline.html", "es", "en", "/", "English"),
-        )
-
-        # 1. Static token & cross-language markup assertions
-        for rel_path, _route, page_lang, other_lang, other_href, other_label in offline_specs:
-            with open(os.path.join(PROJECT_ROOT, rel_path), "r", encoding="utf-8") as f:
-                html = f.read()
-
-            self.assertIn(f'<html lang="{page_lang}">', html)
-            self.assertIn(
-                "--footer-muted: #475569;",
-                html,
-                f"{rel_path} must use #475569 footer-muted in light mode",
-            )
-            self.assertNotIn(
-                "--footer-muted: #64748b;",
-                html,
-                f"{rel_path} must not use legacy #64748b footer-muted",
-            )
-
-            hc_light_match = re.search(
-                r':root\[data-theme="light"\]\[data-contrast="high"\]\s*\{([^}]+)\}', html
-            )
-            self.assertIsNotNone(
-                hc_light_match, f"{rel_path} missing light high-contrast token block"
-            )
-            hc_block = hc_light_match.group(1)
-            for expected_decl in (
-                "--accent: #9a3412;",
-                "--accent-dark: #ffffff;",
-                "--accent-soft: rgba(154, 52, 18, 0.1);",
-                "--accent-soft-hover: rgba(154, 52, 18, 0.18);",
-                "--accent-border: rgba(154, 52, 18, 0.45);",
-                "--accent-shadow: rgba(154, 52, 18, 0.22);",
-                "--bg-glow: rgba(154, 52, 18, 0.08);",
-            ):
-                self.assertIn(expected_decl, hc_block, f"{rel_path} missing {expected_decl}")
-            self.assertNotIn("#c2410c", hc_block, f"{rel_path} must not use legacy #c2410c accent")
-            self.assertNotIn(
-                "194, 65, 12", hc_block, f"{rel_path} must not use legacy 194, 65, 12 rgba"
-            )
-
-            self.assertIn(
-                f'<div class="lang-row" lang="{other_lang}">',
-                html,
-                f"{rel_path} .lang-row must declare lang={other_lang!r}",
-            )
-            self.assertIn(
-                f'<a href="{other_href}" lang="{other_lang}">{other_label}</a>',
-                html,
-                f"{rel_path} footer language link must declare lang={other_lang!r}",
-            )
-
-        # 2. Live browser contrast audit across all 4 theme/contrast modes
+    def test_rarity_badges_and_breakdown_accessibility_across_all_modes(self):
+        """Verify rarity badges (>=4.5:1), semantic breakdown table, keyboard scroll, and 320px reflow across all 4 modes."""
         browser, port = self._require_browser()
-        axe_candidates = [
-            os.environ.get("AXE_CORE_PATH", ""),
-            os.path.join(PROJECT_ROOT, "node_modules", "axe-core", "axe.min.js"),
-            "/tmp/axe_pkg/node_modules/axe-core/axe.min.js",
-        ]
-        axe_path = next((p for p in axe_candidates if p and os.path.exists(p)), None)
+        axe_path = self._require_axe_path()
+        with open(axe_path, "r", encoding="utf-8") as f:
+            axe_src = f.read()
 
         modes = (
-            ("dark", "default", (8, 11, 18)),
-            ("dark", "high", (8, 11, 18)),
-            ("light", "default", (246, 247, 249)),
-            ("light", "high", (246, 247, 249)),
+            ("dark/default", "dark", "default", (14, 14, 14)),
+            ("dark/high", "dark", "high", (14, 14, 14)),
+            ("light/default", "light", "default", (246, 247, 249)),
+            ("light/high", "light", "high", (246, 247, 249)),
         )
-        selectors = [
-            ".brand",
-            ".header-link",
-            ".badge",
-            "h1",
-            ".card p",
-            ".btn-primary",
-            ".lang-row",
-            ".lang-row a",
-            "footer",
-            "footer a",
-        ]
 
-        def resolve_bg(bg_stack, canvas_rgb):
-            rgb = canvas_rgb
-            for bg_str in reversed(bg_stack):
-                rgba = _parse_css_rgba(bg_str)
-                if rgba[3] > 0:
-                    rgb = _composite_rgba_over_rgb(rgba, rgb)
-            return rgb
-
-        for theme, contrast, canvas_rgb in modes:
-            prefs_json = json.dumps({"theme": theme, "contrast": contrast})
-            ctx = self._new_context(
-                browser,
-                viewport={"width": 1280, "height": 800},
-                service_workers="block",
-            )
+        for mode_name, theme, contrast, base_rgb in modes:
+            ctx = self._new_context(browser, viewport={"width": 1280, "height": 800})
             try:
-                ctx.add_init_script(
-                    f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs_json)});"
-                )
                 page = ctx.new_page()
-                for (
-                    _rel_path,
-                    route,
-                    _page_lang,
-                    other_lang,
-                    other_href,
-                    _other_label,
-                ) in offline_specs:
-                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="load")
+                page.add_init_script(
+                    f"""
+                    localStorage.setItem('playmaker_display_prefs', JSON.stringify({{theme: '{theme}', contrast: '{contrast}'}}));
+                    localStorage.setItem('playmaker_htp_seen_anyone_but', '1');
+                    localStorage.setItem('playmaker_consent_v1', JSON.stringify({{analytics: false, decidedAt: Date.now()}}));
+                    """
+                )
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/anyone_but.html", wait_until="networkidle"
+                )
+                for close_sel in ("#close-how-to-play-btn2", "#close-how-to-play-btn"):
+                    btn = page.locator(close_sel)
+                    if btn.count() > 0 and btn.is_visible():
+                        btn.click()
+                        page.wait_for_timeout(120)
+                        break
 
-                    attrs = page.evaluate(
-                        """({ otherHref }) => ({
-                            theme: document.documentElement.getAttribute('data-theme'),
-                            contrast: document.documentElement.getAttribute('data-contrast'),
-                            langRowLang: document.querySelector('.lang-row')?.getAttribute('lang'),
-                            footerOtherLang: document.querySelector(`footer a[href="${otherHref}"]`)?.getAttribute('lang'),
-                        })""",
-                        {"otherHref": other_href},
-                    )
-                    self.assertEqual(attrs["theme"], theme)
-                    self.assertEqual(attrs["contrast"], contrast)
-                    self.assertEqual(attrs["langRowLang"], other_lang)
-                    self.assertEqual(attrs["footerOtherLang"], other_lang)
-
-                    # Measure resting contrast for all key text elements
-                    metrics = page.evaluate(
-                        """(sels) => {
-                            const out = [];
-                            for (const sel of sels) {
-                                for (const el of document.querySelectorAll(sel)) {
-                                    const s = getComputedStyle(el);
-                                    if (s.display === 'none' || s.visibility === 'hidden') continue;
-                                    const stack = [s.backgroundColor];
-                                    let cur = el.parentElement;
-                                    while (cur) {
-                                        stack.push(getComputedStyle(cur).backgroundColor);
-                                        cur = cur.parentElement;
-                                    }
-                                    out.push({ sel, fg: s.color, stack });
+                # Solve 5 slots so breakdown overflows max-height and scrolls
+                answers = page.evaluate(
+                    """() => {
+                        const g = typeof DAILY_ANYONEBUT_GAME !== 'undefined' ? DAILY_ANYONEBUT_GAME : window.DAILY_ANYONEBUT_GAME;
+                        if (!g || !Array.isArray(g.tables)) return [];
+                        const out = [];
+                        for (const tbl of g.tables) {
+                            if (Array.isArray(tbl.answers)) {
+                                for (const a of tbl.answers.slice(0, 2)) {
+                                    if (!out.includes(a)) out.push(a);
+                                    if (out.length >= 5) return out;
                                 }
                             }
-                            return out;
-                        }""",
-                        selectors,
-                    )
-                    for item in metrics:
-                        bg_rgb = resolve_bg(item["stack"], canvas_rgb)
-                        fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(item["fg"]), bg_rgb)
-                        ratio = contrast_ratio(fg_rgb, bg_rgb)
-                        self.assertGreaterEqual(
-                            ratio,
-                            4.5,
-                            f"{route} ({theme}/{contrast}) {item['sel']}: {fg_rgb} on {bg_rgb} = {ratio:.2f}:1 < 4.5:1",
-                        )
+                        }
+                        return out;
+                    }"""
+                )
+                self.assertGreaterEqual(
+                    len(answers), 5, f"{mode_name} expected >=5 Anyone But answers"
+                )
+                for ans in answers:
+                    page.fill("#guess-input", ans)
+                    page.click("#submit-btn")
+                    page.wait_for_timeout(80)
 
-                    # Measure .header-link hover contrast
-                    page.hover(".header-link")
-                    hover_metric = page.evaluate(
-                        """() => {
-                            const el = document.querySelector('.header-link');
-                            const s = getComputedStyle(el);
-                            const stack = [s.backgroundColor];
-                            let cur = el.parentElement;
-                            while (cur) {
-                                stack.push(getComputedStyle(cur).backgroundColor);
-                                cur = cur.parentElement;
-                            }
-                            return { fg: s.color, stack };
-                        }"""
+                page.click("#give-up-btn")
+                page.wait_for_timeout(120)
+                for conf_sel in ("#fa-confirm-ok", "#fa-confirm-yes", "#confirm-modal-ok"):
+                    confirm_btn = page.locator(conf_sel)
+                    if confirm_btn.count() > 0 and confirm_btn.is_visible():
+                        confirm_btn.click()
+                        page.wait_for_timeout(250)
+                        break
+
+                # Also ensure a missed breakdown row is present to verify --missed badge contrast
+                page.evaluate(
+                    """() => {
+                        const row = document.getElementById('modal-rarity-row');
+                        if (!row || !window.FootyEngineKit) return;
+                        const existing = Array.from(row.querySelectorAll('tbody tr')).map((tr, i) => ({
+                            name: 'Player ' + (i + 1),
+                            label: 'Category ' + (i + 1),
+                            weight: 20 + i * 10,
+                            mostPopular: { name: 'Popular Star ' + (i + 1), weight: 85 },
+                            rarestPossible: { name: 'Rare Gem ' + (i + 1), weight: 10 },
+                        }));
+                        existing.push({
+                            name: null,
+                            solved: false,
+                            label: 'Missed Category',
+                            mostPopular: { name: 'Top Pick', weight: 90 },
+                            rarestPossible: { name: 'Hidden Gem', weight: 5 },
+                        });
+                        window.FootyEngineKit.renderModalRarityRow(row, {
+                            rarityScore: 350,
+                            rarityTierKey: 'rarity_tier_cult_hero',
+                            rarityTier: 'Cult Hero',
+                            rarestPick: { name: 'Player 1', weight: 20 },
+                            pickBreakdown: existing,
+                        });
+                    }"""
+                )
+                page.wait_for_timeout(100)
+
+                # 1. Run axe-core on #modal-rarity-row
+                page.add_script_tag(content=axe_src)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run('#modal-rarity-row', {
+                            rules: { 'color-contrast': { enabled: true } }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    len(violations),
+                    0,
+                    f"{mode_name} #modal-rarity-row axe violations: {json.dumps(violations, indent=2)}",
+                )
+
+                # 2. Verify composited contrast >= 4.5:1 on every rarity badge variant
+                badge_styles = page.evaluate(
+                    """() => {
+                        const selectors = [
+                            '.fa-rarity-badge',
+                            '.fa-pick-rarity-badge--pick',
+                            '.fa-pick-rarity-badge--popular',
+                            '.fa-pick-rarity-badge--rarest',
+                            '.fa-pick-rarity-badge--missed',
+                        ];
+                        return selectors.map(sel => {
+                            const el = document.querySelector(sel);
+                            if (!el) return { sel, found: false };
+                            const cs = getComputedStyle(el);
+                            return {
+                                sel,
+                                found: true,
+                                color: cs.color,
+                                bg: cs.backgroundColor,
+                                hasSr: Boolean(el.querySelector('.fa-sr-only')),
+                            };
+                        });
+                    }"""
+                )
+                for item in badge_styles:
+                    self.assertTrue(
+                        item["found"], f"{mode_name} missing badge selector {item['sel']}"
                     )
-                    hover_bg = resolve_bg(hover_metric["stack"], canvas_rgb)
-                    hover_fg = _composite_rgba_over_rgb(
-                        _parse_css_rgba(hover_metric["fg"]), hover_bg
-                    )
-                    hover_ratio = contrast_ratio(hover_fg, hover_bg)
+                    bg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(item["bg"]), base_rgb)
+                    fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(item["color"]), bg_rgb)
+                    ratio = contrast_ratio(fg_rgb, bg_rgb)
                     self.assertGreaterEqual(
-                        hover_ratio,
+                        ratio,
                         4.5,
-                        f"{route} ({theme}/{contrast}) .header-link:hover: {hover_fg} on {hover_bg} = {hover_ratio:.2f}:1 < 4.5:1",
+                        f"{mode_name} {item['sel']} contrast {ratio:.2f}:1 < 4.5:1 ({fg_rgb} on {bg_rgb})",
                     )
+                    if item["sel"].startswith(".fa-pick-rarity-badge"):
+                        self.assertTrue(
+                            item["hasSr"],
+                            f"{mode_name} {item['sel']} must include .fa-sr-only accessible text",
+                        )
 
-                    if axe_path:
-                        page.add_script_tag(path=axe_path)
-                        violations = page.evaluate(
-                            """async () => {
-                                const res = await axe.run(document, {
-                                    runOnly: { type: 'rule', values: ['color-contrast'] }
-                                });
-                                return res.violations;
-                            }"""
-                        )
-                        self.assertEqual(
-                            len(violations),
-                            0,
-                            f"{route} ({theme}/{contrast}) axe color-contrast violations: {json.dumps(violations, indent=2)}",
-                        )
+                # 3. Verify semantic table, inline benchmark names, keyboard focus ring & arrow-key scroll
+                a11y_info = page.evaluate(
+                    """() => {
+                        const wrap = document.querySelector('#modal-rarity-breakdown .fa-rarity-breakdown-scroll');
+                        const table = wrap && wrap.querySelector('table');
+                        const caption = table && table.querySelector('caption.fa-sr-only');
+                        const ths = table ? Array.from(table.querySelectorAll('thead th[scope="col"]')) : [];
+                        const names = table ? Array.from(table.querySelectorAll('.fa-rarity-benchmark-name')).map(n => n.textContent.trim()).filter(Boolean) : [];
+                        return {
+                            hasWrap: Boolean(wrap),
+                            tabindex: wrap ? wrap.getAttribute('tabindex') : null,
+                            role: wrap ? wrap.getAttribute('role') : null,
+                            ariaLabel: wrap ? wrap.getAttribute('aria-label') : null,
+                            hasTable: Boolean(table),
+                            hasCaption: Boolean(caption && caption.textContent.trim()),
+                            thCount: ths.length,
+                            inlineNameCount: names.length,
+                            scrollable: wrap ? wrap.scrollHeight > wrap.clientHeight : false,
+                        };
+                    }"""
+                )
+                self.assertTrue(a11y_info["hasWrap"], f"{mode_name} missing scroll region")
+                self.assertEqual(a11y_info["tabindex"], "0")
+                self.assertEqual(a11y_info["role"], "region")
+                self.assertTrue(bool(a11y_info["ariaLabel"]))
+                self.assertTrue(a11y_info["hasTable"], f"{mode_name} missing semantic <table>")
+                self.assertTrue(
+                    a11y_info["hasCaption"], f"{mode_name} missing <caption class='fa-sr-only'>"
+                )
+                self.assertEqual(a11y_info["thCount"], 3)
+                self.assertGreaterEqual(a11y_info["inlineNameCount"], 10)
+                self.assertTrue(
+                    a11y_info["scrollable"], f"{mode_name} breakdown should be scrollable"
+                )
+
+                # Focus scroll region via Tab key and verify :focus-visible outline + arrow-key scrolling
+                for _ in range(12):
+                    page.keyboard.press("Tab")
+                    if page.evaluate(
+                        "() => document.activeElement?.classList?.contains('fa-rarity-breakdown-scroll')"
+                    ):
+                        break
+                focus_state = page.evaluate(
+                    """() => {
+                        const el = document.activeElement;
+                        const cs = el ? getComputedStyle(el) : null;
+                        return {
+                            isScrollRegion: Boolean(el && el.classList && el.classList.contains('fa-rarity-breakdown-scroll')),
+                            focusVisible: Boolean(el && el.matches(':focus-visible')),
+                            outlineStyle: cs ? cs.outlineStyle : 'none',
+                            outlineWidth: cs ? parseFloat(cs.outlineWidth) || 0 : 0,
+                            scrollTop: el ? el.scrollTop : 0,
+                        };
+                    }"""
+                )
+                self.assertTrue(
+                    focus_state["isScrollRegion"],
+                    f"{mode_name} Tab key should reach .fa-rarity-breakdown-scroll",
+                )
+                self.assertTrue(
+                    focus_state["focusVisible"],
+                    f"{mode_name} .fa-rarity-breakdown-scroll should match :focus-visible on Tab",
+                )
+                self.assertNotEqual(focus_state["outlineStyle"], "none")
+                self.assertGreaterEqual(focus_state["outlineWidth"], 2.0)
+
+                scroll_before = focus_state["scrollTop"]
+                page.keyboard.press("ArrowDown")
+                page.wait_for_function(
+                    "(prev) => document.activeElement && document.activeElement.scrollTop > prev",
+                    arg=scroll_before,
+                    timeout=2000,
+                )
+                scroll_after = page.evaluate("() => document.activeElement.scrollTop")
+                self.assertGreater(
+                    scroll_after,
+                    scroll_before,
+                    f"{mode_name} ArrowDown should scroll #modal-rarity-breakdown region",
+                )
+
+                # 4. Verify 320px viewport has zero horizontal page overflow
+                page.set_viewport_size({"width": 320, "height": 640})
+                page.wait_for_timeout(100)
+                overflow = page.evaluate(
+                    "() => ({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth })"
+                )
+                self.assertLessEqual(
+                    overflow["scrollW"],
+                    overflow["innerW"],
+                    f"{mode_name} horizontal overflow at 320px: {overflow}",
+                )
             finally:
                 ctx.close()
 

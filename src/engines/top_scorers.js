@@ -445,26 +445,27 @@ FootyUI.bootGamePermalink(
       },
 
       getEndModalCopy({ isFullWin, isPartial, score, total }) {
-        const t = (key, params, fallback) =>
-          typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t(key, params) : fallback;
         return {
           title: isFullWin
-            ? t('top_scorers_win_title', null, 'GOLDEN BOOT')
+            ? FootyI18n.tr('top_scorers_win_title', 'GOLDEN BOOT')
             : isPartial
-              ? t('top10_solid_effort_title', null, 'SOLID EFFORT!')
-              : t('top10_game_over_title', null, 'GAME OVER'),
+              ? FootyI18n.tr('top10_solid_effort_title', 'SOLID EFFORT!')
+              : FootyI18n.tr('top10_game_over_title', 'GAME OVER'),
           message: isFullWin
-            ? t('top_scorers_win_msg', null, 'Incredible! You solved the scorers grid flawlessly.')
+            ? FootyI18n.tr(
+                'top_scorers_win_msg',
+                'Incredible! You solved the scorers grid flawlessly.'
+              )
             : isPartial
-              ? t(
+              ? FootyI18n.tr(
                   'top_scorers_partial_msg',
-                  { score, total },
-                  `Full time whistle! You cleared the board and found ${score} out of ${total} top scorers.`
+                  `Full time whistle! You cleared the board and found ${score} out of ${total} top scorers.`,
+                  { score, total }
                 )
-              : t(
+              : FootyI18n.tr(
                   'top_scorers_loss_msg',
-                  { score, total },
-                  `You found ${score} out of ${total} top scorers.`
+                  `You found ${score} out of ${total} top scorers.`,
+                  { score, total }
                 ),
         };
       },

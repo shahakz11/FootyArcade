@@ -421,29 +421,114 @@ class TestTikTokSecretSync(unittest.TestCase):
             ):
                 self.assertNotIn(secret_val, combined_logs)
 
-    def test_missing_secrets_write_token_warns_without_raising(self):
+    def test_missing_secrets_write_token_raises_without_leaking_tokens(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             cfg = os.path.join(tmpdir, "tiktok_config.json")
             hash_file = os.path.join(tmpdir, "tiktok.sha256")
             with open(cfg, "w", encoding="utf-8") as f:
-                json.dump({"access_token": "a1", "refresh_token": "r1"}, f)
+                json.dump({"access_token": "a1_secret_val", "refresh_token": "r1_secret_val"}, f)
             state_sync.record_tiktok_hash(hash_file=hash_file, config_path=cfg)
 
             with open(cfg, "w", encoding="utf-8") as f:
-                json.dump({"access_token": "a2", "refresh_token": "r2"}, f)
+                json.dump({"access_token": "a2_secret_val", "refresh_token": "r2_secret_val"}, f)
 
             captured = io.StringIO()
             with (
                 patch("subprocess.run") as mock_run,
                 contextlib.redirect_stdout(captured),
+                self.assertRaises(RuntimeError) as ctx,
             ):
-                updated = state_sync.sync_tiktok_secret(
-                    hash_file=hash_file, config_path=cfg, token=""
-                )
-            self.assertFalse(updated)
+                state_sync.sync_tiktok_secret(hash_file=hash_file, config_path=cfg, token="")
+
             mock_run.assert_not_called()
-            self.assertIn("SECRETS_WRITE_TOKEN", captured.getvalue())
-            self.assertNotIn("a2", captured.getvalue())
+            combined = str(ctx.exception) + captured.getvalue()
+            self.assertIn("SECRETS_WRITE_TOKEN", str(ctx.exception))
+            self.assertNotIn("a2_secret_val", combined)
+            self.assertNotIn("r2_secret_val", combined)
+
+            # CLI entrypoint must also fail closed when SECRETS_WRITE_TOKEN is unset
+            with (
+                patch.dict(os.environ, {"SECRETS_WRITE_TOKEN": ""}, clear=False),
+                patch("subprocess.run") as mock_cli_run,
+                self.assertRaises(RuntimeError),
+            ):
+                state_sync.main(
+                    [
+                        "sync-tiktok-secret",
+                        "--hash-file",
+                        hash_file,
+                        "--config-path",
+                        cfg,
+                    ]
+                )
+            mock_cli_run.assert_not_called()
+
+
+class TestSanitizeFailureLogs(unittest.TestCase):
+    def test_sanitize_failure_logs_redacts_secrets_and_excludes_credentials(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            private_dir = os.path.join(tmpdir, "private")
+            diag_dir = os.path.join(tmpdir, "diag")
+            out_dir = os.path.join(tmpdir, "sanitized")
+            os.makedirs(private_dir)
+            os.makedirs(diag_dir)
+
+            # Credential files must NEVER be copied to the artifact output directory
+            with open(os.path.join(private_dir, "tiktok_config.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "access_token": "TT_LIVE_ACCESS_SECRET_999",
+                        "refresh_token": "TT_LIVE_REFRESH_SECRET_888",
+                        "client_secret": "TT_CLIENT_SECRET_777",
+                    },
+                    f,
+                )
+            with open(os.path.join(private_dir, "youtube_token.json"), "w", encoding="utf-8") as f:
+                json.dump({"token": "YT_OAUTH_SECRET_666"}, f)
+
+            # Log files should be copied with all secrets redacted
+            with open(os.path.join(private_dir, "tiktok_uploader.log"), "w", encoding="utf-8") as f:
+                f.write(
+                    "ERROR Bearer abcdef1234567890 failed with TT_LIVE_ACCESS_SECRET_999 "
+                    'and {"refresh_token": "TT_LIVE_REFRESH_SECRET_888"}\n'
+                )
+            with open(os.path.join(diag_dir, "publisher.log"), "w", encoding="utf-8") as f:
+                f.write(
+                    "PAT ghp_1234567890abcdef1234567890 and env SECRETS_WRITE_PAT_99999 "
+                    "and YT_OAUTH_SECRET_666\n"
+                )
+
+            with patch.dict(
+                os.environ, {"SECRETS_WRITE_TOKEN": "SECRETS_WRITE_PAT_99999"}, clear=False
+            ):
+                written = state_sync.sanitize_failure_logs(
+                    output_dir=out_dir,
+                    private_dir=private_dir,
+                    diag_dir=diag_dir,
+                )
+
+            out_names = sorted(os.listdir(out_dir))
+            self.assertEqual(len(written), 2)
+            self.assertEqual(out_names, ["diag_publisher.log", "private_tiktok_uploader.log"])
+            self.assertNotIn("tiktok_config.json", out_names)
+            self.assertNotIn("youtube_token.json", out_names)
+
+            combined = ""
+            for path in written:
+                with open(path, "r", encoding="utf-8") as f:
+                    combined += f.read()
+
+            self.assertIn("[REDACTED]", combined)
+            for secret in (
+                "TT_LIVE_ACCESS_SECRET_999",
+                "TT_LIVE_REFRESH_SECRET_888",
+                "TT_CLIENT_SECRET_777",
+                "YT_OAUTH_SECRET_666",
+                "SECRETS_WRITE_PAT_99999",
+                "ghp_1234567890abcdef1234567890",
+                "abcdef1234567890",
+            ):
+                self.assertNotIn(secret, combined)
 
 
 class TestGitPushAuth(unittest.TestCase):
@@ -625,6 +710,30 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertIn("scripts/ci_state_sync.py save --workflow daily_shorts_reels", content)
         self.assertGreaterEqual(content.count("if: always()"), 2)
 
+        # Pre-flight SECRETS_WRITE_TOKEN check when TIKTOK_CONFIG is active
+        restore_step = content[
+            content.index("- name: Restore API Secrets & Credentials") : content.index(
+                "- name: Verify Credentials Health"
+            )
+        ]
+        self.assertIn("SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}", restore_step)
+        self.assertIn('if [ -z "$SECRETS_WRITE_TOKEN" ]; then', restore_step)
+
+        # Independent credential health probes + step summary + sanitized failure log upload
+        verify_step = content[
+            content.index("- name: Verify Credentials Health") : content.index(
+                "- name: Verify B-Roll Library"
+            )
+        ]
+        self.assertIn("GITHUB_STEP_SUMMARY", verify_step)
+        self.assertIn("YT_HEALTH", verify_step)
+        self.assertIn("IG_HEALTH", verify_step)
+        self.assertIn("TT_HEALTH", verify_step)
+        self.assertIn("scripts/ci_state_sync.py sanitize-logs", content)
+        self.assertIn("actions/upload-artifact@", content)
+        self.assertIn("if: failure()", content)
+        self.assertIn("retention-days: 7", content)
+
         # GITHUB_TOKEN must be scoped exclusively to Save Automation State
         self.assertEqual(content.count("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"), 1)
         save_step = content[content.index("- name: Save Automation State") :]
@@ -646,6 +755,17 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertIn("scripts/ci_state_sync.py restore", content)
         self.assertIn("scripts/ci_state_sync.py save --workflow auto_reply_comments", content)
         self.assertIn("if: always()", content)
+
+        # Restore API Secrets & Credentials must fail closed when selected platform secrets are missing
+        restore_step = content[
+            content.index("- name: Restore API Secrets & Credentials") : content.index(
+                "- name: Run Auto-Reply Engine"
+            )
+        ]
+        self.assertIn("INPUT_PLATFORM", restore_step)
+        self.assertIn("YOUTUBE_TOKEN_JSON", restore_step)
+        self.assertIn("INSTAGRAM_CONFIG", restore_step)
+        self.assertIn("exit 1", restore_step)
 
         # GITHUB_TOKEN must be scoped exclusively to Save Automation State
         self.assertEqual(content.count("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"), 1)

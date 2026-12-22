@@ -42,7 +42,6 @@ export function openSettingsModal(triggerEl) {
   const prefs = getDisplayPrefs();
   const isEs = isSpanishLocale();
   const esc = escapeStatsHtml;
-  const t = (k, en, es) => _tKey(k, isEs ? es : en);
 
   const renderRow = (prefix, toggleId, checked, label, desc) =>
     `<div class="fa-settings-row"><div class="fa-settings-copy">` +
@@ -52,31 +51,33 @@ export function openSettingsModal(triggerEl) {
 
   modal.innerHTML =
     `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-    `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(t('settings_title', 'Settings', 'Ajustes'))}</h2>` +
-    `<p class="fa-settings-subtitle">${esc(t('settings_subtitle', 'DISPLAY PREFERENCES', 'PREFERENCIAS DE PANTALLA'))}</p>` +
-    `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(t('settings_close_aria', 'Close settings', 'Cerrar ajustes'))}">` +
+    `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_tKey('settings_title', isEs ? 'Ajustes' : 'Settings'))}</h2>` +
+    `<p class="fa-settings-subtitle">${esc(_tKey('settings_subtitle', isEs ? 'PREFERENCIAS DE PANTALLA' : 'DISPLAY PREFERENCES'))}</p>` +
+    `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_tKey('settings_close_aria', isEs ? 'Cerrar ajustes' : 'Close settings'))}">` +
     faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
     `</button></div><div class="fa-settings-list">` +
     renderRow(
       'dark',
       'fa-toggle-dark-theme',
       prefs.theme === 'dark',
-      t('settings_dark_theme_label', 'Dark Theme', 'Tema Oscuro'),
-      t(
+      _tKey('settings_dark_theme_label', isEs ? 'Tema Oscuro' : 'Dark Theme'),
+      _tKey(
         'settings_dark_theme_desc',
-        'Use a dark stadium surface. Turn off for Light Mode.',
-        'Usa una superficie oscura. Desactívalo para el Modo Claro.'
+        isEs
+          ? 'Usa una superficie oscura. Desactívalo para el Modo Claro.'
+          : 'Use a dark stadium surface. Turn off for Light Mode.'
       )
     ) +
     renderRow(
       'hc',
       'fa-toggle-high-contrast',
       prefs.contrast === 'high',
-      t('settings_high_contrast_label', 'High Contrast Mode', 'Modo Alto Contraste'),
-      t(
+      _tKey('settings_high_contrast_label', isEs ? 'Modo Alto Contraste' : 'High Contrast Mode'),
+      _tKey(
         'settings_high_contrast_desc',
-        'For improved color vision. Uses orange and sky blue for states and shared grids.',
-        'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
+        isEs
+          ? 'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
+          : 'For improved color vision. Uses orange and sky blue for states and shared grids.'
       )
     ) +
     `</div></div>`;
@@ -87,7 +88,8 @@ export function openSettingsModal(triggerEl) {
     modal.querySelector(id)?.addEventListener('click', () => {
       const next = getDisplayPrefs()[key] === onVal ? offVal : onVal;
       setDisplayPrefs({ [key]: next });
-      FootyAnnouncer.announce(t(...(next === onVal ? onMsg : offMsg)), 'polite');
+      const msg = next === onVal ? onMsg : offMsg;
+      FootyAnnouncer.announce(_tKey(msg[0], isEs ? msg[2] : msg[1]), 'polite');
       trackEvent('display_setting_toggle', { setting: key, value: next });
     });
   };

@@ -721,7 +721,11 @@ function testClientTop10Engines() {
         },
       }
     ),
-    FootyI18n: { t: (_k, _p, fb) => fb || '' },
+    FootyI18n: {
+      t: (_k, _p, fb) => fb || '',
+      tr: (_k, fb) => fb || '',
+      isSpanish: () => false,
+    },
   };
   top10Sandbox.window = top10Sandbox;
   vm.createContext(top10Sandbox);

@@ -1,5 +1,5 @@
 // Theme-aware toast notifications and confirmation dialogs
-import { $id, $el } from './core.js';
+import { $id, $el, isSpanishLocale } from './core.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 
 export function toast(msg, type = 'info', opts = {}) {
@@ -38,7 +38,7 @@ export function toast(msg, type = 'info', opts = {}) {
  * @param {Function} [opts.onCancel]
  */
 export function confirmModal(opts) {
-  const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+  const isEs = isSpanishLocale();
   const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
   const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
 

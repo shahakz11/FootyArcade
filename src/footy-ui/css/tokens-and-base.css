@@ -166,6 +166,20 @@
   --fa-badge-new-border: rgba(0, 240, 255, 0.4);
   --fa-badge-new-text: #00f0ff;
 
+  /* Rarity badges (WCAG 2.2 SC 1.4.3 / G18: >= 4.5:1 across all game accents) */
+  --fa-rarity-pick-bg: #121518;
+  --fa-rarity-pick-border: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.55);
+  --fa-rarity-pick-text: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  --fa-rarity-rarest-bg: #0f161a;
+  --fa-rarity-rarest-border: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.72);
+  --fa-rarity-rarest-text: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  --fa-rarity-popular-bg: #1e2022;
+  --fa-rarity-popular-border: rgba(255, 255, 255, 0.24);
+  --fa-rarity-popular-text: #d4d4d8;
+  --fa-rarity-missed-bg: #261215;
+  --fa-rarity-missed-border: rgba(248, 113, 113, 0.55);
+  --fa-rarity-missed-text: #fca5a5;
+
   /* Error, info & onboarding surfaces */
   --fa-error-banner-bg: rgba(255, 77, 77, 0.12);
   --fa-error-banner-border: rgba(255, 77, 77, 0.4);
@@ -304,6 +318,20 @@
   --fa-badge-new-border: rgba(3, 105, 161, 0.38);
   --fa-badge-new-text: #0369a1;
 
+  /* Rarity badges (Light mode) */
+  --fa-rarity-pick-bg: #ecfdf5;
+  --fa-rarity-pick-border: rgba(10, 92, 43, 0.45);
+  --fa-rarity-pick-text: #065f46;
+  --fa-rarity-rarest-bg: #dcfce7;
+  --fa-rarity-rarest-border: rgba(10, 92, 43, 0.58);
+  --fa-rarity-rarest-text: #064e3b;
+  --fa-rarity-popular-bg: #f1f5f9;
+  --fa-rarity-popular-border: rgba(15, 23, 42, 0.24);
+  --fa-rarity-popular-text: #334155;
+  --fa-rarity-missed-bg: #fef2f2;
+  --fa-rarity-missed-border: rgba(185, 28, 28, 0.45);
+  --fa-rarity-missed-text: #991b1b;
+
   /* Error, info & onboarding surfaces */
   --fa-error-banner-bg: #fef2f2;
   --fa-error-banner-border: rgba(185, 28, 28, 0.35);
@@ -382,6 +410,18 @@
   --fa-badge-solved-bg: rgba(245, 121, 58, 0.18);
   --fa-badge-solved-border: rgba(245, 121, 58, 0.5);
   --fa-badge-solved-text: #fdba74;
+  --fa-rarity-pick-bg: #18110c;
+  --fa-rarity-pick-border: rgba(245, 121, 58, 0.72);
+  --fa-rarity-pick-text: #ffcfb3;
+  --fa-rarity-rarest-bg: #1d130b;
+  --fa-rarity-rarest-border: #f5793a;
+  --fa-rarity-rarest-text: #ffcfb3;
+  --fa-rarity-popular-bg: #1b1e22;
+  --fa-rarity-popular-border: rgba(255, 255, 255, 0.35);
+  --fa-rarity-popular-text: #e5e7eb;
+  --fa-rarity-missed-bg: #0c1b29;
+  --fa-rarity-missed-border: rgba(56, 189, 248, 0.65);
+  --fa-rarity-missed-text: #bae6fd;
   --fa-accent-btn-text: #0b0d0e;
 }
 
@@ -415,6 +455,18 @@
   --fa-badge-solved-bg: #fff7ed;
   --fa-badge-solved-border: rgba(194, 65, 12, 0.45);
   --fa-badge-solved-text: #9a3412;
+  --fa-rarity-pick-bg: #fff7ed;
+  --fa-rarity-pick-border: rgba(140, 45, 11, 0.55);
+  --fa-rarity-pick-text: #7c2d12;
+  --fa-rarity-rarest-bg: #ffedd5;
+  --fa-rarity-rarest-border: #8c2d0b;
+  --fa-rarity-rarest-text: #7c2d12;
+  --fa-rarity-popular-bg: #f1f5f9;
+  --fa-rarity-popular-border: rgba(15, 23, 42, 0.4);
+  --fa-rarity-popular-text: #1e293b;
+  --fa-rarity-missed-bg: #e0f2fe;
+  --fa-rarity-missed-border: #075985;
+  --fa-rarity-missed-text: #0c4a6e;
   --fa-accent-btn-text: #ffffff;
   --fa-accent-badge-bg-alpha: 0.1;
   --fa-accent-badge-border-alpha: 0.45;
