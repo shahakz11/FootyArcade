@@ -836,19 +836,36 @@
   }
 
   function syncFilterPillsOverflow(filterEl) {
-    if (!filterEl || typeof filterEl.querySelector !== 'function') return;
-    const wrap = filterEl.querySelector('.fa-filter-pills-wrap');
-    const pills = filterEl.querySelector('.fa-filter-pills');
+    if (!filterEl) return;
+    const nodes = filterEl._faFilterNodes;
+    const wrap =
+      nodes?.pillsWrap ||
+      (typeof filterEl.querySelector === 'function'
+        ? filterEl.querySelector('.fa-filter-pills-wrap')
+        : null);
+    const pills =
+      nodes?.pillsEl ||
+      (typeof filterEl.querySelector === 'function'
+        ? filterEl.querySelector('.fa-filter-pills')
+        : null);
     if (!wrap || !pills || !wrap.classList) return;
 
     const update = () => {
       const remaining =
         (pills.scrollWidth || 0) - (pills.clientWidth || 0) - (pills.scrollLeft || 0);
-      wrap.classList.toggle('has-overflow-right', remaining > 2);
+      const hasOverflow = remaining > 2;
+      if (typeof wrap.classList.toggle === 'function') {
+        wrap.classList.toggle('has-overflow-right', hasOverflow);
+      } else if (hasOverflow) {
+        wrap.classList.add('has-overflow-right');
+      } else {
+        wrap.classList.remove('has-overflow-right');
+      }
     };
 
     filterEl._faSyncFilterOverflow = update;
-    if (typeof pills.addEventListener === 'function') {
+    if (!pills._faOverflowScrollBound && typeof pills.addEventListener === 'function') {
+      pills._faOverflowScrollBound = true;
       pills.addEventListener('scroll', update, { passive: true });
     }
     if (
@@ -874,6 +891,91 @@
     }
   }
 
+  function mountFilterBar(filterEl) {
+    const pillsWrap = document.createElement('div');
+    pillsWrap.className = 'fa-filter-pills-wrap';
+
+    const pillsEl = document.createElement('div');
+    pillsEl.className = 'fa-filter-pills';
+    if (typeof pillsEl.setAttribute === 'function') {
+      pillsEl.setAttribute('role', 'group');
+    }
+
+    const chipsByCat = {};
+    CATEGORIES.forEach((cat) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fa-filter-chip';
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('type', 'button');
+        btn.setAttribute('data-category', cat);
+      }
+      pillsEl.appendChild(btn);
+      chipsByCat[cat] = btn;
+    });
+
+    const cueEl = document.createElement('span');
+    cueEl.className = 'fa-filter-pills-cue';
+    if (typeof cueEl.setAttribute === 'function') {
+      cueEl.setAttribute('aria-hidden', 'true');
+    }
+    cueEl.innerHTML =
+      '<svg class="fa-filter-pills-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>';
+
+    pillsWrap.appendChild(pillsEl);
+    pillsWrap.appendChild(cueEl);
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'fa-filter-meta';
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'fa-filter-toggle';
+    if (typeof toggleBtn.setAttribute === 'function') {
+      toggleBtn.setAttribute('type', 'button');
+      toggleBtn.setAttribute('data-filter-unplayed', 'true');
+    }
+
+    const checkIcon = document.createElement('span');
+    checkIcon.className = 'material-symbols-outlined fa-filter-check';
+    if (typeof checkIcon.setAttribute === 'function') {
+      checkIcon.setAttribute('aria-hidden', 'true');
+    }
+    checkIcon.textContent = 'check';
+
+    const toggleLabelEl = document.createElement('span');
+    toggleBtn.appendChild(checkIcon);
+    toggleBtn.appendChild(toggleLabelEl);
+
+    const countEl = document.createElement('span');
+    countEl.className = 'fa-filter-count';
+    if (typeof countEl.setAttribute === 'function') {
+      countEl.setAttribute('aria-live', 'polite');
+    }
+
+    metaEl.appendChild(toggleBtn);
+    metaEl.appendChild(countEl);
+
+    filterEl.innerHTML = '';
+    filterEl.appendChild(pillsWrap);
+    filterEl.appendChild(metaEl);
+
+    const nodes = { pillsWrap, pillsEl, chipsByCat, toggleBtn, toggleLabelEl, countEl };
+    filterEl._faFilterNodes = nodes;
+    return nodes;
+  }
+
+  function setButtonActiveState(btn, baseClass, active) {
+    btn.className = active ? `${baseClass} is-active` : baseClass;
+    if (btn.classList) {
+      if (active) btn.classList.add('is-active');
+      else btn.classList.remove('is-active');
+    }
+    if (typeof btn.setAttribute === 'function') {
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  }
+
   function renderFilterBar({
     filterEl,
     lang,
@@ -884,26 +986,46 @@
     totalCount,
   }) {
     if (!filterEl) return;
-    const prevPills =
-      typeof filterEl.querySelector === 'function'
-        ? filterEl.querySelector('.fa-filter-pills')
-        : null;
-    const prevScrollLeft =
-      prevPills && typeof prevPills.scrollLeft === 'number' ? prevPills.scrollLeft : 0;
+    let nodes = filterEl._faFilterNodes;
+    const isMounted =
+      nodes &&
+      nodes.pillsWrap &&
+      (typeof filterEl.contains === 'function'
+        ? filterEl.contains(nodes.pillsWrap)
+        : Array.isArray(filterEl.children)
+          ? filterEl.children.includes(nodes.pillsWrap)
+          : true);
+    if (!isMounted) {
+      nodes = mountFilterBar(filterEl);
+    }
+
     const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
     const catAria = hasTr
       ? FootyI18n.tr('lobby_filter_categories_aria', copy.filterCategoriesAria, null, lang)
       : copy.filterCategoriesAria;
-    const pillsHtml = CATEGORIES.map((cat) => {
+    if (typeof nodes.pillsEl.setAttribute === 'function') {
+      nodes.pillsEl.setAttribute('aria-label', catAria);
+    }
+
+    CATEGORIES.forEach((cat) => {
+      const btn = nodes.chipsByCat[cat];
+      if (!btn) return;
       const active = activeCategory === cat;
       const label = hasTr
         ? FootyI18n.tr(`lobby_cat_${cat}`, copy.categories[cat], null, lang)
         : copy.categories[cat];
-      return `<button type="button" class="fa-filter-chip${active ? ' is-active' : ''}" data-category="${cat}" aria-pressed="${active ? 'true' : 'false'}">${label}</button>`;
-    }).join('');
+      setButtonActiveState(btn, 'fa-filter-chip', active);
+      if (btn.textContent !== label) btn.textContent = label;
+    });
+
     const unplayedLabel = hasTr
       ? FootyI18n.tr('lobby_unplayed_only', copy.unplayedOnly, null, lang)
       : copy.unplayedOnly;
+    setButtonActiveState(nodes.toggleBtn, 'fa-filter-toggle', unplayedOnly);
+    if (nodes.toggleLabelEl.textContent !== unplayedLabel) {
+      nodes.toggleLabelEl.textContent = unplayedLabel;
+    }
+
     const showingLabel = hasTr
       ? FootyI18n.tr(
           'lobby_showing_count',
@@ -912,13 +1034,10 @@
           lang
         )
       : copy.showingCount(shownCount, totalCount);
-    const scrollCueHtml =
-      '<span class="fa-filter-pills-cue" aria-hidden="true"><svg class="fa-filter-pills-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span>';
-    filterEl.innerHTML = `<div class="fa-filter-pills-wrap"><div class="fa-filter-pills" role="group" aria-label="${catAria}">${pillsHtml}</div>${scrollCueHtml}</div><div class="fa-filter-meta"><button type="button" class="fa-filter-toggle${unplayedOnly ? ' is-active' : ''}" data-filter-unplayed="true" aria-pressed="${unplayedOnly ? 'true' : 'false'}"><span class="material-symbols-outlined fa-filter-check" aria-hidden="true">check</span><span>${unplayedLabel}</span></button><span class="fa-filter-count" aria-live="polite">${showingLabel}</span></div>`;
-    if (prevScrollLeft > 0 && typeof filterEl.querySelector === 'function') {
-      const nextPills = filterEl.querySelector('.fa-filter-pills');
-      if (nextPills) nextPills.scrollLeft = prevScrollLeft;
+    if (nodes.countEl.textContent !== showingLabel) {
+      nodes.countEl.textContent = showingLabel;
     }
+
     syncFilterPillsOverflow(filterEl);
   }
 
@@ -1249,6 +1368,14 @@
       filterState.category = 'all';
       filterState.unplayedOnly = false;
       applyFilterChange('reset', 'all');
+      const allChip =
+        filterEl?._faFilterNodes?.chipsByCat?.all ||
+        (typeof filterEl?.querySelector === 'function'
+          ? filterEl.querySelector('button[data-category="all"]')
+          : null);
+      if (allChip && typeof allChip.focus === 'function') {
+        allChip.focus();
+      }
     };
 
     if (filterEl && typeof filterEl.addEventListener === 'function') {

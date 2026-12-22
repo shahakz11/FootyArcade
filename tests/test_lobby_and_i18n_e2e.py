@@ -438,6 +438,189 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     page_errors, http_errors, f"seeded state & unplayed toggle {route}"
                 )
 
+    def test_lobby_filter_focus_live_region_and_ring_clearance_en_and_es(self):
+        """Filter chips, unplayed toggle, and reset preserve focus, live-region node identity, and 4px ring clearance."""
+        conn_ids = [g["id"] for g in self.expected_games if g.get("category") == "connections"]
+        cases = (
+            ("en", "/index.html", lambda s, t: f"Showing {s} of {t}"),
+            ("es", "/es/index.html", lambda s, t: f"Mostrando {s} de {t}"),
+        )
+        viewports = (
+            ("desktop", {"width": 1280, "height": 800}),
+            ("mobile", {"width": 375, "height": 812}),
+        )
+
+        for lang, route, showing_fmt in cases:
+            for vp_name, vp in viewports:
+                with self.subTest(lang=lang, route=route, viewport=vp_name):
+                    page, page_errors, http_errors = self._new_monitored_page(viewport=vp)
+                    page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                    self._wait_for_lobby_cards(page, 12)
+
+                    # Store references to mounted filter controls and live region
+                    page.evaluate(
+                        """() => {
+                            window.__faConnChip = document.querySelector("#fa-lobby-filters button[data-category='connections']");
+                            window.__faAllChip = document.querySelector("#fa-lobby-filters button[data-category='all']");
+                            window.__faToggleBtn = document.querySelector("#fa-lobby-filters button[data-filter-unplayed]");
+                            window.__faCountEl = document.querySelector("#fa-lobby-filters .fa-filter-count");
+                        }"""
+                    )
+
+                    # Keyboard-activate Connections chip -> focus and live-region node stay mounted
+                    page.keyboard.press("Tab")
+                    page.locator("#fa-lobby-filters button[data-category='connections']").focus()
+                    page.keyboard.press("Enter")
+                    self._wait_for_lobby_cards(page, len(conn_ids))
+
+                    chip_state = page.evaluate(
+                        """() => {
+                            const countEl = document.querySelector("#fa-lobby-filters .fa-filter-count");
+                            const connChip = document.querySelector("#fa-lobby-filters button[data-category='connections']");
+                            return {
+                                focusKeptOnChip: document.activeElement === window.__faConnChip,
+                                chipNodeSame: connChip === window.__faConnChip,
+                                countNodeSame: countEl === window.__faCountEl,
+                                ariaLive: countEl ? countEl.getAttribute('aria-live') : null,
+                                ariaPressed: connChip ? connChip.getAttribute('aria-pressed') : null,
+                                countText: countEl ? countEl.textContent.trim() : '',
+                            };
+                        }"""
+                    )
+                    self.assertTrue(
+                        chip_state["focusKeptOnChip"],
+                        f"{route} ({vp_name}): focus dropped after activating category chip: {chip_state}",
+                    )
+                    self.assertTrue(chip_state["chipNodeSame"])
+                    self.assertTrue(
+                        chip_state["countNodeSame"],
+                        f"{route} ({vp_name}): .fa-filter-count node was replaced on category filter",
+                    )
+                    self.assertEqual(chip_state["ariaLive"], "polite")
+                    self.assertEqual(chip_state["ariaPressed"], "true")
+                    self.assertEqual(chip_state["countText"], showing_fmt(len(conn_ids), 12))
+
+                    # Keyboard-activate Unplayed toggle -> focus and live-region node stay mounted
+                    page.locator("#fa-lobby-filters button[data-filter-unplayed]").focus()
+                    page.keyboard.press("Enter")
+                    toggle_state = page.evaluate(
+                        """() => ({
+                            focusKeptOnToggle: document.activeElement === window.__faToggleBtn,
+                            countNodeSame: document.querySelector("#fa-lobby-filters .fa-filter-count") === window.__faCountEl,
+                            ariaPressed: document.querySelector("#fa-lobby-filters button[data-filter-unplayed]")?.getAttribute('aria-pressed'),
+                        })"""
+                    )
+                    self.assertTrue(
+                        toggle_state["focusKeptOnToggle"],
+                        f"{route} ({vp_name}): focus dropped after activating unplayed toggle",
+                    )
+                    self.assertTrue(toggle_state["countNodeSame"])
+                    self.assertEqual(toggle_state["ariaPressed"], "true")
+
+                    # Verify 4px focus ring clearance inside .fa-filter-pills (no clipping on any edge)
+                    clearance = page.evaluate(
+                        """() => {
+                            const pills = document.querySelector("#fa-lobby-filters .fa-filter-pills");
+                            const chips = Array.from(pills.querySelectorAll(".fa-filter-chip"));
+                            const pillsStyle = getComputedStyle(pills);
+                            pills.scrollLeft = 0;
+                            const pillsRect = pills.getBoundingClientRect();
+                            const firstChip = chips[0];
+                            firstChip.focus({ focusVisible: true });
+                            const firstStyle = getComputedStyle(firstChip);
+                            const firstRect = firstChip.getBoundingClientRect();
+
+                            const verticalClear = chips.every((chip) => {
+                                const r = chip.getBoundingClientRect();
+                                return (r.top - 4) >= (pillsRect.top - 0.5) && (r.bottom + 4) <= (pillsRect.bottom + 0.5);
+                            });
+                            const leftClear = (firstRect.left - 4) >= (pillsRect.left - 0.5);
+
+                            pills.scrollLeft = pills.scrollWidth;
+                            const lastRect = chips[chips.length - 1].getBoundingClientRect();
+                            const pillsRectEnd = pills.getBoundingClientRect();
+                            const rightClear = (lastRect.right + 4) <= (pillsRectEnd.right + 0.5);
+
+                            return {
+                                padTop: parseFloat(pillsStyle.paddingTop),
+                                padRight: parseFloat(pillsStyle.paddingRight),
+                                padBottom: parseFloat(pillsStyle.paddingBottom),
+                                padLeft: parseFloat(pillsStyle.paddingLeft),
+                                outlineWidth: firstStyle.outlineWidth,
+                                outlineOffset: firstStyle.outlineOffset,
+                                boxShadow: firstStyle.boxShadow,
+                                verticalClear,
+                                leftClear,
+                                rightClear,
+                            };
+                        }"""
+                    )
+                    for side in ("padTop", "padRight", "padBottom", "padLeft"):
+                        self.assertGreaterEqual(
+                            clearance[side],
+                            4.0,
+                            f"{route} ({vp_name}): .fa-filter-pills {side} must be >= 4px, got {clearance}",
+                        )
+                    self.assertEqual(clearance["outlineWidth"], "2px")
+                    self.assertEqual(clearance["outlineOffset"], "2px")
+                    self.assertNotEqual(clearance["boxShadow"], "none")
+                    self.assertTrue(
+                        clearance["verticalClear"],
+                        f"{route} ({vp_name}): vertical ring clipped: {clearance}",
+                    )
+                    self.assertTrue(
+                        clearance["leftClear"],
+                        f"{route} ({vp_name}): left ring clipped: {clearance}",
+                    )
+                    self.assertTrue(
+                        clearance["rightClear"],
+                        f"{route} ({vp_name}): right ring clipped: {clearance}",
+                    )
+
+                    # Empty-state reset restores focus to the "All" chip without replacing .fa-filter-count
+                    page.evaluate(
+                        """(ids) => {
+                            for (const id of ids) {
+                                const s = new FootyUI.FootyStorage(id);
+                                s.recordResult(101, true, 5, 5, false, 'win');
+                            }
+                        }""",
+                        conn_ids,
+                    )
+                    page.reload(wait_until="networkidle")
+                    self._wait_for_lobby_cards(page, 12)
+                    page.evaluate(
+                        """() => {
+                            window.__faAllChipReset = document.querySelector("#fa-lobby-filters button[data-category='all']");
+                            window.__faCountElReset = document.querySelector("#fa-lobby-filters .fa-filter-count");
+                        }"""
+                    )
+                    page.locator("#fa-lobby-filters button[data-category='connections']").click()
+                    page.locator("#fa-lobby-filters button[data-filter-unplayed]").click()
+                    reset_btn = page.locator(".fa-filter-reset-btn")
+                    reset_btn.wait_for(state="visible", timeout=3000)
+                    reset_btn.focus()
+                    page.keyboard.press("Enter")
+                    self._wait_for_lobby_cards(page, 12)
+
+                    reset_state = page.evaluate(
+                        """() => ({
+                            focusOnAllChip: document.activeElement === window.__faAllChipReset,
+                            countNodeSame: document.querySelector("#fa-lobby-filters .fa-filter-count") === window.__faCountElReset,
+                            countText: document.querySelector("#fa-lobby-filters .fa-filter-count")?.textContent?.trim() || '',
+                        })"""
+                    )
+                    self.assertTrue(
+                        reset_state["focusOnAllChip"],
+                        f"{route} ({vp_name}): focus must move to All chip after reset: {reset_state}",
+                    )
+                    self.assertTrue(reset_state["countNodeSame"])
+                    self.assertEqual(reset_state["countText"], showing_fmt(12, 12))
+
+                    self._assert_clean_session(
+                        page_errors, http_errors, f"filter focus a11y {route} ({vp_name})"
+                    )
+
     def test_lang_switcher_transitions_en_and_es(self):
         """Bidirectional #lang-switcher clicks preserve query/hash, update <html lang>, and re-hydrate challenge banners."""
         today_num = _get_embedded_puzzle_num("games/played_with.html")
