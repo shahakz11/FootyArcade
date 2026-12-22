@@ -1,0 +1,621 @@
+'use strict';
+
+/**
+ * test_daily_reminders.js
+ * Unit tests verifying:
+ * 1. RFC 5545 .ics generation (CRLF endings, RRULE:FREQ=DAILY, VALARM, floating local DTSTART/DTEND,
+ *    midnight rollover, escaping, and 75-octet UTF-8 line folding)
+ * 2. Google Calendar deep-link URL construction in EN and ES
+ * 3. localStorage persistence under footy_v2_reminder_prefs and fallback when storage throws/corrupts
+ * 4. #fa-settings-modal DAILY REMINDERS controls, downloads, announcements, and analytics events
+ * 5. Post-game modal compact #fa-modal-reminder-btn trigger beside #fa-modal-reset-timer
+ */
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+const i18nCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-i18n.js'), 'utf8');
+const uiCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-ui.js'), 'utf8');
+const remindersCode = fs
+  .readFileSync(path.join(ROOT_DIR, 'src/footy-ui/js/reminders.js'), 'utf8')
+  .replace(/^\s*import\s+[\s\S]*?;\s*$/gm, '')
+  .replace(/^\s*export\s+(const|function)\s+/gm, '$1 ');
+
+function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
+  const elementsById = new Map();
+  const docListeners = new Map();
+  const localStore = new Map();
+  const sessionStore = new Map();
+  const createdBlobs = [];
+  const createdAnchors = [];
+  const openedUrls = [];
+  const sentBodies = [];
+
+  if (opts.initialReminderPrefs) {
+    localStore.set('footy_v2_reminder_prefs', opts.initialReminderPrefs);
+  }
+
+  function createEl(tagName, id = '') {
+    const classes = new Set();
+    const attrs = new Map();
+    const listeners = new Map();
+    const children = [];
+    const el = {
+      tagName: String(tagName || 'DIV').toUpperCase(),
+      nodeType: 1,
+      style: {},
+      dataset: {},
+      children,
+      parentNode: null,
+      parentElement: null,
+      value: '',
+      href: '',
+      download: '',
+      _innerHTML: '',
+      _textContent: '',
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        if (v) {
+          attrs.set('id', String(v));
+          elementsById.set(String(v), el);
+        }
+      },
+      get nextSibling() {
+        if (!el.parentNode) return null;
+        const idx = el.parentNode.children.indexOf(el);
+        return idx >= 0 && idx + 1 < el.parentNode.children.length
+          ? el.parentNode.children[idx + 1]
+          : null;
+      },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
+      set className(v) {
+        classes.clear();
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
+      },
+      classList: {
+        add: (...cls) => cls.forEach((c) => classes.add(c)),
+        remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+        contains: (c) => classes.has(c),
+        toggle: (c, force) => {
+          if (force === undefined) {
+            classes.has(c) ? classes.delete(c) : classes.add(c);
+          } else if (force) {
+            classes.add(c);
+          } else {
+            classes.delete(c);
+          }
+        },
+      },
+      get innerHTML() {
+        return el._innerHTML;
+      },
+      set innerHTML(v) {
+        el._innerHTML = String(v || '');
+        const tagRe = /<([a-z0-9]+)\b[^>]*\bid="([^"]+)"[^>]*>/gi;
+        for (const m of el._innerHTML.matchAll(tagRe)) {
+          const tag = m[1];
+          const cid = m[2];
+          const fullTag = m[0];
+          let sub = elementsById.get(cid);
+          if (!sub) {
+            sub = createEl(tag, cid);
+            sub.parentNode = el;
+            sub.parentElement = el;
+          }
+          const valMatch = fullTag.match(/\bvalue="([^"]*)"/);
+          if (valMatch) sub.value = valMatch[1];
+          const hrefMatch = fullTag.match(/\bhref="([^"]*)"/);
+          if (hrefMatch) {
+            const decoded = hrefMatch[1].replace(/&amp;/g, '&');
+            sub.href = decoded;
+            sub.setAttribute('href', decoded);
+          }
+        }
+      },
+      get textContent() {
+        return el._textContent;
+      },
+      set textContent(v) {
+        el._textContent = String(v || '');
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'id') elementsById.set(String(v), el);
+        if (k === 'href') el.href = String(v);
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      appendChild(child) {
+        child.parentNode = el;
+        child.parentElement = el;
+        children.push(child);
+        if (child.id) elementsById.set(child.id, child);
+        return child;
+      },
+      insertBefore(newNode, refNode) {
+        newNode.parentNode = el;
+        newNode.parentElement = el;
+        const idx = refNode ? children.indexOf(refNode) : -1;
+        if (idx >= 0) children.splice(idx, 0, newNode);
+        else children.push(newNode);
+        if (newNode.id) elementsById.set(newNode.id, newNode);
+        return newNode;
+      },
+      remove() {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const list = listeners.get(type);
+        if (!list) return;
+        const idx = list.indexOf(fn);
+        if (idx >= 0) list.splice(idx, 1);
+      },
+      dispatchEvent(evt) {
+        const list = listeners.get(evt.type) || [];
+        list.forEach((fn) => fn(evt));
+      },
+      click() {
+        el.clicked = true;
+        el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} });
+      },
+      focus() {
+        document.activeElement = el;
+      },
+      querySelector(sel) {
+        if (sel && sel.startsWith('#')) return elementsById.get(sel.slice(1)) || null;
+        if (sel === '.fa-modal-card') return elementsById.get('result-modal-card') || null;
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      contains(target) {
+        if (target === el) return true;
+        return children.some((c) => c === target || (c.contains && c.contains(target)));
+      },
+    };
+    if (id) el.id = id;
+    return el;
+  }
+
+  const head = createEl('head', 'head');
+  const body = createEl('body', 'body');
+  const header = createEl('header', 'site-header');
+  const headerControls = createEl('div', 'header-controls');
+  const htpBtn = createEl('button', 'how-to-play-btn');
+  headerControls.appendChild(htpBtn);
+  header.appendChild(headerControls);
+  body.appendChild(header);
+
+  const resultModal = createEl('div', 'result-modal');
+  resultModal.className = 'hidden';
+  const resultModalCard = createEl('div', 'result-modal-card');
+  resultModalCard.className = 'fa-modal-card';
+  resultModal.appendChild(resultModalCard);
+  body.appendChild(resultModal);
+
+  const documentElement = {
+    lang: pathname.startsWith('/es/') ? 'es' : 'en',
+    style: { setProperty() {} },
+    setAttribute() {},
+    getAttribute: () => null,
+    classList: { add() {}, remove() {}, contains: () => true },
+  };
+
+  const document = {
+    readyState: 'loading',
+    documentElement,
+    head,
+    body,
+    activeElement: null,
+    getElementById: (id) => elementsById.get(id) || null,
+    createElement(tag) {
+      const el = createEl(tag);
+      if (String(tag).toLowerCase() === 'a') createdAnchors.push(el);
+      return el;
+    },
+    querySelector(sel) {
+      if (sel === 'header') return header;
+      if (sel && sel.startsWith('#')) return elementsById.get(sel.slice(1)) || null;
+      return null;
+    },
+    querySelectorAll: () => [],
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = docListeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+  };
+
+  const throwingStorage = {
+    getItem() {
+      throw new Error('Storage disabled');
+    },
+    setItem() {
+      throw new Error('Storage disabled');
+    },
+    removeItem() {
+      throw new Error('Storage disabled');
+    },
+  };
+
+  const makeMemStorage = (map) => ({
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  });
+
+  const localStorage = opts.throwStorage ? throwingStorage : makeMemStorage(localStore);
+  const sessionStorage = makeMemStorage(sessionStore);
+
+  class FakeBlob {
+    constructor(parts, blobOpts = {}) {
+      this.parts = parts;
+      this.type = blobOpts.type || '';
+      this.textContent = parts.join('');
+      createdBlobs.push(this);
+    }
+  }
+
+  let objUrlSeq = 0;
+  const FakeURL = class extends URL {
+    static createObjectURL(blob) {
+      objUrlSeq += 1;
+      const u = `blob:playmaker-test/${objUrlSeq}`;
+      blob._objectUrl = u;
+      return u;
+    }
+    static revokeObjectURL() {}
+  };
+
+  const windowObj = {
+    document,
+    location: {
+      pathname,
+      hostname: 'playmaker.best',
+      origin: 'https://playmaker.best',
+      href: `https://playmaker.best${pathname}`,
+      search: '',
+      hash: '',
+    },
+    localStorage,
+    sessionStorage,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => {},
+    matchMedia: () => ({ matches: false }),
+    open: (url, target, features) => {
+      openedUrls.push({ url, target, features });
+      return null;
+    },
+    navigator: {
+      clipboard: { writeText: () => Promise.resolve() },
+      sendBeacon: (_url, body) => {
+        sentBodies.push(body);
+        return true;
+      },
+    },
+  };
+
+  const sandbox = {
+    window: windowObj,
+    self: windowObj,
+    globalThis: windowObj,
+    document,
+    localStorage,
+    sessionStorage,
+    location: windowObj.location,
+    navigator: windowObj.navigator,
+    Blob: FakeBlob,
+    URL: FakeURL,
+    URLSearchParams,
+    fetch: (_url, init = {}) => {
+      if (init.body) sentBodies.push(init.body);
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    },
+    console,
+    setTimeout: (fn) => {
+      if (typeof fn === 'function' && opts.runTimersImmediately) fn();
+      return 1;
+    },
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    Date,
+    Math,
+    JSON,
+    Set,
+    Map,
+    Array,
+    Object,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    Error,
+    Promise,
+  };
+  windowObj.window = windowObj;
+
+  vm.createContext(sandbox);
+  vm.runInContext(i18nCode, sandbox);
+  sandbox.FootyI18n = windowObj.FootyI18n;
+  vm.runInContext(uiCode, sandbox);
+  const remindersApi = vm.runInContext(
+    `(function() {
+      const _tKey = (k, fb, params, lang) => (typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.tr === 'function' ? FootyI18n.tr(k, fb, params, lang) : fb);
+      const isSpanishLocale = () => Boolean(typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.isSpanish === 'function' && FootyI18n.isSpanish());
+      const FootyAnnouncer = { announce: (m, p) => window.FootyUI.announce(m, p) };
+      const trackEvent = (n, p) => window.FootyUI.trackEvent(n, p);
+      ${remindersCode}
+      return {
+        REMINDER_PREFS_STORAGE_KEY,
+        getReminderPrefs,
+        setReminderPrefs,
+        buildDailyReminderIcs,
+        buildGoogleCalendarUrl,
+        downloadDailyReminderIcs,
+        openGoogleCalendarReminder,
+      };
+    })()`,
+    sandbox
+  );
+  if (opts.grantConsent) {
+    windowObj.FootyConsent.setConsent('granted');
+  }
+
+  function fireDOMContentLoaded() {
+    document.readyState = 'complete';
+    (docListeners.get('DOMContentLoaded') || []).forEach((fn) => fn());
+  }
+
+  function flushAnalyticsEvents() {
+    windowObj.FootyUI.flushAnalyticsBatch({ useBeacon: true });
+    const events = [];
+    for (const raw of sentBodies) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.events)) events.push(...parsed.events);
+        else events.push(parsed);
+      } catch (_) {}
+    }
+    return events;
+  }
+
+  return {
+    window: windowObj,
+    document,
+    localStore,
+    createdBlobs,
+    createdAnchors,
+    openedUrls,
+    fireDOMContentLoaded,
+    flushAnalyticsEvents,
+    FootyUI: Object.assign({}, windowObj.FootyUI, remindersApi),
+  };
+}
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed += 1;
+  console.log(`  PASS: ${name}`);
+}
+
+console.log('Running daily calendar reminders unit tests...');
+
+test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, floating DTSTART/DTEND, and localized URL', () => {
+  const h = createHarness('/games/top_transfers.html');
+  const now = new Date(2026, 11, 22, 12, 0, 0);
+  const icsEn = h.FootyUI.buildDailyReminderIcs({ time: '09:30', isEs: false, now });
+
+  assert.ok(icsEn.endsWith('\r\n'), '.ics must end with CRLF');
+  assert.strictEqual(
+    icsEn.replace(/\r\n/g, '').includes('\n'),
+    false,
+    '.ics must use CRLF line endings exclusively (no bare LF)'
+  );
+  assert.ok(icsEn.includes('BEGIN:VCALENDAR\r\n'));
+  assert.ok(icsEn.includes('VERSION:2.0\r\n'));
+  assert.ok(icsEn.includes('BEGIN:VEVENT\r\n'));
+  assert.ok(icsEn.includes('DTSTART:20261222T093000\r\n'), 'DTSTART must be floating local time');
+  assert.ok(icsEn.includes('DTEND:20261222T094500\r\n'), 'DTEND must be 15 minutes after DTSTART');
+  assert.ok(/DTSTAMP:\d{8}T\d{6}Z\r\n/.test(icsEn), 'DTSTAMP must be UTC with Z suffix');
+  assert.ok(icsEn.includes('RRULE:FREQ=DAILY\r\n'));
+  assert.ok(icsEn.includes('URL:https://playmaker.best/\r\n'));
+  assert.ok(icsEn.includes('BEGIN:VALARM\r\n'));
+  assert.ok(icsEn.includes('ACTION:DISPLAY\r\n'));
+  assert.ok(icsEn.includes('TRIGGER:PT0M\r\n'));
+  assert.ok(icsEn.includes('END:VALARM\r\n'));
+  assert.ok(icsEn.includes('END:VEVENT\r\n'));
+  assert.ok(icsEn.includes('END:VCALENDAR\r\n'));
+
+  // Spanish locale uses /es/ URL and Spanish title
+  const icsEs = h.FootyUI.buildDailyReminderIcs({ time: '23:50', isEs: true, now });
+  assert.ok(icsEs.includes('DTSTART:20261222T235000\r\n'));
+  assert.ok(icsEs.includes('DTEND:20261223T000500\r\n'), 'DTEND must roll over midnight cleanly');
+  assert.ok(icsEs.includes('URL:https://playmaker.best/es/\r\n'));
+  assert.ok(icsEs.includes('SUMMARY:Playmaker Trivia Diario de Fútbol\r\n'));
+});
+
+test('escapes RFC 5545 special characters and folds lines at <= 75 UTF-8 octets', () => {
+  const h = createHarness('/games/top_transfers.html');
+  const now = new Date(2026, 11, 22, 12, 0, 0);
+  const ics = h.FootyUI.buildDailyReminderIcs({
+    time: '08:15',
+    isEs: false,
+    now,
+    title: 'Playmaker; Daily, Quiz\\Test\nLine2',
+    description:
+      'Play fútbol trivia every day; keep your streak alive, beat your friends\\rivals, and visit https://playmaker.best/ before 00:00 UTC!',
+  });
+
+  const unfolded = ics.replace(/\r\n /g, '');
+  assert.ok(
+    unfolded.includes('SUMMARY:Playmaker\\; Daily\\, Quiz\\\\Test\\nLine2\r\n'),
+    `Expected RFC 5545 escaped SUMMARY, got:\n${unfolded}`
+  );
+  assert.ok(
+    unfolded.includes(
+      'DESCRIPTION:Play fútbol trivia every day\\; keep your streak alive\\, beat your friends\\\\rivals\\, and visit https://playmaker.best/ before 00:00 UTC!\r\n'
+    ),
+    'Expected RFC 5545 escaped DESCRIPTION'
+  );
+
+  const physicalLines = ics.split('\r\n').filter(Boolean);
+  for (const line of physicalLines) {
+    const byteLen = Buffer.byteLength(line, 'utf8');
+    assert.ok(
+      byteLen <= 75,
+      `Expected every folded .ics line <= 75 UTF-8 octets, got ${byteLen}: "${line}"`
+    );
+  }
+});
+
+test('constructs prefilled Google Calendar deep-link URLs in EN and ES', () => {
+  const h = createHarness('/games/top_transfers.html');
+  const now = new Date(2026, 11, 22, 12, 0, 0);
+
+  const enUrl = new URL(h.FootyUI.buildGoogleCalendarUrl({ time: '09:00', isEs: false, now }));
+  assert.strictEqual(enUrl.origin + enUrl.pathname, 'https://calendar.google.com/calendar/render');
+  assert.strictEqual(enUrl.searchParams.get('action'), 'TEMPLATE');
+  assert.strictEqual(enUrl.searchParams.get('dates'), '20261222T090000/20261222T091500');
+  assert.strictEqual(enUrl.searchParams.get('recur'), 'RRULE:FREQ=DAILY');
+  assert.strictEqual(enUrl.searchParams.get('text'), 'Playmaker Daily Football Trivia');
+  assert.ok(enUrl.searchParams.get('details').includes('https://playmaker.best/'));
+
+  const esUrl = new URL(h.FootyUI.buildGoogleCalendarUrl({ time: '20:45', isEs: true, now }));
+  assert.strictEqual(esUrl.searchParams.get('dates'), '20261222T204500/20261222T210000');
+  assert.strictEqual(esUrl.searchParams.get('recur'), 'RRULE:FREQ=DAILY');
+  assert.strictEqual(esUrl.searchParams.get('text'), 'Playmaker Trivia Diario de Fútbol');
+  assert.ok(esUrl.searchParams.get('details').includes('https://playmaker.best/es/'));
+});
+
+test('persists reminder preferences in localStorage and falls back safely on invalid or throwing storage', () => {
+  const h = createHarness('/index.html');
+  assert.deepStrictEqual(
+    { ...h.FootyUI.getReminderPrefs() },
+    { time: '09:00', addedAt: null },
+    'Should default to 09:00 with null addedAt'
+  );
+
+  h.FootyUI.setReminderPrefs({ time: '18:30', addedAt: '2026-12-22T12:00:00.000Z' });
+  const saved = JSON.parse(h.localStore.get('footy_v2_reminder_prefs'));
+  assert.deepStrictEqual(saved, { time: '18:30', addedAt: '2026-12-22T12:00:00.000Z' });
+
+  // Invalid time resets to default 09:00
+  h.FootyUI.setReminderPrefs({ time: '99:99' });
+  assert.strictEqual(h.FootyUI.getReminderPrefs().time, '09:00');
+
+  // Throwing storage still works via in-memory fallback
+  const blocked = createHarness('/index.html', { throwStorage: true });
+  assert.strictEqual(blocked.FootyUI.getReminderPrefs().time, '09:00');
+  blocked.FootyUI.setReminderPrefs({ time: '07:45' });
+  assert.strictEqual(blocked.FootyUI.getReminderPrefs().time, '07:45');
+
+  // Corrupted JSON falls back cleanly
+  const corrupt = createHarness('/index.html', { initialReminderPrefs: '{bad-json' });
+  assert.strictEqual(corrupt.FootyUI.getReminderPrefs().time, '09:00');
+});
+
+test('renders DAILY REMINDERS in #fa-settings-modal, handles downloads, Google Calendar clicks, and analytics', () => {
+  const h = createHarness('/games/top_transfers.html', { grantConsent: true });
+  h.fireDOMContentLoaded();
+  h.FootyUI.openSettingsModal();
+
+  const modal = h.document.getElementById('fa-settings-modal');
+  assert.ok(modal.innerHTML.includes('DAILY REMINDERS'));
+  assert.ok(modal.innerHTML.includes('Daily Reminder Time'));
+  assert.ok(modal.innerHTML.includes('Download .ics'));
+  assert.ok(modal.innerHTML.includes('Google Calendar'));
+
+  const timeInput = h.document.getElementById('fa-reminder-time-input');
+  const icsBtn = h.document.getElementById('fa-reminder-ics-btn');
+  const gcalBtn = h.document.getElementById('fa-reminder-gcal-btn');
+  assert.strictEqual(timeInput.value, '09:00');
+  assert.ok(gcalBtn.getAttribute('href').includes('T090000'));
+
+  // Change reminder time to 19:15
+  timeInput.value = '19:15';
+  timeInput.dispatchEvent({ type: 'change', target: timeInput });
+  assert.strictEqual(h.FootyUI.getReminderPrefs().time, '19:15');
+  assert.ok(gcalBtn.getAttribute('href').includes('T191500'));
+
+  // Click Download .ics
+  icsBtn.click();
+  assert.strictEqual(h.createdBlobs.length, 1);
+  assert.strictEqual(h.createdBlobs[0].type, 'text/calendar;charset=utf-8');
+  assert.ok(h.createdBlobs[0].textContent.includes('T191500'));
+  const dlAnchor = h.createdAnchors.find((a) => a.download === 'playmaker-daily-reminder.ics');
+  assert.ok(dlAnchor && dlAnchor.clicked, 'Should trigger .ics anchor download');
+  assert.ok(h.FootyUI.getReminderPrefs().addedAt, 'Should record addedAt timestamp');
+
+  // Click Google Calendar link
+  gcalBtn.click();
+
+  const events = h.flushAnalyticsEvents();
+  const icsEv = events.find((e) => e.eventName === 'daily_reminder_ics_download');
+  const gcalEv = events.find((e) => e.eventName === 'daily_reminder_gcal_click');
+  assert.ok(icsEv, 'Should track daily_reminder_ics_download');
+  assert.strictEqual(icsEv.value, '19:15');
+  assert.ok(gcalEv, 'Should track daily_reminder_gcal_click');
+  assert.strictEqual(gcalEv.value, '19:15');
+});
+
+test('renders Spanish DAILY REMINDERS in #fa-settings-modal and compact trigger in post-game modal', () => {
+  const h = createHarness('/es/games/top_transfers.html');
+  h.fireDOMContentLoaded();
+
+  // Open post-game modal and verify #fa-modal-reminder-btn beside #fa-modal-reset-timer
+  const postModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
+  postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
+
+  const progressEl = h.document.getElementById('fa-modal-daily-progress');
+  assert.ok(progressEl.innerHTML.includes('fa-modal-reset-timer'));
+  assert.ok(progressEl.innerHTML.includes('fa-modal-reminder-btn'));
+  assert.ok(progressEl.innerHTML.includes('Recordatorio Diario'));
+
+  // Clicking post-game reminder button opens #fa-settings-modal in Spanish
+  const reminderBtn = h.document.getElementById('fa-modal-reminder-btn');
+  reminderBtn.click();
+
+  const settingsModal = h.document.getElementById('fa-settings-modal');
+  assert.ok(settingsModal && !settingsModal.classList.contains('hidden'));
+  assert.ok(settingsModal.innerHTML.includes('RECORDATORIOS DIARIOS'));
+  assert.ok(settingsModal.innerHTML.includes('Hora del Recordatorio Diario'));
+  assert.ok(settingsModal.innerHTML.includes('Descargar .ics'));
+  assert.ok(
+    !settingsModal.innerHTML.includes('Download .ics'),
+    'Must not leak English button copy'
+  );
+});
+
+console.log(`\nAll ${passed} daily calendar reminder tests passed!`);
