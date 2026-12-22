@@ -6,6 +6,7 @@ export const runtimeState = {
   hasTrackedGameStart: false,
   hasRestoredCompletedPuzzle: false,
   activeChallenge: null,
+  activeOpenChallenge: null,
   entryScriptUrl: '',
   delegatedTriggers: false,
 };
