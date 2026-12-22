@@ -1,0 +1,63 @@
+name: Sync & Verify cron-job.org Schedules
+
+on:
+  schedule:
+    # Daily drift check at 06:15 UTC (clear of all publishing slots)
+    - cron: '15 6 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Operation to run against cron-job.org'
+        required: false
+        default: 'check'
+        type: choice
+        options:
+          - check
+          - sync
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-cronjob-org
+  cancel-in-progress: false
+
+jobs:
+  cronjob-org-sync:
+    name: Verify or Sync cron-job.org Schedules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Run cron-job.org check or sync
+        env:
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
+          GITHUB_CRON_TOKEN: ${{ secrets.GITHUB_CRON_TOKEN }}
+          INPUT_ACTION: ${{ github.event.inputs.action }}
+        run: |
+          set -euo pipefail
+          ACTION="${INPUT_ACTION:-check}"
+          if [ -z "$CRONJOB_API_KEY" ]; then
+            echo "::error::CRONJOB_API_KEY secret is required to check or sync cron-job.org schedules." >&2
+            exit 1
+          fi
+          if [ "$ACTION" = "sync" ]; then
+            if [ -z "$GITHUB_CRON_TOKEN" ]; then
+              echo "::error::GITHUB_CRON_TOKEN secret is required to sync cron-job.org schedules." >&2
+              exit 1
+            fi
+            python3 scripts/setup_cronjob_org.py --sync
+          elif [ "$ACTION" != "check" ]; then
+            echo "::error::Unsupported action '${ACTION}'. Expected 'check' or 'sync'." >&2
+            exit 1
+          fi
+          python3 scripts/setup_cronjob_org.py --check

@@ -43,6 +43,18 @@ try:
 except ImportError:
     from social_config import get_comment_reply_templates, get_game_name
 
+try:
+    from scripts.i18n_es import NATIONALITIES_ES
+except ImportError:
+    from i18n_es import NATIONALITIES_ES
+
+_NATIONALITY_ES_TO_EN_NORM: dict[str, set[str]] = {}
+for _en_nat, _es_nat in NATIONALITIES_ES.items():
+    _norm_es_nat = _shared_normalize_text(_es_nat)
+    _norm_en_nat = _shared_normalize_text(_en_nat)
+    if _norm_es_nat and _norm_en_nat:
+        _NATIONALITY_ES_TO_EN_NORM.setdefault(_norm_es_nat, set()).add(_norm_en_nat)
+
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 IG_CONFIG_FILE = os.path.join(PRIVATE_DIR, "instagram_config.json")
 IG_LEDGER_FILE = os.path.join(PRIVATE_DIR, "instagram_replies_ledger.json")
@@ -497,6 +509,8 @@ def get_all_active_daily_answer_pools():
                             "game_day": int(row.get("game_day") or 1),
                             "statement_a": row.get("statement_a") or "",
                             "statement_b": row.get("statement_b") or "",
+                            "statement_a_es": row.get("statement_a_es") or "",
+                            "statement_b_es": row.get("statement_b_es") or "",
                             "players": valid,
                         }
                     )
@@ -563,6 +577,8 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         "this that" in norm_text
         or "this and that" in norm_text
         or "esto y aquello" in norm_text
+        or "nombra un jugador de " in norm_text
+        or "name one player for " in norm_text
         or (tt_name_es and tt_name_es in norm_text)
     ):
         for pool in all_pools:
@@ -570,6 +586,10 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                 sa = normalize_text(pool.get("statement_a", ""))
                 sb = normalize_text(pool.get("statement_b", ""))
                 if sa and sb and sa in norm_text and sb in norm_text:
+                    return pool.get("players", [])
+                sa_es = normalize_text(pool.get("statement_a_es", ""))
+                sb_es = normalize_text(pool.get("statement_b_es", ""))
+                if sa_es and sb_es and sa_es in norm_text and sb_es in norm_text:
                     return pool.get("players", [])
 
     # ── Pattern 0b: Lin'em Up (Day Number or Clash Name) ──
@@ -674,29 +694,30 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         nat = m_country.group(1).strip()
         club = m_country.group(2).strip()
         norm_nat = normalize_text(nat)
+        candidate_nats = {norm_nat} | _NATIONALITY_ES_TO_EN_NORM.get(norm_nat, set())
         norm_club = normalize_text(club)
         passport_pools = [p for p in all_pools if p.get("type") == "passport_fc"]
-        # First pass: exact normalized nationality and exact normalized club
+        # First pass: exact normalized nationality (EN or localized ES) and exact normalized club
         for pool in passport_pools:
             p_club = normalize_text(pool.get("entity_1", ""))
             p_nat = normalize_text(pool.get("entity_2", ""))
             if (
                 norm_nat
                 and p_nat
-                and norm_nat == p_nat
+                and p_nat in candidate_nats
                 and norm_club
                 and p_club
                 and norm_club == p_club
             ):
                 return pool["players"]
-        # Second pass: exact normalized nationality and substring club fallback
+        # Second pass: exact normalized nationality (EN or localized ES) and substring club fallback
         for pool in passport_pools:
             p_club = normalize_text(pool.get("entity_1", ""))
             p_nat = normalize_text(pool.get("entity_2", ""))
             if (
                 norm_nat
                 and p_nat
-                and norm_nat == p_nat
+                and p_nat in candidate_nats
                 and norm_club
                 and p_club
                 and (norm_club in p_club or p_club in norm_club)

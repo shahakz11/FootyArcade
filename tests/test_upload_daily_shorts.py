@@ -1379,5 +1379,356 @@ class TestSpanishEndToEndLocalization(unittest.IsolatedAsyncioTestCase):
                 os.remove(fake_vid)
 
 
+class TestSpanishFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestCase):
+    """Tests 5-mode EN/ES cron parity, --check/--sync drift logic, and Spanish copy localization."""
+
+    def test_job_specs_five_mode_en_es_parity_and_60min_spacing(self):
+        from scripts.setup_cronjob_org import JOB_SPECS
+
+        expected_modes = {"played_with", "career_flight", "short", "this_and_that", "linem_up"}
+        en_modes = set()
+        es_modes = set()
+        slots_minutes = []
+
+        for spec in JOB_SPECS:
+            if spec["workflow"] != "daily_shorts_reels.yml":
+                continue
+            inputs = spec["body"].get("inputs", {})
+            mode = inputs.get("mode")
+            lang = inputs.get("lang", "en")
+            if lang == "es":
+                es_modes.add(mode)
+                self.assertIn("[ES]", spec["title"])
+            else:
+                en_modes.add(mode)
+                self.assertNotIn("[ES]", spec["title"])
+
+            hours = spec["schedule"]["hours"]
+            minutes = spec["schedule"]["minutes"]
+            self.assertEqual(len(hours), 1)
+            self.assertEqual(len(minutes), 1)
+            slots_minutes.append((hours[0] * 60 + minutes[0], spec["title"]))
+
+        self.assertEqual(en_modes, expected_modes)
+        self.assertEqual(es_modes, expected_modes)
+        self.assertEqual(len(slots_minutes), 10)
+
+        # Verify no UTC collisions and >= 60-minute spacing across 24h cycle (including midnight wrap)
+        slots_minutes.sort()
+        for idx, (cur_min, cur_title) in enumerate(slots_minutes):
+            nxt_min, nxt_title = slots_minutes[(idx + 1) % len(slots_minutes)]
+            gap = (nxt_min - cur_min) % (24 * 60)
+            self.assertGreaterEqual(
+                gap,
+                60,
+                f"Slots too close ({gap} min): {cur_title!r} -> {nxt_title!r}",
+            )
+
+    def test_setup_cronjob_org_check_and_sync_drift_and_secret_hygiene(self):
+        import io
+        import json
+        from contextlib import redirect_stderr, redirect_stdout
+        from unittest.mock import MagicMock
+
+        import scripts.setup_cronjob_org as cron
+
+        stored_jobs = []
+        next_job_id = [200]
+        methods_seen = []
+
+        def fake_urlopen(req, timeout=20):
+            resp = MagicMock()
+            method = req.get_method()
+            methods_seen.append((method, req.full_url))
+            if method == "GET" and req.full_url.endswith("/jobs"):
+                payload = {"jobs": [json.loads(json.dumps(j)) for j in stored_jobs]}
+            elif method == "PUT":
+                body = json.loads(req.data.decode("utf-8"))
+                job_obj = dict(body["job"])
+                job_obj["jobId"] = next_job_id[0]
+                next_job_id[0] += 1
+                stored_jobs.append(job_obj)
+                payload = {"jobId": job_obj["jobId"]}
+            elif method == "PATCH":
+                jid = int(req.full_url.rsplit("/", 1)[1])
+                body = json.loads(req.data.decode("utf-8"))
+                for idx, j in enumerate(stored_jobs):
+                    if j["jobId"] == jid:
+                        updated = dict(body["job"])
+                        updated["jobId"] = jid
+                        stored_jobs[idx] = updated
+                        break
+                payload = {}
+            else:
+                raise AssertionError(f"Unexpected request: {method} {req.full_url}")
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            resp.__exit__.return_value = None
+            return resp
+
+        api_secret = "SUPER_SECRET_CRON_KEY_987"
+        gh_secret = "SUPER_SECRET_GH_PAT_654"
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            patch("time.sleep", return_value=None),
+        ):
+            # 1. --check on empty account must fail (returns False)
+            buf = io.StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                self.assertFalse(cron.check_cronjob_api(api_secret))
+            self.assertNotIn(api_secret, buf.getvalue())
+
+            # 2. --sync creates all jobs cleanly and never logs secrets
+            buf = io.StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                self.assertTrue(cron.deploy_via_cronjob_api(api_secret, gh_secret))
+            self.assertEqual(len(stored_jobs), len(cron.JOB_SPECS))
+            self.assertNotIn(api_secret, buf.getvalue())
+            self.assertNotIn(gh_secret, buf.getvalue())
+
+            # 3. --check now succeeds with all 10 daily video jobs enabled
+            self.assertTrue(cron.check_cronjob_api(api_secret))
+
+            # 4. Introduce schedule drift + disabled state on Spanish slots
+            es_tat = next(
+                j for j in stored_jobs if "[ES]" in j["title"] and "This & That" in j["title"]
+            )
+            es_tat["enabled"] = False
+            es_lu = next(
+                j for j in stored_jobs if "[ES]" in j["title"] and "Lin'em Up" in j["title"]
+            )
+            es_lu["schedule"]["hours"] = [9]
+
+            # --check must detect drift and fail
+            self.assertFalse(cron.check_cronjob_api(api_secret))
+
+            # --sync must PATCH both drifted jobs (never delete [ES] Lin'em Up!)
+            methods_seen.clear()
+            buf = io.StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                self.assertTrue(cron.deploy_via_cronjob_api(api_secret, gh_secret))
+            patch_calls = [m for m, _ in methods_seen if m == "PATCH"]
+            delete_calls = [m for m, _ in methods_seen if m == "DELETE"]
+            self.assertEqual(len(patch_calls), 2)
+            self.assertEqual(len(delete_calls), 0)
+            self.assertNotIn(api_secret, buf.getvalue())
+            self.assertNotIn(gh_secret, buf.getvalue())
+
+            # --check succeeds again after PATCH sync
+            self.assertTrue(cron.check_cronjob_api(api_secret))
+
+    def test_setup_cronjob_org_cli_check_and_sync_non_interactive_missing_secrets(self):
+        import subprocess
+
+        script_path = os.path.join(BASE_DIR, "scripts", "setup_cronjob_org.py")
+        clean_env = {
+            k: v for k, v in os.environ.items() if k not in ("CRONJOB_API_KEY", "GITHUB_CRON_TOKEN")
+        }
+
+        proc_check = subprocess.run(
+            [sys.executable, script_path, "--check"],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc_check.returncode, 1)
+        self.assertIn("CRONJOB_API_KEY", proc_check.stdout)
+
+        proc_sync = subprocess.run(
+            [sys.executable, script_path, "--sync"],
+            env={**clean_env, "CRONJOB_API_KEY": "dummy-key"},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc_sync.returncode, 1)
+        self.assertIn("GITHUB_CRON_TOKEN", proc_sync.stdout)
+        self.assertNotIn("dummy-key", proc_sync.stdout)
+        self.assertNotIn("dummy-key", proc_sync.stderr)
+
+    def test_passport_fc_spanish_overlay_tts_and_captions_localize_nationality(self):
+        import render_ugc_short as rugc
+
+        ugc_data = {
+            "mode": "passport_fc",
+            "entity_1": "Barcelona",
+            "entity_2": "France",
+            "seed_player": "Thierry Henry",
+            "pool_size": 25,
+            "game_day": 1,
+        }
+
+        # 1. Static overlay text
+        captured_texts = []
+        orig_fit = rugc.fit_text_to_box
+
+        def spy_fit(text, *args, **kwargs):
+            captured_texts.append(text)
+            return orig_fit(text, *args, **kwargs)
+
+        with patch.object(rugc, "fit_text_to_box", side_effect=spy_fit):
+            overlay = rugc.build_ugc_static_overlay(ugc_data, lang="es")
+        self.assertEqual(overlay.size, (rugc.WIDTH, rugc.HEIGHT))
+        self.assertTrue(any("Francia" in t for t in captured_texts), captured_texts)
+        self.assertFalse(any("France" in t for t in captured_texts), captured_texts)
+
+        # 2. TTS narration cues
+        cues_es = rugc.build_ugc_narration_cues(ugc_data, lang="es")
+        self.assertIn("Francia", cues_es[0][0])
+        self.assertNotIn("France", cues_es[0][0])
+
+        cues_en = rugc.build_ugc_narration_cues(ugc_data, lang="en")
+        self.assertIn("France", cues_en[0][0])
+
+        # 3. Social captions (passport_fc and player_chain is_country)
+        cap_es = rugc.generate_social_copy(ugc_data, lang="es")
+        self.assertIn("Nombra UN jugador de Francia que jugó en Barcelona", cap_es)
+        self.assertNotIn("France", cap_es)
+
+        pc_country = {
+            **ugc_data,
+            "mode": "player_chain",
+            "is_country": True,
+            "entity_2": "Netherlands",
+        }
+        pc_cap_es = rugc.generate_social_copy(pc_country, lang="es")
+        self.assertIn("Nombra UN jugador de Países Bajos que jugó en Barcelona", pc_cap_es)
+        self.assertNotIn("Netherlands", pc_cap_es)
+
+    async def test_upload_daily_shorts_spanish_this_and_that_and_passport_fc_metadata(self):
+        from unittest.mock import AsyncMock
+
+        import pandas as pd
+
+        # 1. Spanish this_and_that uses statement_a_es / statement_b_es
+        tat_df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
+        row1 = tat_df[tat_df["game_day"] == 1].iloc[0]
+        expected_a_es = str(row1["statement_a_es"]).strip()
+        expected_b_es = str(row1["statement_b_es"]).strip()
+        raw_a_en = str(row1["statement_a"]).strip()
+        raw_b_en = str(row1["statement_b"]).strip()
+
+        fake_tat = os.path.join(BASE_DIR, "output_shorts", "mock_tat_es_meta.mp4")
+        os.makedirs(os.path.dirname(fake_tat), exist_ok=True)
+        with open(fake_tat, "wb") as f:
+            f.write(b"mock")
+        try:
+            with (
+                patch(
+                    "render_this_and_that_final_video.render_video",
+                    new=AsyncMock(return_value=fake_tat),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.get_channel_info",
+                    return_value=("Playmaker ES", "UC_ES"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
+                    return_value=(False, ""),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.load_matchday_context_for_date", return_value=None
+                ),
+                patch("scripts.upload_daily_shorts.is_ig_already_posted", return_value=False),
+                patch(
+                    "scripts.upload_daily_shorts.check_ig_connection",
+                    return_value=(True, "playmaker_es"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.mark_ig_as_posted",
+                    return_value=None,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.upload_short",
+                    return_value="https://youtube.com/shorts/mock_tat_es",
+                ) as mock_yt,
+                patch(
+                    "scripts.upload_daily_shorts.upload_reel_now",
+                    return_value="ig_media_123",
+                ) as mock_ig,
+            ):
+                await process_all_games(
+                    mode="this_and_that",
+                    selected_game="this_and_that",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=False,
+                    no_instagram=False,
+                    no_tiktok=True,
+                    lang="es",
+                )
+
+            yt_title = mock_yt.call_args.kwargs.get("title") or mock_yt.call_args.args[1]
+            yt_desc = mock_yt.call_args.kwargs.get("description") or mock_yt.call_args.args[2]
+            ig_caption = mock_ig.call_args.kwargs.get("caption") or mock_ig.call_args.args[1]
+
+            for text in (yt_title, yt_desc, ig_caption):
+                self.assertIn(expected_a_es, text)
+                self.assertIn(expected_b_es, text)
+                if raw_a_en != expected_a_es:
+                    self.assertNotIn(raw_a_en, text)
+                if raw_b_en != expected_b_es:
+                    self.assertNotIn(raw_b_en, text)
+        finally:
+            if os.path.exists(fake_tat):
+                os.remove(fake_tat)
+
+        # 2. Spanish passport_fc YouTube title localizes entity_2 via translate_nationality_es
+        fake_pf = os.path.join(BASE_DIR, "output_shorts", "mock_passport_es_meta.mp4")
+        with open(fake_pf, "wb") as f:
+            f.write(b"mock")
+        try:
+            mock_ugc_data = {
+                "mode": "passport_fc",
+                "entity_1": "Barcelona",
+                "entity_2": "France",
+                "seed_player": "Thierry Henry",
+                "pool_size": 25,
+                "game_day": 1,
+            }
+            with (
+                patch("scripts.upload_daily_shorts.extract_ugc_data", return_value=mock_ugc_data),
+                patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
+                patch(
+                    "scripts.upload_daily_shorts.render_ugc_video",
+                    return_value=(fake_pf, None),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.get_channel_info",
+                    return_value=("Playmaker ES", "UC_ES"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
+                    return_value=(False, ""),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.load_matchday_context_for_date", return_value=None
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.upload_short",
+                    return_value="https://youtube.com/shorts/mock_pf_es",
+                ) as mock_yt_pf,
+            ):
+                await process_all_games(
+                    mode="passport_fc",
+                    selected_game="passport_fc",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=False,
+                    no_instagram=True,
+                    no_tiktok=True,
+                    lang="es",
+                )
+
+            pf_yt_title = mock_yt_pf.call_args.kwargs.get("title") or mock_yt_pf.call_args.args[1]
+            self.assertEqual(
+                pf_yt_title,
+                "Nombra UN jugador de Francia en Barcelona (Nadie más lo dirá) ⚽️ #Shorts",
+            )
+        finally:
+            if os.path.exists(fake_pf):
+                os.remove(fake_pf)
+
+
 if __name__ == "__main__":
     unittest.main()
