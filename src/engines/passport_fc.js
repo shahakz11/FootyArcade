@@ -751,6 +751,11 @@ FootyUI.bootGamePermalink(
       if (gameOver) return;
       const step = activeGameData.steps[activeStepIndex];
       if (!step) return;
+      if (revealedHints.has(activeStepIndex)) return;
+      if (FootyEngineKit.isPassAndPlayActive()) {
+        const hintRes = FootyEngineKit.consumePassAndPlayHint();
+        if (hintRes && !hintRes.allowed) return;
+      }
 
       revealedHints.add(activeStepIndex);
 
@@ -963,6 +968,7 @@ FootyUI.bootGamePermalink(
         } else {
           renderLadderUI();
           updateActiveStepPanel({ focusInput: true });
+          if (pnpActive) window.FootyPassAndPlay?.syncPromptLabel?.();
           saveCurrentProgress();
         }
       } else {
@@ -1201,9 +1207,11 @@ FootyUI.bootGamePermalink(
     }
 
     function skipCurrentStep() {
+      const pnpActive = FootyEngineKit.isPassAndPlayActive();
       if (
         gameOver ||
-        (livesCtrl &&
+        (!pnpActive &&
+          livesCtrl &&
           ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
             (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
       )
@@ -1240,9 +1248,6 @@ FootyUI.bootGamePermalink(
           const wrongElSkipped = document.getElementById('wrong-count');
           if (wrongElSkipped) wrongElSkipped.textContent = '0';
           activeStepIndex++;
-          if (FootyEngineKit.isPassAndPlayActive()) {
-            FootyEngineKit.onTurnAdvance();
-          }
 
           if (activeStepIndex >= activeGameData.total_steps) {
             renderLadderUI();
@@ -1250,6 +1255,13 @@ FootyUI.bootGamePermalink(
           } else {
             renderLadderUI();
             updateActiveStepPanel({ focusInput: true });
+            if (FootyEngineKit.isPassAndPlayActive()) {
+              FootyEngineKit.onReveal({
+                slotId: activeStepIndex - 1,
+                deductLife: false,
+                boardExhausted: false,
+              });
+            }
             saveCurrentProgress();
           }
         },

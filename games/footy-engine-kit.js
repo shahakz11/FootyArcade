@@ -740,7 +740,11 @@
     bindGuessEnter,
     createPersistenceLifecycle,
     isPassAndPlayActive: () => !!pnp('isActive'),
+    canUsePassAndPlayHint: () => (pnp('isActive') ? !!pnp('canUseHint') : true),
+    consumePassAndPlayHint: (o) =>
+      pnp('isActive') ? pnp('consumeHint', o) : { allowed: true, pnp: false },
     onGuessResult: (p) => pnp('onGuessResult', p) ?? null,
+    onReveal: (p) => pnp('onReveal', p) ?? null,
     onTurnAdvance: () => pnp('onTurnAdvance') ?? null,
     onMatchEnd: (i) => pnp('onMatchEnd', i) ?? null,
     getLeagueScope,
