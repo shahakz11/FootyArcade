@@ -75,5 +75,30 @@
     ],
     "last_used": "2026-12-22T16:03:05.252173",
     "last_game": "played_with"
+  },
+  "clip_mascherano.mp4": {
+    "use_count": 1,
+    "last_used": "2026-12-22T17:03:08.942625+00:00",
+    "last_game": "player_chain",
+    "history": [
+      {
+        "date": "2026-12-22T17:03:08.942625+00:00",
+        "game": "player_chain"
+      }
+    ]
+  },
+  "_cycle": {
+    "cycle_number": 1,
+    "used": [
+      "clip_Radja.mp4",
+      "clip_jordi.mp4",
+      "clip_luisdiaz.mp4",
+      "clip_matifern.mp4",
+      "clip_puyol.mp4",
+      "clip_totti2.mp4",
+      "clip_mascherano.mp4"
+    ],
+    "last_selected": "clip_mascherano.mp4",
+    "last_selected_at": "2026-12-22T17:03:08.942625+00:00"
   }
 }

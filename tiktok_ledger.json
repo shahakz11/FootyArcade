@@ -152,5 +152,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-22_player_chain": {
+    "game_id": "player_chain",
+    "date": "2026-12-22",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7722175247830632449",
+    "target_name": "Chelsea & Monaco",
+    "posted_at": "2026-12-22T17:04:31.231140+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
