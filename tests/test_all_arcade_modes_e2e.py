@@ -481,6 +481,161 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                 finally:
                     context.close()
 
+    def test_pass_and_play_hint_limit_and_reveal_turn_pass(self) -> None:
+        """Pass & Play enforces 1 hint per player per round and passes turn on reveal."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+        )
+        try:
+            context.add_init_script(
+                COOKIE_CONSENT_INIT_SCRIPT
+                + """
+                try {
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                    localStorage.setItem('footy_v2_this_and_that_htp_seen', '1');
+                    localStorage.setItem('footy_v2_passport_fc_htp_seen', '1');
+                } catch (_) {}
+                """
+            )
+
+            # 1. Top Transfers: per-player hint limit, reveal passes turn, rematch resets hints
+            page.goto(
+                self.url_for("games/top_transfers.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            expect(page.locator("#fa-pnp-setup-modal")).to_be_visible(timeout=10000)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator("#fa-pnp-pack-select").select_option("champions-league")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+            expect(page.locator("#fa-pnp-turn-0")).to_have_text("ALEX'S TURN", timeout=5000)
+            expect(page.locator("#fa-pnp-hint-0")).to_have_attribute(
+                "data-pnp-hints-remaining", "1", timeout=5000
+            )
+            expect(page.locator("#fa-pnp-hint-1")).to_have_attribute(
+                "data-pnp-hints-remaining", "1", timeout=5000
+            )
+
+            # Alex takes 1st hint -> allowed
+            page.locator("#hint-btn-0").click()
+            expect(page.locator("#hint-btn-0")).to_be_disabled(timeout=5000)
+            expect(page.locator("#fa-pnp-hint-0")).to_have_attribute(
+                "data-pnp-hints-remaining", "0", timeout=5000
+            )
+            expect(page.locator("#fa-pnp-hint-1")).to_have_attribute(
+                "data-pnp-hints-remaining", "1", timeout=5000
+            )
+
+            # Alex tries 2nd hint in same round -> blocked
+            page.locator("#hint-btn-1").click()
+            expect(page.locator("#hint-btn-1")).to_be_enabled(timeout=3000)
+
+            # Alex reveals row 2 -> turn passes to Sam, score unchanged
+            page.locator("#reveal-btn-2").click()
+            expect(page.locator("#fa-confirm-ok")).to_be_visible(timeout=5000)
+            page.locator("#fa-confirm-ok").click()
+            expect(page.locator("#fa-pnp-turn-0")).to_have_text("WAITING", timeout=5000)
+            expect(page.locator("#fa-pnp-turn-1")).to_have_text("SAM'S TURN", timeout=5000)
+            expect(page.locator("#fa-pnp-score-0")).to_have_text("0", timeout=5000)
+
+            # Sam takes their 1 hint -> allowed, then 2nd hint blocked
+            page.locator("#hint-btn-1").click()
+            expect(page.locator("#hint-btn-1")).to_be_disabled(timeout=5000)
+            expect(page.locator("#fa-pnp-hint-1")).to_have_attribute(
+                "data-pnp-hints-remaining", "0", timeout=5000
+            )
+            page.locator("#hint-btn-3").click()
+            expect(page.locator("#hint-btn-3")).to_be_enabled(timeout=3000)
+
+            # End match & Rematch -> hints reset to 1/1 for both players
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
+            expect(page.locator("#fa-pnp-hint-0")).to_have_attribute(
+                "data-pnp-hints-remaining", "1", timeout=5000
+            )
+            expect(page.locator("#fa-pnp-hint-1")).to_have_attribute(
+                "data-pnp-hints-remaining", "1", timeout=5000
+            )
+            # Active player in round 2 (Sam) can use their 1 hint
+            page.locator("#hint-btn-0").click()
+            expect(page.locator("#hint-btn-0")).to_be_disabled(timeout=5000)
+            expect(page.locator("#fa-pnp-hint-1")).to_have_attribute(
+                "data-pnp-hints-remaining", "0", timeout=5000
+            )
+
+            # 2. This & That: 1 hint per player + reveal passes turn
+            page.goto(
+                self.url_for("games/this_and_that.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            expect(page.locator("#fa-pnp-setup-modal")).to_be_visible(timeout=10000)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+            page.locator("#hint-btn-0").click()
+            expect(page.locator("#hint-btn-0")).to_be_hidden(timeout=5000)
+            expect(page.locator("#fa-pnp-hint-0")).to_have_attribute(
+                "data-pnp-hints-remaining", "0", timeout=5000
+            )
+            # 2nd hint blocked for Alex
+            page.locator("#hint-btn-1").click()
+            expect(page.locator("#hint-btn-1")).to_be_visible(timeout=3000)
+
+            # Reveal card 0 -> turn passes to Sam
+            page.locator("#reveal-btn-0").click()
+            expect(page.locator("#fa-confirm-ok")).to_be_visible(timeout=5000)
+            page.locator("#fa-confirm-ok").click()
+            expect(page.locator("#fa-pnp-turn-1")).to_have_text("SAM'S TURN", timeout=5000)
+
+            # Sam can use their 1 hint on card 1
+            page.locator("#hint-btn-1").click()
+            expect(page.locator("#hint-btn-1")).to_be_hidden(timeout=5000)
+            expect(page.locator("#fa-pnp-hint-1")).to_have_attribute(
+                "data-pnp-hints-remaining", "0", timeout=5000
+            )
+
+            # 3. Passport FC: 1 hint per player + skip passes turn and keeps prompt consistent
+            page.goto(
+                self.url_for("games/passport_fc.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            expect(page.locator("#fa-pnp-setup-modal")).to_be_visible(timeout=10000)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+            page.locator("#hint-btn").click()
+            expect(page.locator("#hint-display-box")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-hint-0")).to_have_attribute(
+                "data-pnp-hints-remaining", "0", timeout=5000
+            )
+
+            # Skip step 1 -> turn passes to Sam and prompt shows SAM
+            page.locator("#skip-step-btn").click()
+            expect(page.locator("#fa-confirm-ok")).to_be_visible(timeout=5000)
+            page.locator("#fa-confirm-ok").click()
+            expect(page.locator("#fa-pnp-turn-1")).to_have_text("SAM'S TURN", timeout=5000)
+            expect(page.locator("#active-step-label")).to_contain_text("SAM —", timeout=5000)
+
+            # Sam takes their 1 hint on step 2 -> allowed
+            page.locator("#hint-btn").click()
+            expect(page.locator("#hint-display-box")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-hint-1")).to_have_attribute(
+                "data-pnp-hints-remaining", "0", timeout=5000
+            )
+
+            guard.assert_no_errors(context="pass_and_play hint limit & reveal turn pass")
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
