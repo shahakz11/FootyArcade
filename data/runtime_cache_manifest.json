@@ -1,18 +1,18 @@
 {
   "assetVersion": "20",
   "chunks": [
-    "challenge-PPCNZCOO.js",
-    "chunk-AL3EENZO.js",
-    "chunk-MHMN6764.js",
-    "feedback-7TZV5UW3.js",
-    "onboarding-GBIJIOYI.js",
-    "settings-XPPRJTEJ.js",
-    "share-A7LKDFN2.js",
-    "stats-NLWSS5VB.js",
-    "var-CDIMFZ5Q.js"
+    "challenge-ZW3FII3I.js",
+    "chunk-BXWZDGEP.js",
+    "chunk-ZC2TCERN.js",
+    "feedback-MXWSQATD.js",
+    "onboarding-HWONQ5KD.js",
+    "settings-RNWCIRPJ.js",
+    "share-52V2NW7V.js",
+    "stats-MSKS2D4G.js",
+    "var-WSXU6P5U.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "89b79b54edfdd6a6",
+    "games/footy-ui.min.js": "549fb48585608580",
     "games/footy-shell.min.js": "c902d873ef3383d4",
     "games/footy-ui.min.css": "ff911467fb34f390",
     "games/footy-i18n.en.min.js": "92406a107a34190b",
@@ -23,5 +23,5 @@
     "games/footy-engine-kit.min.js": "b9a0ab7306c15ec7",
     "games/footy-top10-engine.min.js": "559a789ff8d08dd2"
   },
-  "runtimeFingerprint": "e3535fcccac5548e"
+  "runtimeFingerprint": "4235992752f374f0"
 }
