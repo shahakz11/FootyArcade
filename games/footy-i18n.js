@@ -361,6 +361,7 @@
       a11y_lives_remaining_many: '{count} lives remaining',
       a11y_lives_none: 'No lives remaining',
       a11y_var_available: 'VAR appeal button available.',
+      a11y_var_final: 'Final life. Check VAR or End Match.',
       a11y_var_started: 'VAR review started for {guess}.',
       a11y_var_accepted: 'VAR overruled: appeal upheld. {reason}',
       a11y_var_rejected: 'VAR confirmed: decision stands. {reason}',
@@ -372,6 +373,7 @@
 
       // VAR Review Modal & Feedback
       var_check_btn: 'Check VAR',
+      var_end_btn: 'End Match',
       var_check_for_aria: 'Check VAR for {guess}',
       var_left_badge: '{count} left',
       var_in_review_badge: '1 in review',
@@ -939,6 +941,7 @@
       a11y_lives_remaining_many: 'Quedan {count} vidas',
       a11y_lives_none: 'No quedan vidas',
       a11y_var_available: 'Botón de apelación al VAR disponible.',
+      a11y_var_final: 'Última vida. Revisar VAR o Terminar partido.',
       a11y_var_started: 'Revisión del VAR iniciada para {guess}.',
       a11y_var_accepted: 'VAR corrige: apelación aceptada. {reason}',
       a11y_var_rejected: 'VAR confirma: se mantiene la decisión. {reason}',
@@ -950,6 +953,7 @@
 
       // VAR Review Modal & Feedback
       var_check_btn: 'Revisar VAR',
+      var_end_btn: 'Terminar partido',
       var_check_for_aria: 'Revisar VAR para {guess}',
       var_left_badge: '{count} disp.',
       var_in_review_badge: '1 en revisión',
@@ -1217,14 +1221,9 @@
   /**
    * Escapes a string for safe interpolation inside double- or single-quoted HTML attributes.
    */
+  const ATTR_ESC = { '&': '&amp;', '"': '&quot;', "'": '&#39;', '<': '&lt;', '>': '&gt;' };
   function escapeAttr(val) {
-    if (val === null || val === undefined) return '';
-    return String(val)
-      .replace(/&/g, '&amp;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+    return val == null ? '' : String(val).replace(/[&"'<>]/g, (c) => ATTR_ESC[c]);
   }
 
   /**
