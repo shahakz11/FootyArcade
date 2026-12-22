@@ -2620,6 +2620,68 @@
       else document.body?.appendChild?.(statusEl);
     }
 
+    // Inline clear button inside input's relative wrapper (guarded for headless tests without parentNode)
+    const clearBtnId = `${cfg.inputId}-clear-btn`;
+    let clearBtn = null;
+    const clearBtnLabel = () => i18nText('clear_search_aria', null, 'Clear search');
+    const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
+
+    function syncClearButton() {
+      if (!clearBtn) return;
+      clearBtn.setAttribute('aria-label', clearBtnLabel());
+      const hasValue = String(input.value || '').length > 0;
+      const isInteractive = !input.disabled && !input.readOnly;
+      clearBtn.classList.toggle('hidden', !(hasValue && isInteractive));
+    }
+
+    const handleClearMouseDown = (e) => {
+      e?.preventDefault?.();
+    };
+    const handleClearClick = (e) => {
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
+      if (input.disabled || input.readOnly) {
+        syncClearButton();
+        return;
+      }
+      this.reset();
+      $id('error-message')?.classList.add('hidden');
+      input.focus?.();
+    };
+
+    if (clearBtnParent) {
+      const parentChildren = clearBtnParent.children ? Array.from(clearBtnParent.children) : [];
+      clearBtn = parentChildren.find((c) => c && c.id === clearBtnId) || null;
+      if (!clearBtn) {
+        clearBtn = $el('button');
+        clearBtn.id = clearBtnId;
+        clearBtn.type = 'button';
+        clearBtn.setAttribute('type', 'button');
+        clearBtn.className = 'fa-dropdown-clear-btn hidden';
+        clearBtn.setAttribute('aria-label', clearBtnLabel());
+        clearBtn.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+        clearBtnParent.appendChild(clearBtn);
+      } else {
+        clearBtn.id = clearBtnId;
+        clearBtn.type = 'button';
+        clearBtn.setAttribute('type', 'button');
+        clearBtn.setAttribute('aria-label', clearBtnLabel());
+        if (clearBtn._faOnMouseDown) {
+          clearBtn.removeEventListener?.('mousedown', clearBtn._faOnMouseDown);
+        }
+        if (clearBtn._faOnClick) {
+          clearBtn.removeEventListener?.('click', clearBtn._faOnClick);
+        }
+      }
+      clearBtn._faOnMouseDown = handleClearMouseDown;
+      clearBtn._faOnClick = handleClearClick;
+      clearBtn.addEventListener('mousedown', handleClearMouseDown);
+      clearBtn.addEventListener('click', handleClearClick);
+      input.classList.add('fa-has-clear-btn');
+      syncClearButton();
+    }
+
     function announceStatus(message) {
       clearTimeout(statusTimer);
       if (!statusEl) return;
@@ -3734,6 +3796,7 @@
       closeList(false);
       if (statusEl) statusEl.textContent = '';
       $id('error-message')?.classList.add('hidden');
+      syncClearButton();
       if (!cfg.keepFocusOnSelect && isCoarsePointerDevice()) input.blur?.();
       else input.focus?.();
       cfg.onSelect?.(item);
@@ -3765,12 +3828,16 @@
 
     // Public method — clear the input & selection
     this.reset = () => {
+      clearTimeout(debounceTimer);
+      clearTimeout(loadingTimer);
+      ++requestSeq;
       input.value = '';
       selectedItem = null;
       lastFetchError = false;
       lastQuery = '';
       closeList(true);
       if (statusEl) statusEl.textContent = '';
+      syncClearButton();
     };
 
     function runQuery(rawQ, opts) {
@@ -3835,6 +3902,7 @@
     // Debounce helper
     let debounceTimer = null;
     input.addEventListener('input', () => {
+      syncClearButton();
       clearTimeout(debounceTimer);
       clearTimeout(loadingTimer);
       selectedItem = null; // typing invalidates a previous selection
@@ -3858,6 +3926,17 @@
 
     input.addEventListener('keydown', (e) => {
       if (list.classList.contains('hidden')) {
+        if (
+          e.key === 'Escape' &&
+          String(input.value || '').length > 0 &&
+          !input.disabled &&
+          !input.readOnly
+        ) {
+          e.preventDefault?.();
+          this.reset();
+          $id('error-message')?.classList.add('hidden');
+          input.focus?.();
+        }
         // No dropdown open — Enter submits directly
         return;
       }
@@ -3994,6 +4073,7 @@
     this.getCurrentItems = () => currentItems;
 
     input.addEventListener('focus', () => {
+      syncClearButton();
       inputFocused = true;
       allowAutoScroll = true;
       [, , lastVvHeight, wasKeyboardOpen] = readVv();
@@ -4037,7 +4117,12 @@
     window?.addEventListener?.('scroll', handleViewportScroll, { passive: true });
 
     const handleDocumentClick = (e) => {
-      if (!input.contains?.(e.target) && !list.contains?.(e.target)) closeList(false);
+      if (
+        !input.contains?.(e.target) &&
+        !list.contains?.(e.target) &&
+        !clearBtn?.contains?.(e.target)
+      )
+        closeList(false);
     };
     document.addEventListener('click', handleDocumentClick);
 
@@ -4046,6 +4131,13 @@
       closeList(true);
       clearTimeout(debounceTimer);
       debounceTimer = null;
+      if (clearBtn) {
+        clearBtn.removeEventListener?.('mousedown', handleClearMouseDown);
+        clearBtn.removeEventListener?.('click', handleClearClick);
+        if (clearBtn._faOnMouseDown === handleClearMouseDown) delete clearBtn._faOnMouseDown;
+        if (clearBtn._faOnClick === handleClearClick) delete clearBtn._faOnClick;
+        clearBtn.classList.add('hidden');
+      }
       if (localPoolIndex) {
         localPoolIndex.cancel();
         localPoolIndex = null;
