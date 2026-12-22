@@ -2,10 +2,11 @@
 """
 scripts/fetch_analytics.py
 
-Unified Social Media Performance & Analytics Tool for FootyArcade / Playmaker.
+Unified Social Media & Outreach Attribution Analytics Tool for FootyArcade / Playmaker.
 Connects to:
 1. YouTube (YouTube Data API v3 + YouTube Analytics API v2)
 2. Instagram (Meta Graph API v21.0 - Account, Media & Reels Insights)
+3. Outreach Attribution Rollup (Playmaker Analytics Apps Script admin endpoint)
 """
 
 import os
@@ -24,6 +25,10 @@ PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 YT_TOKEN_FILE = os.path.join(PRIVATE_DIR, "youtube_token.pickle")
 YT_TOKEN_JSON_FILE = os.path.join(PRIVATE_DIR, "youtube_token.json")
 IG_CONFIG_FILE = os.path.join(PRIVATE_DIR, "instagram_config.json")
+DEFAULT_ANALYTICS_WEBHOOK_URL = (
+    "https://script.google.com/macros/s/"
+    "AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec"
+)
 
 YT_SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
@@ -394,22 +399,182 @@ def analyze_instagram():
             )
 
 
+def fetch_outreach_attribution(webhook_url=None, admin_token=None, timeout=15):
+    """Fetch aggregate outreach referral & conversion attribution from the Analytics GAS endpoint."""
+    resolved_url = (
+        webhook_url
+        or os.getenv("PLAYMAKER_ANALYTICS_WEBHOOK_URL")
+        or os.getenv("GAS_WEBHOOK_URL")
+        or DEFAULT_ANALYTICS_WEBHOOK_URL
+    ).strip()
+    resolved_token = (
+        admin_token or os.getenv("ADMIN_API_TOKEN") or os.getenv("PLAYMAKER_ADMIN_API_TOKEN") or ""
+    ).strip()
+
+    if not resolved_url or not resolved_token:
+        return {
+            "available": False,
+            "reason": "missing_config",
+            "totals": {
+                "cookieless_landings": 0,
+                "consented_visits": 0,
+                "game_starts": 0,
+                "press_kit_downloads": 0,
+                "active_partners": 0,
+                "active_campaigns": 0,
+                "last_referral_at": "",
+            },
+            "partners": [],
+            "by_segment": [],
+        }
+
+    body = json.dumps(
+        {
+            "type": "get_outreach_attribution",
+            "adminToken": resolved_token,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        resolved_url,
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8")
+        payload = json.loads(raw)
+    except Exception as e:
+        return {
+            "available": False,
+            "error": str(e),
+            "totals": {
+                "cookieless_landings": 0,
+                "consented_visits": 0,
+                "game_starts": 0,
+                "press_kit_downloads": 0,
+                "active_partners": 0,
+                "active_campaigns": 0,
+                "last_referral_at": "",
+            },
+            "partners": [],
+            "by_segment": [],
+        }
+
+    if not isinstance(payload, dict) or payload.get("status") != "success":
+        return {
+            "available": False,
+            "error": (
+                payload.get("message", "Unexpected response")
+                if isinstance(payload, dict)
+                else "Unexpected response"
+            ),
+            "totals": {
+                "cookieless_landings": 0,
+                "consented_visits": 0,
+                "game_starts": 0,
+                "press_kit_downloads": 0,
+                "active_partners": 0,
+                "active_campaigns": 0,
+                "last_referral_at": "",
+            },
+            "partners": [],
+            "by_segment": [],
+        }
+
+    totals = payload.get("totals") or {}
+    partners = payload.get("partners") or []
+    by_segment = payload.get("bySegment") or payload.get("by_segment") or []
+    return {
+        "available": True,
+        "generated_at": payload.get("generatedAt", ""),
+        "totals": {
+            "cookieless_landings": int(totals.get("cookieless_landings", 0) or 0),
+            "consented_visits": int(totals.get("consented_visits", 0) or 0),
+            "game_starts": int(totals.get("game_starts", 0) or 0),
+            "press_kit_downloads": int(totals.get("press_kit_downloads", 0) or 0),
+            "active_partners": int(totals.get("active_partners", len(partners)) or 0),
+            "active_campaigns": int(totals.get("active_campaigns", 0) or 0),
+            "last_referral_at": str(totals.get("last_referral_at", "") or ""),
+        },
+        "partners": partners,
+        "by_segment": by_segment,
+    }
+
+
+def analyze_outreach_attribution(webhook_url=None, admin_token=None):
+    print("\n" + "=" * 70)
+    print("📬 OUTREACH REFERRAL & CONVERSION ATTRIBUTION")
+    print("=" * 70)
+    data = fetch_outreach_attribution(webhook_url=webhook_url, admin_token=admin_token)
+    if not data.get("available"):
+        reason = data.get("error") or data.get("reason") or "unavailable"
+        print(
+            f"ℹ️ Outreach attribution unavailable ({reason}). Set ADMIN_API_TOKEN to fetch live rollup."
+        )
+        return data
+
+    totals = data["totals"]
+    print(f"Active Partners:       {totals['active_partners']}")
+    print(f"Active Campaigns:      {totals['active_campaigns']}")
+    print(f"Cookieless Landings:   {totals['cookieless_landings']:,}")
+    print(f"Consented Visits:      {totals['consented_visits']:,}")
+    print(f"Game Starts:           {totals['game_starts']:,}")
+    print(f"Press-Kit Downloads:   {totals['press_kit_downloads']:,}")
+    print(f"Last Referral At:      {totals['last_referral_at'] or 'N/A'}")
+
+    partners = sorted(
+        data.get("partners", []),
+        key=lambda p: (
+            int(p.get("cookieless_landings", 0) or 0) + int(p.get("consented_visits", 0) or 0),
+            int(p.get("game_starts", 0) or 0),
+        ),
+        reverse=True,
+    )
+    if partners:
+        print("\n--- Top Outreach Partners ---")
+        print(
+            f"{'Partner (utm_source)':28s} | {'Landings':8s} | {'Visits':6s} | {'Starts':6s} | {'PressKit':8s}"
+        )
+        print("-" * 70)
+        for p in partners[:15]:
+            print(
+                f"{str(p.get('utm_source', ''))[:28]:28s} | "
+                f"{int(p.get('cookieless_landings', 0) or 0):8d} | "
+                f"{int(p.get('consented_visits', 0) or 0):6d} | "
+                f"{int(p.get('game_starts', 0) or 0):6d} | "
+                f"{int(p.get('press_kit_downloads', 0) or 0):8d}"
+            )
+    return data
+
+
 def main():
-    parser = argparse.ArgumentParser(description="FootyArcade Social Media Analytics Tool")
+    parser = argparse.ArgumentParser(
+        description="FootyArcade Social Media & Outreach Analytics Tool"
+    )
     parser.add_argument("--youtube", action="store_true", help="Analyze YouTube performance")
     parser.add_argument("--instagram", action="store_true", help="Analyze Instagram performance")
+    parser.add_argument(
+        "--outreach", action="store_true", help="Fetch and display outreach referral attribution"
+    )
     parser.add_argument(
         "--reauth-youtube", action="store_true", help="Re-authenticate YouTube with upgraded scopes"
     )
     args = parser.parse_args()
 
-    run_all = not args.youtube and not args.instagram and not args.reauth_youtube
+    run_all = (
+        not args.youtube and not args.instagram and not args.outreach and not args.reauth_youtube
+    )
 
     if args.reauth_youtube or args.youtube or run_all:
         analyze_youtube(force_reauth=args.reauth_youtube)
 
     if args.instagram or run_all:
         analyze_instagram()
+
+    if args.outreach or run_all:
+        analyze_outreach_attribution()
 
 
 if __name__ == "__main__":

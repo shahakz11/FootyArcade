@@ -563,22 +563,31 @@ export function FootyModal(cfg) {
         shareBtn.innerHTML = `${faIconSvg(ICON_SHARE, 15)} <span>${shareLabel}</span>`;
       }
 
+      const makeActionBtn = (id, cls, after) => {
+        const b = $el('button');
+        b.id = id;
+        b.type = 'button';
+        b.className = `${btnBase} ${cls}`;
+        shareActionRow.insertBefore(b, after.nextSibling || null);
+        return b;
+      };
+
       if (!copyBtn) {
-        copyBtn = $el('button');
-        copyBtn.id = 'modal-copy-btn';
-        copyBtn.type = 'button';
-        copyBtn.className = `${btnBase} bg-[#1c2026] border border-white/10 text-white hover:bg-[#252a32]`;
-        shareActionRow.insertBefore(copyBtn, shareBtn.nextSibling || null);
+        copyBtn = makeActionBtn(
+          'modal-copy-btn',
+          'bg-[#1c2026] border border-white/10 text-white hover:bg-[#252a32]',
+          shareBtn
+        );
       }
       copyBtn.innerHTML = copyHtml;
 
       if (!waBtn) {
-        waBtn = $el('button');
-        waBtn.id = 'modal-whatsapp-btn';
-        waBtn.type = 'button';
-        waBtn.className = `${btnBase} bg-[#1ce876] text-black sm:text-sm italic hover:brightness-110`;
+        waBtn = makeActionBtn(
+          'modal-whatsapp-btn',
+          'bg-[#1ce876] text-black sm:text-sm italic hover:brightness-110',
+          copyBtn
+        );
         waBtn.innerHTML = `${faIconSvg(ICON_CHAT, 15)} <span>WHATSAPP</span>`;
-        shareActionRow.insertBefore(waBtn, copyBtn.nextSibling || null);
       }
 
       // Keep #modal-close-btn2 cleanly separated below #bit-wrapper so share actions stay a 3-button row
