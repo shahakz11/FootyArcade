@@ -168,10 +168,7 @@ function initFootyShellRuntime(global) {
       loadFeedback,
       'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
     ],
-    [
-      loadStats,
-      'initStatsModal,openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData',
-    ],
+    [loadStats, 'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData'],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
   ]) {

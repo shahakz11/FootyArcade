@@ -1173,7 +1173,6 @@ function buildFootyShellCompatEntry() {
     showIOSInstallSheet,
     renderPWABanner,
     initLanguageSwitcher,
-    initStatsModal,
     openStatsModal,
     closeStatsModal,
     computeGameStatsData,

@@ -43,7 +43,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=22) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=24) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1286,6 +1286,47 @@ body.fa-consent-open {
   background: var(--fa-dropdown-retry-hover-bg);
 }
 .fa-dropdown-retry-btn:focus-visible {
+  outline: 2px solid var(--fa-dropdown-retry-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
+input.fa-has-clear-btn {
+  padding-right: 2.75rem;
+}
+.fa-dropdown-clear-btn {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fa-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.fa-dropdown-clear-btn.hidden {
+  display: none;
+}
+.fa-dropdown-clear-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  pointer-events: none;
+}
+.fa-dropdown-clear-btn:hover {
+  color: var(--fa-text-strong);
+}
+.fa-dropdown-clear-btn:focus-visible {
   outline: 2px solid var(--fa-dropdown-retry-color);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);

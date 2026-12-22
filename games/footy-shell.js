@@ -4992,7 +4992,7 @@
   function getLobbyStatusMeta(status, isEs) {
     if (status === 'won') {
       return {
-        label: statsT('ls_won', isEs ? 'Ganado' : 'Won'),
+        label: isEs ? 'Ganado' : 'Won',
         cls: 'fa-status-badge-won',
       };
     }
@@ -5124,13 +5124,13 @@
       isEs,
     };
 
-    const title = statsT('ls_title', isEs ? 'Estadísticas Arcade' : 'Arcade Statistics');
-    const subtitle = statsT('ls_sub', isEs ? 'Los 12 Modos Diarios' : 'All 12 Daily Modes');
+    const title = isEs ? 'Estadísticas Arcade' : 'Arcade Statistics';
+    const subtitle = isEs ? 'Los 12 Modos Diarios' : 'All 12 Daily Modes';
     const closeAria = statsT('stats_close_aria', isEs ? 'Cerrar estadísticas' : 'Close statistics');
     const closeText = statsT('pwa_close_label', isEs ? 'Cerrar' : 'Close');
     const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
     const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
-    const arcadeStreakLabel = statsT('ls_streak', isEs ? 'Racha Arcade' : 'Arcade Streak');
+    const arcadeStreakLabel = isEs ? 'Racha Arcade' : 'Arcade Streak';
     const bestGameStreakLabel = isEs ? 'Mejor Racha' : 'Best Game Streak';
     const playedShort = isEs ? 'jug.' : 'played';
     const bestShort = isEs ? 'Mejor' : 'Best';
@@ -5692,7 +5692,6 @@
       showIOSInstallSheet,
       renderPWABanner,
       initLanguageSwitcher,
-      initStatsModal,
       openStatsModal,
       closeStatsModal,
       computeGameStatsData,
