@@ -171,6 +171,7 @@ EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
         "footy-shell.js",
         "footy-i18n.js",
         "footy-ui.css",
+        "footy-ui-deferred.css",
         "footy-lobby.js",
         "footy-permalink.js",
         "footy-league-mode.js",

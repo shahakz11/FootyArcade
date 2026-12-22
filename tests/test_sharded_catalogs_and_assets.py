@@ -182,7 +182,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = {
             os.path.join(ROOT_DIR, "index.html"),
@@ -213,6 +213,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             expected_assets = {
                 "tailwind.min.css",
                 "footy-ui.min.css",
+                "footy-ui-deferred.min.css",
                 "footy-shell.min.js" if path in homepages else "footy-ui.min.js",
                 "footy-i18n.es.min.js" if is_es_page else "footy-i18n.en.min.js",
             }
@@ -478,6 +479,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 ("footy-i18n.js", locale_i18n),
                 ("footy-lobby.js", "footy-lobby.min.js"),
                 ("footy-ui.css", "footy-ui.min.css"),
+                ("footy-ui-deferred.css", "footy-ui-deferred.min.css"),
             ]
             total_src_raw = 0
             total_src_gz = 0
@@ -584,10 +586,80 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         # CSS custom properties must be preserved in footy-ui.min.css
         with open(os.path.join(ROOT_DIR, "games", "footy-ui.min.css"), "r", encoding="utf-8") as f:
             min_css = f.read()
+        with open(
+            os.path.join(ROOT_DIR, "games", "footy-ui-deferred.min.css"), "r", encoding="utf-8"
+        ) as f:
+            deferred_min_css = f.read()
         for prop in ("--fa-accent-rgb", "--fa-consent-height"):
             self.assertIn(
                 prop, min_css, f"Missing CSS custom property {prop} in games/footy-ui.min.css"
             )
+
+        # Critical CSS budget & modal-split regression guardrail
+        critical_raw_bytes = len(min_css.encode("utf-8"))
+        critical_gz_bytes = len(gzip.compress(min_css.encode("utf-8"), compresslevel=9))
+        self.assertLess(
+            critical_raw_bytes,
+            56000,
+            f"Critical games/footy-ui.min.css raw size exceeded 56,000 B budget: {critical_raw_bytes} B",
+        )
+        self.assertLess(
+            critical_gz_bytes,
+            11000,
+            f"Critical games/footy-ui.min.css gzip9 size exceeded 11,000 B budget: {critical_gz_bytes} B",
+        )
+        for deferred_selector in (
+            ".fa-modal-card{",
+            ".fa-feedback-modal-backdrop{",
+            ".fa-var-btn{",
+            ".fa-pwa-banner-wrap{",
+            ".fa-suggestions-wrapper{",
+            "#stats-modal{",
+            "#fa-settings-modal{",
+            "#fa-challenge-banner{",
+        ):
+            self.assertNotIn(
+                deferred_selector,
+                min_css,
+                f"Deferred selector {deferred_selector} must not re-enter critical games/footy-ui.min.css",
+            )
+            self.assertIn(
+                deferred_selector,
+                deferred_min_css,
+                f"Deferred selector {deferred_selector} missing from games/footy-ui-deferred.min.css",
+            )
+
+        # Every HTML page loading footy-ui.min.css must load footy-ui-deferred.min.css asynchronously + <noscript>
+        async_deferred_re = re.compile(
+            rf'<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-ui-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s+media="print"\s+onload="this\.media=\'all\'"\s*/>'
+        )
+        noscript_deferred_re = re.compile(
+            rf'<noscript>\s*<link\s+rel="stylesheet"\s+href="(?:\.\./|/)*games/footy-ui-deferred\.min\.css\?v={re.escape(str(expected_v))}"\s*/>\s*</noscript>',
+            re.DOTALL,
+        )
+        for dirpath, dirnames, filenames in os.walk(ROOT_DIR):
+            dirnames[:] = [
+                d for d in dirnames if d not in (".git", "node_modules", "dist", "video_engine")
+            ]
+            for fn in sorted(filenames):
+                if not fn.endswith(".html"):
+                    continue
+                full = os.path.join(dirpath, fn)
+                with open(full, "r", encoding="utf-8") as fh:
+                    page_html = fh.read()
+                if "footy-ui.min.css" not in page_html:
+                    continue
+                rel = os.path.relpath(full, ROOT_DIR)
+                self.assertRegex(
+                    page_html,
+                    async_deferred_re,
+                    f"{rel} missing async media='print' onload footy-ui-deferred.min.css?v={expected_v}",
+                )
+                self.assertRegex(
+                    page_html,
+                    noscript_deferred_re,
+                    f"{rel} missing <noscript> fallback for footy-ui-deferred.min.css?v={expected_v}",
+                )
 
         # Verify Node execution exports window.FootyI18n, window.FootyUI, window.FootyLobby
         # and resolves /catalog from footy-ui.min.js?v=<ASSET_VERSION> (both via script tag and import.meta.url)

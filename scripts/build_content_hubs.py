@@ -2195,7 +2195,11 @@ def render_head(
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
     <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
-    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>{extra_css_links}
+    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>
+    <link rel="stylesheet" href="{asset_prefix}games/footy-ui-deferred.min.css?v={ASSET_VERSION}" media="print" onload="this.media='all'"/>
+    <noscript>
+        <link rel="stylesheet" href="{asset_prefix}games/footy-ui-deferred.min.css?v={ASSET_VERSION}"/>
+    </noscript>{extra_css_links}
     <style>
         :root {{
             --fa-accent-rgb: 57,255,20;
