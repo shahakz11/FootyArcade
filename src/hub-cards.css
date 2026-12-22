@@ -423,7 +423,7 @@ details[open] > summary .fa-chev {
 
 /* ── Dark High Contrast Mode ─────────────────────────────────────── */
 
-:root[data-contrast='high'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink) {
+:root[data-contrast='high'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink:not(:hover)) {
   background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.92);
   border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
 }
@@ -458,7 +458,8 @@ details[open] > summary .fa-chev {
 
 /* ── Light High Contrast Mode ────────────────────────────────────── */
 
-:root[data-theme='light'][data-contrast='high'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink) {
+:root[data-theme='light'][data-contrast='high']
+  :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink:not(:hover)) {
   background: var(--fa-card-bg);
   border-color: var(--fa-border-strong);
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);

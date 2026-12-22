@@ -2285,10 +2285,20 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         browser, port = self._require_browser()
         axe_path = self._require_axe_path()
 
+        answers_dir = os.path.join(PROJECT_ROOT, "answers")
+        dated_archives = sorted(
+            entry
+            for entry in os.listdir(answers_dir)
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry)
+            and os.path.isfile(os.path.join(answers_dir, entry, "index.html"))
+        )
+        self.assertTrue(dated_archives, "Expected at least one dated archive under answers/")
+        dated_archive_route = f"/answers/{dated_archives[-1]}/index.html"
+
         routes = (
             "/answers/index.html",
             "/es/respuestas/index.html",
-            "/answers/2026-12-20/index.html",
+            dated_archive_route,
             "/trivia/index.html",
             "/es/trivia/index.html",
         )
@@ -2404,6 +2414,25 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         ):
                             _measure_contrast(route, ".fa-faq > p", 4.5)
                             _measure_contrast(route, ".fa-dlink .fa-asub", 4.5)
+                            dlink = page.locator(".fa-dlink").first
+                            dlink.scroll_into_view_if_needed()
+                            resting_border = dlink.evaluate(
+                                "el => getComputedStyle(el).borderTopColor"
+                            )
+                            dlink.hover()
+                            page.wait_for_function(
+                                "([sel, prev]) => { const el = document.querySelector(sel); return el && getComputedStyle(el).borderTopColor !== prev; }",
+                                arg=[".fa-dlink", resting_border],
+                                timeout=2000,
+                            )
+                            hover_border = dlink.evaluate(
+                                "el => getComputedStyle(el).borderTopColor"
+                            )
+                            self.assertNotEqual(
+                                hover_border,
+                                resting_border,
+                                f"[{contrast_mode}] {route}: .fa-dlink:hover border-color was overridden by resting card rule ({hover_border})",
+                            )
             finally:
                 ctx.close()
 
