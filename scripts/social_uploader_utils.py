@@ -9,6 +9,87 @@ from zoneinfo import ZoneInfo
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAYMAKER_TZ = ZoneInfo("Asia/Jerusalem")
 
+GAME_DEDUP_PATTERNS = {
+    "top_transfers": (
+        "record transfers",
+        "top transfers",
+        "fichaje #1",
+        "fichajes récord",
+        "fichajes record",
+    ),
+    "transfer_destination": (
+        "career path backwards",
+        "transfer destination",
+        "carrera de",
+        "carrera del jugador misterioso",
+    ),
+    "career_flight": (
+        "career flight",
+        "flight path",
+        "career journey",
+        "flight map",
+        "where did he play",
+        "ruta de vuelos",
+        "mapa de vuelos",
+        "¿dónde jugó?",
+    ),
+    "player_chain": (
+        "player chain",
+        "teammate chain",
+        "cadena de compañeros",
+        "cadena de jugadores",
+    ),
+    "club_connect": (
+        "club connect",
+        "which team all of these players transferred to",
+        "a qué equipo ficharon",
+    ),
+    "top_scorers": (
+        "scored the most goals",
+        "top scorers",
+        "marcó más goles",
+    ),
+    "passport_fc": (
+        "passport fc",
+        "club passport",
+        "pasaporte fc",
+        "pasaporte de clubes",
+    ),
+    "h2h_carousel": (
+        "prime vs prime",
+        "who had the better career",
+        "career numbers",
+        "head to head",
+    ),
+    "played_with": (
+        "who am i?",
+        "i played with",
+        "guess this footballer from 5 teammates",
+        "#playedwith",
+        "¿quién soy?",
+        "jugué con",
+        "jugó con",
+        "#jugocon",
+    ),
+    "this_and_that": (
+        "this & that",
+        "this and that",
+        "who match both",
+        "#thisandthat",
+        "esto y aquello",
+        "jugó en ambos",
+        "#estoyaquello",
+    ),
+    "linem_up": (
+        "line'm up",
+        "lin'em up",
+        "linem up",
+        "who was better in their prime",
+        "#linemup",
+        "¿quién fue mejor en su prime",
+    ),
+}
+
 _UNSET = object()
 
 

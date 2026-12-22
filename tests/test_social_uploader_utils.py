@@ -22,6 +22,7 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts import instagram_uploader, social_uploader_utils, tiktok_uploader
 from scripts.social_uploader_utils import (
+    GAME_DEDUP_PATTERNS,
     PLAYMAKER_TZ,
     append_unique_hashtags,
     apply_matchday_metadata,
@@ -41,6 +42,57 @@ class TestSocialUploaderUtils(unittest.TestCase):
     def test_playmaker_tz_is_asia_jerusalem(self):
         self.assertEqual(PLAYMAKER_TZ, ZoneInfo("Asia/Jerusalem"))
         self.assertIs(instagram_uploader.PLAYMAKER_TZ, PLAYMAKER_TZ)
+
+    def test_game_dedup_patterns_schema_and_reconciled_modes(self):
+        expected_modes = {
+            "top_transfers",
+            "transfer_destination",
+            "career_flight",
+            "player_chain",
+            "club_connect",
+            "top_scorers",
+            "passport_fc",
+            "h2h_carousel",
+            "played_with",
+            "this_and_that",
+            "linem_up",
+        }
+        self.assertEqual(set(GAME_DEDUP_PATTERNS.keys()), expected_modes)
+        self.assertIs(instagram_uploader.GAME_DEDUP_PATTERNS, GAME_DEDUP_PATTERNS)
+        self.assertEqual(GAME_DEDUP_PATTERNS.get("unknown_game_mode", ()), ())
+
+        for mode, patterns in GAME_DEDUP_PATTERNS.items():
+            self.assertIsInstance(patterns, tuple, f"{mode} patterns must be a tuple")
+            self.assertGreater(len(patterns), 0, f"{mode} must have at least one pattern")
+            self.assertEqual(
+                len(patterns),
+                len(set(patterns)),
+                f"{mode} must not contain duplicate patterns",
+            )
+            for pattern in patterns:
+                self.assertIsInstance(pattern, str)
+                self.assertTrue(pattern.strip(), f"{mode} contains blank pattern")
+                self.assertEqual(
+                    pattern,
+                    pattern.lower(),
+                    f"{mode} pattern {pattern!r} must be lowercase",
+                )
+
+        # Reconciled union coverage for the three previously drifted modes
+        self.assertIn("fichaje #1", GAME_DEDUP_PATTERNS["top_transfers"])
+        self.assertIn("fichajes récord", GAME_DEDUP_PATTERNS["top_transfers"])
+        self.assertIn("fichajes record", GAME_DEDUP_PATTERNS["top_transfers"])
+
+        self.assertIn("carrera de", GAME_DEDUP_PATTERNS["transfer_destination"])
+        self.assertIn(
+            "carrera del jugador misterioso",
+            GAME_DEDUP_PATTERNS["transfer_destination"],
+        )
+
+        self.assertIn("flight path", GAME_DEDUP_PATTERNS["career_flight"])
+        self.assertIn("ruta de vuelos", GAME_DEDUP_PATTERNS["career_flight"])
+        self.assertIn("where did he play", GAME_DEDUP_PATTERNS["career_flight"])
+        self.assertIn("¿dónde jugó?", GAME_DEDUP_PATTERNS["career_flight"])
 
     def test_to_playmaker_date_str_conversions_and_fallbacks(self):
         self.assertEqual(to_playmaker_date_str(""), "")
