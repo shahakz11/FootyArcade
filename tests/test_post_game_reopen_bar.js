@@ -292,7 +292,11 @@ function createHarness(lang = 'en', opts = {}) {
       if (init && init.body) {
         try {
           const parsed = JSON.parse(init.body);
-          if (parsed.eventName) trackedEvents.push(parsed);
+          if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+            trackedEvents.push(...parsed.events);
+          } else if (parsed && parsed.eventName) {
+            trackedEvents.push(parsed);
+          }
         } catch (_) {}
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: [] }) });

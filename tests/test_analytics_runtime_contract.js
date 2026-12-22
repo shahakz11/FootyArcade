@@ -76,6 +76,7 @@ function createRuntimeEnv({
   referrer = '',
   onLine = true,
   initialLocalStorage = {},
+  rawBatch = false,
 } = {}) {
   const parsedUrl = new URL(url);
   const isEs = parsedUrl.pathname === '/es' || parsedUrl.pathname.startsWith('/es/');
@@ -87,14 +88,20 @@ function createRuntimeEnv({
   const sessionStorageStore = {};
 
   const fetchCalls = [];
+  const rawFetchCalls = [];
   const gtagCalls = [];
   const docListeners = {};
+  const winListeners = {};
+  let nextTimerId = 1;
+  let fakeNow = 1000000;
+  const activeTimers = new Map();
 
   const badgeEl = createMockElement('puzzle-badge', 'SPAN');
   badgeEl.textContent = `#${puzzleNum}`;
 
   const mockDoc = {
     readyState: 'complete',
+    visibilityState: 'visible',
     referrer,
     documentElement: {
       lang: isEs ? 'es' : 'en',
@@ -126,17 +133,63 @@ function createRuntimeEnv({
   };
 
   const mockFetch = (fetchUrl, opts) => {
-    fetchCalls.push({
+    const parsedBody = opts && opts.body ? JSON.parse(opts.body) : null;
+    rawFetchCalls.push({
       url: fetchUrl,
       opts,
-      body: opts && opts.body ? JSON.parse(opts.body) : null,
+      rawBody: opts && opts.body ? opts.body : null,
+      body: parsedBody,
     });
+    if (
+      !rawBatch &&
+      parsedBody &&
+      parsedBody.type === 'analytics_batch' &&
+      Array.isArray(parsedBody.events)
+    ) {
+      for (const ev of parsedBody.events) {
+        fetchCalls.push({
+          url: fetchUrl,
+          opts,
+          body: ev,
+        });
+      }
+    } else {
+      fetchCalls.push({
+        url: fetchUrl,
+        opts,
+        body: parsedBody,
+      });
+    }
     return Promise.resolve({
       ok: true,
       text: () => Promise.resolve(JSON.stringify({ status: 'success' })),
       json: () => Promise.resolve({ status: 'success' }),
     });
   };
+
+  const wrappedSendBeacon =
+    typeof sendBeacon === 'function'
+      ? function wrappedSendBeacon(beaconUrl, bodyStr) {
+          if (!rawBatch && typeof bodyStr === 'string') {
+            let parsed;
+            try {
+              parsed = JSON.parse(bodyStr);
+            } catch {
+              parsed = null;
+            }
+            if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              let allOk = true;
+              for (const ev of parsed.events) {
+                if (sendBeacon.call(this, beaconUrl, JSON.stringify(ev)) === false) {
+                  allOk = false;
+                }
+              }
+              return allOk;
+            }
+          }
+          return sendBeacon.call(this, beaconUrl, bodyStr);
+        }
+      : undefined;
 
   const mockGtag = (...args) => {
     gtagCalls.push(args);
@@ -158,9 +211,56 @@ function createRuntimeEnv({
     gtag: mockGtag,
     dataLayer: [],
     fetch: mockFetch,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (event, handler) => {
+      if (!winListeners[event]) winListeners[event] = [];
+      winListeners[event].push(handler);
+    },
+    removeEventListener: (event, handler) => {
+      if (!winListeners[event]) return;
+      winListeners[event] = winListeners[event].filter((h) => h !== handler);
+    },
+    dispatchWindowEvent: (eventName, eventObj) => {
+      const list = (winListeners[eventName] || []).slice();
+      for (const handler of list) {
+        handler(eventObj);
+      }
+    },
     matchMedia: (q) => ({ matches: q === '(display-mode: standalone)' ? standaloneMedia : false }),
+  };
+
+  const mockSetTimeout = (fn, ms = 0) => {
+    if (!rawBatch && ms === 5000 && typeof fn === 'function') {
+      fn();
+      return null;
+    }
+    if (rawBatch && typeof fn === 'function') {
+      const id = nextTimerId++;
+      const delay = Number(ms || 0);
+      activeTimers.set(id, { fn, delay, fireAt: fakeNow + delay });
+      return id;
+    }
+    return 0;
+  };
+
+  const mockClearTimeout = (id) => {
+    if (rawBatch) {
+      activeTimers.delete(id);
+    }
+  };
+
+  const advanceTimers = (ms) => {
+    fakeNow += Number(ms || 0);
+    while (true) {
+      let nextEntry = null;
+      for (const [id, entry] of activeTimers.entries()) {
+        if (entry.fireAt <= fakeNow && (!nextEntry || entry.fireAt < nextEntry.fireAt)) {
+          nextEntry = { id, ...entry };
+        }
+      }
+      if (!nextEntry) break;
+      activeTimers.delete(nextEntry.id);
+      nextEntry.fn();
+    }
   };
 
   const sandbox = {
@@ -201,7 +301,7 @@ function createRuntimeEnv({
       standalone: navigatorStandalone,
       onLine,
       clipboard: { writeText: () => Promise.resolve() },
-      ...(typeof sendBeacon === 'function' ? { sendBeacon } : {}),
+      ...(typeof wrappedSendBeacon === 'function' ? { sendBeacon: wrappedSendBeacon } : {}),
     },
     location: mockWin.location,
     gtag: mockGtag,
@@ -209,12 +309,13 @@ function createRuntimeEnv({
     fetch: mockFetch,
     URL,
     URLSearchParams,
+    TextEncoder,
     console,
     Date,
     Math,
     JSON,
-    setTimeout: () => 0,
-    clearTimeout: () => {},
+    setTimeout: mockSetTimeout,
+    clearTimeout: mockClearTimeout,
     crypto: {
       randomUUID: () => '11111111-2222-3333-4444-555555555555',
     },
@@ -234,10 +335,22 @@ function createRuntimeEnv({
     FootyUI: mockWin.FootyUI,
     FootyConsent: mockWin.FootyConsent,
     doc: mockDoc,
+    win: mockWin,
     fetchCalls,
+    rawFetchCalls,
     gtagCalls,
     docListeners,
+    winListeners,
     localStorageStore,
+    advanceTimers,
+    getActiveTimerCount: (delayMs) => {
+      if (delayMs === undefined) return activeTimers.size;
+      let count = 0;
+      for (const entry of activeTimers.values()) {
+        if (entry.delay === delayMs) count += 1;
+      }
+      return count;
+    },
   };
 }
 
@@ -2216,7 +2329,14 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     };
 
     const mockFetch = (u, opts) => {
-      fetchCalls.push({ url: u, body: opts && opts.body ? JSON.parse(opts.body) : null });
+      const parsedBody = opts && opts.body ? JSON.parse(opts.body) : null;
+      if (parsedBody && parsedBody.type === 'analytics_batch' && Array.isArray(parsedBody.events)) {
+        for (const ev of parsedBody.events) {
+          fetchCalls.push({ url: u, body: ev });
+        }
+      } else {
+        fetchCalls.push({ url: u, body: parsedBody });
+      }
       return Promise.resolve({
         ok: true,
         text: () => Promise.resolve('{}'),
@@ -2265,7 +2385,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       Date,
       Math,
       JSON,
-      setTimeout: () => 0,
+      setTimeout: (fn, ms) => {
+        if (ms === 5000 && typeof fn === 'function') {
+          fn();
+          return null;
+        }
+        return 0;
+      },
       clearTimeout: () => {},
       setInterval: () => 1,
       clearInterval: () => {},
@@ -2572,7 +2698,12 @@ async function runSupportFormTests() {
       expectedGameId: 'contact',
       expectedPuzzleNum: 0,
       category: 'General Contact',
+      initialSubmitLabel: 'Send Message',
+      expectedSubmittingLabel: 'SUBMITTING...',
       expectedStatus: 'Message received! Thank you for contacting Playmaker.',
+      expectedPreviewNotice:
+        'Preview mode: reports are only sent to the live sheet from playmaker.best.',
+      expectedErrorStatus: 'Could not send your message right now. Please try again shortly.',
     },
     {
       file: 'es/contact.html',
@@ -2580,7 +2711,12 @@ async function runSupportFormTests() {
       expectedGameId: 'top_transfers',
       expectedPuzzleNum: 143,
       category: 'Suggestion',
+      initialSubmitLabel: 'Enviar Mensaje',
+      expectedSubmittingLabel: 'ENVIANDO...',
       expectedStatus: '¡Mensaje recibido! Gracias por contactar con Playmaker.',
+      expectedPreviewNotice: 'Modo vista previa: los reportes solo se envían desde playmaker.best.',
+      expectedErrorStatus:
+        'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.',
     },
   ]) {
     const { FootyUI, doc, fetchCalls, gtagCalls } = createRuntimeEnv({
@@ -2597,7 +2733,12 @@ async function runSupportFormTests() {
     const emailEl = { value: 'fan@example.com' };
     const messageEl = { value: 'Great daily games!', focus: () => {} };
     const statusEl = createMockElement('contact-status', 'DIV');
-    const submitBtn = { disabled: false };
+    const iconSpan = { textContent: 'chat' };
+    const labelSpan = { textContent: scenario.initialSubmitLabel };
+    const submitBtn = {
+      disabled: false,
+      querySelector: (sel) => (sel === 'span:not([aria-hidden="true"])' ? labelSpan : null),
+    };
     const formEl = {
       dataset: {},
       addEventListener: (ev, fn) => {
@@ -2615,7 +2756,12 @@ async function runSupportFormTests() {
     const origGetById = doc.getElementById;
     doc.getElementById = (id) =>
       Object.prototype.hasOwnProperty.call(elements, id) ? elements[id] : origGetById(id);
-    FootyUI.submitFeedbackPayload = () => Promise.resolve({ ok: true });
+
+    let resolveSubmit;
+    FootyUI.submitFeedbackPayload = () =>
+      new Promise((resolve) => {
+        resolveSubmit = resolve;
+      });
 
     FootyUI.initContactForm();
     FootyUI.initContactForm();
@@ -2629,12 +2775,42 @@ async function runSupportFormTests() {
       scenario.category,
       `${scenario.file} must hydrate category query param`
     );
-    submitHandlers[0]({ preventDefault: () => {} });
-    await new Promise((r) => setImmediate(r));
+
+    // Seed stale status banner and trigger live submission
+    statusEl.textContent = 'Stale banner';
+    statusEl.classList.remove('hidden');
+    const liveSubmitPromise = submitHandlers[0]({ preventDefault: () => {} });
+
+    assert.strictEqual(
+      submitBtn.disabled,
+      true,
+      `${scenario.file} must disable submit button while submitting`
+    );
+    assert.strictEqual(
+      labelSpan.textContent,
+      scenario.expectedSubmittingLabel,
+      `${scenario.file} must show localized submitting label during submission`
+    );
+    assert.strictEqual(
+      iconSpan.textContent,
+      'chat',
+      `${scenario.file} must preserve aria-hidden icon span while submitting`
+    );
+    assert.strictEqual(
+      statusEl.classList.contains('hidden'),
+      true,
+      `${scenario.file} must hide stale status banner when starting submission`
+    );
+
+    resolveSubmit({ ok: true });
+    await liveSubmitPromise;
 
     assert.strictEqual(statusEl.textContent, scenario.expectedStatus);
+    assert.strictEqual(statusEl.classList.contains('hidden'), false);
     assert.strictEqual(messageEl.value, '');
     assert.strictEqual(submitBtn.disabled, false);
+    assert.strictEqual(labelSpan.textContent, scenario.initialSubmitLabel);
+    assert.strictEqual(iconSpan.textContent, 'chat');
 
     const fbCalls = fetchCalls.filter((c) => c.body && c.body.eventName === 'feedback_submit');
     assert.strictEqual(fbCalls.length, 1, `${scenario.file} must emit feedback_submit`);
@@ -2644,6 +2820,96 @@ async function runSupportFormTests() {
 
     const gtFb = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'feedback_submit');
     assert.strictEqual(gtFb.length, 1, `${scenario.file} must forward feedback_submit to GA4`);
+
+    // Skipped and simulated responses show preview notice, preserve draft, and skip analytics
+    for (const nonLiveRes of [
+      { skipped: true, reason: 'non_production_host' },
+      { ok: true, simulated: true },
+    ]) {
+      messageEl.value = 'Draft message that must stay intact';
+      FootyUI.submitFeedbackPayload = () => Promise.resolve(nonLiveRes);
+      await submitHandlers[0]({ preventDefault: () => {} });
+
+      assert.strictEqual(
+        statusEl.textContent,
+        scenario.expectedPreviewNotice,
+        `${scenario.file} must show preview notice for ${JSON.stringify(nonLiveRes)}`
+      );
+      assert.strictEqual(
+        messageEl.value,
+        'Draft message that must stay intact',
+        `${scenario.file} must preserve draft for ${JSON.stringify(nonLiveRes)}`
+      );
+      assert.strictEqual(submitBtn.disabled, false);
+      assert.strictEqual(labelSpan.textContent, scenario.initialSubmitLabel);
+      assert.strictEqual(
+        fetchCalls.filter((c) => c.body && c.body.eventName === 'feedback_submit').length,
+        1,
+        `${scenario.file} must not emit feedback_submit for ${JSON.stringify(nonLiveRes)}`
+      );
+      assert.strictEqual(
+        gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'feedback_submit').length,
+        1,
+        `${scenario.file} must not forward GA4 feedback_submit for ${JSON.stringify(nonLiveRes)}`
+      );
+    }
+
+    // Async rejection and synchronous throw restore button state and preserve draft
+    for (const failingFn of [
+      () => Promise.reject(new Error('network error')),
+      () => {
+        throw new Error('sync submit error');
+      },
+    ]) {
+      messageEl.value = 'Draft kept after error';
+      FootyUI.submitFeedbackPayload = failingFn;
+      await submitHandlers[0]({ preventDefault: () => {} });
+
+      assert.strictEqual(statusEl.textContent, scenario.expectedErrorStatus);
+      assert.strictEqual(messageEl.value, 'Draft kept after error');
+      assert.strictEqual(submitBtn.disabled, false);
+      assert.strictEqual(labelSpan.textContent, scenario.initialSubmitLabel);
+      assert.strictEqual(iconSpan.textContent, 'chat');
+    }
+
+    // Minimal submitBtn mock without querySelector remains supported
+    const minimalSubmitHandlers = [];
+    const minimalBtn = { disabled: false };
+    const minimalMessageEl = { value: 'Minimal mock test', focus: () => {} };
+    const minimalStatusEl = createMockElement('contact-status', 'DIV');
+    const minimalFormEl = {
+      dataset: {},
+      addEventListener: (ev, fn) => {
+        if (ev === 'submit') minimalSubmitHandlers.push(fn);
+      },
+    };
+    const minimalElements = {
+      'contact-form': minimalFormEl,
+      'contact-category': categoryEl,
+      'contact-email': emailEl,
+      'contact-message': minimalMessageEl,
+      'contact-status': minimalStatusEl,
+      'contact-submit': minimalBtn,
+    };
+    doc.getElementById = (id) =>
+      Object.prototype.hasOwnProperty.call(minimalElements, id)
+        ? minimalElements[id]
+        : origGetById(id);
+    let resolveMinimal;
+    FootyUI.submitFeedbackPayload = () =>
+      new Promise((resolve) => {
+        resolveMinimal = resolve;
+      });
+    FootyUI.initContactForm();
+    const minimalPromise = minimalSubmitHandlers[0]({ preventDefault: () => {} });
+    assert.strictEqual(minimalBtn.disabled, true);
+    assert.strictEqual(minimalBtn.textContent, scenario.expectedSubmittingLabel);
+    resolveMinimal({ skipped: true });
+    await minimalPromise;
+    assert.strictEqual(minimalBtn.disabled, false);
+    assert.strictEqual(minimalBtn.textContent, scenario.initialSubmitLabel);
+    assert.strictEqual(minimalMessageEl.value, 'Minimal mock test');
+    assert.strictEqual(minimalStatusEl.textContent, scenario.expectedPreviewNotice);
   }
 
   // 8b. report-bug.html & es/report-bug.html
@@ -4308,7 +4574,16 @@ async function runSupportFormTests() {
           gtag: (...a) => gc.push(a),
           dataLayer: [],
           fetch: (u, o) => {
-            fc.push({ url: u, body: o && o.body ? JSON.parse(o.body) : null });
+            const parsedBody = o && o.body ? JSON.parse(o.body) : null;
+            if (
+              parsedBody &&
+              parsedBody.type === 'analytics_batch' &&
+              Array.isArray(parsedBody.events)
+            ) {
+              parsedBody.events.forEach((ev) => fc.push({ url: u, body: ev }));
+            } else {
+              fc.push({ url: u, body: parsedBody });
+            }
             return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
           },
           addEventListener: () => {},
@@ -4347,7 +4622,13 @@ async function runSupportFormTests() {
           Date,
           Math,
           JSON,
-          setTimeout: () => 0,
+          setTimeout: (fn, ms) => {
+            if (ms === 5000 && typeof fn === 'function') {
+              fn();
+              return null;
+            }
+            return 0;
+          },
           clearTimeout: () => {},
           crypto: { randomUUID: () => '11111111-2222-3333-4444-555555555555' },
         };
@@ -4485,6 +4766,13 @@ async function runSupportFormTests() {
       const events = [];
       const sandboxFetch = (u, o) => {
         const body = o && o.body ? JSON.parse(o.body) : null;
+        if (body && body.type === 'analytics_batch' && Array.isArray(body.events)) {
+          body.events.forEach((ev) => events.push(ev));
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify({ status: 'success' })),
+          });
+        }
         if (body && body.type === 'event') {
           events.push(body);
           return Promise.resolve({
@@ -4556,7 +4844,13 @@ async function runSupportFormTests() {
         Date,
         Math,
         JSON,
-        setTimeout: () => 0,
+        setTimeout: (fn, ms) => {
+          if (ms === 5000 && typeof fn === 'function') {
+            fn();
+            return null;
+          }
+          return 0;
+        },
         clearTimeout: () => {},
         setInterval: () => 0,
         clearInterval: () => {},
@@ -4950,7 +5244,16 @@ async function runSupportFormTests() {
       gtag: () => {},
       dataLayer: [],
       fetch: (u, opts) => {
-        shellFetchCalls.push({ url: u, body: opts && opts.body ? JSON.parse(opts.body) : null });
+        const parsedBody = opts && opts.body ? JSON.parse(opts.body) : null;
+        if (
+          parsedBody &&
+          parsedBody.type === 'analytics_batch' &&
+          Array.isArray(parsedBody.events)
+        ) {
+          parsedBody.events.forEach((ev) => shellFetchCalls.push({ url: u, body: ev }));
+        } else {
+          shellFetchCalls.push({ url: u, body: parsedBody });
+        }
         return Promise.resolve({ ok: true, text: () => Promise.resolve('{}') });
       },
       addEventListener: () => {},
@@ -4988,7 +5291,13 @@ async function runSupportFormTests() {
       Date,
       Math,
       JSON,
-      setTimeout: () => 0,
+      setTimeout: (fn, ms) => {
+        if (ms === 5000 && typeof fn === 'function') {
+          fn();
+          return null;
+        }
+        return 0;
+      },
       clearTimeout: () => {},
       crypto: { randomUUID: () => '33333333-4444-5555-6666-777777777777' },
     };
@@ -5053,7 +5362,16 @@ async function runSupportFormTests() {
         dataLayer: [],
         fetch: (u, opts) => {
           if (opts && opts.body) {
-            tracked.push(JSON.parse(opts.body));
+            const parsedBody = JSON.parse(opts.body);
+            if (
+              parsedBody &&
+              parsedBody.type === 'analytics_batch' &&
+              Array.isArray(parsedBody.events)
+            ) {
+              parsedBody.events.forEach((ev) => tracked.push(ev));
+            } else {
+              tracked.push(parsedBody);
+            }
             return Promise.resolve({
               ok: true,
               text: () => Promise.resolve('{"status":"success"}'),
@@ -5130,7 +5448,13 @@ async function runSupportFormTests() {
         Date,
         Math,
         JSON,
-        setTimeout: () => 0,
+        setTimeout: (fn, ms) => {
+          if (ms === 5000 && typeof fn === 'function') {
+            fn();
+            return null;
+          }
+          return 0;
+        },
         clearTimeout: () => {},
         crypto: { randomUUID: () => '44444444-5555-6666-7777-888888888888' },
       };
@@ -5776,6 +6100,585 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 23 Passed: Hub & archive delegated tracking (spoiler_reveal, archive_date, archive_date_nav, lobby_hero CTAs) verified across EN/ES routes'
+    );
+  }
+
+  // Helper: create a mock GAS doPost VM environment recording setValues, appendRow, and LockService calls
+  function createGasBatchHarness({ withLockService = true, throwOnSetValues = false } = {}) {
+    const sheets = {};
+    const setValuesCalls = [];
+    const appendRowCalls = [];
+    const lockCalls = [];
+    let openByIdCalls = 0;
+
+    function makeSheet(name) {
+      const rows = [];
+      return {
+        _name: name,
+        _rows: rows,
+        getLastRow: () => rows.length,
+        getLastColumn: () => (rows.length > 0 ? rows[0].length : 0),
+        getRange: (r, c, numRows, numCols) => ({
+          getValues: () => {
+            const out = [];
+            for (let i = 0; i < numRows; i++) {
+              const row = rows[r - 1 + i] || [];
+              out.push(row.slice(c - 1, c - 1 + numCols));
+            }
+            return out;
+          },
+          setValues: (vals) => {
+            if (throwOnSetValues && r > 1) {
+              throw new Error('Simulated setValues failure');
+            }
+            setValuesCalls.push({ sheet: name, startRow: r, startCol: c, numRows, numCols, vals });
+            for (let i = 0; i < vals.length; i++) {
+              rows[r - 1 + i] = vals[i].slice();
+            }
+          },
+          setFontWeight() {
+            return this;
+          },
+          setBackground() {
+            return this;
+          },
+          setFontColor() {
+            return this;
+          },
+        }),
+        setFrozenRows: () => {},
+        appendRow: (row) => {
+          appendRowCalls.push({ sheet: name, row });
+          rows.push(row.slice());
+        },
+      };
+    }
+
+    const mockSpreadsheet = {
+      getId: () => 'mock-sheet-id',
+      getSheetByName: (name) => sheets[name] || null,
+      insertSheet: (name) => {
+        sheets[name] = makeSheet(name);
+        return sheets[name];
+      },
+    };
+
+    const sandbox = {
+      console,
+      Date,
+      Math,
+      JSON,
+      SpreadsheetApp: {
+        getActiveSpreadsheet: () => {
+          openByIdCalls += 1;
+          return mockSpreadsheet;
+        },
+        openById: () => {
+          openByIdCalls += 1;
+          return mockSpreadsheet;
+        },
+      },
+      ContentService: {
+        MimeType: { JSON: 'application/json' },
+        createTextOutput: (txt) => ({
+          _text: txt,
+          setMimeType() {
+            return this;
+          },
+        }),
+      },
+      CacheService: {
+        getScriptCache: () => ({ get: () => null, put: () => {} }),
+      },
+      ...(withLockService
+        ? {
+            LockService: {
+              getDocumentLock: () => ({
+                tryLock: (ms) => {
+                  lockCalls.push({ op: 'tryLock', ms });
+                  return true;
+                },
+                waitLock: (ms) => lockCalls.push({ op: 'waitLock', ms }),
+                releaseLock: () => lockCalls.push({ op: 'releaseLock' }),
+              }),
+            },
+          }
+        : {}),
+    };
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(GAS_CODE + '\nthis.doPost = doPost;', ctx);
+
+    return {
+      post(payloadObj) {
+        const res = ctx.doPost({ postData: { contents: JSON.stringify(payloadObj) } });
+        return JSON.parse(res._text);
+      },
+      sheets,
+      setValuesCalls,
+      appendRowCalls,
+      lockCalls,
+      getOpenByIdCalls: () => openByIdCalls,
+    };
+  }
+
+  // ── Test 24: Outbound analytics batching (16-event daily puzzle, count/timer/byte thresholds, immediate gtag) ──
+  {
+    // 24a. 16-event 11-guess daily puzzle emits <= 3 HTTP POSTs and writes all 16 rows via setValues
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+      rawBatch: true,
+    });
+    // page_view is buffered on load (event #1)
+    assert.strictEqual(
+      env.rawFetchCalls.length,
+      0,
+      'page_view must buffer in outbound batch queue until flush threshold'
+    );
+
+    // 11 guesses (first guess auto-emits game_start = event #2, guesses #1..#11 = events #3..#13)
+    for (let i = 1; i <= 11; i++) {
+      env.FootyUI.trackGuess({
+        guess: `Player ${i}`,
+        isCorrect: i % 2 === 0,
+        score: Math.floor(i / 2),
+        maxScore: 11,
+      });
+    }
+    // At event #10 (page_view + game_start + 8 guesses), count threshold must have flushed batch 1
+    assert.strictEqual(
+      env.rawFetchCalls.length,
+      1,
+      'Reaching 10 buffered events must flush batch 1 automatically'
+    );
+    assert.strictEqual(env.rawFetchCalls[0].body.type, 'analytics_batch');
+    assert.strictEqual(env.rawFetchCalls[0].body.action, 'analytics_batch');
+    assert.strictEqual(env.rawFetchCalls[0].body.events.length, 10);
+
+    // Events #14, #15, #16: hint, skip, game_end (flush trigger)
+    env.FootyUI.trackHint({ step: 1 });
+    env.FootyUI.trackSkip({ step: 2 });
+    env.FootyUI.trackGameEnd({ won: true, outcome: 'win', score: 11, maxScore: 11, lives: 3 });
+
+    assert.ok(
+      env.rawFetchCalls.length <= 3,
+      `16-event 11-guess puzzle must emit <= 3 HTTP POSTs (got ${env.rawFetchCalls.length})`
+    );
+    assert.strictEqual(
+      env.rawFetchCalls.length,
+      2,
+      '16-event puzzle ending in game_end should emit 2 batched HTTP POSTs (10 + 6)'
+    );
+
+    // Feed every POST directly into GAS doPost and verify all 16 rows are written via setValues
+    const gas = createGasBatchHarness();
+    let totalWritten = 0;
+    for (const req of env.rawFetchCalls) {
+      assert.strictEqual(req.body.type, 'analytics_batch');
+      assert.strictEqual(req.body.action, 'analytics_batch');
+      const result = gas.post(req.body);
+      assert.strictEqual(result.status, 'success');
+      totalWritten += result.written;
+    }
+    assert.strictEqual(totalWritten, 16, 'GAS analytics_batch must write all 16 events');
+    const dataAppendRows = gas.appendRowCalls.filter((c) => c.row[0] !== 'Timestamp');
+    assert.strictEqual(
+      dataAppendRows.length,
+      0,
+      'analytics_batch must use setValues instead of appendRow for event rows'
+    );
+    const dataSetValues = gas.setValuesCalls.filter((c) => c.sheet === 'Events' && c.startRow > 1);
+    assert.strictEqual(dataSetValues.length, 2, '2 batches must execute 2 setValues data writes');
+    assert.strictEqual(
+      gas.sheets.Events._rows.length,
+      17,
+      'Events sheet must contain 1 header row + 16 event rows'
+    );
+
+    // GA4 gtag must have received all 15 non-page_view events immediately
+    const gtagEvents = env.gtagCalls.filter((c) => c[0] === 'event').map((c) => c[1]);
+    assert.strictEqual(
+      gtagEvents.length,
+      15,
+      'gtag must receive all 15 non-page_view events immediately regardless of batching'
+    );
+    assert.strictEqual(gtagEvents[0], 'game_start');
+    assert.strictEqual(gtagEvents[gtagEvents.length - 1], 'game_end');
+
+    // 24b. 5000 ms timer flush
+    const timerEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: 'granted',
+      rawBatch: true,
+    });
+    timerEnv.FootyUI.trackEvent('share', { method: 'clipboard' });
+    assert.strictEqual(
+      timerEnv.rawFetchCalls.length,
+      0,
+      'Buffered events must wait for 5000ms timer'
+    );
+    timerEnv.advanceTimers(4999);
+    assert.strictEqual(timerEnv.rawFetchCalls.length, 0, 'Timer must not flush before 5000ms');
+    timerEnv.advanceTimers(1);
+    assert.strictEqual(timerEnv.rawFetchCalls.length, 1, 'Timer must flush at 5000ms');
+    assert.deepStrictEqual(
+      timerEnv.rawFetchCalls[0].body.events.map((e) => e.eventName),
+      ['page_view', 'share']
+    );
+
+    // 24c. 50 KB payload byte-cap chunking keeps every POST strictly under 50 KB
+    const byteEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/club_connect.html',
+      consent: 'granted',
+      rawBatch: true,
+    });
+    const bigDetails = 'x'.repeat(22000);
+    byteEnv.FootyUI.trackEvent('how_to_play_close', { extraDetails: bigDetails });
+    byteEnv.FootyUI.trackEvent('how_to_play_close', { extraDetails: bigDetails });
+    byteEnv.FootyUI.trackEvent('how_to_play_close', { extraDetails: bigDetails });
+    byteEnv.FootyUI.flushAnalyticsBatch();
+    assert.ok(
+      byteEnv.rawFetchCalls.length >= 2,
+      'Large payloads exceeding 50 KB must split across multiple batches'
+    );
+    let totalEventsSent = 0;
+    for (const req of byteEnv.rawFetchCalls) {
+      const byteLen = Buffer.byteLength(req.rawBody, 'utf8');
+      assert.ok(
+        byteLen <= 50000,
+        `Every serialized batch payload must be <= 50000 bytes (got ${byteLen})`
+      );
+      totalEventsSent += req.body.events.length;
+    }
+    assert.strictEqual(totalEventsSent, 4, 'Splitting by byte cap must not drop any events');
+
+    console.log(
+      '  ✓ Test 24 Passed: Outbound batch queue (16-event daily puzzle <= 3 POSTs + setValues, 10-event count, 5000ms timer, 50KB split, immediate gtag)'
+    );
+  }
+
+  // ── Test 25: 20-event pre-consent queue + cookie_consent_decision flushes in 1 HTTP POST + 1 setValues (21 rows) ──
+  {
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_scorers.html',
+      consent: null,
+      rawBatch: true,
+    });
+    // Load queued page_view (1). Queue 19 more pre-consent events (game_start + 18 guesses = 20 total).
+    for (let i = 1; i <= 18; i++) {
+      env.FootyUI.trackGuess({ guess: `Scorer ${i}`, isCorrect: true, score: i, maxScore: 20 });
+    }
+    assert.strictEqual(env.rawFetchCalls.length, 0, 'Pre-consent events must emit 0 HTTP POSTs');
+
+    // Grant consent -> flushes 20 pre-consent events + cookie_consent_decision in 1 HTTP POST
+    env.FootyConsent.setConsent('granted');
+    assert.strictEqual(
+      env.rawFetchCalls.length,
+      1,
+      'Granting consent with 20 queued pre-consent events must emit exactly 1 HTTP POST'
+    );
+    const batch = env.rawFetchCalls[0].body;
+    assert.strictEqual(batch.type, 'analytics_batch');
+    assert.strictEqual(batch.action, 'analytics_batch');
+    assert.strictEqual(
+      batch.events.length,
+      21,
+      'Single consent-grant batch must contain 20 pre-consent events + cookie_consent_decision'
+    );
+    assert.strictEqual(batch.events[0].eventName, 'page_view');
+    assert.strictEqual(batch.events[20].eventName, 'cookie_consent_decision');
+
+    const gas = createGasBatchHarness();
+    const res = gas.post(batch);
+    assert.strictEqual(res.status, 'success');
+    assert.strictEqual(res.written, 21);
+    const dataWrites = gas.setValuesCalls.filter((c) => c.sheet === 'Events' && c.startRow > 1);
+    assert.strictEqual(dataWrites.length, 1, 'All 21 rows must be written in 1 setValues call');
+    assert.strictEqual(dataWrites[0].numRows, 21);
+    const consentDataAppendRows = gas.appendRowCalls.filter((c) => c.row[0] !== 'Timestamp');
+    assert.strictEqual(consentDataAppendRows.length, 0);
+
+    console.log(
+      '  ✓ Test 25 Passed: 20-event pre-consent queue + cookie_consent_decision flushes in 1 HTTP POST and 1 setValues (21 rows)'
+    );
+  }
+
+  // ── Test 26: visibilitychange/pagehide sendBeacon + fetch keepalive fallback & setConsent("denied") queue clearing ──
+  {
+    // 26a. visibilitychange (visible ignored, hidden flushes via sendBeacon and clears queue)
+    const beaconCalls = [];
+    const visEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+      rawBatch: true,
+      sendBeacon: (u, bodyStr) => {
+        beaconCalls.push({ url: u, rawBody: bodyStr, body: JSON.parse(bodyStr) });
+        return true;
+      },
+    });
+    visEnv.FootyUI.trackEvent('display_setting_toggle', { target: 'dark_mode' });
+    assert.strictEqual(beaconCalls.length, 0);
+
+    visEnv.doc.visibilityState = 'visible';
+    visEnv.doc.dispatchDocumentEvent('visibilitychange', {});
+    assert.strictEqual(beaconCalls.length, 0, 'visibilitychange while visible must not flush');
+
+    visEnv.doc.visibilityState = 'hidden';
+    visEnv.doc.dispatchDocumentEvent('visibilitychange', {});
+    assert.strictEqual(beaconCalls.length, 1, 'visibilitychange hidden must flush via sendBeacon');
+    assert.strictEqual(beaconCalls[0].body.type, 'analytics_batch');
+    assert.deepStrictEqual(
+      beaconCalls[0].body.events.map((e) => e.eventName),
+      ['page_view', 'display_setting_toggle']
+    );
+
+    // Subsequent pagehide with empty queue must emit nothing
+    visEnv.win.dispatchWindowEvent('pagehide', {});
+    assert.strictEqual(beaconCalls.length, 1, 'Queue must be empty after visibilitychange flush');
+
+    // 26b. pagehide flushes buffered events via sendBeacon
+    visEnv.FootyUI.trackEvent('how_to_play_close', { method: 'button' });
+    visEnv.win.dispatchWindowEvent('pagehide', {});
+    assert.strictEqual(beaconCalls.length, 2, 'pagehide must flush buffered events via sendBeacon');
+    assert.deepStrictEqual(
+      beaconCalls[1].body.events.map((e) => e.eventName),
+      ['how_to_play_close']
+    );
+
+    // 26c. pagehide falls back to fetch(mode: 'no-cors', keepalive: true) when sendBeacon is absent
+    const fallbackEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+      rawBatch: true,
+    });
+    fallbackEnv.win.dispatchWindowEvent('pagehide', {});
+    assert.strictEqual(
+      fallbackEnv.rawFetchCalls.length,
+      1,
+      'pagehide without sendBeacon must fall back to fetch'
+    );
+    assert.strictEqual(fallbackEnv.rawFetchCalls[0].opts.mode, 'no-cors');
+    assert.strictEqual(fallbackEnv.rawFetchCalls[0].opts.keepalive, true);
+    assert.strictEqual(fallbackEnv.rawFetchCalls[0].body.type, 'analytics_batch');
+
+    // 26d. setConsent('denied') while events are buffered clears queue, cancels timer, emits 0 HTTP requests
+    const denyEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+      rawBatch: true,
+    });
+    denyEnv.FootyUI.trackHint({ step: 1 });
+    assert.strictEqual(
+      denyEnv.getActiveTimerCount(5000),
+      1,
+      '5000ms analytics flush timer should be scheduled while buffered'
+    );
+    denyEnv.FootyConsent.setConsent('denied');
+    assert.strictEqual(
+      denyEnv.rawFetchCalls.length,
+      0,
+      'Denying consent while events are buffered must emit 0 HTTP requests'
+    );
+    assert.strictEqual(
+      denyEnv.getActiveTimerCount(5000),
+      0,
+      'Denying consent must cancel the pending 5000ms analytics flush timer'
+    );
+    denyEnv.advanceTimers(10000);
+    denyEnv.win.dispatchWindowEvent('pagehide', {});
+    assert.strictEqual(
+      denyEnv.rawFetchCalls.length,
+      0,
+      'No buffered events may flush after consent is denied'
+    );
+
+    console.log(
+      '  ✓ Test 26 Passed: visibilitychange/pagehide flush via sendBeacon (with keepalive fetch fallback) and setConsent("denied") clears buffered queue'
+    );
+  }
+
+  // ── Test 27: google-apps-script.js analytics_batch server contract & legacy compatibility ──
+  {
+    const gas = createGasBatchHarness({ withLockService: true });
+    const nowIso = new Date().toISOString();
+    const staleIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+
+    // 27a. URL validation, formula sanitization, and timestamp validation in analytics_batch
+    const mixedRes = gas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'guess',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+          guess: '=SUM(A1:A5)',
+          timestamp: nowIso,
+        },
+        {
+          type: 'event',
+          eventName: 'guess',
+          gameId: 'linem_up',
+          url: 'https://evil.example/games/linem_up.html',
+          guess: 'Blocked Host',
+        },
+        {
+          type: 'event',
+          eventName: 'guess',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/templates/game.html',
+          guess: 'Blocked Template Dir',
+        },
+        {
+          type: 'event',
+          eventName: 'guess',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/foo_template.html',
+          guess: 'Blocked Template Suffix',
+        },
+        {
+          type: 'event',
+          eventName: 'hint',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/es/games/linem_up.html',
+          timestamp: staleIso,
+        },
+      ],
+    });
+    assert.strictEqual(mixedRes.status, 'success');
+    assert.strictEqual(mixedRes.written, 2, 'Only 2 valid production events should be written');
+    assert.strictEqual(
+      gas.sheets.Events._rows.length,
+      3,
+      'Events sheet should contain 1 header row + 2 valid event rows (3 invalid/template skipped)'
+    );
+    assert.strictEqual(
+      gas.lockCalls.filter((c) => c.op === 'tryLock').length,
+      1,
+      'LockService.getDocumentLock().tryLock must guard batch write'
+    );
+    assert.strictEqual(
+      gas.lockCalls.filter((c) => c.op === 'releaseLock').length,
+      1,
+      'LockService lock must be released after batch write'
+    );
+    const writtenRow1 = gas.sheets.Events._rows[1];
+    const writtenRow2 = gas.sheets.Events._rows[2];
+    const headers = gas.sheets.Events._rows[0];
+    assert.strictEqual(
+      writtenRow1[headers.indexOf('Guess')],
+      "'=SUM(A1:A5)",
+      'Formula injection must be sanitized in analytics_batch rows'
+    );
+    assert.strictEqual(
+      writtenRow1[headers.indexOf('Timestamp')],
+      nowIso,
+      'Valid recent client timestamp must be preserved'
+    );
+    assert.notStrictEqual(
+      writtenRow2[headers.indexOf('Timestamp')],
+      staleIso,
+      'Stale >24h client timestamp must be replaced by server timestamp'
+    );
+
+    // 27b. Server-side 50-event cap
+    const capGas = createGasBatchHarness({ withLockService: true });
+    const sixtyFive = Array.from({ length: 65 }, (_, idx) => ({
+      type: 'event',
+      eventName: 'guess',
+      gameId: 'top_transfers',
+      url: 'https://playmaker.best/games/top_transfers.html',
+      guess: `P${idx + 1}`,
+    }));
+    const capRes = capGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: sixtyFive,
+    });
+    assert.strictEqual(capRes.status, 'success');
+    assert.strictEqual(capRes.written, 50, 'Server must cap analytics_batch at 50 events');
+    assert.strictEqual(capGas.sheets.Events._rows.length, 51, '1 header row + 50 capped rows');
+
+    // 27c. Empty / all-invalid batch is ignored cleanly without writing
+    const emptyRes = capGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [],
+    });
+    assert.strictEqual(emptyRes.status, 'ignored');
+
+    // 27d. Lock release in finally when setValues throws
+    const throwGas = createGasBatchHarness({ withLockService: true, throwOnSetValues: true });
+    const errRes = throwGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'page_view',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+        },
+      ],
+    });
+    assert.strictEqual(errRes.status, 'error');
+    assert.strictEqual(
+      throwGas.lockCalls.filter((c) => c.op === 'releaseLock').length,
+      1,
+      'Lock must still be released in finally when setValues throws'
+    );
+
+    // 27e. Graceful fallback when LockService is absent in offline VM
+    const noLockGas = createGasBatchHarness({ withLockService: false });
+    const noLockRes = noLockGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'page_view',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+        },
+      ],
+    });
+    assert.strictEqual(noLockRes.status, 'success');
+    assert.strictEqual(noLockRes.written, 1);
+
+    // 27f. Legacy single-event { type: 'event' } and { type: 'feedback' } remain preserved
+    const legacyGas = createGasBatchHarness({ withLockService: true });
+    const legacyEventRes = legacyGas.post({
+      type: 'event',
+      eventName: 'page_view',
+      gameId: 'linem_up',
+      url: 'https://playmaker.best/games/linem_up.html',
+    });
+    assert.strictEqual(legacyEventRes.status, 'success');
+    assert.strictEqual(
+      legacyGas.appendRowCalls.filter((c) => c.sheet === 'Events' && c.row[0] !== 'Timestamp')
+        .length,
+      1,
+      'Legacy single-event payload must still append 1 row via appendRow'
+    );
+
+    const legacyFeedbackRes = legacyGas.post({
+      type: 'feedback',
+      gameId: 'linem_up',
+      category: 'bug',
+      message: 'Test feedback',
+      url: 'https://playmaker.best/games/linem_up.html',
+    });
+    assert.strictEqual(legacyFeedbackRes.status, 'success');
+    assert.strictEqual(
+      legacyGas.appendRowCalls.filter((c) => c.sheet === 'Feedback' && c.row[0] !== 'Timestamp')
+        .length,
+      1,
+      'Legacy feedback payload must still append 1 row to Feedback sheet'
+    );
+
+    console.log(
+      '  ✓ Test 27 Passed: google-apps-script.js analytics_batch URL validation, 50-event cap, LockService guard/fallback, sanitization, and legacy single-event/feedback compatibility'
     );
   }
 

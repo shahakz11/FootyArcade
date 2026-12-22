@@ -1337,7 +1337,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         FootyI18n: { getLang: () => 'en', isSpanish: () => false, t: (k) => k },
         fetch: async (url, opts) => {
           if (opts && opts.body) {
-            tracked.push(JSON.parse(opts.body));
+            const parsed = JSON.parse(opts.body);
+            if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              tracked.push(...parsed.events);
+            } else {
+              tracked.push(parsed);
+            }
             return { ok: true, json: async () => ({ status: 'success' }) };
           }
           if (!packOk) return { ok: false, status: 500 };
@@ -1361,6 +1366,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       // Fire DOMContentLoaded before pack fetch completes
       doc.readyState = 'complete';
       (docListeners.DOMContentLoaded || []).forEach((fn) => fn());
+      sandbox.FootyUI?.flushAnalyticsBatch?.();
       const syncPageViews = tracked.filter((e) => e.eventName === 'page_view').length;
 
       await sandbox.FootyUI.bootGamePermalink(
@@ -1375,7 +1381,10 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         syncPageViews,
         main,
         btnListeners,
-        getPageViews: () => tracked.filter((e) => e.eventName === 'page_view'),
+        getPageViews: () => {
+          sandbox.FootyUI?.flushAnalyticsBatch?.();
+          return tracked.filter((e) => e.eventName === 'page_view');
+        },
       };
     };
 
@@ -1439,7 +1448,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       lang: 'es',
       fetchImpl: async (url, opts) => {
         if (opts && opts.body) {
-          tracked.push(JSON.parse(opts.body));
+          const parsed = JSON.parse(opts.body);
+          if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+            tracked.push(...parsed.events);
+          } else {
+            tracked.push(parsed);
+          }
           return { ok: true, json: async () => ({ status: 'success' }) };
         }
         return responder(url);
@@ -1447,7 +1461,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     });
     sandbox.location.hostname = 'playmaker.best';
     sandbox.navigator.sendBeacon = (u, b) => {
-      beacons.push(JSON.parse(b));
+      const parsed = JSON.parse(b);
+      if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+        beacons.push(...parsed.events);
+      } else {
+        beacons.push(parsed);
+      }
       return true;
     };
     store.playmaker_cookie_consent = 'granted';
@@ -1913,7 +1932,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         FootyI18n: { getLang: () => 'en', isSpanish: () => false, t: (k) => k },
         fetch: async (url, opts) => {
           if (opts && opts.body) {
-            tracked.push(JSON.parse(opts.body));
+            const parsed = JSON.parse(opts.body);
+            if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              tracked.push(...parsed.events);
+            } else {
+              tracked.push(parsed);
+            }
             return { ok: true, json: async () => ({ status: 'success' }) };
           }
           if (!packOk) return { ok: false, status: 503 };
@@ -1930,6 +1954,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
 
       doc.readyState = 'complete';
       (docListeners.DOMContentLoaded || []).forEach((fn) => fn());
+      sandbox.FootyUI?.flushAnalyticsBatch?.();
       const syncChallengeOpens = tracked.filter((e) => e.eventName === 'challenge_link_opened');
       const syncActiveChallenge = sandbox.FootyUI.getActiveChallenge();
 
@@ -1941,6 +1966,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         },
         () => {}
       );
+      sandbox.FootyUI?.flushAnalyticsBatch?.();
 
       return {
         sandbox,
@@ -2222,7 +2248,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       lang: 'en',
       fetchImpl: async (url, opts) => {
         if (opts && opts.body) {
-          tracked.push(JSON.parse(opts.body));
+          const parsed = JSON.parse(opts.body);
+          if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+            tracked.push(...parsed.events);
+          } else {
+            tracked.push(parsed);
+          }
           return { ok: true, json: async () => ({ status: 'success' }) };
         }
         return responder(url);
@@ -2293,7 +2324,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       lang: 'en',
       fetchImpl: async (url, opts) => {
         if (opts && opts.body) {
-          tracked.push(JSON.parse(opts.body));
+          const parsed = JSON.parse(opts.body);
+          if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+            tracked.push(...parsed.events);
+          } else {
+            tracked.push(parsed);
+          }
           return { ok: true, json: async () => ({ status: 'success' }) };
         }
         return responder(url);
@@ -2397,7 +2433,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       lang: 'en',
       fetchImpl: async (url, opts) => {
         if (opts && opts.body) {
-          trackedA.push(JSON.parse(opts.body));
+          const parsed = JSON.parse(opts.body);
+          if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+            trackedA.push(...parsed.events);
+          } else {
+            trackedA.push(parsed);
+          }
           return { ok: true, json: async () => ({ status: 'success' }) };
         }
         return { ok: false, status: 500 };
@@ -2434,6 +2475,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       'Error-card daily fallback must preserve hash fragment'
     );
     envA.sandbox.FootyUI.trackEvent('game_start', { gameId: 'top_scorers', puzzleNum: 42 });
+    envA.sandbox.FootyUI.flushAnalyticsBatch();
     const startEvtA = trackedA.find((e) => e.eventName === 'game_start');
     assert.ok(startEvtA, 'Daily game_start must fire after fallback');
     assert.strictEqual(
@@ -2485,7 +2527,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     sandbox.location.hostname = 'playmaker.best';
     store.playmaker_cookie_consent = 'granted';
     sandbox.navigator.sendBeacon = (_u, b) => {
-      beacons.push(JSON.parse(b));
+      const parsed = JSON.parse(b);
+      if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+        beacons.push(...parsed.events);
+      } else {
+        beacons.push(parsed);
+      }
       return true;
     };
 
@@ -3040,7 +3087,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         },
       });
       sandbox.navigator.sendBeacon = (_u, b) => {
-        beacons.push(JSON.parse(b));
+        const parsed = JSON.parse(b);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          parsed.events.forEach((ev) => beacons.push(ev));
+        } else {
+          beacons.push(parsed);
+        }
         return true;
       };
 
@@ -3603,6 +3655,12 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         if (init && init.method === 'POST' && typeof init.body === 'string') {
           try {
             const parsed = JSON.parse(init.body);
+            if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              for (const ev of parsed.events) {
+                if (ev && ev.eventName) trackedEvents.push({ name: ev.eventName, params: ev });
+              }
+              return { ok: true, json: async () => ({ ok: true }) };
+            }
             if (parsed && parsed.type === 'event' && parsed.eventName) {
               trackedEvents.push({ name: parsed.eventName, params: parsed });
               return { ok: true, json: async () => ({ ok: true }) };

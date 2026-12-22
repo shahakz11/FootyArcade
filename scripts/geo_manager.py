@@ -968,6 +968,14 @@ DEFAULT_CLUB_MAPPINGS = {
         "lat": 51.1931,
         "lon": 3.1806,
     },
+    "Genk": {
+        "city": "Genk",
+        "country": "Belgium",
+        "code": "BEL",
+        "flag": "🇧🇪",
+        "lat": 50.9908,
+        "lon": 5.5331,
+    },
     "KRC Genk": {
         "city": "Genk",
         "country": "Belgium",

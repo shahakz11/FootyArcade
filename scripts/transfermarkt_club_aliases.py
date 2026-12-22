@@ -261,7 +261,10 @@ PLAYER_CHAIN_EXTRA_CLUB_ALIASES: dict[str, str] = {
 }
 
 TRANSFER_DATASET_EXTRA_CLUB_ALIASES: dict[str, str] = {
-    # Spain / Germany / Italy / France
+    # Spain / Germany / Italy / France / Europe
+    "RM": "Real Madrid",
+    "Slavia Praha": "Slavia Prague",
+    "Univ. Craiova": "U Craiova",
     "R. Sociedad": "Real Sociedad",
     "Real Sociedad B": "Real Sociedad",
     "Associazione Sportiva Roma": "Roma",
