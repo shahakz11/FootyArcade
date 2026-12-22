@@ -4128,12 +4128,16 @@ class PuzzleVerifier:
         _check_nation_statement("statement_a", st_a)
         _check_nation_statement("statement_b", st_b)
 
+        from scripts.alias_utils import normalize_entity_id as _norm_ent_id
+        from scripts.enrich_player_market_values import to_macro_pos as _to_macro_pos
+
         for idx, detail in enumerate(game_data.get("answer_details") or [], start=1):
             if not isinstance(detail, dict):
                 continue
+            d_name = (detail.get("name") or "").strip()
             self.verify_player_id_in_catalog(
                 detail.get("player_id"),
-                (detail.get("name") or "").strip(),
+                d_name,
                 "this_and_that",
                 puzzle_num,
             )
@@ -4146,6 +4150,44 @@ class PuzzleVerifier:
                     "ERROR",
                     f"Non-canonical country '{d_nat}' in answer_details[{idx}].nationality (expected '{expected_nat}')",
                 )
+            norm_pid = _norm_ent_id(detail.get("player_id"))
+            catalog_rec = self.players_by_id.get(str(norm_pid)) if norm_pid is not None else None
+            if catalog_rec:
+                cat_nat = normalize_nationality(str(catalog_rec.get("Nationality") or "").strip())
+                if cat_nat and d_nat != cat_nat:
+                    self.log_issue(
+                        "this_and_that",
+                        puzzle_num,
+                        "ERROR",
+                        f"Metadata nationality mismatch for answer_details[{idx}] '{d_name}' (player_id={norm_pid}): "
+                        f"'{d_nat}' vs all_players.json '{cat_nat}'",
+                        "player",
+                        d_name,
+                    )
+                d_pos = _to_macro_pos(str(detail.get("position") or "").strip())
+                cat_pos = _to_macro_pos(str(catalog_rec.get("Position") or "").strip())
+                if cat_pos and cat_pos != "Player" and d_pos != cat_pos:
+                    self.log_issue(
+                        "this_and_that",
+                        puzzle_num,
+                        "ERROR",
+                        f"Metadata position mismatch for answer_details[{idx}] '{d_name}' (player_id={norm_pid}): "
+                        f"'{d_pos}' vs all_players.json '{cat_pos}'",
+                        "player",
+                        d_name,
+                    )
+                d_mv = int(detail.get("market_value") or 0)
+                cat_mv = int(catalog_rec.get("MarketValue") or 0)
+                if d_mv != cat_mv:
+                    self.log_issue(
+                        "this_and_that",
+                        puzzle_num,
+                        "ERROR",
+                        f"Metadata market_value mismatch for answer_details[{idx}] '{d_name}' (player_id={norm_pid}): "
+                        f"{d_mv} vs all_players.json {cat_mv}",
+                        "player",
+                        d_name,
+                    )
             for dk in ("detail_a", "detail_b"):
                 d_stmt = (detail.get(dk) or "").strip()
                 if d_stmt:
