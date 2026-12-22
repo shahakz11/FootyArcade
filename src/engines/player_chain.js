@@ -359,7 +359,9 @@ FootyUI.bootGamePermalink(
                   total: activeGameData.total_steps,
                 })
               : FootyI18n.t(
-                  isActiveLeagueMode() ? 'pc_loss_modal_msg_league' : 'pc_loss_modal_msg',
+                  FootyEngineKit.isActiveLeagueMode(GAME_ID)
+                    ? 'pc_loss_modal_msg_league'
+                    : 'pc_loss_modal_msg',
                   { player: activeGameData.target_player }
                 ),
           score: result.score,
@@ -615,12 +617,7 @@ FootyUI.bootGamePermalink(
 
     function saveSessionProgress() {
       try {
-        const leagueScope =
-          typeof window !== 'undefined' &&
-          window.FootyLeagueMode &&
-          typeof window.FootyLeagueMode.getStorageScope === 'function'
-            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
-            : '';
+        const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
         const stepKey = `player_chain${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
         const guessKey = `player_chain${leagueScope}_guessed_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
         localStorage.setItem(stepKey, JSON.stringify(stepRecords));
@@ -1183,11 +1180,7 @@ FootyUI.bootGamePermalink(
           context: `Player Chain Step ${currStep.step_number}. Constraint: Must have played for ${activeClubsStr}.`,
           livesCtrl,
           onVarAccepted: (res) => handleVarApproved(matchedEntry, res, guessStepIdx),
-          onVarRejected: () => {
-            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
-              varLifecycle.schedulePendingLoss(1000);
-            }
-          },
+          onVarRejected: () => varLifecycle?.handleRejection(),
         });
 
         // onDead will trigger endGame(false) if out of lives (unless deferred for final-life VAR)
@@ -1361,19 +1354,6 @@ FootyUI.bootGamePermalink(
       );
     }
 
-    function isActiveLeagueMode() {
-      const pathname =
-        typeof window !== 'undefined' && window.location && window.location.pathname
-          ? window.location.pathname
-          : '';
-      if (/_(?:p|d)\d+\.html$/i.test(pathname)) return false;
-      const active =
-        typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
-          ? window.FootyLeagueMode.active
-          : null;
-      return Boolean(active && active.slug && (!active.gameId || active.gameId === GAME_ID));
-    }
-
     function getCompletedScore() {
       return stepRecords.filter((r) => r && (r.status === 'correct' || r.status === 'instant_win'))
         .length;
@@ -1448,7 +1428,9 @@ FootyUI.bootGamePermalink(
       } else if (!isFullWin) {
         modalTitle = FootyI18n.t('top10_game_over_title', 'GAME OVER');
         modalMsg = FootyI18n.t(
-          isActiveLeagueMode() ? 'pc_loss_modal_msg_league' : 'pc_loss_modal_msg',
+          FootyEngineKit.isActiveLeagueMode(GAME_ID)
+            ? 'pc_loss_modal_msg_league'
+            : 'pc_loss_modal_msg',
           { player: activeGameData.target_player }
         );
       }

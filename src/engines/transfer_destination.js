@@ -631,11 +631,7 @@ FootyUI.bootGamePermalink(
           canVar: true,
           livesCtrl,
           onVarAccepted: (res) => handleVarApproved(guessedName, guessStepIdx, res),
-          onVarRejected: () => {
-            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
-              varLifecycle.schedulePendingLoss(1000);
-            }
-          },
+          onVarRejected: () => varLifecycle?.handleRejection(),
         });
 
         // livesCtrl.onDead fires endGame if at 0 (unless deferred for final-life VAR)

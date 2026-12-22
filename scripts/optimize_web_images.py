@@ -76,7 +76,7 @@ def save_optimized_badge(
     """Resize a badge image to fit within `max_size` and save an optimized PNG with alpha."""
     working = img.convert("RGBA").copy()
     if working.width > max_size[0] or working.height > max_size[1]:
-        working.thumbnail(max_size, Image.LANCZOS)
+        working.thumbnail(max_size, Image.Resampling.LANCZOS)
 
     encoded = encode_optimized_png(working, quantize=True)
     out = Path(output_path)
@@ -107,10 +107,10 @@ def optimize_png_file(
 
     resized = False
     if target_size is not None and working.size != target_size:
-        working = working.resize(target_size, Image.LANCZOS)
+        working = working.resize(target_size, Image.Resampling.LANCZOS)
         resized = True
     elif max_size is not None and (working.width > max_size[0] or working.height > max_size[1]):
-        working.thumbnail(max_size, Image.LANCZOS)
+        working.thumbnail(max_size, Image.Resampling.LANCZOS)
         resized = True
 
     new_bytes_data = encode_optimized_png(working, quantize=quantize)

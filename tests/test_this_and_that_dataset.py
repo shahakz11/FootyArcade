@@ -109,6 +109,155 @@ class TestThisAndThatDataset(unittest.TestCase):
                 self.assertIn("nationality", d)
                 self.assertIn("position", d)
 
+    def test_refresh_existing_metadata_keys_by_id_and_syncs_unconditionally(self):
+        """Verify refresh_existing_metadata resolves by player_id / valid_player_ids, lowers MV, and fixes nationality."""
+        import tempfile
+        from unittest.mock import patch
+        import build_this_and_that_datasets as tat
+
+        mock_by_id = {
+            1086619: {
+                "player_id": 1086619,
+                "Name": "Giovanni Leoni",
+                "Nationality": "Italy",
+                "Position": "Defender",
+                "MarketValue": 25000000,
+            },
+            "1086619": {
+                "player_id": 1086619,
+                "Name": "Giovanni Leoni",
+                "Nationality": "Italy",
+                "Position": "Defender",
+                "MarketValue": 25000000,
+            },
+            161869: {
+                "player_id": 161869,
+                "Name": "Djibril Sidibé",
+                "Nationality": "France",
+                "Position": "Defender",
+                "MarketValue": 23000000,
+            },
+            "161869": {
+                "player_id": 161869,
+                "Name": "Djibril Sidibé",
+                "Nationality": "France",
+                "Position": "Defender",
+                "MarketValue": 23000000,
+            },
+        }
+        # Deliberately give name lookup a polluted homonym so ID-keyed lookup must win
+        mock_by_name = {
+            "Giovanni Leoni": {
+                "player_id": 956555,
+                "Name": "Giovanni Leoni",
+                "Nationality": "Italy",
+                "Position": "Goalkeeper",
+                "MarketValue": 29450000,
+            },
+            "Djibril Sidibé": {
+                "player_id": 999999,
+                "Name": "Djibril Sidibé",
+                "Nationality": "Mali",
+                "Position": "Midfield",
+                "MarketValue": 500000,
+            },
+        }
+
+        fieldnames = [
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "valid_player_ids",
+            "answer_details",
+        ]
+        sample_details = [
+            {
+                "name": "Giovanni Leoni",
+                "nationality": "Italy",
+                "position": "Goalkeeper",
+                "market_value": 29450000,
+                "player_id": 1086619,
+            },
+            # Missing player_id in detail -> should fall back to aligned valid_player_ids[1]
+            {
+                "name": "Djibril Sidibé",
+                "nationality": "Mali",
+                "position": "Defender",
+                "market_value": 30000000,
+            },
+            # Unknown custom ID absent from both by_id and name lookup -> untouched
+            {
+                "name": "Obscure Custom Legend",
+                "nationality": "Uruguay",
+                "position": "Attack",
+                "market_value": 42000000,
+                "player_id": "custom:player:obscure-custom-legend-uruguay-attack",
+            },
+        ]
+
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".csv", encoding="utf-8", newline="", delete=False
+        ) as tmp:
+            writer = csv.DictWriter(tmp, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerow(
+                {
+                    "game_day": 1,
+                    "category": "club_club",
+                    "statement_a": "Played for Club A",
+                    "statement_b": "Played for Club B",
+                    "statement_a_es": "Jugó en Club A",
+                    "statement_b_es": "Jugó en Club B",
+                    "total_answers": 3,
+                    "answer_names": json.dumps(
+                        ["Giovanni Leoni", "Djibril Sidibé", "Obscure Custom Legend"]
+                    ),
+                    "valid_player_ids": json.dumps(
+                        [
+                            1086619,
+                            161869,
+                            "custom:player:obscure-custom-legend-uruguay-attack",
+                        ]
+                    ),
+                    "answer_details": json.dumps(sample_details),
+                }
+            )
+            tmp_path = tmp.name
+
+        try:
+            with (
+                patch.object(tat, "load_player_whitelist", return_value=mock_by_name),
+                patch.object(tat, "load_player_whitelist_by_id", return_value=mock_by_id),
+                patch("scripts.player_id_backfill.backfill_this_and_that_csv_player_ids"),
+            ):
+                tat.refresh_existing_metadata(csv_path=tmp_path)
+
+            with open(tmp_path, "r", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+            refreshed = json.loads(rows[0]["answer_details"])
+
+            # Giovanni Leoni: position fixed Goalkeeper -> Defender, MV lowered 29.45M -> 25M
+            self.assertEqual(refreshed[0]["position"], "Defender")
+            self.assertEqual(refreshed[0]["nationality"], "Italy")
+            self.assertEqual(refreshed[0]["market_value"], 25000000)
+
+            # Djibril Sidibé: resolved via valid_player_ids[1], non-empty nat fixed Mali -> France, MV lowered
+            self.assertEqual(refreshed[1]["nationality"], "France")
+            self.assertEqual(refreshed[1]["position"], "Defender")
+            self.assertEqual(refreshed[1]["market_value"], 23000000)
+
+            # Unknown custom ID preserved untouched
+            self.assertEqual(refreshed[2]["nationality"], "Uruguay")
+            self.assertEqual(refreshed[2]["position"], "Attack")
+            self.assertEqual(refreshed[2]["market_value"], 42000000)
+        finally:
+            os.unlink(tmp_path)
+
 
 if __name__ == "__main__":
     unittest.main()

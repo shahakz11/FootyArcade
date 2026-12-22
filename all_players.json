@@ -4469,13 +4469,6 @@
     "MarketValue": 70000000
   },
   {
-    "player_id": 943238,
-    "Name": "Alexis Sanchez",
-    "Nationality": "Argentina",
-    "Position": "Goalkeeper",
-    "MarketValue": 70000000
-  },
-  {
     "player_id": 362842,
     "Name": "Arthur Melo",
     "Nationality": "Brazil",
@@ -9393,13 +9386,6 @@
     "MarketValue": 30000000
   },
   {
-    "player_id": 956555,
-    "Name": "Giovanni Leoni",
-    "Nationality": "Italy",
-    "Position": "Goalkeeper",
-    "MarketValue": 29450000
-  },
-  {
     "player_id": 27394,
     "Name": "Alex Song",
     "Nationality": "Cameroon",
@@ -12491,13 +12477,6 @@
     "player_id": 85177,
     "Name": "Nathaniel Clyne",
     "Nationality": "England",
-    "Position": "Defender",
-    "MarketValue": 21000000
-  },
-  {
-    "player_id": 371550,
-    "Name": "Nikola Maksimovic",
-    "Nationality": "Switzerland",
     "Position": "Defender",
     "MarketValue": 21000000
   },
@@ -28627,13 +28606,6 @@
     "MarketValue": 8450000
   },
   {
-    "player_id": 1013824,
-    "Name": "Josué",
-    "Nationality": "Portugal",
-    "Position": "Midfield",
-    "MarketValue": 8250000
-  },
-  {
     "player_id": 3548,
     "Name": "Kieran Richardson",
     "Nationality": "England",
@@ -33760,13 +33732,6 @@
     "Name": "Gabriel Grando",
     "Nationality": "Brazil",
     "Position": "Goalkeeper",
-    "MarketValue": 7000000
-  },
-  {
-    "player_id": 1006454,
-    "Name": "Gabriel Silva",
-    "Nationality": "Brazil",
-    "Position": "Attack",
     "MarketValue": 7000000
   },
   {
@@ -39388,13 +39353,6 @@
     "player_id": 352596,
     "Name": "Otar Kiteishvili",
     "Nationality": "Georgia",
-    "Position": "Midfield",
-    "MarketValue": 6000000
-  },
-  {
-    "player_id": 1006927,
-    "Name": "Pablo Hernández",
-    "Nationality": "Chile",
     "Position": "Midfield",
     "MarketValue": 6000000
   },
@@ -45941,13 +45899,6 @@
     "Name": "Pablo Contreras",
     "Nationality": "Chile",
     "Position": "Defender",
-    "MarketValue": 5000000
-  },
-  {
-    "player_id": 1085992,
-    "Name": "Pablo García",
-    "Nationality": "Uruguay",
-    "Position": "Midfield",
     "MarketValue": 5000000
   },
   {
@@ -318673,6 +318624,13 @@
     "MarketValue": 0
   },
   {
+    "player_id": 943238,
+    "Name": "Alexis Sanchez",
+    "Nationality": "Argentina",
+    "Position": "Goalkeeper",
+    "MarketValue": 0
+  },
+  {
     "player_id": 191188,
     "Name": "Alexis Sauvage",
     "Nationality": "France",
@@ -448565,6 +448523,13 @@
     "MarketValue": 0
   },
   {
+    "player_id": 1006454,
+    "Name": "Gabriel Silva",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
     "player_id": 692777,
     "Name": "Gabriel Silva",
     "Nationality": "Brazil",
@@ -459846,6 +459811,13 @@
     "Name": "Giovanni Langella",
     "Nationality": "Italy",
     "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 956555,
+    "Name": "Giovanni Leoni",
+    "Nationality": "Italy",
+    "Position": "Goalkeeper",
     "MarketValue": 0
   },
   {
@@ -515372,6 +515344,13 @@
     "Name": "Josuha Rodriguez",
     "Nationality": "Honduras",
     "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 1013824,
+    "Name": "Josué",
+    "Nationality": "Portugal",
+    "Position": "Midfield",
     "MarketValue": 0
   },
   {
@@ -632057,6 +632036,13 @@
     "MarketValue": 0
   },
   {
+    "player_id": 371550,
+    "Name": "Nikola Maksimovic",
+    "Nationality": "Switzerland",
+    "Position": "Defender",
+    "MarketValue": 0
+  },
+  {
     "player_id": "custom:player:nikola-marinkovic-serbia-defender",
     "Name": "Nikola Marinkovic",
     "Nationality": "Serbia",
@@ -642754,6 +642740,13 @@
     "MarketValue": 0
   },
   {
+    "player_id": 1085992,
+    "Name": "Pablo García",
+    "Nationality": "Uruguay",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
     "player_id": 634452,
     "Name": "Pablo García",
     "Nationality": "Uruguay",
@@ -642827,6 +642820,13 @@
     "player_id": 864021,
     "Name": "Pablo Hempelmann",
     "Nationality": "Canada",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": 1006927,
+    "Name": "Pablo Hernández",
+    "Nationality": "Chile",
     "Position": "Midfield",
     "MarketValue": 0
   },

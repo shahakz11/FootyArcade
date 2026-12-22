@@ -34,6 +34,7 @@ from itertools import combinations
 from scripts.alias_utils import (
     load_aliases_config,
     get_player_alias_map,
+    normalize_entity_id,
     normalize_search_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
@@ -1252,6 +1253,7 @@ def refresh_existing_metadata(csv_path=OUTPUT_CSV):
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"{csv_path} not found")
     player_info = load_player_whitelist()
+    by_id = load_player_whitelist_by_id()
     by_norm = {}
     for name, pi in player_info.items():
         nk = normalize_search_text(name)
@@ -1281,24 +1283,40 @@ def refresh_existing_metadata(csv_path=OUTPUT_CSV):
             updated += 1
 
         details = json.loads(row.get("answer_details") or "[]")
+        valid_ids = json.loads(row.get("valid_player_ids") or "[]")
+        if not isinstance(valid_ids, list):
+            valid_ids = []
         changed = False
-        for d in details:
+        for idx, d in enumerate(details):
             pname = d.get("name") or ""
-            pi = player_info.get(pname) or by_norm.get(normalize_search_text(pname))
+            raw_pid = d.get("player_id")
+            if (raw_pid is None or str(raw_pid).strip() == "") and idx < len(valid_ids):
+                raw_pid = valid_ids[idx]
+            pi = None
+            if raw_pid is not None and str(raw_pid).strip() != "":
+                norm_pid = normalize_entity_id(raw_pid)
+                if norm_pid is not None:
+                    pi = by_id.get(norm_pid) or by_id.get(str(norm_pid))
+                if pi is None:
+                    pi = by_id.get(raw_pid) or by_id.get(str(raw_pid))
+            if pi is None:
+                pi = player_info.get(pname) or by_norm.get(normalize_search_text(pname))
             if pi:
                 new_pos = pi.get("Position", "")
                 new_nat = normalize_nationality(pi.get("Nationality", ""))
-                new_mv = pi.get("MarketValue", 0)
+                new_mv = int(pi.get("MarketValue") or 0)
                 if new_pos and d.get("position") != new_pos:
                     d["position"] = new_pos
                     changed = True
                     updated += 1
-                if new_nat and not d.get("nationality"):
+                if new_nat and d.get("nationality") != new_nat:
                     d["nationality"] = new_nat
                     changed = True
-                if new_mv and new_mv > (d.get("market_value") or 0):
+                    updated += 1
+                if "market_value" not in d or int(d.get("market_value") or 0) != new_mv:
                     d["market_value"] = new_mv
                     changed = True
+                    updated += 1
             cur_nat = d.get("nationality", "")
             if cur_nat:
                 canon_nat = normalize_nationality(cur_nat)

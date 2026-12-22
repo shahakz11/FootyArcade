@@ -864,9 +864,8 @@ def build_player_career_database(cache_path=None):
 
     resolver = get_canonical_player_resolver()
     KNOWN_HOMONYM_ENTITIES = {
-        pid: resolver.canonical_name_for_id(pid)
-        for pid in (129473, 33947)
-        if resolver.canonical_name_for_id(pid)
+        129473: "Rafael Alcântara",
+        33947: resolver.canonical_name_for_id(33947) or "Rafinha",
     }
 
     # 1. Davidcariboo transfers
@@ -1262,18 +1261,26 @@ def reconcile_cached_career_db(cache_path=None):
             hist_data = json.load(f_h)
 
     resolver = get_canonical_player_resolver(root_dir=base_dir)
+    # Preserve explicit disambiguated display names for well-known homonym IDs
+    # (e.g. Rafinha b. 1993 = 129473 vs Rafinha b. 1985 = 33947).
+    HOMONYM_DISPLAY_NAMES = {
+        129473: "Rafael Alcântara",
+    }
     for eid, disp in old_entity_name.items():
         if isinstance(eid, int):
-            canon_disp = resolver.canonical_name_for_id(eid) or ""
-            old_disp = strip_invisible_chars(disp)
-            if (
-                canon_disp
-                and old_disp
-                and normalize_player_name(canon_disp) == normalize_player_name(old_disp)
-            ):
-                clean_disp = prefer_canonical_display_name(canon_disp, old_disp)
+            if eid in HOMONYM_DISPLAY_NAMES:
+                clean_disp = HOMONYM_DISPLAY_NAMES[eid]
             else:
-                clean_disp = canon_disp or old_disp
+                canon_disp = resolver.canonical_name_for_id(eid) or ""
+                old_disp = strip_invisible_chars(disp)
+                if (
+                    canon_disp
+                    and old_disp
+                    and normalize_player_name(canon_disp) == normalize_player_name(old_disp)
+                ):
+                    clean_disp = prefer_canonical_display_name(canon_disp, old_disp)
+                else:
+                    clean_disp = canon_disp or old_disp
             if not clean_disp:
                 continue
             entity_name[eid] = clean_disp

@@ -366,6 +366,14 @@ for (const lang of ['en', 'es']) {
       !src.includes("isEs ? '¿Te rindes?'"),
       `${file} must not hardcode ES give-up dialog ternaries`
     );
+    assert.ok(
+      !src.includes('window.FootyLeagueMode.getStorageScope'),
+      `${file} must use FootyEngineKit.getLeagueScope instead of hand-rolled getStorageScope ternaries`
+    );
+    assert.ok(
+      !src.includes('function isActiveLeagueMode('),
+      `${file} must use FootyEngineKit.isActiveLeagueMode instead of duplicating isActiveLeagueMode`
+    );
   }
 
   // Top10 engines must remain untouched / independent of FootyEngineKit
@@ -393,6 +401,71 @@ for (const lang of ['en', 'es']) {
   const b1 = kit.getSlotRarityBenchmarks(pool, '28');
   const b2 = kit.getSlotRarityBenchmarks(pool, '28');
   assert.strictEqual(b1, b2, 'getSlotRarityBenchmarks must memoize by candidates reference');
+}
+
+// 8. isActiveLeagueMode: permalink guard, missing FootyLeagueMode, matching and mismatched gameId
+{
+  // Missing FootyLeagueMode returns false safely
+  const { kit: noLmKit } = loadKit({
+    location: { pathname: '/games/club_connect.html', search: '' },
+  });
+  assert.strictEqual(noLmKit.isActiveLeagueMode('club_connect'), false);
+
+  // Matching gameId returns true on daily page
+  const { kit: matchKit } = loadKit({
+    location: { pathname: '/games/club_connect.html', search: '' },
+    globals: {
+      FootyLeagueMode: {
+        active: { slug: 'premier-league', gameId: 'club_connect' },
+      },
+    },
+  });
+  assert.strictEqual(matchKit.isActiveLeagueMode('club_connect'), true);
+  // Mismatched gameId returns false
+  assert.strictEqual(matchKit.isActiveLeagueMode('played_with'), false);
+
+  // Omitted active.gameId matches any gameId when slug is present
+  const { kit: anyGameKit } = loadKit({
+    location: { pathname: '/games/played_with.html', search: '' },
+    globals: {
+      FootyLeagueMode: {
+        active: { slug: 'la-liga' },
+      },
+    },
+  });
+  assert.strictEqual(anyGameKit.isActiveLeagueMode('played_with'), true);
+
+  // Missing slug returns false
+  const { kit: noSlugKit } = loadKit({
+    location: { pathname: '/games/played_with.html', search: '' },
+    globals: {
+      FootyLeagueMode: {
+        active: { gameId: 'played_with' },
+      },
+    },
+  });
+  assert.strictEqual(noSlugKit.isActiveLeagueMode('played_with'), false);
+
+  // Permalink URLs (_pN.html and _dN.html, case-insensitive) always return false
+  for (const pathname of [
+    '/games/club_connect_p42.html',
+    '/games/played_with_d7.html',
+    '/es/games/player_chain_P100.HTML',
+  ]) {
+    const { kit: permKit } = loadKit({
+      location: { pathname, search: '' },
+      globals: {
+        FootyLeagueMode: {
+          active: { slug: 'premier-league', gameId: 'club_connect' },
+        },
+      },
+    });
+    assert.strictEqual(
+      permKit.isActiveLeagueMode('club_connect'),
+      false,
+      `Permalink ${pathname} must disable active league mode`
+    );
+  }
 }
 
 console.log('test_footy_engine_kit.js: all checks passed');

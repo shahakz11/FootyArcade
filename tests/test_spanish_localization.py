@@ -2595,6 +2595,113 @@ class TestSpanishLocalization(unittest.TestCase):
                 f"es/trivia/index.html leaked untranslated English match-round pattern {pat!r}",
             )
 
+    def test_top_scorers_mobile_goal_label_localized_without_hardcoded_english(self):
+        """Verify Top Scorers mobile goal suffix uses FootyI18n.tr('top_scorers_mob_goals') and renders Spanish 'goles'."""
+        engine_path = os.path.join(self.root_dir, "src", "engines", "top_scorers.js")
+        with open(engine_path, "r", encoding="utf-8") as fh:
+            engine_src = fh.read()
+
+        self.assertIn("top_scorers_mob_goals", engine_src)
+        self.assertNotIn(
+            "mobGoalsSpan.textContent = `(${scorer.goals} goals)`;",
+            engine_src,
+            "src/engines/top_scorers.js must not hardcode English '(N goals)' on mobile rows",
+        )
+
+        node_script = """
+        const fs = require('fs');
+        const vm = require('vm');
+        function runBundle(bundlePath, pathname) {
+            const sb = {
+                window: {},
+                document: { readyState: 'complete', addEventListener() {}, querySelectorAll: () => [] },
+                location: { pathname, origin: 'https://playmaker.best', href: 'https://playmaker.best' + pathname },
+                localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+            };
+            sb.window = sb;
+            vm.createContext(sb);
+            vm.runInContext(fs.readFileSync(bundlePath, 'utf8'), sb);
+            return sb.window.FootyI18n.tr('top_scorers_mob_goals', '(149 goals)', { goals: 149 });
+        }
+        console.log(JSON.stringify({
+            es: runBundle('games/footy-i18n.es.min.js', '/es/games/top_scorers.html'),
+            en: runBundle('games/footy-i18n.en.min.js', '/games/top_scorers.html'),
+        }));
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(res.returncode, 0, f"Node top_scorers_mob_goals test failed: {res.stderr}")
+        out = json.loads(res.stdout.strip())
+        self.assertEqual(out["es"], "(149 goles)")
+        self.assertEqual(out["en"], "(149 goals)")
+
+    def test_canonical_es_glossary_parity_between_python_and_js_runtime(self):
+        """Verify data/i18n_es_glossary.json is the single source of truth for scripts/i18n_es.py and JS runtime bundles."""
+        from scripts import i18n_es
+
+        glossary_path = os.path.join(self.root_dir, "data", "i18n_es_glossary.json")
+        self.assertTrue(os.path.isfile(glossary_path), "data/i18n_es_glossary.json must exist")
+        with open(glossary_path, "r", encoding="utf-8") as fh:
+            glossary = json.load(fh)
+
+        self.assertEqual(i18n_es.POSITIONS_ES, glossary["positions"])
+        self.assertEqual(i18n_es.CORE_NATIONALITIES_ES, glossary["nationalities"])
+        self.assertEqual(i18n_es.DEMONYMS_BY_COUNTRY_ES, glossary["demonyms_by_country"])
+        self.assertEqual(i18n_es.DEMONYM_EN_TO_ES, glossary["demonyms_en_to_es"])
+        self.assertEqual(i18n_es.CLUE_TIERS_ES, glossary["clue_tiers"])
+        self.assertEqual(i18n_es.PASSPORT_TIERS_ES, glossary["passport_tiers"])
+        self.assertEqual(i18n_es.MATCH_ROUNDS_ES, glossary["match_rounds"])
+
+        node_script = """
+        const fs = require('fs');
+        const vm = require('vm');
+        function loadMaps(bundlePath, pathname) {
+            const sb = {
+                window: {},
+                document: { readyState: 'complete', addEventListener() {}, querySelectorAll: () => [] },
+                location: { pathname, origin: 'https://playmaker.best', href: 'https://playmaker.best' + pathname },
+                localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+            };
+            sb.window = sb;
+            vm.createContext(sb);
+            vm.runInContext(fs.readFileSync(bundlePath, 'utf8'), sb);
+            const i = sb.window.FootyI18n;
+            return {
+                positions: i.POSITIONS_ES,
+                nationalities: i.NATIONALITIES_ES,
+                demonyms_by_country: i.DEMONYMS_ES,
+                zones: i.ZONES_ES,
+            };
+        }
+        console.log(JSON.stringify({
+            src: loadMaps('games/footy-i18n.js', '/es/'),
+            esMin: loadMaps('games/footy-i18n.es.min.js', '/es/'),
+            enMin: loadMaps('games/footy-i18n.en.min.js', '/'),
+        }));
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(res.returncode, 0, f"Node glossary parity test failed: {res.stderr}")
+        maps = json.loads(res.stdout.strip())
+
+        for target_name in ("src", "esMin"):
+            self.assertEqual(maps[target_name]["positions"], glossary["positions"])
+            self.assertEqual(maps[target_name]["nationalities"], glossary["nationalities"])
+            self.assertEqual(
+                maps[target_name]["demonyms_by_country"], glossary["demonyms_by_country"]
+            )
+            self.assertEqual(maps[target_name]["zones"], glossary["zones"])
+
+        self.assertEqual(maps["enMin"]["positions"], {})
+        self.assertEqual(maps["enMin"]["demonyms_by_country"], {})
+        self.assertEqual(maps["enMin"]["zones"], {})
+        self.assertEqual(
+            sorted(maps["enMin"]["nationalities"].keys()),
+            sorted(glossary["nationalities"].keys()),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
