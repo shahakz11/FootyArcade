@@ -1,0 +1,525 @@
+"""Offline unit tests for SSRF-hardened RSS fetching and outreach discovery quality."""
+
+from __future__ import annotations
+
+import email.message
+import io
+import json
+import pathlib
+import socket
+import sys
+import unittest
+import urllib.error
+import urllib.parse
+from unittest import mock
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import outreach_discovery  # noqa: E402
+import outreach_prospector  # noqa: E402
+
+
+def _make_fake_response(body: bytes, content_type: str):
+    headers = email.message.Message()
+    headers["Content-Type"] = content_type
+    stream = io.BytesIO(body)
+
+    class _Resp:
+        status = 200
+
+        def __init__(self):
+            self.headers = headers
+
+        def read(self, amt=-1):
+            return stream.read(amt)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    return _Resp()
+
+
+def _make_redirect_error(url: str, code: int, location: str) -> urllib.error.HTTPError:
+    headers = email.message.Message()
+    headers["Location"] = location
+    return urllib.error.HTTPError(url, code, "Redirect", headers, io.BytesIO(b""))
+
+
+class TestOutreachDiscoveryHardening(unittest.TestCase):
+    def test_fetch_url_allowed_content_types_default_and_rss_xml(self):
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+        rss_bytes = (
+            b'<?xml version="1.0"?><rss><channel><link>https://footy.example</link></channel></rss>'
+        )
+
+        # Default allowed_content_types rejects application/rss+xml
+        fake_opener = mock.MagicMock()
+        fake_opener.open.return_value = _make_fake_response(
+            rss_bytes, "application/rss+xml; charset=utf-8"
+        )
+        with (
+            mock.patch("socket.getaddrinfo", return_value=public_addr),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+        ):
+            body, base_url = outreach_prospector.fetch_url("https://feeds.example.com/show.xml")
+            self.assertIsNone(body)
+            self.assertEqual(base_url, "https://feeds.example.com")
+
+        # RSS_ALLOWED_CONTENT_TYPES accepts RSS/Atom/XML MIME types
+        for mime in (
+            "application/rss+xml; charset=utf-8",
+            "application/atom+xml",
+            "application/xml",
+            "text/xml; charset=UTF-8",
+            "text/plain",
+        ):
+            with self.subTest(mime=mime):
+                opener = mock.MagicMock()
+                opener.open.return_value = _make_fake_response(rss_bytes, mime)
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=public_addr),
+                    mock.patch("urllib.request.build_opener", return_value=opener),
+                ):
+                    body, base_url = outreach_prospector.fetch_url(
+                        "https://feeds.example.com/show.xml",
+                        allowed_content_types=outreach_discovery.RSS_ALLOWED_CONTENT_TYPES,
+                    )
+                    self.assertEqual(body, rss_bytes.decode("utf-8"))
+                    self.assertEqual(base_url, "https://feeds.example.com")
+
+        # RSS_ALLOWED_CONTENT_TYPES rejects binary/HTML content types
+        for rejected_mime in ("text/html; charset=utf-8", "application/octet-stream", "image/png"):
+            with self.subTest(rejected_mime=rejected_mime):
+                opener = mock.MagicMock()
+                opener.open.return_value = _make_fake_response(b"<html></html>", rejected_mime)
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=public_addr),
+                    mock.patch("urllib.request.build_opener", return_value=opener),
+                ):
+                    body, _ = outreach_prospector.fetch_url(
+                        "https://feeds.example.com/show.xml",
+                        allowed_content_types=outreach_discovery.RSS_ALLOWED_CONTENT_TYPES,
+                    )
+                    self.assertIsNone(body)
+
+    def test_http_get_text_rejects_non_allowlisted_third_party_urls(self):
+        disallowed_urls = [
+            "file:///etc/passwd",
+            "http://169.254.169.254/latest/meta-data/",
+            "https://evil.example/rss.xml",
+            "http://itunes.apple.com/search?term=football",
+            "https://user:pass@itunes.apple.com/search?term=football",
+            "https://itunes.apple.com/other-path",
+        ]
+        with mock.patch("urllib.request.urlopen") as mock_urlopen:
+            for url in disallowed_urls:
+                with self.subTest(url=url):
+                    self.assertIsNone(outreach_discovery._http_get_text(url))
+            mock_urlopen.assert_not_called()
+
+    def test_discover_itunes_routes_feed_urls_through_fetch_url_and_blocks_ssrf(self):
+        itunes_payload = {
+            "results": [
+                {
+                    "collectionName": "File Scheme Attack",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id1",
+                    "feedUrl": "file:///etc/passwd",
+                },
+                {
+                    "collectionName": "Private IP Feed",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id2",
+                    "feedUrl": "https://private-feed.example/rss.xml",
+                },
+                {
+                    "collectionName": "Cross Host Redirect Feed",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id3",
+                    "feedUrl": "https://redirect-feed.example/rss.xml",
+                },
+                {
+                    "collectionName": "Legit Football Podcast",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id4",
+                    "feedUrl": "https://feeds.buzzsprout.com/99999.rss",
+                },
+            ]
+        }
+
+        http_get_calls: list[str] = []
+
+        def fake_http_get(url, **_kwargs):
+            http_get_calls.append(url)
+            if url.startswith(outreach_discovery.ITUNES_SEARCH_URL):
+                return json.dumps(itunes_payload)
+            raise AssertionError(f"http_get must never be called for untrusted feedUrl: {url}")
+
+        def fake_getaddrinfo(host, *_args, **_kwargs):
+            if host == "private-feed.example":
+                return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 0))]
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+
+        opened_urls: list[str] = []
+        valid_rss = (
+            b'<?xml version="1.0"?><rss><channel>'
+            b"<title>Legit Football Podcast</title>"
+            b"<link>https://www.legitfootypod.com/</link>"
+            b"</channel></rss>"
+        )
+
+        def fake_open(req, timeout=8):
+            opened_urls.append(req.full_url)
+            if req.full_url == "https://redirect-feed.example/rss.xml":
+                raise _make_redirect_error(
+                    req.full_url, 302, "http://169.254.169.254/latest/meta-data/"
+                )
+            if req.full_url == "https://feeds.buzzsprout.com/99999.rss":
+                return _make_fake_response(valid_rss, "application/rss+xml; charset=utf-8")
+            raise AssertionError(f"Unexpected URL opened: {req.full_url}")
+
+        fake_opener = mock.MagicMock()
+        fake_opener.open.side_effect = fake_open
+
+        with (
+            mock.patch("socket.getaddrinfo", side_effect=fake_getaddrinfo),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+        ):
+            results = outreach_discovery.discover_itunes_podcast_domains(
+                "en",
+                outreach_prospector.validate_and_normalize_domain,
+                fetch_url_fn=outreach_prospector.fetch_url,
+                limit=5,
+                http_get=fake_http_get,
+            )
+
+        self.assertEqual([r["domain"] for r in results], ["legitfootypod.com"])
+        self.assertTrue(
+            all(u.startswith(outreach_discovery.ITUNES_SEARCH_URL) for u in http_get_calls)
+        )
+        # file:// and private-feed.example were never opened; redirect target was never opened
+        self.assertNotIn("file:///etc/passwd", opened_urls)
+        self.assertNotIn("https://private-feed.example/rss.xml", opened_urls)
+        self.assertNotIn("http://169.254.169.254/latest/meta-data/", opened_urls)
+        self.assertIn("https://feeds.buzzsprout.com/99999.rss", opened_urls)
+
+    def test_discover_itunes_skips_rss_fetch_when_fetch_url_fn_is_none(self):
+        itunes_payload = {
+            "results": [
+                {
+                    "collectionName": "RSS Only Show",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id1",
+                    "feedUrl": "https://feeds.buzzsprout.com/11111.rss",
+                }
+            ]
+        }
+        http_get_calls: list[str] = []
+
+        def fake_http_get(url, **_kwargs):
+            http_get_calls.append(url)
+            return json.dumps(itunes_payload)
+
+        results = outreach_discovery.discover_itunes_podcast_domains(
+            "en",
+            outreach_prospector.validate_and_normalize_domain,
+            fetch_url_fn=None,
+            limit=5,
+            http_get=fake_http_get,
+        )
+        self.assertEqual(results, [])
+        self.assertTrue(
+            all(u.startswith(outreach_discovery.ITUNES_SEARCH_URL) for u in http_get_calls)
+        )
+
+    def test_parse_itunes_never_emits_feed_url_host_directly_and_uses_rss_link(self):
+        payload = {
+            "results": [
+                {
+                    "collectionName": "Unknown CDN Feed Without RSS Fetcher",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id10",
+                    "feedUrl": "https://feeds.unlisted-podcast-cdn.example/show.xml",
+                },
+                {
+                    "collectionName": "Podcast With Publisher Link In RSS",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id11",
+                    "feedUrl": "https://api.podcache.net/shows/abc/rss",
+                },
+                {
+                    "collectionName": "Podcast Whose RSS Link Is Excluded CDN",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id12",
+                    "feedUrl": "https://rss.art19.com/football-weekly",
+                },
+            ]
+        }
+
+        def fake_rss_fetcher(feed_url: str) -> str | None:
+            if feed_url == "https://feeds.unlisted-podcast-cdn.example/show.xml":
+                return None
+            if feed_url == "https://api.podcache.net/shows/abc/rss":
+                return (
+                    '<?xml version="1.0"?><rss><channel>'
+                    "<link>https://www.spanishfutbolclub.es/</link>"
+                    "</channel></rss>"
+                )
+            if feed_url == "https://rss.art19.com/football-weekly":
+                return (
+                    '<?xml version="1.0"?><rss><channel>'
+                    "<link>https://www.omnycontent.com/shows/football</link>"
+                    "</channel></rss>"
+                )
+            return None
+
+        candidates = outreach_discovery.parse_itunes_podcast_payload(
+            payload,
+            outreach_prospector.validate_and_normalize_domain,
+            rss_fetcher=fake_rss_fetcher,
+        )
+        self.assertEqual([c["domain"] for c in candidates], ["spanishfutbolclub.es"])
+
+    def test_excluded_discovery_domains_blocks_podcast_rss_api_and_cdn_hosts(self):
+        blocked_hosts = [
+            "feeds.acast.com",
+            "rss.art19.com",
+            "api.podcache.net",
+            "www.omnycontent.com",
+            "feeds.megaphone.fm",
+            "feeds.simplecast.com",
+            "media.rss.com",
+            "cdn.fastly.net",
+            "d3ctxlq1ktw2nl.cloudfront.net",
+            "storage.googleapis.com",
+            "feeds.captivate.fm",
+            "feeds.transistor.fm",
+            "chrt.fm.podtrac.com",
+            "feeds.podigee.io",
+            "feeds.fireside.fm",
+        ]
+        for host in blocked_hosts:
+            with self.subTest(host=host):
+                self.assertTrue(outreach_discovery.is_excluded_discovery_domain(host))
+
+        # Legitimate football publishers remain allowed
+        for allowed in ("thesefootballtimes.co", "panenka.org", "footygrid.com"):
+            with self.subTest(allowed=allowed):
+                self.assertFalse(outreach_discovery.is_excluded_discovery_domain(allowed))
+
+    def test_discover_wikidata_requires_language_triple_without_optional(self):
+        captured_queries: dict[str, str] = {}
+
+        def fake_http_get(url, **_kwargs):
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            sparql = qs["query"][0]
+            if "wd:Q1860" in sparql:
+                captured_queries["en"] = sparql
+                return json.dumps(
+                    {
+                        "results": {
+                            "bindings": [
+                                {
+                                    "itemLabel": {"value": "English Football Mag"},
+                                    "website": {"value": "https://englishfootballmag.co.uk"},
+                                }
+                            ]
+                        }
+                    }
+                )
+            if "wd:Q1321" in sparql:
+                captured_queries["es"] = sparql
+                return json.dumps(
+                    {
+                        "results": {
+                            "bindings": [
+                                {
+                                    "itemLabel": {"value": "Revista Futbol"},
+                                    "website": {"value": "https://revistafutbol.es"},
+                                }
+                            ]
+                        }
+                    }
+                )
+            return json.dumps({"results": {"bindings": []}})
+
+        en_results = outreach_discovery.discover_wikidata_football_domains(
+            "en",
+            outreach_prospector.validate_and_normalize_domain,
+            limit=10,
+            http_get=fake_http_get,
+        )
+        es_results = outreach_discovery.discover_wikidata_football_domains(
+            "es",
+            outreach_prospector.validate_and_normalize_domain,
+            limit=10,
+            http_get=fake_http_get,
+        )
+
+        self.assertIn("?item wdt:P407 wd:Q1860 .", captured_queries["en"])
+        self.assertNotIn("OPTIONAL", captured_queries["en"])
+        self.assertIn("?item wdt:P407 wd:Q1321 .", captured_queries["es"])
+        self.assertNotIn("OPTIONAL", captured_queries["es"])
+        self.assertEqual([r["domain"] for r in en_results], ["englishfootballmag.co.uk"])
+        self.assertEqual([r["domain"] for r in es_results], ["revistafutbol.es"])
+
+    def test_empty_html_rejected_in_relevance_scoring_scan_and_pipeline(self):
+        # 1. score_football_relevance rejects empty/None HTML despite football keywords in hostname
+        for empty_html in ("", "   \n\t ", None):
+            with self.subTest(empty_html=empty_html):
+                res = outreach_discovery.score_football_relevance(
+                    "premier-league-football-trivia.example",
+                    "Premier League Football Quiz",
+                    empty_html,  # type: ignore[arg-type]
+                    language="en",
+                )
+                self.assertEqual(res["score"], 0)
+                self.assertEqual(res["matched_terms"], [])
+                self.assertFalse(res["is_relevant"])
+
+        # 2. scan_prospect_domain marks unreachable domains and skips subpath crawling
+        with mock.patch.object(
+            outreach_prospector,
+            "fetch_url",
+            return_value=(None, "https://dead-football-site.example"),
+        ) as mock_fetch:
+            scan_res = outreach_prospector.scan_prospect_domain(
+                "dead-football-site.example", language="en", source="itunes_podcasts"
+            )
+
+        self.assertFalse(scan_res["reachable"])
+        self.assertFalse(scan_res["is_relevant"])
+        self.assertEqual(scan_res["relevance_score"], 0)
+        self.assertFalse(scan_res["mx_verified"])
+        # Only root URL fetched; no wasted subpath requests
+        mock_fetch.assert_called_once_with("https://dead-football-site.example")
+
+        # 3. run_discovery_pipeline rejects unreachable candidates and tracks rejected_unreachable
+        def fake_discover(_lang, _norm, _fetch, **_kwargs):
+            return [
+                {
+                    "domain": "dead-football-site.example",
+                    "language": "en",
+                    "source": "itunes_podcasts",
+                },
+                {
+                    "domain": "live-football-site.example",
+                    "language": "en",
+                    "source": "wikidata_sparql",
+                },
+            ]
+
+        def fake_fetch_url(url, **_kwargs):
+            if url == "https://dead-football-site.example":
+                return None, url
+            if url == "https://live-football-site.example":
+                return (
+                    "<html><head><title>Live Football Trivia</title></head>"
+                    "<body>Premier League soccer quiz: partners@live-football-site.example</body></html>",
+                    url,
+                )
+            return None, url
+
+        with (
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+            ),
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch_url),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("en",),
+                max_prospects=5,
+                dry_run=True,
+            )
+
+        self.assertEqual(summary["rejected_unreachable"], 1)
+        self.assertEqual(summary["accepted"], 1)
+        self.assertEqual(
+            [p["domain"] for p in summary["prospects"]], ["live-football-site.example"]
+        )
+
+    def test_discover_candidate_domains_dedupes_before_budget_and_prioritizes_dynamic_sources(self):
+        call_order: list[str] = []
+
+        def fake_itunes(lang, _norm, *, fetch_url_fn=None, limit=20, http_get=None):
+            call_order.append("itunes")
+            self.assertIsNotNone(fetch_url_fn)
+            return [
+                {"domain": "known-itunes.example", "language": lang, "source": "itunes_podcasts"},
+                {"domain": "fresh-itunes-1.example", "language": lang, "source": "itunes_podcasts"},
+                {"domain": "fresh-itunes-2.example", "language": lang, "source": "itunes_podcasts"},
+            ]
+
+        def fake_wikidata(lang, _norm, *, limit=20, http_get=None):
+            call_order.append("wikidata")
+            return [
+                {"domain": "known-wiki.example", "language": lang, "source": "wikidata_sparql"},
+                {"domain": "fresh-wiki-1.example", "language": lang, "source": "wikidata_sparql"},
+            ]
+
+        def fake_outbound(_seeds, lang, _norm, _fetch, *, limit=15):
+            call_order.append("outbound")
+            return [
+                {"domain": "fresh-outbound-1.example", "language": lang, "source": "outbound:seed"},
+            ]
+
+        def fake_curated(lang, _norm):
+            call_order.append("curated")
+            return [
+                {
+                    "domain": "known-curated.example",
+                    "language": lang,
+                    "source": "curated_directory",
+                },
+                {
+                    "domain": "curated-backfill-1.example",
+                    "language": lang,
+                    "source": "curated_directory",
+                },
+                {
+                    "domain": "curated-backfill-2.example",
+                    "language": lang,
+                    "source": "curated_directory",
+                },
+            ]
+
+        with (
+            mock.patch.object(
+                outreach_discovery, "discover_itunes_podcast_domains", side_effect=fake_itunes
+            ),
+            mock.patch.object(
+                outreach_discovery, "discover_wikidata_football_domains", side_effect=fake_wikidata
+            ),
+            mock.patch.object(
+                outreach_discovery, "discover_outbound_links", side_effect=fake_outbound
+            ),
+            mock.patch.object(
+                outreach_discovery, "get_curated_directory_seeds", side_effect=fake_curated
+            ),
+        ):
+            candidates = outreach_discovery.discover_candidate_domains(
+                "en",
+                outreach_prospector.validate_and_normalize_domain,
+                outreach_prospector.fetch_url,
+                max_candidates=5,
+                verified_seed_domains=["seed.example"],
+                dedupe_domains={
+                    "known-itunes.example",
+                    "known-wiki.example",
+                    "known-curated.example",
+                },
+            )
+
+        # Dynamic sources ran first, then curated backfilled the 5th slot
+        self.assertEqual(call_order, ["itunes", "wikidata", "outbound", "curated"])
+        self.assertEqual(
+            [c["domain"] for c in candidates],
+            [
+                "fresh-itunes-1.example",
+                "fresh-itunes-2.example",
+                "fresh-wiki-1.example",
+                "fresh-outbound-1.example",
+                "curated-backfill-1.example",
+            ],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
