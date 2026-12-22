@@ -47,6 +47,7 @@ jobs:
             tests/test_broll_manager.py \
             tests/test_canonical_builders_and_verifier.py \
             tests/test_ci_state_sync.py \
+            tests/test_clasp_deploy_utils.py \
             tests.test_csv_prefix_utils.TestReadExistingCsvPrefix \
             tests.test_csv_prefix_utils.TestReadExistingCsvPrefixDfStub \
             tests.test_csv_prefix_utils.TestBuilderCallbackWrappers \
