@@ -732,7 +732,7 @@ FootyUI.bootGamePermalink(
           livesCtrl.lose();
           saveCurrentProgress();
 
-          if (score + manuallyRevealed.size >= totalAnswers) {
+          if (!gameOver && score + manuallyRevealed.size >= totalAnswers) {
             endGame(false);
           }
         },
@@ -1247,6 +1247,7 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won, isSurrender = false) {
+      if (gameOver) return;
       if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
       gameSurrendered = Boolean(isSurrender);

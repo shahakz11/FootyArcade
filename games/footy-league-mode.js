@@ -1457,6 +1457,7 @@
                   puzzleNum,
                   puzzleId: activeState.puzzleId,
                   league_id: activeState.slug,
+                  ...(activeState.isReplay ? { is_replay: true } : {}),
                 });
               }
               if (typeof window.FootyUI?.initChallenge === 'function') {
