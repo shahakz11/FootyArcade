@@ -93,7 +93,7 @@
     }
     const modal =
       cfg.modal !== false
-        ? new ui.FootyModal({
+        ? new FootyUI.FootyModal({
             modalId: 'result-modal',
             iconId: 'modal-icon',
             titleId: 'modal-title',
@@ -104,7 +104,9 @@
             ...(typeof cfg.modal === 'object' ? cfg.modal : null),
           })
         : null;
-    if (cfg.dayNavigation && isFn(ui.initDayNavigation)) ui.initDayNavigation(cfg.dayNavigation);
+    if (cfg.dayNavigation && isFn(FootyUI.initDayNavigation)) {
+      FootyUI.initDayNavigation(cfg.dayNavigation);
+    }
     return { storage, wrongGuesses, livesCtrl, modal };
   }
 
