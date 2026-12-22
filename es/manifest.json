@@ -4,7 +4,7 @@
   "short_name": "Playmaker",
   "description": "Retos diarios de fichajes de fútbol, trayectorias de jugadores y trivia.",
   "lang": "es",
-  "start_url": "/es/",
+  "start_url": "/es/?utm_source=pwa&utm_medium=homescreen",
   "scope": "/es/",
   "display": "standalone",
   "orientation": "portrait",
@@ -48,7 +48,7 @@
       "name": "Top Fichajes",
       "short_name": "Fichajes",
       "description": "Adivina los 10 fichajes récord del club o nacionalidad del día.",
-      "url": "/es/games/top_transfers.html",
+      "url": "/es/games/top_transfers.html?utm_source=pwa&utm_medium=shortcut&utm_content=top_transfers",
       "icons": [
         {
           "src": "/assets/favicon-192.png",
@@ -61,7 +61,7 @@
       "name": "Cadena de Jugadores",
       "short_name": "Cadena",
       "description": "Deduce al Jugador Misterioso del Día conectando su cadena de clubes.",
-      "url": "/es/games/player_chain.html",
+      "url": "/es/games/player_chain.html?utm_source=pwa&utm_medium=shortcut&utm_content=player_chain",
       "icons": [
         {
           "src": "/assets/favicon-192.png",
@@ -74,7 +74,7 @@
       "name": "Once Inicial",
       "short_name": "Once",
       "description": "Adivina la alineación titular histórica de un partido icónico.",
-      "url": "/es/games/linem_up.html",
+      "url": "/es/games/linem_up.html?utm_source=pwa&utm_medium=shortcut&utm_content=linem_up",
       "icons": [
         {
           "src": "/assets/favicon-192.png",
@@ -87,7 +87,7 @@
       "name": "Conexión de Clubes",
       "short_name": "Clubes",
       "description": "Descubre el único club misterioso que fichó a los 5 futbolistas.",
-      "url": "/es/games/club_connect.html",
+      "url": "/es/games/club_connect.html?utm_source=pwa&utm_medium=shortcut&utm_content=club_connect",
       "icons": [
         {
           "src": "/assets/favicon-192.png",

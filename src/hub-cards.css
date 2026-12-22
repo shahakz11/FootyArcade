@@ -4,7 +4,7 @@
   background: rgba(17, 17, 17, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   border-radius: 1rem;
   padding: 1.25rem;
 }
@@ -36,44 +36,44 @@
 .fa-qbadge {
   padding: 0.125rem 0.625rem;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.25));
 }
 
 .fa-qbadge-easy {
-  background: rgba(57, 255, 20, 0.09);
-  border-color: rgba(57, 255, 20, 0.34);
-  color: #39ff14;
+  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.09);
+  border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.34);
+  color: var(--fa-correct-hex, #39ff14);
 }
 
 .fa-qbadge-medium {
-  background: rgba(0, 240, 255, 0.09);
-  border-color: rgba(0, 240, 255, 0.34);
-  color: #00f0ff;
+  background: rgba(var(--fa-accent-cyan-rgb, 0, 240, 255), 0.09);
+  border-color: rgba(var(--fa-accent-cyan-rgb, 0, 240, 255), 0.34);
+  color: var(--fa-accent-cyan, #00f0ff);
 }
 
 .fa-qbadge-hard {
-  background: rgba(245, 158, 11, 0.09);
-  border-color: rgba(245, 158, 11, 0.34);
-  color: #f59e0b;
+  background: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.09);
+  border-color: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.34);
+  color: var(--fa-partial-text, #f59e0b);
 }
 
 .fa-qlink {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #adaaaa;
+  color: var(--fa-text-muted, #adaaaa);
   transition: color 150ms ease;
 }
 
 .fa-qlink:hover {
-  color: #39ff14;
+  color: var(--fa-correct-hex, #39ff14);
 }
 
 .fa-qlink-acc {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #39ff14;
+  color: var(--fa-correct-hex, #39ff14);
 }
 
 .fa-qlink-acc:hover {
@@ -91,7 +91,7 @@
   font-weight: 700;
   font-size: 1rem;
   line-height: 1.375;
-  color: #ffffff;
+  color: var(--fa-text-strong, #ffffff);
 }
 
 .fa-qsum::-webkit-details-marker {
@@ -99,7 +99,7 @@
 }
 
 .fa-chev {
-  color: #39ff14;
+  color: var(--fa-correct-hex, #39ff14);
   font-size: 20px;
   flex-shrink: 0;
   transition: transform 150ms ease;
@@ -112,13 +112,13 @@ details[open] > summary .fa-chev {
 .fa-qbody {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
 }
 
 .fa-qbody > p {
   font-size: 0.875rem;
   line-height: 1.625;
-  color: #ffffff;
+  color: var(--fa-text-primary, #e5e2e1);
 }
 
 .fa-qfoot {
@@ -139,7 +139,7 @@ details[open] > summary .fa-chev {
     monospace
   );
   font-size: 11px;
-  color: #adaaaa;
+  color: var(--fa-text-muted, #adaaaa);
 }
 
 /* Compact answer cards (rolling /answers/ hub & dated archive pages) */
@@ -148,7 +148,7 @@ details[open] > summary .fa-chev {
   background: rgba(17, 17, 17, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   border-radius: 1rem;
   padding: 1.25rem;
   display: flex;
@@ -167,7 +167,8 @@ details[open] > summary .fa-chev {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-width: 1px;
+  border-style: solid;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -194,15 +195,18 @@ details[open] > summary .fa-chev {
     monospace
   );
   font-size: 11px;
-  color: #adaaaa;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.fa-asub:not([class*='fa-accent-']) {
+  color: var(--fa-text-muted, #adaaaa);
 }
 
 .fa-aprompt {
   font-size: 0.875rem;
   line-height: 1.625;
-  color: #adaaaa;
+  color: var(--fa-text-muted, #adaaaa);
   margin-top: 0.75rem;
 }
 
@@ -210,7 +214,7 @@ details[open] > summary .fa-chev {
   margin-top: 0.75rem;
   border-radius: 0.75rem;
   background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   padding: 0.875rem 1rem;
 }
 
@@ -233,7 +237,7 @@ details[open] > summary .fa-chev {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #ffffff;
+  color: var(--fa-text-strong, #ffffff);
 }
 
 .fa-asum::-webkit-details-marker {
@@ -249,14 +253,14 @@ details[open] > summary .fa-chev {
 .fa-alist {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   list-style: disc inside;
 }
 
 .fa-alist > li {
   font-size: 0.875rem;
   line-height: 1.6;
-  color: #ffffff;
+  color: var(--fa-text-primary, #e5e2e1);
 }
 
 .fa-alist > li + li {
@@ -265,7 +269,7 @@ details[open] > summary .fa-chev {
 
 .fa-afoot {
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -300,12 +304,12 @@ details[open] > summary .fa-chev {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #adaaaa;
+  color: var(--fa-text-muted, #adaaaa);
   transition: color 150ms ease;
 }
 
 .fa-actr:hover {
-  color: #ffffff;
+  color: var(--fa-text-strong, #ffffff);
 }
 
 /* Compact FAQ details and dated archive index cards */
@@ -314,7 +318,7 @@ details[open] > summary .fa-chev {
   background: rgba(17, 17, 17, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   border-radius: 0.75rem;
   padding: 1.125rem 1.25rem;
 }
@@ -323,7 +327,7 @@ details[open] > summary .fa-chev {
   margin-top: 0.75rem;
   font-size: 0.875rem;
   line-height: 1.625;
-  color: #adaaaa;
+  color: var(--fa-text-muted, #adaaaa);
 }
 
 .fa-dlink {
@@ -334,29 +338,153 @@ details[open] > summary .fa-chev {
   padding: 0.875rem 1rem;
   border-radius: 0.75rem;
   background: rgba(17, 17, 17, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   transition:
     border-color 150ms ease,
-    background-color 150ms ease;
+    background-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .fa-dlink:hover {
-  border-color: rgba(57, 255, 20, 0.45);
-  background: rgba(57, 255, 20, 0.06);
+  border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.45);
+  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.06);
 }
 
 .fa-tcell {
   display: inline-block;
   padding: 0.25rem 0.5rem;
   border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+  color: var(--fa-text-primary, #e5e2e1);
   transition:
     background-color 150ms ease,
+    border-color 150ms ease,
     color 150ms ease;
 }
 
 .fa-tcell:hover {
-  background: rgba(57, 255, 20, 0.2);
-  color: #39ff14;
+  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.2);
+  color: var(--fa-correct-hex, #39ff14);
+}
+
+/* ── Light Mode Surfaces & Borders (matches .glass-card treatment) ── */
+
+:root[data-theme='light'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink) {
+  background: var(--fa-card-bg, rgba(255, 255, 255, 0.94));
+  border: 1px solid var(--fa-border-subtle);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='light'] .fa-dlink:hover {
+  border-color: var(--fa-correct-hex);
+  background: rgba(var(--fa-correct-rgb), 0.06);
+  box-shadow: 0 10px 24px rgba(var(--fa-correct-rgb), 0.16);
+}
+
+:root[data-theme='light'] .fa-adetails {
+  background: var(--fa-surface-subtle-bg);
+  border-color: var(--fa-border-subtle);
+}
+
+:root[data-theme='light'] .fa-tcell {
+  background: var(--fa-surface-subtle-bg);
+  border-color: var(--fa-border-default);
+  color: var(--fa-text-primary);
+}
+
+:root[data-theme='light'] .fa-tcell:hover {
+  background: rgba(var(--fa-correct-rgb), 0.12);
+  border-color: rgba(var(--fa-correct-rgb), 0.45);
+  color: var(--fa-correct-hex);
+}
+
+:root[data-theme='light'] .fa-qbadge-easy {
+  background: rgba(var(--fa-correct-rgb), 0.1);
+  border-color: rgba(var(--fa-correct-rgb), 0.35);
+  color: var(--fa-correct-hex);
+}
+
+:root[data-theme='light'] .fa-qbadge-medium {
+  background: rgba(var(--fa-accent-cyan-rgb), 0.1);
+  border-color: rgba(var(--fa-accent-cyan-rgb), 0.35);
+  color: var(--fa-accent-cyan);
+}
+
+:root[data-theme='light'] .fa-qbadge-hard {
+  background: rgba(var(--fa-partial-rgb), 0.1);
+  border-color: rgba(var(--fa-partial-rgb), 0.35);
+  color: var(--fa-partial-text);
+}
+
+/* ── Dark High Contrast Mode ─────────────────────────────────────── */
+
+:root[data-contrast='high'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink) {
+  background: rgba(17, 17, 17, 0.92);
+  border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
+}
+
+:root[data-contrast='high'] .fa-adetails {
+  background: rgba(0, 0, 0, 0.65);
+  border-color: var(--fa-border-default, rgba(255, 255, 255, 0.2));
+}
+
+:root[data-contrast='high'] .fa-tcell {
+  background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.06));
+  border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
+}
+
+:root[data-contrast='high'] .fa-qbadge-easy {
+  background: rgba(var(--fa-correct-rgb), 0.16);
+  border-color: rgba(var(--fa-correct-rgb), 0.6);
+  color: var(--fa-correct-hex);
+}
+
+:root[data-contrast='high'] .fa-qbadge-medium {
+  background: rgba(var(--fa-accent-cyan-rgb), 0.16);
+  border-color: rgba(var(--fa-accent-cyan-rgb), 0.6);
+  color: var(--fa-accent-cyan);
+}
+
+:root[data-contrast='high'] .fa-qbadge-hard {
+  background: rgba(var(--fa-partial-rgb), 0.16);
+  border-color: rgba(var(--fa-partial-rgb), 0.6);
+  color: var(--fa-partial-text);
+}
+
+/* ── Light High Contrast Mode ────────────────────────────────────── */
+
+:root[data-theme='light'][data-contrast='high'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink) {
+  background: var(--fa-card-bg);
+  border-color: var(--fa-border-strong);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme='light'][data-contrast='high'] .fa-adetails {
+  background: var(--fa-surface-subtle-bg);
+  border-color: var(--fa-border-strong);
+}
+
+:root[data-theme='light'][data-contrast='high'] .fa-tcell {
+  background: var(--fa-surface-subtle-bg);
+  border-color: var(--fa-border-strong);
+  color: var(--fa-text-strong);
+}
+
+:root[data-theme='light'][data-contrast='high'] .fa-qbadge-easy {
+  background: rgba(var(--fa-correct-rgb), 0.12);
+  border-color: rgba(var(--fa-correct-rgb), 0.55);
+  color: var(--fa-correct-hex);
+}
+
+:root[data-theme='light'][data-contrast='high'] .fa-qbadge-medium {
+  background: rgba(var(--fa-accent-cyan-rgb), 0.12);
+  border-color: rgba(var(--fa-accent-cyan-rgb), 0.55);
+  color: var(--fa-accent-cyan);
+}
+
+:root[data-theme='light'][data-contrast='high'] .fa-qbadge-hard {
+  background: rgba(var(--fa-partial-rgb), 0.12);
+  border-color: rgba(var(--fa-partial-rgb), 0.55);
+  color: var(--fa-partial-text);
 }

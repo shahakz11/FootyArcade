@@ -854,54 +854,82 @@ for (const bundleRel of ['games/footy-ui.js', 'games/footy-ui.min.js']) {
         `${bundleRel}: distinct numeric Brandão homonyms must return false`
     );
 
-    // custom:player:* vs numeric falls back to normalized name + matching nationality
+    // Exact custom:player:* ID match succeeds
+    assert.strictEqual(
+        FootyUI.isPlayerMatch(
+            { player_id: 'custom:player:pele-brazil-attack', Name: 'Pelé', Nationality: 'Brazil' },
+            { player_id: 'custom:player:pele-brazil-attack', player_name: 'Pele', nationality: 'Brazil' }
+        ),
+        true,
+        `${bundleRel}: matching custom:player:* IDs must return true`
+    );
+
+    // Strict ID equality: custom:player:* vs numeric MUST be rejected even with matching name/nationality
     assert.strictEqual(
         FootyUI.isPlayerMatch(
             { player_id: 'custom:player:luca-toni-italy-attack', Name: 'Luca Toni', Nationality: 'Italy' },
             { player_id: 5980, player_name: 'Luca Toni', nationality: 'Italy' }
         ),
-        true,
-        `${bundleRel}: custom:player:* vs numeric with matching nationality must return true`
+        false,
+        `${bundleRel}: mismatched custom:player:* vs numeric IDs must return false`
     );
 
-    // Canonical country alias equivalence during custom fallback (Côte d'Ivoire == Ivory Coast)
+    // Strict ID equality: custom:player:* vs numeric with canonical country alias MUST be rejected
     assert.strictEqual(
         FootyUI.isPlayerMatch(
             { player_id: 'custom:player:arouna-kone-ivory-coast-attack', Name: 'Arouna Koné', Nationality: "Côte d'Ivoire" },
             { player_id: 8552, player_name: 'Arouna Koné', nationality: 'Ivory Coast' }
         ),
-        true,
-        `${bundleRel}: custom fallback should canonicalize nationality aliases`
+        false,
+        `${bundleRel}: mismatched custom:player:* vs numeric IDs must return false regardless of nationality alias`
     );
 
-    // custom:player:* vs numeric with missing nationality on one side still matches by name
+    // Strict ID equality: custom:player:* vs numeric with missing target nationality MUST be rejected
     assert.strictEqual(
         FootyUI.isPlayerMatch(
             { player_id: 'custom:player:diafra-sakho-senegal-attack', Name: 'Diafra Sakho', Nationality: 'Senegal' },
             { player_id: 120610, player_name: 'Diafra Sakho' }
         ),
-        true,
-        `${bundleRel}: custom fallback without target nationality must match by name`
+        false,
+        `${bundleRel}: mismatched custom:player:* vs numeric without target nationality must return false`
     );
 
-    // custom:player:* vs numeric with conflicting nationality MUST be rejected
+    // Strict ID equality: custom:player:* vs numeric with conflicting nationality MUST be rejected
     assert.strictEqual(
         FootyUI.isPlayerMatch(
             { player_id: 'custom:player:jose-izquierdo-spain-defender', Name: 'José Izquierdo', Nationality: 'Spain' },
             { player_id: 147094, player_name: 'José Izquierdo', nationality: 'Colombia' }
         ),
         false,
-        `${bundleRel}: custom fallback with conflicting nationality must return false`
+        `${bundleRel}: mismatched custom:player:* vs numeric with conflicting nationality must return false`
     );
 
-    // Alias matching works during custom fallback when nationality agrees
+    // Strict ID equality: distinct custom:player:* IDs MUST be rejected even with matching name/nationality
     assert.strictEqual(
         FootyUI.isPlayerMatch(
             { player_id: 'custom:player:gabriel-magalhaes-brazil-defender', Name: 'Gabriel Magalhães', Aliases: ['Gabriel'], Nationality: 'Brazil' },
             { player_id: 435338, player_name: 'Gabriel', nationality: 'Brazil' }
         ),
+        false,
+        `${bundleRel}: mismatched custom:player:* vs numeric IDs must not match via Aliases`
+    );
+
+    // Legacy fallback: when either side omits player_id, normalized name and Aliases still match
+    assert.strictEqual(
+        FootyUI.isPlayerMatch(
+            { player_id: 435338, Name: 'Gabriel Magalhães', Aliases: ['Gabriel'], Nationality: 'Brazil' },
+            { player_name: 'Gabriel' }
+        ),
         true,
-        `${bundleRel}: custom fallback should match via Aliases when nationality agrees`
+        `${bundleRel}: legacy target without player_id should still match via Aliases`
+    );
+    assert.strictEqual(
+        FootyUI.isPlayerMatch(
+            { Name: 'Diafra Sakho' },
+            { player_id: 120610, player_name: 'Diafra Sakho' }
+        ),
+        true,
+        `${bundleRel}: legacy guess without player_id should still match by normalized name`
     );
 }
 console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');

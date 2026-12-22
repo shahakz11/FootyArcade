@@ -705,8 +705,121 @@ async function testTop10FallbackAliasMatching() {
   console.log('PASS: Top 10 engine fallback matcher preserves Aliases');
 }
 
+async function testPlayedWithMysteryIdPoolSeeding() {
+  const pwRows = loadCsvRows('daily_played_with_games.csv');
+  const norm = (s) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+
+  // Index all_players.json by normalized name
+  const catalogByName = new Map();
+  for (const p of allPlayers) {
+    const key = norm(p.Name);
+    if (!key) continue;
+    if (!catalogByName.has(key)) catalogByName.set(key, []);
+    catalogByName.get(key).push(p);
+  }
+
+  // Group daily_played_with_games.csv by game_day
+  const byDay = new Map();
+  for (const r of pwRows) {
+    const day = Number(r.game_day);
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(r);
+  }
+
+  let homonymDaysTested = 0;
+  const scriptCode = extractMainScript(playedWithTpl);
+
+  for (const [day, rows] of byDay.entries()) {
+    const first = rows[0];
+    const mysteryId = String(first.mystery_id || '').trim();
+    assert.ok(mysteryId, `Played With Day ${day} must have mystery_id`);
+    const sameNamePlayers = catalogByName.get(norm(first.mystery_player)) || [];
+    const wrongHomonyms = sameNamePlayers.filter((p) => String(p.player_id) !== mysteryId);
+    if (wrongHomonyms.length === 0) continue;
+
+    homonymDaysTested++;
+    const gameData = {
+      game_day: day,
+      mystery_player: first.mystery_player,
+      mystery_id: /^\d+$/.test(mysteryId) ? Number(mysteryId) : mysteryId,
+      mystery_nationality: first.mystery_nationality,
+      mystery_position: first.mystery_position,
+      mystery_peak_value: Number(first.mystery_peak_value || 0),
+      total_steps: rows.length,
+      steps: rows.map((r) => ({
+        step_number: Number(r.step_number),
+        clue_tier: r.clue_tier,
+        teammate_name: r.teammate_name,
+        teammate_id: Number(r.teammate_id),
+        teammate_nationality: r.teammate_nationality,
+        shared_clubs: JSON.parse(r.shared_clubs || '[]'),
+        appearances_together: Number(r.appearances_together),
+      })),
+    };
+
+    // Seed ALL_PLAYERS with ONLY the wrong homonym(s) — NOT the mystery player —
+    // to verify played_with.js reads activeGameData.mystery_id and seeds the mystery player with its player_id intact.
+    const env = createTemplateSandbox({
+      scriptCode,
+      gameDataVar: 'DAILY_PLAYEDWITH_GAME',
+      gameData,
+      playersList: wrongHomonyms.slice(),
+    });
+
+    const seededPool = env.getDropdownOpts().data || [];
+    const missingIdEntries = seededPool.filter(
+      (p) => p.player_id === undefined || p.player_id === null || String(p.player_id).trim() === ''
+    );
+    assert.strictEqual(
+      missingIdEntries.length,
+      0,
+      `Played With Day ${day} (${first.mystery_player}) must not append ID-less fallback entries`
+    );
+    const seededTarget = seededPool.find((p) => String(p.player_id) === mysteryId);
+    assert.ok(
+      seededTarget,
+      `Played With Day ${day} (${first.mystery_player}) must seed mystery_id=${mysteryId} into pool`
+    );
+
+    // Wrong homonym must be rejected
+    const wrong = wrongHomonyms[0];
+    env.getEl('guess-input').value = wrong.Name;
+    env.setSelected(wrong);
+    await env.sandbox.submitGuess();
+    assert.strictEqual(
+      env.feedbacks[0].isCorrect,
+      false,
+      `Played With Day ${day}: wrong homonym ${wrong.player_id} must be rejected`
+    );
+
+    // Seeded real mystery player must be accepted
+    env.getEl('guess-input').value = seededTarget.Name;
+    env.setSelected(seededTarget);
+    await env.sandbox.submitGuess();
+    assert.strictEqual(
+      env.feedbacks[1].isCorrect,
+      true,
+      `Played With Day ${day}: seeded mystery player ${mysteryId} must be accepted`
+    );
+  }
+
+  assert.ok(
+    homonymDaysTested >= 27,
+    `Expected at least 27 homonym puzzles in daily_played_with_games.csv, tested ${homonymDaysTested}`
+  );
+  console.log(
+    `PASS: Played With mystery_id pool seeding verified across ${homonymDaysTested} homonym puzzles`
+  );
+}
+
 (async () => {
   await testPlayedWithDay100();
+  await testPlayedWithMysteryIdPoolSeeding();
   await testTeammatesDays5_118_195();
   await testTop10FallbackAliasMatching();
   console.log('ALL played_with_teammates_player_id TESTS PASSED');

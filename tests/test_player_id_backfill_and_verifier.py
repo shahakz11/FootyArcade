@@ -229,6 +229,68 @@ class TestVerifierPlayerIdEnforcement(unittest.TestCase):
         msgs = self._error_messages(auditor, "linem_up")
         self.assertTrue(any("Missing or invalid player_id" in m for m in msgs), msgs)
 
+    def test_backfill_regexes_match_live_labels_and_resolver_loads_profiles(self):
+        from scripts.player_id_backfill import (
+            PlayerIdResolver,
+            _AB_NAT_CLUB_RE,
+            _AB_NAT_GOALS_RE,
+        )
+
+        # Both optional "players" and live label formats must match
+        self.assertIsNotNone(_AB_NAT_CLUB_RE.match("Argentinian who played for Fiorentina"))
+        self.assertIsNotNone(_AB_NAT_CLUB_RE.match("Argentinian players who played for Fiorentina"))
+        self.assertIsNotNone(_AB_NAT_GOALS_RE.match("Portuguese with 100+ career goals"))
+        self.assertIsNotNone(_AB_NAT_GOALS_RE.match("Portuguese players with 100+ career goals"))
+
+        resolver = PlayerIdResolver(root_dir=PROJECT_ROOT)
+        self.assertGreater(len(resolver.career_goals_by_pid), 1000)
+        # Miroslav Klose (player_id=10) has 232+ career goals in data/player_career_stats_summary.json profiles
+        self.assertGreaterEqual(resolver.career_goals_by_pid.get("10", 0), 200)
+
+    def test_audit_anyone_but_flags_wrong_nationality_club_club_and_market_value_ids(self):
+        auditor = self._make_auditor()
+        bad_game = {
+            "excluded_player": "Lionel Messi",
+            "excluded_player_id": 28003,
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Argentinian who played for Fiorentina",
+                    # Wrong-nationality homonym ID: Spanish Nico González (466805) instead of Argentine (486031)
+                    "answers": ["Nico González"],
+                    "answer_player_ids": [466805],
+                },
+                {
+                    "table_number": 2,
+                    "label": "Played for BOTH Atletico Madrid & Barcelona",
+                    # Neither-club homonym ID: Espanyol Luis García (8006)
+                    "answers": ["Luis García"],
+                    "answer_player_ids": [8006],
+                },
+                {
+                    "table_number": 3,
+                    "label": "Played for Internacional (peak market value ≥ €80M)",
+                    # Below-threshold market value ID: Ronaldo (405768, €2M)
+                    "answers": ["Ronaldo"],
+                    "answer_player_ids": [405768],
+                },
+                {
+                    "table_number": 4,
+                    "label": "Portuguese with 100+ career goals",
+                    # Wrong-nationality homonym ID: Brazilian Paulinho (57229)
+                    "answers": ["Paulinho"],
+                    "answer_player_ids": [57229],
+                },
+            ],
+        }
+        with patch.object(vdp, "load_anyone_but", return_value=(bad_game, {})):
+            auditor.audit_anyone_but(999)
+        msgs = self._error_messages(auditor, "anyone_but")
+        self.assertTrue(any("Table 1" in m and "466805" in m for m in msgs), msgs)
+        self.assertTrue(any("Table 2" in m and "8006" in m for m in msgs), msgs)
+        self.assertTrue(any("Table 3" in m and "405768" in m and "below" in m for m in msgs), msgs)
+        self.assertTrue(any("Table 4" in m and "57229" in m for m in msgs), msgs)
+
 
 if __name__ == "__main__":
     unittest.main()
