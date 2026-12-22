@@ -109,16 +109,26 @@ function findById(root, id) {
   return null;
 }
 
-function createTestEnv() {
+function createTestEnv(opts = {}) {
   const head = createFakeElement('head');
   const body = createFakeElement('body');
+  if (opts.assetPrefix) {
+    body.setAttribute('data-asset-prefix', opts.assetPrefix);
+  }
   const main = createFakeElement('main');
   const guessPanel = createFakeElement('section');
   guessPanel.id = 'fa-guess-panel';
   main.appendChild(guessPanel);
+  if (opts.withLeagueModeBar) {
+    const lmBar = createFakeElement('div');
+    lmBar.id = 'fa-league-mode-bar';
+    lmBar.style.display = opts.leagueBarDisplay ?? 'flex';
+    main.appendChild(lmBar);
+  }
   body.appendChild(main);
 
   const trackedEvents = [];
+  const fetchedUrls = [];
   let lsWrites = 0;
 
   const localStorage = {
@@ -140,7 +150,7 @@ function createTestEnv() {
     readyState: 'complete',
     head,
     body,
-    documentElement: { lang: 'en' },
+    documentElement: { lang: opts.lang || 'en' },
     createElement: createFakeElement,
     getElementById: (id) => findById(body, id) || findById(head, id),
     querySelector: (sel) => {
@@ -153,12 +163,39 @@ function createTestEnv() {
     removeEventListener() {},
   };
 
+  const defaultFetch = async (url) => {
+    if (url.includes('p9.json')) {
+      return {
+        ok: true,
+        json: async () => ({
+          puzzleNum: 9,
+          puzzleId: 'archive-tat-9',
+          data: {
+            statement_a: 'Played for Real Madrid',
+            statement_b: 'Played for Chelsea',
+            answer_names: ['Eden Hazard'],
+          },
+        }),
+      };
+    }
+    return { ok: false, status: 404 };
+  };
+
+  const fetchImpl = async (url) => {
+    fetchedUrls.push(url);
+    if (typeof opts.fetch === 'function') {
+      return opts.fetch(url);
+    }
+    return defaultFetch(url);
+  };
+
   const windowObj = {
     document,
-    location: { pathname: '/games/this_and_that.html', search: '' },
+    location: { pathname: opts.pathname || '/games/this_and_that.html', search: '' },
     localStorage,
+    FootyLeagueMode: opts.leagueModeActive ? { active: opts.leagueModeActive } : undefined,
     FootyUI: {
-      isSpanishLocale: () => false,
+      isSpanishLocale: () => opts.lang === 'es',
       trackEvent(name, params) {
         trackedEvents.push({ name, params });
       },
@@ -166,23 +203,10 @@ function createTestEnv() {
       announce() {},
     },
     FootyI18n: {
-      isSpanish: () => false,
+      isSpanish: () => opts.lang === 'es',
       tr: (_k, fb) => fb,
     },
-    fetch: async (url) => {
-      if (url.includes('p9.json')) {
-        return {
-          ok: true,
-          json: async () => ({
-            puzzle_num: 9,
-            statement_a: 'A',
-            statement_b: 'B',
-            answer_names: ['X'],
-          }),
-        };
-      }
-      return { ok: false, status: 404 };
-    },
+    fetch: fetchImpl,
   };
   windowObj.window = windowObj;
   windowObj.globalThis = windowObj;
@@ -194,6 +218,7 @@ function createTestEnv() {
     fetch: windowObj.fetch,
     FootyUI: windowObj.FootyUI,
     FootyI18n: windowObj.FootyI18n,
+    FootyLeagueMode: windowObj.FootyLeagueMode,
     console,
     setTimeout,
     clearTimeout,
@@ -207,6 +232,7 @@ function createTestEnv() {
     pnp: windowObj.FootyPassAndPlay,
     kit: windowObj.FootyEngineKit,
     trackedEvents,
+    fetchedUrls,
     getLsWrites: () => lsWrites,
     document,
   };
@@ -237,6 +263,7 @@ async function runTests() {
     const { pnp, kit, trackedEvents, getLsWrites, document } = createTestEnv();
     let resetCalls = 0;
     let lastResetData = null;
+    let lastResetMeta = null;
     let exitSoloCalls = 0;
 
     const adapter = {
@@ -245,9 +272,10 @@ async function runTests() {
       defaultLives: 2,
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => 10,
-      resetBoardForMatch(newData) {
+      resetBoardForMatch(newData, meta) {
         resetCalls++;
         lastResetData = newData || null;
+        lastResetMeta = meta || null;
       },
       exitToSolo() {
         exitSoloCalls++;
@@ -337,10 +365,16 @@ async function runTests() {
       'pass_and_play_complete should be tracked with winner=player_1'
     );
 
-    // Rematch -> loads archive p9.json, resets scores/lives in memory, emits pass_and_play_rematch
+    // Rematch -> loads wrapped archive p9.json, unwraps .data, resets scores/lives in memory, emits pass_and_play_rematch
     await pnp.rematch();
     assert.strictEqual(resetCalls, 2);
-    assert.ok(lastResetData && lastResetData.puzzle_num === 9, 'Rematch should load archive p9');
+    assert.ok(
+      lastResetData && lastResetData.statement_a === 'Played for Real Madrid',
+      'Rematch should unwrap archive p9.json .data payload'
+    );
+    assert.strictEqual(lastResetData.data, undefined, 'Unwrapped payload must not remain wrapped');
+    assert.strictEqual(lastResetMeta.puzzleNum, 9);
+    assert.strictEqual(lastResetMeta.puzzleId, 'archive-tat-9');
     assert.strictEqual(pnp.getState().players[0].score, 0);
     assert.strictEqual(pnp.getState().players[1].score, 0);
     assert.strictEqual(pnp.getState().players[0].lives, 2);
@@ -362,7 +396,455 @@ async function runTests() {
     assert.strictEqual(getLsWrites(), 0, 'Pass & Play must never write to localStorage');
   }
 
-  // 4. Template eligibility & lazy-loading contract
+  // 3b. Per-player-per-round hint limit & turn passing on reveal
+  {
+    const toasts = [];
+    const announces = [];
+    const env = createTestEnv();
+    env.window.FootyUI.toast = (msg, type) => toasts.push({ msg, type });
+    env.window.FootyUI.announce = (msg) => announces.push(msg);
+
+    // Inactive: hints allowed, onReveal is no-op
+    assert.strictEqual(env.kit.canUsePassAndPlayHint(), true);
+    const inactiveHint = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(inactiveHint.allowed, true);
+    assert.strictEqual(inactiveHint.pnp, false);
+    assert.strictEqual(env.kit.onReveal({ slotId: 0 }), null);
+
+    let resetCalls = 0;
+    const adapter = {
+      gameId: 'top_transfers',
+      accentColor: '#38bdf8',
+      initialLives: 2,
+      getPuzzleNum: () => 10,
+      resetBoardForMatch() {
+        resetCalls++;
+      },
+      exitToSolo() {},
+    };
+
+    const st = env.pnp.startMatch(adapter, {
+      p1Name: 'Alex',
+      p2Name: 'Sam',
+      livesPerPlayer: 2,
+    });
+    assert.strictEqual(st.players[0].hintsUsed, 0);
+    assert.strictEqual(st.players[0].maxHints, 1);
+    assert.strictEqual(st.players[1].hintsUsed, 0);
+    assert.strictEqual(st.players[1].maxHints, 1);
+    assert.strictEqual(env.kit.canUsePassAndPlayHint(), true);
+    assert.strictEqual(env.pnp.canUseHint(0), true);
+    assert.strictEqual(env.pnp.canUseHint(1), true);
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, 'true');
+
+    // Player 1 takes 1st hint -> allowed, P1 now at 0 remaining, P2 still has 1 remaining
+    const h1 = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(h1.allowed, true);
+    assert.strictEqual(h1.remaining, 0);
+    assert.strictEqual(h1.playerIndex, 0);
+    assert.strictEqual(env.pnp.canUseHint(0), false);
+    assert.strictEqual(env.pnp.canUseHint(1), true);
+    assert.strictEqual(env.kit.canUsePassAndPlayHint(), false);
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, 'false');
+
+    // Player 1 tries a 2nd hint in the same round -> blocked with toast
+    const h1Second = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(h1Second.allowed, false);
+    assert.strictEqual(h1Second.remaining, 0);
+    assert.ok(
+      toasts.some((t) => t.msg.includes('Alex') && t.msg.includes('1 hint')),
+      'Blocked 2nd hint should notify active player'
+    );
+
+    // Player 1 uses Reveal (without deducting life, e.g. Top Transfers) -> score stays 0, lives stay 2, turn passes to Sam!
+    const rev1 = env.kit.onReveal({ slotId: 0, deductLife: false, boardExhausted: false });
+    assert.strictEqual(rev1.ended, false);
+    assert.strictEqual(env.pnp.getState().activeIndex, 1, 'Reveal must pass turn to Player 2');
+    assert.strictEqual(env.pnp.getState().players[0].score, 0, 'Reveal must not award points');
+    assert.strictEqual(
+      env.pnp.getState().players[0].lives,
+      2,
+      'deductLife:false must preserve lives'
+    );
+    assert.strictEqual(
+      env.kit.canUsePassAndPlayHint(),
+      true,
+      'Player 2 must still have their 1 hint'
+    );
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, 'true');
+
+    // Player 2 takes their 1 hint -> allowed, then 2nd hint blocked
+    const h2 = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(h2.allowed, true);
+    assert.strictEqual(h2.playerIndex, 1);
+    assert.strictEqual(env.pnp.canUseHint(1), false);
+    assert.strictEqual(env.kit.consumePassAndPlayHint().allowed, false);
+
+    // Player 2 uses Reveal with deductLife: true (e.g. This & That) -> P2 loses 1 life, turn passes back to Alex
+    const rev2 = env.kit.onReveal({ slotId: 1, deductLife: true, boardExhausted: false });
+    assert.strictEqual(rev2.ended, false);
+    assert.strictEqual(env.pnp.getState().players[1].lives, 1);
+    assert.strictEqual(env.pnp.getState().activeIndex, 0, 'Reveal must pass turn back to Player 1');
+    assert.strictEqual(
+      env.kit.canUsePassAndPlayHint(),
+      false,
+      'Player 1 still has 0 hints in round 1'
+    );
+
+    // Reveal on last board slot -> ends match without passing turn
+    const revEnd = env.kit.onReveal({ slotId: 2, deductLife: false, boardExhausted: true });
+    assert.strictEqual(revEnd.ended, true);
+    assert.strictEqual(env.pnp.getState().ended, true);
+
+    // Rematch -> round 2 resets hintsUsed to 0 for both players!
+    await env.pnp.rematch();
+    assert.strictEqual(resetCalls, 2);
+    assert.strictEqual(env.pnp.getState().roundNumber, 2);
+    assert.strictEqual(env.pnp.getState().players[0].hintsUsed, 0);
+    assert.strictEqual(env.pnp.getState().players[1].hintsUsed, 0);
+    assert.strictEqual(env.pnp.canUseHint(0), true);
+    assert.strictEqual(env.pnp.canUseHint(1), true);
+    assert.strictEqual(env.kit.canUsePassAndPlayHint(), true);
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, 'true');
+
+    // Active player in round 2 (Sam, index 1) can take 1 hint cleanly
+    const hRound2 = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(hRound2.allowed, true);
+    assert.strictEqual(hRound2.playerIndex, 1);
+
+    // Exit to solo cleans up dataset flag
+    env.pnp.exitToSolo();
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, undefined);
+  }
+
+  // 3c. Engine source contracts for Pass & Play hint limits and reveal turn passing
+  {
+    const top10Src = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
+    const tatSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'this_and_that.js'), 'utf8');
+    const abSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'anyone_but.js'), 'utf8');
+    const pfSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'passport_fc.js'), 'utf8');
+    const molSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'more_or_less.js'), 'utf8');
+
+    assert.ok(
+      top10Src.includes('consumeHint'),
+      'footy-top10-engine.js must enforce PnP hint limit'
+    );
+    assert.ok(top10Src.includes('onReveal'), 'footy-top10-engine.js must pass turn on reveal');
+    assert.ok(
+      tatSrc.includes('consumePassAndPlayHint'),
+      'this_and_that.js must enforce PnP hint limit'
+    );
+    assert.ok(tatSrc.includes('FootyEngineKit.onReveal'), 'this_and_that.js must use onReveal');
+    assert.ok(
+      abSrc.includes('consumePassAndPlayHint'),
+      'anyone_but.js must enforce PnP hint limit'
+    );
+    assert.ok(
+      pfSrc.includes('consumePassAndPlayHint'),
+      'passport_fc.js must enforce PnP hint limit'
+    );
+    assert.ok(pfSrc.includes('FootyEngineKit.onReveal'), 'passport_fc.js must use onReveal');
+    assert.ok(
+      molSrc.includes('supportsHints: false'),
+      'more_or_less.js must disable PnP hint pill since it has no hints'
+    );
+  }
+
+  // 4. Wrapped { id, puzzle_num, data } unwrapping across all 6 modes (League Pack + archive rematch)
+  {
+    const modePayloads = [
+      {
+        gameId: 'top_scorers',
+        field: 'scorers',
+        data: {
+          name: 'Premier League 2023/24',
+          scorers: [{ player_name: 'Erling Haaland', goals: 27 }],
+        },
+      },
+      {
+        gameId: 'top_transfers',
+        field: 'transfers',
+        data: {
+          name: 'Real Madrid',
+          transfers: [{ player_name: 'Jude Bellingham', fee: '€103m' }],
+        },
+      },
+      {
+        gameId: 'this_and_that',
+        field: 'statement_a',
+        data: {
+          statement_a: 'Played for Arsenal',
+          statement_b: 'Played for Chelsea',
+          answer_names: ['Ashley Cole'],
+        },
+      },
+      {
+        gameId: 'anyone_but',
+        field: 'tables',
+        data: { title: 'Big Six', tables: [{ club: 'Arsenal', players: ['Thierry Henry'] }] },
+      },
+      {
+        gameId: 'passport_fc',
+        field: 'steps',
+        data: {
+          club: 'Barcelona',
+          steps: [{ step_number: 1, nationality: 'France', valid_players: ['Thierry Henry'] }],
+        },
+      },
+      {
+        gameId: 'more_or_less',
+        field: 'chain',
+        data: { stat: 'Goals', chain: [{ name: 'Lionel Messi', value: 672 }] },
+      },
+    ];
+
+    for (const { gameId, field, data } of modePayloads) {
+      const { pnp } = createTestEnv({
+        pathname: `/games/${gameId}.html`,
+        fetch: async (url) => {
+          if (url.includes(`league-packs/champions-league/${gameId}/index.json`)) {
+            return { ok: true, json: async () => ({ count: 2, chunk_size: 10, version: 'v1' }) };
+          }
+          if (url.includes(`league-packs/champions-league/${gameId}/c0.json`)) {
+            return {
+              ok: true,
+              json: async () => ({
+                puzzles: [
+                  { id: `cl-${gameId}-1`, puzzle_num: 1, data },
+                  { id: `cl-${gameId}-2`, puzzle_num: 2, data },
+                ],
+              }),
+            };
+          }
+          if (url.includes(`puzzles/${gameId}/p4.json`)) {
+            return {
+              ok: true,
+              json: async () => ({ id: `arch-${gameId}-4`, puzzle_num: 4, data }),
+            };
+          }
+          return { ok: false, status: 404 };
+        },
+      });
+
+      // Verify unwrap helper directly on wrapped and flat payloads
+      assert.strictEqual(pnp.unwrapPuzzlePayload({ id: 'x', data })[field], data[field]);
+      assert.strictEqual(pnp.unwrapPuzzlePayload(data)[field], data[field]);
+
+      // Verify League Pack rematch unwraps .data and resolves puzzleId from id
+      let lastData = null;
+      let lastMeta = null;
+      const adapter = {
+        gameId,
+        initialLives: 5,
+        getPuzzleNum: () => 5,
+        resetBoardForMatch(newData, meta) {
+          lastData = newData;
+          lastMeta = meta;
+        },
+      };
+
+      // Archive rematch unwrap check
+      pnp.startMatch(adapter, { p1Name: 'P1', p2Name: 'P2' });
+      await pnp.rematch();
+      assert.ok(
+        lastData && lastData[field] !== undefined,
+        `${gameId} archive rematch must unwrap .${field}`
+      );
+      assert.strictEqual(
+        lastData.data,
+        undefined,
+        `${gameId} archive rematch payload must be unwrapped`
+      );
+      assert.strictEqual(lastMeta.puzzleId, `arch-${gameId}-4`);
+      pnp.exitToSolo();
+
+      // League Pack rematch unwrap check
+      pnp.startMatch(adapter, {
+        p1Name: 'P1',
+        p2Name: 'P2',
+        packSlug: 'champions-league',
+        loadedPuzzle: {
+          puzzleData: data,
+          meta: {
+            puzzleNum: 1,
+            puzzleId: `cl-${gameId}-1`,
+            packSlug: 'champions-league',
+            packIndex: 0,
+            packCount: 2,
+            label: 'Champions League Pack · Puzzle #1',
+          },
+        },
+      });
+      await pnp.rematch();
+      assert.ok(
+        lastData && lastData[field] !== undefined,
+        `${gameId} league rematch must unwrap .${field}`
+      );
+      assert.strictEqual(
+        lastData.data,
+        undefined,
+        `${gameId} league rematch payload must be unwrapped`
+      );
+      assert.strictEqual(lastMeta.puzzleId, `cl-${gameId}-2`);
+      pnp.exitToSolo();
+    }
+  }
+
+  // 5. resolveGamesBase() on /games/, /es/games/, /leagues/{slug}/{mode}/, /es/ligas/{slug}/{mode}/, and data-asset-prefix
+  {
+    const routes = [
+      { pathname: '/games/top_scorers.html', expected: '../games/' },
+      { pathname: '/es/games/top_scorers.html', expected: '../../games/' },
+      { pathname: '/leagues/premier-league/top-scorers/', expected: '../../../games/' },
+      { pathname: '/es/ligas/premier-league/maximos-goleadores/', expected: '../../../../games/' },
+      {
+        pathname: '/leagues/la-liga/top-transfers/',
+        assetPrefix: '../../../',
+        expected: '../../../games/',
+      },
+      {
+        pathname: '/es/ligas/la-liga/top-fichajes/',
+        assetPrefix: '../../../../',
+        expected: '../../../../games/',
+      },
+      { pathname: '/custom/route/', assetPrefix: '../../', expected: '../../games/' },
+    ];
+    for (const r of routes) {
+      const { pnp } = createTestEnv({ pathname: r.pathname, assetPrefix: r.assetPrefix });
+      assert.strictEqual(
+        pnp.resolveGamesBase(),
+        r.expected,
+        `resolveGamesBase() mismatch for pathname=${r.pathname} assetPrefix=${r.assetPrefix || ''}`
+      );
+    }
+  }
+
+  // 6. FootyLeagueMode.active integration & #fa-league-mode-bar hide/restore on promoted league pages
+  {
+    const leagueData1 = {
+      name: 'Premier League 2022/23',
+      scorers: [{ player_name: 'Erling Haaland', goals: 36 }],
+    };
+    const leagueData2 = {
+      name: 'Premier League 2021/22',
+      scorers: [{ player_name: 'Mohamed Salah', goals: 23 }],
+    };
+    const { pnp, document, fetchedUrls, getLsWrites } = createTestEnv({
+      pathname: '/leagues/premier-league/top-scorers/',
+      assetPrefix: '../../../',
+      withLeagueModeBar: true,
+      leagueBarDisplay: 'flex',
+      leagueModeActive: {
+        slug: 'premier-league',
+        gameId: 'top_scorers',
+        leagueName: 'Premier League',
+        index: 0,
+        total: 14,
+        puzzleNum: 1,
+        puzzleId: 'pl-ts-1',
+      },
+      fetch: async (url) => {
+        if (url === '../../../games/league-packs/premier-league/top_scorers/index.json') {
+          return { ok: true, json: async () => ({ count: 14, chunk_size: 10 }) };
+        }
+        if (url === '../../../games/league-packs/premier-league/top_scorers/c0.json') {
+          return {
+            ok: true,
+            json: async () => ({
+              puzzles: [
+                { id: 'pl-ts-1', puzzle_num: 1, data: leagueData1 },
+                { id: 'pl-ts-2', puzzle_num: 2, data: leagueData2 },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 404 };
+      },
+    });
+
+    let lastData = null;
+    let lastMeta = null;
+    const adapter = {
+      gameId: 'top_scorers',
+      initialLives: 6,
+      getPuzzleNum: () => 1,
+      resetBoardForMatch(newData, meta) {
+        lastData = newData;
+        lastMeta = meta;
+      },
+      exitToSolo() {},
+    };
+
+    // openSetup pre-selects active league pack
+    pnp.openSetup(adapter);
+    const setupModal = document.getElementById('fa-pnp-setup-modal');
+    assert.ok(setupModal, 'Setup modal should open');
+    assert.ok(
+      setupModal.innerHTML.includes('<option value="premier-league" selected>'),
+      'Setup modal must pre-select active FootyLeagueMode slug'
+    );
+
+    // startMatch without loadedPuzzle inherits active league metadata & hides #fa-league-mode-bar
+    const lmBar = document.getElementById('fa-league-mode-bar');
+    assert.strictEqual(lmBar.style.display, 'flex');
+
+    const st = pnp.startMatch(adapter, { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 });
+    assert.strictEqual(st.packSlug, 'premier-league');
+    assert.strictEqual(st.packIndex, 0);
+    assert.strictEqual(st.packCount, 14);
+    assert.strictEqual(st.puzzleLabel, 'Premier League Pack · Puzzle #1');
+    assert.strictEqual(
+      lmBar.style.display,
+      'none',
+      '#fa-league-mode-bar must be hidden during active match'
+    );
+    const hud = document.getElementById('fa-pnp-hud');
+    assert.ok(
+      hud.innerHTML.includes('Premier League Pack · Puzzle #1'),
+      'HUD badge must display active league pack label instead of Daily Puzzle #N'
+    );
+    assert.ok(
+      !hud.innerHTML.includes('Daily Puzzle'),
+      'HUD badge must not show Daily Puzzle in league mode'
+    );
+
+    // rematch advances within premier-league pack via ../../../games/league-packs/... and unwraps .data
+    await pnp.rematch();
+    assert.ok(
+      fetchedUrls.includes('../../../games/league-packs/premier-league/top_scorers/index.json'),
+      'Rematch on promoted league page must resolve ../../../games/league-packs/...'
+    );
+    assert.ok(
+      fetchedUrls.includes('../../../games/league-packs/premier-league/top_scorers/c0.json'),
+      'Rematch on promoted league page must fetch chunk c0.json'
+    );
+    assert.ok(
+      !fetchedUrls.some((u) => u.includes('puzzles/')),
+      'Rematch in active league session must not fall back to daily archive fetches'
+    );
+    assert.strictEqual(lastData.name, 'Premier League 2021/22');
+    assert.ok(
+      Array.isArray(lastData.scorers) && lastData.scorers[0].player_name === 'Mohamed Salah'
+    );
+    assert.strictEqual(lastMeta.puzzleId, 'pl-ts-2');
+    assert.strictEqual(pnp.getState().packIndex, 1);
+    assert.strictEqual(pnp.getState().puzzleLabel, 'Premier League Pack · Puzzle #2');
+
+    // exitToSolo restores #fa-league-mode-bar previous display value
+    pnp.exitToSolo();
+    assert.strictEqual(
+      lmBar.style.display,
+      'flex',
+      '#fa-league-mode-bar must restore prior display on solo exit'
+    );
+    assert.strictEqual(
+      getLsWrites(),
+      0,
+      'Zero localStorage writes during promoted league Pass & Play'
+    );
+  }
+
+  // 7. Template, promoted league pages (12), and _d1.._d7 archive pages (76) eligibility & lazy-loading contract
   {
     const eligible = [
       'this_and_that',
@@ -381,6 +863,7 @@ async function runTests() {
       'played_with',
     ];
 
+    let archivePagesChecked = 0;
     for (const mode of eligible) {
       const tpl = fs.readFileSync(path.join(ROOT, 'templates', `${mode}_template.html`), 'utf8');
       const enHtml = fs.readFileSync(path.join(ROOT, 'games', `${mode}.html`), 'utf8');
@@ -401,6 +884,60 @@ async function runTests() {
       assert.ok(
         !enHtml.includes('footy-pass-and-play'),
         `games/${mode}.html must lazy-load footy-pass-and-play.min.js (not eager script tag)`
+      );
+
+      for (let d = 1; d <= 7; d++) {
+        for (const [dir, isSpanish] of [
+          [path.join(ROOT, 'games'), false],
+          [path.join(ROOT, 'es', 'games'), true],
+        ]) {
+          const archivePath = path.join(dir, `${mode}_d${d}.html`);
+          if (!fs.existsSync(archivePath)) continue;
+          const html = fs.readFileSync(archivePath, 'utf8');
+          assert.ok(
+            html.includes('id="pnp-trigger-btn"'),
+            `${path.relative(ROOT, archivePath)} missing #pnp-trigger-btn`
+          );
+          if (isSpanish) {
+            assert.ok(
+              html.includes('Pasar y Jugar'),
+              `${path.relative(ROOT, archivePath)} missing Spanish label`
+            );
+          }
+          assert.ok(
+            !html.includes('footy-pass-and-play'),
+            `${path.relative(ROOT, archivePath)} must not include eager footy-pass-and-play script tag`
+          );
+          archivePagesChecked++;
+        }
+      }
+    }
+    assert.strictEqual(
+      archivePagesChecked,
+      76,
+      `Expected 76 _d1.._d7 archive pages, checked ${archivePagesChecked}`
+    );
+
+    const promotedPages = [
+      'leagues/premier-league/top-scorers/index.html',
+      'leagues/premier-league/top-transfers/index.html',
+      'leagues/la-liga/top-scorers/index.html',
+      'leagues/la-liga/top-transfers/index.html',
+      'leagues/champions-league/top-scorers/index.html',
+      'leagues/champions-league/top-transfers/index.html',
+      'es/ligas/premier-league/maximos-goleadores/index.html',
+      'es/ligas/premier-league/top-fichajes/index.html',
+      'es/ligas/la-liga/maximos-goleadores/index.html',
+      'es/ligas/la-liga/top-fichajes/index.html',
+      'es/ligas/champions-league/maximos-goleadores/index.html',
+      'es/ligas/champions-league/top-fichajes/index.html',
+    ];
+    for (const relPath of promotedPages) {
+      const html = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+      assert.ok(html.includes('id="pnp-trigger-btn"'), `${relPath} missing #pnp-trigger-btn`);
+      assert.ok(
+        !html.includes('footy-pass-and-play'),
+        `${relPath} must not include eager footy-pass-and-play script tag`
       );
     }
 

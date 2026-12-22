@@ -111,6 +111,7 @@
       var_review: 'VAR Check',
       label_guess_player: 'Guess player',
       label_guess_club: 'Guess club',
+      clear_search_aria: 'Clear search',
       listbox_matching_players: 'Matching players',
       listbox_matching_clubs: 'Matching clubs',
       results_available_one: '1 result available',
@@ -703,6 +704,7 @@
       var_review: 'Revisión VAR',
       label_guess_player: 'Adivinar jugador',
       label_guess_club: 'Adivinar club',
+      clear_search_aria: 'Borrar búsqueda',
       listbox_matching_players: 'Jugadores coincidentes',
       listbox_matching_clubs: 'Clubes coincidentes',
       results_available_one: '1 resultado disponible',
@@ -1210,13 +1212,8 @@
    * Determines current active language strictly from window.location.pathname.
    */
   function detectLang() {
-    if (typeof window !== 'undefined' && window.location) {
-      const path = window.location.pathname || '';
-      if (path === '/es' || path.startsWith('/es/')) {
-        return 'es';
-      }
-    }
-    return 'en';
+    const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
+    return p === '/es' || p.startsWith('/es/') ? 'es' : 'en';
   }
 
   let currentLang = detectLang();
@@ -1235,13 +1232,10 @@
   }
 
   function setLang(lang) {
-    if (lang !== 'es' && lang !== 'en') lang = 'en';
-    currentLang = lang;
+    currentLang = lang === 'es' ? 'es' : 'en';
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('playmaker_lang', lang);
-      }
-    } catch (e) {}
+      localStorage.setItem('playmaker_lang', currentLang);
+    } catch {}
   }
 
   /**
@@ -1280,47 +1274,45 @@
     '/trivia/': '/es/trivia/',
     '/answers/': '/es/respuestas/',
   };
-  (
+  const _addPairs = (rows, fn) => rows.split('\n').forEach((r) => fn(...r.split(';')));
+  _addPairs(
     'football-wordle-games;juegos-wordle-futbol\n' +
-    'how-to-play;como-jugar\n' +
-    'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
-    'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria'
-  )
-    .split('\n')
-    .forEach((r) => {
-      const [e, s] = r.split(';');
+      'how-to-play;como-jugar\n' +
+      'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
+      'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria',
+    (e, s) => {
       COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '/'] = '/es/guias/' + s + '/';
-    });
-  (
+    }
+  );
+  _addPairs(
     'more-or-less;mas-o-menos\n' +
-    'transfer-destination;destino-de-fichaje\n' +
-    'linem-up;once-inicial\n' +
-    'top-transfers;top-fichajes\n' +
-    'club-connect;conexion-de-clubes\n' +
-    'player-chain;cadena-de-jugadores\n' +
-    'teammates;companeros\n' +
-    'top-scorers;maximos-goleadores\n' +
-    'this-and-that;esto-y-aquello\n' +
-    'played-with;jugo-con\n' +
-    'passport-fc;pasaporte-fc\n' +
-    'anyone-but;cualquiera-menos'
-  )
-    .split('\n')
-    .forEach((r) => {
-      const [e, s] = r.split(';');
+      'transfer-destination;destino-de-fichaje\n' +
+      'linem-up;once-inicial\n' +
+      'top-transfers;top-fichajes\n' +
+      'club-connect;conexion-de-clubes\n' +
+      'player-chain;cadena-de-jugadores\n' +
+      'teammates;companeros\n' +
+      'top-scorers;maximos-goleadores\n' +
+      'this-and-that;esto-y-aquello\n' +
+      'played-with;jugo-con\n' +
+      'passport-fc;pasaporte-fc\n' +
+      'anyone-but;cualquiera-menos',
+    (e, s) => {
       COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '-strategy/'] =
         '/es/guias/estrategia-' + s + '/';
-    });
+    }
+  );
   ['premier-league', 'la-liga', 'champions-league'].forEach((league) => {
-    [
-      ['club-connect', 'conexion-de-clubes'],
-      ['top-transfers', 'top-fichajes'],
-      ['top-scorers', 'maximos-goleadores'],
-      ['linem-up', 'once-inicial'],
-    ].forEach(([enMode, esMode]) => {
-      COUNTERPART_ROUTES_EN_TO_ES['/leagues/' + league + '/' + enMode + '/'] =
-        '/es/ligas/' + league + '/' + esMode + '/';
-    });
+    _addPairs(
+      'club-connect;conexion-de-clubes\n' +
+        'top-transfers;top-fichajes\n' +
+        'top-scorers;maximos-goleadores\n' +
+        'linem-up;once-inicial',
+      (enMode, esMode) => {
+        COUNTERPART_ROUTES_EN_TO_ES['/leagues/' + league + '/' + enMode + '/'] =
+          '/es/ligas/' + league + '/' + esMode + '/';
+      }
+    );
   });
 
   const COUNTERPART_ROUTES_ES_TO_EN = Object.fromEntries(
@@ -1338,14 +1330,12 @@
   }
 
   function getHreflangCounterpart(targetLang) {
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function')
-      return null;
-    const link = document.querySelector('link[rel="alternate"][hreflang="' + targetLang + '"]');
-    const href = link && link.getAttribute('href');
-    if (!href) return null;
     try {
-      return new URL(href, window.location.origin).pathname;
-    } catch (e) {
+      const h = document
+        .querySelector(`link[rel="alternate"][hreflang="${targetLang}"]`)
+        ?.getAttribute('href');
+      return h ? new URL(h, window.location.origin).pathname : null;
+    } catch {
       return null;
     }
   }
@@ -1610,16 +1600,12 @@
   }
 
   function applyTranslations(root) {
-    if (typeof document === 'undefined') return;
-    const scope = root || document;
-    if (typeof scope.querySelectorAll !== 'function') return;
-    const lang = getLang();
-    const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+    const scope = root || (typeof document !== 'undefined' && document);
+    if (!scope?.querySelectorAll) return;
+    const dict = TRANSLATIONS[getLang()] || TRANSLATIONS.en;
     scope.querySelectorAll('[data-i18n]').forEach((el) => {
-      const key = el.getAttribute('data-i18n');
-      if (key && dict[key] !== undefined) {
-        el.textContent = dict[key];
-      }
+      const k = el.getAttribute('data-i18n');
+      if (k && dict[k] !== undefined) el.textContent = dict[k];
     });
   }
 

@@ -12,6 +12,7 @@
 
   const MAX_NAME_LEN = 16;
   const DEFAULT_LIVES_OPTIONS = [3, 5, 7];
+  const HINTS_PER_PLAYER_PER_ROUND = 1;
   const LEAGUE_PACKS = [
     { slug: '', en: 'Current Puzzle', es: 'Reto Actual' },
     { slug: 'champions-league', en: 'Champions League Pack', es: 'Pack Champions League' },
@@ -79,6 +80,10 @@
       packLoadErr: 'Could not load League Pack. Using current puzzle.',
       noMorePuzzles: 'No more unplayed puzzles in this pack — starting fresh!',
       heartsAria: '{n} lives remaining',
+      hintBadge: '💡 {rem}/{max}',
+      hintAriaAvail: '{n} hint remaining this round',
+      hintAriaUsed: 'Hint used this round',
+      hintLimitReached: '{name} already used their 1 hint this round.',
       winnerTag: 'WINNER',
       drawTag: 'DRAW',
     },
@@ -116,6 +121,10 @@
       packLoadErr: 'No se pudo cargar el Pack de Liga. Usando el reto actual.',
       noMorePuzzles: '¡No quedan retos sin jugar en este pack — empezando de nuevo!',
       heartsAria: '{n} vidas restantes',
+      hintBadge: '💡 {rem}/{max}',
+      hintAriaAvail: '{n} pista restante esta ronda',
+      hintAriaUsed: 'Pista usada esta ronda',
+      hintLimitReached: '{name} ya usó su pista en esta ronda.',
       winnerTag: 'GANADOR',
       drawTag: 'EMPATE',
     },
@@ -172,8 +181,44 @@
   }
 
   function resolveGamesBase() {
+    try {
+      const assetPrefix =
+        typeof document !== 'undefined' &&
+        document.body &&
+        typeof document.body.getAttribute === 'function'
+          ? document.body.getAttribute('data-asset-prefix') || ''
+          : '';
+      if (assetPrefix) {
+        return `${assetPrefix.endsWith('/') ? assetPrefix : `${assetPrefix}/`}games/`;
+      }
+    } catch (_) {}
     const path = (global.location && global.location.pathname) || '';
-    return path.includes('/es/games/') ? '../../games/' : '../games/';
+    if (path.includes('/es/ligas/')) return '../../../../games/';
+    if (path.includes('/leagues/')) return '../../../games/';
+    if (path.includes('/es/games/')) return '../../games/';
+    return '../games/';
+  }
+
+  function unwrapPuzzlePayload(payload) {
+    return payload && payload.data !== undefined ? payload.data : payload;
+  }
+
+  function resolvePuzzleId(payload, fallback) {
+    if (!payload || typeof payload !== 'object') return fallback;
+    return payload.puzzle_id ?? payload.puzzleId ?? payload.id ?? fallback;
+  }
+
+  function getActiveLeagueSession(gameId) {
+    const lm = global.FootyLeagueMode?.active;
+    if (!lm || !lm.slug) return null;
+    if (gameId && lm.gameId && lm.gameId !== gameId) return null;
+    return lm;
+  }
+
+  function formatPackName(slug, fallbackName) {
+    const packObj = LEAGUE_PACKS.find((p) => p.slug === slug);
+    if (packObj) return isEs() ? packObj.es : packObj.en;
+    return fallbackName || slug;
   }
 
   function resolveAssetVersionQuery() {
@@ -352,6 +397,38 @@
         flex-shrink: 0;
       }
       .fa-pnp-heart-lost { opacity: 0.22; }
+      .fa-pnp-tile-stats {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        flex-shrink: 0;
+      }
+      .fa-pnp-hint-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.15rem;
+        padding: 0.1rem 0.4rem;
+        border-radius: 9999px;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.65rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(245, 158, 11, 0.4);
+        color: #fbbf24;
+        white-space: nowrap;
+      }
+      .fa-pnp-hint-pill.is-used {
+        background: rgba(255, 255, 255, 0.04);
+        border-color: rgba(255, 255, 255, 0.12);
+        color: #988d9f;
+        opacity: 0.6;
+      }
+      body[data-pnp-can-hint="false"] button[id^="hint-btn-"]:not(:disabled),
+      body[data-pnp-can-hint="false"] #hint-btn:not(:disabled),
+      body[data-pnp-can-hint="false"] [data-pnp-hint-btn]:not(:disabled) {
+        opacity: 0.42;
+      }
       .fa-pnp-owner-badge {
         display: inline-flex;
         align-items: center;
@@ -534,6 +611,16 @@
         background: #f4f4f5;
         color: #52525b;
       }
+      html[data-theme="light"] .fa-pnp-hint-pill {
+        background: rgba(217, 119, 6, 0.12);
+        border-color: rgba(217, 119, 6, 0.35);
+        color: #b45309;
+      }
+      html[data-theme="light"] .fa-pnp-hint-pill.is-used {
+        background: #f4f4f5;
+        border-color: rgba(24, 24, 27, 0.14);
+        color: #71717a;
+      }
       html[data-theme="light"] .fa-pnp-btn-secondary {
         background: #f4f4f5;
         color: #18181b;
@@ -582,6 +669,9 @@
   }
 
   function hideSoloControls() {
+    hiddenSoloNodes.forEach(({ el, prevDisplay }) => {
+      if (el) el.style.display = prevDisplay || '';
+    });
     hiddenSoloNodes = [];
     if (typeof document === 'undefined') return;
     const livesBar = document.getElementById('fa-lives-bar');
@@ -596,6 +686,11 @@
         hiddenSoloNodes.push({ el: heartBox, prevDisplay: heartBox.style.display });
         heartBox.style.display = 'none';
       }
+    }
+    const leagueBar = document.getElementById('fa-league-mode-bar');
+    if (leagueBar) {
+      hiddenSoloNodes.push({ el: leagueBar, prevDisplay: leagueBar.style.display });
+      leagueBar.style.display = 'none';
     }
     const triggerBtn = document.getElementById('pnp-trigger-btn');
     if (triggerBtn) {
@@ -640,8 +735,85 @@
     const basePrompt =
       activeAdapter?.gameId === 'more_or_less'
         ? t('promptMoreOrLess')
-        : originalPromptText || t('promptSuffix');
-    promptEl.textContent = `${active.name.toUpperCase()} — ${basePrompt.replace(/^[^—]+—\s*/, '')}`;
+        : promptEl.id === 'active-step-label'
+          ? String(promptEl.textContent || originalPromptText || t('promptSuffix')).replace(
+              new RegExp(
+                `^(?:${matchState.players.map((p) => p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\s*—\\s*`,
+                'i'
+              ),
+              ''
+            )
+          : originalPromptText || t('promptSuffix');
+    promptEl.textContent = `${active.name.toUpperCase()} — ${
+      promptEl.id === 'active-step-label' ? basePrompt : basePrompt.replace(/^[^—]+—\s*/, '')
+    }`;
+  }
+
+  function supportsHints() {
+    if (!matchState) return false;
+    if (activeAdapter && activeAdapter.supportsHints === false) return false;
+    return matchState.gameId !== 'more_or_less';
+  }
+
+  function getHintsRemaining(playerIndex) {
+    if (!matchState) return 0;
+    const idx = playerIndex !== undefined ? playerIndex : matchState.activeIndex;
+    const p = matchState.players[idx];
+    if (!p) return 0;
+    const max = Number.isFinite(p.maxHints) ? p.maxHints : HINTS_PER_PLAYER_PER_ROUND;
+    const used = Number.isFinite(p.hintsUsed) ? p.hintsUsed : 0;
+    return Math.max(0, max - used);
+  }
+
+  function canUseHint(playerIndex) {
+    if (!isActive()) return true;
+    if (matchState.ended) return false;
+    return getHintsRemaining(playerIndex) > 0;
+  }
+
+  function consumeHint(opts) {
+    if (!isActive()) return { allowed: true, pnp: false };
+    if (matchState.ended) return { allowed: false, remaining: 0, pnp: true };
+    const activePlayer = matchState.players[matchState.activeIndex];
+    if (!activePlayer) return { allowed: false, remaining: 0, pnp: true };
+    const max = Number.isFinite(activePlayer.maxHints)
+      ? activePlayer.maxHints
+      : HINTS_PER_PLAYER_PER_ROUND;
+    const used = Number.isFinite(activePlayer.hintsUsed) ? activePlayer.hintsUsed : 0;
+    if (used >= max) {
+      if (!opts?.silent && global.FootyUI?.toast) {
+        global.FootyUI.toast(t('hintLimitReached', { name: activePlayer.name }), 'info');
+      }
+      return {
+        allowed: false,
+        remaining: 0,
+        used,
+        max,
+        playerIndex: activePlayer.index,
+        pnp: true,
+      };
+    }
+    activePlayer.hintsUsed = used + 1;
+    const remaining = Math.max(0, max - activePlayer.hintsUsed);
+    renderHud();
+    return {
+      allowed: true,
+      remaining,
+      used: activePlayer.hintsUsed,
+      max,
+      playerIndex: activePlayer.index,
+      pnp: true,
+    };
+  }
+
+  function buildHintPillHtml(player, idx) {
+    if (!supportsHints()) return '';
+    const max = Number.isFinite(player.maxHints) ? player.maxHints : HINTS_PER_PLAYER_PER_ROUND;
+    const used = Number.isFinite(player.hintsUsed) ? player.hintsUsed : 0;
+    const rem = Math.max(0, max - used);
+    const aria = rem > 0 ? t('hintAriaAvail', { n: rem }) : t('hintAriaUsed');
+    const cls = rem > 0 ? 'fa-pnp-hint-pill' : 'fa-pnp-hint-pill is-used';
+    return `<span class="${cls}" id="fa-pnp-hint-${idx}" data-pnp-hints-remaining="${rem}" title="${escapeHtml(aria)}" aria-label="${escapeHtml(aria)}">${escapeHtml(t('hintBadge', { rem, max }))}</span>`;
   }
 
   function buildHeartsHtml(lives, maxLives) {
@@ -714,7 +886,10 @@
           </div>
           <div class="fa-pnp-tile-bottom">
             <span class="fa-pnp-name">${escapeHtml(p1.name)}</span>
-            ${buildHeartsHtml(p1.lives, p1.maxLives)}
+            <div class="fa-pnp-tile-stats">
+              ${buildHintPillHtml(p1, 0)}
+              ${buildHeartsHtml(p1.lives, p1.maxLives)}
+            </div>
           </div>
         </div>
         <div class="${tileClass(1, p2Active, p2)}" id="fa-pnp-tile-1" data-pnp-active="${p2Active ? 'true' : 'false'}">
@@ -724,7 +899,10 @@
           </div>
           <div class="fa-pnp-tile-bottom">
             <span class="fa-pnp-name">${escapeHtml(p2.name)}</span>
-            ${buildHeartsHtml(p2.lives, p2.maxLives)}
+            <div class="fa-pnp-tile-stats">
+              ${buildHintPillHtml(p2, 1)}
+              ${buildHeartsHtml(p2.lives, p2.maxLives)}
+            </div>
           </div>
         </div>
       </div>
@@ -734,6 +912,13 @@
     document.getElementById('fa-pnp-end-btn')?.addEventListener('click', () => {
       if (matchState && !matchState.ended) onMatchEnd({ reason: 'manual_end' });
     });
+    if (document.body?.dataset) {
+      if (supportsHints() && !matchState.ended) {
+        document.body.dataset.pnpCanHint = canUseHint() ? 'true' : 'false';
+      } else {
+        delete document.body.dataset.pnpCanHint;
+      }
+    }
     updatePromptLabel();
   }
 
@@ -745,6 +930,9 @@
 
   function removeHud() {
     removeModal('fa-pnp-hud');
+    if (typeof document !== 'undefined' && document.body?.dataset) {
+      delete document.body.dataset.pnpCanHint;
+    }
   }
 
   function closeSetupModal() {
@@ -787,14 +975,16 @@
     const items = Array.isArray(chunk) ? chunk : Array.isArray(chunk?.puzzles) ? chunk.puzzles : [];
     const puzzle = items[idx % chunkSize];
     if (!puzzle) throw new Error('Puzzle missing in chunk');
-    const packObj = LEAGUE_PACKS.find((p) => p.slug === slug);
-    const packName = packObj ? (isEs() ? packObj.es : packObj.en) : slug;
-    const pNum = Number(puzzle.puzzle_num) || idx + 1;
+    const unwrapped = unwrapPuzzlePayload(puzzle);
+    if (!unwrapped || typeof unwrapped !== 'object') throw new Error('Invalid puzzle payload');
+    const packName = formatPackName(slug, slug);
+    const pNum = Number(puzzle.puzzle_num ?? puzzle.puzzleNum) || idx + 1;
+    const pId = resolvePuzzleId(puzzle, pNum);
     return {
-      puzzleData: puzzle,
+      puzzleData: unwrapped,
       meta: {
         puzzleNum: pNum,
-        puzzleId: puzzle.puzzle_id || pNum,
+        puzzleId: pId,
         packSlug: slug,
         packIndex: idx,
         packCount: count,
@@ -808,10 +998,23 @@
     const gameId = activeAdapter.gameId;
     const played = matchState.playedKeys;
 
-    // 1. If a league pack was chosen, advance within that pack
+    if (!matchState.packSlug) {
+      const activeLeague = getActiveLeagueSession(gameId);
+      if (activeLeague) {
+        const activeIdx = Number.isFinite(Number(activeLeague.index))
+          ? Number(activeLeague.index)
+          : 0;
+        matchState.packSlug = activeLeague.slug;
+        matchState.packIndex = activeIdx;
+        matchState.packCount = Number(activeLeague.total) || 0;
+        played.add(`league:${activeLeague.slug}:${activeIdx}`);
+      }
+    }
+
+    // 1. If a league pack was chosen or inherited from FootyLeagueMode, advance within that pack
     if (matchState.packSlug) {
       const startIdx = (matchState.packIndex || 0) + 1;
-      const total = matchState.packCount || 10;
+      const total = matchState.packCount > 0 ? matchState.packCount : 10;
       for (let offset = 0; offset < total; offset++) {
         const candidateIdx = (startIdx + offset) % total;
         const key = `league:${matchState.packSlug}:${candidateIdx}`;
@@ -835,16 +1038,17 @@
       const key = `archive:${candidateNum}`;
       if (played.has(key)) continue;
       try {
-        const data = await fetchJson(
+        const payload = await fetchJson(
           `${base}puzzles/${encodeURIComponent(gameId)}/p${candidateNum}.json`
         );
-        if (data && typeof data === 'object') {
+        const unwrapped = unwrapPuzzlePayload(payload);
+        if (unwrapped && typeof unwrapped === 'object') {
           played.add(key);
           return {
-            puzzleData: data,
+            puzzleData: unwrapped,
             meta: {
               puzzleNum: candidateNum,
-              puzzleId: data.puzzle_id || candidateNum,
+              puzzleId: resolvePuzzleId(payload, candidateNum),
               packSlug: '',
               label: `${t('dailyPuzzle')} #${candidateNum}`,
             },
@@ -891,8 +1095,15 @@
     backdrop.setAttribute('aria-modal', 'true');
     backdrop.setAttribute('aria-labelledby', 'fa-pnp-setup-title');
 
+    const activeLeague = getActiveLeagueSession(activeAdapter.gameId);
+    const defaultPackSlug =
+      activeLeague && LEAGUE_PACKS.some((p) => p.slug === activeLeague.slug)
+        ? activeLeague.slug
+        : '';
+
     const packOptionsHtml = LEAGUE_PACKS.map(
-      (p) => `<option value="${p.slug}">${escapeHtml(isEs() ? p.es : p.en)}</option>`
+      (p) =>
+        `<option value="${p.slug}"${p.slug === defaultPackSlug ? ' selected' : ''}>${escapeHtml(isEs() ? p.es : p.en)}</option>`
     ).join('');
 
     const lifeButtonsHtml = DEFAULT_LIVES_OPTIONS.map(
@@ -937,6 +1148,7 @@
     const p1Input = document.getElementById('fa-pnp-p1-input');
     const p2Input = document.getElementById('fa-pnp-p2-input');
     const packSelect = document.getElementById('fa-pnp-pack-select');
+    if (packSelect && defaultPackSlug) packSelect.value = defaultPackSlug;
     const startBtn = document.getElementById('fa-pnp-start-btn');
     const livesGroup = document.getElementById('fa-pnp-lives-group');
 
@@ -973,8 +1185,14 @@
 
       let loaded = null;
       if (packSlug) {
+        const startIdx =
+          activeLeague &&
+          packSlug === activeLeague.slug &&
+          Number.isFinite(Number(activeLeague.index))
+            ? Number(activeLeague.index)
+            : 0;
         try {
-          loaded = await loadLeaguePackPuzzle(packSlug, activeAdapter.gameId, 0);
+          loaded = await loadLeaguePackPuzzle(packSlug, activeAdapter.gameId, startIdx);
         } catch (_) {
           if (global.FootyUI?.toast) global.FootyUI.toast(t('packLoadErr'), 'info');
         }
@@ -1012,12 +1230,32 @@
       Number(cfg.livesPerPlayer) || activeAdapter.initialLives || 5
     );
     const loaded = cfg.loadedPuzzle || null;
-    const curPuzzleNum = loaded?.meta?.puzzleNum || Number(activeAdapter.getPuzzleNum?.()) || 1;
-    const puzzleLabel = loaded?.meta?.label || `${t('dailyPuzzle')} #${curPuzzleNum}`;
+    const activeLeague = getActiveLeagueSession(activeAdapter.gameId);
+    const inheritedLeague = !loaded && activeLeague ? activeLeague : null;
+    const resolvedPackSlug = loaded?.meta?.packSlug || cfg.packSlug || inheritedLeague?.slug || '';
+    const resolvedPackIndex = loaded
+      ? Number(loaded.meta?.packIndex) || 0
+      : inheritedLeague && Number.isFinite(Number(inheritedLeague.index))
+        ? Number(inheritedLeague.index)
+        : 0;
+    const resolvedPackCount = loaded
+      ? Number(loaded.meta?.packCount) || 0
+      : Number(inheritedLeague?.total) || 0;
+    const curPuzzleNum =
+      loaded?.meta?.puzzleNum ||
+      Number(inheritedLeague?.puzzleNum) ||
+      Number(activeAdapter.getPuzzleNum?.()) ||
+      1;
+    const curPuzzleId = loaded?.meta?.puzzleId ?? inheritedLeague?.puzzleId ?? curPuzzleNum;
+    const puzzleLabel =
+      loaded?.meta?.label ||
+      (inheritedLeague
+        ? `${formatPackName(inheritedLeague.slug, inheritedLeague.leagueName)} · ${t('puzzleHash')}${resolvedPackIndex + 1}`
+        : `${t('dailyPuzzle')} #${curPuzzleNum}`);
 
     const playedKeys = new Set();
-    if (loaded && cfg.packSlug) {
-      playedKeys.add(`league:${cfg.packSlug}:${loaded.meta.packIndex || 0}`);
+    if (resolvedPackSlug) {
+      playedKeys.add(`league:${resolvedPackSlug}:${resolvedPackIndex}`);
     } else {
       playedKeys.add(`archive:${curPuzzleNum}`);
     }
@@ -1030,17 +1268,33 @@
       startingIndex: 0,
       activeIndex: 0,
       livesPerPlayer,
-      packSlug: cfg.packSlug || '',
-      packIndex: loaded?.meta?.packIndex || 0,
-      packCount: loaded?.meta?.packCount || 0,
+      packSlug: resolvedPackSlug,
+      packIndex: resolvedPackIndex,
+      packCount: resolvedPackCount,
       fallbackPackIndex: 0,
       puzzleNum: curPuzzleNum,
       puzzleLabel,
       playedKeys,
       slotOwners: Object.create(null),
       players: [
-        { index: 0, name: p1Name, score: 0, lives: livesPerPlayer, maxLives: livesPerPlayer },
-        { index: 1, name: p2Name, score: 0, lives: livesPerPlayer, maxLives: livesPerPlayer },
+        {
+          index: 0,
+          name: p1Name,
+          score: 0,
+          lives: livesPerPlayer,
+          maxLives: livesPerPlayer,
+          hintsUsed: 0,
+          maxHints: HINTS_PER_PLAYER_PER_ROUND,
+        },
+        {
+          index: 1,
+          name: p2Name,
+          score: 0,
+          lives: livesPerPlayer,
+          maxLives: livesPerPlayer,
+          hintsUsed: 0,
+          maxHints: HINTS_PER_PLAYER_PER_ROUND,
+        },
       ],
     };
 
@@ -1048,7 +1302,7 @@
     if (typeof activeAdapter.resetBoardForMatch === 'function') {
       activeAdapter.resetBoardForMatch(loaded ? loaded.puzzleData : null, {
         puzzleNum: curPuzzleNum,
-        puzzleId: loaded?.meta?.puzzleId || curPuzzleNum,
+        puzzleId: curPuzzleId,
         livesPerPlayer,
         isRematch: false,
       });
@@ -1091,6 +1345,32 @@
         }
       });
     } else {
+      activePlayer.lives = Math.max(0, activePlayer.lives - 1);
+    }
+
+    const bothOut = matchState.players.every((p) => p.lives <= 0);
+    const ended = Boolean(info.boardExhausted) || bothOut;
+
+    if (ended) {
+      onMatchEnd({ reason: bothOut ? 'out_of_lives' : 'board_complete' });
+      return { ended: true, owner, activePlayer: getActivePlayer() };
+    }
+
+    onTurnAdvance();
+    return { ended: false, owner, activePlayer: getActivePlayer() };
+  }
+
+  function onReveal(payload) {
+    if (!isActive() || matchState.ended) return null;
+    const info = payload || {};
+    const activePlayer = matchState.players[matchState.activeIndex];
+    const owner = {
+      index: activePlayer.index,
+      name: activePlayer.name,
+      accent: PLAYER_STYLES[activePlayer.index].accent,
+    };
+
+    if (info.deductLife) {
       activePlayer.lives = Math.max(0, activePlayer.lives - 1);
     }
 
@@ -1230,6 +1510,8 @@
     matchState.players.forEach((p) => {
       p.score = 0;
       p.lives = matchState.livesPerPlayer;
+      p.hintsUsed = 0;
+      p.maxHints = HINTS_PER_PLAYER_PER_ROUND;
     });
 
     if (next) {
@@ -1287,11 +1569,17 @@
           }
         : null,
     onGuessResult,
+    onReveal,
     onTurnAdvance,
     onMatchEnd,
+    canUseHint,
+    consumeHint,
+    syncPromptLabel: updatePromptLabel,
     rematch,
     exitToSolo,
     sanitizePlayerName,
+    resolveGamesBase,
+    unwrapPuzzlePayload,
     createOwnerBadgeElement,
     renderOwnerBadgeHtml,
     LEAGUE_PACKS,

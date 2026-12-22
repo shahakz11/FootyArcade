@@ -423,6 +423,10 @@ FootyUI.bootGamePermalink(
       if (gameOver) return;
       const key = `${tIdx}_${ans}`;
       if (revealedHints.has(key)) return;
+      if (FootyEngineKit.isPassAndPlayActive()) {
+        const hintRes = FootyEngineKit.consumePassAndPlayHint();
+        if (hintRes && !hintRes.allowed) return;
+      }
       revealedHints.add(key);
       revealedHints.add(ans);
       if (typeof FootyUI.trackHint === 'function') {
@@ -624,6 +628,7 @@ FootyUI.bootGamePermalink(
             hintBtn.className = 'fa-icon-action-btn transition-colors p-0.5 rounded cursor-pointer';
             hintBtn.title = slotHintTitle;
             hintBtn.setAttribute('aria-label', slotHintAria);
+            hintBtn.setAttribute('data-pnp-hint-btn', 'true');
             hintBtn.addEventListener('click', () => revealSlotHint(tIdx, ans));
 
             const iconSpan = document.createElement('span');
