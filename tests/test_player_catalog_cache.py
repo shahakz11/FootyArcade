@@ -8,6 +8,7 @@ fast path in scripts/nationality_utils.py.
 import json
 import os
 import pickle
+import shutil
 import sys
 import tempfile
 import unittest
@@ -602,6 +603,252 @@ class TestPlayerCatalogCache(unittest.TestCase):
             player_catalog_cache.clear_player_catalog_cache()
             self.assertEqual(len(player_catalog_cache._SHARD_PLAYER_IDS_CACHE), 0)
             self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 0)
+
+    def test_symlinked_files_and_shard_dirs_share_cache_entries(self):
+        sample_clubs = [{"name": "Arsenal", "club_id": 11, "aliases": ["The Gunners"]}]
+        sample_players = [
+            {
+                "Name": "Bukayo Saka",
+                "Nationality": "England",
+                "Position": "Attack",
+                "MarketValue": 140000000,
+                "player_id": 433177,
+                "Aliases": ["Saka"],
+            }
+        ]
+        sample_cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
+        sample_shard = [["Bukayo Saka", "England", "Attack", 140000000, 433177]]
+        sample_db = (
+            {"433177": {"Arsenal"}},
+            {"433177": {"nationality": "England"}},
+            {"Arsenal": {"433177"}},
+            {"433177": "Bukayo Saka"},
+            {"433177": {"Arsenal"}},
+        )
+
+        with (
+            tempfile.TemporaryDirectory() as real_dir,
+            tempfile.TemporaryDirectory() as link_parent,
+        ):
+            clubs_real = os.path.join(real_dir, "all_clubs.json")
+            players_real = os.path.join(real_dir, "all_players.json")
+            cfg_real = os.path.join(real_dir, "data", "aliases_config.json")
+            db_real = os.path.join(real_dir, ".player_career_db.pkl")
+            shard_dir_real = os.path.join(real_dir, "games", "catalog", "players")
+            shard_real = os.path.join(shard_dir_real, "b.json")
+
+            _write_json(clubs_real, sample_clubs)
+            _write_json(players_real, sample_players)
+            _write_json(cfg_real, sample_cfg)
+            _write_json(shard_real, sample_shard)
+            with open(db_real, "wb") as f:
+                pickle.dump(sample_db, f)
+
+            link_root = os.path.join(link_parent, "linked_repo")
+            os.symlink(real_dir, link_root)
+            clubs_link = os.path.join(link_parent, "all_clubs_link.json")
+            players_link = os.path.join(link_parent, "all_players_link.json")
+            db_link = os.path.join(link_parent, "career_db_link.pkl")
+            shard_dir_link = os.path.join(link_parent, "shards_link")
+            os.symlink(clubs_real, clubs_link)
+            os.symlink(players_real, players_link)
+            os.symlink(db_real, db_link)
+            os.symlink(shard_dir_real, shard_dir_link)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.json.load", wraps=json.load
+            ) as mock_json_load:
+                clubs_1 = player_catalog_cache.load_json_cached(clubs_real)
+                clubs_2 = player_catalog_cache.load_json_cached(clubs_link)
+                self.assertIs(clubs_1, clubs_2)
+                self.assertEqual(mock_json_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._JSON_CACHE), 1)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.json.load", wraps=json.load
+            ) as mock_json_load:
+                raw_1 = player_catalog_cache.load_raw_all_players(players_real)
+                raw_2 = player_catalog_cache.load_raw_all_players(players_link)
+                self.assertIs(raw_1, raw_2)
+                self.assertEqual(mock_json_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._RAW_CACHE), 1)
+
+            canon_1 = player_catalog_cache.load_canonical_all_players(
+                players_real, root_dir=real_dir
+            )
+            canon_2 = player_catalog_cache.load_canonical_all_players(
+                players_link, root_dir=link_root
+            )
+            self.assertIs(canon_1, canon_2)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 1)
+
+            sorted_1 = player_catalog_cache.load_sorted_canonical_all_players(
+                players_real, root_dir=real_dir
+            )
+            sorted_2 = player_catalog_cache.load_sorted_canonical_all_players(
+                players_link, root_dir=link_root
+            )
+            self.assertIs(sorted_1, sorted_2)
+            self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 1)
+
+            idx_1 = player_catalog_cache.load_canonical_player_indexes(
+                players_real, root_dir=real_dir
+            )
+            idx_2 = player_catalog_cache.load_canonical_player_indexes(
+                players_link, root_dir=link_root
+            )
+            self.assertIs(idx_1, idx_2)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_INDEX_CACHE), 1)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.pickle.load", wraps=pickle.load
+            ) as mock_pickle_load:
+                db_1 = player_catalog_cache.load_career_db_cached(db_real)
+                db_2 = player_catalog_cache.load_career_db_cached(db_link)
+                self.assertIs(db_1, db_2)
+                self.assertEqual(mock_pickle_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._CAREER_DB_CACHE), 1)
+
+            c_idx_1 = player_catalog_cache.load_cached_verifier_club_indexes(clubs_real)
+            c_idx_2 = player_catalog_cache.load_cached_verifier_club_indexes(clubs_link)
+            self.assertIs(c_idx_1, c_idx_2)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE["verifier_club_indexes"]), 1
+            )
+
+            p_idx_1 = player_catalog_cache.load_cached_verifier_player_indexes(players_real)
+            p_idx_2 = player_catalog_cache.load_cached_verifier_player_indexes(players_link)
+            self.assertIs(p_idx_1, p_idx_2)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE["verifier_player_indexes"]), 1
+            )
+
+            res_1 = player_catalog_cache.load_cached_player_resolver(
+                path=players_real, root_dir=real_dir
+            )
+            res_2 = player_catalog_cache.load_cached_player_resolver(
+                path=players_link, root_dir=link_root
+            )
+            self.assertIs(res_1, res_2)
+            self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 1)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.json.load", wraps=json.load
+            ) as mock_json_load:
+                shards_1 = player_catalog_cache.load_cached_shard_player_ids(shard_dir_real)
+                shards_2 = player_catalog_cache.load_cached_shard_player_ids(shard_dir_link)
+                self.assertIs(shards_1, shards_2)
+                self.assertEqual(mock_json_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._SHARD_PLAYER_IDS_CACHE), 1)
+
+    def test_copied_files_remain_isolated_in_caches(self):
+        import fetch_daily
+
+        with tempfile.TemporaryDirectory() as src_dir, tempfile.TemporaryDirectory() as copy_dir:
+            orig_json = os.path.join(src_dir, "all_clubs.json")
+            copied_json = os.path.join(copy_dir, "all_clubs.json")
+            _write_json(orig_json, [{"name": "Arsenal", "club_id": 11}])
+            shutil.copy2(orig_json, copied_json)
+
+            orig_data = player_catalog_cache.load_json_cached(orig_json)
+            copied_data = player_catalog_cache.load_json_cached(copied_json)
+            self.assertIsNot(orig_data, copied_data)
+            self.assertEqual(len(player_catalog_cache._JSON_CACHE), 2)
+
+            # Mutating the copied file does not affect the original cached entry
+            _write_json(copied_json, [{"name": "Chelsea", "club_id": 631}])
+            st = os.stat(copied_json)
+            os.utime(copied_json, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+            self.assertEqual(player_catalog_cache.load_json_cached(orig_json)[0]["name"], "Arsenal")
+            self.assertEqual(
+                player_catalog_cache.load_json_cached(copied_json)[0]["name"], "Chelsea"
+            )
+
+            # fetch_daily CSV cache: symlink shares entry, copied CSV stays isolated
+            fetch_daily.clear_csv_loader_cache()
+            try:
+                orig_csv = os.path.join(src_dir, "daily_test.csv")
+                link_csv = os.path.join(copy_dir, "daily_test_link.csv")
+                copied_csv = os.path.join(copy_dir, "daily_test_copy.csv")
+                with open(orig_csv, "w", encoding="utf-8") as f:
+                    f.write("game_day,answer\n1,Arsenal\n")
+                os.symlink(orig_csv, link_csv)
+                shutil.copy2(orig_csv, copied_csv)
+
+                orig_idx = fetch_daily._get_csv_row_index(orig_csv)
+                link_idx = fetch_daily._get_csv_row_index(link_csv)
+                copied_idx = fetch_daily._get_csv_row_index(copied_csv)
+                self.assertIs(orig_idx, link_idx)
+                self.assertIsNot(orig_idx, copied_idx)
+                self.assertEqual(len(fetch_daily._CSV_ROW_INDEX_CACHE), 2)
+            finally:
+                fetch_daily.clear_csv_loader_cache()
+
+    def test_evict_json_cache_path_via_symlink_evicts_all_entries_for_target(self):
+        sample_players_v1 = [
+            {
+                "Name": "Player One",
+                "Nationality": "England",
+                "Position": "Forward",
+                "MarketValue": 10000000,
+                "player_id": 101,
+            }
+        ]
+        sample_players_v2 = sample_players_v1 + [
+            {
+                "Name": "Player Two",
+                "Nationality": "Spain",
+                "Position": "Midfield",
+                "MarketValue": 20000000,
+                "player_id": 202,
+            }
+        ]
+
+        with tempfile.TemporaryDirectory() as real_dir, tempfile.TemporaryDirectory() as link_dir:
+            players_real = os.path.join(real_dir, "all_players.json")
+            players_link = os.path.join(link_dir, "all_players.json")
+            _write_json(players_real, sample_players_v1)
+            os.symlink(players_real, players_link)
+
+            player_catalog_cache.load_json_cached(players_real)
+            player_catalog_cache.load_raw_all_players(players_real)
+            player_catalog_cache.load_canonical_all_players(players_real, root_dir=real_dir)
+            player_catalog_cache.load_sorted_canonical_all_players(players_real, root_dir=real_dir)
+            player_catalog_cache.load_canonical_player_indexes(players_real, root_dir=real_dir)
+            player_catalog_cache.load_cached_verifier_player_indexes(players_real)
+            player_catalog_cache.load_cached_player_resolver(path=players_real, root_dir=real_dir)
+
+            self.assertEqual(len(player_catalog_cache._JSON_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._RAW_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_INDEX_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 1)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE["verifier_player_indexes"]), 1
+            )
+
+            # Evicting via symlink clears all caches keyed on the underlying real path
+            player_catalog_cache.evict_json_cache_path(players_link)
+
+            self.assertEqual(len(player_catalog_cache._JSON_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._RAW_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_INDEX_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 0)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE["verifier_player_indexes"]), 0
+            )
+
+            # Writing updated data (even with preserved mtime/size) reloads fresh payload
+            _write_json(players_real, sample_players_v2)
+            reloaded = player_catalog_cache.load_json_cached(players_real)
+            self.assertEqual(len(reloaded), 2)
 
 
 if __name__ == "__main__":
