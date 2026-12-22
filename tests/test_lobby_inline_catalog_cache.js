@@ -615,7 +615,7 @@ async function runTests() {
     );
   }
 
-  // 11. Category filtering & bilingual aria-pressed labels (EN & ES)
+  // 11. Category filtering, persistent DOM nodes & bilingual aria-pressed labels (EN & ES)
   {
     for (const lang of ['en', 'es']) {
       const env = createLobbySandbox({ lang, withFilterBar: true });
@@ -625,24 +625,42 @@ async function runTests() {
       });
       await res.refreshPromise;
 
+      const nodes = env.filterBar._faFilterNodes;
+      assert.ok(nodes, `[${lang}] Filter bar must cache mounted node references`);
+      const initialPills = nodes.pillsEl;
+      const initialAllChip = nodes.chipsByCat.all;
+      const initialConnChip = nodes.chipsByCat.connections;
+      const initialToggleBtn = nodes.toggleBtn;
+      const initialCountEl = nodes.countEl;
+
       const expectedAll =
         lang === 'es'
           ? `Mostrando ${liveCount} de ${liveCount}`
           : `Showing ${liveCount} of ${liveCount}`;
-      assert.ok(
-        env.filterBar.innerHTML.includes(expectedAll),
-        `[${lang}] Initial filter count must include "${expectedAll}"`
+      assert.strictEqual(
+        initialCountEl.getAttribute('aria-live'),
+        'polite',
+        `[${lang}] Filter count must declare aria-live="polite"`
+      );
+      assert.strictEqual(
+        initialCountEl.textContent,
+        expectedAll,
+        `[${lang}] Initial filter count must equal "${expectedAll}"`
+      );
+      assert.strictEqual(
+        initialAllChip.getAttribute('aria-pressed'),
+        'true',
+        `[${lang}] "All" chip must start with aria-pressed="true"`
       );
       assert.ok(
-        env.filterBar.innerHTML.includes('data-category="all" aria-pressed="true"'),
-        `[${lang}] "All" chip must start with aria-pressed="true"`
+        initialAllChip.classList.contains('is-active') &&
+          initialAllChip.className.includes('is-active'),
+        `[${lang}] "All" chip must start with .is-active`
       );
 
       // Click Connections chip
       env.grid.children = [];
-      const connBtn = makeEl('button');
-      connBtn.setAttribute('data-category', 'connections');
-      env.filterBar.dispatchClick(connBtn);
+      env.filterBar.dispatchClick(initialConnChip);
 
       const expectedConnIds = GAMES_JSON.filter((g) => g.category === 'connections').map(
         (g) => g.id
@@ -662,21 +680,80 @@ async function runTests() {
         lang === 'es'
           ? `Mostrando ${expectedConnIds.length} de ${liveCount}`
           : `Showing ${expectedConnIds.length} of ${liveCount}`;
-      assert.ok(
-        env.filterBar.innerHTML.includes(expectedConnCount),
-        `[${lang}] Filtered count must include "${expectedConnCount}"`
+      assert.strictEqual(
+        env.filterBar._faFilterNodes.pillsEl,
+        initialPills,
+        `[${lang}] .fa-filter-pills node must stay mounted across filter clicks`
       );
-      assert.ok(
-        env.filterBar.innerHTML.includes('data-category="connections" aria-pressed="true"'),
+      assert.strictEqual(
+        env.filterBar._faFilterNodes.chipsByCat.connections,
+        initialConnChip,
+        `[${lang}] Active chip node must stay mounted across filter clicks`
+      );
+      assert.strictEqual(
+        env.filterBar._faFilterNodes.toggleBtn,
+        initialToggleBtn,
+        `[${lang}] Unplayed toggle node must stay mounted across filter clicks`
+      );
+      assert.strictEqual(
+        env.filterBar._faFilterNodes.countEl,
+        initialCountEl,
+        `[${lang}] .fa-filter-count live region node must stay mounted across filter clicks`
+      );
+      assert.strictEqual(
+        initialCountEl.textContent,
+        expectedConnCount,
+        `[${lang}] Filtered count must equal "${expectedConnCount}"`
+      );
+      assert.strictEqual(
+        initialConnChip.getAttribute('aria-pressed'),
+        'true',
         `[${lang}] Active category chip must have aria-pressed="true"`
       );
       assert.ok(
-        env.filterBar.innerHTML.includes('data-category="all" aria-pressed="false"'),
+        initialConnChip.classList.contains('is-active') &&
+          initialConnChip.className.includes('is-active'),
+        `[${lang}] Active category chip must have .is-active`
+      );
+      assert.strictEqual(
+        initialAllChip.getAttribute('aria-pressed'),
+        'false',
         `[${lang}] Inactive "All" chip must have aria-pressed="false"`
       );
+      assert.ok(
+        !initialAllChip.classList.contains('is-active') &&
+          !initialAllChip.className.includes('is-active'),
+        `[${lang}] Inactive "All" chip must remove .is-active`
+      );
     }
+
+    // Background games.json refresh must also reuse mounted filter bar nodes
+    const updatedCatalog = GAMES_JSON.map((g, idx) =>
+      idx === 0 ? Object.assign({}, g, { description: `${g.description} (Updated)` }) : g
+    );
+    const bgEnv = createLobbySandbox({
+      lang: 'en',
+      withFilterBar: true,
+      fetchImpl: async () => ({ ok: true, json: async () => updatedCatalog }),
+    });
+    const bgRes = bgEnv.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    const bgInitialCountEl = bgEnv.filterBar._faFilterNodes.countEl;
+    const bgInitialAllChip = bgEnv.filterBar._faFilterNodes.chipsByCat.all;
+    const refreshed = await bgRes.refreshPromise;
+    assert.strictEqual(refreshed, true, 'Background refresh with changed catalog should re-render');
+    assert.strictEqual(
+      bgEnv.filterBar._faFilterNodes.countEl,
+      bgInitialCountEl,
+      'Background refresh must keep .fa-filter-count mounted'
+    );
+    assert.strictEqual(
+      bgEnv.filterBar._faFilterNodes.chipsByCat.all,
+      bgInitialAllChip,
+      'Background refresh must keep filter chips mounted'
+    );
+
     console.log(
-      '✓ 11. Category filtering updates visible cards, counts, and aria-pressed in EN & ES'
+      '✓ 11. Category filtering & background refresh preserve DOM nodes and update counts, .is-active, and aria-pressed in EN & ES'
     );
   }
 
@@ -703,10 +780,11 @@ async function runTests() {
     const res = env.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
     await res.refreshPromise;
 
+    const initialToggleBtn = env.filterBar._faFilterNodes.toggleBtn;
+    const initialCountEl = env.filterBar._faFilterNodes.countEl;
+
     env.grid.children = [];
-    const toggleBtn = makeEl('button');
-    toggleBtn.setAttribute('data-filter-unplayed', 'true');
-    env.filterBar.dispatchClick(toggleBtn);
+    env.filterBar.dispatchClick(initialToggleBtn);
 
     const shownIds = env.grid.children.map((c) => c.getAttribute('data-game-id'));
     assert.strictEqual(
@@ -716,16 +794,37 @@ async function runTests() {
     );
     assert.ok(!shownIds.includes('top_transfers'), 'Won game must be hidden');
     assert.ok(shownIds.includes('club_connect'), 'In-progress game must remain visible');
-    assert.ok(
-      env.filterBar.innerHTML.includes('data-filter-unplayed="true" aria-pressed="true"'),
+    assert.strictEqual(
+      env.filterBar._faFilterNodes.toggleBtn,
+      initialToggleBtn,
+      'Unplayed toggle node must stay mounted when toggled'
+    );
+    assert.strictEqual(
+      env.filterBar._faFilterNodes.countEl,
+      initialCountEl,
+      '.fa-filter-count live region node must stay mounted when toggled'
+    );
+    assert.strictEqual(
+      initialToggleBtn.getAttribute('aria-pressed'),
+      'true',
       'Unplayed toggle must set aria-pressed="true"'
     );
+    assert.ok(
+      initialToggleBtn.classList.contains('is-active') &&
+        initialToggleBtn.className.includes('is-active'),
+      'Unplayed toggle must set .is-active'
+    );
+    assert.strictEqual(
+      initialCountEl.textContent,
+      `Showing ${liveCount - 1} of ${liveCount}`,
+      'Live region count must update in place on unplayed toggle'
+    );
     console.log(
-      '✓ 12. Unplayed-only toggle hides completed games and keeps unplayed/in-progress games'
+      '✓ 12. Unplayed-only toggle hides completed games, preserves DOM nodes, and updates live count'
     );
   }
 
-  // 13. Combined empty state & one-click reset button
+  // 13. Combined empty state & one-click reset button with focus restoration
   {
     const today = new Date().toISOString().slice(0, 10);
     const connGames = GAMES_JSON.filter((g) => g.category === 'connections');
@@ -746,15 +845,16 @@ async function runTests() {
     const res = env.sandbox.FootyLobby.loadGames({ lang: 'es', gamesJsonUrl: '../games.json' });
     await res.refreshPromise;
 
+    const allChip = env.filterBar._faFilterNodes.chipsByCat.all;
+    const connChip = env.filterBar._faFilterNodes.chipsByCat.connections;
+    const toggleBtn = env.filterBar._faFilterNodes.toggleBtn;
+    const countEl = env.filterBar._faFilterNodes.countEl;
+
     // Filter to connections + unplayed only -> 0 matches
     env.grid.children = [];
-    const connBtn = makeEl('button');
-    connBtn.setAttribute('data-category', 'connections');
-    env.filterBar.dispatchClick(connBtn);
+    env.filterBar.dispatchClick(connChip);
 
     env.grid.children = [];
-    const toggleBtn = makeEl('button');
-    toggleBtn.setAttribute('data-filter-unplayed', 'true');
     env.filterBar.dispatchClick(toggleBtn);
 
     assert.strictEqual(env.grid.children.length, 1, 'Empty state should render 1 empty-state card');
@@ -766,12 +866,17 @@ async function runTests() {
       env.grid.children[0].innerHTML.includes('Restablecer filtros'),
       'Spanish empty state must include localized reset button copy'
     );
-    assert.ok(
-      env.filterBar.innerHTML.includes(`Mostrando 0 de ${liveCount}`),
+    assert.strictEqual(
+      countEl.textContent,
+      `Mostrando 0 de ${liveCount}`,
       'Empty state count must read Mostrando 0 de 12'
     );
 
-    // Click reset button -> restores all cards
+    // Click reset button with stubbed focus() -> restores all cards and focuses All chip
+    let allChipFocusCalls = 0;
+    allChip.focus = () => {
+      allChipFocusCalls++;
+    };
     env.grid.children = [];
     const resetBtn = makeEl('button');
     resetBtn.setAttribute('data-filter-reset', 'true');
@@ -780,7 +885,42 @@ async function runTests() {
     assert.strictEqual(env.grid.children.length, liveCount, 'Reset must restore all live cards');
     assert.strictEqual(res.filterState.category, 'all');
     assert.strictEqual(res.filterState.unplayedOnly, false);
-    console.log('✓ 13. Combined empty state renders localized reset button and restores full grid');
+    assert.strictEqual(allChipFocusCalls, 1, 'Reset must restore focus to the "All" chip');
+    assert.strictEqual(
+      env.filterBar._faFilterNodes.chipsByCat.all,
+      allChip,
+      '"All" chip must remain the same mounted node after reset'
+    );
+    assert.strictEqual(
+      env.filterBar._faFilterNodes.countEl,
+      countEl,
+      '.fa-filter-count must remain the same mounted node after reset'
+    );
+    assert.strictEqual(
+      allChip.getAttribute('aria-pressed'),
+      'true',
+      '"All" chip must have aria-pressed="true" after reset'
+    );
+    assert.strictEqual(
+      toggleBtn.getAttribute('aria-pressed'),
+      'false',
+      'Unplayed toggle must have aria-pressed="false" after reset'
+    );
+    assert.strictEqual(
+      countEl.textContent,
+      `Mostrando ${liveCount} de ${liveCount}`,
+      'Live region count must restore to full total after reset'
+    );
+
+    // Reset must not throw when minimal DOM stub lacks .focus()
+    delete allChip.focus;
+    env.grid.children = [];
+    env.grid.dispatchClick(resetBtn);
+    assert.strictEqual(env.grid.children.length, liveCount);
+
+    console.log(
+      '✓ 13. Combined empty state renders localized reset button, restores full grid, preserves nodes, and focuses All chip'
+    );
   }
 
   // 14. Bilingual card format cues and unknown category fallback under All
