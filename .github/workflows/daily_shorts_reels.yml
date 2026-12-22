@@ -70,12 +70,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up FFmpeg
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version | head -n 1
+        uses: ./.github/actions/setup-ffmpeg
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -89,33 +84,8 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Extract pinned Playwright version
-        id: playwright-version
-        run: |
-          PLAYWRIGHT_VERSION="$(grep -iE '^playwright==' requirements.txt | head -n 1 | sed -E 's/^playwright==([^ ;#]+).*/\1/I')"
-          if [ -z "$PLAYWRIGHT_VERSION" ]; then
-            echo "❌ Error: Could not determine pinned playwright version from requirements.txt" >&2
-            exit 1
-          fi
-          echo "version=${PLAYWRIGHT_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Pinned Playwright version: ${PLAYWRIGHT_VERSION}"
-
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
-
-      - name: Install Playwright Chromium (cache miss)
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: |
-          python3 -m playwright install --with-deps chromium
-
-      - name: Install Playwright OS dependencies (cache hit)
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: |
-          python3 -m playwright install-deps chromium
+      - name: Set up Playwright Chromium
+        uses: ./.github/actions/setup-playwright-chromium
 
       - name: Set up Node.js for Remotion Video Engine
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -125,58 +95,22 @@ jobs:
           cache-dependency-path: 'video_engine/package-lock.json'
 
       - name: Install Video Engine Dependencies
-        run: |
-          cd video_engine && npm ci --no-audit --no-fund
-          mkdir -p public
-          ln -sf ../../assets public/assets
-          ln -sf ../../data public/data
+        uses: ./.github/actions/setup-video-engine
 
       - name: Restore Automation State
         run: |
           python3 scripts/ci_state_sync.py restore
 
       - name: Restore API Secrets & Credentials
-        env:
-          YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
-          YOUTUBE_TOKEN_BASE64: ${{ secrets.YOUTUBE_TOKEN_BASE64 }}
-          INSTAGRAM_CONFIG: ${{ secrets.INSTAGRAM_CONFIG }}
-          TIKTOK_CONFIG: ${{ secrets.TIKTOK_CONFIG }}
-          SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
-        run: |
-          umask 077
-          mkdir -p private
-          if [ -n "$YOUTUBE_TOKEN_JSON" ]; then
-            printf '%s' "$YOUTUBE_TOKEN_JSON" > private/youtube_token.json
-            chmod 600 private/youtube_token.json
-            echo "✅ Restored YouTube credentials from JSON."
-          elif [ -n "$YOUTUBE_TOKEN_BASE64" ]; then
-            printf '%s' "$YOUTUBE_TOKEN_BASE64" | base64 --decode > private/youtube_token.pickle
-            chmod 600 private/youtube_token.pickle
-            echo "✅ Restored YouTube credentials from Base64 pickle."
-          else
-            echo "❌ Error: Neither YOUTUBE_TOKEN_JSON nor YOUTUBE_TOKEN_BASE64 secret is configured!" >&2
-            exit 1
-          fi
-
-          if [ -z "$INSTAGRAM_CONFIG" ]; then
-            echo "❌ Error: INSTAGRAM_CONFIG secret is missing in GitHub Repository Secrets!" >&2
-            exit 1
-          fi
-          printf '%s' "$INSTAGRAM_CONFIG" > private/instagram_config.json
-          chmod 600 private/instagram_config.json
-          echo "✅ Restored Instagram credentials."
-
-          if [ -n "$TIKTOK_CONFIG" ]; then
-            if [ -z "$SECRETS_WRITE_TOKEN" ]; then
-              echo "❌ Error: TIKTOK_CONFIG is configured, but SECRETS_WRITE_TOKEN is empty! Configure the SECRETS_WRITE_TOKEN repository secret (fine-grained PAT with Actions Secrets write permission) so rotated TikTok OAuth tokens are persisted instead of silently lost." >&2
-              exit 1
-            fi
-            printf '%s' "$TIKTOK_CONFIG" > private/tiktok_config.json
-            chmod 600 private/tiktok_config.json
-            echo "✅ Restored TikTok credentials."
-          fi
-
-          python3 scripts/ci_state_sync.py record-tiktok-hash --hash-file "$RUNNER_TEMP/tiktok_config.sha256"
+        uses: ./.github/actions/restore-social-credentials
+        with:
+          platform: 'all'
+          enable-tiktok: 'true'
+          youtube-token-json: ${{ secrets.YOUTUBE_TOKEN_JSON }}
+          youtube-token-base64: ${{ secrets.YOUTUBE_TOKEN_BASE64 }}
+          instagram-config: ${{ secrets.INSTAGRAM_CONFIG }}
+          tiktok-config: ${{ secrets.TIKTOK_CONFIG }}
+          secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}
 
       - name: Verify Credentials Health
         run: |
