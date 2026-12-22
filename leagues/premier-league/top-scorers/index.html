@@ -48,8 +48,8 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=19"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=19"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=20"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=20"/>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",_=m.includes("/es/games/")?"../../games/":"../games/",f=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(f),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||/^(?:top_scorers|linem_up|club_connect)$/.test(s)))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${_}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,p=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",h=p?`${y}/_pools/${$(p)}.json${g(e.pools?.[p]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=h,t.poolPromise=h?c(h):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(f),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
@@ -128,7 +128,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-top_scorers-en.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-21"
+      "dateModified": "2026-12-22"
     },
     {
       "@type": "BreadcrumbList",
@@ -265,12 +265,12 @@
 <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>PREMIER LEAGUE</span> <span class="fa-h1-mod">· Top Scorers</span></h1>
 <div class="flex items-center gap-1.5 sm:gap-2">
-<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
+<a id="nav-back-btn" href="top_scorers_d1.html" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
 </a>
 <span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
-<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
+<a id="nav-front-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
 </a>
@@ -490,152 +490,152 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 
 <div id="fa-game-suggestions" data-current-game="top_scorers">
 <!-- GEO:SUGGESTIONS_START -->
-                <section class="fa-suggestions-wrapper">
-                    <div class="fa-suggestions-header">
-                        <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>
-                        <h3>MORE DAILY CHALLENGES</h3>
-                    </div>
-                    <div class="fa-suggestions-grid">
-                        <a href="/games/top_transfers.html" class="fa-suggestion-card" data-game-id="top_transfers">
-                            <div class="fa-suggestion-icon-wrap fa-accent-cyan">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">payments</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-cyan">Top Transfers</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Name the top 10 all-time record transfer signings for a featured club or nationality.</p>
-                            </div>
-                        </a>
-                        <a href="/games/transfer_destination.html" class="fa-suggestion-card" data-game-id="transfer_destination">
-                            <div class="fa-suggestion-icon-wrap fa-accent-green">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">alt_route</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-green">Transfer Destination</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Predict a star footballer's previous clubs step-by-step in reverse chronological order.</p>
-                            </div>
-                        </a>
-                        <a href="/games/club_connect.html" class="fa-suggestion-card" data-game-id="club_connect">
-                            <div class="fa-suggestion-icon-wrap fa-accent-fuchsia">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">hub</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-fuchsia">Club Connect</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Identify the single mystery club that signed all 5 revealed footballers.</p>
-                            </div>
-                        </a>
-                        <a href="/games/player_chain.html" class="fa-suggestion-card" data-game-id="player_chain">
-                            <div class="fa-suggestion-icon-wrap fa-accent-sky">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">link</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-sky">Player Chain</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Deduce the Mystery Player of the Day by naming footballers across an expanding chain of career clubs.</p>
-                            </div>
-                        </a>
-                        <a href="/games/played_with.html" class="fa-suggestion-card" data-game-id="played_with">
-                            <div class="fa-suggestion-icon-wrap fa-accent-orange">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">group</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-orange">Played With</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Deduce the mystery footballer from 5 teammates revealed from 20th to #1 most appearances shared.</p>
-                            </div>
-                        </a>
-                        <a href="/games/passport_fc.html" class="fa-suggestion-card" data-game-id="passport_fc">
-                            <div class="fa-suggestion-icon-wrap fa-accent-emerald">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">public</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-emerald">Passport FC</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Collect 4 progressive nationality stamps for today's anchor club, from common nations to rare 1-player unicorns.</p>
-                            </div>
-                        </a>
-                        <a href="/games/this_and_that.html" class="fa-suggestion-card" data-game-id="this_and_that">
-                            <div class="fa-suggestion-icon-wrap fa-accent-purple">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">join_inner</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-purple">This &amp; That</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Name all footballers who satisfy two overlapping career criteria simultaneously.</p>
-                            </div>
-                        </a>
-                        <a href="/games/anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
-                            <div class="fa-suggestion-icon-wrap fa-accent-pink">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-pink">Anyone But</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar.</p>
-                            </div>
-                        </a>
-                        <a href="/games/linem_up.html" class="fa-suggestion-card" data-game-id="linem_up">
-                            <div class="fa-suggestion-icon-wrap fa-accent-lime">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">scoreboard</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-lime">Lin'em Up</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Deduce the 6 missing starters (3 per team) from iconic historic football match lineups.</p>
-                            </div>
-                        </a>
-                        <a href="/games/teammates.html" class="fa-suggestion-card" data-game-id="teammates">
-                            <div class="fa-suggestion-icon-wrap fa-accent-teal">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">diversity_3</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-teal">Teammates</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Identify 10 career teammates of today's featured star from their portraits and shared clubs, ordered from easiest to hardest.</p>
-                            </div>
-                        </a>
-                        <a href="/games/more_or_less.html" class="fa-suggestion-card" data-game-id="more_or_less">
-                            <div class="fa-suggestion-icon-wrap fa-accent-rose">
-                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">leaderboard</span>
-                            </div>
-                            <div class="fa-suggestion-content">
-                                <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title fa-accent-rose">More or Less</span>
-                                </div>
-                                <p class="fa-suggestion-tagline">Compare verified career football stats in a 10-round Higher or Lower sliding chain and predict More or Less with 5 lives.</p>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="fa-suggestions-leagues mt-4 pt-4 border-t border-white/10 text-center text-xs font-mono text-on-surface-variant flex flex-wrap items-center justify-center gap-2">
-                        <span class="uppercase tracking-wider font-bold text-on-background">Play by League:</span>
-                        <a href="/leagues/premier-league/top-scorers/" class="text-accent hover:underline font-semibold">Premier League</a>
-                        <span aria-hidden="true">·</span>
-                        <a href="/leagues/la-liga/top-scorers/" class="text-accent hover:underline font-semibold">La Liga</a>
-                        <span aria-hidden="true">·</span>
-                        <a href="/leagues/champions-league/top-scorers/" class="text-accent hover:underline font-semibold">Champions League</a>
-                        <span aria-hidden="true">·</span>
-                        <a href="/leagues/" class="hover:text-accent hover:underline transition-colors">All Leagues</a>
-                    </div>
-                    <div class="fa-suggestions-back">
-                        <a href="../../../">← Back to Playmaker</a>
-                        <span aria-hidden="true"> · </span>
-                        <a href="/guides/top-scorers-strategy/">Top Scorers Strategy Guide</a>
-                        <span aria-hidden="true"> · </span>
-                        <a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a>
-                    </div>
-                </section>
+<section class="fa-suggestions-wrapper">
+<div class="fa-suggestions-header">
+<span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>
+<h3>MORE DAILY CHALLENGES</h3>
+</div>
+<div class="fa-suggestions-grid">
+<a href="/games/top_transfers.html" class="fa-suggestion-card" data-game-id="top_transfers">
+<div class="fa-suggestion-icon-wrap fa-accent-cyan">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">payments</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-cyan">Top Transfers</span>
+</div>
+<p class="fa-suggestion-tagline">Name the top 10 all-time record transfer signings for a featured club or nationality.</p>
+</div>
+</a>
+<a href="/games/transfer_destination.html" class="fa-suggestion-card" data-game-id="transfer_destination">
+<div class="fa-suggestion-icon-wrap fa-accent-green">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">alt_route</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-green">Transfer Destination</span>
+</div>
+<p class="fa-suggestion-tagline">Predict a star footballer's previous clubs step-by-step in reverse chronological order.</p>
+</div>
+</a>
+<a href="/games/club_connect.html" class="fa-suggestion-card" data-game-id="club_connect">
+<div class="fa-suggestion-icon-wrap fa-accent-fuchsia">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">hub</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-fuchsia">Club Connect</span>
+</div>
+<p class="fa-suggestion-tagline">Identify the single mystery club that signed all 5 revealed footballers.</p>
+</div>
+</a>
+<a href="/games/player_chain.html" class="fa-suggestion-card" data-game-id="player_chain">
+<div class="fa-suggestion-icon-wrap fa-accent-sky">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">link</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-sky">Player Chain</span>
+</div>
+<p class="fa-suggestion-tagline">Deduce the Mystery Player of the Day by naming footballers across an expanding chain of career clubs.</p>
+</div>
+</a>
+<a href="/games/played_with.html" class="fa-suggestion-card" data-game-id="played_with">
+<div class="fa-suggestion-icon-wrap fa-accent-orange">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">group</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-orange">Played With</span>
+</div>
+<p class="fa-suggestion-tagline">Deduce the mystery footballer from 5 teammates revealed from 20th to #1 most appearances shared.</p>
+</div>
+</a>
+<a href="/games/passport_fc.html" class="fa-suggestion-card" data-game-id="passport_fc">
+<div class="fa-suggestion-icon-wrap fa-accent-emerald">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">public</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-emerald">Passport FC</span>
+</div>
+<p class="fa-suggestion-tagline">Collect 4 progressive nationality stamps for today's anchor club, from common nations to rare 1-player unicorns.</p>
+</div>
+</a>
+<a href="/games/this_and_that.html" class="fa-suggestion-card" data-game-id="this_and_that">
+<div class="fa-suggestion-icon-wrap fa-accent-purple">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">join_inner</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-purple">This &amp; That</span>
+</div>
+<p class="fa-suggestion-tagline">Name all footballers who satisfy two overlapping career criteria simultaneously.</p>
+</div>
+</a>
+<a href="/games/anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
+<div class="fa-suggestion-icon-wrap fa-accent-pink">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-pink">Anyone But</span>
+</div>
+<p class="fa-suggestion-tagline">Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar.</p>
+</div>
+</a>
+<a href="/games/linem_up.html" class="fa-suggestion-card" data-game-id="linem_up">
+<div class="fa-suggestion-icon-wrap fa-accent-lime">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">scoreboard</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-lime">Lin'em Up</span>
+</div>
+<p class="fa-suggestion-tagline">Deduce the 6 missing starters (3 per team) from iconic historic football match lineups.</p>
+</div>
+</a>
+<a href="/games/teammates.html" class="fa-suggestion-card" data-game-id="teammates">
+<div class="fa-suggestion-icon-wrap fa-accent-teal">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">diversity_3</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-teal">Teammates</span>
+</div>
+<p class="fa-suggestion-tagline">Identify 10 career teammates of today's featured star from their portraits and shared clubs, ordered from easiest to hardest.</p>
+</div>
+</a>
+<a href="/games/more_or_less.html" class="fa-suggestion-card" data-game-id="more_or_less">
+<div class="fa-suggestion-icon-wrap fa-accent-rose">
+<span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">leaderboard</span>
+</div>
+<div class="fa-suggestion-content">
+<div class="fa-suggestion-title-row">
+<span class="fa-suggestion-title fa-accent-rose">More or Less</span>
+</div>
+<p class="fa-suggestion-tagline">Compare verified career football stats in a 10-round Higher or Lower sliding chain and predict More or Less with 5 lives.</p>
+</div>
+</a>
+</div>
+<div class="fa-suggestions-leagues mt-4 pt-4 border-t border-white/10 text-center text-xs font-mono text-on-surface-variant flex flex-wrap items-center justify-center gap-2">
+<span class="uppercase tracking-wider font-bold text-on-background">Play by League:</span>
+<a href="/leagues/premier-league/top-scorers/" class="text-accent hover:underline font-semibold">Premier League</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/la-liga/top-scorers/" class="text-accent hover:underline font-semibold">La Liga</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/champions-league/top-scorers/" class="text-accent hover:underline font-semibold">Champions League</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/" class="hover:text-accent hover:underline transition-colors">All Leagues</a>
+</div>
+<div class="fa-suggestions-back">
+<a href="../../../">← Back to Playmaker</a>
+<span aria-hidden="true"> · </span>
+<a href="/guides/top-scorers-strategy/">Top Scorers Strategy Guide</a>
+<span aria-hidden="true"> · </span>
+<a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a>
+</div>
+</section>
 <!-- GEO:SUGGESTIONS_END -->
 </div>
 </section>
@@ -670,77 +670,77 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <a href="../../../" class="hover:underline hover:text-accent transition-colors">All Games</a>
 </div>
 <!-- GEO:GAME_FOOTER_LINKS_START -->
-        <div class="fa-footer-links mt-2">
-            <a href="/games/top_transfers.html" class="hover:underline hover:text-accent transition-colors">Top Transfers</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/transfer_destination.html" class="hover:underline hover:text-accent transition-colors">Transfer Destination</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/club_connect.html" class="hover:underline hover:text-accent transition-colors">Club Connect</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/player_chain.html" class="hover:underline hover:text-accent transition-colors">Player Chain</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/played_with.html" class="hover:underline hover:text-accent transition-colors">Played With</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/passport_fc.html" class="hover:underline hover:text-accent transition-colors">Passport FC</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/this_and_that.html" class="hover:underline hover:text-accent transition-colors">This &amp; That</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/anyone_but.html" class="hover:underline hover:text-accent transition-colors">Anyone But</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/linem_up.html" class="hover:underline hover:text-accent transition-colors">Lin'em Up</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/teammates.html" class="hover:underline hover:text-accent transition-colors">Teammates</a>
-            <span aria-hidden="true">·</span>
-            <a href="/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">More or Less</a>
-        </div>
-        <div class="fa-footer-links mt-2">
-            <a href="/leagues/" class="hover:underline hover:text-accent transition-colors">All Leagues</a>
-            <span aria-hidden="true">·</span>
-            <a href="/leagues/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League Trivia</a>
-            <span aria-hidden="true">·</span>
-            <a href="/leagues/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga Trivia</a>
-            <span aria-hidden="true">·</span>
-            <a href="/leagues/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League Trivia</a>
-            <span aria-hidden="true">·</span>
-            <a href="/leagues/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A Trivia</a>
-            <span aria-hidden="true">·</span>
-            <a href="/leagues/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga Trivia</a>
-            <span aria-hidden="true">·</span>
-            <a href="/leagues/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1 Trivia</a>
-            <span aria-hidden="true">·</span>
-            <a href="/leagues/world-cup/" class="hover:underline hover:text-accent transition-colors">World Cup Trivia</a>
-            <span aria-hidden="true">·</span>
-            <a href="/trivia/" class="hover:underline hover:text-accent transition-colors">Football Trivia Bank</a>
-            <span aria-hidden="true">·</span>
-            <a href="/answers/" class="hover:underline hover:text-accent transition-colors">Yesterday's Answers</a>
-        </div>
-        <div class="fa-footer-links mt-2">
-            <a href="/guides/" class="hover:underline hover:text-accent transition-colors">All Guides</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/football-wordle-games/" class="hover:underline hover:text-accent transition-colors">Football Wordle Guide</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/how-to-play/" class="hover:underline hover:text-accent transition-colors">How to Play</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/transfer-trivia-fact-check/" class="hover:underline hover:text-accent transition-colors">Transfer Fact-Check</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/more-or-less-strategy/" class="hover:underline hover:text-accent transition-colors">More or Less Strategy</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/transfer-destination-strategy/" class="hover:underline hover:text-accent transition-colors">Transfer Destination Strategy</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/linem-up-strategy/" class="hover:underline hover:text-accent transition-colors">Lin'em Up Strategy</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/top-transfers-strategy/" class="hover:underline hover:text-accent transition-colors">Top Transfers Strategy</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/club-connect-strategy/" class="hover:underline hover:text-accent transition-colors">Club Connect Strategy</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/player-chain-strategy/" class="hover:underline hover:text-accent transition-colors">Player Chain Strategy</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/teammates-strategy/" class="hover:underline hover:text-accent transition-colors">Teammates Strategy</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/top-scorers-strategy/" class="hover:underline hover:text-accent transition-colors">Top Scorers Strategy</a>
-            <span aria-hidden="true">·</span>
-            <a href="/guides/daily-football-trivia-alternatives/" class="hover:underline hover:text-accent transition-colors">Daily Trivia Alternatives</a>
-        </div>
+<div class="fa-footer-links mt-2">
+<a href="/games/top_transfers.html" class="hover:underline hover:text-accent transition-colors">Top Transfers</a>
+<span aria-hidden="true">·</span>
+<a href="/games/transfer_destination.html" class="hover:underline hover:text-accent transition-colors">Transfer Destination</a>
+<span aria-hidden="true">·</span>
+<a href="/games/club_connect.html" class="hover:underline hover:text-accent transition-colors">Club Connect</a>
+<span aria-hidden="true">·</span>
+<a href="/games/player_chain.html" class="hover:underline hover:text-accent transition-colors">Player Chain</a>
+<span aria-hidden="true">·</span>
+<a href="/games/played_with.html" class="hover:underline hover:text-accent transition-colors">Played With</a>
+<span aria-hidden="true">·</span>
+<a href="/games/passport_fc.html" class="hover:underline hover:text-accent transition-colors">Passport FC</a>
+<span aria-hidden="true">·</span>
+<a href="/games/this_and_that.html" class="hover:underline hover:text-accent transition-colors">This &amp; That</a>
+<span aria-hidden="true">·</span>
+<a href="/games/anyone_but.html" class="hover:underline hover:text-accent transition-colors">Anyone But</a>
+<span aria-hidden="true">·</span>
+<a href="/games/linem_up.html" class="hover:underline hover:text-accent transition-colors">Lin'em Up</a>
+<span aria-hidden="true">·</span>
+<a href="/games/teammates.html" class="hover:underline hover:text-accent transition-colors">Teammates</a>
+<span aria-hidden="true">·</span>
+<a href="/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">More or Less</a>
+</div>
+<div class="fa-footer-links mt-2">
+<a href="/leagues/" class="hover:underline hover:text-accent transition-colors">All Leagues</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1 Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/world-cup/" class="hover:underline hover:text-accent transition-colors">World Cup Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/trivia/" class="hover:underline hover:text-accent transition-colors">Football Trivia Bank</a>
+<span aria-hidden="true">·</span>
+<a href="/answers/" class="hover:underline hover:text-accent transition-colors">Yesterday's Answers</a>
+</div>
+<div class="fa-footer-links mt-2">
+<a href="/guides/" class="hover:underline hover:text-accent transition-colors">All Guides</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/football-wordle-games/" class="hover:underline hover:text-accent transition-colors">Football Wordle Guide</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/how-to-play/" class="hover:underline hover:text-accent transition-colors">How to Play</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/transfer-trivia-fact-check/" class="hover:underline hover:text-accent transition-colors">Transfer Fact-Check</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/more-or-less-strategy/" class="hover:underline hover:text-accent transition-colors">More or Less Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/transfer-destination-strategy/" class="hover:underline hover:text-accent transition-colors">Transfer Destination Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/linem-up-strategy/" class="hover:underline hover:text-accent transition-colors">Lin'em Up Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/top-transfers-strategy/" class="hover:underline hover:text-accent transition-colors">Top Transfers Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/club-connect-strategy/" class="hover:underline hover:text-accent transition-colors">Club Connect Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/player-chain-strategy/" class="hover:underline hover:text-accent transition-colors">Player Chain Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/teammates-strategy/" class="hover:underline hover:text-accent transition-colors">Teammates Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/top-scorers-strategy/" class="hover:underline hover:text-accent transition-colors">Top Scorers Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/daily-football-trivia-alternatives/" class="hover:underline hover:text-accent transition-colors">Daily Trivia Alternatives</a>
+</div>
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
@@ -811,21 +811,21 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=19"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=19"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=19"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=19"></script>
-<script defer src="../../../games/footy-top10-engine.min.js?v=19"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=20"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=20"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=20"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=20"></script>
+<script defer src="../../../games/footy-top10-engine.min.js?v=20"></script>
 <script id="daily-game-data">
-        const DAILY_SCORERS_GAME = {"name": "Leicester City (2012–2026)", "scorers": [{"player_id": 197838, "player_name": "Jamie Vardy", "club_name": "Leicester City", "goals": 149, "appearances": 359, "nationality": "England"}, {"player_id": 294057, "player_name": "James Maddison", "club_name": "Leicester City", "goals": 46, "appearances": 174, "nationality": "England"}, {"player_id": 171424, "player_name": "Riyad Mahrez", "club_name": "Leicester City", "goals": 43, "appearances": 148, "nationality": "Algeria"}, {"player_id": 398065, "player_name": "Harvey Barnes", "club_name": "Leicester City", "goals": 39, "appearances": 159, "nationality": "England"}, {"player_id": 295330, "player_name": "Kelechi Iheanacho", "club_name": "Leicester City", "goals": 33, "appearances": 161, "nationality": "Nigeria"}, {"player_id": 249565, "player_name": "Youri Tielemans", "club_name": "Leicester City", "goals": 21, "appearances": 163, "nationality": "Belgium"}, {"player_id": 54890, "player_name": "Leonardo Ulloa", "club_name": "Leicester City", "goals": 18, "appearances": 90, "nationality": "Argentina"}, {"player_id": 365172, "player_name": "Patson Daka", "club_name": "Leicester City", "goals": 15, "appearances": 82, "nationality": "Zambia"}, {"player_id": 79642, "player_name": "Shinji Okazaki", "club_name": "Leicester City", "goals": 15, "appearances": 121, "nationality": "Japan"}, {"player_id": 61560, "player_name": "Marc Albrighton", "club_name": "Leicester City", "goals": 15, "appearances": 241, "nationality": "England"}]};
+        const DAILY_SCORERS_GAME = {"name": "Premier League 2025/26", "scorers": [{"player_id": 418560, "player_name": "Erling Haaland", "club_name": "Manchester City", "goals": 27, "appearances": 35, "nationality": "Norway"}, {"player_id": 739443, "player_name": "Igor Thiago", "club_name": "Brentford", "goals": 22, "appearances": 38, "nationality": "Brazil"}, {"player_id": 583255, "player_name": "Antoine Semenyo", "club_name": "Bournemouth", "goals": 17, "appearances": 37, "nationality": "Ghana"}, {"player_id": 324358, "player_name": "Ollie Watkins", "club_name": "Aston Villa", "goals": 16, "appearances": 37, "nationality": "England"}, {"player_id": 626724, "player_name": "João Pedro", "club_name": "Chelsea", "goals": 15, "appearances": 35, "nationality": "Brazil"}, {"player_id": 429014, "player_name": "Morgan Gibbs-White", "club_name": "Nottingham Forest", "goals": 15, "appearances": 37, "nationality": "England"}, {"player_id": 306024, "player_name": "Dominic Calvert-Lewin", "club_name": "Leeds United", "goals": 14, "appearances": 35, "nationality": "England"}, {"player_id": 325443, "player_name": "Viktor Gyökeres", "club_name": "Arsenal", "goals": 14, "appearances": 36, "nationality": "Sweden"}, {"player_id": 955357, "player_name": "Junior Kroupi", "club_name": "Bournemouth", "goals": 13, "appearances": 33, "nationality": "France"}, {"player_id": 67063, "player_name": "Danny Welbeck", "club_name": "Brighton", "goals": 13, "appearances": 37, "nationality": "England"}]};
         const GAME_NOTE = "Goals data updated to June 2026 (2012/13–2025/26 European league, UEFA, and club-era leaderboards).";
-        const PUZZLE_NUMBER    = 148;
-        const PUZZLE_ID        = 45;
+        const PUZZLE_NUMBER    = 149;
+        const PUZZLE_ID        = 46;
         const IS_BACK_IN_TIME  = false;
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../games/engines/top_scorers.min.js?v=19"></script>
+<script defer src="../../../games/engines/top_scorers.min.js?v=20"></script>
 </body>
 </html>

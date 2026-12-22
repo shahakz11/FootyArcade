@@ -114,7 +114,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "19"
+ASSET_VERSION = "20"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 2000
 
@@ -2663,6 +2663,79 @@ def inject_asset_version(html_text, version=ASSET_VERSION):
     return inline_i18n_pattern.sub(rf"\1?v={version}\2", updated)
 
 
+def inject_static_day_nav_hrefs(
+    html_text,
+    game_id,
+    day_offset=0,
+    max_back_days=7,
+    puzzle_num=0,
+    is_permalink_page=False,
+):
+    """Emits static compile-time fallback hrefs on #nav-back-btn and #nav-front-btn.
+
+    Matches FootyUI.initDayNavigation() daily/archive rules so clicking Prev/Next still
+    navigates even if client JS has not hydrated or throws during boot. Runtime
+    FootyUI.initDayNavigation() remains authoritative for _p{N}.html permalinks,
+    ?league= mode, and boundary states.
+    """
+    if is_permalink_page or not game_id:
+        return html_text
+
+    off = int(day_offset) if day_offset is not None else 0
+    max_back = int(max_back_days) if max_back_days is not None else 7
+    p_num = int(puzzle_num) if puzzle_num is not None else 0
+
+    back_href = (
+        f"{game_id}_d{off + 1}.html"
+        if (off + 1 <= max_back and (p_num == 0 or p_num > 1))
+        else None
+    )
+    if off > 1:
+        front_href = f"{game_id}_d{off - 1}.html"
+    elif off == 1:
+        front_href = f"{game_id}.html"
+    else:
+        front_href = None
+
+    def _patch_anchor(tag_html, btn_id, target_href):
+        # Strip any prior href / aria-disabled / tabindex for idempotent recompilation
+        cleaned = re.sub(r'\s+href="[^"]*"', "", tag_html, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s+href='[^']*'", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r'\s+aria-disabled="[^"]*"', "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r'\s+tabindex="[^"]*"', "", cleaned, flags=re.IGNORECASE)
+        id_pat = re.compile(rf'(\bid=["\']{re.escape(btn_id)}["\'])', re.IGNORECASE)
+        if target_href:
+            cleaned = id_pat.sub(rf'\1 href="{target_href}"', cleaned, count=1)
+
+            def _drop_hidden_class(m):
+                classes = [c for c in m.group(2).split() if c != "hidden"]
+                return f"{m.group(1)}{' '.join(classes)}{m.group(3)}"
+
+            cleaned = re.sub(
+                r'(class=["\'])([^"\']*)(["\'])',
+                _drop_hidden_class,
+                cleaned,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        else:
+            cleaned = id_pat.sub(r'\1 aria-disabled="true" tabindex="-1"', cleaned, count=1)
+        return cleaned
+
+    updated = html_text
+    for btn_id, target_href in (("nav-back-btn", back_href), ("nav-front-btn", front_href)):
+        anchor_re = re.compile(
+            rf'<a\b[^>]*\bid=["\']{re.escape(btn_id)}["\'][^>]*>',
+            flags=re.IGNORECASE,
+        )
+        updated = anchor_re.sub(
+            lambda m, _id=btn_id, _href=target_href: _patch_anchor(m.group(0), _id, _href),
+            updated,
+            count=1,
+        )
+    return updated
+
+
 def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
     """Aligns sw.js CACHE_NAME + precached ?v= URLs and homepage asset tags with ASSET_VERSION."""
     sw_path = os.path.join(root_dir, "sw.js")
@@ -4331,6 +4404,14 @@ def compile_game(
 
         # Normalize shared asset query string versions and inline consent/prefetch snippets across EN and ES compiled pages
         en_html = inject_asset_version(en_html, ASSET_VERSION)
+        en_html = inject_static_day_nav_hrefs(
+            en_html,
+            game_id=game_id,
+            day_offset=day_offset,
+            max_back_days=max_back_days,
+            puzzle_num=puzzle_num,
+            is_permalink_page=is_permalink_page,
+        )
         en_html = inject_inline_consent_init(en_html, ROOT_DIR)
         en_html = inject_inline_route_prefetch(en_html, ROOT_DIR)
 
