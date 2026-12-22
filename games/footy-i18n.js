@@ -441,6 +441,7 @@
       top_scorers_partial_msg:
         'Full time whistle! You cleared the board and found {score} out of {total} top scorers.',
       top_scorers_loss_msg: 'You found {score} out of {total} top scorers.',
+      top_scorers_mob_goals: '({goals} goals)',
       this_and_that_locked_player: 'Locked Player',
 
       td_give_up_msg: 'Are you sure you want to give up and reveal the full career path?',
@@ -1022,6 +1023,7 @@
       top_scorers_partial_msg:
         '¡Pitido final! Completaste el tablero y acertaste {score} de {total} máximos goleadores.',
       top_scorers_loss_msg: 'Acertaste {score} de {total} máximos goleadores.',
+      top_scorers_mob_goals: '({goals} goles)',
       this_and_that_locked_player: 'Jugador Bloqueado',
 
       td_give_up_msg: '¿Estás seguro de que quieres rendirte y revelar toda la trayectoria?',
@@ -1257,24 +1259,32 @@
     'football-wordle-games;juegos-wordle-futbol\n' +
     'how-to-play;como-jugar\n' +
     'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
-    'more-or-less-strategy;estrategia-mas-o-menos\n' +
-    'transfer-destination-strategy;estrategia-destino-de-fichaje\n' +
-    'linem-up-strategy;estrategia-once-inicial\n' +
-    'top-transfers-strategy;estrategia-top-fichajes\n' +
-    'club-connect-strategy;estrategia-conexion-de-clubes\n' +
-    'player-chain-strategy;estrategia-cadena-de-jugadores\n' +
-    'teammates-strategy;estrategia-companeros\n' +
-    'top-scorers-strategy;estrategia-maximos-goleadores\n' +
-    'this-and-that-strategy;estrategia-esto-y-aquello\n' +
-    'played-with-strategy;estrategia-jugo-con\n' +
-    'passport-fc-strategy;estrategia-pasaporte-fc\n' +
-    'anyone-but-strategy;estrategia-cualquiera-menos\n' +
     'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria'
   )
     .split('\n')
     .forEach((r) => {
       const [e, s] = r.split(';');
       COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '/'] = '/es/guias/' + s + '/';
+    });
+  (
+    'more-or-less;mas-o-menos\n' +
+    'transfer-destination;destino-de-fichaje\n' +
+    'linem-up;once-inicial\n' +
+    'top-transfers;top-fichajes\n' +
+    'club-connect;conexion-de-clubes\n' +
+    'player-chain;cadena-de-jugadores\n' +
+    'teammates;companeros\n' +
+    'top-scorers;maximos-goleadores\n' +
+    'this-and-that;esto-y-aquello\n' +
+    'played-with;jugo-con\n' +
+    'passport-fc;pasaporte-fc\n' +
+    'anyone-but;cualquiera-menos'
+  )
+    .split('\n')
+    .forEach((r) => {
+      const [e, s] = r.split(';');
+      COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '-strategy/'] =
+        '/es/guias/estrategia-' + s + '/';
     });
   ['premier-league', 'la-liga', 'champions-league'].forEach((league) => {
     [
@@ -1437,7 +1447,6 @@
     'Egypt;Egipto;egipcio\n' +
     'Ghana;;ghanés\n' +
     'Turkey;Turquía;turco\n' +
-    'Türkiye;-;turco\n' +
     'Greece;Grecia;griego\n' +
     'Czech Republic|Czechia;República Checa;checo\n' +
     'Serbia;;serbio\n' +
@@ -1456,14 +1465,12 @@
     'Slovakia;Eslovaquia;eslovaco\n' +
     'Slovenia;Eslovenia;esloveno\n' +
     'Bosnia-Herzegovina|Bosnia and Herzegovina;Bosnia y Herzegovina;bosnio\n' +
-    'Bosnia & Herzegovina;-;bosnio\n' +
     'Finland;Finlandia;finlandés\n' +
     'Iceland;Islandia;islandés\n' +
     'Albania;;albanés\n' +
     'Georgia;;georgiano\n' +
     'Mali;Malí;maliense\n' +
     'Guinea;;guineano\n' +
-    'Guinea-Bissau;-;bisauguineano\n' +
     'Gabon;Gabón;gabonés\n' +
     'DR Congo|Democratic Republic of the Congo;RD Congo;congoleño\n' +
     'South Africa;Sudáfrica;sudafricano\n' +
@@ -1482,7 +1489,10 @@
     'Honduras;;hondureño\n' +
     'Panama;Panamá;panameño\n' +
     'Bolivia;;boliviano\n' +
-    'Trinidad and Tobago;Trinidad y Tobago;trinitense'
+    'Trinidad and Tobago;Trinidad y Tobago;trinitense\n' +
+    'Türkiye;-;turco\n' +
+    'Bosnia & Herzegovina;-;bosnio\n' +
+    'Guinea-Bissau;-;bisauguineano'
   )
     .split('\n')
     .forEach((row) => {
