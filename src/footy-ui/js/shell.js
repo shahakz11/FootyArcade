@@ -12,8 +12,11 @@
  */
 
 import {
+  $id,
   enforceCanonicalDomain,
   isSpanishLocale,
+  mountSettingsTrigger as _mountSettingsTrigger,
+  mountFeedbackTrigger,
   initAccentColor,
   todayStr,
   prefersReducedMotion,
@@ -25,6 +28,7 @@ import {
   applyDisplayPrefs,
   remapEmojiGrid,
 } from './core.js';
+import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum } from './registry.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
@@ -41,23 +45,47 @@ import {
   initDelegatedAnalyticsTracking,
   initLanguageSwitcher,
 } from './analytics.js';
-import { trackOutreachReferralLanding } from './outreach-referral.js';
-import {
-  submitFeedbackPayload,
-  openFeedback,
-  initFeedbackSystem,
-  initContactForm,
-  initReportBugForm,
-  initSupportForms,
-} from './feedback.js';
-import { initPWAInstall, showIOSInstallSheet, renderPWABanner } from './pwa.js';
 import { FootyDailyProgress, autoInitSuggestions } from './daily-progress.js';
-import { initDisplaySettings, openSettingsModal, closeSettingsModal } from './settings.js';
+
+if (import.meta.url) {
+  runtimeState.entryScriptUrl = import.meta.url;
+}
+
+// Cached dynamic imports for on-demand modal/support/PWA modules
+const _once = (fn) => {
+  let p;
+  return () => (p ??= fn());
+};
+const loadFeedback = _once(() => import('./feedback.js'));
+const loadSettings = _once(() => import('./settings.js'));
+const loadPwa = _once(() => import('./pwa.js'));
+
+const mountSettingsTrigger = () =>
+  _mountSettingsTrigger((b) => loadSettings().then((m) => m.openSettingsModal(b)));
 
 function initFootyShellRuntime(global) {
   if (enforceCanonicalDomain()) {
     return;
   }
+
+  if (!runtimeState.delegatedTriggers && typeof document !== 'undefined') {
+    runtimeState.delegatedTriggers = true;
+    document.addEventListener?.('click', (e) => {
+      const t = e?.target;
+      const el = (t?.closest ? t : t?.parentNode)?.closest?.(
+        '#fa-feedback-btn,[data-action="open-feedback"]'
+      );
+      if (!el) return;
+      if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
+      loadFeedback().then((m) => m.openFeedback(el));
+    });
+  }
+
+  const _bindLazy = (target, load, names) => {
+    for (const name of names.split(',')) {
+      target[name] = (...args) => load().then((m) => m[name](...args));
+    }
+  };
 
   // ────────────────────────────────────────────────────────
   // Public Shell API
@@ -75,28 +103,17 @@ function initFootyShellRuntime(global) {
     remapEmojiGrid,
     todayStr,
     toast,
-    openFeedback,
     getActiveGameMetadata,
-    submitFeedbackPayload,
-    initContactForm,
-    initReportBugForm,
-    initSupportForms,
     flushAnalyticsBatch,
     trackEvent,
-    trackOutreachReferralLanding,
     getVisitorId,
     getSessionId,
-    initPWAInstall,
-    showIOSInstallSheet,
-    renderPWABanner,
     initLanguageSwitcher,
     DISPLAY_PREFS_STORAGE_KEY,
     getDisplayPrefs,
     setDisplayPrefs,
     applyDisplayPrefs,
-    initDisplaySettings,
-    openSettingsModal,
-    closeSettingsModal,
+    initDisplaySettings: mountSettingsTrigger,
     GAMES_REGISTRY,
     FootyDailyProgress,
     isNewGame,
@@ -106,21 +123,42 @@ function initFootyShellRuntime(global) {
     FootyConsent,
   });
 
+  for (const [load, names] of [
+    [
+      loadFeedback,
+      'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
+    ],
+    [loadSettings, 'openSettingsModal,closeSettingsModal'],
+    [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
+  ]) {
+    _bindLazy(global.FootyUI, load, names);
+  }
+
   global.FootyConsent = FootyConsent;
 
   // DOM Ready Shell Auto-initializations
   const _bootFootyShell = () => {
     FootyAnnouncer.init();
     initAnalyticsAndConsent();
-    if (FootyConsent.getConsent() === null) {
-      trackOutreachReferralLanding();
+    if (
+      !FootyConsent.getConsent() &&
+      /utm_medium=outreach_email/i.test(global.location?.search || '')
+    ) {
+      global.FootyUI.trackOutreachReferralLanding();
     }
-    initFeedbackSystem();
-    initSupportForms();
-    initPWAInstall();
+    mountFeedbackTrigger();
+    if ($id('contact-form') || $id('report-bug-form')) {
+      loadFeedback().then((m) => m.initSupportForms());
+    }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const regSW = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
+      if (document.readyState === 'complete') regSW();
+      else window.addEventListener('load', regSW, { once: true });
+    }
+    loadPwa().then((m) => m.initPWAInstall(true));
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
-    initDisplaySettings();
+    mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
   };

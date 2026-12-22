@@ -187,7 +187,7 @@ export const FootyDialog = (() => {
   const stack = [];
   const savedSiblingStates = new Map();
   let titleIdCounter = 0;
-  let keydownBound = false;
+  let boundKeydownDoc = null;
 
   function supportsInert() {
     return typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
@@ -390,9 +390,18 @@ export const FootyDialog = (() => {
   }
 
   function ensureKeydownBound() {
-    if (keydownBound || typeof document === 'undefined' || !document.addEventListener) return;
+    if (
+      typeof document === 'undefined' ||
+      !document.addEventListener ||
+      boundKeydownDoc === document
+    )
+      return;
+    if (boundKeydownDoc) {
+      stack.length = 0;
+      savedSiblingStates.clear();
+    }
     document.addEventListener('keydown', handleKeydown);
-    keydownBound = true;
+    boundKeydownDoc = document;
   }
 
   function resolveInitialFocus(el, initialFocus) {
