@@ -16,20 +16,6 @@ FootyUI.bootGamePermalink(
     const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
-    function tr(key, params, fallback) {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-        const val = FootyI18n.t(key, params);
-        if (val && val !== key) return val;
-      }
-      let out = fallback || key;
-      if (params && typeof params === 'object') {
-        Object.keys(params).forEach((k) => {
-          out = out.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
-        });
-      }
-      return out;
-    }
-
     function formatPeakMillions(val) {
       const num = Number(val || 0);
       if (!num || isNaN(num)) return '0';
@@ -247,28 +233,31 @@ FootyUI.bootGamePermalink(
 
     function initUI() {
       document.getElementById('puzzle-badge').textContent =
-        `${tr('puzzle', null, 'PUZZLE')} #${puzzleNum}`;
+        `${FootyI18n.tr('puzzle', 'PUZZLE')} #${puzzleNum}`;
 
       const titleEl = document.getElementById('game-title-heading');
-      if (titleEl) titleEl.textContent = tr('teammates_title', null, 'TEAMMATES');
+      if (titleEl) titleEl.textContent = FootyI18n.tr('teammates_title', 'TEAMMATES');
       const subEl = document.getElementById('game-subtitle-heading');
       if (subEl)
-        subEl.textContent = tr('teammates_subtitle', null, "Name 10 Teammates of Today's Star");
+        subEl.textContent = FootyI18n.tr('teammates_subtitle', "Name 10 Teammates of Today's Star");
       const promptEl = document.getElementById('who-is-prompt');
-      if (promptEl) promptEl.textContent = tr('teammates_who_is', null, 'Who is this teammate?');
+      if (promptEl)
+        promptEl.textContent = FootyI18n.tr('teammates_who_is', 'Who is this teammate?');
       const hintLabel = document.getElementById('hint-btn-label');
-      if (hintLabel) hintLabel.textContent = tr('teammates_hint_btn', null, 'Hint: Shared Clubs');
+      if (hintLabel)
+        hintLabel.textContent = FootyI18n.tr('teammates_hint_btn', 'Hint: Shared Clubs');
       const hintNatLabel = document.getElementById('hint-nat-btn-label');
       if (hintNatLabel)
-        hintNatLabel.textContent = tr('teammates_hint_nat_btn', null, 'Hint: Nationality');
+        hintNatLabel.textContent = FootyI18n.tr('teammates_hint_nat_btn', 'Hint: Nationality');
       const giveUpLabel = document.getElementById('give-up-btn-label');
-      if (giveUpLabel) giveUpLabel.textContent = tr('give_up', null, 'Give Up');
+      if (giveUpLabel) giveUpLabel.textContent = FootyI18n.tr('give_up', 'Give Up');
       const clubsTitle = document.getElementById('hint-shared-clubs-title');
-      if (clubsTitle) clubsTitle.textContent = tr('teammates_shared_clubs', null, 'Shared Club(s)');
+      if (clubsTitle)
+        clubsTitle.textContent = FootyI18n.tr('teammates_shared_clubs', 'Shared Club(s)');
       const submitBtn = document.getElementById('submit-btn');
-      if (submitBtn) submitBtn.textContent = tr('teammates_name_btn', null, 'SUBMIT');
+      if (submitBtn) submitBtn.textContent = FootyI18n.tr('teammates_name_btn', 'SUBMIT');
       const skipLabel = document.getElementById('skip-btn-label');
-      if (skipLabel) skipLabel.textContent = tr('teammates_skip_btn', null, 'SKIP');
+      if (skipLabel) skipLabel.textContent = FootyI18n.tr('teammates_skip_btn', 'SKIP');
 
       FootyUI.initGameNote(gameNote);
 
@@ -287,10 +276,10 @@ FootyUI.bootGamePermalink(
         document.getElementById('main-player-meta').textContent = [natVal, posVal]
           .filter(Boolean)
           .join(' · ');
-        document.getElementById('main-player-peak-badge').textContent = tr(
+        document.getElementById('main-player-peak-badge').textContent = FootyI18n.tr(
           'teammates_peak_value',
-          { val: formatPeakMillions(mp.peak_value_eur) },
-          `Peak: €${formatPeakMillions(mp.peak_value_eur)}M`
+          `Peak: €${formatPeakMillions(mp.peak_value_eur)}M`,
+          { val: formatPeakMillions(mp.peak_value_eur) }
         );
 
         setPortraitWithFallback(
@@ -312,9 +301,8 @@ FootyUI.bootGamePermalink(
 
       imgEl.alt =
         altText ||
-        tr(
+        FootyI18n.tr(
           'teammates_player_portrait_alt',
-          null,
           FootyUI.isSpanishLocale() ? 'Retrato del jugador' : 'Player portrait'
         );
       if (!url || /default\.jpg$/i.test(url)) {
@@ -354,10 +342,10 @@ FootyUI.bootGamePermalink(
           cls += 'bg-white/10';
         }
         seg.className = cls;
-        seg.title = tr(
+        seg.title = FootyI18n.tr(
           'teammates_round_title',
-          { round: i + 1 },
-          FootyUI.isSpanishLocale() ? `Ronda ${i + 1}` : `Round ${i + 1}`
+          FootyUI.isSpanishLocale() ? `Ronda ${i + 1}` : `Round ${i + 1}`,
+          { round: i + 1 }
         );
         bar.appendChild(seg);
       }
@@ -394,25 +382,25 @@ FootyUI.bootGamePermalink(
 
       const teammate = activeGameData.teammates[currentRoundIdx];
       const roundNumber = currentRoundIdx + 1;
-      document.getElementById('round-tier-badge').textContent = tr(
+      document.getElementById('round-tier-badge').textContent = FootyI18n.tr(
         'teammates_round_of',
-        { round: roundNumber },
-        `Round ${roundNumber}/${total}`
+        `Round ${roundNumber}/${total}`,
+        { round: roundNumber }
       );
-      document.getElementById('teammate-peak-badge').textContent = tr(
+      document.getElementById('teammate-peak-badge').textContent = FootyI18n.tr(
         'teammates_peak_value',
-        { val: formatPeakMillions(teammate.peak_value_eur) },
-        `Peak: €${formatPeakMillions(teammate.peak_value_eur)}M`
+        `Peak: €${formatPeakMillions(teammate.peak_value_eur)}M`,
+        { val: formatPeakMillions(teammate.peak_value_eur) }
       );
 
       setPortraitWithFallback(
         'teammate-img',
         'teammate-img-fallback',
         teammate.image_url,
-        tr(
+        FootyI18n.tr(
           'teammates_teammate_num_alt',
-          { num: roundNumber },
-          FootyUI.isSpanishLocale() ? `Compañero #${roundNumber}` : `Teammate #${roundNumber}`
+          FootyUI.isSpanishLocale() ? `Compañero #${roundNumber}` : `Teammate #${roundNumber}`,
+          { num: roundNumber }
         )
       );
 
@@ -472,10 +460,10 @@ FootyUI.bootGamePermalink(
       const metaParts = [];
       if (teammate.matches_together > 0) {
         metaParts.push(
-          tr(
+          FootyI18n.tr(
             'teammates_matches_together',
-            { count: teammate.matches_together },
-            `${teammate.matches_together} matches together`
+            `${teammate.matches_together} matches together`,
+            { count: teammate.matches_together }
           )
         );
       }
@@ -519,7 +507,7 @@ FootyUI.bootGamePermalink(
         step: currentRoundIdx + 1,
         target: teammate.name,
       });
-      FootyUI.toast(tr('toast_hint_revealed', null, 'Hint revealed! 💡'), 'info');
+      FootyUI.toast(FootyI18n.tr('toast_hint_revealed', 'Hint revealed! 💡'), 'info');
     }
 
     function revealNationalityHint() {
@@ -555,7 +543,9 @@ FootyUI.bootGamePermalink(
           : teammate.nationality;
       const displayNat = teammate.flag ? `${teammate.flag} ${natVal}` : natVal;
       FootyUI.toast(
-        tr('teammates_nat_hint_toast', { nat: displayNat }, `Nationality: ${displayNat} 💡`),
+        FootyI18n.tr('teammates_nat_hint_toast', `Nationality: ${displayNat} 💡`, {
+          nat: displayNat,
+        }),
         'info'
       );
     }
@@ -616,9 +606,8 @@ FootyUI.bootGamePermalink(
       if (!candidateObj || !candidateName) {
         FootyUI.reportCatalogError(dropdown, {
           entity: 'players',
-          fallbackMsg: tr(
+          fallbackMsg: FootyI18n.tr(
             'toast_invalid_selection',
-            null,
             'Please select a player from the dropdown or type the exact name.'
           ),
         });
@@ -653,11 +642,9 @@ FootyUI.bootGamePermalink(
         });
 
         FootyUI.toast(
-          tr(
-            'teammates_correct_toast',
-            { name: teammate.name },
-            `Correct! It is ${teammate.name} ⚽`
-          ),
+          FootyI18n.tr('teammates_correct_toast', `Correct! It is ${teammate.name} ⚽`, {
+            name: teammate.name,
+          }),
           'success'
         );
         advanceRound();
@@ -676,11 +663,9 @@ FootyUI.bootGamePermalink(
             });
           }
           FootyUI.toast(
-            tr(
-              'toast_already_guessed',
-              { name: candidateName },
-              `"${candidateName}" was already guessed!`
-            ),
+            FootyI18n.tr('toast_already_guessed', `"${candidateName}" was already guessed!`, {
+              name: candidateName,
+            }),
             'warning'
           );
           return;
@@ -692,11 +677,11 @@ FootyUI.bootGamePermalink(
         FootyUI.shakeElement('active-round-card');
         FootyUI.showFeedback({
           isCorrect: false,
-          title: tr('top10_incorrect_title', null, 'INCORRECT!'),
-          message: tr(
+          title: FootyI18n.tr('top10_incorrect_title', 'INCORRECT!'),
+          message: FootyI18n.tr(
             'teammates_wrong_guess',
-            { name: candidateName },
-            `Not ${candidateName} — try again or use a hint!`
+            `Not ${candidateName} — try again or use a hint!`,
+            { name: candidateName }
           ),
           guess: candidateName,
           gameId: GAME_ID,
@@ -737,7 +722,9 @@ FootyUI.bootGamePermalink(
       });
 
       FootyUI.toast(
-        tr('teammates_skipped_toast', { name: teammate.name }, `Skipped — it was ${teammate.name}`),
+        FootyI18n.tr('teammates_skipped_toast', `Skipped — it was ${teammate.name}`, {
+          name: teammate.name,
+        }),
         'info'
       );
       advanceRound();
@@ -772,8 +759,8 @@ FootyUI.bootGamePermalink(
 
         const clubsText = (r.shared_clubs || []).join(', ');
         const statusLabel = isGuessed
-          ? tr('teammates_guessed_badge', null, 'Guessed')
-          : tr('teammates_skipped_badge', null, 'Skipped');
+          ? FootyI18n.tr('teammates_guessed_badge', 'Guessed')
+          : FootyI18n.tr('teammates_skipped_badge', 'Skipped');
 
         row.innerHTML = `
             <div class="flex items-center gap-2.5 min-w-0">
@@ -862,7 +849,7 @@ FootyUI.bootGamePermalink(
       const stats = storage.getStats();
       document.getElementById('modal-best').textContent = stats.bestStreak || 0;
       const headEl = document.getElementById('modal-breakdown-heading');
-      if (headEl) headEl.textContent = tr('teammates_breakdown_title', null, 'ROUND BREAKDOWN');
+      if (headEl) headEl.textContent = FootyI18n.tr('teammates_breakdown_title', 'ROUND BREAKDOWN');
       renderBreakdownInto('modal-breakdown-list');
 
       const bitLinks = isBackInTime
@@ -875,10 +862,10 @@ FootyUI.bootGamePermalink(
         isRestore: Boolean(isRestore),
         title:
           outcome === 'win'
-            ? tr('outcome_perfect_title', null, 'MASTERMIND!')
+            ? FootyI18n.tr('outcome_perfect_title', 'MASTERMIND!')
             : outcome === 'partial'
-              ? tr('outcome_partial_title', null, 'GRITTY FINISH!')
-              : tr('outcome_loss_title', null, 'GAME OVER'),
+              ? FootyI18n.tr('outcome_partial_title', 'GRITTY FINISH!')
+              : FootyI18n.tr('outcome_loss_title', 'GAME OVER'),
         message: `${mpName} — ${score}/${total}`,
         backInTimeLinks: bitLinks,
       });

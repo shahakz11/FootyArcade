@@ -1,5 +1,5 @@
 // Attribution, visitor/session tracking, analytics events, puzzle overrides, and language switcher
-import { $id, FEEDBACK_WEBHOOK_URL } from './core.js';
+import { $id, FEEDBACK_WEBHOOK_URL, isSpanishLocale } from './core.js';
 import { normalizeStr } from './normalization.js';
 import { runtimeState } from './state.js';
 import { resolveIsBackInTime } from './registry.js';
@@ -1030,7 +1030,7 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
   if (typeof FootyI18n === 'undefined') return;
   const container = $id(containerId);
   if (container && !container.hasAttribute?.('data-preserve')) {
-    const isEs = FootyI18n.getLang() === 'es';
+    const isEs = isSpanishLocale();
     const mkLink = (code, active, titleKey, titleFb) => {
       const up = code.toUpperCase();
       const label = active ? up : `<span lang="${code}">${up}</span>`;

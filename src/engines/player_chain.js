@@ -538,10 +538,7 @@ FootyUI.bootGamePermalink(
         } else {
           mutateNatHint();
         }
-        const isEs =
-          (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
-          (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
-          (typeof location !== 'undefined' && location.pathname.includes('/es/'));
+        const isEs = FootyI18n.isSpanish();
         const natVal =
           typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
             ? FootyI18n.translateNationality(activeGameData.target_nationality)
@@ -576,10 +573,7 @@ FootyUI.bootGamePermalink(
         } else {
           mutatePosHint();
         }
-        const isEs =
-          (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
-          (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
-          (typeof location !== 'undefined' && location.pathname.includes('/es/'));
+        const isEs = FootyI18n.isSpanish();
         const posVal =
           typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
             ? FootyI18n.translatePosition(activeGameData.target_position)
@@ -1510,7 +1504,7 @@ FootyUI.bootGamePermalink(
       const container = document.getElementById('summary-steps-container');
       container.textContent = '';
 
-      const isEs = document.documentElement.lang === 'es';
+      const isEs = FootyI18n.isSpanish();
       const PAGE_SIZE = 100;
 
       const targetNorm = activeGameData.target_player

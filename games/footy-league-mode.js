@@ -156,23 +156,6 @@
     };
   }
 
-  function isSpanish() {
-    if (
-      typeof window !== 'undefined' &&
-      window.FootyI18n &&
-      typeof window.FootyI18n.getLang === 'function'
-    ) {
-      return window.FootyI18n.getLang() === 'es';
-    }
-    if (typeof document !== 'undefined' && document.documentElement) {
-      if (document.documentElement.lang === 'es') return true;
-    }
-    if (typeof window !== 'undefined' && window.location && window.location.pathname) {
-      return window.location.pathname.includes('/es/');
-    }
-    return false;
-  }
-
   function stripLeagueParamsFromUrl() {
     if (typeof window === 'undefined' || !window.location?.search) return;
     try {
@@ -520,7 +503,7 @@
     const mount = () => {
       if (activeState !== state) return;
       injectStyles();
-      const es = isSpanish();
+      const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
       const prevHref =
         state.index > 0
           ? buildPuzzleHref(state.gameId, state.slug, state.index - 1, puzzles, state.isReplay)
@@ -670,7 +653,7 @@
     const mount = () => {
       removeContextBar();
       injectStyles();
-      const es = isSpanish();
+      const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
       const hubUrl = resolveLeagueHubUrl(parsed.league, es);
       const titleText = es
         ? 'No se pudo cargar el pack de liga'
@@ -812,7 +795,7 @@
     if (!cards.length) return null;
 
     injectStyles();
-    const es = isSpanish();
+    const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
     let totalSolved = 0;
     let totalPuzzles = 0;
     let leagueSlug = '';
@@ -1000,7 +983,7 @@
       existing.parentNode.removeChild(existing);
     }
 
-    const es = isSpanish();
+    const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
     const replayHref = buildPuzzleHref(
       st.gameId,
       st.slug,
@@ -1419,7 +1402,7 @@
           .then((payload) => {
             if (!payload) return null;
             const { manifest, idx, total, entry } = payload;
-            const es = isSpanish();
+            const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
             const leagueName = (es ? manifest.name_es : manifest.name_en) || parsed.league;
             const hubUrl = (es ? manifest.hub_es : manifest.hub_en) || (es ? '/es/' : '/');
             const dailyUrl = parsed.isStatic

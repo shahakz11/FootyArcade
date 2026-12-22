@@ -68,10 +68,15 @@
     return false;
   }
 
-  const isSpanishLocale = () =>
-    (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.() === 'es') ||
-    (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
-    Boolean(window.location?.pathname?.includes('/es/'));
+  const isSpanishLocale = () => {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function') {
+      return FootyI18n.isSpanish();
+    }
+    return (
+      (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
+      Boolean(typeof window !== 'undefined' && window.location?.pathname?.includes('/es/'))
+    );
+  };
 
   function escapeStatsHtml(str) {
     return String(str == null ? '' : str)
@@ -93,9 +98,14 @@
     );
 
   function _tKey(key, fallback, vars, lang) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-      const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
-      if (val && val !== key) return val;
+    if (typeof FootyI18n !== 'undefined') {
+      if (typeof FootyI18n.tr === 'function') {
+        return FootyI18n.tr(key, fallback, vars, lang);
+      }
+      if (typeof FootyI18n.t === 'function') {
+        const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
+        if (val && val !== key) return val;
+      }
     }
     return fallback;
   }
@@ -153,7 +163,7 @@
   // 9. Utility helpers
   // ────────────────────────────────────────────────────────
   function formatFee(val, transferType) {
-    const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+    const isEs = isSpanishLocale();
     const fee = parseFloat(val);
     const typeStr = (transferType || '').toString().trim().toLowerCase();
 
@@ -1557,7 +1567,7 @@
    * @param {Function} [opts.onCancel]
    */
   function confirmModal(opts) {
-    const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+    const isEs = isSpanishLocale();
     const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
     const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
 
@@ -3323,7 +3333,7 @@
     if (typeof FootyI18n === 'undefined') return;
     const container = $id(containerId);
     if (container && !container.hasAttribute?.('data-preserve')) {
-      const isEs = FootyI18n.getLang() === 'es';
+      const isEs = isSpanishLocale();
       const mkLink = (code, active, titleKey, titleFb) => {
         const up = code.toUpperCase();
         const label = active ? up : `<span lang="${code}">${up}</span>`;
@@ -4436,8 +4446,7 @@
       container.getAttribute?.('data-current-game') ||
       (typeof window !== 'undefined' ? window.GAME_ID : '') ||
       '';
-    const currentLang = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() : 'en';
-    const lang = isSpanishLocale() || currentLang === 'es' ? 'es' : 'en';
+    const lang = isSpanishLocale() ? 'es' : 'en';
     const snap = FootyDailyProgress.getSnapshot({ context: 'game', lang });
     const homeUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
     const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
@@ -4492,7 +4501,7 @@
           to_game: card.getAttribute('data-game-id'),
           target_status: card.getAttribute('data-status') || 'unplayed',
           sort_rank: index + 1,
-          locale: currentLang,
+          locale: lang,
         });
       });
     });
@@ -4536,7 +4545,6 @@
     const prefs = getDisplayPrefs();
     const isEs = isSpanishLocale();
     const esc = escapeStatsHtml;
-    const t = (k, en, es) => _tKey(k, isEs ? es : en);
 
     const renderRow = (prefix, toggleId, checked, label, desc) =>
       `<div class="fa-settings-row"><div class="fa-settings-copy">` +
@@ -4546,31 +4554,33 @@
 
     modal.innerHTML =
       `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(t('settings_title', 'Settings', 'Ajustes'))}</h2>` +
-      `<p class="fa-settings-subtitle">${esc(t('settings_subtitle', 'DISPLAY PREFERENCES', 'PREFERENCIAS DE PANTALLA'))}</p>` +
-      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(t('settings_close_aria', 'Close settings', 'Cerrar ajustes'))}">` +
+      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_tKey('settings_title', isEs ? 'Ajustes' : 'Settings'))}</h2>` +
+      `<p class="fa-settings-subtitle">${esc(_tKey('settings_subtitle', isEs ? 'PREFERENCIAS DE PANTALLA' : 'DISPLAY PREFERENCES'))}</p>` +
+      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_tKey('settings_close_aria', isEs ? 'Cerrar ajustes' : 'Close settings'))}">` +
       faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
       `</button></div><div class="fa-settings-list">` +
       renderRow(
         'dark',
         'fa-toggle-dark-theme',
         prefs.theme === 'dark',
-        t('settings_dark_theme_label', 'Dark Theme', 'Tema Oscuro'),
-        t(
+        _tKey('settings_dark_theme_label', isEs ? 'Tema Oscuro' : 'Dark Theme'),
+        _tKey(
           'settings_dark_theme_desc',
-          'Use a dark stadium surface. Turn off for Light Mode.',
-          'Usa una superficie oscura. Desactívalo para el Modo Claro.'
+          isEs
+            ? 'Usa una superficie oscura. Desactívalo para el Modo Claro.'
+            : 'Use a dark stadium surface. Turn off for Light Mode.'
         )
       ) +
       renderRow(
         'hc',
         'fa-toggle-high-contrast',
         prefs.contrast === 'high',
-        t('settings_high_contrast_label', 'High Contrast Mode', 'Modo Alto Contraste'),
-        t(
+        _tKey('settings_high_contrast_label', isEs ? 'Modo Alto Contraste' : 'High Contrast Mode'),
+        _tKey(
           'settings_high_contrast_desc',
-          'For improved color vision. Uses orange and sky blue for states and shared grids.',
-          'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
+          isEs
+            ? 'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
+            : 'For improved color vision. Uses orange and sky blue for states and shared grids.'
         )
       ) +
       `</div></div>`;
@@ -4581,7 +4591,8 @@
       modal.querySelector(id)?.addEventListener('click', () => {
         const next = getDisplayPrefs()[key] === onVal ? offVal : onVal;
         setDisplayPrefs({ [key]: next });
-        FootyAnnouncer.announce(t(...(next === onVal ? onMsg : offMsg)), 'polite');
+        const msg = next === onVal ? onMsg : offMsg;
+        FootyAnnouncer.announce(_tKey(msg[0], isEs ? msg[2] : msg[1]), 'polite');
         trackEvent('display_setting_toggle', { setting: key, value: next });
       });
     };

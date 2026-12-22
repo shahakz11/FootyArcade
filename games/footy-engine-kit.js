@@ -25,21 +25,6 @@
   }
 
   /**
-   * Resolve a localized string via FootyI18n.t when available, falling back cleanly.
-   *
-   * @param {string} key
-   * @param {string} fallback
-   * @param {Object} [params]
-   * @returns {string}
-   */
-  function translate(key, fallback, params) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-      return params !== undefined ? FootyI18n.t(key, params) : FootyI18n.t(key, fallback);
-    }
-    return fallback;
-  }
-
-  /**
    * Resolve the optional league-mode storage scope suffix for a game ID.
    *
    * @param {string} gameId
@@ -181,20 +166,17 @@
     const handler = () => {
       if (typeof cfg.isGameOver === 'function' && cfg.isGameOver()) return;
       if (typeof cfg.canGiveUp === 'function' && !cfg.canGiveUp()) return;
+      const trFn = window.FootyI18n?.tr;
+      const tTitle = cfg.titleFallback || 'GIVE UP?';
+      const tMsg =
+        cfg.messageFallback || 'Are you sure you want to give up and reveal all answers?';
+      const tConfirm = cfg.confirmFallback || 'GIVE UP';
+      const tCancel = cfg.cancelFallback || 'KEEP PLAYING';
       FootyUI.confirm({
-        title: translate(cfg.titleKey || 'top10_give_up_title', cfg.titleFallback || 'GIVE UP?'),
-        message: translate(
-          cfg.messageKey || 'top10_give_up_msg',
-          cfg.messageFallback || 'Are you sure you want to give up and reveal all answers?'
-        ),
-        confirmText: translate(
-          cfg.confirmKey || 'top10_give_up_confirm',
-          cfg.confirmFallback || 'GIVE UP'
-        ),
-        cancelText: translate(
-          cfg.cancelKey || 'top10_give_up_cancel',
-          cfg.cancelFallback || 'KEEP PLAYING'
-        ),
+        title: trFn ? trFn(cfg.titleKey || 'top10_give_up_title', tTitle) : tTitle,
+        message: trFn ? trFn(cfg.messageKey || 'top10_give_up_msg', tMsg) : tMsg,
+        confirmText: trFn ? trFn(cfg.confirmKey || 'top10_give_up_confirm', tConfirm) : tConfirm,
+        cancelText: trFn ? trFn(cfg.cancelKey || 'top10_give_up_cancel', tCancel) : tCancel,
         onConfirm: () => {
           if (typeof cfg.onConfirm === 'function') {
             cfg.onConfirm();
@@ -408,16 +390,6 @@
   const DEFAULT_RARITY_BUCKETS = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
   const NEUTRAL_RARITY_WEIGHT = 50;
 
-  function isSpanishLocale() {
-    if (typeof FootyUI !== 'undefined' && typeof FootyUI.isSpanishLocale === 'function') {
-      return Boolean(FootyUI.isSpanishLocale());
-    }
-    return (
-      typeof document !== 'undefined' &&
-      Boolean(document.documentElement && document.documentElement.lang === 'es')
-    );
-  }
-
   function escapeHtml(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -602,7 +574,7 @@
     return {
       rarityScore,
       rarityTierKey,
-      rarityTier: translate(rarityTierKey, fallbackTier),
+      rarityTier: window.FootyI18n?.tr?.(rarityTierKey, fallbackTier) ?? fallbackTier,
       rarestPick,
       pickBreakdown,
     };
@@ -616,54 +588,42 @@
    * @returns {{ toneClass: string, title: string, srText: string }}
    */
   function getRarityBadgeMeta(weight, variant) {
-    const isEs = isSpanishLocale();
-    if (variant === 'popular') {
-      return {
-        toneClass: 'fa-pick-rarity-badge--popular',
-        title: isEs ? `Más popular (${weight})` : `Most popular (${weight})`,
-        srText: translate(
-          'rarity_badge_popular_sr',
-          isEs
-            ? `Puntuación de rareza más popular ${weight}`
-            : `Most popular rarity score ${weight}`,
-          { weight }
-        ),
-      };
-    }
-    if (variant === 'rarest') {
-      return {
-        toneClass: 'fa-pick-rarity-badge--rarest',
-        title: isEs ? `Más raro posible (${weight})` : `Rarest possible (${weight})`,
-        srText: translate(
-          'rarity_badge_rarest_sr',
-          isEs
-            ? `Puntuación de rareza más rara posible ${weight}`
-            : `Rarest possible rarity score ${weight}`,
-          { weight }
-        ),
-      };
-    }
-    if (variant === 'missed') {
-      return {
-        toneClass: 'fa-pick-rarity-badge--missed',
-        title: isEs ? `Casilla fallada (+${weight})` : `Missed slot (+${weight})`,
-        srText: translate(
-          'rarity_badge_missed_sr',
-          isEs ? `Penalización por casilla fallada ${weight}` : `Missed slot penalty ${weight}`,
-          { weight }
-        ),
-      };
-    }
+    const isEs = window.FootyI18n?.isSpanish?.() ?? Boolean(window.FootyUI?.isSpanishLocale?.());
+    const trFn = window.FootyI18n?.tr;
+    const cfg =
+      variant === 'popular'
+        ? [
+            'popular',
+            isEs ? `Más popular (${weight})` : `Most popular (${weight})`,
+            'rarity_badge_popular_sr',
+            `Most popular rarity score ${weight}`,
+          ]
+        : variant === 'rarest'
+          ? [
+              'rarest',
+              isEs ? `Más raro posible (${weight})` : `Rarest possible (${weight})`,
+              'rarity_badge_rarest_sr',
+              `Rarest possible rarity score ${weight}`,
+            ]
+          : variant === 'missed'
+            ? [
+                'missed',
+                isEs ? `Casilla fallada (+${weight})` : `Missed slot (+${weight})`,
+                'rarity_badge_missed_sr',
+                `Missed slot penalty ${weight}`,
+              ]
+            : [
+                'pick',
+                isEs
+                  ? `Rareza: ${weight} (menor es más raro)`
+                  : `Rarity: ${weight} (lower is rarer)`,
+                'rarity_badge_pick_sr',
+                `Rarity score ${weight}, lower is rarer`,
+              ];
     return {
-      toneClass: 'fa-pick-rarity-badge--pick',
-      title: isEs ? `Rareza: ${weight} (menor es más raro)` : `Rarity: ${weight} (lower is rarer)`,
-      srText: translate(
-        'rarity_badge_pick_sr',
-        isEs
-          ? `Puntuación de rareza ${weight}, menor es más raro`
-          : `Rarity score ${weight}, lower is rarer`,
-        { weight }
-      ),
+      toneClass: `fa-pick-rarity-badge--${cfg[0]}`,
+      title: cfg[1],
+      srText: trFn ? trFn(cfg[2], cfg[3], { weight }) : cfg[3],
     };
   }
 
@@ -732,7 +692,7 @@
     ) {
       return null;
     }
-    const isEs = isSpanishLocale();
+    const isEs = window.FootyI18n?.isSpanish?.() ?? Boolean(window.FootyUI?.isSpanishLocale?.());
     const wrap = document.createElement('div');
     wrap.className =
       (opts && opts.className) ||
@@ -784,7 +744,7 @@
    */
   function renderCandidateBenchmarksHtml(benchmarks) {
     if (!benchmarks || (!benchmarks.mostPopular && !benchmarks.rarestPossible)) return '';
-    const isEs = isSpanishLocale();
+    const isEs = window.FootyI18n?.isSpanish?.() ?? Boolean(window.FootyUI?.isSpanishLocale?.());
     const parts = [];
     if (benchmarks.mostPopular && benchmarks.mostPopular.name) {
       parts.push(
@@ -820,7 +780,8 @@
    */
   function renderModalRarityRow(rarityRow, opts) {
     if (!rarityRow || !opts || typeof document === 'undefined') return;
-    const isEs = isSpanishLocale();
+    const trFn = window.FootyI18n?.tr;
+    const loc = (k, fb) => (trFn ? trFn(k, fb) : fb);
     const mk = (tag, cls, txt, id, parent) => {
       const n = document.createElement(tag);
       if (id) n.id = id;
@@ -831,18 +792,13 @@
     };
 
     const tierText =
-      opts.rarityTier || (opts.rarityTierKey ? translate(opts.rarityTierKey, '') : '');
+      opts.rarityTier || (opts.rarityTierKey && trFn ? trFn(opts.rarityTierKey, '') : '');
     const tierIcon =
       { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
         (opts.rarityTierKey || '').slice(12, 14)
       ] || '💎';
 
-    rarityRow.title = translate(
-      'rarity_tooltip',
-      isEs
-        ? 'Menor es más raro (1–99 por acierto, +100 por casilla fallada)'
-        : 'Lower is rarer (1–99 per pick, +100 per missed slot)'
-    );
+    rarityRow.title = loc('rarity_tooltip', 'Lower is rarer (1–99 per pick, +100 per missed slot)');
     rarityRow.textContent = '';
 
     const topLine = mk(
@@ -856,7 +812,7 @@
     mk(
       'span',
       'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
-      translate('rarity_score', isEs ? 'Puntuación de Rareza' : 'Rarity Score'),
+      loc('rarity_score', 'Rarity Score'),
       null,
       labelWrap
     );
@@ -885,13 +841,7 @@
         'modal-rarest-pick',
         rarityRow
       );
-      mk(
-        'span',
-        '',
-        `${translate('rarity_rarest_pick', isEs ? 'Elección más rara' : 'Rarest Pick')}:`,
-        null,
-        pickLine
-      );
+      mk('span', '', `${loc('rarity_rarest_pick', 'Rarest Pick')}:`, null, pickLine);
       mk(
         'span',
         'text-white font-semibold',
@@ -916,21 +866,16 @@
       rowsWrap.setAttribute('role', 'region');
       rowsWrap.setAttribute(
         'aria-label',
-        translate(
-          'rarity_breakdown_region',
-          isEs ? 'Desglose de rareza por elección' : 'Per-pick rarity breakdown'
-        )
+        loc('rarity_breakdown_region', 'Per-pick rarity breakdown')
       );
 
       const table = mk('table', 'fa-rarity-breakdown-table', null, null, rowsWrap);
       mk(
         'caption',
         'fa-sr-only',
-        translate(
+        loc(
           'rarity_breakdown_caption',
-          isEs
-            ? 'Comparación de rareza por elección frente a las respuestas más populares y más raras posibles'
-            : 'Per-pick rarity comparison against most popular and rarest possible answers'
+          'Per-pick rarity comparison against most popular and rarest possible answers'
         ),
         null,
         table
@@ -938,33 +883,16 @@
 
       const thead = mk('thead', '', null, null, table);
       const headerRow = mk('tr', '', null, null, thead);
-      const hPick = mk(
-        'th',
-        '',
-        translate('rarity_col_pick', isEs ? 'Tu Elección' : 'Your Pick'),
-        null,
-        headerRow
-      );
-      hPick.setAttribute('scope', 'col');
-      const hPop = mk(
-        'th',
-        '',
-        translate('rarity_col_popular', isEs ? 'Más Pop.' : 'Most Pop.'),
-        null,
-        headerRow
-      );
-      hPop.setAttribute('scope', 'col');
-      const hRare = mk(
-        'th',
-        '',
-        translate('rarity_col_rarest', isEs ? 'Más Raro' : 'Rarest'),
-        null,
-        headerRow
-      );
-      hRare.setAttribute('scope', 'col');
+      for (const [k, fb] of [
+        ['rarity_col_pick', 'Your Pick'],
+        ['rarity_col_popular', 'Most Pop.'],
+        ['rarity_col_rarest', 'Rarest'],
+      ]) {
+        mk('th', '', loc(k, fb), null, headerRow).setAttribute('scope', 'col');
+      }
 
       const tbody = mk('tbody', '', null, null, table);
-      const missedLabel = translate('rarity_missed_label', isEs ? 'Fallado' : 'Missed');
+      const missedLabel = loc('rarity_missed_label', 'Missed');
 
       for (let i = 0; i < breakdown.length; i++) {
         const entry = breakdown[i];

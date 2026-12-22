@@ -329,36 +329,30 @@
         };
   }
 
-  function translateLobby(k, lang, paramsOrFallback, fb) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-      const res = FootyI18n.t(
-        k,
-        paramsOrFallback && typeof paramsOrFallback === 'object' ? paramsOrFallback : {},
-        lang
-      );
-      if (res && res !== k) return res;
-    }
-    return typeof paramsOrFallback === 'string' ? paramsOrFallback : fb || k;
-  }
-
   function formatCardMeta(game, lang, copy) {
     const c = copy || LOCALE_STRINGS[lang === 'es' ? 'es' : 'en'] || LOCALE_STRINGS.en;
     const parts = [];
     if (game?.category && game.category !== 'all' && CATEGORIES.includes(game.category)) {
       parts.push(
-        translateLobby(`lobby_cat_${game.category}`, lang, null, c.categories[game.category])
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+          ? FootyI18n.tr(`lobby_cat_${game.category}`, c.categories[game.category], null, lang)
+          : c.categories[game.category]
       );
     }
     if (typeof game?.initialLives === 'number' && game.initialLives > 0) {
       parts.push(
         game.initialLives === 1
-          ? translateLobby('lobby_lives_one', lang, null, c.livesOne)
-          : translateLobby(
-              'lobby_lives_many',
-              lang,
-              { count: game.initialLives },
-              c.livesMany(game.initialLives)
-            )
+          ? typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+            ? FootyI18n.tr('lobby_lives_one', c.livesOne, null, lang)
+            : c.livesOne
+          : typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+            ? FootyI18n.tr(
+                'lobby_lives_many',
+                c.livesMany(game.initialLives),
+                { count: game.initialLives },
+                lang
+              )
+            : c.livesMany(game.initialLives)
       );
     } else if (game?.livesLabel) {
       const raw = String(game.livesLabel).trim();
@@ -538,17 +532,19 @@
     const { lang, snapshot, arcadeStreak } = resolveScorecardContext(cfg);
     const isEs = lang === 'es';
     const dateStr = getUtcTodayStr(cfg.dateStr);
-    const t = (k, p, fb) => translateLobby(k, lang, p, fb);
+    const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
 
-    const title = t(
-      'daily_scorecard_title',
-      isEs ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard'
-    );
-    const completedLine = t(
-      'daily_scorecard_completed',
-      { completed: snapshot.completed, total: snapshot.total },
-      `${snapshot.completed}/${snapshot.total} ${isEs ? 'Completados' : 'Completed'}`
-    );
+    const titleFb = isEs ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard';
+    const title = hasTr ? FootyI18n.tr('daily_scorecard_title', titleFb, null, lang) : titleFb;
+    const completedFb = `${snapshot.completed}/${snapshot.total} ${isEs ? 'Completados' : 'Completed'}`;
+    const completedLine = hasTr
+      ? FootyI18n.tr(
+          'daily_scorecard_completed',
+          completedFb,
+          { completed: snapshot.completed, total: snapshot.total },
+          lang
+        )
+      : completedFb;
 
     const rawGrid = (snapshot.games || [])
       .map((g) => ({ won: '🟩', partial: '🟨', loss: '🟥' })[g?.status] || '⬛')
@@ -557,14 +553,18 @@
 
     const lines = [`⚽ ${title} · ${dateStr}`, completedLine, emojiGrid];
     if (arcadeStreak > 0) {
+      const streakOneFb = isEs ? 'Racha Arcade de 1 día' : '1-day Arcade Streak';
+      const streakManyFb = isEs
+        ? `Racha Arcade de ${arcadeStreak} días`
+        : `${arcadeStreak}-day Arcade Streak`;
       const streakLine =
         arcadeStreak === 1
-          ? t('daily_scorecard_streak_one', isEs ? 'Racha Arcade de 1 día' : '1-day Arcade Streak')
-          : t(
-              'daily_scorecard_streak',
-              { count: arcadeStreak },
-              isEs ? `Racha Arcade de ${arcadeStreak} días` : `${arcadeStreak}-day Arcade Streak`
-            );
+          ? hasTr
+            ? FootyI18n.tr('daily_scorecard_streak_one', streakOneFb, null, lang)
+            : streakOneFb
+          : hasTr
+            ? FootyI18n.tr('daily_scorecard_streak', streakManyFb, { count: arcadeStreak }, lang)
+            : streakManyFb;
       lines.push(`🔥 ${streakLine}`);
     }
     if (cfg.includeUrl !== false) {
@@ -596,7 +596,7 @@
     const cfg = opts || {};
     const { lang, snapshot, arcadeStreak } = resolveScorecardContext(cfg);
     const isEs = lang === 'es';
-    const t = (k, p, fb) => translateLobby(k, lang, p, fb);
+    const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
 
     const trackShare = (method, shareChannel, shareUrl) => {
       if (typeof FootyUI !== 'undefined') {
@@ -612,12 +612,12 @@
       }
     };
 
-    const copiedMsg = t(
-      'daily_scorecard_copied',
-      isEs
-        ? '¡Resumen diario copiado al portapapeles! 📋'
-        : 'Daily scorecard copied to clipboard! 📋'
-    );
+    const copiedFb = isEs
+      ? '¡Resumen diario copiado al portapapeles! 📋'
+      : 'Daily scorecard copied to clipboard! 📋';
+    const copiedMsg = hasTr
+      ? FootyI18n.tr('daily_scorecard_copied', copiedFb, null, lang)
+      : copiedFb;
 
     const mkText = (utmSource, includeUrl) =>
       buildDailyScorecardText({
@@ -644,10 +644,10 @@
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       const shareUrl = buildDailyScorecardUrl(lang, 'web_share');
       const shareBody = mkText('web_share', false);
-      const title = t(
-        'daily_scorecard_title',
-        isEs ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard'
-      );
+      const shareTitleFb = isEs ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard';
+      const title = hasTr
+        ? FootyI18n.tr('daily_scorecard_title', shareTitleFb, null, lang)
+        : shareTitleFb;
       return Promise.resolve()
         .then(() => navigator.share({ title, text: shareBody, url: shareUrl }))
         .then(() => {
@@ -686,7 +686,7 @@
       return null;
     }
 
-    const t = (k, paramsOrFallback, fb) => translateLobby(k, lang, paramsOrFallback, fb);
+    const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
 
     const snapshot = progressApi.getSnapshot({
       games: Array.isArray(cfg.games) && cfg.games.length ? cfg.games : undefined,
@@ -699,30 +699,41 @@
         ? cfg.arcadeStreak
         : calculateArcadeStreak(cfg.statsByGameId);
 
+    const completedFb = `${snapshot.completed} / ${snapshot.total} COMPLETED`;
+    const playedFb = `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`;
     const playedLabel = snapshot.allCompleted
-      ? t(
-          'daily_progress_completed',
-          { completed: snapshot.completed, total: snapshot.total },
-          `${snapshot.completed} / ${snapshot.total} COMPLETED`
-        )
-      : t(
-          'daily_progress_played',
-          { completed: snapshot.completed, total: snapshot.total },
-          `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
-        );
+      ? hasTr
+        ? FootyI18n.tr(
+            'daily_progress_completed',
+            completedFb,
+            { completed: snapshot.completed, total: snapshot.total },
+            lang
+          )
+        : completedFb
+      : hasTr
+        ? FootyI18n.tr(
+            'daily_progress_played',
+            playedFb,
+            { completed: snapshot.completed, total: snapshot.total },
+            lang
+          )
+        : playedFb;
+    const streakOnePillFb = isEs ? 'RACHA DE 1 DÍA' : '1-DAY STREAK';
+    const streakManyPillFb = isEs ? `RACHA DE ${arcadeStreak} DÍAS` : `${arcadeStreak}-DAY STREAK`;
     const streakPillHtml =
       arcadeStreak > 0
         ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak">${
             arcadeStreak === 1
-              ? t('daily_streak_pill_one', isEs ? 'RACHA DE 1 DÍA' : '1-DAY STREAK')
-              : t(
-                  'daily_streak_pill',
-                  { count: arcadeStreak },
-                  isEs ? `RACHA DE ${arcadeStreak} DÍAS` : `${arcadeStreak}-DAY STREAK`
-                )
+              ? hasTr
+                ? FootyI18n.tr('daily_streak_pill_one', streakOnePillFb, null, lang)
+                : streakOnePillFb
+              : hasTr
+                ? FootyI18n.tr('daily_streak_pill', streakManyPillFb, { count: arcadeStreak }, lang)
+                : streakManyPillFb
           }</span>`
         : '';
-    const resetLabel = t('daily_reset_in', isEs ? 'REINICIO EN' : 'NEXT RESET IN');
+    const resetFb = isEs ? 'REINICIO EN' : 'NEXT RESET IN';
+    const resetLabel = hasTr ? FootyI18n.tr('daily_reset_in', resetFb, null, lang) : resetFb;
     const initialCountdown = progressApi.formatUtcCountdown();
 
     const segmentsHtml = snapshot.games
@@ -732,37 +743,39 @@
       )
       .join('');
 
-    const shareLabel = t(
-      'daily_share_scorecard_btn',
-      isEs ? 'COMPARTIR RESUMEN' : 'SHARE SCORECARD'
-    );
+    const shareLabelFb = isEs ? 'COMPARTIR RESUMEN' : 'SHARE SCORECARD';
+    const shareLabel = hasTr
+      ? FootyI18n.tr('daily_share_scorecard_btn', shareLabelFb, null, lang)
+      : shareLabelFb;
     const buildShareBtnHtml = (isPrimary) =>
       `<button id="fa-hub-share-scorecard-btn" type="button" class="fa-daily-strip-share-btn${isPrimary ? ' fa-daily-strip-share-btn--primary' : ''}"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${shareLabel}</span></button>`;
 
     let actionHtml;
     if (!snapshot.allCompleted && snapshot.nextGame) {
       const nextGame = snapshot.nextGame;
-      const playNextText = t(
-        'play_next_game',
-        { game: nextGame.title },
-        `${isEs ? 'SIGUIENTE' : 'PLAY NEXT'}: ${nextGame.title}`
-      );
+      const playNextFb = `${isEs ? 'SIGUIENTE' : 'PLAY NEXT'}: ${nextGame.title}`;
+      const playNextText = hasTr
+        ? FootyI18n.tr('play_next_game', playNextFb, { game: nextGame.title }, lang)
+        : playNextFb;
+      const leftOneFb = isEs ? '1 RESTANTE' : '1 LEFT';
+      const leftManyFb = isEs ? `${snapshot.remaining} RESTANTES` : `${snapshot.remaining} LEFT`;
       const leftText =
         snapshot.remaining === 1
-          ? t('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
-          : t(
-              'daily_left_count',
-              { count: snapshot.remaining },
-              isEs ? `${snapshot.remaining} RESTANTES` : `${snapshot.remaining} LEFT`
-            );
+          ? hasTr
+            ? FootyI18n.tr('daily_left_one', leftOneFb, null, lang)
+            : leftOneFb
+          : hasTr
+            ? FootyI18n.tr('daily_left_count', leftManyFb, { count: snapshot.remaining }, lang)
+            : leftManyFb;
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(false) : '';
       actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
     } else {
-      const allDoneBadge = t(
-        'daily_all_done_badge',
-        { total: snapshot.total },
-        isEs ? `TODOS LOS ${snapshot.total} COMPLETADOS` : `ALL ${snapshot.total} COMPLETED`
-      );
+      const allDoneFb = isEs
+        ? `TODOS LOS ${snapshot.total} COMPLETADOS`
+        : `ALL ${snapshot.total} COMPLETED`;
+      const allDoneBadge = hasTr
+        ? FootyI18n.tr('daily_all_done_badge', allDoneFb, { total: snapshot.total }, lang)
+        : allDoneFb;
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(true) : '';
       actionHtml = `<div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">check_circle</span><span>${allDoneBadge}</span></div>${shareBtnHtml}`;
     }
@@ -877,24 +890,28 @@
         : null;
     const prevScrollLeft =
       prevPills && typeof prevPills.scrollLeft === 'number' ? prevPills.scrollLeft : 0;
-    const catAria = translateLobby(
-      'lobby_filter_categories_aria',
-      lang,
-      null,
-      copy.filterCategoriesAria
-    );
+    const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
+    const catAria = hasTr
+      ? FootyI18n.tr('lobby_filter_categories_aria', copy.filterCategoriesAria, null, lang)
+      : copy.filterCategoriesAria;
     const pillsHtml = CATEGORIES.map((cat) => {
       const active = activeCategory === cat;
-      const label = translateLobby(`lobby_cat_${cat}`, lang, null, copy.categories[cat]);
+      const label = hasTr
+        ? FootyI18n.tr(`lobby_cat_${cat}`, copy.categories[cat], null, lang)
+        : copy.categories[cat];
       return `<button type="button" class="fa-filter-chip${active ? ' is-active' : ''}" data-category="${cat}" aria-pressed="${active ? 'true' : 'false'}">${label}</button>`;
     }).join('');
-    const unplayedLabel = translateLobby('lobby_unplayed_only', lang, null, copy.unplayedOnly);
-    const showingLabel = translateLobby(
-      'lobby_showing_count',
-      lang,
-      { shown: shownCount, total: totalCount },
-      copy.showingCount(shownCount, totalCount)
-    );
+    const unplayedLabel = hasTr
+      ? FootyI18n.tr('lobby_unplayed_only', copy.unplayedOnly, null, lang)
+      : copy.unplayedOnly;
+    const showingLabel = hasTr
+      ? FootyI18n.tr(
+          'lobby_showing_count',
+          copy.showingCount(shownCount, totalCount),
+          { shown: shownCount, total: totalCount },
+          lang
+        )
+      : copy.showingCount(shownCount, totalCount);
     const scrollCueHtml =
       '<span class="fa-filter-pills-cue" aria-hidden="true"><svg class="fa-filter-pills-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span>';
     filterEl.innerHTML = `<div class="fa-filter-pills-wrap"><div class="fa-filter-pills" role="group" aria-label="${catAria}">${pillsHtml}</div>${scrollCueHtml}</div><div class="fa-filter-meta"><button type="button" class="fa-filter-toggle${unplayedOnly ? ' is-active' : ''}" data-filter-unplayed="true" aria-pressed="${unplayedOnly ? 'true' : 'false'}"><span class="material-symbols-outlined fa-filter-check" aria-hidden="true">check</span><span>${unplayedLabel}</span></button><span class="fa-filter-count" aria-live="polite">${showingLabel}</span></div>`;
@@ -1011,8 +1028,17 @@
       if (orderedGames.length === 0) {
         const emptyEl = document.createElement('div');
         emptyEl.className = 'fa-lobby-empty col-span-full';
-        const tl = (k, fb) => translateLobby(k, lang, null, fb);
-        emptyEl.innerHTML = `<p class="fa-lobby-empty-title">${tl('lobby_empty_title', copy.emptyTitle)}</p><p class="fa-lobby-empty-subtitle">${tl('lobby_empty_subtitle', copy.emptySubtitle)}</p><button type="button" class="fa-filter-reset-btn" data-filter-reset="true">${tl('lobby_reset_filters', copy.resetFilters)}</button>`;
+        const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
+        const emptyTitle = hasTr
+          ? FootyI18n.tr('lobby_empty_title', copy.emptyTitle, null, lang)
+          : copy.emptyTitle;
+        const emptySubtitle = hasTr
+          ? FootyI18n.tr('lobby_empty_subtitle', copy.emptySubtitle, null, lang)
+          : copy.emptySubtitle;
+        const resetFilters = hasTr
+          ? FootyI18n.tr('lobby_reset_filters', copy.resetFilters, null, lang)
+          : copy.resetFilters;
+        emptyEl.innerHTML = `<p class="fa-lobby-empty-title">${emptyTitle}</p><p class="fa-lobby-empty-subtitle">${emptySubtitle}</p><button type="button" class="fa-filter-reset-btn" data-filter-reset="true">${resetFilters}</button>`;
         cards.push(emptyEl);
       }
 
