@@ -11,6 +11,7 @@ import os
 import re
 import json
 import csv
+import hashlib
 import argparse
 from collections import defaultdict
 from datetime import datetime
@@ -41,7 +42,13 @@ from scripts.alias_utils import (
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.enrich_player_market_values import to_macro_pos
 from scripts.kaggle_cache import resolve_kaggle_dataset_dir
-from scripts.nationality_utils import normalize_nationality
+from scripts.nationality_utils import (
+    VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST,
+    get_canonical_nationalities,
+    is_entity_allowed_for_country,
+    is_known_nationality,
+    normalize_nationality,
+)
 from scripts.player_scores_utils import (
     CLUB_PREFIX_PATTERN as PREFIX_PATTERN,  # noqa: F401
     CLUB_SUFFIX_PATTERN as SUFFIX_PATTERN,  # noqa: F401
@@ -146,6 +153,9 @@ DISAMBIGUATED_CLUBS = {
     # Torque (Uruguay)
     "Montevideo City Torque": "Montevideo City Torque",
     "Club Atlético Torque": "Montevideo City Torque",
+    # National-name SC clubs (preserve SC so strip_club_affixes never collapses them to country tokens)
+    "Kuwait SC": "Kuwait SC",
+    "Qatar SC": "Qatar SC",
 }
 
 
@@ -695,24 +705,141 @@ def reconcile_legend_records(
     return matched_numeric, created_synthetic
 
 
-def build_player_career_database():
+CAREER_DB_INPUT_FILES = (
+    "all_players.json",
+    "historical_careers.json",
+    os.path.join("data", "aliases_config.json"),
+)
+
+
+def _career_db_fingerprint_path(cache_path):
+    """Returns the sidecar SHA-256 fingerprint path alongside .player_career_db.pkl."""
+    base_dir = os.path.dirname(os.path.abspath(cache_path))
+    stem = os.path.splitext(os.path.basename(cache_path))[0]
+    return os.path.join(base_dir, f"{stem}.sha256")
+
+
+def compute_career_db_input_fingerprint(base_dir=None):
+    """
+    Computes a deterministic SHA-256 hex digest over all_players.json,
+    historical_careers.json, and data/aliases_config.json.
+    """
+    root = base_dir or os.path.dirname(os.path.abspath(__file__))
+    hasher = hashlib.sha256()
+    for rel_path in CAREER_DB_INPUT_FILES:
+        abs_path = os.path.join(root, rel_path)
+        hasher.update(rel_path.encode("utf-8"))
+        hasher.update(b"\0")
+        if os.path.exists(abs_path):
+            with open(abs_path, "rb") as f:
+                while True:
+                    chunk = f.read(1 << 20)
+                    if not chunk:
+                        break
+                    hasher.update(chunk)
+        else:
+            hasher.update(b"<MISSING>")
+        hasher.update(b"\0")
+    return hasher.hexdigest()
+
+
+def _write_career_db_fingerprint(cache_path, fingerprint):
+    fp_path = _career_db_fingerprint_path(cache_path)
+    try:
+        with open(fp_path, "w", encoding="utf-8") as f:
+            f.write(f"{fingerprint}\n")
+    except Exception as e:
+        print(f"[build_player_career_database] Note: Failed to write fingerprint {fp_path}: {e}")
+
+
+def _read_career_db_fingerprint(cache_path):
+    fp_path = _career_db_fingerprint_path(cache_path)
+    if not os.path.exists(fp_path):
+        return ""
+    try:
+        with open(fp_path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+def _load_all_players_nationality_map(base_dir=None):
+    """Returns (ap_valid_ids, ap_nat_by_id) keyed by str(player_id) from all_players.json."""
+    root = base_dir or os.path.dirname(os.path.abspath(__file__))
+    ap_path = os.path.join(root, "all_players.json")
+    ap_valid_ids = set()
+    ap_nat_by_id = {}
+    if os.path.exists(ap_path):
+        with open(ap_path, "r", encoding="utf-8") as f_ap:
+            for item in json.load(f_ap):
+                if isinstance(item, dict) and item.get("player_id") is not None:
+                    pid_key = str(item["player_id"]).strip()
+                    ap_valid_ids.add(pid_key)
+                    nat = normalize_nationality(item.get("Nationality", ""))
+                    if nat:
+                        ap_nat_by_id[pid_key] = nat
+    return ap_valid_ids, ap_nat_by_id
+
+
+def _normalize_step_country_token(token):
+    """Canonicalize a club/country token if it is a known country alias; leave club names intact."""
+    if not isinstance(token, str):
+        return token
+    stripped = token.strip()
+    if not stripped:
+        return stripped
+    if is_known_nationality(stripped):
+        return canonicalize_country(stripped)
+    return stripped
+
+
+def _normalize_constraint_label(label):
+    """Canonicalize country labels inside constraint strings such as 'Played for Cote d'Ivoire'."""
+    if not isinstance(label, str):
+        return label
+    prefix = "Played for "
+    if label.startswith(prefix):
+        body = label[len(prefix) :]
+        return prefix + _normalize_step_country_token(body)
+    return _normalize_step_country_token(label)
+
+
+def build_player_career_database(cache_path=None):
     """
     Combines Davidcariboo and Salimt datasets with all_players.json
     Returns (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
     """
-    cache_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".player_career_db.pkl")
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    if cache_path is None:
+        cache_path = os.path.join(base_dir, ".player_career_db.pkl")
+    cache_base_dir = os.path.dirname(os.path.abspath(cache_path))
+    current_fp = compute_career_db_input_fingerprint(cache_base_dir)
     if os.path.exists(cache_path):
-        try:
-            import pickle
-
-            with open(cache_path, "rb") as f:
-                data = pickle.load(f)
+        stored_fp = _read_career_db_fingerprint(cache_path)
+        if stored_fp != current_fp:
+            print(
+                f"[build_player_career_database] 🔄 Input fingerprint changed "
+                f"({stored_fp[:12] or 'missing'} -> {current_fp[:12]}); "
+                f"running reconcile_cached_career_db({cache_path})"
+            )
+            try:
+                return reconcile_cached_career_db(cache_path=cache_path)
+            except Exception as e:
                 print(
-                    f"[build_player_career_database] ⚡ Loaded career database from disk cache ({cache_path})"
+                    f"[build_player_career_database] Note: Reconcile failed, rebuilding from scratch: {e}"
                 )
-                return data
-        except Exception as e:
-            print(f"[build_player_career_database] Note: Cache load error, rebuilding: {e}")
+        else:
+            try:
+                import pickle
+
+                with open(cache_path, "rb") as f:
+                    data = pickle.load(f)
+                    print(
+                        f"[build_player_career_database] ⚡ Loaded career database from disk cache ({cache_path})"
+                    )
+                    return data
+            except Exception as e:
+                print(f"[build_player_career_database] Note: Cache load error, rebuilding: {e}")
 
     print("Loading all_players.json...")
     with open("all_players.json", "r", encoding="utf-8") as f:
@@ -737,9 +864,8 @@ def build_player_career_database():
 
     resolver = get_canonical_player_resolver()
     KNOWN_HOMONYM_ENTITIES = {
-        pid: resolver.canonical_name_for_id(pid)
-        for pid in (129473, 33947)
-        if resolver.canonical_name_for_id(pid)
+        129473: "Rafael Alcântara",
+        33947: resolver.canonical_name_for_id(33947) or "Rafinha",
     }
 
     # 1. Davidcariboo transfers
@@ -1017,6 +1143,7 @@ def build_player_career_database():
 
         with open(cache_path, "wb") as f:
             pickle.dump(result, f)
+        _write_career_db_fingerprint(cache_path, current_fp)
         print(f"[build_player_career_database] ✅ Cached career database to {cache_path}")
     except Exception as e:
         print(f"[build_player_career_database] Note: Failed to cache career database: {e}")
@@ -1034,6 +1161,8 @@ def reconcile_cached_career_db(cache_path=None):
     base_dir = os.path.dirname(os.path.abspath(__file__))
     if cache_path is None:
         cache_path = os.path.join(base_dir, ".player_career_db.pkl")
+    else:
+        base_dir = os.path.dirname(os.path.abspath(cache_path))
 
     with open(cache_path, "rb") as f:
         _old_p_clubs, old_player_metadata, _old_c2e, old_entity_name, old_entity_clubs = (
@@ -1050,7 +1179,7 @@ def reconcile_cached_career_db(cache_path=None):
     # Rebuild player_metadata & entity_nationality strictly by player_id from all_players.json
     all_players_path = os.path.join(base_dir, "all_players.json")
     ap_mv_by_id = {}
-    all_country_tokens = set()
+    all_country_tokens = get_canonical_nationalities()
     if os.path.exists(all_players_path):
         with open(all_players_path, "r", encoding="utf-8") as f_ap:
             raw_players = json.load(f_ap)
@@ -1132,9 +1261,26 @@ def reconcile_cached_career_db(cache_path=None):
             hist_data = json.load(f_h)
 
     resolver = get_canonical_player_resolver(root_dir=base_dir)
+    # Preserve explicit disambiguated display names for well-known homonym IDs
+    # (e.g. Rafinha b. 1993 = 129473 vs Rafinha b. 1985 = 33947).
+    HOMONYM_DISPLAY_NAMES = {
+        129473: "Rafael Alcântara",
+    }
     for eid, disp in old_entity_name.items():
         if isinstance(eid, int):
-            clean_disp = resolver.canonical_name_for_id(eid) or strip_invisible_chars(disp)
+            if eid in HOMONYM_DISPLAY_NAMES:
+                clean_disp = HOMONYM_DISPLAY_NAMES[eid]
+            else:
+                canon_disp = resolver.canonical_name_for_id(eid) or ""
+                old_disp = strip_invisible_chars(disp)
+                if (
+                    canon_disp
+                    and old_disp
+                    and normalize_player_name(canon_disp) == normalize_player_name(old_disp)
+                ):
+                    clean_disp = prefer_canonical_display_name(canon_disp, old_disp)
+                else:
+                    clean_disp = canon_disp or old_disp
             if not clean_disp:
                 continue
             entity_name[eid] = clean_disp
@@ -1151,10 +1297,20 @@ def reconcile_cached_career_db(cache_path=None):
             for tok in old_entity_clubs.get(eid, set()):
                 if tok in strip_clubs:
                     continue
-                # Drop stale nationality tokens that contradict this entity's canonical nationality
-                # (never strip 'Monaco', which is also the canonical club name for AS Monaco)
-                if tok in all_country_tokens and tok != "Monaco" and eid_nat and tok != eid_nat:
-                    continue
+                # Strip stale country tokens from cached clubs:
+                # - For entities with a known canonical nationality in all_players.json, drop any
+                #   non-Monaco country token that fails is_entity_allowed_for_country().
+                # - For unlisted entities (no eid_nat), still strip Kuwait/Qatar club-suffix
+                #   collisions produced before Kuwait SC / Qatar SC were disambiguated.
+                # Never strip 'Monaco', which is also the canonical club name for AS Monaco.
+                if tok != "Monaco" and (tok in all_country_tokens or is_known_nationality(tok)):
+                    if eid_nat:
+                        if not is_entity_allowed_for_country(
+                            eid, tok, canonical_nationality=eid_nat
+                        ):
+                            continue
+                    elif tok in ("Kuwait", "Qatar"):
+                        continue
                 entity_clubs[eid].add(tok)
                 club_to_entities[tok].add(eid)
 
@@ -1193,12 +1349,16 @@ def reconcile_cached_career_db(cache_path=None):
             overwrite_metadata=False,
         )
 
-    # Ensure nationality tokens are indexed strictly per entity_id (no cross-homonym leaks)
+    # Ensure nationality tokens are indexed strictly per entity_id (no cross-homonym leaks),
+    # plus verified dual-citizenship internationals (e.g. Neven Subotic -> Serbia).
     for eid, name in entity_name.items():
         nat = normalize_nationality(entity_nationality.get(eid) or "")
         if nat:
             club_to_entities[nat].add(eid)
             entity_clubs[eid].add(nat)
+        for dual_nat in VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST.get(str(eid), ()):
+            club_to_entities[dual_nat].add(eid)
+            entity_clubs[eid].add(dual_nat)
 
     # Build non-unioning single-entity p_clubs (picks highest-MarketValue canonical entity per name)
     p_clubs = {}
@@ -1215,6 +1375,7 @@ def reconcile_cached_career_db(cache_path=None):
     result = (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
     with open(cache_path, "wb") as f:
         pickle.dump(result, f)
+    _write_career_db_fingerprint(cache_path, compute_career_db_input_fingerprint(base_dir))
     return result
 
 
@@ -1374,20 +1535,17 @@ def generate_puzzles(
     # Compute ML player recognizability scores
     rec_map = build_recognizability_index(p_clubs, player_metadata)
 
-    # Load canonical all_players.json IDs so unlisted numeric entities (e.g. CA Juventus Dida 649466)
-    # cannot leak into valid_players under a famous homonym's display name.
-    ap_valid_ids = set()
-    if os.path.exists("all_players.json"):
-        with open("all_players.json", "r", encoding="utf-8") as f_ap_ids:
-            for item in json.load(f_ap_ids):
-                if isinstance(item, dict) and item.get("player_id") is not None:
-                    ap_valid_ids.add(str(item["player_id"]))
+    # Load canonical all_players.json IDs & nationalities so unlisted numeric entities
+    # and wrong-country homonyms cannot leak into valid_players.
+    ap_valid_ids, ap_nat_by_id = _load_all_players_nationality_map()
+    canonical_countries = get_canonical_nationalities()
 
     # Define helper to compute parallel (valid_players, valid_player_ids) deduplicated by player_id
     def find_valid(club_set):
         if not club_set:
             return [], []
         club_list = list(club_set)
+        country_constraints = [c for c in club_list if c in canonical_countries and c != "Monaco"]
         valid_entities = club_to_entities.get(club_list[0], set()).copy()
         for c in club_list[1:]:
             valid_entities &= club_to_entities.get(c, set())
@@ -1401,6 +1559,14 @@ def generate_puzzles(
                 continue
             neid = normalize_entity_id(eid)
             pid_key = str(neid if neid is not None else eid)
+            if country_constraints and pid_key in ap_nat_by_id:
+                if not all(
+                    is_entity_allowed_for_country(
+                        pid_key, ct, canonical_nationality=ap_nat_by_id[pid_key]
+                    )
+                    for ct in country_constraints
+                ):
+                    continue
             if pid_key not in by_pid:
                 by_pid[pid_key] = (fixed_entity_name[eid], neid if neid is not None else eid)
         sorted_pairs = sorted(by_pid.values(), key=lambda pair: (pair[0], str(pair[1])))
@@ -1712,10 +1878,16 @@ def generate_append_puzzles(
         entity_name, player_metadata=player_metadata
     )
 
+    ap_valid_ids_append, ap_nat_by_id_append = _load_all_players_nationality_map()
+    canonical_countries_append = get_canonical_nationalities()
+
     def find_valid(club_set):
         if not club_set:
             return [], []
         club_list = list(club_set)
+        country_constraints = [
+            c for c in club_list if c in canonical_countries_append and c != "Monaco"
+        ]
         valid_entities = club_to_entities.get(club_list[0], set()).copy()
         for c in club_list[1:]:
             valid_entities &= club_to_entities.get(c, set())
@@ -1725,11 +1897,21 @@ def generate_append_puzzles(
         for eid in valid_entities:
             if eid not in fixed_entity_name:
                 continue
+            if ap_valid_ids_append and isinstance(eid, int) and str(eid) not in ap_valid_ids_append:
+                continue
             disp = fixed_entity_name[eid]
             if all_players_norm and normalize_player_name(disp).lower() not in all_players_norm:
                 continue
             neid = normalize_entity_id(eid)
             pid_key = str(neid if neid is not None else eid)
+            if country_constraints and pid_key in ap_nat_by_id_append:
+                if not all(
+                    is_entity_allowed_for_country(
+                        pid_key, ct, canonical_nationality=ap_nat_by_id_append[pid_key]
+                    )
+                    for ct in country_constraints
+                ):
+                    continue
             if pid_key not in by_pid:
                 by_pid[pid_key] = (disp, neid if neid is not None else eid)
         sorted_pairs = sorted(by_pid.values(), key=lambda pair: (pair[0], str(pair[1])))
@@ -1982,10 +2164,22 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
         if target_pid_key:
             day_pid_to_spelling[target_pid_key] = canon_target
 
-        # Second pass: rewrite each step deduplicating by player_id (when aligned IDs exist)
+        # Second pass: rewrite each step deduplicating by player_id (when aligned IDs exist),
+        # normalizing country tokens in club/active_clubs/new_constraint/active_constraints,
         # and enforcing strict subset monotonicity across consecutive steps.
         prev_keys = None
         for r in drows:
+            orig_club = r.get("club", "")
+            norm_club = _normalize_step_country_token(orig_club)
+            orig_new_c = r.get("new_constraint", "")
+            norm_new_c = _normalize_constraint_label(orig_new_c)
+            orig_active_clubs = json.loads(r.get("active_clubs") or "[]")
+            norm_active_clubs = [_normalize_step_country_token(c) for c in orig_active_clubs]
+            orig_active_constraints = json.loads(r.get("active_constraints") or "[]")
+            norm_active_constraints = [
+                _normalize_constraint_label(c) for c in orig_active_constraints
+            ]
+
             orig_valid = json.loads(r["valid_players"])
             orig_valid_ids = json.loads(r.get("valid_player_ids") or "[]")
             has_aligned = isinstance(orig_valid_ids, list) and len(orig_valid_ids) == len(
@@ -2040,6 +2234,10 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
             if (
                 r["target_player"] != canon_target
                 or (canon_nat and r.get("target_nationality") != canon_nat)
+                or orig_club != norm_club
+                or orig_new_c != norm_new_c
+                or orig_active_clubs != norm_active_clubs
+                or orig_active_constraints != norm_active_constraints
                 or new_valid != orig_valid
                 or (new_valid_ids is not None and new_valid_ids != orig_valid_ids)
             ):
@@ -2047,6 +2245,14 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
             r["target_player"] = canon_target
             if canon_nat:
                 r["target_nationality"] = canon_nat
+            if "club" in r:
+                r["club"] = norm_club
+            if "new_constraint" in r:
+                r["new_constraint"] = norm_new_c
+            if "active_clubs" in r:
+                r["active_clubs"] = json.dumps(norm_active_clubs, ensure_ascii=False)
+            if "active_constraints" in r:
+                r["active_constraints"] = json.dumps(norm_active_constraints, ensure_ascii=False)
             r["valid_players"] = json.dumps(new_valid, ensure_ascii=False)
             if new_valid_ids is not None:
                 r["valid_player_ids"] = json.dumps(new_valid_ids, ensure_ascii=False)

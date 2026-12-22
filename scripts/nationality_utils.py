@@ -272,3 +272,37 @@ def is_known_nationality(value, root_dir=None):
 def get_canonical_nationalities(root_dir=None):
     """Returns the set of all canonical country names in the taxonomy."""
     return set(_build_index(root_dir)["canonical_set"])
+
+
+# Verified dual-citizenship internationals who hold a different primary nationality in
+# all_players.json than the national team they represented at senior international level.
+# Keyed by str(player_id) -> frozenset of canonical country names.
+VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST = {
+    "40995": frozenset({"Serbia"}),  # Neven Subotic (Germany in Transfermarkt, capped by Serbia)
+}
+
+
+def is_entity_allowed_for_country(
+    player_id,
+    country,
+    canonical_nationality=None,
+    allowlist=None,
+    root_dir=None,
+):
+    """
+    Returns True if player_id is eligible for a national-team constraint `country`
+    (always True for 'Monaco', which is also the canonical club name for AS Monaco).
+    """
+    canon_country = normalize_nationality(country, root_dir=root_dir)
+    if not canon_country or canon_country == "Monaco":
+        return True
+    if canonical_nationality:
+        canon_nat = normalize_nationality(canonical_nationality, root_dir=root_dir)
+        if canon_nat == canon_country:
+            return True
+    active_allowlist = VERIFIED_DUAL_CITIZENSHIP_ALLOWLIST if allowlist is None else allowlist
+    if player_id is not None:
+        allowed_countries = active_allowlist.get(str(player_id).strip())
+        if allowed_countries and canon_country in allowed_countries:
+            return True
+    return False
