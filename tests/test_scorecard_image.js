@@ -1,0 +1,619 @@
+/**
+ * Unit tests for lazy-loaded Canvas 2D PNG scorecard generator:
+ * - Single-game & 12-game lobby Canvas 2D rendering (Dark, Light, High Contrast, EN/ES)
+ * - navigator.canShare({ files }) / navigator.share({ files }) branching
+ * - Desktop <a download> PNG fallback + toast
+ * - AbortError cancellation handling
+ * - FootyModal #modal-image-btn and FootyLobby #fa-hub-share-image-btn wiring
+ * - Bilingual i18n key parity and lazy chunk isolation
+ */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { pathToFileURL } = require('url');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function createMockCanvasFactory() {
+  const created = [];
+  const factory = (w, h) => {
+    const texts = [];
+    const fillStyles = [];
+    const calls = [];
+    const ctx = {
+      _fillStyle: '',
+      get fillStyle() {
+        return this._fillStyle;
+      },
+      set fillStyle(val) {
+        this._fillStyle = val;
+        if (typeof val === 'string') fillStyles.push(val);
+      },
+      strokeStyle: '',
+      lineWidth: 1,
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      save: () => calls.push('save'),
+      restore: () => calls.push('restore'),
+      beginPath: () => calls.push('beginPath'),
+      closePath: () => calls.push('closePath'),
+      moveTo: () => calls.push('moveTo'),
+      lineTo: () => calls.push('lineTo'),
+      quadraticCurveTo: () => calls.push('quadraticCurveTo'),
+      arc: () => calls.push('arc'),
+      fill: () => calls.push('fill'),
+      stroke: () => calls.push('stroke'),
+      fillRect: () => calls.push('fillRect'),
+      strokeRect: () => calls.push('strokeRect'),
+      fillText: (text) => {
+        calls.push('fillText');
+        texts.push(String(text));
+      },
+      measureText: (text) => ({ width: String(text).length * 14 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+    };
+    const canvas = {
+      width: w || 0,
+      height: h || 0,
+      getContext: (type) => (type === '2d' ? ctx : null),
+      toBlob: (cb, mime) => {
+        calls.push(`toBlob:${mime}`);
+        cb({ size: 2048, type: mime || 'image/png', _mockPng: true });
+      },
+      _texts: texts,
+      _fillStyles: fillStyles,
+      _calls: calls,
+    };
+    created.push(canvas);
+    return canvas;
+  };
+  return { factory, created };
+}
+
+class MockFile {
+  constructor(parts, name, opts = {}) {
+    this.parts = parts;
+    this.name = name;
+    this.type = opts.type || '';
+  }
+}
+
+async function runTests() {
+  const scorecardMod = await import(
+    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'scorecard-image.js')).href
+  );
+
+  // 1. Palette verification (Dark, Light, High Contrast)
+  const darkPal = scorecardMod.getScorecardPalette({ theme: 'dark', contrast: 'default' });
+  const lightPal = scorecardMod.getScorecardPalette({ theme: 'light', contrast: 'default' });
+  const hcDarkPal = scorecardMod.getScorecardPalette({ theme: 'dark', contrast: 'high' });
+  const hcLightPal = scorecardMod.getScorecardPalette({ theme: 'light', contrast: 'high' });
+
+  assert.strictEqual(darkPal.theme, 'dark');
+  assert.strictEqual(lightPal.theme, 'light');
+  assert.notStrictEqual(darkPal.cardBg, lightPal.cardBg, 'Light mode must use light card surface');
+  assert.strictEqual(hcDarkPal.tileWin, '#f97316', 'High Contrast must swap green tile to orange');
+  assert.strictEqual(
+    hcDarkPal.tilePartial,
+    '#38bdf8',
+    'High Contrast dark must swap yellow tile to sky-blue'
+  );
+  assert.strictEqual(
+    hcLightPal.tilePartial,
+    '#0284c7',
+    'High Contrast light must swap yellow tile to accessible sky-blue'
+  );
+
+  // 2. Single-game Canvas 2D rendering (EN + Rarity + League Pack + High Contrast)
+  {
+    const { factory, created } = createMockCanvasFactory();
+    const canvas = scorecardMod.renderGameScorecardCanvas(
+      {
+        gameId: 'passport_fc',
+        gameName: 'Passport FC',
+        puzzleNum: 142,
+        leagueName: 'Premier League',
+        subtitle: 'Arsenal',
+        emojiGrid: '🟧🟧🟧🟧🟧\n🟧🟧🟦🟦⬛',
+        score: 7,
+        maxScore: 10,
+        lives: 2,
+        won: false,
+        isPartial: true,
+        outcome: 'partial',
+        streak: 5,
+        rarityScore: 92,
+        rarityTier: 'Legendary',
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'high' },
+      },
+      factory
+    );
+    assert.strictEqual(created.length, 1);
+    assert.strictEqual(canvas.width, 1080);
+    assert.strictEqual(canvas.height, 1080);
+    assert.ok(canvas._calls.includes('fillRect'), 'Must draw background');
+    assert.ok(canvas._calls.includes('arc'), 'Must draw pitch geometry / emblem');
+    assert.ok(canvas._texts.includes('PLAYMAKER'), 'Must include Playmaker brand header');
+    assert.ok(canvas._texts.includes('playmaker.best'), 'Must include playmaker.best footer');
+    assert.ok(canvas._texts.includes('#142'), 'Must include puzzle number');
+    assert.ok(canvas._texts.includes('PREMIER LEAGUE'), 'Must include league pack badge');
+    assert.ok(canvas._texts.includes('PASSPORT FC'), 'Must include game title');
+    assert.ok(canvas._texts.includes('SOLID EFFORT!'), 'Must include partial outcome banner');
+    assert.ok(
+      canvas._texts.some((t) => t.includes('RARITY SCORE: 92') && t.includes('LEGENDARY')),
+      'Must include rarity score and tier badge'
+    );
+    assert.ok(canvas._texts.includes('7/10'), 'Must include score');
+    assert.ok(canvas._fillStyles.includes('#f97316'), 'Must draw High Contrast orange tiles');
+    assert.ok(canvas._fillStyles.includes('#38bdf8'), 'Must draw High Contrast sky-blue tiles');
+  }
+
+  // 3. Single-game Canvas 2D rendering (Spanish + Light Mode)
+  {
+    const { factory } = createMockCanvasFactory();
+    const canvas = scorecardMod.renderGameScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 88,
+        subtitle: 'Real Madrid',
+        emojiGrid: '🟩🟩🟩🟩🟩\n🟩🟩🟩🟩🟩',
+        score: 10,
+        maxScore: 10,
+        lives: 4,
+        won: true,
+        lang: 'es',
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      factory
+    );
+    assert.ok(canvas._texts.includes('¡VICTORIA!'), 'Spanish victory banner required');
+    assert.ok(canvas._texts.includes('PUNTOS'), 'Spanish score label required');
+    assert.ok(canvas._texts.includes('VIDAS'), 'Spanish lives label required');
+    assert.ok(canvas._fillStyles.includes('#ffffff'), 'Light mode card background required');
+  }
+
+  // 4. 12-game Lobby Daily Scorecard rendering (EN & ES)
+  {
+    const sampleGames = Array.from({ length: 12 }, (_, i) => ({
+      id: `game_${i + 1}`,
+      title: `Game ${i + 1}`,
+      status: i < 4 ? 'won' : i === 4 ? 'partial' : i === 5 ? 'loss' : 'unplayed',
+    }));
+    const { factory } = createMockCanvasFactory();
+    const canvasEn = scorecardMod.renderDailyScorecardCanvas(
+      {
+        games: sampleGames,
+        completed: 6,
+        total: 12,
+        arcadeStreak: 5,
+        dateStr: '2026-12-22',
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'default' },
+      },
+      factory
+    );
+    assert.strictEqual(canvasEn.width, 1080);
+    assert.strictEqual(canvasEn.height, 1080);
+    assert.ok(canvasEn._texts.includes('DAILY SCORECARD'));
+    assert.ok(canvasEn._texts.includes('2026-12-22'));
+    assert.ok(canvasEn._texts.includes('6/12 COMPLETED'));
+    assert.ok(canvasEn._texts.includes('5-DAY STREAK'));
+    assert.ok(canvasEn._texts.includes('Game 12'), 'All 12 games must be rendered');
+
+    const canvasEs = scorecardMod.renderDailyScorecardCanvas(
+      {
+        games: sampleGames,
+        completed: 6,
+        total: 12,
+        arcadeStreak: 5,
+        dateStr: '2026-12-22',
+        lang: 'es',
+        displayPrefs: { theme: 'light', contrast: 'high' },
+      },
+      factory
+    );
+    assert.ok(canvasEs._texts.includes('RESUMEN DIARIO'));
+    assert.ok(canvasEs._texts.includes('6/12 COMPLETADOS'));
+    assert.ok(canvasEs._texts.includes('RACHA DE 5 DÍAS'));
+  }
+
+  // 5. exportScorecardBlob: navigator.canShare({ files }) -> navigator.share({ files })
+  {
+    let sharedPayload = null;
+    let downloadCalled = false;
+    const blob = { size: 1024, type: 'image/png' };
+    const res = await scorecardMod.exportScorecardBlob(blob, {
+      filename: 'playmaker-top_transfers-142.png',
+      title: 'Playmaker · Top Transfers #142',
+      text: 'Score 10/10',
+      FileCtor: MockFile,
+      navigatorObj: {
+        canShare: (arg) => Array.isArray(arg?.files) && arg.files.length === 1,
+        share: async (payload) => {
+          sharedPayload = payload;
+        },
+      },
+      downloadImpl: () => {
+        downloadCalled = true;
+        return true;
+      },
+    });
+    assert.strictEqual(res.method, 'web_share_image');
+    assert.strictEqual(downloadCalled, false, 'Must not download when Web Share files succeeds');
+    assert.strictEqual(sharedPayload.files[0].name, 'playmaker-top_transfers-142.png');
+    assert.strictEqual(sharedPayload.files[0].type, 'image/png');
+  }
+
+  // 6. exportScorecardBlob: AbortError cancellation does NOT fall back to download
+  {
+    let downloadCalled = false;
+    const abortErr = new Error('User cancelled');
+    abortErr.name = 'AbortError';
+    const res = await scorecardMod.exportScorecardBlob(
+      { size: 1024, type: 'image/png' },
+      {
+        filename: 'playmaker-test.png',
+        FileCtor: MockFile,
+        navigatorObj: {
+          canShare: () => true,
+          share: async () => {
+            throw abortErr;
+          },
+        },
+        downloadImpl: () => {
+          downloadCalled = true;
+          return true;
+        },
+      }
+    );
+    assert.strictEqual(res.method, 'cancelled');
+    assert.strictEqual(downloadCalled, false, 'AbortError must not trigger download fallback');
+  }
+
+  // 7. exportScorecardBlob: Desktop fallback downloads PNG when canShare({ files }) is false
+  {
+    let downloadedName = '';
+    const res = await scorecardMod.exportScorecardBlob(
+      { size: 1024, type: 'image/png' },
+      {
+        filename: 'playmaker-daily-2026-12-22.png',
+        FileCtor: MockFile,
+        navigatorObj: { canShare: () => false, share: async () => {} },
+        downloadImpl: (_blob, name) => {
+          downloadedName = name;
+          return true;
+        },
+      }
+    );
+    assert.strictEqual(res.method, 'image_download');
+    assert.strictEqual(res.downloaded, true);
+    assert.strictEqual(downloadedName, 'playmaker-daily-2026-12-22.png');
+  }
+
+  // 8. Bilingual i18n keys parity check in games/footy-i18n.js
+  {
+    const i18nCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+    const sb = { window: {}, document: {}, location: { pathname: '/' } };
+    vm.runInNewContext(i18nCode, sb);
+    const T = sb.window.FootyI18n.TRANSLATIONS;
+    const requiredKeys = ['img_btn', 'img_wait', 'img_ok', 'img_err'];
+    for (const key of requiredKeys) {
+      assert.ok(T.en[key], `Missing EN i18n key: ${key}`);
+      assert.ok(T.es[key], `Missing ES i18n key: ${key}`);
+    }
+  }
+
+  // 9. FootyUI.shareImage() + FootyModal #modal-image-btn wiring in games/footy-ui.js
+  {
+    const footyUiCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const i18nCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+    const events = [];
+    const elements = new Map();
+    const mkEl = (tag, id = '') => {
+      const children = [];
+      const classes = new Set();
+      const attrs = {};
+      const el = {
+        id,
+        tagName: tag.toUpperCase(),
+        style: {},
+        innerHTML: '',
+        textContent: '',
+        disabled: false,
+        children,
+        classList: {
+          add: (...c) => c.forEach((x) => classes.add(x)),
+          remove: (...c) => c.forEach((x) => classes.delete(x)),
+          contains: (c) => classes.has(c),
+        },
+        appendChild: (c) => {
+          c.parentElement = el;
+          c.parentNode = el;
+          children.push(c);
+          if (c.id) elements.set(c.id, c);
+          return c;
+        },
+        insertBefore: (n, ref) => {
+          n.parentElement = el;
+          n.parentNode = el;
+          const idx = children.indexOf(ref);
+          if (idx >= 0) children.splice(idx, 0, n);
+          else children.push(n);
+          if (n.id) elements.set(n.id, n);
+          return n;
+        },
+        querySelector: (sel) => {
+          if (sel === '.fa-modal-card') return elements.get('modal-card') || null;
+          if (sel && sel.startsWith('#')) return elements.get(sel.slice(1)) || null;
+          return null;
+        },
+        querySelectorAll: () => [],
+        getAttribute: (k) => attrs[k] || null,
+        setAttribute: (k, v) => {
+          attrs[k] = String(v);
+        },
+        removeAttribute: (k) => {
+          delete attrs[k];
+        },
+        addEventListener: () => {},
+        remove: () => {},
+        focus: () => {},
+      };
+      if (id) elements.set(id, el);
+      return el;
+    };
+
+    const body = mkEl('body', 'body');
+    const modal = mkEl('div', 'result-modal');
+    const modalCard = mkEl('div', 'modal-card');
+    modalCard.classList.add('fa-modal-card');
+    const actionRow = mkEl('div', 'share-row');
+    const shareBtn = mkEl('button', 'modal-share-btn');
+    actionRow.appendChild(shareBtn);
+    modalCard.appendChild(actionRow);
+    modal.appendChild(modalCard);
+    body.appendChild(modal);
+
+    const storageMap = {};
+    const sb = {
+      window: null,
+      document: {
+        readyState: 'loading',
+        documentElement: {
+          lang: 'en',
+          style: { setProperty: () => {} },
+          classList: { add: () => {}, remove: () => {} },
+          setAttribute: () => {},
+        },
+        head: mkEl('head', 'head'),
+        body,
+        getElementById: (id) => elements.get(id) || null,
+        createElement: (tag) => mkEl(tag),
+        querySelector: (sel) => (sel === 'header' ? null : null),
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+      },
+      location: {
+        hostname: 'playmaker.best',
+        pathname: '/games/passport_fc.html',
+        search: '',
+        hash: '',
+        href: 'https://playmaker.best/games/passport_fc.html',
+      },
+      navigator: { userAgent: 'Mozilla/5.0', maxTouchPoints: 0 },
+      localStorage: {
+        getItem: (k) => (k in storageMap ? storageMap[k] : null),
+        setItem: (k, v) => {
+          storageMap[k] = String(v);
+        },
+        removeItem: (k) => delete storageMap[k],
+      },
+      sessionStorage: { length: 0, key: () => null, getItem: () => null, setItem: () => {} },
+      URL,
+      URLSearchParams,
+      File: MockFile,
+      console,
+      setTimeout,
+      clearTimeout,
+      Promise,
+      Date,
+      Math,
+      JSON,
+      RegExp,
+      Array,
+      Object,
+      Number,
+      String,
+      Boolean,
+      Error,
+      Map,
+      Set,
+      gtag: (_cmd, eventName, params) => events.push({ eventName, params }),
+      fetch: () => Promise.resolve({ ok: false, json: async () => ({}) }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => {},
+    };
+    sb.window = sb;
+    sb.globalThis = sb;
+    vm.createContext(sb);
+    vm.runInContext(i18nCode, sb);
+    vm.runInContext(footyUiCode, sb);
+
+    const { factory } = createMockCanvasFactory();
+    let dlFile = '';
+    const res = await sb.FootyUI.shareImage({
+      gameId: 'passport_fc',
+      puzzleNum: 142,
+      targetName: 'Arsenal',
+      won: true,
+      score: 9,
+      maxScore: 9,
+      lives: 3,
+      rarityScore: 88,
+      rarityTier: 'Rare',
+      shareSurface: 'result_modal_image_btn',
+      canvasFactory: factory,
+      navigatorObj: { canShare: () => false },
+      FileCtor: MockFile,
+      downloadImpl: (_b, name) => {
+        dlFile = name;
+        return true;
+      },
+    });
+    assert.strictEqual(res.method, 'image_download');
+    assert.strictEqual(dlFile, 'playmaker-passport_fc-142.png');
+
+    // Verify FootyModal creates #modal-image-btn and wires onclick
+    const modalInstance = new sb.FootyUI.FootyModal({});
+    modalInstance.show({
+      gameId: 'passport_fc',
+      puzzleNum: 142,
+      won: true,
+      score: 9,
+      maxScore: 9,
+      lives: 3,
+      isRestore: true,
+    });
+    const imageBtn = elements.get('modal-image-btn');
+    assert.ok(imageBtn, 'FootyModal.show() must create #modal-image-btn');
+    assert.strictEqual(
+      typeof imageBtn.onclick,
+      'function',
+      'FootyModal.show() must wire #modal-image-btn.onclick'
+    );
+    const previewEl = elements.get('modal-emoji-preview');
+    assert.ok(
+      previewEl.innerHTML.includes('fa-png-ready-badge'),
+      'FootyModal.show() must render PNG readiness badge inside #modal-emoji-preview'
+    );
+  }
+
+  // 10. FootyLobby #fa-hub-share-image-btn & shareDailyScorecardImage()
+  {
+    const lobbyCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
+    const i18nCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+    const tracked = [];
+    const toasts = [];
+    const strip = {
+      innerHTML: '',
+      classList: { remove: () => {} },
+      querySelector: () => null,
+    };
+    const sb = {
+      window: null,
+      document: {
+        readyState: 'complete',
+        getElementById: (id) => (id === 'fa-daily-progress-strip' ? strip : null),
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+      },
+      location: { pathname: '/', href: 'https://playmaker.best/' },
+      FootyUI: {
+        FootyDailyProgress: {
+          getSnapshot: () => ({
+            completed: 3,
+            total: 12,
+            remaining: 9,
+            allCompleted: false,
+            nextGame: { id: 'top_scorers', title: 'Top Scorers', url: 'games/top_scorers.html' },
+            games: Array.from({ length: 12 }, (_, i) => ({
+              id: `g${i}`,
+              title: `Game ${i + 1}`,
+              status: i < 3 ? 'won' : 'unplayed',
+            })),
+          }),
+          formatUtcCountdown: () => '12:00:00',
+        },
+        getDisplayPrefs: () => ({ theme: 'dark', contrast: 'default' }),
+        toast: (msg, type) => toasts.push({ msg, type }),
+        trackEvent: (name, params) => tracked.push({ name, params }),
+      },
+      URL,
+      console,
+      setTimeout,
+      clearTimeout,
+      Promise,
+      Date,
+    };
+    sb.window = sb;
+    sb.globalThis = sb;
+    vm.createContext(sb);
+    vm.runInContext(i18nCode, sb);
+    vm.runInContext(lobbyCode, sb);
+
+    sb.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: 4 });
+    assert.ok(
+      strip.innerHTML.includes('id="fa-hub-share-image-btn"'),
+      'Lobby daily strip must render #fa-hub-share-image-btn when completed > 0'
+    );
+
+    const { factory } = createMockCanvasFactory();
+    let dlName = '';
+    const lobbyRes = await sb.FootyLobby.shareDailyScorecardImage({
+      lang: 'en',
+      dateStr: '2026-12-22',
+      arcadeStreak: 4,
+      loadRenderer: () => scorecardMod,
+      canvasFactory: factory,
+      navigatorObj: { canShare: () => false },
+      FileCtor: MockFile,
+      downloadImpl: (_b, name) => {
+        dlName = name;
+        return true;
+      },
+    });
+    assert.strictEqual(lobbyRes.method, 'image_download');
+    assert.strictEqual(dlName, 'playmaker-daily-2026-12-22.png');
+    assert.ok(
+      toasts.some((t) => t.type === 'success' && t.msg.includes('PNG')),
+      'Lobby download fallback must display localized success toast'
+    );
+    assert.ok(
+      tracked.some(
+        (e) =>
+          e.name === 'daily_scorecard_share' &&
+          e.params.method === 'image_download' &&
+          e.params.share_surface === 'lobby_daily_scorecard_image'
+      ),
+      'Lobby image download must track daily_scorecard_share event'
+    );
+  }
+
+  // 11. Lazy chunk isolation & standalone bundle checks
+  {
+    const uiMin = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.min.js'), 'utf8');
+    const shellMin = fs.readFileSync(path.join(ROOT, 'games', 'footy-shell.min.js'), 'utf8');
+    const standalonePath = path.join(ROOT, 'games', 'footy-scorecard-image.min.js');
+
+    assert.ok(
+      fs.existsSync(standalonePath),
+      'Standalone games/footy-scorecard-image.min.js must exist'
+    );
+    assert.ok(
+      !uiMin.includes('renderGameScorecardCanvas'),
+      'footy-ui.min.js must not statically bundle scorecard-image renderer'
+    );
+    assert.ok(
+      !shellMin.includes('renderDailyScorecardCanvas'),
+      'footy-shell.min.js must not statically bundle scorecard-image renderer'
+    );
+    const chunkFiles = fs.readdirSync(path.join(ROOT, 'games', 'chunks'));
+    assert.ok(
+      chunkFiles.some((f) => f.startsWith('scorecard-image-') && f.endsWith('.js')),
+      'esbuild must emit lazy games/chunks/scorecard-image-*.js chunk'
+    );
+  }
+
+  console.log('✓ All scorecard image generator tests passed!');
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

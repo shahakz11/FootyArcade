@@ -225,6 +225,11 @@
   color: var(--fa-text-strong);
 }
 
+:root[data-contrast='high'] .fa-modal-share-actions > #modal-image-btn,
+:root[data-contrast='high'] .fa-png-ready-badge {
+  border-color: var(--fa-correct-hex) !important;
+}
+
 :root[data-contrast='high'] .fa-daily-strip-share-btn--primary {
   background: var(--fa-correct-hex);
   border-color: transparent;

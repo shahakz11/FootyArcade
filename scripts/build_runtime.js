@@ -34,6 +34,7 @@ const FOOTY_UI_JS_MODULES = [
   'stats.js',
   'settings.js',
   'challenge.js',
+  'scorecard-image.js',
   'share.js',
   'var.js',
   'modal.js',
@@ -103,6 +104,13 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
+  {
+    src: 'src/footy-ui/js/scorecard-image.js',
+    out: 'games/footy-scorecard-image.min.js',
+    js: true,
+    format: 'esm',
+    charset: 'utf8',
+  },
   { src: 'src/hub-cards.css', out: 'games/hub-cards.min.css', css: true },
   ...ENGINE_GAMES.map((game) => ({
     src: `src/engines/${game}.js`,
@@ -199,6 +207,7 @@ function buildFootyUiCompatEntry() {
     shakeElement,
     share,
     shareWhatsApp,
+    shareImage,
     buildShareText,
     buildShareUrl,
     getUrlSource,
@@ -1308,6 +1317,7 @@ function buildStandaloneTarget(target, bilingualKeys) {
     entryPoints: [entry],
     minify: true,
     legalComments: 'none',
+    ...(target.format ? { format: target.format } : {}),
     ...(target.charset ? { charset: target.charset } : {}),
     write: false,
     outfile,
@@ -1333,6 +1343,7 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-league-mode.min.js',
   'games/footy-engine-kit.min.js',
   'games/footy-top10-engine.min.js',
+  'games/footy-scorecard-image.min.js',
 ];
 
 function readAssetVersionFromFetchDaily(rootDir = ROOT) {
