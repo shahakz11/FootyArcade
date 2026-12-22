@@ -162,7 +162,7 @@ console.log('▶ Running FootyUI Shell Helpers Unit Tests...');
   const esI18n = createSandbox({
     lang: 'en',
     pathname: '/games/passport_fc.html',
-    i18n: { getLang: () => 'es', t: (k) => k },
+    i18n: { getLang: () => 'es', isSpanish: () => true, t: (k) => k },
   });
   assert.strictEqual(esI18n.FootyUI.isSpanishLocale(), true, 'FootyI18n.getLang()=es must be true');
   console.log('  ✓ FootyUI.isSpanishLocale detects EN, /es/ path, document lang, and FootyI18n');

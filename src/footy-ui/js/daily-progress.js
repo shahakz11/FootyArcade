@@ -286,8 +286,7 @@ export function initGameSuggestions(opts = {}) {
     container.getAttribute?.('data-current-game') ||
     (typeof window !== 'undefined' ? window.GAME_ID : '') ||
     '';
-  const currentLang = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() : 'en';
-  const lang = isSpanishLocale() || currentLang === 'es' ? 'es' : 'en';
+  const lang = isSpanishLocale() ? 'es' : 'en';
   const snap = FootyDailyProgress.getSnapshot({ context: 'game', lang });
   const homeUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
   const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
@@ -342,7 +341,7 @@ export function initGameSuggestions(opts = {}) {
         to_game: card.getAttribute('data-game-id'),
         target_status: card.getAttribute('data-status') || 'unplayed',
         sort_rank: index + 1,
-        locale: currentLang,
+        locale: lang,
       });
     });
   });

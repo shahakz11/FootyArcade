@@ -653,6 +653,14 @@ async function testTop10FallbackAliasMatching() {
     },
   });
 
+  sandbox.FootyI18n = {
+    getLang: () => 'en',
+    isSpanish: () => false,
+    t: (k) => k,
+    tr: (k, fb) => (fb !== undefined && fb !== null ? fb : k),
+    getCounterpartUrl: () => '/',
+  };
+
   vm.runInContext(top10EngineCode, sandbox);
 
   const gameData = {
