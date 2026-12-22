@@ -2205,6 +2205,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 inp.fill("Mes")
                 page.wait_for_selector(".fa-dropdown-row", timeout=4000)
                 page.keyboard.press("ArrowDown")
+                page.wait_for_selector(".fa-dropdown-row.fa-active", timeout=4000)
                 _measure_contrast(".fa-dropdown-row", 4.5, "top_transfers dropdown row")
                 _measure_contrast(
                     ".fa-dropdown-row.fa-active", 4.5, "top_transfers active dropdown row"

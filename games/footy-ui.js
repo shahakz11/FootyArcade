@@ -3102,11 +3102,16 @@
             !list.classList.contains('hidden') &&
             (input.value || '').trim() === activeRenderQuery
           ) {
-            const refreshed = searchAndRankPools(activeRenderPools, activeRenderQuery).slice(
-              0,
-              maxResults
+            const prev = activeIndex;
+            renderList(
+              searchAndRankPools(activeRenderPools, activeRenderQuery).slice(0, maxResults),
+              activeRenderQuery,
+              { fetchError: lastFetchError }
             );
-            renderList(refreshed, activeRenderQuery, { fetchError: lastFetchError });
+            if (prev >= 0) {
+              activeIndex = findNextSelectableIndex(prev, 1);
+              highlight(activeIndex);
+            }
           }
         } else {
           pool.si();
