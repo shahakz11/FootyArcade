@@ -149,7 +149,7 @@
           },
           {
             "name": "Complete the Career Path",
-            "text": "Use transfer fee and year clues to trace every official senior transfer, free transfer, and loan back to where the player's career began."
+            "text": "Use transfer fee and year clues to trace every verified paid permanent senior transfer (excluding loans and free transfers) back to where the player's career began."
           }
         ],
         "faqs": [
@@ -163,7 +163,7 @@
           },
           {
             "question": "Which transfers count in Transfer Destination?",
-            "answer": "Transfer Destination uses Transfermarkt records updated to June 2026 and includes official senior transfers, free transfers, and loans."
+            "answer": "Transfer Destination uses Transfermarkt records updated to June 2026 and covers verified paid permanent senior transfers, excluding loans and free transfers."
           }
         ]
       },
@@ -205,7 +205,7 @@
           },
           {
             "name": "Completa la trayectoria",
-            "text": "Usa las pistas de coste y año para recorrer cada traspaso sénior, fichaje libre y cesión hasta el inicio de su carrera."
+            "text": "Usa las pistas de coste y año para recorrer cada traspaso sénior permanente con coste verificado (sin cesiones ni agentes libres) hasta el inicio de su carrera."
           }
         ],
         "faqs": [
@@ -219,7 +219,7 @@
           },
           {
             "question": "¿Qué traspasos se incluyen en Destino de Fichaje?",
-            "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 e incluye traspasos oficiales sénior, agentes libres y cesiones."
+            "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres."
           }
         ]
       },
