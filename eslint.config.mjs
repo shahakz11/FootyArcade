@@ -128,6 +128,48 @@ export default [
     },
   },
   {
+    name: 'i18n-helper-guardrail',
+    files: ['src/footy-ui/js/**/*.js', 'src/engines/*.js', 'games/*.js'],
+    ignores: ['games/footy-i18n.js'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'FunctionDeclaration[id.name="isSpanish"]',
+          message: 'Use FootyI18n.isSpanish() instead of defining a local isSpanish() helper.',
+        },
+        {
+          selector: 'VariableDeclarator[id.name="isSpanish"]',
+          message: 'Use FootyI18n.isSpanish() instead of defining a local isSpanish helper.',
+        },
+        {
+          selector:
+            'BinaryExpression[operator=/^[=!]==?$/][left.type="CallExpression"][left.callee.property.name="getLang"][right.value="es"]',
+          message:
+            "Use FootyI18n.isSpanish() (or FootyUI.isSpanishLocale()) instead of comparing getLang() === 'es'.",
+        },
+        {
+          selector:
+            'BinaryExpression[operator=/^[=!]==?$/][right.type="CallExpression"][right.callee.property.name="getLang"][left.value="es"]',
+          message:
+            "Use FootyI18n.isSpanish() (or FootyUI.isSpanishLocale()) instead of comparing 'es' === getLang().",
+        },
+        {
+          selector: 'FunctionDeclaration[id.name="tr"]',
+          message: 'Use FootyI18n.tr() instead of defining a local tr() translation wrapper.',
+        },
+        {
+          selector: 'FunctionDeclaration[id.name="translateLobby"]',
+          message: 'Use FootyI18n.tr() instead of defining a local translateLobby() wrapper.',
+        },
+        {
+          selector: 'VariableDeclarator[id.name="trText"]',
+          message: 'Use FootyI18n.tr() instead of defining a local trText wrapper.',
+        },
+      ],
+    },
+  },
+  {
     name: 'service-worker',
     files: ['sw.js'],
     languageOptions: {

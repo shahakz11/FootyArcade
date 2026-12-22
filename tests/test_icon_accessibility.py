@@ -484,9 +484,17 @@ class TestIconAccessibility(unittest.TestCase):
         engine_path = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
         with open(engine_path, "r", encoding="utf-8") as fh:
             engine_content = fh.read()
+        self.assertRegex(
+            engine_content,
+            r"FootyI18n\.tr\(\s*'row_hint_aria'\s*,[^)]*\{\s*num:\s*i\s*\+\s*1\s*,?\s*\}\s*\)",
+            "games/footy-top10-engine.js missing expected FootyI18n.tr('row_hint_aria', ..., { num: i + 1 }) call",
+        )
+        self.assertRegex(
+            engine_content,
+            r"FootyI18n\.tr\(\s*'row_reveal_aria'\s*,[^)]*\{\s*num:\s*i\s*\+\s*1\s*,?\s*\}\s*\)",
+            "games/footy-top10-engine.js missing expected FootyI18n.tr('row_reveal_aria', ..., { num: i + 1 }) call",
+        )
         for snippet in (
-            "t('row_hint_aria', { num: i + 1 }",
-            "t('row_reveal_aria', { num: i + 1 }",
             "hintBtn.setAttribute('aria-label', hintAria)",
             "revealBtn.setAttribute('aria-label', revealAria)",
         ):

@@ -277,7 +277,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_parameterized_challenge_and_utm_urls_are_disallowed(self):
-        """Verify ?c=, &c=, ?utm_source=, and &utm_source= variants are blocked for * and AI crawlers."""
+        """Verify ?c=, ?challenge=, ?league=, ?d=, and ?utm_ variants are blocked for * and AI crawlers."""
         crawlers = [
             "*",
             "GPTBot",
@@ -308,6 +308,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         query_variants = [
             "?c=eyJ2IjoxLCJzIjo4LCJtIjoxMCwibCI6MywibyI6InAifQ",
             "?foo=1&c=eyJ2IjoxLCJzIjo4LCJtIjoxMCwibCI6MywibyI6InAifQ",
+            "?challenge=abc123",
+            "?p=4&challenge=abc123",
+            "?league=premier-league",
+            "?p=1&league=la-liga",
+            "?d=2",
+            "?p=3&d=2",
             "?utm_source=whatsapp&utm_medium=social_share",
             "?p=4&utm_source=share&utm_medium=social_share",
         ]
@@ -324,6 +330,16 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                         self.parser.can_fetch(blocked_url, user_agent=agent),
                         f"Parameterized URL must be disallowed for {agent}: {blocked_url}",
                     )
+            # Archive _d1.._d7 routes and /games.json?* must remain crawlable
+            for preserved_url in (
+                "https://playmaker.best/games/top_transfers_d1.html",
+                "https://playmaker.best/es/games/top_transfers_d7.html",
+                "https://playmaker.best/games.json?v=1",
+            ):
+                self.assertTrue(
+                    self.parser.can_fetch(preserved_url, user_agent=agent),
+                    f"Archive/catalog URL must remain allowed for {agent}: {preserved_url}",
+                )
 
     def test_non_blocking_google_fonts_across_canonical_pages_and_templates(self):
         """Verify zero synchronous fonts.googleapis.com stylesheet tags remain outside <noscript>."""
@@ -504,7 +520,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 "public, max-age=0, must-revalidate",
                 f"Clean HTML route {html_source} must send Cache-Control: public, max-age=0, must-revalidate",
             )
-        # Verify static asset cache headers remain intact
+        # Verify static asset cache headers remain intact and chunks override the 24h default
+        header_sources = [h["source"] for h in headers if "source" in h]
         self.assertEqual(
             header_map.get("/games/catalog/**", {}).get("Cache-Control"),
             "public, max-age=31536000, immutable",
@@ -513,12 +530,72 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             header_map.get("/games/**/*.@(css|js)", {}).get("Cache-Control"),
             "public, max-age=86400",
         )
+        self.assertEqual(
+            header_map.get("/games/chunks/**", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+            "/games/chunks/** must send 1-year immutable Cache-Control",
+        )
+        self.assertGreater(
+            header_sources.index("/games/chunks/**"),
+            header_sources.index("/games/**/*.@(css|js)"),
+            "/games/chunks/** header rule must appear after /games/**/*.@(css|js) to override max-age=86400",
+        )
+        for discovery_source in (
+            "/games.json",
+            "/sitemap.xml",
+            "/robots.txt",
+            "/llms.txt",
+            "/llms-full.txt",
+            "/manifest.json",
+            "/es/manifest.json",
+        ):
+            self.assertEqual(
+                header_map.get(discovery_source, {}).get("Cache-Control"),
+                "public, max-age=300, stale-while-revalidate=86400",
+                f"Discovery file {discovery_source} must send Cache-Control: public, max-age=300, stale-while-revalidate=86400",
+            )
 
-        # Verify 301 clean-URL and template redirects, with specific template redirects before /templates/**
+        # Verify 301 clean-URL, subdirectory index.html regex, and template redirects
         redirects = hosting.get("redirects", [])
         redirect_by_source = {
-            r["source"]: (r["destination"], r.get("type"), idx) for idx, r in enumerate(redirects)
+            r["source"]: (r["destination"], r.get("type"), idx)
+            for idx, r in enumerate(redirects)
+            if "source" in r
         }
+        regex_redirects = [
+            (r["regex"], r["destination"], r.get("type"), idx)
+            for idx, r in enumerate(redirects)
+            if "regex" in r
+        ]
+        subdir_index_matches = [
+            entry for entry in regex_redirects if entry[0] == r"^/(.+)/index\.html$"
+        ]
+        self.assertEqual(
+            len(subdir_index_matches),
+            1,
+            "firebase.json must define a regex 301 redirect for subdirectory index.html paths",
+        )
+        subdir_regex, subdir_dest, subdir_type, _ = subdir_index_matches[0]
+        self.assertEqual(subdir_dest, "/:1/")
+        self.assertEqual(subdir_type, 301)
+        compiled_subdir_re = re.compile(subdir_regex)
+        for sample_path, expected_group in (
+            ("/leagues/premier-league/index.html", "leagues/premier-league"),
+            ("/es/ligas/la-liga/index.html", "es/ligas/la-liga"),
+            ("/guides/index.html", "guides"),
+            ("/es/guias/index.html", "es/guias"),
+            ("/answers/index.html", "answers"),
+            ("/es/respuestas/index.html", "es/respuestas"),
+            ("/trivia/index.html", "trivia"),
+            ("/es/trivia/index.html", "es/trivia"),
+        ):
+            m = compiled_subdir_re.match(sample_path)
+            self.assertIsNotNone(m, f"Subdirectory redirect regex must match {sample_path}")
+            self.assertEqual(m.group(1), expected_group)
+        self.assertIsNone(
+            compiled_subdir_re.match("/index.html"),
+            "Subdirectory redirect regex must not match root /index.html",
+        )
 
         expected_redirects = {
             "/index.html": "/",

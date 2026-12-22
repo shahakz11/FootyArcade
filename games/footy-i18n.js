@@ -574,6 +574,17 @@
       rarity_tier_cult_hero: 'Cult Hero',
       rarity_tier_crowd_fav: 'Crowd Favorite',
       rarity_tier_household: 'Household Name',
+      rarity_badge_pick_sr: 'Rarity score {weight}, lower is rarer',
+      rarity_badge_popular_sr: 'Most popular rarity score {weight}',
+      rarity_badge_rarest_sr: 'Rarest possible rarity score {weight}',
+      rarity_badge_missed_sr: 'Missed slot penalty {weight}',
+      rarity_breakdown_region: 'Per-pick rarity breakdown',
+      rarity_breakdown_caption:
+        'Per-pick rarity comparison against most popular and rarest possible answers',
+      rarity_col_pick: 'Your Pick',
+      rarity_col_popular: 'Most Pop.',
+      rarity_col_rarest: 'Rarest',
+      rarity_missed_label: 'Missed',
     },
     es: {
       switch_to: 'English',
@@ -1149,6 +1160,17 @@
       rarity_tier_cult_hero: 'Héroe de Culto',
       rarity_tier_crowd_fav: 'Favorito',
       rarity_tier_household: 'Clásico',
+      rarity_badge_pick_sr: 'Puntuación de rareza {weight}, menor es más raro',
+      rarity_badge_popular_sr: 'Puntuación de rareza más popular {weight}',
+      rarity_badge_rarest_sr: 'Puntuación de rareza más rara posible {weight}',
+      rarity_badge_missed_sr: 'Penalización por casilla fallada {weight}',
+      rarity_breakdown_region: 'Desglose de rareza por elección',
+      rarity_breakdown_caption:
+        'Comparación de rareza por elección frente a las respuestas más populares y más raras posibles',
+      rarity_col_pick: 'Tu Elección',
+      rarity_col_popular: 'Más Pop.',
+      rarity_col_rarest: 'Más Raro',
+      rarity_missed_label: 'Fallado',
     },
   };
 
@@ -1169,6 +1191,15 @@
 
   function getLang() {
     return currentLang || 'en';
+  }
+
+  function isSpanish() {
+    const p = typeof window !== 'undefined' && window.location?.pathname;
+    return (
+      getLang() === 'es' ||
+      (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
+      (typeof p === 'string' && (p === '/es' || p.includes('/es/')))
+    );
   }
 
   function setLang(lang) {
@@ -1195,26 +1226,22 @@
   }
 
   /**
+   * Translates a given key with an explicit fallback string and optional interpolation params.
+   */
+  function tr(key, fallback, params, langOverride) {
+    const dict = TRANSLATIONS[langOverride || currentLang || 'en'] || TRANSLATIONS.en;
+    let str = String(dict[key] ?? TRANSLATIONS.en[key] ?? fallback ?? key);
+    if (params && typeof params === 'object') {
+      for (const k of Object.keys(params)) str = str.replaceAll(`{${k}}`, String(params[k]));
+    }
+    return str;
+  }
+
+  /**
    * Translates a given key with optional string interpolation params.
    */
   function t(key, params, langOverride) {
-    const lang = langOverride || currentLang || 'en';
-    const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
-    let str =
-      dict[key] !== undefined
-        ? dict[key]
-        : TRANSLATIONS.en[key] !== undefined
-          ? TRANSLATIONS.en[key]
-          : typeof params === 'string'
-            ? params
-            : key;
-
-    if (params && typeof params === 'object') {
-      Object.keys(params).forEach((k) => {
-        str = str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
-      });
-    }
-    return str;
+    return tr(key, typeof params === 'string' ? params : key, params, langOverride);
   }
 
   /**
@@ -1572,7 +1599,9 @@
   global.FootyI18n = {
     getLang,
     setLang,
+    isSpanish,
     t,
+    tr,
     escapeAttr,
     applyTranslations,
     getCounterpartUrl,

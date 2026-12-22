@@ -564,7 +564,6 @@ class TestSpanishLocalization(unittest.TestCase):
             }
             const engineSrc = fs.readFileSync('src/engines/teammates.js', 'utf8');
             const fns = [
-                'tr',
                 'formatPeakMillions',
                 'setPortraitWithFallback',
                 'renderProgressBar',
@@ -650,10 +649,12 @@ class TestSpanishLocalization(unittest.TestCase):
             sandbox.window = sandbox;
             vm.createContext(sandbox);
 
-            if (withI18n) {
-                const i18nCode = fs.readFileSync('games/footy-i18n.js', 'utf8');
-                vm.runInContext(i18nCode, sandbox);
-                sandbox.FootyI18n.setLang(lang);
+            const i18nCode = fs.readFileSync('games/footy-i18n.js', 'utf8');
+            vm.runInContext(i18nCode, sandbox);
+            sandbox.FootyI18n.setLang(lang);
+            if (!withI18n) {
+                sandbox.FootyI18n.TRANSLATIONS.en = {};
+                sandbox.FootyI18n.TRANSLATIONS.es = {};
             }
 
             vm.runInContext(fns, sandbox);

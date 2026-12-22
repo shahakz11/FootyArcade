@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -597,11 +598,10 @@ def sync_tiktok_secret(
 
     write_token = token if token is not None else os.environ.get("SECRETS_WRITE_TOKEN", "")
     if not write_token.strip():
-        print(
-            "::warning::TikTok OAuth tokens rotated, but SECRETS_WRITE_TOKEN is not configured; "
-            "cannot update TIKTOK_CONFIG repository secret."
+        raise RuntimeError(
+            f"TikTok OAuth tokens rotated, but SECRETS_WRITE_TOKEN is not configured; "
+            f"cannot update '{secret_name}' repository secret."
         )
-        return False
 
     target_repo = repo or os.environ.get("GITHUB_REPOSITORY", "shahakz11/FootyArcade")
 
@@ -623,6 +623,137 @@ def sync_tiktok_secret(
 
     print(f"✅ Updated repository secret '{secret_name}' after TikTok OAuth token rotation.")
     return True
+
+
+_SENSITIVE_ENV_VARS: tuple[str, ...] = (
+    "GITHUB_TOKEN",
+    "SECRETS_WRITE_TOKEN",
+    "YOUTUBE_TOKEN_JSON",
+    "YOUTUBE_TOKEN_BASE64",
+    "INSTAGRAM_CONFIG",
+    "TIKTOK_CONFIG",
+)
+
+_SENSITIVE_JSON_KEYS: frozenset[str] = frozenset(
+    {
+        "access_token",
+        "refresh_token",
+        "client_secret",
+        "app_secret",
+        "token",
+    }
+)
+
+_REDACTION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}", re.IGNORECASE), r"\1[REDACTED]"),
+    (re.compile(r"(Basic\s+)[A-Za-z0-9+/=]{8,}", re.IGNORECASE), r"\1[REDACTED]"),
+    (
+        re.compile(
+            r'("(?:access_token|refresh_token|client_secret|app_secret|token)"\s*:\s*")[^"]+(")',
+            re.IGNORECASE,
+        ),
+        r"\1[REDACTED]\2",
+    ),
+    (
+        re.compile(
+            r"((?:access_token|refresh_token|client_secret|app_secret)=)[^&\s'\"]+",
+            re.IGNORECASE,
+        ),
+        r"\1[REDACTED]",
+    ),
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{10,}\b"), "[REDACTED]"),
+)
+
+
+def _collect_secret_values(private_dir: str | None = None) -> list[str]:
+    """Collects known secret values from environment and local credential files for redaction."""
+    secrets: set[str] = set()
+    for env_name in _SENSITIVE_ENV_VARS:
+        val = os.environ.get(env_name, "").strip()
+        if len(val) >= 6:
+            secrets.add(val)
+            secrets.add(_encode_github_basic_auth(val))
+
+    if private_dir and os.path.isdir(private_dir):
+        for cred_name in FORBIDDEN_CREDENTIAL_FILES:
+            if not cred_name.endswith(".json"):
+                continue
+            cred_path = os.path.join(private_dir, cred_name)
+            if not os.path.isfile(cred_path) or os.path.islink(cred_path):
+                continue
+            try:
+                with open(cred_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            except Exception:
+                continue
+            if isinstance(data, dict):
+                for key, val in data.items():
+                    if key in _SENSITIVE_JSON_KEYS and isinstance(val, str):
+                        stripped = val.strip()
+                        if len(stripped) >= 6:
+                            secrets.add(stripped)
+
+    return sorted(secrets, key=len, reverse=True)
+
+
+def sanitize_log_text(text: str, extra_secrets: list[str] | None = None) -> str:
+    """Redacts OAuth tokens, PATs, Bearer/Basic headers, and credential values from log text."""
+    if not text:
+        return text
+    sanitized = text
+    for secret in extra_secrets or ():
+        if secret:
+            sanitized = sanitized.replace(secret, "[REDACTED]")
+    for pattern, replacement in _REDACTION_PATTERNS:
+        sanitized = pattern.sub(replacement, sanitized)
+    return sanitized
+
+
+def sanitize_failure_logs(
+    output_dir: str,
+    private_dir: str | None = None,
+    diag_dir: str | None = None,
+    repo_dir: str = BASE_DIR,
+) -> list[str]:
+    """
+    Copies private/*.log and step diagnostic logs into `output_dir` after redacting secrets.
+    Never copies credential files (JSON/pickle) or symlinks.
+    Returns the list of sanitized output file paths written.
+    """
+    if private_dir is None:
+        private_dir = os.path.join(repo_dir, "private")
+
+    os.makedirs(output_dir, exist_ok=True)
+    secret_values = _collect_secret_values(private_dir)
+    written: list[str] = []
+
+    def _copy_sanitized(src_path: str, dest_name: str) -> None:
+        if not os.path.isfile(src_path) or os.path.islink(src_path):
+            return
+        with open(src_path, "r", encoding="utf-8", errors="replace") as f:
+            raw_text = f.read()
+        clean_text = sanitize_log_text(raw_text, extra_secrets=secret_values)
+        dest_path = os.path.join(output_dir, dest_name)
+        with open(dest_path, "w", encoding="utf-8") as f:
+            f.write(clean_text)
+        written.append(dest_path)
+
+    if os.path.isdir(private_dir):
+        for name in sorted(os.listdir(private_dir)):
+            if name in FORBIDDEN_CREDENTIAL_FILES or not name.endswith(".log"):
+                continue
+            _copy_sanitized(os.path.join(private_dir, name), f"private_{name}")
+
+    if diag_dir and os.path.isdir(diag_dir):
+        for name in sorted(os.listdir(diag_dir)):
+            if name in FORBIDDEN_CREDENTIAL_FILES:
+                continue
+            if not name.endswith((".log", ".txt", ".md")):
+                continue
+            _copy_sanitized(os.path.join(diag_dir, name), f"diag_{name}")
+
+    print(f"🧹 Prepared {len(written)} sanitized failure log file(s) in '{output_dir}'.")
+    return written
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -661,6 +792,15 @@ def main(argv: list[str] | None = None) -> int:
     sync_p.add_argument("--secret-name", default="TIKTOK_CONFIG")
     sync_p.add_argument("--repo", default=None)
 
+    logs_p = subparsers.add_parser(
+        "sanitize-logs",
+        help="Copy and redact private/*.log and diagnostic logs for CI artifact upload.",
+    )
+    logs_p.add_argument("--output-dir", required=True)
+    logs_p.add_argument("--private-dir", default=None)
+    logs_p.add_argument("--diag-dir", default=None)
+    logs_p.add_argument("--repo-dir", default=BASE_DIR)
+
     args = parser.parse_args(argv)
 
     if args.command == "restore":
@@ -695,6 +835,14 @@ def main(argv: list[str] | None = None) -> int:
             repo_dir=args.repo_dir,
             secret_name=args.secret_name,
             repo=args.repo,
+        )
+        return 0
+    if args.command == "sanitize-logs":
+        sanitize_failure_logs(
+            output_dir=args.output_dir,
+            private_dir=args.private_dir,
+            diag_dir=args.diag_dir,
+            repo_dir=args.repo_dir,
         )
         return 0
     return 1

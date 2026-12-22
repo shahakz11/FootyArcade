@@ -220,6 +220,8 @@ function bootPlayerChain({
           return k;
         },
         getLang: () => lang,
+        isSpanish: () => lang === 'es',
+        tr: (k, fb) => (fb !== undefined && fb !== null ? fb : k),
         translateNationality: (x) => x || '',
         translatePosition: (x) => x || '',
       },

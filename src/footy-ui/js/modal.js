@@ -3,6 +3,7 @@ import {
   $id,
   $el,
   isSpanishLocale,
+  uiT,
   _tKey,
   fetchGiphyGif,
   escapeStatsHtml,
@@ -230,8 +231,6 @@ export function FootyModal(cfg) {
     opts = opts || {};
     const isEs = isSpanishLocale();
     const lang = isEs ? 'es' : 'en';
-    const t = (k, p, fb) =>
-      _tKey(k, typeof p === 'string' ? p : fb || k, p && typeof p === 'object' ? p : {}, lang);
     const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
     const isWin = outcome === 'win';
     const isPartial = outcome === 'partial';
@@ -521,14 +520,14 @@ export function FootyModal(cfg) {
       const cardLabel =
         resolvedPuzzleNum > 0
           ? safeLeagueName
-            ? t(
+            ? uiT(
                 'share_card_league_permalink',
                 { league: safeLeagueName, num: resolvedPuzzleNum },
                 isEs
                   ? `${safeLeagueName} · #${resolvedPuzzleNum} ENLACE`
                   : `${safeLeagueName} · #${resolvedPuzzleNum} PERMALINK`
               )
-            : t(
+            : uiT(
                 'share_card_permalink',
                 { num: resolvedPuzzleNum },
                 isEs
@@ -555,8 +554,8 @@ export function FootyModal(cfg) {
     const shareActionRow = shareBtn?.parentElement;
 
     if (shareActionRow) {
-      const shareLabel = t('share', isEs ? 'COMPARTIR' : 'SHARE').toUpperCase();
-      const copyLabel = t('copy_btn', isEs ? 'COPIAR' : 'COPY');
+      const shareLabel = uiT('share', isEs ? 'COMPARTIR' : 'SHARE').toUpperCase();
+      const copyLabel = uiT('copy_btn', isEs ? 'COPIAR' : 'COPY');
       const copyHtml = `${faIconSvg('M9 9h13v13H9zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1', 15)} <span>${copyLabel}</span>`;
       const btnBase =
         'py-2.5 px-3 font-headline text-xs uppercase rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5';
@@ -616,8 +615,8 @@ export function FootyModal(cfg) {
           nameWrap.id = 'fa-challenge-name-wrap';
           nameWrap.className = 'fa-challenge-name-wrap';
         }
-        const nameLabel = t('challenge_name_label', isEs ? 'Tu nombre' : 'Your name');
-        const namePlaceholder = t(
+        const nameLabel = uiT('challenge_name_label', isEs ? 'Tu nombre' : 'Your name');
+        const namePlaceholder = uiT(
           'challenge_name_placeholder',
           isEs ? 'Opcional (máx. 16)' : 'Optional (max 16)'
         );
@@ -685,28 +684,28 @@ export function FootyModal(cfg) {
           const safeFriendName = comparison.challengerName
             ? escapeStatsHtml(comparison.challengerName)
             : '';
-          const friendLabel = safeFriendName || t('challenge_friend', isEs ? 'Amigo' : 'Friend');
-          const youLabel = t('challenge_you', isEs ? 'Tú' : 'You');
+          const friendLabel = safeFriendName || uiT('challenge_friend', isEs ? 'Amigo' : 'Friend');
+          const youLabel = uiT('challenge_you', isEs ? 'Tú' : 'You');
           const v = comparison.verdict;
           const verdictText =
             v === 'tie'
-              ? t('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!")
+              ? uiT('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!")
               : v === 'win'
                 ? safeFriendName
-                  ? t(
+                  ? uiT(
                       'challenge_h2h_win_named',
                       { name: safeFriendName },
                       isEs ? `¡Superaste a ${safeFriendName}!` : `You beat ${safeFriendName}!`
                     )
-                  : t('challenge_h2h_win', isEs ? '¡Ganaste el reto!' : 'You won the challenge!')
+                  : uiT('challenge_h2h_win', isEs ? '¡Ganaste el reto!' : 'You won the challenge!')
                 : safeFriendName
-                  ? t(
+                  ? uiT(
                       'challenge_h2h_loss_named',
                       { name: safeFriendName },
                       isEs ? `¡Gana ${safeFriendName}!` : `${safeFriendName} wins!`
                     )
-                  : t('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!');
-          const challengeBackLabel = t(
+                  : uiT('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!');
+          const challengeBackLabel = uiT(
             'challenge_back_btn',
             isEs ? 'Retar de Vuelta' : 'Challenge Back'
           );
@@ -853,8 +852,8 @@ export function FootyModal(cfg) {
           `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span>${faIconSvg(ICON_ARROW_FORWARD, 15, 'fa-modal-next-cta-arrow shrink-0')}</span></a>`;
         const formatLeft = (n) =>
           n === 1
-            ? t('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
-            : t('daily_left_count', { count: n }, isEs ? `${n} RESTANTES` : `${n} LEFT`);
+            ? uiT('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
+            : uiT('daily_left_count', { count: n }, isEs ? `${n} RESTANTES` : `${n} LEFT`);
 
         if (activeLeague) {
           const slug = activeLeague.slug || '';
@@ -879,12 +878,12 @@ export function FootyModal(cfg) {
           const remaining = Math.max(0, total - solved);
           const isPackComplete = Boolean(p.allCompleted) || remaining === 0;
           const progressText = isPackComplete
-            ? t(
+            ? uiT(
                 'league_pack_complete',
                 { league: leagueName, completed: solved, total },
                 isEs ? `${leagueName} · PACK COMPLETADO` : `${leagueName} · PACK COMPLETE`
               )
-            : t(
+            : uiT(
                 'league_pack_progress_played',
                 { league: leagueName, completed: solved, total },
                 isEs
@@ -893,7 +892,7 @@ export function FootyModal(cfg) {
               );
           const progressRightLabel = isPackComplete
             ? `${solved} / ${total}`
-            : t('league_pack_progress_label', isEs ? 'PROGRESO DEL PACK' : 'PACK PROGRESS');
+            : uiT('league_pack_progress_label', isEs ? 'PROGRESO DEL PACK' : 'PACK PROGRESS');
 
           progressEl.setAttribute?.('data-league', slug);
           progressEl.innerHTML = renderBar(
@@ -909,12 +908,12 @@ export function FootyModal(cfg) {
           const dailyUrl = escapeStatsHtml(
             activeLeague.dailyUrl || (activeGameId ? `${activeGameId}.html` : isEs ? '/es/' : '/')
           );
-          const hubLabel = t(
+          const hubLabel = uiT(
             'league_back_to_hub',
             { league: leagueName },
             isEs ? `VOLVER AL HUB DE ${leagueName}` : `BACK TO ${leagueName} HUB`
           );
-          const dailyLabel = t(
+          const dailyLabel = uiT(
             'league_play_daily_puzzle',
             isEs ? 'JUGAR RETO DIARIO' : 'PLAY DAILY PUZZLE'
           );
@@ -955,14 +954,14 @@ export function FootyModal(cfg) {
 
           if (!isPackComplete && remaining && nextHref) {
             const playNextTitle = nextNum
-              ? t(
+              ? uiT(
                   'league_play_next',
                   { league: leagueName, num: nextNum },
                   isEs
                     ? `SIGUIENTE: ${leagueName} #${nextNum}`
                     : `PLAY NEXT: ${leagueName} #${nextNum}`
                 )
-              : t(
+              : uiT(
                   'play_next_game',
                   { game: leagueName },
                   isEs ? `SIGUIENTE: ${leagueName}` : `PLAY NEXT: ${leagueName}`
@@ -1023,17 +1022,17 @@ export function FootyModal(cfg) {
           });
 
           const playedLabel = snapshot.allCompleted
-            ? t(
+            ? uiT(
                 'daily_progress_completed',
                 { completed: snapshot.completed, total: snapshot.total },
                 `${snapshot.completed} / ${snapshot.total} COMPLETED`
               )
-            : t(
+            : uiT(
                 'daily_progress_played',
                 { completed: snapshot.completed, total: snapshot.total },
                 `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
               );
-          const resetLabel = t('daily_reset_in', 'NEXT RESET IN');
+          const resetLabel = uiT('daily_reset_in', 'NEXT RESET IN');
           const initialCountdown = FootyDailyProgress.formatUtcCountdown();
 
           progressEl.innerHTML = renderBar(
@@ -1055,7 +1054,7 @@ export function FootyModal(cfg) {
 
           if (!snapshot.allCompleted && snapshot.nextGame) {
             const nextGame = snapshot.nextGame;
-            const playNextText = t(
+            const playNextText = uiT(
               'play_next_game',
               { game: nextGame.title },
               `PLAY NEXT: ${nextGame.title}`
@@ -1082,7 +1081,7 @@ export function FootyModal(cfg) {
             });
           } else {
             const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-            const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+            const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
             ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
 
             const allDoneCtaEl =

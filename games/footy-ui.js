@@ -68,10 +68,15 @@
     return false;
   }
 
-  const isSpanishLocale = () =>
-    (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.() === 'es') ||
-    (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
-    Boolean(window.location?.pathname?.includes('/es/'));
+  const isSpanishLocale = () => {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function') {
+      return FootyI18n.isSpanish();
+    }
+    return (
+      (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
+      Boolean(typeof window !== 'undefined' && window.location?.pathname?.includes('/es/'))
+    );
+  };
 
   function escapeStatsHtml(str) {
     return String(str == null ? '' : str)
@@ -93,9 +98,14 @@
     );
 
   function _tKey(key, fallback, vars, lang) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-      const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
-      if (val && val !== key) return val;
+    if (typeof FootyI18n !== 'undefined') {
+      if (typeof FootyI18n.tr === 'function') {
+        return FootyI18n.tr(key, fallback, vars, lang);
+      }
+      if (typeof FootyI18n.t === 'function') {
+        const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
+        if (val && val !== key) return val;
+      }
     }
     return fallback;
   }
@@ -153,7 +163,7 @@
   // 9. Utility helpers
   // ────────────────────────────────────────────────────────
   function formatFee(val, transferType) {
-    const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+    const isEs = isSpanishLocale();
     const fee = parseFloat(val);
     const typeStr = (transferType || '').toString().trim().toLowerCase();
 
@@ -2481,7 +2491,7 @@
    * @param {Function} [opts.onCancel]
    */
   function confirmModal(opts) {
-    const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+    const isEs = isSpanishLocale();
     const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
     const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
 
@@ -6352,7 +6362,7 @@
     if (typeof FootyI18n === 'undefined') return;
     const container = $id(containerId);
     if (container && !container.hasAttribute?.('data-preserve')) {
-      const isEs = FootyI18n.getLang() === 'es';
+      const isEs = isSpanishLocale();
       const mkLink = (code, active, titleKey, titleFb) => {
         const up = code.toUpperCase();
         const label = active ? up : `<span lang="${code}">${up}</span>`;
@@ -7876,8 +7886,7 @@
       container.getAttribute?.('data-current-game') ||
       (typeof window !== 'undefined' ? window.GAME_ID : '') ||
       '';
-    const currentLang = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() : 'en';
-    const lang = isSpanishLocale() || currentLang === 'es' ? 'es' : 'en';
+    const lang = isSpanishLocale() ? 'es' : 'en';
     const snap = FootyDailyProgress.getSnapshot({ context: 'game', lang });
     const homeUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
     const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
@@ -7932,7 +7941,7 @@
           to_game: card.getAttribute('data-game-id'),
           target_status: card.getAttribute('data-status') || 'unplayed',
           sort_rank: index + 1,
-          locale: currentLang,
+          locale: lang,
         });
       });
     });
@@ -8287,7 +8296,6 @@
     const prefs = getDisplayPrefs();
     const isEs = isSpanishLocale();
     const esc = escapeStatsHtml;
-    const t = (k, en, es) => _tKey(k, isEs ? es : en);
 
     const renderRow = (prefix, toggleId, checked, label, desc) =>
       `<div class="fa-settings-row"><div class="fa-settings-copy">` +
@@ -8297,31 +8305,33 @@
 
     modal.innerHTML =
       `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
-      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(t('settings_title', 'Settings', 'Ajustes'))}</h2>` +
-      `<p class="fa-settings-subtitle">${esc(t('settings_subtitle', 'DISPLAY PREFERENCES', 'PREFERENCIAS DE PANTALLA'))}</p>` +
-      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(t('settings_close_aria', 'Close settings', 'Cerrar ajustes'))}">` +
+      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(_tKey('settings_title', isEs ? 'Ajustes' : 'Settings'))}</h2>` +
+      `<p class="fa-settings-subtitle">${esc(_tKey('settings_subtitle', isEs ? 'PREFERENCIAS DE PANTALLA' : 'DISPLAY PREFERENCES'))}</p>` +
+      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(_tKey('settings_close_aria', isEs ? 'Cerrar ajustes' : 'Close settings'))}">` +
       faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
       `</button></div><div class="fa-settings-list">` +
       renderRow(
         'dark',
         'fa-toggle-dark-theme',
         prefs.theme === 'dark',
-        t('settings_dark_theme_label', 'Dark Theme', 'Tema Oscuro'),
-        t(
+        _tKey('settings_dark_theme_label', isEs ? 'Tema Oscuro' : 'Dark Theme'),
+        _tKey(
           'settings_dark_theme_desc',
-          'Use a dark stadium surface. Turn off for Light Mode.',
-          'Usa una superficie oscura. Desactívalo para el Modo Claro.'
+          isEs
+            ? 'Usa una superficie oscura. Desactívalo para el Modo Claro.'
+            : 'Use a dark stadium surface. Turn off for Light Mode.'
         )
       ) +
       renderRow(
         'hc',
         'fa-toggle-high-contrast',
         prefs.contrast === 'high',
-        t('settings_high_contrast_label', 'High Contrast Mode', 'Modo Alto Contraste'),
-        t(
+        _tKey('settings_high_contrast_label', isEs ? 'Modo Alto Contraste' : 'High Contrast Mode'),
+        _tKey(
           'settings_high_contrast_desc',
-          'For improved color vision. Uses orange and sky blue for states and shared grids.',
-          'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
+          isEs
+            ? 'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
+            : 'For improved color vision. Uses orange and sky blue for states and shared grids.'
         )
       ) +
       `</div></div>`;
@@ -8332,7 +8342,8 @@
       modal.querySelector(id)?.addEventListener('click', () => {
         const next = getDisplayPrefs()[key] === onVal ? offVal : onVal;
         setDisplayPrefs({ [key]: next });
-        FootyAnnouncer.announce(t(...(next === onVal ? onMsg : offMsg)), 'polite');
+        const msg = next === onVal ? onMsg : offMsg;
+        FootyAnnouncer.announce(_tKey(msg[0], isEs ? msg[2] : msg[1]), 'polite');
         trackEvent('display_setting_toggle', { setting: key, value: next });
       });
     };
@@ -10456,8 +10467,6 @@
       opts = opts || {};
       const isEs = isSpanishLocale();
       const lang = isEs ? 'es' : 'en';
-      const t = (k, p, fb) =>
-        _tKey(k, typeof p === 'string' ? p : fb || k, p && typeof p === 'object' ? p : {}, lang);
       const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
       const isWin = outcome === 'win';
       const isPartial = outcome === 'partial';
@@ -10747,14 +10756,14 @@
         const cardLabel =
           resolvedPuzzleNum > 0
             ? safeLeagueName
-              ? t(
+              ? uiT(
                   'share_card_league_permalink',
                   { league: safeLeagueName, num: resolvedPuzzleNum },
                   isEs
                     ? `${safeLeagueName} · #${resolvedPuzzleNum} ENLACE`
                     : `${safeLeagueName} · #${resolvedPuzzleNum} PERMALINK`
                 )
-              : t(
+              : uiT(
                   'share_card_permalink',
                   { num: resolvedPuzzleNum },
                   isEs
@@ -10781,8 +10790,8 @@
       const shareActionRow = shareBtn?.parentElement;
 
       if (shareActionRow) {
-        const shareLabel = t('share', isEs ? 'COMPARTIR' : 'SHARE').toUpperCase();
-        const copyLabel = t('copy_btn', isEs ? 'COPIAR' : 'COPY');
+        const shareLabel = uiT('share', isEs ? 'COMPARTIR' : 'SHARE').toUpperCase();
+        const copyLabel = uiT('copy_btn', isEs ? 'COPIAR' : 'COPY');
         const copyHtml = `${faIconSvg('M9 9h13v13H9zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1', 15)} <span>${copyLabel}</span>`;
         const btnBase =
           'py-2.5 px-3 font-headline text-xs uppercase rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5';
@@ -10842,8 +10851,8 @@
             nameWrap.id = 'fa-challenge-name-wrap';
             nameWrap.className = 'fa-challenge-name-wrap';
           }
-          const nameLabel = t('challenge_name_label', isEs ? 'Tu nombre' : 'Your name');
-          const namePlaceholder = t(
+          const nameLabel = uiT('challenge_name_label', isEs ? 'Tu nombre' : 'Your name');
+          const namePlaceholder = uiT(
             'challenge_name_placeholder',
             isEs ? 'Opcional (máx. 16)' : 'Optional (max 16)'
           );
@@ -10911,28 +10920,32 @@
             const safeFriendName = comparison.challengerName
               ? escapeStatsHtml(comparison.challengerName)
               : '';
-            const friendLabel = safeFriendName || t('challenge_friend', isEs ? 'Amigo' : 'Friend');
-            const youLabel = t('challenge_you', isEs ? 'Tú' : 'You');
+            const friendLabel =
+              safeFriendName || uiT('challenge_friend', isEs ? 'Amigo' : 'Friend');
+            const youLabel = uiT('challenge_you', isEs ? 'Tú' : 'You');
             const v = comparison.verdict;
             const verdictText =
               v === 'tie'
-                ? t('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!")
+                ? uiT('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!")
                 : v === 'win'
                   ? safeFriendName
-                    ? t(
+                    ? uiT(
                         'challenge_h2h_win_named',
                         { name: safeFriendName },
                         isEs ? `¡Superaste a ${safeFriendName}!` : `You beat ${safeFriendName}!`
                       )
-                    : t('challenge_h2h_win', isEs ? '¡Ganaste el reto!' : 'You won the challenge!')
+                    : uiT(
+                        'challenge_h2h_win',
+                        isEs ? '¡Ganaste el reto!' : 'You won the challenge!'
+                      )
                   : safeFriendName
-                    ? t(
+                    ? uiT(
                         'challenge_h2h_loss_named',
                         { name: safeFriendName },
                         isEs ? `¡Gana ${safeFriendName}!` : `${safeFriendName} wins!`
                       )
-                    : t('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!');
-            const challengeBackLabel = t(
+                    : uiT('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!');
+            const challengeBackLabel = uiT(
               'challenge_back_btn',
               isEs ? 'Retar de Vuelta' : 'Challenge Back'
             );
@@ -11079,8 +11092,8 @@
             `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span>${faIconSvg(ICON_ARROW_FORWARD, 15, 'fa-modal-next-cta-arrow shrink-0')}</span></a>`;
           const formatLeft = (n) =>
             n === 1
-              ? t('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
-              : t('daily_left_count', { count: n }, isEs ? `${n} RESTANTES` : `${n} LEFT`);
+              ? uiT('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
+              : uiT('daily_left_count', { count: n }, isEs ? `${n} RESTANTES` : `${n} LEFT`);
 
           if (activeLeague) {
             const slug = activeLeague.slug || '';
@@ -11105,12 +11118,12 @@
             const remaining = Math.max(0, total - solved);
             const isPackComplete = Boolean(p.allCompleted) || remaining === 0;
             const progressText = isPackComplete
-              ? t(
+              ? uiT(
                   'league_pack_complete',
                   { league: leagueName, completed: solved, total },
                   isEs ? `${leagueName} · PACK COMPLETADO` : `${leagueName} · PACK COMPLETE`
                 )
-              : t(
+              : uiT(
                   'league_pack_progress_played',
                   { league: leagueName, completed: solved, total },
                   isEs
@@ -11119,7 +11132,7 @@
                 );
             const progressRightLabel = isPackComplete
               ? `${solved} / ${total}`
-              : t('league_pack_progress_label', isEs ? 'PROGRESO DEL PACK' : 'PACK PROGRESS');
+              : uiT('league_pack_progress_label', isEs ? 'PROGRESO DEL PACK' : 'PACK PROGRESS');
 
             progressEl.setAttribute?.('data-league', slug);
             progressEl.innerHTML = renderBar(
@@ -11135,12 +11148,12 @@
             const dailyUrl = escapeStatsHtml(
               activeLeague.dailyUrl || (activeGameId ? `${activeGameId}.html` : isEs ? '/es/' : '/')
             );
-            const hubLabel = t(
+            const hubLabel = uiT(
               'league_back_to_hub',
               { league: leagueName },
               isEs ? `VOLVER AL HUB DE ${leagueName}` : `BACK TO ${leagueName} HUB`
             );
-            const dailyLabel = t(
+            const dailyLabel = uiT(
               'league_play_daily_puzzle',
               isEs ? 'JUGAR RETO DIARIO' : 'PLAY DAILY PUZZLE'
             );
@@ -11181,14 +11194,14 @@
 
             if (!isPackComplete && remaining && nextHref) {
               const playNextTitle = nextNum
-                ? t(
+                ? uiT(
                     'league_play_next',
                     { league: leagueName, num: nextNum },
                     isEs
                       ? `SIGUIENTE: ${leagueName} #${nextNum}`
                       : `PLAY NEXT: ${leagueName} #${nextNum}`
                   )
-                : t(
+                : uiT(
                     'play_next_game',
                     { game: leagueName },
                     isEs ? `SIGUIENTE: ${leagueName}` : `PLAY NEXT: ${leagueName}`
@@ -11249,17 +11262,17 @@
             });
 
             const playedLabel = snapshot.allCompleted
-              ? t(
+              ? uiT(
                   'daily_progress_completed',
                   { completed: snapshot.completed, total: snapshot.total },
                   `${snapshot.completed} / ${snapshot.total} COMPLETED`
                 )
-              : t(
+              : uiT(
                   'daily_progress_played',
                   { completed: snapshot.completed, total: snapshot.total },
                   `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
                 );
-            const resetLabel = t('daily_reset_in', 'NEXT RESET IN');
+            const resetLabel = uiT('daily_reset_in', 'NEXT RESET IN');
             const initialCountdown = FootyDailyProgress.formatUtcCountdown();
 
             progressEl.innerHTML = renderBar(
@@ -11281,7 +11294,7 @@
 
             if (!snapshot.allCompleted && snapshot.nextGame) {
               const nextGame = snapshot.nextGame;
-              const playNextText = t(
+              const playNextText = uiT(
                 'play_next_game',
                 { game: nextGame.title },
                 `PLAY NEXT: ${nextGame.title}`
@@ -11308,7 +11321,7 @@
               });
             } else {
               const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-              const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+              const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
               ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
 
               const allDoneCtaEl =
