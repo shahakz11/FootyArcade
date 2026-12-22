@@ -12596,6 +12596,273 @@
     return { method: 'image_download', downloaded, filename, blob };
   }
 
+  function renderPassAndPlayScorecardCanvas(data, canvasFactory) {
+    const opts = data || {};
+    const isEs = opts.lang === 'es';
+    const palette = getScorecardPalette(opts.displayPrefs);
+    const canvas = createCanvasElement(canvasFactory);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Could not initialize Canvas 2D context');
+    }
+
+    const cleanName = (raw, fallback) => {
+      const cleaned = String(raw == null ? '' : raw)
+        .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+        .replace(/<[^>]*>/g, '')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 16)
+        .trim();
+      return cleaned || fallback;
+    };
+
+    const p1Raw = opts.p1 || {};
+    const p2Raw = opts.p2 || {};
+    const p1 = {
+      name: cleanName(p1Raw.name, isEs ? 'Jugador 1' : 'Player 1'),
+      score: Number(p1Raw.score) || 0,
+      lives: Number(p1Raw.lives) || 0,
+      maxLives: Number(p1Raw.maxLives) || Number(opts.livesPerPlayer) || 5,
+    };
+    const p2 = {
+      name: cleanName(p2Raw.name, isEs ? 'Jugador 2' : 'Player 2'),
+      score: Number(p2Raw.score) || 0,
+      lives: Number(p2Raw.lives) || 0,
+      maxLives: Number(p2Raw.maxLives) || Number(opts.livesPerPlayer) || 5,
+    };
+    const isDraw = typeof opts.isDraw === 'boolean' ? opts.isDraw : p1.score === p2.score;
+    const winnerIndex =
+      typeof opts.winnerIndex === 'number'
+        ? opts.winnerIndex
+        : isDraw
+          ? -1
+          : p1.score > p2.score
+            ? 0
+            : 1;
+
+    const isLight = palette.theme === 'light';
+    const p1Accent = isLight ? '#7e22ce' : '#b76dff';
+    const p1Text = isLight ? '#6b21a8' : '#ddb7ff';
+    const p1Fill = isLight ? 'rgba(147, 51, 234, 0.1)' : 'rgba(183, 109, 255, 0.16)';
+    const p2Accent = isLight ? '#047857' : '#4edea3';
+    const p2Text = isLight ? '#065f46' : '#4edea3';
+    const p2Fill = isLight ? 'rgba(16, 185, 129, 0.1)' : 'rgba(78, 222, 163, 0.14)';
+    const drawAccent = isLight ? '#b45309' : '#f59e0b';
+    const drawFill = isLight ? 'rgba(245, 158, 11, 0.14)' : 'rgba(245, 158, 11, 0.18)';
+
+    drawPitchBackground(ctx, palette);
+    drawBrandHeader(ctx, palette, isEs ? '2J PASAR Y JUGAR' : '2P PASS & PLAY');
+
+    let cursorY = 188;
+
+    if (opts.leagueName) {
+      ctx.save();
+      ctx.font = `700 20px ${FONT_MONO}`;
+      const leagueLabel = fitText(ctx, String(opts.leagueName).toUpperCase(), 620);
+      const pillW =
+        typeof ctx.measureText === 'function'
+          ? Math.min(720, Math.ceil(ctx.measureText(leagueLabel).width) + 44)
+          : 280;
+      const pillX = (CARD_SIZE - pillW) / 2;
+      drawRoundedRect(ctx, pillX, cursorY, pillW, 40, 20);
+      ctx.fillStyle = palette.accentBg;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = palette.accent;
+      ctx.stroke();
+
+      ctx.fillStyle = palette.accent;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(leagueLabel, CARD_SIZE / 2, cursorY + 21);
+      ctx.restore();
+      cursorY += 54;
+    }
+
+    // Game Title
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 62px ${FONT_DISPLAY}`;
+    ctx.fillStyle = palette.textPrimary;
+    const gameTitle = fitText(
+      ctx,
+      String(opts.gameName || (isEs ? 'TRIVIA DE FÚTBOL' : 'PLAYMAKER')).toUpperCase(),
+      860
+    );
+    ctx.fillText(gameTitle, CARD_SIZE / 2, cursorY + 32);
+    cursorY += 72;
+
+    // Puzzle Label
+    const puzzleNum = Number(opts.puzzleNum);
+    const puzzleLabel =
+      String(opts.puzzleLabel || '').trim() ||
+      (Number.isInteger(puzzleNum) && puzzleNum > 0
+        ? isEs
+          ? `Reto Diario #${puzzleNum}`
+          : `Daily Puzzle #${puzzleNum}`
+        : isEs
+          ? 'Reto Diario'
+          : 'Daily Puzzle');
+    ctx.font = `700 24px ${FONT_MONO}`;
+    ctx.fillStyle = palette.textSecondary;
+    ctx.fillText(fitText(ctx, puzzleLabel, 820), CARD_SIZE / 2, cursorY + 14);
+    cursorY += 52;
+    ctx.restore();
+
+    // Winner / Draw Banner
+    const winnerName = winnerIndex === 0 ? p1.name : winnerIndex === 1 ? p2.name : '';
+    const bannerText = isDraw
+      ? isEs
+        ? '¡EMPATE!'
+        : "IT'S A DRAW!"
+      : isEs
+        ? `¡GANA ${winnerName.toUpperCase()}!`
+        : `${winnerName.toUpperCase()} WINS!`;
+    const bannerAccent = isDraw ? drawAccent : winnerIndex === 0 ? p1Accent : p2Accent;
+    const bannerFill = isDraw ? drawFill : winnerIndex === 0 ? p1Fill : p2Fill;
+
+    ctx.save();
+    ctx.font = `800 32px ${FONT_DISPLAY}`;
+    const fittedBanner = fitText(ctx, bannerText, 760);
+    const bannerW =
+      typeof ctx.measureText === 'function'
+        ? Math.min(820, Math.max(360, Math.ceil(ctx.measureText(fittedBanner).width) + 72))
+        : 480;
+    const bannerX = (CARD_SIZE - bannerW) / 2;
+    drawRoundedRect(ctx, bannerX, cursorY, bannerW, 64, 32);
+    ctx.fillStyle = bannerFill;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = bannerAccent;
+    ctx.stroke();
+
+    ctx.fillStyle = isDraw ? drawAccent : winnerIndex === 0 ? p1Text : p2Text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(fittedBanner, CARD_SIZE / 2, cursorY + 33);
+    ctx.restore();
+    cursorY += 96;
+
+    // Head-to-Head Player Cards
+    const cardGap = 36;
+    const cardW = 426;
+    const cardH = 310;
+    const startX = (CARD_SIZE - (cardW * 2 + cardGap)) / 2;
+    const players = [
+      {
+        data: p1,
+        idx: 0,
+        accent: p1Accent,
+        text: p1Text,
+        fill: p1Fill,
+        fallbackTag: 'P1',
+      },
+      {
+        data: p2,
+        idx: 1,
+        accent: p2Accent,
+        text: p2Text,
+        fill: p2Fill,
+        fallbackTag: 'P2',
+      },
+    ];
+
+    players.forEach((entry, i) => {
+      const x = startX + i * (cardW + cardGap);
+      const isWinner = !isDraw && winnerIndex === entry.idx;
+      const tagText = isWinner
+        ? isEs
+          ? 'GANADOR'
+          : 'WINNER'
+        : isDraw
+          ? isEs
+            ? 'EMPATE'
+            : 'DRAW'
+          : entry.fallbackTag;
+
+      ctx.save();
+      drawRoundedRect(ctx, x, cursorY, cardW, cardH, 28);
+      ctx.fillStyle = isWinner ? entry.fill : palette.panelBg;
+      ctx.fill();
+      ctx.lineWidth = isWinner ? 4 : 2;
+      ctx.strokeStyle = isWinner ? entry.accent : palette.panelBorder;
+      ctx.stroke();
+
+      // Top tag pill
+      ctx.font = `700 20px ${FONT_MONO}`;
+      const tagW =
+        typeof ctx.measureText === 'function'
+          ? Math.max(116, Math.ceil(ctx.measureText(tagText).width) + 38)
+          : 150;
+      const tagX = x + (cardW - tagW) / 2;
+      drawRoundedRect(ctx, tagX, cursorY + 26, tagW, 38, 19);
+      ctx.fillStyle = isWinner ? entry.fill : palette.cardBg;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isWinner ? entry.accent : palette.panelBorder;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isWinner ? entry.text : palette.textMuted;
+      ctx.fillText(tagText, x + cardW / 2, cursorY + 46);
+
+      // Player Name
+      ctx.font = `800 34px ${FONT_DISPLAY}`;
+      ctx.fillStyle = palette.textPrimary;
+      ctx.fillText(
+        fitText(ctx, entry.data.name.toUpperCase(), cardW - 44),
+        x + cardW / 2,
+        cursorY + 112
+      );
+
+      // Score
+      ctx.font = `800 92px ${FONT_MONO}`;
+      ctx.fillStyle = isWinner ? entry.text : palette.textPrimary;
+      ctx.fillText(String(entry.data.score), x + cardW / 2, cursorY + 196);
+
+      // Remaining Lives
+      const livesLabel = isEs
+        ? `Vidas: ${entry.data.lives}/${entry.data.maxLives}`
+        : `Lives: ${entry.data.lives}/${entry.data.maxLives}`;
+      ctx.font = `700 22px ${FONT_MONO}`;
+      ctx.fillStyle = palette.textSecondary;
+      ctx.fillText(livesLabel, x + cardW / 2, cursorY + 270);
+      ctx.restore();
+    });
+
+    // Center VS Medallion
+    ctx.save();
+    const vsX = CARD_SIZE / 2;
+    const vsY = cursorY + cardH / 2;
+    ctx.beginPath();
+    ctx.arc(vsX, vsY, 34, 0, Math.PI * 2);
+    ctx.fillStyle = palette.cardBg;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 24px ${FONT_MONO}`;
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText('VS', vsX, vsY + 1);
+    ctx.restore();
+
+    drawFooter(
+      ctx,
+      palette,
+      isEs ? 'Duelo Local 2 Jugadores · Pasar y Jugar' : '2-Player Local Match · Pass & Play'
+    );
+
+    return canvas;
+  }
+
   async function renderAndShareGameScorecard(data, opts) {
     const canvas = renderGameScorecardCanvas(data, opts?.canvasFactory);
     const blob = await canvasToPngBlob(canvas);
@@ -12608,16 +12875,24 @@
     return exportScorecardBlob(blob, opts);
   }
 
+  async function renderAndSharePassAndPlayScorecard(data, opts) {
+    const canvas = renderPassAndPlayScorecardCanvas(data, opts?.canvasFactory);
+    const blob = await canvasToPngBlob(canvas);
+    return exportScorecardBlob(blob, opts);
+  }
+
   if (typeof globalThis !== 'undefined') {
     globalThis.FootyScorecardImage = {
       getScorecardPalette,
       parseEmojiGridRows,
       renderGameScorecardCanvas,
       renderDailyScorecardCanvas,
+      renderPassAndPlayScorecardCanvas,
       canvasToPngBlob,
       exportScorecardBlob,
       renderAndShareGameScorecard,
       renderAndShareDailyScorecard,
+      renderAndSharePassAndPlayScorecard,
     };
   }
 
@@ -12687,6 +12962,7 @@
         (typeof window !== 'undefined' && parsed.hostname === window.location?.hostname);
 
       const psp = parsed.searchParams;
+      const isPassAndPlayMode = (psp.get('mode') || '').trim().toLowerCase() === 'pass-and-play';
       const queryLeague = (psp.get('league') || '').trim().toLowerCase();
       const rawActiveLeague = typeof window !== 'undefined' ? window.FootyLeagueMode?.active : null;
       const isArchivePath = /_(?:p|d)\d+\.html$/i.test(parsed.pathname);
@@ -12735,6 +13011,9 @@
       'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c'
         .split(',')
         .forEach((k) => sp.delete(k));
+      if (isPassAndPlayMode) {
+        sp.set('mode', 'pass-and-play');
+      }
       if (source) {
         sp.set('utm_source', source);
         sp.set('utm_medium', 'social_share');
@@ -12755,6 +13034,9 @@
           ? buildGameBase(clean, resolvedGameId, `_p${resolvedPuzzleNum}`)
           : clean;
       const parts = [];
+      if (/[?&]mode=pass-and-play(?:&|$)/i.test(String(base || ''))) {
+        parts.push('mode=pass-and-play');
+      }
       if (source) {
         parts.push(`utm_source=${encodeURIComponent(source)}`, 'utm_medium=social_share');
         if (resolvedGameId) parts.push(`utm_campaign=${encodeURIComponent(resolvedGameId)}`);
@@ -12765,7 +13047,7 @@
   }
 
   function _buildChallengePayloadFromOpts(opts) {
-    if (!opts || opts.includeChallenge === false) return null;
+    if (!opts || opts.includeChallenge === false || opts.passAndPlay) return null;
     if (opts.challengePayload && typeof opts.challengePayload === 'object') {
       return opts.challengePayload;
     }
@@ -12810,6 +13092,44 @@
     });
   }
 
+  function _sanitizeShareName(raw, fallback) {
+    const cleaned = String(raw == null ? '' : raw)
+      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 16)
+      .trim();
+    return cleaned || fallback;
+  }
+
+  function _resolveRawShareUrl(opts) {
+    let raw = opts?.url;
+    if (!opts?.passAndPlay) return raw;
+    if (!raw && typeof window !== 'undefined' && window.location) {
+      const { hostname: host, pathname: path, search = '', href } = window.location;
+      raw =
+        host === 'playmaker.best' || host === 'www.playmaker.best' || !path || path === '/'
+          ? href
+          : 'https://playmaker.best' + (path.startsWith('/') ? path : '/' + path) + (search || '');
+    }
+    if (!raw) raw = 'https://playmaker.best/';
+    try {
+      const parsed = new URL(raw, 'https://playmaker.best');
+      parsed.searchParams.set('mode', 'pass-and-play');
+      if (opts.passAndPlay.packSlug && !parsed.searchParams.get('league')) {
+        parsed.searchParams.set('league', String(opts.passAndPlay.packSlug).trim().toLowerCase());
+      }
+      return parsed.toString();
+    } catch (_) {
+      return raw.includes('mode=pass-and-play')
+        ? raw
+        : `${raw}${raw.includes('?') ? '&' : '?'}mode=pass-and-play`;
+    }
+  }
+
   function buildShareText(opts, source) {
     opts = opts || runtimeState.lastEndGameOpts || {};
     const meta = getActiveGameMetadata();
@@ -12823,7 +13143,13 @@
     const lives = opts.lives ?? 0;
     const shareSource = source || opts.shareSource || opts.source || 'share';
     const challengePayload = _buildChallengePayloadFromOpts(opts);
-    const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum, challengePayload);
+    const url = buildShareUrl(
+      _resolveRawShareUrl(opts),
+      shareSource,
+      gameId,
+      puzzleNum,
+      challengePayload
+    );
     const isEs = isSpanishLocale();
 
     const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
@@ -12834,6 +13160,49 @@
         : isEs
           ? 'Trivia de Fútbol'
           : 'Daily Football Quiz');
+
+    if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
+      const pnp = opts.passAndPlay;
+      const p1Name = _sanitizeShareName(pnp.p1?.name, isEs ? 'Jugador 1' : 'Player 1');
+      const p2Name = _sanitizeShareName(pnp.p2?.name, isEs ? 'Jugador 2' : 'Player 2');
+      const p1Score = Number(pnp.p1?.score) || 0;
+      const p2Score = Number(pnp.p2?.score) || 0;
+      const p1Lives = Number(pnp.p1?.lives) || 0;
+      const p2Lives = Number(pnp.p2?.lives) || 0;
+      const p1MaxLives = Number(pnp.p1?.maxLives) || Number(pnp.livesPerPlayer) || 5;
+      const p2MaxLives = Number(pnp.p2?.maxLives) || Number(pnp.livesPerPlayer) || 5;
+      const isDraw = typeof pnp.isDraw === 'boolean' ? pnp.isDraw : p1Score === p2Score;
+      const winnerIndex =
+        typeof pnp.winnerIndex === 'number'
+          ? pnp.winnerIndex
+          : isDraw
+            ? -1
+            : p1Score > p2Score
+              ? 0
+              : 1;
+      const winnerName = winnerIndex === 0 ? p1Name : winnerIndex === 1 ? p2Name : '';
+      const puzzleSuffix =
+        Number.isInteger(Number(puzzleNum)) && Number(puzzleNum) > 0 ? ` #${puzzleNum}` : '';
+      const titleLine = isEs
+        ? `⚽ Playmaker Pasar y Jugar: ${fallbackGameName}${puzzleSuffix}`
+        : `⚽ Playmaker Pass & Play: ${fallbackGameName}${puzzleSuffix}`;
+      const puzzleLine = pnp.puzzleLabel ? `🎯 ${pnp.puzzleLabel}` : '';
+      const outcomeLine = isDraw
+        ? isEs
+          ? '🤝 ¡Empate en duelo local 2J!'
+          : "🤝 It's a draw in 2P Pass & Play!"
+        : isEs
+          ? `🏆 ¡Gana ${winnerName}!`
+          : `🏆 ${winnerName} wins!`;
+      const p1Line = `🟣 ${p1Name}: ${p1Score} (❤️ ${p1Lives}/${p1MaxLives})`;
+      const p2Line = `🟢 ${p2Name}: ${p2Score} (❤️ ${p2Lives}/${p2MaxLives})`;
+      const inviteLine = isEs
+        ? '¿Os atrevéis a jugar un duelo 2J en el mismo dispositivo?'
+        : 'Play a 2-player local match on one device:';
+      return [titleLine, puzzleLine, outcomeLine, p1Line, p2Line, inviteLine, `🔗 ${url}`]
+        .filter(Boolean)
+        .join('\n');
+    }
 
     let resolvedSharePath = '';
     if (opts.url) {
@@ -13155,7 +13524,7 @@
 
   function _buildShareUrlForOpts(opts, shareSource, gameId, puzzleNum) {
     return buildShareUrl(
-      opts.url,
+      _resolveRawShareUrl(opts),
       shareSource,
       gameId,
       puzzleNum,
@@ -13377,20 +13746,63 @@
       Number.isInteger(Number(resolvedPuzzleNum)) && Number(resolvedPuzzleNum) > 0
         ? `-${resolvedPuzzleNum}`
         : `-${new Date().toISOString().slice(0, 10)}`;
-    const filename = `playmaker-${safeId}${suffix}.png`;
+    const filename = opts.passAndPlay
+      ? `playmaker-2p-${safeId}${suffix}.png`
+      : `playmaker-${safeId}${suffix}.png`;
 
     try {
       const renderer = await _loadScorecardImage();
-      const data = _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum);
-      const result = await renderer.renderAndShareGameScorecard(data, {
-        filename,
-        title: `Playmaker · ${data.gameName}${resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : ''}`,
-        text: buildShareText(opts, shareSource),
-        canvasFactory: opts.canvasFactory,
-        navigatorObj: opts.navigatorObj,
-        FileCtor: opts.FileCtor,
-        downloadImpl: opts.downloadImpl,
-      });
+      let result;
+      if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
+        const regEntry = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
+        const gameName =
+          opts.gameName ||
+          (regEntry
+            ? _tKey(
+                regEntry.nameKey,
+                regEntry.defaultName,
+                regEntry.defaultName,
+                isEs ? 'es' : 'en'
+              )
+            : isEs
+              ? 'Trivia de Fútbol'
+              : 'Daily Football Quiz');
+        const pnp = opts.passAndPlay;
+        const pnpData = {
+          gameId: resolvedGameId,
+          gameName,
+          puzzleNum: resolvedPuzzleNum,
+          puzzleLabel: pnp.puzzleLabel || '',
+          leagueName: pnp.leagueName || opts.leagueName || '',
+          p1: pnp.p1,
+          p2: pnp.p2,
+          winnerIndex: pnp.winnerIndex,
+          isDraw: pnp.isDraw,
+          livesPerPlayer: pnp.livesPerPlayer,
+          lang: isEs ? 'es' : 'en',
+          displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+        };
+        result = await renderer.renderAndSharePassAndPlayScorecard(pnpData, {
+          filename,
+          title: `Playmaker 2P · ${gameName}${resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : ''}`,
+          text: buildShareText(opts, shareSource),
+          canvasFactory: opts.canvasFactory,
+          navigatorObj: opts.navigatorObj,
+          FileCtor: opts.FileCtor,
+          downloadImpl: opts.downloadImpl,
+        });
+      } else {
+        const data = _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum);
+        result = await renderer.renderAndShareGameScorecard(data, {
+          filename,
+          title: `Playmaker · ${data.gameName}${resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : ''}`,
+          text: buildShareText(opts, shareSource),
+          canvasFactory: opts.canvasFactory,
+          navigatorObj: opts.navigatorObj,
+          FileCtor: opts.FileCtor,
+          downloadImpl: opts.downloadImpl,
+        });
+      }
 
       if (result.method === 'web_share_image') {
         _trackShareEvent('web_share_image', 'image', shareUrl, resolvedGameId, opts);

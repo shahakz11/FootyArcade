@@ -43,7 +43,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=25) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=26) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1534,6 +1534,49 @@ input.fa-has-clear-btn {
 .fa-filter-chip.is-active {
   font-weight: 700;
   box-shadow: 0 0 12px rgba(var(--fa-correct-rgb), 0.18);
+}
+.fa-filter-chip-2p {
+  gap: 6px;
+}
+.fa-filter-chip-2p-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.fa-filter-chip-2p.is-active {
+  background: rgba(168, 85, 247, 0.16);
+  border-color: #a855f7;
+  color: #d8b4fe;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.35), inset 0 0 8px rgba(168, 85, 247, 0.14);
+}
+.fa-2p-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(168, 85, 247, 0.6);
+  background: rgba(168, 85, 247, 0.12);
+  color: #d8b4fe;
+}
+html[data-theme=light] .fa-filter-chip-2p.is-active {
+  background: rgba(147, 51, 234, 0.12);
+  border-color: #7e22ce;
+  color: #6b21a8;
+  box-shadow: 0 0 10px rgba(126, 34, 206, 0.18);
+}
+html[data-theme=light] .fa-2p-badge {
+  border-color: rgba(126, 34, 206, 0.45);
+  background: rgba(147, 51, 234, 0.1);
+  color: #6b21a8;
+}
+html[data-contrast=high] .fa-filter-chip-2p.is-active {
+  border-width: 2px;
+  color: #f3e8ff;
+  border-color: #c084fc;
+}
+html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active,
+html[data-theme=light][data-contrast=high] .fa-2p-badge {
+  border-color: #581c87;
+  color: #581c87;
+  background: rgba(126, 34, 206, 0.14);
 }
 .fa-filter-meta {
   display: flex;

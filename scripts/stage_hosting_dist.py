@@ -110,6 +110,7 @@ ALLOWED_RUNTIME_GAMES_JSON_KEYS: frozenset[str] = frozenset(
         "status",
         "isNew",
         "puzzleNum",
+        "supportsPassAndPlay",
     }
 )
 
