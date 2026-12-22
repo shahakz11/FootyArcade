@@ -165,7 +165,12 @@
   background: var(--fa-focus-ring-inner);
 }
 
-/* ── Light Mode Modal & Onboarding Overrides (Deferred) ──── */
+/* ── High Contrast & Light Mode Modal Overrides (Deferred) ──── */
+:root[data-contrast='high'] .fa-modal-share-actions > #modal-image-btn,
+:root[data-contrast='high'] .fa-png-ready-badge {
+  border-color: var(--fa-correct-hex) !important;
+}
+
 :root[data-theme='light'] .fa-modal-card {
   background: var(--fa-card-bg);
   border-color: var(--fa-border-default);

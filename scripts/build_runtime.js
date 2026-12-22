@@ -34,6 +34,7 @@ const FOOTY_UI_JS_MODULES = [
   'stats.js',
   'settings.js',
   'challenge.js',
+  'scorecard-image.js',
   'share.js',
   'var.js',
   'modal.js',
@@ -104,6 +105,13 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
   { src: 'games/footy-pass-and-play.js', out: 'games/footy-pass-and-play.min.js', js: true },
+  {
+    src: 'src/footy-ui/js/scorecard-image.js',
+    out: 'games/footy-scorecard-image.min.js',
+    js: true,
+    format: 'esm',
+    charset: 'utf8',
+  },
   { src: 'src/hub-cards.css', out: 'games/hub-cards.min.css', css: true },
   ...ENGINE_GAMES.map((game) => ({
     src: `src/engines/${game}.js`,
@@ -202,6 +210,7 @@ function buildFootyUiCompatEntry() {
     shakeElement,
     share,
     shareWhatsApp,
+    shareImage,
     buildShareText,
     buildShareUrl,
     getUrlSource,
@@ -1064,9 +1073,6 @@ async function buildFootyUiJs(bilingualKeys) {
     minify: true,
     charset: 'utf8',
     legalComments: 'none',
-    define: {
-      __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
-    },
     plugins: [
       {
         name: 'compact-runtime-tables',
@@ -1087,6 +1093,9 @@ async function buildFootyUiJs(bilingualKeys) {
               bilingualKeys
             );
             const base = path.basename(args.path);
+            if (base === 'catalog.js') {
+              contents = contents.replace(/\b__FOOTY_PLAYERS_MANIFEST__\b/g, playersManifestJson);
+            }
             if (base === 'var.js') {
               contents = contents.replace(
                 /^import\s+\{\s*normalizeStr\s*\}\s+from\s+'\.\/normalization\.js';\n?/m,
@@ -1643,6 +1652,7 @@ function buildStandaloneTarget(target, bilingualKeys, glossary) {
     entryPoints: [entry],
     minify: true,
     legalComments: 'none',
+    ...(target.format ? { format: target.format } : {}),
     ...(target.charset ? { charset: target.charset } : {}),
     write: false,
     outfile,
@@ -1802,6 +1812,7 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-league-mode.min.js',
   'games/footy-engine-kit.min.js',
   'games/footy-top10-engine.min.js',
+  'games/footy-scorecard-image.min.js',
 ];
 
 function readAssetVersionFromFetchDaily(rootDir = ROOT) {
