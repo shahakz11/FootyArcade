@@ -887,7 +887,10 @@
     "Name": "Heung-min Son",
     "Nationality": "South Korea",
     "Position": "Attack",
-    "MarketValue": 90000000
+    "MarketValue": 90000000,
+    "Aliases": [
+      "Son Heung-min"
+    ]
   },
   {
     "player_id": 709726,
@@ -3449,13 +3452,6 @@
     "MarketValue": 80000000
   },
   {
-    "player_id": "custom:player:park-ji-sung-south-korea-midfield",
-    "Name": "Park Ji-sung",
-    "Nationality": "South Korea",
-    "Position": "Midfield",
-    "MarketValue": 80000000
-  },
-  {
     "player_id": 5285,
     "Name": "Patrice Evra",
     "Nationality": "France",
@@ -3602,13 +3598,6 @@
     "Name": "Radamel Falcao",
     "Nationality": "Colombia",
     "Position": "Attack",
-    "MarketValue": 80000000
-  },
-  {
-    "player_id": "custom:player:rafael-marquez-mexico-defender",
-    "Name": "Rafael Márquez",
-    "Nationality": "Mexico",
-    "Position": "Defender",
     "MarketValue": 80000000
   },
   {
@@ -3963,13 +3952,6 @@
     "MarketValue": 80000000
   },
   {
-    "player_id": "custom:player:simao-sabrosa-portugal-attack",
-    "Name": "Simão Sabrosa",
-    "Nationality": "Portugal",
-    "Position": "Attack",
-    "MarketValue": 80000000
-  },
-  {
     "player_id": "custom:player:sinisa-mihajlovic-serbia-defender",
     "Name": "Siniša Mihajlović",
     "Nationality": "Serbia",
@@ -3981,13 +3963,6 @@
     "Name": "Sol Campbell",
     "Nationality": "England",
     "Position": "Defender",
-    "MarketValue": 80000000
-  },
-  {
-    "player_id": "custom:player:son-heung-min-south-korea-attack",
-    "Name": "Son Heung-min",
-    "Nationality": "South Korea",
-    "Position": "Attack",
     "MarketValue": 80000000
   },
   {
@@ -4316,13 +4291,6 @@
     "Name": "Yaya Touré",
     "Nationality": "Ivory Coast",
     "Position": "Midfield",
-    "MarketValue": 80000000
-  },
-  {
-    "player_id": "custom:player:yevhen-konoplyanka-ukraine-attack",
-    "Name": "Yevhen Konoplyanka",
-    "Nationality": "Ukraine",
-    "Position": "Attack",
     "MarketValue": 80000000
   },
   {
@@ -11295,7 +11263,10 @@
     "Name": "Simão",
     "Nationality": "Portugal",
     "Position": "Attack",
-    "MarketValue": 25000000
+    "MarketValue": 25000000,
+    "Aliases": [
+      "Simão Sabrosa"
+    ]
   },
   {
     "player_id": 261905,
@@ -11421,7 +11392,10 @@
     "Name": "Yevgen Konoplyanka",
     "Nationality": "Ukraine",
     "Position": "Midfield",
-    "MarketValue": 25000000
+    "MarketValue": 25000000,
+    "Aliases": [
+      "Yevhen Konoplyanka"
+    ]
   },
   {
     "player_id": 416108,
@@ -16508,7 +16482,10 @@
     "Name": "Rafa Márquez",
     "Nationality": "Mexico",
     "Position": "Defender",
-    "MarketValue": 16000000
+    "MarketValue": 16000000,
+    "Aliases": [
+      "Rafael Márquez"
+    ]
   },
   {
     "player_id": 72441,
@@ -20306,7 +20283,10 @@
     "Name": "Ji-sung Park",
     "Nationality": "South Korea",
     "Position": "Midfield",
-    "MarketValue": 12500000
+    "MarketValue": 12500000,
+    "Aliases": [
+      "Park Ji-sung"
+    ]
   },
   {
     "player_id": 4383,
