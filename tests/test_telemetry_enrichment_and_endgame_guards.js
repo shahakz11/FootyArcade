@@ -253,7 +253,12 @@ function createTelemetryEnv({
     }
     if (init && init.body) {
       try {
-        webhookEvents.push(JSON.parse(init.body));
+        const parsed = JSON.parse(init.body);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          webhookEvents.push(...parsed.events);
+        } else {
+          webhookEvents.push(parsed);
+        }
       } catch (_) {}
     }
     return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
@@ -399,6 +404,7 @@ function createTelemetryEnv({
     });
     await Promise.resolve();
     await Promise.resolve();
+    replayEnv.FootyUI.flushAnalyticsBatch();
 
     for (const evName of ['page_view', 'game_start', 'game_end', 'share']) {
       const wh = replayEnv.webhookEvents.find((e) => e.eventName === evName);
@@ -455,6 +461,7 @@ function createTelemetryEnv({
     });
     await Promise.resolve();
     await Promise.resolve();
+    normalEnv.FootyUI.flushAnalyticsBatch();
 
     for (const evName of ['page_view', 'game_start', 'game_end', 'share']) {
       const wh = normalEnv.webhookEvents.find((e) => e.eventName === evName);
@@ -488,6 +495,7 @@ function createTelemetryEnv({
       url: `https://playmaker.best/games/this_and_that_p12.html#c=${encodedWithRarity}`,
       puzzleNum: 12,
     });
+    env.FootyUI.flushAnalyticsBatch();
 
     const openWh = env.webhookEvents.find((e) => e.eventName === 'challenge_link_opened');
     const openGa = env.gtagEvents.find((e) => e.name === 'challenge_link_opened');
@@ -521,6 +529,7 @@ function createTelemetryEnv({
       rarestPick: { name: 'Luka Modric', pct: 4 },
     });
 
+    env.FootyUI.flushAnalyticsBatch();
     const compWh = env.webhookEvents.find((e) => e.eventName === 'challenge_completed');
     const compGa = env.gtagEvents.find((e) => e.name === 'challenge_completed');
     assert.ok(compWh && compGa, 'challenge_completed must fire on webhook and gtag');

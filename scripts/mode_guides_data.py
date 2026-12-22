@@ -402,9 +402,9 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 {
                     "num": "03",
                     "badge": "RULE EDGE CASES & CHECK VAR",
-                    "title": "Handling Club Naming, Loans, Free Moves, and Check VAR Appeals",
+                    "title": "Handling Club Naming, Paid Permanent Moves, and Check VAR Appeals",
                     "paragraphs": [
-                        "Keep two key rules straight when playing Transfer Destination. First, the game rules cover official senior transfers, free transfers, and loans recorded on Transfermarkt (updated to June 2026), which differs from Top Transfers where loans are excluded. Always think about whether a player had an intermediate stepping-stone club or senior move between two famous clubs.",
+                        "Keep two key rules straight when playing Transfer Destination. First, the game covers verified paid permanent senior transfers recorded on Transfermarkt (updated to June 2026) and excludes loans and free transfers, just as Top Transfers excludes loan moves. Always think about whether a player had an intermediate paid stepping-stone club between two famous clubs.",
                         "Second, use the autocomplete dropdown carefully for clubs with similar names—for instance, Atlético de Madrid vs. Athletic Club, Real Sociedad vs. Real Betis, or Inter vs. Internacional. Playmaker's autocomplete normalizes diacritics and aliases, so typing a distinctive substring like 'Brugge', 'Alkmaar', or 'Havre' gets you to the exact verified club faster than typing 'FC' or 'Real'.",
                         "Finally, Transfer Destination supports live Check VAR appeals right inside the board. You start with 5 lives and can play the last 7 days via the back-in-time archive; if a disputed club move or club-name alias is rejected, tap Check VAR to audit it against verified Transfermarkt career records.",
                     ],
@@ -422,7 +422,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "What types of transfers are covered in Transfer Destination?",
-                    "Transfer Destination is grounded in Transfermarkt records updated to June 2026 and covers official senior transfers, free transfers, and loans.",
+                    "Transfer Destination is grounded in Transfermarkt records updated to June 2026 and covers verified paid permanent senior transfers, excluding loans and free transfers.",
                 ),
                 (
                     "How do the Euro (€) fee and year clues help solve a chain?",
@@ -539,9 +539,9 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 {
                     "num": "03",
                     "badge": "REGLAS, AUTOCOMPLETADO Y REVISAR VAR",
-                    "title": "Cómo Evitar Fallos de Nombres, Cesiones y Usar Revisar VAR",
+                    "title": "Cómo Evitar Fallos de Nombres, Reglas de Traspaso y Usar Revisar VAR",
                     "paragraphs": [
-                        "Ten presentes dos reglas importantes al jugar Destino de Fichaje. Primero, el modo contempla traspasos oficiales sénior, agentes libres y cesiones verificados en Transfermarkt (actualizados a junio de 2026), a diferencia de Top Fichajes, donde las cesiones quedan excluidas. Piensa siempre si hubo un paso intermedio entre dos grandes camisetas.",
+                        "Ten presentes dos reglas importantes al jugar Destino de Fichaje. Primero, el modo contempla traspasos sénior permanentes con coste verificados en Transfermarkt (actualizados a junio de 2026) y excluye cesiones y agentes libres, al igual que Top Fichajes excluye cesiones. Piensa siempre si hubo un paso intermedio pagado entre dos grandes camisetas.",
                         "Segundo, aprovecha el buscador con precisión cuando existan clubes homónimos —por ejemplo, Atlético de Madrid frente a Athletic Club, Real Sociedad frente a Real Betis o Inter frente a Internacional. Escribir la raíz distintiva («Brugge», «Alkmaar», «Havre») es mucho más seguro que escribir prefijos genéricos como «FC» o «Real».",
                         "Por último, Destino de Fichaje incluye apelaciones automáticas con el botón Revisar VAR en vivo. Dispones de 5 vidas por tablero y de un archivo jugable de 7 días; si crees que un club rechazado o un alias sí corresponde a la trayectoria oficial en Transfermarkt, pulsa Revisar VAR para auditarlo al instante.",
                     ],
@@ -559,7 +559,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "¿Qué tipo de movimientos incluye Destino de Fichaje?",
-                    "Se basa en registros de Transfermarkt actualizados a junio de 2026 e incluye traspasos oficiales sénior, agentes libres y cesiones.",
+                    "Se basa en registros de Transfermarkt actualizados a junio de 2026 y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres.",
                 ),
                 (
                     "¿Cómo ayudan las pistas de año e importe en euros (€)?",

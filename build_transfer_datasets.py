@@ -2,8 +2,8 @@ import os
 import csv
 import json
 import argparse
+import calendar
 import random
-from datetime import datetime
 
 try:
     import pandas as pd
@@ -492,11 +492,117 @@ def _load_canonical_transfer_maps(all_clubs_path=None, all_players_path=None):
     )
 
 
+def get_transfer_dataset_cutoff_date(freshness_config_path=None):
+    """Read dataset_cutoff.default.iso_date from data/freshness_config.json and return inclusive YYYY-MM-DD."""
+    if freshness_config_path is None:
+        freshness_config_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "data", "freshness_config.json"
+        )
+    with open(freshness_config_path, "r", encoding="utf-8") as f:
+        cfg = json.load(f)
+    iso_date = str(cfg["dataset_cutoff"]["default"]["iso_date"]).strip()
+    parts = iso_date.split("-")
+    if len(parts) == 2:
+        year, month = int(parts[0]), int(parts[1])
+        last_day = calendar.monthrange(year, month)[1]
+        return f"{year:04d}-{month:02d}-{last_day:02d}"
+    if len(parts) == 3:
+        year, month, day = int(parts[0]), int(parts[1]), int(parts[2])
+        return f"{year:04d}-{month:02d}-{day:02d}"
+    raise ValueError(f"Unsupported dataset_cutoff.default.iso_date format: {iso_date!r}")
+
+
+def deduplicate_transfer_records(df_transfers):
+    """Deduplicate exact transfer records and collapse stale duplicate obligation-to-buy rows.
+
+    First collapses exact (player_id, transfer_date, from_club_name, to_club_name) duplicates
+    keeping the highest transfer_fee. Then, for any player with repeated
+    (from_club_name, to_club_name) pairs on different dates without an intermediate return to
+    from_club_name, keeps the earlier date while preserving the maximum transfer_fee and any
+    non-empty transfer_type.
+    """
+    if df_transfers is None or len(df_transfers) == 0:
+        return df_transfers
+
+    deduped = df_transfers.sort_values(by="transfer_fee", ascending=False).drop_duplicates(
+        subset=["player_id", "transfer_date", "from_club_name", "to_club_name"],
+        keep="first",
+    )
+
+    pair_keys = pd.DataFrame(
+        {
+            "player_id": deduped["player_id"],
+            "_from_l": deduped["from_club_name"].fillna("").astype(str).str.strip().str.lower(),
+            "_to_l": deduped["to_club_name"].fillna("").astype(str).str.strip().str.lower(),
+        },
+        index=deduped.index,
+    )
+    dup_pair_mask = pair_keys.duplicated(subset=["player_id", "_from_l", "_to_l"], keep=False)
+    if not dup_pair_mask.any():
+        return deduped.copy()
+
+    affected_pids = set(deduped.loc[dup_pair_mask, "player_id"].dropna().tolist())
+    if not affected_pids:
+        return deduped.copy()
+
+    deduped = deduped.copy()
+    has_transfer_type = "transfer_type" in deduped.columns
+    drop_indices = []
+    fee_updates = {}
+    type_updates = {}
+
+    for pid in affected_pids:
+        sub = deduped[deduped["player_id"] == pid].copy()
+        sub["_sort_date"] = sub["transfer_date"].fillna("").astype(str).str.slice(0, 10)
+        sub = sub.sort_values(by=["_sort_date", "transfer_fee"], ascending=[True, False])
+
+        kept = []  # list of (idx, from_l, to_l, fee, t_type)
+        for idx, row in sub.iterrows():
+            from_l = str(row.get("from_club_name") or "").strip().lower()
+            to_l = str(row.get("to_club_name") or "").strip().lower()
+            fee = float(row.get("transfer_fee") or 0.0)
+            t_type = ""
+            if has_transfer_type:
+                raw_tt = str(row.get("transfer_type") or "").strip()
+                t_type = "" if raw_tt.lower() == "nan" else raw_tt
+
+            dup_pos = None
+            for pos in range(len(kept) - 1, -1, -1):
+                if kept[pos][1] == from_l and kept[pos][2] == to_l:
+                    returned_to_origin = any(mid[2] == from_l for mid in kept[pos + 1 :])
+                    if not returned_to_origin:
+                        dup_pos = pos
+                    break
+
+            if dup_pos is not None:
+                k_idx, k_from, k_to, k_fee, k_tt = kept[dup_pos]
+                if fee > k_fee:
+                    k_fee = fee
+                    fee_updates[k_idx] = fee
+                if t_type and not k_tt:
+                    k_tt = t_type
+                    type_updates[k_idx] = t_type
+                kept[dup_pos] = (k_idx, k_from, k_to, k_fee, k_tt)
+                drop_indices.append(idx)
+            else:
+                kept.append((idx, from_l, to_l, fee, t_type))
+
+    for k_idx, new_fee in fee_updates.items():
+        deduped.at[k_idx, "transfer_fee"] = new_fee
+    if has_transfer_type:
+        for k_idx, new_tt in type_updates.items():
+            deduped.at[k_idx, "transfer_type"] = new_tt
+    if drop_indices:
+        deduped = deduped.drop(index=drop_indices)
+    return deduped
+
+
 def canonicalize_transfer_csv_rows(
     rows,
     all_clubs_path=None,
     all_players_path=None,
     club_cols=("from_club_name", "to_club_name", "selected_club"),
+    aliases_config_path=None,
 ):
     """Canonicalize club and player names in transfer CSV rows in-place without shifting days."""
     (
@@ -508,6 +614,17 @@ def canonicalize_transfer_csv_rows(
     ) = _load_canonical_transfer_maps(
         all_clubs_path=all_clubs_path, all_players_path=all_players_path
     )
+    alias_cfg = (
+        load_aliases_config(aliases_config_path)
+        if aliases_config_path is not None
+        else load_aliases_config()
+    )
+    config_club_aliases = {
+        **TRANSFER_DATASET_DEFAULT_ALIASES,
+        **get_club_alias_map(alias_cfg),
+    }
+    config_club_aliases_norm = build_normalized_club_alias_map(config_club_aliases)
+
     club_updates = 0
     player_updates = 0
     for row in rows:
@@ -515,7 +632,18 @@ def canonicalize_transfer_csv_rows(
             if col not in row:
                 continue
             raw_club = (row.get(col) or "").strip()
-            if not raw_club or raw_club in club_primary_names:
+            if not raw_club:
+                continue
+            # Explicit aliases_config.json overrides take precedence even if a legacy alias
+            # entry exists in all_clubs.json (e.g. RM -> Real Madrid, KRC Genk -> Genk).
+            resolved = config_club_aliases.get(raw_club) or config_club_aliases_norm.get(
+                normalize_search_text(raw_club)
+            )
+            if resolved and resolved != raw_club:
+                row[col] = resolved
+                club_updates += 1
+                continue
+            if raw_club in club_primary_names:
                 continue
             resolved = club_alias_to_primary.get(raw_club) or club_norm_to_primary.get(
                 normalize_search_text(raw_club)
@@ -603,6 +731,7 @@ def main():
     if args.canonicalize_existing:
         canonicalize_existing_transfer_csv("daily_transfer_games.csv")
         canonicalize_existing_transfer_csv("daily_nationality_transfer_games.csv")
+        canonicalize_existing_transfer_csv("daily_destination_games.csv")
         return
     num_days = args.target_days
     preserve_days = args.preserve_days
@@ -728,10 +857,10 @@ def main():
     )
     df_transfers = pd.concat([df_transfers, manual_transfers], ignore_index=True)
 
-    # Filter out future arranged transfers/placeholder loan expirations beyond today
-    today_str = datetime.now().strftime("%Y-%m-%d")
+    # Filter out future arranged transfers/placeholder loan expirations beyond the dataset cutoff
+    cutoff_str = get_transfer_dataset_cutoff_date()
     parsed_dates = pd.to_datetime(df_transfers["transfer_date"], errors="coerce")
-    df_transfers = df_transfers[(parsed_dates.isna()) | (parsed_dates <= today_str)].copy()
+    df_transfers = df_transfers[(parsed_dates.isna()) | (parsed_dates <= cutoff_str)].copy()
 
     # Load aliases from private/aliases_config.json if available
     alias_cfg = load_aliases_config()
@@ -783,12 +912,7 @@ def main():
             ]
 
     print("Deduplicating transfer records...")
-    df_transfers.sort_values(by="transfer_fee", ascending=False, inplace=True)
-    df_transfers.drop_duplicates(
-        subset=["player_id", "transfer_date", "from_club_name", "to_club_name"],
-        keep="first",
-        inplace=True,
-    )
+    df_transfers = deduplicate_transfer_records(df_transfers)
     print(f"Total deduplicated transfers: {len(df_transfers)}")
 
     TRANSFER_FEE_THRESHOLD = 6_000_000
@@ -807,6 +931,10 @@ def main():
 
     # Compute original eligible clubs to preserve exact daily puzzle sequence
     df_dc_transfers_clean = df_dc_transfers.dropna(subset=["transfer_fee"]).copy()
+    dc_parsed_dates = pd.to_datetime(df_dc_transfers_clean["transfer_date"], errors="coerce")
+    df_dc_transfers_clean = df_dc_transfers_clean[
+        (dc_parsed_dates.isna()) | (dc_parsed_dates <= cutoff_str)
+    ].copy()
     df_dc_transfers_clean["player_name"] = (
         df_dc_transfers_clean["player_name"]
         .fillna("")
@@ -1413,6 +1541,7 @@ def main():
         if "position" in dest_games_df.columns:
             dest_games_df["position"] = dest_games_df["position"].fillna("").map(to_macro_pos)
         dest_games_df.to_csv("daily_destination_games.csv", index=False)
+    canonicalize_existing_transfer_csv("daily_destination_games.csv")
     print(
         f"Successfully generated destination game data ({dest_existing_max + len(dest_games_list)} days, preserved 1..{dest_existing_max}) in 'daily_destination_games.csv'"
     )
