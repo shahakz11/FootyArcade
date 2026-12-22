@@ -104,6 +104,7 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
+  { src: 'games/footy-pass-and-play.js', out: 'games/footy-pass-and-play.min.js', js: true },
   {
     src: 'src/footy-ui/js/scorecard-image.js',
     out: 'games/footy-scorecard-image.min.js',

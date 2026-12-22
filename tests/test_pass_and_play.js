@@ -1,0 +1,425 @@
+/**
+ * Unit tests for games/footy-pass-and-play.js and FootyEngineKit Pass & Play hooks.
+ */
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const PNP_SRC = fs.readFileSync(path.join(ROOT, 'games', 'footy-pass-and-play.js'), 'utf8');
+const KIT_SRC = fs.readFileSync(path.join(ROOT, 'games', 'footy-engine-kit.js'), 'utf8');
+
+function createFakeElement(tag) {
+  const el = {
+    tagName: String(tag || 'div').toUpperCase(),
+    id: '',
+    className: '',
+    textContent: '',
+    innerHTML: '',
+    value: '',
+    type: '',
+    style: {},
+    dataset: {},
+    attributes: {},
+    children: [],
+    parentNode: null,
+    listeners: {},
+    classList: {
+      _set: new Set(),
+      add(...cls) {
+        cls.forEach((c) => this._set.add(c));
+      },
+      remove(...cls) {
+        cls.forEach((c) => this._set.delete(c));
+      },
+      contains(c) {
+        return this._set.has(c);
+      },
+      toggle(c, force) {
+        if (force === undefined) {
+          if (this._set.has(c)) this._set.delete(c);
+          else this._set.add(c);
+        } else if (force) {
+          this._set.add(c);
+        } else {
+          this._set.delete(c);
+        }
+      },
+    },
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === 'id') this.id = String(v);
+    },
+    getAttribute(k) {
+      return this.attributes[k] ?? null;
+    },
+    appendChild(child) {
+      if (!child) return child;
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    },
+    insertBefore(child, ref) {
+      if (!child) return child;
+      child.parentNode = this;
+      const idx = this.children.indexOf(ref);
+      if (idx === -1) this.children.push(child);
+      else this.children.splice(idx, 0, child);
+      return child;
+    },
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx !== -1) this.children.splice(idx, 1);
+      if (child) child.parentNode = null;
+      return child;
+    },
+    remove() {
+      if (this.parentNode) this.parentNode.removeChild(this);
+    },
+    addEventListener(evt, fn) {
+      if (!this.listeners[evt]) this.listeners[evt] = [];
+      this.listeners[evt].push(fn);
+    },
+    removeEventListener(evt, fn) {
+      if (!this.listeners[evt]) return;
+      this.listeners[evt] = this.listeners[evt].filter((f) => f !== fn);
+    },
+    click() {
+      (this.listeners.click || []).forEach((fn) => fn({ preventDefault() {}, target: el }));
+    },
+    focus() {},
+    querySelector(sel) {
+      if (sel.startsWith('#')) return findById(el, sel.slice(1));
+      return null;
+    },
+  };
+  return el;
+}
+
+function findById(root, id) {
+  if (!root) return null;
+  if (root.id === id) return root;
+  for (const ch of root.children || []) {
+    const found = findById(ch, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function createTestEnv() {
+  const head = createFakeElement('head');
+  const body = createFakeElement('body');
+  const main = createFakeElement('main');
+  const guessPanel = createFakeElement('section');
+  guessPanel.id = 'fa-guess-panel';
+  main.appendChild(guessPanel);
+  body.appendChild(main);
+
+  const trackedEvents = [];
+  let lsWrites = 0;
+
+  const localStorage = {
+    _data: Object.create(null),
+    getItem(k) {
+      return Object.prototype.hasOwnProperty.call(this._data, k) ? this._data[k] : null;
+    },
+    setItem(k, v) {
+      lsWrites++;
+      this._data[k] = String(v);
+    },
+    removeItem(k) {
+      lsWrites++;
+      delete this._data[k];
+    },
+  };
+
+  const document = {
+    readyState: 'complete',
+    head,
+    body,
+    documentElement: { lang: 'en' },
+    createElement: createFakeElement,
+    getElementById: (id) => findById(body, id) || findById(head, id),
+    querySelector: (sel) => {
+      if (sel === '#fa-guess-panel') return guessPanel;
+      if (sel === 'main') return main;
+      if (sel.startsWith('#')) return findById(body, sel.slice(1)) || findById(head, sel.slice(1));
+      return null;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  const windowObj = {
+    document,
+    location: { pathname: '/games/this_and_that.html', search: '' },
+    localStorage,
+    FootyUI: {
+      isSpanishLocale: () => false,
+      trackEvent(name, params) {
+        trackedEvents.push({ name, params });
+      },
+      toast() {},
+      announce() {},
+    },
+    FootyI18n: {
+      isSpanish: () => false,
+      tr: (_k, fb) => fb,
+    },
+    fetch: async (url) => {
+      if (url.includes('p9.json')) {
+        return {
+          ok: true,
+          json: async () => ({
+            puzzle_num: 9,
+            statement_a: 'A',
+            statement_b: 'B',
+            answer_names: ['X'],
+          }),
+        };
+      }
+      return { ok: false, status: 404 };
+    },
+  };
+  windowObj.window = windowObj;
+  windowObj.globalThis = windowObj;
+
+  const ctx = vm.createContext({
+    window: windowObj,
+    document,
+    localStorage,
+    fetch: windowObj.fetch,
+    FootyUI: windowObj.FootyUI,
+    FootyI18n: windowObj.FootyI18n,
+    console,
+    setTimeout,
+    clearTimeout,
+  });
+
+  vm.runInContext(KIT_SRC, ctx);
+  vm.runInContext(PNP_SRC, ctx);
+
+  return {
+    window: windowObj,
+    pnp: windowObj.FootyPassAndPlay,
+    kit: windowObj.FootyEngineKit,
+    trackedEvents,
+    getLsWrites: () => lsWrites,
+    document,
+  };
+}
+
+async function runTests() {
+  // 1. Name sanitization (16-char limit, strip HTML/control chars, fallback)
+  {
+    const { pnp } = createTestEnv();
+    assert.strictEqual(pnp.sanitizePlayerName('  Alex   Smith  ', 'Player 1'), 'Alex Smith');
+    assert.strictEqual(pnp.sanitizePlayerName('<script>Bob</script>', 'Player 1'), 'Player 1');
+    assert.strictEqual(pnp.sanitizePlayerName('<b>Bob</b>', 'Player 1'), 'Bob');
+    assert.strictEqual(pnp.sanitizePlayerName('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'Player 1').length, 16);
+    assert.strictEqual(pnp.sanitizePlayerName('   ', 'Player 2'), 'Player 2');
+  }
+
+  // 2. Thin hooks are no-ops when Pass & Play is inactive
+  {
+    const { kit } = createTestEnv();
+    assert.strictEqual(kit.isPassAndPlayActive(), false);
+    assert.strictEqual(kit.onGuessResult({ isCorrect: true }), null);
+    assert.strictEqual(kit.onTurnAdvance(), null);
+    assert.strictEqual(kit.onMatchEnd({ reason: 'board_cleared' }), null);
+  }
+
+  // 3. Full 2-player turn lifecycle, scoring, per-player life loss, elimination skipping, match end, rematch, solo exit, zero localStorage writes
+  {
+    const { pnp, kit, trackedEvents, getLsWrites, document } = createTestEnv();
+    let resetCalls = 0;
+    let lastResetData = null;
+    let exitSoloCalls = 0;
+
+    const adapter = {
+      gameId: 'this_and_that',
+      accentColor: '#c084fc',
+      defaultLives: 2,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 10,
+      resetBoardForMatch(newData) {
+        resetCalls++;
+        lastResetData = newData || null;
+      },
+      exitToSolo() {
+        exitSoloCalls++;
+      },
+    };
+
+    const st = pnp.startMatch(adapter, {
+      p1Name: 'Alex',
+      p2Name: 'Sam',
+      livesPerPlayer: 2,
+    });
+
+    assert.strictEqual(pnp.isActive(), true);
+    assert.strictEqual(kit.isPassAndPlayActive(), true);
+    assert.strictEqual(resetCalls, 1);
+    assert.strictEqual(st.players[0].name, 'Alex');
+    assert.strictEqual(st.players[1].name, 'Sam');
+    assert.strictEqual(st.players[0].lives, 2);
+    assert.strictEqual(st.players[1].lives, 2);
+    assert.strictEqual(st.activeIndex, 0);
+    assert.ok(document.getElementById('fa-pnp-hud'), 'HUD should be mounted');
+    assert.strictEqual(trackedEvents[0].name, 'pass_and_play_start');
+
+    // Persistence lifecycle save MUST be bypassed while Pass & Play is active
+    let savedToStorage = 0;
+    const persistence = kit.createPersistenceLifecycle({
+      storage: {
+        saveInProgress() {
+          savedToStorage++;
+        },
+      },
+      gameId: 'this_and_that',
+      puzzleNum: 10,
+      buildState: () => ({ score: 1 }),
+    });
+    assert.strictEqual(persistence.save(), false);
+    assert.strictEqual(savedToStorage, 0);
+
+    // Turn 1 (Alex): correct guess -> +1 point, slot 0 owned by Alex, turn passes to Sam
+    const r1 = kit.onGuessResult({ isCorrect: true, points: 1, slotIds: [0], guess: 'Ronaldo' });
+    assert.strictEqual(r1.ended, false);
+    assert.strictEqual(r1.owner.name, 'Alex');
+    assert.strictEqual(r1.owner.index, 0);
+    assert.strictEqual(pnp.getOwner(0).name, 'Alex');
+    assert.strictEqual(pnp.getState().players[0].score, 1);
+    assert.strictEqual(pnp.getState().activeIndex, 1);
+
+    // Turn 2 (Sam): wrong guess -> Sam loses 1 life (1 left), Alex keeps 2 lives, turn passes to Alex
+    const r2 = kit.onGuessResult({ isCorrect: false, guess: 'Wrong Player' });
+    assert.strictEqual(r2.ended, false);
+    assert.strictEqual(pnp.getState().players[0].lives, 2);
+    assert.strictEqual(pnp.getState().players[1].lives, 1);
+    assert.strictEqual(pnp.getState().activeIndex, 0);
+
+    // Turn 3 (Alex): correct guess -> +1 point (2 total), turn passes to Sam
+    const r3 = kit.onGuessResult({ isCorrect: true, points: 1, slotIds: [1], guess: 'Luis Figo' });
+    assert.strictEqual(r3.ended, false);
+    assert.strictEqual(pnp.getState().players[0].score, 2);
+    assert.strictEqual(pnp.getState().activeIndex, 1);
+
+    // Turn 4 (Sam): wrong guess -> Sam reaches 0 lives (eliminated!), turn returns to Alex
+    const r4 = kit.onGuessResult({ isCorrect: false, guess: 'Another Miss' });
+    assert.strictEqual(r4.ended, false);
+    assert.strictEqual(pnp.getState().players[1].lives, 0);
+    assert.strictEqual(pnp.getState().activeIndex, 0);
+
+    // Turn 5 (Alex): wrong guess -> Alex has 1 life left, Sam is eliminated so turn STAYS on Alex!
+    const r5 = kit.onGuessResult({ isCorrect: false, guess: 'Alex Miss 1' });
+    assert.strictEqual(r5.ended, false);
+    assert.strictEqual(pnp.getState().players[0].lives, 1);
+    assert.strictEqual(pnp.getState().activeIndex, 0, 'Eliminated Sam must be skipped');
+
+    // Turn 6 (Alex): wrong guess -> both players out of lives -> ended: true
+    const r6 = kit.onGuessResult({ isCorrect: false, guess: 'Alex Miss 2' });
+    assert.strictEqual(r6.ended, true);
+    assert.strictEqual(pnp.getState().players[0].lives, 0);
+
+    // End match -> emits pass_and_play_complete and renders match-end modal
+    const endRes = kit.onMatchEnd({ reason: 'lives_exhausted' });
+    assert.strictEqual(endRes.winner.name, 'Alex');
+    assert.strictEqual(endRes.isDraw, false);
+    assert.ok(document.getElementById('fa-pnp-result-modal'), 'Match-end modal should be mounted');
+    assert.ok(
+      trackedEvents.some(
+        (e) => e.name === 'pass_and_play_complete' && e.params.winner === 'player_1'
+      ),
+      'pass_and_play_complete should be tracked with winner=player_1'
+    );
+
+    // Rematch -> loads archive p9.json, resets scores/lives in memory, emits pass_and_play_rematch
+    await pnp.rematch();
+    assert.strictEqual(resetCalls, 2);
+    assert.ok(lastResetData && lastResetData.puzzle_num === 9, 'Rematch should load archive p9');
+    assert.strictEqual(pnp.getState().players[0].score, 0);
+    assert.strictEqual(pnp.getState().players[1].score, 0);
+    assert.strictEqual(pnp.getState().players[0].lives, 2);
+    assert.strictEqual(pnp.getState().players[1].lives, 2);
+    assert.strictEqual(pnp.getOwner(0), null);
+    assert.ok(
+      trackedEvents.some((e) => e.name === 'pass_and_play_rematch'),
+      'pass_and_play_rematch should be tracked'
+    );
+
+    // Exit to Solo -> deactivates Pass & Play, removes HUD, invokes adapter.exitToSolo
+    pnp.exitToSolo();
+    assert.strictEqual(pnp.isActive(), false);
+    assert.strictEqual(kit.isPassAndPlayActive(), false);
+    assert.strictEqual(document.getElementById('fa-pnp-hud'), null);
+    assert.strictEqual(exitSoloCalls, 1);
+
+    // Zero localStorage mutations throughout entire Pass & Play lifecycle!
+    assert.strictEqual(getLsWrites(), 0, 'Pass & Play must never write to localStorage');
+  }
+
+  // 4. Template eligibility & lazy-loading contract
+  {
+    const eligible = [
+      'this_and_that',
+      'anyone_but',
+      'passport_fc',
+      'top_transfers',
+      'top_scorers',
+      'more_or_less',
+    ];
+    const ineligible = [
+      'linem_up',
+      'transfer_destination',
+      'teammates',
+      'club_connect',
+      'player_chain',
+      'played_with',
+    ];
+
+    for (const mode of eligible) {
+      const tpl = fs.readFileSync(path.join(ROOT, 'templates', `${mode}_template.html`), 'utf8');
+      const enHtml = fs.readFileSync(path.join(ROOT, 'games', `${mode}.html`), 'utf8');
+      const esHtml = fs.readFileSync(path.join(ROOT, 'es', 'games', `${mode}.html`), 'utf8');
+      assert.ok(
+        tpl.includes('id="pnp-trigger-btn"'),
+        `${mode}_template.html missing #pnp-trigger-btn`
+      );
+      assert.ok(
+        enHtml.includes('id="pnp-trigger-btn"'),
+        `games/${mode}.html missing #pnp-trigger-btn`
+      );
+      assert.ok(
+        esHtml.includes('id="pnp-trigger-btn"'),
+        `es/games/${mode}.html missing #pnp-trigger-btn`
+      );
+      assert.ok(esHtml.includes('Pasar y Jugar'), `es/games/${mode}.html missing Spanish label`);
+      assert.ok(
+        !enHtml.includes('footy-pass-and-play'),
+        `games/${mode}.html must lazy-load footy-pass-and-play.min.js (not eager script tag)`
+      );
+    }
+
+    for (const mode of ineligible) {
+      const tplPath = path.join(ROOT, 'templates', `${mode}_template.html`);
+      if (fs.existsSync(tplPath)) {
+        const tpl = fs.readFileSync(tplPath, 'utf8');
+        assert.ok(
+          !tpl.includes('pnp-trigger-btn'),
+          `Ineligible mode ${mode}_template.html must NOT include Pass & Play trigger`
+        );
+      }
+    }
+  }
+
+  console.log('test_pass_and_play.js: all checks passed');
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

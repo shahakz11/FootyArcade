@@ -52,10 +52,8 @@
    * @returns {*}
    */
   function readJsonStorage(key) {
-    if (!key) return null;
     try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : null;
+      return key ? JSON.parse(localStorage.getItem(key) || 'null') : null;
     } catch (_) {
       return null;
     }
@@ -76,59 +74,40 @@
    */
   function createStandardUI(opts) {
     const cfg = opts || {};
-
-    if (cfg.accentColor && isFn(FootyUI.initAccentColor)) {
-      FootyUI.initAccentColor(cfg.accentColor);
-    }
-
-    let storage = null;
-    if (cfg.storage !== false && cfg.gameId) {
-      storage = new FootyUI.FootyStorage(cfg.gameId);
-    }
-
-    let wrongGuesses = null;
-    if (cfg.wrongGuesses) {
-      const wgCfg = typeof cfg.wrongGuesses === 'object' ? cfg.wrongGuesses : {};
-      wrongGuesses = new FootyUI.FootyWrongGuesses(
-        wgCfg.sectionId || 'wrong-guesses-section',
-        wgCfg.containerId || 'wrong-guesses-container'
-      );
-    }
-
+    const ui = FootyUI;
+    if (cfg.accentColor && isFn(ui.initAccentColor)) ui.initAccentColor(cfg.accentColor);
+    const storage = cfg.storage !== false && cfg.gameId ? new ui.FootyStorage(cfg.gameId) : null;
+    const wgCfg = typeof cfg.wrongGuesses === 'object' ? cfg.wrongGuesses : {};
+    const wrongGuesses = cfg.wrongGuesses
+      ? new ui.FootyWrongGuesses(
+          wgCfg.sectionId || 'wrong-guesses-section',
+          wgCfg.containerId || 'wrong-guesses-container'
+        )
+      : null;
     let livesCtrl = null;
     if (cfg.lives && typeof cfg.lives === 'object') {
       const livesOpts = { counterId: 'lives-counter', heartId: 'fa-heart-icon', ...cfg.lives };
       if (cfg.lives.addBtnId === undefined) livesOpts.addBtnId = 'add-life-btn';
-      else if (cfg.lives.addBtnId === false || cfg.lives.addBtnId === null) {
-        delete livesOpts.addBtnId;
-      }
-      livesCtrl = new FootyUI.FootyLives(livesOpts);
+      else if (!cfg.lives.addBtnId) delete livesOpts.addBtnId;
+      livesCtrl = new ui.FootyLives(livesOpts);
     }
-
-    let modal = null;
-    if (cfg.modal !== false) {
-      modal = new FootyUI.FootyModal({
-        modalId: 'result-modal',
-        iconId: 'modal-icon',
-        titleId: 'modal-title',
-        messageId: 'modal-message',
-        scoreId: 'modal-score',
-        streakId: 'modal-streak',
-        backInTimeContainerId: 'back-in-time-container',
-        ...(cfg.modal && typeof cfg.modal === 'object' ? cfg.modal : null),
-      });
-    }
-
-    if (cfg.dayNavigation && typeof FootyUI !== 'undefined' && isFn(FootyUI.initDayNavigation)) {
+    const modal =
+      cfg.modal !== false
+        ? new FootyUI.FootyModal({
+            modalId: 'result-modal',
+            iconId: 'modal-icon',
+            titleId: 'modal-title',
+            messageId: 'modal-message',
+            scoreId: 'modal-score',
+            streakId: 'modal-streak',
+            backInTimeContainerId: 'back-in-time-container',
+            ...(typeof cfg.modal === 'object' ? cfg.modal : null),
+          })
+        : null;
+    if (cfg.dayNavigation && isFn(FootyUI.initDayNavigation)) {
       FootyUI.initDayNavigation(cfg.dayNavigation);
     }
-
-    return {
-      storage,
-      wrongGuesses,
-      livesCtrl,
-      modal,
-    };
+    return { storage, wrongGuesses, livesCtrl, modal };
   }
 
   /**
@@ -262,6 +241,7 @@
     }
 
     function save() {
+      if (pnp('isActive')) return false;
       if (!cfg.allowSaveWhenGameOver && isFn(cfg.isGameOver) && cfg.isGameOver()) return false;
       const store = getStorage();
       if (!store || !isFn(cfg.buildState)) return false;
@@ -331,7 +311,7 @@
 
   const DEFAULT_RARITY_BUCKETS = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
   const NEUTRAL_RARITY_WEIGHT = 50;
-  const slotBenchmarkCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  const slotBenchmarkCache = new WeakMap();
 
   const resolveRarityTable = (buckets) =>
     isArr(buckets) && buckets.length > 0 ? buckets : DEFAULT_RARITY_BUCKETS;
@@ -354,12 +334,8 @@
     return isNum(w) ? Math.max(1, Math.min(99, Math.round(w))) : NEUTRAL_RARITY_WEIGHT;
   }
 
-  function extractCandidateName(entry) {
-    if (entry && typeof entry === 'object') {
-      return String(entry.Name || entry.name || entry.player_name || '').trim();
-    }
-    return String(entry || '').trim();
-  }
+  const extractCandidateName = (e) =>
+    String((e && typeof e === 'object' ? e.Name || e.name || e.player_name : e) || '').trim();
 
   function getRarityWeightAtIndex(index, weightStr, buckets) {
     if (!isStr(weightStr) || index !== (index | 0) || index < 0 || index >= weightStr.length) {
@@ -374,34 +350,22 @@
       return () => NEUTRAL_RARITY_WEIGHT;
     }
     const normalize = resolveNormalizer(normFn);
-    const exactMap = new Map();
-    const normMap = new Map();
+    const map = new Map();
     for (let i = 0; i < candidates.length; i++) {
       const entry = candidates[i];
       const w = getRarityWeightAtIndex(i, weightStr, buckets);
-      if (isStr(entry) && !exactMap.has(entry)) exactMap.set(entry, w);
+      if (isStr(entry) && !map.has(entry)) map.set(entry, w);
       const normName = normalize(extractCandidateName(entry));
-      if (normName && !normMap.has(normName)) normMap.set(normName, w);
+      if (normName && !map.has(normName)) map.set(normName, w);
     }
     return (playerName) =>
-      !playerName
-        ? NEUTRAL_RARITY_WEIGHT
-        : exactMap.has(playerName)
-          ? exactMap.get(playerName)
-          : (normMap.get(normalize(playerName)) ?? NEUTRAL_RARITY_WEIGHT);
+      playerName
+        ? (map.get(playerName) ?? map.get(normalize(playerName)) ?? NEUTRAL_RARITY_WEIGHT)
+        : NEUTRAL_RARITY_WEIGHT;
   }
 
   function lookupPlayerRarityWeight(playerName, candidates, weightStr, buckets, normFn) {
-    if (!playerName || !isArr(candidates) || !isStr(weightStr)) {
-      return NEUTRAL_RARITY_WEIGHT;
-    }
-    let idx = candidates.indexOf(playerName);
-    if (idx === -1) {
-      const normalize = resolveNormalizer(normFn);
-      const targetNorm = normalize(playerName);
-      idx = candidates.findIndex((c) => normalize(extractCandidateName(c)) === targetNorm);
-    }
-    return getRarityWeightAtIndex(idx, weightStr, buckets);
+    return createRarityLookup(candidates, weightStr, buckets, normFn)(playerName);
   }
 
   function getSlotRarityBenchmarks(candidates, weightStr, buckets) {
@@ -410,7 +374,7 @@
     }
     const table = resolveRarityTable(buckets);
     const cacheKey = `${candidates.length}|${weightStr}|${table === DEFAULT_RARITY_BUCKETS ? '' : table}`;
-    let byKey = slotBenchmarkCache?.get(candidates);
+    let byKey = slotBenchmarkCache.get(candidates);
     if (byKey?.has(cacheKey)) return byKey.get(cacheKey);
 
     const len = Math.min(candidates.length, weightStr.length);
@@ -426,10 +390,8 @@
     }
 
     const result = mostPopular && rarestPossible ? { mostPopular, rarestPossible } : null;
-    if (slotBenchmarkCache) {
-      if (!byKey) slotBenchmarkCache.set(candidates, (byKey = new Map()));
-      byKey.set(cacheKey, result);
-    }
+    if (!byKey) slotBenchmarkCache.set(candidates, (byKey = new Map()));
+    byKey.set(cacheKey, result);
     return result;
   }
 
@@ -516,18 +478,19 @@
    */
   function getRarityBadgeMeta(weight, variant) {
     const isEs = isEsLocale();
+    const rs = `rarity score ${weight}`;
     const cfg =
       variant === 'popular'
         ? [
             'popular',
             isEs ? `Más popular (${weight})` : `Most popular (${weight})`,
-            `Most popular rarity score ${weight}`,
+            `Most popular ${rs}`,
           ]
         : variant === 'rarest'
           ? [
               'rarest',
               isEs ? `Más raro posible (${weight})` : `Rarest possible (${weight})`,
-              `Rarest possible rarity score ${weight}`,
+              `Rarest possible ${rs}`,
             ]
           : variant === 'missed'
             ? [
@@ -593,36 +556,35 @@
         ? 'Rarest Possible'
         : 'Most Popular';
 
-  function createCandidateBenchmarksStrip(benchmarks, opts) {
+  function createCandidateBenchmarksStrip(b, opts) {
     if (
-      (!benchmarks?.mostPopular && !benchmarks?.rarestPossible) ||
+      (!b?.mostPopular && !b?.rarestPossible) ||
       typeof document === 'undefined' ||
       !isFn(document.createElement)
     ) {
       return null;
     }
     const wrap = mk('div', opts?.className || BENCH_WRAP_CLS);
-    const appendPill = (item, isRarest) => {
+    [b.mostPopular, b.rarestPossible].forEach((item, isRarest) => {
       if (!item?.name) return;
       const group = mk('div', 'flex items-center gap-1.5 min-w-0', null, wrap);
       mk('span', BENCH_LBL_CLS, `${benchTitle(isRarest)}:`, group);
       const pill = mk('span', benchPillCls(isRarest), null, group);
       mk('span', 'truncate', item.name, pill);
       mk('span', benchWeightCls(isRarest), String(clampWeight(item.weight)), pill);
-    };
-    appendPill(benchmarks.mostPopular, false);
-    appendPill(benchmarks.rarestPossible, true);
+    });
     return wrap;
   }
 
-  function renderCandidateBenchmarksHtml(benchmarks) {
-    if (!benchmarks?.mostPopular && !benchmarks?.rarestPossible) return '';
-    const pillHtml = (item, isRarest) =>
-      item?.name
-        ? `<div class="flex items-center gap-1.5 min-w-0"><span class="${BENCH_LBL_CLS}">${benchTitle(isRarest)}:</span><span class="${benchPillCls(isRarest)}"><span class="truncate">${escapeHtml(item.name)}</span><span class="${benchWeightCls(isRarest)}">${clampWeight(item.weight)}</span></span></div>`
-        : '';
-    const body =
-      pillHtml(benchmarks.mostPopular, false) + pillHtml(benchmarks.rarestPossible, true);
+  function renderCandidateBenchmarksHtml(b) {
+    if (!b?.mostPopular && !b?.rarestPossible) return '';
+    const body = [b.mostPopular, b.rarestPossible]
+      .map((item, isRarest) =>
+        item?.name
+          ? `<div class="flex items-center gap-1.5 min-w-0"><span class="${BENCH_LBL_CLS}">${benchTitle(isRarest)}:</span><span class="${benchPillCls(isRarest)}"><span class="truncate">${escapeHtml(item.name)}</span><span class="${benchWeightCls(isRarest)}">${clampWeight(item.weight)}</span></span></div>`
+          : ''
+      )
+      .join('');
     return body ? `<div class="${BENCH_WRAP_CLS}">${body}</div>` : '';
   }
 
@@ -756,12 +718,18 @@
     }
   }
 
+  const pnp = (m, a) => (typeof window !== 'undefined' ? window.FootyPassAndPlay?.[m]?.(a) : null);
+
   window.FootyEngineKit = {
     onReady,
     createStandardUI,
     bindGiveUpButton,
     bindGuessEnter,
     createPersistenceLifecycle,
+    isPassAndPlayActive: () => !!pnp('isActive'),
+    onGuessResult: (p) => pnp('onGuessResult', p) ?? null,
+    onTurnAdvance: () => pnp('onTurnAdvance') ?? null,
+    onMatchEnd: (i) => pnp('onMatchEnd', i) ?? null,
     getLeagueScope,
     isActiveLeagueMode,
     readJsonStorage,

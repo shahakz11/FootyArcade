@@ -22,7 +22,9 @@ FootyUI.bootGamePermalink(
     embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
     maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: rawGameData, puzzleNum, isBackInTime, dayOffset }) => {
+  ({ gameData: initialGameData, puzzleNum: initialPuzzleNum, isBackInTime, dayOffset }) => {
+    let rawGameData = initialGameData;
+    let puzzleNum = initialPuzzleNum;
     const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
@@ -46,11 +48,16 @@ FootyUI.bootGamePermalink(
       );
     }
 
-    const chain = Array.isArray(rawGameData?.chain) ? rawGameData.chain : [];
-    const totalRounds = Math.max(
-      0,
-      Math.min(Number(rawGameData?.total_rounds) || 10, chain.length - 1)
-    );
+    let chain = [];
+    let totalRounds = 0;
+    function syncChainData() {
+      chain = Array.isArray(rawGameData?.chain) ? rawGameData.chain : [];
+      totalRounds = Math.max(
+        0,
+        Math.min(Number(rawGameData?.total_rounds) || 10, chain.length - 1)
+      );
+    }
+    syncChainData();
 
     // Session state
     let currentRoundIdx = 0; // 0 .. totalRounds - 1
@@ -149,9 +156,74 @@ FootyUI.bootGamePermalink(
       renderState();
     });
 
+    let pnpLoadPromise = null;
+    function loadPassAndPlay() {
+      if (window.FootyPassAndPlay) return Promise.resolve(window.FootyPassAndPlay);
+      if (pnpLoadPromise) return pnpLoadPromise;
+      pnpLoadPromise = new Promise((res, rej) => {
+        const s = document.createElement('script');
+        const ref = document.querySelector('script[src*="footy-engine-kit"]');
+        const src = ref ? ref.getAttribute('src') : '../games/footy-engine-kit.min.js';
+        s.src = src.replace(/footy-engine-kit(?:\.min)?\.js/, 'footy-pass-and-play.min.js');
+        s.onload = () => (window.FootyPassAndPlay ? res(window.FootyPassAndPlay) : rej());
+        s.onerror = rej;
+        (document.head || document.body).appendChild(s);
+      });
+      return pnpLoadPromise;
+    }
+
+    function resetBoardForMatch(newData, meta) {
+      if (newData && typeof newData === 'object') {
+        rawGameData = newData;
+        if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+        syncChainData();
+      }
+      currentRoundIdx = 0;
+      roundResults = [];
+      isRevealing = false;
+      gameOver = false;
+      savedResult = null;
+      pendingFocusButtonId = null;
+      if (livesCtrl) livesCtrl.set(INITIAL_LIVES, { silent: true });
+      renderLivesHearts(INITIAL_LIVES);
+      initUI();
+      renderState();
+    }
+
+    function exitToSolo() {
+      rawGameData = initialGameData;
+      puzzleNum = initialPuzzleNum;
+      syncChainData();
+      resetBoardForMatch();
+      checkAlreadyPlayed();
+      if (!gameOver) restoreInProgressState();
+      renderState();
+    }
+
+    const pnpAdapter = {
+      gameId: GAME_ID,
+      accentColor: ACCENT_HEX,
+      defaultLives: INITIAL_LIVES,
+      anchorSelector: '#arena-section',
+      getPuzzleNum: () => puzzleNum,
+      getMaxBackDays: () => maxBackDays,
+      resetBoardForMatch,
+      exitToSolo,
+    };
+
+    function openPassAndPlaySetup() {
+      loadPassAndPlay()
+        .then((ctrl) => ctrl.openSetup(pnpAdapter))
+        .catch(() => {});
+    }
+
     function setupEvents() {
       document.getElementById('btn-more').addEventListener('click', () => handleGuess('more'));
       document.getElementById('btn-less').addEventListener('click', () => handleGuess('less'));
+      document.getElementById('pnp-trigger-btn')?.addEventListener('click', openPassAndPlaySetup);
+      if (/[?&]mode=pass-and-play(&|$)/.test(window.location?.search || '')) {
+        setTimeout(openPassAndPlaySetup, 0);
+      }
       document.getElementById('inline-share-btn').addEventListener('click', triggerShare);
       document
         .getElementById('inline-modal-btn')
@@ -183,9 +255,13 @@ FootyUI.bootGamePermalink(
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         const htpModal = document.getElementById('how-to-play-modal');
         const resModal = document.getElementById('result-modal');
+        const pnpSetup = document.getElementById('fa-pnp-setup-modal');
+        const pnpEnd = document.getElementById('fa-pnp-end-modal');
         if (
           (htpModal && !htpModal.classList.contains('hidden')) ||
-          (resModal && !resModal.classList.contains('hidden'))
+          (resModal && !resModal.classList.contains('hidden')) ||
+          pnpSetup ||
+          pnpEnd
         ) {
           return;
         }
@@ -432,6 +508,15 @@ FootyUI.bootGamePermalink(
 
       const isMore = challenger.stat_value > anchor.stat_value;
       const isCorrect = (choice === 'more' && isMore) || (choice === 'less' && !isMore);
+      const pnpActive = FootyEngineKit.isPassAndPlayActive();
+      const pnpRes = pnpActive
+        ? FootyEngineKit.onGuessResult({
+            isCorrect,
+            points: isCorrect ? 1 : 0,
+            slotIds: isCorrect ? [currentRoundIdx] : [],
+            guess: choice,
+          })
+        : null;
 
       const valEl = document.getElementById('challenger-stat-value');
       valEl.textContent = formatNumber(challenger.stat_value);
@@ -457,7 +542,7 @@ FootyUI.bootGamePermalink(
         valEl.className =
           'font-headline text-4xl sm:text-5xl text-negative-border tracking-wide tabular-nums';
         challengerCard.classList.add('border-negative');
-        livesCtrl.loseLife();
+        if (!pnpActive) livesCtrl.loseLife();
         const msg = FootyI18n.tr(
           'mol_wrong_toast',
           `Wrong! ${challenger.name} has ${formatNumber(challenger.stat_value)} ${statLabel(challenger.stat_key)} — lost 1 life`,
@@ -481,6 +566,7 @@ FootyUI.bootGamePermalink(
         challengerVal: challenger.stat_value,
         choice,
         isCorrect,
+        ...(pnpRes?.owner ? { pnpOwner: pnpRes.owner } : {}),
       });
 
       if (typeof FootyUI.trackGuess === 'function') {
@@ -496,7 +582,7 @@ FootyUI.bootGamePermalink(
         });
       }
 
-      const outOfLives = livesCtrl.get() <= 0;
+      const outOfLives = pnpActive ? Boolean(pnpRes?.ended) : livesCtrl.get() <= 0;
       const completedAll = currentRoundIdx + 1 >= totalRounds;
       renderProgressBar();
 
@@ -520,6 +606,13 @@ FootyUI.bootGamePermalink(
     function finishGame(survived, reason = null) {
       gameOver = true;
       pendingFocusButtonId = null;
+      if (FootyEngineKit.isPassAndPlayActive()) {
+        renderState();
+        FootyEngineKit.onMatchEnd({
+          reason: reason || (survived ? 'board_cleared' : 'lives_exhausted'),
+        });
+        return;
+      }
       const score = getScore();
       const livesLeft = livesCtrl.get();
       const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';
@@ -558,15 +651,26 @@ FootyUI.bootGamePermalink(
       list.innerHTML = '';
       roundResults.forEach((r) => {
         const row = document.createElement('div');
-        row.className =
-          'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/5 text-xs';
+        const ownerCls = r.pnpOwner
+          ? r.pnpOwner.playerIndex === 0
+            ? ' fa-pnp-claimed-p1'
+            : ' fa-pnp-claimed-p2'
+          : '';
+        row.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/5 text-xs${ownerCls}`;
         const statusIcon = r.isCorrect ? '✅' : '❌';
         const left = document.createElement('div');
         left.className = 'min-w-0 text-left';
         left.innerHTML = `<div class="font-bold text-white truncate">#${r.round} ${FootyUI.escapeHtml ? FootyUI.escapeHtml(r.challengerName) : r.challengerName}</div><div class="text-[11px] font-mono text-on-surface-variant truncate">${statLabel(r.challengerStatKey)}: ${formatNumber(r.challengerVal)} vs ${formatNumber(r.anchorVal)}</div>`;
-        const right = document.createElement('span');
-        right.className = 'shrink-0 text-sm';
-        right.textContent = statusIcon;
+        const right = document.createElement('div');
+        right.className = 'flex items-center gap-1.5 shrink-0';
+        if (r.pnpOwner && window.FootyPassAndPlay?.createOwnerBadgeElement) {
+          const ownerEl = window.FootyPassAndPlay.createOwnerBadgeElement(r.pnpOwner);
+          if (ownerEl) right.appendChild(ownerEl);
+        }
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'text-sm';
+        iconSpan.textContent = statusIcon;
+        right.appendChild(iconSpan);
         row.appendChild(left);
         row.appendChild(right);
         list.appendChild(row);
