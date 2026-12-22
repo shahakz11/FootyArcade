@@ -85,7 +85,6 @@ const BLOCKED_PRIMARY_EMAIL_PREFIXES = [
 const KNOWN_PARKED_DOMAINS = ['mundomaldini.com', 'rubenmartin.es'];
 const STRICT_EMAIL_SYNTAX_REGEX =
   /^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
-const ALLOWED_CATEGORY_KEYS = ['creator', 'fantasy', 'enterprise_scores', 'editorial'];
 const REDIRECT_STATUS_CODES = [301, 302, 303, 307, 308];
 const MAX_REDIRECT_HOPS = 3;
 const PUBLIC_FQDN_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -697,15 +696,6 @@ function sanitizeRow(row) {
     return row;
   }
   return row.map(sanitizeCellValue);
-}
-
-/**
- * Prevents spreadsheet formula injection by prefixing values that begin with
- * =, +, -, @ (even after leading whitespace) or leading tab/CR with a single quote.
- */
-function sanitizeSheetCell(value) {
-  if (value === null || value === undefined) return '';
-  return sanitizeCellValue(String(value));
 }
 
 /**
