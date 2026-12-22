@@ -990,10 +990,13 @@ function runTests() {
     ]);
 
     const executionOrder = [];
-    const { sandbox, triggers, menuItems } = loadOutreachSandbox({
+    const { sandbox, triggers, menuItems, uiAlerts } = loadOutreachSandbox({
       sheets: { 'Outreach - English': enSheet },
       uiAvailable: true,
-      initialTriggers: [{ id: 'other_trg', handler: 'unrelatedHandler' }],
+      initialTriggers: [
+        { id: 'other_trg', handler: 'unrelatedHandler' },
+        { id: 'old_pipeline_trg', handler: 'runDailyOutreachPipeline' },
+      ],
       gmailSearchHandler: (query) => {
         if (query.includes('to:me')) {
           executionOrder.push('scanRepliesAndOptOuts');
@@ -1026,11 +1029,24 @@ function runTests() {
       },
     });
 
-    // Running installDailyOutreachMonitorTrigger() twice results in exactly one trigger for runDailyOutreachMonitor
+    // Running installDailyOutreachMonitorTrigger() removes any existing pipeline trigger and deduplicates cleanly
     const install1 = sandbox.installDailyOutreachMonitorTrigger();
     assert.strictEqual(install1.installed, true);
     assert.strictEqual(install1.handler, 'runDailyOutreachMonitor');
-    assert.strictEqual(install1.removedExisting, 0);
+    assert.strictEqual(
+      install1.removedExisting,
+      1,
+      'Installing monitor trigger must remove existing runDailyOutreachPipeline trigger'
+    );
+    assert.strictEqual(
+      triggers.filter((t) => t.handler === 'runDailyOutreachPipeline').length,
+      0,
+      'runDailyOutreachPipeline trigger must be deleted when installing monitor-only trigger'
+    );
+    assert.ok(
+      uiAlerts.some((a) => /mutually exclusive/i.test(a.prompt)),
+      'Monitor trigger installer must display mutual-exclusivity confirmation alert'
+    );
 
     const install2 = sandbox.installDailyOutreachMonitorTrigger();
     assert.strictEqual(install2.installed, true);

@@ -104,6 +104,7 @@ function loadOutreachSandbox({
   activeSheetName = null,
   urlFetchHandler = null,
   gmailThreads = [],
+  gmailSearchHandler = null,
   gmailSendHandler = null,
   lockAcquired = true,
   remainingQuota = 100,
@@ -342,8 +343,11 @@ function loadOutreachSandbox({
       },
     },
     GmailApp: {
-      search: (query) => {
+      search: (query, start, max) => {
         gmailQueries.push(query);
+        if (gmailSearchHandler) {
+          return gmailSearchHandler(query, start, max);
+        }
         return gmailThreads;
       },
       sendEmail: (recipient, subject, body, opts) => {
@@ -2908,29 +2912,38 @@ function runTests() {
       assert.strictEqual(sentEmails.length, 0);
     }
 
-    // 27e: installDailyOutreachPipelineTrigger deduplicates triggers & onOpen wires menu item
+    // 27e: installDailyOutreachPipelineTrigger enforces single daily trigger ownership & onOpen wires menu item
     {
-      const { sandbox, activeTriggers, createdTriggers, deletedTriggers, menuItems } =
+      const { sandbox, activeTriggers, createdTriggers, deletedTriggers, menuItems, uiAlerts } =
         loadOutreachSandbox({
           apiToken: VALID_TOKEN,
           uiAvailable: true,
           initialTriggers: [
             { id: 'old-pipe-1', handler: 'runDailyOutreachPipeline' },
-            { id: 'monitor-keep', handler: 'runDailyOutreachMonitor' },
+            { id: 'old-monitor-1', handler: 'runDailyOutreachMonitor' },
+            { id: 'unrelated-keep', handler: 'unrelatedHandler' },
           ],
         });
 
       sandbox.onOpen();
+      const pipelineMenuItem = menuItems.find(
+        (m) => m.fnName === 'installDailyOutreachPipelineTrigger'
+      );
+      const monitorMenuItem = menuItems.find(
+        (m) => m.fnName === 'installDailyOutreachMonitorTrigger'
+      );
+      assert.ok(pipelineMenuItem, 'onOpen menu must expose installDailyOutreachPipelineTrigger');
+      assert.ok(monitorMenuItem, 'onOpen menu must expose installDailyOutreachMonitorTrigger');
       assert.ok(
-        menuItems.some((m) => m.fnName === 'installDailyOutreachPipelineTrigger'),
-        'onOpen menu must expose installDailyOutreachPipelineTrigger'
+        /reemplaza/i.test(pipelineMenuItem.label) && /reemplaza/i.test(monitorMenuItem.label),
+        'onOpen menu labels must indicate monitor-only and full pipeline modes are mutually exclusive'
       );
 
       const installRes = sandbox.installDailyOutreachPipelineTrigger();
       assert.strictEqual(installRes.installed, true);
       assert.strictEqual(installRes.handler, 'runDailyOutreachPipeline');
-      assert.strictEqual(installRes.removedExisting, 1);
-      assert.strictEqual(deletedTriggers.length, 1);
+      assert.strictEqual(installRes.removedExisting, 2);
+      assert.strictEqual(deletedTriggers.length, 2);
       assert.strictEqual(createdTriggers.length, 1);
       assert.strictEqual(createdTriggers[0].everyDays, 1);
       assert.strictEqual(createdTriggers[0].atHour, 9);
@@ -2940,12 +2953,297 @@ function runTests() {
       );
       assert.strictEqual(
         activeTriggers.filter((t) => t.getHandlerFunction() === 'runDailyOutreachMonitor').length,
-        1
+        0,
+        'Installing pipeline trigger must delete any existing runDailyOutreachMonitor trigger'
+      );
+      assert.strictEqual(
+        activeTriggers.filter((t) => t.getHandlerFunction() === 'unrelatedHandler').length,
+        1,
+        'Unrelated triggers must be preserved'
+      );
+      assert.ok(
+        uiAlerts.some((a) => /mutually exclusive/i.test(a.prompt)),
+        'Pipeline trigger confirmation alert must note mutual exclusivity'
       );
     }
 
+    // 27f: Rolling 14-day bounce window ignores historical >14d BOUNCED rows and excludes FALLBACK_SENT
+    {
+      const nowMs = Date.parse('2026-12-22T12:00:00.000Z');
+      const oldTs = new Date(nowMs - 20 * 24 * 60 * 60 * 1000).toISOString();
+      const recentTs = new Date(nowMs - 3 * 24 * 60 * 60 * 1000).toISOString();
+
+      const enRows = [headers];
+      for (let i = 1; i <= 20; i++) {
+        enRows.push([
+          'BOUNCED',
+          `OldBounce${i}`,
+          'Media',
+          `old${i}@bounced.example`,
+          '',
+          '',
+          'S',
+          'B',
+          oldTs,
+          'BOUNCED',
+        ]);
+      }
+      for (let i = 1; i <= 12; i++) {
+        enRows.push([
+          'SENT',
+          `Recent${i}`,
+          'Media',
+          `recent${i}@ok.example`,
+          '',
+          '',
+          'S',
+          'B',
+          recentTs,
+          'Sent',
+        ]);
+      }
+      const enSheet = createMockSheet('Outreach - English', enRows);
+
+      const { sandbox } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: { 'Outreach - English': enSheet },
+        dateNow: () => nowMs,
+      });
+
+      const cb1 = sandbox.evaluateBounceCircuitBreaker(null, 0);
+      assert.strictEqual(cb1.tripped, false, 'Historical >14d bounces must not trip breaker');
+      assert.strictEqual(cb1.totalDispatched, 12);
+      assert.strictEqual(cb1.bouncedCount, 0);
+      assert.strictEqual(cb1.bounceRatePct, 0);
+      assert.strictEqual(cb1.windowMode, 'rolling_days');
+      assert.strictEqual(cb1.windowDays, 14);
+
+      // Adding 50 FALLBACK_SENT rows (even with recent timestamps) must not change totalDispatched or bounceRatePct
+      for (let i = 1; i <= 50; i++) {
+        enSheet.appendRow([
+          'FALLBACK_SENT',
+          `Fallback${i}`,
+          'Media',
+          `fallback${i}@social.example`,
+          'X',
+          '@handle',
+          'S',
+          'B',
+          recentTs,
+          'DM sent',
+        ]);
+      }
+      const cb2 = sandbox.evaluateBounceCircuitBreaker(null, 0);
+      assert.strictEqual(
+        cb2.totalDispatched,
+        12,
+        'FALLBACK_SENT must be excluded from denominator'
+      );
+      assert.strictEqual(cb2.bounceRatePct, 0);
+      assert.strictEqual(cb2.tripped, false);
+
+      // Verify FALLBACK_SENT remains in SUPPRESSED_SEND_STATUSES for duplicate-send protection
+      const suppressed = vm.runInContext('SUPPRESSED_SEND_STATUSES', sandbox);
+      const emailDispatched = vm.runInContext('EMAIL_DISPATCHED_STATUSES', sandbox);
+      assert.ok(
+        suppressed.includes('FALLBACK_SENT'),
+        'SUPPRESSED_SEND_STATUSES must keep FALLBACK_SENT'
+      );
+      assert.ok(
+        !emailDispatched.includes('FALLBACK_SENT'),
+        'EMAIL_DISPATCHED_STATUSES must exclude FALLBACK_SENT'
+      );
+    }
+
+    // 27g: Untimestamped fallback uses latest OUTREACH_BOUNCE_WINDOW_MAX_ROWS dispatched email rows
+    {
+      const enRows = [headers];
+      for (let i = 1; i <= 15; i++) {
+        enRows.push(['BOUNCED', `OldB${i}`, 'Media', `ob${i}@x.example`, '', '', 'S', 'B', '', '']);
+      }
+      for (let i = 1; i <= 10; i++) {
+        enRows.push(['SENT', `NewS${i}`, 'Media', `ns${i}@x.example`, '', '', 'S', 'B', '', '']);
+      }
+      for (let i = 1; i <= 50; i++) {
+        enRows.push([
+          'FALLBACK_SENT',
+          `FB${i}`,
+          'Media',
+          `fb${i}@x.example`,
+          'X',
+          '@fb',
+          'S',
+          'B',
+          '',
+          '',
+        ]);
+      }
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      const { sandbox } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: { OUTREACH_BOUNCE_WINDOW_MAX_ROWS: '10' },
+        sheets: { 'Outreach - English': enSheet },
+      });
+
+      const cb = sandbox.evaluateBounceCircuitBreaker(null, 0);
+      assert.strictEqual(cb.windowMode, 'latest_rows');
+      assert.strictEqual(
+        cb.totalDispatched,
+        10,
+        'Fallback must cap at OUTREACH_BOUNCE_WINDOW_MAX_ROWS'
+      );
+      assert.strictEqual(cb.bouncedCount, 0, 'Latest 10 untimestamped email rows are all SENT');
+      assert.strictEqual(cb.bounceRatePct, 0);
+      assert.strictEqual(cb.tripped, false);
+    }
+
+    // 27h: 5 new hard bounces in Gmail during runDailyOutreachPipeline halt sending with reason: 'run_bounce_burst'
+    {
+      const nowMs = Date.parse('2026-12-22T12:00:00.000Z');
+      const recentTs = new Date(nowMs - 2 * 24 * 60 * 60 * 1000).toISOString();
+      const enRows = [headers];
+      // Add 100 healthy recent SENT rows so rate stays < 10%, isolating run_bounce_burst
+      for (let i = 1; i <= 100; i++) {
+        enRows.push([
+          'SENT',
+          `Healthy${i}`,
+          'Media',
+          `healthy${i}@ok.example`,
+          '',
+          '',
+          'S',
+          'B',
+          recentTs,
+          '',
+        ]);
+      }
+      const burstEmails = [];
+      for (let i = 1; i <= 5; i++) {
+        const email = `burst${i}@bad.example`;
+        burstEmails.push(email);
+        enRows.push(['SENT', `Burst${i}`, 'Media', email, '', '', 'S', 'B', recentTs, '']);
+      }
+      enRows.push([
+        'READY',
+        'QueuedLead',
+        'Media',
+        'queued@ok.example',
+        '',
+        '',
+        'Subj',
+        'Body',
+        '',
+        '',
+      ]);
+
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: { OUTREACH_AUTO_SEND_ENABLED: 'true' },
+        sheets: { 'Outreach - English': enSheet },
+        dateNow: () => nowMs,
+        gmailSearchHandler: (query) => {
+          if (query.includes('to:me')) return [];
+          return [
+            {
+              getMessages: () =>
+                burstEmails.map((email) => ({
+                  getHeader: (name) => {
+                    if (name === 'Final-Recipient') return `rfc822; ${email}`;
+                    if (name === 'Status') return '5.1.1';
+                    return '';
+                  },
+                  getPlainBody: () => '550 5.1.1 User unknown',
+                })),
+            },
+          ];
+        },
+      });
+
+      const res = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(res.bounces.bounced, 5);
+      assert.strictEqual(res.stoppedReason, 'bounce_circuit_breaker');
+      assert.strictEqual(res.circuitBreaker.tripped, true);
+      assert.strictEqual(res.circuitBreaker.runHardBounces, 5);
+      assert.strictEqual(res.circuitBreaker.reason, 'run_bounce_burst');
+      assert.strictEqual(sentEmails.length, 0, 'Burst of 5 hard bounces must halt batch send');
+    }
+
+    // 27i: Elapsed time >= MAX_EXECUTION_MS during reply or bounce scan flushes sheet and skips sendDailyBilingualBatch with stoppedReason: 'time_limit'
+    {
+      for (const phase of ['replies', 'bounces']) {
+        let fakeNow = 1000000;
+        const enSheet = createMockSheet('Outreach - English', [
+          headers,
+          ['SENT', 'Partner1', 'Media', 'partner1@example.com', '', '', 'S', 'B', '', ''],
+          ['READY', 'Queued1', 'Media', 'queued1@example.com', '', '', 'Subj', 'Body', '', ''],
+        ]);
+
+        const { sandbox, sentEmails, flushEvents } = loadOutreachSandbox({
+          apiToken: VALID_TOKEN,
+          scriptProperties: { OUTREACH_AUTO_SEND_ENABLED: 'true' },
+          sheets: { 'Outreach - English': enSheet },
+          dateNow: () => fakeNow,
+          gmailSearchHandler: (query) => {
+            if (phase === 'replies' && query.includes('to:me')) {
+              fakeNow += 270000;
+              return [
+                {
+                  getMessages: () => [
+                    {
+                      getFrom: () => 'partner1@example.com',
+                      getPlainBody: () => 'Please unsubscribe me.',
+                    },
+                  ],
+                },
+              ];
+            }
+            if (phase === 'bounces' && !query.includes('to:me')) {
+              fakeNow += 270000;
+              return [
+                {
+                  getMessages: () => [
+                    {
+                      getHeader: (name) =>
+                        name === 'Final-Recipient' ? 'rfc822; partner1@example.com' : '',
+                      getPlainBody: () => '550 5.1.1 User unknown',
+                    },
+                  ],
+                },
+              ];
+            }
+            return [];
+          },
+        });
+
+        let batchCalled = false;
+        const origBatch = sandbox.sendDailyBilingualBatch;
+        sandbox.sendDailyBilingualBatch = (...args) => {
+          batchCalled = true;
+          return origBatch(...args);
+        };
+
+        const res = sandbox.runDailyOutreachPipeline();
+        assert.strictEqual(
+          res.stoppedReason,
+          'time_limit',
+          `Exceeding MAX_EXECUTION_MS during ${phase} scan must return stoppedReason: time_limit`
+        );
+        assert.strictEqual(
+          batchCalled,
+          false,
+          `sendDailyBilingualBatch must be skipped when ${phase} scan exhausts execution budget`
+        );
+        assert.strictEqual(sentEmails.length, 0);
+        assert.ok(
+          flushEvents.length >= 1,
+          `safeSpreadsheetFlush() must be called when ${phase} scan stops on MAX_EXECUTION_MS`
+        );
+      }
+    }
+
     console.log(
-      '  ✓ runDailyOutreachPipeline() enforces monitor-first ordering, kill-switch, bounce circuit breaker, bilingual rotation, quota reserve, and trigger deduplication'
+      '  ✓ runDailyOutreachPipeline() enforces monitor-first ordering, kill-switch, rolling email-only circuit breaker, shared time budget, bilingual rotation, quota reserve, and single daily trigger ownership'
     );
   }
 
