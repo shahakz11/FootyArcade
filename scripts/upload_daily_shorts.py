@@ -1013,7 +1013,9 @@ async def process_all_games(
                             f"played_with_preview_{clean_name}_day_{puzzle_day}{lang_suffix}.jpg",
                         )
                         broll_clip = select_broll_clip(
-                            exclude_paths=session_used_broll, game_id="played_with"
+                            exclude_paths=session_used_broll,
+                            game_id="played_with",
+                            record_usage=False,
                         )
                         cap = None
                         if broll_clip and os.path.exists(broll_clip):
@@ -1046,7 +1048,9 @@ async def process_all_games(
                             f"played_with_{clean_name}_day_{puzzle_day}_{today_str}{lang_suffix}.mp4",
                         )
                         broll_clip = select_broll_clip(
-                            exclude_paths=session_used_broll, game_id="played_with"
+                            exclude_paths=session_used_broll,
+                            game_id="played_with",
+                            record_usage=not dry_run,
                         )
                         if broll_clip:
                             session_used_broll.append(broll_clip)
@@ -1326,7 +1330,9 @@ async def process_all_games(
                     target_name = f"{ugc_data['entity_1']} & {ugc_data['entity_2']}"
 
                     broll_clip = select_broll_clip(
-                        exclude_paths=session_used_broll, game_id=game_id
+                        exclude_paths=session_used_broll,
+                        game_id=game_id,
+                        record_usage=not dry_run,
                     )
                     if broll_clip:
                         session_used_broll.append(broll_clip)

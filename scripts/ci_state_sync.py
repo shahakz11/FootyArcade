@@ -199,10 +199,55 @@ def _fetch_state_branch(
     return res.returncode == 0
 
 
+def _merge_cycle_meta(remote_cycle: dict, local_cycle: dict) -> dict:
+    """Merges _cycle metadata from two concurrent broll_history.json runs."""
+    r_num = int(remote_cycle.get("cycle_number", 1) or 1)
+    l_num = int(local_cycle.get("cycle_number", 1) or 1)
+    r_used = [x for x in (remote_cycle.get("used") or []) if isinstance(x, str)]
+    l_used = [x for x in (local_cycle.get("used") or []) if isinstance(x, str)]
+
+    if r_num > l_num:
+        cycle_number = r_num
+        merged_used = list(dict.fromkeys(r_used))
+    elif l_num > r_num:
+        cycle_number = l_num
+        merged_used = list(dict.fromkeys(l_used))
+    else:
+        cycle_number = max(1, r_num)
+        merged_used = list(dict.fromkeys(r_used + l_used))
+
+    r_at = str(remote_cycle.get("last_selected_at", "") or "")
+    l_at = str(local_cycle.get("last_selected_at", "") or "")
+    if l_at >= r_at and local_cycle.get("last_selected"):
+        last_selected = local_cycle.get("last_selected")
+        last_selected_at = l_at
+    else:
+        last_selected = remote_cycle.get("last_selected") or local_cycle.get("last_selected")
+        last_selected_at = r_at or l_at
+
+    merged_cycle: dict = {
+        "cycle_number": cycle_number,
+        "used": merged_used,
+    }
+    if last_selected:
+        merged_cycle["last_selected"] = last_selected
+    if last_selected_at:
+        merged_cycle["last_selected_at"] = last_selected_at
+    return merged_cycle
+
+
 def _merge_history_dicts(remote_obj: dict, local_obj: dict) -> dict:
     """Merges broll_history.json or audio_history.json entries from two concurrent runs."""
     merged = dict(remote_obj)
     for asset_name, local_entry in local_obj.items():
+        if asset_name == "_cycle":
+            remote_cycle = merged.get("_cycle")
+            if isinstance(remote_cycle, dict) and isinstance(local_entry, dict):
+                merged["_cycle"] = _merge_cycle_meta(remote_cycle, local_entry)
+            elif isinstance(local_entry, dict):
+                merged["_cycle"] = dict(local_entry)
+            continue
+
         if asset_name not in merged or not isinstance(merged[asset_name], dict):
             merged[asset_name] = local_entry
             continue
@@ -213,24 +258,8 @@ def _merge_history_dicts(remote_obj: dict, local_obj: dict) -> dict:
         remote_entry = dict(merged[asset_name])
         combined = dict(remote_entry)
 
-        # Merge usage counters (broll uses "use_count", audio uses "count")
-        for count_key in ("use_count", "count"):
-            if count_key in remote_entry or count_key in local_entry:
-                combined[count_key] = max(
-                    int(remote_entry.get(count_key, 0) or 0),
-                    int(local_entry.get(count_key, 0) or 0),
-                )
-
-        # Keep the latest timestamp and corresponding last_game
-        r_last = str(remote_entry.get("last_used", ""))
-        l_last = str(local_entry.get("last_used", ""))
-        if l_last >= r_last:
-            if "last_used" in local_entry:
-                combined["last_used"] = local_entry["last_used"]
-            if "last_game" in local_entry:
-                combined["last_game"] = local_entry["last_game"]
-
         # Merge history lists (broll_history.json) without losing entries
+        merged_hist_len = 0
         if isinstance(remote_entry.get("history"), list) or isinstance(
             local_entry.get("history"), list
         ):
@@ -244,6 +273,27 @@ def _merge_history_dicts(remote_obj: dict, local_obj: dict) -> dict:
                     seen.add(key)
                     merged_hist.append(item)
             combined["history"] = merged_hist
+            merged_hist_len = len(merged_hist)
+
+        # Merge usage counters (broll uses "use_count", audio uses "count")
+        for count_key in ("use_count", "count"):
+            if count_key in remote_entry or count_key in local_entry:
+                best = max(
+                    int(remote_entry.get(count_key, 0) or 0),
+                    int(local_entry.get(count_key, 0) or 0),
+                )
+                if count_key == "use_count":
+                    best = max(best, merged_hist_len)
+                combined[count_key] = best
+
+        # Keep the latest timestamp and corresponding last_game
+        r_last = str(remote_entry.get("last_used", ""))
+        l_last = str(local_entry.get("last_used", ""))
+        if l_last >= r_last:
+            if "last_used" in local_entry:
+                combined["last_used"] = local_entry["last_used"]
+            if "last_game" in local_entry:
+                combined["last_game"] = local_entry["last_game"]
 
         merged[asset_name] = combined
     return merged

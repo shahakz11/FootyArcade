@@ -334,6 +334,67 @@ class TestCIStateBranchSync(unittest.TestCase):
             self.assertEqual(audio_hist["track_a.mp3"]["count"], 1)
             self.assertEqual(audio_hist["track_b.mp3"]["count"], 1)
 
+    def test_concurrent_broll_history_merge_unions_cycle_used_and_preserves_counts(self):
+        """
+        Verifies _merge_history_dicts merges `_cycle.used` from concurrent runs in the same
+        cycle without losing either run's used clips or concurrent use_count increments.
+        """
+        remote_obj = {
+            "_cycle": {
+                "cycle_number": 1,
+                "used": ["clip_a.mp4"],
+                "last_selected": "clip_a.mp4",
+                "last_selected_at": "2026-12-22T10:00:00+00:00",
+            },
+            "clip_a.mp4": {
+                "use_count": 1,
+                "last_used": "2026-12-22T10:00:00+00:00",
+                "last_game": "played_with",
+                "history": [{"date": "2026-12-22T10:00:00+00:00", "game": "played_with"}],
+            },
+        }
+        local_obj = {
+            "_cycle": {
+                "cycle_number": 1,
+                "used": ["clip_b.mp4"],
+                "last_selected": "clip_b.mp4",
+                "last_selected_at": "2026-12-22T10:01:00+00:00",
+            },
+            "clip_b.mp4": {
+                "use_count": 1,
+                "last_used": "2026-12-22T10:01:00+00:00",
+                "last_game": "passport_fc",
+                "history": [{"date": "2026-12-22T10:01:00+00:00", "game": "passport_fc"}],
+            },
+        }
+        merged = state_sync._merge_history_dicts(remote_obj, local_obj)
+        self.assertEqual(merged["_cycle"]["cycle_number"], 1)
+        self.assertEqual(merged["_cycle"]["used"], ["clip_a.mp4", "clip_b.mp4"])
+        self.assertEqual(merged["_cycle"]["last_selected"], "clip_b.mp4")
+        self.assertEqual(merged["clip_a.mp4"]["use_count"], 1)
+        self.assertEqual(merged["clip_b.mp4"]["use_count"], 1)
+
+        # Also verify concurrent uses of the same clip do not lose a count increment
+        same_remote = {
+            "clip_a.mp4": {
+                "use_count": 1,
+                "last_used": "2026-12-22T10:00:00+00:00",
+                "last_game": "played_with",
+                "history": [{"date": "2026-12-22T10:00:00+00:00", "game": "played_with"}],
+            }
+        }
+        same_local = {
+            "clip_a.mp4": {
+                "use_count": 1,
+                "last_used": "2026-12-22T10:02:00+00:00",
+                "last_game": "player_chain",
+                "history": [{"date": "2026-12-22T10:02:00+00:00", "game": "player_chain"}],
+            }
+        }
+        merged_same = state_sync._merge_history_dicts(same_remote, same_local)
+        self.assertEqual(merged_same["clip_a.mp4"]["use_count"], 2)
+        self.assertEqual(len(merged_same["clip_a.mp4"]["history"]), 2)
+
 
 class TestTikTokSecretSync(unittest.TestCase):
     def test_unchanged_tiktok_config_skips_secret_update(self):

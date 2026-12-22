@@ -13,32 +13,47 @@ import random
 import shutil
 import struct
 import subprocess
+import tempfile
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BROLL_DIR = os.path.join(BASE_DIR, "assets", "broll")
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 HISTORY_FILE = os.path.join(PRIVATE_DIR, "broll_history.json")
+CYCLE_META_KEY = "_cycle"
 
 
 def load_broll_history():
-    """Loads B-roll usage history."""
+    """Loads B-roll usage history, returning {} on missing, invalid, or non-dict JSON."""
     if os.path.exists(HISTORY_FILE):
         try:
             with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
         except Exception:
             return {}
     return {}
 
 
 def save_broll_history(history):
-    """Saves B-roll usage history to private/broll_history.json."""
+    """Atomically saves B-roll usage history to private/broll_history.json."""
     os.makedirs(PRIVATE_DIR, exist_ok=True)
+    tmp_path = None
     try:
-        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+        target_dir = os.path.dirname(os.path.abspath(HISTORY_FILE)) or PRIVATE_DIR
+        os.makedirs(target_dir, exist_ok=True)
+        fd, tmp_path = tempfile.mkstemp(prefix=".broll_history_", suffix=".tmp", dir=target_dir)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(history, f, indent=2)
+        os.replace(tmp_path, HISTORY_FILE)
+        tmp_path = None
     except Exception as e:
         print(f"⚠️ Could not save broll history: {e}")
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
 
 
 MIN_BROLL_WIDTH = 576
@@ -342,18 +357,112 @@ def get_all_available_broll(
     return []
 
 
-def select_broll_clip(exclude_paths=None, game_id=""):
-    """
-    Selects a B-roll clip ensuring NO REPEATS.
-    - Excludes any path in exclude_paths (e.g. clip used in the first video of the day).
-    - Sorts remaining clips by least recently used in broll_history.
-    - Prefers 720x1280+ HD clips among equally tied least-used candidates.
-    - Updates history upon selection.
-    """
-    if exclude_paths is None:
-        exclude_paths = []
+def _sanitize_use_count(value):
+    """Coerces a stored usage count to a non-negative integer."""
+    if isinstance(value, bool):
+        return 0
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, parsed)
 
-    exclude_paths = [os.path.abspath(p) for p in exclude_paths]
+
+def _get_clip_record(history, clip_name):
+    """Returns sanitized (use_count, last_used, history_entries) for a clip."""
+    rec = history.get(clip_name)
+    if not isinstance(rec, dict):
+        return (0, "2000-01-01T00:00:00+00:00", [])
+    use_count = _sanitize_use_count(rec.get("use_count", 0))
+    last_used = rec.get("last_used")
+    if not isinstance(last_used, str) or not last_used.strip():
+        last_used = "2000-01-01T00:00:00+00:00"
+    entries = rec.get("history")
+    if not isinstance(entries, list):
+        entries = []
+    return (use_count, last_used, entries)
+
+
+def _infer_last_selected(history, available_names):
+    """Infers the most recently used available clip from per-clip history records."""
+    latest_name = ""
+    latest_ts = ""
+    for name in available_names:
+        use_count, last_used, _ = _get_clip_record(history, name)
+        if use_count > 0 and last_used > latest_ts:
+            latest_ts = last_used
+            latest_name = name
+    return (latest_name, latest_ts)
+
+
+def _resolve_cycle_state(history, available_names):
+    """
+    Resolves (cycle_number, used_in_cycle, last_selected, last_selected_at) for the
+    currently available clips. Migrates legacy broll_history.json files that lack `_cycle`
+    metadata and automatically ignores clips removed from assets/broll/.
+    """
+    available_set = set(available_names)
+    meta = history.get(CYCLE_META_KEY)
+
+    if isinstance(meta, dict):
+        cycle_number = max(1, _sanitize_use_count(meta.get("cycle_number", 1)) or 1)
+        raw_used = meta.get("used")
+        if isinstance(raw_used, list):
+            used = [
+                name
+                for name in dict.fromkeys(raw_used)
+                if isinstance(name, str) and name in available_set
+            ]
+        else:
+            used = []
+        last_selected = meta.get("last_selected")
+        last_selected = last_selected if isinstance(last_selected, str) else ""
+        last_selected_at = meta.get("last_selected_at")
+        last_selected_at = last_selected_at if isinstance(last_selected_at, str) else ""
+        if not last_selected:
+            last_selected, inferred_at = _infer_last_selected(history, available_names)
+            if not last_selected_at:
+                last_selected_at = inferred_at
+        return (cycle_number, used, last_selected, last_selected_at)
+
+    # Legacy migration: reconstruct current cycle progress from per-clip use_count values
+    counts = {name: _get_clip_record(history, name)[0] for name in available_names}
+    min_count = min(counts.values()) if counts else 0
+    max_count = max(counts.values()) if counts else 0
+
+    if min_count == max_count:
+        cycle_number = min_count + 1
+        used = []
+    else:
+        cycle_number = max(1, max_count)
+        used = [name for name in available_names if counts[name] > min_count]
+
+    last_selected, last_selected_at = _infer_last_selected(history, available_names)
+    return (cycle_number, used, last_selected, last_selected_at)
+
+
+def select_broll_clip(exclude_paths=None, game_id="", record_usage=True):
+    """
+    Selects a B-roll clip using a full-cycle bag rotation so every available clip is used
+    once before any clip repeats within a cycle:
+    - Excludes any path/filename in exclude_paths (e.g. clip already used in the same session).
+    - Tracks cycle membership in broll_history.json (`_cycle`), resetting only after every
+      available clip has been used once in the cycle.
+    - Avoids back-to-back repeats across cycle boundaries when multiple clips are available.
+    - Prioritizes lowest total use_count within the remaining cycle pool (so newly added clips
+      are introduced once per cycle without repeating consecutively), preferring 720x1280+ HD
+      clips among tied candidates.
+    - Updates history atomically upon selection unless record_usage=False (e.g. preview/dry-run).
+    """
+    excluded_abs = set()
+    excluded_names = set()
+    for p in exclude_paths or []:
+        if not p:
+            continue
+        p_str = os.fspath(p)
+        excluded_abs.add(os.path.abspath(p_str))
+        excluded_names.add(os.path.basename(p_str))
+
     all_clips = get_all_available_broll()
 
     if not all_clips:
@@ -361,45 +470,82 @@ def select_broll_clip(exclude_paths=None, game_id=""):
         return None
 
     # Filter out excluded clips
-    candidates = [c for c in all_clips if os.path.abspath(c) not in exclude_paths]
+    candidates = [
+        c
+        for c in all_clips
+        if os.path.abspath(c) not in excluded_abs and os.path.basename(c) not in excluded_names
+    ]
     if not candidates:
-        # If all clips excluded, reset candidate list to all except immediately excluded
-        candidates = all_clips
+        candidates = list(all_clips)
 
     history = load_broll_history()
-    now_iso = datetime.datetime.now().isoformat()
+    now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+    available_names = [os.path.basename(c) for c in all_clips]
+    cycle_number, cycle_used, last_selected, last_selected_at = _resolve_cycle_state(
+        history, available_names
+    )
 
-    # Score candidates: lowest usage count & oldest last_used timestamp
+    # Start a new cycle only once every available clip has been used in the current cycle
+    used_set = set(cycle_used)
+    if all(name in used_set for name in available_names):
+        cycle_number += 1
+        cycle_used = []
+        used_set = set()
+
+    # Restrict to clips not yet used in the current cycle (fall back to candidates only if
+    # exclude_paths hides every remaining unused clip, without resetting the global cycle)
+    unused_candidates = [c for c in candidates if os.path.basename(c) not in used_set]
+    pool = unused_candidates if unused_candidates else candidates
+
+    # Avoid immediate back-to-back repeat across cycle boundaries when alternatives exist
+    if last_selected and len(pool) > 1:
+        non_repeat_pool = [c for c in pool if os.path.basename(c) != last_selected]
+        if non_repeat_pool:
+            pool = non_repeat_pool
+
+    # Score eligible clips: lowest usage count & oldest last_used timestamp
     scored_clips = []
-    for c in candidates:
+    for c in pool:
         c_name = os.path.basename(c)
-        rec = history.get(c_name, {})
-        use_count = rec.get("use_count", 0)
-        last_used = rec.get("last_used", "2000-01-01T00:00:00")
+        use_count, last_used, _ = _get_clip_record(history, c_name)
         scored_clips.append((use_count, last_used, c))
 
-    # Sort primarily by use_count ascending, then last_used ascending
     scored_clips.sort(key=lambda x: (x[0], x[1]))
 
-    # Pick from the least used (prefer 720x1280+ HD clips if tied, then randomize)
+    # Pick from the least used in the cycle pool (prefer 720x1280+ HD clips if tied, then randomize)
     best_score = scored_clips[0][0]
     tied_candidates = [item[2] for item in scored_clips if item[0] == best_score]
     preferred_tied = [c for c in tied_candidates if _is_preferred_hd_clip(_get_video_dimensions(c))]
     selected_clip = random.choice(preferred_tied or tied_candidates)
 
-    # Record in history
     sel_name = os.path.basename(selected_clip)
-    if sel_name not in history:
-        history[sel_name] = {"use_count": 0, "history": []}
+    if record_usage:
+        prev_count, _, prev_entries = _get_clip_record(history, sel_name)
+        updated_entries = list(prev_entries)
+        updated_entries.append({"date": now_iso, "game": game_id})
+        history[sel_name] = {
+            "use_count": prev_count + 1,
+            "last_used": now_iso,
+            "last_game": game_id,
+            "history": updated_entries,
+        }
 
-    history[sel_name]["use_count"] += 1
-    history[sel_name]["last_used"] = now_iso
-    history[sel_name]["last_game"] = game_id
-    history[sel_name]["history"].append({"date": now_iso, "game": game_id})
-    save_broll_history(history)
+        if sel_name not in used_set:
+            cycle_used.append(sel_name)
+        history[CYCLE_META_KEY] = {
+            "cycle_number": cycle_number,
+            "used": cycle_used,
+            "last_selected": sel_name,
+            "last_selected_at": now_iso,
+        }
+        save_broll_history(history)
+        use_count_display = history[sel_name]["use_count"]
+    else:
+        use_count_display = _get_clip_record(history, sel_name)[0]
 
     print(
-        f"🎬 [B-Roll Selector] Selected clip: {sel_name} (Used {history[sel_name]['use_count']} times, Game: {game_id})"
+        f"🎬 [B-Roll Selector] Selected clip: {sel_name} "
+        f"(Cycle #{cycle_number}, Used {use_count_display} times, Game: {game_id})"
     )
     return selected_clip
 
