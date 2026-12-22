@@ -2142,6 +2142,213 @@ console.log('ALL_LEAGUE_MODE_REGRESSION_CHECKS_PASSED');
         )
         self.assertIn("ALL_LEAGUE_MODE_REGRESSION_CHECKS_PASSED", proc.stdout)
 
+    def test_hub_and_archive_delegated_tracking_in_footy_shell(self):
+        """Verify footy-shell.js tracks spoiler_reveal, archive_date, answers_archive, archive_date_nav, and lobby_hero CTAs."""
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = process.env.REPO_ROOT;
+const SHELL_SRC = fs.readFileSync(path.join(ROOT, 'games/footy-shell.js'), 'utf8');
+
+function makeNode(tag, { className = '', attrs = {}, open = false } = {}) {
+  const classes = new Set(className.split(/\s+/).filter(Boolean));
+  const attrMap = Object.assign({}, attrs);
+  const listeners = {};
+  const node = {
+    tagName: tag.toUpperCase(),
+    className,
+    classList: {
+      contains: (c) => classes.has(c),
+      add: (...cs) => cs.forEach((c) => classes.add(c)),
+      remove: (...cs) => cs.forEach((c) => classes.delete(c)),
+      toggle: (c, f) => (f === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : f ? classes.add(c) : classes.delete(c)),
+    },
+    open,
+    innerHTML: '',
+    textContent: '',
+    parentNode: null,
+    parentElement: null,
+    children: [],
+    style: { setProperty() {} },
+    getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null),
+    setAttribute: (k, v) => { attrMap[k] = String(v); },
+    removeAttribute: (k) => { delete attrMap[k]; },
+    hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrMap, k),
+    querySelector: () => null,
+    addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+    removeEventListener: (ev, fn) => {
+      if (listeners[ev]) listeners[ev] = listeners[ev].filter((f) => f !== fn);
+    },
+    dispatchEvent: (ev, obj = {}) => {
+      (listeners[ev] || []).forEach((fn) => fn(Object.assign({ type: ev, target: node }, obj)));
+    },
+    appendChild(child) {
+      child.parentNode = this;
+      child.parentElement = this;
+      this.children.push(child);
+      return child;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const ch of n.children || []) {
+          if (sel === 'a[href]' && ch.tagName === 'A' && (ch.getAttribute('href') || ch.href)) out.push(ch);
+          walk(ch);
+        }
+      };
+      walk(this);
+      return out;
+    },
+  };
+  if (attrs.href) node.href = attrs.href;
+  return node;
+}
+
+function bootShell(url) {
+  const u = new URL(url);
+  const store = new Map([['playmaker_cookie_consent', 'granted']]);
+  const sess = new Map();
+  const makeStorage = (m) => ({
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  });
+  const body = makeNode('body');
+  const fetchCalls = [];
+  const beaconCalls = [];
+  const doc = {
+    readyState: 'complete',
+    referrer: '',
+    documentElement: { lang: u.pathname.startsWith('/es/') ? 'es' : 'en', style: { setProperty() {} } },
+    head: makeNode('head'),
+    body,
+    getElementById: (id) => (id === 'fa-feedback-modal' ? makeNode('div') : null),
+    createElement: (t) => makeNode(t),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const sb = {
+    URL, URLSearchParams, Date, Math, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Promise,
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent, setTimeout: () => 0, clearTimeout() {},
+    console: { log() {}, warn() {}, error() {} },
+    localStorage: makeStorage(store),
+    sessionStorage: makeStorage(sess),
+    navigator: {
+      sendBeacon: (targetUrl, bodyStr) => {
+        beaconCalls.push(JSON.parse(bodyStr));
+        return true;
+      },
+    },
+    fetch: (targetUrl, opts) => {
+      if (opts && opts.body) fetchCalls.push(JSON.parse(opts.body));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    },
+    location: { href: u.href, origin: u.origin, hostname: u.hostname, pathname: u.pathname, search: u.search, hash: u.hash },
+    document: doc,
+    addEventListener() {},
+    removeEventListener() {},
+    gtag() {},
+  };
+  sb.window = sb;
+  sb.self = sb;
+  vm.runInContext(SHELL_SRC, vm.createContext(sb));
+  return { body, fetchCalls, beaconCalls };
+}
+
+// 1. Dated archive (/answers/2026-12-20/): spoiler_reveal + archive_replay_click + archive_date_nav
+{
+  const { body, fetchCalls, beaconCalls } = bootShell('https://playmaker.best/answers/2026-12-20/');
+  const card = makeNode('article', { className: 'fa-acard' });
+  const det = makeNode('details', { className: 'fa-adetails', open: true });
+  card.appendChild(det);
+  card.appendChild(makeNode('a', { attrs: { href: '/games/top_transfers.html' } }));
+  const replay = makeNode('a', { attrs: { href: '/games/top_transfers_d2.html' } });
+  card.appendChild(replay);
+
+  fetchCalls.length = 0;
+  body.dispatchEvent('toggle', { target: det });
+  assert.strictEqual(fetchCalls.length, 1);
+  assert.strictEqual(fetchCalls[0].eventName, 'spoiler_reveal');
+  assert.strictEqual(fetchCalls[0].to_game, 'top_transfers');
+  assert.ok(fetchCalls[0].extraDetails.includes('surface: answers_archive'));
+  assert.ok(fetchCalls[0].extraDetails.includes('archive_date: 2026-12-20'));
+
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: replay });
+  assert.strictEqual(beaconCalls.length, 1);
+  assert.strictEqual(beaconCalls[0].eventName, 'archive_replay_click');
+  assert.ok(beaconCalls[0].extraDetails.includes('surface: answers_archive'));
+  assert.ok(beaconCalls[0].extraDetails.includes('archive_date: 2026-12-20'));
+
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: makeNode('a', { attrs: { href: '/answers/2026-12-19/' } }) });
+  assert.strictEqual(beaconCalls.length, 1);
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].target, '2026-12-19');
+  assert.strictEqual(beaconCalls[0].method, 'archive_date_nav');
+}
+
+// 2. Guide hero CTA inside <main> vs excluded breadcrumb/header
+{
+  const { body, beaconCalls } = bootShell('https://playmaker.best/guides/daily-football-trivia-alternatives/');
+  const main = makeNode('main');
+  const crumb = makeNode('nav', { attrs: { 'aria-label': 'Breadcrumb' } });
+  const crumbHome = makeNode('a', { attrs: { href: '/' } });
+  crumb.appendChild(crumbHome);
+  main.appendChild(crumb);
+  const hero = makeNode('a', { attrs: { href: '/' } });
+  main.appendChild(hero);
+
+  body.dispatchEvent('click', { target: crumbHome });
+  assert.strictEqual(beaconCalls.length, 0);
+
+  body.dispatchEvent('click', { target: hero });
+  assert.strictEqual(beaconCalls.length, 1);
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].to_game, 'lobby');
+  assert.ok(beaconCalls[0].extraDetails.includes('guide: daily-football-trivia-alternatives'));
+}
+
+// 3. Trivia hub Q&A reveal
+{
+  const { body, fetchCalls } = bootShell('https://playmaker.best/es/trivia/');
+  const qcard = makeNode('article', { className: 'fa-qcard' });
+  const qdet = makeNode('details', { open: true });
+  qcard.appendChild(makeNode('a', { attrs: { href: '/es/games/teammates.html' } }));
+  qcard.appendChild(qdet);
+
+  fetchCalls.length = 0;
+  body.dispatchEvent('toggle', { target: qdet });
+  assert.strictEqual(fetchCalls.length, 1);
+  assert.strictEqual(fetchCalls[0].eventName, 'spoiler_reveal');
+  assert.strictEqual(fetchCalls[0].from_game, 'trivia');
+  assert.strictEqual(fetchCalls[0].to_game, 'teammates');
+  assert.ok(fetchCalls[0].extraDetails.includes('surface: trivia_hub'));
+}
+
+console.log('SHELL_HUB_ARCHIVE_TRACKING_OK');
+"""
+        env = dict(os.environ, REPO_ROOT=REPO_ROOT)
+        proc = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"footy-shell hub/archive tracking test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("SHELL_HUB_ARCHIVE_TRACKING_OK", proc.stdout)
+
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
 GA4_ONLY_CLIENT_EVENT_KEYS = frozenset(
