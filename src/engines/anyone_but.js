@@ -786,7 +786,13 @@ FootyUI.bootGamePermalink(
       if (!cleanTarget) return false;
       const normTargetId = normalizePlayerId(targetId);
       if (normTargetId !== null) {
+        const catalogTarget = allPlayersList.find(
+          (p) => normalizePlayerId(p && p.player_id) === normTargetId
+        );
         const targetObj = { Name: cleanTarget, player_id: targetId };
+        const targetNat =
+          catalogTarget && (catalogTarget.Nationality || catalogTarget.nationality || '');
+        if (targetNat) targetObj.Nationality = targetNat;
         if (typeof FootyUI !== 'undefined' && typeof FootyUI.isPlayerMatch === 'function') {
           return FootyUI.isPlayerMatch(candidate, targetObj);
         }

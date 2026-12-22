@@ -926,18 +926,14 @@
   function isPlayerMatch(guess, target) {
     if (!guess || !target) return false;
 
-    // 1. Canonical player_id match first when both objects carry player_id
+    // 1. Strict canonical player_id equality whenever both objects carry a non-empty player_id
     const idG = _extractId(guess, 'player_id');
     const idT = _extractId(target, 'player_id');
-    let customIdFallback = false;
     if (idG !== null && idT !== null) {
-      if (idG === idT) return true;
-      // If both carry authoritative numeric Transfermarkt IDs and they differ, they are distinct players
-      if (/^\d+$/.test(idG) && /^\d+$/.test(idT)) return false;
-      customIdFallback = true;
+      return idG === idT;
     }
 
-    // 2. Fallback to normalized strings and Aliases
+    // 2. Fallback to normalized strings and Aliases only when at least one side lacks player_id
     const strG =
       typeof guess === 'object'
         ? guess.Name || guess.name || guess.player_name || ''
@@ -947,17 +943,6 @@
         ? target.Name || target.name || target.player_name || ''
         : String(target);
     if (!strG || !strT) return false;
-
-    // When falling back across a custom:player:* ID, disambiguate homonyms by nationality if both provide one
-    if (customIdFallback) {
-      const natG = typeof guess === 'object' ? guess.Nationality || guess.nationality || '' : '';
-      const natT = typeof target === 'object' ? target.Nationality || target.nationality || '' : '';
-      if (natG && natT) {
-        const canonNatG = normalizeStr(canonicalizeCountry(natG));
-        const canonNatT = normalizeStr(canonicalizeCountry(natT));
-        if (canonNatG && canonNatT && canonNatG !== canonNatT) return false;
-      }
-    }
 
     const normG = normalizeStr(strG);
     const normT = normalizeStr(strT);
@@ -4429,17 +4414,10 @@
     function findMatchKey(parsed) {
       if (!parsed) return null;
       if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
-      const isNumQuery = parsed.id !== null && /^\d+$/.test(parsed.id);
       let fallbackKey = null;
       entries.forEach((entry, k) => {
         if (parsed.id !== null && entry.id !== null) {
           if (entry.id === parsed.id) {
-            fallbackKey = k;
-          } else if (
-            !(isNumQuery && /^\d+$/.test(entry.id)) &&
-            parsed.norm &&
-            entry.norm === parsed.norm
-          ) {
             fallbackKey = k;
           }
         } else if (parsed.norm && entry.norm === parsed.norm) {

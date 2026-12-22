@@ -666,11 +666,315 @@ async function testThisAndThat() {
   console.log('  ✓ This & That homonym disambiguation & legacy restore passed');
 }
 
+// =========================================================================
+// 5. ALL-CATALOG MIXED & CUSTOM-ONLY HOMONYM STRICT ID EQUALITY TESTS
+// =========================================================================
+async function testAllCatalogMixedAndCustomHomonyms() {
+  console.log('▶ Testing strict ID equality across all catalog mixed & custom-only homonyms...');
+  const h = createHarness({ globals: {}, pathname: '/games/top_transfers.html' });
+  const FootyUI = h.sandbox.FootyUI;
+  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'all_players.json'), 'utf8'));
+
+  const byNormName = new Map();
+  for (const p of catalog) {
+    if (!p || !p.Name || p.player_id == null || p.player_id === '') continue;
+    const key = FootyUI.normalizeStr(p.Name);
+    if (!key) continue;
+    if (!byNormName.has(key)) byNormName.set(key, []);
+    byNormName.get(key).push(p);
+  }
+
+  let mixedGroups = 0;
+  let customOnlyGroups = 0;
+  let checkedPairs = 0;
+
+  for (const [, group] of byNormName.entries()) {
+    const distinctIds = new Set(group.map((p) => String(p.player_id)));
+    if (distinctIds.size < 2) continue;
+    const hasCustom = group.some((p) => String(p.player_id).startsWith('custom:player:'));
+    const hasNumeric = group.some((p) => /^\d+$/.test(String(p.player_id)));
+    if (!hasCustom) continue;
+
+    if (hasNumeric) mixedGroups++;
+    else customOnlyGroups++;
+
+    for (let i = 0; i < group.length; i++) {
+      assert.strictEqual(
+        FootyUI.isPlayerMatch(group[i], group[i]),
+        true,
+        `Self-match must return true for ${group[i].Name} (${group[i].player_id})`
+      );
+      for (let j = i + 1; j < group.length; j++) {
+        if (String(group[i].player_id) === String(group[j].player_id)) continue;
+        checkedPairs++;
+        assert.strictEqual(
+          FootyUI.isPlayerMatch(group[i], group[j]),
+          false,
+          `Distinct IDs ${group[i].player_id} and ${group[j].player_id} for ${group[i].Name} must NOT match`
+        );
+        // Also verify when target omits Nationality (defense against missing metadata)
+        assert.strictEqual(
+          FootyUI.isPlayerMatch(group[i], {
+            Name: group[j].Name,
+            player_id: group[j].player_id,
+          }),
+          false,
+          `Distinct IDs ${group[i].player_id} vs ${group[j].player_id} without target Nationality must NOT match`
+        );
+      }
+    }
+  }
+
+  assert.ok(
+    mixedGroups >= 100,
+    `Expected >= 100 mixed custom/numeric homonym groups, got ${mixedGroups}`
+  );
+  assert.ok(
+    customOnlyGroups >= 1,
+    `Expected >= 1 custom-only multi-ID homonym groups, got ${customOnlyGroups}`
+  );
+  console.log(
+    `  ✓ Verified ${mixedGroups} mixed + ${customOnlyGroups} custom-only homonym groups (${checkedPairs} distinct pairs)`
+  );
+}
+
+// =========================================================================
+// 6. MIXED CUSTOM vs NUMERIC WRONG-NAMESAKE REGRESSION TESTS ACROSS ENGINES
+// =========================================================================
+async function testMixedCustomVsNumericNamesakesAcrossEngines() {
+  console.log(
+    '▶ Testing mixed custom:player:* vs numeric namesakes across Anyone But, This & That, and Top Transfers...'
+  );
+
+  const pairs = [
+    {
+      label: 'Sergio Agüero (Argentina 26399 vs Malaysia custom)',
+      correct: {
+        Name: 'Sergio Agüero',
+        player_id: 26399,
+        Nationality: 'Argentina',
+        Position: 'Attack',
+      },
+      wrong: {
+        Name: 'Sergio Aguero',
+        player_id: 'custom:player:sergio-aguero-malaysia-midfield',
+        Nationality: 'Malaysia',
+        Position: 'Midfield',
+      },
+    },
+    {
+      label: 'Pelé (Brazil custom vs Guinea-Bissau 99189)',
+      correct: {
+        Name: 'Pelé',
+        player_id: 'custom:player:pele-brazil-attack',
+        Nationality: 'Brazil',
+        Position: 'Attack',
+      },
+      wrong: { Name: 'Pelé', player_id: 99189, Nationality: 'Guinea-Bissau', Position: 'Midfield' },
+    },
+    {
+      label: 'Luís Figo (Portugal 3446 vs Timor-Leste custom)',
+      correct: { Name: 'Luis Figo', player_id: 3446, Nationality: 'Portugal', Position: 'Attack' },
+      wrong: {
+        Name: 'Luís Figo',
+        player_id: 'custom:player:luis-figo-timor-leste-attack',
+        Nationality: 'Timor-Leste',
+        Position: 'Attack',
+      },
+    },
+    {
+      label: 'Ibrahim Sangaré (Ivory Coast 375885 vs France custom)',
+      correct: {
+        Name: 'Ibrahim Sangaré',
+        player_id: 375885,
+        Nationality: 'Ivory Coast',
+        Position: 'Midfield',
+      },
+      wrong: {
+        Name: 'Ibrahim Sangaré',
+        player_id: 'custom:player:ibrahim-sangare-france-attack',
+        Nationality: 'France',
+        Position: 'Attack',
+      },
+    },
+  ];
+
+  const allPlayers = pairs.flatMap((p) => [p.correct, p.wrong]);
+
+  // A. Anyone But
+  {
+    const gameData = {
+      excluded_player: 'Lionel Messi',
+      excluded_player_id: 28003,
+      tables: [
+        {
+          table_number: 1,
+          label: 'Homonym Regression Table',
+          quota: 4,
+          answers: pairs.map((p) => p.correct.Name),
+          answer_player_ids: pairs.map((p) => p.correct.player_id),
+        },
+      ],
+    };
+    const h = createHarness({
+      globals: { DAILY_ANYONEBUT_GAME: gameData, ALL_PLAYERS: allPlayers, PUZZLE_NUMBER: 201 },
+      pathname: '/games/anyone_but.html',
+    });
+    vm.runInContext(anyoneButCode, h.sandbox);
+    await h.fireDOMContentLoaded();
+
+    let expectedLives = 5;
+    for (const pair of pairs) {
+      await h.submitPlayer(pair.wrong);
+      expectedLives--;
+      assert.strictEqual(
+        h.getEl('lives-counter').textContent,
+        String(expectedLives),
+        `Anyone But: wrong namesake ${pair.label} must lose 1 life`
+      );
+      assert.strictEqual(
+        h.isUsed(pair.correct),
+        false,
+        `Anyone But: correct ${pair.label} must stay selectable`
+      );
+    }
+    for (const pair of pairs) {
+      await h.submitPlayer(pair.correct);
+      assert.strictEqual(
+        h.getEl('lives-counter').textContent,
+        String(expectedLives),
+        `Anyone But: correct ${pair.label} must not lose a life`
+      );
+      assert.strictEqual(
+        h.isUsed(pair.correct),
+        true,
+        `Anyone But: correct ${pair.label} must be marked used`
+      );
+    }
+  }
+
+  // B. This and That
+  {
+    const gameData = {
+      statement_a: 'Played in Europe',
+      statement_b: 'International Cap',
+      quota: 4,
+      answer_names: pairs.map((p) => p.correct.Name),
+      valid_player_ids: pairs.map((p) => p.correct.player_id),
+      answer_details: pairs.map((p) => ({
+        name: p.correct.Name,
+        player_id: p.correct.player_id,
+        nationality: p.correct.Nationality,
+        detail_a: 'Yes',
+        detail_b: 'Yes',
+      })),
+    };
+    const h = createHarness({
+      globals: { DAILY_THISANDTHAT_GAME: gameData, ALL_PLAYERS: allPlayers, PUZZLE_NUMBER: 202 },
+      pathname: '/games/this_and_that.html',
+    });
+    vm.runInContext(thisAndThatCode, h.sandbox);
+    await h.fireDOMContentLoaded();
+
+    let expectedLives = 5;
+    for (const pair of pairs) {
+      await h.submitPlayer(pair.wrong);
+      expectedLives--;
+      assert.strictEqual(
+        h.getEl('lives-counter').textContent,
+        String(expectedLives),
+        `This & That: wrong namesake ${pair.label} must lose 1 life`
+      );
+      assert.strictEqual(
+        h.isUsed(pair.correct),
+        false,
+        `This & That: correct ${pair.label} must stay selectable`
+      );
+    }
+    for (const pair of pairs) {
+      await h.submitPlayer(pair.correct);
+      assert.strictEqual(
+        h.getEl('lives-counter').textContent,
+        String(expectedLives),
+        `This & That: correct ${pair.label} must not lose a life`
+      );
+      assert.strictEqual(
+        h.isUsed(pair.correct),
+        true,
+        `This & That: correct ${pair.label} must be marked used`
+      );
+    }
+  }
+
+  // C. Top Transfers
+  {
+    const gameData = {
+      mode: 'club',
+      target_name: 'Regression FC',
+      transfers: pairs.map((p, idx) => ({
+        player_name: p.correct.Name,
+        player_id: p.correct.player_id,
+        nationality: p.correct.Nationality,
+        from_club_name: 'Club A',
+        to_club_name: 'Regression FC',
+        transfer_fee: (4 - idx) * 10000000,
+        transfer_date: '2020-07-01',
+      })),
+    };
+    const h = createHarness({
+      globals: { DAILY_TRANSFER_GAME: gameData, ALL_PLAYERS: allPlayers, PUZZLE_NUMBER: 203 },
+      pathname: '/games/top_transfers.html',
+    });
+    vm.runInContext(footyTop10Code, h.sandbox);
+    h.sandbox.FootyTop10 = h.sandbox.window.FootyTop10;
+    vm.runInContext(topTransfersCode, h.sandbox);
+    await h.fireDOMContentLoaded();
+
+    const getScore = () => h.sandbox.window.__footyTop10Instance.getState().score;
+    let expectedLives = 5;
+    for (const pair of pairs) {
+      await h.submitPlayer(pair.wrong);
+      expectedLives--;
+      assert.strictEqual(
+        getScore(),
+        0,
+        `Top Transfers: wrong namesake ${pair.label} must not score`
+      );
+      assert.strictEqual(
+        h.getEl('lives-counter').textContent,
+        String(expectedLives),
+        `Top Transfers: wrong namesake ${pair.label} must lose 1 life`
+      );
+      assert.strictEqual(
+        h.isUsed(pair.correct),
+        false,
+        `Top Transfers: correct ${pair.label} must stay selectable`
+      );
+    }
+    let expectedScore = 0;
+    for (const pair of pairs) {
+      await h.submitPlayer(pair.correct);
+      expectedScore++;
+      assert.strictEqual(
+        getScore(),
+        expectedScore,
+        `Top Transfers: correct ${pair.label} must solve row`
+      );
+    }
+  }
+
+  console.log(
+    '  ✓ All 4 mixed custom/numeric namesake pairs passed across Anyone But, This & That, and Top Transfers'
+  );
+}
+
 (async () => {
   await testTopTransfers();
   await testPlayerChain();
   await testAnyoneBut();
   await testThisAndThat();
+  await testAllCatalogMixedAndCustomHomonyms();
+  await testMixedCustomVsNumericNamesakesAcrossEngines();
   console.log('\n✅ ALL HOMONYM PLAYER_ID MATCHING TESTS PASSED!');
 })().catch((err) => {
   console.error(err);
