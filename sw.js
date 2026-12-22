@@ -23,6 +23,7 @@ const PRECACHE_ASSETS = [
   './games/footy-shell.min.js?v=22',
   './games/footy-ui.min.js?v=22',
   './games/chunks/chunk-D6CWH6CC.js',
+  './games/chunks/chunk-NY5PIJYN.js',
   './games/footy-lobby.min.js?v=22',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
