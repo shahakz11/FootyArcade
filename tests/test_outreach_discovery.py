@@ -520,6 +520,233 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
             ],
         )
 
+    def test_discover_itunes_queries_multi_country_storefronts_and_caps_per_country(self):
+        requested_countries: dict[str, set[str]] = {"en": set(), "es": set()}
+
+        def fake_http_get(url, **_kwargs):
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            country = qs["country"][0]
+            term = qs["term"][0]
+            lang = "es" if country in ("AR", "MX", "CO", "PE", "CL", "ES") else "en"
+            requested_countries[lang].add(country)
+            slug = f"{country.lower()}-{abs(hash((country, term))) % 10000}"
+            return json.dumps(
+                {
+                    "results": [
+                        {
+                            "collectionName": f"{country} {term} Show",
+                            "collectionViewUrl": f"https://{slug}.example/show",
+                        }
+                    ]
+                }
+            )
+
+        en_results = outreach_discovery.discover_itunes_podcast_domains(
+            "en",
+            outreach_prospector.validate_and_normalize_domain,
+            limit=6,
+            http_get=fake_http_get,
+        )
+        es_results = outreach_discovery.discover_itunes_podcast_domains(
+            "es",
+            outreach_prospector.validate_and_normalize_domain,
+            limit=12,
+            http_get=fake_http_get,
+        )
+
+        self.assertEqual(requested_countries["en"], {"US", "CA", "GB"})
+        self.assertEqual(requested_countries["es"], {"AR", "MX", "CO", "PE", "CL", "ES"})
+        self.assertEqual({r["region"] for r in en_results}, {"US", "CA", "GB"})
+        self.assertEqual({r["region"] for r in es_results}, {"AR", "MX", "CO", "PE", "CL", "ES"})
+        self.assertTrue(all(r.get("category_bucket") for r in en_results + es_results))
+
+    def test_curated_directory_seeds_cover_trivia_us_na_and_latam_markets(self):
+        en_seeds = outreach_discovery.get_curated_directory_seeds(
+            "en", outreach_prospector.validate_and_normalize_domain
+        )
+        es_seeds = outreach_discovery.get_curated_directory_seeds(
+            "es", outreach_prospector.validate_and_normalize_domain
+        )
+
+        en_buckets = {s["category_bucket"] for s in en_seeds}
+        en_regions = {s["region"] for s in en_seeds}
+        self.assertIn("football_trivia", en_buckets)
+        self.assertIn("us_na_media", en_buckets)
+        self.assertTrue({"US", "CA", "GB"}.issubset(en_regions))
+
+        es_buckets = {s["category_bucket"] for s in es_seeds}
+        es_regions = {s["region"] for s in es_seeds}
+        self.assertIn("football_trivia", es_buckets)
+        self.assertIn("latam_media", es_buckets)
+        self.assertIn("latam_podcast", es_buckets)
+        self.assertTrue({"AR", "MX", "CO", "PE", "CL", "ES"}.issubset(es_regions))
+
+    def test_discover_candidate_domains_enforces_regional_and_category_quotas(self):
+        # Simulate an iTunes/Wikidata pool heavily skewed toward Spain (8 ES domains)
+        # while curated/other sources supply LatAm & trivia candidates.
+        skewed_es_pool = [
+            {
+                "domain": f"spain-outlet-{i}.es",
+                "language": "es",
+                "source": "itunes_podcasts",
+                "region": "ES",
+                "category_bucket": "football_media",
+            }
+            for i in range(8)
+        ]
+        latam_and_trivia_pool = [
+            {
+                "domain": "futbol-trivia-hub.com",
+                "language": "es",
+                "source": "curated_directory",
+                "region": "LATAM",
+                "category_bucket": "football_trivia",
+            },
+            {
+                "domain": "arg-pod.com.ar",
+                "language": "es",
+                "source": "itunes_podcasts",
+                "region": "AR",
+                "category_bucket": "latam_podcast",
+            },
+            {
+                "domain": "mx-pod.com.mx",
+                "language": "es",
+                "source": "itunes_podcasts",
+                "region": "MX",
+                "category_bucket": "latam_podcast",
+            },
+            {
+                "domain": "co-media.com.co",
+                "language": "es",
+                "source": "curated_directory",
+                "region": "CO",
+                "category_bucket": "latam_media",
+            },
+            {
+                "domain": "pe-media.pe",
+                "language": "es",
+                "source": "curated_directory",
+                "region": "PE",
+                "category_bucket": "latam_media",
+            },
+            {
+                "domain": "cl-media.cl",
+                "language": "es",
+                "source": "curated_directory",
+                "region": "CL",
+                "category_bucket": "latam_media",
+            },
+        ]
+
+        quota_summary: dict[str, object] = {}
+        with (
+            mock.patch.object(
+                outreach_discovery, "discover_itunes_podcast_domains", return_value=skewed_es_pool
+            ),
+            mock.patch.object(
+                outreach_discovery,
+                "get_curated_directory_seeds",
+                return_value=latam_and_trivia_pool,
+            ),
+        ):
+            selected = outreach_discovery.discover_candidate_domains(
+                "es",
+                outreach_prospector.validate_and_normalize_domain,
+                outreach_prospector.fetch_url,
+                max_candidates=8,
+                sources=("itunes", "curated"),
+                quota_summary_out=quota_summary,
+            )
+
+        selected_domains = {c["domain"] for c in selected}
+        # All 6 LatAm & trivia domains must be selected despite 8 Spain domains appearing first
+        for expected in (
+            "futbol-trivia-hub.com",
+            "arg-pod.com.ar",
+            "mx-pod.com.mx",
+            "co-media.com.co",
+            "pe-media.pe",
+            "cl-media.cl",
+        ):
+            self.assertIn(expected, selected_domains)
+
+        # Spain is capped below full budget (max_region_share=0.35 -> max 3 of 8)
+        es_count = sum(1 for c in selected if c["region"] == "ES")
+        self.assertLessEqual(es_count, 3)
+        self.assertEqual(quota_summary["selected_count"], 8)
+        self.assertGreaterEqual(quota_summary["by_category_bucket"]["football_trivia"], 1)
+        self.assertGreaterEqual(quota_summary["by_category_bucket"]["latam_podcast"], 2)
+
+    def test_run_discovery_pipeline_surfaces_quota_allocations(self):
+        def fake_discover(lang, _norm, _fetch, **kwargs):
+            out = kwargs.get("quota_summary_out")
+            if out is not None:
+                out.update(
+                    {
+                        "category_targets": {"football_trivia": 1, "us_na_media": 1},
+                        "region_targets": {"US": 1},
+                        "by_region": {"US": 1, "GLOBAL": 1},
+                        "by_category_bucket": {"football_trivia": 1, "us_na_media": 1},
+                    }
+                )
+            return [
+                {
+                    "domain": "us-soccer-daily.example",
+                    "language": lang,
+                    "source": "itunes_podcasts",
+                    "region": "US",
+                    "category_bucket": "us_na_media",
+                },
+                {
+                    "domain": "footy-quiz-hub.example",
+                    "language": lang,
+                    "source": "curated_directory",
+                    "region": "GLOBAL",
+                    "category_bucket": "football_trivia",
+                },
+            ]
+
+        def fake_scan(domain, *, language="en", source="discovery"):
+            return {
+                "domain": domain,
+                "company": domain.split(".")[0].title(),
+                "verified_emails": [f"partners@{domain}"],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": f"partners@{domain}",
+                "mx_verified": True,
+                "parked": False,
+                "reachable": True,
+                "relevance_score": 6,
+                "is_relevant": True,
+                "language": language,
+                "source": source,
+                "contact_forms": [f"https://{domain}/contact"],
+                "socials": {},
+            }
+
+        with (
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+            ),
+            mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=fake_scan),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("en",),
+                max_prospects=5,
+                dry_run=True,
+            )
+
+        self.assertIn("quota_allocations", summary)
+        en_alloc = summary["quota_allocations"]["en"]
+        self.assertEqual(en_alloc["discovered_by_region"], {"GLOBAL": 1, "US": 1})
+        self.assertEqual(
+            en_alloc["accepted_by_category_bucket"],
+            {"football_trivia": 1, "us_na_media": 1},
+        )
+        self.assertEqual(en_alloc["accepted_by_region"], {"GLOBAL": 1, "US": 1})
+
 
 if __name__ == "__main__":
     unittest.main()

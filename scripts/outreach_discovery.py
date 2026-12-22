@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import html as html_module
 import json
+import math
 import re
 import urllib.error
 import urllib.parse
@@ -171,27 +172,63 @@ EXCLUDED_DISCOVERY_DOMAINS = frozenset(
     }
 )
 
+ITUNES_COUNTRY_STOREFRONTS: dict[str, tuple[str, ...]] = {
+    "en": ("US", "CA", "GB"),
+    "es": ("AR", "MX", "CO", "PE", "CL", "ES"),
+}
+
 ITUNES_SEARCH_TERMS: dict[str, tuple[str, ...]] = {
     "en": (
         "football trivia",
+        "soccer trivia",
+        "mls podcast",
+        "usmnt podcast",
+        "world cup 2026 soccer",
+        "canadian soccer podcast",
         "premier league podcast",
         "fantasy premier league",
         "soccer analytics",
         "champions league podcast",
     ),
     "es": (
-        "futbol liga espanola",
+        "trivia futbol",
+        "futbol argentino",
+        "liga mx podcast",
+        "futbol colombiano",
+        "futbol peruano",
+        "futbol chileno",
+        "copa libertadores podcast",
         "podcast futbol",
         "fantasy futbol",
-        "champions league futbol",
         "historia del futbol",
+        "futbol liga espanola",
     ),
 }
 
 # Curated free public directory & community seeds (English & Spanish football trivia,
-# fantasy, analytics, blogs, and podcasts).
+# daily football game directories, US/North America soccer media, LatAm portals & podcasts,
+# fantasy, analytics, and blogs).
 CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
     "en": (
+        # Dedicated football trivia & daily football game directories
+        "playfootball.games",
+        "footballtrivia.co.uk",
+        "playfootballgames.com",
+        "missing11.com",
+        "footygrid.com",
+        "football-trivia.com",
+        "whoareya.com",
+        # US & North America soccer newsletters, podcasts & media (World Cup 2026 / MLS / USMNT / Canada)
+        "worldsoccertalk.com",
+        "americansocceranalysis.com",
+        "backheeled.com",
+        "ussoccerplayers.com",
+        "totalsoccershow.com",
+        "onesoccer.ca",
+        "sounderatheart.com",
+        "urbanpitch.com",
+        "mlssoccer.com",
+        # Global / UK / European football media, analytics & fantasy
         "worldfootball.net",
         "fbref.com",
         "understat.com",
@@ -206,14 +243,33 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "allaboutfpl.com",
         "fplreview.com",
         "footballcritic.com",
-        "playfootballgames.com",
-        "missing11.com",
-        "footygrid.com",
-        "football-trivia.com",
         "thefootballfaithful.com",
         "football365.com",
     ),
     "es": (
+        # Dedicated Spanish football trivia & daily game directories
+        "futbol-11.com",
+        "futgrid.com",
+        "cerebriti.com",
+        # LatAm football portals & podcasts across AR, MX, CO, PE, CL
+        "elgrafico.com.ar",
+        "tycsports.com",
+        "lanumero12.com.ar",
+        "eldestapeweb.com",
+        "mediotiempo.com",
+        "soyfutbol.com",
+        "record.com.mx",
+        "futboltotal.com.mx",
+        "futbolred.com",
+        "bluradio.com",
+        "depor.com",
+        "libero.pe",
+        "rpp.pe",
+        "redgol.cl",
+        "encancha.cl",
+        "emisorpodcasting.cl",
+        "bolavip.com",
+        # Spain / pan-Hispanic football media & fantasy
         "panenka.org",
         "spherasports.com",
         "eldesmarque.com",
@@ -225,10 +281,6 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "ecosdelbalon.com",
         "marcadorint.com",
         "diariouf.com",
-        "futbolred.com",
-        "mediotiempo.com",
-        "bolavip.com",
-        "soyfutbol.com",
         "fichajes.net",
         "todofichajes.com",
         "grada3.com",
@@ -236,6 +288,179 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "resultados-futbol.com",
     ),
 }
+
+# Region & category bucket metadata for curated directory seeds.
+CURATED_DIRECTORY_SEED_META: dict[str, tuple[str, str]] = {
+    # EN trivia directories
+    "playfootball.games": ("GLOBAL", "football_trivia"),
+    "footballtrivia.co.uk": ("GB", "football_trivia"),
+    "playfootballgames.com": ("GLOBAL", "football_trivia"),
+    "missing11.com": ("GB", "football_trivia"),
+    "footygrid.com": ("GLOBAL", "football_trivia"),
+    "football-trivia.com": ("GLOBAL", "football_trivia"),
+    "whoareya.com": ("GLOBAL", "football_trivia"),
+    # EN US / North America
+    "worldsoccertalk.com": ("US", "us_na_media"),
+    "americansocceranalysis.com": ("US", "us_na_media"),
+    "backheeled.com": ("US", "us_na_media"),
+    "ussoccerplayers.com": ("US", "us_na_media"),
+    "totalsoccershow.com": ("US", "us_na_media"),
+    "onesoccer.ca": ("CA", "us_na_media"),
+    "sounderatheart.com": ("US", "us_na_media"),
+    "urbanpitch.com": ("US", "us_na_media"),
+    "mlssoccer.com": ("US", "us_na_media"),
+    # EN UK / Global
+    "fantasyfootballhub.co.uk": ("GB", "football_media"),
+    "fantasyfootballscout.co.uk": ("GB", "football_media"),
+    "thesefootballtimes.co": ("GB", "football_media"),
+    "football365.com": ("GB", "football_media"),
+    "thefootballfaithful.com": ("GB", "football_media"),
+    # ES trivia directories
+    "futbol-11.com": ("LATAM", "football_trivia"),
+    "futgrid.com": ("LATAM", "football_trivia"),
+    "cerebriti.com": ("ES", "football_trivia"),
+    # ES Argentina
+    "elgrafico.com.ar": ("AR", "latam_media"),
+    "tycsports.com": ("AR", "latam_media"),
+    "lanumero12.com.ar": ("AR", "latam_media"),
+    "eldestapeweb.com": ("AR", "latam_media"),
+    # ES Mexico
+    "mediotiempo.com": ("MX", "latam_media"),
+    "soyfutbol.com": ("MX", "latam_media"),
+    "record.com.mx": ("MX", "latam_media"),
+    "futboltotal.com.mx": ("MX", "latam_media"),
+    # ES Colombia
+    "futbolred.com": ("CO", "latam_media"),
+    "bluradio.com": ("CO", "latam_media"),
+    # ES Peru
+    "depor.com": ("PE", "latam_media"),
+    "libero.pe": ("PE", "latam_media"),
+    "rpp.pe": ("PE", "latam_media"),
+    # ES Chile
+    "redgol.cl": ("CL", "latam_media"),
+    "encancha.cl": ("CL", "latam_media"),
+    "emisorpodcasting.cl": ("CL", "latam_podcast"),
+    # ES LatAm pan-regional
+    "bolavip.com": ("LATAM", "latam_media"),
+    # ES Spain
+    "panenka.org": ("ES", "football_media"),
+    "spherasports.com": ("ES", "football_media"),
+    "eldesmarque.com": ("ES", "football_media"),
+    "futbolfantasy.com": ("ES", "football_media"),
+    "jornadaperfecta.com": ("ES", "football_media"),
+    "comuniate.com": ("ES", "football_media"),
+    "analiticafantasy.com": ("ES", "football_media"),
+    "migquintana.com": ("ES", "football_media"),
+    "ecosdelbalon.com": ("ES", "football_media"),
+    "marcadorint.com": ("ES", "football_media"),
+    "diariouf.com": ("ES", "football_media"),
+    "fichajes.net": ("ES", "football_media"),
+    "todofichajes.com": ("ES", "football_media"),
+    "grada3.com": ("ES", "football_media"),
+    "vavel.com": ("ES", "football_media"),
+    "resultados-futbol.com": ("ES", "football_media"),
+}
+
+LATAM_REGIONS = frozenset({"AR", "MX", "CO", "PE", "CL", "UY", "EC", "LATAM"})
+US_NA_REGIONS = frozenset({"US", "CA"})
+
+# Default discovery quota proportions per language so no single country consumes the budget.
+DEFAULT_DISCOVERY_QUOTAS: dict[str, dict[str, Any]] = {
+    "en": {
+        "category_shares": {
+            "football_trivia": 0.25,
+            "us_na_media": 0.35,
+        },
+        "region_shares": {
+            "US": 0.25,
+            "CA": 0.10,
+        },
+        "max_region_share": 0.50,
+    },
+    "es": {
+        "category_shares": {
+            "football_trivia": 0.15,
+            "latam_podcast": 0.20,
+            "latam_media": 0.40,
+        },
+        "region_shares": {
+            "AR": 0.15,
+            "MX": 0.15,
+            "CO": 0.10,
+            "PE": 0.10,
+            "CL": 0.10,
+        },
+        "max_region_share": 0.35,
+    },
+}
+
+_TRIVIA_SIGNAL_RE = re.compile(
+    r"(trivia|quiz|grid|wordle|missing11|whoareya|futgrid|futbol-11|juegos|cerebriti)",
+    re.IGNORECASE,
+)
+_US_NA_SIGNAL_RE = re.compile(
+    r"(mls|usmnt|nwsl|usl|world\s*cup\s*2026|canadian\s*soccer|canada\s*soccer|american\s*soccer|us\s*soccer)",
+    re.IGNORECASE,
+)
+_TLD_REGION_MAP: dict[str, str] = {
+    ".uk": "GB",
+    ".co.uk": "GB",
+    ".us": "US",
+    ".ca": "CA",
+    ".ar": "AR",
+    ".com.ar": "AR",
+    ".mx": "MX",
+    ".com.mx": "MX",
+    ".co": "CO",
+    ".com.co": "CO",
+    ".pe": "PE",
+    ".com.pe": "PE",
+    ".cl": "CL",
+    ".uy": "UY",
+    ".com.uy": "UY",
+    ".ec": "EC",
+    ".es": "ES",
+}
+
+
+def classify_candidate_region_and_bucket(
+    domain: str,
+    language: str,
+    *,
+    seed_title: str = "",
+    source: str = "",
+    country_hint: str = "",
+) -> tuple[str, str]:
+    """Classifies a discovered candidate domain into (region, category_bucket)."""
+    dom = str(domain or "").strip().lower()
+    lang_key = "es" if language == "es" else "en"
+    if dom in CURATED_DIRECTORY_SEED_META:
+        return CURATED_DIRECTORY_SEED_META[dom]
+
+    region = str(country_hint or "").strip().upper()
+    if not region:
+        for suffix, reg in sorted(_TLD_REGION_MAP.items(), key=lambda kv: len(kv[0]), reverse=True):
+            if dom.endswith(suffix):
+                region = reg
+                break
+    if not region:
+        region = "GLOBAL"
+
+    combined = f"{dom} {seed_title}".lower()
+    if _TRIVIA_SIGNAL_RE.search(combined):
+        return region, "football_trivia"
+
+    if lang_key == "en":
+        if region in US_NA_REGIONS or _US_NA_SIGNAL_RE.search(combined):
+            return (region if region in US_NA_REGIONS else "US"), "us_na_media"
+        return region, "football_media"
+
+    # Spanish language classification
+    is_podcast = "itunes_podcasts" in str(source or "").lower() or "podcast" in combined
+    if region in LATAM_REGIONS:
+        return region, ("latam_podcast" if is_podcast else "latam_media")
+    return region, ("football_podcast" if is_podcast else "football_media")
+
 
 FOOTBALL_KEYWORDS_EN = (
     "football",
@@ -593,14 +818,22 @@ def discover_itunes_podcast_domains(
     limit: int = 20,
     timeout: int = 10,
     http_get: Callable[..., str | None] = _http_get_text,
+    countries: tuple[str, ...] | None = None,
 ) -> list[dict[str, str]]:
-    """Queries the free Apple iTunes Podcast Search API for EN or ES football podcasts."""
+    """Queries the free Apple iTunes Podcast Search API across multi-country EN/ES storefronts."""
+    if limit <= 0:
+        return []
+
     lang_key = "es" if language == "es" else "en"
-    country = "ES" if lang_key == "es" else "GB"
+    storefronts = tuple(countries) if countries else ITUNES_COUNTRY_STOREFRONTS[lang_key]
+    if not storefronts:
+        storefronts = ITUNES_COUNTRY_STOREFRONTS[lang_key]
     terms = ITUNES_SEARCH_TERMS[lang_key]
 
     discovered: list[dict[str, str]] = []
     seen: set[str] = set()
+    per_country_counts: dict[str, int] = {c: 0 for c in storefronts}
+    per_country_cap = max(2, math.ceil(limit / len(storefronts)))
 
     rss_fetcher: Callable[[str], str | None] | None = None
     if fetch_url_fn is not None:
@@ -617,39 +850,57 @@ def discover_itunes_podcast_domains(
 
         rss_fetcher = _fetch_rss
 
+    # Interleave storefronts per search term so every country storefront gets fair coverage.
     for term in terms:
         if len(discovered) >= limit:
             break
-        query = urllib.parse.urlencode(
-            {
-                "term": term,
-                "media": "podcast",
-                "entity": "podcast",
-                "country": country,
-                "limit": min(25, max(10, limit)),
-            }
-        )
-        raw = http_get(f"{ITUNES_SEARCH_URL}?{query}", timeout=timeout)
-        if not raw:
-            continue
-        try:
-            payload = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
+        for country in storefronts:
+            if len(discovered) >= limit:
+                break
+            if per_country_counts[country] >= per_country_cap:
+                continue
 
-        parsed = parse_itunes_podcast_payload(
-            payload,
-            normalize_domain,
-            rss_fetcher=rss_fetcher,
-            max_rss_fetches=5,
-        )
-        for item in parsed:
-            if item["domain"] not in seen:
-                seen.add(item["domain"])
-                item["language"] = lang_key
-                discovered.append(item)
-                if len(discovered) >= limit:
-                    break
+            query = urllib.parse.urlencode(
+                {
+                    "term": term,
+                    "media": "podcast",
+                    "entity": "podcast",
+                    "country": country,
+                    "limit": min(25, max(8, per_country_cap * 2)),
+                }
+            )
+            raw = http_get(f"{ITUNES_SEARCH_URL}?{query}", timeout=timeout)
+            if not raw:
+                continue
+            try:
+                payload = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+
+            parsed = parse_itunes_podcast_payload(
+                payload,
+                normalize_domain,
+                rss_fetcher=rss_fetcher,
+                max_rss_fetches=5,
+            )
+            for item in parsed:
+                if item["domain"] not in seen:
+                    seen.add(item["domain"])
+                    region, bucket = classify_candidate_region_and_bucket(
+                        item["domain"],
+                        lang_key,
+                        seed_title=f"{item.get('seed_title', '')} {term}",
+                        source="itunes_podcasts",
+                        country_hint=country,
+                    )
+                    item["language"] = lang_key
+                    item["region"] = region
+                    item["category_bucket"] = bucket
+                    item["storefront"] = country
+                    discovered.append(item)
+                    per_country_counts[country] += 1
+                    if len(discovered) >= limit or per_country_counts[country] >= per_country_cap:
+                        break
 
     return discovered
 
@@ -725,7 +976,15 @@ def discover_wikidata_football_domains(
     parsed = parse_wikidata_sparql_payload(payload, normalize_domain)
     out: list[dict[str, str]] = []
     for item in parsed[:limit]:
+        region, bucket = classify_candidate_region_and_bucket(
+            item["domain"],
+            lang_key,
+            seed_title=item.get("seed_title", ""),
+            source="wikidata_sparql",
+        )
         item["language"] = lang_key
+        item["region"] = region
+        item["category_bucket"] = bucket
         out.append(item)
     return out
 
@@ -746,12 +1005,19 @@ def get_curated_directory_seeds(
         if is_excluded_discovery_domain(domain) or domain in seen:
             continue
         seen.add(domain)
+        region, bucket = classify_candidate_region_and_bucket(
+            domain,
+            lang_key,
+            source="curated_directory",
+        )
         seeds.append(
             {
                 "domain": domain,
                 "language": lang_key,
                 "source": "curated_directory",
                 "seed_title": "",
+                "region": region,
+                "category_bucket": bucket,
             }
         )
     return seeds
@@ -814,18 +1080,139 @@ def discover_outbound_links(
         for dom in outbound:
             if dom not in seen:
                 seen.add(dom)
+                region, bucket = classify_candidate_region_and_bucket(
+                    dom,
+                    lang_key,
+                    source=f"outbound:{seed}",
+                )
                 discovered.append(
                     {
                         "domain": dom,
                         "language": lang_key,
                         "source": f"outbound:{seed}",
                         "seed_title": "",
+                        "region": region,
+                        "category_bucket": bucket,
                     }
                 )
                 if len(discovered) >= limit:
                     break
 
     return discovered
+
+
+def _compute_quota_plan(
+    language: str,
+    max_candidates: int,
+    quota_targets: dict[str, Any] | None = None,
+) -> tuple[dict[str, int], dict[str, int], int]:
+    """Computes integer category targets, regional targets, and per-region cap."""
+    lang_key = "es" if language == "es" else "en"
+    cfg = quota_targets if quota_targets is not None else DEFAULT_DISCOVERY_QUOTAS[lang_key]
+
+    category_targets: dict[str, int] = {}
+    if isinstance(cfg.get("category_counts"), dict):
+        for k, v in cfg["category_counts"].items():
+            category_targets[str(k)] = max(0, int(v))
+    else:
+        for k, share in (cfg.get("category_shares") or {}).items():
+            if float(share) > 0:
+                category_targets[str(k)] = max(1, int(round(max_candidates * float(share))))
+
+    region_targets: dict[str, int] = {}
+    if isinstance(cfg.get("region_counts"), dict):
+        for k, v in cfg["region_counts"].items():
+            region_targets[str(k).upper()] = max(0, int(v))
+    else:
+        for k, share in (cfg.get("region_shares") or {}).items():
+            if float(share) > 0:
+                region_targets[str(k).upper()] = max(1, int(round(max_candidates * float(share))))
+
+    if "max_per_region" in cfg:
+        max_per_region = max(1, int(cfg["max_per_region"]))
+    else:
+        max_share = float(cfg.get("max_region_share", 0.5))
+        max_per_region = max(1, math.ceil(max_candidates * max_share))
+
+    return category_targets, region_targets, max_per_region
+
+
+def _select_candidates_with_quotas(
+    pool: list[dict[str, str]],
+    language: str,
+    max_candidates: int,
+    quota_targets: dict[str, Any] | None = None,
+) -> tuple[list[dict[str, str]], dict[str, Any]]:
+    """Selects up to max_candidates from pool while enforcing category & regional quotas."""
+    category_targets, region_targets, max_per_region = _compute_quota_plan(
+        language, max_candidates, quota_targets
+    )
+    selected: list[dict[str, str]] = []
+    selected_domains: set[str] = set()
+    region_counts: dict[str, int] = {}
+    category_counts: dict[str, int] = {}
+
+    def _can_take(item: dict[str, str], *, enforce_cap: bool) -> bool:
+        if len(selected) >= max_candidates:
+            return False
+        dom = item["domain"]
+        if dom in selected_domains:
+            return False
+        reg = item.get("region", "GLOBAL")
+        if enforce_cap and reg != "GLOBAL" and region_counts.get(reg, 0) >= max_per_region:
+            return False
+        return True
+
+    def _take(item: dict[str, str]) -> None:
+        selected.append(item)
+        selected_domains.add(item["domain"])
+        reg = item.get("region", "GLOBAL")
+        cat = item.get("category_bucket", "football_media")
+        region_counts[reg] = region_counts.get(reg, 0) + 1
+        category_counts[cat] = category_counts.get(cat, 0) + 1
+
+    # Pass 1a: Fill category bucket quota targets (e.g. football_trivia, us_na_media, latam_podcast)
+    for bucket, target in category_targets.items():
+        for item in pool:
+            if category_counts.get(bucket, 0) >= target or len(selected) >= max_candidates:
+                break
+            if item.get("category_bucket") == bucket and _can_take(item, enforce_cap=True):
+                _take(item)
+
+    # Pass 1b: Fill regional quota targets (e.g. US, CA, AR, MX, CO, PE, CL)
+    for region, target in region_targets.items():
+        for item in pool:
+            if region_counts.get(region, 0) >= target or len(selected) >= max_candidates:
+                break
+            if item.get("region") == region and _can_take(item, enforce_cap=True):
+                _take(item)
+
+    # Pass 2a: Backfill remaining slots while respecting per-region cap
+    for item in pool:
+        if len(selected) >= max_candidates:
+            break
+        if _can_take(item, enforce_cap=True):
+            _take(item)
+
+    # Pass 2b: If pool still has items and budget remains, backfill remaining slots without cap
+    for item in pool:
+        if len(selected) >= max_candidates:
+            break
+        if _can_take(item, enforce_cap=False):
+            _take(item)
+
+    summary = {
+        "language": "es" if language == "es" else "en",
+        "max_candidates": max_candidates,
+        "pool_size": len(pool),
+        "selected_count": len(selected),
+        "max_per_region": max_per_region,
+        "category_targets": category_targets,
+        "region_targets": region_targets,
+        "by_category_bucket": dict(sorted(category_counts.items())),
+        "by_region": dict(sorted(region_counts.items())),
+    }
+    return selected, summary
 
 
 def discover_candidate_domains(
@@ -838,13 +1225,27 @@ def discover_candidate_domains(
     dedupe_domains: Iterable[str] | None = None,
     sources: tuple[str, ...] = ("itunes", "wikidata", "outbound", "curated"),
     http_get: Callable[..., str | None] = _http_get_text,
+    quota_targets: dict[str, Any] | None = None,
+    quota_summary_out: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
-    """Aggregates and deduplicates candidate football domains from free public sources."""
+    """Aggregates, tags, deduplicates, and quota-allocates candidate domains from free sources."""
     if max_candidates <= 0:
+        if quota_summary_out is not None:
+            quota_summary_out.clear()
+            quota_summary_out.update(
+                {
+                    "language": "es" if language == "es" else "en",
+                    "max_candidates": 0,
+                    "pool_size": 0,
+                    "selected_count": 0,
+                    "by_category_bucket": {},
+                    "by_region": {},
+                }
+            )
         return []
 
     lang_key = "es" if language == "es" else "en"
-    combined: list[dict[str, str]] = []
+    pool: list[dict[str, str]] = []
     seen: set[str] = set()
     known_domains: set[str] = set()
     for raw_dom in dedupe_domains or ():
@@ -855,49 +1256,64 @@ def discover_candidate_domains(
             if cleaned:
                 known_domains.add(cleaned)
 
-    def _extend(items: list[dict[str, str]]) -> None:
+    def _extend_pool(items: list[dict[str, str]]) -> None:
         for item in items:
             dom = item.get("domain", "")
             if not dom or dom in seen or dom in known_domains or is_excluded_discovery_domain(dom):
                 continue
             seen.add(dom)
-            combined.append(item)
-            if len(combined) >= max_candidates:
-                return
+            if "region" not in item or "category_bucket" not in item:
+                region, bucket = classify_candidate_region_and_bucket(
+                    dom,
+                    lang_key,
+                    seed_title=item.get("seed_title", ""),
+                    source=item.get("source", ""),
+                    country_hint=item.get("storefront", ""),
+                )
+                item = {**item, "region": region, "category_bucket": bucket}
+            pool.append(item)
 
+    per_source_limit = max(12, max_candidates)
     for source in sources:
-        if len(combined) >= max_candidates:
-            break
         if source == "itunes":
-            _extend(
+            _extend_pool(
                 discover_itunes_podcast_domains(
                     lang_key,
                     normalize_domain,
                     fetch_url_fn=fetch_url_fn,
-                    limit=max(10, max_candidates // 2),
+                    limit=per_source_limit,
                     http_get=http_get,
                 )
             )
         elif source == "wikidata":
-            _extend(
+            _extend_pool(
                 discover_wikidata_football_domains(
                     lang_key,
                     normalize_domain,
-                    limit=max(10, max_candidates // 2),
+                    limit=per_source_limit,
                     http_get=http_get,
                 )
             )
         elif source == "outbound" and verified_seed_domains:
-            _extend(
+            _extend_pool(
                 discover_outbound_links(
                     verified_seed_domains,
                     lang_key,
                     normalize_domain,
                     fetch_url_fn,
-                    limit=max(5, max_candidates - len(combined)),
+                    limit=max(10, max_candidates // 2),
                 )
             )
         elif source == "curated":
-            _extend(get_curated_directory_seeds(lang_key, normalize_domain))
+            _extend_pool(get_curated_directory_seeds(lang_key, normalize_domain))
 
-    return combined[:max_candidates]
+    selected, summary = _select_candidates_with_quotas(
+        pool,
+        lang_key,
+        max_candidates,
+        quota_targets=quota_targets,
+    )
+    if quota_summary_out is not None:
+        quota_summary_out.clear()
+        quota_summary_out.update(summary)
+    return selected
