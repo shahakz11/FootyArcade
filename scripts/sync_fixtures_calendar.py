@@ -38,6 +38,73 @@ FIXTURES_FILE = os.path.join(BASE_DIR, "data", "fixtures_calendar.json")
 DEFAULT_RAW_CACHE_FILE = os.path.join(BASE_DIR, "data", "raw_api", "football_data_raw.json")
 ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
 REQUIRED_COMPETITIONS = ("PL", "PD", "SA", "BL1", "FL1", "CL")
+ESPN_COMPETITION_SLUGS = {
+    "PL": "eng.1",
+    "PD": "esp.1",
+    "SA": "ita.1",
+    "BL1": "ger.1",
+    "FL1": "fra.1",
+    "CL": "uefa.champions",
+}
+ESPN_STATUS_MAP = {
+    "STATUS_FULL_TIME": "FINISHED",
+    "STATUS_FINAL": "FINISHED",
+    "STATUS_FINAL_AET": "FINISHED",
+    "STATUS_FINAL_PEN": "FINISHED",
+    "STATUS_SCHEDULED": "SCHEDULED",
+    "STATUS_POSTPONED": "POSTPONED",
+    "STATUS_CANCELED": "CANCELLED",
+    "STATUS_CANCELLED": "CANCELLED",
+    "STATUS_IN_PROGRESS": "IN_PLAY",
+    "STATUS_FIRST_HALF": "IN_PLAY",
+    "STATUS_SECOND_HALF": "IN_PLAY",
+    "STATUS_HALFTIME": "PAUSED",
+    "STATUS_SUSPENDED": "SUSPENDED",
+}
+TOP_TEAMS = {
+    "Real Madrid",
+    "Barcelona",
+    "Arsenal",
+    "Chelsea",
+    "Manchester City",
+    "Manchester United",
+    "Liverpool",
+    "Tottenham",
+    "Bayern Munich",
+    "Borussia Dortmund",
+    "Bayer Leverkusen",
+    "Leipzig",
+    "Inter",
+    "Milan",
+    "Juventus",
+    "Napoli",
+    "Paris Saint-Germain",
+    "Atletico Madrid",
+    "Roma",
+    "Lazio",
+    "Marseille",
+    "AS Monaco",
+    "Lyon",
+    "Lille",
+    "Benfica",
+    # Expanded La Liga & European contenders
+    "Sevilla",
+    "Real Betis",
+    "Athletic Club",
+    "Real Sociedad",
+    "Villarreal",
+    "Valencia",
+    "Aston Villa",
+    "Newcastle United",
+    "Atalanta BC",
+    "Fiorentina",
+    "Eintracht Frankfurt",
+    "VfB Stuttgart",
+    "Porto",
+    "Sporting CP",
+    "Feyenoord",
+    "PSV Eindhoven",
+}
 INTERNATIONAL_COMPETITIONS = frozenset({"UEFA Nations League", "Nations League", "International"})
 DEDUP_WINDOW_DAYS = 2
 DEFAULT_CACHE_TTL_HOURS = 168.0  # 7 days
@@ -109,6 +176,21 @@ def _get_club_canonical_lookup():
         if v_canon and v_canon not in by_canon:
             by_canon[v_canon] = resolved_target
 
+    # 3. Overlay minimal external-feed short-name overrides that map to canonical all_clubs.json names
+    for variant, target in (
+        ("Angers", "Angers SCO"),
+        ("Racing Santander", "Racing"),
+    ):
+        t_norm = normalize_search_text(target)
+        t_canon = canonicalize_club_key(target)
+        resolved_target = by_norm.get(t_norm) or by_canon.get(t_canon) or target
+        v_norm = normalize_search_text(variant)
+        v_canon = canonicalize_club_key(variant)
+        if v_norm and v_norm not in by_norm:
+            by_norm[v_norm] = resolved_target
+        if v_canon and v_canon not in by_canon:
+            by_canon[v_canon] = resolved_target
+
     _CLUB_CANONICAL_LOOKUP_CACHE = (by_norm, by_canon)
     return _CLUB_CANONICAL_LOOKUP_CACHE
 
@@ -150,6 +232,7 @@ def save_fixtures(fixtures):
     tmp_path = f"{FIXTURES_FILE}.tmp"
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(fixtures, f, indent=2, ensure_ascii=False)
+        f.write("\n")
     os.replace(tmp_path, FIXTURES_FILE)
     print(f"✅ Saved {len(fixtures)} fixtures to {FIXTURES_FILE}")
 
@@ -284,10 +367,14 @@ def deduplicate_fixtures(api_events, curated_events=None, window_days=DEDUP_WIND
     return [rec["event"] for rec in merged_records]
 
 
-def validate_raw_api_cache(raw_cache_path=DEFAULT_RAW_CACHE_FILE):
+def validate_raw_api_cache(
+    raw_cache_path=DEFAULT_RAW_CACHE_FILE,
+    max_age_hours=None,
+    now_utc=None,
+):
     """
-    Validate raw Football-Data.org API cache for all 6 required competitions
-    and non-null, valid ISO-8601 fetched_at timestamps.
+    Validate raw API cache for all 6 required competitions, non-null valid ISO-8601
+    fetched_at timestamps, and optional maximum cache age (TTL staleness).
     Returns (is_valid: bool, errors: list[str]).
     """
     errors = []
@@ -311,6 +398,14 @@ def validate_raw_api_cache(raw_cache_path=DEFAULT_RAW_CACHE_FILE):
         if _parse_iso_utc(fetched_at) is None:
             errors.append(
                 f"Raw API cache competition '{comp}' has null or invalid fetched_at timestamp: {fetched_at!r}"
+            )
+            continue
+        if max_age_hours is not None and _is_cache_entry_stale(
+            entry, ttl_hours=max_age_hours, now_utc=now_utc
+        ):
+            errors.append(
+                f"Raw API cache competition '{comp}' is stale (fetched_at={fetched_at!r}, "
+                f"max_age_hours={max_age_hours})"
             )
     return (len(errors) == 0), errors
 
@@ -344,10 +439,12 @@ def validate_fixtures(
     raw_cache_path=DEFAULT_RAW_CACHE_FILE,
     check_raw_cache=False,
     window_days=DEDUP_WINDOW_DAYS,
+    max_cache_age_hours=None,
 ):
     """
-    Validate fixtures dataset for format, dates, club normalization, +/-2-day duplicate clashes,
-    international-vs-club date collisions, and (optionally strictly) raw API cache completeness.
+    Validate fixtures dataset for format, dates, canonical club normalization, +/-2-day
+    duplicate clashes, international-vs-club date collisions, and (optionally strictly)
+    raw API cache completeness and freshness.
     """
     if fixtures is None:
         fixtures = load_fixtures()
@@ -368,13 +465,23 @@ def validate_fixtures(
             if not f.get(req):
                 errors.append(f"Fixture on {date_str}: Missing required field '{req}'")
 
-        # Check normalized clubs
-        h_norm = normalize_club_name(f.get("home_club"))
-        a_norm = normalize_club_name(f.get("away_club"))
-        if h_norm != f.get("home_club"):
-            f["home_club"] = h_norm
-        if a_norm != f.get("away_club"):
-            f["away_club"] = a_norm
+        # Strictly verify canonical club names without mutating fixture dicts in memory
+        raw_home = f.get("home_club")
+        raw_away = f.get("away_club")
+        if raw_home:
+            h_norm = normalize_club_name(raw_home)
+            if h_norm != raw_home:
+                errors.append(
+                    f"Fixture on {date_str}: Non-canonical home_club '{raw_home}' "
+                    f"(expected '{h_norm}')"
+                )
+        if raw_away:
+            a_norm = normalize_club_name(raw_away)
+            if a_norm != raw_away:
+                errors.append(
+                    f"Fixture on {date_str}: Non-canonical away_club '{raw_away}' "
+                    f"(expected '{a_norm}')"
+                )
 
         dates_seen.add(date_str)
 
@@ -422,9 +529,11 @@ def validate_fixtures(
                 f"collides with raw API club matchday ({len(raw_clubs)} matches, e.g. {sample})"
             )
 
-    # Check raw API cache completeness & fetched_at timestamps
+    # Check raw API cache completeness, fetched_at timestamps, and optional TTL freshness
     if raw_cache_path:
-        raw_ok, raw_errors = validate_raw_api_cache(raw_cache_path)
+        raw_ok, raw_errors = validate_raw_api_cache(
+            raw_cache_path, max_age_hours=max_cache_age_hours
+        )
         if not raw_ok:
             if check_raw_cache:
                 errors.extend(raw_errors)
@@ -635,6 +744,42 @@ def get_derby_metadata(home, away, comp):
         )
     if pair == {"Paris Saint-Germain", "Marseille"}:
         return "Le Classique", "⚔️ LE CLASSIQUE SPECIAL!", ["#LeClassique", "#PSG", "#OM", "#Ligue1"]
+    if pair == {"Sevilla", "Real Betis"}:
+        return (
+            "Seville Derby",
+            "⚔️ SEVILLE DERBY SPECIAL!",
+            ["#ElGranDerbi", "#SevilleDerby", "#SevillaFC", "#RealBetis", "#LaLiga"],
+        )
+    if pair == {"Athletic Club", "Real Sociedad"}:
+        return (
+            "Basque Derby",
+            "⚔️ BASQUE DERBY SPECIAL!",
+            ["#BasqueDerby", "#EuskalDerbia", "#AthleticClub", "#RealSociedad", "#LaLiga"],
+        )
+    if pair == {"Valencia", "Villarreal"}:
+        return (
+            "Valencian Community Derby",
+            "⚔️ VALENCIAN DERBY SPECIAL!",
+            ["#DerbiComunitat", "#Valencia", "#Villarreal", "#LaLiga"],
+        )
+    if pair == {"Porto", "Benfica"}:
+        return (
+            "O Clássico",
+            "⚔️ O CLÁSSICO SPECIAL!",
+            ["#OClassico", "#FCPorto", "#Benfica", "#" + comp.replace(" ", "")],
+        )
+    if pair == {"Sporting CP", "Benfica"}:
+        return (
+            "Derby de Lisboa",
+            "⚔️ DERBY DE LISBOA SPECIAL!",
+            ["#DerbyDeLisboa", "#SportingCP", "#Benfica", "#" + comp.replace(" ", "")],
+        )
+    if pair == {"Feyenoord", "PSV Eindhoven"}:
+        return (
+            "Feyenoord vs PSV Eindhoven",
+            "⚔️ DUTCH TITANS CLASH!",
+            ["#FEYPSV", "#Feyenoord", "#PSV", "#" + comp.replace(" ", "")],
+        )
 
     th = "#" + home.replace(" ", "")
     ta = "#" + away.replace(" ", "")
@@ -762,30 +907,32 @@ def _parse_retry_after_seconds(headers, now_utc=None):
     return max(0.0, min(delay, API_MAX_RETRY_WAIT_SECONDS))
 
 
-def _fetch_competition_matches(
-    comp,
-    headers,
+def _fetch_json_with_retry(
+    url,
+    label,
+    headers=None,
     max_attempts=API_MAX_RETRIES,
     base_backoff=API_BASE_BACKOFF_SECONDS,
     max_retry_wait=API_MAX_RETRY_WAIT_SECONDS,
+    timeout=15,
 ):
     """
-    Fetch matches for a single competition with bounded exponential backoff retries
+    Fetch a JSON dict from `url` with bounded exponential backoff retries
     on HTTP 429, HTTP 5xx, and transient network errors.
     """
     import time
 
-    url = f"https://api.football-data.org/v4/competitions/{comp}/matches"
     attempts = max(1, int(max_attempts))
+    req_headers = headers or {}
 
     for attempt in range(1, attempts + 1):
-        req = urllib.request.Request(url, headers=headers)
+        req = urllib.request.Request(url, headers=req_headers)
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 if isinstance(data, dict):
                     return data
-                print(f"  ❌ {comp} error: unexpected non-dict JSON payload")
+                print(f"  ❌ {label} error: unexpected non-dict JSON payload")
                 return None
         except urllib.error.HTTPError as e:
             retryable = e.code == 429 or 500 <= e.code < 600
@@ -794,39 +941,168 @@ def _fetch_competition_matches(
                 backoff = min(base_backoff * (2 ** (attempt - 1)), max_retry_wait)
                 wait_s = min(retry_after, max_retry_wait) if retry_after is not None else backoff
                 print(
-                    f"  ⚠️ {comp} HTTP {e.code} (attempt {attempt}/{attempts}); "
+                    f"  ⚠️ {label} HTTP {e.code} (attempt {attempt}/{attempts}); "
                     f"retrying in {wait_s:.1f}s..."
                 )
                 time.sleep(wait_s)
                 continue
-            print(f"  ❌ {comp} error: {e}")
+            print(f"  ❌ {label} error: {e}")
             return None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             if attempt < attempts:
                 wait_s = min(base_backoff * (2 ** (attempt - 1)), max_retry_wait)
                 print(
-                    f"  ⚠️ {comp} transient network error (attempt {attempt}/{attempts}): {e}; "
+                    f"  ⚠️ {label} transient network error (attempt {attempt}/{attempts}): {e}; "
                     f"retrying in {wait_s:.1f}s..."
                 )
                 time.sleep(wait_s)
                 continue
-            print(f"  ❌ {comp} error: {e}")
+            print(f"  ❌ {label} error: {e}")
             return None
         except Exception as e:
-            print(f"  ❌ {comp} error: {e}")
+            print(f"  ❌ {label} error: {e}")
             return None
     return None
 
 
+def _fetch_competition_matches(
+    comp,
+    headers,
+    max_attempts=API_MAX_RETRIES,
+    base_backoff=API_BASE_BACKOFF_SECONDS,
+    max_retry_wait=API_MAX_RETRY_WAIT_SECONDS,
+):
+    """
+    Fetch matches for a single competition from Football-Data.org with bounded
+    exponential backoff retries on HTTP 429, HTTP 5xx, and transient network errors.
+    """
+    url = f"https://api.football-data.org/v4/competitions/{comp}/matches"
+    return _fetch_json_with_retry(
+        url,
+        label=comp,
+        headers=headers,
+        max_attempts=max_attempts,
+        base_backoff=base_backoff,
+        max_retry_wait=max_retry_wait,
+    )
+
+
+def _normalize_espn_event(event):
+    """Normalize a single ESPN Soccer scoreboard event into football_data_raw.json match schema."""
+    if not isinstance(event, dict):
+        return None
+    dt = _parse_iso_utc(event.get("date"))
+    if dt is None:
+        return None
+    competitions = event.get("competitions") or []
+    comp_obj = competitions[0] if competitions and isinstance(competitions[0], dict) else {}
+    competitors = comp_obj.get("competitors") or []
+    home_name = ""
+    away_name = ""
+    for item in competitors:
+        if not isinstance(item, dict):
+            continue
+        team = item.get("team") or {}
+        display_name = str(team.get("displayName") or team.get("name") or "").strip()
+        if not display_name:
+            continue
+        side = str(item.get("homeAway") or "").lower()
+        if side == "home":
+            home_name = display_name
+        elif side == "away":
+            away_name = display_name
+    if not home_name or not away_name:
+        return None
+
+    status_type = ((event.get("status") or {}).get("type") or {}).get("name") or ""
+    status = ESPN_STATUS_MAP.get(str(status_type).strip().upper(), "SCHEDULED")
+    return {
+        "utcDate": dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "status": status,
+        "homeTeam": {"name": home_name},
+        "awayTeam": {"name": away_name},
+    }
+
+
+def _fetch_espn_competition_matches(
+    comp,
+    now_utc=None,
+    max_attempts=API_MAX_RETRIES,
+    base_backoff=API_BASE_BACKOFF_SECONDS,
+    max_retry_wait=API_MAX_RETRY_WAIT_SECONDS,
+):
+    """
+    Free, zero-key deterministic fallback adapter using public ESPN Soccer schedule JSON endpoints.
+    Fetches both calendar-year halves of the active European football season (July 1 - June 30)
+    and normalizes matches into the football_data_raw.json schema.
+    """
+    slug = ESPN_COMPETITION_SLUGS.get(comp)
+    if not slug:
+        print(f"  ❌ {comp} ESPN fallback error: unsupported competition code")
+        return None
+
+    now_dt = now_utc or datetime.datetime.now(datetime.UTC)
+    season_start_year = now_dt.year if now_dt.month >= 7 else now_dt.year - 1
+    season_start_iso = f"{season_start_year}-07-01T00:00:00Z"
+    season_end_iso = f"{season_start_year + 1}-07-01T00:00:00Z"
+
+    headers = {"User-Agent": "FootyArcade/1.0"}
+    seen_keys = set()
+    normalized_matches = []
+
+    for year in (season_start_year, season_start_year + 1):
+        url = (
+            f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard"
+            f"?dates={year}&limit=1000"
+        )
+        payload = _fetch_json_with_retry(
+            url,
+            label=f"{comp} (ESPN {slug} {year})",
+            headers=headers,
+            max_attempts=max_attempts,
+            base_backoff=base_backoff,
+            max_retry_wait=max_retry_wait,
+        )
+        if not isinstance(payload, dict):
+            return None
+        for ev in payload.get("events") or []:
+            match = _normalize_espn_event(ev)
+            if not match:
+                continue
+            utc_date = match["utcDate"]
+            if not (season_start_iso <= utc_date < season_end_iso):
+                continue
+            dedup_id = str(ev.get("id") or "") or (
+                utc_date,
+                match["homeTeam"]["name"],
+                match["awayTeam"]["name"],
+            )
+            if dedup_id in seen_keys:
+                continue
+            seen_keys.add(dedup_id)
+            normalized_matches.append(match)
+
+    normalized_matches.sort(
+        key=lambda m: (m["utcDate"], m["homeTeam"]["name"], m["awayTeam"]["name"])
+    )
+    return {
+        "competition": {"code": comp},
+        "matches": normalized_matches,
+        "source": "espn",
+    }
+
+
 def sync_football_data_api(
     api_key=None,
-    raw_cache_path="data/raw_api/football_data_raw.json",
+    raw_cache_path=DEFAULT_RAW_CACHE_FILE,
     ttl_hours=None,
     refresh=False,
     strict_sync=False,
 ):
     """
-    Sync and build authentic calendar from Football-Data.org API with rate limit safety.
+    Sync and build authentic calendar from Football-Data.org API (when FOOTBALL_DATA_API_KEY
+    is configured) with automatic per-competition failover to the free zero-key ESPN Soccer
+    schedule JSON fallback.
     Competitions: PL (Premier League), PD (La Liga), SA (Serie A), BL1 (Bundesliga), FL1 (Ligue 1), CL (Champions League).
     """
     import time
@@ -859,79 +1135,63 @@ def sync_football_data_api(
 
     if stale_comps:
         if not token:
-            if strict_sync:
-                print(
-                    "❌ Strict sync failed: FOOTBALL_DATA_API_KEY is missing while "
-                    f"competitions require refresh: {', '.join(stale_comps)}"
-                )
-                sys.exit(1)
-            if not raw_data:
-                print(
-                    "⚠️ No API key provided! You can pass --api-key or export FOOTBALL_DATA_API_KEY."
-                )
-                return
             print(
-                f"⚠️ No API key provided; skipping live fetch for missing/stale competitions: {', '.join(stale_comps)}"
+                "⚠️ FOOTBALL_DATA_API_KEY is not configured; using free zero-key ESPN fallback "
+                f"for stale competitions: {', '.join(stale_comps)}"
             )
-        else:
-            headers = {"X-Auth-Token": token}
-            fetched_any = False
-            for comp in stale_comps:
+        headers = {"X-Auth-Token": token} if token else None
+        updated_entries = {}
+        failed_comps = []
+
+        for comp in stale_comps:
+            data = None
+            source = None
+            if token:
                 print(f"Fetching {comp} from Football-Data API (rate limit safety: 6.5s delay)...")
                 data = _fetch_competition_matches(comp, headers)
                 if isinstance(data, dict):
-                    data["fetched_at"] = datetime.datetime.now(datetime.UTC).strftime(
-                        "%Y-%m-%dT%H:%M:%SZ"
-                    )
-                    raw_data[comp] = data
-                    fetched_any = True
-                    print(f"  ✓ {comp}: {len(data.get('matches', []))} matches received")
+                    source = "football-data.org"
+                else:
+                    print(f"  ⚠️ {comp} primary fetch failed; trying free zero-key ESPN fallback...")
                 time.sleep(6.5)  # respect 10 calls/min rate limit
 
-            if fetched_any:
-                cache_dir = os.path.dirname(raw_cache_path)
-                if cache_dir:
-                    os.makedirs(cache_dir, exist_ok=True)
-                tmp_cache = f"{raw_cache_path}.tmp"
-                with open(tmp_cache, "w", encoding="utf-8") as f:
-                    json.dump(raw_data, f, indent=2, ensure_ascii=False)
-                os.replace(tmp_cache, raw_cache_path)
-            elif strict_sync:
-                print(
-                    "❌ Strict sync failed: API fetch failed for all attempted competitions: "
-                    f"{', '.join(stale_comps)}"
+            if not isinstance(data, dict):
+                print(f"Fetching {comp} from free zero-key ESPN Soccer fallback...")
+                data = _fetch_espn_competition_matches(comp, now_utc=now_utc)
+                if isinstance(data, dict):
+                    source = data.get("source") or "espn"
+
+            if isinstance(data, dict):
+                data["fetched_at"] = datetime.datetime.now(datetime.UTC).strftime(
+                    "%Y-%m-%dT%H:%M:%SZ"
                 )
-                sys.exit(1)
+                data["source"] = source
+                updated_entries[comp] = data
+                print(
+                    f"  ✓ {comp}: {len(data.get('matches', []))} matches received (source={source})"
+                )
+            else:
+                failed_comps.append(comp)
+
+        if strict_sync and failed_comps:
+            print(
+                "❌ Strict sync failed: unable to refresh required competition(s) across primary "
+                f"and fallback sources: {', '.join(failed_comps)}"
+            )
+            sys.exit(1)
+
+        if updated_entries:
+            raw_data.update(updated_entries)
+            cache_dir = os.path.dirname(raw_cache_path)
+            if cache_dir:
+                os.makedirs(cache_dir, exist_ok=True)
+            tmp_cache = f"{raw_cache_path}.tmp"
+            with open(tmp_cache, "w", encoding="utf-8") as f:
+                json.dump(raw_data, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+            os.replace(tmp_cache, raw_cache_path)
 
     # Process all matches
-    TOP_TEAMS = {
-        "Real Madrid",
-        "Barcelona",
-        "Arsenal",
-        "Chelsea",
-        "Manchester City",
-        "Manchester United",
-        "Liverpool",
-        "Tottenham",
-        "Bayern Munich",
-        "Borussia Dortmund",
-        "Bayer Leverkusen",
-        "Leipzig",
-        "Inter",
-        "Milan",
-        "Juventus",
-        "Napoli",
-        "Paris Saint-Germain",
-        "Atletico Madrid",
-        "Roma",
-        "Lazio",
-        "Marseille",
-        "AS Monaco",
-        "Lyon",
-        "Lille",
-        "Benfica",
-    }
-
     COMP_NAMES = {
         "PL": "Premier League",
         "PD": "La Liga",
@@ -978,6 +1238,7 @@ def sync_football_data_api(
             for k in [
                 "clásico",
                 "clasico",
+                "clássico",
                 "classique",
                 "madonnina",
                 "klassiker",
@@ -987,6 +1248,10 @@ def sync_football_data_api(
                 "derby d",
                 "madrid derby",
                 "capitale",
+                "seville derby",
+                "basque derby",
+                "valencian",
+                "lisboa",
             ]
         ):
             return 1
@@ -1039,7 +1304,13 @@ def main():
     parser.add_argument(
         "--strict-raw-cache",
         action="store_true",
-        help="Fail --validate if football_data_raw.json is missing any of the 6 competitions or has null fetched_at",
+        help="Fail --validate if football_data_raw.json is missing any of the 6 competitions, has null fetched_at, or exceeds --max-cache-age-hours",
+    )
+    parser.add_argument(
+        "--max-cache-age-hours",
+        type=float,
+        default=None,
+        help="Fail raw cache validation if any required competition fetched_at is older than this many hours",
     )
     parser.add_argument("--add-fixture", action="store_true", help="Add or update a fixture entry")
     parser.add_argument("--date", help="Fixture date (YYYY-MM-DD)")
@@ -1083,7 +1354,10 @@ def main():
         return
 
     if args.validate:
-        valid = validate_fixtures(check_raw_cache=args.strict_raw_cache)
+        valid = validate_fixtures(
+            check_raw_cache=args.strict_raw_cache,
+            max_cache_age_hours=args.max_cache_age_hours,
+        )
         sys.exit(0 if valid else 1)
 
     if args.add_fixture:

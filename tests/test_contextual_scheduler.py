@@ -48,12 +48,32 @@ class TestContextualScheduler(unittest.TestCase):
         self.active_games = load_active_games()
 
     def test_fixtures_calendar_validity(self):
-        """Validates that fixtures_calendar.json has valid dates, competitions, and teams."""
+        """Validates that fixtures_calendar.json has valid dates, competitions, canonical clubs, and valid raw cache."""
         self.assertGreater(
             len(self.fixtures), 30, "Should have at least 30 marquee fixtures registered"
         )
-        is_valid = validate_fixtures(self.fixtures)
-        self.assertTrue(is_valid, "Fixtures calendar must pass all schema validation rules")
+        is_valid = validate_fixtures(self.fixtures, check_raw_cache=True)
+        self.assertTrue(
+            is_valid,
+            "Fixtures calendar and raw API cache must pass all strict schema validation rules",
+        )
+        with open(os.path.join(BASE_DIR, "all_clubs.json"), "r", encoding="utf-8") as f:
+            canonical_names = {
+                c["name"] for c in json.load(f) if isinstance(c, dict) and c.get("name")
+            }
+        intl_comps = {"UEFA Nations League", "Nations League", "International"}
+        non_canonical = [
+            (fx.get("date"), field, fx.get(field))
+            for fx in self.fixtures
+            if fx.get("competition") not in intl_comps
+            for field in ("home_club", "away_club")
+            if fx.get(field) not in canonical_names
+        ]
+        self.assertEqual(
+            non_canonical,
+            [],
+            f"Found non-canonical club names in fixtures_calendar.json: {non_canonical}",
+        )
 
     def test_schedule_ledger_completeness(self):
         """Validates that ledger covers 365 days with all active games.json modes assigned valid puzzle numbers."""
