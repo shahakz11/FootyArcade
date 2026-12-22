@@ -2572,7 +2572,12 @@ async function runSupportFormTests() {
       expectedGameId: 'contact',
       expectedPuzzleNum: 0,
       category: 'General Contact',
+      initialSubmitLabel: 'Send Message',
+      expectedSubmittingLabel: 'SUBMITTING...',
       expectedStatus: 'Message received! Thank you for contacting Playmaker.',
+      expectedPreviewNotice:
+        'Preview mode: reports are only sent to the live sheet from playmaker.best.',
+      expectedErrorStatus: 'Could not send your message right now. Please try again shortly.',
     },
     {
       file: 'es/contact.html',
@@ -2580,7 +2585,12 @@ async function runSupportFormTests() {
       expectedGameId: 'top_transfers',
       expectedPuzzleNum: 143,
       category: 'Suggestion',
+      initialSubmitLabel: 'Enviar Mensaje',
+      expectedSubmittingLabel: 'ENVIANDO...',
       expectedStatus: '¡Mensaje recibido! Gracias por contactar con Playmaker.',
+      expectedPreviewNotice: 'Modo vista previa: los reportes solo se envían desde playmaker.best.',
+      expectedErrorStatus:
+        'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.',
     },
   ]) {
     const { FootyUI, doc, fetchCalls, gtagCalls } = createRuntimeEnv({
@@ -2597,7 +2607,12 @@ async function runSupportFormTests() {
     const emailEl = { value: 'fan@example.com' };
     const messageEl = { value: 'Great daily games!', focus: () => {} };
     const statusEl = createMockElement('contact-status', 'DIV');
-    const submitBtn = { disabled: false };
+    const iconSpan = { textContent: 'chat' };
+    const labelSpan = { textContent: scenario.initialSubmitLabel };
+    const submitBtn = {
+      disabled: false,
+      querySelector: (sel) => (sel === 'span:not([aria-hidden="true"])' ? labelSpan : null),
+    };
     const formEl = {
       dataset: {},
       addEventListener: (ev, fn) => {
@@ -2615,7 +2630,12 @@ async function runSupportFormTests() {
     const origGetById = doc.getElementById;
     doc.getElementById = (id) =>
       Object.prototype.hasOwnProperty.call(elements, id) ? elements[id] : origGetById(id);
-    FootyUI.submitFeedbackPayload = () => Promise.resolve({ ok: true });
+
+    let resolveSubmit;
+    FootyUI.submitFeedbackPayload = () =>
+      new Promise((resolve) => {
+        resolveSubmit = resolve;
+      });
 
     FootyUI.initContactForm();
     FootyUI.initContactForm();
@@ -2629,12 +2649,42 @@ async function runSupportFormTests() {
       scenario.category,
       `${scenario.file} must hydrate category query param`
     );
-    submitHandlers[0]({ preventDefault: () => {} });
-    await new Promise((r) => setImmediate(r));
+
+    // Seed stale status banner and trigger live submission
+    statusEl.textContent = 'Stale banner';
+    statusEl.classList.remove('hidden');
+    const liveSubmitPromise = submitHandlers[0]({ preventDefault: () => {} });
+
+    assert.strictEqual(
+      submitBtn.disabled,
+      true,
+      `${scenario.file} must disable submit button while submitting`
+    );
+    assert.strictEqual(
+      labelSpan.textContent,
+      scenario.expectedSubmittingLabel,
+      `${scenario.file} must show localized submitting label during submission`
+    );
+    assert.strictEqual(
+      iconSpan.textContent,
+      'chat',
+      `${scenario.file} must preserve aria-hidden icon span while submitting`
+    );
+    assert.strictEqual(
+      statusEl.classList.contains('hidden'),
+      true,
+      `${scenario.file} must hide stale status banner when starting submission`
+    );
+
+    resolveSubmit({ ok: true });
+    await liveSubmitPromise;
 
     assert.strictEqual(statusEl.textContent, scenario.expectedStatus);
+    assert.strictEqual(statusEl.classList.contains('hidden'), false);
     assert.strictEqual(messageEl.value, '');
     assert.strictEqual(submitBtn.disabled, false);
+    assert.strictEqual(labelSpan.textContent, scenario.initialSubmitLabel);
+    assert.strictEqual(iconSpan.textContent, 'chat');
 
     const fbCalls = fetchCalls.filter((c) => c.body && c.body.eventName === 'feedback_submit');
     assert.strictEqual(fbCalls.length, 1, `${scenario.file} must emit feedback_submit`);
@@ -2644,6 +2694,96 @@ async function runSupportFormTests() {
 
     const gtFb = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'feedback_submit');
     assert.strictEqual(gtFb.length, 1, `${scenario.file} must forward feedback_submit to GA4`);
+
+    // Skipped and simulated responses show preview notice, preserve draft, and skip analytics
+    for (const nonLiveRes of [
+      { skipped: true, reason: 'non_production_host' },
+      { ok: true, simulated: true },
+    ]) {
+      messageEl.value = 'Draft message that must stay intact';
+      FootyUI.submitFeedbackPayload = () => Promise.resolve(nonLiveRes);
+      await submitHandlers[0]({ preventDefault: () => {} });
+
+      assert.strictEqual(
+        statusEl.textContent,
+        scenario.expectedPreviewNotice,
+        `${scenario.file} must show preview notice for ${JSON.stringify(nonLiveRes)}`
+      );
+      assert.strictEqual(
+        messageEl.value,
+        'Draft message that must stay intact',
+        `${scenario.file} must preserve draft for ${JSON.stringify(nonLiveRes)}`
+      );
+      assert.strictEqual(submitBtn.disabled, false);
+      assert.strictEqual(labelSpan.textContent, scenario.initialSubmitLabel);
+      assert.strictEqual(
+        fetchCalls.filter((c) => c.body && c.body.eventName === 'feedback_submit').length,
+        1,
+        `${scenario.file} must not emit feedback_submit for ${JSON.stringify(nonLiveRes)}`
+      );
+      assert.strictEqual(
+        gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'feedback_submit').length,
+        1,
+        `${scenario.file} must not forward GA4 feedback_submit for ${JSON.stringify(nonLiveRes)}`
+      );
+    }
+
+    // Async rejection and synchronous throw restore button state and preserve draft
+    for (const failingFn of [
+      () => Promise.reject(new Error('network error')),
+      () => {
+        throw new Error('sync submit error');
+      },
+    ]) {
+      messageEl.value = 'Draft kept after error';
+      FootyUI.submitFeedbackPayload = failingFn;
+      await submitHandlers[0]({ preventDefault: () => {} });
+
+      assert.strictEqual(statusEl.textContent, scenario.expectedErrorStatus);
+      assert.strictEqual(messageEl.value, 'Draft kept after error');
+      assert.strictEqual(submitBtn.disabled, false);
+      assert.strictEqual(labelSpan.textContent, scenario.initialSubmitLabel);
+      assert.strictEqual(iconSpan.textContent, 'chat');
+    }
+
+    // Minimal submitBtn mock without querySelector remains supported
+    const minimalSubmitHandlers = [];
+    const minimalBtn = { disabled: false };
+    const minimalMessageEl = { value: 'Minimal mock test', focus: () => {} };
+    const minimalStatusEl = createMockElement('contact-status', 'DIV');
+    const minimalFormEl = {
+      dataset: {},
+      addEventListener: (ev, fn) => {
+        if (ev === 'submit') minimalSubmitHandlers.push(fn);
+      },
+    };
+    const minimalElements = {
+      'contact-form': minimalFormEl,
+      'contact-category': categoryEl,
+      'contact-email': emailEl,
+      'contact-message': minimalMessageEl,
+      'contact-status': minimalStatusEl,
+      'contact-submit': minimalBtn,
+    };
+    doc.getElementById = (id) =>
+      Object.prototype.hasOwnProperty.call(minimalElements, id)
+        ? minimalElements[id]
+        : origGetById(id);
+    let resolveMinimal;
+    FootyUI.submitFeedbackPayload = () =>
+      new Promise((resolve) => {
+        resolveMinimal = resolve;
+      });
+    FootyUI.initContactForm();
+    const minimalPromise = minimalSubmitHandlers[0]({ preventDefault: () => {} });
+    assert.strictEqual(minimalBtn.disabled, true);
+    assert.strictEqual(minimalBtn.textContent, scenario.expectedSubmittingLabel);
+    resolveMinimal({ skipped: true });
+    await minimalPromise;
+    assert.strictEqual(minimalBtn.disabled, false);
+    assert.strictEqual(minimalBtn.textContent, scenario.initialSubmitLabel);
+    assert.strictEqual(minimalMessageEl.value, 'Minimal mock test');
+    assert.strictEqual(minimalStatusEl.textContent, scenario.expectedPreviewNotice);
   }
 
   // 8b. report-bug.html & es/report-bug.html
