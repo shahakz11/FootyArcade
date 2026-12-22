@@ -1176,6 +1176,279 @@ async function runTests() {
     '✓ Test 10 passed: rAF scroll coalescing, zero redundant style writes, closeList/destroy teardown, and sync fallback'
   );
 
+  // ── Test 11: Visible no-matches empty state in feedbackEl (EN/ES player & club, ARIA, keyboard) ──
+  const emptyInput = createMockElement('empty-input', 'input');
+  const emptyList = createMockElement('empty-list', 'div');
+  emptyList.classList.add('hidden');
+  body.appendChild(emptyInput);
+  body.appendChild(emptyList);
+
+  const emptyDropdown = new FootyUI.FootyDropdown({
+    inputId: 'empty-input',
+    listId: 'empty-list',
+    data: players,
+    minQueryLength: 2,
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+
+  const emptyListbox = document.getElementById('empty-list-listbox');
+  const emptyFeedback = document.getElementById('empty-list-feedback');
+  const emptyStatus = document.getElementById('empty-list-status');
+
+  // EN player zero-match query
+  global.FootyI18n.setLang('en');
+  global.document.documentElement.lang = 'en';
+  emptyInput.value = 'zzzznotaplayer999';
+  emptyInput._dispatch('input');
+  await wait(120);
+
+  assert.strictEqual(
+    emptyList.classList.contains('hidden'),
+    false,
+    'Empty state must keep #autocomplete-list visible'
+  );
+  assert.strictEqual(
+    emptyListbox.classList.contains('hidden'),
+    true,
+    'Inner listbox must stay hidden on zero matches'
+  );
+  assert.strictEqual(
+    emptyListbox.children.length,
+    0,
+    'Inner listbox must remain empty on zero matches'
+  );
+  assert.strictEqual(
+    emptyFeedback.classList.contains('hidden'),
+    false,
+    'Feedback container must be visible on zero matches'
+  );
+  assert.strictEqual(emptyFeedback.children.length, 1, 'Feedback must contain 1 empty-state row');
+  const emptyRow = emptyFeedback.children[0];
+  assert.strictEqual(
+    emptyRow.classList.contains('fa-dropdown-empty'),
+    true,
+    'Empty-state row must have .fa-dropdown-empty class'
+  );
+  assert.strictEqual(
+    emptyRow.textContent,
+    'No matching players found',
+    'EN player empty state must render localized no_matches copy'
+  );
+  assert.strictEqual(
+    emptyRow.getAttribute('role'),
+    null,
+    'Empty-state row must not set role="status" (avoids duplicate announcements)'
+  );
+  assert.strictEqual(
+    emptyRow.getAttribute('aria-live'),
+    null,
+    'Empty-state row must not set aria-live'
+  );
+  assert.strictEqual(
+    emptyInput.getAttribute('aria-expanded'),
+    'false',
+    'aria-expanded must remain false on zero matches'
+  );
+  assert.strictEqual(
+    emptyInput.getAttribute('aria-activedescendant'),
+    null,
+    'aria-activedescendant must be cleared on zero matches'
+  );
+
+  // Debounced statusEl announcement fires with localized copy
+  await wait(270);
+  assert.strictEqual(
+    emptyStatus.textContent,
+    'No matching players found',
+    'statusEl must announce no_matches once after debounce'
+  );
+
+  // ArrowDown / ArrowUp stay inert, Enter is not blocked
+  let emptyArrowPrevented = false;
+  emptyInput._dispatch('keydown', {
+    key: 'ArrowDown',
+    preventDefault: () => {
+      emptyArrowPrevented = true;
+    },
+  });
+  emptyInput._dispatch('keydown', {
+    key: 'ArrowUp',
+    preventDefault: () => {
+      emptyArrowPrevented = true;
+    },
+  });
+  assert.strictEqual(
+    emptyArrowPrevented,
+    false,
+    'ArrowDown/ArrowUp must stay inert on empty state'
+  );
+  assert.strictEqual(emptyDropdown.getActiveIndex(), -1, 'activeIndex must stay -1 on empty state');
+  let emptyEnterPrevented = false;
+  emptyInput._dispatch('keydown', {
+    key: 'Enter',
+    preventDefault: () => {
+      emptyEnterPrevented = true;
+    },
+    stopImmediatePropagation: () => {
+      emptyEnterPrevented = true;
+    },
+  });
+  assert.strictEqual(emptyEnterPrevented, false, 'Enter must not be blocked on empty state');
+  assert.strictEqual(
+    emptyList.classList.contains('hidden'),
+    false,
+    'List remains open after inert Arrow/Enter keys'
+  );
+
+  // Escape closes empty-state panel
+  let emptyEscPrevented = false;
+  emptyInput._dispatch('keydown', {
+    key: 'Escape',
+    preventDefault: () => {
+      emptyEscPrevented = true;
+    },
+  });
+  assert.strictEqual(emptyEscPrevented, true, 'Escape must call preventDefault');
+  assert.strictEqual(
+    emptyList.classList.contains('hidden'),
+    true,
+    'Escape must close empty-state panel'
+  );
+
+  // Re-open empty state and verify Tab closes without preventDefault
+  emptyInput.value = 'zzzznotaplayer999';
+  emptyInput._dispatch('input');
+  await wait(120);
+  assert.strictEqual(emptyList.classList.contains('hidden'), false, 'Empty state should re-open');
+  let emptyTabPrevented = false;
+  emptyInput._dispatch('keydown', {
+    key: 'Tab',
+    preventDefault: () => {
+      emptyTabPrevented = true;
+    },
+  });
+  assert.strictEqual(emptyTabPrevented, false, 'Tab must not call preventDefault');
+  assert.strictEqual(
+    emptyList.classList.contains('hidden'),
+    true,
+    'Tab must close empty-state panel when lastFetchError is false'
+  );
+
+  // Re-open empty state and verify outside click closes it
+  emptyInput.value = 'zzzznotaplayer999';
+  emptyInput._dispatch('input');
+  await wait(120);
+  assert.strictEqual(emptyList.classList.contains('hidden'), false);
+  const outsideTarget = createMockElement('outside-target', 'div');
+  (docListeners.click || []).forEach((h) => h({ target: outsideTarget }));
+  assert.strictEqual(
+    emptyList.classList.contains('hidden'),
+    true,
+    'Clicking outside must close empty-state panel'
+  );
+
+  // Query shorter than minQueryLength closes dropdown and clears statusEl
+  emptyInput.value = 'zzzznotaplayer999';
+  emptyInput._dispatch('input');
+  await wait(400);
+  assert.strictEqual(emptyStatus.textContent, 'No matching players found');
+  emptyInput.value = 'z';
+  emptyInput._dispatch('input');
+  await wait(120);
+  assert.strictEqual(
+    emptyList.classList.contains('hidden'),
+    true,
+    'Query below minQueryLength must close empty-state panel'
+  );
+  assert.strictEqual(emptyStatus.textContent, '', 'Query below minQueryLength must clear statusEl');
+
+  // Transitioning from empty state to matching prefix replaces empty state cleanly
+  emptyInput.value = 'zzzznotaplayer999';
+  emptyInput._dispatch('input');
+  await wait(120);
+  assert.strictEqual(emptyFeedback.classList.contains('hidden'), false);
+  emptyInput.value = 'Messi';
+  emptyInput._dispatch('input');
+  await wait(120);
+  assert.strictEqual(emptyList.classList.contains('hidden'), false);
+  assert.strictEqual(emptyFeedback.classList.contains('hidden'), true);
+  assert.strictEqual(emptyListbox.classList.contains('hidden'), false);
+  assert.strictEqual(emptyInput.getAttribute('aria-expanded'), 'true');
+  assert.strictEqual(emptyListbox.children.length, 3);
+
+  // Spanish player empty state
+  global.FootyI18n.setLang('es');
+  global.document.documentElement.lang = 'es';
+  emptyInput.value = 'zzzznotaplayer999';
+  emptyInput._dispatch('input');
+  await wait(400);
+  assert.strictEqual(emptyList.classList.contains('hidden'), false);
+  assert.strictEqual(
+    emptyFeedback.children[0].textContent,
+    'No se encontraron jugadores coincidentes',
+    'ES player empty state must render Spanish copy'
+  );
+  assert.strictEqual(
+    emptyStatus.textContent,
+    'No se encontraron jugadores coincidentes',
+    'ES player statusEl must announce Spanish copy'
+  );
+
+  // Club dropdown empty state (EN & ES)
+  const clubEmptyInput = createMockElement('club-empty-input', 'input');
+  const clubEmptyList = createMockElement('club-empty-list', 'div');
+  clubEmptyList.classList.add('hidden');
+  body.appendChild(clubEmptyInput);
+  body.appendChild(clubEmptyList);
+
+  const clubEmptyDropdown = new FootyUI.FootyDropdown({
+    inputId: 'club-empty-input',
+    listId: 'club-empty-list',
+    entityType: 'club',
+    data: [{ name: 'Real Madrid' }, { name: 'Barcelona' }],
+    labelFn: (c) => c.name,
+    onSelect: () => {},
+  });
+  const clubEmptyFeedback = document.getElementById('club-empty-list-feedback');
+  const clubEmptyListbox = document.getElementById('club-empty-list-listbox');
+  const clubEmptyStatus = document.getElementById('club-empty-list-status');
+
+  global.FootyI18n.setLang('en');
+  global.document.documentElement.lang = 'en';
+  clubEmptyInput.value = 'zzzznotaclub999';
+  clubEmptyInput._dispatch('input');
+  await wait(400);
+  assert.strictEqual(clubEmptyList.classList.contains('hidden'), false);
+  assert.strictEqual(clubEmptyListbox.classList.contains('hidden'), true);
+  assert.strictEqual(clubEmptyFeedback.classList.contains('hidden'), false);
+  assert.strictEqual(
+    clubEmptyFeedback.children[0].textContent,
+    'No matching clubs found',
+    'EN club empty state must render no_matches_club copy'
+  );
+  assert.strictEqual(clubEmptyStatus.textContent, 'No matching clubs found');
+
+  global.FootyI18n.setLang('es');
+  global.document.documentElement.lang = 'es';
+  clubEmptyInput.value = 'zzzznotaclub999';
+  clubEmptyInput._dispatch('input');
+  await wait(400);
+  assert.strictEqual(
+    clubEmptyFeedback.children[0].textContent,
+    'No se encontraron clubes coincidentes',
+    'ES club empty state must render Spanish club copy'
+  );
+  assert.strictEqual(clubEmptyStatus.textContent, 'No se encontraron clubes coincidentes');
+
+  global.FootyI18n.setLang('en');
+  global.document.documentElement.lang = 'en';
+  emptyDropdown.destroy();
+  clubEmptyDropdown.destroy();
+  console.log(
+    '✓ Test 11 passed: Visible no-matches empty state in feedbackEl (EN/ES player & club, ARIA, keyboard)'
+  );
+
   console.log('\n🎉 ALL FOOTYDROPDOWN ENHANCEMENT TESTS PASSED!');
 }
 

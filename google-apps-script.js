@@ -498,13 +498,6 @@ function invalidateApprovedOverridesCache_() {
 }
 
 /**
- * Invalidates the Puzzle Overrides deduplication key index cache.
- */
-function invalidateOverrideKeysCache_() {
-  safeCacheRemoveKeys_([OVERRIDE_KEYS_CACHE_KEY]);
-}
-
-/**
  * Neutralizes spreadsheet formula injection (CWE-1236) by prefixing string values
  * that start with =, +, -, @ (optionally after whitespace) or leading tab/CR with
  * a single apostrophe so Google Sheets stores them as plain text literals.
@@ -1269,7 +1262,6 @@ const VAR_ALLOWED_GAME_IDS = {
 const VAR_MAX_GUESS_LENGTH = 100;
 const VAR_MAX_THEME_LENGTH = 200;
 const VAR_MAX_CONTEXT_LENGTH = 600;
-const VAR_MAX_WATERFALL_ATTEMPTS = 14;
 const VAR_MAX_CONSECUTIVE_GROUNDED_429 = 2;
 const VAR_ZERO_LIMIT_QUOTA_RE = /limit:\s*0\b/i;
 const VAR_SEARCH_GROUNDING_UNAVAILABLE_RE =

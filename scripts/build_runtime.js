@@ -1196,7 +1196,164 @@ function buildFootyUiCss() {
   ];
 }
 
-function compactI18nSource(rawSource, locale) {
+function loadEsGlossary(rootDir = ROOT) {
+  const glossaryPath = path.join(rootDir, 'data', 'i18n_es_glossary.json');
+  return JSON.parse(fs.readFileSync(glossaryPath, 'utf8'));
+}
+
+function buildEsGlossaryMapsSource(glossary) {
+  const posGroups = new Map();
+  for (const [key, val] of Object.entries(glossary.positions || {})) {
+    if (!posGroups.has(val)) posGroups.set(val, []);
+    posGroups.get(val).push(key);
+  }
+  const posEntries = Array.from(posGroups.entries()).map(
+    ([label, keys]) => `    [${JSON.stringify(keys.join('|'))}, ${JSON.stringify(label)}],`
+  );
+
+  const natMap = glossary.nationalities || {};
+  const demMap = glossary.demonyms_by_country || {};
+  const allCountryKeys = Array.from(new Set([...Object.keys(natMap), ...Object.keys(demMap)]));
+  const countryGroups = new Map();
+  for (const key of allCountryKeys) {
+    const hasNat = Object.prototype.hasOwnProperty.call(natMap, key);
+    const natRaw = hasNat ? natMap[key] : null;
+    const natCode = !hasNat ? '-' : natRaw === key ? '' : natRaw;
+    const dem = demMap[key] || '';
+    const sig = `${natCode}\t${dem}`;
+    if (!countryGroups.has(sig)) countryGroups.set(sig, { keys: [], natCode, dem });
+    countryGroups.get(sig).keys.push(key);
+  }
+  const countryRows = Array.from(countryGroups.values()).map(
+    ({ keys, natCode, dem }) => `${keys.join('|')};${natCode};${dem}`
+  );
+  const countryLines = countryRows.map(
+    (row, idx) =>
+      `    ${JSON.stringify(row + (idx < countryRows.length - 1 ? '\n' : ''))}${idx < countryRows.length - 1 ? ' +' : ''}`
+  );
+
+  const roundGroups = new Map();
+  for (const [key, val] of Object.entries(glossary.match_rounds || {})) {
+    if (!roundGroups.has(val)) roundGroups.set(val, []);
+    roundGroups.get(val).push(key);
+  }
+  const roundRows = Array.from(roundGroups.entries()).map(
+    ([val, keys]) => `${keys.join('|')};${val}`
+  );
+  const roundLines = roundRows.map(
+    (row, idx) =>
+      `    ${JSON.stringify(row + (idx < roundRows.length - 1 ? '\n' : ''))}${idx < roundRows.length - 1 ? ' +' : ''}`
+  );
+
+  const zonesObj = glossary.zones || {};
+  const zoneLines = Object.entries(zonesObj).map(([k, v]) => `    ${k}: ${JSON.stringify(v)},`);
+  const formModsObj = glossary.formation_modifiers || {};
+  const formModLines = Object.entries(formModsObj).map(([k, v]) => {
+    const keyOut = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k) ? k : JSON.stringify(k);
+    return `    ${keyOut}: ${JSON.stringify(v)},`;
+  });
+
+  return [
+    'const POSITIONS_ES = {};',
+    '  [',
+    ...posEntries,
+    '  ].forEach(([keys, label]) => {',
+    "    keys.split('|').forEach((k) => {",
+    '      POSITIONS_ES[k] = label;',
+    '    });',
+    '  });',
+    '',
+    '  const NATIONALITIES_ES = {};',
+    '  const DEMONYMS_ES = {};',
+    '  (',
+    ...countryLines,
+    '  )',
+    "    .split('\\n')",
+    '    .forEach((row) => {',
+    "      const [keys, nat, dem] = row.split(';');",
+    "      keys.split('|').forEach((k) => {",
+    "        if (nat !== '-') NATIONALITIES_ES[k] = nat || k;",
+    '        DEMONYMS_ES[k] = dem;',
+    '      });',
+    '    });',
+    '',
+    '  const ZONES_ES = {',
+    ...zoneLines,
+    '  };',
+    '',
+    '  const _tx = (map, val, lang, upper) => {',
+    "    if (!val) return '';",
+    "    return (lang || getLang()) === 'es'",
+    '      ? map[upper ? String(val).trim().toUpperCase() : val] || val',
+    '      : val;',
+    '  };',
+    '  const translateZone = (z, l) => _tx(ZONES_ES, z, l, true);',
+    '  const translatePosition = (p, l) => _tx(POSITIONS_ES, p, l);',
+    '  const translateNationality = (n, l) => _tx(NATIONALITIES_ES, n, l);',
+    '  const translateDemonym = (n, l) => _tx(DEMONYMS_ES, n, l);',
+    '',
+    '  const MATCH_ROUNDS_ES = {};',
+    '  (',
+    ...roundLines,
+    '  )',
+    "    .split('\\n')",
+    '    .forEach((r) => {',
+    "      const [k, v] = r.split(';');",
+    "      k.split('|').forEach((n) => {",
+    '        MATCH_ROUNDS_ES[n] = v;',
+    '      });',
+    '    });',
+    '',
+    '  function translateMatchRound(round, lang) {',
+    "    if (!round) return '';",
+    '    const raw = String(round).trim();',
+    "    if ((lang || getLang()) !== 'es') return raw;",
+    '    const m = raw.match(/^(?:(\\d+)\\.\\s*matchday|matchday\\s*(\\d+))$/i);',
+    "    if (m) return 'Jornada ' + (m[1] || m[2]);",
+    '    const leg = raw.match(/\\s+(1st|2nd)\\s+leg$/i);',
+    '    const base = leg ? raw.slice(0, leg.index).trim() : raw;',
+    '    const tx = MATCH_ROUNDS_ES[base.toLowerCase()];',
+    "    if (tx) return tx + (leg ? (leg[1][0] === '1' ? ' (Ida)' : ' (Vuelta)') : '');",
+    '    const g = raw.match(/^group\\s+([a-z0-9]+)$/i);',
+    "    return g ? 'Grupo ' + g[1].toUpperCase() : raw;",
+    '  }',
+    '',
+    '  const FORM_MODS_ES = {',
+    ...formModLines,
+    '  };',
+    '',
+    '  function translateFormation(formation, lang) {',
+    "    if (!formation) return '';",
+    '    const raw = String(formation).trim();',
+    "    return (lang || getLang()) === 'es'",
+    '      ? raw.replace(',
+    '          /\\b(double\\s+6|diamond|attacking|defending|flat)\\b/gi,',
+    "          (m) => FORM_MODS_ES[m.toLowerCase().replace(/\\s+/, ' ')] || m",
+    '        )',
+    '      : raw;',
+    '  }',
+    '',
+    '',
+  ].join('\n');
+}
+
+async function syncEsGlossaryInI18nSource(rawSource, glossary) {
+  const esMapsStart = rawSource.indexOf('const POSITIONS_ES = {};');
+  const esMapsEnd = rawSource.indexOf('  function renderLanguageSwitcher() {');
+  if (esMapsStart === -1 || esMapsEnd === -1 || esMapsEnd <= esMapsStart) {
+    throw new Error('Could not locate Spanish glossary section in games/footy-i18n.js');
+  }
+  const updated =
+    rawSource.slice(0, esMapsStart) +
+    buildEsGlossaryMapsSource(glossary) +
+    rawSource.slice(esMapsEnd);
+  return prettier.format(updated, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
+}
+
+function compactI18nSource(rawSource, locale, glossary) {
   const vm = require('vm');
   const sb = { window: {}, document: {}, location: { pathname: '/' } };
   vm.runInNewContext(rawSource, sb);
@@ -1252,11 +1409,12 @@ function compactI18nSource(rawSource, locale) {
   let output =
     rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
 
-  if (activeLocale === 'en') {
-    const esMapsStart = output.indexOf('const POSITIONS_ES = {};');
-    const esMapsEnd = output.indexOf('  function renderLanguageSwitcher() {');
-    if (esMapsStart !== -1 && esMapsEnd !== -1 && esMapsEnd > esMapsStart) {
-      const natKeys = Object.keys(sb.window.FootyI18n.NATIONALITIES_ES || {});
+  const esMapsStart = output.indexOf('const POSITIONS_ES = {};');
+  const esMapsEnd = output.indexOf('  function renderLanguageSwitcher() {');
+  if (esMapsStart !== -1 && esMapsEnd !== -1 && esMapsEnd > esMapsStart) {
+    const resolvedGlossary = glossary || loadEsGlossary(ROOT);
+    if (activeLocale === 'en') {
+      const natKeys = Object.keys(resolvedGlossary.nationalities || {});
       const packedNatKeys = natKeys
         .join('|')
         .replace(/\\/g, '\\\\')
@@ -1278,19 +1436,24 @@ function compactI18nSource(rawSource, locale) {
         `  const translateMatchRound = (round) => (round ? String(round).trim() : '');\n` +
         `  const translateFormation = (formation) => (formation ? String(formation).trim() : '');\n\n`;
       output = output.slice(0, esMapsStart) + enMapsStub + output.slice(esMapsEnd);
+    } else {
+      output =
+        output.slice(0, esMapsStart) +
+        buildEsGlossaryMapsSource(resolvedGlossary) +
+        output.slice(esMapsEnd);
     }
   }
 
   return output;
 }
 
-function buildStandaloneTarget(target, bilingualKeys) {
+function buildStandaloneTarget(target, bilingualKeys, glossary) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
   let result;
   if (target.compactI18n || target.compactFallbackGames || target.compactFallbacks) {
     let compacted = fs.readFileSync(entry, 'utf8');
-    if (target.compactI18n) compacted = compactI18nSource(compacted, target.compactI18n);
+    if (target.compactI18n) compacted = compactI18nSource(compacted, target.compactI18n, glossary);
     if (target.compactFallbackGames) compacted = compactFallbackGamesSource(compacted);
     if (target.compactFallbacks) {
       compacted = compactRedundantI18nFallbacks(compacted, bilingualKeys);
@@ -1323,6 +1486,139 @@ function buildStandaloneTarget(target, bilingualKeys) {
 }
 
 const RUNTIME_CACHE_MANIFEST_REL = 'data/runtime_cache_manifest.json';
+
+function extractStaticFootyUiChunks(outputsOrRoot = ROOT) {
+  const byRel = new Map();
+  if (Array.isArray(outputsOrRoot)) {
+    for (const item of outputsOrRoot) {
+      if (item && typeof item.relOut === 'string' && typeof item.content === 'string') {
+        byRel.set(item.relOut, item.content);
+      }
+    }
+  }
+  const readRel = (relPath) => {
+    if (byRel.has(relPath)) return byRel.get(relPath);
+    if (typeof outputsOrRoot === 'string') {
+      const fullPath = path.join(outputsOrRoot, relPath);
+      if (fs.existsSync(fullPath)) return fs.readFileSync(fullPath, 'utf8');
+    }
+    return null;
+  };
+
+  const entryContent = readRel('games/footy-ui.min.js');
+  if (typeof entryContent !== 'string') {
+    throw new Error('Could not read games/footy-ui.min.js to extract static ESM chunks');
+  }
+
+  const visited = new Set();
+  const queue = [];
+  for (const match of entryContent.matchAll(
+    /(?:\bfrom|\bimport)\s*["']\.\/chunks\/([^"']+\.js)["']/g
+  )) {
+    const chunkName = match[1];
+    if (!visited.has(chunkName)) {
+      visited.add(chunkName);
+      queue.push(chunkName);
+    }
+  }
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    const chunkContent = readRel(`games/chunks/${current}`);
+    if (typeof chunkContent !== 'string') continue;
+    for (const match of chunkContent.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^/"']+\.js)["']/g)) {
+      const depName = match[1];
+      if (!visited.has(depName)) {
+        visited.add(depName);
+        queue.push(depName);
+      }
+    }
+  }
+
+  return Array.from(visited).sort();
+}
+
+function syncModulePreloadsInHtml(rawHtml, staticChunks) {
+  const chunks = Array.from(new Set(staticChunks || [])).sort();
+  // Remove any previously emitted modulepreload links for games/chunks/*.js
+  const cleaned = rawHtml.replace(
+    /^[ \t]*<link\s+rel="modulepreload"\s+href="[^"]*games\/chunks\/[^"]+\.js"\s*\/?>[ \t]*\r?\n?/gm,
+    ''
+  );
+  if (chunks.length === 0) return cleaned;
+
+  const cssPattern =
+    /^([ \t]*)(<link\s+rel="stylesheet"\s+href="((?:\.\.\/|\/)*)games\/footy-ui\.min\.css(?:\?v=[^"]*)?"\s*\/?>)/m;
+  if (!cssPattern.test(cleaned)) {
+    return cleaned;
+  }
+
+  return cleaned.replace(cssPattern, (_match, indent, cssTag, prefix) => {
+    const preloadLines = chunks.map(
+      (chunk) => `${indent}<link rel="modulepreload" href="${prefix}games/chunks/${chunk}"/>`
+    );
+    return `${indent}${cssTag}\n${preloadLines.join('\n')}`;
+  });
+}
+
+async function syncStaticChunksInSwSource(rawSwSource, staticChunks) {
+  const chunks = Array.from(new Set(staticChunks || [])).sort();
+  const precacheRe = /(const\s+PRECACHE_ASSETS\s*=\s*\[)([\s\S]*?)(\];)/;
+  const match = rawSwSource.match(precacheRe);
+  if (!match) {
+    throw new Error('Could not locate PRECACHE_ASSETS array in sw.js');
+  }
+  const existingEntries = Array.from(match[2].matchAll(/'([^']+)'/g), (m) => m[1]).filter(
+    (entry) => !/^\.\/games\/chunks\/[^/]+\.js$/.test(entry)
+  );
+  const chunkEntries = chunks.map((chunk) => `./games/chunks/${chunk}`);
+  const uiIdx = existingEntries.findIndex((entry) =>
+    /^\.\/games\/footy-ui\.min\.js(?:\?v=[^']*)?$/.test(entry)
+  );
+  if (uiIdx !== -1) {
+    existingEntries.splice(uiIdx + 1, 0, ...chunkEntries);
+  } else {
+    existingEntries.push(...chunkEntries);
+  }
+  const formattedList = existingEntries.map((entry) => `  '${entry}',`).join('\n');
+  const updated = rawSwSource.replace(precacheRe, `$1\n${formattedList}\n$3`);
+  return prettier.format(updated, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
+}
+
+function collectGameHtmlFiles(rootDir = ROOT) {
+  const files = [];
+  const addDirHtml = (dirRel, filterFn) => {
+    const fullDir = path.join(rootDir, dirRel);
+    if (!fs.existsSync(fullDir)) return;
+    for (const name of fs.readdirSync(fullDir).sort()) {
+      if (!name.endsWith('.html')) continue;
+      if (filterFn && !filterFn(name)) continue;
+      files.push(path.join(dirRel, name).split(path.sep).join('/'));
+    }
+  };
+  addDirHtml('templates', (name) => name.endsWith('_template.html'));
+  addDirHtml('games');
+  addDirHtml(path.join('es', 'games'));
+
+  for (const baseRel of ['leagues', path.join('es', 'ligas')]) {
+    const baseDir = path.join(rootDir, baseRel);
+    if (!fs.existsSync(baseDir)) continue;
+    for (const league of fs.readdirSync(baseDir).sort()) {
+      const leagueDir = path.join(baseDir, league);
+      if (!fs.statSync(leagueDir).isDirectory()) continue;
+      for (const mode of fs.readdirSync(leagueDir).sort()) {
+        const indexPath = path.join(leagueDir, mode, 'index.html');
+        if (fs.existsSync(indexPath) && fs.statSync(indexPath).isFile()) {
+          files.push(path.relative(rootDir, indexPath).split(path.sep).join('/'));
+        }
+      }
+    }
+  }
+  return files;
+}
 const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-ui.min.js',
   'games/footy-shell.min.js',
@@ -1412,15 +1708,19 @@ async function main() {
 
   const clubSpec = buildClubAliasSpecFromConfig(ROOT);
   const natSpec = buildNationalitySpecFromTaxonomy(ROOT);
+  const esGlossary = loadEsGlossary(ROOT);
   const normPath = path.join(ROOT, 'src', 'footy-ui', 'js', 'normalization.js');
   const gasPath = path.join(ROOT, 'google-apps-script.js');
   const aliasUtilsPath = path.join(ROOT, 'scripts', 'alias_utils.py');
+  const i18nPath = path.join(ROOT, 'games', 'footy-i18n.js');
   const normExisting = fs.readFileSync(normPath, 'utf8');
   const gasExisting = fs.readFileSync(gasPath, 'utf8');
   const aliasUtilsExisting = fs.readFileSync(aliasUtilsPath, 'utf8');
+  const i18nExisting = fs.readFileSync(i18nPath, 'utf8');
   const normSynced = await syncClubAliasesInNormalizationSource(normExisting, clubSpec);
   const gasSynced = await syncTaxonomiesInGasSource(gasExisting, clubSpec, natSpec);
   const aliasUtilsSynced = syncClubAliasesInAliasUtilsSource(aliasUtilsExisting, clubSpec);
+  const i18nSynced = await syncEsGlossaryInI18nSource(i18nExisting, esGlossary);
 
   const syncedSources = [
     {
@@ -1435,6 +1735,12 @@ async function main() {
       absOut: aliasUtilsPath,
       existing: aliasUtilsExisting,
       content: aliasUtilsSynced,
+    },
+    {
+      relOut: 'games/footy-i18n.js',
+      absOut: i18nPath,
+      existing: i18nExisting,
+      content: i18nSynced,
     },
   ];
 
@@ -1464,7 +1770,7 @@ async function main() {
   ];
 
   for (const target of STANDALONE_TARGETS) {
-    outputs.push(...buildStandaloneTarget(target, bilingualKeys));
+    outputs.push(...buildStandaloneTarget(target, bilingualKeys, esGlossary));
   }
 
   const chunksDir = path.join(ROOT, 'games', 'chunks');
@@ -1504,6 +1810,53 @@ async function main() {
         }
       }
     }
+  }
+
+  const staticChunks = extractStaticFootyUiChunks(outputs);
+  const swPath = path.join(ROOT, 'sw.js');
+  if (fs.existsSync(swPath)) {
+    const swExisting = fs.readFileSync(swPath, 'utf8');
+    const swSynced = await syncStaticChunksInSwSource(swExisting, staticChunks);
+    const kb = (Buffer.byteLength(swSynced, 'utf8') / 1024).toFixed(1);
+    if (checkOnly) {
+      if (swExisting !== swSynced) {
+        stale.push('sw.js');
+      }
+      console.log(`  [check] sw.js  ${kb}kb${swExisting === swSynced ? '  OK' : '  STALE'}`);
+    } else if (swExisting !== swSynced) {
+      fs.writeFileSync(swPath, swSynced, 'utf8');
+      console.log(`  [synced] sw.js  ${kb}kb`);
+    } else {
+      console.log(`  [synced] sw.js  ${kb}kb  (unchanged)`);
+    }
+  }
+
+  const gameHtmlFiles = collectGameHtmlFiles(ROOT);
+  let htmlUpdatedCount = 0;
+  let htmlStaleCount = 0;
+  for (const relHtml of gameHtmlFiles) {
+    const absHtml = path.join(ROOT, relHtml);
+    const existingHtml = fs.readFileSync(absHtml, 'utf8');
+    if (!existingHtml.includes('footy-ui.min.js')) continue;
+    const syncedHtml = syncModulePreloadsInHtml(existingHtml, staticChunks);
+    if (checkOnly) {
+      if (existingHtml !== syncedHtml) {
+        stale.push(relHtml);
+        htmlStaleCount += 1;
+      }
+    } else if (existingHtml !== syncedHtml) {
+      fs.writeFileSync(absHtml, syncedHtml, 'utf8');
+      htmlUpdatedCount += 1;
+    }
+  }
+  if (checkOnly) {
+    console.log(
+      `  [check] modulepreload HTML pages (${gameHtmlFiles.length} checked, ${staticChunks.join(', ')})  ${htmlStaleCount === 0 ? 'OK' : `${htmlStaleCount} STALE`}`
+    );
+  } else {
+    console.log(
+      `  [synced] modulepreload HTML pages (${htmlUpdatedCount}/${gameHtmlFiles.length} updated, ${staticChunks.join(', ')})`
+    );
   }
 
   const assetVersion = readAssetVersionFromFetchDaily(ROOT);
@@ -1564,8 +1917,15 @@ module.exports = {
   loadGamesSupportsVarMap,
   injectSupportsVarIntoRegistrySource,
   compactRegistrySource,
+  loadEsGlossary,
+  buildEsGlossaryMapsSource,
+  syncEsGlossaryInI18nSource,
   RUNTIME_CACHE_MANIFEST_REL,
   RUNTIME_CACHE_TRACKED_BUNDLES,
+  extractStaticFootyUiChunks,
+  syncModulePreloadsInHtml,
+  syncStaticChunksInSwSource,
+  collectGameHtmlFiles,
   readAssetVersionFromFetchDaily,
   computeRuntimeCacheManifest,
   validateRuntimeCacheManifest,

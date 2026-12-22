@@ -69,19 +69,6 @@ FootyUI.bootGamePermalink(
     // ── FootyUI components ────────────────────────────────────
     let storage, wrongGuesses, livesCtrl, dropdown, modal;
 
-    function isActiveLeagueMode() {
-      const pathname =
-        typeof window !== 'undefined' && window.location && window.location.pathname
-          ? window.location.pathname
-          : '';
-      if (/_(?:p|d)\d+\.html$/i.test(pathname)) return false;
-      const active =
-        typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
-          ? window.FootyLeagueMode.active
-          : null;
-      return Boolean(active && active.slug && (!active.gameId || active.gameId === GAME_ID));
-    }
-
     const varLifecycle =
       typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
         ? FootyUI.createVarLifecycleController({
@@ -566,11 +553,7 @@ FootyUI.bootGamePermalink(
           canVar: true,
           livesCtrl,
           onVarAccepted: (res) => handleVarApproved(guessedName, cardsAtGuess, res),
-          onVarRejected: () => {
-            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
-              varLifecycle.schedulePendingLoss(1000);
-            }
-          },
+          onVarRejected: () => varLifecycle?.handleRejection(),
         });
       }
     }
@@ -700,9 +683,12 @@ FootyUI.bootGamePermalink(
           modalMessage = FootyI18n.t('cc_win_reveals_msg', { club: activeGameData.club, score });
         }
       } else {
-        modalMessage = FootyI18n.t(isActiveLeagueMode() ? 'cc_loss_msg_league' : 'cc_loss_msg', {
-          club: activeGameData.club,
-        });
+        modalMessage = FootyI18n.t(
+          FootyEngineKit.isActiveLeagueMode(GAME_ID) ? 'cc_loss_msg_league' : 'cc_loss_msg',
+          {
+            club: activeGameData.club,
+          }
+        );
       }
 
       const livesLeft = livesCtrl ? livesCtrl.get() : 0;

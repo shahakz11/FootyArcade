@@ -43,7 +43,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=21) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=22) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1213,6 +1213,16 @@ body.fa-consent-open {
   to {
     transform: rotate(360deg);
   }
+}
+.fa-dropdown-empty {
+  padding: 12px 16px;
+  background: var(--fa-dropdown-bg);
+  color: var(--fa-text-muted);
+  border-top: 1px solid var(--fa-dropdown-border);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
 }
 .fa-dropdown-error {
   padding: 10px 12px;

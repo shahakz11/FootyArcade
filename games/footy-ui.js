@@ -3646,16 +3646,27 @@
           announceStatus(errMsg);
           return;
         }
-        closeList(false);
-        if (input.value && input.value.trim()) {
-          announceStatus(
-            i18nText(
-              isClubDropdown ? 'no_matches_club' : 'no_matches',
-              null,
-              `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
-            )
+        const trimmedQuery = String(typeof query === 'string' ? query : input.value || '').trim();
+        if (trimmedQuery.length >= getMinQueryLength()) {
+          const emptyMsg = i18nText(
+            isClubDropdown ? 'no_matches_club' : 'no_matches',
+            null,
+            `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
           );
-        } else if (statusEl) {
+          const row = $el('div');
+          row.className = 'fa-dropdown-empty';
+          row.textContent = emptyMsg;
+          listboxEl.classList.add('hidden');
+          feedbackEl.appendChild(row);
+          feedbackEl.classList.remove('hidden');
+          list.classList.remove('hidden');
+          positionList();
+          input.setAttribute('aria-expanded', 'false');
+          announceStatus(emptyMsg);
+          return;
+        }
+        closeList(false);
+        if (statusEl) {
           statusEl.textContent = '';
         }
         return;
@@ -3916,6 +3927,8 @@
       if (!currentItems.length) {
         if (e.key === 'Escape') {
           e.preventDefault();
+          closeList(false);
+        } else if (e.key === 'Tab' && !lastFetchError) {
           closeList(false);
         }
         return;
@@ -4371,9 +4384,13 @@
       clearPendingLoss();
       return out === undefined ? true : !!out;
     };
+    const handleRejection = (delayMs = 1000) => {
+      if (!isOver() && getLc()?.isDead?.()) schedulePendingLoss(toMs(delayMs, 1000));
+    };
     return {
       canOfferVar,
       handleLifeLoss,
+      handleRejection,
       schedulePendingLoss,
       clearPendingLoss,
       guardApproval,
@@ -10763,7 +10780,7 @@
    * @param {Function} [cfg.onSecondaryClose] — optional callback invoked after hide() when #modal-close-btn2 is clicked
    * @param {boolean}  [cfg.closeOnBackdrop]  — optional flag to hide modal when clicking the backdrop element
    */
-  function FootyModal(cfg) {
+  function FootyModal(cfg, facade) {
     const modal = $id(cfg.modalId || 'result-modal');
     let hasTrackedGameEnd = false;
     let hasTrackedChallengeEnd = false;
@@ -10806,6 +10823,7 @@
     const hasVisibleTemplateReopenButton = () => isElementVisible($id('reopen-modal-btn'));
 
     const self = this;
+    const host = facade || self;
 
     function ensurePostGameBar() {
       const existingBar = $id('fa-post-game-bar');
@@ -10853,7 +10871,7 @@
           const reopenOpts = Object.assign({}, runtimeState.lastEndGameOpts || {}, {
             isRestore: true,
           });
-          self.show(reopenOpts);
+          (host && typeof host.show === 'function' ? host : self).show(reopenOpts);
         };
       }
     }
