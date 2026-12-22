@@ -616,17 +616,36 @@ function createEnv({
   );
 }
 
-// 5. Malformed ?c= renders no banner and fires no analytics
+// 5. Malformed ?c= renders dismissible invalid-link notice banner, stays solo, and logs challenge_link_invalid
 {
   const envBad = createEnv({
     url: 'https://playmaker.best/games/top_transfers_p97.html?c=%3Cscript%3Ealert(1)%3C/script%3E',
     lang: 'en',
     consent: 'granted',
   });
+  const badBanner = envBad.doc.getElementById('fa-challenge-banner');
+  assert.ok(badBanner, 'Malformed ?c= must render invalid-link notice banner');
+  assert.ok(
+    badBanner.classList.contains('fa-challenge-banner--invalid'),
+    'Invalid-link banner must have fa-challenge-banner--invalid class'
+  );
+  assert.strictEqual(badBanner.getAttribute('role'), 'status');
+  assert.strictEqual(badBanner.getAttribute('aria-live'), 'polite');
+  assert.ok(
+    badBanner.innerHTML.includes('invalid or expired'),
+    'English invalid-link banner must render localized notice copy'
+  );
+  assert.ok(
+    !badBanner.innerHTML.includes('<script') && !badBanner.innerHTML.includes('alert(1)'),
+    'Invalid-link banner must never interpolate raw ?c= payload text'
+  );
+  const badDismissBtn = envBad.doc.getElementById('fa-challenge-dismiss-btn');
+  assert.ok(badDismissBtn, 'Invalid-link banner must include a dismiss button');
+  badDismissBtn.onclick();
   assert.strictEqual(
     envBad.doc.getElementById('fa-challenge-banner'),
     null,
-    'Tampered ?c= must not render banner'
+    'Invalid-link banner must be dismissible'
   );
   assert.strictEqual(
     envBad.FootyUI.getActiveChallenge(),
@@ -652,7 +671,22 @@ function createEnv({
     !JSON.stringify(invalidEvents[0]).includes('alert(1)'),
     'challenge_link_invalid must not leak raw payload text in extraDetails/params'
   );
-  console.log('✓ 5. Malformed/XSS ?c= falls back to solo mode and logs challenge_link_invalid');
+
+  // Spanish invalid #c= notice banner
+  const envBadEs = createEnv({
+    url: 'https://playmaker.best/es/games/top_transfers_p97.html#c=not-valid-base64!!!',
+    lang: 'es',
+  });
+  const badBannerEs = envBadEs.doc.getElementById('fa-challenge-banner');
+  assert.ok(
+    badBannerEs &&
+      badBannerEs.classList.contains('fa-challenge-banner--invalid') &&
+      badBannerEs.innerHTML.includes('no es válido'),
+    'Spanish malformed #c= must render localized invalid-link notice banner'
+  );
+  console.log(
+    '✓ 5. Malformed/XSS ?c= and #c= render dismissible localized notice banner, stay solo, and log challenge_link_invalid'
+  );
 }
 
 // 6. FootyModal H2H verdict card, Challenge Back, display name persistence, and consent gating (EN & ES)
@@ -946,6 +980,9 @@ function createEnv({
     'win',
     'Club Connect 1-card win must beat 5-card loss'
   );
+  assert.strictEqual(oneCardWinVsLoss.gameId, 'club_connect');
+  assert.strictEqual(oneCardWinVsLoss.playerOutcome, 'win');
+  assert.strictEqual(oneCardWinVsLoss.challengerOutcome, 'loss');
 
   // 2-card win beats 4-card win
   const twoVsFourWin = cmp(
@@ -1059,6 +1096,21 @@ function createEnv({
   assert.ok(
     h2hEl.classList.contains('is-win'),
     'Club Connect H2H card must have is-win class for 1-card win vs 5-card loss'
+  );
+  assert.ok(
+    h2hEl.innerHTML.includes('1/5 clues'),
+    'Club Connect win must display clue ratio in H2H modal'
+  );
+  assert.ok(
+    h2hEl.innerHTML.includes('Missed') && !h2hEl.innerHTML.includes('5/5'),
+    'Club Connect loss must display Missed instead of 5/5 in H2H modal'
+  );
+  const ccLossBanner = modalEnv.doc.getElementById('fa-challenge-banner');
+  assert.ok(
+    ccLossBanner &&
+      ccLossBanner.innerHTML.includes('Missed') &&
+      !ccLossBanner.innerHTML.includes('5/5'),
+    'Club Connect challenger loss banner must display Missed instead of 5/5'
   );
 
   console.log(
@@ -1906,6 +1958,86 @@ function createEnv({
 
   console.log(
     '✓ 10. Challenge payload rarityScore (`r`), legacy fallback, rarity tie-breaker, and EN/ES H2H modal verified'
+  );
+
+  // 11. Metadata-driven H2H formatting: club_connect (EN/ES clues & Missed/Fallado) and teammates (no hearts)
+  const ccWinPayload = h2hEnEnv.FootyUI.encodeChallengePayload({
+    score: 2,
+    maxScore: 5,
+    lives: 2,
+    outcome: 'win',
+    name: 'Sofía',
+  });
+  const ccEsEnv = createEnv({
+    url: `https://playmaker.best/es/games/club_connect_p142.html#c=${ccWinPayload}`,
+    lang: 'es',
+  });
+  const ccEsBanner = ccEsEnv.doc.getElementById('fa-challenge-banner');
+  assert.ok(
+    ccEsBanner &&
+      ccEsBanner.innerHTML.includes('2/5 pistas') &&
+      ccEsBanner.innerHTML.includes('2 ❤️'),
+    'Spanish Club Connect win banner must show clue ratio and lives'
+  );
+  const ccEsModal = new ccEsEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+  ccEsModal.show({
+    gameId: 'club_connect',
+    puzzleNum: 142,
+    won: false,
+    outcome: 'loss',
+    score: 5,
+    maxScore: 5,
+    lives: 0,
+    streak: 0,
+  });
+  const ccEsH2h = ccEsEnv.doc.getElementById('fa-modal-h2h');
+  assert.ok(
+    ccEsH2h.innerHTML.includes('Fallado') &&
+      ccEsH2h.innerHTML.includes('2/5 pistas') &&
+      !ccEsH2h.innerHTML.includes('5/5'),
+    'Spanish Club Connect H2H modal must show Fallado for loss and 2/5 pistas for win'
+  );
+
+  // Teammates (initialLives === 0) must hide all heart indicators in EN and ES
+  const tmPayload = h2hEnEnv.FootyUI.encodeChallengePayload({
+    score: 8,
+    maxScore: 10,
+    lives: 0,
+    outcome: 'partial',
+    name: 'Sam',
+  });
+  for (const [locale, route] of [
+    ['en', `https://playmaker.best/games/teammates_p10.html#c=${tmPayload}`],
+    ['es', `https://playmaker.best/es/games/teammates_p10.html#c=${tmPayload}`],
+  ]) {
+    const tmEnv = createEnv({ url: route, lang: locale, includeLivesBar: false });
+    const tmBanner = tmEnv.doc.getElementById('fa-challenge-banner');
+    assert.ok(
+      tmBanner && tmBanner.innerHTML.includes('8/10') && !tmBanner.innerHTML.includes('❤️'),
+      `Teammates (${locale}) banner must show score ratio without heart icon`
+    );
+    const tmModal = new tmEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+    tmModal.show({
+      gameId: 'teammates',
+      puzzleNum: 10,
+      won: false,
+      outcome: 'partial',
+      score: 9,
+      maxScore: 10,
+      lives: 0,
+      streak: 1,
+    });
+    const tmH2h = tmEnv.doc.getElementById('fa-modal-h2h');
+    assert.ok(
+      tmH2h &&
+        tmH2h.innerHTML.includes('9/10') &&
+        tmH2h.innerHTML.includes('8/10') &&
+        !tmH2h.innerHTML.includes('❤️'),
+      `Teammates (${locale}) H2H modal must hide heart icons and life counts`
+    );
+  }
+  console.log(
+    '✓ 11. Metadata-driven H2H formatting verified for club_connect (EN/ES) and teammates (no hearts)'
   );
   console.log('ALL CHALLENGE LINK TESTS PASSED!');
 })().catch((err) => {
