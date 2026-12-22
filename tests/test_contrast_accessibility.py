@@ -545,11 +545,14 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
     def test_feedback_input_and_icon_action_css_and_templates(self):
         """Verify .fa-feedback-input and .fa-icon-action-btn SC 1.4.11 CSS rules, forced-colors, and Anyone But compilation."""
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
-            css = f.read()
+        css_parts = []
+        for css_name in ("footy-ui.css", "footy-ui-deferred.css"):
+            with open(os.path.join(PROJECT_ROOT, "games", css_name), "r", encoding="utf-8") as f:
+                css_parts.append(f.read())
+        css = "\n".join(css_parts)
 
         # .fa-feedback-input resting border uses --fa-input-border-resting without !important
-        feedback_block = re.search(r"\.fa-feedback-input\s*\{([^}]*)\}", css)
+        feedback_block = re.search(r"(?m)^\.fa-feedback-input\s*\{([^}]*)\}", css)
         self.assertIsNotNone(feedback_block, ".fa-feedback-input rule block not found")
         self.assertIn(
             "border: 1px solid var(--fa-input-border-resting, #8a8a8a);",
