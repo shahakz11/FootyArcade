@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -30,12 +31,64 @@ try:
 except ImportError:
     from alias_utils import normalize_text
 
-DEFAULT_GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite")
+DEFAULT_GEMINI_MODELS = (
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-helium",
+    "gemini-4-hydrogen",
+    "gemini-3-flash-preview",
+)
 GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 4.0
+_GEMINI_THINKING_LEVEL_RE = re.compile(
+    r"^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))",
+    re.IGNORECASE,
+)
 _DAILY_QUOTA_ERROR_RE = re.compile(
     r"(?:per[\s_-]*day|\bdaily\b|\brpd\b|requests_per_day|day_per_project|day_per_model|quota[^\n]*\blimit:\s*0\b)",
     re.IGNORECASE,
 )
+
+
+def supports_gemini_thinking_level(model_name):
+    """Returns True for Gemini 3.x, 4.x, and Helium models supporting thinkingConfig.thinkingLevel."""
+    return bool(_GEMINI_THINKING_LEVEL_RE.match(str(model_name or "").strip()))
+
+
+class ProviderRateLimiter:
+    """Thread-safe per-provider minimum-spacing rate limiter with 429 backoff support."""
+
+    def __init__(self, min_interval_sec=DEFAULT_PROVIDER_MIN_INTERVAL_SEC):
+        self.min_interval_sec = max(0.0, float(min_interval_sec))
+        self._lock = threading.Lock()
+        self._next_allowed = {}
+
+    def acquire(self, provider):
+        if not provider:
+            return
+        with self._lock:
+            now = time.monotonic()
+            scheduled = max(now, self._next_allowed.get(provider, 0.0))
+            if self.min_interval_sec > 0.0:
+                self._next_allowed[provider] = scheduled + self.min_interval_sec
+            wait_sec = scheduled - now
+        if wait_sec > 0.0:
+            time.sleep(wait_sec)
+
+    def backoff(self, provider, delay_sec):
+        if not provider or delay_sec <= 0.0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            target = now + float(delay_sec)
+            if target > self._next_allowed.get(provider, 0.0):
+                self._next_allowed[provider] = target
+
+    def reset(self):
+        with self._lock:
+            self._next_allowed.clear()
 
 
 def _read_http_error_body(http_error):
@@ -198,9 +251,12 @@ def call_gemini(
             continue
 
         url = f"{GEMINI_API_BASE_URL}/{model}:generateContent"
+        generation_config = {"temperature": 0.0}
+        if supports_gemini_thinking_level(model):
+            generation_config["thinkingConfig"] = {"thinkingLevel": "LOW"}
         body = {
             "contents": [{"role": "user", "parts": [{"text": combined}]}],
-            "generationConfig": {"temperature": 0.0},
+            "generationConfig": generation_config,
         }
         if search_enabled:
             body["tools"] = [{"googleSearch": {}}]
@@ -387,13 +443,13 @@ def _player_record_rank(item, is_canonical_name=False):
     return (1 if is_canonical_name else 0, has_pid, mv_val)
 
 
-def build_player_catalog_lookup(catalog=None):
+def build_player_catalog_lookup(catalog=None, include_aliases=True):
     """
     Normalizes a player catalog (None -> all_players.json, dict, or iterable of dicts/strings)
     into a lookup mapping _normalize_pool_key(name/alias) -> player record.
     """
     if catalog is None:
-        raw_catalog = load_all_players_catalog(include_aliases=True, fallback_js=False)
+        raw_catalog = load_all_players_catalog(include_aliases=include_aliases, fallback_js=False)
     else:
         raw_catalog = catalog
 
@@ -416,9 +472,10 @@ def build_player_catalog_lookup(catalog=None):
                 name = (v.get("Name") or "").strip()
                 if name:
                     _register(name, v, is_canonical_name=True)
-                for alias in v.get("Aliases") or v.get("aliases") or []:
-                    if isinstance(alias, str) and alias.strip():
-                        _register(alias, v, is_canonical_name=False)
+                if include_aliases:
+                    for alias in v.get("Aliases") or v.get("aliases") or []:
+                        if isinstance(alias, str) and alias.strip():
+                            _register(alias, v, is_canonical_name=False)
                 if isinstance(k, str) and k.strip():
                     _register(
                         k,
@@ -434,9 +491,10 @@ def build_player_catalog_lookup(catalog=None):
                 name = (item.get("Name") or "").strip()
                 if name:
                     _register(name, item, is_canonical_name=True)
-                for alias in item.get("Aliases") or item.get("aliases") or []:
-                    if isinstance(alias, str) and alias.strip():
-                        _register(alias, item, is_canonical_name=False)
+                if include_aliases:
+                    for alias in item.get("Aliases") or item.get("aliases") or []:
+                        if isinstance(alias, str) and alias.strip():
+                            _register(alias, item, is_canonical_name=False)
             elif isinstance(item, str) and item.strip():
                 _register(item, item, is_canonical_name=True)
 
@@ -502,14 +560,7 @@ def load_all_players_catalog(catalog_path=None, include_aliases=True, fallback_j
                     data = json.loads(content)
                 else:
                     continue
-            catalog = {}
-            for item in data:
-                if isinstance(item, dict) and "Name" in item:
-                    catalog[normalize_name(item["Name"])] = item
-                    if include_aliases:
-                        for alias in item.get("Aliases", []):
-                            catalog[normalize_name(alias)] = item
-            return catalog
+            return build_player_catalog_lookup(data, include_aliases=include_aliases)
         except Exception:
             pass
     return {}

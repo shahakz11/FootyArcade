@@ -771,18 +771,18 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}) {
 
   const enRow = sheets['Outreach - English']._rows[1];
   assert.strictEqual(enRow[0], 'SENT', 'Must preserve existing status column');
-  assert.strictEqual(enRow[10], 12, 'Cookieless Landings');
-  assert.strictEqual(enRow[11], 4, 'Consented Visits');
-  assert.strictEqual(enRow[12], 3, 'Game Starts');
-  assert.strictEqual(enRow[13], 1, 'Press Kit Downloads');
-  assert.strictEqual(enRow[14], '2026-12-22T10:08:00.000Z', 'Last Referral At');
+  assert.strictEqual(enRow[13], 12, 'Cookieless Landings');
+  assert.strictEqual(enRow[14], 4, 'Consented Visits');
+  assert.strictEqual(enRow[15], 3, 'Game Starts');
+  assert.strictEqual(enRow[16], 1, 'Press Kit Downloads');
+  assert.strictEqual(enRow[17], '2026-12-22T10:08:00.000Z', 'Last Referral At');
 
   const esRow = sheets['Outreach - Spanish']._rows[1];
-  assert.strictEqual(esRow[10], 6);
-  assert.strictEqual(esRow[11], 2);
-  assert.strictEqual(esRow[12], 2);
-  assert.strictEqual(esRow[13], 0);
-  assert.strictEqual(esRow[14], '2026-12-22T11:00:00.000Z');
+  assert.strictEqual(esRow[13], 6);
+  assert.strictEqual(esRow[14], 2);
+  assert.strictEqual(esRow[15], 2);
+  assert.strictEqual(esRow[16], 0);
+  assert.strictEqual(esRow[17], '2026-12-22T11:00:00.000Z');
   console.log(
     '  ✓ gas_outreach/Code.js sync_outreach_attribution enforces auth and updates EN & ES tabs'
   );

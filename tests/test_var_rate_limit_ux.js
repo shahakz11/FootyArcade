@@ -390,10 +390,14 @@ async function runTests() {
     );
   }
 
-  // 3. Daily rate limit hides retry button and shows localized daily message (EN & ES)
-  for (const { lang, expectedSnippet } of [
-    { lang: 'en', expectedSnippet: 'Daily VAR review limit reached' },
-    { lang: 'es', expectedSnippet: 'Se alcanzó el límite diario de revisiones del VAR' },
+  // 3. Daily rate limit hides retry button, shows localized daily message (EN & ES), keeps tokens at 0, and disables Check VAR buttons
+  for (const { lang, expectedSnippet, expectedBadge } of [
+    { lang: 'en', expectedSnippet: 'Daily VAR review limit reached', expectedBadge: '0 left' },
+    {
+      lang: 'es',
+      expectedSnippet: 'Se alcanzó el límite diario de revisiones del VAR',
+      expectedBadge: '0 disp.',
+    },
   ]) {
     const { sandbox, doc, intervals } = createVarSandbox({
       lang,
@@ -407,6 +411,38 @@ async function runTests() {
         reason: 'Daily VAR review limit reached. Please try again tomorrow.',
       },
     });
+    const wgSection = doc.createElement('div');
+    wgSection.id = 'wrong-guesses-section';
+    const wgContainer = doc.createElement('div');
+    wgContainer.id = 'wrong-guesses-container';
+    wgSection.appendChild(wgContainer);
+    doc.body.appendChild(wgSection);
+    const wg = new sandbox.FootyUI.FootyWrongGuesses(
+      'wrong-guesses-section',
+      'wrong-guesses-container'
+    );
+    wg.add('Lamine Yamal');
+    wg.add('Pedri');
+    wg.setVarAppeal('Lamine Yamal', {
+      gameId: 'top_scorers',
+      puzzleNum: 3,
+      guess: 'Lamine Yamal',
+      theme: 'La Liga',
+      context: 'Top scorers',
+    });
+    wg.setVarAppeal('Pedri', {
+      gameId: 'top_scorers',
+      puzzleNum: 3,
+      guess: 'Pedri',
+      theme: 'La Liga',
+      context: 'Top scorers',
+    });
+    assert.strictEqual(
+      wgContainer.querySelectorAll('.fa-wrong-var-btn').length,
+      2,
+      'Wrong guesses strip should render Check VAR buttons before daily limit'
+    );
+
     sandbox.FootyUI.startVarReview({
       gameId: 'top_scorers',
       puzzleNum: 3,
@@ -417,6 +453,7 @@ async function runTests() {
     await flushMicrotasks();
 
     const modal = doc.querySelector('.fa-var-modal-card');
+    const badge = modal.querySelector('#var-modal-badge');
     const statusBox = modal.querySelector('#var-status-text');
     const retryBtn = modal.querySelector('#var-retry-btn');
     const closeBtn = modal.querySelector('#var-dismiss-btn');
@@ -425,12 +462,96 @@ async function runTests() {
       statusBox.textContent.includes(expectedSnippet),
       `Expected ${lang.toUpperCase()} daily reason, got: ${statusBox.textContent}`
     );
+    assert.strictEqual(
+      badge.textContent,
+      expectedBadge,
+      `Expected daily rate limit badge "${expectedBadge}", got "${badge.textContent}"`
+    );
     assert.strictEqual(retryBtn, null, 'Daily rate limit must hide #var-retry-btn');
     assert.ok(closeBtn, 'Daily rate limit must still render #var-dismiss-btn');
     const countdownEntry = Array.from(intervals.entries()).find(([, v]) => v.ms === 1000);
     assert.strictEqual(countdownEntry, undefined, 'Daily rate limit must not start a countdown');
+
+    assert.strictEqual(
+      wgContainer.querySelectorAll('.fa-wrong-var-btn').length,
+      0,
+      'Every wrong-guess Check VAR button must be disabled/removed after daily rate limit'
+    );
+
+    // Subsequent wrong guess feedback must not expose a Check VAR button since tokens === 0
+    sandbox.FootyUI.showFeedback({
+      isCorrect: false,
+      title: 'INCORRECT!',
+      message: 'Wrong guess',
+      guess: 'Gavi',
+      gameId: 'top_scorers',
+      puzzleNum: 3,
+      canVar: true,
+    });
+    assert.strictEqual(
+      doc.querySelector('#fa-feedback-var-btn'),
+      null,
+      'Subsequent wrong guess must not render Check VAR button when daily limit exhausted tokens'
+    );
   }
-  console.log('  ✓ Daily rate limit shows localized EN/ES message and hides retry button');
+  console.log(
+    '  ✓ Daily rate limit shows localized EN/ES message, keeps tokens at 0, and disables Check VAR buttons'
+  );
+
+  // 4. Transient technical errors still restore 1 token and re-enable wrong-guess Check VAR buttons
+  {
+    const { sandbox, doc } = createVarSandbox({
+      lang: 'en',
+      fetchResponse: {
+        status: 'error',
+        accepted: false,
+        isError: true,
+        rateLimited: false,
+        reason: 'Temporary upstream timeout',
+      },
+    });
+    const wgSection = doc.createElement('div');
+    wgSection.id = 'wrong-guesses-section';
+    const wgContainer = doc.createElement('div');
+    wgContainer.id = 'wrong-guesses-container';
+    wgSection.appendChild(wgContainer);
+    doc.body.appendChild(wgSection);
+    const wg = new sandbox.FootyUI.FootyWrongGuesses(
+      'wrong-guesses-section',
+      'wrong-guesses-container'
+    );
+    wg.add('Lamine Yamal');
+    wg.setVarAppeal('Lamine Yamal', {
+      gameId: 'top_scorers',
+      puzzleNum: 4,
+      guess: 'Lamine Yamal',
+      theme: 'La Liga',
+      context: 'Top scorers',
+    });
+
+    sandbox.FootyUI.startVarReview({
+      gameId: 'top_scorers',
+      puzzleNum: 4,
+      guess: 'Lamine Yamal',
+      theme: 'La Liga',
+      context: 'Top scorers',
+    });
+    await flushMicrotasks();
+
+    const modal = doc.querySelector('.fa-var-modal-card');
+    const badge = modal.querySelector('#var-modal-badge');
+    const retryBtn = modal.querySelector('#var-retry-btn');
+    assert.strictEqual(badge.textContent, '1 left', 'Transient error must restore token badge');
+    assert.ok(retryBtn, 'Transient error must render #var-retry-btn');
+    assert.strictEqual(
+      wgContainer.querySelectorAll('.fa-wrong-var-btn').length,
+      1,
+      'Transient technical error must re-enable wrong-guess Check VAR button'
+    );
+    console.log(
+      '  ✓ Transient technical error restores 1 token and re-enables wrong-guess Check VAR buttons'
+    );
+  }
 
   console.log('\n✅ All VAR rate-limit UX tests passed!');
 }
