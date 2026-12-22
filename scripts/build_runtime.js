@@ -362,6 +362,354 @@ function compactDiacriticMapSource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
+const NON_DECOMPOSING_LATIN_MAP = {
+  ø: 'o',
+  Ø: 'O',
+  ł: 'l',
+  Ł: 'L',
+  ß: 'ss',
+  ẞ: 'SS',
+  đ: 'd',
+  Đ: 'D',
+  ð: 'd',
+  Ð: 'D',
+  ı: 'i',
+  İ: 'I',
+  æ: 'ae',
+  Æ: 'AE',
+  œ: 'oe',
+  Œ: 'OE',
+  þ: 'th',
+  Þ: 'TH',
+};
+
+function normalizeTaxonomyText(str) {
+  let s = String(str || '').replace(
+    /[øØłŁßẞđĐðÐıİæÆœŒþÞ]/g,
+    (ch) => NON_DECOMPOSING_LATIN_MAP[ch] || ch
+  );
+  s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return s
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Curated supplemental club aliases and homonym-protection groups merged with
+// data/aliases_config.json so distinct homonyms (FC Barcelona vs Barcelona SC,
+// AC Milan vs Inter Milan, Inter Miami vs Inter Milan, Club Brugge vs Cercle Brugge,
+// Liverpool vs Liverpool Montevideo) remain strictly isolated while common football
+// nicknames (Spurs, Juve, OM, OL, Bruges, etc.) stay supported.
+const SUPPLEMENTAL_CLUB_ALIAS_GROUPS = [
+  ['manchester city', 'man city'],
+  ['manchester united', 'man utd', 'man united'],
+  ['tottenham hotspur', 'spurs', 'tottenham'],
+  ['newcastle united', 'newcastle'],
+  ['west ham united', 'west ham'],
+  ['wolverhampton wanderers', 'wolves', 'wolverhampton'],
+  ['leicester city', 'leicester'],
+  ['leeds united', 'leeds'],
+  ['brighton and hove albion', 'brighton', 'brighton hove albion'],
+  ['nottingham forest', 'nott m forest', 'nottm forest'],
+  ['ipswich town', 'ipswich'],
+  ['norwich city', 'norwich'],
+  ['swansea city', 'swansea'],
+  ['cardiff city', 'cardiff'],
+  ['new york city', 'new york'],
+  ['aston villa'],
+  ['barcelona', 'barca', 'fc barcelona'],
+  ['barcelona sc', 'barcelona sporting club', 'barcelona guayaquil'],
+  ['real madrid'],
+  ['atletico madrid', 'atletico', 'atletico de madrid'],
+  ['athletic bilbao', 'athletic', 'athletic club'],
+  ['sevilla', 'sevilla fc'],
+  ['real betis', 'betis'],
+  ['real sociedad'],
+  ['villarreal', 'villarreal cf'],
+  ['valencia', 'valencia cf'],
+  ['celta vigo', 'celta de vigo'],
+  ['espanyol', 'rcd espanyol'],
+  ['mallorca', 'rcd mallorca'],
+  ['bayern munich', 'bayern munchen', 'fc bayern', 'fc bayern munchen', 'fc bayern munich'],
+  ['borussia dortmund', 'dortmund', 'b dortmund', 'bor dortmund'],
+  ['bayer leverkusen', 'leverkusen', 'b leverkusen', 'bayer 04 leverkusen'],
+  ['rb leipzig', 'leipzig', 'rasenballsport leipzig'],
+  ['borussia monchengladbach', 'm gladbach', 'borussia m gladbach'],
+  ['schalke 04', 'schalke', 'fc schalke 04'],
+  ['tsg hoffenheim', 'hoffenheim', 'tsg 1899 hoffenheim', '1899 hoffenheim'],
+  ['mainz 05', 'mainz', '1 fsv mainz 05', 'fsv mainz 05'],
+  ['eintracht frankfurt', 'frankfurt'],
+  ['vfb stuttgart', 'stuttgart'],
+  ['vfl wolfsburg', 'wolfsburg'],
+  ['1 fc nurnberg', 'nuremberg', 'nurnberg', '1 fc nuremberg'],
+  ['1 fc koln', 'koln', 'cologne', 'fc koln'],
+  ['inter milan', 'inter', 'internazionale', 'fc internazionale', 'fc internazionale milano'],
+  ['ac milan', 'milan'],
+  ['juventus', 'juve', 'juventus fc'],
+  ['as roma', 'roma'],
+  ['ssc napoli', 'napoli'],
+  ['ss lazio', 'lazio'],
+  ['atalanta', 'atalanta bc'],
+  ['acf fiorentina', 'fiorentina'],
+  ['paris saint germain', 'psg', 'paris sg'],
+  ['marseille', 'om', 'olympique marseille', 'olympique de marseille'],
+  ['lyon', 'ol', 'olympique lyon', 'olympique lyonnais'],
+  ['as monaco', 'monaco'],
+  ['lille osc', 'lille', 'losc lille'],
+  ['stade rennais', 'rennes', 'stade rennais fc'],
+  ['sporting cp', 'sporting', 'sporting lisbon'],
+  ['sl benfica', 'benfica'],
+  ['fc porto', 'porto'],
+  ['afc ajax', 'ajax'],
+  ['psv eindhoven', 'psv'],
+  ['feyenoord rotterdam', 'feyenoord'],
+  ['red bull salzburg', 'salzburg', 'rb salzburg'],
+  ['club brugge', 'brugge', 'bruges'],
+  ['cercle brugge'],
+  ['lyngby', 'lyngby bk', 'lyngby boldklub'],
+  ['fc copenhagen', 'copenhagen'],
+];
+
+function buildClubAliasSpecFromConfig(rootDir = ROOT) {
+  const cfgPath = path.join(rootDir, 'data', 'aliases_config.json');
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  const groups = [];
+  const termToGroupIdx = new Map();
+
+  const addGroup = (rawTerms) => {
+    const terms = [];
+    for (const t of rawTerms) {
+      const nt = normalizeTaxonomyText(t);
+      if (nt && !terms.includes(nt)) terms.push(nt);
+    }
+    if (terms.length === 0) return;
+
+    const matchingIdxs = new Set();
+    for (const t of terms) {
+      if (termToGroupIdx.has(t)) matchingIdxs.add(termToGroupIdx.get(t));
+    }
+
+    if (matchingIdxs.size === 0) {
+      const idx = groups.length;
+      groups.push(terms);
+      for (const t of terms) termToGroupIdx.set(t, idx);
+      return;
+    }
+
+    const sortedIdxs = Array.from(matchingIdxs).sort((a, b) => a - b);
+    const primaryIdx = sortedIdxs[0];
+    const primary = groups[primaryIdx];
+    for (let i = 1; i < sortedIdxs.length; i++) {
+      const mergeIdx = sortedIdxs[i];
+      for (const t of groups[mergeIdx]) {
+        if (!primary.includes(t)) primary.push(t);
+        termToGroupIdx.set(t, primaryIdx);
+      }
+      groups[mergeIdx] = [];
+    }
+    for (const t of terms) {
+      if (!primary.includes(t)) primary.push(t);
+      termToGroupIdx.set(t, primaryIdx);
+    }
+  };
+
+  for (const g of SUPPLEMENTAL_CLUB_ALIAS_GROUPS) {
+    addGroup(g);
+  }
+  const jsonGroups = (cfg && cfg.clubs && cfg.clubs.groups) || [];
+  for (const g of jsonGroups) {
+    if (!g || !g.display_name) continue;
+    addGroup([g.display_name, ...(Array.isArray(g.aliases) ? g.aliases : [])]);
+  }
+
+  // Fail-fast homonym isolation checks
+  const mustDiffer = [
+    ['barcelona', 'barcelona sc'],
+    ['ac milan', 'inter milan'],
+    ['inter miami', 'inter milan'],
+    ['liverpool', 'liverpool montevideo'],
+    ['club brugge', 'cercle brugge'],
+  ];
+  for (const [a, b] of mustDiffer) {
+    if (termToGroupIdx.get(a) !== undefined && termToGroupIdx.get(a) === termToGroupIdx.get(b)) {
+      throw new Error(`Homonym collision detected in club alias table: "${a}" vs "${b}"`);
+    }
+  }
+
+  return groups
+    .filter((g) => g.length > 0)
+    .map((g) => {
+      const [canon, ...rest] = g;
+      return [canon, ...rest.sort()].join('|');
+    })
+    .sort()
+    .join(';');
+}
+
+function buildNationalitySpecFromTaxonomy(rootDir = ROOT) {
+  const taxPath = path.join(rootDir, 'data', 'nationality_taxonomy.json');
+  const tax = JSON.parse(fs.readFileSync(taxPath, 'utf8'));
+  const nations = Array.isArray(tax && tax.nations) ? tax.nations : [];
+  if (nations.length === 0) {
+    throw new Error('data/nationality_taxonomy.json must contain a non-empty nations array');
+  }
+  const rows = [];
+  for (const n of nations) {
+    const canon = normalizeTaxonomyText(n && n.canonical_name);
+    if (!canon) continue;
+    const extras = new Set();
+    const candidates = [n.demonym, ...(Array.isArray(n.aliases) ? n.aliases : [])];
+    for (const c of candidates) {
+      const nc = normalizeTaxonomyText(c);
+      if (nc && nc !== canon) extras.add(nc);
+    }
+    rows.push([canon, ...Array.from(extras).sort()].join('|'));
+  }
+  return rows.sort().join(';');
+}
+
+function formatSpecChunks(spec, maxLineChars = 90) {
+  const segments = spec.split(';');
+  const lines = [];
+  let cur = '';
+  for (let i = 0; i < segments.length; i++) {
+    const part = i < segments.length - 1 ? `${segments[i]};` : segments[i];
+    if (cur && cur.length + part.length > maxLineChars) {
+      lines.push(cur);
+      cur = part;
+    } else {
+      cur += part;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function replaceBoundedBlock(rawSource, beginMarker, endMarker, replacementBody, fileLabel) {
+  const startIdx = rawSource.indexOf(beginMarker);
+  const endIdx = rawSource.indexOf(endMarker);
+  if (startIdx === -1 || endIdx === -1 || endIdx <= startIdx) {
+    throw new Error(
+      `Could not locate bounded markers ${beginMarker} .. ${endMarker} in ${fileLabel}`
+    );
+  }
+  const afterEndIdx = endIdx + endMarker.length;
+  return (
+    rawSource.slice(0, startIdx) +
+    `${beginMarker}\n${replacementBody}\n${endMarker}` +
+    rawSource.slice(afterEndIdx)
+  );
+}
+
+async function syncClubAliasesInNormalizationSource(rawSource, clubSpec) {
+  const beginMarker =
+    '// BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)';
+  const endMarker = '// END GENERATED: CLUB_ALIASES';
+  const chunks = formatSpecChunks(clubSpec, 88)
+    .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
+    .join(' +\n');
+  const body = `export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(\n${chunks},\n  true\n);`;
+  const updated = replaceBoundedBlock(
+    rawSource,
+    beginMarker,
+    endMarker,
+    body,
+    'src/footy-ui/js/normalization.js'
+  );
+  return prettier.format(updated, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
+}
+
+async function syncTaxonomiesInGasSource(rawSource, clubSpec, natSpec) {
+  const clubBegin =
+    '// BEGIN GENERATED: VAR_CLUB_ALIASES_ (from data/aliases_config.json — run `npm run build:runtime`)';
+  const clubEnd = '// END GENERATED: VAR_CLUB_ALIASES_';
+  const clubChunks = formatSpecChunks(clubSpec, 88)
+    .map((line) => `    '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
+    .join(' +\n');
+  const clubBody = [
+    'const VAR_CLUB_ALIASES_ = (() => {',
+    '  const spec =',
+    `${clubChunks};`,
+    '  const out = {};',
+    "  const groups = spec.split(';');",
+    '  for (let gi = 0; gi < groups.length; gi++) {',
+    "    const parts = groups[gi].split('|');",
+    '    const canon = parts[0];',
+    '    if (!canon) continue;',
+    '    for (let pi = 0; pi < parts.length; pi++) {',
+    '      if (parts[pi]) out[parts[pi]] = canon;',
+    '    }',
+    '  }',
+    '  return out;',
+    '})();',
+  ].join('\n');
+
+  const natBegin =
+    '// BEGIN GENERATED: VAR_NATIONALITY_MAP_ (from data/nationality_taxonomy.json — run `npm run build:runtime`)';
+  const natEnd = '// END GENERATED: VAR_NATIONALITY_MAP_';
+  const natChunks = formatSpecChunks(natSpec, 88)
+    .map((line) => `    '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
+    .join(' +\n');
+  const natBody = [
+    'const VAR_NATIONALITY_MAP_ = (() => {',
+    '  const spec =',
+    `${natChunks};`,
+    '  const out = {};',
+    "  const groups = spec.split(';');",
+    '  for (let gi = 0; gi < groups.length; gi++) {',
+    "    const parts = groups[gi].split('|');",
+    '    const canon = parts[0];',
+    '    if (!canon) continue;',
+    '    for (let pi = 0; pi < parts.length; pi++) {',
+    '      const key = parts[pi];',
+    '      if (!key) continue;',
+    '      if (!out[key]) out[key] = [canon];',
+    '      else if (out[key].indexOf(canon) === -1) out[key].push(canon);',
+    '    }',
+    '  }',
+    '  return out;',
+    '})();',
+  ].join('\n');
+
+  let updated = replaceBoundedBlock(
+    rawSource,
+    clubBegin,
+    clubEnd,
+    clubBody,
+    'google-apps-script.js'
+  );
+  updated = replaceBoundedBlock(updated, natBegin, natEnd, natBody, 'google-apps-script.js');
+  return prettier.format(updated, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
+}
+
+function syncClubAliasesInAliasUtilsSource(rawSource, clubSpec) {
+  const beginMarker =
+    '# BEGIN GENERATED: CLUB_CANONICAL_ALIASES (from data/aliases_config.json; npm run build:runtime)';
+  const endMarker = '# END GENERATED: CLUB_CANONICAL_ALIASES';
+  const entries = [];
+  for (const group of clubSpec.split(';')) {
+    const parts = group.split('|').filter(Boolean);
+    if (parts.length === 0) continue;
+    const canon = parts[0];
+    for (const term of parts) {
+      entries.push([term, canon]);
+    }
+  }
+  const lines = entries.map(
+    ([term, canon]) => `    ${JSON.stringify(term)}: ${JSON.stringify(canon)},`
+  );
+  const body = `CLUB_CANONICAL_ALIASES = {\n${lines.join('\n')}\n}`;
+  return replaceBoundedBlock(rawSource, beginMarker, endMarker, body, 'scripts/alias_utils.py');
+}
+
 function loadGamesSupportsVarMap() {
   const gamesPath = path.join(ROOT, 'games.json');
   const gamesList = JSON.parse(fs.readFileSync(gamesPath, 'utf8'));
@@ -662,13 +1010,25 @@ async function buildFootyUiJs(bilingualKeys) {
             ),
             loader: 'js',
           }));
-          build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
-            contents: compactRedundantI18nFallbacks(
+          build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => {
+            let contents = compactRedundantI18nFallbacks(
               fs.readFileSync(args.path, 'utf8'),
               bilingualKeys
-            ),
-            loader: 'js',
-          }));
+            );
+            const base = path.basename(args.path);
+            if (base === 'stats.js' || base === 'onboarding.js') {
+              contents = contents
+                .replace(
+                  /^import\s+\{\s*FootyStorage\s*\}\s+from\s+'\.\/storage\.js';\n?/m,
+                  'const FootyStorage = globalThis.FootyUI.FootyStorage;\n'
+                )
+                .replace(
+                  /^import\s+\{\s*FootyDailyProgress\s*\}\s+from\s+'\.\/daily-progress\.js';\n?/m,
+                  'const FootyDailyProgress = globalThis.FootyUI.FootyDailyProgress;\n'
+                );
+            }
+            return { contents, loader: 'js' };
+          });
         },
       },
     ],
@@ -1045,6 +1405,53 @@ function validateRuntimeCacheManifest(committed, current) {
 async function main() {
   const checkOnly = process.argv.includes('--check');
   const forceUpdateManifest = process.argv.includes('--update-cache-manifest');
+
+  const clubSpec = buildClubAliasSpecFromConfig(ROOT);
+  const natSpec = buildNationalitySpecFromTaxonomy(ROOT);
+  const normPath = path.join(ROOT, 'src', 'footy-ui', 'js', 'normalization.js');
+  const gasPath = path.join(ROOT, 'google-apps-script.js');
+  const aliasUtilsPath = path.join(ROOT, 'scripts', 'alias_utils.py');
+  const normExisting = fs.readFileSync(normPath, 'utf8');
+  const gasExisting = fs.readFileSync(gasPath, 'utf8');
+  const aliasUtilsExisting = fs.readFileSync(aliasUtilsPath, 'utf8');
+  const normSynced = await syncClubAliasesInNormalizationSource(normExisting, clubSpec);
+  const gasSynced = await syncTaxonomiesInGasSource(gasExisting, clubSpec, natSpec);
+  const aliasUtilsSynced = syncClubAliasesInAliasUtilsSource(aliasUtilsExisting, clubSpec);
+
+  const syncedSources = [
+    {
+      relOut: 'src/footy-ui/js/normalization.js',
+      absOut: normPath,
+      existing: normExisting,
+      content: normSynced,
+    },
+    { relOut: 'google-apps-script.js', absOut: gasPath, existing: gasExisting, content: gasSynced },
+    {
+      relOut: 'scripts/alias_utils.py',
+      absOut: aliasUtilsPath,
+      existing: aliasUtilsExisting,
+      content: aliasUtilsSynced,
+    },
+  ];
+
+  const stale = [];
+  for (const srcItem of syncedSources) {
+    const kb = (Buffer.byteLength(srcItem.content, 'utf8') / 1024).toFixed(1);
+    if (checkOnly) {
+      if (srcItem.existing !== srcItem.content) {
+        stale.push(srcItem.relOut);
+      }
+      console.log(
+        `  [check] ${srcItem.relOut}  ${kb}kb${srcItem.existing === srcItem.content ? '  OK' : '  STALE'}`
+      );
+    } else if (srcItem.existing !== srcItem.content) {
+      fs.writeFileSync(srcItem.absOut, srcItem.content, 'utf8');
+      console.log(`  [synced] ${srcItem.relOut}  ${kb}kb`);
+    } else {
+      console.log(`  [synced] ${srcItem.relOut}  ${kb}kb  (unchanged)`);
+    }
+  }
+
   const bilingualKeys = getBilingualI18nKeys();
   const outputs = [
     ...(await buildFootyUiJs(bilingualKeys)),
@@ -1063,7 +1470,6 @@ async function main() {
       .map((item) => path.basename(item.relOut))
   );
 
-  const stale = [];
   for (const item of outputs) {
     const kb = (Buffer.byteLength(item.content, 'utf8') / 1024).toFixed(1);
     if (checkOnly) {
@@ -1145,6 +1551,12 @@ if (require.main === module) {
 }
 
 module.exports = {
+  normalizeTaxonomyText,
+  buildClubAliasSpecFromConfig,
+  buildNationalitySpecFromTaxonomy,
+  syncClubAliasesInNormalizationSource,
+  syncClubAliasesInAliasUtilsSource,
+  syncTaxonomiesInGasSource,
   loadGamesSupportsVarMap,
   injectSupportsVarIntoRegistrySource,
   compactRegistrySource,
