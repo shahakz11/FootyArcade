@@ -25,9 +25,9 @@
     "games/footy-lobby.min.js": "d9dd55daf6c24cc0",
     "games/footy-permalink.min.js": "58c762ae653045ba",
     "games/footy-league-mode.min.js": "eb16d9c3ad07a02d",
-    "games/footy-engine-kit.min.js": "b7d56f83898bffac",
+    "games/footy-engine-kit.min.js": "e0fb315ab05b898e",
     "games/footy-top10-engine.min.js": "ee785f9accd809de",
     "games/footy-scorecard-image.min.js": "ffd585e3ec2f7fe0"
   },
-  "runtimeFingerprint": "16b78a0862e4b7b1"
+  "runtimeFingerprint": "88f9050c602c9103"
 }
