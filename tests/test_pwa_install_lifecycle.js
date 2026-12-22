@@ -209,6 +209,10 @@ function createPwaVmHarness(options = {}) {
     ICON_CLOSE: 'close',
     ICON_ADD_BOX: 'add_box',
     ICON_DOWNLOAD: 'download',
+    getDisplayMode: () =>
+      standaloneMedia || navigatorStandalone || String(referrer).includes('android-app://')
+        ? 'standalone'
+        : 'browser',
     FootyDialog: {
       open(overlay, opts) {
         dialogOpens.push({ overlay, opts });
@@ -329,8 +333,13 @@ async function runTests() {
       'Banner must render on beforeinstallprompt'
     );
     assert.ok(
-      h.trackedEvents.some((e) => e.name === 'pwa_banner_shown'),
-      'Rendering banner must track pwa_banner_shown'
+      h.trackedEvents.some(
+        (e) =>
+          e.name === 'pwa_banner_shown' &&
+          e.params.platform === 'desktop' &&
+          e.params.install_method === 'native_prompt'
+      ),
+      'Rendering banner must track pwa_banner_shown with platform and install_method'
     );
 
     await h.doc.getElementById('fa-pwa-btn-install').click();
@@ -347,12 +356,26 @@ async function runTests() {
     );
     assert.ok(
       h.trackedEvents.some(
-        (e) => e.name === 'pwa_prompt_outcome' && e.params.outcome === 'accepted'
+        (e) =>
+          e.name === 'pwa_install_click' &&
+          e.params.platform === 'desktop' &&
+          e.params.install_method === 'native_prompt'
+      )
+    );
+    assert.ok(
+      h.trackedEvents.some(
+        (e) =>
+          e.name === 'pwa_prompt_outcome' &&
+          e.params.outcome === 'accepted' &&
+          e.params.platform === 'desktop' &&
+          e.params.install_method === 'native_prompt'
       )
     );
 
-    // Dismissed flow + double-click guard
-    const hDismiss = createPwaVmHarness({ readyState: 'complete' });
+    // Dismissed flow on Android + double-click guard (must NOT double-fire pwa_prompt_dismissed)
+    const androidUa =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+    const hDismiss = createPwaVmHarness({ userAgent: androidUa, readyState: 'complete' });
     hDismiss.exports.initPWAInstall();
     let resolveChoice;
     let dismissPromptCalls = 0;
@@ -376,10 +399,18 @@ async function runTests() {
     assert.ok(hDismiss.localStorage.getItem('playmaker_pwa_dismissed'));
     assert.ok(
       hDismiss.trackedEvents.some(
-        (e) => e.name === 'pwa_prompt_outcome' && e.params.outcome === 'dismissed'
+        (e) =>
+          e.name === 'pwa_prompt_outcome' &&
+          e.params.outcome === 'dismissed' &&
+          e.params.platform === 'android' &&
+          e.params.install_method === 'native_prompt'
       )
     );
-    assert.ok(hDismiss.trackedEvents.some((e) => e.name === 'pwa_prompt_dismissed'));
+    assert.strictEqual(
+      hDismiss.trackedEvents.some((e) => e.name === 'pwa_prompt_dismissed'),
+      false,
+      'Native prompt rejection must not fire a duplicate pwa_prompt_dismissed event'
+    );
     console.log('✓ 2. pwa.js captures beforeinstallprompt and handles accepted/dismissed outcomes');
   }
 
@@ -417,6 +448,14 @@ async function runTests() {
     await h.doc.getElementById('fa-pwa-btn-install').click();
     assert.strictEqual(h.toastMessages.length, 1, 'Non-iOS fallback should display toast guidance');
     assert.strictEqual(h.doc.getElementById('fa-pwa-banner-wrap'), null);
+    assert.ok(
+      h.trackedEvents.some(
+        (e) =>
+          e.name === 'pwa_prompt_dismissed' &&
+          e.params.platform === 'desktop' &&
+          e.params.install_method === 'fallback_toast'
+      )
+    );
     console.log('✓ 3. pwa.js enforces 7-day localStorage dismissal cooldown and expiry');
   }
 
@@ -437,19 +476,43 @@ async function runTests() {
     assert.ok(modal, 'iOS Install click must render #fa-pwa-ios-modal');
     assert.strictEqual(hIos.dialogOpens.length, 1);
     assert.strictEqual(hIos.dialogOpens[0].opts.labelledBy, 'fa-pwa-ios-title');
+    assert.ok(
+      hIos.trackedEvents.some(
+        (e) =>
+          e.name === 'pwa_ios_sheet_shown' &&
+          e.params.platform === 'ios' &&
+          e.params.install_method === 'ios_sheet'
+      ),
+      'Opening iOS install sheet must emit pwa_ios_sheet_shown'
+    );
 
     // Duplicate call is a no-op while modal is open
     hIos.exports.showIOSInstallSheet();
     assert.strictEqual(hIos.dialogOpens.length, 1);
 
-    // Closing via #fa-pwa-ios-done closes dialog, removes modal and banner, and sets cooldown
+    // Closing via #fa-pwa-ios-done closes dialog, removes modal and banner, sets cooldown,
+    // and emits pwa_ios_guide_completed WITHOUT firing pwa_prompt_dismissed
     await hIos.doc.getElementById('fa-pwa-ios-done').click();
     assert.strictEqual(hIos.dialogCloses.length, 1);
     assert.strictEqual(hIos.doc.getElementById('fa-pwa-ios-modal'), null);
     assert.strictEqual(hIos.doc.getElementById('fa-pwa-banner-wrap'), null);
     assert.ok(hIos.localStorage.getItem('playmaker_pwa_dismissed'));
+    assert.ok(
+      hIos.trackedEvents.some(
+        (e) =>
+          e.name === 'pwa_ios_guide_completed' &&
+          e.params.platform === 'ios' &&
+          e.params.install_method === 'ios_sheet'
+      ),
+      'Clicking #fa-pwa-ios-done must emit pwa_ios_guide_completed'
+    );
+    assert.strictEqual(
+      hIos.trackedEvents.some((e) => e.name === 'pwa_prompt_dismissed'),
+      false,
+      'Clicking #fa-pwa-ios-done must not fire pwa_prompt_dismissed'
+    );
 
-    // Backdrop click also closes sheet once (idempotent)
+    // Backdrop click also closes sheet once (idempotent) and fires pwa_prompt_dismissed
     const hBackdrop = createPwaVmHarness({ userAgent: iosSafariUa, readyState: 'complete' });
     hBackdrop.exports.showIOSInstallSheet();
     const overlay = hBackdrop.doc.getElementById('fa-pwa-ios-modal');
@@ -457,6 +520,16 @@ async function runTests() {
     await overlay.click({ target: overlay });
     assert.strictEqual(hBackdrop.dialogCloses.length, 1);
     assert.strictEqual(hBackdrop.doc.getElementById('fa-pwa-ios-modal'), null);
+    assert.strictEqual(
+      hBackdrop.trackedEvents.filter(
+        (e) =>
+          e.name === 'pwa_prompt_dismissed' &&
+          e.params.platform === 'ios' &&
+          e.params.install_method === 'ios_sheet'
+      ).length,
+      1,
+      'Closing iOS sheet via backdrop must fire pwa_prompt_dismissed once with ios_sheet'
+    );
 
     // iPadOS touch Mac is detected; CriOS / FxiOS / desktop Mac are excluded
     const ipadUa =
@@ -528,8 +601,13 @@ async function runTests() {
       'appinstalled must remove #fa-pwa-banner-wrap'
     );
     assert.ok(
-      h.trackedEvents.some((e) => e.name === 'pwa_installed_success'),
-      'appinstalled must track pwa_installed_success'
+      h.trackedEvents.some(
+        (e) =>
+          e.name === 'pwa_installed_success' &&
+          e.params.platform === 'desktop' &&
+          e.params.install_method === 'native_prompt'
+      ),
+      'appinstalled must track pwa_installed_success with platform and install_method'
     );
 
     // Firing appinstalled when no banner is present does not throw

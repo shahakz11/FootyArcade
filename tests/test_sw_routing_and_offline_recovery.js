@@ -164,8 +164,20 @@ function extractInlineBodyScript(html) {
   return matches[matches.length - 1][1];
 }
 
-async function runOfflinePageScript(html, { cachedUrls, gamesCatalog }) {
+async function runOfflinePageScript(
+  html,
+  {
+    cachedUrls,
+    gamesCatalog,
+    initialStorage = {},
+    standaloneMedia = false,
+    navigatorStandalone = false,
+    referrer = '',
+  }
+) {
   const scriptCode = extractInlineBodyScript(html);
+  const store = { ...initialStorage };
+  let reloadCount = 0;
 
   function createElement(tag) {
     return {
@@ -176,6 +188,7 @@ async function runOfflinePageScript(html, { cachedUrls, gamesCatalog }) {
       hidden: false,
       attributes: {},
       children: [],
+      listeners: {},
       setAttribute(k, v) {
         this.attributes[k] = v;
       },
@@ -183,7 +196,13 @@ async function runOfflinePageScript(html, { cachedUrls, gamesCatalog }) {
         this.children.push(child);
         return child;
       },
-      addEventListener() {},
+      addEventListener(type, fn) {
+        if (!this.listeners[type]) this.listeners[type] = [];
+        this.listeners[type].push(fn);
+      },
+      click() {
+        for (const fn of this.listeners.click || []) fn({});
+      },
     };
   }
 
@@ -203,11 +222,11 @@ async function runOfflinePageScript(html, { cachedUrls, gamesCatalog }) {
   const cacheEntries = cachedUrls.map((u) => ({ url: u }));
 
   const mockCaches = {
-    keys: async () => ['playmaker-v19', 'playmaker-v20'],
+    keys: async () => ['playmaker-v20', 'playmaker-v21'],
     open: async (name) => {
       assert.strictEqual(
         name,
-        'playmaker-v20',
+        'playmaker-v21',
         'Offline page must open highest playmaker-v* cache'
       );
       return {
@@ -222,20 +241,43 @@ async function runOfflinePageScript(html, { cachedUrls, gamesCatalog }) {
     },
   };
 
+  const localStorage = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => {
+      store[k] = String(v);
+    },
+    removeItem: (k) => {
+      delete store[k];
+    },
+  };
+
   const sandbox = {
     window: {
       caches: mockCaches,
-      location: { origin: 'https://playmaker.best', reload() {} },
+      location: {
+        origin: 'https://playmaker.best',
+        reload() {
+          reloadCount += 1;
+        },
+      },
+      navigator: { standalone: navigatorStandalone },
+      matchMedia: (q) => ({
+        matches: q === '(display-mode: standalone)' ? standaloneMedia : false,
+      }),
       addEventListener() {},
     },
     location: { origin: 'https://playmaker.best' },
     caches: mockCaches,
+    localStorage,
     document: {
+      referrer,
       getElementById: (id) => elementsById[id] || null,
       createElement,
     },
     URL,
     Promise,
+    Date,
+    JSON,
   };
 
   vm.runInNewContext(scriptCode, sandbox);
@@ -244,7 +286,7 @@ async function runOfflinePageScript(html, { cachedUrls, gamesCatalog }) {
     await Promise.resolve();
   }
 
-  return { lobbyBtn, cachedWrap, cachedList };
+  return { lobbyBtn, retryBtn, cachedWrap, cachedList, store, getReloadCount: () => reloadCount };
 }
 
 async function runTests() {
@@ -464,7 +506,9 @@ async function runTests() {
       { id: 'club_connect', name: 'Club Connect', name_es: 'Conecta Clubes' },
     ];
 
-    // EN without cached lobby: hides #lobby-btn, renders localized titles + slug fallback
+    const RECOVERY_QS = '?utm_source=offline_fallback&utm_medium=cached_game';
+
+    // EN without cached lobby: hides #lobby-btn, renders localized titles + slug fallback, queues offline telemetry
     const enRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: [
         'https://playmaker.best/games/top_transfers.html',
@@ -472,16 +516,66 @@ async function runTests() {
         'https://playmaker.best/es/games/club_connect.html',
       ],
       gamesCatalog: sampleCatalog,
+      standaloneMedia: true,
     });
     assert.strictEqual(enRes.lobbyBtn.hidden, true, 'EN uncached lobby button must be hidden');
     assert.strictEqual(enRes.cachedWrap.hidden, false, 'EN cached games section must be visible');
     assert.strictEqual(enRes.cachedList.children.length, 2, 'EN must list only EN cached games');
-    assert.strictEqual(enRes.cachedList.children[0].href, '/games/top_transfers.html');
+    assert.strictEqual(
+      enRes.cachedList.children[0].href,
+      `/games/top_transfers.html${RECOVERY_QS}`
+    );
     assert.strictEqual(enRes.cachedList.children[0].children[0].textContent, 'Top Transfers');
-    assert.strictEqual(enRes.cachedList.children[1].href, '/games/custom_mystery.html');
+    assert.strictEqual(
+      enRes.cachedList.children[1].href,
+      `/games/custom_mystery.html${RECOVERY_QS}`
+    );
     assert.strictEqual(enRes.cachedList.children[1].children[0].textContent, 'Custom Mystery');
 
-    // ES with cached /es/ lobby: keeps #lobby-btn visible, renders Spanish titles
+    // Click retry and cached game link -> queues offline_retry_click and offline_cached_game_click
+    enRes.retryBtn.click();
+    enRes.cachedList.children[0].click();
+    const enQueue = JSON.parse(enRes.store.playmaker_offline_telemetry_queue);
+    assert.deepStrictEqual(
+      enQueue.map((e) => e.eventName),
+      ['offline_fallback_shown', 'offline_retry_click', 'offline_cached_game_click']
+    );
+    assert.strictEqual(enQueue[0].locale, 'en');
+    assert.strictEqual(enQueue[0].display_mode, 'standalone');
+    assert.strictEqual(enQueue[0].params.cached_game_count, 2);
+    assert.strictEqual(enQueue[2].params.to_game, 'top_transfers');
+
+    // Consent denied must not write any offline telemetry queue entries
+    const deniedRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
+      cachedUrls: ['https://playmaker.best/games/top_transfers.html'],
+      gamesCatalog: sampleCatalog,
+      initialStorage: { playmaker_cookie_consent: 'denied' },
+    });
+    deniedRes.retryBtn.click();
+    assert.strictEqual(
+      deniedRes.store.playmaker_offline_telemetry_queue,
+      undefined,
+      'Denied consent must not write to playmaker_offline_telemetry_queue'
+    );
+
+    // Queue respects 20-item cap
+    const prefilled = Array.from({ length: 20 }, (_, i) => ({
+      eventName: `ev_${i}`,
+      params: {},
+      timestamp: new Date().toISOString(),
+      locale: 'en',
+      display_mode: 'browser',
+    }));
+    const cappedRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
+      cachedUrls: ['https://playmaker.best/games/top_transfers.html'],
+      gamesCatalog: sampleCatalog,
+      initialStorage: { playmaker_offline_telemetry_queue: JSON.stringify(prefilled) },
+    });
+    const cappedQueue = JSON.parse(cappedRes.store.playmaker_offline_telemetry_queue);
+    assert.strictEqual(cappedQueue.length, 20, 'Offline queue must be capped at 20 items');
+    assert.strictEqual(cappedQueue[19].eventName, 'offline_fallback_shown');
+
+    // ES with cached /es/ lobby: keeps #lobby-btn visible, renders Spanish titles with recovery UTM
     const esRes = await runOfflinePageScript(OFFLINE_ES_HTML, {
       cachedUrls: [
         'https://playmaker.best/es/',
@@ -493,12 +587,57 @@ async function runTests() {
     assert.strictEqual(esRes.lobbyBtn.hidden, false, 'ES cached lobby button must remain visible');
     assert.strictEqual(esRes.cachedWrap.hidden, false, 'ES cached games section must be visible');
     assert.strictEqual(esRes.cachedList.children.length, 2, 'ES must list both ES cached games');
-    assert.strictEqual(esRes.cachedList.children[0].href, '/es/games/top_transfers.html');
+    assert.strictEqual(
+      esRes.cachedList.children[0].href,
+      `/es/games/top_transfers.html${RECOVERY_QS}`
+    );
     assert.strictEqual(esRes.cachedList.children[0].children[0].textContent, 'Top Fichajes');
-    assert.strictEqual(esRes.cachedList.children[1].href, '/es/games/club_connect.html');
+    assert.strictEqual(
+      esRes.cachedList.children[1].href,
+      `/es/games/club_connect.html${RECOVERY_QS}`
+    );
     assert.strictEqual(esRes.cachedList.children[1].children[0].textContent, 'Conecta Clubes');
+    const esQueue = JSON.parse(esRes.store.playmaker_offline_telemetry_queue);
+    assert.strictEqual(esQueue[0].locale, 'es');
+    assert.strictEqual(esQueue[0].display_mode, 'browser');
 
-    console.log('✓ 5. offline.html and es/offline.html render cached games and gate lobby button');
+    // 6. SW offline canonical matching preserves manifest UTM URLs
+    const swHarness = createSwHarness(() => Promise.reject(new Error('offline')));
+    const swCache = new Map([
+      ['https://playmaker.best/', createResponse('<html>EN Lobby</html>', { status: 200 })],
+      ['https://playmaker.best/es/', createResponse('<html>ES Lobby</html>', { status: 200 })],
+      [
+        'https://playmaker.best/games/top_transfers.html',
+        createResponse('<html>Top Transfers</html>', { status: 200 }),
+      ],
+      [
+        'https://playmaker.best/es/games/top_transfers.html',
+        createResponse('<html>Top Fichajes</html>', { status: 200 }),
+      ],
+    ]);
+    swHarness.cachesByName.set(activeCacheName, swCache);
+    for (const [utmUrl, expectedBody] of [
+      ['https://playmaker.best/?utm_source=pwa&utm_medium=homescreen', '<html>EN Lobby</html>'],
+      ['https://playmaker.best/es/?utm_source=pwa&utm_medium=homescreen', '<html>ES Lobby</html>'],
+      [
+        'https://playmaker.best/games/top_transfers.html?utm_source=pwa&utm_medium=shortcut&utm_content=top_transfers',
+        '<html>Top Transfers</html>',
+      ],
+      [
+        'https://playmaker.best/es/games/top_transfers.html?utm_source=offline_fallback&utm_medium=cached_game',
+        '<html>Top Fichajes</html>',
+      ],
+    ]) {
+      const r = await swHarness.dispatchFetch(utmUrl, {
+        mode: 'navigate',
+        destination: 'document',
+      });
+      assert.strictEqual(r.response._body, expectedBody, `${utmUrl} must resolve offline`);
+    }
+
+    console.log(
+      '✓ 5. offline.html and es/offline.html render cached games, queue bounded offline telemetry, and sw.js resolves UTM URLs offline'
+    );
   }
 }
 

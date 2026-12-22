@@ -71,11 +71,16 @@ function createRuntimeEnv({
   dayOffset = undefined,
   includeI18n = true,
   sendBeacon = undefined,
+  standaloneMedia = false,
+  navigatorStandalone = false,
+  referrer = '',
+  onLine = true,
+  initialLocalStorage = {},
 } = {}) {
   const parsedUrl = new URL(url);
   const isEs = parsedUrl.pathname === '/es' || parsedUrl.pathname.startsWith('/es/');
 
-  const localStorageStore = {};
+  const localStorageStore = { ...initialLocalStorage };
   if (consent) {
     localStorageStore.playmaker_cookie_consent = consent;
   }
@@ -90,7 +95,7 @@ function createRuntimeEnv({
 
   const mockDoc = {
     readyState: 'complete',
-    referrer: '',
+    referrer,
     documentElement: {
       lang: isEs ? 'es' : 'en',
       style: { setProperty: () => {} },
@@ -155,7 +160,7 @@ function createRuntimeEnv({
     fetch: mockFetch,
     addEventListener: () => {},
     removeEventListener: () => {},
-    matchMedia: () => ({ matches: false }),
+    matchMedia: (q) => ({ matches: q === '(display-mode: standalone)' ? standaloneMedia : false }),
   };
 
   const sandbox = {
@@ -193,6 +198,8 @@ function createRuntimeEnv({
     navigator: {
       language: isEs ? 'es-ES' : 'en-US',
       userAgent: 'node-vm-test',
+      standalone: navigatorStandalone,
+      onLine,
       clipboard: { writeText: () => Promise.resolve() },
       ...(typeof sendBeacon === 'function' ? { sendBeacon } : {}),
     },
@@ -214,6 +221,7 @@ function createRuntimeEnv({
   };
   sandbox.globalThis = sandbox;
   mockWin.window = mockWin;
+  mockWin.navigator = sandbox.navigator;
 
   const context = vm.createContext(sandbox);
   if (includeI18n) {
@@ -224,10 +232,12 @@ function createRuntimeEnv({
 
   return {
     FootyUI: mockWin.FootyUI,
+    FootyConsent: mockWin.FootyConsent,
     doc: mockDoc,
     fetchCalls,
     gtagCalls,
     docListeners,
+    localStorageStore,
   };
 }
 
@@ -991,15 +1001,16 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ...expectedNew2UtmHeaders,
   ];
   const expectedNew3RarityHeaders = ['Rarity Score', 'Rarity Tier', 'Rarest Pick'];
-  const expectedAll50Headers = [...expectedLegacy47Headers, ...expectedNew3RarityHeaders];
+  const expectedLegacy50Headers = [...expectedLegacy47Headers, ...expectedNew3RarityHeaders];
+  const expectedAll51Headers = [...expectedLegacy50Headers, 'Display Mode'];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v8_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v8_events'
+    'sheet_headers_v9_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v9_events'
   );
 
-  // 4a. Empty sheet -> creates all 50 headers in order and caches under sheet_headers_v8_events
+  // 4a. Empty sheet -> creates all 51 headers in order and caches under sheet_headers_v9_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1025,13 +1036,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll50Headers,
-    'ensureEventsHeaders on empty sheet must create all 50 headers in exact order'
+    expectedAll51Headers,
+    'ensureEventsHeaders on empty sheet must create all 51 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v8_events')),
-    expectedAll50Headers,
-    'ensureEventsHeaders must cache all 50 headers under sheet_headers_v8_events'
+    JSON.parse(cacheStore.get('sheet_headers_v9_events')),
+    expectedAll51Headers,
+    'ensureEventsHeaders must cache all 51 headers under sheet_headers_v9_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1324,18 +1335,19 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew4TelemetryHeaders,
         ...expectedNew2UtmHeaders,
         ...expectedNew3RarityHeaders,
+        'Display Mode',
       ],
-      'Legacy 33-column sheet must append the 6 share/locale columns plus Challenge Result, League ID, 4 telemetry columns, 2 UTM columns, and 3 rarity columns in positions 34..50'
+      'Legacy 33-column sheet must append new columns in positions 34..51'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll50Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v8_events')),
-      expectedAll50Headers,
-      'Migrated 50 headers must be cached under sheet_headers_v8_events'
+      JSON.parse(cacheStore.get('sheet_headers_v9_events')),
+      expectedAll51Headers,
+      'Migrated 51 headers must be cached under sheet_headers_v9_events'
     );
   }
 
-  // 4d1. Legacy 39-column sheet -> appends Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value, UTM Content, UTM Term, and 3 rarity columns without shifting
+  // 4d1. Legacy 39-column sheet -> appends remaining columns including Display Mode without shifting
   cacheStore.clear();
   cacheStore.set('sheet_headers_v3_events', JSON.stringify(expectedLegacy39Headers));
   {
@@ -1378,18 +1390,19 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew4TelemetryHeaders,
         ...expectedNew2UtmHeaders,
         ...expectedNew3RarityHeaders,
+        'Display Mode',
       ],
-      'Legacy 39-column sheet must append Challenge Result, League ID, telemetry, UTM, and rarity columns'
+      'Legacy 39-column sheet must append Challenge Result, League ID, telemetry, UTM, rarity, and Display Mode columns'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll50Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v8_events')),
-      expectedAll50Headers,
-      'Migrated 50 headers from 39-col sheet must be cached under sheet_headers_v8_events'
+      JSON.parse(cacheStore.get('sheet_headers_v9_events')),
+      expectedAll51Headers,
+      'Migrated 51 headers from 39-col sheet must be cached under sheet_headers_v9_events'
     );
   }
 
-  // 4d1b. Legacy 47-column sheet -> appends Rarity Score, Rarity Tier, Rarest Pick in positions 48..50 without shifting
+  // 4d1b. Legacy 47-column sheet -> appends Rarity Score, Rarity Tier, Rarest Pick, Display Mode in positions 48..51 without shifting
   cacheStore.clear();
   cacheStore.set('sheet_headers_v7_events', JSON.stringify(expectedLegacy47Headers));
   {
@@ -1426,15 +1439,66 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(
       addedCols,
-      expectedNew3RarityHeaders,
-      'Legacy 47-column sheet must append Rarity Score, Rarity Tier, and Rarest Pick'
+      [...expectedNew3RarityHeaders, 'Display Mode'],
+      'Legacy 47-column sheet must append Rarity Score, Rarity Tier, Rarest Pick, and Display Mode'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll50Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v8_events')),
-      expectedAll50Headers,
-      'Migrated 50 headers from 47-col sheet must be cached under sheet_headers_v8_events'
+      JSON.parse(cacheStore.get('sheet_headers_v9_events')),
+      expectedAll51Headers,
+      'Migrated 51 headers from 47-col sheet must be cached under sheet_headers_v9_events'
     );
+  }
+
+  // 4d1b2. Legacy 50-column sheet -> appends Display Mode in position 51 without shifting prior 50 columns
+  cacheStore.clear();
+  cacheStore.set('sheet_headers_v8_events', JSON.stringify(expectedLegacy50Headers));
+  {
+    const sheetHeaders = expectedLegacy50Headers.slice();
+    const addedCols = [];
+    const mock50ColSheet = {
+      getLastColumn: () => sheetHeaders.length + addedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [sheetHeaders.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedCols.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    const migrated = gasContext.ensureEventsHeaders(mock50ColSheet);
+    assert.deepStrictEqual(
+      Array.from(migrated.slice(0, 50)),
+      expectedLegacy50Headers,
+      'Legacy columns 1..50 must remain untouched'
+    );
+    assert.deepStrictEqual(addedCols, ['Display Mode']);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get('sheet_headers_v9_events')),
+      expectedAll51Headers
+    );
+
+    const dmRow = gasContext.buildEventsRow(
+      migrated,
+      { eventName: 'page_view', gameId: 'lobby', display_mode: 'standalone' },
+      ts
+    );
+    assert.strictEqual(dmRow[migrated.indexOf('Display Mode')], 'standalone');
+    assert.strictEqual(dmRow[migrated.indexOf('Event Name')], 'page_view');
   }
 
   // 4d1c. buildEventsRow maps rarity_score, rarity_tier, and rarest_pick without shifting existing columns
@@ -1501,13 +1565,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v8_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v9_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v8_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v9_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
-    const mockStaleV8Sheet = {
+    const mockStaleV9Sheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1530,7 +1594,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mockStaleV8Sheet);
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV9Sheet);
     assert.deepStrictEqual(
       addedCols,
       [
@@ -1541,10 +1605,11 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew4TelemetryHeaders,
         ...expectedNew2UtmHeaders,
         ...expectedNew3RarityHeaders,
+        'Display Mode',
       ],
-      'Stale v8 cache missing expected columns must not short-circuit migration'
+      'Stale v9 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll50Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
   }
 
   // 4e3. buildEventsRow preserves falsy false/0 for is_auto_open and duration_ms, and maps setting and value
@@ -5253,7 +5318,145 @@ async function runSupportFormTests() {
     );
   }
 
-  // ── Test 21: Hub & archive delegated tracking (spoiler_reveal, archive_date, archive_date_nav, lobby_hero CTAs) ──
+  // ── Test 21: getDisplayMode() & display_mode + PWA EXTRA_EVENT_KEYS forwarding ─
+  {
+    const browserEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: 'granted',
+    });
+    assert.strictEqual(browserEnv.FootyUI.getDisplayMode(), 'browser');
+    const pvBrowser = browserEnv.fetchCalls.find((c) => c.body?.eventName === 'page_view');
+    assert.strictEqual(pvBrowser.body.display_mode, 'browser');
+
+    browserEnv.fetchCalls.length = 0;
+    browserEnv.gtagCalls.length = 0;
+    browserEnv.FootyUI.trackEvent('pwa_banner_shown', {
+      platform: 'android',
+      install_method: 'native_prompt',
+      cached_game_count: 3,
+    });
+    const wh = browserEnv.fetchCalls.find((c) => c.body?.eventName === 'pwa_banner_shown');
+    const gt = browserEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'pwa_banner_shown');
+    assert.strictEqual(wh.body.display_mode, 'browser');
+    assert.strictEqual(wh.body.platform, 'android');
+    assert.strictEqual(wh.body.install_method, 'native_prompt');
+    assert.strictEqual(wh.body.cached_game_count, 3);
+    assert.strictEqual(gt[2].display_mode, 'browser');
+    assert.strictEqual(gt[2].platform, 'android');
+    assert.strictEqual(gt[2].install_method, 'native_prompt');
+    assert.strictEqual(gt[2].cached_game_count, 3);
+
+    for (const [label, opts] of [
+      ['matchMedia standalone', { standaloneMedia: true }],
+      ['navigator.standalone', { navigatorStandalone: true }],
+      ['android-app referrer', { referrer: 'android-app://com.playmaker.twa/' }],
+    ]) {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/?utm_source=pwa&utm_medium=homescreen',
+        consent: 'granted',
+        ...opts,
+      });
+      assert.strictEqual(env.FootyUI.getDisplayMode(), 'standalone', `${label} -> standalone`);
+      const pv = env.fetchCalls.find((c) => c.body?.eventName === 'page_view');
+      assert.strictEqual(pv.body.display_mode, 'standalone', `${label} webhook display_mode`);
+      assert.strictEqual(pv.body.urlSource, 'pwa');
+      assert.strictEqual(pv.body.utmMedium, 'homescreen');
+
+      env.gtagCalls.length = 0;
+      env.FootyUI.trackEvent('game_start');
+      const gsGt = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'game_start');
+      assert.strictEqual(gsGt[2].display_mode, 'standalone', `${label} gtag display_mode`);
+    }
+
+    console.log(
+      '  ✓ Test 21 Passed: getDisplayMode() detects standalone/browser and forwards display_mode + PWA keys to webhook and gtag'
+    );
+  }
+
+  // ── Test 22: Offline telemetry queue replay & consent/offline guards ─────────
+  {
+    const recentTs = new Date(Date.now() - 60 * 1000).toISOString();
+    const expiredTs = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    const seededQueue = JSON.stringify([
+      {
+        eventName: 'offline_fallback_shown',
+        params: { cached_game_count: 2 },
+        timestamp: recentTs,
+        locale: 'es',
+        display_mode: 'standalone',
+      },
+      {
+        eventName: 'offline_retry_click',
+        params: { cached_game_count: 2 },
+        timestamp: expiredTs,
+        locale: 'es',
+        display_mode: 'standalone',
+      },
+    ]);
+
+    // 22a. Granted + online: replays non-expired entry preserving timestamp/locale/display_mode and clears queue
+    const envOnline = createRuntimeEnv({
+      url: 'https://playmaker.best/games/club_connect.html',
+      consent: 'granted',
+      onLine: true,
+      initialLocalStorage: { playmaker_offline_telemetry_queue: seededQueue },
+    });
+    const replayedWh = envOnline.fetchCalls.filter(
+      (c) => c.body?.eventName === 'offline_fallback_shown'
+    );
+    assert.strictEqual(replayedWh.length, 1, 'Online load must replay valid offline event once');
+    assert.strictEqual(replayedWh[0].body.timestamp, recentTs);
+    assert.strictEqual(replayedWh[0].body.locale, 'es');
+    assert.strictEqual(replayedWh[0].body.display_mode, 'standalone');
+    assert.strictEqual(replayedWh[0].body.cached_game_count, 2);
+    assert.strictEqual(
+      envOnline.fetchCalls.some((c) => c.body?.eventName === 'offline_retry_click'),
+      false,
+      'Expired (>7d) offline queue entries must be dropped'
+    );
+    assert.strictEqual(
+      envOnline.localStorageStore.playmaker_offline_telemetry_queue,
+      undefined,
+      'Flushed offline queue must be cleared from localStorage'
+    );
+
+    // 22b. Granted + offline: does NOT flush or clear queue
+    const envOffline = createRuntimeEnv({
+      url: 'https://playmaker.best/games/club_connect.html',
+      consent: 'granted',
+      onLine: false,
+      initialLocalStorage: { playmaker_offline_telemetry_queue: seededQueue },
+    });
+    assert.strictEqual(
+      envOffline.fetchCalls.some((c) => c.body?.eventName === 'offline_fallback_shown'),
+      false,
+      'Must not replay offline queue while navigator.onLine === false'
+    );
+    assert.ok(
+      envOffline.localStorageStore.playmaker_offline_telemetry_queue,
+      'Offline queue must remain intact while offline'
+    );
+
+    // 22c. Denied consent: clears queue without replaying
+    const envDenied = createRuntimeEnv({
+      url: 'https://playmaker.best/games/club_connect.html',
+      consent: 'denied',
+      onLine: true,
+      initialLocalStorage: { playmaker_offline_telemetry_queue: seededQueue },
+    });
+    assert.strictEqual(envDenied.fetchCalls.length, 0, 'Denied consent must never replay events');
+    assert.strictEqual(
+      envDenied.localStorageStore.playmaker_offline_telemetry_queue,
+      undefined,
+      'Denied consent must clear playmaker_offline_telemetry_queue'
+    );
+
+    console.log(
+      '  ✓ Test 22 Passed: Offline telemetry queue replays online with preserved timestamp/locale/display_mode and respects consent/TTL/offline guards'
+    );
+  }
+
+  // ── Test 23: Hub & archive delegated tracking (spoiler_reveal, archive_date, archive_date_nav, lobby_hero CTAs) ──
   {
     const makeDomNode = (tagName, { className = '', attrs = {}, open = false } = {}) => {
       const classes = new Set(className.split(/\s+/).filter(Boolean));
@@ -5572,7 +5775,7 @@ async function runSupportFormTests() {
     }
 
     console.log(
-      '  ✓ Test 21 Passed: Hub & archive delegated tracking (spoiler_reveal, archive_date, archive_date_nav, lobby_hero CTAs) verified across EN/ES routes'
+      '  ✓ Test 23 Passed: Hub & archive delegated tracking (spoiler_reveal, archive_date, archive_date_nav, lobby_hero CTAs) verified across EN/ES routes'
     );
   }
 
