@@ -3020,34 +3020,34 @@
   },
   "2026-12-22": {
     "puzzles": {
-      "club_connect": 5,
       "top_transfers": 137,
-      "top_scorers": 46,
-      "linem_up": 34,
       "transfer_destination": 148,
-      "played_with": 86,
-      "teammates": 6,
-      "passport_fc": 127,
+      "top_scorers": 46,
+      "club_connect": 5,
       "player_chain": 103,
+      "played_with": 86,
+      "passport_fc": 127,
       "this_and_that": 51,
       "anyone_but": 53,
+      "linem_up": 34,
+      "teammates": 6,
       "more_or_less": 11
     },
     "matchday_context": null
   },
   "2026-12-23": {
     "puzzles": {
-      "club_connect": 6,
       "top_transfers": 138,
-      "top_scorers": 47,
-      "linem_up": 35,
       "transfer_destination": 149,
-      "played_with": 87,
-      "teammates": 7,
-      "passport_fc": 128,
+      "top_scorers": 47,
+      "club_connect": 6,
       "player_chain": 104,
+      "played_with": 87,
+      "passport_fc": 128,
       "this_and_that": 52,
       "anyone_but": 54,
+      "linem_up": 35,
+      "teammates": 7,
       "more_or_less": 12
     },
     "matchday_context": null
