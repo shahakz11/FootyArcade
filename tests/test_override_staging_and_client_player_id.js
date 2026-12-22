@@ -83,9 +83,22 @@ function createMockCache(initialEntries = {}) {
     store,
     ttls,
     get: (k) => (store.has(k) ? store.get(k) : null),
+    getAll: (keys) => {
+      const out = {};
+      for (const k of keys) {
+        if (store.has(k)) out[k] = store.get(k);
+      }
+      return out;
+    },
     put: (k, v, ttl) => {
       store.set(k, String(v));
       ttls.set(k, ttl);
+    },
+    putAll: (entries, ttl) => {
+      for (const [k, v] of Object.entries(entries)) {
+        store.set(k, String(v));
+        ttls.set(k, ttl);
+      }
     },
     remove: (k) => store.delete(k),
     removeAll: (keys) => keys.forEach((k) => store.delete(k)),
@@ -131,11 +144,13 @@ function loadGasSandbox({
     Logger: { log: () => {} },
     CacheService: { getScriptCache: () => cache },
     LockService: {
-      getScriptLock: () => (lockFactory ? lockFactory() : defaultLock),
+      getScriptLock: () => defaultLock,
+      getDocumentLock: () => (lockFactory ? lockFactory() : defaultLock),
     },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (k) => (props.has(k) ? props.get(k) : ''),
+        getProperties: () => Object.fromEntries(props.entries()),
         setProperty: (k, v) => props.set(k, String(v)),
       }),
     },
