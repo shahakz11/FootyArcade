@@ -3244,6 +3244,7 @@
       "away_club": "Tottenham",
       "featured_club": "Tottenham",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+      "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
       "hashtags": [
         "#TOTMCI",
         "#COYS",
@@ -3308,6 +3309,7 @@
       "away_club": "Inter",
       "featured_club": "Inter",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
       "hashtags": [
         "#Lazio",
         "#Inter",
@@ -3388,6 +3390,7 @@
       "away_club": "Juventus",
       "featured_club": "Inter",
       "hook": "⚔️ DERBY D'ITALIA SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE ITALIA!",
       "hashtags": [
         "#InterJuve",
         "#DerbyDItalia",
@@ -3453,6 +3456,7 @@
       "away_club": "Bayer Leverkusen",
       "featured_club": "Bayer Leverkusen",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
       "hashtags": [
         "#BayernMunich",
         "#BayerLeverkusen",
@@ -3567,6 +3571,7 @@
       "away_club": "Liverpool",
       "featured_club": "Inter",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
+      "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
@@ -3597,6 +3602,7 @@
       "away_club": "Bayern Munich",
       "featured_club": "Manchester United",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
+      "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
@@ -3661,6 +3667,7 @@
       "away_club": "Liverpool",
       "featured_club": "Manchester United",
       "hook": "⚔️ NORTH WEST DERBY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DEL CLÁSICO DEL NOROESTE!",
       "hashtags": [
         "#NorthWestDerby",
         "#LFC",
@@ -3742,6 +3749,7 @@
       "away_club": "Lille",
       "featured_club": "Lille",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
+      "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
@@ -3806,6 +3814,7 @@
       "away_club": "Arsenal",
       "featured_club": "Manchester City",
       "hook": "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!",
+      "hook_es": "⚔️ ¡DUELO POR EL TÍTULO DE LA PREMIER!",
       "hashtags": [
         "#TitleRace",
         "#ManCity",
@@ -3836,6 +3845,7 @@
       "away_club": "Juventus",
       "featured_club": "Juventus",
       "hook": "⚔️ SERIE A CLASSIC SHOWDOWN!",
+      "hook_es": "⚔️ ¡DUELO CLÁSICO DE LA SERIE A!",
       "hashtags": [
         "#MilanJuve",
         "#SerieA",
@@ -3951,6 +3961,7 @@
       "away_club": "Chelsea",
       "featured_club": "Chelsea",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+      "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
       "hashtags": [
         "#MUNCHE",
         "#MUFC",
@@ -3981,6 +3992,7 @@
       "away_club": "Atletico Madrid",
       "featured_club": "Barcelona",
       "hook": "⚔️ LA LIGA TITANS SHOWDOWN!",
+      "hook_es": "⚔️ ¡DUELO DE TITANES EN LA LIGA!",
       "hashtags": [
         "#BarcaAtleti",
         "#LaLiga",
@@ -4045,6 +4057,7 @@
       "away_club": "Manchester City",
       "featured_club": "Manchester City",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+      "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
       "hashtags": [
         "#TOTMCI",
         "#COYS",
@@ -4109,6 +4122,7 @@
       "away_club": "Bayer Leverkusen",
       "featured_club": "Leipzig",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
       "hashtags": [
         "#Leipzig",
         "#BayerLeverkusen",
@@ -4138,6 +4152,7 @@
       "away_club": "Milan",
       "featured_club": "Inter",
       "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE LA MADONNINA!",
       "hashtags": [
         "#InterMilan",
         "#DerbyMilano",
@@ -4271,6 +4286,7 @@
       "away_club": "Napoli",
       "featured_club": "Napoli",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
       "hashtags": [
         "#Lazio",
         "#Napoli",
@@ -4385,6 +4401,7 @@
       "away_club": "Bayern Munich",
       "featured_club": "Bayern Munich",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
       "hashtags": [
         "#Leipzig",
         "#BayernMunich",
@@ -4516,6 +4533,7 @@
       "away_club": "Bayern Munich",
       "featured_club": "Borussia Dortmund",
       "hook": "⚔️ DER KLASSIKER SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE DER KLASSIKER!",
       "hashtags": [
         "#DerKlassiker",
         "#BVBFCB",
@@ -4547,6 +4565,7 @@
       "away_club": "Roma",
       "featured_club": "Juventus",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
       "hashtags": [
         "#Juventus",
         "#Roma",
@@ -4661,6 +4680,7 @@
       "away_club": "Arsenal",
       "featured_club": "Arsenal",
       "hook": "⚔️ LONDON DERBY SHOWDOWN!",
+      "hook_es": "⚔️ ¡DUELO DEL DERBI DE LONDRES!",
       "hashtags": [
         "#LondonDerby",
         "#Arsenal",
@@ -4691,6 +4711,7 @@
       "away_club": "Juventus",
       "featured_club": "Lazio",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
       "hashtags": [
         "#Lazio",
         "#Juventus",
@@ -4805,6 +4826,7 @@
       "away_club": "Manchester United",
       "featured_club": "Manchester United",
       "hook": "⚔️ MANCHESTER DERBY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE MÁNCHESTER!",
       "hashtags": [
         "#ManchesterDerby",
         "#ManCity",
@@ -4903,6 +4925,7 @@
       "away_club": "Spain",
       "featured_club": "Netherlands",
       "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!",
+      "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
       "hashtags": [
         "#NationsLeague",
         "#Netherlands",
@@ -4967,6 +4990,7 @@
       "away_club": "Croatia",
       "featured_club": "France",
       "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!",
+      "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
       "hashtags": [
         "#NationsLeague",
         "#France",
@@ -5082,6 +5106,7 @@
       "away_club": "Borussia Dortmund",
       "featured_club": "Borussia Dortmund",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
       "hashtags": [
         "#BayerLeverkusen",
         "#BorussiaDortmund",
@@ -5111,6 +5136,7 @@
       "away_club": "Atletico Madrid",
       "featured_club": "Real Madrid",
       "hook": "⚔️ MADRID DERBY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI MADRILEÑO!",
       "hashtags": [
         "#DerbiMadrileno",
         "#RealMadrid",
@@ -5243,6 +5269,7 @@
       "away_club": "Roma",
       "featured_club": "Inter",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
       "hashtags": [
         "#Inter",
         "#Roma",
@@ -5374,6 +5401,7 @@
       "away_club": "Lazio",
       "featured_club": "Roma",
       "hook": "⚔️ DERBY DELLA CAPITALE SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE LA CAPITAL!",
       "hashtags": [
         "#DerbyDellaCapitale",
         "#Roma",
@@ -5489,6 +5517,7 @@
       "away_club": "Manchester City",
       "featured_club": "Chelsea",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+      "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
       "hashtags": [
         "#CHEMCI",
         "#Chelsea",
@@ -5621,6 +5650,7 @@
       "away_club": "Tottenham",
       "featured_club": "Arsenal",
       "hook": "⚔️ NORTH LONDON DERBY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DEL NORTE DE LONDRES!",
       "hashtags": [
         "#NorthLondonDerby",
         "#Arsenal",
@@ -5651,6 +5681,7 @@
       "away_club": "Lazio",
       "featured_club": "Milan",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
       "hashtags": [
         "#Milan",
         "#Lazio",
@@ -5765,6 +5796,7 @@
       "away_club": "Liverpool",
       "featured_club": "Manchester City",
       "hook": "⚔️ PREMIER LEAGUE TITANS CLASH!",
+      "hook_es": "⚔️ ¡CHOQUE DE TITANES EN LA PREMIER!",
       "hashtags": [
         "#LIVMCI",
         "#Liverpool",
@@ -5795,6 +5827,7 @@
       "away_club": "Barcelona",
       "featured_club": "Real Madrid",
       "hook": "⚔️ EL CLÁSICO SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE EL CLÁSICO!",
       "hashtags": [
         "#ElClasico",
         "#RealMadrid",
@@ -5910,6 +5943,7 @@
       "away_club": "Bayern Munich",
       "featured_club": "Bayern Munich",
       "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
       "hashtags": [
         "#BayerLeverkusen",
         "#BayernMunich",
@@ -5939,6 +5973,7 @@
       "away_club": "Inter",
       "featured_club": "Juventus",
       "hook": "⚔️ DERBY D'ITALIA SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE ITALIA!",
       "hashtags": [
         "#InterJuve",
         "#DerbyDItalia",
@@ -6072,6 +6107,7 @@
       "away_club": "Lazio",
       "featured_club": "Lazio",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
       "hashtags": [
         "#Inter",
         "#Lazio",

@@ -1056,6 +1056,68 @@ class TestContextualScheduler(unittest.TestCase):
                 f"Expected top_transfers to align with {expected_club} on {d_str}",
             )
 
+    def test_matchday_context_always_populates_hook_es(self):
+        """build_schedule_ledger derives hook_es from known hooks/competitions and preserves explicit hook_es."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        fixtures = {
+            "2026-07-28": [
+                {
+                    "date": "2026-07-28",
+                    "clash_name": "Tottenham vs Manchester City",
+                    "competition": "Premier League",
+                    "home_club": "Manchester City",
+                    "away_club": "Tottenham",
+                    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+                    "hashtags": ["#TOTMCI"],
+                }
+            ],
+            "2026-07-29": [
+                {
+                    "date": "2026-07-29",
+                    "clash_name": "Custom Super Cup",
+                    "competition": "Super Cup",
+                    "home_club": "Real Madrid",
+                    "away_club": "Barcelona",
+                    "hook": "⚔️ CUSTOM SUPER CUP SPECIAL!",
+                    "hashtags": ["#SuperCup"],
+                }
+            ],
+            "2026-07-30": [
+                {
+                    "date": "2026-07-30",
+                    "clash_name": "El Clásico",
+                    "competition": "La Liga",
+                    "home_club": "Barcelona",
+                    "away_club": "Real Madrid",
+                    "hook": "⚔️ EL CLÁSICO SPECIAL!",
+                    "hook_es": "⚔️ ¡CLÁSICO PERSONALIZADO!",
+                    "hashtags": ["#ElClasico"],
+                }
+            ],
+        }
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=5,
+                freeze_before="2026-07-26",
+                existing_ledger={},
+            )
+        self.assertEqual(
+            out["2026-07-28"]["matchday_context"]["hook_es"],
+            "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
+        )
+        self.assertEqual(
+            out["2026-07-29"]["matchday_context"]["hook_es"],
+            "⚔️ ¡ESPECIAL DE JORNADA DE SUPER CUP!",
+        )
+        self.assertEqual(
+            out["2026-07-30"]["matchday_context"]["hook_es"],
+            "⚔️ ¡CLÁSICO PERSONALIZADO!",
+        )
+        self.assertEqual(cps._resolve_hook_es("UNKNOWN HOOK", ""), "⚔️ ¡ESPECIAL DE JORNADA!")
+
 
 if __name__ == "__main__":
     unittest.main()

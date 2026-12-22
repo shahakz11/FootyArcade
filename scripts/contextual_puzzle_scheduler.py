@@ -238,6 +238,60 @@ def canonicalize_competition_name(name):
     return norm
 
 
+# Spanish matchday hook translations keyed by English fixture hook
+HOOK_ES_MAP = {
+    "⚔️ BUNDESLIGA MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
+    "⚔️ DER KLASSIKER SPECIAL!": "⚔️ ¡ESPECIAL DE DER KLASSIKER!",
+    "⚔️ DERBY D'ITALIA SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE ITALIA!",
+    "⚔️ DERBY DELLA CAPITALE SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE LA CAPITAL!",
+    "⚔️ DERBY DELLA MADONNINA SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE LA MADONNINA!",
+    "⚔️ EL CLÁSICO SPECIAL!": "⚔️ ¡ESPECIAL DE EL CLÁSICO!",
+    "⚔️ LA LIGA MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+    "⚔️ LA LIGA TITANS SHOWDOWN!": "⚔️ ¡DUELO DE TITANES EN LA LIGA!",
+    "⚔️ LIGUE 1 MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!",
+    "⚔️ LONDON DERBY CLASH!": "⚔️ ¡CHOQUE DEL DERBI DE LONDRES!",
+    "⚔️ LONDON DERBY SHOWDOWN!": "⚔️ ¡DUELO DEL DERBI DE LONDRES!",
+    "⚔️ MADRID DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI MADRILEÑO!",
+    "⚔️ MANCHESTER DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE MÁNCHESTER!",
+    "⚔️ NORTH LONDON DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DEL NORTE DE LONDRES!",
+    "⚔️ NORTH WEST DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL CLÁSICO DEL NOROESTE!",
+    "⚔️ PREMIER LEAGUE BLOCKBUSTER!": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
+    "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER LEAGUE!",
+    "⚔️ PREMIER LEAGUE TITANS CLASH!": "⚔️ ¡CHOQUE DE TITANES EN LA PREMIER!",
+    "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!": "⚔️ ¡DUELO POR EL TÍTULO DE LA PREMIER!",
+    "⚔️ SERIE A CLASSIC SHOWDOWN!": "⚔️ ¡DUELO CLÁSICO DE LA SERIE A!",
+    "⚔️ SERIE A MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
+    "⭐ BRITISH SHOWDOWN IN EUROPE!": "⭐ ¡DUELO BRITÁNICO EN EUROPA!",
+    "⭐ CHAMPIONS LEAGUE NIGHT!": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
+    "⭐ CHAMPIONS LEAGUE SHOWDOWN!": "⭐ ¡DUELO DE CHAMPIONS LEAGUE!",
+    "⭐ CONFERENCE LEAGUE SHOWDOWN!": "⭐ ¡DUELO DE CONFERENCE LEAGUE!",
+    "⭐ EUROPA LEAGUE BLOCKBUSTER!": "⭐ ¡PARTIDAZO DE EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE CLASH!": "⭐ ¡CHOQUE DE EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE GIANTS CLASH!": "⭐ ¡CHOQUE DE GIGANTES EN EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE NIGHT!": "⭐ ¡NOCHE DE EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE SHOWDOWN!": "⭐ ¡DUELO DE EUROPA LEAGUE!",
+    "🌍 NATIONS LEAGUE BLOCKBUSTER!": "🌍 ¡PARTIDAZO DE NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE CLASH!": "🌍 ¡CHOQUE DE NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE HEAVYWEIGHT CLASH!": "🌍 ¡DUELO DE GIGANTES EN NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE QUARTER-FINAL!": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE SHOWDOWN!": "🌍 ¡DUELO DE NATIONS LEAGUE!",
+}
+
+
+def _resolve_hook_es(hook_en, competition="", explicit_hook_es=None):
+    """Return a non-empty Spanish matchday hook for a fixture."""
+    explicit = str(explicit_hook_es or "").strip()
+    if explicit:
+        return explicit
+    key = str(hook_en or "").strip()
+    if key in HOOK_ES_MAP:
+        return HOOK_ES_MAP[key]
+    comp = str(competition or "").strip()
+    if comp:
+        return f"⚔️ ¡ESPECIAL DE JORNADA DE {comp.upper()}!"
+    return "⚔️ ¡ESPECIAL DE JORNADA!"
+
+
 def _parse_date(value):
     """Parse a YYYY-MM-DD string or datetime.date into datetime.date."""
     if value is None:
@@ -1267,19 +1321,20 @@ def build_schedule_ledger(
             else:
                 featured = chosen_club_actual or chosen_club
             last_featured_derby[derby_key] = canonicalize_club_name(featured)
+            hook_en = fixture.get("hook", f"⚔️ {clash_name.upper()} SPECIAL!")
+            hook_es = _resolve_hook_es(hook_en, comp, fixture.get("hook_es"))
             ctx_entry = {
                 "clash_name": clash_name,
                 "competition": comp,
                 "home_club": home,
                 "away_club": away,
                 "featured_club": featured,
-                "hook": fixture.get("hook", f"⚔️ {clash_name.upper()} SPECIAL!"),
+                "hook": hook_en,
+                "hook_es": hook_es,
                 "hashtags": fixture.get(
                     "hashtags", [f"#{home.replace(' ', '')}", f"#{away.replace(' ', '')}"]
                 ),
             }
-            if fixture.get("hook_es"):
-                ctx_entry["hook_es"] = fixture["hook_es"]
             day_entry["matchday_context"] = ctx_entry
 
         # Ordered club targets for secondary matchday-aligned modes
