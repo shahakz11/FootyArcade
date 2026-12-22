@@ -176,6 +176,18 @@ function hasPendingChallengeSignal() {
   return false;
 }
 
+function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
+  const btn = $el('button');
+  btn.id = id;
+  btn.type = 'button';
+  btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
+  btn.setAttribute('aria-label', ariaLabel);
+  btn.setAttribute('title', title);
+  btn.innerHTML = faIconSvg(iconPath, 20);
+  btn.addEventListener('click', () => onClick(btn));
+  return btn;
+}
+
 function mountSettingsTrigger() {
   if (typeof document === 'undefined') return;
   applyDisplayPrefs(getDisplayPrefs());
@@ -186,23 +198,14 @@ function mountSettingsTrigger() {
   if (!header) return;
 
   const isEs = isSpanishLocale();
-  const btn = $el('button');
-  btn.id = 'fa-settings-btn';
-  btn.type = 'button';
-  btn.className =
-    'fa-header-settings-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer';
-  btn.setAttribute(
-    'aria-label',
-    _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings')
-  );
-  btn.setAttribute('title', _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'));
-  btn.innerHTML = faIconSvg(
+  const btn = createHeaderIconBtn(
+    'fa-settings-btn',
+    'fa-header-settings-btn',
+    _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
+    _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
-    20
+    (b) => loadSettings().then((m) => m.openSettingsModal(b))
   );
-  btn.addEventListener('click', () => {
-    loadSettings().then((m) => m.openSettingsModal(btn));
-  });
 
   const htpBtn = $id('how-to-play-btn');
   if (htpBtn?.parentNode) {
@@ -238,20 +241,14 @@ function mountStatsTrigger() {
   if (!htpBtn?.parentNode || $id('stats-btn')) return;
 
   const isEs = isSpanishLocale();
-  const statsBtn = $el('button');
-  statsBtn.id = 'stats-btn';
-  statsBtn.type = 'button';
-  statsBtn.className =
-    'fa-header-stats-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer';
-  statsBtn.setAttribute(
-    'aria-label',
-    _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics')
+  const statsBtn = createHeaderIconBtn(
+    'stats-btn',
+    'fa-header-stats-btn',
+    _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
+    _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
+    'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
+    (b) => loadStats().then((m) => m.openStatsModal(gameId, b))
   );
-  statsBtn.setAttribute('title', _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'));
-  statsBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>`;
-  statsBtn.addEventListener('click', () => {
-    loadStats().then((m) => m.openStatsModal(gameId, statsBtn));
-  });
   htpBtn.parentNode.insertBefore(statsBtn, htpBtn);
 }
 
@@ -315,6 +312,11 @@ function initFootyUIRuntime(global) {
   bindGameStartListeners();
 
   const _te = (name) => (params) => trackEvent(name, params);
+  const _bindLazy = (target, load, names) => {
+    for (const name of names) {
+      target[name] = (...args) => load().then((m) => m[name](...args));
+    }
+  };
 
   // ────────────────────────────────────────────────────────
   // Public API
@@ -342,10 +344,6 @@ function initFootyUIRuntime(global) {
     isSpanishLocale,
     showGuessError,
     shakeElement,
-    share: (...args) => loadShare().then((m) => m.share(...args)),
-    shareWhatsApp: (...args) => loadShare().then((m) => m.shareWhatsApp(...args)),
-    buildShareText: (...args) => loadShare().then((m) => m.buildShareText(...args)),
-    buildShareUrl: (...args) => loadShare().then((m) => m.buildShareUrl(...args)),
     getUrlSource,
     buildEmojiGrid,
     remapEmojiGrid,
@@ -355,15 +353,7 @@ function initFootyUIRuntime(global) {
     todayStr,
     toast,
     confirm: confirmModal,
-    showFeedback: (...args) => loadVar().then((m) => m.showFeedback(...args)),
-    openFeedback: (...args) => loadFeedback().then((m) => m.openFeedback(...args)),
     getActiveGameMetadata,
-    submitFeedbackPayload: (...args) =>
-      loadFeedback().then((m) => m.submitFeedbackPayload(...args)),
-    initContactForm: (...args) => loadFeedback().then((m) => m.initContactForm(...args)),
-    initReportBugForm: (...args) => loadFeedback().then((m) => m.initReportBugForm(...args)),
-    initSupportForms: (...args) => loadFeedback().then((m) => m.initSupportForms(...args)),
-    startVarReview: (...args) => loadVar().then((m) => m.startVarReview(...args)),
     createVarLifecycleController,
     getVarState: () => varState,
     trackEvent,
@@ -393,41 +383,16 @@ function initFootyUIRuntime(global) {
     showIOSInstallSheet,
     renderPWABanner,
     initLanguageSwitcher,
-    initHowToPlay: (...args) => loadOnboarding().then((m) => m.initHowToPlay(...args)),
     ONBOARDING_REGISTRY,
     resolveOnboardingGameId: resolveGameIdLight,
     shouldAutoOpenHowToPlay: shouldAutoOpenHowToPlayLight,
-    initStatsModal: (...args) => loadStats().then((m) => m.initStatsModal(...args)),
-    openStatsModal: (...args) => loadStats().then((m) => m.openStatsModal(...args)),
-    closeStatsModal: (...args) => loadStats().then((m) => m.closeStatsModal(...args)),
-    computeGameStatsData: (...args) => loadStats().then((m) => m.computeGameStatsData(...args)),
     DISPLAY_PREFS_STORAGE_KEY,
     getDisplayPrefs,
     setDisplayPrefs,
     applyDisplayPrefs,
     initDisplaySettings: mountSettingsTrigger,
-    openSettingsModal: (...args) => loadSettings().then((m) => m.openSettingsModal(...args)),
-    closeSettingsModal: (...args) => loadSettings().then((m) => m.closeSettingsModal(...args)),
     CHALLENGE_SCHEMA_VERSION,
     CHALLENGE_NAME_STORAGE_KEY,
-    sanitizeChallengeName: (...args) =>
-      loadChallenge().then((m) => m.sanitizeChallengeName(...args)),
-    getChallengeName: (...args) => loadChallenge().then((m) => m.getChallengeName(...args)),
-    setChallengeName: (...args) => loadChallenge().then((m) => m.setChallengeName(...args)),
-    encodeChallengePayload: (...args) =>
-      loadChallenge().then((m) => m.encodeChallengePayload(...args)),
-    decodeChallengePayload: (...args) =>
-      loadChallenge().then((m) => m.decodeChallengePayload(...args)),
-    compareChallengeResults: (...args) =>
-      loadChallenge().then((m) => m.compareChallengeResults(...args)),
-    getActiveChallenge: (...args) => loadChallenge().then((m) => m.getActiveChallenge(...args)),
-    syncChallengePuzzleNum: (...args) =>
-      loadChallenge().then((m) => m.syncChallengePuzzleNum(...args)),
-    dismissChallengeBanner: (...args) =>
-      loadChallenge().then((m) => m.dismissChallengeBanner(...args)),
-    renderChallengeBanner: (...args) =>
-      loadChallenge().then((m) => m.renderChallengeBanner(...args)),
-    initChallenge: (...args) => loadChallenge().then((m) => m.initChallenge(...args)),
     _loadChallenge: loadChallenge,
     initGameSuggestions,
     GAMES_REGISTRY,
@@ -439,6 +404,42 @@ function initFootyUIRuntime(global) {
     renderOutcomeBadge,
     FootyConsent,
   };
+
+  _bindLazy(global.FootyUI, loadShare, [
+    'share',
+    'shareWhatsApp',
+    'buildShareText',
+    'buildShareUrl',
+  ]);
+  _bindLazy(global.FootyUI, loadVar, ['showFeedback', 'startVarReview']);
+  _bindLazy(global.FootyUI, loadFeedback, [
+    'openFeedback',
+    'submitFeedbackPayload',
+    'initContactForm',
+    'initReportBugForm',
+    'initSupportForms',
+  ]);
+  _bindLazy(global.FootyUI, loadOnboarding, ['initHowToPlay']);
+  _bindLazy(global.FootyUI, loadStats, [
+    'initStatsModal',
+    'openStatsModal',
+    'closeStatsModal',
+    'computeGameStatsData',
+  ]);
+  _bindLazy(global.FootyUI, loadSettings, ['openSettingsModal', 'closeSettingsModal']);
+  _bindLazy(global.FootyUI, loadChallenge, [
+    'sanitizeChallengeName',
+    'getChallengeName',
+    'setChallengeName',
+    'encodeChallengePayload',
+    'decodeChallengePayload',
+    'compareChallengeResults',
+    'getActiveChallenge',
+    'syncChallengePuzzleNum',
+    'dismissChallengeBanner',
+    'renderChallengeBanner',
+    'initChallenge',
+  ]);
 
   global.FootyConsent = FootyConsent;
 
