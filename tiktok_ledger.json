@@ -163,5 +163,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-23_this_and_that": {
+    "game_id": "this_and_that",
+    "date": "2026-12-23",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7722267940862674964",
+    "target_name": "Played for Bayern Munich & Played for RB Leipzig",
+    "posted_at": "2026-12-22T23:04:11.043107+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
