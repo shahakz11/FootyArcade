@@ -1485,6 +1485,139 @@ function buildStandaloneTarget(target, bilingualKeys, glossary) {
 }
 
 const RUNTIME_CACHE_MANIFEST_REL = 'data/runtime_cache_manifest.json';
+
+function extractStaticFootyUiChunks(outputsOrRoot = ROOT) {
+  const byRel = new Map();
+  if (Array.isArray(outputsOrRoot)) {
+    for (const item of outputsOrRoot) {
+      if (item && typeof item.relOut === 'string' && typeof item.content === 'string') {
+        byRel.set(item.relOut, item.content);
+      }
+    }
+  }
+  const readRel = (relPath) => {
+    if (byRel.has(relPath)) return byRel.get(relPath);
+    if (typeof outputsOrRoot === 'string') {
+      const fullPath = path.join(outputsOrRoot, relPath);
+      if (fs.existsSync(fullPath)) return fs.readFileSync(fullPath, 'utf8');
+    }
+    return null;
+  };
+
+  const entryContent = readRel('games/footy-ui.min.js');
+  if (typeof entryContent !== 'string') {
+    throw new Error('Could not read games/footy-ui.min.js to extract static ESM chunks');
+  }
+
+  const visited = new Set();
+  const queue = [];
+  for (const match of entryContent.matchAll(
+    /(?:\bfrom|\bimport)\s*["']\.\/chunks\/([^"']+\.js)["']/g
+  )) {
+    const chunkName = match[1];
+    if (!visited.has(chunkName)) {
+      visited.add(chunkName);
+      queue.push(chunkName);
+    }
+  }
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    const chunkContent = readRel(`games/chunks/${current}`);
+    if (typeof chunkContent !== 'string') continue;
+    for (const match of chunkContent.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^/"']+\.js)["']/g)) {
+      const depName = match[1];
+      if (!visited.has(depName)) {
+        visited.add(depName);
+        queue.push(depName);
+      }
+    }
+  }
+
+  return Array.from(visited).sort();
+}
+
+function syncModulePreloadsInHtml(rawHtml, staticChunks) {
+  const chunks = Array.from(new Set(staticChunks || [])).sort();
+  // Remove any previously emitted modulepreload links for games/chunks/*.js
+  const cleaned = rawHtml.replace(
+    /^[ \t]*<link\s+rel="modulepreload"\s+href="[^"]*games\/chunks\/[^"]+\.js"\s*\/?>[ \t]*\r?\n?/gm,
+    ''
+  );
+  if (chunks.length === 0) return cleaned;
+
+  const cssPattern =
+    /^([ \t]*)(<link\s+rel="stylesheet"\s+href="((?:\.\.\/|\/)*)games\/footy-ui\.min\.css(?:\?v=[^"]*)?"\s*\/?>)/m;
+  if (!cssPattern.test(cleaned)) {
+    return cleaned;
+  }
+
+  return cleaned.replace(cssPattern, (_match, indent, cssTag, prefix) => {
+    const preloadLines = chunks.map(
+      (chunk) => `${indent}<link rel="modulepreload" href="${prefix}games/chunks/${chunk}"/>`
+    );
+    return `${indent}${cssTag}\n${preloadLines.join('\n')}`;
+  });
+}
+
+async function syncStaticChunksInSwSource(rawSwSource, staticChunks) {
+  const chunks = Array.from(new Set(staticChunks || [])).sort();
+  const precacheRe = /(const\s+PRECACHE_ASSETS\s*=\s*\[)([\s\S]*?)(\];)/;
+  const match = rawSwSource.match(precacheRe);
+  if (!match) {
+    throw new Error('Could not locate PRECACHE_ASSETS array in sw.js');
+  }
+  const existingEntries = Array.from(match[2].matchAll(/'([^']+)'/g), (m) => m[1]).filter(
+    (entry) => !/^\.\/games\/chunks\/[^/]+\.js$/.test(entry)
+  );
+  const chunkEntries = chunks.map((chunk) => `./games/chunks/${chunk}`);
+  const uiIdx = existingEntries.findIndex((entry) =>
+    /^\.\/games\/footy-ui\.min\.js(?:\?v=[^']*)?$/.test(entry)
+  );
+  if (uiIdx !== -1) {
+    existingEntries.splice(uiIdx + 1, 0, ...chunkEntries);
+  } else {
+    existingEntries.push(...chunkEntries);
+  }
+  const formattedList = existingEntries.map((entry) => `  '${entry}',`).join('\n');
+  const updated = rawSwSource.replace(precacheRe, `$1\n${formattedList}\n$3`);
+  return prettier.format(updated, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
+}
+
+function collectGameHtmlFiles(rootDir = ROOT) {
+  const files = [];
+  const addDirHtml = (dirRel, filterFn) => {
+    const fullDir = path.join(rootDir, dirRel);
+    if (!fs.existsSync(fullDir)) return;
+    for (const name of fs.readdirSync(fullDir).sort()) {
+      if (!name.endsWith('.html')) continue;
+      if (filterFn && !filterFn(name)) continue;
+      files.push(path.join(dirRel, name).split(path.sep).join('/'));
+    }
+  };
+  addDirHtml('templates', (name) => name.endsWith('_template.html'));
+  addDirHtml('games');
+  addDirHtml(path.join('es', 'games'));
+
+  for (const baseRel of ['leagues', path.join('es', 'ligas')]) {
+    const baseDir = path.join(rootDir, baseRel);
+    if (!fs.existsSync(baseDir)) continue;
+    for (const league of fs.readdirSync(baseDir).sort()) {
+      const leagueDir = path.join(baseDir, league);
+      if (!fs.statSync(leagueDir).isDirectory()) continue;
+      for (const mode of fs.readdirSync(leagueDir).sort()) {
+        const indexPath = path.join(leagueDir, mode, 'index.html');
+        if (fs.existsSync(indexPath) && fs.statSync(indexPath).isFile()) {
+          files.push(path.relative(rootDir, indexPath).split(path.sep).join('/'));
+        }
+      }
+    }
+  }
+  return files;
+}
 const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-ui.min.js',
   'games/footy-shell.min.js',
@@ -1678,6 +1811,53 @@ async function main() {
     }
   }
 
+  const staticChunks = extractStaticFootyUiChunks(outputs);
+  const swPath = path.join(ROOT, 'sw.js');
+  if (fs.existsSync(swPath)) {
+    const swExisting = fs.readFileSync(swPath, 'utf8');
+    const swSynced = await syncStaticChunksInSwSource(swExisting, staticChunks);
+    const kb = (Buffer.byteLength(swSynced, 'utf8') / 1024).toFixed(1);
+    if (checkOnly) {
+      if (swExisting !== swSynced) {
+        stale.push('sw.js');
+      }
+      console.log(`  [check] sw.js  ${kb}kb${swExisting === swSynced ? '  OK' : '  STALE'}`);
+    } else if (swExisting !== swSynced) {
+      fs.writeFileSync(swPath, swSynced, 'utf8');
+      console.log(`  [synced] sw.js  ${kb}kb`);
+    } else {
+      console.log(`  [synced] sw.js  ${kb}kb  (unchanged)`);
+    }
+  }
+
+  const gameHtmlFiles = collectGameHtmlFiles(ROOT);
+  let htmlUpdatedCount = 0;
+  let htmlStaleCount = 0;
+  for (const relHtml of gameHtmlFiles) {
+    const absHtml = path.join(ROOT, relHtml);
+    const existingHtml = fs.readFileSync(absHtml, 'utf8');
+    if (!existingHtml.includes('footy-ui.min.js')) continue;
+    const syncedHtml = syncModulePreloadsInHtml(existingHtml, staticChunks);
+    if (checkOnly) {
+      if (existingHtml !== syncedHtml) {
+        stale.push(relHtml);
+        htmlStaleCount += 1;
+      }
+    } else if (existingHtml !== syncedHtml) {
+      fs.writeFileSync(absHtml, syncedHtml, 'utf8');
+      htmlUpdatedCount += 1;
+    }
+  }
+  if (checkOnly) {
+    console.log(
+      `  [check] modulepreload HTML pages (${gameHtmlFiles.length} checked, ${staticChunks.join(', ')})  ${htmlStaleCount === 0 ? 'OK' : `${htmlStaleCount} STALE`}`
+    );
+  } else {
+    console.log(
+      `  [synced] modulepreload HTML pages (${htmlUpdatedCount}/${gameHtmlFiles.length} updated, ${staticChunks.join(', ')})`
+    );
+  }
+
   const assetVersion = readAssetVersionFromFetchDaily(ROOT);
   const currentManifest = computeRuntimeCacheManifest(outputs, assetVersion);
   const manifestPath = path.join(ROOT, RUNTIME_CACHE_MANIFEST_REL);
@@ -1741,6 +1921,10 @@ module.exports = {
   syncEsGlossaryInI18nSource,
   RUNTIME_CACHE_MANIFEST_REL,
   RUNTIME_CACHE_TRACKED_BUNDLES,
+  extractStaticFootyUiChunks,
+  syncModulePreloadsInHtml,
+  syncStaticChunksInSwSource,
+  collectGameHtmlFiles,
   readAssetVersionFromFetchDaily,
   computeRuntimeCacheManifest,
   validateRuntimeCacheManifest,
