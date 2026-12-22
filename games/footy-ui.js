@@ -4347,7 +4347,8 @@
           if (lc?.isDead?.() === false) return;
           if (
             typeof document !== 'undefined' &&
-            document.querySelector?.('.fa-var-modal-backdrop')
+            (document.querySelector?.('.fa-var-modal-backdrop') ||
+              document.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'))
           ) {
             schedulePendingLoss(1000, ov);
             return;
@@ -4493,7 +4494,10 @@
       );
       btn.addEventListener?.('click', (e) => {
         e.stopPropagation();
-        document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
+        document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => {
+          FootyDialog.close(el);
+          el.remove();
+        });
         const latestOpts = varAppeals.get(entryKey) || appealOpts;
         if (latestOpts) window.FootyUI?.startVarReview?.(latestOpts);
       });
@@ -9997,7 +10001,11 @@
 
   function resolvePendingDeadIfIdle(lc) {
     if (!lc || typeof lc.hasPendingDead !== 'function' || !lc.hasPendingDead()) return false;
-    if (typeof document !== 'undefined' && document.querySelector?.('.fa-var-modal-backdrop')) {
+    if (
+      typeof document !== 'undefined' &&
+      (document.querySelector?.('.fa-var-modal-backdrop') ||
+        document.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'))
+    ) {
       return false;
     }
     return Boolean(lc.confirmDead?.());
@@ -10025,7 +10033,10 @@
    */
   function showFeedback(opts) {
     // Clean up any existing feedback cards to avoid stacking
-    document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
+    document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => {
+      FootyDialog.close(el);
+      el.remove();
+    });
 
     const meta = getActiveGameMetadata();
     const gameId = opts.gameId || meta.gameId;
@@ -10036,6 +10047,9 @@
       !opts.isCorrect && opts.canVar !== false && isVarSupportedGame(gameId) && Boolean(opts.guess);
     const canShowVar = isVarEligibleGuess && !alreadyChecked && hasToken;
 
+    const lc = resolveLivesCtrl(opts);
+    const isFinalLifeVarPrompt = Boolean(canShowVar && lc?.hasPendingDead?.());
+
     // Dispatch bottom toast for high visibility across mobile & desktop viewports
     // Suppress toast's own announcement so showFeedback speaks exactly once (with optional VAR note)
     const toastMsg = opts.title
@@ -10045,17 +10059,25 @@
 
     let announceMsg = toastMsg;
     if (canShowVar) {
-      const varNote = _tKey(
-        'a11y_var_available',
-        isSpanishLocale() ? 'Botón de apelación al VAR disponible.' : 'VAR appeal button available.'
-      );
+      const varNote = isFinalLifeVarPrompt
+        ? _tKey(
+            'a11y_var_final',
+            isSpanishLocale()
+              ? 'Última vida. Revisar VAR o Terminar partido.'
+              : 'Final life. Check VAR or End Match.'
+          )
+        : _tKey(
+            'a11y_var_available',
+            isSpanishLocale()
+              ? 'Botón de apelación al VAR disponible.'
+              : 'VAR appeal button available.'
+          );
       announceMsg = /[.!?]$/.test(toastMsg.trim())
         ? `${toastMsg.trim()} ${varNote}`
         : `${toastMsg.trim()}. ${varNote}`;
     }
     FootyAnnouncer.announce(announceMsg, 'polite');
 
-    const lc = resolveLivesCtrl(opts);
     const varAppealOpts =
       lc && !opts.livesCtrl
         ? Object.assign({}, opts, { gameId, livesCtrl: lc })
@@ -10070,7 +10092,12 @@
     }
 
     const backdrop = $el('div');
-    backdrop.className = 'fa-feedback-backdrop';
+    backdrop.className = isFinalLifeVarPrompt
+      ? 'fa-feedback-backdrop fa-feedback-backdrop--modal'
+      : 'fa-feedback-backdrop';
+    if (isFinalLifeVarPrompt) {
+      backdrop.setAttribute?.('data-var-defer', 'true');
+    }
 
     const card = $el('div');
     card.className = `fa-feedback-card fa-feedback-card--${opts.isCorrect ? 'correct' : 'error'}`;
@@ -10080,13 +10107,21 @@
       'feedback_report_issue_link',
       isSpanishLocale() ? 'Reportar problema' : 'Report Issue'
     );
+    const endMatchLabel = _tKey(
+      'var_end_btn',
+      isSpanishLocale() ? 'Terminar partido' : 'End Match'
+    );
 
     card.innerHTML =
       `${faIconSvg(opts.isCorrect ? ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0 fa-feedback-ico')}` +
-      `<div class="fa-feedback-body"><h4 class="font-headline text-lg uppercase italic tracking-wide fa-feedback-title"></h4>` +
+      `<div class="fa-feedback-body"><h4 id="fa-feedback-title" class="font-headline text-lg uppercase italic tracking-wide fa-feedback-title"></h4>` +
       `<p class="text-xs font-semibold fa-feedback-msg"></p>` +
       (canShowVar
-        ? `<div class="fa-feedback-actions"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button">${faIconSvg(ICON_LIVE_TV, 15)}<span>${_tKey('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span></button></div>`
+        ? `<div class="fa-feedback-actions"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button">${faIconSvg(ICON_LIVE_TV, 15)}<span>${_tKey('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span></button>` +
+          (isFinalLifeVarPrompt
+            ? `<button id="fa-feedback-end-btn" class="fa-feedback-end-btn" type="button">${endMatchLabel}</button>`
+            : '') +
+          `</div>`
         : canShowReportIssue
           ? `<div><button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button">${faIconSvg(ICON_FLAG, 14)}<span>${reportIssueLabel}</span></button></div>`
           : '') +
@@ -10098,6 +10133,42 @@
 
     backdrop.appendChild(card);
     document.body.appendChild(backdrop);
+
+    if (isFinalLifeVarPrompt) {
+      let promptClosed = false;
+      const closeFinalLifePrompt = ({ openVar = false } = {}) => {
+        if (promptClosed) return;
+        promptClosed = true;
+        FootyDialog.close(backdrop);
+        if (backdrop.parentNode) backdrop.remove();
+        refreshAllWrongGuessVarButtons();
+        if (openVar) {
+          startVarReview(varAppealOpts);
+        } else {
+          resolvePendingDeadIfIdle(lc);
+        }
+      };
+
+      const varBtn = card.querySelector('#fa-feedback-var-btn');
+      varBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFinalLifePrompt({ openVar: true });
+      });
+
+      const endBtn = card.querySelector('#fa-feedback-end-btn');
+      endBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeFinalLifePrompt({ openVar: false });
+      });
+
+      FootyDialog.open(backdrop, {
+        initialFocus: '#fa-feedback-var-btn',
+        labelledBy: 'fa-feedback-title',
+        dismissible: true,
+        onRequestClose: () => closeFinalLifePrompt({ openVar: false }),
+      });
+      return;
+    }
 
     let dismissTimer = null;
     let varReviewOpened = false;

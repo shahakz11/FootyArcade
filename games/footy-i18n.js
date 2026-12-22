@@ -366,6 +366,7 @@
       a11y_lives_remaining_many: '{count} lives remaining',
       a11y_lives_none: 'No lives remaining',
       a11y_var_available: 'VAR appeal button available.',
+      a11y_var_final: 'Final life. Check VAR or End Match.',
       a11y_var_started: 'VAR review started for {guess}.',
       a11y_var_accepted: 'VAR overruled: appeal upheld. {reason}',
       a11y_var_rejected: 'VAR confirmed: decision stands. {reason}',
@@ -377,6 +378,7 @@
 
       // VAR Review Modal & Feedback
       var_check_btn: 'Check VAR',
+      var_end_btn: 'End Match',
       var_check_for_aria: 'Check VAR for {guess}',
       var_left_badge: '{count} left',
       var_in_review_badge: '1 in review',
@@ -948,6 +950,7 @@
       a11y_lives_remaining_many: 'Quedan {count} vidas',
       a11y_lives_none: 'No quedan vidas',
       a11y_var_available: 'Botón de apelación al VAR disponible.',
+      a11y_var_final: 'Última vida. Revisar VAR o Terminar partido.',
       a11y_var_started: 'Revisión del VAR iniciada para {guess}.',
       a11y_var_accepted: 'VAR corrige: apelación aceptada. {reason}',
       a11y_var_rejected: 'VAR confirma: se mantiene la decisión. {reason}',
@@ -959,6 +962,7 @@
 
       // VAR Review Modal & Feedback
       var_check_btn: 'Revisar VAR',
+      var_end_btn: 'Terminar partido',
       var_check_for_aria: 'Revisar VAR para {guess}',
       var_left_badge: '{count} disp.',
       var_in_review_badge: '1 en revisión',
@@ -1225,14 +1229,9 @@
   /**
    * Escapes a string for safe interpolation inside double- or single-quoted HTML attributes.
    */
+  const ATTR_ESC = { '&': '&amp;', '"': '&quot;', "'": '&#39;', '<': '&lt;', '>': '&gt;' };
   function escapeAttr(val) {
-    if (val === null || val === undefined) return '';
-    return String(val)
-      .replace(/&/g, '&amp;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+    return val == null ? '' : String(val).replace(/[&"'<>]/g, (c) => ATTR_ESC[c]);
   }
 
   /**
@@ -1267,24 +1266,32 @@
     'football-wordle-games;juegos-wordle-futbol\n' +
     'how-to-play;como-jugar\n' +
     'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
-    'more-or-less-strategy;estrategia-mas-o-menos\n' +
-    'transfer-destination-strategy;estrategia-destino-de-fichaje\n' +
-    'linem-up-strategy;estrategia-once-inicial\n' +
-    'top-transfers-strategy;estrategia-top-fichajes\n' +
-    'club-connect-strategy;estrategia-conexion-de-clubes\n' +
-    'player-chain-strategy;estrategia-cadena-de-jugadores\n' +
-    'teammates-strategy;estrategia-companeros\n' +
-    'top-scorers-strategy;estrategia-maximos-goleadores\n' +
-    'this-and-that-strategy;estrategia-esto-y-aquello\n' +
-    'played-with-strategy;estrategia-jugo-con\n' +
-    'passport-fc-strategy;estrategia-pasaporte-fc\n' +
-    'anyone-but-strategy;estrategia-cualquiera-menos\n' +
     'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria'
   )
     .split('\n')
     .forEach((r) => {
       const [e, s] = r.split(';');
       COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '/'] = '/es/guias/' + s + '/';
+    });
+  (
+    'more-or-less;mas-o-menos\n' +
+    'transfer-destination;destino-de-fichaje\n' +
+    'linem-up;once-inicial\n' +
+    'top-transfers;top-fichajes\n' +
+    'club-connect;conexion-de-clubes\n' +
+    'player-chain;cadena-de-jugadores\n' +
+    'teammates;companeros\n' +
+    'top-scorers;maximos-goleadores\n' +
+    'this-and-that;esto-y-aquello\n' +
+    'played-with;jugo-con\n' +
+    'passport-fc;pasaporte-fc\n' +
+    'anyone-but;cualquiera-menos'
+  )
+    .split('\n')
+    .forEach((r) => {
+      const [e, s] = r.split(';');
+      COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '-strategy/'] =
+        '/es/guias/estrategia-' + s + '/';
     });
   ['premier-league', 'la-liga', 'champions-league'].forEach((league) => {
     [
