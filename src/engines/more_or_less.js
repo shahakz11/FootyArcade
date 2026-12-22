@@ -204,6 +204,7 @@ FootyUI.bootGamePermalink(
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
       defaultLives: INITIAL_LIVES,
+      supportsHints: false,
       anchorSelector: '#arena-section',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,

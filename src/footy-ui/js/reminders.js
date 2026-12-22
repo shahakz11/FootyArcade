@@ -1,5 +1,5 @@
 // Client-side recurring daily calendar reminders (.ics RFC 5545 + Google Calendar deep link)
-import { isSpanishLocale, _tKey } from './core.js';
+import { isSpanishLocale } from './core.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { trackEvent } from './analytics.js';
 
@@ -125,25 +125,13 @@ function _resolveReminderDates(time, now = new Date()) {
 function _resolveReminderCopy(opts = {}) {
   const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
   const url = opts.url || getReminderSiteUrl(isEs);
-  const lang = isEs ? 'es' : 'en';
   const title =
-    opts.title ||
-    _tKey(
-      'rem_ev_t',
-      isEs ? 'Playmaker Trivia Diario de Fútbol' : 'Playmaker Daily Football Trivia',
-      undefined,
-      lang
-    );
+    opts.title || (isEs ? 'Playmaker Trivia Diario de Fútbol' : 'Playmaker Daily Football Trivia');
   const description =
     opts.description ||
-    _tKey(
-      'rem_ev_d',
-      isEs
-        ? `Juega los 12 retos diarios antes de 00:00 UTC: ${url}`
-        : `Play today's 12 daily games before 00:00 UTC: ${url}`,
-      { url },
-      lang
-    );
+    (isEs
+      ? `Juega los 12 retos diarios antes de 00:00 UTC: ${url}`
+      : `Play today's 12 daily games before 00:00 UTC: ${url}`);
   return { isEs, url, title, description };
 }
 

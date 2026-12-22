@@ -12,6 +12,7 @@
 
   const MAX_NAME_LEN = 16;
   const DEFAULT_LIVES_OPTIONS = [3, 5, 7];
+  const HINTS_PER_PLAYER_PER_ROUND = 1;
   const LEAGUE_PACKS = [
     { slug: '', en: 'Current Puzzle', es: 'Reto Actual' },
     { slug: 'champions-league', en: 'Champions League Pack', es: 'Pack Champions League' },
@@ -79,6 +80,10 @@
       packLoadErr: 'Could not load League Pack. Using current puzzle.',
       noMorePuzzles: 'No more unplayed puzzles in this pack — starting fresh!',
       heartsAria: '{n} lives remaining',
+      hintBadge: '💡 {rem}/{max}',
+      hintAriaAvail: '{n} hint remaining this round',
+      hintAriaUsed: 'Hint used this round',
+      hintLimitReached: '{name} already used their 1 hint this round.',
       winnerTag: 'WINNER',
       drawTag: 'DRAW',
     },
@@ -116,6 +121,10 @@
       packLoadErr: 'No se pudo cargar el Pack de Liga. Usando el reto actual.',
       noMorePuzzles: '¡No quedan retos sin jugar en este pack — empezando de nuevo!',
       heartsAria: '{n} vidas restantes',
+      hintBadge: '💡 {rem}/{max}',
+      hintAriaAvail: '{n} pista restante esta ronda',
+      hintAriaUsed: 'Pista usada esta ronda',
+      hintLimitReached: '{name} ya usó su pista en esta ronda.',
       winnerTag: 'GANADOR',
       drawTag: 'EMPATE',
     },
@@ -352,6 +361,38 @@
         flex-shrink: 0;
       }
       .fa-pnp-heart-lost { opacity: 0.22; }
+      .fa-pnp-tile-stats {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        flex-shrink: 0;
+      }
+      .fa-pnp-hint-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.15rem;
+        padding: 0.1rem 0.4rem;
+        border-radius: 9999px;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.65rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(245, 158, 11, 0.4);
+        color: #fbbf24;
+        white-space: nowrap;
+      }
+      .fa-pnp-hint-pill.is-used {
+        background: rgba(255, 255, 255, 0.04);
+        border-color: rgba(255, 255, 255, 0.12);
+        color: #988d9f;
+        opacity: 0.6;
+      }
+      body[data-pnp-can-hint="false"] button[id^="hint-btn-"]:not(:disabled),
+      body[data-pnp-can-hint="false"] #hint-btn:not(:disabled),
+      body[data-pnp-can-hint="false"] [data-pnp-hint-btn]:not(:disabled) {
+        opacity: 0.42;
+      }
       .fa-pnp-owner-badge {
         display: inline-flex;
         align-items: center;
@@ -534,6 +575,16 @@
         background: #f4f4f5;
         color: #52525b;
       }
+      html[data-theme="light"] .fa-pnp-hint-pill {
+        background: rgba(217, 119, 6, 0.12);
+        border-color: rgba(217, 119, 6, 0.35);
+        color: #b45309;
+      }
+      html[data-theme="light"] .fa-pnp-hint-pill.is-used {
+        background: #f4f4f5;
+        border-color: rgba(24, 24, 27, 0.14);
+        color: #71717a;
+      }
       html[data-theme="light"] .fa-pnp-btn-secondary {
         background: #f4f4f5;
         color: #18181b;
@@ -640,8 +691,85 @@
     const basePrompt =
       activeAdapter?.gameId === 'more_or_less'
         ? t('promptMoreOrLess')
-        : originalPromptText || t('promptSuffix');
-    promptEl.textContent = `${active.name.toUpperCase()} — ${basePrompt.replace(/^[^—]+—\s*/, '')}`;
+        : promptEl.id === 'active-step-label'
+          ? String(promptEl.textContent || originalPromptText || t('promptSuffix')).replace(
+              new RegExp(
+                `^(?:${matchState.players.map((p) => p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\s*—\\s*`,
+                'i'
+              ),
+              ''
+            )
+          : originalPromptText || t('promptSuffix');
+    promptEl.textContent = `${active.name.toUpperCase()} — ${
+      promptEl.id === 'active-step-label' ? basePrompt : basePrompt.replace(/^[^—]+—\s*/, '')
+    }`;
+  }
+
+  function supportsHints() {
+    if (!matchState) return false;
+    if (activeAdapter && activeAdapter.supportsHints === false) return false;
+    return matchState.gameId !== 'more_or_less';
+  }
+
+  function getHintsRemaining(playerIndex) {
+    if (!matchState) return 0;
+    const idx = playerIndex !== undefined ? playerIndex : matchState.activeIndex;
+    const p = matchState.players[idx];
+    if (!p) return 0;
+    const max = Number.isFinite(p.maxHints) ? p.maxHints : HINTS_PER_PLAYER_PER_ROUND;
+    const used = Number.isFinite(p.hintsUsed) ? p.hintsUsed : 0;
+    return Math.max(0, max - used);
+  }
+
+  function canUseHint(playerIndex) {
+    if (!isActive()) return true;
+    if (matchState.ended) return false;
+    return getHintsRemaining(playerIndex) > 0;
+  }
+
+  function consumeHint(opts) {
+    if (!isActive()) return { allowed: true, pnp: false };
+    if (matchState.ended) return { allowed: false, remaining: 0, pnp: true };
+    const activePlayer = matchState.players[matchState.activeIndex];
+    if (!activePlayer) return { allowed: false, remaining: 0, pnp: true };
+    const max = Number.isFinite(activePlayer.maxHints)
+      ? activePlayer.maxHints
+      : HINTS_PER_PLAYER_PER_ROUND;
+    const used = Number.isFinite(activePlayer.hintsUsed) ? activePlayer.hintsUsed : 0;
+    if (used >= max) {
+      if (!opts?.silent && global.FootyUI?.toast) {
+        global.FootyUI.toast(t('hintLimitReached', { name: activePlayer.name }), 'info');
+      }
+      return {
+        allowed: false,
+        remaining: 0,
+        used,
+        max,
+        playerIndex: activePlayer.index,
+        pnp: true,
+      };
+    }
+    activePlayer.hintsUsed = used + 1;
+    const remaining = Math.max(0, max - activePlayer.hintsUsed);
+    renderHud();
+    return {
+      allowed: true,
+      remaining,
+      used: activePlayer.hintsUsed,
+      max,
+      playerIndex: activePlayer.index,
+      pnp: true,
+    };
+  }
+
+  function buildHintPillHtml(player, idx) {
+    if (!supportsHints()) return '';
+    const max = Number.isFinite(player.maxHints) ? player.maxHints : HINTS_PER_PLAYER_PER_ROUND;
+    const used = Number.isFinite(player.hintsUsed) ? player.hintsUsed : 0;
+    const rem = Math.max(0, max - used);
+    const aria = rem > 0 ? t('hintAriaAvail', { n: rem }) : t('hintAriaUsed');
+    const cls = rem > 0 ? 'fa-pnp-hint-pill' : 'fa-pnp-hint-pill is-used';
+    return `<span class="${cls}" id="fa-pnp-hint-${idx}" data-pnp-hints-remaining="${rem}" title="${escapeHtml(aria)}" aria-label="${escapeHtml(aria)}">${escapeHtml(t('hintBadge', { rem, max }))}</span>`;
   }
 
   function buildHeartsHtml(lives, maxLives) {
@@ -714,7 +842,10 @@
           </div>
           <div class="fa-pnp-tile-bottom">
             <span class="fa-pnp-name">${escapeHtml(p1.name)}</span>
-            ${buildHeartsHtml(p1.lives, p1.maxLives)}
+            <div class="fa-pnp-tile-stats">
+              ${buildHintPillHtml(p1, 0)}
+              ${buildHeartsHtml(p1.lives, p1.maxLives)}
+            </div>
           </div>
         </div>
         <div class="${tileClass(1, p2Active, p2)}" id="fa-pnp-tile-1" data-pnp-active="${p2Active ? 'true' : 'false'}">
@@ -724,7 +855,10 @@
           </div>
           <div class="fa-pnp-tile-bottom">
             <span class="fa-pnp-name">${escapeHtml(p2.name)}</span>
-            ${buildHeartsHtml(p2.lives, p2.maxLives)}
+            <div class="fa-pnp-tile-stats">
+              ${buildHintPillHtml(p2, 1)}
+              ${buildHeartsHtml(p2.lives, p2.maxLives)}
+            </div>
           </div>
         </div>
       </div>
@@ -734,6 +868,13 @@
     document.getElementById('fa-pnp-end-btn')?.addEventListener('click', () => {
       if (matchState && !matchState.ended) onMatchEnd({ reason: 'manual_end' });
     });
+    if (document.body?.dataset) {
+      if (supportsHints() && !matchState.ended) {
+        document.body.dataset.pnpCanHint = canUseHint() ? 'true' : 'false';
+      } else {
+        delete document.body.dataset.pnpCanHint;
+      }
+    }
     updatePromptLabel();
   }
 
@@ -745,6 +886,9 @@
 
   function removeHud() {
     removeModal('fa-pnp-hud');
+    if (typeof document !== 'undefined' && document.body?.dataset) {
+      delete document.body.dataset.pnpCanHint;
+    }
   }
 
   function closeSetupModal() {
@@ -791,10 +935,10 @@
     const packName = packObj ? (isEs() ? packObj.es : packObj.en) : slug;
     const pNum = Number(puzzle.puzzle_num) || idx + 1;
     return {
-      puzzleData: puzzle,
+      puzzleData: puzzle.data && typeof puzzle.data === 'object' ? puzzle.data : puzzle,
       meta: {
         puzzleNum: pNum,
-        puzzleId: puzzle.puzzle_id || pNum,
+        puzzleId: puzzle.puzzle_id || puzzle.id || pNum,
         packSlug: slug,
         packIndex: idx,
         packCount: count,
@@ -1039,8 +1183,24 @@
       playedKeys,
       slotOwners: Object.create(null),
       players: [
-        { index: 0, name: p1Name, score: 0, lives: livesPerPlayer, maxLives: livesPerPlayer },
-        { index: 1, name: p2Name, score: 0, lives: livesPerPlayer, maxLives: livesPerPlayer },
+        {
+          index: 0,
+          name: p1Name,
+          score: 0,
+          lives: livesPerPlayer,
+          maxLives: livesPerPlayer,
+          hintsUsed: 0,
+          maxHints: HINTS_PER_PLAYER_PER_ROUND,
+        },
+        {
+          index: 1,
+          name: p2Name,
+          score: 0,
+          lives: livesPerPlayer,
+          maxLives: livesPerPlayer,
+          hintsUsed: 0,
+          maxHints: HINTS_PER_PLAYER_PER_ROUND,
+        },
       ],
     };
 
@@ -1088,6 +1248,32 @@
         }
       });
     } else {
+      activePlayer.lives = Math.max(0, activePlayer.lives - 1);
+    }
+
+    const bothOut = matchState.players.every((p) => p.lives <= 0);
+    const ended = Boolean(info.boardExhausted) || bothOut;
+
+    if (ended) {
+      onMatchEnd({ reason: bothOut ? 'out_of_lives' : 'board_complete' });
+      return { ended: true, owner, activePlayer: getActivePlayer() };
+    }
+
+    onTurnAdvance();
+    return { ended: false, owner, activePlayer: getActivePlayer() };
+  }
+
+  function onReveal(payload) {
+    if (!isActive() || matchState.ended) return null;
+    const info = payload || {};
+    const activePlayer = matchState.players[matchState.activeIndex];
+    const owner = {
+      index: activePlayer.index,
+      name: activePlayer.name,
+      accent: PLAYER_STYLES[activePlayer.index].accent,
+    };
+
+    if (info.deductLife) {
       activePlayer.lives = Math.max(0, activePlayer.lives - 1);
     }
 
@@ -1227,6 +1413,8 @@
     matchState.players.forEach((p) => {
       p.score = 0;
       p.lives = matchState.livesPerPlayer;
+      p.hintsUsed = 0;
+      p.maxHints = HINTS_PER_PLAYER_PER_ROUND;
     });
 
     if (next) {
@@ -1284,8 +1472,12 @@
           }
         : null,
     onGuessResult,
+    onReveal,
     onTurnAdvance,
     onMatchEnd,
+    canUseHint,
+    consumeHint,
+    syncPromptLabel: updatePromptLabel,
     rematch,
     exitToSolo,
     sanitizePlayerName,

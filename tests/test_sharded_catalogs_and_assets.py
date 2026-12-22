@@ -560,7 +560,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Expected >25% gz6 reduction ({locale_i18n}), got {gz_reduction * 100:.1f}%",
             )
 
-        # Separate size budget check for footy-top10-engine.min.js (kept outside the 4-bundle core budget)
+        # Separate size budget check for footy-top10-engine.min.js (kept outside the 4-bundle core budget;
+        # raised from 8.0 KB to 8.5 KB after PR #531 added Pass & Play hint-cap and reveal turn-passing logic)
         top10_src_path = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
         top10_min_path = os.path.join(ROOT_DIR, "games", "footy-top10-engine.min.js")
         self.assertTrue(os.path.isfile(top10_src_path), "Missing games/footy-top10-engine.js")
@@ -578,11 +579,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             top10_gz_kb,
-            8.0,
+            8.5,
             f"footy-top10-engine.min.js gz6 size too large: {top10_gz_kb:.2f} KB",
         )
 
-        # Separate size budget check for footy-engine-kit.min.js (kept outside the 4-bundle core budget)
+        # Separate size budget check for footy-engine-kit.min.js (kept outside the 4-bundle core budget;
+        # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers)
         kit_src_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.js")
         kit_min_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.min.js")
         self.assertTrue(os.path.isfile(kit_src_path), "Missing games/footy-engine-kit.js")
@@ -600,7 +602,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             kit_gz_kb,
-            5.2,
+            5.5,
             f"footy-engine-kit.min.js gz6 size too large: {kit_gz_kb:.2f} KB",
         )
 
@@ -617,6 +619,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
 
         # Critical CSS budget & modal-split regression guardrail
+        # (gzip9 cap raised from 11,000 B to 11,500 B for .fa-dropdown-clear-btn styles in PR #532)
         critical_raw_bytes = len(min_css.encode("utf-8"))
         critical_gz_bytes = len(gzip.compress(min_css.encode("utf-8"), compresslevel=9))
         self.assertLess(
@@ -626,8 +629,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             critical_gz_bytes,
-            11000,
-            f"Critical games/footy-ui.min.css gzip9 size exceeded 11,000 B budget: {critical_gz_bytes} B",
+            11500,
+            f"Critical games/footy-ui.min.css gzip9 size exceeded 11,500 B budget: {critical_gz_bytes} B",
         )
         for deferred_selector in (
             ".fa-modal-card{",
@@ -1619,20 +1622,21 @@ vm.createContext(sandbox);
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
-        # must stay at least 13,500 B raw and 5,000 B gz6 below the pre-#518 split baseline
+        # must stay at least 11,500 B raw and 4,400 B gz6 below the pre-#518 split baseline
         # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
-        # added to analytics.js in PR #525. Measuring the full initial graph (rather than entry
+        # added to analytics.js in PR #525 and the inline clear button / two-step Escape reset
+        # added to dropdown.js in PR #532. Measuring the full initial graph (rather than entry
         # alone) keeps the guard accurate now that footy-shell.min.js shares the core chunks and
         # gameplay-only helpers live in footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
             initial_raw,
-            133827 - 13500,
-            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 13500} B with lazy FootyModal",
+            133827 - 11500,
+            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 11500} B with lazy FootyModal",
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 5000,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 5000} B with lazy FootyModal",
+            52294 - 4400,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 4400} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry
