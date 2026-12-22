@@ -11,7 +11,7 @@
 
   const DEFAULT_LAUNCH_DATE = '2026-07-27';
 
-  const CATEGORIES = ['all', 'transfers', 'connections', 'records', 'logic'];
+  const CATEGORIES = ['all', 'transfers', 'connections', 'records', 'logic', 'two_player'];
 
   // ── Fallback game list (matches games.json) ──────────────────
   const FALLBACK_GAMES = [
@@ -31,6 +31,7 @@
       initialLives: 5,
       launchDate: '2026-07-27',
       cycleDays: 360,
+      supportsPassAndPlay: true,
     },
     {
       id: 'transfer_destination',
@@ -65,6 +66,7 @@
       initialLives: 6,
       launchDate: '2026-07-27',
       cycleDays: 360,
+      supportsPassAndPlay: true,
     },
     {
       id: 'club_connect',
@@ -133,6 +135,7 @@
       initialLives: 5,
       launchDate: '2026-09-14',
       cycleDays: 360,
+      supportsPassAndPlay: true,
     },
     {
       id: 'this_and_that',
@@ -149,6 +152,7 @@
       initialLives: 5,
       launchDate: '2026-11-02',
       cycleDays: 360,
+      supportsPassAndPlay: true,
     },
     {
       id: 'anyone_but',
@@ -166,6 +170,7 @@
       initialLives: 5,
       launchDate: '2026-10-31',
       cycleDays: 360,
+      supportsPassAndPlay: true,
     },
     {
       id: 'linem_up',
@@ -219,6 +224,7 @@
       initialLives: 5,
       launchDate: '2026-12-19',
       cycleDays: 365,
+      supportsPassAndPlay: true,
     },
   ];
 
@@ -228,6 +234,8 @@
       renderErrorLog: 'Error rendering games grid:',
       newBadge: 'New',
       playCta: 'PLAY CHALLENGE',
+      play2pCta: 'PLAY 2P PASS & PLAY',
+      badge2pTitle: '2-Player Pass & Play',
       comingSoonBadge: 'Coming Soon',
       comingSoonCta: 'IN DEVELOPMENT',
       comingSoonTitle: 'Coming soon — stay tuned!',
@@ -245,6 +253,7 @@
         connections: 'Connections',
         records: 'Stats & Lineups',
         logic: 'Criteria & Logic',
+        two_player: '2-Player',
       },
       unplayedOnly: 'Unplayed only',
       showingCount: (shown, total) => `Showing ${shown} of ${total}`,
@@ -259,6 +268,8 @@
       renderErrorLog: 'Error rendering Spanish games grid:',
       newBadge: 'Nuevo',
       playCta: 'JUGAR RETO',
+      play2pCta: 'JUGAR 2J PASAR Y JUGAR',
+      badge2pTitle: '2 Jugadores Pasar y Jugar',
       comingSoonBadge: 'Próximamente',
       comingSoonCta: 'EN DESARROLLO',
       comingSoonTitle: 'Próximamente disponible',
@@ -276,6 +287,7 @@
         connections: 'Conexiones',
         records: 'Estadísticas y Onces',
         logic: 'Criterios y Lógica',
+        two_player: '2 Jugadores',
       },
       unplayedOnly: 'Solo sin jugar',
       showingCount: (shown, total) => `Mostrando ${shown} de ${total}`,
@@ -312,11 +324,16 @@
       lang === 'es'
         ? game?.livesLabel_es || game?.livesLabel || fb?.livesLabel_es || fb?.livesLabel
         : game?.livesLabel || fb?.livesLabel;
+    const supportsPassAndPlay =
+      typeof game?.supportsPassAndPlay === 'boolean'
+        ? game.supportsPassAndPlay
+        : Boolean(fb?.supportsPassAndPlay);
     const base = {
       ...game,
       ...(category !== undefined ? { category } : {}),
       ...(initialLives !== undefined ? { initialLives } : {}),
       ...(rawLivesLabel ? { livesLabel: rawLivesLabel } : {}),
+      ...(supportsPassAndPlay ? { supportsPassAndPlay: true } : {}),
     };
     return lang !== 'es'
       ? base
@@ -963,8 +980,27 @@
         g.status || '',
         g.launchDate || '',
         typeof g.puzzleNum === 'number' ? g.puzzleNum : '',
+        Boolean(g.supportsPassAndPlay),
       ])
     );
+  }
+
+  function withPassAndPlayMode(href, enabled) {
+    const raw = String(href || '');
+    if (!raw) return raw;
+    const hashIdx = raw.indexOf('#');
+    const hash = hashIdx >= 0 ? raw.slice(hashIdx) : '';
+    const withoutHash = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
+    const queryIdx = withoutHash.indexOf('?');
+    const basePath = queryIdx >= 0 ? withoutHash.slice(0, queryIdx) : withoutHash;
+    const params = new URLSearchParams(queryIdx >= 0 ? withoutHash.slice(queryIdx + 1) : '');
+    if (enabled) {
+      params.set('mode', 'pass-and-play');
+    } else if (params.get('mode') === 'pass-and-play') {
+      params.delete('mode');
+    }
+    const qs = params.toString();
+    return `${basePath}${qs ? `?${qs}` : ''}${hash}`;
   }
 
   function syncFilterPillsOverflow(filterEl) {
@@ -1051,13 +1087,29 @@
     }
 
     const chipsByCat = {};
+    const chipLabelsByCat = {};
     CATEGORIES.forEach((cat) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'fa-filter-chip';
+      btn.className = cat === 'two_player' ? 'fa-filter-chip fa-filter-chip-2p' : 'fa-filter-chip';
       if (typeof btn.setAttribute === 'function') {
         btn.setAttribute('type', 'button');
         btn.setAttribute('data-category', cat);
+      }
+      if (cat === 'two_player') {
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'inline-flex items-center';
+        if (typeof iconWrap.setAttribute === 'function') {
+          iconWrap.setAttribute('aria-hidden', 'true');
+        }
+        iconWrap.innerHTML =
+          '<svg class="fa-filter-chip-2p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 20h5v-2a3 3 0 0 0-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 0 1 5.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 0 1 9.288 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>';
+        const labelEl = document.createElement('span');
+        btn.appendChild(iconWrap);
+        btn.appendChild(labelEl);
+        chipLabelsByCat[cat] = labelEl;
+      } else {
+        chipLabelsByCat[cat] = btn;
       }
       pillsEl.appendChild(btn);
       chipsByCat[cat] = btn;
@@ -1109,7 +1161,15 @@
     filterEl.appendChild(pillsWrap);
     filterEl.appendChild(metaEl);
 
-    const nodes = { pillsWrap, pillsEl, chipsByCat, toggleBtn, toggleLabelEl, countEl };
+    const nodes = {
+      pillsWrap,
+      pillsEl,
+      chipsByCat,
+      chipLabelsByCat,
+      toggleBtn,
+      toggleLabelEl,
+      countEl,
+    };
     filterEl._faFilterNodes = nodes;
     return nodes;
   }
@@ -1176,8 +1236,10 @@
       const label = hasTr
         ? FootyI18n.tr(`lobby_cat_${cat}`, copy.categories[cat], null, lang)
         : copy.categories[cat];
-      setButtonActiveState(btn, 'fa-filter-chip', active);
-      if (btn.textContent !== label) btn.textContent = label;
+      const baseCls = cat === 'two_player' ? 'fa-filter-chip fa-filter-chip-2p' : 'fa-filter-chip';
+      setButtonActiveState(btn, baseCls, active);
+      const labelTarget = (nodes.chipLabelsByCat && nodes.chipLabelsByCat[cat]) || btn;
+      if (labelTarget.textContent !== label) labelTarget.textContent = label;
     });
 
     const unplayedLabel = hasTr
@@ -1266,6 +1328,10 @@
 
     const renderBadge = (cls, icon, label, iconCls) =>
       `<span class="font-mono text-[10px] font-bold ${cls} rounded-full uppercase tracking-wider flex items-center gap-1"><span class="material-symbols-outlined${iconCls ? ' ' + iconCls : ''}" style="font-size:11px" aria-hidden="true">${icon}</span> ${label}</span>`;
+    const pnpBadgeHtml =
+      !isComingSoon && game.supportsPassAndPlay
+        ? `<span class="fa-2p-badge font-mono text-[10px] font-bold rounded-full uppercase tracking-wider px-2.5 py-1 shadow-sm" data-pnp-badge="true" title="${copy.badge2pTitle}">2P</span>`
+        : '';
     const newBadgeHtml = isNew
       ? renderBadge(
           'fa-new-game-tag fa-accent-badge-cyan border px-2.5 py-1 shadow-sm',
@@ -1345,14 +1411,17 @@
         card.setAttribute('data-game-id', game.id);
         card.setAttribute('data-card-status', todayStatus.status || 'unplayed');
         if (game.category) card.setAttribute('data-category', game.category);
+        if (game.supportsPassAndPlay) card.setAttribute('data-supports-pass-and-play', 'true');
       }
     }
     card.className = `glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] ${isComingSoon ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer group'} block`;
     if (isComingSoon) card.title = copy.comingSoonTitle;
+    card._faBaseHref = game.link;
+    card._faBaseCtaText = ctaText;
 
     const metaCueHtml = metaCue ? `<div class="fa-card-format-cue">${metaCue}</div>` : '';
     const ctaCls = `text-xs font-mono uppercase tracking-wider font-bold${ctaColorClass ? ' ' + ctaColorClass : ''}`;
-    card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 rounded-xl fa-lobby-card-icon fa-accent-badge-${hue}" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide fa-accent-${hue} ${isComingSoon ? '' : 'group-hover:transition-colors'}">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="${ctaCls}"${ctaStyleAttr}>${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
+    card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 rounded-xl fa-lobby-card-icon fa-accent-badge-${hue}" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${pnpBadgeHtml}${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide fa-accent-${hue} ${isComingSoon ? '' : 'group-hover:transition-colors'}">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="${ctaCls}" data-card-cta="true"${ctaStyleAttr}>${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
     return card;
   }
 
@@ -1360,6 +1429,7 @@
     const activeCategory =
       filterState && CATEGORIES.includes(filterState.category) ? filterState.category : 'all';
     const unplayedOnly = Boolean(filterState && filterState.unplayedOnly);
+    const is2pFilter = activeCategory === 'two_player';
 
     let shownCount = 0;
     let visibleTotal = 0;
@@ -1369,10 +1439,39 @@
       let isVisible;
       if (entry.isComingSoon) {
         isVisible = activeCategory === 'all' && !unplayedOnly;
+      } else if (is2pFilter) {
+        isVisible =
+          Boolean(entry.game.supportsPassAndPlay) && (!unplayedOnly || !entry.isCompleted);
       } else {
         isVisible =
           (activeCategory === 'all' || entry.game.category === activeCategory) &&
           (!unplayedOnly || !entry.isCompleted);
+      }
+
+      if (!entry.isComingSoon && entry.game.supportsPassAndPlay) {
+        const baseHref = entry.baseHref || entry.card._faBaseHref || entry.game.link;
+        const nextHref = is2pFilter ? withPassAndPlayMode(baseHref, true) : baseHref;
+        if (entry.card.href !== nextHref) {
+          entry.card.href = nextHref;
+        }
+        if (
+          typeof entry.card.setAttribute === 'function' &&
+          (typeof entry.card.getAttribute !== 'function' ||
+            entry.card.getAttribute('href') !== nextHref)
+        ) {
+          entry.card.setAttribute('href', nextHref);
+        }
+        const ctaEl =
+          typeof entry.card.querySelector === 'function'
+            ? entry.card.querySelector('[data-card-cta]')
+            : null;
+        if (ctaEl) {
+          const baseCta = entry.baseCtaText || entry.card._faBaseCtaText || copy.playCta;
+          const nextCta = is2pFilter ? copy.play2pCta : baseCta;
+          if (ctaEl.textContent !== nextCta) {
+            ctaEl.textContent = nextCta;
+          }
+        }
       }
 
       const nextHidden = !isVisible;
@@ -1498,6 +1597,8 @@
         cardEntries.push({
           card,
           game,
+          baseHref: game.link,
+          baseCtaText: card._faBaseCtaText,
           isComingSoon: false,
           isCompleted: isCompletedStatus(game.todayStatus?.status || 'unplayed'),
         });
@@ -1813,6 +1914,7 @@
     shareDailyScorecardImage,
     renderDailyProgressStrip,
     getCatalogSignature,
+    withPassAndPlayMode,
     formatCardMeta,
     isNewGame: isNewGameFn,
     getPuzzleNum: getPuzzleNumFn,

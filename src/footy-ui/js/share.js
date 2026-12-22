@@ -77,6 +77,7 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       (typeof window !== 'undefined' && parsed.hostname === window.location?.hostname);
 
     const psp = parsed.searchParams;
+    const isPassAndPlayMode = (psp.get('mode') || '').trim().toLowerCase() === 'pass-and-play';
     const queryLeague = (psp.get('league') || '').trim().toLowerCase();
     const rawActiveLeague = typeof window !== 'undefined' ? window.FootyLeagueMode?.active : null;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(parsed.pathname);
@@ -123,6 +124,9 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c'
       .split(',')
       .forEach((k) => sp.delete(k));
+    if (isPassAndPlayMode) {
+      sp.set('mode', 'pass-and-play');
+    }
     if (source) {
       sp.set('utm_source', source);
       sp.set('utm_medium', 'social_share');
@@ -143,6 +147,9 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
         ? buildGameBase(clean, resolvedGameId, `_p${resolvedPuzzleNum}`)
         : clean;
     const parts = [];
+    if (/[?&]mode=pass-and-play(?:&|$)/i.test(String(base || ''))) {
+      parts.push('mode=pass-and-play');
+    }
     if (source) {
       parts.push(`utm_source=${encodeURIComponent(source)}`, 'utm_medium=social_share');
       if (resolvedGameId) parts.push(`utm_campaign=${encodeURIComponent(resolvedGameId)}`);
@@ -153,7 +160,7 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
 }
 
 function _buildChallengePayloadFromOpts(opts) {
-  if (!opts || opts.includeChallenge === false) return null;
+  if (!opts || opts.includeChallenge === false || opts.passAndPlay) return null;
   if (opts.challengePayload && typeof opts.challengePayload === 'object') {
     return opts.challengePayload;
   }
@@ -198,6 +205,44 @@ function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
   });
 }
 
+function _sanitizeShareName(raw, fallback) {
+  const cleaned = String(raw == null ? '' : raw)
+    .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+    .replace(/<[^>]*>/g, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 16)
+    .trim();
+  return cleaned || fallback;
+}
+
+function _resolveRawShareUrl(opts) {
+  let raw = opts?.url;
+  if (!opts?.passAndPlay) return raw;
+  if (!raw && typeof window !== 'undefined' && window.location) {
+    const { hostname: host, pathname: path, search = '', href } = window.location;
+    raw =
+      host === 'playmaker.best' || host === 'www.playmaker.best' || !path || path === '/'
+        ? href
+        : 'https://playmaker.best' + (path.startsWith('/') ? path : '/' + path) + (search || '');
+  }
+  if (!raw) raw = 'https://playmaker.best/';
+  try {
+    const parsed = new URL(raw, 'https://playmaker.best');
+    parsed.searchParams.set('mode', 'pass-and-play');
+    if (opts.passAndPlay.packSlug && !parsed.searchParams.get('league')) {
+      parsed.searchParams.set('league', String(opts.passAndPlay.packSlug).trim().toLowerCase());
+    }
+    return parsed.toString();
+  } catch (_) {
+    return raw.includes('mode=pass-and-play')
+      ? raw
+      : `${raw}${raw.includes('?') ? '&' : '?'}mode=pass-and-play`;
+  }
+}
+
 export function buildShareText(opts, source) {
   opts = opts || runtimeState.lastEndGameOpts || {};
   const meta = getActiveGameMetadata();
@@ -211,7 +256,13 @@ export function buildShareText(opts, source) {
   const lives = opts.lives ?? 0;
   const shareSource = source || opts.shareSource || opts.source || 'share';
   const challengePayload = _buildChallengePayloadFromOpts(opts);
-  const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum, challengePayload);
+  const url = buildShareUrl(
+    _resolveRawShareUrl(opts),
+    shareSource,
+    gameId,
+    puzzleNum,
+    challengePayload
+  );
   const isEs = isSpanishLocale();
 
   const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
@@ -222,6 +273,49 @@ export function buildShareText(opts, source) {
       : isEs
         ? 'Trivia de Fútbol'
         : 'Daily Football Quiz');
+
+  if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
+    const pnp = opts.passAndPlay;
+    const p1Name = _sanitizeShareName(pnp.p1?.name, isEs ? 'Jugador 1' : 'Player 1');
+    const p2Name = _sanitizeShareName(pnp.p2?.name, isEs ? 'Jugador 2' : 'Player 2');
+    const p1Score = Number(pnp.p1?.score) || 0;
+    const p2Score = Number(pnp.p2?.score) || 0;
+    const p1Lives = Number(pnp.p1?.lives) || 0;
+    const p2Lives = Number(pnp.p2?.lives) || 0;
+    const p1MaxLives = Number(pnp.p1?.maxLives) || Number(pnp.livesPerPlayer) || 5;
+    const p2MaxLives = Number(pnp.p2?.maxLives) || Number(pnp.livesPerPlayer) || 5;
+    const isDraw = typeof pnp.isDraw === 'boolean' ? pnp.isDraw : p1Score === p2Score;
+    const winnerIndex =
+      typeof pnp.winnerIndex === 'number'
+        ? pnp.winnerIndex
+        : isDraw
+          ? -1
+          : p1Score > p2Score
+            ? 0
+            : 1;
+    const winnerName = winnerIndex === 0 ? p1Name : winnerIndex === 1 ? p2Name : '';
+    const puzzleSuffix =
+      Number.isInteger(Number(puzzleNum)) && Number(puzzleNum) > 0 ? ` #${puzzleNum}` : '';
+    const titleLine = isEs
+      ? `⚽ Playmaker Pasar y Jugar: ${fallbackGameName}${puzzleSuffix}`
+      : `⚽ Playmaker Pass & Play: ${fallbackGameName}${puzzleSuffix}`;
+    const puzzleLine = pnp.puzzleLabel ? `🎯 ${pnp.puzzleLabel}` : '';
+    const outcomeLine = isDraw
+      ? isEs
+        ? '🤝 ¡Empate en duelo local 2J!'
+        : "🤝 It's a draw in 2P Pass & Play!"
+      : isEs
+        ? `🏆 ¡Gana ${winnerName}!`
+        : `🏆 ${winnerName} wins!`;
+    const p1Line = `🟣 ${p1Name}: ${p1Score} (❤️ ${p1Lives}/${p1MaxLives})`;
+    const p2Line = `🟢 ${p2Name}: ${p2Score} (❤️ ${p2Lives}/${p2MaxLives})`;
+    const inviteLine = isEs
+      ? '¿Os atrevéis a jugar un duelo 2J en el mismo dispositivo?'
+      : 'Play a 2-player local match on one device:';
+    return [titleLine, puzzleLine, outcomeLine, p1Line, p2Line, inviteLine, `🔗 ${url}`]
+      .filter(Boolean)
+      .join('\n');
+  }
 
   let resolvedSharePath = '';
   if (opts.url) {
@@ -523,7 +617,7 @@ function isMobileOrTouchDevice() {
 
 function _buildShareUrlForOpts(opts, shareSource, gameId, puzzleNum) {
   return buildShareUrl(
-    opts.url,
+    _resolveRawShareUrl(opts),
     shareSource,
     gameId,
     puzzleNum,
@@ -735,20 +829,58 @@ export async function shareImage(opts) {
     Number.isInteger(Number(resolvedPuzzleNum)) && Number(resolvedPuzzleNum) > 0
       ? `-${resolvedPuzzleNum}`
       : `-${new Date().toISOString().slice(0, 10)}`;
-  const filename = `playmaker-${safeId}${suffix}.png`;
+  const filename = opts.passAndPlay
+    ? `playmaker-2p-${safeId}${suffix}.png`
+    : `playmaker-${safeId}${suffix}.png`;
 
   try {
     const renderer = await _loadScorecardImage();
-    const data = _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum);
-    const result = await renderer.renderAndShareGameScorecard(data, {
-      filename,
-      title: `Playmaker · ${data.gameName}${resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : ''}`,
-      text: buildShareText(opts, shareSource),
-      canvasFactory: opts.canvasFactory,
-      navigatorObj: opts.navigatorObj,
-      FileCtor: opts.FileCtor,
-      downloadImpl: opts.downloadImpl,
-    });
+    let result;
+    if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
+      const regEntry = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
+      const gameName =
+        opts.gameName ||
+        (regEntry
+          ? _tKey(regEntry.nameKey, regEntry.defaultName, regEntry.defaultName, isEs ? 'es' : 'en')
+          : isEs
+            ? 'Trivia de Fútbol'
+            : 'Daily Football Quiz');
+      const pnp = opts.passAndPlay;
+      const pnpData = {
+        gameId: resolvedGameId,
+        gameName,
+        puzzleNum: resolvedPuzzleNum,
+        puzzleLabel: pnp.puzzleLabel || '',
+        leagueName: pnp.leagueName || opts.leagueName || '',
+        p1: pnp.p1,
+        p2: pnp.p2,
+        winnerIndex: pnp.winnerIndex,
+        isDraw: pnp.isDraw,
+        livesPerPlayer: pnp.livesPerPlayer,
+        lang: isEs ? 'es' : 'en',
+        displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+      };
+      result = await renderer.renderAndSharePassAndPlayScorecard(pnpData, {
+        filename,
+        title: `Playmaker 2P · ${gameName}${resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : ''}`,
+        text: buildShareText(opts, shareSource),
+        canvasFactory: opts.canvasFactory,
+        navigatorObj: opts.navigatorObj,
+        FileCtor: opts.FileCtor,
+        downloadImpl: opts.downloadImpl,
+      });
+    } else {
+      const data = _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum);
+      result = await renderer.renderAndShareGameScorecard(data, {
+        filename,
+        title: `Playmaker · ${data.gameName}${resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : ''}`,
+        text: buildShareText(opts, shareSource),
+        canvasFactory: opts.canvasFactory,
+        navigatorObj: opts.navigatorObj,
+        FileCtor: opts.FileCtor,
+        downloadImpl: opts.downloadImpl,
+      });
+    }
 
     if (result.method === 'web_share_image') {
       _trackShareEvent('web_share_image', 'image', shareUrl, resolvedGameId, opts);
