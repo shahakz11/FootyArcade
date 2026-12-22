@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import subprocess
 import unittest
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1724,6 +1725,422 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         self.assertNotIn("keepalive", sim_missing_analytics)
         self.assertNotIn("useBeacon", sim_missing_gas)
         self.assertNotIn("keepalive", sim_missing_gas)
+
+    def test_league_mode_metadata_deferred_page_view_onboarding_and_delegated_ctas(self):
+        """Regression tests for EN/ES League x Mode metadata, deferred page_view, auto-HTP, canonical hub CTAs, and suggestion dedup."""
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = process.env.REPO_ROOT;
+const FOOTY_UI_SRC = fs.readFileSync(path.join(ROOT, 'games/footy-ui.js'), 'utf8');
+const FOOTY_SHELL_SRC = fs.readFileSync(path.join(ROOT, 'games/footy-shell.js'), 'utf8');
+const FOOTY_LEAGUE_SRC = fs.readFileSync(path.join(ROOT, 'games/footy-league-mode.js'), 'utf8');
+
+function makeClassList(initial = []) {
+  const set = new Set(initial);
+  return {
+    add: (...cs) => cs.forEach((c) => set.add(c)),
+    remove: (...cs) => cs.forEach((c) => set.delete(c)),
+    contains: (c) => set.has(c),
+    toggle: (c, force) => {
+      if (force === undefined) return set.has(c) ? (set.delete(c), false) : (set.add(c), true);
+      if (force) set.add(c); else set.delete(c);
+      return Boolean(force);
+    },
+  };
+}
+
+function makeEl(tag, opts = {}) {
+  const attrs = Object.assign({}, opts.attrs || {});
+  const listeners = {};
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: opts.id || '',
+    className: opts.className || '',
+    classList: makeClassList(opts.classes || (opts.className ? opts.className.split(/\s+/).filter(Boolean) : [])),
+    dataset: Object.assign({}, opts.dataset || {}),
+    children: [],
+    parentNode: null,
+    nextSibling: null,
+    style: { setProperty() {} },
+    innerHTML: '',
+    textContent: opts.textContent || '',
+    firstElementChild: null,
+    getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+    setAttribute: (k, v) => { attrs[k] = String(v); },
+    hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+    removeAttribute: (k) => { delete attrs[k]; },
+    addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+    removeEventListener: (ev, fn) => {
+      if (!listeners[ev]) return;
+      listeners[ev] = listeners[ev].filter((f) => f !== fn);
+    },
+    dispatchEvent: (ev, evtObj = {}) => {
+      (listeners[ev] || []).forEach((fn) => fn(Object.assign({ type: ev, target: el }, evtObj)));
+    },
+    appendChild(child) {
+      child.parentNode = this;
+      if (this.children.length) this.children[this.children.length - 1].nextSibling = child;
+      this.children.push(child);
+      if (!this.firstElementChild) this.firstElementChild = child;
+      return child;
+    },
+    insertBefore(newNode, refNode) {
+      newNode.parentNode = this;
+      const idx = refNode ? this.children.indexOf(refNode) : -1;
+      if (idx === -1) return this.appendChild(newNode);
+      this.children.splice(idx, 0, newNode);
+      newNode.nextSibling = refNode;
+      if (idx > 0) this.children[idx - 1].nextSibling = newNode;
+      return newNode;
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest(sel) {
+      if (sel === 'a[href]' && this.tagName === 'A' && (this.getAttribute('href') || this.href)) return this;
+      return null;
+    },
+    matches(sel) {
+      if (sel === '.fa-suggestion-card') return this.classList.contains('fa-suggestion-card');
+      return false;
+    },
+    focus() {},
+  };
+  if (opts.href) el.href = opts.href;
+  return el;
+}
+
+function createEnv({ url, bodyAttrs = {}, loadLeagueMode = false, useShell = false, withHeaderAndModal = false }) {
+  const u = new URL(url);
+  const store = new Map([['playmaker_cookie_consent', 'granted']]);
+  const sess = new Map();
+  const makeStorage = (m) => ({
+    get length() { return m.size; },
+    key: (i) => Array.from(m.keys())[i] || null,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  });
+
+  const elementsById = new Map([['fa-feedback-modal', makeEl('div', { id: 'fa-feedback-modal' })]]);
+  const body = makeEl('body', { attrs: bodyAttrs });
+  const docListeners = {};
+  const rafQueue = [];
+
+  if (withHeaderAndModal) {
+    const header = makeEl('header');
+    const controls = makeEl('div');
+    const htpBtn = makeEl('button', { id: 'how-to-play-btn' });
+    controls.appendChild(htpBtn);
+    header.appendChild(controls);
+    body.appendChild(header);
+    elementsById.set('how-to-play-btn', htpBtn);
+
+    const htpModal = makeEl('div', { id: 'how-to-play-modal', classes: ['hidden'] });
+    const card = makeEl('div');
+    const title = makeEl('h2', { id: 'how-to-play-title' });
+    const cta = makeEl('button', { id: 'close-how-to-play-btn2' });
+    card.appendChild(title);
+    card.appendChild(cta);
+    card.querySelector = (s) => (s === '#close-how-to-play-btn2' ? cta : s === '#how-to-play-title' ? title : null);
+    htpModal.appendChild(card);
+    body.appendChild(htpModal);
+    elementsById.set('how-to-play-modal', htpModal);
+    elementsById.set('close-how-to-play-btn2', cta);
+  }
+
+  const document = {
+    readyState: 'loading',
+    documentElement: { lang: u.pathname.startsWith('/es/') ? 'es' : 'en', style: { setProperty() {} }, classList: makeClassList(), setAttribute() {} },
+    body,
+    head: makeEl('head'),
+    referrer: '',
+    getElementById: (id) => {
+      if (elementsById.has(id)) return elementsById.get(id);
+      const find = (node) => {
+        for (const ch of node.children || []) {
+          if (ch.id === id) return ch;
+          const r = find(ch);
+          if (r) return r;
+        }
+        return null;
+      };
+      return find(body);
+    },
+    createElement: (tag) => makeEl(tag),
+    querySelector: (sel) => (sel === 'header' ? body.children.find((c) => c.tagName === 'HEADER') || null : null),
+    querySelectorAll: () => [],
+    addEventListener: (ev, fn) => { (docListeners[ev] ||= []).push(fn); },
+    removeEventListener: (ev, fn) => {
+      if (!docListeners[ev]) return;
+      docListeners[ev] = docListeners[ev].filter((f) => f !== fn);
+    },
+  };
+
+  const fetchCalls = [];
+  const beaconCalls = [];
+  const gtagCalls = [];
+
+  const sandbox = {
+    URL,
+    URLSearchParams,
+    Date,
+    Math,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Set,
+    Map,
+    WeakMap,
+    RegExp,
+    Error,
+    Promise,
+    parseInt,
+    parseFloat,
+    isNaN,
+    encodeURIComponent,
+    decodeURIComponent,
+    setTimeout,
+    clearTimeout,
+    console: { log() {}, warn() {}, error() {}, debug() {} },
+    localStorage: makeStorage(store),
+    sessionStorage: makeStorage(sess),
+    navigator: {
+      sendBeacon: (targetUrl, bodyStr) => {
+        beaconCalls.push({ url: targetUrl, body: JSON.parse(bodyStr) });
+        return true;
+      },
+    },
+    fetch: (targetUrl, opts) => {
+      if (opts && opts.body) fetchCalls.push({ url: targetUrl, body: JSON.parse(opts.body) });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    },
+    location: {
+      href: u.href,
+      origin: u.origin,
+      hostname: u.hostname,
+      pathname: u.pathname,
+      search: u.search,
+      hash: u.hash,
+      replace() {},
+    },
+    history: { state: null, replaceState() {} },
+    document,
+    PUZZLE_NUMBER: 999,
+    PUZZLE_ID: 999,
+    requestAnimationFrame: (cb) => { rafQueue.push(cb); return rafQueue.length; },
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {},
+    gtag: (...args) => gtagCalls.push(args),
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  vm.createContext(sandbox);
+
+  if (loadLeagueMode) vm.runInContext(FOOTY_LEAGUE_SRC, sandbox);
+  vm.runInContext(useShell ? FOOTY_SHELL_SRC : FOOTY_UI_SRC, sandbox);
+
+  const fireDomReady = () => {
+    document.readyState = 'complete';
+    (docListeners.DOMContentLoaded || []).forEach((fn) => fn());
+  };
+  const flushRaf = () => {
+    while (rafQueue.length) rafQueue.shift()();
+  };
+
+  return { sandbox, document, body, fetchCalls, beaconCalls, gtagCalls, fireDomReady, flushRaf };
+}
+
+// 1. EN & ES League x Mode metadata before FootyLeagueMode.active initializes
+for (const [routePath, mode, slug, expectedLocale] of [
+  ['/leagues/premier-league/top-scorers/', 'top_scorers', 'premier-league', 'en'],
+  ['/es/ligas/premier-league/maximos-goleadores/', 'top_scorers', 'premier-league', 'es'],
+  ['/leagues/la-liga/top-transfers/', 'top_transfers', 'la-liga', 'en'],
+  ['/es/ligas/la-liga/top-fichajes/', 'top_transfers', 'la-liga', 'es'],
+  ['/leagues/champions-league/linem-up/', 'linem_up', 'champions-league', 'en'],
+  ['/es/ligas/champions-league/once-inicial/', 'linem_up', 'champions-league', 'es'],
+  ['/leagues/premier-league/club-connect/', 'club_connect', 'premier-league', 'en'],
+  ['/es/ligas/premier-league/conexion-de-clubes/', 'club_connect', 'premier-league', 'es'],
+]) {
+  const env = createEnv({
+    url: `https://playmaker.best${routePath}`,
+    bodyAttrs: { 'data-league-mode': mode, 'data-league-slug': slug },
+  });
+  const meta = env.sandbox.FootyUI.getActiveGameMetadata();
+  assert.strictEqual(meta.gameId, mode, `Expected gameId=${mode} for ${routePath}`);
+  assert.strictEqual(meta.league_id, slug, `Expected league_id=${slug} for ${routePath}`);
+  assert.strictEqual(meta.locale, expectedLocale, `Expected locale=${expectedLocale} for ${routePath}`);
+}
+
+// Invalid data-league-mode or data-league-slug must fall back to 'leagues'
+{
+  const envBadMode = createEnv({
+    url: 'https://playmaker.best/leagues/premier-league/unknown/',
+    bodyAttrs: { 'data-league-mode': 'not_a_game', 'data-league-slug': 'premier-league' },
+  });
+  assert.strictEqual(envBadMode.sandbox.FootyUI.getActiveGameMetadata().gameId, 'leagues');
+  assert.strictEqual(envBadMode.sandbox.FootyUI.getActiveGameMetadata().league_id, 'premier-league');
+
+  const envHub = createEnv({ url: 'https://playmaker.best/leagues/premier-league/' });
+  assert.strictEqual(envHub.sandbox.FootyUI.getActiveGameMetadata().gameId, 'leagues');
+  assert.strictEqual(envHub.sandbox.FootyUI.getActiveGameMetadata().league_id, 'premier-league');
+
+  const envIdx = createEnv({ url: 'https://playmaker.best/es/ligas/' });
+  assert.strictEqual(envIdx.sandbox.FootyUI.getActiveGameMetadata().gameId, 'leagues');
+  assert.strictEqual(envIdx.sandbox.FootyUI.getActiveGameMetadata().league_id, '');
+}
+
+// 2. Deferred page_view + authoritative league pack page_view + Stats button + Auto-How-to-Play
+for (const [routePath, expectedLocale] of [
+  ['/leagues/premier-league/top-scorers/', 'en'],
+  ['/es/ligas/premier-league/maximos-goleadores/', 'es'],
+]) {
+  const env = createEnv({
+    url: `https://playmaker.best${routePath}`,
+    bodyAttrs: { 'data-league-mode': 'top_scorers', 'data-league-slug': 'premier-league' },
+    loadLeagueMode: true,
+    withHeaderAndModal: true,
+  });
+  env.fireDomReady();
+  env.flushRaf();
+
+  assert.strictEqual(env.sandbox.FootyLeagueMode.pendingLoad, true, `pendingLoad must be true on ${routePath}`);
+  const prematurePv = env.fetchCalls.filter((c) => c.body.eventName === 'page_view');
+  assert.strictEqual(prematurePv.length, 0, `Zero premature daily page_view expected on ${routePath}`);
+  assert.ok(env.document.getElementById('stats-btn'), `Stats button must mount on ${routePath}`);
+  assert.strictEqual(env.sandbox.FootyUI.resolveOnboardingGameId(), 'top_scorers');
+  assert.strictEqual(
+    env.document.getElementById('how-to-play-modal').classList.contains('hidden'),
+    true,
+    'HTP modal must wait until league pack finishes loading'
+  );
+
+  // Simulate footy-league-mode.js finishing league pack boot
+  env.sandbox.PUZZLE_NUMBER = 1;
+  env.sandbox.PUZZLE_ID = 'premier-league-2025-26';
+  env.sandbox.FootyLeagueMode.active = {
+    slug: 'premier-league',
+    gameId: 'top_scorers',
+    puzzleNum: 1,
+    puzzleId: 'premier-league-2025-26',
+  };
+  env.sandbox.FootyUI.trackEvent('page_view', {
+    puzzleNum: 1,
+    puzzleId: 'premier-league-2025-26',
+    league_id: 'premier-league',
+  });
+  env.sandbox.FootyUI.initHowToPlay();
+  env.flushRaf();
+
+  const pvs = env.fetchCalls.filter((c) => c.body.eventName === 'page_view');
+  assert.strictEqual(pvs.length, 1, `Exactly one page_view expected on ${routePath}`);
+  assert.strictEqual(pvs[0].body.gameId, 'top_scorers');
+  assert.strictEqual(pvs[0].body.puzzleNum, 1);
+  assert.strictEqual(pvs[0].body.puzzleId, 'premier-league-2025-26');
+  assert.strictEqual(pvs[0].body.league_id, 'premier-league');
+  assert.strictEqual(pvs[0].body.locale, expectedLocale);
+
+  assert.strictEqual(
+    env.document.getElementById('how-to-play-modal').classList.contains('hidden'),
+    false,
+    `Auto-HTP modal must open on first visit for ${routePath}`
+  );
+  const autoHtp = env.fetchCalls.find((c) => c.body.eventName === 'how_to_play_auto_open');
+  assert.ok(autoHtp, `how_to_play_auto_open must fire on ${routePath}`);
+  assert.strictEqual(autoHtp.body.gameId, 'top_scorers');
+  assert.strictEqual(autoHtp.body.league_id, 'premier-league');
+}
+
+// 3. Canonical flagship hub CTA clicks (single-league hubs & index hubs, EN & ES)
+const hubClickCases = [
+  // Single-league hub flagship cards (with data-game-id & data-league-slug)
+  ['https://playmaker.best/leagues/premier-league/', '/leagues/premier-league/top-scorers/', { 'data-league-slug': 'premier-league', 'data-game-id': 'top_scorers' }, 'top_scorers', 'premier-league'],
+  ['https://playmaker.best/es/ligas/premier-league/', '/es/ligas/premier-league/maximos-goleadores/', { 'data-league-slug': 'premier-league', 'data-game-id': 'top_scorers' }, 'top_scorers', 'premier-league'],
+  ['https://playmaker.best/leagues/la-liga/', '/leagues/la-liga/linem-up/', { 'data-league-slug': 'la-liga', 'data-game-id': 'linem_up' }, 'linem_up', 'la-liga'],
+  ['https://playmaker.best/es/ligas/champions-league/', '/es/ligas/champions-league/conexion-de-clubes/', { 'data-league-slug': 'champions-league', 'data-game-id': 'club_connect' }, 'club_connect', 'champions-league'],
+  // League index hub CTAs (no data attributes -> slug map fallback)
+  ['https://playmaker.best/leagues/', '/leagues/premier-league/club-connect/', {}, 'club_connect', 'premier-league'],
+  ['https://playmaker.best/leagues/', '/leagues/la-liga/top-transfers/', {}, 'top_transfers', 'la-liga'],
+  ['https://playmaker.best/leagues/', '/leagues/champions-league/top-scorers/', {}, 'top_scorers', 'champions-league'],
+  ['https://playmaker.best/leagues/', '/leagues/champions-league/linem-up/', {}, 'linem_up', 'champions-league'],
+  ['https://playmaker.best/es/ligas/', '/es/ligas/premier-league/conexion-de-clubes/', {}, 'club_connect', 'premier-league'],
+  ['https://playmaker.best/es/ligas/', '/es/ligas/la-liga/top-fichajes/', {}, 'top_transfers', 'la-liga'],
+  ['https://playmaker.best/es/ligas/', '/es/ligas/champions-league/maximos-goleadores/', {}, 'top_scorers', 'champions-league'],
+  ['https://playmaker.best/es/ligas/', '/es/ligas/champions-league/once-inicial/', {}, 'linem_up', 'champions-league'],
+  // Query-param links still work
+  ['https://playmaker.best/leagues/premier-league/', '/games/transfer_destination.html?league=premier-league', {}, 'transfer_destination', 'premier-league'],
+];
+
+for (const [pageUrl, href, attrs, expectedGame, expectedLeague] of hubClickCases) {
+  const env = createEnv({ url: pageUrl, useShell: true });
+  env.fireDomReady();
+  env.beaconCalls.length = 0;
+  const anchor = makeEl('a', { href, attrs: Object.assign({ href }, attrs) });
+  env.body.dispatchEvent('click', { target: anchor });
+  assert.strictEqual(env.beaconCalls.length, 1, `Expected 1 beacon click for ${href} on ${pageUrl}`);
+  assert.strictEqual(env.beaconCalls[0].body.eventName, 'league_hub_game_click');
+  assert.strictEqual(env.beaconCalls[0].body.from_game, 'leagues');
+  assert.strictEqual(env.beaconCalls[0].body.to_game, expectedGame);
+  assert.strictEqual(env.beaconCalls[0].body.league_id, expectedLeague);
+}
+
+// Single-league hub links (/leagues/premier-league/) must NOT fire league_hub_game_click
+{
+  const env = createEnv({ url: 'https://playmaker.best/leagues/', useShell: true });
+  env.fireDomReady();
+  env.beaconCalls.length = 0;
+  const hubLink = makeEl('a', { href: '/leagues/premier-league/', attrs: { href: '/leagues/premier-league/' } });
+  env.body.dispatchEvent('click', { target: hubLink });
+  assert.strictEqual(env.beaconCalls.length, 0, 'Hub link must not fire league_hub_game_click');
+}
+
+// 4. .fa-suggestion-card clicks must NOT fire league_hub_game_click or content_cta_click
+for (const [pageUrl, bodyAttrs] of [
+  ['https://playmaker.best/leagues/premier-league/top-scorers/', { 'data-league-mode': 'top_scorers', 'data-league-slug': 'premier-league' }],
+  ['https://playmaker.best/leagues/premier-league/', {}],
+]) {
+  const env = createEnv({ url: pageUrl, bodyAttrs });
+  env.fireDomReady();
+  env.beaconCalls.length = 0;
+  env.fetchCalls.length = 0;
+  const card = makeEl('a', {
+    href: '/games/top_transfers.html?league=premier-league',
+    className: 'fa-suggestion-card',
+    attrs: {
+      href: '/games/top_transfers.html?league=premier-league',
+      'data-game-id': 'top_transfers',
+      'data-status': 'unplayed',
+    },
+  });
+  env.body.dispatchEvent('click', { target: card });
+  const dupHubClicks = env.beaconCalls.filter((c) => c.body.eventName === 'league_hub_game_click' || c.body.eventName === 'content_cta_click');
+  assert.strictEqual(dupHubClicks.length, 0, `.fa-suggestion-card must not fire duplicate hub/content CTA clicks on ${pageUrl}`);
+}
+
+console.log('ALL_LEAGUE_MODE_REGRESSION_CHECKS_PASSED');
+"""
+        env = dict(os.environ, REPO_ROOT=REPO_ROOT)
+        proc = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"League x Mode regression script failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("ALL_LEAGUE_MODE_REGRESSION_CHECKS_PASSED", proc.stdout)
 
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
