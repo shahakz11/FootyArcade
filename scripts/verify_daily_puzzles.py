@@ -127,6 +127,9 @@ except ImportError:
     )
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
 from scripts.llm_verify_utils import (
+    DEFAULT_GEMINI_MODELS,
+    DEFAULT_PROVIDER_MIN_INTERVAL_SEC as DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
+    ProviderRateLimiter,
     atomic_write_csv as _atomic_write_csv,
     build_player_catalog_lookup,
     call_gemini as _shared_call_gemini,
@@ -175,13 +178,13 @@ FEEDBACK_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3Z
 DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
 
 PRIMARY_AI_MODELS = [
-    {"provider": "gemini", "model": "gemini-2.5-flash", "use_search": True},
-    {"provider": "gemini", "model": "gemini-2.5-flash-lite", "use_search": True},
+    {"provider": "gemini", "model": model_name, "use_search": True}
+    for model_name in DEFAULT_GEMINI_MODELS
 ]
 
 CONSENSUS_AI_MODELS = [
-    {"provider": "gemini", "model": "gemini-2.5-flash-lite", "use_search": True},
-    {"provider": "gemini", "model": "gemini-2.5-flash", "use_search": True},
+    {"provider": "gemini", "model": model_name, "use_search": True}
+    for model_name in (DEFAULT_GEMINI_MODELS[1:] + DEFAULT_GEMINI_MODELS[:1])
 ]
 
 
@@ -458,41 +461,6 @@ def calculate_puzzle_num(
 
 
 NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 403, 404})
-DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 4.0
-
-
-class ProviderRateLimiter:
-    """Thread-safe per-provider minimum-spacing rate limiter with 429 backoff support."""
-
-    def __init__(self, min_interval_sec=DEFAULT_PROVIDER_MIN_INTERVAL_SEC):
-        self.min_interval_sec = max(0.0, float(min_interval_sec))
-        self._lock = threading.Lock()
-        self._next_allowed = {}
-
-    def acquire(self, provider):
-        if not provider:
-            return
-        with self._lock:
-            now = time.monotonic()
-            scheduled = max(now, self._next_allowed.get(provider, 0.0))
-            if self.min_interval_sec > 0.0:
-                self._next_allowed[provider] = scheduled + self.min_interval_sec
-            wait_sec = scheduled - now
-        if wait_sec > 0.0:
-            time.sleep(wait_sec)
-
-    def backoff(self, provider, delay_sec):
-        if not provider or delay_sec <= 0.0:
-            return
-        with self._lock:
-            now = time.monotonic()
-            target = now + float(delay_sec)
-            if target > self._next_allowed.get(provider, 0.0):
-                self._next_allowed[provider] = target
-
-    def reset(self):
-        with self._lock:
-            self._next_allowed.clear()
 
 
 class ModelHealthTracker:
@@ -656,6 +624,120 @@ def _filter_distinct_consensus_models(primary_model_used, consensus_models=None)
     return filtered
 
 
+_FACT_CHECK_JSON_SCHEMA = (
+    "Answer ONLY in valid JSON matching this schema:\n"
+    "{\n"
+    '  "all_factual": true/false,\n'
+    '  "confidence": 0.0 to 1.0,\n'
+    '  "discrepancies": ["description of definite factual falsehood"],\n'
+    '  "suggested_corrections": [\n'
+    '    {"field": "...", "current": "...", "correct": "...", "reason": "..."}\n'
+    "  ],\n"
+    '  "notes": "1-sentence referee remark"\n'
+    "}"
+)
+
+_TRANSFER_MODE_PROMPT_SPEC = {
+    "rules": (
+        "1. Verify official Transfermarkt club history, transfer direction (from_club -> to_club), and year-level transfer dates.\n"
+        "2. IGNORE exact calendar day or month discrepancies (only years matter) and ignore minor reported fee variations (e.g. €35m vs €37m or add-ons/bonuses).\n"
+        "3. The current year is 2026. Modern transfers from 2024, 2025, and 2026 in the database are confirmed official Transfermarkt records; do NOT flag them as non-existent.\n"
+        "4. Only flag a discrepancy if a player NEVER completed that transfer/club move, the direction is reversed, or there is a severe, unquestionable historical error."
+    ),
+    "user_instruction": (
+        "Check strictly against official Transfermarkt club history and transfer records. "
+        "Verify transfer direction and year-level dates (ignore exact day/month and minor fee rounding). "
+        "Flag only definite factual mistakes."
+    ),
+}
+
+_TOP_SCORERS_PROMPT_SPEC = {
+    "rules": (
+        "1. Verify official competition or club goal totals, appearances, and ranking order for each listed scorer.\n"
+        "2. Account for competition scope (e.g. all-time club goals vs specific league/competition goals) as stated in the Question / Scope.\n"
+        "3. The current year is 2026; active players' totals up to June 2026 are valid and may reflect recent 2024-2026 seasons.\n"
+        "4. Ignore minor 1-2 goal or appearance discrepancies caused by differing statistical providers unless the player clearly does not belong in the top scorers ranking or the ranking order is materially wrong."
+    ),
+    "user_instruction": (
+        "Check strictly against official competition or club top-scorer records. "
+        "Verify goal totals, appearances, and ranking order for the stated scope. "
+        "Flag only definite factual errors or materially wrong rankings."
+    ),
+}
+
+_MORE_OR_LESS_PROMPT_SPEC = {
+    "rules": (
+        "1. Verify each player's career stat values (goals, assists, appearances, trophies, or market value) and the More-or-Less comparison direction between consecutive players.\n"
+        "2. The stored values are sourced from Playmaker's data/player_career_stats_summary.json snapshot (covering senior careers through June 2026).\n"
+        "3. Ignore minor stat-provider rounding differences that do NOT invert the comparison direction (More vs Less).\n"
+        "4. Flag a discrepancy if a stat value is severely wrong or if the comparison direction between two players is factually inverted."
+    ),
+    "user_instruction": (
+        "Check each player's career stat values and the More-or-Less comparison direction against official career statistics "
+        "(sourced from data/player_career_stats_summary.json). Flag definite stat errors or inverted comparisons."
+    ),
+}
+
+_LINEM_UP_PROMPT_SPEC = {
+    "rules": (
+        "1. Verify the official starting XI lineups for both clubs, the match date, competition, stadium, and every hidden player name.\n"
+        "2. Confirm that every listed hidden player actually started in that exact match (not an unused substitute or different fixture).\n"
+        "3. Ignore minor spelling/transliteration variants or standard club/stadium display names.\n"
+        "4. Flag a discrepancy if the match metadata (date, competition, stadium) is wrong or if any listed player was not in the starting XI."
+    ),
+    "user_instruction": (
+        "Check strictly against official match reports for this fixture. "
+        "Verify the starting XI lineups, match date, competition, stadium, and hidden player names. "
+        "Flag any player who did not start or any wrong match metadata."
+    ),
+}
+
+_TEAMMATES_PROMPT_SPEC = {
+    "rules": (
+        "1. Verify shared club overlap and official competitive co-appearance records between the mystery/target player and each listed teammate.\n"
+        "2. Confirm both players actually played together at the stated shared club(s) during overlapping seasons (not merely at the same club in different eras).\n"
+        "3. Ignore minor +/- 1-3 co-appearance count differences across stat providers, and note the dataset covers careers through June 2026.\n"
+        "4. Flag a discrepancy if two listed players NEVER shared a club squad/pitch together or if the stated shared club is factually wrong."
+    ),
+    "user_instruction": (
+        "Check strictly against official club squad overlap and competitive co-appearance records. "
+        "Verify that every listed teammate actually shared the stated club(s) and played together with the target player. "
+        "Flag only definite factual errors."
+    ),
+}
+
+NON_POOL_AI_PROMPTS = {
+    "top_transfers": _TRANSFER_MODE_PROMPT_SPEC,
+    "transfer_destination": _TRANSFER_MODE_PROMPT_SPEC,
+    "club_connect": _TRANSFER_MODE_PROMPT_SPEC,
+    "top_scorers": _TOP_SCORERS_PROMPT_SPEC,
+    "more_or_less": _MORE_OR_LESS_PROMPT_SPEC,
+    "linem_up": _LINEM_UP_PROMPT_SPEC,
+    "played_with": _TEAMMATES_PROMPT_SPEC,
+    "teammates": _TEAMMATES_PROMPT_SPEC,
+}
+
+
+def build_fact_check_prompts(game_id, puzzle_num, question, current_data_summary):
+    """Builds mode-specific (system_prompt, user_prompt) for non-pool Tier 2 fact-checking."""
+    gid = str(game_id or "").strip()
+    spec = NON_POOL_AI_PROMPTS.get(gid, _TRANSFER_MODE_PROMPT_SPEC)
+    system_prompt = (
+        f"You are the senior fact-checking referee for Playmaker Football trivia ({gid or 'daily puzzle'}).\n"
+        "Your job is to verify whether the answers for an upcoming daily puzzle are true, complete, and accurate.\n"
+        "IMPORTANT FACT-CHECKING RULES:\n"
+        f"{spec['rules']}\n"
+        f"{_FACT_CHECK_JSON_SCHEMA}"
+    )
+    user_prompt = (
+        f"Game: {game_id} (Puzzle #{puzzle_num})\n"
+        f"Question / Scope: {question}\n\n"
+        f"Our Stored Puzzle Answers:\n{current_data_summary}\n\n"
+        f"{spec['user_instruction']}"
+    )
+    return system_prompt, user_prompt
+
+
 def cross_examine_fact_with_ai(
     game_id,
     puzzle_num,
@@ -666,34 +748,10 @@ def cross_examine_fact_with_ai(
     concurrency_semaphore=None,
 ):
     """
-    General Proactive AI Verification with 2-Model Consensus.
+    General Proactive AI Verification with 2-Model Consensus and mode-specific prompts.
     """
-    system_prompt = (
-        "You are the senior fact-checking referee for Playmaker Football trivia.\n"
-        "Your job is to verify whether the answers for tomorrow's daily puzzle are true, complete, and accurate.\n"
-        "IMPORTANT FACT-CHECKING RULES:\n"
-        "1. For transfer records, IGNORE exact calendar day or month discrepancies (only years matter). Also ignore minor reported fee variations (e.g. reported €35m vs €37m or add-ons/bonuses).\n"
-        "2. The current year is 2026. The database is sourced directly from official Transfermarkt transfer records. Modern transfers from 2024, 2025, and 2026 are confirmed official Transfermarkt records. Do NOT flag transfers from 2024, 2025, or 2026 as non-existent.\n"
-        "3. Only flag a discrepancy if a player NEVER signed for the club at all, or if there is a severe, unquestionable historical error.\n"
-        "Answer ONLY in valid JSON matching this schema:\n"
-        "{\n"
-        '  "all_factual": true/false,\n'
-        '  "confidence": 0.0 to 1.0,\n'
-        '  "discrepancies": ["description of definite factual falsehood"],\n'
-        '  "suggested_corrections": [\n'
-        '    {"field": "...", "current": "...", "correct": "...", "reason": "..."}\n'
-        "  ],\n"
-        '  "notes": "1-sentence referee remark"\n'
-        "}"
-    )
-
-    user_prompt = (
-        f"Game: {game_id} (Puzzle #{puzzle_num})\n"
-        f"Question / Scope: {question}\n\n"
-        f"Our Stored Puzzle Answers:\n{current_data_summary}\n\n"
-        f"Check strictly against official football records (Transfermarkt). Are all listed items factual and accurate? "
-        f"Remember: Ignore exact day/month discrepancies for dates, and ignore minor fee rounding. "
-        f"If there is a definite mistake, flag it."
+    system_prompt, user_prompt = build_fact_check_prompts(
+        game_id, puzzle_num, question, current_data_summary
     )
 
     res1 = call_ai_api(
@@ -5370,110 +5428,130 @@ def update_this_and_that_pools(
     return updated
 
 
+def record_game_meta_entry(game_meta, gid, p_num, question, summary_str, meta):
+    """Appends a Phase 1 puzzle audit entry to game_meta[gid], deduplicating by puzzle number."""
+    if not question or not summary_str:
+        return
+    existing = game_meta.get(gid)
+    if existing is None:
+        entries = []
+        game_meta[gid] = entries
+    elif isinstance(existing, list):
+        entries = existing
+    else:
+        entries = [existing]
+        game_meta[gid] = entries
+    if any(entry[0] == p_num for entry in entries):
+        return
+    entries.append((p_num, question, summary_str, meta))
+
+
 def build_tier2_tasks(game_meta, include_step1=False):
     """
     Build a flat, deterministically ordered list of independent Tier 2 AI verification tasks
     from Phase 1 game metadata. Each task represents one standard game fact-check or one
-    pool-check step/table.
+    pool-check step/table. Supports both single-tuple entries and multi-offset lists per game.
     """
     tasks = []
-    for gid, (p_num, question, summary_str, meta) in game_meta.items():
-        m_type = meta.get("type", "standard")
-        if m_type == "player_chain":
-            for st in meta.get("steps", []):
-                s_num = st["step_number"]
-                existing = list(st["valid_players"])
-                if s_num < 2 and not include_step1 and len(existing) >= 10:
-                    print(
-                        f"  ℹ️  Skipping [{gid} #{p_num}] Step {s_num} "
-                        f"(pool size {len(existing)} >= 10; pass --include-step1 to verify)"
+    for gid, raw_entries in game_meta.items():
+        entries = raw_entries if isinstance(raw_entries, list) else [raw_entries]
+        for p_num, question, summary_str, meta in entries:
+            m_type = meta.get("type", "standard")
+            if m_type == "player_chain":
+                for st in meta.get("steps", []):
+                    s_num = st["step_number"]
+                    existing = list(st["valid_players"])
+                    if s_num < 2 and not include_step1 and len(existing) >= 10:
+                        print(
+                            f"  ℹ️  Skipping [{gid} #{p_num}] Step {s_num} "
+                            f"(pool size {len(existing)} >= 10; pass --include-step1 to verify)"
+                        )
+                        continue
+                    c_clubs = " & ".join(st["active_clubs"])
+                    c_desc = f"Played for all of these clubs during their career: {c_clubs}"
+                    tasks.append(
+                        {
+                            "order": len(tasks),
+                            "kind": "player_chain_step",
+                            "game_id": gid,
+                            "puzzle_num": p_num,
+                            "step_num": s_num,
+                            "criteria_desc": c_desc,
+                            "existing_players": existing,
+                        }
                     )
-                    continue
-                c_clubs = " & ".join(st["active_clubs"])
-                c_desc = f"Played for all of these clubs during their career: {c_clubs}"
-                tasks.append(
-                    {
-                        "order": len(tasks),
-                        "kind": "player_chain_step",
-                        "game_id": gid,
-                        "puzzle_num": p_num,
-                        "step_num": s_num,
-                        "criteria_desc": c_desc,
-                        "existing_players": existing,
-                    }
-                )
-        elif m_type == "passport_fc":
-            pfc_club = meta.get("club", "")
-            for st in meta.get("steps", []):
-                s_num = st["step_number"]
-                existing = list(st["valid_players"])
-                if s_num < 2 and not include_step1 and len(existing) >= 10:
-                    print(
-                        f"  ℹ️  Skipping [{gid} #{p_num}] Step {s_num} "
-                        f"(pool size {len(existing)} >= 10; pass --include-step1 to verify)"
+            elif m_type == "passport_fc":
+                pfc_club = meta.get("club", "")
+                for st in meta.get("steps", []):
+                    s_num = st["step_number"]
+                    existing = list(st["valid_players"])
+                    if s_num < 2 and not include_step1 and len(existing) >= 10:
+                        print(
+                            f"  ℹ️  Skipping [{gid} #{p_num}] Step {s_num} "
+                            f"(pool size {len(existing)} >= 10; pass --include-step1 to verify)"
+                        )
+                        continue
+                    pfc_nat = st["nationality"]
+                    c_desc = f"Played for {pfc_club} and is of {pfc_nat} nationality"
+                    tasks.append(
+                        {
+                            "order": len(tasks),
+                            "kind": "passport_fc_step",
+                            "game_id": gid,
+                            "puzzle_num": p_num,
+                            "step_num": s_num,
+                            "nationality": pfc_nat,
+                            "criteria_desc": c_desc,
+                            "existing_players": existing,
+                        }
                     )
-                    continue
-                pfc_nat = st["nationality"]
-                c_desc = f"Played for {pfc_club} and is of {pfc_nat} nationality"
+            elif m_type == "anyone_but":
+                excluded_star = meta.get("excluded_player", "")
+                for tbl in meta.get("tables", []):
+                    t_num = tbl["table_number"]
+                    t_label = tbl["label"]
+                    t_answers = tbl["answers"]
+                    c_desc = f"{t_label} (excluding {excluded_star})"
+                    tasks.append(
+                        {
+                            "order": len(tasks),
+                            "kind": "anyone_but_table",
+                            "game_id": gid,
+                            "puzzle_num": p_num,
+                            "table_num": t_num,
+                            "excluded_star": excluded_star,
+                            "criteria_desc": c_desc,
+                            "existing_players": list(t_answers),
+                        }
+                    )
+            elif m_type == "this_and_that":
+                st_a = (meta.get("statement_a") or "").strip()
+                st_b = (meta.get("statement_b") or "").strip()
+                answers = list(meta.get("answers") or [])
+                c_desc = f"Satisfies BOTH: {st_a} AND {st_b}"
                 tasks.append(
                     {
                         "order": len(tasks),
-                        "kind": "passport_fc_step",
+                        "kind": "this_and_that_pool",
                         "game_id": gid,
                         "puzzle_num": p_num,
-                        "step_num": s_num,
-                        "nationality": pfc_nat,
+                        "statement_a": st_a,
+                        "statement_b": st_b,
                         "criteria_desc": c_desc,
-                        "existing_players": existing,
+                        "existing_players": answers,
                     }
                 )
-        elif m_type == "anyone_but":
-            excluded_star = meta.get("excluded_player", "")
-            for tbl in meta.get("tables", []):
-                t_num = tbl["table_number"]
-                t_label = tbl["label"]
-                t_answers = tbl["answers"]
-                c_desc = f"{t_label} (excluding {excluded_star})"
+            else:
                 tasks.append(
                     {
                         "order": len(tasks),
-                        "kind": "anyone_but_table",
+                        "kind": "standard",
                         "game_id": gid,
                         "puzzle_num": p_num,
-                        "table_num": t_num,
-                        "excluded_star": excluded_star,
-                        "criteria_desc": c_desc,
-                        "existing_players": list(t_answers),
+                        "question": question,
+                        "summary_str": summary_str,
                     }
                 )
-        elif m_type == "this_and_that":
-            st_a = (meta.get("statement_a") or "").strip()
-            st_b = (meta.get("statement_b") or "").strip()
-            answers = list(meta.get("answers") or [])
-            c_desc = f"Satisfies BOTH: {st_a} AND {st_b}"
-            tasks.append(
-                {
-                    "order": len(tasks),
-                    "kind": "this_and_that_pool",
-                    "game_id": gid,
-                    "puzzle_num": p_num,
-                    "statement_a": st_a,
-                    "statement_b": st_b,
-                    "criteria_desc": c_desc,
-                    "existing_players": answers,
-                }
-            )
-        else:
-            tasks.append(
-                {
-                    "order": len(tasks),
-                    "kind": "standard",
-                    "game_id": gid,
-                    "puzzle_num": p_num,
-                    "question": question,
-                    "summary_str": summary_str,
-                }
-            )
     return tasks
 
 
@@ -6402,14 +6480,47 @@ def extract_applied_manifest_from_merge(ledger_path=None, base_ledger_json=None,
     return combined
 
 
+_SCOPED_REVIEW_FIELD_RE = re.compile(
+    r"^(?P<base>[A-Za-z0-9_]+)\s*\(\s*(?P<scope_kind>Table|Step)\s+(?P<scope_num>\d+)\s*\)$",
+    re.IGNORECASE,
+)
+
+
+def _parse_scoped_review_field(raw_field):
+    """
+    Parses scoped pool field labels emitted by _pool_review_field_and_scope, e.g.:
+    - 'answers (Table 2)' -> ('answers', None, 2)
+    - 'valid_players (Step 3)' -> ('valid_players', 3, None)
+    - 'answer_names' -> ('answer_names', None, None)
+    """
+    cleaned = str(raw_field or "").strip()
+    m = _SCOPED_REVIEW_FIELD_RE.match(cleaned)
+    if not m:
+        return cleaned, None, None
+    base_field = m.group("base").strip()
+    scope_kind = m.group("scope_kind").strip().lower()
+    scope_num = int(m.group("scope_num"))
+    if scope_kind == "step":
+        return base_field, scope_num, None
+    return base_field, None, scope_num
+
+
 def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     """
-    Validates an approved review item against GAME_CSV_SCHEMAS, applies the update
-    atomically to the backing daily_*.csv file, runs deterministic re-validation
-    (rolling back on any ERROR), and recompiles the affected game HTML.
+    Validates an approved review item against GAME_CSV_SCHEMAS, parses scoped pool field labels
+    (e.g. 'answers (Table 2)', 'valid_players (Step 3)'), applies the update atomically to the
+    backing daily_*.csv file, runs deterministic re-validation (rolling back on any ERROR),
+    and recompiles the affected game HTML.
     Returns (success: bool, message: str).
     """
     gid = (item.get("gameId") or "").strip()
+    if gid == "more_or_less":
+        return (
+            False,
+            "Game 'more_or_less' is generated from data/player_career_stats_summary.json "
+            "rather than a daily_*.csv file; apply stat corrections to "
+            "data/player_career_stats_summary.json instead.",
+        )
     schema = GAME_CSV_SCHEMAS.get(gid)
     if not schema:
         return False, f"Unknown gameId '{gid}'"
@@ -6422,9 +6533,14 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     except (TypeError, ValueError):
         return False, f"Invalid puzzleNum '{raw_pnum}'"
 
-    field = (item.get("field") or "").strip()
+    raw_field = (item.get("field") or "").strip()
+    field, parsed_step, parsed_table = _parse_scoped_review_field(raw_field)
+    if (parsed_step is not None and parsed_step <= 0) or (
+        parsed_table is not None and parsed_table <= 0
+    ):
+        return False, f"Invalid scope number in field '{raw_field}' for game '{gid}'"
     if field not in schema["fields"]:
-        return False, f"Unknown field '{field}' for game '{gid}'"
+        return False, f"Unknown field '{raw_field}' for game '{gid}'"
 
     curr = "" if item.get("current") is None else str(item.get("current")).strip()
     corr = "" if item.get("correct") is None else str(item.get("correct")).strip()
@@ -6445,8 +6561,27 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
             return False, f"Column '{field}' not present in CSV '{csv_path}'"
         rows = list(reader)
 
-    step_filter = item.get("stepNumber") or item.get("step_number")
-    table_filter = item.get("tableNumber") or item.get("table_number")
+    step_filter = item.get("stepNumber")
+    if step_filter is None:
+        step_filter = item.get("step_number")
+    if parsed_step is not None:
+        if step_filter is not None and str(step_filter).strip() != str(parsed_step):
+            return (
+                False,
+                f"Conflicting step scope in field '{raw_field}' vs step_number='{step_filter}'",
+            )
+        step_filter = parsed_step
+
+    table_filter = item.get("tableNumber")
+    if table_filter is None:
+        table_filter = item.get("table_number")
+    if parsed_table is not None:
+        if table_filter is not None and str(table_filter).strip() != str(parsed_table):
+            return (
+                False,
+                f"Conflicting table scope in field '{raw_field}' vs table_number='{table_filter}'",
+            )
+        table_filter = parsed_table
 
     matching_indices = []
     for idx, r in enumerate(rows):
@@ -6470,6 +6605,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     is_pool_field = field in schema["pool_fields"]
     count_col = schema["pool_fields"].get(field)
     updated = False
+    already_present = False
 
     for idx in matching_indices:
         r = rows[idx]
@@ -6505,6 +6641,12 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
             else:
                 new_list = _dedupe_canonical_names(existing_list + [corr])
 
+            if new_list == existing_list:
+                already_present = True
+                if step_filter is None and table_filter is None and not curr:
+                    break
+                continue
+
             r[field] = json.dumps(new_list, ensure_ascii=False)
             if count_col and count_col in fieldnames:
                 r[count_col] = str(len(new_list))
@@ -6520,13 +6662,21 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                 if existing_val.lower() == curr.lower() or normalize_str(
                     existing_val
                 ) == normalize_str(curr):
+                    if existing_val == corr:
+                        already_present = True
+                    else:
+                        r[field] = corr
+                        updated = True
+            elif len(matching_indices) == 1:
+                if existing_val == corr:
+                    already_present = True
+                else:
                     r[field] = corr
                     updated = True
-            elif len(matching_indices) == 1:
-                r[field] = corr
-                updated = True
 
     if not updated:
+        if already_present:
+            return True, f"Already present in {csv_path} [{gid} #{pnum}] {field}"
         return False, f"No row matched field '{field}' with current='{curr}' for [{gid} #{pnum}]"
 
     # Atomically write updated CSV, then re-validate deterministically
@@ -6553,19 +6703,119 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     return True, f"Updated {csv_path} [{gid} #{pnum}] {field}"
 
 
-def sync_approved_reviews(recompile=True):
+def extract_applied_reviews_manifest_from_pr_body(pr_body=""):
+    """Extracts deduplicated applied-review manifest entries from a PR body comment block."""
+    if not pr_body:
+        return []
+    match = re.search(
+        r"<!--\s*REVIEW_SYNC_MANIFEST_START\s*(.*?)\s*REVIEW_SYNC_MANIFEST_END\s*-->",
+        pr_body,
+        re.DOTALL,
+    )
+    if not match:
+        return []
+    try:
+        parsed = json.loads(match.group(1))
+    except Exception as err:
+        raise ValueError(f"Invalid JSON in PR body REVIEW_SYNC_MANIFEST: {err}") from err
+    if not isinstance(parsed, list):
+        raise ValueError("PR body REVIEW_SYNC_MANIFEST must be a JSON list")
+
+    combined = []
+    seen = set()
+    for raw_entry in parsed:
+        if not isinstance(raw_entry, dict):
+            continue
+        row_index = raw_entry.get("rowIndex")
+        gid = str(raw_entry.get("gameId") or "").strip()
+        pnum = raw_entry.get("puzzleNum")
+        if row_index is None or not gid or pnum is None:
+            continue
+        try:
+            row_index_int = int(row_index)
+            pnum_int = int(pnum)
+        except (TypeError, ValueError):
+            continue
+        if row_index_int <= 0 or pnum_int <= 0:
+            continue
+        field = str(raw_entry.get("field") or "").strip()
+        correct = str(raw_entry.get("correct") or "").strip()
+        dedup_key = (row_index_int, gid, pnum_int, field)
+        if dedup_key in seen:
+            continue
+        seen.add(dedup_key)
+        combined.append(
+            {
+                "rowIndex": row_index_int,
+                "gameId": gid,
+                "puzzleNum": pnum_int,
+                "field": field,
+                "correct": correct,
+            }
+        )
+    return combined
+
+
+def mark_reviews_applied_from_manifest(manifest_path, require_non_empty=False):
+    """
+    Reads a JSON manifest of applied Puzzle Review rows and stamps Applied Date
+    in Google Sheets via mark_review_applied(). Returns (marked_count, failed_count).
+    When require_non_empty=True, a missing or empty manifest counts as a failure.
+    """
+    if not manifest_path or not os.path.exists(manifest_path):
+        print(f"  [Google Sheets] Review manifest file not found: {manifest_path}")
+        return 0, (1 if require_non_empty else 0)
+    with open(manifest_path, "r", encoding="utf-8") as mf:
+        entries = json.load(mf)
+    if not isinstance(entries, list) or not entries:
+        print("  [Google Sheets] Manifest contains no reviews to mark as applied.")
+        return 0, (1 if require_non_empty else 0)
+
+    marked = 0
+    failed = 0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        row_index = entry.get("rowIndex")
+        gid = str(entry.get("gameId") or "").strip()
+        pnum = entry.get("puzzleNum")
+        fld = str(entry.get("field") or "").strip()
+        if row_index is None or not gid or pnum is None:
+            failed += 1
+            print(f"  ✗ Skipping malformed review manifest entry: {entry}")
+            continue
+        try:
+            ok = mark_review_applied(int(row_index), gid, int(pnum))
+            if ok:
+                marked += 1
+                print(f"  ✓ Marked Puzzle Review row {row_index} [{gid} #{pnum}] {fld} as applied.")
+            else:
+                failed += 1
+                print(
+                    f"  ✗ Failed to mark Puzzle Review row {row_index} [{gid} #{pnum}] {fld} as applied."
+                )
+        except Exception as err:
+            failed += 1
+            print(f"  ✗ Error marking Puzzle Review row {row_index} [{gid} #{pnum}] applied: {err}")
+    return marked, failed
+
+
+def sync_approved_reviews(recompile=True, mark_applied=True, manifest_path=None):
     """
     Queries Google Sheet for any flagged puzzle discrepancies marked as 'Approved' by human reviewer.
     Validates each row against GAME_CSV_SCHEMAS, applies updates atomically to the backing
-    daily_*.csv file, runs deterministic re-validation, recompiles HTML, and calls
-    mark_review_applied so the fix never replays.
+    daily_*.csv file, runs deterministic re-validation, recompiles HTML, and optionally calls
+    mark_review_applied (set mark_applied=False when opening a PR so Applied Date is stamped
+    only after merge).
     """
+    applied_items = []
     try:
         admin_token = get_admin_api_token()
         if not admin_token:
             print(
                 "  [Google Sheets] Note: ADMIN_API_TOKEN not set; skipping approved reviews sync."
             )
+            _write_applied_manifest(manifest_path, applied_items)
             return 0
         req_payload = json.dumps(
             {
@@ -6584,9 +6834,11 @@ def sync_approved_reviews(recompile=True):
                 print(
                     f"  [Google Sheets] Note: Could not fetch approved reviews: {data.get('message', 'unexpected status')}"
                 )
+                _write_applied_manifest(manifest_path, applied_items)
                 return 0
             approved = data.get("approved", [])
             if not approved:
+                _write_applied_manifest(manifest_path, applied_items)
                 return 0
 
             games_by_id = {}
@@ -6599,11 +6851,20 @@ def sync_approved_reviews(recompile=True):
             )
             applied_count = 0
             for item in approved:
-                gid = item.get("gameId")
+                gid = str(item.get("gameId") or "").strip()
                 pnum = item.get("puzzleNum")
-                fld = item.get("field")
+                fld = str(item.get("field") or "").strip()
                 row_index = item.get("rowIndex")
                 reason = item.get("reason", "")
+
+                applied_date = str(
+                    item.get("appliedDate") or item.get("applied_date") or ""
+                ).strip()
+                if applied_date:
+                    print(
+                        f"  ⏭️ Skipping already-applied review [{gid} row {row_index}] {fld} ({applied_date})"
+                    )
+                    continue
 
                 ok, msg = apply_approved_review_to_csv(
                     item, games_by_id=games_by_id, recompile=recompile
@@ -6612,7 +6873,37 @@ def sync_approved_reviews(recompile=True):
                     print(f"  ✗ Rejected approved review [{gid} #{pnum}] {fld}: {msg}")
                     continue
 
-                if row_index is not None:
+                manifest_entry = {
+                    "rowIndex": row_index,
+                    "gameId": gid,
+                    "puzzleNum": int(pnum),
+                    "field": fld,
+                    "correct": str(item.get("correct") or "").strip(),
+                }
+                already_present_in_csv = msg.startswith("Already present")
+                if already_present_in_csv and not mark_applied and row_index is not None:
+                    try:
+                        stamped = mark_review_applied(row_index, gid, int(pnum))
+                        if stamped:
+                            print(
+                                f"  ✓ {msg} — stamped Applied Date directly (already present in CSV)"
+                            )
+                        else:
+                            print(
+                                f"  ⚠️ {msg} — failed to stamp Applied Date directly; keeping in manifest"
+                            )
+                            applied_items.append(manifest_entry)
+                    except Exception as mark_err:
+                        print(
+                            f"  ⚠️ {msg} — error stamping Applied Date directly ({mark_err}); keeping in manifest"
+                        )
+                        applied_items.append(manifest_entry)
+                    applied_count += 1
+                    continue
+
+                applied_items.append(manifest_entry)
+
+                if mark_applied and row_index is not None:
                     try:
                         mark_review_applied(row_index, gid, int(pnum))
                     except Exception as mark_err:
@@ -6622,9 +6913,11 @@ def sync_approved_reviews(recompile=True):
                 print(f"  ✓ Applied approved fix: {msg} ({reason})")
                 applied_count += 1
 
+            _write_applied_manifest(manifest_path, applied_items)
             return applied_count
     except Exception as e:
         print(f"  [Google Sheets] Note: Could not fetch approved reviews: {e}")
+        _write_applied_manifest(manifest_path, applied_items)
         return 0
 
 
@@ -7878,28 +8171,40 @@ def main():
         help="Run only approved Puzzle Overrides sync independently of --fix.",
     )
     parser.add_argument(
+        "--sync-reviews-only",
+        action="store_true",
+        default=False,
+        help="Run only approved Puzzle Reviews sync independently of --fix.",
+    )
+    parser.add_argument(
         "--defer-mark-applied",
         action="store_true",
         default=False,
-        help="Do not stamp Applied Date in Google Sheets during --sync-overrides-only (for PR-based sync).",
+        help="Do not stamp Applied Date in Google Sheets during --sync-overrides-only or --sync-reviews-only (for PR-based sync).",
     )
     parser.add_argument(
         "--applied-manifest",
         type=str,
         default="",
-        help="Optional path to write a JSON manifest of applied override rows during --sync-overrides-only.",
+        help="Optional path to write a JSON manifest of applied rows during --sync-overrides-only or --sync-reviews-only.",
     )
     parser.add_argument(
         "--mark-applied-from-manifest",
         type=str,
         default="",
-        help="Stamp Applied Date in Google Sheets for all rows listed in the given JSON manifest and exit.",
+        help="Stamp Applied Date in Google Sheets for all override rows listed in the given JSON manifest and exit.",
+    )
+    parser.add_argument(
+        "--mark-reviews-applied-from-manifest",
+        type=str,
+        default="",
+        help="Stamp Applied Date in Google Sheets for all review rows listed in the given JSON manifest and exit.",
     )
     parser.add_argument(
         "--require-non-empty-manifest",
         action="store_true",
         default=False,
-        help="Fail non-zero when --mark-applied-from-manifest receives a missing or empty manifest.",
+        help="Fail non-zero when --mark-applied-from-manifest or --mark-reviews-applied-from-manifest receives a missing or empty manifest.",
     )
     parser.add_argument(
         "--exit-zero",
@@ -7920,6 +8225,19 @@ def main():
             sys.exit(1)
         return
 
+    if args.mark_reviews_applied_from_manifest:
+        print(
+            f"📝 Marking reviews applied from manifest: {args.mark_reviews_applied_from_manifest}"
+        )
+        marked, failed = mark_reviews_applied_from_manifest(
+            args.mark_reviews_applied_from_manifest,
+            require_non_empty=args.require_non_empty_manifest,
+        )
+        print(f"  Summary: {marked} marked applied, {failed} failed.")
+        if failed > 0 and not args.exit_zero:
+            sys.exit(1)
+        return
+
     if args.sync_overrides_only:
         print("🔄 Running standalone approved Puzzle Overrides sync...")
         applied = sync_approved_overrides(
@@ -7928,6 +8246,16 @@ def main():
             manifest_path=args.applied_manifest or None,
         )
         print(f"✅ Approved overrides sync complete: {applied} override(s) applied.")
+        return
+
+    if args.sync_reviews_only:
+        print("🔄 Running standalone approved Puzzle Reviews sync...")
+        applied = sync_approved_reviews(
+            recompile=not args.dry_run,
+            mark_applied=not args.defer_mark_applied,
+            manifest_path=args.applied_manifest or None,
+        )
+        print(f"✅ Approved reviews sync complete: {applied} review(s) applied.")
         return
 
     if args.taxonomy_only:
@@ -8062,8 +8390,7 @@ def main():
                 f"🔍 [Tier 1 Deterministic] Checking [{g['name']}] — offset {off} (Puzzle #{p_num})..."
             )
             question, summary_str, meta = verifier.run_deterministic_audit(gid, p_num)
-            if off == primary_offset and question and summary_str:
-                game_meta[gid] = (p_num, question, summary_str, meta)
+            record_game_meta_entry(game_meta, gid, p_num, question, summary_str, meta)
 
         # Freshness check: when auditing multiple offsets without an explicit --puzzle override,
         # consecutive daily offsets must resolve to distinct puzzle numbers.
