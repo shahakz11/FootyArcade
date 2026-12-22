@@ -1,7 +1,7 @@
 /* Shared compact card and accordion styles for Trivia and Answer hubs */
 
 .fa-qcard {
-  background: rgba(17, 17, 17, 0.72);
+  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
@@ -145,7 +145,7 @@ details[open] > summary .fa-chev {
 /* Compact answer cards (rolling /answers/ hub & dated archive pages) */
 
 .fa-acard {
-  background: rgba(17, 17, 17, 0.72);
+  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
@@ -213,7 +213,7 @@ details[open] > summary .fa-chev {
 .fa-adetails {
   margin-top: 0.75rem;
   border-radius: 0.75rem;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--fa-surface-subtle-bg, rgba(0, 0, 0, 0.4));
   border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   padding: 0.875rem 1rem;
 }
@@ -315,7 +315,7 @@ details[open] > summary .fa-chev {
 /* Compact FAQ details and dated archive index cards */
 
 .fa-faq {
-  background: rgba(17, 17, 17, 0.72);
+  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
@@ -337,7 +337,7 @@ details[open] > summary .fa-chev {
   gap: 0.75rem;
   padding: 0.875rem 1rem;
   border-radius: 0.75rem;
-  background: rgba(17, 17, 17, 0.72);
+  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
   border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   transition:
     border-color 150ms ease,
@@ -399,6 +399,10 @@ details[open] > summary .fa-chev {
   color: var(--fa-correct-hex);
 }
 
+:root[data-theme='light'] .fa-actr.opacity-60 {
+  opacity: 0.88;
+}
+
 :root[data-theme='light'] .fa-qbadge-easy {
   background: rgba(var(--fa-correct-rgb), 0.1);
   border-color: rgba(var(--fa-correct-rgb), 0.35);
@@ -420,12 +424,12 @@ details[open] > summary .fa-chev {
 /* ── Dark High Contrast Mode ─────────────────────────────────────── */
 
 :root[data-contrast='high'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink) {
-  background: rgba(17, 17, 17, 0.92);
+  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.92);
   border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
 }
 
 :root[data-contrast='high'] .fa-adetails {
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--fa-surface-input-bg, rgba(0, 0, 0, 0.65));
   border-color: var(--fa-border-default, rgba(255, 255, 255, 0.2));
 }
 
@@ -469,6 +473,10 @@ details[open] > summary .fa-chev {
   background: var(--fa-surface-subtle-bg);
   border-color: var(--fa-border-strong);
   color: var(--fa-text-strong);
+}
+
+:root[data-theme='light'][data-contrast='high'] .fa-actr.opacity-60 {
+  opacity: 1;
 }
 
 :root[data-theme='light'][data-contrast='high'] .fa-qbadge-easy {
