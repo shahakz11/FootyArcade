@@ -5,7 +5,6 @@ import os
 import sys
 import re
 import math
-import json
 import fcntl
 import tempfile
 import argparse
@@ -102,17 +101,6 @@ def release_recording_lock(lock_fd):
             lock_fd.close()
         except Exception:
             pass
-
-
-def load_games_metadata():
-    games_file = "games.json"
-    if os.path.exists(games_file):
-        with open(games_file, "r", encoding="utf-8") as f:
-            return {g["id"]: g for g in json.load(f)}
-    return {}
-
-
-GAMES_META = load_games_metadata()
 
 
 def sanitize_filename(name):

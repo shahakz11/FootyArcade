@@ -24,7 +24,6 @@ from datetime import UTC, date, datetime
 # activates (matches scripts/contextual_puzzle_scheduler.py TODAY_DATE = 2026-09-15).
 LEDGER_CUTOVER_DATE = "2026-09-16"
 
-DEFAULT_LAUNCH_DATE_STR = "2026-07-27"
 DEFAULT_LAUNCH_DATE = date(2026, 7, 27)
 DEFAULT_TOTAL_DAYS = 180
 

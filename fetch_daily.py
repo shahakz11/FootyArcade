@@ -2139,7 +2139,6 @@ def _club_to_tuple(c):
 
 _CACHED_CLUB_INDEX = None
 _CACHED_CLUB_INDEX_SIG = None
-_CACHED_PLAYER_INDEX = None
 
 
 def _get_club_catalog_index():

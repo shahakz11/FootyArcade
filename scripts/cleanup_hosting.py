@@ -12,7 +12,6 @@ import subprocess
 import urllib.request
 import urllib.error
 
-PROJECT_ID = "footyarcade"
 SITE_ID = "footyarcade"
 
 

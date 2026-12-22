@@ -1561,57 +1561,6 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
     return result
 
 
-CANONICAL_COUNTRY_MAP = {
-    "cote d ivoire": "Ivory Coast",
-    "ivory coast": "Ivory Coast",
-    "bosnia herzegovina": "Bosnia and Herzegovina",
-    "bosnia and herzegovina": "Bosnia and Herzegovina",
-    "korea south": "South Korea",
-    "south korea": "South Korea",
-    "republic of korea": "South Korea",
-    "korea north": "North Korea",
-    "north korea": "North Korea",
-    "turkiye": "Turkey",
-    "turkey": "Turkey",
-    "usa": "United States",
-    "u s a": "United States",
-    "united states of america": "United States",
-    "united states": "United States",
-    "czechia": "Czech Republic",
-    "czech republic": "Czech Republic",
-    "republic of ireland": "Ireland",
-    "ireland": "Ireland",
-    "dr congo": "DR Congo",
-    "democratic republic of the congo": "DR Congo",
-    "congo dr": "DR Congo",
-    "cabo verde": "Cape Verde",
-    "cape verde": "Cape Verde",
-    "macedonia": "North Macedonia",
-    "fyr macedonia": "North Macedonia",
-    "north macedonia": "North Macedonia",
-    "neukaledonien": "New Caledonia",
-    "new caledonia": "New Caledonia",
-    "turks and caicosinseln": "Turks and Caicos Islands",
-    "turks and caicos islands": "Turks and Caicos Islands",
-    "southern sudan": "South Sudan",
-    "south sudan": "South Sudan",
-    "hongkong": "Hong Kong",
-    "hong kong": "Hong Kong",
-    "uae": "United Arab Emirates",
-    "united arab emirates": "United Arab Emirates",
-    "gambia": "The Gambia",
-    "the gambia": "The Gambia",
-    "curacao": "Curacao",
-    "reunion": "Réunion",
-    "st vincent and grenadinen": "St. Vincent & the Grenadines",
-    "saint vincent and the grenadines": "St. Vincent & the Grenadines",
-    "st kitts and nevis": "St. Kitts & Nevis",
-    "saint kitts and nevis": "St. Kitts & Nevis",
-    "st lucia": "St. Lucia",
-    "saint lucia": "St. Lucia",
-}
-
-
 def canonicalize_country(country):
     """Normalizes country spelling variants to a single canonical country name."""
     return normalize_nationality(country)
@@ -2474,10 +2423,3 @@ def get_canonical_player_resolver(root_dir=None, *, force_reload=False):
     if force_reload or key not in _CANONICAL_PLAYER_RESOLVER_CACHE:
         _CANONICAL_PLAYER_RESOLVER_CACHE[key] = CanonicalPlayerResolver(root_dir=key)
     return _CANONICAL_PLAYER_RESOLVER_CACHE[key]
-
-
-def resolve_canonical_player_name(player_id=None, name=None, nationality=None, root_dir=None):
-    """Convenience wrapper around get_canonical_player_resolver().resolve_name()."""
-    return get_canonical_player_resolver(root_dir=root_dir).resolve_name(
-        player_id=player_id, name=name, nationality=nationality
-    )
