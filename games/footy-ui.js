@@ -11521,7 +11521,7 @@
    * @param {Function} [cfg.onSecondaryClose] — optional callback invoked after hide() when #modal-close-btn2 is clicked
    * @param {boolean}  [cfg.closeOnBackdrop]  — optional flag to hide modal when clicking the backdrop element
    */
-  function FootyModal(cfg) {
+  function FootyModal(cfg, facade) {
     const modal = $id(cfg.modalId || 'result-modal');
     let hasTrackedGameEnd = false;
     let hasTrackedChallengeEnd = false;
@@ -11564,6 +11564,7 @@
     const hasVisibleTemplateReopenButton = () => isElementVisible($id('reopen-modal-btn'));
 
     const self = this;
+    const host = facade || self;
 
     function ensurePostGameBar() {
       const existingBar = $id('fa-post-game-bar');
@@ -11611,7 +11612,7 @@
           const reopenOpts = Object.assign({}, runtimeState.lastEndGameOpts || {}, {
             isRestore: true,
           });
-          self.show(reopenOpts);
+          (host && typeof host.show === 'function' ? host : self).show(reopenOpts);
         };
       }
     }
