@@ -22,7 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from verify_outreach_leads import (
@@ -39,6 +39,14 @@ USER_AGENT = (
 
 ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
 WIKIDATA_SPARQL_URL = "https://query.wikidata.org/sparql"
+ALLOWED_PUBLIC_API_URLS = frozenset({ITUNES_SEARCH_URL, WIKIDATA_SPARQL_URL})
+RSS_ALLOWED_CONTENT_TYPES = (
+    "application/rss+xml",
+    "application/atom+xml",
+    "application/xml",
+    "text/xml",
+    "text/plain",
+)
 
 MIN_FOOTBALL_RELEVANCE_SCORE = 2
 
@@ -85,22 +93,75 @@ EXCLUDED_DISCOVERY_DOMAINS = frozenset(
         "buzzsprout.com",
         "libsyn.com",
         "megaphone.fm",
+        "megaphone.link",
         "omny.fm",
+        "omnycontent.com",
         "podbean.com",
         "simplecast.com",
+        "simplecast.fm",
         "spreaker.com",
         "soundcloud.com",
         "acast.com",
+        "acast.io",
+        "pippa.io",
         "transistor.fm",
         "captivate.fm",
         "audioboom.com",
+        "audioboom.fm",
         "ivoox.com",
+        "ivoox.es",
         "podomatic.com",
         "blubrry.com",
         "redcircle.com",
         "rss.com",
         "feedburner.com",
         "feeds.feedburner.com",
+        "art19.com",
+        "podcache.net",
+        "podigee.io",
+        "pinecast.com",
+        "pinecast.co",
+        "castos.com",
+        "fireside.fm",
+        "sounder.fm",
+        "podtrac.com",
+        "chtbl.com",
+        "chartable.com",
+        "pdst.fm",
+        "podscribe.com",
+        "streamguys1.com",
+        "pod.co",
+        "pod.link",
+        "pca.st",
+        "pocketcasts.com",
+        "castbox.fm",
+        "overcast.fm",
+        "stitcher.com",
+        "tunein.com",
+        "podimo.com",
+        "audible.com",
+        "zeno.fm",
+        "podserve.fm",
+        "zencast.fm",
+        "whooshkaa.com",
+        "podspace.com",
+        "subsplash.com",
+        "podiant.co",
+        "podpage.com",
+        "podfollow.com",
+        "podlink.to",
+        "prxu.org",
+        "feedpress.me",
+        "feedblitz.com",
+        "feedly.com",
+        "spotifycdn.com",
+        "scdn.co",
+        "substackcdn.com",
+        "googleapis.com",
+        "fastly.net",
+        "akamaized.net",
+        "akamaihd.net",
+        "b-cdn.net",
         "patreon.com",
         "ko-fi.com",
         "linktr.ee",
@@ -354,6 +415,13 @@ def score_football_relevance(
     language: str = "en",
 ) -> dict[str, Any]:
     """Scores a site's football relevance using domain, title, meta description, and body text."""
+    if not str(html or "").strip():
+        return {
+            "score": 0,
+            "matched_terms": [],
+            "is_relevant": False,
+        }
+
     visible_html = SCRIPT_STYLE_RE.sub(" ", str(html or ""))
     meta_matches = META_DESC_RE.findall(visible_html)
     meta_text = " ".join(m[0] or m[1] for m in meta_matches)
@@ -423,6 +491,16 @@ def _http_get_text(
     timeout: int = 10,
     max_bytes: int = 512 * 1024,
 ) -> str | None:
+    """Fetches text from fixed allowlisted public API endpoints only (iTunes Search, Wikidata)."""
+    parsed = urllib.parse.urlsplit(str(url or "").strip())
+    if (
+        parsed.scheme.lower() != "https"
+        or parsed.username is not None
+        or parsed.password is not None
+        or f"https://{parsed.netloc.lower()}{parsed.path}" not in ALLOWED_PUBLIC_API_URLS
+    ):
+        return None
+
     req_headers = {"User-Agent": USER_AGENT}
     if headers:
         req_headers.update(headers)
@@ -458,7 +536,6 @@ def parse_itunes_podcast_payload(
         website_candidates = [
             str(item.get("collectionViewUrl") or "").strip(),
             str(item.get("artistViewUrl") or "").strip(),
-            feed_url,
         ]
 
         domain: str | None = None
@@ -467,7 +544,7 @@ def parse_itunes_podcast_payload(
             if domain:
                 break
 
-        # If the feed is on a generic podcast host, optionally inspect RSS <link> for custom site
+        # Never treat feedUrl hosts as prospect websites; resolve publisher website from RSS <link>
         if not domain and feed_url and rss_fetcher and rss_fetches_done < max_rss_fetches:
             rss_fetches_done += 1
             rss_xml = rss_fetcher(feed_url)
@@ -500,16 +577,19 @@ def extract_website_domain_from_rss(
     channel = root.find("channel")
     if channel is None:
         return None
-    link_el = channel.find("link")
-    if link_el is None or not link_el.text:
-        return None
-    return _extract_domain_from_url(link_el.text.strip(), normalize_domain)
+    for link_el in channel.findall("link"):
+        if link_el.text and link_el.text.strip():
+            domain = _extract_domain_from_url(link_el.text.strip(), normalize_domain)
+            if domain:
+                return domain
+    return None
 
 
 def discover_itunes_podcast_domains(
     language: str,
     normalize_domain: Callable[[str], str],
     *,
+    fetch_url_fn: Callable[..., tuple[str | None, str]] | None = None,
     limit: int = 20,
     timeout: int = 10,
     http_get: Callable[..., str | None] = _http_get_text,
@@ -521,6 +601,21 @@ def discover_itunes_podcast_domains(
 
     discovered: list[dict[str, str]] = []
     seen: set[str] = set()
+
+    rss_fetcher: Callable[[str], str | None] | None = None
+    if fetch_url_fn is not None:
+        rss_timeout = min(timeout, 6)
+
+        def _fetch_rss(feed_u: str) -> str | None:
+            body, _ = fetch_url_fn(
+                feed_u,
+                timeout=rss_timeout,
+                max_bytes=131072,
+                allowed_content_types=RSS_ALLOWED_CONTENT_TYPES,
+            )
+            return body
+
+        rss_fetcher = _fetch_rss
 
     for term in terms:
         if len(discovered) >= limit:
@@ -545,7 +640,7 @@ def discover_itunes_podcast_domains(
         parsed = parse_itunes_podcast_payload(
             payload,
             normalize_domain,
-            rss_fetcher=lambda feed_u: http_get(feed_u, timeout=min(timeout, 6), max_bytes=131072),
+            rss_fetcher=rss_fetcher,
             max_rss_fetches=5,
         )
         for item in parsed:
@@ -607,7 +702,7 @@ def discover_wikidata_football_domains(
         "SELECT DISTINCT ?itemLabel ?website WHERE { "
         "  ?item wdt:P921 wd:Q2736 ; "
         "        wdt:P856 ?website . "
-        f"  OPTIONAL {{ ?item wdt:P407 wd:{lang_qid} . }} "
+        f"  ?item wdt:P407 wd:{lang_qid} . "
         f'  SERVICE wikibase:label {{ bd:serviceParam wikibase:language "{lang_key},en". }} '
         f"}} LIMIT {max(1, min(100, int(limit) * 2))}"
     )
@@ -736,60 +831,73 @@ def discover_outbound_links(
 def discover_candidate_domains(
     language: str,
     normalize_domain: Callable[[str], str],
-    fetch_url_fn: Callable[[str], tuple[str | None, str]],
+    fetch_url_fn: Callable[..., tuple[str | None, str]],
     *,
     max_candidates: int = 40,
     verified_seed_domains: list[str] | None = None,
-    sources: tuple[str, ...] = ("curated", "itunes", "wikidata", "outbound"),
+    dedupe_domains: Iterable[str] | None = None,
+    sources: tuple[str, ...] = ("itunes", "wikidata", "outbound", "curated"),
     http_get: Callable[..., str | None] = _http_get_text,
 ) -> list[dict[str, str]]:
     """Aggregates and deduplicates candidate football domains from free public sources."""
+    if max_candidates <= 0:
+        return []
+
     lang_key = "es" if language == "es" else "en"
     combined: list[dict[str, str]] = []
     seen: set[str] = set()
+    known_domains: set[str] = set()
+    for raw_dom in dedupe_domains or ():
+        try:
+            known_domains.add(normalize_domain(str(raw_dom)))
+        except ValueError:
+            cleaned = str(raw_dom or "").strip().lower().rstrip(".")
+            if cleaned:
+                known_domains.add(cleaned)
 
     def _extend(items: list[dict[str, str]]) -> None:
         for item in items:
             dom = item.get("domain", "")
-            if not dom or dom in seen or is_excluded_discovery_domain(dom):
+            if not dom or dom in seen or dom in known_domains or is_excluded_discovery_domain(dom):
                 continue
             seen.add(dom)
             combined.append(item)
             if len(combined) >= max_candidates:
                 return
 
-    if "curated" in sources and len(combined) < max_candidates:
-        _extend(get_curated_directory_seeds(lang_key, normalize_domain))
-
-    if "itunes" in sources and len(combined) < max_candidates:
-        _extend(
-            discover_itunes_podcast_domains(
-                lang_key,
-                normalize_domain,
-                limit=max(10, max_candidates // 2),
-                http_get=http_get,
+    for source in sources:
+        if len(combined) >= max_candidates:
+            break
+        if source == "itunes":
+            _extend(
+                discover_itunes_podcast_domains(
+                    lang_key,
+                    normalize_domain,
+                    fetch_url_fn=fetch_url_fn,
+                    limit=max(10, max_candidates // 2),
+                    http_get=http_get,
+                )
             )
-        )
-
-    if "wikidata" in sources and len(combined) < max_candidates:
-        _extend(
-            discover_wikidata_football_domains(
-                lang_key,
-                normalize_domain,
-                limit=max(10, max_candidates // 2),
-                http_get=http_get,
+        elif source == "wikidata":
+            _extend(
+                discover_wikidata_football_domains(
+                    lang_key,
+                    normalize_domain,
+                    limit=max(10, max_candidates // 2),
+                    http_get=http_get,
+                )
             )
-        )
-
-    if "outbound" in sources and verified_seed_domains and len(combined) < max_candidates:
-        _extend(
-            discover_outbound_links(
-                verified_seed_domains,
-                lang_key,
-                normalize_domain,
-                fetch_url_fn,
-                limit=max(5, max_candidates - len(combined)),
+        elif source == "outbound" and verified_seed_domains:
+            _extend(
+                discover_outbound_links(
+                    verified_seed_domains,
+                    lang_key,
+                    normalize_domain,
+                    fetch_url_fn,
+                    limit=max(5, max_candidates - len(combined)),
+                )
             )
-        )
+        elif source == "curated":
+            _extend(get_curated_directory_seeds(lang_key, normalize_domain))
 
     return combined[:max_candidates]

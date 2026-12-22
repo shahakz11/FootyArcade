@@ -57,6 +57,7 @@ DOH_RESOLVE_URL = "https://dns.google/resolve"
 MAX_REDIRECT_HOPS = 3
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
 REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
+DEFAULT_ALLOWED_CONTENT_TYPES = ("text/html", "text/plain")
 CSV_FIELDNAMES = (
     "domain",
     "company",
@@ -294,10 +295,13 @@ def fetch_url(
     timeout: int = 8,
     max_hops: int = MAX_REDIRECT_HOPS,
     max_bytes: int = MAX_RESPONSE_BYTES,
+    allowed_content_types: tuple[str, ...] | list[str] | set[str] | frozenset[str] | None = (
+        DEFAULT_ALLOWED_CONTENT_TYPES
+    ),
 ) -> tuple[str | None, str]:
     """Fetches an http(s) URL with bounded same-site redirects, public IP checks, and a size cap.
 
-    Returns (decoded_html_or_none, canonical_base_url).
+    Returns (decoded_body_or_none, canonical_base_url).
     """
     initial = _parse_same_site_http_url(url)
     if initial is None:
@@ -307,6 +311,12 @@ def fetch_url(
     expected_apex_domain = validate_and_normalize_domain(current_host)
     opener = urllib.request.build_opener(_NoRedirectHandler())
     hop_limit = max(0, int(max_hops))
+    effective_allowed_types = (
+        DEFAULT_ALLOWED_CONTENT_TYPES if allowed_content_types is None else allowed_content_types
+    )
+    normalized_allowed_types = tuple(
+        str(ct).strip().lower() for ct in effective_allowed_types if str(ct).strip()
+    )
 
     for hop in range(hop_limit + 1):
         if not _resolves_to_public_ips(current_host):
@@ -326,7 +336,7 @@ def fetch_url(
                     redirect_location = headers.get("Location", "") if headers else ""
                 else:
                     content_type = (headers.get("Content-Type", "") if headers else "").lower()
-                    if "text/html" in content_type or "text/plain" in content_type:
+                    if any(allowed in content_type for allowed in normalized_allowed_types):
                         raw_bytes = _read_bounded_bytes(response, max_bytes)
                         return raw_bytes.decode("utf-8", errors="ignore"), canonical_base_url
                     return None, canonical_base_url
@@ -575,6 +585,7 @@ def scan_prospect_domain(
     base_url = f"https://{clean_domain}"
 
     root_html, canonical_base_url = fetch_url(base_url)
+    reachable = bool(root_html and str(root_html).strip())
     effective_base_url = canonical_base_url or base_url
     all_emails = set()
     all_forms = set()
@@ -582,7 +593,7 @@ def scan_prospect_domain(
     title = clean_domain
     parked = clean_domain in KNOWN_PARKED_OR_MISMATCHED_DOMAINS
 
-    if root_html:
+    if reachable:
         if is_parked_html(root_html):
             parked = True
         title_match = re.search(r"<title[^>]*>([^<]+)</title>", root_html, re.I)
@@ -596,7 +607,7 @@ def scan_prospect_domain(
         all_socials.update(extracted["socials"])
 
     # Try discovered same-site form links first, then common contact subpaths if no emails found
-    if not all_emails and not parked:
+    if reachable and not all_emails and not parked:
         candidate_urls: list[str] = []
         seen_urls: set[str] = set()
 
@@ -676,10 +687,11 @@ def scan_prospect_domain(
         "unverified_emails": unverified_emails,
         "rejected_emails": rejected_emails,
         "primary_email": primary_email,
-        "mx_verified": bool(primary_email and not parked),
+        "mx_verified": bool(reachable and primary_email and not parked),
+        "reachable": reachable,
         "parked": parked,
         "relevance_score": relevance["score"],
-        "is_relevant": relevance["is_relevant"],
+        "is_relevant": bool(reachable and relevance["is_relevant"]),
         "language": language,
         "source": source,
         "contact_forms": list(all_forms),
@@ -1013,6 +1025,7 @@ def run_discovery_pipeline(
     accepted_payloads: list[dict[str, any]] = []
     seen_run_domains: set[str] = set()
     skipped_duplicates = 0
+    rejected_unreachable = 0
     rejected_parked = 0
     rejected_low_relevance = 0
     scanned_count = 0
@@ -1024,6 +1037,7 @@ def run_discovery_pipeline(
             fetch_url,
             max_candidates=max(max_prospects * 3, 20),
             verified_seed_domains=verified_seed_list,
+            dedupe_domains=dedupe_domains | seen_run_domains,
         )
         lang_accepted = 0
         print(
@@ -1050,6 +1064,11 @@ def run_discovery_pipeline(
             )
             scanned_count += 1
             all_results.append(result)
+
+            if not result.get("reachable", True):
+                rejected_unreachable += 1
+                print(f"  ✗ Rejected unreachable domain: {domain}")
+                continue
 
             if result["parked"]:
                 rejected_parked += 1
@@ -1094,6 +1113,7 @@ def run_discovery_pipeline(
         "scanned": scanned_count,
         "accepted": len(accepted_payloads),
         "skipped_duplicates": skipped_duplicates,
+        "rejected_unreachable": rejected_unreachable,
         "rejected_parked": rejected_parked,
         "rejected_low_relevance": rejected_low_relevance,
         "prospects": accepted_payloads,
@@ -1134,6 +1154,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"\n✅ Discovery complete: scanned={summary['scanned']}, "
             f"accepted={summary['accepted']}, skipped_duplicates={summary['skipped_duplicates']}, "
+            f"rejected_unreachable={summary['rejected_unreachable']}, "
             f"rejected_parked={summary['rejected_parked']}, "
             f"rejected_low_relevance={summary['rejected_low_relevance']}."
         )
