@@ -1192,8 +1192,8 @@
   }
 
   /**
-   * Calculates the chronological puzzle number (1-based) for a given game.
-   * Matches the Python fetch_daily.py arithmetic: (target_date - launch_date).days % effective_cycle + 1
+   * Calculates the monotonic chronological puzzle number (1-based) for a given game.
+   * Matches the Python schedule_resolver.py arithmetic: (target_date - launch_date).days + 1
    */
   function getGamePuzzleNum(game, targetDate) {
     if (!game) return 0;
@@ -1207,8 +1207,7 @@
     const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
     const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
     if (daysDiff === null || daysDiff < 0) return 0;
-    const effectiveCycle = resolveGameCycleDays(game);
-    return (daysDiff % effectiveCycle) + 1;
+    return daysDiff + 1;
   }
 
   /**
@@ -2966,6 +2965,7 @@
       let cancelled = false;
       const pool = {
         items: poolItems,
+        len: poolItems.length,
         b: new Map(),
         n: 0,
         d: false,
@@ -3107,14 +3107,19 @@
     function getPoolIndex(items) {
       if (!Array.isArray(items)) return null;
       if (items === cfg.data) {
-        if (!localPoolIndex || localPoolIndex.items !== items) {
+        if (
+          !localPoolIndex ||
+          localPoolIndex.items !== items ||
+          localPoolIndex.len !== items.length
+        ) {
           if (localPoolIndex) localPoolIndex.cancel();
           localPoolIndex = createPoolIndex(items);
         }
         return localPoolIndex;
       }
       let idx = poolIndexCache.get(items);
-      if (!idx) {
+      if (!idx || idx.len !== items.length) {
+        if (idx) idx.cancel();
         idx = createPoolIndex(items);
         poolIndexCache.set(items, idx);
       }
@@ -10251,9 +10256,17 @@
         const isRateLimited = result.rateLimited === true;
         const isDailyLimit = isRateLimited && result.rateLimitScope === 'daily';
         modalCard.classList.add('var-error');
-        varState.tokens = 1;
-        varState.checkedPlayers.delete(normGuess);
-        if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 1 }, '1 left');
+        varState.tokens = isDailyLimit ? 0 : 1;
+        if (!isDailyLimit) {
+          varState.checkedPlayers.delete(normGuess);
+        }
+        if (badgeEl) {
+          badgeEl.textContent = varT(
+            'var_left_badge',
+            { count: varState.tokens },
+            isDailyLimit ? '0' : '1 left'
+          );
+        }
         if (titleEl) {
           titleEl.textContent = isRateLimited
             ? varT('var_rate_limit_title', 'VAR RATE LIMITED')

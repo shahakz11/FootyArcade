@@ -148,18 +148,33 @@ function auditPitch(label, subject, body, isSpanish, games) {
     );
   }
 
-  // 3. Every Playmaker URL must have valid UTMs and resolve to an existing production route
+  // 3. Every Playmaker URL must have valid UTMs, distinct paths/utm_content, and resolve to an existing production route
   const urls = extractPlaymakerUrls(body);
-  assert.ok(urls.length >= 2, `${label}: expected at least 2 Playmaker URLs, found ${urls.length}`);
+  assert.ok(
+    urls.length >= 1 && urls.length <= 2,
+    `${label}: expected 1 to 2 Playmaker URLs, found ${urls.length}`
+  );
+
+  const gameById = new Map(games.map((g) => [g.id, g]));
+  const seenPaths = new Set();
+  const seenUtmContents = new Set();
 
   for (const rawUrl of urls) {
     const parsed = new URL(rawUrl);
     assert.strictEqual(parsed.protocol, 'https:', `${label}: URL must use https (${rawUrl})`);
     assert.strictEqual(parsed.hostname, 'playmaker.best', `${label}: unexpected host (${rawUrl})`);
 
+    const normalizedPath = parsed.pathname.replace(/\/+$/, '') || '/';
+    assert.ok(
+      !seenPaths.has(normalizedPath),
+      `${label}: duplicate Playmaker URL path ${normalizedPath}`
+    );
+    seenPaths.add(normalizedPath);
+
     const utmSource = parsed.searchParams.get('utm_source');
     const utmMedium = parsed.searchParams.get('utm_medium');
     const utmCampaign = parsed.searchParams.get('utm_campaign');
+    const utmContent = parsed.searchParams.get('utm_content');
 
     assert.ok(
       utmSource && /^[a-z0-9_]+$/.test(utmSource),
@@ -174,6 +189,15 @@ function auditPitch(label, subject, body, isSpanish, games) {
       utmCampaign && /^[a-z0-9_]+$/.test(utmCampaign),
       `${label}: invalid utm_campaign in ${rawUrl}`
     );
+    assert.ok(
+      utmContent && /^[a-z0-9_]+$/.test(utmContent),
+      `${label}: invalid utm_content in ${rawUrl}`
+    );
+    assert.ok(
+      !seenUtmContents.has(utmContent),
+      `${label}: duplicate utm_content ${utmContent} in ${rawUrl}`
+    );
+    seenUtmContents.add(utmContent);
 
     const targetFile = resolveProductionFile(parsed.pathname);
     assert.ok(
@@ -192,16 +216,25 @@ function auditPitch(label, subject, body, isSpanish, games) {
         `${label}: English pitch should link to EN route, got ${parsed.pathname}`
       );
     }
+
+    const gameRouteMatch = parsed.pathname.match(/^\/(?:es\/)?games\/([a-z0-9_]+)\.html$/);
+    if (gameRouteMatch) {
+      const mode = gameById.get(gameRouteMatch[1]);
+      assert.ok(mode, `${label}: linked game route ${parsed.pathname} is not in games.json`);
+      const expectedName = isSpanish ? mode.name_es : mode.name;
+      assert.ok(
+        body.includes(expectedName),
+        `${label}: linked game ${parsed.pathname} must reference exact mode name "${expectedName}" from games.json`
+      );
+    }
   }
 
-  // 4. Every live mode in games.json is accurately referenced
-  for (const mode of games) {
-    const expectedName = isSpanish ? mode.name_es : mode.name;
-    assert.ok(
-      body.includes(expectedName),
-      `${label}: missing live mode "${expectedName}" from games.json`
-    );
-  }
+  // 4. Every pitch references at least one valid localized mode name from games.json without requiring all 12 inline
+  const matchedModes = games.filter((mode) => body.includes(isSpanish ? mode.name_es : mode.name));
+  assert.ok(
+    matchedModes.length >= 1,
+    `${label}: expected pitch to reference at least one live mode name from games.json`
+  );
 }
 
 function run() {
