@@ -281,11 +281,13 @@ FootyUI.bootGamePermalink(
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
         const syncPuzzleId =
-          typeof PUZZLE_ID !== 'undefined'
-            ? PUZZLE_ID
+          puzzleId !== undefined && puzzleId !== null && String(puzzleId).trim() !== ''
+            ? puzzleId
             : activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num)
               ? activeGameData.puzzle_id || activeGameData.puzzle_num
-              : puzzleNum;
+              : typeof PUZZLE_ID !== 'undefined'
+                ? PUZZLE_ID
+                : puzzleNum;
         FootyUI.syncPuzzleOverrides(GAME_ID, syncPuzzleId, (overrides) => {
           if (!activeGameData || !Array.isArray(activeGameData.tables)) return;
           let changed = false;

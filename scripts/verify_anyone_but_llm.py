@@ -25,6 +25,9 @@ os.chdir(PROJECT_ROOT)
 
 from fetch_daily import load_anyone_but
 from scripts.llm_verify_utils import (
+    ProviderRateLimiter,
+    _resolve_catalog_entry,
+    build_player_catalog_lookup,
     call_gemini as _call_gemini,
     get_gemini_api_key,
     load_all_players_catalog as _load_all_players_catalog,
@@ -33,13 +36,22 @@ from scripts.llm_verify_utils import (
     update_anyone_but_csv_pool,
 )
 
+_DEFAULT_RATE_LIMITER = ProviderRateLimiter()
+
 
 def parse_json_response(text):
     return _parse_json_response(text, allow_list=False)
 
 
-def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
-    return _call_gemini(system_prompt, user_prompt, use_search=use_search, api_key=api_key)
+def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None, rate_limiter=None):
+    limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
+    return _call_gemini(
+        system_prompt,
+        user_prompt,
+        use_search=use_search,
+        api_key=api_key,
+        rate_limiter=limiter,
+    )
 
 
 def load_all_players_catalog(catalog_path=None):
@@ -51,43 +63,10 @@ def load_all_players_catalog(catalog_path=None):
 
 
 def _build_catalog_lookup(catalog):
-    """Normalizes a catalog dict/list into a lookup mapping normalized names and aliases -> player entry."""
+    """Normalizes a catalog dict/list into a ranked lookup mapping normalized names and aliases -> player entry."""
     if catalog is None:
         return load_all_players_catalog()
-    lookup = {}
-    if isinstance(catalog, dict):
-        for k, v in catalog.items():
-            nk = normalize_name(k)
-            if nk:
-                lookup[nk] = v
-            if isinstance(v, dict):
-                if "Name" in v:
-                    nn = normalize_name(v["Name"])
-                    if nn:
-                        lookup[nn] = v
-                for al in v.get("Aliases") or v.get("aliases") or []:
-                    na = normalize_name(al)
-                    if na:
-                        lookup[na] = v
-            elif isinstance(v, str):
-                nv = normalize_name(v)
-                if nv:
-                    lookup[nv] = v
-    elif isinstance(catalog, (list, set, tuple)):
-        for item in catalog:
-            if isinstance(item, dict) and "Name" in item:
-                nn = normalize_name(item["Name"])
-                if nn:
-                    lookup[nn] = item
-                for al in item.get("Aliases") or item.get("aliases") or []:
-                    na = normalize_name(al)
-                    if na:
-                        lookup[na] = item
-            elif isinstance(item, str):
-                ni = normalize_name(item)
-                if ni:
-                    lookup[ni] = item
-    return lookup
+    return build_player_catalog_lookup(catalog)
 
 
 def _expand_player_norms(name, catalog_lookup):
@@ -97,7 +76,7 @@ def _expand_player_norms(name, catalog_lookup):
     if not n:
         return norms
     norms.add(n)
-    entry = catalog_lookup.get(n)
+    entry = _resolve_catalog_entry(name, catalog_lookup)
     if isinstance(entry, dict):
         if entry.get("Name"):
             cn = normalize_name(entry["Name"])
@@ -175,7 +154,7 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
             continue
 
         # Whitelist filter: candidate must exist in all_players.json
-        cp = catalog_lookup.get(cnorm)
+        cp = _resolve_catalog_entry(cand, catalog_lookup)
         if cp is None:
             print(f"  ⚠️  Skipped unindexed candidate not in all_players.json: {cand}")
             continue

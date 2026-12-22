@@ -2855,7 +2855,7 @@
       fee_amount: Number(ov.fee_amount) || 0,
       goals: toInt(ov.goals),
       step_number: toInt(ov.step_number),
-      player_id: nonEmpty(ov.player_id) ? t(String(ov.player_id), 64) : null,
+      player_id: nonEmpty(ov.player_id) ? t(ov.player_id, 64) : null,
     };
     for (const spec of 'player_name:150,stat:120,year:32,from_club:120,to_club:120,club:120,appearances:32,nationality:80,reason:400'.split(
       ','
@@ -2964,13 +2964,9 @@
     if (runtimeState.hasRestoredCompletedPuzzle) return;
     if (!e || !e.target || typeof e.target.closest !== 'function') return;
 
-    const isGuessInputKeydown =
-      e.type === 'keydown' && !isInteractiveControlDisabled(e.target.closest('#guess-input'));
-    const isEnabledRevealClick =
-      e.type === 'click' &&
-      !isInteractiveControlDisabled(e.target.closest('button[onclick*="reveal"]'));
-
-    if (!isGuessInputKeydown && !isEnabledRevealClick) return;
+    const sel =
+      e.type === 'keydown' ? '#guess-input' : e.type === 'click' ? 'button[onclick*="reveal"]' : '';
+    if (!sel || isInteractiveControlDisabled(e.target.closest(sel))) return;
     const consent = FootyConsent.getConsent();
     if (consent === 'denied' || (consent === null && hasQueuedGameStart)) return;
 
@@ -3047,11 +3043,8 @@
       hasCssClass(el, 'pointer-events-none')
     )
       return true;
-    if (tagOf(el) === 'A') {
-      const h = getControlTargetHref(el);
-      if (!h || h === '#' || /^javascript:/i.test(h)) return true;
-    }
-    return false;
+    const h = tagOf(el) === 'A' ? getControlTargetHref(el) : 'x';
+    return !h || h === '#' || /^javascript:/i.test(h);
   }
 
   function resolveHeaderArchiveDaysAgo(control, direction) {

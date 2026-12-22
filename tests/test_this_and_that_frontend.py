@@ -246,7 +246,7 @@ console.log('DAY1_NAV_PASS');
         self.assertIn("wrongGuessesCtrl.has(matchedPlayer)", self.template_html)
         self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, ansTarget)", self.template_html)
         self.assertIn("wrongGuessesCtrl.add(matchedPlayer)", self.template_html)
-        self.assertIn("handleVarApproved(playerName, res)", self.template_html)
+        self.assertIn("handleVarApproved(appealedPlayer, res)", self.template_html)
 
     def test_compiled_en_and_es_pages_have_guess_validation_and_localized_error(self):
         """Verify compiled EN and ES This & That pages load versioned external engine with localized error message."""

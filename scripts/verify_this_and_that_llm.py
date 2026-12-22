@@ -26,7 +26,10 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from scripts.llm_verify_utils import (
+    ProviderRateLimiter,
+    _resolve_catalog_entry,
     atomic_write_csv,
+    build_player_catalog_lookup,
     call_gemini as _call_gemini,
     get_gemini_api_key,
     load_all_players_catalog,
@@ -35,50 +38,32 @@ from scripts.llm_verify_utils import (
     update_this_and_that_csv_pools,
 )
 
+_DEFAULT_RATE_LIMITER = ProviderRateLimiter()
 
-def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
+
+def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None, rate_limiter=None):
     """
-    Queries Google Gemini API (gemini-2.5-flash / gemini-2.5-flash-lite with search when enabled).
-    Falls back across available model endpoints.
+    Queries Google Gemini API using the unified free-tier model waterfall with search when enabled.
+    Falls back across available model endpoints with rate-limit pacing.
     """
+    limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
     return _call_gemini(
         system_prompt,
         user_prompt,
         use_search=use_search,
         api_key=api_key,
         wrap_list_key="qualifying_players",
+        rate_limiter=limiter,
     )
 
 
 def _build_catalog_lookup(catalog):
     """
-    Normalizes any provided catalog into a lookup mapping normalized names -> player item/name.
+    Normalizes any provided catalog into a ranked lookup mapping normalized names -> player item/name.
     """
     if catalog is None:
         return load_all_players_catalog()
-    if isinstance(catalog, dict):
-        lookup = {}
-        for k, v in catalog.items():
-            lookup[_normalize_name(k)] = v
-            if isinstance(v, dict):
-                if "Name" in v:
-                    lookup[_normalize_name(v["Name"])] = v
-                for al in v.get("Aliases", []):
-                    lookup[_normalize_name(al)] = v
-            elif isinstance(v, str):
-                lookup[_normalize_name(v)] = v
-        return lookup
-    elif isinstance(catalog, (list, set, tuple)):
-        lookup = {}
-        for item in catalog:
-            if isinstance(item, dict) and "Name" in item:
-                lookup[_normalize_name(item["Name"])] = item
-                for al in item.get("Aliases", []):
-                    lookup[_normalize_name(al)] = item
-            elif isinstance(item, str):
-                lookup[_normalize_name(item)] = item
-        return lookup
-    return {}
+    return build_player_catalog_lookup(catalog)
 
 
 def update_puzzle_in_csv(
@@ -199,10 +184,9 @@ def verify_puzzle(
             continue
 
         # Whitelist filter: candidate must exist in ALL_PLAYERS catalog
-        if norm_cand not in catalog_lookup:
+        cat_val = _resolve_catalog_entry(cand, catalog_lookup)
+        if cat_val is None:
             continue
-
-        cat_val = catalog_lookup[norm_cand]
         if isinstance(cat_val, dict):
             canonical_name = cat_val.get("Name", cand)
         elif isinstance(cat_val, str):

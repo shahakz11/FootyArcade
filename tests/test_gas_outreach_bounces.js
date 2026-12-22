@@ -180,6 +180,14 @@ function loadOutreachSandbox({
         sentEmails.push({ recipient, subject, body, opts });
         quotaCounter = Math.max(0, quotaCounter - 1);
       },
+      createDraft: (recipient, subject, body, opts) => ({
+        send: () => {
+          sentEmails.push({ recipient, subject, body, opts });
+          quotaCounter = Math.max(0, quotaCounter - 1);
+          const threadId = 'thread_' + sentEmails.length;
+          return { getThread: () => ({ getId: () => threadId }) };
+        },
+      }),
     },
     ScriptApp: {
       getProjectTriggers: () =>

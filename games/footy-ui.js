@@ -2966,6 +2966,7 @@
       let cancelled = false;
       const pool = {
         items: poolItems,
+        len: poolItems.length,
         b: new Map(),
         n: 0,
         d: false,
@@ -3107,14 +3108,19 @@
     function getPoolIndex(items) {
       if (!Array.isArray(items)) return null;
       if (items === cfg.data) {
-        if (!localPoolIndex || localPoolIndex.items !== items) {
+        if (
+          !localPoolIndex ||
+          localPoolIndex.items !== items ||
+          localPoolIndex.len !== items.length
+        ) {
           if (localPoolIndex) localPoolIndex.cancel();
           localPoolIndex = createPoolIndex(items);
         }
         return localPoolIndex;
       }
       let idx = poolIndexCache.get(items);
-      if (!idx) {
+      if (!idx || idx.len !== items.length) {
+        if (idx) idx.cancel();
         idx = createPoolIndex(items);
         poolIndexCache.set(items, idx);
       }
@@ -5938,7 +5944,7 @@
       fee_amount: Number(ov.fee_amount) || 0,
       goals: toInt(ov.goals),
       step_number: toInt(ov.step_number),
-      player_id: nonEmpty(ov.player_id) ? t(String(ov.player_id), 64) : null,
+      player_id: nonEmpty(ov.player_id) ? t(ov.player_id, 64) : null,
     };
     for (const spec of 'player_name:150,stat:120,year:32,from_club:120,to_club:120,club:120,appearances:32,nationality:80,reason:400'.split(
       ','
@@ -6047,13 +6053,9 @@
     if (runtimeState.hasRestoredCompletedPuzzle) return;
     if (!e || !e.target || typeof e.target.closest !== 'function') return;
 
-    const isGuessInputKeydown =
-      e.type === 'keydown' && !isInteractiveControlDisabled(e.target.closest('#guess-input'));
-    const isEnabledRevealClick =
-      e.type === 'click' &&
-      !isInteractiveControlDisabled(e.target.closest('button[onclick*="reveal"]'));
-
-    if (!isGuessInputKeydown && !isEnabledRevealClick) return;
+    const sel =
+      e.type === 'keydown' ? '#guess-input' : e.type === 'click' ? 'button[onclick*="reveal"]' : '';
+    if (!sel || isInteractiveControlDisabled(e.target.closest(sel))) return;
     const consent = FootyConsent.getConsent();
     if (consent === 'denied' || (consent === null && hasQueuedGameStart)) return;
 
@@ -6130,11 +6132,8 @@
       hasCssClass(el, 'pointer-events-none')
     )
       return true;
-    if (tagOf(el) === 'A') {
-      const h = getControlTargetHref(el);
-      if (!h || h === '#' || /^javascript:/i.test(h)) return true;
-    }
-    return false;
+    const h = tagOf(el) === 'A' ? getControlTargetHref(el) : 'x';
+    return !h || h === '#' || /^javascript:/i.test(h);
   }
 
   function resolveHeaderArchiveDaysAgo(control, direction) {
@@ -10294,9 +10293,17 @@
         const isRateLimited = result.rateLimited === true;
         const isDailyLimit = isRateLimited && result.rateLimitScope === 'daily';
         modalCard.classList.add('var-error');
-        varState.tokens = 1;
-        varState.checkedPlayers.delete(normGuess);
-        if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 1 }, '1 left');
+        varState.tokens = isDailyLimit ? 0 : 1;
+        if (!isDailyLimit) {
+          varState.checkedPlayers.delete(normGuess);
+        }
+        if (badgeEl) {
+          badgeEl.textContent = varT(
+            'var_left_badge',
+            { count: varState.tokens },
+            isDailyLimit ? '0' : '1 left'
+          );
+        }
         if (titleEl) {
           titleEl.textContent = isRateLimited
             ? varT('var_rate_limit_title', 'VAR RATE LIMITED')

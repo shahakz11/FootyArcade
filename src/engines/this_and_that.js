@@ -57,7 +57,6 @@ FootyUI.bootGamePermalink(
     let revealedHints = new Set();
     let manuallyRevealed = new Set();
     let score = 0;
-    let lastVarMatchedPlayer = null;
     let totalAnswers =
       puzzleData.total_answers || (puzzleData.answer_names ? puzzleData.answer_names.length : 0);
     const validAnswerNames = (puzzleData.answer_names || []).slice();
@@ -486,10 +485,12 @@ FootyUI.bootGamePermalink(
               const entry = { name: playerName, index: targetIndex, player_id: storedPid };
               if (!existing) validNormMap[nVal] = entry;
               if (normPid !== null) validIdMap[normPid] = entry;
-              totalAnswers = validAnswerNames.length;
-              const totalEl = document.getElementById('total-count');
-              if (totalEl) totalEl.textContent = totalAnswers;
-              if (grid) grid.appendChild(createAnswerCard(targetIndex));
+              if (!gameOver) {
+                totalAnswers = validAnswerNames.length;
+                const totalEl = document.getElementById('total-count');
+                if (totalEl) totalEl.textContent = totalAnswers;
+                if (grid) grid.appendChild(createAnswerCard(targetIndex));
+              }
             } else if (normPid !== null && !(normPid in validIdMap) && existing) {
               const existingIdx = existing.index;
               if (normalizePid(validPlayerIds[existingIdx]) === null) {
@@ -805,12 +806,6 @@ FootyUI.bootGamePermalink(
           typeof allPlayersList !== 'undefined' && Array.isArray(allPlayersList)
             ? allPlayersList
             : [];
-        const lastMatched =
-          typeof lastVarMatchedPlayer !== 'undefined' &&
-          lastVarMatchedPlayer &&
-          norm(lastVarMatchedPlayer.Name || lastVarMatchedPlayer.name || '') === nVal
-            ? lastVarMatchedPlayer
-            : null;
         const catalogMatch =
           playersPool.find((p) => norm(p && p.Name) === nVal) ||
           (typeof FootyUI !== 'undefined' &&
@@ -823,13 +818,11 @@ FootyUI.bootGamePermalink(
           typeof playerOrName === 'object' &&
           normPidFn(playerOrName.player_id) !== null
             ? playerOrName.player_id
-            : lastMatched && normPidFn(lastMatched.player_id) !== null
-              ? lastMatched.player_id
-              : normPidFn(res.player_id) !== null
-                ? res.player_id
-                : catalogMatch && normPidFn(catalogMatch.player_id) !== null
-                  ? catalogMatch.player_id
-                  : null;
+            : normPidFn(res.player_id) !== null
+              ? res.player_id
+              : catalogMatch && normPidFn(catalogMatch.player_id) !== null
+                ? catalogMatch.player_id
+                : null;
         const pid = normPidFn(rawPid);
         const idMap = typeof validIdMap !== 'undefined' && validIdMap ? validIdMap : null;
         const idList =
@@ -839,7 +832,7 @@ FootyUI.bootGamePermalink(
 
         livesCtrl.add(1, 'var');
         if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
-          wrongGuessesCtrl.delete(lastMatched || playerOrName);
+          wrongGuessesCtrl.delete(playerOrName);
         }
 
         let targetIndex;
@@ -1091,7 +1084,7 @@ FootyUI.bootGamePermalink(
           saveCurrentProgress();
         }
 
-        lastVarMatchedPlayer = matchedPlayer;
+        const appealedPlayer = matchedPlayer;
         FootyUI.showFeedback({
           isCorrect: false,
           title: isEs ? 'INCORRECTO' : 'INCORRECT!',
@@ -1099,7 +1092,7 @@ FootyUI.bootGamePermalink(
             ? `${playerName} no cumple ambas condiciones. Pierdes 1 vida.`
             : `${playerName} does not match both statements! Lost 1 life.`,
           guess: playerName,
-          player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
+          player_id: appealedPlayer.player_id != null ? appealedPlayer.player_id : null,
           gameId: GAME_ID,
           puzzleNum,
           puzzleId,
@@ -1107,7 +1100,7 @@ FootyUI.bootGamePermalink(
           context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${playerName}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). If valid, set accepted: true and provide exact career evidence for both statements.`,
           canVar: true,
           livesCtrl,
-          onVarAccepted: (res) => handleVarApproved(playerName, res),
+          onVarAccepted: (res) => handleVarApproved(appealedPlayer, res),
           onVarRejected: () => {
             if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
               varLifecycle.schedulePendingLoss(1000);
