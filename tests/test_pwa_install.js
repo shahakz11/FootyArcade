@@ -721,7 +721,7 @@ async function runTests() {
     });
   }
 
-  const css = fs.readFileSync(path.join(ROOT, 'games/footy-ui.css'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'games/footy-ui-deferred.css'), 'utf8');
   for (const selector of [
     '.fa-pwa-ios-head',
     '.fa-pwa-ios-brand',
@@ -731,7 +731,7 @@ async function runTests() {
     '.fa-pwa-ios-ico-inline',
     '.fa-pwa-ios-done',
   ]) {
-    assert.ok(css.includes(selector), `games/footy-ui.css must define ${selector}`);
+    assert.ok(css.includes(selector), `games/footy-ui-deferred.css must define ${selector}`);
   }
   const pwaCss = fs.readFileSync(path.join(ROOT, 'src/footy-ui/css/pwa.css'), 'utf8');
   for (const token of ['var(--fa-font-display)', 'var(--fa-text-muted)', 'var(--fa-correct-hex)']) {
