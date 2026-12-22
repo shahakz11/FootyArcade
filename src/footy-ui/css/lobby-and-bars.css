@@ -98,9 +98,19 @@
 .fa-filter-toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-height: 36px;
   padding: 5px 12px;
   font-size: 0.74rem;
+  box-sizing: border-box;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .fa-filter-chip,
+  .fa-filter-toggle {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
 }
 .fa-filter-chip:hover,
 .fa-filter-toggle:hover {
