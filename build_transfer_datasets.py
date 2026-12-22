@@ -1,5 +1,4 @@
 import os
-import re
 import csv
 import json
 import argparse
@@ -27,6 +26,44 @@ from scripts.csv_prefix_utils import read_existing_csv_prefix_df
 from scripts.enrich_player_market_values import to_macro_pos
 from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality
+from scripts.transfermarkt_club_aliases import (
+    TRANSFER_DATASET_DEFAULT_ALIASES,
+    normalize_al_prefix,
+    strip_club_affixes,
+)
+
+
+def build_transfer_club_cleaner(loaded_aliases: dict[str, str] | None = None):
+    """Build the transfer-dataset club-name cleaner with optional config overrides."""
+    aliases = {**TRANSFER_DATASET_DEFAULT_ALIASES, **(loaded_aliases or {})}
+    normalized_aliases = {normalize_search_text(k): v for k, v in aliases.items() if k}
+
+    def clean_club_name(val):
+        if not isinstance(val, str):
+            return ""
+        val = val.strip().strip(".").strip('"').strip("'")
+        if not val:
+            return ""
+
+        if val in aliases:
+            return aliases[val]
+        norm_val = normalize_search_text(val)
+        if norm_val in normalized_aliases:
+            return normalized_aliases[norm_val]
+
+        cleaned = strip_club_affixes(val)
+
+        if cleaned in aliases:
+            return aliases[cleaned]
+        norm_cleaned = normalize_search_text(cleaned)
+        if norm_cleaned in normalized_aliases:
+            return normalized_aliases[norm_cleaned]
+
+        cleaned = normalize_al_prefix(cleaned)
+
+        return cleaned if cleaned else val
+
+    return clean_club_name
 
 
 BIG5_LEAGUE_COMPS = {"GB1", "ES1", "IT1", "L1", "FR1"}
@@ -696,299 +733,13 @@ def main():
     parsed_dates = pd.to_datetime(df_transfers["transfer_date"], errors="coerce")
     df_transfers = df_transfers[(parsed_dates.isna()) | (parsed_dates <= today_str)].copy()
 
-    # Normalize/clean club names (Youth, B teams, different variations, corporate suffixes, trailing dots)
-    prefix_pattern = re.compile(
-        r"^(1\.\s*FC|1\.\s*FSV|1\.\s*|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club)\s+",
-        re.I,
-    )
-    suffix_pattern = re.compile(
-        r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b",
-        re.I,
-    )
-
     # Load aliases from private/aliases_config.json if available
     alias_cfg = load_aliases_config()
     loaded_aliases = get_club_alias_map(alias_cfg)
 
-    default_aliases = {
-        # Germany
-        "Leipzig": "RB Leipzig",
-        "RB Leipzig": "RB Leipzig",
-        "RB Leipzig.": "RB Leipzig",
-        "S. Leipzig": "RB Leipzig",
-        "RasenBallsport Leipzig": "RB Leipzig",
-        "Rasenballsport Leipzig": "RB Leipzig",
-        "Bor. Dortmund": "Borussia Dortmund",
-        "B. Dortmund": "Borussia Dortmund",
-        "Dortmund": "Borussia Dortmund",
-        "FC Bayern": "Bayern Munich",
-        "Bayern München": "Bayern Munich",
-        "FC Bayern München": "Bayern Munich",
-        "Bayern Munich": "Bayern Munich",
-        "Bayer 04 Leverkusen": "Bayer Leverkusen",
-        "B. Leverkusen": "Bayer Leverkusen",
-        "Leverkusen": "Bayer Leverkusen",
-        "Bayer Leverkusen": "Bayer Leverkusen",
-        "M'gladbach": "Borussia Mönchengladbach",
-        "B. M'gladbach": "Borussia Mönchengladbach",
-        "Bor. M'gladbach": "Borussia Mönchengladbach",
-        "Borussia M'gladbach": "Borussia Mönchengladbach",
-        "Borussia Mönchengladbach": "Borussia Mönchengladbach",
-        "1.FC Kaiserslautern": "Kaiserslautern",
-        "1. FC Kaiserslautern": "Kaiserslautern",
-        "K'lautern": "Kaiserslautern",
-        "1.FC Nürnberg": "Nuremberg",
-        "1. FC Nürnberg": "Nuremberg",
-        "1.FC Nuremberg": "Nuremberg",
-        "Nürnberg": "Nuremberg",
-        "Nuremberg": "Nuremberg",
-        "1.FC Köln": "Köln",
-        "1. FC Köln": "Köln",
-        "FC Köln": "Köln",
-        "Koln": "Köln",
-        "1.FC Magdeburg": "Magdeburg",
-        "1. FC Magdeburg": "Magdeburg",
-        "1.FC Union Berlin": "Union Berlin",
-        "1. FC Union Berlin": "Union Berlin",
-        "Union Berlin": "Union Berlin",
-        "1.FSV Mainz 05": "Mainz 05",
-        "1. FSV Mainz 05": "Mainz 05",
-        "FSV Mainz 05": "Mainz 05",
-        "Mainz 05": "Mainz 05",
-        "Mainz": "Mainz 05",
-        "VfB Stuttgart": "Stuttgart",
-        "Stuttgart": "Stuttgart",
-        "VfL Wolfsburg": "Wolfsburg",
-        "Wolfsburg": "Wolfsburg",
-        "VfL Bochum": "Bochum",
-        "Bochum": "Bochum",
-        "TSG 1899 Hoffenheim": "Hoffenheim",
-        "TSG Hoffenheim": "Hoffenheim",
-        "Hoffenheim": "Hoffenheim",
-        "Hertha BSC": "Hertha Berlin",
-        "Hertha Berlin": "Hertha Berlin",
-        "Schalke 04": "Schalke",
-        "FC Schalke 04": "Schalke",
-        "Schalke": "Schalke",
-        # England
-        "Man City": "Manchester City",
-        "Manchester City": "Manchester City",
-        "Man United": "Manchester United",
-        "Man Utd": "Manchester United",
-        "Manchester United": "Manchester United",
-        "Spurs": "Tottenham Hotspur",
-        "Tottenham": "Tottenham Hotspur",
-        "Tottenham Hotspur": "Tottenham Hotspur",
-        "Arsenal": "Arsenal",
-        "Chelsea": "Chelsea",
-        "Liverpool": "Liverpool",
-        "Everton": "Everton",
-        "Newcastle": "Newcastle United",
-        "Newcastle United": "Newcastle United",
-        "West Ham": "West Ham United",
-        "West Ham United": "West Ham United",
-        "Wolves": "Wolverhampton Wanderers",
-        "Wolverhampton Wanderers": "Wolverhampton Wanderers",
-        "Wolverhampton": "Wolverhampton Wanderers",
-        "Leicester": "Leicester City",
-        "Leicester City": "Leicester City",
-        "Leeds": "Leeds United",
-        "Leeds United": "Leeds United",
-        "Brighton": "Brighton & Hove Albion",
-        "Brighton & Hove Albion": "Brighton & Hove Albion",
-        "Brighton and Hove Albion": "Brighton & Hove Albion",
-        # Spain
-        "Real Madrid": "Real Madrid",
-        "FC Barcelona": "Barcelona",
-        "Barca": "Barcelona",
-        "Barcelona": "Barcelona",
-        "Atlético Madrid": "Atletico Madrid",
-        "Atlético": "Atletico Madrid",
-        "Atletico": "Atletico Madrid",
-        "Atletico Madrid": "Atletico Madrid",
-        "Athletic Bilbao": "Athletic Bilbao",
-        "Athletic Club": "Athletic Bilbao",
-        "Sevilla FC": "Sevilla",
-        "Sevilla": "Sevilla",
-        "Real Betis": "Real Betis",
-        "Betis": "Real Betis",
-        "Real Sociedad": "Real Sociedad",
-        "R. Sociedad": "Real Sociedad",
-        "Real Sociedad B": "Real Sociedad",
-        "Villarreal CF": "Villarreal",
-        "Villarreal": "Villarreal",
-        "Valencia CF": "Valencia",
-        "Valencia": "Valencia",
-        "UD Almería": "Almería",
-        "Almería": "Almería",
-        "Almeria": "Almería",
-        "CD Alcoyano": "Alcoyano",
-        "Alcoyano": "Alcoyano",
-        "RCD Espanyol": "Espanyol",
-        "Espanyol": "Espanyol",
-        "RCD Mallorca": "Mallorca",
-        "Mallorca": "Mallorca",
-        "Celta de Vigo": "Celta Vigo",
-        "Celta Vigo": "Celta Vigo",
-        "Osasuna": "Osasuna",
-        "CA Osasuna": "Osasuna",
-        # Italy
-        "Inter Milan": "Inter",
-        "FC Internazionale Milano": "Inter",
-        "Internazionale": "Inter",
-        "Inter": "Inter",
-        "AC Milan": "AC Milan",
-        "Milan": "AC Milan",
-        "Juventus": "Juventus",
-        "SSC Napoli": "Napoli",
-        "Napoli": "Napoli",
-        "AS Roma": "Roma",
-        "Roma": "Roma",
-        "Associazione Sportiva Roma": "Roma",
-        "SS Lazio": "Lazio",
-        "Lazio": "Lazio",
-        "Società Sportiva Lazio S.p.A.": "Lazio",
-        "Società Sportiva Lazio S.p.A": "Lazio",
-        "ACF Fiorentina": "Fiorentina",
-        "Fiorentina": "Fiorentina",
-        "Atalanta BC": "Atalanta",
-        "Atalanta": "Atalanta",
-        "Bologna Football Club 1909": "Bologna",
-        "Bologna": "Bologna",
-        "Parma Calcio 1913": "Parma",
-        "Cagliari Calcio": "Cagliari",
-        "Udinese Calcio": "Udinese",
-        "Brescia Calcio": "Brescia",
-        "Benevento Calcio": "Benevento",
-        "Frosinone Calcio": "Frosinone",
-        "Spezia Calcio": "Spezia",
-        "Real Betis Balompié": "Real Betis",
-        "1. Fußballclub Heidenheim 1846": "Heidenheim",
-        "Torino FC": "Torino",
-        "Torino": "Torino",
-        "AC Monaco": "Monaco",
-        "AS Monaco": "Monaco",
-        "Monaco": "Monaco",
-        "AC Ajaccio": "Ajaccio",
-        "AS Ajaccio": "Ajaccio",
-        "Ajaccio": "Ajaccio",
-        # France
-        "Paris SG": "Paris Saint-Germain",
-        "PSG": "Paris Saint-Germain",
-        "Paris Saint-Germain": "Paris Saint-Germain",
-        "Paris FC": "Paris FC",
-        "Paris FC.": "Paris FC",
-        "Paris FC B": "Paris FC",
-        "Paris FC U19": "Paris FC",
-        "Paris FC U17": "Paris FC",
-        "Paris FC Yth.": "Paris FC",
-        "Olympique Marseille": "Marseille",
-        "Olympique de Marseille": "Marseille",
-        "OM": "Marseille",
-        "Marseille": "Marseille",
-        "Olympique Lyon": "Lyon",
-        "Olympique Lyonnais": "Lyon",
-        "OL": "Lyon",
-        "Lyon": "Lyon",
-        "AS Saint-Étienne": "Saint-Étienne",
-        "Saint-Étienne": "Saint-Étienne",
-        "Saint-Etienne": "Saint-Étienne",
-        "LOSC Lille": "Lille",
-        "Lille OSC": "Lille",
-        "Lille": "Lille",
-        "OGC Nice": "Nice",
-        "Nice": "Nice",
-        "FC Nantes": "Nantes",
-        "Nantes": "Nantes",
-        "Stade Rennais": "Rennes",
-        "Rennes": "Rennes",
-        # Portugal / Netherlands / Turkey / Others
-        "Sporting CP": "Sporting CP",
-        "Sporting Lisbon": "Sporting CP",
-        "Sporting": "Sporting CP",
-        "SL Benfica": "Benfica",
-        "Benfica": "Benfica",
-        "FC Porto": "Porto",
-        "Porto": "Porto",
-        "AFC Ajax": "Ajax",
-        "Ajax": "Ajax",
-        "PSV Eindhoven": "PSV Eindhoven",
-        "PSV": "PSV Eindhoven",
-        "Feyenoord Rotterdam": "Feyenoord",
-        "Feyenoord": "Feyenoord",
-        "Galatasaray SK": "Galatasaray",
-        "Galatasaray": "Galatasaray",
-        "Fenerbahçe SK": "Fenerbahce",
-        "Fenerbahce SK": "Fenerbahce",
-        "Fenerbahce": "Fenerbahce",
-        "Beşiktaş JK": "Besiktas",
-        "Besiktas JK": "Besiktas",
-        "Besiktas": "Besiktas",
-        # Saudi / Gulf
-        "Al-Nassr": "Al-Nassr",
-        "Al Nassr": "Al-Nassr",
-        "Al-Nassr FC": "Al-Nassr",
-        "Al-Hilal": "Al-Hilal",
-        "Al Hilal": "Al-Hilal",
-        "Al-Ittihad": "Al-Ittihad",
-        "Al Ittihad": "Al-Ittihad",
-        "Al-Ahli": "Al-Ahli",
-        "Al Ahli": "Al-Ahli",
-        "Al-Ahly": "Al-Ahli",
-        "Al-Ettifaq": "Al-Ettifaq",
-        "Al Ettifaq": "Al-Ettifaq",
-        "Al-Fateh": "Al-Fateh",
-        "Al Fateh": "Al-Fateh",
-        "Al-Fayha": "Al-Fayha",
-        "Al Fayha": "Al-Fayha",
-        "Al-Gharafa": "Al-Gharafa",
-        "Al-Hazem": "Al-Hazem",
-        "Al-Shabab": "Al-Shabab",
-        "Al Shabab": "Al-Shabab",
-        "Al-Taawoun": "Al-Taawoun",
-        "Al-Kholood": "Al-Kholood",
-        "Al Kholood": "Al-Kholood",
-        "Al-Najma": "Al-Najma",
-        "Al-Okhdood": "Al-Okhdood",
-        "Al Okhdood": "Al-Okhdood",
-        "Al-Qadsiah": "Al-Qadsiah",
-        "Al Qadsiah": "Al-Qadsiah",
-    }
-
-    # Merge: loaded aliases from config override default_aliases
-    aliases = {**default_aliases, **loaded_aliases}
-    normalized_aliases = {normalize_search_text(k): v for k, v in aliases.items() if k}
-
-    def clean_club_name(val):
-        if not isinstance(val, str):
-            return ""
-        val = val.strip().strip(".").strip('"').strip("'")
-        if not val:
-            return ""
-
-        if val in aliases:
-            return aliases[val]
-        norm_val = normalize_search_text(val)
-        if norm_val in normalized_aliases:
-            return normalized_aliases[norm_val]
-
-        cleaned = val
-        cleaned = prefix_pattern.sub("", cleaned)
-        cleaned = suffix_pattern.sub("", cleaned)
-        cleaned = prefix_pattern.sub("", cleaned)
-        cleaned = suffix_pattern.sub("", cleaned)
-        cleaned = cleaned.strip().strip(".")
-
-        if cleaned in aliases:
-            return aliases[cleaned]
-        norm_cleaned = normalize_search_text(cleaned)
-        if norm_cleaned in normalized_aliases:
-            return normalized_aliases[norm_cleaned]
-
-        if cleaned.startswith("Al ") and not cleaned.startswith("Al-"):
-            cleaned = "Al-" + cleaned[3:]
-
-        return cleaned if cleaned else val
+    # Merge: loaded aliases from config override TRANSFER_DATASET_DEFAULT_ALIASES
+    aliases = {**TRANSFER_DATASET_DEFAULT_ALIASES, **loaded_aliases}
+    clean_club_name = build_transfer_club_cleaner(loaded_aliases)
 
     print("Normalizing club names in dataset...")
     # Track youth/reserve rows BEFORE stripping suffixes so youth club_ids (e.g. Arsenal 9249,
