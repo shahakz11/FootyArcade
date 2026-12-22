@@ -267,16 +267,32 @@ export function getActiveGameMetadata() {
 
   let gameId = gameIdMatch ? gameIdMatch[1] : '';
   let leagueId = '';
+  let parsedLeague = null;
   if (gameIdMatch) {
     if (!/_(?:p|d)\d+\.html$/i.test(path)) {
       const search = (typeof window !== 'undefined' && window.location?.search) || '';
       if (typeof search === 'string' && search.includes('league=')) {
+        let sp = null;
         try {
-          leagueId = normalizeLeagueId(new URLSearchParams(search).get('league'));
+          sp = new URLSearchParams(search);
+          leagueId = normalizeLeagueId(sp.get('league'));
         } catch (_) {}
-        const lp =
-          window.FootyLeagueMode?.parseLeagueParams || window.FootyUI?.hasPendingLeagueParam;
-        if (leagueId && lp && !lp(search, path, gameId)) leagueId = '';
+        if (leagueId) {
+          const lm = window.FootyLeagueMode;
+          if (lm?.parseLeagueParams) {
+            parsedLeague = lm.parseLeagueParams(search, path, gameId);
+            if (!parsedLeague) leagueId = '';
+          } else if (
+            window.FootyUI?.hasPendingLeagueParam &&
+            !window.FootyUI.hasPendingLeagueParam(search, path, gameId)
+          ) {
+            leagueId = '';
+          }
+          if (leagueId && !parsedLeague && sp) {
+            const r = trimLow(sp.get('replay'));
+            parsedLeague = { replay: r === '1' || r === 'true' };
+          }
+        }
       }
     }
   } else {
@@ -303,7 +319,7 @@ export function getActiveGameMetadata() {
   }
   puzzleId ||= puzzleNum;
   const al = typeof window !== 'undefined' && window.FootyLeagueMode?.active;
-  const leagueSlug = al?.slug && (!al.gameId || al.gameId === gameId) ? trimLow(al.slug) : '';
+  const hasAl = Boolean(al?.slug && (!al.gameId || al.gameId === gameId));
   return {
     gameId,
     isBackInTime: resolveIsBackInTime(path, gameId, puzzleNum),
@@ -311,7 +327,8 @@ export function getActiveGameMetadata() {
     puzzleNum,
     puzzleId,
     league_id: leagueId,
-    leagueSlug,
+    leagueSlug: hasAl ? trimLow(al.slug) : '',
+    is_replay: hasAl ? Boolean(al.isReplay) : Boolean(parsedLeague?.replay),
   };
 }
 
@@ -342,7 +359,7 @@ const NAVIGATION_EVENTS = new Set(
 );
 const PRE_CONSENT_QUEUE_MAX = 20;
 const PROTECTED_PRE_CONSENT_EVENTS = new Set(
-  'page_view,game_start,game_end,challenge_link_opened,challenge_completed,share,var_appeal,var_decision,give_up,how_to_play_auto_open'.split(
+  'page_view,game_start,game_end,challenge_link_opened,challenge_completed,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
     ','
   )
 );
@@ -448,7 +465,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     detachGameStartListeners();
   } else if (GAME_START_TRIGGER_EVENTS.has(eventName) && !runtimeState.hasTrackedGameStart) {
     const startParams = {};
-    for (const k of 'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id'.split(
+    for (const k of 'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id,is_replay'.split(
       ','
     )) {
       if (params[k] !== undefined) startParams[k] = params[k];
@@ -529,7 +546,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;
@@ -540,6 +557,9 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   if (payload.league_id === undefined) {
     const fallbackLeague = params.leagueId !== undefined ? params.leagueId : meta.league_id;
     if (fallbackLeague) payload.league_id = fallbackLeague;
+  }
+  if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
+    payload.is_replay = true;
   }
 
   const useBeacon = Boolean(

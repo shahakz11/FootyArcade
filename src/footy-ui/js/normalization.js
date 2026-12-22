@@ -272,7 +272,7 @@ const _expandMap = (str, includeFirst) => {
   return out;
 };
 
-export const CANONICAL_COUNTRY_MAP = _expandMap(
+export const CANONICAL_COUNTRY_MAP = /* @__PURE__ */ _expandMap(
   'Ivory Coast|cote d ivoire|ivory coast;Bosnia and Herzegovina|bosnia herzegovina|bosnia and herzegovina;' +
     'South Korea|korea south|south korea|republic of korea;North Korea|korea north|north korea;' +
     'Turkey|turkiye|turkey;United States|usa|u s a|united states of america|united states;' +
@@ -298,7 +298,7 @@ export function canonicalizeCountry(country) {
  * Common club aliases and equivalence mapping
  */
 // BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)
-export const CLUB_ALIASES = _expandMap(
+export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
   '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
     'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
     'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;arsenal|arsenal fc;' +

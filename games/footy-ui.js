@@ -728,7 +728,7 @@
     return out;
   };
 
-  const CANONICAL_COUNTRY_MAP = _expandMap(
+  const CANONICAL_COUNTRY_MAP = /* @__PURE__ */ _expandMap(
     'Ivory Coast|cote d ivoire|ivory coast;Bosnia and Herzegovina|bosnia herzegovina|bosnia and herzegovina;' +
       'South Korea|korea south|south korea|republic of korea;North Korea|korea north|north korea;' +
       'Turkey|turkiye|turkey;United States|usa|u s a|united states of america|united states;' +
@@ -754,7 +754,7 @@
    * Common club aliases and equivalence mapping
    */
   // BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)
-  const CLUB_ALIASES = _expandMap(
+  const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
       'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
       'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;arsenal|arsenal fc;' +
@@ -5555,16 +5555,32 @@
 
     let gameId = gameIdMatch ? gameIdMatch[1] : '';
     let leagueId = '';
+    let parsedLeague = null;
     if (gameIdMatch) {
       if (!/_(?:p|d)\d+\.html$/i.test(path)) {
         const search = (typeof window !== 'undefined' && window.location?.search) || '';
         if (typeof search === 'string' && search.includes('league=')) {
+          let sp = null;
           try {
-            leagueId = normalizeLeagueId(new URLSearchParams(search).get('league'));
+            sp = new URLSearchParams(search);
+            leagueId = normalizeLeagueId(sp.get('league'));
           } catch (_) {}
-          const lp =
-            window.FootyLeagueMode?.parseLeagueParams || window.FootyUI?.hasPendingLeagueParam;
-          if (leagueId && lp && !lp(search, path, gameId)) leagueId = '';
+          if (leagueId) {
+            const lm = window.FootyLeagueMode;
+            if (lm?.parseLeagueParams) {
+              parsedLeague = lm.parseLeagueParams(search, path, gameId);
+              if (!parsedLeague) leagueId = '';
+            } else if (
+              window.FootyUI?.hasPendingLeagueParam &&
+              !window.FootyUI.hasPendingLeagueParam(search, path, gameId)
+            ) {
+              leagueId = '';
+            }
+            if (leagueId && !parsedLeague && sp) {
+              const r = trimLow(sp.get('replay'));
+              parsedLeague = { replay: r === '1' || r === 'true' };
+            }
+          }
         }
       }
     } else {
@@ -5591,7 +5607,7 @@
     }
     puzzleId ||= puzzleNum;
     const al = typeof window !== 'undefined' && window.FootyLeagueMode?.active;
-    const leagueSlug = al?.slug && (!al.gameId || al.gameId === gameId) ? trimLow(al.slug) : '';
+    const hasAl = Boolean(al?.slug && (!al.gameId || al.gameId === gameId));
     return {
       gameId,
       isBackInTime: resolveIsBackInTime(path, gameId, puzzleNum),
@@ -5599,7 +5615,8 @@
       puzzleNum,
       puzzleId,
       league_id: leagueId,
-      leagueSlug,
+      leagueSlug: hasAl ? trimLow(al.slug) : '',
+      is_replay: hasAl ? Boolean(al.isReplay) : Boolean(parsedLeague?.replay),
     };
   }
 
@@ -5630,7 +5647,7 @@
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
-    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,share,var_appeal,var_decision,give_up,how_to_play_auto_open'.split(
+    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
       ','
     )
   );
@@ -5742,7 +5759,7 @@
       detachGameStartListeners();
     } else if (GAME_START_TRIGGER_EVENTS.has(eventName) && !runtimeState.hasTrackedGameStart) {
       const startParams = {};
-      for (const k of 'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id'.split(
+      for (const k of 'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id,is_replay'.split(
         ','
       )) {
         if (params[k] !== undefined) startParams[k] = params[k];
@@ -5823,7 +5840,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -5834,6 +5851,9 @@
     if (payload.league_id === undefined) {
       const fallbackLeague = params.leagueId !== undefined ? params.leagueId : meta.league_id;
       if (fallbackLeague) payload.league_id = fallbackLeague;
+    }
+    if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
+      payload.is_replay = true;
     }
 
     const useBeacon = Boolean(
@@ -8937,10 +8957,13 @@
       writeSessionChallenge(key, record);
       renderChallengeBanner(record);
       if (!isSameAsStored) {
+        const r = decoded.rarityScore;
+        const hasR = Number.isFinite(r);
         trackEvent('challenge_link_opened', {
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
-          extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}`,
+          ...(hasR && { challenger_rarity: r }),
+          extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}${hasR ? ` | challenger_rarity: ${r}` : ''}`,
         });
       }
       return record;
@@ -10350,12 +10373,10 @@
     let stopDailyCountdown = null;
 
     function clearDailyCountdown() {
-      if (typeof stopDailyCountdown === 'function') {
-        try {
-          stopDailyCountdown();
-        } catch (_) {}
-        stopDailyCountdown = null;
-      }
+      try {
+        stopDailyCountdown?.();
+      } catch (_) {}
+      stopDailyCountdown = null;
     }
 
     function isElementVisible(el) {
@@ -10392,20 +10413,12 @@
     function ensurePostGameBar() {
       const existingBar = $id('fa-post-game-bar');
       if (hasVisibleTemplateReopenButton()) {
-        if (existingBar && typeof existingBar.remove === 'function') {
-          existingBar.remove();
-        }
+        existingBar?.remove?.();
         return;
       }
 
       const livesBar = $id('fa-lives-bar');
-      if (
-        !livesBar ||
-        !livesBar.parentNode ||
-        typeof livesBar.parentNode.insertBefore !== 'function'
-      ) {
-        return;
-      }
+      if (!livesBar?.parentNode?.insertBefore) return;
 
       const isEs = isSpanishLocale();
       const statusText = _tKey('post_game_completed', isEs ? 'Juego Completado' : 'Game Completed');
@@ -10419,15 +10432,12 @@
         bar = $el('div');
         bar.id = 'fa-post-game-bar';
         bar.setAttribute('role', 'region');
-        bar.setAttribute('aria-label', statusText);
         livesBar.parentNode.insertBefore(bar, livesBar.nextSibling || null);
       } else {
         bar.classList?.remove('hidden');
-        if (bar.style && bar.style.display === 'none') {
-          bar.style.display = '';
-        }
-        bar.setAttribute('aria-label', statusText);
+        if (bar.style?.display === 'none') bar.style.display = '';
       }
+      bar.setAttribute('aria-label', statusText);
 
       bar.innerHTML = `
               <div class="fa-post-game-status-wrap">
@@ -10440,7 +10450,7 @@
               </button>
           `;
 
-      const reopenBtn = $id('fa-reopen-modal-btn') || bar.querySelector?.('#fa-reopen-modal-btn');
+      const reopenBtn = qId(bar, 'fa-reopen-modal-btn');
       if (reopenBtn) {
         reopenBtn.onclick = () => {
           const reopenOpts = Object.assign({}, runtimeState.lastEndGameOpts || {}, {
@@ -10451,16 +10461,15 @@
       }
     }
 
+    const qId = (root, id) => root?.querySelector?.(`#${id}`) || $id(id);
+
     function ensureModalCloseLabel() {
-      if (!modal || typeof modal.querySelector !== 'function') return;
-      const closeBtn = modal.querySelector('#modal-close-btn');
-      if (!closeBtn || typeof closeBtn.setAttribute !== 'function') return;
+      const closeBtn = modal?.querySelector?.('#modal-close-btn');
+      if (!closeBtn?.setAttribute) return;
       const isEs = isSpanishLocale();
-      const localizedLabel = isEs ? 'Cerrar ventana' : 'Close modal';
-      const currentLabel =
-        typeof closeBtn.getAttribute === 'function' ? closeBtn.getAttribute('aria-label') : null;
-      if (!currentLabel || (isEs && currentLabel === 'Close modal')) {
-        closeBtn.setAttribute('aria-label', localizedLabel);
+      const cur = closeBtn.getAttribute?.('aria-label');
+      if (!cur || (isEs && cur === 'Close modal')) {
+        closeBtn.setAttribute('aria-label', isEs ? 'Cerrar ventana' : 'Close modal');
       }
     }
 
@@ -10612,7 +10621,8 @@
         const isReturningPlayer = totalPlayed > 1;
         trackEvent('game_end', {
           won: opts.won,
-          outcome: outcome,
+          outcome,
+          outcome_reason: opts.outcomeReason || undefined,
           score: opts.score,
           maxScore: opts.maxScore,
           lives: opts.lives,
@@ -10638,6 +10648,18 @@
       const modalCard = modal
         ? modal.querySelector('.fa-modal-card') || modal.firstElementChild
         : null;
+      const inCard = (el) => Boolean(el && modalCard && el.parentElement === modalCard);
+      const ensureBox = (id, cls, before) => {
+        let el = $id(id);
+        if (!el) {
+          el = $el('div');
+          el.id = id;
+          el.className = cls;
+          if (modalCard.insertBefore && before) modalCard.insertBefore(el, before);
+          else modalCard.appendChild?.(el);
+        }
+        return el;
+      };
 
       modalCard?.classList[isPartial ? 'add' : 'remove']('is-partial');
       const toneCls = isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error';
@@ -10795,7 +10817,7 @@
         emojiPreviewEl.className =
           'w-full py-2.5 px-3 bg-black/40 border border-white/10 rounded-xl my-2 text-center font-mono text-sm sm:text-base tracking-widest leading-normal text-white select-all cursor-pointer hover:border-accent/40 transition-all';
 
-        if (bitWrapper && bitWrapper.parentElement === modalCard) {
+        if (inCard(bitWrapper)) {
           modalCard.insertBefore(emojiPreviewEl, bitWrapper);
         } else {
           const actionGroup =
@@ -10862,57 +10884,58 @@
           shareBtn.innerHTML = `${faIconSvg(ICON_SHARE, 15)} <span>${shareLabel}</span>`;
         }
 
+        const makeActionBtn = (id, cls, after) => {
+          const b = $el('button');
+          b.id = id;
+          b.type = 'button';
+          b.className = `${btnBase} ${cls}`;
+          shareActionRow.insertBefore(b, after.nextSibling || null);
+          return b;
+        };
+
         if (!copyBtn) {
-          copyBtn = $el('button');
-          copyBtn.id = 'modal-copy-btn';
-          copyBtn.type = 'button';
-          copyBtn.className = `${btnBase} bg-[#1c2026] border border-white/10 text-white hover:bg-[#252a32]`;
-          shareActionRow.insertBefore(copyBtn, shareBtn.nextSibling || null);
+          copyBtn = makeActionBtn(
+            'modal-copy-btn',
+            'bg-[#1c2026] border border-white/10 text-white hover:bg-[#252a32]',
+            shareBtn
+          );
         }
         copyBtn.innerHTML = copyHtml;
 
         if (!waBtn) {
-          waBtn = $el('button');
-          waBtn.id = 'modal-whatsapp-btn';
-          waBtn.type = 'button';
-          waBtn.className = `${btnBase} bg-[#1ce876] text-black sm:text-sm italic hover:brightness-110`;
+          waBtn = makeActionBtn(
+            'modal-whatsapp-btn',
+            'bg-[#1ce876] text-black sm:text-sm italic hover:brightness-110',
+            copyBtn
+          );
           waBtn.innerHTML = `${faIconSvg(ICON_CHAT, 15)} <span>WHATSAPP</span>`;
-          shareActionRow.insertBefore(waBtn, copyBtn.nextSibling || null);
         }
 
         // Keep #modal-close-btn2 cleanly separated below #bit-wrapper so share actions stay a 3-button row
         const closeBtn2 = $id('modal-close-btn2');
         if (closeBtn2?.parentElement === shareActionRow && modalCard?.appendChild) {
-          let closeRow = $id('fa-modal-close-row');
-          if (!closeRow) {
-            closeRow = $el('div');
-            closeRow.id = 'fa-modal-close-row';
-            closeRow.className = 'fa-modal-close-row';
-            modalCard.appendChild(closeRow);
-          }
-          closeRow.appendChild?.(closeBtn2);
+          ensureBox('fa-modal-close-row', 'fa-modal-close-row').appendChild?.(closeBtn2);
         }
 
         shareActionRow.classList?.remove('fa-modal-secondary-actions');
         shareActionRow.classList?.add('fa-modal-share-actions');
 
         // Position share action row directly below #modal-emoji-preview and above #bit-wrapper
-        if (modalCard?.insertBefore && shareActionRow.parentElement === modalCard) {
-          if (bitWrapper?.parentElement === modalCard) {
+        if (modalCard?.insertBefore && inCard(shareActionRow)) {
+          if (inCard(bitWrapper)) {
             modalCard.insertBefore(shareActionRow, bitWrapper);
-          } else if (emojiPreviewEl?.parentElement === modalCard) {
+          } else if (inCard(emojiPreviewEl)) {
             modalCard.insertBefore(shareActionRow, emojiPreviewEl.nextSibling || null);
           }
         }
 
         // Optional Display Name input stored in localStorage for outgoing challenge links
         if (modalCard && typeof document.createElement === 'function') {
-          let nameWrap = $id('fa-challenge-name-wrap');
-          if (!nameWrap) {
-            nameWrap = $el('div');
-            nameWrap.id = 'fa-challenge-name-wrap';
-            nameWrap.className = 'fa-challenge-name-wrap';
-          }
+          const nameWrap = ensureBox(
+            'fa-challenge-name-wrap',
+            'fa-challenge-name-wrap',
+            inCard(shareActionRow) ? shareActionRow : null
+          );
           const nameLabel = uiT('challenge_name_label', isEs ? 'Tu nombre' : 'Your name');
           const namePlaceholder = uiT(
             'challenge_name_placeholder',
@@ -10921,33 +10944,24 @@
           nameWrap.innerHTML =
             `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
             `<input id="fa-challenge-name-input" type="text" maxlength="16" autocomplete="nickname" placeholder="${escapeStatsHtml(namePlaceholder)}" />`;
-          if (modalCard.insertBefore && shareActionRow.parentElement === modalCard) {
+          if (modalCard.insertBefore && inCard(shareActionRow)) {
             modalCard.insertBefore(nameWrap, shareActionRow);
-          } else if (!nameWrap.parentElement) {
-            modalCard.appendChild?.(nameWrap);
           }
-          const nameInput =
-            $id('fa-challenge-name-input') || nameWrap.querySelector?.('#fa-challenge-name-input');
+          const nameInput = qId(nameWrap, 'fa-challenge-name-input');
           if (nameInput) {
             const syncApi = window.FootyUI?._challengeApi;
-            if (syncApi) {
-              nameInput.value = syncApi.getChallengeName();
-            } else {
-              try {
-                nameInput.value = (localStorage.getItem('fa_challenge_name') || '').slice(0, 16);
-              } catch (_) {
-                nameInput.value = '';
-              }
+            try {
+              nameInput.value = syncApi
+                ? syncApi.getChallengeName()
+                : (localStorage.getItem('fa_challenge_name') || '').slice(0, 16);
+            } catch (_) {
+              nameInput.value = '';
             }
-            const syncName = () => {
-              if (window.FootyUI?._challengeApi) {
-                window.FootyUI._challengeApi.setChallengeName(nameInput.value);
-              } else {
-                window.FootyUI?.setChallengeName?.(nameInput.value);
-              }
-            };
-            nameInput.oninput = syncName;
-            nameInput.onchange = syncName;
+            const syncName = () =>
+              (window.FootyUI?._challengeApi || window.FootyUI)?.setChallengeName?.(
+                nameInput.value
+              );
+            nameInput.oninput = nameInput.onchange = syncName;
             nameInput.addEventListener?.('input', syncName);
           }
         }
@@ -11013,17 +11027,16 @@
             );
 
             if (!h2hEl) {
-              h2hEl = $el('div');
-              h2hEl.id = 'fa-modal-h2h';
-              h2hEl.setAttribute?.('role', 'region');
-              const refEl =
-                emojiPreviewEl?.parentElement === modalCard
+              h2hEl = ensureBox(
+                'fa-modal-h2h',
+                '',
+                inCard(emojiPreviewEl)
                   ? emojiPreviewEl
-                  : shareActionRow?.parentElement === modalCard
+                  : inCard(shareActionRow)
                     ? shareActionRow
-                    : null;
-              if (refEl && modalCard.insertBefore) modalCard.insertBefore(h2hEl, refEl);
-              else modalCard.appendChild?.(h2hEl);
+                    : null
+              );
+              h2hEl.setAttribute?.('role', 'region');
             }
             const tieNote =
               comparison.tieBreaker === 'rarity'
@@ -11048,8 +11061,7 @@
               `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity)}</div>` +
               `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
-            const challengeBackBtn =
-              $id('fa-challenge-back-btn') || h2hEl.querySelector?.('#fa-challenge-back-btn');
+            const challengeBackBtn = qId(h2hEl, 'fa-challenge-back-btn');
             if (challengeBackBtn) {
               challengeBackBtn.onclick = (e) => {
                 e?.preventDefault?.();
@@ -11070,6 +11082,9 @@
                 won: opts.won,
                 outcome,
                 challenge_result: comparison.verdict,
+                tie_breaker: comparison.tieBreaker,
+                challenger_rarity: comparison.challengerRarity,
+                ...extractRarityEventFields(opts),
               });
             }
           } else if (h2hEl) {
@@ -11115,36 +11130,16 @@
         clearDailyCountdown();
         if (modal && modalCard && typeof document.createElement === 'function') {
           const closeRowEl = $id('fa-modal-close-row');
-
-          // 1) Progress Bar container
-          let progressEl = $id('fa-modal-daily-progress');
-          if (!progressEl) {
-            progressEl = $el('div');
-            progressEl.id = 'fa-modal-daily-progress';
-            progressEl.className = 'fa-modal-daily-progress';
-            if (modalCard.insertBefore) {
-              if (emojiPreviewEl?.parentElement === modalCard) {
-                modalCard.insertBefore(progressEl, emojiPreviewEl);
-              } else if (shareActionRow?.parentElement === modalCard) {
-                modalCard.insertBefore(progressEl, shareActionRow);
-              } else {
-                modalCard.appendChild?.(progressEl);
-              }
-            }
-          }
-
-          // 2) Primary CTA container placed after #bit-wrapper and before close row
-          let ctaWrap = $id('fa-modal-next-game-wrap');
-          if (!ctaWrap) {
-            ctaWrap = $el('div');
-            ctaWrap.id = 'fa-modal-next-game-wrap';
-            ctaWrap.className = 'fa-modal-next-cta-wrap';
-            if (modalCard.insertBefore && closeRowEl?.parentElement === modalCard) {
-              modalCard.insertBefore(ctaWrap, closeRowEl);
-            } else {
-              modalCard.appendChild?.(ctaWrap);
-            }
-          }
+          const progressEl = ensureBox(
+            'fa-modal-daily-progress',
+            'fa-modal-daily-progress',
+            inCard(emojiPreviewEl) ? emojiPreviewEl : inCard(shareActionRow) ? shareActionRow : null
+          );
+          const ctaWrap = ensureBox(
+            'fa-modal-next-game-wrap',
+            'fa-modal-next-cta-wrap',
+            inCard(closeRowEl) ? closeRowEl : null
+          );
 
           const renderBar = (label, rightHtml, ariaLabel, max, val, pct) =>
             `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${label}</span>` +
@@ -11221,29 +11216,24 @@
             );
             const leagueAttr = `data-league="${escapeStatsHtml(slug)}"`;
             const nextHref =
-              p.nextHref !== undefined
-                ? p.nextHref
-                : activeLeague.nextHref !== undefined
-                  ? activeLeague.nextHref
-                  : remaining && activeGameId && slug && activeLeague.index + 1 < total
-                    ? `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${activeLeague.index + 2}`
-                    : null;
+              p.nextHref ??
+              activeLeague.nextHref ??
+              (remaining && activeGameId && slug && activeLeague.index + 1 < total
+                ? `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${activeLeague.index + 2}`
+                : null);
             const hrefPageMatch =
               typeof nextHref === 'string' ? nextHref.match(/[?&]p=(\d+)/i) : null;
+            const posIdx = (n) => (typeof n === 'number' && n >= 0 ? n + 1 : null);
             const nextNum =
-              typeof p.nextIndex === 'number' && p.nextIndex >= 0
-                ? p.nextIndex + 1
-                : hrefPageMatch
-                  ? parseInt(hrefPageMatch[1], 10)
-                  : typeof activeLeague.nextIndex === 'number' && activeLeague.nextIndex >= 0
-                    ? activeLeague.nextIndex + 1
-                    : typeof activeLeague.index === 'number' && activeLeague.index + 1 < total
-                      ? activeLeague.index + 2
-                      : null;
+              posIdx(p.nextIndex) ??
+              (hrefPageMatch ? parseInt(hrefPageMatch[1], 10) : null) ??
+              posIdx(activeLeague.nextIndex) ??
+              (typeof activeLeague.index === 'number' && activeLeague.index + 1 < total
+                ? activeLeague.index + 2
+                : null);
 
             const bindLeagueCta = (elId, ev, toGame, extra) => {
-              const el = ctaWrap.querySelector?.(`#${elId}`) || $id(elId);
-              el?.addEventListener?.('click', () => {
+              qId(ctaWrap, elId)?.addEventListener?.('click', () => {
                 trackEvent(ev, {
                   from_game: activeGameId || 'unknown',
                   to_game: toGame,
@@ -11346,13 +11336,22 @@
               snapshot.percent
             );
 
-            const timerEl =
-              progressEl.querySelector?.('#fa-modal-reset-timer') || $id('fa-modal-reset-timer');
+            const timerEl = qId(progressEl, 'fa-modal-reset-timer');
             if (timerEl) {
               stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
                 timerEl.textContent = formatted;
               });
             }
+
+            const bindDailyCta = (id, ev, to) =>
+              qId(ctaWrap, id)?.addEventListener?.('click', () =>
+                trackEvent(ev, {
+                  from_game: activeGameId || 'unknown',
+                  to_game: to,
+                  daily_completed: snapshot.completed,
+                  locale: snapshot.locale,
+                })
+              );
 
             if (!snapshot.allCompleted && snapshot.nextGame) {
               const nextGame = snapshot.nextGame;
@@ -11370,32 +11369,16 @@
                 playNextText,
                 leftText
               );
-
-              const nextCtaEl =
-                ctaWrap.querySelector?.('#fa-modal-next-game-cta') || $id('fa-modal-next-game-cta');
-              nextCtaEl?.addEventListener?.('click', () => {
-                trackEvent('next_game_cta_click', {
-                  from_game: activeGameId || 'unknown',
-                  to_game: nextGame.id,
-                  daily_completed: snapshot.completed,
-                  locale: snapshot.locale,
-                });
-              });
+              bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
             } else {
               const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
               const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
               ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
-
-              const allDoneCtaEl =
-                ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
-              allDoneCtaEl?.addEventListener?.('click', () => {
-                trackEvent('all_done_hub_cta_click', {
-                  from_game: activeGameId || 'unknown',
-                  to_game: snapshot.league ? 'leagues' : 'lobby',
-                  daily_completed: snapshot.completed,
-                  locale: snapshot.locale,
-                });
-              });
+              bindDailyCta(
+                'fa-modal-all-done-cta',
+                'all_done_hub_cta_click',
+                snapshot.league ? 'leagues' : 'lobby'
+              );
             }
           }
         }

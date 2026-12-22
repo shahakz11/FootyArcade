@@ -610,7 +610,7 @@ async function syncClubAliasesInNormalizationSource(rawSource, clubSpec) {
   const chunks = formatSpecChunks(clubSpec, 88)
     .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
     .join(' +\n');
-  const body = `export const CLUB_ALIASES = _expandMap(\n${chunks},\n  true\n);`;
+  const body = `export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(\n${chunks},\n  true\n);`;
   const updated = replaceBoundedBlock(
     rawSource,
     beginMarker,
