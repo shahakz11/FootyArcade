@@ -396,6 +396,160 @@ async function runTests() {
     assert.strictEqual(getLsWrites(), 0, 'Pass & Play must never write to localStorage');
   }
 
+  // 3b. Per-player-per-round hint limit & turn passing on reveal
+  {
+    const toasts = [];
+    const announces = [];
+    const env = createTestEnv();
+    env.window.FootyUI.toast = (msg, type) => toasts.push({ msg, type });
+    env.window.FootyUI.announce = (msg) => announces.push(msg);
+
+    // Inactive: hints allowed, onReveal is no-op
+    assert.strictEqual(env.kit.canUsePassAndPlayHint(), true);
+    const inactiveHint = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(inactiveHint.allowed, true);
+    assert.strictEqual(inactiveHint.pnp, false);
+    assert.strictEqual(env.kit.onReveal({ slotId: 0 }), null);
+
+    let resetCalls = 0;
+    const adapter = {
+      gameId: 'top_transfers',
+      accentColor: '#38bdf8',
+      initialLives: 2,
+      getPuzzleNum: () => 10,
+      resetBoardForMatch() {
+        resetCalls++;
+      },
+      exitToSolo() {},
+    };
+
+    const st = env.pnp.startMatch(adapter, {
+      p1Name: 'Alex',
+      p2Name: 'Sam',
+      livesPerPlayer: 2,
+    });
+    assert.strictEqual(st.players[0].hintsUsed, 0);
+    assert.strictEqual(st.players[0].maxHints, 1);
+    assert.strictEqual(st.players[1].hintsUsed, 0);
+    assert.strictEqual(st.players[1].maxHints, 1);
+    assert.strictEqual(env.kit.canUsePassAndPlayHint(), true);
+    assert.strictEqual(env.pnp.canUseHint(0), true);
+    assert.strictEqual(env.pnp.canUseHint(1), true);
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, 'true');
+
+    // Player 1 takes 1st hint -> allowed, P1 now at 0 remaining, P2 still has 1 remaining
+    const h1 = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(h1.allowed, true);
+    assert.strictEqual(h1.remaining, 0);
+    assert.strictEqual(h1.playerIndex, 0);
+    assert.strictEqual(env.pnp.canUseHint(0), false);
+    assert.strictEqual(env.pnp.canUseHint(1), true);
+    assert.strictEqual(env.kit.canUsePassAndPlayHint(), false);
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, 'false');
+
+    // Player 1 tries a 2nd hint in the same round -> blocked with toast
+    const h1Second = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(h1Second.allowed, false);
+    assert.strictEqual(h1Second.remaining, 0);
+    assert.ok(
+      toasts.some((t) => t.msg.includes('Alex') && t.msg.includes('1 hint')),
+      'Blocked 2nd hint should notify active player'
+    );
+
+    // Player 1 uses Reveal (without deducting life, e.g. Top Transfers) -> score stays 0, lives stay 2, turn passes to Sam!
+    const rev1 = env.kit.onReveal({ slotId: 0, deductLife: false, boardExhausted: false });
+    assert.strictEqual(rev1.ended, false);
+    assert.strictEqual(env.pnp.getState().activeIndex, 1, 'Reveal must pass turn to Player 2');
+    assert.strictEqual(env.pnp.getState().players[0].score, 0, 'Reveal must not award points');
+    assert.strictEqual(
+      env.pnp.getState().players[0].lives,
+      2,
+      'deductLife:false must preserve lives'
+    );
+    assert.strictEqual(
+      env.kit.canUsePassAndPlayHint(),
+      true,
+      'Player 2 must still have their 1 hint'
+    );
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, 'true');
+
+    // Player 2 takes their 1 hint -> allowed, then 2nd hint blocked
+    const h2 = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(h2.allowed, true);
+    assert.strictEqual(h2.playerIndex, 1);
+    assert.strictEqual(env.pnp.canUseHint(1), false);
+    assert.strictEqual(env.kit.consumePassAndPlayHint().allowed, false);
+
+    // Player 2 uses Reveal with deductLife: true (e.g. This & That) -> P2 loses 1 life, turn passes back to Alex
+    const rev2 = env.kit.onReveal({ slotId: 1, deductLife: true, boardExhausted: false });
+    assert.strictEqual(rev2.ended, false);
+    assert.strictEqual(env.pnp.getState().players[1].lives, 1);
+    assert.strictEqual(env.pnp.getState().activeIndex, 0, 'Reveal must pass turn back to Player 1');
+    assert.strictEqual(
+      env.kit.canUsePassAndPlayHint(),
+      false,
+      'Player 1 still has 0 hints in round 1'
+    );
+
+    // Reveal on last board slot -> ends match without passing turn
+    const revEnd = env.kit.onReveal({ slotId: 2, deductLife: false, boardExhausted: true });
+    assert.strictEqual(revEnd.ended, true);
+    assert.strictEqual(env.pnp.getState().ended, true);
+
+    // Rematch -> round 2 resets hintsUsed to 0 for both players!
+    await env.pnp.rematch();
+    assert.strictEqual(resetCalls, 2);
+    assert.strictEqual(env.pnp.getState().roundNumber, 2);
+    assert.strictEqual(env.pnp.getState().players[0].hintsUsed, 0);
+    assert.strictEqual(env.pnp.getState().players[1].hintsUsed, 0);
+    assert.strictEqual(env.pnp.canUseHint(0), true);
+    assert.strictEqual(env.pnp.canUseHint(1), true);
+    assert.strictEqual(env.kit.canUsePassAndPlayHint(), true);
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, 'true');
+
+    // Active player in round 2 (Sam, index 1) can take 1 hint cleanly
+    const hRound2 = env.kit.consumePassAndPlayHint();
+    assert.strictEqual(hRound2.allowed, true);
+    assert.strictEqual(hRound2.playerIndex, 1);
+
+    // Exit to solo cleans up dataset flag
+    env.pnp.exitToSolo();
+    assert.strictEqual(env.document.body.dataset.pnpCanHint, undefined);
+  }
+
+  // 3c. Engine source contracts for Pass & Play hint limits and reveal turn passing
+  {
+    const top10Src = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
+    const tatSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'this_and_that.js'), 'utf8');
+    const abSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'anyone_but.js'), 'utf8');
+    const pfSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'passport_fc.js'), 'utf8');
+    const molSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'more_or_less.js'), 'utf8');
+
+    assert.ok(
+      top10Src.includes('consumeHint'),
+      'footy-top10-engine.js must enforce PnP hint limit'
+    );
+    assert.ok(top10Src.includes('onReveal'), 'footy-top10-engine.js must pass turn on reveal');
+    assert.ok(
+      tatSrc.includes('consumePassAndPlayHint'),
+      'this_and_that.js must enforce PnP hint limit'
+    );
+    assert.ok(tatSrc.includes('FootyEngineKit.onReveal'), 'this_and_that.js must use onReveal');
+    assert.ok(
+      abSrc.includes('consumePassAndPlayHint'),
+      'anyone_but.js must enforce PnP hint limit'
+    );
+    assert.ok(
+      pfSrc.includes('consumePassAndPlayHint'),
+      'passport_fc.js must enforce PnP hint limit'
+    );
+    assert.ok(pfSrc.includes('FootyEngineKit.onReveal'), 'passport_fc.js must use onReveal');
+    assert.ok(
+      molSrc.includes('supportsHints: false'),
+      'more_or_less.js must disable PnP hint pill since it has no hints'
+    );
+  }
+
   // 4. Wrapped { id, puzzle_num, data } unwrapping across all 6 modes (League Pack + archive rematch)
   {
     const modePayloads = [

@@ -627,6 +627,11 @@ FootyUI.bootGamePermalink(
       const name = validAnswerNames[index];
       if (!name) return;
 
+      if (!silent && FootyEngineKit.isPassAndPlayActive()) {
+        const hintRes = FootyEngineKit.consumePassAndPlayHint();
+        if (hintRes && !hintRes.allowed) return;
+      }
+
       revealedHints.add(index);
       const hintBtn = document.getElementById(`hint-btn-${index}`);
       const applyHintHide = () => {
@@ -758,8 +763,14 @@ FootyUI.bootGamePermalink(
               endGame(false);
             }
           } else {
-            const pnpRes = FootyEngineKit.onGuessResult({ isCorrect: false, guess: name });
-            if (!gameOver && (pnpRes?.ended || score + manuallyRevealed.size >= totalAnswers)) {
+            const boardExhausted = score + manuallyRevealed.size >= totalAnswers;
+            const pnpRes = FootyEngineKit.onReveal({
+              slotId: index,
+              guess: name,
+              deductLife: true,
+              boardExhausted,
+            });
+            if (!gameOver && (pnpRes?.ended || boardExhausted)) {
               endGame(false);
             }
           }

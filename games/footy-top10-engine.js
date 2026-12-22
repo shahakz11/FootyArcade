@@ -625,7 +625,15 @@
 
     function revealHint(index, silent = false) {
       const item = getItems()[index];
-      if (item) revealedHints.add(getItemKey(item, index));
+      const itemKey = item ? getItemKey(item, index) : null;
+      if (!silent && !gameOver) {
+        if (itemKey && revealedHints.has(itemKey)) return;
+        if (isPnpActive()) {
+          const hintRes = getPnp()?.consumeHint?.();
+          if (hintRes && !hintRes.allowed) return;
+        }
+      }
+      if (itemKey) revealedHints.add(itemKey);
       if (!silent) {
         FootyUI.trackHint({
           step: index + 1,
@@ -708,6 +716,19 @@
           guessedPlayers.add(itemKey);
           revealRow(index, item.player_name, true);
           FootyUI.announceReveal(item.player_name, { type: 'player' });
+          if (isPnpActive()) {
+            const boardExhausted = guessedPlayers.size >= getItems().length;
+            const pnpRes = getPnp()?.onReveal?.({
+              slotId: index,
+              guessName: item.player_name,
+              boardExhausted,
+              deductLife: false,
+            });
+            if (boardExhausted || pnpRes?.ended) {
+              endGame(false);
+            }
+            return;
+          }
           checkWinLoss();
           saveCurrentProgress();
         },
