@@ -1395,6 +1395,8 @@ class PuzzleVerifier:
         self._player_resolver_cache = None
         self._player_resolver_list_ref = None
         self._player_resolver_len = None
+        self._transfer_cutoff_date = self._load_transfer_cutoff_date()
+        self._cross_csv_transfer_clubs_checked = False
 
         if self.fix_mode and not self.dry_run:
             self.all_clubs = list(self.all_clubs)
@@ -2594,8 +2596,86 @@ class PuzzleVerifier:
 
         return len(self.issues) - issues_before
 
+    @staticmethod
+    def _load_transfer_cutoff_date(freshness_config_path=None):
+        """Read dataset_cutoff.default.iso_date from data/freshness_config.json as inclusive YYYY-MM-DD."""
+        import calendar
+
+        if freshness_config_path is None:
+            freshness_config_path = os.path.join("data", "freshness_config.json")
+        if not os.path.exists(freshness_config_path):
+            return None
+        cfg = load_json_cached(freshness_config_path)
+        iso_date = str(
+            cfg.get("dataset_cutoff", {}).get("default", {}).get("iso_date") or ""
+        ).strip()
+        if not iso_date:
+            return None
+        parts = iso_date.split("-")
+        if len(parts) == 2:
+            year, month = int(parts[0]), int(parts[1])
+            last_day = calendar.monthrange(year, month)[1]
+            return f"{year:04d}-{month:02d}-{last_day:02d}"
+        if len(parts) == 3:
+            year, month, day = int(parts[0]), int(parts[1]), int(parts[2])
+            return f"{year:04d}-{month:02d}-{day:02d}"
+        return None
+
+    def audit_cross_csv_transfer_club_names(self, csv_paths=None):
+        """Flag identical (player_id, transfer_date, transfer_fee) rows with conflicting club names across transfer CSVs."""
+        if csv_paths is None:
+            csv_paths = (
+                "daily_transfer_games.csv",
+                "daily_nationality_transfer_games.csv",
+                "daily_destination_games.csv",
+            )
+        by_key = {}
+        for path in csv_paths:
+            if not os.path.exists(path):
+                continue
+            with open(path, "r", encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    pid = str(row.get("player_id") or "").strip()
+                    dt = str(row.get("transfer_date") or "").strip()[:10]
+                    if not pid or not dt:
+                        continue
+                    try:
+                        fee = float(row.get("transfer_fee") or 0)
+                    except (TypeError, ValueError):
+                        fee = 0.0
+                    fc = (row.get("from_club_name") or "").strip()
+                    tc = (row.get("to_club_name") or "").strip()
+                    entry = by_key.setdefault((pid, dt, fee), {"from": set(), "to": set()})
+                    if fc:
+                        entry["from"].add(fc)
+                    if tc:
+                        entry["to"].add(tc)
+
+        conflicts = 0
+        for (pid, dt, fee), clubs in sorted(by_key.items()):
+            if len(clubs["from"]) > 1:
+                conflicts += 1
+                self.log_issue(
+                    "top_transfers",
+                    0,
+                    "ERROR",
+                    f"Cross-CSV from_club_name conflict for player_id={pid} on {dt} (€{fee:,.0f}): {sorted(clubs['from'])}",
+                )
+            if len(clubs["to"]) > 1:
+                conflicts += 1
+                self.log_issue(
+                    "top_transfers",
+                    0,
+                    "ERROR",
+                    f"Cross-CSV to_club_name conflict for player_id={pid} on {dt} (€{fee:,.0f}): {sorted(clubs['to'])}",
+                )
+        return conflicts
+
     # ── Tier 1 Deterministic Audits ──────────────────────────
     def audit_top_transfers(self, puzzle_num):
+        if not self._cross_csv_transfer_clubs_checked:
+            self._cross_csv_transfer_clubs_checked = True
+            self.audit_cross_csv_transfer_club_names()
         game_data, _ = load_top_transfers(puzzle_num)
         if not game_data:
             self.log_issue("top_transfers", puzzle_num, "ERROR", "Failed to load puzzle data")
@@ -2643,6 +2723,14 @@ class PuzzleVerifier:
             tc = tr.get("to_club_name", "")
             fee = float(tr.get("transfer_fee", 0) or 0)
             date = tr.get("transfer_date", "")
+            date_iso = str(date or "").strip()[:10]
+            if self._transfer_cutoff_date and date_iso and date_iso > self._transfer_cutoff_date:
+                self.log_issue(
+                    "top_transfers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Transfer date '{date_iso}' for '{p_name}' ({fc} -> {tc}) exceeds dataset cutoff '{self._transfer_cutoff_date}'",
+                )
 
             if not p_name:
                 self.log_issue(
@@ -2710,6 +2798,9 @@ class PuzzleVerifier:
         return question, summary_str, {"type": "standard"}
 
     def audit_transfer_destination(self, puzzle_num):
+        if not self._cross_csv_transfer_clubs_checked:
+            self._cross_csv_transfer_clubs_checked = True
+            self.audit_cross_csv_transfer_club_names()
         game_data, _ = load_transfer_destination(puzzle_num)
         if not game_data:
             self.log_issue(
@@ -2749,6 +2840,30 @@ class PuzzleVerifier:
             normalize_entity_id,
         )
 
+        # Check for non-adjacent duplicate (from_club, to_club) pairs in chronological order
+        # (transfers are stored reverse-chronologically: index 0 is most recent)
+        chrono_transfers = list(reversed(transfers))
+        seen_pairs = []  # list of (from_l, to_l)
+        for tr_c in chrono_transfers:
+            c_from = (tr_c.get("from_club_name") or "").strip().lower()
+            c_to = (tr_c.get("to_club_name") or "").strip().lower()
+            if c_from and c_to:
+                for prev_idx in range(len(seen_pairs) - 1, -1, -1):
+                    if seen_pairs[prev_idx] == (c_from, c_to):
+                        returned_to_origin = any(
+                            mid_to == c_from for _, mid_to in seen_pairs[prev_idx + 1 :]
+                        )
+                        if not returned_to_origin:
+                            self.log_issue(
+                                "transfer_destination",
+                                puzzle_num,
+                                "ERROR",
+                                f"Duplicate (from_club, to_club) pair detected without intermediate return: "
+                                f"'{tr_c.get('from_club_name', '')}' -> '{tr_c.get('to_club_name', '')}'",
+                            )
+                        break
+                seen_pairs.append((c_from, c_to))
+
         summary_lines = []
         for i in range(len(transfers)):
             tr = transfers[i]
@@ -2757,7 +2872,15 @@ class PuzzleVerifier:
             fc_id = normalize_entity_id(tr.get("from_club_id"))
             tc_id = normalize_entity_id(tr.get("to_club_id"))
             dt = tr.get("transfer_date", "")
+            dt_iso = str(dt or "").strip()[:10]
             fee = float(tr.get("transfer_fee", 0) or 0)
+            if self._transfer_cutoff_date and dt_iso and dt_iso > self._transfer_cutoff_date:
+                self.log_issue(
+                    "transfer_destination",
+                    puzzle_num,
+                    "ERROR",
+                    f"Transfer date '{dt_iso}' for '{p_name}' ({fc} -> {tc}) exceeds dataset cutoff '{self._transfer_cutoff_date}'",
+                )
             if fc and tc and fc.strip().lower() == tc.strip().lower():
                 self.log_issue(
                     "transfer_destination",

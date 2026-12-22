@@ -76,11 +76,11 @@ def contrast_ratio(rgb1, rgb2):
 class TestFocusIndicatorAccessibility(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open(FOOTY_UI_CSS, "r", encoding="utf-8") as f:
-            cls.css = f.read()
-        with open(FOOTY_UI_DEFERRED_CSS, "r", encoding="utf-8") as f:
-            cls.deferred_css = f.read()
-        cls.combined_css = cls.css + "\n" + cls.deferred_css
+        css_parts = []
+        for path in (FOOTY_UI_CSS, FOOTY_UI_DEFERRED_CSS):
+            with open(path, "r", encoding="utf-8") as f:
+                css_parts.append(f.read())
+        cls.css = "\n".join(css_parts)
 
     def test_root_declares_dark_color_scheme(self):
         match = re.search(r":root\s*\{([^}]+)\}", self.css)
@@ -139,7 +139,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         ]
         for cls_name in focusable_classes:
             pattern = re.escape(cls_name) + r"\s*\{([^}]+)\}"
-            match = re.search(pattern, self.combined_css)
+            match = re.search(pattern, self.css)
             self.assertIsNotNone(
                 match,
                 f"{cls_name} rule must exist in games/footy-ui.css or games/footy-ui-deferred.css",

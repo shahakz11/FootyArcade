@@ -1932,8 +1932,8 @@ KNOWN_CANONICAL_CLUBS = {
     "e frankfurt": "Eintracht Frankfurt",
     "frankfurt": "Eintracht Frankfurt",
     "eintracht frankfurt": "Eintracht Frankfurt",
-    "krc genk": "KRC Genk",
-    "genk": "KRC Genk",
+    "krc genk": "Genk",
+    "genk": "Genk",
     "sporting lisbon": "Sporting CP",
     "barca": "Barcelona",
     "fc barcelona": "Barcelona",
@@ -2099,7 +2099,9 @@ def clean_career_transfers(records, alias_map=None, normalized_alias_map=None):
     parsed.sort(key=lambda x: str(x.get("transfer_date", "")))
 
     # Deduplicate:
-    # 1. Exact identical move (same from_club and same to_club)
+    # 1. Exact identical move (same from_club and same to_club), including non-adjacent
+    #    stale obligation-to-buy duplicates when the player already moved away from to_club
+    #    without returning to from_club in between
     # 2. Duplicate entries on the exact same date (e.g. Fenerbahçe vs Fenerbahce on 2023-07-01)
     # 3. Duplicate consecutive transitions leaving the same from_club without returning
     filtered = []
@@ -2108,17 +2110,40 @@ def clean_career_transfers(records, alias_map=None, normalized_alias_map=None):
             filtered.append(rec)
             continue
         prev = filtered[-1]
+        rec_from_l = rec["from_club_name"].lower()
+        rec_to_l = rec["to_club_name"].lower()
 
-        # Exact same transition or duplicate entry on the exact same date
+        # Check for any earlier identical (from_club, to_club) pair where the player never
+        # returned to from_club in between (e.g. stale obligation-to-buy date after moving on)
+        non_adj_dup_idx = None
+        for idx in range(len(filtered) - 1, -1, -1):
+            earlier = filtered[idx]
+            if (
+                earlier["from_club_name"].lower() == rec_from_l
+                and earlier["to_club_name"].lower() == rec_to_l
+            ):
+                returned_to_origin = any(
+                    mid["to_club_name"].lower() == rec_from_l for mid in filtered[idx + 1 :]
+                )
+                if not returned_to_origin:
+                    non_adj_dup_idx = idx
+                break
+
+        if non_adj_dup_idx is not None:
+            target = filtered[non_adj_dup_idx]
+            if rec["transfer_fee"] > target["transfer_fee"]:
+                target["transfer_fee"] = rec["transfer_fee"]
+            if rec["transfer_type"] and not target["transfer_type"]:
+                target["transfer_type"] = rec["transfer_type"]
+            continue
+
+        # Duplicate entry on the exact same date
         if (
-            prev["from_club_name"].lower() == rec["from_club_name"].lower()
-            and prev["to_club_name"].lower() == rec["to_club_name"].lower()
-        ) or (
             prev["transfer_date"]
             and prev["transfer_date"] == rec["transfer_date"]
             and (
-                prev["from_club_name"].lower() == rec["from_club_name"].lower()
-                or prev["to_club_name"].lower() == rec["to_club_name"].lower()
+                prev["from_club_name"].lower() == rec_from_l
+                or prev["to_club_name"].lower() == rec_to_l
             )
         ):
             if rec["transfer_fee"] > prev["transfer_fee"]:
@@ -2128,7 +2153,7 @@ def clean_career_transfers(records, alias_map=None, normalized_alias_map=None):
             continue
 
         # Consecutive duplicate origin club without intermediate return
-        if prev["from_club_name"].lower() == rec["from_club_name"].lower():
+        if prev["from_club_name"].lower() == rec_from_l:
             if rec["transfer_fee"] > prev["transfer_fee"]:
                 prev["to_club_name"] = rec["to_club_name"]
                 if rec.get("to_club_id") is not None:

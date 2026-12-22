@@ -765,8 +765,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             '<p><strong class="text-on-background font-title">5. Victoria:</strong> ¡Recorre con éxito toda la trayectoria deportiva del jugador de principio a fin!</p>',
         ),
         (
-            '<p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes all official senior transfers, loans, and career moves up to 2026.</p>',
-            '<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Incluye todos los traspasos oficiales, cesiones y movimientos del primer equipo hasta 2026.</p>',
+            '<p><strong class="text-on-background font-title">6. Database Scope:</strong> Covers verified paid permanent senior transfers updated to June 2026 (excludes loans and free transfers).</p>',
+            '<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Cubre traspasos sénior permanentes con coste verificado actualizados a junio de 2026 (excluye cesiones y agentes libres).</p>',
         ),
         # Player Chain
         (

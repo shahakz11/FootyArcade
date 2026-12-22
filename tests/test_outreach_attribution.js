@@ -205,14 +205,19 @@ console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
 {
   const url =
     'https://playmaker.best/?utm_source=the_athletic&utm_medium=outreach_email&utm_campaign=partner_outreach_en';
-  const { fetchCalls } = createMockBrowser(url, {
+  const { mockWin, fetchCalls } = createMockBrowser(url, {
     consent: 'granted',
     bundle: 'games/footy-shell.js',
   });
+  mockWin.FootyUI.flushAnalyticsBatch();
   const outreachCalls = fetchCalls.filter(
     (c) => JSON.parse(c.opts.body).type === 'outreach_referral'
   );
-  const eventCalls = fetchCalls.filter((c) => JSON.parse(c.opts.body).type === 'event');
+  const eventCalls = fetchCalls.flatMap((c) => {
+    const parsed = JSON.parse(c.opts.body);
+    if (parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) return parsed.events;
+    return parsed.type === 'event' ? [parsed] : [];
+  });
   assert.strictEqual(
     outreachCalls.length,
     0,

@@ -196,22 +196,32 @@ function createRuntimeEnv({
 }
 
 function getWebhookEvents(fetchCalls) {
-  return fetchCalls
-    .filter((c) => c.opts && c.opts.method === 'POST' && typeof c.opts.body === 'string')
-    .map((c) => ({ url: c.url, body: JSON.parse(c.opts.body) }))
-    .filter((c) => c.body && c.body.type === 'event');
+  const out = [];
+  for (const c of fetchCalls) {
+    if (!c.opts || c.opts.method !== 'POST' || typeof c.opts.body !== 'string') continue;
+    const body = JSON.parse(c.opts.body);
+    if (body && body.type === 'analytics_batch' && Array.isArray(body.events)) {
+      for (const ev of body.events) {
+        out.push({ url: c.url, body: ev });
+      }
+    } else if (body && body.type === 'event') {
+      out.push({ url: c.url, body });
+    }
+  }
+  return out;
 }
 
 console.log('=== Running GA4 page_view Deduplication Runtime Tests ===\n');
 
 // Test 1: Consented page load (readyState === 'loading' + DOMContentLoaded) on EN lobby
 {
-  const { gtagCalls, fetchCalls, fireDOMContentLoaded } = createRuntimeEnv({
+  const { FootyUI, gtagCalls, fetchCalls, fireDOMContentLoaded } = createRuntimeEnv({
     url: 'https://playmaker.best/',
     consent: 'granted',
     readyState: 'loading',
   });
   fireDOMContentLoaded();
+  FootyUI.flushAnalyticsBatch();
 
   const configCalls = gtagCalls.filter((c) => c[0] === 'config' && c[1] === 'G-8BC1041NX3');
   const manualPageViewCalls = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'page_view');
@@ -241,11 +251,12 @@ console.log('=== Running GA4 page_view Deduplication Runtime Tests ===\n');
 
 // Test 2: Consented page load (readyState === 'complete') on ES game page
 {
-  const { gtagCalls, fetchCalls } = createRuntimeEnv({
+  const { FootyUI, gtagCalls, fetchCalls } = createRuntimeEnv({
     url: 'https://playmaker.best/es/games/top_transfers.html',
     consent: 'granted',
     readyState: 'complete',
   });
+  FootyUI.flushAnalyticsBatch();
 
   const manualPageViewCalls = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'page_view');
   const webhookPageViews = getWebhookEvents(fetchCalls).filter(
@@ -279,6 +290,7 @@ console.log('=== Running GA4 page_view Deduplication Runtime Tests ===\n');
 
   FootyUI.trackEvent('page_view');
   FootyUI.trackEvent('page_view');
+  FootyUI.flushAnalyticsBatch();
 
   const manualPageViewCalls = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'page_view');
   const webhookPageViews = getWebhookEvents(fetchCalls).filter(
@@ -314,6 +326,7 @@ console.log('=== Running GA4 page_view Deduplication Runtime Tests ===\n');
   for (const ev of events) {
     FootyUI.trackEvent(ev, { gameId: 'top_transfers', puzzleNum: 100 });
   }
+  FootyUI.flushAnalyticsBatch();
 
   for (const ev of events) {
     const gaCount = gtagCalls.filter((c) => c[0] === 'event' && c[1] === ev).length;

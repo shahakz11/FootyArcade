@@ -660,9 +660,9 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
                 reloaded = importlib.import_module("scripts.transfermarkt_club_aliases")
             self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 194)
             self.assertEqual(len(reloaded.PLAYER_CHAIN_EXTRA_CLUB_ALIASES), 39)
-            self.assertEqual(len(reloaded.TRANSFER_DATASET_EXTRA_CLUB_ALIASES), 41)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_EXTRA_CLUB_ALIASES), 44)
             self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 233)
-            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 235)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 238)
             self.assertTrue(callable(reloaded.strip_club_affixes))
             self.assertTrue(callable(reloaded.normalize_al_prefix))
         finally:
@@ -676,7 +676,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
 
         self.assertEqual(len(common_keys), 194)
         self.assertEqual(len(pc_extra_keys), 39)
-        self.assertEqual(len(td_extra_keys), 41)
+        self.assertEqual(len(td_extra_keys), 44)
         self.assertEqual(common_keys & pc_extra_keys, set())
         self.assertEqual(common_keys & td_extra_keys, set())
         self.assertEqual(pc_extra_keys & td_extra_keys, set())
