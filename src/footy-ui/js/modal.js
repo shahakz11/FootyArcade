@@ -541,21 +541,31 @@ export function FootyModal(cfg, facade) {
         resolvedPuzzleNum > 0
           ? ` ${faIconSvg(ICON_LINK, 13, 'inline-block align-middle opacity-75')}`
           : '';
-      emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
+      const pngBadgeLabel = isEs ? 'TARJETA PNG' : 'PNG CARD';
+      const pngReadyLabel = isEs ? 'LISTA' : 'READY';
+      const scoreBadge =
+        opts.score !== undefined && opts.maxScore !== undefined
+          ? `${opts.score}/${opts.maxScore}`
+          : 'PNG';
+      emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><div class="whitespace-pre-line font-medium">${emojiGrid}</div><span class="fa-png-ready-badge" aria-hidden="true"><span class="fa-png-mini-card"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score">${escapeStatsHtml(scoreBadge)}</span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span><span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></span></div>`;
       emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
       emojiPreviewEl.onclick = () =>
         window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
     }
 
-    // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
+    // Share Action Row: 2x2 grid (SHARE | IMAGE / COPY | WHATSAPP) positioned directly below #modal-emoji-preview and above #bit-wrapper
     const shareBtn = $id('modal-share-btn');
+    let imageBtn = $id('modal-image-btn');
     let copyBtn = $id('modal-copy-btn');
     let waBtn = $id('modal-whatsapp-btn');
     const shareActionRow = shareBtn?.parentElement;
 
     if (shareActionRow) {
       const shareLabel = uiT('share', isEs ? 'COMPARTIR' : 'SHARE').toUpperCase();
+      const imageLabel = uiT('img_btn', isEs ? 'IMAGEN' : 'IMAGE').toUpperCase();
       const copyLabel = uiT('copy_btn', isEs ? 'COPIAR' : 'COPY');
+      const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
+      const imageHtml = `${faIconSvg(imageIconPath, 15)} <span>${imageLabel}</span>`;
       const copyHtml = `${faIconSvg('M9 9h13v13H9zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1', 15)} <span>${copyLabel}</span>`;
       const btnBase =
         'py-2.5 px-3 font-headline text-xs uppercase rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5';
@@ -573,11 +583,21 @@ export function FootyModal(cfg, facade) {
         return b;
       };
 
+      if (!imageBtn) {
+        imageBtn = makeActionBtn(
+          'modal-image-btn',
+          'bg-[#1c2026] border border-accent/50 text-white hover:bg-[#252a32]',
+          shareBtn
+        );
+      }
+      imageBtn.innerHTML = imageHtml;
+      imageBtn.disabled = false;
+
       if (!copyBtn) {
         copyBtn = makeActionBtn(
           'modal-copy-btn',
           'bg-[#1c2026] border border-white/10 text-white hover:bg-[#252a32]',
-          shareBtn
+          imageBtn
         );
       }
       copyBtn.innerHTML = copyHtml;
@@ -809,6 +829,34 @@ export function FootyModal(cfg, facade) {
         shareSurface: 'result_modal_copy_btn',
       })
     );
+    bindShare(imageBtn, () => {
+      if (imageBtn.disabled) return;
+      const defaultHtml = imageBtn.innerHTML;
+      const generatingLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+      const savedLabel = isEs ? '¡LISTO!' : 'SAVED!';
+      const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
+      imageBtn.disabled = true;
+      imageBtn.innerHTML = `${faIconSvg(imageIconPath, 15)} <span>${generatingLabel}</span>`;
+      Promise.resolve(
+        window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' })
+      )
+        .then((res) => {
+          if (res && (res.method === 'image_download' || res.method === 'web_share_image')) {
+            imageBtn.innerHTML = `${faIconSvg(imageIconPath, 15)} <span>${savedLabel}</span>`;
+            setTimeout(() => {
+              imageBtn.innerHTML = defaultHtml;
+              imageBtn.disabled = false;
+            }, 1400);
+          } else {
+            imageBtn.innerHTML = defaultHtml;
+            imageBtn.disabled = false;
+          }
+        })
+        .catch(() => {
+          imageBtn.innerHTML = defaultHtml;
+          imageBtn.disabled = false;
+        });
+    });
     bindShare(shareBtn, () =>
       window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_share_btn' })
     );
