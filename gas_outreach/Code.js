@@ -35,23 +35,29 @@ const STATUS_OPTIONS = [
   'ERROR',
 ];
 const SUPPRESSED_SEND_STATUSES = ['SENT', 'REPLIED', 'BOUNCED', 'FALLBACK_SENT', 'UNSUBSCRIBED'];
+const EMAIL_DISPATCHED_STATUSES = ['SENT', 'REPLIED', 'BOUNCED', 'UNSUBSCRIBED'];
 const REFRESHABLE_SETUP_STATUSES = ['READY', 'PENDING_REVIEW'];
 const BOUNCE_PROTECTED_STATUSES = ['UNSUBSCRIBED', 'FALLBACK_SENT', 'REPLIED', 'BOUNCED'];
 const GMAIL_SEARCH_PAGE_SIZE = 50;
 const GMAIL_SEARCH_MAX_THREADS = 500;
 const DAILY_MONITOR_HANDLER = 'runDailyOutreachMonitor';
 const DAILY_PIPELINE_HANDLER = 'runDailyOutreachPipeline';
+const DAILY_OUTREACH_TRIGGER_HANDLERS = [DAILY_MONITOR_HANDLER, DAILY_PIPELINE_HANDLER];
 const AUTO_SEND_ENABLED_PROPERTY = 'OUTREACH_AUTO_SEND_ENABLED';
 const DAILY_SEND_CAP_PROPERTY = 'OUTREACH_DAILY_SEND_CAP';
 const PER_TAB_SHARE_PROPERTY = 'OUTREACH_PER_TAB_SHARE';
 const BOUNCE_RATE_MAX_PCT_PROPERTY = 'OUTREACH_BOUNCE_RATE_MAX_PCT';
 const BOUNCE_MIN_SAMPLE_PROPERTY = 'OUTREACH_BOUNCE_MIN_SAMPLE';
 const BOUNCE_RUN_MAX_PROPERTY = 'OUTREACH_BOUNCE_RUN_MAX';
+const BOUNCE_WINDOW_DAYS_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_DAYS';
+const BOUNCE_WINDOW_MAX_ROWS_PROPERTY = 'OUTREACH_BOUNCE_WINDOW_MAX_ROWS';
 const DEFAULT_DAILY_SEND_CAP = 20;
 const DEFAULT_PER_TAB_SHARE_PCT = 50;
 const DEFAULT_BOUNCE_RATE_MAX_PCT = 10;
 const DEFAULT_BOUNCE_MIN_SAMPLE = 10;
 const DEFAULT_BOUNCE_RUN_MAX = 5;
+const DEFAULT_BOUNCE_WINDOW_DAYS = 14;
+const DEFAULT_BOUNCE_WINDOW_MAX_ROWS = 100;
 const MIN_READY_RELEVANCE_SCORE = 2;
 const MAX_INGEST_BATCH_SIZE = 100;
 const BLOCKED_PRIMARY_EMAIL_PREFIXES = [
@@ -2102,11 +2108,11 @@ function onOpen() {
     .addSeparator()
     .addItem("7. 🔄 Reintentar solo filas con 'ERROR' (Pestaña Activa)", 'resetErrorsToReady')
     .addItem(
-      '8. ⏰ Activar monitor diario automático (Respuestas + Bounces)',
+      '8. ⏰ Activar solo monitor diario (Respuestas + Bounces — reemplaza pipeline)',
       'installDailyOutreachMonitorTrigger'
     )
     .addItem(
-      '9. 🚀 Activar pipeline diario automático (Monitor + Auto-Envío EN/ES)',
+      '9. 🚀 Activar pipeline diario completo (Monitor + Auto-Envío EN/ES — reemplaza monitor)',
       'installDailyOutreachPipelineTrigger'
     )
     .addToUi();
@@ -3382,16 +3388,20 @@ function extractBounceFailureReason(msg, rawBody, severity) {
  * opt-out replies as 'UNSUBSCRIBED' and other tracked partner replies as 'REPLIED',
  * and updates all matching rows across both outreach tabs.
  */
-function scanRepliesAndOptOuts() {
-  const startTimeMs = Date.now();
+function scanRepliesAndOptOuts(startTimeMs) {
+  const effectiveStartTimeMs =
+    typeof startTimeMs === 'number' && Number.isFinite(startTimeMs) ? startTimeMs : Date.now();
   const ss = getTargetSpreadsheet();
   const tabs = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
   const senderEmail = getOutreachSenderEmail();
 
   const query = 'to:me -from:mailer-daemon -from:postmaster newer_than:14d';
-  const threads = paginateGmailSearch(query, startTimeMs);
+  const threads = paginateGmailSearch(query, effectiveStartTimeMs);
 
   if (threads.length === 0) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      safeSpreadsheetFlush();
+    }
     Logger.log('No inbound reply threads found in Gmail.');
     return { unsubscribed: 0, replied: 0 };
   }
@@ -3400,7 +3410,7 @@ function scanRepliesAndOptOuts() {
   const senderOutcomes = Object.create(null);
 
   for (let t = 0; t < threads.length; t++) {
-    if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
       break;
     }
     const messages = threads[t].getMessages();
@@ -3482,6 +3492,7 @@ function scanRepliesAndOptOuts() {
     }
   });
 
+  safeSpreadsheetFlush();
   Logger.log(
     'Reply & opt-out scan complete. Unsubscribed: ' +
       totalUnsubscribed +
@@ -3498,8 +3509,9 @@ function scanRepliesAndOptOuts() {
  * protects terminal statuses (UNSUBSCRIBED, FALLBACK_SENT, REPLIED, BOUNCED),
  * and updates the Sheet accordingly.
  */
-function detectAndMarkBounces() {
-  const startTimeMs = Date.now();
+function detectAndMarkBounces(startTimeMs) {
+  const effectiveStartTimeMs =
+    typeof startTimeMs === 'number' && Number.isFinite(startTimeMs) ? startTimeMs : Date.now();
   const ss = getTargetSpreadsheet();
   const tabs = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
   let totalBouncedFound = 0;
@@ -3510,16 +3522,19 @@ function detectAndMarkBounces() {
     '(from:mailer-daemon OR from:postmaster) ' +
     'subject:("Delivery Status Notification (Failure)" OR "Undelivered Mail Returned to Sender" OR "Mail delivery failed" OR "Address not found" OR "Undeliverable:" OR "Returned mail" OR "No se ha podido entregar" OR "No se pudo entregar" OR "No se puede entregar" OR "Error en la entrega" OR "Fallo en la entrega") ' +
     'newer_than:14d';
-  const threads = paginateGmailSearch(query, startTimeMs);
+  const threads = paginateGmailSearch(query, effectiveStartTimeMs);
 
   if (threads.length === 0) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      safeSpreadsheetFlush();
+    }
     Logger.log('No delivery failure emails found in Gmail.');
     return { bounced: 0, softBounced: 0 };
   }
 
   const parsedMessages = [];
   for (let t = 0; t < threads.length; t++) {
-    if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
       break;
     }
     const messages = threads[t].getMessages();
@@ -3599,6 +3614,7 @@ function detectAndMarkBounces() {
     });
   });
 
+  safeSpreadsheetFlush();
   Logger.log(
     'Bounce detection complete. Hard bounces marked: ' +
       totalBouncedFound +
@@ -3938,7 +3954,30 @@ function getConfiguredShareFraction(propertyName, defaultPct) {
 }
 
 /**
- * Evaluates the bounce-rate circuit breaker across both outreach tabs.
+ * Parses a sheet "Sent Timestamp" cell value (Date, ISO string, or epoch ms) into epoch ms.
+ * Returns null when the timestamp is absent or unparseable.
+ */
+function parseSentTimestampMs(rawValue) {
+  if (rawValue === null || rawValue === undefined || rawValue === '') {
+    return null;
+  }
+  if (rawValue instanceof Date) {
+    const ms = rawValue.getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (typeof rawValue === 'number') {
+    return Number.isFinite(rawValue) ? rawValue : null;
+  }
+  const trimmed = String(rawValue).trim();
+  if (!trimmed) return null;
+  const parsed = Date.parse(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Evaluates the rolling email-only bounce-rate circuit breaker across both outreach tabs.
+ * Excludes manual FALLBACK_SENT rows and filters by Sent Timestamp over a rolling day window
+ * (falling back to the latest N dispatched email rows when timestamps are absent).
  * Pauses automatic sending when hard bounces exceed the configured rate or single-run burst cap.
  */
 function evaluateBounceCircuitBreaker(ss, runHardBounces) {
@@ -3958,24 +3997,74 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces) {
     DEFAULT_BOUNCE_RUN_MAX,
     1
   );
+  const windowDays = getConfiguredIntProperty(
+    BOUNCE_WINDOW_DAYS_PROPERTY,
+    DEFAULT_BOUNCE_WINDOW_DAYS,
+    1
+  );
+  const windowMaxRows = getConfiguredIntProperty(
+    BOUNCE_WINDOW_MAX_ROWS_PROPERTY,
+    DEFAULT_BOUNCE_WINDOW_MAX_ROWS,
+    1
+  );
 
-  let bouncedCount = 0;
-  let totalDispatched = 0;
+  const cutoffMs = Date.now() - windowDays * 24 * 60 * 60 * 1000;
   const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+  const timestampedRows = [];
+  const untimestampedByTab = [];
 
   for (let t = 0; t < tabs.length; t++) {
     const sheet = spreadsheet.getSheetByName(tabs[t]);
     if (!sheet) continue;
     const data = sheet.getDataRange().getValues();
+    const tabUntimestamped = [];
     for (let r = 1; r < data.length; r++) {
       const status = String(data[r][0] || '')
         .trim()
         .toUpperCase();
-      if (SUPPRESSED_SEND_STATUSES.indexOf(status) === -1) continue;
+      if (EMAIL_DISPATCHED_STATUSES.indexOf(status) === -1) continue;
+      const sentTsMs = parseSentTimestampMs(data[r][8]);
+      if (sentTsMs !== null) {
+        timestampedRows.push({ status: status, sentTsMs: sentTsMs });
+      } else {
+        tabUntimestamped.push(status);
+      }
+    }
+    if (tabUntimestamped.length > 0) {
+      untimestampedByTab.push(tabUntimestamped);
+    }
+  }
+
+  let bouncedCount = 0;
+  let totalDispatched = 0;
+  let windowMode = 'rolling_days';
+
+  if (timestampedRows.length > 0) {
+    for (let i = 0; i < timestampedRows.length; i++) {
+      if (timestampedRows[i].sentTsMs < cutoffMs) continue;
       totalDispatched++;
-      if (status === 'BOUNCED') {
+      if (timestampedRows[i].status === 'BOUNCED') {
         bouncedCount++;
       }
+    }
+  } else {
+    windowMode = 'latest_rows';
+    // Fallback when Sent Timestamp is absent: select up to windowMaxRows latest rows fairly from tab tails
+    const cursors = untimestampedByTab.map((rows) => rows.length - 1);
+    while (totalDispatched < windowMaxRows) {
+      let advanced = false;
+      for (let t = 0; t < untimestampedByTab.length && totalDispatched < windowMaxRows; t++) {
+        if (cursors[t] >= 0) {
+          const status = untimestampedByTab[t][cursors[t]];
+          cursors[t]--;
+          totalDispatched++;
+          if (status === 'BOUNCED') {
+            bouncedCount++;
+          }
+          advanced = true;
+        }
+      }
+      if (!advanced) break;
     }
   }
 
@@ -3995,6 +4084,9 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces) {
     maxBounceRatePct: maxBounceRatePct,
     minSample: minSample,
     maxRunBounces: maxRunBounces,
+    windowDays: windowDays,
+    windowMaxRows: windowMaxRows,
+    windowMode: windowMode,
   };
 }
 
@@ -4216,8 +4308,8 @@ function sendDailyBilingualBatch(startTimeMs) {
  */
 function runDailyOutreachPipeline() {
   const startTimeMs = Date.now();
-  const replies = scanRepliesAndOptOuts();
-  const bounces = detectAndMarkBounces();
+  const replies = scanRepliesAndOptOuts(startTimeMs);
+  const bounces = detectAndMarkBounces(startTimeMs);
   const autoSendEnabled = getConfiguredBoolProperty(AUTO_SEND_ENABLED_PROPERTY, false);
 
   if (!autoSendEnabled) {
@@ -4278,6 +4370,30 @@ function runDailyOutreachPipeline() {
     };
   }
 
+  if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+    const remainingQuota = MailApp.getRemainingDailyQuota();
+    Logger.log(
+      'Daily outreach pipeline skipped batch send: execution time budget reached (' +
+        (Date.now() - startTimeMs) +
+        'ms >= ' +
+        MAX_EXECUTION_MS +
+        'ms).'
+    );
+    return {
+      replies: replies,
+      bounces: bounces,
+      autoSendEnabled: true,
+      circuitBreaker: circuitBreaker,
+      sent: 0,
+      sentEn: 0,
+      sentEs: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: 'time_limit',
+      remainingQuota: remainingQuota,
+    };
+  }
+
   const batch = sendDailyBilingualBatch(startTimeMs);
   Logger.log(
     'Daily outreach pipeline complete. Sent: ' +
@@ -4311,10 +4427,10 @@ function runDailyOutreachPipeline() {
 }
 
 /**
- * Installs a single daily time-driven trigger for runDailyOutreachPipeline(),
- * deduplicating any existing triggers targeting the same handler.
+ * Removes all existing daily outreach triggers (both monitor-only and full pipeline handlers)
+ * so only one daily outreach trigger can be active at a time, preserving unrelated triggers.
  */
-function installDailyOutreachPipelineTrigger() {
+function removeDailyOutreachTriggers() {
   const existingTriggers = ScriptApp.getProjectTriggers();
   let removedExisting = 0;
 
@@ -4323,12 +4439,22 @@ function installDailyOutreachPipelineTrigger() {
     if (
       trigger &&
       typeof trigger.getHandlerFunction === 'function' &&
-      trigger.getHandlerFunction() === DAILY_PIPELINE_HANDLER
+      DAILY_OUTREACH_TRIGGER_HANDLERS.indexOf(trigger.getHandlerFunction()) !== -1
     ) {
       ScriptApp.deleteTrigger(trigger);
       removedExisting++;
     }
   }
+
+  return removedExisting;
+}
+
+/**
+ * Installs a single daily time-driven trigger for runDailyOutreachPipeline(),
+ * removing any existing daily pipeline or standalone monitor triggers so only one daily job runs.
+ */
+function installDailyOutreachPipelineTrigger() {
+  const removedExisting = removeDailyOutreachTriggers();
 
   ScriptApp.newTrigger(DAILY_PIPELINE_HANDLER).timeBased().everyDays(1).atHour(9).create();
 
@@ -4337,13 +4463,17 @@ function installDailyOutreachPipelineTrigger() {
       DAILY_PIPELINE_HANDLER +
       ' (removed ' +
       removedExisting +
-      ' existing).'
+      ' existing daily outreach triggers).'
   );
   showUiAlertIfAvailable(
     'Daily Outreach Pipeline Trigger Installed',
     'Scheduled ' +
       DAILY_PIPELINE_HANDLER +
-      ' to run daily at 09:00.\nAuto-send remains paused until Script Property ' +
+      ' to run daily at 09:00.\n' +
+      'Full pipeline mode and monitor-only mode are mutually exclusive: any previous standalone monitor trigger (' +
+      DAILY_MONITOR_HANDLER +
+      ') has been removed.\n' +
+      'Auto-send remains paused until Script Property ' +
       AUTO_SEND_ENABLED_PROPERTY +
       ' is set to "true".'
   );
@@ -4356,11 +4486,12 @@ function installDailyOutreachPipelineTrigger() {
 
 /**
  * ⏰ Daily unattended monitor: scans replies/opt-outs FIRST (so opt-outs and replies
- * are protected), then runs hardened bounce detection.
+ * are protected), then runs hardened bounce detection under a shared execution clock.
  */
 function runDailyOutreachMonitor() {
-  const replies = scanRepliesAndOptOuts();
-  const bounces = detectAndMarkBounces();
+  const startTimeMs = Date.now();
+  const replies = scanRepliesAndOptOuts(startTimeMs);
+  const bounces = detectAndMarkBounces(startTimeMs);
   Logger.log(
     'Daily outreach monitor complete. Unsubscribed: ' +
       replies.unsubscribed +
@@ -4376,23 +4507,10 @@ function runDailyOutreachMonitor() {
 
 /**
  * Installs a single daily time-driven trigger for runDailyOutreachMonitor(),
- * deduplicating any existing triggers targeting the same handler.
+ * removing any existing daily monitor or full pipeline triggers so only one daily job runs.
  */
 function installDailyOutreachMonitorTrigger() {
-  const existingTriggers = ScriptApp.getProjectTriggers();
-  let removedExisting = 0;
-
-  for (let i = 0; i < existingTriggers.length; i++) {
-    const trigger = existingTriggers[i];
-    if (
-      trigger &&
-      typeof trigger.getHandlerFunction === 'function' &&
-      trigger.getHandlerFunction() === DAILY_MONITOR_HANDLER
-    ) {
-      ScriptApp.deleteTrigger(trigger);
-      removedExisting++;
-    }
-  }
+  const removedExisting = removeDailyOutreachTriggers();
 
   ScriptApp.newTrigger(DAILY_MONITOR_HANDLER).timeBased().everyDays(1).atHour(8).create();
 
@@ -4401,7 +4519,16 @@ function installDailyOutreachMonitorTrigger() {
       DAILY_MONITOR_HANDLER +
       ' (removed ' +
       removedExisting +
-      ' existing).'
+      ' existing daily outreach triggers).'
+  );
+  showUiAlertIfAvailable(
+    'Daily Outreach Monitor Trigger Installed',
+    'Scheduled ' +
+      DAILY_MONITOR_HANDLER +
+      ' (monitor-only mode) to run daily at 08:00.\n' +
+      'Monitor-only mode and full pipeline mode are mutually exclusive: any previous full pipeline trigger (' +
+      DAILY_PIPELINE_HANDLER +
+      ') has been removed.'
   );
   return {
     installed: true,
