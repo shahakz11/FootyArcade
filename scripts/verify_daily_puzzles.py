@@ -4825,6 +4825,7 @@ class PuzzleVerifier:
             return 0
 
         from scripts.alias_utils import normalize_entity_id
+        from scripts.stage_hosting_dist import EXPECTED_LEAGUE_PACK_COUNT
 
         resolver = self._get_player_resolver()
         issues_before = len(self.issues)
@@ -4837,12 +4838,12 @@ class PuzzleVerifier:
 
         manifest_files = [p for p in pack_files if os.path.basename(p) == "index.json"]
         if os.path.abspath(root_dir) == os.path.abspath(PROJECT_ROOT) and self.strict_league_data:
-            if len(manifest_files) != 81:
+            if len(manifest_files) != EXPECTED_LEAGUE_PACK_COUNT:
                 self.log_issue(
                     "league_packs",
                     0,
                     "ERROR",
-                    f"Expected 81 league pack manifests (index.json) under games/league-packs/, found {len(manifest_files)}",
+                    f"Expected {EXPECTED_LEAGUE_PACK_COUNT} league pack manifests (index.json) under games/league-packs/, found {len(manifest_files)}",
                 )
 
         id_name_pairs = (
