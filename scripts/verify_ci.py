@@ -192,6 +192,17 @@ STAGES: dict[str, tuple[Check, ...]] = {
             ),
         ),
         Check(
+            name="Validate fixtures calendar and raw API cache freshness",
+            runtime="python",
+            args=(
+                "scripts/sync_fixtures_calendar.py",
+                "--validate",
+                "--strict-raw-cache",
+                "--max-cache-age-hours",
+                "336",
+            ),
+        ),
+        Check(
             name="Verify CI runner parity across deploy.yml, package.json, and AGENTS.md",
             runtime="python",
             args=(

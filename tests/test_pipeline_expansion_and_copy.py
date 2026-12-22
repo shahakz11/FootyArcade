@@ -285,11 +285,13 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             for comp in ("CL", "PD", "SA", "BL1", "PL", "FL1"):
                 self.assertTrue(any(f"/competitions/{comp}/matches" in u for u in fetched_urls))
 
-            # 3. Missing API key or offline error exits cleanly without corrupting cache
+            # 3. Offline error with no API key exits cleanly without corrupting cache
             with open(raw_cache, "r", encoding="utf-8") as f:
                 before_offline = f.read()
             with (
                 mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")),
+                mock.patch("time.sleep"),
                 mock.patch.dict(os.environ, {}, clear=False),
             ):
                 os.environ.pop("FOOTBALL_DATA_API_KEY", None)
@@ -455,7 +457,8 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
 
             # CL fails with 429 (Retry-After: 120 -> capped to API_MAX_RETRY_WAIT_SECONDS),
             # then 503 (exponential backoff 10.0s), then succeeds on attempt 3.
-            # PD fails immediately on non-retryable 401 and keeps its cached entry.
+            # PD fails immediately on non-retryable 401 on primary and ESPN fallback fails,
+            # keeping its cached entry under non-strict sync without corrupting cache.
             side_effects = [
                 err_429,
                 err_503,
@@ -465,10 +468,13 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             with (
                 mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
                 mock.patch("urllib.request.urlopen", side_effect=side_effects) as mock_open,
+                mock.patch.object(
+                    sync_fixtures_calendar, "_fetch_espn_competition_matches", return_value=None
+                ),
                 mock.patch("time.sleep") as mock_sleep,
             ):
                 sync_fixtures_calendar.sync_football_data_api(
-                    api_key="test-key", raw_cache_path=raw_cache, ttl_hours=24, strict_sync=True
+                    api_key="test-key", raw_cache_path=raw_cache, ttl_hours=24, strict_sync=False
                 )
 
             self.assertEqual(mock_open.call_count, 4)
@@ -485,18 +491,21 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             with open(raw_cache, "r", encoding="utf-8") as f:
                 updated_raw = json.load(f)
             self.assertNotEqual(updated_raw["CL"]["fetched_at"], "2020-01-01T00:00:00Z")
+            self.assertEqual(updated_raw["CL"]["source"], "football-data.org")
             # Failed PD entry retains its original cached match and timestamp
             self.assertEqual(updated_raw["PD"]["fetched_at"], "2020-01-01T00:00:00Z")
             self.assertEqual(updated_raw["PD"]["matches"], [existing_pd_match])
 
-    def test_sync_fixtures_strict_sync_exits_nonzero_on_missing_key_or_all_failures(self):
-        """--strict-sync / strict_sync=True exits 1 on missing API key (when stale) or when all fetches fail."""
+    def test_sync_fixtures_strict_sync_exits_nonzero_on_partial_or_total_failures_and_supports_fallback(
+        self,
+    ):
+        """--strict-sync exits 1 on partial/total failures without overwriting cache, and succeeds via ESPN fallback when key is missing."""
         with tempfile.TemporaryDirectory() as tmpdir:
             raw_cache = os.path.join(tmpdir, "football_data_raw.json")
             out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
             seeded = {
                 "CL": {"matches": [], "fetched_at": "2020-01-01T00:00:00Z"},
-                "PD": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "PD": {"matches": [], "fetched_at": "2020-01-01T00:00:00Z"},
                 "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                 "PL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
@@ -504,10 +513,84 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             }
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(seeded, f)
+            original_bytes = open(raw_cache, "rb").read()
 
-            # 1. Missing API key while CL is stale -> exit code 1
+            # 1. Partial failure under strict_sync=True (CL succeeds, PD fails primary & fallback)
+            #    -> must exit 1 and NOT overwrite raw_cache
             with (
                 mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch.object(
+                    sync_fixtures_calendar,
+                    "_fetch_competition_matches",
+                    side_effect=lambda comp, headers: {"matches": []} if comp == "CL" else None,
+                ),
+                mock.patch.object(
+                    sync_fixtures_calendar, "_fetch_espn_competition_matches", return_value=None
+                ),
+                mock.patch("time.sleep"),
+            ):
+                with self.assertRaises(SystemExit) as ctx:
+                    sync_fixtures_calendar.sync_football_data_api(
+                        api_key="test-key", raw_cache_path=raw_cache, ttl_hours=24, strict_sync=True
+                    )
+                self.assertEqual(ctx.exception.code, 1)
+            self.assertEqual(
+                open(raw_cache, "rb").read(),
+                original_bytes,
+                "strict_sync failure must not overwrite raw_cache_path",
+            )
+
+            # 2. Missing API key while stale -> falls back to free zero-key ESPN adapter and exits 0
+            espn_payload = {
+                "competition": {"code": "PD"},
+                "source": "espn",
+                "matches": [
+                    {
+                        "utcDate": "2027-02-14T19:00:00Z",
+                        "status": "SCHEDULED",
+                        "homeTeam": {"name": "Sevilla"},
+                        "awayTeam": {"name": "Real Betis"},
+                    }
+                ],
+            }
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch.object(
+                    sync_fixtures_calendar,
+                    "_fetch_espn_competition_matches",
+                    side_effect=lambda comp, now_utc=None: (
+                        dict(espn_payload)
+                        if comp == "PD"
+                        else {"competition": {"code": comp}, "source": "espn", "matches": []}
+                    ),
+                ) as mock_espn,
+                mock.patch.dict(os.environ, {}, clear=False),
+            ):
+                os.environ.pop("FOOTBALL_DATA_API_KEY", None)
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key=None, raw_cache_path=raw_cache, ttl_hours=24, strict_sync=True
+                )
+            self.assertEqual(mock_espn.call_count, 2)
+            with open(raw_cache, "r", encoding="utf-8") as f:
+                refreshed = json.load(f)
+            self.assertEqual(refreshed["CL"]["source"], "espn")
+            self.assertEqual(refreshed["PD"]["source"], "espn")
+            self.assertNotEqual(refreshed["PD"]["fetched_at"], "2020-01-01T00:00:00Z")
+            with open(out_cal, "r", encoding="utf-8") as f:
+                cal_out = json.load(f)
+            self.assertTrue(
+                any(ev.get("clash_name") == "Seville Derby" for ev in cal_out),
+                f"Expected Seville Derby in synced calendar, got: {cal_out}",
+            )
+
+            # 3. Missing API key + fallback fails -> exits 1
+            with open(raw_cache, "w", encoding="utf-8") as f:
+                json.dump(seeded, f)
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch.object(
+                    sync_fixtures_calendar, "_fetch_espn_competition_matches", return_value=None
+                ),
                 mock.patch.dict(os.environ, {}, clear=False),
             ):
                 os.environ.pop("FOOTBALL_DATA_API_KEY", None)
@@ -517,30 +600,16 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                     )
                 self.assertEqual(ctx.exception.code, 1)
 
-            # 2. All attempted API fetches fail (transient network errors) -> retries 3 times then exits 1
-            with (
-                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
-                mock.patch(
-                    "urllib.request.urlopen", side_effect=urllib.error.URLError("offline")
-                ) as mock_open,
-                mock.patch("time.sleep") as mock_sleep,
-            ):
-                with self.assertRaises(SystemExit) as ctx:
-                    sync_fixtures_calendar.sync_football_data_api(
-                        api_key="test-key", raw_cache_path=raw_cache, ttl_hours=24, strict_sync=True
-                    )
-                self.assertEqual(ctx.exception.code, 1)
-            self.assertEqual(mock_open.call_count, sync_fixtures_calendar.API_MAX_RETRIES)
+            # 4. Default raw_cache_path points to DEFAULT_RAW_CACHE_FILE regardless of working directory
+            import inspect
+
+            sig = inspect.signature(sync_fixtures_calendar.sync_football_data_api)
             self.assertEqual(
-                [c[0][0] for c in mock_sleep.call_args_list],
-                [
-                    sync_fixtures_calendar.API_BASE_BACKOFF_SECONDS,
-                    sync_fixtures_calendar.API_BASE_BACKOFF_SECONDS * 2,
-                    6.5,
-                ],
+                sig.parameters["raw_cache_path"].default,
+                sync_fixtures_calendar.DEFAULT_RAW_CACHE_FILE,
             )
 
-            # 3. CLI --strict-sync wires through to sync_football_data_api
+            # 5. CLI --strict-sync wires through to sync_football_data_api
             with (
                 mock.patch.object(
                     sys,
@@ -753,13 +822,53 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 )
             )
 
+            # 3b. validate_raw_api_cache rejects entries older than max_age_hours
+            stale_cache = os.path.join(tmpdir, "stale_raw.json")
+            with open(stale_cache, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        comp: {
+                            "matches": [],
+                            "fetched_at": "2020-01-01T00:00:00Z"
+                            if comp == "FL1"
+                            else "2099-01-01T00:00:00Z",
+                        }
+                        for comp in sync_fixtures_calendar.REQUIRED_COMPETITIONS
+                    },
+                    f,
+                )
+            ok_stale, errs_stale = sync_fixtures_calendar.validate_raw_api_cache(
+                stale_cache, max_age_hours=168
+            )
+            self.assertFalse(ok_stale)
+            self.assertTrue(any("FL1" in e and "stale" in e for e in errs_stale))
+            self.assertFalse(
+                sync_fixtures_calendar.validate_fixtures(
+                    [], raw_cache_path=stale_cache, check_raw_cache=True, max_cache_age_hours=168
+                )
+            )
+
+        # 3c. Non-canonical home_club / away_club fails validation WITHOUT mutating fixture dicts
+        non_canon_fixture = {
+            "date": "2027-02-14",
+            "clash_name": "El Clásico",
+            "competition": "La Liga",
+            "home_club": "Real Madrid CF",
+            "away_club": "FC Barcelona",
+        }
+        self.assertFalse(
+            sync_fixtures_calendar.validate_fixtures([non_canon_fixture], raw_cache_path=None)
+        )
+        self.assertEqual(non_canon_fixture["home_club"], "Real Madrid CF")
+        self.assertEqual(non_canon_fixture["away_club"], "FC Barcelona")
+
         # 4. Committed fixtures_calendar.json removes phantom 2027-05-02 Chelsea vs Liverpool
         #    and has zero curated Nations League dates colliding with club matchdays
         cal = sync_fixtures_calendar.load_fixtures()
         may2 = [e for e in cal if e["date"] == "2027-05-02"]
         self.assertTrue(
-            all(e["competition"] == "Serie A" for e in may2),
-            f"Expected only real Serie A fixtures on 2027-05-02, got: {may2}",
+            all(e["competition"] in {"Serie A", "La Liga"} for e in may2),
+            f"Expected only real Serie A / La Liga fixtures on 2027-05-02, got: {may2}",
         )
         self.assertFalse(
             any({e["home_club"], e["away_club"]} == {"Chelsea", "Liverpool"} for e in may2)

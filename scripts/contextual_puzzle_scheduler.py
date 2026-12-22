@@ -278,11 +278,20 @@ HOOK_ES_MAP = {
 }
 
 
-def _resolve_hook_es(hook_en, competition="", explicit_hook_es=None):
+def _resolve_hook_es(hook_en, competition="", explicit_hook_es=None, clash_name=""):
     """Return a non-empty Spanish matchday hook for a fixture."""
     explicit = str(explicit_hook_es or "").strip()
     if explicit:
         return explicit
+    try:
+        from scripts.sync_fixtures_calendar import generate_hook_es
+    except ImportError:
+        try:
+            from sync_fixtures_calendar import generate_hook_es
+        except ImportError:
+            generate_hook_es = None
+    if generate_hook_es is not None:
+        return generate_hook_es(hook_en, clash_name=clash_name, competition=competition)
     key = str(hook_en or "").strip()
     if key in HOOK_ES_MAP:
         return HOOK_ES_MAP[key]
@@ -855,6 +864,18 @@ def build_schedule_ledger(
     upcoming_fixture_entities, dynamic_marquee_clubs = _build_fixture_lookahead_index(
         fixtures_map, start_date, total_days
     )
+    bucket_valid_entities = {
+        "passport_fc": set(metadata.get("passport_club_puzzles", {}).keys()),
+        "club_connect": set(club_puzzles.keys()),
+        "top_transfers_club": {
+            c for c, pids in club_puzzles.items() if any(p % 2 == 1 for p in pids)
+        },
+        "top_transfers_nationality": {
+            n
+            for n, pids in metadata.get("nat_puzzles", {}).items()
+            if any(p % 2 == 0 for p in pids)
+        },
+    }
     marquee_puzzles = set()
     for canon_club in dynamic_marquee_clubs:
         marquee_puzzles.update(club_puzzles.get(canon_club, []))
@@ -1167,6 +1188,7 @@ def build_schedule_ledger(
 
                 store = _entity_store(bucket)
                 min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
+                valid_pool = bucket_valid_entities.get(bucket)
                 kills_primary = 0
                 kills_any = 0
                 nearest_delta = 10**9
@@ -1175,7 +1197,10 @@ def build_schedule_ledger(
                     if delta < nearest_delta:
                         nearest_delta = delta
                     opp_last = store.get(opponent) if (store is not None and opponent) else None
-                    opp_frozen = (not opponent) or (
+                    opp_missing = (not opponent) or (
+                        valid_pool is not None and opponent not in valid_pool
+                    )
+                    opp_frozen = opp_missing or (
                         opp_last is not None and (fx_day_idx - opp_last) < min_gap
                     )
                     if opp_frozen:
@@ -1322,7 +1347,7 @@ def build_schedule_ledger(
                 featured = chosen_club_actual or chosen_club
             last_featured_derby[derby_key] = canonicalize_club_name(featured)
             hook_en = fixture.get("hook", f"⚔️ {clash_name.upper()} SPECIAL!")
-            hook_es = _resolve_hook_es(hook_en, comp, fixture.get("hook_es"))
+            hook_es = _resolve_hook_es(hook_en, comp, fixture.get("hook_es"), clash_name=clash_name)
             ctx_entry = {
                 "clash_name": clash_name,
                 "competition": comp,

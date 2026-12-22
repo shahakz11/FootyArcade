@@ -216,6 +216,15 @@ function createPwaVmHarness(options = {}) {
       close(overlay) {
         dialogCloses.push(overlay);
       },
+      getFocusableElements() {
+        return [];
+      },
+    },
+    moveFocusSafely() {
+      return null;
+    },
+    preserveFocusOnRemoval(_el, mutationFn) {
+      return typeof mutationFn === 'function' ? mutationFn() : undefined;
     },
     toast(msg) {
       toastMessages.push(msg);
