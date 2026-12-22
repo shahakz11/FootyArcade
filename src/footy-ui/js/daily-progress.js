@@ -2,53 +2,7 @@
 import { $id, isSpanishLocale, uiT, _tKey } from './core.js';
 import { GAMES_REGISTRY, getGamePuzzleNum, isNewGame } from './registry.js';
 import { FootyStorage } from './storage.js';
-import { getActiveGameMetadata, trackEvent } from './analytics.js';
-
-// ────────────────────────────────────────────────────────
-// 7. buildBackInTimeLinks — Generate back-in-time hrefs
-// ────────────────────────────────────────────────────────
-/**
- * Generates link objects for the modal's "play past puzzles" section.
- * @param {string} gameId    — e.g. "top_transfers"
- * @param {number} maxDays   — how many past days to offer (default 7)
- * @param {FootyStorage} storage
- * @param {number} [currentPuzzleNum] — current puzzle number
- * @returns {Array<{label, href}>}
- */
-export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
-  maxDays = maxDays || 7;
-  const isEs = isSpanishLocale();
-  const resolvedPuzzleNum =
-    typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
-      ? currentPuzzleNum
-      : getActiveGameMetadata().puzzleNum;
-  const links = [];
-  for (let d = 1; d <= maxDays; d++) {
-    if (resolvedPuzzleNum > 0) {
-      const targetPuzzleNum = resolvedPuzzleNum - d;
-      if (targetPuzzleNum < 1) break;
-      links.push({
-        label: _tKey(
-          'puzzle_pill',
-          `Puzzle #${targetPuzzleNum}`,
-          { num: targetPuzzleNum },
-          isEs ? 'es' : 'en'
-        ),
-        href: `${gameId}_p${targetPuzzleNum}.html`,
-        gameId,
-        daysAgo: d,
-      });
-    } else {
-      links.push({
-        label: d === 1 ? (isEs ? 'Ayer' : 'Yesterday') : isEs ? `Hace ${d} días` : `${d} days ago`,
-        href: `${gameId}_d${d}.html`,
-        gameId,
-        daysAgo: d,
-      });
-    }
-  }
-  return links;
-}
+import { trackEvent } from './analytics.js';
 
 function getActiveLeagueContext() {
   const lm = typeof window !== 'undefined' && window.FootyLeagueMode;

@@ -1509,9 +1509,20 @@
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
     const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+    const accentColor = opts.accentColor || '#39ff14';
     if (lang === 'es' && typeof FootyI18n !== 'undefined') FootyI18n.setLang?.('es');
-    ui()?.initAccentColor?.(opts.accentColor || '#39ff14');
-    const startApp = () => calculateGlobalStats(loadGames({ lang, gamesJsonUrl })?.statsByGameId);
+    const applyAccent = () => {
+      if (typeof ui()?.initAccentColor === 'function') {
+        ui().initAccentColor(accentColor);
+        return true;
+      }
+      return false;
+    };
+    let accentApplied = applyAccent();
+    const startApp = () => {
+      if (!accentApplied) accentApplied = applyAccent();
+      calculateGlobalStats(loadGames({ lang, gamesJsonUrl })?.statsByGameId);
+    };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
     else startApp();
   }

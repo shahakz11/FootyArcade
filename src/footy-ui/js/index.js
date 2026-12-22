@@ -13,22 +13,16 @@
 
 import {
   $id,
-  $el,
   enforceCanonicalDomain,
   isSpanishLocale,
   _tKey,
-  faIconSvg,
-  ICON_RATE_REVIEW,
+  createHeaderIconBtn,
+  mountSettingsTrigger as _mountSettingsTrigger,
+  mountFeedbackTrigger,
   initAccentColor,
-  initGameNote,
-  shakeElement,
-  formatFee,
-  formatCompetition,
-  formatMatchDate,
   todayStr,
   prefersReducedMotion,
   scrollToElement,
-  renderOutcomeBadge,
   DISPLAY_PREFS_STORAGE_KEY,
   getDisplayMode,
   getDisplayPrefs,
@@ -58,13 +52,16 @@ import {
   preserveFocusOnRemoval,
   showGuessError,
 } from './accessibility.js';
-import { toast, confirmModal } from './notifications.js';
+import { toast } from './notifications.js';
 import { FootyDropdown, formatPlayerBadge, reportCatalogError } from './dropdown.js';
 import {
   FootyLives,
   createVarLifecycleController,
   FootyWrongGuesses,
   resolveOverridePlayerId,
+  upsertOverridePlayer,
+  resolveOverrideSteps,
+  syncPuzzleOverrides,
 } from './lives.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
@@ -75,20 +72,22 @@ import {
   getActiveGameMetadata,
   replayOfflineTelemetryQueue,
   trackEvent,
-  syncPuzzleOverrides,
-  resolveOverrideSteps,
-  upsertOverridePlayer,
   bindGameStartListeners,
   initDelegatedAnalyticsTracking,
   initLanguageSwitcher,
 } from './analytics.js';
+import { FootyDailyProgress, initGameSuggestions, autoInitSuggestions } from './daily-progress.js';
 import {
+  FootyModal,
+  confirmModal,
   buildBackInTimeLinks,
-  FootyDailyProgress,
-  initGameSuggestions,
-  autoInitSuggestions,
-} from './daily-progress.js';
-import { FootyModal } from './modal.js';
+  formatFee,
+  renderOutcomeBadge,
+  formatCompetition,
+  formatMatchDate,
+  initGameNote,
+  shakeElement,
+} from './modal.js';
 
 if (import.meta.url) {
   runtimeState.entryScriptUrl = import.meta.url;
@@ -159,51 +158,8 @@ function hasPendingChallengeSignal() {
   return false;
 }
 
-function createHeaderIconBtn(id, cls, ariaLabel, title, iconPath, onClick) {
-  const btn = $el('button');
-  btn.id = id;
-  btn.type = 'button';
-  btn.className = `${cls} text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer`;
-  btn.setAttribute('aria-label', ariaLabel);
-  btn.setAttribute('title', title);
-  btn.innerHTML = faIconSvg(iconPath, 20);
-  btn.addEventListener('click', () => onClick(btn));
-  return btn;
-}
-
-function mountSettingsTrigger() {
-  if (typeof document === 'undefined') return;
-  applyDisplayPrefs(getDisplayPrefs());
-  if ($id('fa-settings-btn')) return;
-
-  const header = document.querySelector?.('header');
-  if (!header) return;
-
-  const isEs = isSpanishLocale();
-  const btn = createHeaderIconBtn(
-    'fa-settings-btn',
-    'fa-header-settings-btn',
-    _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
-    _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
-    'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
-    (b) => loadSettings().then((m) => m.openSettingsModal(b))
-  );
-
-  for (const [id, after] of [
-    ['how-to-play-btn', 1],
-    ['lang-switcher', 1],
-    ['nav-back-lobby', 0],
-  ]) {
-    const anchor = $id(id);
-    if (anchor?.parentNode) {
-      anchor.parentNode.insertBefore(btn, after ? anchor.nextSibling || null : anchor);
-      return;
-    }
-  }
-  const target =
-    header.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || header;
-  target.appendChild?.(btn);
-}
+const mountSettingsTrigger = () =>
+  _mountSettingsTrigger((b) => loadSettings().then((m) => m.openSettingsModal(b)));
 
 function mountStatsTrigger() {
   if (typeof document === 'undefined') return;
@@ -222,25 +178,6 @@ function mountStatsTrigger() {
     (b) => loadStats().then((m) => m.openStatsModal(gameId, b))
   );
   htpBtn.parentNode.insertBefore(statsBtn, htpBtn);
-}
-
-function mountFeedbackTrigger() {
-  if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) {
-    return;
-  }
-  const trigger = $el('button');
-  trigger.type = 'button';
-  trigger.className = 'fa-feedback-trigger';
-  trigger.id = 'fa-feedback-btn';
-  trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`;
-  const dock = $el('div');
-  dock.className = 'fa-feedback-dock';
-  dock.appendChild(trigger);
-  (
-    document.querySelector?.('footer') ||
-    document.querySelector?.('main') ||
-    document.body
-  )?.appendChild?.(dock);
 }
 
 function initFootyUIRuntime(global) {

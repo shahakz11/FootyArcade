@@ -1121,3 +1121,185 @@ export function FootyModal(cfg) {
     }
   };
 }
+
+export function confirmModal(opts) {
+  const isEs = isSpanishLocale();
+  const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
+  const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
+
+  const backdrop = $el('div');
+  backdrop.className = 'fa-confirm-backdrop';
+
+  const card = $el('div');
+  card.className = 'fa-confirm-card';
+
+  card.innerHTML = `
+          <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
+          <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
+          <div class="flex gap-3 justify-center">
+              <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
+                  ${opts.cancelText || defaultCancel}
+              </button>
+              <button id="fa-confirm-ok" type="button" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
+                  ${opts.confirmText || defaultConfirm}
+              </button>
+          </div>
+      `;
+
+  backdrop.appendChild(card);
+  document.body.appendChild(backdrop);
+
+  let closed = false;
+  const close = (cb) => {
+    if (closed) return;
+    closed = true;
+    FootyDialog.close(backdrop);
+    backdrop.remove();
+    if (cb) cb();
+  };
+
+  const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
+  const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
+  if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
+  if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
+
+  FootyDialog.open(backdrop, {
+    labelledBy: 'fa-confirm-title',
+    onRequestClose: () => close(opts.onCancel),
+  });
+}
+
+export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
+  maxDays = maxDays || 7;
+  const isEs = isSpanishLocale();
+  const resolvedPuzzleNum =
+    typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
+      ? currentPuzzleNum
+      : getActiveGameMetadata().puzzleNum;
+  const links = [];
+  for (let d = 1; d <= maxDays; d++) {
+    if (resolvedPuzzleNum > 0) {
+      const targetPuzzleNum = resolvedPuzzleNum - d;
+      if (targetPuzzleNum < 1) break;
+      links.push({
+        label: _tKey(
+          'puzzle_pill',
+          `Puzzle #${targetPuzzleNum}`,
+          { num: targetPuzzleNum },
+          isEs ? 'es' : 'en'
+        ),
+        href: `${gameId}_p${targetPuzzleNum}.html`,
+        gameId,
+        daysAgo: d,
+      });
+    } else {
+      links.push({
+        label: d === 1 ? (isEs ? 'Ayer' : 'Yesterday') : isEs ? `Hace ${d} días` : `${d} days ago`,
+        href: `${gameId}_d${d}.html`,
+        gameId,
+        daysAgo: d,
+      });
+    }
+  }
+  return links;
+}
+
+export function formatFee(val, transferType) {
+  const es = isSpanishLocale();
+  const fee = parseFloat(val);
+  const t = String(transferType || '')
+    .trim()
+    .toLowerCase();
+  if (!isNaN(fee) && fee > 0) {
+    const f =
+      fee >= 1e6
+        ? `€${(fee / 1e6).toFixed(1)}M`
+        : fee >= 1e3
+          ? `€${(fee / 1e3).toFixed(0)}K`
+          : `€${fee}`;
+    return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
+  }
+  if (t === 'loan') return es ? 'Cesión' : 'Loan';
+  if (t === 'return from loan' || t === 'loan return') return es ? 'Fin de Cesión' : 'Loan Return';
+  if (t === 'transfer' || t === 'free' || t === 'free transfer')
+    return es ? 'Traspaso Libre' : 'Free Transfer';
+  return t === 'draft' ? 'Draft' : es ? 'Libre / Cesión' : 'Free / Loan';
+}
+
+export function renderOutcomeBadge(status, opts) {
+  const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+  const cfg = {
+    solved: ['check_circle', 'Solved', 'Resuelto'],
+    missed: ['cancel', 'Missed', 'Fallado'],
+    revealed: ['visibility', 'Revealed', 'Revelado'],
+  }[key];
+  if (!cfg) return '';
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
+  const cls = [
+    'fa-outcome-badge',
+    `fa-outcome-badge--${key}`,
+    o.compact && 'fa-outcome-badge--compact',
+    o.className && String(o.className).trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return `<span class="${cls}" data-outcome="${key}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
+}
+
+const COMPETITION_LABELS = {
+  'uefa-champions-league': 'UEFA Champions League',
+  laliga: 'LaLiga',
+  'fa-cup': 'FA Cup',
+  'premier-league': 'Premier League',
+  'serie-a': 'Serie A',
+  bundesliga: 'Bundesliga',
+  'ligue-1': 'Ligue 1',
+};
+
+const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
+
+export function formatCompetition(slug) {
+  const raw = slug == null ? '' : String(slug).trim();
+  if (!raw) return '';
+  const hit = COMPETITION_LABELS[raw.toLowerCase()];
+  if (typeof hit === 'string') return hit;
+  return raw
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
+    .join(' ');
+}
+
+export function formatMatchDate(isoDate, lang) {
+  const raw = isoDate == null ? '' : String(isoDate).trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return raw;
+  const [y, mo, d] = [+m[1], +m[2], +m[3]];
+  const u = new Date(Date.UTC(y, mo - 1, d));
+  if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
+  const isEs =
+    typeof lang === 'string' && lang.trim()
+      ? lang.trim().toLowerCase().startsWith('es')
+      : isSpanishLocale();
+  return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
+}
+
+export function initGameNote(note, opts) {
+  if (!note) return false;
+  const bar = $id(opts?.barId || 'game-note-bar');
+  const text = $id(opts?.textId || 'game-note-text');
+  if (!bar || !text) return false;
+  text.textContent = note;
+  bar.classList.remove('hidden');
+  return true;
+}
+
+export function shakeElement(elOrId, durationMs = 400) {
+  const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+  if (!el?.classList) return;
+  el.classList.add('animate-shake');
+  setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+}

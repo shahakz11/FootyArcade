@@ -352,7 +352,25 @@ async function verifyFootyUiApiParity() {
 
   // 4. Verify identical window.FootyUI and window.FootyConsent API surface in shell dev and min bundles
   const shellDevSandbox = loadFootyUiInSandbox('games/footy-shell.js');
-  const shellMinSandbox = loadFootyUiInSandbox('games/footy-shell.min.js');
+  const shellMockWin = {
+    document: doc,
+    localStorage: storage,
+    sessionStorage: storage,
+    location: {
+      hostname: 'playmaker.best',
+      pathname: '/',
+      search: '',
+      hash: '',
+      origin: 'https://playmaker.best',
+      href: 'https://playmaker.best/',
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+  };
+  globalThis.window = shellMockWin;
+  globalThis.location = shellMockWin.location;
+  await import(pathToFileURL(path.join(ROOT, 'games', 'footy-shell.min.js')).href);
+  const shellMinSandbox = shellMockWin;
   assert.strictEqual(
     typeof shellDevSandbox.FootyUI,
     'object',
@@ -374,8 +392,8 @@ async function verifyFootyUiApiParity() {
     'shell min FootyConsent must be an object'
   );
 
-  const shellDevKeys = Object.keys(shellDevSandbox.FootyUI).sort();
-  const shellMinKeys = Object.keys(shellMinSandbox.FootyUI).sort();
+  const shellDevKeys = Object.keys(shellDevSandbox.FootyUI).filter(isPublicKey).sort();
+  const shellMinKeys = Object.keys(shellMinSandbox.FootyUI).filter(isPublicKey).sort();
   assert.deepStrictEqual(
     shellMinKeys,
     shellDevKeys,
