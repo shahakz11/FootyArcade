@@ -1908,19 +1908,37 @@ function createEnv({ url, bodyAttrs = {}, loadLeagueMode = false, useShell = fal
     isNaN,
     encodeURIComponent,
     decodeURIComponent,
-    setTimeout,
+    setTimeout: (fn, ms) => {
+      if (ms === 5000 && typeof fn === 'function') {
+        fn();
+        return null;
+      }
+      return setTimeout(fn, ms);
+    },
     clearTimeout,
     console: { log() {}, warn() {}, error() {}, debug() {} },
     localStorage: makeStorage(store),
     sessionStorage: makeStorage(sess),
     navigator: {
       sendBeacon: (targetUrl, bodyStr) => {
-        beaconCalls.push({ url: targetUrl, body: JSON.parse(bodyStr) });
+        const parsed = JSON.parse(bodyStr);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          parsed.events.forEach((ev) => beaconCalls.push({ url: targetUrl, body: ev }));
+        } else {
+          beaconCalls.push({ url: targetUrl, body: parsed });
+        }
         return true;
       },
     },
     fetch: (targetUrl, opts) => {
-      if (opts && opts.body) fetchCalls.push({ url: targetUrl, body: JSON.parse(opts.body) });
+      if (opts && opts.body) {
+        const parsed = JSON.parse(opts.body);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          parsed.events.forEach((ev) => fetchCalls.push({ url: targetUrl, body: ev }));
+        } else {
+          fetchCalls.push({ url: targetUrl, body: parsed });
+        }
+      }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     },
     location: {
@@ -2236,18 +2254,38 @@ function bootShell(url) {
   };
   const sb = {
     URL, URLSearchParams, Date, Math, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Promise,
-    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent, setTimeout: () => 0, clearTimeout() {},
+    parseInt, parseFloat, isNaN, encodeURIComponent, decodeURIComponent,
+    setTimeout: (fn, ms) => {
+      if (ms === 5000 && typeof fn === 'function') {
+        fn();
+        return null;
+      }
+      return 0;
+    },
+    clearTimeout() {},
     console: { log() {}, warn() {}, error() {} },
     localStorage: makeStorage(store),
     sessionStorage: makeStorage(sess),
     navigator: {
       sendBeacon: (targetUrl, bodyStr) => {
-        beaconCalls.push(JSON.parse(bodyStr));
+        const parsed = JSON.parse(bodyStr);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          parsed.events.forEach((ev) => beaconCalls.push(ev));
+        } else {
+          beaconCalls.push(parsed);
+        }
         return true;
       },
     },
     fetch: (targetUrl, opts) => {
-      if (opts && opts.body) fetchCalls.push(JSON.parse(opts.body));
+      if (opts && opts.body) {
+        const parsed = JSON.parse(opts.body);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          parsed.events.forEach((ev) => fetchCalls.push(ev));
+        } else {
+          fetchCalls.push(parsed);
+        }
+      }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     },
     location: { href: u.href, origin: u.origin, hostname: u.hostname, pathname: u.pathname, search: u.search, hash: u.hash },

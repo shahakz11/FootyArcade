@@ -358,7 +358,13 @@ function createDomEnv({ url, consent = 'granted', htpSeen = true }) {
     if (opts?.body) {
       try {
         const parsedBody = JSON.parse(opts.body);
-        if (parsedBody && parsedBody.type === 'event') {
+        if (
+          parsedBody &&
+          parsedBody.type === 'analytics_batch' &&
+          Array.isArray(parsedBody.events)
+        ) {
+          trackedEvents.push(...parsedBody.events);
+        } else if (parsedBody && parsedBody.type === 'event') {
           trackedEvents.push(parsedBody);
         }
       } catch (_) {}
@@ -452,6 +458,7 @@ async function flushMicrotasks(ticks = 6) {
     await Promise.resolve();
   }
   await new Promise((r) => setTimeout(r, 15));
+  globalThis.window?.FootyUI?.flushAnalyticsBatch?.();
 }
 
 async function runScenario(name) {
@@ -745,6 +752,7 @@ async function runScenario(name) {
     assert.ok(footerBtn, 'footy-shell.min.js must eagerly mount #fa-feedback-btn');
     env.dispatchClick(footerBtn);
     await flushMicrotasks();
+    sandbox.FootyUI?.flushAnalyticsBatch?.();
     assert.strictEqual(
       env.trackedEvents.filter((e) => e.eventName === 'feedback_open').length,
       1,
@@ -753,6 +761,7 @@ async function runScenario(name) {
 
     env.dispatchClick(env.headerFeedbackBtn);
     await flushMicrotasks();
+    sandbox.FootyUI?.flushAnalyticsBatch?.();
     assert.strictEqual(
       env.trackedEvents.filter((e) => e.eventName === 'feedback_open').length,
       2,

@@ -317,7 +317,14 @@ function createEnv({
       },
     },
     fetch: (u, init) => {
-      fetchCalls.push({ url: u, init });
+      const parsed = init && init.body ? JSON.parse(init.body) : null;
+      if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+        parsed.events.forEach((ev) => {
+          fetchCalls.push({ url: u, init: { ...init, body: JSON.stringify(ev) } });
+        });
+      } else {
+        fetchCalls.push({ url: u, init });
+      }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     },
     open: (u) => openedUrls.push(u),
@@ -495,6 +502,7 @@ function createEnv({
   assert.ok(banner.innerHTML.includes('2 ❤️'), 'Challenger lives must render');
 
   // Verify consent-gated challenge_link_opened event contains no display name
+  env.FootyUI.flushAnalyticsBatch();
   const openEvents = env.fetchCalls
     .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
     .filter((b) => b && b.eventName === 'challenge_link_opened');
@@ -545,6 +553,7 @@ function createEnv({
     reloadSame.doc.getElementById('fa-challenge-banner'),
     'Reload on same puzzle preserves banner'
   );
+  reloadSame.FootyUI.flushAnalyticsBatch();
   const reloadOpenEvents = reloadSame.fetchCalls
     .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
     .filter((b) => b && b.eventName === 'challenge_link_opened');
@@ -576,6 +585,7 @@ function createEnv({
     'Banner must be removed on dismiss'
   );
   env.FootyUI.dismissChallengeBanner();
+  env.FootyUI.flushAnalyticsBatch();
   const dismissEvents = env.fetchCalls
     .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
     .filter((b) => b && b.eventName === 'challenge_banner_dismissed');
@@ -623,6 +633,7 @@ function createEnv({
     null,
     'Tampered ?c= must leave activeChallenge null'
   );
+  envBad.FootyUI.flushAnalyticsBatch();
   const openEvents = envBad.fetchCalls
     .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
     .filter((b) => b && b.eventName === 'challenge_link_opened');
@@ -688,6 +699,7 @@ function createEnv({
   assert.ok(h2h.innerHTML.includes('Retar de Vuelta'), 'Spanish Challenge Back label must render');
 
   // Verify challenge_completed analytics event (consent granted, no PII)
+  envEs.FootyUI.flushAnalyticsBatch();
   const completedEvents = envEs.fetchCalls
     .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
     .filter((b) => b && b.eventName === 'challenge_completed');
@@ -1323,7 +1335,14 @@ function createEnv({
         userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
       },
       fetch: (u, init) => {
-        fetchCalls.push({ url: u, init });
+        const parsed = init && init.body ? JSON.parse(init.body) : null;
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          parsed.events.forEach((ev) => {
+            fetchCalls.push({ url: u, init: { ...init, body: JSON.stringify(ev) } });
+          });
+        } else {
+          fetchCalls.push({ url: u, init });
+        }
         return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
       },
       matchMedia: () => ({ matches: false, addEventListener() {} }),
@@ -1477,6 +1496,7 @@ function createEnv({
     'getActiveChallenge with different leagueSlug must not return Premier League challenge'
   );
 
+  envLeague.FootyUI.flushAnalyticsBatch();
   const opensAfterLeague = envLeague.fetchCalls
     .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
     .filter((b) => b && b.eventName === 'challenge_link_opened');
@@ -1504,6 +1524,7 @@ function createEnv({
   assert.ok(h2hLeague, 'League Mode end-game modal must render #fa-modal-h2h');
   assert.strictEqual(h2hLeague.getAttribute('data-verdict'), 'win');
 
+  envLeague.FootyUI.flushAnalyticsBatch();
   const leagueCompleted = envLeague.fetchCalls
     .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
     .filter((b) => b && b.eventName === 'challenge_completed');
