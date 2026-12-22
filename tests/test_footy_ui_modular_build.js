@@ -56,25 +56,39 @@ const EXPECTED_SHELL_JS_MODULES = [
   'shell.js',
 ];
 
-const EXPECTED_CSS_PARTIALS = [
-  'index.css',
+const EXPECTED_CRITICAL_CSS_PARTIALS = [
   'tokens-and-base.css',
   'dropdown.css',
   'gameplay.css',
-  'modals.css',
   'lobby-and-bars.css',
   'notifications.css',
   'consent.css',
   'feedback-and-focus.css',
+  'accessibility-and-reflow.css',
+  'daily-progress.css',
+  'theme-overrides.css',
+];
+
+const EXPECTED_DEFERRED_CSS_PARTIALS = [
+  'modals.css',
+  'lobby-secondary.css',
+  'notifications-modal.css',
+  'feedback-modal.css',
   'var.css',
   'pwa.css',
   'suggestions.css',
-  'accessibility-and-reflow.css',
   'stats-modal.css',
-  'daily-progress.css',
+  'modal-daily-progress.css',
   'onboarding.css',
   'settings.css',
   'challenge.css',
+];
+
+const EXPECTED_CSS_PARTIALS = [
+  'index.css',
+  'deferred.css',
+  ...EXPECTED_CRITICAL_CSS_PARTIALS,
+  ...EXPECTED_DEFERRED_CSS_PARTIALS,
 ];
 
 function loadFootyUiInSandbox(relPath) {
@@ -174,8 +188,21 @@ const cssImports = Array.from(cssIndexSource.matchAll(/@import\s+['"]\.\/([^'"]+
 );
 assert.deepStrictEqual(
   cssImports,
-  EXPECTED_CSS_PARTIALS.slice(1),
-  'src/footy-ui/css/index.css must import all CSS partials in exact cascade order'
+  EXPECTED_CRITICAL_CSS_PARTIALS,
+  'src/footy-ui/css/index.css must import all critical CSS partials in exact cascade order'
+);
+
+const cssDeferredSource = fs.readFileSync(
+  path.join(ROOT, 'src', 'footy-ui', 'css', 'deferred.css'),
+  'utf8'
+);
+const cssDeferredImports = Array.from(
+  cssDeferredSource.matchAll(/@import\s+['"]\.\/([^'"]+)['"];/g)
+).map((m) => m[1]);
+assert.deepStrictEqual(
+  cssDeferredImports,
+  EXPECTED_DEFERRED_CSS_PARTIALS,
+  'src/footy-ui/css/deferred.css must import all deferred CSS partials in exact cascade order'
 );
 
 const generatedDevJs = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
