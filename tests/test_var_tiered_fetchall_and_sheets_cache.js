@@ -853,6 +853,91 @@ function runTests() {
       );
     }
 
+    // 3e. Billing/plan 429 short-circuits on attempt 1 with 0 sleep and caches grounding cooldown per API key
+    {
+      const sharedCache = createMockCache();
+      const billingEnv = loadGasSandbox({
+        geminiKey: 'free-tier-key-A',
+        cache: sharedCache,
+        fetchHandler: (url, opts, callNum) => {
+          const body = JSON.parse(opts.payload);
+          if (callNum === 1) {
+            assert(url.includes('gemini-helium:generateContent'));
+            assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
+            return makeHttpErrorResponse(
+              429,
+              '{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details."}}',
+              { 'Retry-After': '10' }
+            );
+          }
+          assert(url.includes('gemini-helium:generateContent'));
+          assert.strictEqual(body.tools, undefined);
+          assert.strictEqual(body.generationConfig.responseMimeType, 'application/json');
+          return makeGeminiOkResponse({
+            accepted: false,
+            reason: 'Verified ungrounded.',
+          });
+        },
+      });
+      const firstRes = invokeVarCheck(billingEnv.sandbox, {
+        gameId: 'player_chain',
+        puzzleNum: 13,
+        theme: 'Arsenal & Chelsea',
+        guess: 'Billing 429 First Call',
+        visitorId: 'v-bill-1',
+      });
+      assert.strictEqual(firstRes.isError, false);
+      assert.strictEqual(
+        billingEnv.fetchCalls.length,
+        2,
+        'Plan/billing 429 must short-circuit on attempt 1 (2 calls total)'
+      );
+      assert.strictEqual(billingEnv.sleepCalls.length, 0, 'Plan/billing 429 must not sleep');
+
+      // Second distinct appeal on the same key skips grounded steps completely (1 call total)
+      const secondRes = invokeVarCheck(billingEnv.sandbox, {
+        gameId: 'player_chain',
+        puzzleNum: 14,
+        theme: 'Arsenal & Chelsea',
+        guess: 'Billing 429 Second Call',
+        visitorId: 'v-bill-2',
+      });
+      assert.strictEqual(secondRes.isError, false);
+      assert.strictEqual(
+        billingEnv.fetchCalls.length,
+        3,
+        'Warm appeal during grounding cooldown must make only 1 ungrounded call'
+      );
+      const warmBody = JSON.parse(billingEnv.fetchCalls[2].opts.payload);
+      assert.strictEqual(warmBody.tools, undefined, 'Warm cooldown call must skip googleSearch');
+
+      // Rotating to a different API key on the same cache immediately re-enables grounded probing
+      const rotatedEnv = loadGasSandbox({
+        geminiKey: 'paid-tier-key-B',
+        cache: sharedCache,
+        fetchHandler: (_url, opts) => {
+          const body = JSON.parse(opts.payload);
+          assert(
+            Array.isArray(body.tools) && body.tools[0].googleSearch,
+            'Rotated API key must bypass previous key grounding cooldown'
+          );
+          return makeGeminiOkResponse({
+            accepted: true,
+            reason: 'Verified with search grounding on new key.',
+          });
+        },
+      });
+      const rotatedRes = invokeVarCheck(rotatedEnv.sandbox, {
+        gameId: 'player_chain',
+        puzzleNum: 15,
+        theme: 'Arsenal & Chelsea',
+        guess: 'Rotated Key Grounded Call',
+        visitorId: 'v-bill-3',
+      });
+      assert.strictEqual(rotatedRes.isError, false);
+      assert.strictEqual(rotatedEnv.fetchCalls.length, 1);
+    }
+
     // 3e. Optional distinct VAR_FALLBACK_MODEL Script Property adds an 8th search-grounded model (and 8th ungrounded fallback)
     const env8th = loadGasSandbox({
       extraProps: { VAR_FALLBACK_MODEL: 'gemini-3-pro-preview' },
