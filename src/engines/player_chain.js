@@ -1693,13 +1693,20 @@ FootyUI.bootGamePermalink(
             const badge = document.createElement('span');
             badge.className = cls;
             badge.textContent = isTarget ? `${pName} ⭐` : pName;
-            if (hasKit && typeof FootyEngineKit.lookupPlayerRarityWeight === 'function') {
-              const pw = FootyEngineKit.lookupPlayerRarityWeight(
-                pName,
-                validList,
-                step.rarity_weights,
-                buckets
-              );
+            if (
+              hasKit &&
+              (typeof FootyEngineKit.getRarityWeightAtIndex === 'function' ||
+                typeof FootyEngineKit.lookupPlayerRarityWeight === 'function')
+            ) {
+              const pw =
+                typeof FootyEngineKit.getRarityWeightAtIndex === 'function'
+                  ? FootyEngineKit.getRarityWeightAtIndex(i, step.rarity_weights, buckets)
+                  : FootyEngineKit.lookupPlayerRarityWeight(
+                      pName,
+                      validList,
+                      step.rarity_weights,
+                      buckets
+                    );
               const wSpan = document.createElement('span');
               wSpan.className = 'text-[10px] opacity-75';
               wSpan.textContent = String(pw);
