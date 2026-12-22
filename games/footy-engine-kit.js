@@ -9,14 +9,24 @@
 (function () {
   'use strict';
 
-  /**
-   * Invoke a callback as soon as the DOM is ready.
-   * Replaces duplicated `document.readyState === 'loading'` wrappers across engines.
-   *
-   * @param {Function} fn
-   */
+  const isFn = (v) => typeof v === 'function';
+  const isArr = Array.isArray;
+  const isStr = (v) => typeof v === 'string';
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+  const loc = (k, fb, vars) => (window.FootyI18n?.tr ? window.FootyI18n.tr(k, fb, vars) : fb);
+  const isEsLocale = () =>
+    window.FootyI18n?.isSpanish?.() ?? Boolean(window.FootyUI?.isSpanishLocale?.());
+  const mk = (tag, cls, txt, parent, id) => {
+    const n = document.createElement(tag);
+    if (id) n.id = id;
+    if (cls) n.className = cls;
+    if (txt != null) n.textContent = txt;
+    if (parent && isFn(parent.appendChild)) parent.appendChild(n);
+    return n;
+  };
+
   function onReady(fn) {
-    if (typeof fn !== 'function') return;
+    if (!isFn(fn)) return;
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', fn);
     } else {
@@ -24,21 +34,9 @@
     }
   }
 
-  /**
-   * Resolve the optional league-mode storage scope suffix for a game ID.
-   *
-   * @param {string} gameId
-   * @returns {string}
-   */
   function getLeagueScope(gameId) {
-    if (
-      typeof window !== 'undefined' &&
-      window.FootyLeagueMode &&
-      typeof window.FootyLeagueMode.getStorageScope === 'function'
-    ) {
-      return window.FootyLeagueMode.getStorageScope(gameId) || '';
-    }
-    return '';
+    const lm = typeof window !== 'undefined' && window.FootyLeagueMode;
+    return lm && isFn(lm.getStorageScope) ? lm.getStorageScope(gameId) || '' : '';
   }
 
   /**
@@ -73,7 +71,7 @@
   function createStandardUI(opts) {
     const cfg = opts || {};
 
-    if (cfg.accentColor && typeof FootyUI.initAccentColor === 'function') {
+    if (cfg.accentColor && isFn(FootyUI.initAccentColor)) {
       FootyUI.initAccentColor(cfg.accentColor);
     }
 
@@ -93,16 +91,9 @@
 
     let livesCtrl = null;
     if (cfg.lives && typeof cfg.lives === 'object') {
-      const livesOpts = Object.assign(
-        {
-          counterId: 'lives-counter',
-          heartId: 'fa-heart-icon',
-        },
-        cfg.lives
-      );
-      if (cfg.lives.addBtnId === undefined) {
-        livesOpts.addBtnId = 'add-life-btn';
-      } else if (cfg.lives.addBtnId === false || cfg.lives.addBtnId === null) {
+      const livesOpts = { counterId: 'lives-counter', heartId: 'fa-heart-icon', ...cfg.lives };
+      if (cfg.lives.addBtnId === undefined) livesOpts.addBtnId = 'add-life-btn';
+      else if (cfg.lives.addBtnId === false || cfg.lives.addBtnId === null) {
         delete livesOpts.addBtnId;
       }
       livesCtrl = new FootyUI.FootyLives(livesOpts);
@@ -110,7 +101,7 @@
 
     let modal = null;
     if (cfg.modal !== false) {
-      const modalDefaults = {
+      modal = new FootyUI.FootyModal({
         modalId: 'result-modal',
         iconId: 'modal-icon',
         titleId: 'modal-title',
@@ -118,19 +109,11 @@
         scoreId: 'modal-score',
         streakId: 'modal-streak',
         backInTimeContainerId: 'back-in-time-container',
-      };
-      const modalOpts =
-        cfg.modal && typeof cfg.modal === 'object'
-          ? Object.assign({}, modalDefaults, cfg.modal)
-          : modalDefaults;
-      modal = new FootyUI.FootyModal(modalOpts);
+        ...(cfg.modal && typeof cfg.modal === 'object' ? cfg.modal : null),
+      });
     }
 
-    if (
-      cfg.dayNavigation &&
-      typeof FootyUI !== 'undefined' &&
-      typeof FootyUI.initDayNavigation === 'function'
-    ) {
+    if (cfg.dayNavigation && typeof FootyUI !== 'undefined' && isFn(FootyUI.initDayNavigation)) {
       FootyUI.initDayNavigation(cfg.dayNavigation);
     }
 
@@ -163,32 +146,25 @@
    */
   function bindGiveUpButton(opts) {
     const cfg = opts || {};
+    const g = (k, s, def) =>
+      loc(cfg[`${k}Key`] || `top10_give_up_${s}`, cfg[`${k}Fallback`] || def);
     const handler = () => {
-      if (typeof cfg.isGameOver === 'function' && cfg.isGameOver()) return;
-      if (typeof cfg.canGiveUp === 'function' && !cfg.canGiveUp()) return;
-      const trFn = window.FootyI18n?.tr;
-      const tTitle = cfg.titleFallback || 'GIVE UP?';
-      const tMsg =
-        cfg.messageFallback || 'Are you sure you want to give up and reveal all answers?';
-      const tConfirm = cfg.confirmFallback || 'GIVE UP';
-      const tCancel = cfg.cancelFallback || 'KEEP PLAYING';
+      if ((isFn(cfg.isGameOver) && cfg.isGameOver()) || (isFn(cfg.canGiveUp) && !cfg.canGiveUp())) {
+        return;
+      }
       FootyUI.confirm({
-        title: trFn ? trFn(cfg.titleKey || 'top10_give_up_title', tTitle) : tTitle,
-        message: trFn ? trFn(cfg.messageKey || 'top10_give_up_msg', tMsg) : tMsg,
-        confirmText: trFn ? trFn(cfg.confirmKey || 'top10_give_up_confirm', tConfirm) : tConfirm,
-        cancelText: trFn ? trFn(cfg.cancelKey || 'top10_give_up_cancel', tCancel) : tCancel,
+        title: g('title', 'title', 'GIVE UP?'),
+        message: g('message', 'msg', 'Are you sure you want to give up and reveal all answers?'),
+        confirmText: g('confirm', 'confirm', 'GIVE UP'),
+        cancelText: g('cancel', 'cancel', 'KEEP PLAYING'),
         onConfirm: () => {
-          if (typeof cfg.onConfirm === 'function') {
-            cfg.onConfirm();
-          }
+          if (isFn(cfg.onConfirm)) cfg.onConfirm();
         },
       });
     };
 
     const btn = document.getElementById(cfg.buttonId || 'give-up-btn');
-    if (btn) {
-      btn.addEventListener('click', handler);
-    }
+    if (btn) btn.addEventListener('click', handler);
     return handler;
   }
 
@@ -220,30 +196,23 @@
     const handler = (e) => {
       if (e.key !== 'Enter') return;
       const list = document.getElementById(listId);
-      const dd = typeof cfg.dropdown === 'function' ? cfg.dropdown() : cfg.dropdown;
+      const isHidden = Boolean(list && list.classList.contains('hidden'));
+      const dd = isFn(cfg.dropdown) ? cfg.dropdown() : cfg.dropdown;
 
       if (mode === 'submit-when-hidden') {
-        if (list && list.classList.contains('hidden')) {
-          if (cfg.preventDefault) {
-            e.preventDefault();
-          }
-          if (typeof cfg.onSubmit === 'function') {
-            cfg.onSubmit();
-          }
+        if (isHidden) {
+          if (cfg.preventDefault) e.preventDefault();
+          if (isFn(cfg.onSubmit)) cfg.onSubmit();
         }
         return;
       }
 
       e.preventDefault();
-      if (list && !list.classList.contains('hidden') && dd) {
+      if (list && !isHidden && dd) {
         dd.selectHighlightedOrTop();
-        if (mode === 'select-or-submit') {
-          return;
-        }
+        if (mode === 'select-or-submit') return;
       }
-      if (typeof cfg.onSubmit === 'function') {
-        cfg.onSubmit();
-      }
+      if (isFn(cfg.onSubmit)) cfg.onSubmit();
     };
 
     input.addEventListener('keydown', handler);
@@ -274,108 +243,75 @@
   function createPersistenceLifecycle(opts) {
     const cfg = opts || {};
 
-    function resolve(val) {
-      return typeof val === 'function' ? val() : val;
-    }
+    const resolve = (val) => (isFn(val) ? val() : val);
+    const getStorage = () => resolve(cfg.storage);
 
-    function getStorage() {
-      return resolve(cfg.storage);
+    function runGuarded(exec) {
+      if (!cfg.catchErrors) return exec();
+      try {
+        return exec();
+      } catch (_) {
+        return false;
+      }
     }
 
     function save() {
-      if (!cfg.allowSaveWhenGameOver && typeof cfg.isGameOver === 'function' && cfg.isGameOver()) {
-        return false;
-      }
+      if (!cfg.allowSaveWhenGameOver && isFn(cfg.isGameOver) && cfg.isGameOver()) return false;
       const store = getStorage();
-      if (!store || typeof cfg.buildState !== 'function') return false;
+      if (!store || !isFn(cfg.buildState)) return false;
 
-      const exec = () => {
+      return runGuarded(() => {
         const state = cfg.buildState();
-        if (state === null || state === undefined) return false;
-        const pNum = resolve(cfg.puzzleNum);
-        const isBit = Boolean(resolve(cfg.isBackInTime));
-        store.saveInProgress(pNum, state, isBit);
+        if (state == null) return false;
+        store.saveInProgress(resolve(cfg.puzzleNum), state, Boolean(resolve(cfg.isBackInTime)));
         return true;
-      };
-
-      if (cfg.catchErrors) {
-        try {
-          return exec();
-        } catch (_) {
-          return false;
-        }
-      }
-      return exec();
+      });
     }
 
     function restore() {
       const store = getStorage();
-      if (!store || typeof cfg.onRestoreInProgress !== 'function') return false;
+      if (!store || !isFn(cfg.onRestoreInProgress)) return false;
 
-      const exec = () => {
-        const pNum = resolve(cfg.puzzleNum);
-        const isBit = Boolean(resolve(cfg.isBackInTime));
-        const saved = store.getInProgress(pNum, isBit);
-        if (!saved) return false;
-        if (typeof cfg.validateInProgress === 'function' && !cfg.validateInProgress(saved)) {
+      return runGuarded(() => {
+        const saved = store.getInProgress(
+          resolve(cfg.puzzleNum),
+          Boolean(resolve(cfg.isBackInTime))
+        );
+        if (!saved || (isFn(cfg.validateInProgress) && !cfg.validateInProgress(saved))) {
           return false;
         }
         cfg.onRestoreInProgress(saved, { isRestore: true });
         return true;
-      };
-
-      if (cfg.catchErrors) {
-        try {
-          return exec();
-        } catch (_) {
-          return false;
-        }
-      }
-      return exec();
+      });
     }
 
     function checkPlayed() {
       const store = getStorage();
-      if (!store || typeof cfg.onAlreadyPlayed !== 'function') return false;
+      if (!store || !isFn(cfg.onAlreadyPlayed)) return false;
 
       const pNum = resolve(cfg.puzzleNum);
       const isBit = Boolean(resolve(cfg.isBackInTime));
       const result = store.getPuzzleResult(pNum, isBit);
-      if (!result) return false;
-      if (typeof cfg.validateResult === 'function' && !cfg.validateResult(result)) {
-        return false;
-      }
+      if (!result || (isFn(cfg.validateResult) && !cfg.validateResult(result))) return false;
 
-      const stats =
-        typeof store.getStats === 'function'
-          ? store.getStats()
-          : { streak: result.streak || 0, bestStreak: 0 };
-      const maxBack = resolve(cfg.maxBackDays);
+      const stats = isFn(store.getStats)
+        ? store.getStats()
+        : { streak: result.streak || 0, bestStreak: 0 };
       const bitLinks =
-        isBit ||
-        typeof FootyUI === 'undefined' ||
-        typeof FootyUI.buildBackInTimeLinks !== 'function'
+        isBit || typeof FootyUI === 'undefined' || !isFn(FootyUI.buildBackInTimeLinks)
           ? []
-          : FootyUI.buildBackInTimeLinks(cfg.gameId, maxBack, store, pNum);
-      const completedSnapshot =
-        typeof cfg.getCompletedSnapshotKey === 'function'
-          ? readJsonStorage(cfg.getCompletedSnapshotKey(getLeagueScope(cfg.gameId), pNum, isBit))
-          : null;
+          : FootyUI.buildBackInTimeLinks(cfg.gameId, resolve(cfg.maxBackDays), store, pNum);
+      const completedSnapshot = isFn(cfg.getCompletedSnapshotKey)
+        ? readJsonStorage(cfg.getCompletedSnapshotKey(getLeagueScope(cfg.gameId), pNum, isBit))
+        : null;
 
-      cfg.onAlreadyPlayed(result, {
-        isRestore: true,
-        stats,
-        bitLinks,
-        completedSnapshot,
-      });
+      cfg.onAlreadyPlayed(result, { isRestore: true, stats, bitLinks, completedSnapshot });
       return true;
     }
 
     function hydrate() {
       const played = checkPlayed();
-      if (!played && !(typeof cfg.isGameOver === 'function' && cfg.isGameOver())) {
-        restore();
-      }
+      if (!played && !(isFn(cfg.isGameOver) && cfg.isGameOver())) restore();
       return played;
     }
 
@@ -389,20 +325,27 @@
 
   const DEFAULT_RARITY_BUCKETS = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
   const NEUTRAL_RARITY_WEIGHT = 50;
+  const slotBenchmarkCache = typeof WeakMap === 'function' ? new WeakMap() : null;
 
+  const resolveRarityTable = (buckets) =>
+    isArr(buckets) && buckets.length > 0 ? buckets : DEFAULT_RARITY_BUCKETS;
+
+  function resolveNormalizer(normFn) {
+    if (isFn(normFn)) return normFn;
+    if (typeof FootyUI !== 'undefined' && isFn(FootyUI.normalizeStr)) return FootyUI.normalizeStr;
+    return (s) =>
+      String(s || '')
+        .toLowerCase()
+        .trim();
+  }
+
+  const HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   function escapeHtml(str) {
-    return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    return String(str == null ? '' : str).replace(/[&<>"']/g, (c) => HTML_ESC[c]);
   }
 
   function clampWeight(w) {
-    return typeof w === 'number' && Number.isFinite(w)
-      ? Math.max(1, Math.min(99, Math.round(w)))
-      : NEUTRAL_RARITY_WEIGHT;
+    return isNum(w) ? Math.max(1, Math.min(99, Math.round(w))) : NEUTRAL_RARITY_WEIGHT;
   }
 
   function extractCandidateName(entry) {
@@ -412,57 +355,58 @@
     return String(entry || '').trim();
   }
 
-  /**
-   * Look up a player's deterministic rarity weight (1..99) from a quantized digit string
-   * aligned with a candidate name list, falling back to 50 if unavailable.
-   *
-   * @param {string} playerName
-   * @param {string[]} candidates
-   * @param {string} weightStr
-   * @param {number[]} [buckets]
-   * @param {Function} [normFn]
-   * @returns {number}
-   */
-  function lookupPlayerRarityWeight(playerName, candidates, weightStr, buckets, normFn) {
-    if (!playerName || !Array.isArray(candidates) || typeof weightStr !== 'string') {
+  function getRarityWeightAtIndex(index, weightStr, buckets) {
+    if (!isStr(weightStr) || index !== (index | 0) || index < 0 || index >= weightStr.length) {
       return NEUTRAL_RARITY_WEIGHT;
     }
-    const table = Array.isArray(buckets) && buckets.length > 0 ? buckets : DEFAULT_RARITY_BUCKETS;
+    const weight = resolveRarityTable(buckets)[weightStr.charCodeAt(index) - 48];
+    return isNum(weight) ? weight : NEUTRAL_RARITY_WEIGHT;
+  }
+
+  function createRarityLookup(candidates, weightStr, buckets, normFn) {
+    if (!isArr(candidates) || !isStr(weightStr) || !weightStr.length) {
+      return () => NEUTRAL_RARITY_WEIGHT;
+    }
+    const normalize = resolveNormalizer(normFn);
+    const exactMap = new Map();
+    const normMap = new Map();
+    for (let i = 0; i < candidates.length; i++) {
+      const entry = candidates[i];
+      const w = getRarityWeightAtIndex(i, weightStr, buckets);
+      if (isStr(entry) && !exactMap.has(entry)) exactMap.set(entry, w);
+      const normName = normalize(extractCandidateName(entry));
+      if (normName && !normMap.has(normName)) normMap.set(normName, w);
+    }
+    return (playerName) =>
+      !playerName
+        ? NEUTRAL_RARITY_WEIGHT
+        : exactMap.has(playerName)
+          ? exactMap.get(playerName)
+          : (normMap.get(normalize(playerName)) ?? NEUTRAL_RARITY_WEIGHT);
+  }
+
+  function lookupPlayerRarityWeight(playerName, candidates, weightStr, buckets, normFn) {
+    if (!playerName || !isArr(candidates) || !isStr(weightStr)) {
+      return NEUTRAL_RARITY_WEIGHT;
+    }
     let idx = candidates.indexOf(playerName);
     if (idx === -1) {
-      const normalize =
-        typeof normFn === 'function'
-          ? normFn
-          : typeof FootyUI !== 'undefined' && typeof FootyUI.normalizeStr === 'function'
-            ? FootyUI.normalizeStr
-            : (s) =>
-                String(s || '')
-                  .toLowerCase()
-                  .trim();
+      const normalize = resolveNormalizer(normFn);
       const targetNorm = normalize(playerName);
       idx = candidates.findIndex((c) => normalize(extractCandidateName(c)) === targetNorm);
     }
-    if (idx < 0 || idx >= weightStr.length) return NEUTRAL_RARITY_WEIGHT;
-    const bucketIdx = Number(weightStr[idx]);
-    const weight = table[bucketIdx];
-    return typeof weight === 'number' && Number.isFinite(weight) ? weight : NEUTRAL_RARITY_WEIGHT;
+    return getRarityWeightAtIndex(idx, weightStr, buckets);
   }
 
-  /**
-   * Compute the Most Popular (highest weight) and Rarest Possible (lowest weight)
-   * valid candidates for a single open-answer slot from its aligned candidate list
-   * and digit-encoded rarity_weights string.
-   *
-   * @param {Array<string|Object>} candidates
-   * @param {string} weightStr
-   * @param {number[]} [buckets]
-   * @returns {{ mostPopular: { name: string, weight: number }, rarestPossible: { name: string, weight: number } } | null}
-   */
   function getSlotRarityBenchmarks(candidates, weightStr, buckets) {
-    if (!Array.isArray(candidates) || typeof weightStr !== 'string' || !weightStr.length) {
+    if (!isArr(candidates) || !isStr(weightStr) || !weightStr.length) {
       return null;
     }
-    const table = Array.isArray(buckets) && buckets.length > 0 ? buckets : DEFAULT_RARITY_BUCKETS;
+    const table = resolveRarityTable(buckets);
+    const cacheKey = `${candidates.length}|${weightStr}|${table === DEFAULT_RARITY_BUCKETS ? '' : table}`;
+    let byKey = slotBenchmarkCache?.get(candidates);
+    if (byKey?.has(cacheKey)) return byKey.get(cacheKey);
+
     const len = Math.min(candidates.length, weightStr.length);
     let mostPopular = null;
     let rarestPossible = null;
@@ -470,39 +414,22 @@
     for (let i = 0; i < len; i++) {
       const name = extractCandidateName(candidates[i]);
       if (!name) continue;
-      const bucketIdx = Number(weightStr[i]);
-      const rawWeight = table[bucketIdx];
-      const weight =
-        typeof rawWeight === 'number' && Number.isFinite(rawWeight)
-          ? clampWeight(rawWeight)
-          : NEUTRAL_RARITY_WEIGHT;
-      if (!mostPopular || weight > mostPopular.weight) {
-        mostPopular = { name, weight };
-      }
-      if (!rarestPossible || weight < rarestPossible.weight) {
-        rarestPossible = { name, weight };
-      }
+      const weight = clampWeight(getRarityWeightAtIndex(i, weightStr, table));
+      if (!mostPopular || weight > mostPopular.weight) mostPopular = { name, weight };
+      if (!rarestPossible || weight < rarestPossible.weight) rarestPossible = { name, weight };
     }
 
-    if (!mostPopular || !rarestPossible) return null;
-    return { mostPopular, rarestPossible };
+    const result = mostPopular && rarestPossible ? { mostPopular, rarestPossible } : null;
+    if (slotBenchmarkCache) {
+      if (!byKey) slotBenchmarkCache.set(candidates, (byKey = new Map()));
+      byKey.set(cacheKey, result);
+    }
+    return result;
   }
 
-  /**
-   * Compute total rarity score (sum of solved pick weights + 100 per unsolved slot),
-   * localized tier badge, rarest pick, and per-pick breakdown with Most Popular and
-   * Rarest Possible benchmarks for open-answer modes.
-   *
-   * @param {Array<{ name?: string|null, weight?: number, label?: string, solved?: boolean, candidates?: Array, weightStr?: string, buckets?: number[], mostPopular?: Object, rarestPossible?: Object }>} picks
-   * @param {number} totalSlots
-   * @param {Object} [opts]
-   * @param {boolean} [opts.instantWin]
-   * @param {number[]} [opts.buckets]
-   * @returns {{ rarityScore: number, rarityTier: string, rarityTierKey: string, rarestPick: { name: string, weight: number } | null, pickBreakdown: Array }}
-   */
   function computeRaritySummary(picks, totalSlots, opts) {
-    const items = Array.isArray(picks) ? picks : [];
-    const defaultBuckets = opts && Array.isArray(opts.buckets) ? opts.buckets : undefined;
+    const items = isArr(picks) ? picks : [];
+    const defaultBuckets = opts && isArr(opts.buckets) ? opts.buckets : undefined;
 
     let solvedCount = 0;
     let weightSum = 0;
@@ -555,61 +482,51 @@
     const effectiveSlots = isInstantWin ? Math.max(solvedCount, 1) : total;
     const avgWeight = rarityScore / effectiveSlots;
 
-    let rarityTierKey = 'rarity_tier_household';
-    let fallbackTier = 'Household Name';
-    if (unsolved === 0 && avgWeight <= 20) {
-      rarityTierKey = 'rarity_tier_unicorn';
-      fallbackTier = 'Unicorn';
-    } else if (unsolved === 0 && avgWeight <= 35) {
-      rarityTierKey = 'rarity_tier_deep_cut';
-      fallbackTier = 'Deep Cut';
-    } else if (avgWeight <= 55) {
-      rarityTierKey = 'rarity_tier_cult_hero';
-      fallbackTier = 'Cult Hero';
-    } else if (avgWeight <= 75) {
-      rarityTierKey = 'rarity_tier_crowd_fav';
-      fallbackTier = 'Crowd Favorite';
-    }
+    const [tierSlug, fallbackTier] =
+      unsolved === 0 && avgWeight <= 20
+        ? ['unicorn', 'Unicorn']
+        : unsolved === 0 && avgWeight <= 35
+          ? ['deep_cut', 'Deep Cut']
+          : avgWeight <= 55
+            ? ['cult_hero', 'Cult Hero']
+            : avgWeight <= 75
+              ? ['crowd_fav', 'Crowd Favorite']
+              : ['household', 'Household Name'];
+    const rarityTierKey = `rarity_tier_${tierSlug}`;
 
     return {
       rarityScore,
       rarityTierKey,
-      rarityTier: window.FootyI18n?.tr?.(rarityTierKey, fallbackTier) ?? fallbackTier,
+      rarityTier: loc(rarityTierKey, fallbackTier),
       rarestPick,
       pickBreakdown,
     };
   }
 
   /**
-   * Resolve shared class modifier, tooltip title, and localized screen-reader text for a rarity badge.
-   *
-   * @param {number} weight
-   * @param {string} [variant] - 'pick' (default) | 'popular' | 'rarest' | 'missed'
-   * @returns {{ toneClass: string, title: string, srText: string }}
+   * Build badge tone class, tooltip title, and localized screen-reader text.
+   * Dynamic i18n keys: rarity_badge_popular_sr, rarity_badge_rarest_sr,
+   * rarity_badge_missed_sr, rarity_badge_pick_sr.
    */
   function getRarityBadgeMeta(weight, variant) {
-    const isEs = window.FootyI18n?.isSpanish?.() ?? Boolean(window.FootyUI?.isSpanishLocale?.());
-    const trFn = window.FootyI18n?.tr;
+    const isEs = isEsLocale();
     const cfg =
       variant === 'popular'
         ? [
             'popular',
             isEs ? `Más popular (${weight})` : `Most popular (${weight})`,
-            'rarity_badge_popular_sr',
             `Most popular rarity score ${weight}`,
           ]
         : variant === 'rarest'
           ? [
               'rarest',
               isEs ? `Más raro posible (${weight})` : `Rarest possible (${weight})`,
-              'rarity_badge_rarest_sr',
               `Rarest possible rarity score ${weight}`,
             ]
           : variant === 'missed'
             ? [
                 'missed',
                 isEs ? `Casilla fallada (+${weight})` : `Missed slot (+${weight})`,
-                'rarity_badge_missed_sr',
                 `Missed slot penalty ${weight}`,
               ]
             : [
@@ -617,182 +534,95 @@
                 isEs
                   ? `Rareza: ${weight} (menor es más raro)`
                   : `Rarity: ${weight} (lower is rarer)`,
-                'rarity_badge_pick_sr',
                 `Rarity score ${weight}, lower is rarer`,
               ];
     return {
       toneClass: `fa-pick-rarity-badge--${cfg[0]}`,
       title: cfg[1],
-      srText: trFn ? trFn(cfg[2], cfg[3], { weight }) : cfg[3],
+      srText: loc(`rarity_badge_${cfg[0]}_sr`, cfg[2], { weight }),
     };
   }
 
-  /**
-   * Build a compact inline monospace rarity weight badge HTML string for solved board cards.
-   *
-   * @param {number} weight
-   * @param {Object} [opts]
-   * @param {string} [opts.variant] - 'pick' (default) | 'popular' | 'rarest' | 'missed'
-   * @param {string} [opts.prefix]
-   * @returns {string}
-   */
-  function renderRarityBadgeHtml(weight, opts) {
-    const variant = (opts && opts.variant) || 'pick';
+  function resolveBadgeProps(weight, opts) {
+    const variant = opts?.variant || 'pick';
     const w = variant === 'missed' ? Math.round(Number(weight) || 100) : clampWeight(weight);
-    const prefix = opts && opts.prefix ? `${escapeHtml(opts.prefix)} ` : '';
     const meta = getRarityBadgeMeta(w, variant);
-    const compactClass = opts && opts.compact ? ' fa-pick-rarity-badge--compact' : '';
-    return `<span class="fa-pick-rarity-badge ${meta.toneClass}${compactClass}" title="${escapeHtml(meta.title)}"><span class="fa-sr-only">${escapeHtml(meta.srText)}</span><span aria-hidden="true">${prefix}${w}</span></span>`;
+    const cls = `fa-pick-rarity-badge ${meta.toneClass}${opts?.compact ? ' fa-pick-rarity-badge--compact' : ''}`;
+    return { w, meta, cls, pfx: opts?.prefix ? `${opts.prefix} ` : '' };
   }
 
-  /**
-   * Build a compact inline monospace rarity weight badge DOM element.
-   *
-   * @param {number} weight
-   * @param {Object} [opts]
-   * @returns {HTMLElement|null}
-   */
+  function renderRarityBadgeHtml(weight, opts) {
+    const { w, meta, cls, pfx } = resolveBadgeProps(weight, opts);
+    return `<span class="${cls}" title="${escapeHtml(meta.title)}"><span class="fa-sr-only">${escapeHtml(meta.srText)}</span><span aria-hidden="true">${escapeHtml(pfx)}${w}</span></span>`;
+  }
+
   function createRarityBadge(weight, opts) {
-    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
-      return null;
-    }
-    const variant = (opts && opts.variant) || 'pick';
-    const w = variant === 'missed' ? Math.round(Number(weight) || 100) : clampWeight(weight);
-    const prefix = opts && opts.prefix ? `${opts.prefix} ` : '';
-    const meta = getRarityBadgeMeta(w, variant);
-    const compactClass = opts && opts.compact ? ' fa-pick-rarity-badge--compact' : '';
-    const span = document.createElement('span');
-    span.className = `fa-pick-rarity-badge ${meta.toneClass}${compactClass}`;
+    if (typeof document === 'undefined' || !isFn(document.createElement)) return null;
+    const { w, meta, cls, pfx } = resolveBadgeProps(weight, opts);
+    const span = mk('span', cls);
     span.title = meta.title;
-    const srSpan = document.createElement('span');
-    srSpan.className = 'fa-sr-only';
-    srSpan.textContent = meta.srText;
-    const visualSpan = document.createElement('span');
-    visualSpan.setAttribute('aria-hidden', 'true');
-    visualSpan.textContent = `${prefix}${w}`;
-    span.appendChild(srSpan);
-    span.appendChild(visualSpan);
+    mk('span', 'fa-sr-only', meta.srText, span);
+    mk('span', '', `${pfx}${w}`, span).setAttribute('aria-hidden', 'true');
     return span;
   }
 
-  /**
-   * Build a post-game Most Popular / Rarest Possible candidate comparison strip DOM element.
-   *
-   * @param {{ mostPopular?: { name: string, weight: number }, rarestPossible?: { name: string, weight: number } } | null} benchmarks
-   * @param {Object} [opts]
-   * @param {string} [opts.className]
-   * @returns {HTMLElement|null}
-   */
+  const BENCH_WRAP_CLS =
+    'fa-rarity-benchmarks mt-2 pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-[11px]';
+  const BENCH_LBL_CLS =
+    'text-[10px] font-mono uppercase tracking-wider text-on-surface-variant shrink-0';
+  const benchPillCls = (r) =>
+    `inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-medium truncate ${
+      r
+        ? 'bg-accent/10 border border-accent/30 text-accent'
+        : 'bg-white/5 border border-white/10 text-white'
+    }`;
+  const benchWeightCls = (r) =>
+    `font-mono font-bold shrink-0 ${r ? 'text-accent' : 'text-on-surface-variant'}`;
+  const benchTitle = (r) =>
+    isEsLocale()
+      ? r
+        ? 'Más Raro Posible'
+        : 'Más Popular'
+      : r
+        ? 'Rarest Possible'
+        : 'Most Popular';
+
   function createCandidateBenchmarksStrip(benchmarks, opts) {
     if (
-      !benchmarks ||
-      (!benchmarks.mostPopular && !benchmarks.rarestPossible) ||
+      (!benchmarks?.mostPopular && !benchmarks?.rarestPossible) ||
       typeof document === 'undefined' ||
-      typeof document.createElement !== 'function'
+      !isFn(document.createElement)
     ) {
       return null;
     }
-    const isEs = window.FootyI18n?.isSpanish?.() ?? Boolean(window.FootyUI?.isSpanishLocale?.());
-    const wrap = document.createElement('div');
-    wrap.className =
-      (opts && opts.className) ||
-      'fa-rarity-benchmarks mt-2 pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-[11px]';
-
-    const appendPill = (labelText, item, isRarest) => {
-      if (!item || !item.name) return;
-      const group = document.createElement('div');
-      group.className = 'flex items-center gap-1.5 min-w-0';
-
-      const lbl = document.createElement('span');
-      lbl.className =
-        'text-[10px] font-mono uppercase tracking-wider text-on-surface-variant shrink-0';
-      lbl.textContent = `${labelText}:`;
-
-      const pill = document.createElement('span');
-      pill.className = isRarest
-        ? 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-accent/10 border border-accent/30 text-accent font-medium truncate'
-        : 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-white font-medium truncate';
-
-      const nameEl = document.createElement('span');
-      nameEl.className = 'truncate';
-      nameEl.textContent = item.name;
-
-      const weightEl = document.createElement('span');
-      weightEl.className = isRarest
-        ? 'font-mono font-bold text-accent shrink-0'
-        : 'font-mono font-bold text-on-surface-variant shrink-0';
-      weightEl.textContent = String(clampWeight(item.weight));
-
-      pill.appendChild(nameEl);
-      pill.appendChild(weightEl);
-      group.appendChild(lbl);
-      group.appendChild(pill);
-      wrap.appendChild(group);
+    const wrap = mk('div', opts?.className || BENCH_WRAP_CLS);
+    const appendPill = (item, isRarest) => {
+      if (!item?.name) return;
+      const group = mk('div', 'flex items-center gap-1.5 min-w-0', null, wrap);
+      mk('span', BENCH_LBL_CLS, `${benchTitle(isRarest)}:`, group);
+      const pill = mk('span', benchPillCls(isRarest), null, group);
+      mk('span', 'truncate', item.name, pill);
+      mk('span', benchWeightCls(isRarest), String(clampWeight(item.weight)), pill);
     };
-
-    appendPill(isEs ? 'Más Popular' : 'Most Popular', benchmarks.mostPopular, false);
-    appendPill(isEs ? 'Más Raro Posible' : 'Rarest Possible', benchmarks.rarestPossible, true);
-
+    appendPill(benchmarks.mostPopular, false);
+    appendPill(benchmarks.rarestPossible, true);
     return wrap;
   }
 
-  /**
-   * Build the HTML string equivalent of createCandidateBenchmarksStrip for innerHTML templates.
-   *
-   * @param {{ mostPopular?: { name: string, weight: number }, rarestPossible?: { name: string, weight: number } } | null} benchmarks
-   * @returns {string}
-   */
   function renderCandidateBenchmarksHtml(benchmarks) {
-    if (!benchmarks || (!benchmarks.mostPopular && !benchmarks.rarestPossible)) return '';
-    const isEs = window.FootyI18n?.isSpanish?.() ?? Boolean(window.FootyUI?.isSpanishLocale?.());
-    const parts = [];
-    if (benchmarks.mostPopular && benchmarks.mostPopular.name) {
-      parts.push(
-        `<div class="flex items-center gap-1.5 min-w-0">` +
-          `<span class="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant shrink-0">${isEs ? 'Más Popular' : 'Most Popular'}:</span>` +
-          `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-white font-medium truncate">` +
-          `<span class="truncate">${escapeHtml(benchmarks.mostPopular.name)}</span>` +
-          `<span class="font-mono font-bold text-on-surface-variant shrink-0">${clampWeight(benchmarks.mostPopular.weight)}</span>` +
-          `</span></div>`
-      );
-    }
-    if (benchmarks.rarestPossible && benchmarks.rarestPossible.name) {
-      parts.push(
-        `<div class="flex items-center gap-1.5 min-w-0">` +
-          `<span class="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant shrink-0">${isEs ? 'Más Raro Posible' : 'Rarest Possible'}:</span>` +
-          `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-accent/10 border border-accent/30 text-accent font-medium truncate">` +
-          `<span class="truncate">${escapeHtml(benchmarks.rarestPossible.name)}</span>` +
-          `<span class="font-mono font-bold text-accent shrink-0">${clampWeight(benchmarks.rarestPossible.weight)}</span>` +
-          `</span></div>`
-      );
-    }
-    if (!parts.length) return '';
-    return `<div class="fa-rarity-benchmarks mt-2 pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-[11px]">${parts.join('')}</div>`;
+    if (!benchmarks?.mostPopular && !benchmarks?.rarestPossible) return '';
+    const pillHtml = (item, isRarest) =>
+      item?.name
+        ? `<div class="flex items-center gap-1.5 min-w-0"><span class="${BENCH_LBL_CLS}">${benchTitle(isRarest)}:</span><span class="${benchPillCls(isRarest)}"><span class="truncate">${escapeHtml(item.name)}</span><span class="${benchWeightCls(isRarest)}">${clampWeight(item.weight)}</span></span></div>`
+        : '';
+    const body =
+      pillHtml(benchmarks.mostPopular, false) + pillHtml(benchmarks.rarestPossible, true);
+    return body ? `<div class="${BENCH_WRAP_CLS}">${body}</div>` : '';
   }
 
-  /**
-   * Shared DOM renderer for #modal-rarity-row in the Result Modal.
-   * Renders total rarity score, tier badge, rarest pick summary, and (when present)
-   * the per-pick comparison table with Most Popular and Rarest Possible benchmarks.
-   *
-   * @param {HTMLElement} rarityRow
-   * @param {Object} opts
-   */
   function renderModalRarityRow(rarityRow, opts) {
     if (!rarityRow || !opts || typeof document === 'undefined') return;
-    const trFn = window.FootyI18n?.tr;
-    const loc = (k, fb) => (trFn ? trFn(k, fb) : fb);
-    const mk = (tag, cls, txt, id, parent) => {
-      const n = document.createElement(tag);
-      if (id) n.id = id;
-      if (cls) n.className = cls;
-      if (txt != null) n.textContent = txt;
-      if (parent && typeof parent.appendChild === 'function') parent.appendChild(n);
-      return n;
-    };
-
-    const tierText =
-      opts.rarityTier || (opts.rarityTierKey && trFn ? trFn(opts.rarityTierKey, '') : '');
+    const tierText = opts.rarityTier || (opts.rarityTierKey ? loc(opts.rarityTierKey, '') : '');
     const tierIcon =
       { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
         (opts.rarityTierKey || '').slice(12, 14)
@@ -801,35 +631,28 @@
     rarityRow.title = loc('rarity_tooltip', 'Lower is rarer (1–99 per pick, +100 per missed slot)');
     rarityRow.textContent = '';
 
-    const topLine = mk(
-      'div',
-      'flex items-center justify-between gap-2 flex-wrap',
-      null,
-      null,
-      rarityRow
-    );
-    const labelWrap = mk('div', 'flex items-center gap-2', null, null, topLine);
+    const topLine = mk('div', 'flex items-center justify-between gap-2 flex-wrap', null, rarityRow);
+    const labelWrap = mk('div', 'flex items-center gap-2', null, topLine);
     mk(
       'span',
       'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
       loc('rarity_score', 'Rarity Score'),
-      null,
       labelWrap
     );
     mk(
       'span',
       'font-headline text-xl sm:text-2xl text-accent leading-none',
       `${Math.round(opts.rarityScore)}`,
-      'modal-rarity-score',
-      labelWrap
+      labelWrap,
+      'modal-rarity-score'
     );
     if (tierText) {
       mk(
         'span',
         'fa-rarity-badge font-mono',
         `${tierIcon} ${tierText}`,
-        'modal-rarity-tier',
-        topLine
+        topLine,
+        'modal-rarity-tier'
       );
     }
 
@@ -838,30 +661,29 @@
         'div',
         'text-[11px] font-mono text-on-surface-variant flex items-center justify-between gap-2 flex-wrap',
         null,
-        'modal-rarest-pick',
-        rarityRow
+        rarityRow,
+        'modal-rarest-pick'
       );
-      mk('span', '', `${loc('rarity_rarest_pick', 'Rarest Pick')}:`, null, pickLine);
+      mk('span', '', `${loc('rarity_rarest_pick', 'Rarest Pick')}:`, pickLine);
       mk(
         'span',
         'text-white font-semibold',
         `${opts.rarestPick.name} (${opts.rarestPick.weight})`,
-        null,
         pickLine
       );
     }
 
-    const breakdown = Array.isArray(opts.pickBreakdown) ? opts.pickBreakdown : [];
+    const breakdown = isArr(opts.pickBreakdown) ? opts.pickBreakdown : [];
     if (breakdown.length > 0) {
       const tableWrap = mk(
         'div',
         'mt-2 pt-2 border-t border-white/10 text-[11px]',
         null,
-        'modal-rarity-breakdown',
-        rarityRow
+        rarityRow,
+        'modal-rarity-breakdown'
       );
 
-      const rowsWrap = mk('div', 'fa-rarity-breakdown-scroll', null, null, tableWrap);
+      const rowsWrap = mk('div', 'fa-rarity-breakdown-scroll', null, tableWrap);
       rowsWrap.setAttribute('tabindex', '0');
       rowsWrap.setAttribute('role', 'region');
       rowsWrap.setAttribute(
@@ -869,7 +691,7 @@
         loc('rarity_breakdown_region', 'Per-pick rarity breakdown')
       );
 
-      const table = mk('table', 'fa-rarity-breakdown-table', null, null, rowsWrap);
+      const table = mk('table', 'fa-rarity-breakdown-table', null, rowsWrap);
       mk(
         'caption',
         'fa-sr-only',
@@ -877,89 +699,53 @@
           'rarity_breakdown_caption',
           'Per-pick rarity comparison against most popular and rarest possible answers'
         ),
-        null,
         table
       );
 
-      const thead = mk('thead', '', null, null, table);
-      const headerRow = mk('tr', '', null, null, thead);
+      const headerRow = mk('tr', '', null, mk('thead', '', null, table));
       for (const [k, fb] of [
         ['rarity_col_pick', 'Your Pick'],
         ['rarity_col_popular', 'Most Pop.'],
         ['rarity_col_rarest', 'Rarest'],
       ]) {
-        mk('th', '', loc(k, fb), null, headerRow).setAttribute('scope', 'col');
+        mk('th', '', loc(k, fb), headerRow).setAttribute('scope', 'col');
       }
 
-      const tbody = mk('tbody', '', null, null, table);
+      const tbody = mk('tbody', '', null, table);
       const missedLabel = loc('rarity_missed_label', 'Missed');
 
       for (let i = 0; i < breakdown.length; i++) {
         const entry = breakdown[i];
         if (!entry) continue;
-        const row = mk('tr', '', null, null, tbody);
-
-        const pickTd = mk('td', '', null, null, row);
-        const pickCell = mk('div', 'fa-rarity-pick-cell', null, null, pickTd);
-        const pickText = entry.name
-          ? entry.label
-            ? `${entry.label} · ${entry.name}`
-            : entry.name
-          : entry.label
-            ? `${entry.label} · ${missedLabel}`
-            : missedLabel;
-        const nameSpan = mk(
+        const row = mk('tr', '', null, tbody);
+        const pickCell = mk('div', 'fa-rarity-pick-cell', null, mk('td', '', null, row));
+        const pickText = [entry.label, entry.name || missedLabel].filter(Boolean).join(' · ');
+        mk(
           'span',
-          entry.name
-            ? 'fa-rarity-pick-name text-white font-medium'
-            : 'fa-rarity-pick-name text-error font-medium',
+          `fa-rarity-pick-name font-medium ${entry.name ? 'text-white' : 'text-error'}`,
           pickText,
-          null,
           pickCell
-        );
-        nameSpan.title = pickText;
+        ).title = pickText;
 
-        const pickBadge =
-          entry.name && typeof entry.weight === 'number'
-            ? createRarityBadge(entry.weight, { variant: 'pick', compact: true })
-            : createRarityBadge(100, { variant: 'missed', compact: true });
-        if (pickBadge) {
-          pickCell.appendChild(pickBadge);
-        }
+        const hasW = entry.name && typeof entry.weight === 'number';
+        const pickBadge = createRarityBadge(hasW ? entry.weight : 100, {
+          variant: hasW ? 'pick' : 'missed',
+          compact: true,
+        });
+        if (pickBadge) pickCell.appendChild(pickBadge);
 
-        const popTd = mk('td', 'fa-rarity-benchmark-cell', null, null, row);
-        if (entry.mostPopular) {
-          const popWeight = clampWeight(entry.mostPopular.weight);
+        const renderBenchTd = (item, wCls) => {
+          const td = mk('td', 'fa-rarity-benchmark-cell', null, row);
           mk(
             'span',
-            'fa-rarity-benchmark-weight text-on-surface-variant',
-            String(popWeight),
-            null,
-            popTd
+            `fa-rarity-benchmark-weight ${wCls}`,
+            item ? String(clampWeight(item.weight)) : '—',
+            td
           );
-          if (entry.mostPopular.name) {
-            mk('span', 'fa-rarity-benchmark-name', entry.mostPopular.name, null, popTd);
-          }
-        } else {
-          mk('span', 'fa-rarity-benchmark-weight text-on-surface-variant', '—', null, popTd);
-        }
-
-        const rareTd = mk('td', 'fa-rarity-benchmark-cell', null, null, row);
-        if (entry.rarestPossible) {
-          const rareWeight = clampWeight(entry.rarestPossible.weight);
-          mk(
-            'span',
-            'fa-rarity-benchmark-weight text-accent font-semibold',
-            String(rareWeight),
-            null,
-            rareTd
-          );
-          if (entry.rarestPossible.name) {
-            mk('span', 'fa-rarity-benchmark-name', entry.rarestPossible.name, null, rareTd);
-          }
-        } else {
-          mk('span', 'fa-rarity-benchmark-weight text-accent font-semibold', '—', null, rareTd);
-        }
+          if (item && item.name) mk('span', 'fa-rarity-benchmark-name', item.name, td);
+        };
+        renderBenchTd(entry.mostPopular, 'text-on-surface-variant');
+        renderBenchTd(entry.rarestPossible, 'text-accent font-semibold');
       }
     }
   }
@@ -972,6 +758,8 @@
     createPersistenceLifecycle,
     getLeagueScope,
     readJsonStorage,
+    getRarityWeightAtIndex,
+    createRarityLookup,
     lookupPlayerRarityWeight,
     getSlotRarityBenchmarks,
     computeRaritySummary,
