@@ -135,6 +135,7 @@ class TestStageHostingDist(unittest.TestCase):
                 "footy-consent-init.min.js",
                 "footy-route-prefetch.min.js",
                 "footy-ui.min.css",
+                "footy-ui-deferred.min.css",
             ):
                 self.assertTrue(
                     (dist_dir / "games" / min_name).is_file(), f"Missing games/{min_name} in dist/"
@@ -149,6 +150,7 @@ class TestStageHostingDist(unittest.TestCase):
                 "footy-consent-init.js",
                 "footy-route-prefetch.js",
                 "footy-ui.css",
+                "footy-ui-deferred.css",
             ):
                 self.assertFalse(
                     (dist_dir / "games" / src_name).exists(),

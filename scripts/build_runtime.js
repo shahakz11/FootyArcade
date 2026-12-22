@@ -1135,11 +1135,14 @@ async function buildFootyShellJs(bilingualKeys) {
   ];
 }
 
-function compactMinifiedCss(minCss) {
+function compactMinifiedCss(minCss, sharedRootVars) {
   const rootMatch = minCss.match(/:root\{([^}]+)\}/);
-  const rootVars = new Set(
-    rootMatch ? Array.from(rootMatch[1].matchAll(/(--fa-[a-z0-9-]+):/g), (m) => m[1]) : []
-  );
+  const rootVars = new Set(sharedRootVars || []);
+  if (rootMatch) {
+    for (const m of rootMatch[1].matchAll(/(--fa-[a-z0-9-]+):/g)) {
+      rootVars.add(m[1]);
+    }
+  }
   rootVars.delete('--fa-text-placeholder');
   let out = minCss
     .replace(/var\((--fa-[a-z0-9-]+),[^()]+\)/g, (m, v) => (rootVars.has(v) ? `var(${v})` : m))
@@ -1155,52 +1158,104 @@ function compactMinifiedCss(minCss) {
 }
 
 function buildFootyUiCss() {
-  const entry = path.join(ROOT, 'src', 'footy-ui', 'css', 'index.css');
-  const devOutfile = path.join(ROOT, 'games', 'footy-ui.css');
-  const minOutfile = path.join(ROOT, 'games', 'footy-ui.min.css');
+  const criticalEntry = path.join(ROOT, 'src', 'footy-ui', 'css', 'index.css');
+  const criticalDevOutfile = path.join(ROOT, 'games', 'footy-ui.css');
+  const criticalMinOutfile = path.join(ROOT, 'games', 'footy-ui.min.css');
 
-  const devResult = esbuild.buildSync({
-    entryPoints: [entry],
+  const deferredEntry = path.join(ROOT, 'src', 'footy-ui', 'css', 'deferred.css');
+  const deferredDevOutfile = path.join(ROOT, 'games', 'footy-ui-deferred.css');
+  const deferredMinOutfile = path.join(ROOT, 'games', 'footy-ui-deferred.min.css');
+
+  const banner =
+    '/* Generated from src/footy-ui/css/ via `npm run build:runtime` — edit modular sources, not this file. */\n';
+
+  const criticalDevResult = esbuild.buildSync({
+    entryPoints: [criticalEntry],
     bundle: true,
     minify: false,
     external: ['./fonts/*'],
     write: false,
-    outfile: devOutfile,
+    outfile: criticalDevOutfile,
   });
-  const devContent =
-    '/* Generated from src/footy-ui/css/ via `npm run build:runtime` — edit modular sources, not this file. */\n' +
-    devResult.outputFiles[0].text;
+  const criticalDevContent = banner + criticalDevResult.outputFiles[0].text;
 
-  const minResult = esbuild.buildSync({
-    entryPoints: [entry],
+  const criticalMinResult = esbuild.buildSync({
+    entryPoints: [criticalEntry],
     bundle: true,
     minify: true,
     external: ['./fonts/*'],
     legalComments: 'none',
     write: false,
-    outfile: minOutfile,
+    outfile: criticalMinOutfile,
   });
+
+  const deferredDevResult = esbuild.buildSync({
+    entryPoints: [deferredEntry],
+    bundle: true,
+    minify: false,
+    external: ['./fonts/*'],
+    write: false,
+    outfile: deferredDevOutfile,
+  });
+  const deferredDevContent = banner + deferredDevResult.outputFiles[0].text;
+
+  const deferredMinResult = esbuild.buildSync({
+    entryPoints: [deferredEntry],
+    bundle: true,
+    minify: true,
+    external: ['./fonts/*'],
+    legalComments: 'none',
+    write: false,
+    outfile: deferredMinOutfile,
+  });
+
+  const criticalRawMin = criticalMinResult.outputFiles[0].text;
+  const criticalRootMatch = criticalRawMin.match(/:root\{([^}]+)\}/);
+  const sharedRootVars = new Set(
+    criticalRootMatch
+      ? Array.from(criticalRootMatch[1].matchAll(/(--fa-[a-z0-9-]+):/g), (m) => m[1])
+      : []
+  );
+
+  let criticalMinContent = compactMinifiedCss(criticalRawMin, sharedRootVars);
+  let deferredMinContent = compactMinifiedCss(
+    deferredMinResult.outputFiles[0].text,
+    sharedRootVars
+  );
+
   const cssAliases = [
     ['--_fm', 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace'],
     ['--_fg', 'Space Grotesk,monospace,sans-serif'],
     ['--_e1', 'cubic-bezier(.4,0,.2,1)'],
     ['--_e2', 'cubic-bezier(.34,1.56,.64,1)'],
   ];
-  let minContent = compactMinifiedCss(minResult.outputFiles[0].text);
   const rootDefs = [];
   for (const [varName, literal] of cssAliases) {
-    if (minContent.split(literal).length > 4) {
+    const totalOccurrences =
+      criticalMinContent.split(literal).length - 1 + (deferredMinContent.split(literal).length - 1);
+    if (totalOccurrences > 3) {
       rootDefs.push(`${varName}:${literal}`);
-      minContent = minContent.replaceAll(literal, `var(${varName})`);
+      criticalMinContent = criticalMinContent.replaceAll(literal, `var(${varName})`);
+      deferredMinContent = deferredMinContent.replaceAll(literal, `var(${varName})`);
     }
   }
   if (rootDefs.length > 0) {
-    minContent = `:root{${rootDefs.join(';')}}` + minContent;
+    criticalMinContent = `:root{${rootDefs.join(';')}}` + criticalMinContent;
   }
 
   return [
-    { relOut: 'games/footy-ui.css', absOut: devOutfile, content: devContent },
-    { relOut: 'games/footy-ui.min.css', absOut: minOutfile, content: minContent },
+    { relOut: 'games/footy-ui.css', absOut: criticalDevOutfile, content: criticalDevContent },
+    { relOut: 'games/footy-ui.min.css', absOut: criticalMinOutfile, content: criticalMinContent },
+    {
+      relOut: 'games/footy-ui-deferred.css',
+      absOut: deferredDevOutfile,
+      content: deferredDevContent,
+    },
+    {
+      relOut: 'games/footy-ui-deferred.min.css',
+      absOut: deferredMinOutfile,
+      content: deferredMinContent,
+    },
   ];
 }
 
@@ -1632,6 +1687,7 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-ui.min.js',
   'games/footy-shell.min.js',
   'games/footy-ui.min.css',
+  'games/footy-ui-deferred.min.css',
   'games/footy-i18n.en.min.js',
   'games/footy-i18n.es.min.js',
   'games/footy-lobby.min.js',

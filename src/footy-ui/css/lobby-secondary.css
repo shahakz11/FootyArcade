@@ -1,0 +1,180 @@
+/* ── Secondary Lobby Empty State, Back-in-Time Links & Post-Game Reopen Bar (Deferred) ── */
+.fa-daily-strip-share-image-btn {
+  border-color: rgba(var(--fa-cta-rgb, 0, 255, 135), 0.45);
+}
+
+.fa-daily-strip-share-image-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.fa-lobby-empty {
+  text-align: center;
+  padding: 32px 20px;
+  border-radius: 16px;
+  background: var(--fa-surface-bg);
+  border: 1px solid var(--fa-border-subtle);
+}
+.fa-lobby-empty-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--fa-text-strong);
+  margin: 0 0 6px;
+}
+.fa-lobby-empty-subtitle {
+  font-size: 0.85rem;
+  color: var(--fa-text-muted);
+  margin: 0 0 16px;
+}
+.fa-filter-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  border: 1px solid var(--fa-correct-hex);
+  background: rgba(var(--fa-correct-rgb), 0.14);
+  color: var(--fa-correct-hex);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.fa-filter-reset-btn:hover {
+  background: var(--fa-correct-hex);
+  color: var(--fa-cta-text);
+}
+
+/* ── Back-in-time pill links ──────────────────────────────── */
+.fa-bit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-surface-subtle-bg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fa-text-secondary);
+  text-decoration: none;
+  transition:
+    border-color 0.2s,
+    color 0.2s,
+    background 0.2s;
+}
+.fa-bit-link:hover {
+  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.06);
+}
+
+/* ── "Already played today" banner ───────────────────────── */
+.fa-already-played {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: var(--fa-surface-subtle-bg);
+  border: 1px solid var(--fa-border-default);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fa-text-secondary);
+}
+
+/* ── Shared Post-Game Reopen Bar ──────────────────────────── */
+#fa-post-game-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--fa-surface-elevated-bg);
+  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
+  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.16);
+}
+.fa-post-game-status-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.fa-post-game-icon {
+  font-size: 19px;
+  line-height: 1;
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  font-variation-settings: 'FILL' 1;
+  flex-shrink: 0;
+}
+.fa-post-game-status {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fa-text-primary);
+  white-space: nowrap;
+}
+#fa-reopen-modal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 10px;
+  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: var(--fa-accent-btn-text);
+  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.22);
+  transition:
+    filter 0.18s ease,
+    transform 0.12s ease;
+  white-space: nowrap;
+}
+#fa-reopen-modal-btn:hover {
+  filter: brightness(1.08);
+}
+#fa-reopen-modal-btn:active {
+  transform: scale(0.97);
+}
+#fa-reopen-modal-btn:focus-visible {
+  outline: 2px solid var(--fa-text-strong);
+  outline-offset: 2px;
+}
+.fa-post-game-btn-icon {
+  font-size: 17px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  #fa-post-game-bar {
+    padding: 10px 12px;
+    gap: 8px 10px;
+  }
+  #fa-reopen-modal-btn {
+    width: 100%;
+    font-size: 0.875rem;
+    padding: 9px 12px;
+  }
+}
