@@ -17,10 +17,12 @@ Usage:
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.parse
 import urllib.request
+from datetime import UTC, datetime
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTREACH_DIR = os.path.join(ROOT_DIR, "gas_outreach")
@@ -42,6 +44,10 @@ REQUIRED_OAUTH_SCOPES = (
 OUTREACH_WATCHED_PATHS = ("gas_outreach/", ".clasp.json", "scripts/deploy_gas_outreach.py")
 ZERO_SHA = "0000000000000000000000000000000000000000"
 DEFAULT_DEPLOY_WORKFLOW = "deploy.yml"
+DEPLOYMENT_ID_ENV = "OUTREACH_DEPLOYMENT_ID"
+WEBAPP_URL_ENV = "OUTREACH_WEBAPP_URL"
+API_TOKEN_ENV = "OUTREACH_API_TOKEN"
+WEBAPP_DEPLOYMENT_ID_RE = re.compile(r"/macros/s/([^/?#]+)/exec(?:\?|$)")
 
 
 def is_commit_reachable(sha: str, repo_dir: str = ROOT_DIR) -> bool:
@@ -294,10 +300,98 @@ def validate_appsscript_manifest(appsscript_json_path: str = APPSSCRIPT_JSON) ->
     return manifest
 
 
+def resolve_deployment_id(deployment_id: str = "", webapp_url: str = "") -> str:
+    """Resolve the outreach Web App deployment ID from explicit arg/env or webapp URL."""
+    explicit = (deployment_id or "").strip()
+    if explicit:
+        return explicit
+    match = WEBAPP_DEPLOYMENT_ID_RE.search((webapp_url or "").strip())
+    if match:
+        return match.group(1).strip()
+    return ""
+
+
+def resolve_webapp_url(webapp_url: str = "", deployment_id: str = "") -> str:
+    """Resolve the outreach Web App /exec URL from explicit arg/env or deployment ID."""
+    explicit = (webapp_url or "").strip()
+    if explicit:
+        return explicit
+    dep_id = (deployment_id or "").strip()
+    if dep_id:
+        return f"https://script.google.com/macros/s/{dep_id}/exec"
+    return ""
+
+
+def verify_outreach_webapp(url: str, api_token: str, timeout: int = 20) -> tuple[bool, str]:
+    """Verify the deployed Outreach Web App responds with status='ok' to list_existing_domains."""
+    target_url = (url or "").strip()
+    token = (api_token or "").strip()
+    if not target_url:
+        return False, f"Missing Outreach Web App URL ({WEBAPP_URL_ENV})."
+    if not token:
+        return False, f"Missing Outreach API token ({API_TOKEN_ENV})."
+
+    payload = json.dumps({"action": "list_existing_domains", "token": token}).encode("utf-8")
+    try:
+        req = urllib.request.Request(
+            target_url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "PlaymakerOutreachDeployVerifier/1.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            status = resp.status if hasattr(resp, "status") else resp.getcode()
+            raw_body = resp.read().decode("utf-8", errors="ignore")
+            if status != 200:
+                return (
+                    False,
+                    f"Outreach Web App returned HTTP {status}, body preview: {raw_body[:120]}",
+                )
+            parsed = json.loads(raw_body)
+            if isinstance(parsed, dict) and parsed.get("status") == "ok":
+                domains = parsed.get("domains")
+                emails = parsed.get("emails")
+                domain_count = len(domains) if isinstance(domains, list) else 0
+                email_count = len(emails) if isinstance(emails, list) else 0
+                return (
+                    True,
+                    "Live Outreach Web App smoke test verified "
+                    f"(HTTP {status}, domains={domain_count}, emails={email_count})!",
+                )
+            return (
+                False,
+                f"Outreach Web App smoke test failed: unexpected payload status "
+                f"{parsed.get('status')!r}"
+                if isinstance(parsed, dict)
+                else "Outreach Web App smoke test failed: non-object JSON response",
+            )
+    except Exception as exc:
+        return False, f"Outreach Web App smoke test error: {exc}"
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Push Playmaker Outreach Apps Script via clasp")
+    parser = argparse.ArgumentParser(description="Deploy Playmaker Outreach Apps Script via clasp")
+    parser.add_argument("-d", "--description", default="", help="Deployment description")
     parser.add_argument(
-        "--dry-run", action="store_true", help="Validate configs without pushing via clasp"
+        "--deployment-id",
+        default="",
+        help=f"Pinned Outreach Web App deployment ID (defaults to ${DEPLOYMENT_ID_ENV})",
+    )
+    parser.add_argument(
+        "--webapp-url",
+        default="",
+        help=f"Outreach Web App /exec URL for live smoke test (defaults to ${WEBAPP_URL_ENV})",
+    )
+    parser.add_argument(
+        "--api-token",
+        default="",
+        help=f"Outreach Web App API token for live smoke test (defaults to ${API_TOKEN_ENV})",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Validate configs without pushing or deploying"
     )
     parser.add_argument(
         "--detect-changes",
@@ -312,7 +406,7 @@ def main(argv=None):
     if args.detect_changes:
         sys.exit(run_detect_changes_cli())
 
-    print("🚀 [GAS Outreach Clasp Deployer] Preparing push...")
+    print("🚀 [GAS Outreach Clasp Deployer] Preparing deployment...")
 
     if not os.path.exists(OUTREACH_CODE_JS):
         print(f"❌ Error: Outreach source file not found: {OUTREACH_CODE_JS}")
@@ -328,10 +422,31 @@ def main(argv=None):
     if args.dry_run:
         print(
             "✅ [Dry Run] Root .clasp.json and gas_outreach/appsscript.json verified. "
-            "Skipping remote clasp push."
+            "Skipping remote clasp push/deploy."
         )
         sys.exit(0)
 
+    raw_webapp_url = args.webapp_url or os.environ.get(WEBAPP_URL_ENV, "")
+    raw_deployment_id = args.deployment_id or os.environ.get(DEPLOYMENT_ID_ENV, "")
+    api_token = (args.api_token or os.environ.get(API_TOKEN_ENV, "")).strip()
+
+    deployment_id = resolve_deployment_id(raw_deployment_id, raw_webapp_url)
+    webapp_url = resolve_webapp_url(raw_webapp_url, deployment_id)
+
+    if not deployment_id:
+        print(
+            f"❌ Error: Missing Outreach deployment ID. Set {DEPLOYMENT_ID_ENV} or pass "
+            "--deployment-id (or provide an /exec OUTREACH_WEBAPP_URL)."
+        )
+        sys.exit(1)
+    if not webapp_url:
+        print(f"❌ Error: Missing Outreach Web App URL ({WEBAPP_URL_ENV}).")
+        sys.exit(1)
+    if not api_token:
+        print(f"❌ Error: Missing Outreach API token ({API_TOKEN_ENV}) for live /exec smoke test.")
+        sys.exit(1)
+
+    # 1. Clasp Push
     print("📤 Running clasp push -f from repository root...")
     push_cmd = build_clasp_cmd(["push", "-f"])
     push_res = subprocess.run(push_cmd, cwd=ROOT_DIR, capture_output=True, text=True)
@@ -341,7 +456,29 @@ def main(argv=None):
     if push_res.stdout.strip():
         print(push_res.stdout.strip())
 
-    print("🎉 Outreach Google Apps Script pushed successfully via clasp!\n")
+    # 2. Clasp Deploy to pinned deployment ID
+    desc = (
+        args.description.strip()
+        or f"Automated outreach deployment: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}"
+    )
+    print(f"📦 Redeploying outreach deployment {deployment_id} with description: '{desc}'...")
+    deploy_cmd = build_clasp_cmd(["deploy", "-i", deployment_id, "-d", desc])
+    deploy_res = subprocess.run(deploy_cmd, cwd=ROOT_DIR, capture_output=True, text=True)
+    if deploy_res.returncode != 0:
+        print(f"❌ clasp deploy failed:\n{deploy_res.stderr or deploy_res.stdout}")
+        sys.exit(deploy_res.returncode)
+    if deploy_res.stdout.strip():
+        print(deploy_res.stdout.strip())
+
+    # 3. Live /exec smoke test
+    print(f"🔍 Verifying live Outreach Web App endpoint at {webapp_url}...")
+    healthy, msg = verify_outreach_webapp(webapp_url, api_token)
+    if not healthy:
+        print(f"❌ Live Outreach Web App smoke test failed: {msg}")
+        sys.exit(1)
+    print(f"✅ {msg}")
+
+    print("🎉 Outreach Google Apps Script deployed and verified successfully via clasp!\n")
 
 
 if __name__ == "__main__":

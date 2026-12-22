@@ -101,3 +101,75 @@ jobs:
           printf ' %q' "${CMD[@]}"
           printf '\n'
           "${CMD[@]}"
+
+      - name: Append outreach discovery summary to step summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+
+          summary_path = pathlib.Path("/tmp/outreach_discovery_summary.json")
+          step_summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+          if not step_summary_path:
+              raise SystemExit(0)
+
+          lines = ["## Weekly Outreach Prospect Discovery Summary", ""]
+          if not summary_path.is_file():
+              lines.append("_No summary JSON was generated at `/tmp/outreach_discovery_summary.json`._")
+          else:
+              data = json.loads(summary_path.read_text(encoding="utf-8"))
+              langs = ", ".join(str(x).upper() for x in (data.get("languages") or [])) or "none"
+              lines.extend(
+                  [
+                      "| Metric | Value |",
+                      "| --- | --- |",
+                      f"| Status | {'OK' if data.get('ok', True) else 'FAILED'} |",
+                      f"| Languages | {langs} |",
+                      f"| Dry run | {bool(data.get('dry_run', False))} |",
+                      f"| Scanned | {int(data.get('scanned', 0))} |",
+                      f"| Accepted | {int(data.get('accepted', 0))} |",
+                      f"| Skipped duplicates | {int(data.get('skipped_duplicates', 0))} |",
+                      f"| Rejected unreachable | {int(data.get('rejected_unreachable', 0))} |",
+                      f"| Rejected parked | {int(data.get('rejected_parked', 0))} |",
+                      f"| Rejected low relevance | {int(data.get('rejected_low_relevance', 0))} |",
+                  ]
+              )
+              push_resp = data.get("push_response")
+              if isinstance(push_resp, dict) and isinstance(push_resp.get("result"), dict):
+                  res = push_resp["result"]
+                  lines.extend(
+                      [
+                          "",
+                          "### Sheet Ingestion Counts",
+                          "",
+                          "| Metric | Value |",
+                          "| --- | --- |",
+                          f"| Inserted READY | {int(res.get('insertedReady', 0))} |",
+                          f"| Inserted PENDING_REVIEW | {int(res.get('insertedPendingReview', 0))} |",
+                          f"| Inserted NEEDS_FALLBACK | {int(res.get('insertedNeedsFallback', 0))} |",
+                          f"| Skipped duplicate (sheet) | {int(res.get('skippedDuplicate', 0))} |",
+                          f"| Skipped suppressed | {int(res.get('skippedSuppressed', 0))} |",
+                          f"| Rejected invalid | {int(res.get('rejectedInvalid', 0))} |",
+                          f"| Truncated | {int(res.get('truncatedCount', 0))} |",
+                      ]
+                  )
+              errors = data.get("errors") or []
+              if errors:
+                  lines.extend(["", "### Errors", ""])
+                  for err in errors:
+                      lines.append(f"- {err}")
+
+          with open(step_summary_path, "a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload outreach discovery summary artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: outreach-discovery-summary
+          path: /tmp/outreach_discovery_summary.json
+          if-no-files-found: warn
+          retention-days: 14
