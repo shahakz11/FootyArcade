@@ -84,6 +84,8 @@ function createLobbySandbox({
     getItemCalls: 0,
     jsonParseCalls: 0,
     storageInstantiations: 0,
+    setIntervalCalls: 0,
+    clearIntervalCalls: 0,
     fetchedUrls: [],
   };
 
@@ -179,8 +181,13 @@ function createLobbySandbox({
     JSON: trackedJSON,
     setTimeout: () => 0,
     clearTimeout: () => {},
-    setInterval: () => 0,
-    clearInterval: () => {},
+    setInterval: () => {
+      metrics.setIntervalCalls++;
+      return metrics.setIntervalCalls;
+    },
+    clearInterval: () => {
+      metrics.clearIntervalCalls++;
+    },
     matchMedia: () => ({ matches: false }),
     addEventListener() {},
   };
@@ -203,12 +210,21 @@ function createLobbySandbox({
     sandbox,
     grid,
     filterBar,
+    strip,
     globalPlayed,
     globalWins,
     globalStreak,
     metrics,
     store,
   };
+}
+
+function getVisibleCards(grid) {
+  return grid.children.filter((c) => c.getAttribute('data-game-id') && !c.hidden);
+}
+
+function getEmptyStateNode(grid) {
+  return grid.children.find((c) => String(c.className || '').includes('fa-lobby-empty')) || null;
 }
 
 async function runTests() {
@@ -658,14 +674,26 @@ async function runTests() {
         `[${lang}] "All" chip must start with .is-active`
       );
 
-      // Click Connections chip
-      env.grid.children = [];
+      // Click Connections chip (cards stay mounted; visibility toggles in place)
+      const initialCards = env.grid.children.filter((c) => c.getAttribute('data-game-id'));
+      const initialAppends = env.grid._appendCalls;
       env.filterBar.dispatchClick(initialConnChip);
 
       const expectedConnIds = GAMES_JSON.filter((g) => g.category === 'connections').map(
         (g) => g.id
       );
-      const shownIds = env.grid.children.map((c) => c.getAttribute('data-game-id'));
+      const visibleCards = getVisibleCards(env.grid);
+      const shownIds = visibleCards.map((c) => c.getAttribute('data-game-id'));
+      assert.strictEqual(
+        env.grid._appendCalls,
+        initialAppends,
+        `[${lang}] Filter click must not recreate/re-append cards in #games-grid`
+      );
+      assert.strictEqual(
+        env.grid.children.filter((c) => c.getAttribute('data-game-id')).length,
+        initialCards.length,
+        `[${lang}] All game cards must remain mounted in #games-grid`
+      );
       assert.strictEqual(
         shownIds.length,
         expectedConnIds.length,
@@ -782,11 +810,16 @@ async function runTests() {
 
     const initialToggleBtn = env.filterBar._faFilterNodes.toggleBtn;
     const initialCountEl = env.filterBar._faFilterNodes.countEl;
+    const initialAppends = env.grid._appendCalls;
 
-    env.grid.children = [];
     env.filterBar.dispatchClick(initialToggleBtn);
 
-    const shownIds = env.grid.children.map((c) => c.getAttribute('data-game-id'));
+    const shownIds = getVisibleCards(env.grid).map((c) => c.getAttribute('data-game-id'));
+    assert.strictEqual(
+      env.grid._appendCalls,
+      initialAppends,
+      'Unplayed-only toggle must not recreate cards in #games-grid'
+    );
     assert.strictEqual(
       shownIds.length,
       liveCount - 1,
@@ -849,21 +882,25 @@ async function runTests() {
     const connChip = env.filterBar._faFilterNodes.chipsByCat.connections;
     const toggleBtn = env.filterBar._faFilterNodes.toggleBtn;
     const countEl = env.filterBar._faFilterNodes.countEl;
+    const emptyEl = getEmptyStateNode(env.grid);
+    assert.ok(emptyEl && emptyEl.hidden === true, 'Persistent empty-state node must start hidden');
 
     // Filter to connections + unplayed only -> 0 matches
-    env.grid.children = [];
     env.filterBar.dispatchClick(connChip);
-
-    env.grid.children = [];
     env.filterBar.dispatchClick(toggleBtn);
 
-    assert.strictEqual(env.grid.children.length, 1, 'Empty state should render 1 empty-state card');
-    assert.ok(
-      env.grid.children[0].className.includes('fa-lobby-empty'),
-      'Empty state element must have fa-lobby-empty class'
+    assert.strictEqual(
+      getVisibleCards(env.grid).length,
+      0,
+      'Empty state should hide all game cards'
+    );
+    assert.strictEqual(
+      emptyEl.hidden,
+      false,
+      'Persistent empty-state element must become visible when 0 games match'
     );
     assert.ok(
-      env.grid.children[0].innerHTML.includes('Restablecer filtros'),
+      emptyEl.innerHTML.includes('Restablecer filtros'),
       'Spanish empty state must include localized reset button copy'
     );
     assert.strictEqual(
@@ -877,12 +914,16 @@ async function runTests() {
     allChip.focus = () => {
       allChipFocusCalls++;
     };
-    env.grid.children = [];
     const resetBtn = makeEl('button');
     resetBtn.setAttribute('data-filter-reset', 'true');
     env.grid.dispatchClick(resetBtn);
 
-    assert.strictEqual(env.grid.children.length, liveCount, 'Reset must restore all live cards');
+    assert.strictEqual(
+      getVisibleCards(env.grid).length,
+      liveCount,
+      'Reset must restore all live cards'
+    );
+    assert.strictEqual(emptyEl.hidden, true, 'Reset must hide the empty-state node');
     assert.strictEqual(res.filterState.category, 'all');
     assert.strictEqual(res.filterState.unplayedOnly, false);
     assert.strictEqual(allChipFocusCalls, 1, 'Reset must restore focus to the "All" chip');
@@ -914,9 +955,8 @@ async function runTests() {
 
     // Reset must not throw when minimal DOM stub lacks .focus()
     delete allChip.focus;
-    env.grid.children = [];
     env.grid.dispatchClick(resetBtn);
-    assert.strictEqual(env.grid.children.length, liveCount);
+    assert.strictEqual(getVisibleCards(env.grid).length, liveCount);
 
     console.log(
       '✓ 13. Combined empty state renders localized reset button, restores full grid, preserves nodes, and focuses All chip'
@@ -979,7 +1019,7 @@ async function runTests() {
     unkEnv.grid.children = [];
     await unkRes.refreshPromise;
     assert.strictEqual(
-      unkEnv.grid.children.length,
+      getVisibleCards(unkEnv.grid).length,
       liveCount,
       'Unknown category game must still appear under All'
     );
@@ -1005,8 +1045,9 @@ async function runTests() {
     const res = env.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
     await res.refreshPromise;
 
-    assert.strictEqual(env.grid.children.length, liveCount);
-    env.grid.children.forEach((card, idx) => {
+    const initialVisible = getVisibleCards(env.grid);
+    assert.strictEqual(initialVisible.length, liveCount);
+    initialVisible.forEach((card, idx) => {
       assert.strictEqual(
         card.getAttribute('data-sort-rank'),
         String(idx + 1),
@@ -1014,17 +1055,17 @@ async function runTests() {
       );
     });
 
-    // Filter to connections, then click the 2nd rendered card
-    env.grid.children = [];
+    // Filter to connections, then click the 2nd visible card
     const connBtn = makeEl('button');
     connBtn.setAttribute('data-category', 'connections');
     env.filterBar.dispatchClick(connBtn);
 
-    assert.ok(env.grid.children.length >= 2, 'Connections filter must render at least 2 cards');
-    assert.strictEqual(env.grid.children[0].getAttribute('data-sort-rank'), '1');
-    assert.strictEqual(env.grid.children[1].getAttribute('data-sort-rank'), '2');
+    const connVisible = getVisibleCards(env.grid);
+    assert.ok(connVisible.length >= 2, 'Connections filter must show at least 2 cards');
+    assert.strictEqual(connVisible[0].getAttribute('data-sort-rank'), '1');
+    assert.strictEqual(connVisible[1].getAttribute('data-sort-rank'), '2');
 
-    const secondCard = env.grid.children[1];
+    const secondCard = connVisible[1];
     env.grid.dispatchClick(secondCard);
 
     const clickEv = trackedEvents.find((e) => e.name === 'lobby_game_click');
@@ -1069,7 +1110,6 @@ async function runTests() {
     await res.refreshPromise;
 
     // 16a. Category chip click
-    env.grid.children = [];
     const connBtn = makeEl('button');
     connBtn.setAttribute('data-category', 'connections');
     env.filterBar.dispatchClick(connBtn);
@@ -1078,13 +1118,11 @@ async function runTests() {
     env.filterBar.dispatchClick(connBtn);
 
     // 16b. Unplayed-only toggle -> 0 matches
-    env.grid.children = [];
     const toggleBtn = makeEl('button');
     toggleBtn.setAttribute('data-filter-unplayed', 'true');
     env.filterBar.dispatchClick(toggleBtn);
 
     // 16c. Empty-state reset button -> restores all cards
-    env.grid.children = [];
     const resetBtn = makeEl('button');
     resetBtn.setAttribute('data-filter-reset', 'true');
     env.grid.dispatchClick(resetBtn);
@@ -1285,6 +1323,168 @@ async function runTests() {
     );
     console.log(
       '✓ 18. calculateArcadeStreak() and calculateGlobalStats() ignore footy_v2_*_league_* keys without preloadedStats'
+    );
+  }
+
+  // 19. Regression: filter clicks trigger 0 localStorage reads, 0 interval churn, 0 card recreations, and async coalesced rAF overflow checks
+  {
+    const today = new Date().toISOString().slice(0, 10);
+    const connGames = GAMES_JSON.filter((g) => g.category === 'connections');
+    const initialStore = {};
+    for (const g of connGames) {
+      initialStore[`footy_v2_${g.id}`] = JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: { 10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today } },
+      });
+    }
+
+    const env = createLobbySandbox({ lang: 'en', withFilterBar: true, initialStore });
+    // Stub trackEvent so we measure pure lobby filter storage reads (0)
+    env.sandbox.FootyUI.trackEvent = () => {};
+
+    // Instrument requestAnimationFrame and pills geometry getters to prove zero synchronous layout flush
+    const rafQueue = [];
+    env.sandbox.requestAnimationFrame = (cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    };
+
+    const origCreateElement = env.sandbox.document.createElement;
+    let syncGeometryReads = 0;
+    let inRaf = false;
+    let pillsRef = null;
+    env.sandbox.document.createElement = (tag) => {
+      const el = origCreateElement(tag);
+      let _className = '';
+      Object.defineProperty(el, 'className', {
+        get() {
+          return _className;
+        },
+        set(val) {
+          _className = String(val);
+          if (_className === 'fa-filter-pills' && !pillsRef) {
+            pillsRef = el;
+            for (const prop of ['scrollWidth', 'clientWidth', 'scrollLeft']) {
+              Object.defineProperty(el, prop, {
+                get() {
+                  if (!inRaf) syncGeometryReads++;
+                  if (prop === 'scrollWidth') return 520;
+                  if (prop === 'clientWidth') return 360;
+                  return 0;
+                },
+                configurable: true,
+              });
+            }
+          }
+        },
+        configurable: true,
+      });
+      return el;
+    };
+
+    // Provide a mock reset timer element so startUtcCountdown exercises setInterval on mount
+    const origGetEl = env.sandbox.document.getElementById;
+    const timerEl = makeEl('span', 'fa-hub-reset-timer');
+    env.sandbox.document.getElementById = (id) =>
+      id === 'fa-hub-reset-timer' ? timerEl : origGetEl(id);
+
+    const res = env.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    await res.refreshPromise;
+
+    assert.strictEqual(
+      syncGeometryReads,
+      0,
+      `syncFilterPillsOverflow must not synchronously read scroll geometry on mount, got ${syncGeometryReads} reads`
+    );
+    assert.strictEqual(
+      rafQueue.length,
+      1,
+      `Expected 1 coalesced rAF callback queued on mount, got ${rafQueue.length}`
+    );
+
+    // Flush rAF and verify .has-overflow-right is applied
+    inRaf = true;
+    rafQueue.shift()();
+    inRaf = false;
+    assert.ok(
+      env.filterBar._faFilterNodes.pillsWrap.classList.contains('has-overflow-right'),
+      'Overflow cue class .has-overflow-right must be added when rAF runs'
+    );
+
+    // Snapshot baseline counters and DOM node references after initial mount
+    const initialCards = env.grid.children.filter((c) => c.getAttribute('data-game-id'));
+    const initialEmptyEl = getEmptyStateNode(env.grid);
+    const initialStripHtml = env.strip.innerHTML;
+    const baseGetItem = env.metrics.getItemCalls;
+    const baseStorageInst = env.metrics.storageInstantiations;
+    const baseSetInterval = env.metrics.setIntervalCalls;
+    const baseClearInterval = env.metrics.clearIntervalCalls;
+    const baseAppends = env.grid._appendCalls;
+
+    const nodes = env.filterBar._faFilterNodes;
+    env.filterBar.dispatchClick(nodes.chipsByCat.transfers);
+    env.filterBar.dispatchClick(nodes.chipsByCat.connections);
+    env.filterBar.dispatchClick(nodes.toggleBtn); // 0 matches -> empty state
+    assert.strictEqual(getVisibleCards(env.grid).length, 0);
+    assert.strictEqual(initialEmptyEl.hidden, false);
+
+    const resetBtn = makeEl('button');
+    resetBtn.setAttribute('data-filter-reset', 'true');
+    env.grid.dispatchClick(resetBtn); // reset -> all 12 visible
+    assert.strictEqual(getVisibleCards(env.grid).length, liveCount);
+    assert.strictEqual(initialEmptyEl.hidden, true);
+
+    assert.strictEqual(
+      env.metrics.getItemCalls - baseGetItem,
+      0,
+      `Filter clicks must trigger 0 localStorage.getItem calls, got ${env.metrics.getItemCalls - baseGetItem}`
+    );
+    assert.strictEqual(
+      env.metrics.storageInstantiations - baseStorageInst,
+      0,
+      'Filter clicks must trigger 0 FootyStorage instantiations'
+    );
+    assert.strictEqual(
+      env.metrics.setIntervalCalls - baseSetInterval,
+      0,
+      'Filter clicks must trigger 0 setInterval calls'
+    );
+    assert.strictEqual(
+      env.metrics.clearIntervalCalls - baseClearInterval,
+      0,
+      'Filter clicks must trigger 0 clearInterval calls'
+    );
+    assert.strictEqual(
+      env.grid._appendCalls - baseAppends,
+      0,
+      'Filter clicks must trigger 0 grid.appendChild calls'
+    );
+    assert.strictEqual(
+      env.strip.innerHTML,
+      initialStripHtml,
+      'Filter clicks must not rewrite #fa-daily-progress-strip'
+    );
+    const currentCards = env.grid.children.filter((c) => c.getAttribute('data-game-id'));
+    assert.strictEqual(currentCards.length, initialCards.length);
+    for (let i = 0; i < initialCards.length; i++) {
+      assert.strictEqual(
+        currentCards[i],
+        initialCards[i],
+        `Card #${i} DOM node must remain identical across filter clicks`
+      );
+    }
+    assert.strictEqual(
+      syncGeometryReads,
+      0,
+      'Filter clicks must trigger 0 synchronous scroll geometry reads'
+    );
+    console.log(
+      '✓ 19. Filter clicks trigger 0 localStorage reads, 0 interval churn, 0 card recreations, and async coalesced rAF overflow checks'
     );
   }
 
