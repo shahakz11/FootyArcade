@@ -218,6 +218,7 @@ function buildFootyUiCompatEntry() {
     createVarLifecycleController,
     getVarState: () => varState,
     trackEvent,
+    trackOutreachReferralLanding,
     trackGuess: _te('guess'),
     trackHint: _te('hint'),
     trackSkip: _te('skip'),

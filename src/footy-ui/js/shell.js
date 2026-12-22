@@ -35,6 +35,7 @@ import {
   getSessionId,
   getActiveGameMetadata,
   trackEvent,
+  trackOutreachReferralLanding,
   initDelegatedAnalyticsTracking,
   initLanguageSwitcher,
 } from './analytics.js';
@@ -76,6 +77,7 @@ function initFootyShellRuntime(global) {
     initReportBugForm,
     initSupportForms,
     trackEvent,
+    trackOutreachReferralLanding,
     getVisitorId,
     getSessionId,
     initPWAInstall,

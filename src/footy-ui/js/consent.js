@@ -8,6 +8,7 @@ import {
   clearPreConsentEvents,
   flushPreConsentEvents,
   trackEvent,
+  trackOutreachReferralLanding,
 } from './analytics.js';
 
 // ────────────────────────────────────────────────────────
@@ -246,6 +247,9 @@ export function initAnalyticsAndConsent() {
   const consent = FootyConsent.getConsent();
   if (consent !== 'denied') {
     captureLandingAttribution();
+  }
+  if (consent === null) {
+    trackOutreachReferralLanding();
   }
   if (!consent) {
     FootyConsent.showBanner();

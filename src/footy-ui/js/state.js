@@ -4,6 +4,7 @@ export const runtimeState = {
   activeLivesController: null,
   hasTrackedPageView: false,
   hasTrackedGameStart: false,
+  hasTrackedOutreachReferral: false,
   hasRestoredCompletedPuzzle: false,
   activeChallenge: null,
   entryScriptUrl: '',

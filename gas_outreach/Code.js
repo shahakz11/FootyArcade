@@ -723,6 +723,14 @@ const HEADERS = [
   'Notes / Log',
 ];
 
+const OUTREACH_ATTRIBUTION_HEADERS = [
+  'Cookieless Landings',
+  'Consented Visits',
+  'Game Starts',
+  'Press Kit Downloads',
+  'Last Referral At',
+];
+
 const PLAYMAKER_BASE_URL = 'https://playmaker.best';
 
 const PLAYMAKER_ALL_MODES_EN =
@@ -5037,10 +5045,213 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (action === 'sync_outreach_attribution') {
+      const res = syncOutreachAttribution(
+        payload.partners || payload.attribution || payload.rollup
+      );
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: 'sync_outreach_attribution',
+          result: res,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     return dispatchGetAction(action);
   } catch (err) {
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'error', message: err.message })
     ).setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+/**
+ * Extracts a bare hostname from a recipient email or fallback URL for slug fallback matching.
+ */
+function extractDomainForAttributionSlug_(email, fallbackUrl) {
+  const emailStr = String(email || '').trim();
+  const atIdx = emailStr.indexOf('@');
+  if (atIdx > 0 && atIdx < emailStr.length - 1) {
+    return emailStr.slice(atIdx + 1).toLowerCase();
+  }
+  const urlStr = String(fallbackUrl || '').trim();
+  if (urlStr) {
+    const stripped = urlStr
+      .replace(/^https?:\/\//i, '')
+      .replace(/^www\./i, '')
+      .split(/[/?#]/)[0]
+      .trim()
+      .toLowerCase();
+    if (stripped) return stripped;
+  }
+  return '';
+}
+
+/**
+ * Ensures the 5 attribution summary columns exist on an outreach sheet without shifting columns 1-10.
+ * Returns a map from normalized header name to 1-based column index.
+ */
+function ensureOutreachAttributionHeaders_(sheet) {
+  const lastCol = Math.max(sheet.getLastColumn(), HEADERS.length);
+  const existingHeaders =
+    sheet.getLastRow() > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+  const headerToCol = {};
+  for (let i = 0; i < existingHeaders.length; i++) {
+    const norm = String(existingHeaders[i] || '')
+      .trim()
+      .toLowerCase();
+    if (norm && !headerToCol[norm]) {
+      headerToCol[norm] = i + 1;
+    }
+  }
+
+  let nextCol = Math.max(sheet.getLastColumn(), HEADERS.length);
+  for (let i = 0; i < OUTREACH_ATTRIBUTION_HEADERS.length; i++) {
+    const label = OUTREACH_ATTRIBUTION_HEADERS[i];
+    const norm = label.toLowerCase();
+    if (!headerToCol[norm]) {
+      nextCol += 1;
+      const cell = sheet.getRange(1, nextCol);
+      cell.setValue(label);
+      if (typeof cell.setBackground === 'function') {
+        cell
+          .setBackground('#0E0E0E')
+          .setFontColor('#39FF14')
+          .setFontWeight('bold')
+          .setHorizontalAlignment('center');
+      }
+      headerToCol[norm] = nextCol;
+    }
+  }
+
+  return headerToCol;
+}
+
+/**
+ * Normalizes incoming partner attribution payloads (array, map, or rollup envelope)
+ * into a slug-keyed map using normalizeProspectSlug().
+ */
+function normalizeAttributionPartnerMap_(partnersInput) {
+  const map = {};
+  if (!partnersInput || typeof partnersInput !== 'object') {
+    return map;
+  }
+
+  let sourceCollection = partnersInput;
+  if (partnersInput.byPartner && typeof partnersInput.byPartner === 'object') {
+    sourceCollection = partnersInput.byPartner;
+  } else if (Array.isArray(partnersInput.partners)) {
+    sourceCollection = partnersInput.partners;
+  }
+
+  const addEntry = (rawSlug, entry) => {
+    if (!entry || typeof entry !== 'object') return;
+    const slug = normalizeProspectSlug(rawSlug || entry.utm_source || entry.slug || '', '');
+    if (!slug || slug === 'partner') return;
+    map[slug] = {
+      cookieless_landings: Math.max(0, parseInt(entry.cookieless_landings, 10) || 0),
+      consented_visits: Math.max(0, parseInt(entry.consented_visits, 10) || 0),
+      game_starts: Math.max(0, parseInt(entry.game_starts, 10) || 0),
+      press_kit_downloads: Math.max(0, parseInt(entry.press_kit_downloads, 10) || 0),
+      last_referral_at: String(entry.last_referral_at || '').trim(),
+    };
+  };
+
+  if (Array.isArray(sourceCollection)) {
+    for (let i = 0; i < sourceCollection.length; i++) {
+      const item = sourceCollection[i];
+      if (item && typeof item === 'object') {
+        addEntry(item.utm_source || item.slug || item.partner, item);
+      }
+    }
+  } else {
+    const keys = Object.keys(sourceCollection);
+    for (let i = 0; i < keys.length; i++) {
+      addEntry(keys[i], sourceCollection[keys[i]]);
+    }
+  }
+
+  return map;
+}
+
+/**
+ * Syncs per-partner attribution summaries (Cookieless Landings, Consented Visits,
+ * Game Starts, Press Kit Downloads, Last Referral At) onto matching rows in
+ * Outreach - English and Outreach - Spanish using normalizeProspectSlug().
+ */
+function syncOutreachAttribution(partnersInput) {
+  const partnerMap = normalizeAttributionPartnerMap_(partnersInput);
+  const ss = getTargetSpreadsheet();
+  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+  const tabSummary = {};
+  let totalUpdatedRows = 0;
+  const matchedSlugs = {};
+
+  for (let t = 0; t < tabs.length; t++) {
+    const tabName = tabs[t];
+    const sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      tabSummary[tabName] = { exists: false, updatedRows: 0 };
+      continue;
+    }
+
+    const headerToCol = ensureOutreachAttributionHeaders_(sheet);
+    const colLandings = headerToCol['cookieless landings'];
+    const colVisits = headerToCol['consented visits'];
+    const colStarts = headerToCol['game starts'];
+    const colDownloads = headerToCol['press kit downloads'];
+    const colLastReferral = headerToCol['last referral at'];
+
+    const lastRow = sheet.getLastRow();
+    let tabUpdated = 0;
+    if (lastRow > 1) {
+      const data = sheet.getDataRange().getValues();
+      for (let r = 1; r < data.length; r++) {
+        const row = data[r];
+        const company = row[1];
+        const email = row[3];
+        const fallbackUrl = row[5];
+        const fallbackDomain = extractDomainForAttributionSlug_(email, fallbackUrl);
+        const primarySlug = normalizeProspectSlug(company, fallbackDomain);
+        const domainSlug = fallbackDomain ? normalizeProspectSlug(fallbackDomain, '') : '';
+
+        let matchedSlug = '';
+        let metrics = null;
+        if (primarySlug && partnerMap[primarySlug]) {
+          matchedSlug = primarySlug;
+          metrics = partnerMap[primarySlug];
+        } else if (domainSlug && partnerMap[domainSlug]) {
+          matchedSlug = domainSlug;
+          metrics = partnerMap[domainSlug];
+        }
+
+        if (!metrics) continue;
+
+        const rowIndex = r + 1;
+        sheet.getRange(rowIndex, colLandings).setValue(metrics.cookieless_landings);
+        sheet.getRange(rowIndex, colVisits).setValue(metrics.consented_visits);
+        sheet.getRange(rowIndex, colStarts).setValue(metrics.game_starts);
+        sheet.getRange(rowIndex, colDownloads).setValue(metrics.press_kit_downloads);
+        sheet
+          .getRange(rowIndex, colLastReferral)
+          .setValue(sanitizeCellValue(metrics.last_referral_at));
+
+        matchedSlugs[matchedSlug] = true;
+        tabUpdated += 1;
+        totalUpdatedRows += 1;
+      }
+    }
+
+    tabSummary[tabName] = { exists: true, updatedRows: tabUpdated };
+  }
+
+  safeSpreadsheetFlush();
+
+  return {
+    updatedRows: totalUpdatedRows,
+    matchedPartners: Object.keys(matchedSlugs).length,
+    receivedPartners: Object.keys(partnerMap).length,
+    tabs: tabSummary,
+  };
 }
