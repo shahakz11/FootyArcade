@@ -32,13 +32,16 @@
     'serie-a': DOMESTIC_LEAGUE_MODES,
     bundesliga: DOMESTIC_LEAGUE_MODES,
     'ligue-1': DOMESTIC_LEAGUE_MODES,
+    // club_connect is structurally club-only and excluded from the international World Cup hub
     'world-cup': [
+      'top_scorers',
       'top_transfers',
-      'passport_fc',
+      'linem_up',
       'transfer_destination',
-      'this_and_that',
       'teammates',
       'more_or_less',
+      'passport_fc',
+      'this_and_that',
       'player_chain',
       'played_with',
       'anyone_but',

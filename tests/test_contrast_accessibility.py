@@ -3071,6 +3071,18 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         axe_path = self._require_axe_path()
 
         def run_axe_on(page, selector):
+            page.wait_for_function(
+                """(sel) => {
+                    const target = document.querySelector(sel);
+                    if (!target) return false;
+                    for (let cur = target; cur && cur.nodeType === 1; cur = cur.parentElement) {
+                        if (parseFloat(getComputedStyle(cur).opacity || '1') < 1) return false;
+                    }
+                    return true;
+                }""",
+                arg=selector,
+                timeout=5000,
+            )
             if not page.evaluate("() => typeof window.axe !== 'undefined'"):
                 page.add_script_tag(path=axe_path)
             return page.evaluate(
@@ -3101,6 +3113,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 browser,
                 viewport={"width": 1280, "height": 800},
                 service_workers="block",
+                reduced_motion="reduce",
             )
             try:
                 ctx.add_init_script(
