@@ -2,7 +2,7 @@
 import { $id, $el, isSpanishLocale, uiT, _tKey } from './core.js';
 import { normalizeStr } from './normalization.js';
 import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
-import { FootyAnnouncer } from './accessibility.js';
+import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';
 
@@ -176,7 +176,11 @@ export function createVarLifecycleController(cfg = {}) {
         if (isOver(ov.isGameOver)) return;
         const lc = getLc(ov.livesCtrl);
         if (lc?.isDead?.() === false) return;
-        if (typeof document !== 'undefined' && document.querySelector?.('.fa-var-modal-backdrop')) {
+        if (
+          typeof document !== 'undefined' &&
+          (document.querySelector?.('.fa-var-modal-backdrop') ||
+            document.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'))
+        ) {
           schedulePendingLoss(1000, ov);
           return;
         }
@@ -321,7 +325,10 @@ export function FootyWrongGuesses(sectionId, containerId) {
     );
     btn.addEventListener?.('click', (e) => {
       e.stopPropagation();
-      document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
+      document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => {
+        FootyDialog.close(el);
+        el.remove();
+      });
       const latestOpts = varAppeals.get(entryKey) || appealOpts;
       if (latestOpts) window.FootyUI?.startVarReview?.(latestOpts);
     });
