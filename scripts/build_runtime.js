@@ -220,6 +220,8 @@ function buildFootyUiCompatEntry() {
     formatCompetition,
     formatMatchDate,
     todayStr,
+    formatSolveTime,
+    createSolveTimer,
     toast,
     confirm: confirmModal,
     showFeedback,

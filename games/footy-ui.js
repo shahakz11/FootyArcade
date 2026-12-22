@@ -148,6 +148,13 @@
     return new Date().toISOString().slice(0, 10);
   }
 
+  function formatSolveTime(sec) {
+    const s = Math.round(Number(sec));
+    return Number.isFinite(s) && s > 0
+      ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+      : '';
+  }
+
   /**
    * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
    */
@@ -2073,6 +2080,15 @@
       return null;
     }
 
+    function notifyDialogChange() {
+      try {
+        const t = 'footy:dialog-change';
+        window?.dispatchEvent?.(
+          typeof CustomEvent === 'function' ? new CustomEvent(t) : { type: t }
+        );
+      } catch (_) {}
+    }
+
     function open(el, opts = {}) {
       if (!el) return null;
       ensureKeydownBound();
@@ -2099,6 +2115,7 @@
 
       stack.push(entry);
       syncBackgroundInert();
+      notifyDialogChange();
 
       let target = resolveInitialFocus(el, opts.initialFocus);
       if (target && !isElementVisible(target, el)) target = null;
@@ -2127,6 +2144,7 @@
 
       // Restore background inert/aria-hidden BEFORE restoring focus
       syncBackgroundInert();
+      notifyDialogChange();
 
       const trigger = entry.triggerEl;
       if (
@@ -4688,53 +4706,6 @@
     } catch (_) {}
   }
 
-  function confirmModal(opts) {
-    const isEs = isSpanishLocale();
-    const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
-    const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
-
-    const backdrop = $el('div');
-    backdrop.className = 'fa-confirm-backdrop';
-
-    const card = $el('div');
-    card.className = 'fa-confirm-card';
-
-    card.innerHTML = `
-          <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
-          <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
-          <div class="flex gap-3 justify-center">
-              <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
-                  ${opts.cancelText || defaultCancel}
-              </button>
-              <button id="fa-confirm-ok" type="button" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
-                  ${opts.confirmText || defaultConfirm}
-              </button>
-          </div>
-      `;
-
-    backdrop.appendChild(card);
-    document.body.appendChild(backdrop);
-
-    let closed = false;
-    const close = (cb) => {
-      if (closed) return;
-      closed = true;
-      FootyDialog.close(backdrop);
-      backdrop.remove();
-      if (cb) cb();
-    };
-
-    const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
-    const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
-    if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
-    if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
-
-    FootyDialog.open(backdrop, {
-      labelledBy: 'fa-confirm-title',
-      onRequestClose: () => close(opts.onCancel),
-    });
-  }
-
   function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
     maxDays = maxDays || 7;
     const isEs = isSpanishLocale();
@@ -4870,6 +4841,109 @@
     if (!el?.classList) return;
     el.classList.add('animate-shake');
     setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+  }
+
+  const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback)|stats)-modal$/;
+
+  function createSolveTimer(opts = {}) {
+    const asFn = (v) => (typeof v === 'function' ? v : null);
+    const maxSec = opts.maxSec > 0 && Number.isFinite(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
+    const maxMs = maxSec * 1000;
+    const now = asFn(opts.now) || Date.now;
+    const doc = typeof document !== 'undefined' ? document : null;
+    const win = typeof window !== 'undefined' ? window : null;
+    const isPaused = () =>
+      Boolean(
+        doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || ''))
+      );
+    const listen = (el, on, name, fn, cap) =>
+      el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
+    let onPauseSave = asFn(opts.onPauseSave);
+    let accumMs = 0;
+    let startedAt = null;
+    let started = false;
+    let stopped = false;
+    let finalSec = null;
+    let bound = false;
+
+    const curMs = () =>
+      Math.min(maxMs, accumMs + (startedAt !== null ? Math.max(0, now() - startedAt) : 0));
+    const flush = () => {
+      if (startedAt !== null) {
+        accumMs = curMs();
+        startedAt = null;
+      }
+    };
+    const sync = () => {
+      if (!started || stopped || isPaused()) flush();
+      else if (startedAt === null) startedAt = now();
+    };
+    const bindFirst = (on) =>
+      ['focusin', 'pointerdown', 'keydown'].forEach((ev) => listen(doc, on, ev, onFirst, true));
+    const start = () => {
+      if (stopped) return false;
+      if (!started) {
+        started = true;
+        bindFirst(false);
+      }
+      sync();
+      return true;
+    };
+    function onFirst(e) {
+      const t = e?.target;
+      if (
+        started ||
+        stopped ||
+        isPaused() ||
+        (t?.closest &&
+          (t.closest('header,[role="dialog"],#fa-cookie-consent-banner') ||
+            (t.id !== 'guess-input' && !t.closest('main'))))
+      )
+        return;
+      start();
+    }
+    const onHide = () => {
+      flush();
+      if (started && !stopped) onPauseSave?.();
+    };
+    const onState = () => (isPaused() ? onHide() : sync());
+    const toggle = (on) => {
+      if (bound === on) return;
+      bound = on;
+      bindFirst(on);
+      listen(doc, on, 'visibilitychange', onState);
+      listen(win, on, 'footy:dialog-change', onState);
+      listen(win, on, 'pagehide', onHide);
+    };
+    if (opts.autoBind !== false && doc?.addEventListener) toggle(true);
+    const toSec = (ms) => Math.min(maxSec, Math.round(ms / 1000));
+    const end = () => {
+      flush();
+      stopped = true;
+      toggle(false);
+    };
+    return {
+      start,
+      pause: flush,
+      resume: sync,
+      restore: (sec) => {
+        const n = Math.round(Number(sec));
+        if (!stopped && Number.isFinite(n) && n > 0)
+          accumMs = Math.max(accumMs, Math.min(maxMs, n * 1000));
+      },
+      stop: () =>
+        stopped
+          ? finalSec
+          : (end(), (finalSec = started || accumMs > 0 ? Math.max(1, toSec(accumMs)) : null)),
+      getElapsedSec: () => finalSec ?? toSec(curMs()),
+      getFinalSec: () => finalSec,
+      isStarted: () => started,
+      isRunning: () => started && !stopped && startedAt !== null,
+      setPauseSave: (cb) => {
+        onPauseSave = asFn(cb);
+      },
+      destroy: end,
+    };
   }
 
   // ── Module: src/footy-ui/js/storage.js ──
@@ -5165,10 +5239,24 @@
       writeRawInProgress(null);
     };
 
+    const normSec = (v, min = 0) => {
+      const r = Math.round(Number(v));
+      return Number.isFinite(r) && r >= min ? Math.min(3600, r) : null;
+    };
+
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
+      let payloadState = state;
+      if (state && typeof state === 'object' && !Array.isArray(state)) {
+        const t = this._solveTimer;
+        const es = normSec(
+          state.elapsedSec ??
+            (t?.isStarted?.() || t?.getElapsedSec?.() > 0 ? t.getElapsedSec() : NaN)
+        );
+        if (es !== null) payloadState = { ...state, elapsedSec: es };
+      }
       if (archiveMode || isPersistentPack) {
         if (puzzleNum == null) return;
         try {
@@ -5179,13 +5267,13 @@
             puzzleNum: Number(puzzleNum),
             date: todayStr(),
             updatedAt: nowTs,
-            state,
+            state: payloadState,
           };
           saveInProgressMap(pruneInProgressMap(map, archiveMode), archiveMode);
         } catch (_) {}
         return;
       }
-      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state });
+      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state: payloadState });
     };
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
@@ -5243,6 +5331,8 @@
       extra = null
     ) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      const tmSec = this._solveTimer?.stop?.();
+      const solveTimeSec = normSec(extra?.solveTimeSec, 1) ?? normSec(tmSec, 1);
       this.clearInProgress(puzzleNum, archiveMode);
       const d = load();
       const today = todayStr();
@@ -5272,7 +5362,14 @@
         d.lastPuzzleNum = puzzleNum;
       }
       // Always record in history (even back-in-time, separately keyed)
-      const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+      const base = {
+        won,
+        outcome: resolvedOutcome,
+        score,
+        maxScore,
+        date: today,
+        ...(solveTimeSec ? { solveTimeSec } : {}),
+      };
       d.history[histKey] =
         extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...extra, ...base } : base;
       save(d);
@@ -8528,14 +8625,28 @@
 
     const history = stats.history || {};
     let totalDistributed = 0;
+    let bestTimeSec = null;
+    let totalTimeSec = 0;
+    let timedWins = 0;
     Object.keys(history).forEach((k) => {
       if (typeof k === 'string' && k.startsWith('bit_')) return;
-      const bucket = classifyStatsBucket(gameId, history[k]);
+      const entry = history[k];
+      const bucket = classifyStatsBucket(gameId, entry);
       if (bucket && Object.prototype.hasOwnProperty.call(counts, bucket)) {
         counts[bucket]++;
         totalDistributed++;
       }
+      if (entry && (entry.won === true || entry.outcome === 'win')) {
+        const t = Number(entry.solveTimeSec);
+        if (Number.isFinite(t) && t > 0) {
+          const sec = Math.round(t);
+          if (bestTimeSec === null || sec < bestTimeSec) bestTimeSec = sec;
+          totalTimeSec += sec;
+          timedWins++;
+        }
+      }
     });
+    const avgTimeSec = timedWins > 0 ? Math.round(totalTimeSec / timedWins) : null;
 
     let maxCount = 0;
     bucketDefs.forEach((b) => {
@@ -8566,6 +8677,9 @@
       todayBucket,
       totalDistributed,
       lastPuzzleNum: stats.lastPuzzleNum,
+      bestTimeSec,
+      avgTimeSec,
+      timedWins,
       distribution,
     };
   }
@@ -8678,12 +8792,28 @@
       )
       .join('');
 
+    const bestTimeLabel = statsT('stats_best_time', isEs ? 'Mejor Tiempo' : 'Best Time');
+    const avgTimeLabel = statsT('stats_avg_time', isEs ? 'Tiempo Medio' : 'Avg Time');
+    const bestTimeText = data.bestTimeSec ? formatSolveTime(data.bestTimeSec) : '--';
+    const avgTimeText = data.avgTimeSec ? formatSolveTime(data.avgTimeSec) : '--';
+    const stopwatchIcon = statsSvg(
+      16,
+      2.2,
+      'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16m0 4v4l2.5 1.5M9.5 3h5M12 3v2'
+    );
+    const speedRowHtml =
+      `<div class="fa-stats-speed-row" id="stats-speed-row" role="group" aria-label="${escapeStatsHtml(bestTimeLabel)} / ${escapeStatsHtml(avgTimeLabel)}">` +
+      `<div class="fa-stats-speed-col"><div class="fa-stats-speed-val-wrap"><span class="fa-stats-speed-icon">${stopwatchIcon}</span><span id="stats-val-besttime" class="font-headline fa-stats-speed-val is-accent">${escapeStatsHtml(bestTimeText)}</span></div><span class="fa-stats-metric-label">${escapeStatsHtml(bestTimeLabel)}</span></div>` +
+      `<div class="fa-stats-speed-col"><span id="stats-val-avgtime" class="font-headline fa-stats-speed-val">${escapeStatsHtml(avgTimeText)}</span><span class="fa-stats-metric-label">${escapeStatsHtml(avgTimeLabel)}</span></div>` +
+      `</div>`;
+
     modal.innerHTML =
       `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
       `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
       `<p class="fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
       `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, 'M6 18L18 6M6 6l12 12')}</button></div>` +
       `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
+      speedRowHtml +
       `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
       `<footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer"><div><p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>` +
       `<p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p></div>` +
@@ -8709,6 +8839,9 @@
           shareSurface: 'stats_modal_share_btn',
         };
         if (r.lives !== undefined) fallbackOpts.lives = r.lives;
+        if (Number.isFinite(Number(r.solveTimeSec)) && Number(r.solveTimeSec) > 0) {
+          fallbackOpts.solveTimeSec = Math.round(Number(r.solveTimeSec));
+        }
         window.FootyUI?.share?.(fallbackOpts);
       }
     });
@@ -8968,6 +9101,7 @@
   const MAX_REASONABLE_SCORE = 100;
   const MAX_REASONABLE_LIVES = 20;
   const MAX_REASONABLE_RARITY = 10000;
+  const MAX_REASONABLE_TIME_SEC = 86400;
   const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
   const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
@@ -9106,6 +9240,7 @@
     l <= MAX_REASONABLE_LIVES;
 
   const isValidRarity = (r) => Number.isInteger(r) && r >= 0 && r <= MAX_REASONABLE_RARITY;
+  const isValidTimeSec = (t) => Number.isInteger(t) && t >= 1 && t <= MAX_REASONABLE_TIME_SEC;
 
   function encodeChallengePayload(payload) {
     if (!payload || typeof payload !== 'object') return '';
@@ -9122,6 +9257,11 @@
     if (payload.rarityScore != null && payload.rarityScore !== '') {
       const r = Number(payload.rarityScore);
       if (isValidRarity(r)) compact.r = r;
+    }
+    const rawTime = payload.solveTimeSec ?? payload.t;
+    if (rawTime != null && rawTime !== '') {
+      const t = Math.round(Number(rawTime));
+      if (isValidTimeSec(t)) compact.t = t;
     }
     try {
       return toBase64Url(JSON.stringify(compact));
@@ -9147,6 +9287,7 @@
       isValidStats(parsed.s, parsed.m, parsed.l) &&
       (parsed.n === undefined || typeof parsed.n === 'string') &&
       (parsed.r === undefined || isValidRarity(parsed.r)) &&
+      (parsed.t === undefined || isValidTimeSec(parsed.t)) &&
       typeof parsed.o === 'string'
         ? CODE_TO_OUTCOME[parsed.o]
         : null;
@@ -9161,6 +9302,7 @@
       name: parsed.n ? sanitizeChallengeName(parsed.n) : '',
     };
     if (parsed.r !== undefined) decoded.rarityScore = parsed.r;
+    if (parsed.t !== undefined) decoded.solveTimeSec = parsed.t;
     return decoded;
   }
 
@@ -9211,10 +9353,26 @@
       challenge.rarityScore != null && Number.isFinite(Number(challenge.rarityScore))
         ? Number(challenge.rarityScore)
         : null;
+    const pTime =
+      playerResult.solveTimeSec != null &&
+      Number.isFinite(Number(playerResult.solveTimeSec)) &&
+      Number(playerResult.solveTimeSec) > 0
+        ? Math.round(Number(playerResult.solveTimeSec))
+        : null;
+    const cTime =
+      challenge.solveTimeSec != null &&
+      Number.isFinite(Number(challenge.solveTimeSec)) &&
+      Number(challenge.solveTimeSec) > 0
+        ? Math.round(Number(challenge.solveTimeSec))
+        : null;
     let tieBreaker = null;
     if (diff === 0 && pRarity !== null && cRarity !== null && pRarity !== cRarity) {
       diff = cRarity - pRarity;
       tieBreaker = 'rarity';
+    }
+    if (diff === 0 && pTime !== null && cTime !== null && pTime !== cTime) {
+      diff = cTime - pTime;
+      tieBreaker = 'time';
     }
     const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
@@ -9232,6 +9390,8 @@
     };
     if (pRarity !== null) res.playerRarity = pRarity;
     if (cRarity !== null) res.challengerRarity = cRarity;
+    if (pTime !== null) res.playerTimeSec = pTime;
+    if (cTime !== null) res.challengerTimeSec = cTime;
     if (tieBreaker) res.tieBreaker = tieBreaker;
     return res;
   }
@@ -9504,7 +9664,7 @@
       const isSameAsStored =
         existing &&
         normSlug(existing.leagueSlug) === leagueSlug &&
-        'score,maxScore,lives,outcome,name,rarityScore'
+        'score,maxScore,lives,outcome,name,rarityScore,solveTimeSec'
           .split(',')
           .every((f) => existing[f] === decoded[f]);
       const record = Object.assign(decoded, {
@@ -10500,6 +10660,13 @@
     if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
       payload.rarityScore = Math.round(Number(opts.rarityScore));
     }
+    if (
+      opts.solveTimeSec != null &&
+      Number.isFinite(Number(opts.solveTimeSec)) &&
+      Number(opts.solveTimeSec) > 0
+    ) {
+      payload.solveTimeSec = Math.round(Number(opts.solveTimeSec));
+    }
     return payload;
   }
 
@@ -10818,6 +10985,11 @@
         statusLine = statusFor(`✅ ${ratio} ${unit}`, `🎖️ ${ratio} ${unit}`, `❌ ${ratio} ${unit}`);
         break;
       }
+    }
+
+    const timeStr = formatSolveTime(opts.solveTimeSec);
+    if (timeStr && statusLine) {
+      statusLine = `${statusLine} · ⏱ ${timeStr}`;
     }
 
     let rarityLine = '';
@@ -12276,11 +12448,60 @@
       if (msgEl) {
         msgEl.textContent = resolvedMsg;
       }
+      const resolvedPuzzleNum =
+        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
+      const rawSolveTime =
+        opts.solveTimeSec ??
+        (!isRestore
+          ? (host?._solveTimer?.getFinalSec?.() ?? self._solveTimer?.getFinalSec?.())
+          : null);
+      let resolvedSolveTimeSec =
+        Number.isFinite(Number(rawSolveTime)) && Number(rawSolveTime) > 0
+          ? Math.round(Number(rawSolveTime))
+          : null;
+      if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
+        try {
+          const st = new FootyStorage(activeGameId);
+          const stored =
+            (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
+            st.getTodayResult();
+          if (
+            stored &&
+            Number.isFinite(Number(stored.solveTimeSec)) &&
+            Number(stored.solveTimeSec) > 0
+          ) {
+            resolvedSolveTimeSec = Math.round(Number(stored.solveTimeSec));
+          }
+        } catch (_) {}
+      }
+      if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
+        opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
+      }
+
       if (scoreEl) {
         scoreEl.textContent = `${opts.score}/${opts.maxScore}`;
         scoreEl.className = `font-headline text-2xl sm:text-3xl ${isPartial ? 'text-amber-400' : isWin ? 'text-correct' : 'text-on-surface-variant'}`;
       }
       if (streakEl) streakEl.textContent = opts.streak;
+
+      let timeWrap = $id('modal-time-wrap');
+      const statsBox = scoreEl?.parentElement?.parentElement;
+      if (resolvedSolveTimeSec !== null && statsBox) {
+        if (!timeWrap && typeof document.createElement === 'function') {
+          timeWrap = $el('div');
+          timeWrap.id = 'modal-time-wrap';
+          statsBox.appendChild?.(timeWrap);
+        }
+        if (timeWrap) {
+          timeWrap.classList?.remove('hidden');
+          const timeLabel = uiT('modal_time_label', isEs ? 'Tiempo' : 'Time');
+          timeWrap.innerHTML =
+            `<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">${escapeStatsHtml(timeLabel)}</span>` +
+            `<span id="modal-time" class="font-headline text-2xl sm:text-3xl text-accent tabular-nums">${formatSolveTime(resolvedSolveTimeSec)}</span>`;
+        }
+      } else if (timeWrap) {
+        timeWrap.classList?.add('hidden');
+      }
 
       if (cfg.extraInfoId && opts.extraText) {
         const el = $id(cfg.extraInfoId);
@@ -12409,8 +12630,6 @@
         }
       }
 
-      const resolvedPuzzleNum =
-        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
       if (emojiPreviewEl) {
         const safeLeagueName = activeLeague?.leagueName
           ? escapeStatsHtml(String(activeLeague.leagueName).trim())
@@ -12584,6 +12803,7 @@
                     won: Boolean(opts.won),
                     outcome,
                     rarityScore: opts.rarityScore,
+                    solveTimeSec: resolvedSolveTimeSec,
                   },
                   activeChallenge
                 )
@@ -12645,9 +12865,17 @@
                   : isEs
                     ? ' (Perdido por Rareza)'
                     : ' (Lost on Rarity)'
-                : '';
+                : comparison.tieBreaker === 'time'
+                  ? v === 'win'
+                    ? isEs
+                      ? ' (Ganado por Tiempo)'
+                      : ' (Won on Time)'
+                    : isEs
+                      ? ' (Perdido por Tiempo)'
+                      : ' (Lost on Time)'
+                  : '';
             const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
-            const h2hCol = (lbl, sc, lv, out, r) => {
+            const h2hCol = (lbl, sc, lv, out, r, tSec) => {
               const fmt = challengeApi.formatChallengeStats({
                 gameId: comparison.gameId || activeGameId,
                 score: sc,
@@ -12660,7 +12888,8 @@
                 `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div>` +
                 `<div class="fa-h2h-score">${escapeStatsHtml(fmt.scoreText)}</div>` +
                 `${fmt.showLives ? `<div class="fa-h2h-lives">${fmt.livesText}</div>` : ''}` +
-                `${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`
+                `${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}` +
+                `${Number.isFinite(tSec) && tSec > 0 ? `<div class="fa-h2h-lives">⏱ ${formatSolveTime(tSec)}</div>` : ''}</div>`
               );
             };
             h2hEl.className = `is-${v}`;
@@ -12668,9 +12897,9 @@
             h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
             h2hEl.innerHTML =
               `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
-              `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerOutcome, comparison.playerRarity)}` +
+              `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerOutcome, comparison.playerRarity, comparison.playerTimeSec)}` +
               `<div class="fa-h2h-vs">VS</div>` +
-              `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerOutcome, comparison.challengerRarity)}</div>` +
+              `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerOutcome, comparison.challengerRarity, comparison.challengerTimeSec)}</div>` +
               `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
             const challengeBackBtn = qId(h2hEl, 'fa-challenge-back-btn');
@@ -13089,6 +13318,53 @@
     };
   }
 
+  function confirmModal(opts) {
+    const isEs = isSpanishLocale();
+    const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
+    const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
+
+    const backdrop = $el('div');
+    backdrop.className = 'fa-confirm-backdrop';
+
+    const card = $el('div');
+    card.className = 'fa-confirm-card';
+
+    card.innerHTML = `
+          <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
+          <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
+          <div class="flex gap-3 justify-center">
+              <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
+                  ${opts.cancelText || defaultCancel}
+              </button>
+              <button id="fa-confirm-ok" type="button" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
+                  ${opts.confirmText || defaultConfirm}
+              </button>
+          </div>
+      `;
+
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+
+    let closed = false;
+    const close = (cb) => {
+      if (closed) return;
+      closed = true;
+      FootyDialog.close(backdrop);
+      backdrop.remove();
+      if (cb) cb();
+    };
+
+    const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
+    const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
+    if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
+    if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
+
+    FootyDialog.open(backdrop, {
+      labelledBy: 'fa-confirm-title',
+      onRequestClose: () => close(opts.onCancel),
+    });
+  }
+
   // ── Module: src/footy-ui/js/index.js ──
   function initFootyUIRuntime(global) {
     if (enforceCanonicalDomain()) {
@@ -13145,6 +13421,8 @@
       formatCompetition,
       formatMatchDate,
       todayStr,
+      formatSolveTime,
+      createSolveTimer,
       toast,
       confirm: confirmModal,
       showFeedback,

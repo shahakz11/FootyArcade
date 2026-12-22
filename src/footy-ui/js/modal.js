@@ -21,6 +21,7 @@ import {
   buildEmojiGrid,
   remapEmojiGrid,
   extractRarityEventFields,
+  formatSolveTime,
 } from './core.js';
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
@@ -378,11 +379,60 @@ export function FootyModal(cfg, facade) {
     if (msgEl) {
       msgEl.textContent = resolvedMsg;
     }
+    const resolvedPuzzleNum =
+      typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
+    const rawSolveTime =
+      opts.solveTimeSec ??
+      (!isRestore
+        ? (host?._solveTimer?.getFinalSec?.() ?? self._solveTimer?.getFinalSec?.())
+        : null);
+    let resolvedSolveTimeSec =
+      Number.isFinite(Number(rawSolveTime)) && Number(rawSolveTime) > 0
+        ? Math.round(Number(rawSolveTime))
+        : null;
+    if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
+      try {
+        const st = new FootyStorage(activeGameId);
+        const stored =
+          (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
+          st.getTodayResult();
+        if (
+          stored &&
+          Number.isFinite(Number(stored.solveTimeSec)) &&
+          Number(stored.solveTimeSec) > 0
+        ) {
+          resolvedSolveTimeSec = Math.round(Number(stored.solveTimeSec));
+        }
+      } catch (_) {}
+    }
+    if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
+      opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
+    }
+
     if (scoreEl) {
       scoreEl.textContent = `${opts.score}/${opts.maxScore}`;
       scoreEl.className = `font-headline text-2xl sm:text-3xl ${isPartial ? 'text-amber-400' : isWin ? 'text-correct' : 'text-on-surface-variant'}`;
     }
     if (streakEl) streakEl.textContent = opts.streak;
+
+    let timeWrap = $id('modal-time-wrap');
+    const statsBox = scoreEl?.parentElement?.parentElement;
+    if (resolvedSolveTimeSec !== null && statsBox) {
+      if (!timeWrap && typeof document.createElement === 'function') {
+        timeWrap = $el('div');
+        timeWrap.id = 'modal-time-wrap';
+        statsBox.appendChild?.(timeWrap);
+      }
+      if (timeWrap) {
+        timeWrap.classList?.remove('hidden');
+        const timeLabel = uiT('modal_time_label', isEs ? 'Tiempo' : 'Time');
+        timeWrap.innerHTML =
+          `<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">${escapeStatsHtml(timeLabel)}</span>` +
+          `<span id="modal-time" class="font-headline text-2xl sm:text-3xl text-accent tabular-nums">${formatSolveTime(resolvedSolveTimeSec)}</span>`;
+      }
+    } else if (timeWrap) {
+      timeWrap.classList?.add('hidden');
+    }
 
     if (cfg.extraInfoId && opts.extraText) {
       const el = $id(cfg.extraInfoId);
@@ -511,8 +561,6 @@ export function FootyModal(cfg, facade) {
       }
     }
 
-    const resolvedPuzzleNum =
-      typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
     if (emojiPreviewEl) {
       const safeLeagueName = activeLeague?.leagueName
         ? escapeStatsHtml(String(activeLeague.leagueName).trim())
@@ -684,6 +732,7 @@ export function FootyModal(cfg, facade) {
                   won: Boolean(opts.won),
                   outcome,
                   rarityScore: opts.rarityScore,
+                  solveTimeSec: resolvedSolveTimeSec,
                 },
                 activeChallenge
               )
@@ -741,9 +790,17 @@ export function FootyModal(cfg, facade) {
                 : isEs
                   ? ' (Perdido por Rareza)'
                   : ' (Lost on Rarity)'
-              : '';
+              : comparison.tieBreaker === 'time'
+                ? v === 'win'
+                  ? isEs
+                    ? ' (Ganado por Tiempo)'
+                    : ' (Won on Time)'
+                  : isEs
+                    ? ' (Perdido por Tiempo)'
+                    : ' (Lost on Time)'
+                : '';
           const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
-          const h2hCol = (lbl, sc, lv, out, r) => {
+          const h2hCol = (lbl, sc, lv, out, r, tSec) => {
             const fmt = challengeApi.formatChallengeStats({
               gameId: comparison.gameId || activeGameId,
               score: sc,
@@ -756,7 +813,8 @@ export function FootyModal(cfg, facade) {
               `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div>` +
               `<div class="fa-h2h-score">${escapeStatsHtml(fmt.scoreText)}</div>` +
               `${fmt.showLives ? `<div class="fa-h2h-lives">${fmt.livesText}</div>` : ''}` +
-              `${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`
+              `${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}` +
+              `${Number.isFinite(tSec) && tSec > 0 ? `<div class="fa-h2h-lives">⏱ ${formatSolveTime(tSec)}</div>` : ''}</div>`
             );
           };
           h2hEl.className = `is-${v}`;
@@ -764,9 +822,9 @@ export function FootyModal(cfg, facade) {
           h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
           h2hEl.innerHTML =
             `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
-            `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerOutcome, comparison.playerRarity)}` +
+            `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerOutcome, comparison.playerRarity, comparison.playerTimeSec)}` +
             `<div class="fa-h2h-vs">VS</div>` +
-            `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerOutcome, comparison.challengerRarity)}</div>` +
+            `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerOutcome, comparison.challengerRarity, comparison.challengerTimeSec)}</div>` +
             `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
           const challengeBackBtn = qId(h2hEl, 'fa-challenge-back-btn');
@@ -1183,4 +1241,51 @@ export function FootyModal(cfg, facade) {
       FootyAnnouncer.announce(parts.filter(Boolean).join(' '), 'polite');
     }
   };
+}
+
+export function confirmModal(opts) {
+  const isEs = isSpanishLocale();
+  const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
+  const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
+
+  const backdrop = $el('div');
+  backdrop.className = 'fa-confirm-backdrop';
+
+  const card = $el('div');
+  card.className = 'fa-confirm-card';
+
+  card.innerHTML = `
+          <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
+          <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
+          <div class="flex gap-3 justify-center">
+              <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
+                  ${opts.cancelText || defaultCancel}
+              </button>
+              <button id="fa-confirm-ok" type="button" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
+                  ${opts.confirmText || defaultConfirm}
+              </button>
+          </div>
+      `;
+
+  backdrop.appendChild(card);
+  document.body.appendChild(backdrop);
+
+  let closed = false;
+  const close = (cb) => {
+    if (closed) return;
+    closed = true;
+    FootyDialog.close(backdrop);
+    backdrop.remove();
+    if (cb) cb();
+  };
+
+  const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
+  const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
+  if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
+  if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
+
+  FootyDialog.open(backdrop, {
+    labelledBy: 'fa-confirm-title',
+    onRequestClose: () => close(opts.onCancel),
+  });
 }

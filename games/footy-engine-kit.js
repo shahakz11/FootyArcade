@@ -59,6 +59,10 @@
     }
   }
 
+  function createSolveTimer(opts) {
+    return isFn(FootyUI.createSolveTimer) ? FootyUI.createSolveTimer(opts) : null;
+  }
+
   /**
    * Initialize standard FootyUI widgets from per-game configuration options.
    *
@@ -74,12 +78,12 @@
    */
   function createStandardUI(opts) {
     const cfg = opts || {};
-    const ui = FootyUI;
-    if (cfg.accentColor && isFn(ui.initAccentColor)) ui.initAccentColor(cfg.accentColor);
-    const storage = cfg.storage !== false && cfg.gameId ? new ui.FootyStorage(cfg.gameId) : null;
+    if (cfg.accentColor && isFn(FootyUI.initAccentColor)) FootyUI.initAccentColor(cfg.accentColor);
+    const storage =
+      cfg.storage !== false && cfg.gameId ? new FootyUI.FootyStorage(cfg.gameId) : null;
     const wgCfg = typeof cfg.wrongGuesses === 'object' ? cfg.wrongGuesses : {};
     const wrongGuesses = cfg.wrongGuesses
-      ? new ui.FootyWrongGuesses(
+      ? new FootyUI.FootyWrongGuesses(
           wgCfg.sectionId || 'wrong-guesses-section',
           wgCfg.containerId || 'wrong-guesses-container'
         )
@@ -89,7 +93,7 @@
       const livesOpts = { counterId: 'lives-counter', heartId: 'fa-heart-icon', ...cfg.lives };
       if (cfg.lives.addBtnId === undefined) livesOpts.addBtnId = 'add-life-btn';
       else if (!cfg.lives.addBtnId) delete livesOpts.addBtnId;
-      livesCtrl = new ui.FootyLives(livesOpts);
+      livesCtrl = new FootyUI.FootyLives(livesOpts);
     }
     const modal =
       cfg.modal !== false
@@ -104,10 +108,15 @@
             ...(typeof cfg.modal === 'object' ? cfg.modal : null),
           })
         : null;
+    const solveTimer = storage && cfg.solveTimer !== false ? createSolveTimer() : null;
+    if (solveTimer) {
+      storage._solveTimer = solveTimer;
+      if (modal) modal._solveTimer = solveTimer;
+    }
     if (cfg.dayNavigation && isFn(FootyUI.initDayNavigation)) {
       FootyUI.initDayNavigation(cfg.dayNavigation);
     }
-    return { storage, wrongGuesses, livesCtrl, modal };
+    return { storage, wrongGuesses, livesCtrl, modal, solveTimer };
   }
 
   /**
@@ -230,6 +239,8 @@
 
     const resolve = (val) => (isFn(val) ? val() : val);
     const getStorage = () => resolve(cfg.storage);
+    const isOver = () => isFn(cfg.isGameOver) && cfg.isGameOver();
+    const getBit = () => Boolean(resolve(cfg.isBackInTime));
 
     function runGuarded(exec) {
       if (!cfg.catchErrors) return exec();
@@ -241,15 +252,14 @@
     }
 
     function save() {
-      if (pnp('isActive')) return false;
-      if (!cfg.allowSaveWhenGameOver && isFn(cfg.isGameOver) && cfg.isGameOver()) return false;
+      if (pnp('isActive') || (!cfg.allowSaveWhenGameOver && isOver())) return false;
       const store = getStorage();
       if (!store || !isFn(cfg.buildState)) return false;
 
       return runGuarded(() => {
         const state = cfg.buildState();
         if (state == null) return false;
-        store.saveInProgress(resolve(cfg.puzzleNum), state, Boolean(resolve(cfg.isBackInTime)));
+        store.saveInProgress(resolve(cfg.puzzleNum), state, getBit());
         return true;
       });
     }
@@ -259,13 +269,11 @@
       if (!store || !isFn(cfg.onRestoreInProgress)) return false;
 
       return runGuarded(() => {
-        const saved = store.getInProgress(
-          resolve(cfg.puzzleNum),
-          Boolean(resolve(cfg.isBackInTime))
-        );
+        const saved = store.getInProgress(resolve(cfg.puzzleNum), getBit());
         if (!saved || (isFn(cfg.validateInProgress) && !cfg.validateInProgress(saved))) {
           return false;
         }
+        if (saved.elapsedSec > 0) store._solveTimer?.restore?.(saved.elapsedSec);
         cfg.onRestoreInProgress(saved, { isRestore: true });
         return true;
       });
@@ -276,9 +284,10 @@
       if (!store || !isFn(cfg.onAlreadyPlayed)) return false;
 
       const pNum = resolve(cfg.puzzleNum);
-      const isBit = Boolean(resolve(cfg.isBackInTime));
+      const isBit = getBit();
       const result = store.getPuzzleResult(pNum, isBit);
       if (!result || (isFn(cfg.validateResult) && !cfg.validateResult(result))) return false;
+      store._solveTimer?.destroy?.();
 
       const stats = isFn(store.getStats)
         ? store.getStats()
@@ -297,7 +306,10 @@
 
     function hydrate() {
       const played = checkPlayed();
-      if (!played && !(isFn(cfg.isGameOver) && cfg.isGameOver())) restore();
+      if (!played && !isOver()) {
+        restore();
+        getStorage()?._solveTimer?.setPauseSave?.(() => !isOver() && save());
+      }
       return played;
     }
 
@@ -722,6 +734,7 @@
 
   window.FootyEngineKit = {
     onReady,
+    createSolveTimer,
     createStandardUI,
     bindGiveUpButton,
     bindGuessEnter,

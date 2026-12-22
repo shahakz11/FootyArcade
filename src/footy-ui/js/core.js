@@ -109,6 +109,13 @@ export function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
 
+export function formatSolveTime(sec) {
+  const s = Math.round(Number(sec));
+  return Number.isFinite(s) && s > 0
+    ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+    : '';
+}
+
 /**
  * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
  */

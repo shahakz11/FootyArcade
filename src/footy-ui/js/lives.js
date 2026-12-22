@@ -614,53 +614,6 @@ export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
   } catch (_) {}
 }
 
-export function confirmModal(opts) {
-  const isEs = isSpanishLocale();
-  const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
-  const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
-
-  const backdrop = $el('div');
-  backdrop.className = 'fa-confirm-backdrop';
-
-  const card = $el('div');
-  card.className = 'fa-confirm-card';
-
-  card.innerHTML = `
-          <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
-          <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
-          <div class="flex gap-3 justify-center">
-              <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
-                  ${opts.cancelText || defaultCancel}
-              </button>
-              <button id="fa-confirm-ok" type="button" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
-                  ${opts.confirmText || defaultConfirm}
-              </button>
-          </div>
-      `;
-
-  backdrop.appendChild(card);
-  document.body.appendChild(backdrop);
-
-  let closed = false;
-  const close = (cb) => {
-    if (closed) return;
-    closed = true;
-    FootyDialog.close(backdrop);
-    backdrop.remove();
-    if (cb) cb();
-  };
-
-  const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
-  const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
-  if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
-  if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
-
-  FootyDialog.open(backdrop, {
-    labelledBy: 'fa-confirm-title',
-    onRequestClose: () => close(opts.onCancel),
-  });
-}
-
 export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
   maxDays = maxDays || 7;
   const isEs = isSpanishLocale();
@@ -794,4 +747,105 @@ export function shakeElement(elOrId, durationMs = 400) {
   if (!el?.classList) return;
   el.classList.add('animate-shake');
   setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+}
+
+const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback)|stats)-modal$/;
+
+export function createSolveTimer(opts = {}) {
+  const asFn = (v) => (typeof v === 'function' ? v : null);
+  const maxSec = opts.maxSec > 0 && Number.isFinite(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
+  const maxMs = maxSec * 1000;
+  const now = asFn(opts.now) || Date.now;
+  const doc = typeof document !== 'undefined' ? document : null;
+  const win = typeof window !== 'undefined' ? window : null;
+  const isPaused = () =>
+    Boolean(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
+  const listen = (el, on, name, fn, cap) =>
+    el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
+  let onPauseSave = asFn(opts.onPauseSave);
+  let accumMs = 0;
+  let startedAt = null;
+  let started = false;
+  let stopped = false;
+  let finalSec = null;
+  let bound = false;
+
+  const curMs = () =>
+    Math.min(maxMs, accumMs + (startedAt !== null ? Math.max(0, now() - startedAt) : 0));
+  const flush = () => {
+    if (startedAt !== null) {
+      accumMs = curMs();
+      startedAt = null;
+    }
+  };
+  const sync = () => {
+    if (!started || stopped || isPaused()) flush();
+    else if (startedAt === null) startedAt = now();
+  };
+  const bindFirst = (on) =>
+    ['focusin', 'pointerdown', 'keydown'].forEach((ev) => listen(doc, on, ev, onFirst, true));
+  const start = () => {
+    if (stopped) return false;
+    if (!started) {
+      started = true;
+      bindFirst(false);
+    }
+    sync();
+    return true;
+  };
+  function onFirst(e) {
+    const t = e?.target;
+    if (
+      started ||
+      stopped ||
+      isPaused() ||
+      (t?.closest &&
+        (t.closest('header,[role="dialog"],#fa-cookie-consent-banner') ||
+          (t.id !== 'guess-input' && !t.closest('main'))))
+    )
+      return;
+    start();
+  }
+  const onHide = () => {
+    flush();
+    if (started && !stopped) onPauseSave?.();
+  };
+  const onState = () => (isPaused() ? onHide() : sync());
+  const toggle = (on) => {
+    if (bound === on) return;
+    bound = on;
+    bindFirst(on);
+    listen(doc, on, 'visibilitychange', onState);
+    listen(win, on, 'footy:dialog-change', onState);
+    listen(win, on, 'pagehide', onHide);
+  };
+  if (opts.autoBind !== false && doc?.addEventListener) toggle(true);
+  const toSec = (ms) => Math.min(maxSec, Math.round(ms / 1000));
+  const end = () => {
+    flush();
+    stopped = true;
+    toggle(false);
+  };
+  return {
+    start,
+    pause: flush,
+    resume: sync,
+    restore: (sec) => {
+      const n = Math.round(Number(sec));
+      if (!stopped && Number.isFinite(n) && n > 0)
+        accumMs = Math.max(accumMs, Math.min(maxMs, n * 1000));
+    },
+    stop: () =>
+      stopped
+        ? finalSec
+        : (end(), (finalSec = started || accumMs > 0 ? Math.max(1, toSec(accumMs)) : null)),
+    getElapsedSec: () => finalSec ?? toSec(curMs()),
+    getFinalSec: () => finalSec,
+    isStarted: () => started,
+    isRunning: () => started && !stopped && startedAt !== null,
+    setPauseSave: (cb) => {
+      onPauseSave = asFn(cb);
+    },
+    destroy: end,
+  };
 }

@@ -1825,6 +1825,47 @@ textarea.fa-feedback-input:focus-visible,
   color: var(--fa-text-muted);
   line-height: 1.25;
 }
+.fa-stats-speed-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0.875rem 0;
+  border-bottom: 1px solid var(--fa-border-subtle);
+  text-align: center;
+}
+.fa-stats-speed-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 0.5rem;
+}
+.fa-stats-speed-col:first-child {
+  border-right: 1px solid var(--fa-border-subtle);
+}
+.fa-stats-speed-val-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+}
+.fa-stats-speed-icon {
+  display: inline-flex;
+  align-items: center;
+  color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  flex-shrink: 0;
+}
+.fa-stats-speed-val {
+  font-size: 1.5rem;
+  line-height: 1;
+  font-weight: 800;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  color: var(--fa-text-strong);
+}
+.fa-stats-speed-val.is-accent {
+  color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+}
 .fa-stats-dist {
   padding: 1rem 0;
 }

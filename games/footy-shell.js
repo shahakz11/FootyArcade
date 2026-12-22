@@ -148,6 +148,13 @@
     return new Date().toISOString().slice(0, 10);
   }
 
+  function formatSolveTime(sec) {
+    const s = Math.round(Number(sec));
+    return Number.isFinite(s) && s > 0
+      ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+      : '';
+  }
+
   /**
    * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
    */
@@ -1115,6 +1122,15 @@
       return null;
     }
 
+    function notifyDialogChange() {
+      try {
+        const t = 'footy:dialog-change';
+        window?.dispatchEvent?.(
+          typeof CustomEvent === 'function' ? new CustomEvent(t) : { type: t }
+        );
+      } catch (_) {}
+    }
+
     function open(el, opts = {}) {
       if (!el) return null;
       ensureKeydownBound();
@@ -1141,6 +1157,7 @@
 
       stack.push(entry);
       syncBackgroundInert();
+      notifyDialogChange();
 
       let target = resolveInitialFocus(el, opts.initialFocus);
       if (target && !isElementVisible(target, el)) target = null;
@@ -1169,6 +1186,7 @@
 
       // Restore background inert/aria-hidden BEFORE restoring focus
       syncBackgroundInert();
+      notifyDialogChange();
 
       const trigger = entry.triggerEl;
       if (
@@ -1758,10 +1776,24 @@
       writeRawInProgress(null);
     };
 
+    const normSec = (v, min = 0) => {
+      const r = Math.round(Number(v));
+      return Number.isFinite(r) && r >= min ? Math.min(3600, r) : null;
+    };
+
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
+      let payloadState = state;
+      if (state && typeof state === 'object' && !Array.isArray(state)) {
+        const t = this._solveTimer;
+        const es = normSec(
+          state.elapsedSec ??
+            (t?.isStarted?.() || t?.getElapsedSec?.() > 0 ? t.getElapsedSec() : NaN)
+        );
+        if (es !== null) payloadState = { ...state, elapsedSec: es };
+      }
       if (archiveMode || isPersistentPack) {
         if (puzzleNum == null) return;
         try {
@@ -1772,13 +1804,13 @@
             puzzleNum: Number(puzzleNum),
             date: todayStr(),
             updatedAt: nowTs,
-            state,
+            state: payloadState,
           };
           saveInProgressMap(pruneInProgressMap(map, archiveMode), archiveMode);
         } catch (_) {}
         return;
       }
-      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state });
+      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state: payloadState });
     };
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
@@ -1836,6 +1868,8 @@
       extra = null
     ) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      const tmSec = this._solveTimer?.stop?.();
+      const solveTimeSec = normSec(extra?.solveTimeSec, 1) ?? normSec(tmSec, 1);
       this.clearInProgress(puzzleNum, archiveMode);
       const d = load();
       const today = todayStr();
@@ -1865,7 +1899,14 @@
         d.lastPuzzleNum = puzzleNum;
       }
       // Always record in history (even back-in-time, separately keyed)
-      const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+      const base = {
+        won,
+        outcome: resolvedOutcome,
+        score,
+        maxScore,
+        date: today,
+        ...(solveTimeSec ? { solveTimeSec } : {}),
+      };
       d.history[histKey] =
         extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...extra, ...base } : base;
       save(d);

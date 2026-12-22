@@ -291,10 +291,23 @@ export function FootyStorage(gameId, opts) {
     writeRawInProgress(null);
   };
 
+  const normSec = (v, min = 0) => {
+    const r = Math.round(Number(v));
+    return Number.isFinite(r) && r >= min ? Math.min(3600, r) : null;
+  };
+
   /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
   this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
     const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
     if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
+    let payloadState = state;
+    if (state && typeof state === 'object' && !Array.isArray(state)) {
+      const t = this._solveTimer;
+      const es = normSec(
+        state.elapsedSec ?? (t?.isStarted?.() || t?.getElapsedSec?.() > 0 ? t.getElapsedSec() : NaN)
+      );
+      if (es !== null) payloadState = { ...state, elapsedSec: es };
+    }
     if (archiveMode || isPersistentPack) {
       if (puzzleNum == null) return;
       try {
@@ -305,13 +318,13 @@ export function FootyStorage(gameId, opts) {
           puzzleNum: Number(puzzleNum),
           date: todayStr(),
           updatedAt: nowTs,
-          state,
+          state: payloadState,
         };
         saveInProgressMap(pruneInProgressMap(map, archiveMode), archiveMode);
       } catch (_) {}
       return;
     }
-    writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state });
+    writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state: payloadState });
   };
 
   /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
@@ -369,6 +382,8 @@ export function FootyStorage(gameId, opts) {
     extra = null
   ) => {
     const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+    const tmSec = this._solveTimer?.stop?.();
+    const solveTimeSec = normSec(extra?.solveTimeSec, 1) ?? normSec(tmSec, 1);
     this.clearInProgress(puzzleNum, archiveMode);
     const d = load();
     const today = todayStr();
@@ -398,7 +413,14 @@ export function FootyStorage(gameId, opts) {
       d.lastPuzzleNum = puzzleNum;
     }
     // Always record in history (even back-in-time, separately keyed)
-    const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+    const base = {
+      won,
+      outcome: resolvedOutcome,
+      score,
+      maxScore,
+      date: today,
+      ...(solveTimeSec ? { solveTimeSec } : {}),
+    };
     d.history[histKey] =
       extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...extra, ...base } : base;
     save(d);

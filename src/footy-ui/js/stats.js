@@ -1,5 +1,13 @@
 // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
-import { $id, $el, isSpanishLocale, uiT, escapeStatsHtml, faIconSvg } from './core.js';
+import {
+  $id,
+  $el,
+  isSpanishLocale,
+  uiT,
+  escapeStatsHtml,
+  faIconSvg,
+  formatSolveTime,
+} from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyDialog } from './accessibility.js';
@@ -73,14 +81,28 @@ export function computeGameStatsData(gameId) {
 
   const history = stats.history || {};
   let totalDistributed = 0;
+  let bestTimeSec = null;
+  let totalTimeSec = 0;
+  let timedWins = 0;
   Object.keys(history).forEach((k) => {
     if (typeof k === 'string' && k.startsWith('bit_')) return;
-    const bucket = classifyStatsBucket(gameId, history[k]);
+    const entry = history[k];
+    const bucket = classifyStatsBucket(gameId, entry);
     if (bucket && Object.prototype.hasOwnProperty.call(counts, bucket)) {
       counts[bucket]++;
       totalDistributed++;
     }
+    if (entry && (entry.won === true || entry.outcome === 'win')) {
+      const t = Number(entry.solveTimeSec);
+      if (Number.isFinite(t) && t > 0) {
+        const sec = Math.round(t);
+        if (bestTimeSec === null || sec < bestTimeSec) bestTimeSec = sec;
+        totalTimeSec += sec;
+        timedWins++;
+      }
+    }
   });
+  const avgTimeSec = timedWins > 0 ? Math.round(totalTimeSec / timedWins) : null;
 
   let maxCount = 0;
   bucketDefs.forEach((b) => {
@@ -111,6 +133,9 @@ export function computeGameStatsData(gameId) {
     todayBucket,
     totalDistributed,
     lastPuzzleNum: stats.lastPuzzleNum,
+    bestTimeSec,
+    avgTimeSec,
+    timedWins,
     distribution,
   };
 }
@@ -223,12 +248,28 @@ export function openStatsModal(explicitGameId, triggerEl) {
     )
     .join('');
 
+  const bestTimeLabel = statsT('stats_best_time', isEs ? 'Mejor Tiempo' : 'Best Time');
+  const avgTimeLabel = statsT('stats_avg_time', isEs ? 'Tiempo Medio' : 'Avg Time');
+  const bestTimeText = data.bestTimeSec ? formatSolveTime(data.bestTimeSec) : '--';
+  const avgTimeText = data.avgTimeSec ? formatSolveTime(data.avgTimeSec) : '--';
+  const stopwatchIcon = statsSvg(
+    16,
+    2.2,
+    'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16m0 4v4l2.5 1.5M9.5 3h5M12 3v2'
+  );
+  const speedRowHtml =
+    `<div class="fa-stats-speed-row" id="stats-speed-row" role="group" aria-label="${escapeStatsHtml(bestTimeLabel)} / ${escapeStatsHtml(avgTimeLabel)}">` +
+    `<div class="fa-stats-speed-col"><div class="fa-stats-speed-val-wrap"><span class="fa-stats-speed-icon">${stopwatchIcon}</span><span id="stats-val-besttime" class="font-headline fa-stats-speed-val is-accent">${escapeStatsHtml(bestTimeText)}</span></div><span class="fa-stats-metric-label">${escapeStatsHtml(bestTimeLabel)}</span></div>` +
+    `<div class="fa-stats-speed-col"><span id="stats-val-avgtime" class="font-headline fa-stats-speed-val">${escapeStatsHtml(avgTimeText)}</span><span class="fa-stats-metric-label">${escapeStatsHtml(avgTimeLabel)}</span></div>` +
+    `</div>`;
+
   modal.innerHTML =
     `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
     `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
     `<p class="fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
     `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, 'M6 18L18 6M6 6l12 12')}</button></div>` +
     `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
+    speedRowHtml +
     `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
     `<footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer"><div><p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>` +
     `<p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p></div>` +
@@ -254,6 +295,9 @@ export function openStatsModal(explicitGameId, triggerEl) {
         shareSurface: 'stats_modal_share_btn',
       };
       if (r.lives !== undefined) fallbackOpts.lives = r.lives;
+      if (Number.isFinite(Number(r.solveTimeSec)) && Number(r.solveTimeSec) > 0) {
+        fallbackOpts.solveTimeSec = Math.round(Number(r.solveTimeSec));
+      }
       window.FootyUI?.share?.(fallbackOpts);
     }
   });

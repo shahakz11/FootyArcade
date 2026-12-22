@@ -205,7 +205,7 @@
       'wrong-guesses-section',
       'wrong-guesses-container'
     );
-    let livesCtrl, dropdown, modal;
+    let livesCtrl, dropdown, modal, solveTimer;
     const varLifecycle =
       typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
         ? FootyUI.createVarLifecycleController({
@@ -302,10 +302,12 @@
         lives: livesCtrl.get(),
         initialLives: INITIAL_LIVES,
         streak: stats.streak,
+        solveTimeSec: result.solveTimeSec,
         targetName: activeGameData.name,
         ...extraFields,
         backInTimeLinks: bitLinks,
       });
+      solveTimer?.destroy?.();
 
       if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
     }
@@ -401,6 +403,7 @@
     function restoreInProgressState() {
       const saved = storage.getInProgress(puzzleNum, isBackInTime);
       if (!saved) return;
+      if (saved.elapsedSec > 0) solveTimer?.restore?.(saved.elapsedSec);
 
       if (typeof saved.score === 'number') {
         score = saved.score;
@@ -1216,6 +1219,11 @@
         streakId: 'modal-streak',
         backInTimeContainerId: 'back-in-time-container',
       });
+      solveTimer = FootyUI.createSolveTimer?.({
+        onPauseSave: () => !gameOver && saveCurrentProgress(),
+      });
+      storage._solveTimer = solveTimer;
+      modal._solveTimer = solveTimer;
 
       initUI();
       renderTable();

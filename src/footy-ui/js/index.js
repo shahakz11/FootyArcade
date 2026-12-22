@@ -21,6 +21,7 @@ import {
   mountFeedbackTrigger,
   initAccentColor,
   todayStr,
+  formatSolveTime,
   prefersReducedMotion,
   scrollToElement,
   DISPLAY_PREFS_STORAGE_KEY,
@@ -62,7 +63,6 @@ import {
   upsertOverridePlayer,
   resolveOverrideSteps,
   syncPuzzleOverrides,
-  confirmModal,
   buildBackInTimeLinks,
   formatFee,
   renderOutcomeBadge,
@@ -70,6 +70,7 @@ import {
   formatMatchDate,
   initGameNote,
   shakeElement,
+  createSolveTimer,
 } from './lives.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
@@ -308,6 +309,7 @@ function initFootyUIRuntime(global) {
     FootyLives,
     FootyModal,
     FootyStorage,
+    createSolveTimer,
     FootyWrongGuesses,
     buildBackInTimeLinks,
     initAccentColor,
@@ -324,8 +326,9 @@ function initFootyUIRuntime(global) {
     formatCompetition,
     formatMatchDate,
     todayStr,
+    formatSolveTime,
     toast,
-    confirm: confirmModal,
+    confirm: (opts) => loadModal().then((m) => m.confirmModal(opts)),
     getActiveGameMetadata,
     createVarLifecycleController,
     getVarState: () => varState,
