@@ -12,7 +12,8 @@
     );
   const DOMESTIC_LEAGUES =
     'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1'.split(',');
-  const WORLD_CUP_EXCLUDED = 'top_scorers,linem_up,club_connect'.split(',');
+  // Club Connect is structurally club-only and excluded from the international World Cup hub
+  const WORLD_CUP_EXCLUDED = ['club_connect'];
 
   let leagueScriptPromise = null;
   let leagueLoadFailed = false;
