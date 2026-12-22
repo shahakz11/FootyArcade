@@ -75,6 +75,7 @@ import {
   getSessionId,
   getActiveGameMetadata,
   replayOfflineTelemetryQueue,
+  flushAnalyticsBatch,
   trackEvent,
   syncPuzzleOverrides,
   resolveOverrideSteps,
@@ -396,6 +397,7 @@ function initFootyUIRuntime(global) {
     getActiveGameMetadata,
     createVarLifecycleController,
     getVarState: () => varState,
+    flushAnalyticsBatch,
     trackEvent,
     trackGuess: _te('guess'),
     trackHint: _te('hint'),
@@ -455,7 +457,7 @@ function initFootyUIRuntime(global) {
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
     [
       loadChallenge,
-      'sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderChallengeBanner,initChallenge',
+      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge',
     ],
   ]) {
     _bindLazy(global.FootyUI, load, names);

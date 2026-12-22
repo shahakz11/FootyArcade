@@ -561,6 +561,232 @@ class TestTransferDestinationFiltering(unittest.TestCase):
             fetch_daily.clear_csv_loader_cache()
             clear_player_catalog_cache()
 
+    def test_clean_career_transfers_collapses_non_adjacent_obligation_duplicate(self):
+        """Stale obligation-to-buy duplicate (e.g. Tammy Abraham Roma->Beşiktaş) collapses without losing Aston Villa."""
+        from scripts.alias_utils import clean_career_transfers
+
+        tammy_raw = [
+            {
+                "from_club_name": "Chelsea",
+                "to_club_name": "Roma",
+                "transfer_date": "2021-08-17",
+                "transfer_fee": 41000000.0,
+                "transfer_type": "Transfer",
+            },
+            {
+                "from_club_name": "Roma",
+                "to_club_name": "Beşiktaş",
+                "transfer_date": "2026-01-26",
+                "transfer_fee": 15000000.0,
+                "transfer_type": "",
+            },
+            {
+                "from_club_name": "Beşiktaş",
+                "to_club_name": "Aston Villa",
+                "transfer_date": "2026-01-27",
+                "transfer_fee": 21000000.0,
+                "transfer_type": "",
+            },
+            {
+                "from_club_name": "Roma",
+                "to_club_name": "Beşiktaş",
+                "transfer_date": "2026-07-01",
+                "transfer_fee": 13000000.0,
+                "transfer_type": "Transfer",
+            },
+        ]
+        cleaned = clean_career_transfers(tammy_raw)
+        self.assertEqual(
+            [(r["from_club_name"], r["to_club_name"], r["transfer_date"]) for r in cleaned],
+            [
+                ("Chelsea", "Roma", "2021-08-17"),
+                ("Roma", "Beşiktaş", "2026-01-26"),
+                ("Beşiktaş", "Aston Villa", "2026-01-27"),
+            ],
+        )
+        # Merged transfer_type from collapsed duplicate and kept max fee
+        self.assertEqual(cleaned[1]["transfer_fee"], 15000000.0)
+        self.assertEqual(cleaned[1]["transfer_type"], "Transfer")
+
+        # Legitimate return to origin club before repeating (A->B) is preserved
+        legit_return = [
+            {
+                "from_club_name": "Club A",
+                "to_club_name": "Club B",
+                "transfer_date": "2018-07-01",
+                "transfer_fee": 5000000,
+            },
+            {
+                "from_club_name": "Club B",
+                "to_club_name": "Club A",
+                "transfer_date": "2020-07-01",
+                "transfer_fee": 6000000,
+            },
+            {
+                "from_club_name": "Club A",
+                "to_club_name": "Club B",
+                "transfer_date": "2022-07-01",
+                "transfer_fee": 7000000,
+            },
+        ]
+        cleaned_legit = clean_career_transfers(legit_return)
+        self.assertEqual(len(cleaned_legit), 3)
+
+    def test_build_transfer_datasets_cutoff_and_deduplication_helpers(self):
+        """Verify get_transfer_dataset_cutoff_date reads freshness_config.json and deduplicate_transfer_records collapses duplicates."""
+        from build_transfer_datasets import (
+            deduplicate_transfer_records,
+            get_transfer_dataset_cutoff_date,
+        )
+
+        self.assertEqual(get_transfer_dataset_cutoff_date(), "2026-06-30")
+
+        df_in = pd.DataFrame(
+            [
+                {
+                    "player_id": 331726,
+                    "transfer_date": "2021-08-17",
+                    "from_club_name": "Chelsea",
+                    "to_club_name": "Roma",
+                    "transfer_fee": 41000000.0,
+                    "transfer_type": "Transfer",
+                },
+                {
+                    "player_id": 331726,
+                    "transfer_date": "2026-01-26",
+                    "from_club_name": "Roma",
+                    "to_club_name": "Beşiktaş",
+                    "transfer_fee": 15000000.0,
+                    "transfer_type": "",
+                },
+                {
+                    "player_id": 331726,
+                    "transfer_date": "2026-01-27",
+                    "from_club_name": "Beşiktaş",
+                    "to_club_name": "Aston Villa",
+                    "transfer_fee": 21000000.0,
+                    "transfer_type": "",
+                },
+                {
+                    "player_id": 331726,
+                    "transfer_date": "2026-07-01",
+                    "from_club_name": "Roma",
+                    "to_club_name": "Beşiktaş",
+                    "transfer_fee": 13000000.0,
+                    "transfer_type": "Transfer",
+                },
+            ]
+        )
+        df_out = deduplicate_transfer_records(df_in)
+        self.assertEqual(len(df_out), 3)
+        self.assertNotIn("2026-07-01", df_out["transfer_date"].tolist())
+
+    def test_transfer_csvs_and_league_packs_respect_cutoff_canonical_clubs_and_transfer_type(self):
+        """Verify all transfer CSVs and 63 league-pack JSONs enforce <= 2026-06-30 cutoff, canonical clubs, and non-blank transfer_type."""
+        import csv
+        import glob
+        import json
+        from collections import defaultdict
+        from build_transfer_datasets import get_transfer_dataset_cutoff_date
+
+        cutoff = get_transfer_dataset_cutoff_date()
+        csvs = (
+            "daily_transfer_games.csv",
+            "daily_nationality_transfer_games.csv",
+            "daily_destination_games.csv",
+        )
+        by_key = defaultdict(lambda: {"from": set(), "to": set()})
+        for path in csvs:
+            with open(path, "r", encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    dt = str(row.get("transfer_date") or "").strip()[:10]
+                    self.assertLessEqual(
+                        dt,
+                        cutoff,
+                        f"{path} has post-cutoff transfer_date {dt} > {cutoff} for {row.get('player_name')}",
+                    )
+                    pid = str(row.get("player_id") or "").strip()
+                    fee = float(row.get("transfer_fee") or 0.0)
+                    by_key[(pid, dt, fee)]["from"].add((row.get("from_club_name") or "").strip())
+                    by_key[(pid, dt, fee)]["to"].add((row.get("to_club_name") or "").strip())
+
+        for key, clubs in by_key.items():
+            self.assertEqual(
+                len(clubs["from"]), 1, f"from_club_name conflict for {key}: {clubs['from']}"
+            )
+            self.assertEqual(len(clubs["to"]), 1, f"to_club_name conflict for {key}: {clubs['to']}")
+
+        # Verify daily_transfer_games.csv uses Real Madrid instead of RM
+        df_club = pd.read_csv("daily_transfer_games.csv")
+        self.assertNotIn("RM", set(df_club["from_club_name"].dropna().astype(str)))
+
+        # Verify daily_destination_games.csv has no blank transfer_type and clean Day 105 Tammy Abraham
+        df_dest = pd.read_csv("daily_destination_games.csv", keep_default_na=False)
+        blank_tt = df_dest[df_dest["transfer_type"].str.strip() == ""]
+        self.assertEqual(len(blank_tt), 0, f"Found {len(blank_tt)} blank transfer_type rows")
+
+        day105, _ = load_transfer_destination(105)
+        self.assertEqual(day105["player_name"], "Tammy Abraham")
+        self.assertEqual(day105["transfers"][0]["to_club_name"], "Aston Villa")
+        self.assertEqual(
+            [(t["from_club_name"], t["to_club_name"]) for t in day105["transfers"]],
+            [("Beşiktaş", "Aston Villa"), ("Roma", "Beşiktaş"), ("Chelsea", "Roma")],
+        )
+
+        # Verify all 63 league-pack transfer_destination JSON files respect cutoff and have no duplicate pairs
+        pack_files = sorted(glob.glob("games/league-packs/*/transfer_destination/*.json"))
+        self.assertEqual(len(pack_files), 63)
+        for fp in pack_files:
+            with open(fp, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            items = data if isinstance(data, list) else data.get("puzzles", [])
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                p = item.get("data", item)
+                trs = p.get("transfers") or []
+                for tr in trs:
+                    dt = str(tr.get("transfer_date") or "").strip()[:10]
+                    self.assertLessEqual(dt, cutoff, f"{fp} has post-cutoff date {dt}")
+
+    def test_verifier_flags_post_cutoff_and_non_adjacent_duplicates(self):
+        """Verify PuzzleVerifier flags post-cutoff transfer dates and non-adjacent duplicate club pairs."""
+        from unittest import mock
+
+        verifier = PuzzleVerifier()
+        verifier._cross_csv_transfer_clubs_checked = True
+        bad_dest = {
+            "player_id": 331726,
+            "player_name": "Tammy Abraham",
+            "transfers": [
+                {
+                    "from_club_name": "Roma",
+                    "to_club_name": "Beşiktaş",
+                    "transfer_date": "2026-07-01",
+                    "transfer_fee": 13000000.0,
+                },
+                {
+                    "from_club_name": "Beşiktaş",
+                    "to_club_name": "Aston Villa",
+                    "transfer_date": "2026-01-27",
+                    "transfer_fee": 21000000.0,
+                },
+                {
+                    "from_club_name": "Roma",
+                    "to_club_name": "Beşiktaş",
+                    "transfer_date": "2026-01-26",
+                    "transfer_fee": 15000000.0,
+                },
+            ],
+        }
+        with mock.patch(
+            "scripts.verify_daily_puzzles.load_transfer_destination", return_value=(bad_dest, None)
+        ):
+            verifier.audit_transfer_destination(999)
+        msgs = [i["message"] for i in verifier.issues]
+        self.assertTrue(any("exceeds dataset cutoff" in m for m in msgs), msgs)
+        self.assertTrue(any("Duplicate (from_club, to_club) pair" in m for m in msgs), msgs)
+
 
 if __name__ == "__main__":
     unittest.main()

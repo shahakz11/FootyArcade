@@ -105,18 +105,18 @@
 - **Lives:** 5 Lives
 - **Format:** Reverse chronological career timeline revealed step-by-step
 - **Data Source & Freshness:** Transfermarkt (updated to June 2026)
-- **Database Coverage:** Verified official senior transfers, free transfers, and loans sourced from Transfermarkt, updated to June 2026.
+- **Database Coverage:** Verified paid permanent senior transfers sourced from Transfermarkt, updated to June 2026 (excludes loans and free transfers).
 - **Verification:** Automated Check VAR appeals enabled
 - **Dedicated Strategy Guide:** https://playmaker.best/guides/transfer-destination-strategy/
-- **Overview:** Transfer Destination is a daily football and soccer career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Inspired by daily Wordle puzzles, each challenge starts from the footballer's most recent club and asks you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records include official senior transfers, free transfers, and loans across top leagues. Track your daily streak and replay the last 7 days with daily resets at 00:00 UTC.
+- **Overview:** Transfer Destination is a daily football and soccer career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Inspired by daily Wordle puzzles, each challenge starts from the footballer's most recent club and asks you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records cover paid permanent senior transfers updated to June 2026 and exclude loans and free transfers across top leagues. Track your daily streak and replay the last 7 days with daily resets at 00:00 UTC.
 - **How to Play:**
   1. **Inspect the Most Recent Club:** Start with today's featured star player and their most recent senior club on the reverse timeline.
   2. **Predict Each Previous Club:** Work backward in reverse chronological order by selecting each previous club before losing your 5 lives.
-  3. **Complete the Career Path:** Use transfer fee and year clues to trace every official senior transfer, free transfer, and loan back to where the player's career began.
+  3. **Complete the Career Path:** Use transfer fee and year clues to trace every verified paid permanent senior transfer (excluding loans and free transfers) back to where the player's career began.
 - **FAQs:**
   - **Q:** What is Transfer Destination? **A:** Transfer Destination is a daily football and soccer career path quiz by Playmaker where you trace a star player's previous clubs in reverse chronological order.
   - **Q:** How many lives do I get in Transfer Destination? **A:** You start with 5 lives. Each wrong club guess deducts 1 life, while every correct guess advances you further back through the career path.
-  - **Q:** Which transfers count in Transfer Destination? **A:** Transfer Destination uses Transfermarkt records updated to June 2026 and includes official senior transfers, free transfers, and loans.
+  - **Q:** Which transfers count in Transfer Destination? **A:** Transfer Destination uses Transfermarkt records updated to June 2026 and covers verified paid permanent senior transfers, excluding loans and free transfers.
 
 ### 3. Top Scorers (`top_scorers`)
 - **Direct URL:** https://playmaker.best/games/top_scorers.html
@@ -335,18 +335,18 @@
 - **Vidas:** 5 Vidas
 - **Formato:** Cronología inversa de traspasos revelada paso a paso
 - **Fuente y Actualización:** Transfermarkt (actualizado a junio de 2026)
-- **Cobertura de Datos:** Traspasos oficiales sénior, agentes libres y cesiones verificados en Transfermarkt, actualizados a junio de 2026.
+- **Cobertura de Datos:** Traspasos sénior permanentes con coste verificados en Transfermarkt, actualizados a junio de 2026 (excluye cesiones y agentes libres).
 - **Verificación:** Apelaciones automáticas de Revisar VAR activas
 - **Guía de Estrategia Dedicada:** https://playmaker.best/es/guias/estrategia-destino-de-fichaje/
-- **Resumen:** Destino de Fichaje es un quiz diario de trayectorias de fútbol de Playmaker donde adivinas los clubes anteriores de una estrella paso a paso en orden cronológico inverso. Cada reto comienza en el club más reciente del futbolista y te desafía a retroceder por cada movimiento válido hasta sus inicios. Dispones de 5 vidas para completar la línea temporal apoyándote en pistas de años e importes. Los registros verificados de Transfermarkt incluyen traspasos oficiales sénior, agentes libres y cesiones para reflejar historiales completos. Mantén tu racha diaria, comparte resultados sin spoilers y disfruta de 7 días de archivo con reinicio a las 00:00 UTC.
+- **Resumen:** Destino de Fichaje es un quiz diario de trayectorias de fútbol de Playmaker donde adivinas los clubes anteriores de una estrella paso a paso en orden cronológico inverso. Cada reto comienza en el club más reciente del futbolista y te desafía a retroceder por cada movimiento válido hasta sus inicios. Dispones de 5 vidas para completar la línea temporal apoyándote en pistas de años e importes. Los registros verificados de Transfermarkt cubren traspasos sénior permanentes con coste actualizados a junio de 2026 y excluyen cesiones y agentes libres. Mantén tu racha diaria, comparte resultados sin spoilers y disfruta de 7 días de archivo con reinicio a las 00:00 UTC.
 - **Cómo Jugar:**
   1. **Revisa el club más reciente:** Comienza con el futbolista destacado del día y su club sénior más reciente en la línea temporal inversa.
   2. **Predice cada club anterior:** Retrocede en orden cronológico inverso seleccionando cada club previo antes de agotar tus 5 vidas.
-  3. **Completa la trayectoria:** Usa las pistas de coste y año para recorrer cada traspaso sénior, fichaje libre y cesión hasta el inicio de su carrera.
+  3. **Completa la trayectoria:** Usa las pistas de coste y año para recorrer cada traspaso sénior permanente con coste verificado (sin cesiones ni agentes libres) hasta el inicio de su carrera.
 - **Preguntas Frecuentes:**
   - **P:** ¿Qué es Destino de Fichaje? **R:** Destino de Fichaje es un puzzle diario de trayectorias de Playmaker donde reconstruyes los clubes anteriores de una estrella en orden cronológico inverso.
   - **P:** ¿Cuántas vidas tengo en Destino de Fichaje? **R:** Empiezas con 5 vidas. Cada club incorrecto resta 1 vida, mientras que cada acierto te permite retroceder un paso más en su carrera.
-  - **P:** ¿Qué traspasos se incluyen en Destino de Fichaje? **R:** Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 e incluye traspasos oficiales sénior, agentes libres y cesiones.
+  - **P:** ¿Qué traspasos se incluyen en Destino de Fichaje? **R:** Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres.
 
 ### 3. Máximos Goleadores (`top_scorers`)
 - **URL Directa:** https://playmaker.best/es/games/top_scorers.html

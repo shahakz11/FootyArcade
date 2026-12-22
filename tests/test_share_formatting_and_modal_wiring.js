@@ -1055,6 +1055,7 @@ async function runAsyncModalTests() {
       0,
       'Successful Web Share must not write to clipboard'
     );
+    FootyUIMob.flushAnalyticsBatch();
     const webShareTelemetry = envMob.fetchCalls.find(
       (c) =>
         c.init &&
@@ -1087,8 +1088,16 @@ async function runAsyncModalTests() {
       0,
       'AbortError must not display any toast'
     );
+    FootyUIMob.flushAnalyticsBatch();
     const abortEvents = envMob.fetchCalls
-      .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+      .flatMap((c) => {
+        const b = c.init && c.init.body ? JSON.parse(c.init.body) : null;
+        return b && b.type === 'analytics_batch' && Array.isArray(b.events)
+          ? b.events
+          : b
+            ? [b]
+            : [];
+      })
       .filter((b) => b && b.eventName === 'share');
     assert.strictEqual(abortEvents.length, 1, 'AbortError must emit 1 share event');
     assert.strictEqual(
@@ -1122,8 +1131,16 @@ async function runAsyncModalTests() {
       0,
       'Sync AbortError must not trigger fallback clipboard write'
     );
+    FootyUIMob.flushAnalyticsBatch();
     const syncAbortEvents = envMob.fetchCalls
-      .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+      .flatMap((c) => {
+        const b = c.init && c.init.body ? JSON.parse(c.init.body) : null;
+        return b && b.type === 'analytics_batch' && Array.isArray(b.events)
+          ? b.events
+          : b
+            ? [b]
+            : [];
+      })
       .filter((b) => b && b.eventName === 'share');
     assert.strictEqual(syncAbortEvents.length, 1, 'Sync AbortError must emit 1 share event');
     assert.strictEqual(
@@ -1319,8 +1336,16 @@ async function runAsyncModalTests() {
     shareBtnF.onclick({ preventDefault: () => {} });
     await new Promise((resolve) => setImmediate(resolve));
 
+    envFail.mockWin.FootyUI.flushAnalyticsBatch();
     const failShareEvents = envFail.fetchCalls
-      .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+      .flatMap((c) => {
+        const b = c.init && c.init.body ? JSON.parse(c.init.body) : null;
+        return b && b.type === 'analytics_batch' && Array.isArray(b.events)
+          ? b.events
+          : b
+            ? [b]
+            : [];
+      })
       .filter((b) => b && b.eventName === 'share');
     assert.strictEqual(
       failShareEvents.length,
@@ -1421,8 +1446,16 @@ async function runAsyncModalTests() {
     const waBtnS = envSurf.mockWin.document.getElementById('modal-whatsapp-btn');
 
     const getLastShareEvent = () => {
+      envSurf.mockWin.FootyUI.flushAnalyticsBatch();
       const shareEvents = envSurf.fetchCalls
-        .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+        .flatMap((c) => {
+          const b = c.init && c.init.body ? JSON.parse(c.init.body) : null;
+          return b && b.type === 'analytics_batch' && Array.isArray(b.events)
+            ? b.events
+            : b
+              ? [b]
+              : [];
+        })
         .filter((b) => b && b.eventName === 'share');
       return shareEvents[shareEvents.length - 1];
     };
@@ -1494,8 +1527,16 @@ async function runAsyncModalTests() {
     statsShareBtnEl.dispatchEvent('click', { preventDefault: () => {} });
     await new Promise((resolve) => setImmediate(resolve));
 
+    FootyUIStats.flushAnalyticsBatch();
     const statsShareEvents = envStats.fetchCalls
-      .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+      .flatMap((c) => {
+        const b = c.init && c.init.body ? JSON.parse(c.init.body) : null;
+        return b && b.type === 'analytics_batch' && Array.isArray(b.events)
+          ? b.events
+          : b
+            ? [b]
+            : [];
+      })
       .filter((b) => b && b.eventName === 'share');
     assert.strictEqual(
       statsShareEvents.length,
@@ -1533,7 +1574,12 @@ async function runAsyncModalTests() {
     envLeagueEn.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
     const beaconsEn = [];
     envLeagueEn.mockWin.navigator.sendBeacon = (u, b) => {
-      beaconsEn.push(JSON.parse(b));
+      const parsed = JSON.parse(b);
+      if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+        beaconsEn.push(...parsed.events);
+      } else {
+        beaconsEn.push(parsed);
+      }
       return true;
     };
     envLeagueEn.mockWin.FootyLeagueMode = {

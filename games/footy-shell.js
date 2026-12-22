@@ -227,6 +227,8 @@
     'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
   const ICON_SPORTS_SOCCER =
     'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
+  const ICON_WARNING =
+    'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 
   function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
     const c = className ? ` class="${className}"` : '';
@@ -500,6 +502,8 @@
       launchDate: '2026-07-27',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'transfer_destination',
@@ -510,6 +514,8 @@
       launchDate: '2026-07-27',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'top_scorers',
@@ -520,6 +526,8 @@
       launchDate: '2026-07-27',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 6,
+      lowerIsBetter: false,
     },
     {
       id: 'club_connect',
@@ -530,6 +538,8 @@
       launchDate: '2026-07-31',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 3,
+      lowerIsBetter: true,
     },
     {
       id: 'player_chain',
@@ -540,6 +550,8 @@
       launchDate: '2026-09-11',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'played_with',
@@ -550,6 +562,8 @@
       launchDate: '2026-09-27',
       cycleDays: 365,
       supportsVar: false,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'passport_fc',
@@ -560,6 +574,8 @@
       launchDate: '2026-09-14',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'this_and_that',
@@ -570,6 +586,8 @@
       launchDate: '2026-11-02',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'anyone_but',
@@ -580,6 +598,8 @@
       launchDate: '2026-10-31',
       cycleDays: 360,
       supportsVar: true,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'linem_up',
@@ -590,6 +610,8 @@
       launchDate: '2026-11-23',
       cycleDays: 360,
       supportsVar: false,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
     {
       id: 'teammates',
@@ -600,6 +622,8 @@
       launchDate: '2026-12-16',
       cycleDays: 365,
       supportsVar: false,
+      initialLives: 0,
+      lowerIsBetter: false,
     },
     {
       id: 'more_or_less',
@@ -610,6 +634,8 @@
       launchDate: '2026-12-19',
       cycleDays: 365,
       supportsVar: false,
+      initialLives: 5,
+      lowerIsBetter: false,
     },
   ];
   GAMES_REGISTRY.forEach((g) => {
@@ -2253,21 +2279,24 @@
         } catch (e) {}
         clearAttributionStorage();
         clearPreConsentEvents();
+        clearAnalyticsBatchQueue();
         replayOfflineTelemetryQueue();
       }
 
       updateGtagConsent(normalized);
 
       if (isGranted) {
-        flushPreConsentEvents();
-        replayOfflineTelemetryQueue();
-        if (
-          !runtimeState.hasTrackedPageView &&
-          !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
-        ) {
-          trackEvent('page_view');
-        }
-        trackEvent('cookie_consent_decision', { consent_status: normalized });
+        withBatchHold(() => {
+          flushPreConsentEvents();
+          replayOfflineTelemetryQueue();
+          if (
+            !runtimeState.hasTrackedPageView &&
+            !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
+          ) {
+            trackEvent('page_view');
+          }
+          trackEvent('cookie_consent_decision', { consent_status: normalized });
+        });
       }
 
       this.hideBanner();
@@ -2435,6 +2464,7 @@
   };
 
   function initAnalyticsAndConsent() {
+    bindAnalyticsFlushListeners();
     const consent = FootyConsent.getConsent();
     if (consent !== 'denied') captureLandingAttribution();
     if (!consent) {
@@ -2813,10 +2843,215 @@
       ','
     )
   );
+  const BATCH_MAX_COUNT = 10;
+  const BATCH_FLUSH_DELAY_MS = 5000;
+  const BATCH_MAX_BYTES = 50000;
+  const BATCH_SERVER_MAX_EVENTS = 50;
   const preConsentQueue = [];
+  const outboundBatchQueue = [];
   let hasQueuedPageView = false;
   let hasQueuedGameStart = false;
   let heldEvents = null;
+  let batchFlushTimer = null;
+  let batchHoldDepth = 0;
+  let pendingBatchUseBeacon = false;
+  let hasBoundAnalyticsFlushListeners = false;
+
+  function getUtf8ByteLength(str) {
+    if (typeof str !== 'string') return 0;
+    let bytes = 0;
+    for (let i = 0; i < str.length; i++) {
+      const code = str.charCodeAt(i);
+      if (code < 0x80) {
+        bytes += 1;
+      } else if (code < 0x800) {
+        bytes += 2;
+      } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
+        bytes += 4;
+        i++;
+      } else {
+        bytes += 3;
+      }
+    }
+    return bytes;
+  }
+
+  function serializeBatchEnvelope(events) {
+    return JSON.stringify({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events,
+    });
+  }
+
+  function clearBatchFlushTimer() {
+    if (batchFlushTimer !== null) {
+      if (typeof clearTimeout === 'function') {
+        clearTimeout(batchFlushTimer);
+      }
+      batchFlushTimer = null;
+    }
+  }
+
+  function dispatchBatchPayload(serializedPayload, useBeacon) {
+    if (
+      useBeacon &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.sendBeacon === 'function'
+    ) {
+      try {
+        if (navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload)) return;
+      } catch (_) {}
+    }
+
+    if (typeof fetch !== 'function') return;
+    fetch(FEEDBACK_WEBHOOK_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'text/plain;charset=UTF-8',
+      },
+      body: serializedPayload,
+    }).catch((err) => {
+      console.error('Track:', err);
+    });
+  }
+
+  function clearAnalyticsBatchQueue() {
+    outboundBatchQueue.length = 0;
+    clearBatchFlushTimer();
+    pendingBatchUseBeacon = false;
+  }
+
+  function flushAnalyticsBatch(options = {}) {
+    clearBatchFlushTimer();
+    const useBeacon = Boolean(options?.useBeacon || pendingBatchUseBeacon);
+    pendingBatchUseBeacon = false;
+
+    if (FootyConsent.getConsent() !== 'granted') {
+      outboundBatchQueue.length = 0;
+      return 0;
+    }
+    if (
+      !outboundBatchQueue.length ||
+      !FEEDBACK_WEBHOOK_URL ||
+      FEEDBACK_WEBHOOK_URL.includes('XXXX')
+    ) {
+      outboundBatchQueue.length = 0;
+      return 0;
+    }
+    if (typeof window !== 'undefined' && window.location) {
+      const { hostname: host, pathname: path } = window.location;
+      if (
+        !PROD_HOST_RE.test(host) ||
+        path.includes('/templates/') ||
+        path.endsWith('_template.html')
+      ) {
+        outboundBatchQueue.length = 0;
+        return 0;
+      }
+    }
+
+    const pending = outboundBatchQueue.splice(0, outboundBatchQueue.length);
+    let sentChunks = 0;
+    let chunk = [];
+
+    for (const item of pending) {
+      if (chunk.length > 0) {
+        const candidate = [...chunk, item];
+        if (
+          candidate.length > BATCH_SERVER_MAX_EVENTS ||
+          getUtf8ByteLength(serializeBatchEnvelope(candidate)) > BATCH_MAX_BYTES
+        ) {
+          dispatchBatchPayload(serializeBatchEnvelope(chunk), useBeacon);
+          sentChunks++;
+          chunk = [item];
+          continue;
+        }
+      }
+      chunk.push(item);
+    }
+
+    if (chunk.length > 0) {
+      dispatchBatchPayload(serializeBatchEnvelope(chunk), useBeacon);
+      sentChunks++;
+    }
+
+    return sentChunks;
+  }
+
+  function withBatchHold(fn, { flushOnExit = true } = {}) {
+    batchHoldDepth++;
+    try {
+      return fn();
+    } finally {
+      batchHoldDepth = Math.max(0, batchHoldDepth - 1);
+      if (batchHoldDepth === 0 && flushOnExit && outboundBatchQueue.length > 0) {
+        flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
+      }
+    }
+  }
+
+  function bindAnalyticsFlushListeners() {
+    if (hasBoundAnalyticsFlushListeners) return;
+    hasBoundAnalyticsFlushListeners = true;
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          flushAnalyticsBatch({ useBeacon: true });
+        }
+      });
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pagehide', () => {
+        flushAnalyticsBatch({ useBeacon: true });
+      });
+    }
+  }
+
+  function enqueueAnalyticsEvent(payload, { useBeacon = false, forceFlush = false } = {}) {
+    if (useBeacon) pendingBatchUseBeacon = true;
+
+    if (outboundBatchQueue.length > 0) {
+      const projected = [...outboundBatchQueue, payload];
+      if (
+        projected.length > BATCH_SERVER_MAX_EVENTS ||
+        getUtf8ByteLength(serializeBatchEnvelope(projected)) > BATCH_MAX_BYTES
+      ) {
+        flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
+      }
+    }
+
+    outboundBatchQueue.push(payload);
+
+    if (batchHoldDepth > 0) {
+      if (
+        outboundBatchQueue.length >= BATCH_SERVER_MAX_EVENTS ||
+        getUtf8ByteLength(serializeBatchEnvelope(outboundBatchQueue)) >= BATCH_MAX_BYTES
+      ) {
+        flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
+      }
+      return;
+    }
+
+    if (
+      forceFlush ||
+      outboundBatchQueue.length >= BATCH_MAX_COUNT ||
+      getUtf8ByteLength(serializeBatchEnvelope(outboundBatchQueue)) >= BATCH_MAX_BYTES
+    ) {
+      flushAnalyticsBatch({ useBeacon: useBeacon || pendingBatchUseBeacon });
+      return;
+    }
+
+    if (batchFlushTimer === null && typeof setTimeout === 'function') {
+      batchFlushTimer = setTimeout(() => {
+        batchFlushTimer = null;
+        flushAnalyticsBatch();
+      }, BATCH_FLUSH_DELAY_MS);
+    }
+  }
 
   function withEventHold(fn, beforeFlush) {
     const q = (heldEvents = []);
@@ -2825,8 +3060,10 @@
     } finally {
       heldEvents = null;
     }
-    beforeFlush?.();
-    for (const e of q) trackEvent(e[0], e[1], e[2]);
+    withBatchHold(() => {
+      beforeFlush?.();
+      for (const e of q) trackEvent(e[0], e[1], e[2]);
+    });
   }
 
   function replayOfflineTelemetryQueue() {
@@ -2858,12 +3095,14 @@
             now - Date.parse(it.timestamp) <= 6048e5
         )
         .slice(-20);
-    for (const it of valid) {
-      const p = it.params && typeof it.params === 'object' ? { ...it.params } : {};
-      if (it.locale) p.locale = it.locale;
-      if (it.display_mode) p.display_mode = it.display_mode;
-      trackEvent(it.eventName, p, it.timestamp);
-    }
+    withBatchHold(() => {
+      for (const it of valid) {
+        const p = it.params && typeof it.params === 'object' ? { ...it.params } : {};
+        if (it.locale) p.locale = it.locale;
+        if (it.display_mode) p.display_mode = it.display_mode;
+        trackEvent(it.eventName, p, it.timestamp);
+      }
+    });
     return valid.length;
   }
 
@@ -2876,9 +3115,11 @@
     if (FootyConsent.getConsent() !== 'granted' || !preConsentQueue.length) return;
     const queued = preConsentQueue.splice(0, preConsentQueue.length);
     hasQueuedPageView = hasQueuedGameStart = false;
-    for (const item of queued) {
-      trackEvent(item.eventName, item.params, item.timestamp);
-    }
+    withBatchHold(() => {
+      for (const item of queued) {
+        trackEvent(item.eventName, item.params, item.timestamp);
+      }
+    });
   }
 
   function isInteractiveControlDisabled(el) {
@@ -3089,23 +3330,9 @@
       }
     }
 
-    const serializedPayload = JSON.stringify(payload);
-    if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
-      try {
-        if (navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload)) return;
-      } catch (_) {}
-    }
-
-    fetch(FEEDBACK_WEBHOOK_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      keepalive: true,
-      headers: {
-        'Content-Type': 'text/plain;charset=UTF-8',
-      },
-      body: serializedPayload,
-    }).catch((err) => {
-      console.error('Track:', err);
+    enqueueAnalyticsEvent(payload, {
+      useBeacon,
+      forceFlush: eventName === 'game_end' || useBeacon,
     });
   }
 
@@ -4156,6 +4383,23 @@
         statusEl.classList.add(...(isError ? errCls : okCls));
       }
     };
+    const hideStatus = () => {
+      if (!statusEl) return;
+      statusEl.textContent = '';
+      if (statusEl.classList) {
+        statusEl.classList.remove(...okCls, ...errCls);
+        statusEl.classList.add('hidden');
+      }
+    };
+
+    const submitLabelEl = submitBtn?.querySelector?.('span:not([aria-hidden="true"])') || submitBtn;
+    const defaultSubmitLabel =
+      submitLabelEl?.textContent || (isEs ? 'Enviar Mensaje' : 'Send Message');
+    const submittingLabel = _tKey(
+      'feedback_submitting_btn',
+      isEs ? 'ENVIANDO...' : 'SUBMITTING...'
+    );
+    const previewNotice = getFeedbackPreviewNotice(isEs);
 
     const emptyMsg = isEs
       ? 'Por favor escribe tu mensaje antes de enviar.'
@@ -4167,7 +4411,7 @@
       ? 'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.'
       : 'Could not send your message right now. Please try again shortly.';
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const message = String(messageEl?.value || '').trim();
       if (!message) {
@@ -4175,7 +4419,9 @@
         messageEl?.focus?.();
         return;
       }
+      hideStatus();
       if (submitBtn) submitBtn.disabled = true;
+      if (submitLabelEl) submitLabelEl.textContent = submittingLabel;
       const payload = {
         category: categoryEl ? categoryEl.value : 'General Contact',
         message,
@@ -4183,20 +4429,25 @@
         gameId: qGame,
         puzzleNum: qPuzzle ? parseInt(qPuzzle, 10) || qPuzzle : '',
       };
-      const submitFn = resolveSubmitFeedbackFn();
-      (submitFn ? submitFn(payload) : Promise.resolve({ ok: true, simulated: true }))
-        .then(() => {
+      try {
+        const submitFn = resolveSubmitFeedbackFn() || submitFeedbackPayload;
+        const res = await submitFn(payload);
+        if (res?.skipped || res?.simulated) {
+          showStatus(previewNotice, false);
+        } else {
           showStatus(successMsg, false);
           const trackParams = { extraDetails: payload.category };
           if (payload.gameId) trackParams.gameId = payload.gameId;
           if (payload.puzzleNum !== '') trackParams.puzzleNum = payload.puzzleNum;
           trackEvent('feedback_submit', trackParams);
           if (messageEl) messageEl.value = '';
-        })
-        .catch(() => showStatus(errorMsg, true))
-        .finally(() => {
-          if (submitBtn) submitBtn.disabled = false;
-        });
+        }
+      } catch {
+        showStatus(errorMsg, true);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitLabelEl) submitLabelEl.textContent = defaultSubmitLabel;
+      }
     });
   }
 
@@ -5148,6 +5399,7 @@
       initContactForm,
       initReportBugForm,
       initSupportForms,
+      flushAnalyticsBatch,
       trackEvent,
       trackOutreachReferralLanding,
       getVisitorId,

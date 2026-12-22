@@ -426,7 +426,12 @@ function createHarness(opts = {}) {
     fetch: (_u, init) => {
       if (init && init.body) {
         try {
-          trackedEvents.push(JSON.parse(init.body));
+          const parsed = JSON.parse(init.body);
+          if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+            trackedEvents.push(...parsed.events);
+          } else {
+            trackedEvents.push(parsed);
+          }
         } catch (_) {}
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
@@ -632,6 +637,7 @@ async function runTests() {
     assert.ok(enShare.includes('❤️ 3 left'), `Real remaining lives missing:\n${enShare}`);
     assert.ok(enShare.includes('#c='), `Challenge link missing:\n${enShare}`);
 
+    env.mockWin.FootyUI.flushAnalyticsBatch();
     const shareEvents = env.trackedEvents.filter((e) => e.eventName === 'share');
     assert.strictEqual(shareEvents.length, 1, 'Inline share must emit 1 share event');
     assert.strictEqual(shareEvents[0].share_surface, 'inline_summary');
@@ -819,6 +825,7 @@ async function runTests() {
       esShare.includes('https://playmaker.best/es/games/more_or_less_p42.html'),
       `ES localized permalink URL missing:\n${esShare}`
     );
+    envEs.mockWin.FootyUI.flushAnalyticsBatch();
     const esShareEvents = envEs.trackedEvents.filter((e) => e.eventName === 'share');
     assert.strictEqual(esShareEvents.length, 1, 'ES inline share must emit 1 share event');
     assert.strictEqual(esShareEvents[0].share_surface, 'inline_summary');

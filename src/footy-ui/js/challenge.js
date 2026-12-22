@@ -8,6 +8,7 @@ import {
   faIconSvg,
   ICON_EMOJI_EVENTS,
   ICON_CLOSE,
+  ICON_WARNING,
   isPendingLeagueLoad,
 } from './core.js';
 import { runtimeState } from './state.js';
@@ -26,7 +27,56 @@ const MAX_REASONABLE_TIME_SEC = 86400;
 const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
 const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
-const LOWER_IS_BETTER_GAMES = new Set(['club_connect']);
+
+export function getChallengeModeMeta(gameId) {
+  const entry = gameId ? GAMES_REGISTRY.find((g) => g.id === gameId) : null;
+  const initialLives =
+    entry && Number.isInteger(entry.initialLives) && entry.initialLives >= 0
+      ? entry.initialLives
+      : null;
+  const lowerIsBetter = Boolean(entry?.lowerIsBetter);
+  return {
+    gameId: entry?.id || String(gameId || ''),
+    initialLives,
+    hasLives: initialLives === null ? true : initialLives > 0,
+    lowerIsBetter,
+  };
+}
+
+export function formatChallengeStats({ gameId, score, maxScore, lives, outcome, lang } = {}) {
+  const isEs = lang ? lang === 'es' : isSpanishLocale();
+  const resolvedLang = isEs ? 'es' : 'en';
+  const mode = getChallengeModeMeta(gameId);
+  const showLives = mode.hasLives;
+  const isLowerLoss = mode.lowerIsBetter && (outcome === 'loss' || outcome === 'l');
+  const scoreRatio = `${score}/${maxScore}`;
+
+  let scoreText;
+  if (isLowerLoss) {
+    scoreText = _tKey('outcome_missed', isEs ? 'Fallado' : 'Missed', {}, resolvedLang);
+  } else if (mode.lowerIsBetter) {
+    scoreText = _tKey(
+      'ch_clues',
+      isEs ? `${scoreRatio} pistas` : `${scoreRatio} clues`,
+      { score, maxScore },
+      resolvedLang
+    );
+  } else {
+    scoreText = scoreRatio;
+  }
+
+  const livesText = showLives ? `❤️ ${lives}` : '';
+  const bannerTarget = showLives && !isLowerLoss ? `${scoreText} (${lives} ❤️)` : scoreText;
+
+  return {
+    scoreText,
+    livesText,
+    bannerTarget,
+    showLives,
+    isLowerIsBetter: mode.lowerIsBetter,
+    isLowerLoss,
+  };
+}
 
 function utf8ToBytes(str) {
   const bytes = [];
@@ -194,18 +244,26 @@ export function compareChallengeResults(playerResult, challenge) {
     return null;
   }
   const gameId = String(playerResult.gameId || challenge.gameId || '');
-  let diff = pScore - cScore || pLives - cLives;
-  if (LOWER_IS_BETTER_GAMES.has(gameId)) {
-    const rank = (r) =>
-      r.outcome === 'win' || r.outcome === 'w'
-        ? 1
+  const mode = getChallengeModeMeta(gameId);
+  const resolveOutcome = (r) =>
+    r.outcome === 'win' || r.outcome === 'w'
+      ? 'win'
+      : r.outcome === 'partial' || r.outcome === 'p'
+        ? 'partial'
         : r.outcome === 'loss' || r.outcome === 'l'
-          ? 0
+          ? 'loss'
           : typeof r.won === 'boolean'
-            ? +r.won
-            : null;
-    const pWin = rank(playerResult);
-    const cWin = rank(challenge);
+            ? r.won
+              ? 'win'
+              : 'loss'
+            : '';
+  const playerOutcome = resolveOutcome(playerResult);
+  const challengerOutcome = resolveOutcome(challenge);
+  let diff = pScore - cScore || pLives - cLives;
+  if (mode.lowerIsBetter) {
+    const rank = (o) => (o === 'win' ? 1 : o === 'loss' ? 0 : null);
+    const pWin = rank(playerOutcome);
+    const cWin = rank(challengerOutcome);
     diff = (pWin !== null && cWin !== null ? pWin - cWin : 0) || cScore - pScore || pLives - cLives;
   }
   const pRarity =
@@ -241,10 +299,13 @@ export function compareChallengeResults(playerResult, challenge) {
 
   const res = {
     verdict,
+    gameId,
     playerScore: pScore,
     playerLives: pLives,
+    playerOutcome,
     challengerScore: cScore,
     challengerLives: cLives,
+    challengerOutcome,
     maxScore: challenge.maxScore,
     challengerName: challenge.name || '',
   };
@@ -344,8 +405,8 @@ export function dismissChallengeBanner() {
   }
 }
 
-export function renderChallengeBanner(challenge) {
-  if (!challenge || challenge.dismissed || typeof document === 'undefined') return null;
+function resolveChallengeBannerMount() {
+  if (typeof document === 'undefined') return null;
   const livesBar = $id('fa-lives-bar');
   const lp = livesBar?.parentNode;
   const mainEl = lp?.insertBefore ? null : document.querySelector?.('main');
@@ -358,12 +419,73 @@ export function renderChallengeBanner(challenge) {
       : firstSec?.parentNode === mainEl
         ? firstSec.nextSibling
         : mainEl.firstChild;
+  return { anchorParent, anchorBefore };
+}
+
+export function renderInvalidChallengeBanner() {
+  const mount = resolveChallengeBannerMount();
+  if (!mount) return null;
 
   const isEs = isSpanishLocale();
   const lang = isEs ? 'es' : 'en';
-  const { score, maxScore, lives, name } = challenge;
+  const bannerLabel = _tKey(
+    'ch_inv_aria',
+    isEs ? 'Enlace de reto no válido' : 'Invalid challenge link',
+    {},
+    lang
+  );
+  const dismissLabel = _tKey(
+    'challenge_dismiss_aria',
+    isEs ? 'Ocultar reto' : 'Dismiss challenge',
+    {},
+    lang
+  );
+  const msgText = _tKey(
+    'ch_inv_msg',
+    isEs
+      ? 'Este enlace de reto no es válido o caducó — ¡juega el reto de hoy en solitario!'
+      : 'This challenge link is invalid or expired — play today’s puzzle solo!',
+    {},
+    lang
+  );
+
+  let banner = $id('fa-challenge-banner');
+  if (!banner) {
+    banner = $el('div');
+    banner.id = 'fa-challenge-banner';
+    mount.anchorParent.insertBefore(banner, mount.anchorBefore || null);
+  }
+  banner.classList?.remove('hidden');
+  banner.classList?.add('fa-challenge-banner--invalid');
+  banner.setAttribute?.('role', 'status');
+  banner.setAttribute?.('aria-live', 'polite');
+  banner.setAttribute?.('aria-label', bannerLabel);
+  banner.innerHTML =
+    `<div class="fa-challenge-banner-body">` +
+    `${faIconSvg(ICON_WARNING, 18, 'fa-challenge-banner-icon shrink-0')}` +
+    `<span class="fa-challenge-banner-text">${escapeStatsHtml(msgText)}</span>` +
+    `</div>` +
+    `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}">` +
+    `${faIconSvg(ICON_CLOSE, 18)}` +
+    `</button>`;
+
+  const dismissBtn =
+    $id('fa-challenge-dismiss-btn') || banner.querySelector?.('#fa-challenge-dismiss-btn');
+  if (dismissBtn) dismissBtn.onclick = dismissChallengeBanner;
+  return banner;
+}
+
+export function renderChallengeBanner(challenge) {
+  if (!challenge || challenge.dismissed) return null;
+  const mount = resolveChallengeBannerMount();
+  if (!mount) return null;
+
+  const isEs = isSpanishLocale();
+  const lang = isEs ? 'es' : 'en';
+  const { score, maxScore, lives, name, outcome } = challenge;
+  const gameId = challenge.gameId || getActiveGameMetadata().gameId || '';
   const safeName = name ? escapeStatsHtml(name) : '';
-  const statsStr = `${score}/${maxScore} (${lives} ❤️)`;
+  const formatted = formatChallengeStats({ gameId, score, maxScore, lives, outcome, lang });
   const bannerLabel = _tKey(
     'challenge_banner_aria',
     isEs ? 'Reto de un amigo' : 'Friend challenge',
@@ -376,19 +498,32 @@ export function renderChallengeBanner(challenge) {
     {},
     lang
   );
+  const targetClause = formatted.isLowerLoss
+    ? _tKey(
+        'ch_miss_cta',
+        isEs ? 'Fallado — resuelve para ganar' : 'Missed — solve to win',
+        {},
+        lang
+      )
+    : _tKey(
+        'ch_beat',
+        isEs ? `Supera ${formatted.bannerTarget}` : `Beat ${formatted.bannerTarget}`,
+        { stats: formatted.bannerTarget },
+        lang
+      );
   const msgText = safeName
     ? _tKey(
         'challenge_banner_named',
         isEs
-          ? `${safeName} te retó · Supera ${statsStr}`
-          : `${safeName} challenged you · Beat ${statsStr}`,
-        { name: safeName, score, maxScore, lives },
+          ? `${safeName} te retó · ${targetClause}`
+          : `${safeName} challenged you · ${targetClause}`,
+        { name: safeName, stats: targetClause, score, maxScore, lives },
         lang
       )
     : _tKey(
         'challenge_banner_anon',
-        isEs ? `Reto de amigo · Supera ${statsStr}` : `Friend Challenge · Beat ${statsStr}`,
-        { score, maxScore, lives },
+        isEs ? `Reto de amigo · ${targetClause}` : `Friend Challenge · ${targetClause}`,
+        { stats: targetClause, score, maxScore, lives },
         lang
       );
 
@@ -396,10 +531,12 @@ export function renderChallengeBanner(challenge) {
   if (!banner) {
     banner = $el('div');
     banner.id = 'fa-challenge-banner';
-    banner.setAttribute?.('role', 'region');
-    anchorParent.insertBefore(banner, anchorBefore || null);
+    mount.anchorParent.insertBefore(banner, mount.anchorBefore || null);
   }
   banner.classList?.remove('hidden');
+  banner.classList?.remove('fa-challenge-banner--invalid');
+  banner.setAttribute?.('role', 'region');
+  banner.removeAttribute?.('aria-live');
   banner.setAttribute?.('aria-label', bannerLabel);
   banner.innerHTML =
     `<div class="fa-challenge-banner-body">` +
@@ -437,6 +574,7 @@ export function initChallenge() {
     const decoded = decodeChallengePayload(rawParam);
     if (!decoded) {
       runtimeState.activeChallenge = null;
+      renderInvalidChallengeBanner();
       trackEvent('challenge_link_invalid', {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,

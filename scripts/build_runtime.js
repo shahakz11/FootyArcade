@@ -165,6 +165,8 @@ function buildFootyUiCompatEntry() {
 
   const _te = (name) => (params) => trackEvent(name, params);
   const _challengeApi = {
+    getChallengeModeMeta,
+    formatChallengeStats,
     getActiveChallenge,
     compareChallengeResults,
     getChallengeName,
@@ -240,6 +242,7 @@ function buildFootyUiCompatEntry() {
     getSessionId,
     getDisplayMode,
     replayOfflineTelemetryQueue,
+    flushAnalyticsBatch,
     normalizeStr,
     CLUB_ALIASES,
     canonicalClub,
@@ -269,6 +272,8 @@ function buildFootyUiCompatEntry() {
     closeSettingsModal,
     CHALLENGE_SCHEMA_VERSION,
     CHALLENGE_NAME_STORAGE_KEY,
+    getChallengeModeMeta,
+    formatChallengeStats,
     sanitizeChallengeName,
     getChallengeName,
     setChallengeName,
@@ -278,6 +283,7 @@ function buildFootyUiCompatEntry() {
     getActiveChallenge,
     syncChallengePuzzleNum,
     dismissChallengeBanner,
+    renderInvalidChallengeBanner,
     renderChallengeBanner,
     initChallenge,
     _challengeApi,
@@ -715,18 +721,72 @@ function syncClubAliasesInAliasUtilsSource(rawSource, clubSpec) {
   return replaceBoundedBlock(rawSource, beginMarker, endMarker, body, 'scripts/alias_utils.py');
 }
 
-function loadGamesSupportsVarMap() {
+function loadGamesRegistryMetadataMap() {
   const gamesPath = path.join(ROOT, 'games.json');
   const gamesList = JSON.parse(fs.readFileSync(gamesPath, 'utf8'));
   const map = new Map();
   if (Array.isArray(gamesList)) {
     for (const g of gamesList) {
       if (g && typeof g.id === 'string') {
-        map.set(g.id, g.supportsVar);
+        map.set(g.id, {
+          supportsVar: g.supportsVar,
+          initialLives: g.initialLives,
+          lowerIsBetter: g.lowerIsBetter,
+        });
       }
     }
   }
   return map;
+}
+
+function loadGamesSupportsVarMap() {
+  const metaMap = loadGamesRegistryMetadataMap();
+  const map = new Map();
+  for (const [id, meta] of metaMap.entries()) {
+    map.set(id, meta.supportsVar);
+  }
+  return map;
+}
+
+function injectRegistryMetadataIntoSource(rawSource, metaMap) {
+  const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
+  if (!match) {
+    throw new Error('Could not locate GAMES_REGISTRY array in src/footy-ui/js/registry.js');
+  }
+  const vm = require('vm');
+  const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
+  const list = vm.runInNewContext(`(${arrExpr})`);
+  if (!Array.isArray(list) || !list.length) {
+    throw new Error('GAMES_REGISTRY must be a non-empty array');
+  }
+  const enriched = list.map((g) => {
+    if (!metaMap.has(g.id)) {
+      throw new Error(`GAMES_REGISTRY game ID '${g.id}' is missing from games.json`);
+    }
+    const meta = metaMap.get(g.id);
+    if (!meta || typeof meta !== 'object') {
+      throw new Error(`games.json entry '${g.id}' must provide registry metadata object`);
+    }
+    const { supportsVar, initialLives, lowerIsBetter } = meta;
+    if (typeof supportsVar !== 'boolean') {
+      throw new Error(
+        `games.json entry '${g.id}' must define a boolean supportsVar value (got ${typeof supportsVar})`
+      );
+    }
+    if (!Number.isInteger(initialLives) || initialLives < 0) {
+      throw new Error(
+        `games.json entry '${g.id}' must define a non-negative integer initialLives value (got ${initialLives})`
+      );
+    }
+    if (typeof lowerIsBetter !== 'boolean') {
+      throw new Error(
+        `games.json entry '${g.id}' must define a boolean lowerIsBetter value (got ${typeof lowerIsBetter})`
+      );
+    }
+    return { ...g, supportsVar, initialLives, lowerIsBetter };
+  });
+  const replacement = `export const GAMES_REGISTRY = ${JSON.stringify(enriched, null, 2)};`;
+  return rawSource.replace(match[0], replacement);
 }
 
 function injectSupportsVarIntoRegistrySource(rawSource, supportsVarMap) {
@@ -772,12 +832,17 @@ function compactRegistrySource(rawSource) {
     'launchDate',
     'cycleDays',
     'supportsVar',
+    'initialLives',
+    'lowerIsBetter',
   ];
   const canPack = list.every((g) => {
     const ks = Object.keys(g);
     return (
       ks.every((k) => fields.includes(k)) &&
       typeof g.supportsVar === 'boolean' &&
+      Number.isInteger(g.initialLives) &&
+      g.initialLives >= 0 &&
+      typeof g.lowerIsBetter === 'boolean' &&
       fields.every((k) => !/[\t\n]/.test(String(g[k] ?? '')))
     );
   });
@@ -793,6 +858,8 @@ function compactRegistrySource(rawSource) {
         g.launchDate,
         g.cycleDays === 360 ? '' : g.cycleDays,
         g.supportsVar ? '' : '0',
+        g.initialLives === 5 ? '' : g.initialLives,
+        g.lowerIsBetter ? '1' : '',
       ].join('\t')
     )
     .join('\n');
@@ -805,8 +872,8 @@ function compactRegistrySource(rawSource) {
     : '';
   const replacement = [
     `export const GAMES_REGISTRY = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
-    "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c, _v] = _r.split('\\t');",
-    `  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360, supportsVar: _v !== '0'${derivedProps} };`,
+    "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c, _v, _l, _lb] = _r.split('\\t');",
+    `  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360, supportsVar: _v !== '0', initialLives: _l === '' ? 5 : +_l, lowerIsBetter: _lb === '1'${derivedProps} };`,
     '});',
   ].join('\n');
   let out = rawSource.replace(match[0], replacement);
@@ -948,7 +1015,7 @@ async function buildFootyUiJs(bilingualKeys) {
   const devOutfile = path.join(gamesDir, 'footy-ui.js');
   const manifestPath = path.join(gamesDir, 'catalog', 'players', '_manifest.json');
   const playersManifestJson = JSON.stringify(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
-  const supportsVarMap = loadGamesSupportsVarMap();
+  const registryMetaMap = loadGamesRegistryMetadataMap();
 
   const chunks = [];
   for (const modName of FOOTY_UI_JS_MODULES) {
@@ -958,7 +1025,7 @@ async function buildFootyUiJs(bilingualKeys) {
     }
     let raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
     if (modName === 'registry.js') {
-      raw = injectSupportsVarIntoRegistrySource(raw, supportsVarMap);
+      raw = injectRegistryMetadataIntoSource(raw, registryMetaMap);
     }
     const body = stripModuleSyntax(raw).replace(
       /\b__FOOTY_PLAYERS_MANIFEST__\b/g,
@@ -1008,10 +1075,7 @@ async function buildFootyUiJs(bilingualKeys) {
           }));
           build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
             contents: compactRegistrySource(
-              injectSupportsVarIntoRegistrySource(
-                fs.readFileSync(args.path, 'utf8'),
-                supportsVarMap
-              )
+              injectRegistryMetadataIntoSource(fs.readFileSync(args.path, 'utf8'), registryMetaMap)
             ),
             loader: 'js',
           }));
@@ -1055,13 +1119,13 @@ async function buildFootyShellJs(bilingualKeys) {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-shell.js');
   const minOutfile = path.join(ROOT, 'games', 'footy-shell.min.js');
-  const supportsVarMap = loadGamesSupportsVarMap();
+  const registryMetaMap = loadGamesRegistryMetadataMap();
 
   const chunks = [];
   for (const modName of FOOTY_SHELL_JS_MODULES) {
     let raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
     if (modName === 'registry.js') {
-      raw = injectSupportsVarIntoRegistrySource(raw, supportsVarMap);
+      raw = injectRegistryMetadataIntoSource(raw, registryMetaMap);
     }
     const body = stripModuleSyntax(raw);
     chunks.push(`  // ── Module: src/footy-ui/js/${modName} ──\n${body}`);
@@ -1098,10 +1162,7 @@ async function buildFootyShellJs(bilingualKeys) {
         setup(build) {
           build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
             contents: compactRegistrySource(
-              injectSupportsVarIntoRegistrySource(
-                fs.readFileSync(args.path, 'utf8'),
-                supportsVarMap
-              )
+              injectRegistryMetadataIntoSource(fs.readFileSync(args.path, 'utf8'), registryMetaMap)
             ),
             loader: 'js',
           }));
@@ -1971,6 +2032,8 @@ module.exports = {
   syncClubAliasesInNormalizationSource,
   syncClubAliasesInAliasUtilsSource,
   syncTaxonomiesInGasSource,
+  loadGamesRegistryMetadataMap,
+  injectRegistryMetadataIntoSource,
   loadGamesSupportsVarMap,
   injectSupportsVarIntoRegistrySource,
   compactRegistrySource,

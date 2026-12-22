@@ -158,12 +158,13 @@ class TestDatasetClaimsParity(unittest.TestCase):
                     )
 
     def test_transfer_destination_claims_match_csv_fee_rules(self):
-        """Reject €1M+ only claims on Transfer Destination across EN/ES surfaces."""
+        """Enforce copy-to-CSV parity for Transfer Destination paid permanent transfer scope across EN/ES surfaces."""
         csv_path = os.path.join(ROOT_DIR, "daily_destination_games.csv")
         self.assertTrue(os.path.exists(csv_path), "daily_destination_games.csv must exist")
 
         total_rows = 0
         zero_or_sub_1m_rows = 0
+        loan_rows = 0
         with open(csv_path, "r", encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 total_rows += 1
@@ -174,6 +175,8 @@ class TestDatasetClaimsParity(unittest.TestCase):
                     fee_val = 0.0
                 if fee_val < 1_000_000:
                     zero_or_sub_1m_rows += 1
+                if "loan" in (row.get("transfer_type") or "").strip().lower():
+                    loan_rows += 1
 
         self.assertGreater(total_rows, 0, "daily_destination_games.csv must not be empty")
 
@@ -199,28 +202,52 @@ class TestDatasetClaimsParity(unittest.TestCase):
                 _read_text("es/games/transfer_destination.html"),
             ),
             ("llms.txt", _read_text("llms.txt")),
+            ("llms-full.txt", _read_text("llms-full.txt")),
             ("index.html", _read_text("index.html")),
             ("es/index.html", _read_text("es/index.html")),
         ]
         for rel in _get_hub_and_guide_rel_paths():
             surfaces.append((rel, _read_text(rel)))
 
-        forbidden_1m_only_phrases = [
-            "€1m+",
-            "€1m or more",
-            "€1m o más",
-            "worth €1m",
-            "only transfers worth €1m",
-        ]
-        for label, text in surfaces:
-            lower = text.lower()
-            for phrase in forbidden_1m_only_phrases:
-                self.assertNotIn(
-                    phrase,
-                    lower,
-                    f"{label} contains forbidden Transfer Destination fee claim '{phrase}' "
-                    f"(csv rows={total_rows}, sub-1M rows={zero_or_sub_1m_rows})",
-                )
+        if zero_or_sub_1m_rows == 0 and loan_rows == 0:
+            # Paid-permanent-only CSV: reject claims that Transfer Destination includes free transfers or loans.
+            forbidden_free_or_loan_claims = [
+                "official senior transfers, free transfers, and loans",
+                "official senior transfer, free transfer, and loan",
+                "paid transfers, free transfers, and loans",
+                "paid transfers, free transfers, and official senior loans",
+                "paid transfers, free moves, and loans",
+                "paid moves, free transfers, and loans",
+                "all official senior transfers, loans, and career moves",
+                "traspasos oficiales sénior, agentes libres y cesiones",
+                "traspasos oficiales, agentes libres y cesiones",
+                "traspasos pagados, agentes libres y cesiones",
+                "traspasos pagados, cesiones y agentes libres",
+                "traspaso sénior, fichaje libre y cesión",
+                "todos los traspasos oficiales, cesiones y movimientos",
+                "destino de fichaje incluye cesiones y agentes libres",
+                "transfer destination includes loans and free moves",
+            ]
+            for label, text in surfaces:
+                lower = text.lower()
+                for phrase in forbidden_free_or_loan_claims:
+                    self.assertNotIn(
+                        phrase,
+                        lower,
+                        f"{label} falsely claims Transfer Destination includes free transfers/loans "
+                        f"with '{phrase}' despite paid-only CSV (rows={total_rows}, sub-1M=0, loans=0)",
+                    )
+
+            # Verify core EN/ES Transfer Destination copy explicitly documents paid permanent transfers
+            # and exclusion of loans and free transfers.
+            for label, text in surfaces[:5]:
+                lower = text.lower()
+                if "es/games/" in label:
+                    self.assertIn("traspasos sénior permanentes con coste", lower, label)
+                    self.assertIn("excluy", lower, label)
+                else:
+                    self.assertIn("paid permanent senior transfers", lower, label)
+                    self.assertIn("exclud", lower, label)
 
     def test_serie_a_hub_lineup_claims_match_csv_count(self):
         """Reject plural Serie A derby lineup claims when daily_linem_up_games.csv has fewer than 2 IT1 matches."""
