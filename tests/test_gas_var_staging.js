@@ -77,16 +77,35 @@ function loadGasSandbox({ geminiKey = '', adminToken = '', sheets = {}, urlFetch
     CacheService: {
       getScriptCache: () => ({
         get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+        getAll: (keys) => {
+          const out = {};
+          for (const k of keys) {
+            if (cacheStore.has(k)) out[k] = cacheStore.get(k);
+          }
+          return out;
+        },
         put: (k, v) => {
           cacheStore.set(k, String(v));
         },
+        putAll: (entries) => {
+          for (const [k, v] of Object.entries(entries)) {
+            cacheStore.set(k, String(v));
+          }
+        },
         remove: (k) => {
           cacheStore.delete(k);
+        },
+        removeAll: (keys) => {
+          for (const k of keys) cacheStore.delete(k);
         },
       }),
     },
     LockService: {
       getScriptLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+      getDocumentLock: () => ({
         tryLock: () => true,
         releaseLock: () => {},
       }),
@@ -97,6 +116,12 @@ function loadGasSandbox({ geminiKey = '', adminToken = '', sheets = {}, urlFetch
           if (key === 'GEMINI_API_KEY') return geminiKey;
           if (key === 'ADMIN_API_TOKEN') return adminToken;
           return '';
+        },
+        getProperties: () => {
+          const out = {};
+          if (geminiKey) out.GEMINI_API_KEY = geminiKey;
+          if (adminToken) out.ADMIN_API_TOKEN = adminToken;
+          return out;
         },
       }),
     },

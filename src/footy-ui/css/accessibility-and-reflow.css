@@ -160,7 +160,8 @@ footer {
 
   header a[aria-label='Back to game lobby'],
   header a[aria-label='Volver al lobby de juegos'],
-  header > div:first-child > a {
+  header > div:first-child > a,
+  header > a:first-child {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -174,7 +175,7 @@ footer {
     margin-right: 4px;
   }
 
-  header img[src*='playmaker_header_logo'] {
+  header.fa-game-header img[src*='playmaker_header_logo'] {
     max-height: 16px;
     width: auto;
   }
@@ -191,8 +192,13 @@ footer {
     gap: 2px;
   }
 
-  header img[src*='playmaker_header_logo'] {
+  header.fa-game-header img[src*='playmaker_header_logo'] {
     max-height: 12px;
+  }
+
+  header:not(.fa-game-header) img[src*='playmaker_header_logo'] {
+    max-height: 28px;
+    width: auto;
   }
 }
 
