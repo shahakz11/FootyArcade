@@ -7010,6 +7010,23 @@
         statusEl.classList.add(...(isError ? errCls : okCls));
       }
     };
+    const hideStatus = () => {
+      if (!statusEl) return;
+      statusEl.textContent = '';
+      if (statusEl.classList) {
+        statusEl.classList.remove(...okCls, ...errCls);
+        statusEl.classList.add('hidden');
+      }
+    };
+
+    const submitLabelEl = submitBtn?.querySelector?.('span:not([aria-hidden="true"])') || submitBtn;
+    const defaultSubmitLabel =
+      submitLabelEl?.textContent || (isEs ? 'Enviar Mensaje' : 'Send Message');
+    const submittingLabel = _tKey(
+      'feedback_submitting_btn',
+      isEs ? 'ENVIANDO...' : 'SUBMITTING...'
+    );
+    const previewNotice = getFeedbackPreviewNotice(isEs);
 
     const emptyMsg = isEs
       ? 'Por favor escribe tu mensaje antes de enviar.'
@@ -7021,7 +7038,7 @@
       ? 'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.'
       : 'Could not send your message right now. Please try again shortly.';
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const message = String(messageEl?.value || '').trim();
       if (!message) {
@@ -7029,7 +7046,9 @@
         messageEl?.focus?.();
         return;
       }
+      hideStatus();
       if (submitBtn) submitBtn.disabled = true;
+      if (submitLabelEl) submitLabelEl.textContent = submittingLabel;
       const payload = {
         category: categoryEl ? categoryEl.value : 'General Contact',
         message,
@@ -7037,20 +7056,25 @@
         gameId: qGame,
         puzzleNum: qPuzzle ? parseInt(qPuzzle, 10) || qPuzzle : '',
       };
-      const submitFn = resolveSubmitFeedbackFn();
-      (submitFn ? submitFn(payload) : Promise.resolve({ ok: true, simulated: true }))
-        .then(() => {
+      try {
+        const submitFn = resolveSubmitFeedbackFn() || submitFeedbackPayload;
+        const res = await submitFn(payload);
+        if (res?.skipped || res?.simulated) {
+          showStatus(previewNotice, false);
+        } else {
           showStatus(successMsg, false);
           const trackParams = { extraDetails: payload.category };
           if (payload.gameId) trackParams.gameId = payload.gameId;
           if (payload.puzzleNum !== '') trackParams.puzzleNum = payload.puzzleNum;
           trackEvent('feedback_submit', trackParams);
           if (messageEl) messageEl.value = '';
-        })
-        .catch(() => showStatus(errorMsg, true))
-        .finally(() => {
-          if (submitBtn) submitBtn.disabled = false;
-        });
+        }
+      } catch {
+        showStatus(errorMsg, true);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitLabelEl) submitLabelEl.textContent = defaultSubmitLabel;
+      }
     });
   }
 
