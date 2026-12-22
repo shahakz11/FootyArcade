@@ -2476,12 +2476,12 @@ function handleVarCheck(payload) {
       // Sequential Gemini waterfall: prefer search-grounded models, then fall back to ungrounded
       // generateContent on active free-tier models when Search Grounding is unavailable.
       const waterfallModels = [
-        'gemini-helium',
-        'gemini-4-hydrogen',
         'gemini-3.8-flash',
         'gemini-3.6-flash',
         'gemini-3.5-flash-lite',
         'gemini-3.1-flash-lite',
+        'gemini-helium',
+        'gemini-4-hydrogen',
         'gemini-3-flash-preview',
       ];
       const extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
