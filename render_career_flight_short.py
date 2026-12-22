@@ -1029,7 +1029,7 @@ def render_flight_frame(
                 sprite_size = (64, 64) if is_car_leg else (72, 72)
                 half_sz = sprite_size[0] // 2
                 vehicle_rot = active_sprite.resize(sprite_size).rotate(
-                    -angle_deg, resample=Image.BICUBIC
+                    -angle_deg, resample=Image.Resampling.BICUBIC
                 )
                 frame.alpha_composite(vehicle_rot, (head_x - half_sz, head_y - half_sz))
 
