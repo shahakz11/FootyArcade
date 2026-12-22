@@ -26,6 +26,7 @@ LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
 AUTO_REPLY_WORKFLOW_PATH = WORKFLOWS_DIR / "auto_reply_comments.yml"
 WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
+SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_approved_overrides.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
 ESLINT_CONFIG_PATH = REPO_ROOT / "eslint.config.mjs"
@@ -2500,6 +2501,160 @@ updates:
             step_block,
             r"gh pr edit\b[\s\S]*--body-file\s+",
             "gh pr edit must refresh existing PR descriptions via --body-file",
+        )
+
+    def test_sync_approved_overrides_hardens_triggers_tokens_lease_and_fail_closed(self):
+        self.assertTrue(
+            SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH.is_file(),
+            ".github/workflows/sync_approved_overrides.yml must exist",
+        )
+        workflow_text = SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # Top-level permissions remain read-only; write permissions stay job-scoped
+        jobs_start = workflow_text.index("\njobs:\n")
+        top_level_block = workflow_text[:jobs_start]
+        self.assertIn("permissions:\n  contents: read", top_level_block)
+        self.assertNotIn("contents: write", top_level_block)
+        self.assertNotIn("pull-requests: write", top_level_block)
+
+        # pull_request trigger must filter on daily_*_games.csv paths
+        self.assertRegex(
+            top_level_block,
+            r"pull_request:\s*\n(?:[ \t]+[^\n]*\n)*?[ \t]+paths:\s*\n[ \t]+-\s*['\"]?daily_\*_games\.csv['\"]?",
+            "sync_approved_overrides.yml pull_request trigger must filter on paths: ['daily_*_games.csv']",
+        )
+
+        parsed_perms = _parse_workflow_write_permissions_and_checkouts(workflow_text)
+        self.assertFalse(parsed_perms["top_level_contents_write"])
+        self.assertIn("sync-approved-overrides", parsed_perms["jobs"])
+        self.assertTrue(parsed_perms["jobs"]["sync-approved-overrides"]["contents_write"])
+        self.assertEqual(
+            [flag for _, flag in parsed_perms["jobs"]["sync-approved-overrides"]["checkouts"]],
+            [False],
+            "sync-approved-overrides must keep persist-credentials: false on actions/checkout",
+        )
+        self.assertIn("mark-overrides-applied", parsed_perms["jobs"])
+        self.assertFalse(parsed_perms["jobs"]["mark-overrides-applied"]["contents_write"])
+        self.assertEqual(
+            [flag for _, flag in parsed_perms["jobs"]["mark-overrides-applied"]["checkouts"]],
+            [False],
+            "mark-overrides-applied must keep persist-credentials: false on actions/checkout",
+        )
+
+        # Inspect sync-approved-overrides job block
+        mark_job_marker = "\n  mark-overrides-applied:\n"
+        self.assertIn(mark_job_marker, workflow_text)
+        sync_job_block = workflow_text[jobs_start : workflow_text.index(mark_job_marker)]
+        mark_job_block = workflow_text[workflow_text.index(mark_job_marker) :]
+
+        # Fail closed when ADMIN_API_TOKEN is empty (no silent exit 0)
+        self.assertRegex(
+            sync_job_block,
+            r'if \[ -z "\$ADMIN_API_TOKEN" \]; then\s+echo "::error::[^\n]+"\s*>&2\s+exit 1\s+fi',
+            "sync-approved-overrides must emit ::error:: and exit 1 when ADMIN_API_TOKEN is empty",
+        )
+        self.assertNotRegex(
+            sync_job_block,
+            r'if \[ -z "\$ADMIN_API_TOKEN" \]; then[\s\S]*?exit 0[\s\S]*?fi',
+            "sync-approved-overrides must not exit 0 when ADMIN_API_TOKEN is missing",
+        )
+
+        # Inspect the commit and PR step
+        step_marker = "- name: Commit and open or update Pull Request"
+        self.assertIn(step_marker, sync_job_block)
+        step_block = sync_job_block[sync_job_block.index(step_marker) :]
+
+        # Prefer PR_AUTO_UPDATE_TOKEN with GITHUB_TOKEN fallback + ::warning::
+        self.assertIn("PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}", step_block)
+        self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
+        self.assertNotIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
+        self.assertRegex(
+            step_block,
+            r'if \[ -n "\$PR_AUTO_UPDATE_TOKEN" \]; then\s+export GH_TOKEN="\$PR_AUTO_UPDATE_TOKEN"',
+            "sync_approved_overrides.yml must prefer PR_AUTO_UPDATE_TOKEN for GH_TOKEN",
+        )
+        self.assertRegex(
+            step_block,
+            r'export GH_TOKEN="\$DEFAULT_GITHUB_TOKEN"\s+echo "::warning::',
+            "sync_approved_overrides.yml must emit a ::warning:: when falling back to GITHUB_TOKEN",
+        )
+
+        # Resolve remote SHA and fetch remote branch with ephemeral auth header before --force-with-lease
+        auth_prefix = (
+            r"GIT_CONFIG_COUNT=1\s+\\\s+"
+            r'GIT_CONFIG_KEY_0="http\.https://github\.com/\.extraheader"\s+\\\s+'
+            r'GIT_CONFIG_VALUE_0="\$AUTH_HEADER"\s+\\\s+'
+        )
+        ls_remote_match = re.search(
+            auth_prefix + r'git ls-remote --heads origin "refs/heads/\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            ls_remote_match,
+            "sync_approved_overrides.yml must query remote branch SHA with ephemeral GIT_CONFIG_* auth",
+        )
+        fetch_match = re.search(
+            auth_prefix
+            + r'git fetch --no-tags --depth=1 origin "\+refs/heads/\$BRANCH:refs/remotes/origin/\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            fetch_match,
+            "sync_approved_overrides.yml must fetch the remote sync branch ref with --no-tags --depth=1 and ephemeral GIT_CONFIG_* auth",
+        )
+        push_match = re.search(
+            auth_prefix
+            + r'git push --force-with-lease="refs/heads/\$BRANCH:\$REMOTE_SHA" origin "\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            push_match,
+            "sync_approved_overrides.yml must push with explicit --force-with-lease ref and REMOTE_SHA",
+        )
+        self.assertNotIn(
+            'git push --force-with-lease origin "$BRANCH"',
+            step_block,
+            "sync_approved_overrides.yml must not use bare --force-with-lease without explicit REMOTE_SHA",
+        )
+        assert ls_remote_match is not None and fetch_match is not None and push_match is not None
+        self.assertLess(
+            ls_remote_match.start(),
+            fetch_match.start(),
+            "git ls-remote must run before git fetch",
+        )
+        self.assertLess(
+            fetch_match.start(),
+            push_match.start(),
+            "git fetch must run before git push --force-with-lease",
+        )
+
+        # PR body uses --body-file for both edit and create
+        self.assertRegex(
+            step_block,
+            r"gh pr create\b[\s\S]*--body-file\s+",
+            "gh pr create must pass the description via --body-file",
+        )
+        self.assertRegex(
+            step_block,
+            r"gh pr edit\b[\s\S]*--body-file\s+",
+            "gh pr edit must refresh existing PR descriptions via --body-file",
+        )
+
+        # mark-overrides-applied must enforce same-repository merge guard
+        self.assertIn(
+            "github.event.pull_request.head.repo.full_name == github.repository",
+            mark_job_block,
+            "mark-overrides-applied must verify head.repo.full_name == github.repository",
+        )
+        self.assertIn(
+            "github.event.pull_request.merged == true",
+            mark_job_block,
+            "mark-overrides-applied must verify pull_request.merged == true",
+        )
+        self.assertIn(
+            "github.event.pull_request.head.ref == 'chore/sync-approved-overrides'",
+            mark_job_block,
+            "mark-overrides-applied must verify head.ref == 'chore/sync-approved-overrides'",
         )
 
     def test_deploy_workflow_gates_releases_on_reusable_ci_and_lint_workflows(self):
