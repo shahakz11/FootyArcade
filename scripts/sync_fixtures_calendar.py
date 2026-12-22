@@ -290,6 +290,76 @@ def generate_default_hook_and_tags(clash_name, home_club, away_club, competition
     return hook, dedup_tags
 
 
+HOOK_ES_MAP = {
+    "⚔️ BUNDESLIGA MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!",
+    "⚔️ DER KLASSIKER SPECIAL!": "⚔️ ¡ESPECIAL DE DER KLASSIKER!",
+    "⚔️ DERBY D'ITALIA SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE ITALIA!",
+    "⚔️ DERBY DELLA CAPITALE SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE LA CAPITAL!",
+    "⚔️ DERBY DELLA MADONNINA SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE LA MADONNINA!",
+    "⚔️ EL CLÁSICO SPECIAL!": "⚔️ ¡ESPECIAL DE EL CLÁSICO!",
+    "⚔️ LA LIGA MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!",
+    "⚔️ LA LIGA TITANS SHOWDOWN!": "⚔️ ¡DUELO DE TITANES EN LA LIGA!",
+    "⚔️ LE CLASSIQUE SPECIAL!": "⚔️ ¡ESPECIAL DE LE CLASSIQUE!",
+    "⚔️ LIGUE 1 MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!",
+    "⚔️ LONDON DERBY CLASH!": "⚔️ ¡CHOQUE DEL DERBI DE LONDRES!",
+    "⚔️ LONDON DERBY SHOWDOWN!": "⚔️ ¡DUELO DEL DERBI DE LONDRES!",
+    "⚔️ MADRID DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI MADRILEÑO!",
+    "⚔️ MANCHESTER DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE MÁNCHESTER!",
+    "⚔️ NORTH LONDON DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DEL NORTE DE LONDRES!",
+    "⚔️ NORTH WEST DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL CLÁSICO DEL NOROESTE!",
+    "⚔️ PREMIER LEAGUE BLOCKBUSTER!": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!",
+    "⚔️ PREMIER LEAGUE MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!",
+    "⚔️ PREMIER LEAGUE RIVALRY SPECIAL!": "⚔️ ¡ESPECIAL DE RIVALIDAD EN LA PREMIER!",
+    "⚔️ PREMIER LEAGUE TITANS CLASH!": "⚔️ ¡CHOQUE DE TITANES EN LA PREMIER!",
+    "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!": "⚔️ ¡DUELO POR EL TÍTULO DE LA PREMIER!",
+    "⚔️ SERIE A CLASSIC SHOWDOWN!": "⚔️ ¡DUELO CLÁSICO DE LA SERIE A!",
+    "⚔️ SERIE A MATCHDAY SPECIAL!": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!",
+    "⚔️ SEVILLE DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL GRAN DERBI SEVILLANO!",
+    "⚔️ BASQUE DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI VASCO!",
+    "⚔️ VALENCIAN DERBY SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI VALENCIANO!",
+    "⚔️ O CLÁSSICO SPECIAL!": "⚔️ ¡ESPECIAL DE O CLÁSSICO!",
+    "⚔️ DERBY DE LISBOA SPECIAL!": "⚔️ ¡ESPECIAL DEL DERBI DE LISBOA!",
+    "⚔️ DUTCH TITANS CLASH!": "⚔️ ¡CHOQUE DE TITANES EN PAÍSES BAJOS!",
+    "⭐ BRITISH SHOWDOWN IN EUROPE!": "⭐ ¡DUELO BRITÁNICO EN EUROPA!",
+    "⭐ CHAMPIONS LEAGUE NIGHT!": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!",
+    "⭐ CHAMPIONS LEAGUE SHOWDOWN!": "⭐ ¡DUELO DE CHAMPIONS LEAGUE!",
+    "⭐ EUROPA LEAGUE BLOCKBUSTER!": "⭐ ¡PARTIDAZO DE EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE CLASH!": "⭐ ¡CHOQUE DE EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE GIANTS CLASH!": "⭐ ¡CHOQUE DE GIGANTES EN EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE NIGHT!": "⭐ ¡NOCHE DE EUROPA LEAGUE!",
+    "⭐ EUROPA LEAGUE SHOWDOWN!": "⭐ ¡DUELO DE EUROPA LEAGUE!",
+    "⭐ CONFERENCE LEAGUE NIGHT!": "⭐ ¡NOCHE DE CONFERENCE LEAGUE!",
+    "⭐ CONFERENCE LEAGUE SHOWDOWN!": "⭐ ¡DUELO DE CONFERENCE LEAGUE!",
+    "🌍 NATIONS LEAGUE BLOCKBUSTER!": "🌍 ¡PARTIDAZO DE NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE CLASH!": "🌍 ¡CHOQUE DE NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE HEAVYWEIGHT CLASH!": "🌍 ¡DUELO DE GIGANTES EN NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE NIGHT!": "🌍 ¡NOCHE DE NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE QUARTER-FINAL!": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
+    "🌍 NATIONS LEAGUE SHOWDOWN!": "🌍 ¡DUELO DE NATIONS LEAGUE!",
+}
+
+
+def generate_hook_es(hook, clash_name="", competition=""):
+    """Return an idiomatic Spanish social hook distinct from the English hook."""
+    hook_clean = str(hook or "").strip()
+    if hook_clean in HOOK_ES_MAP:
+        return HOOK_ES_MAP[hook_clean]
+
+    comp_clean = str(competition or "").strip()
+    comp_lower = comp_clean.lower()
+    if "champions league" in comp_lower:
+        return "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
+    if "europa league" in comp_lower:
+        return "⭐ ¡NOCHE DE EUROPA LEAGUE!"
+    if "conference league" in comp_lower:
+        return "⭐ ¡NOCHE DE CONFERENCE LEAGUE!"
+    if "nations league" in comp_lower or "international" in comp_lower:
+        return "🌍 ¡DUELO DE NATIONS LEAGUE!"
+    if comp_clean:
+        return f"⚔️ ¡ESPECIAL DE JORNADA DE {comp_clean.upper()}!"
+    return "⚔️ ¡ESPECIAL DE JORNADA!"
+
+
 def _fixture_dedup_key(event):
     """Canonical deduplication key: (competition, sorted normalized club pair)."""
     comp = str(event.get("competition") or "").strip()
@@ -357,6 +427,8 @@ def deduplicate_fixtures(api_events, curated_events=None, window_days=DEDUP_WIND
                 target["clash_name"] = ev["clash_name"]
             if ev.get("hook"):
                 target["hook"] = ev["hook"]
+            if ev.get("hook_es"):
+                target["hook_es"] = ev["hook_es"]
             if ev.get("hashtags"):
                 target["hashtags"] = list(ev["hashtags"])
             continue
@@ -567,6 +639,8 @@ def add_fixture(date_str, clash_name, home_club, away_club, competition, hook=No
         hook = hook or gen_hook
         hashtags = hashtags or gen_tags
 
+    hook_es = generate_hook_es(hook, clash_name=clash_name, competition=competition)
+
     # Check if matching fixture exists on date
     updated = False
     target_pair = {home_club, away_club}
@@ -577,6 +651,7 @@ def add_fixture(date_str, clash_name, home_club, away_club, competition, hook=No
             f["home_club"] = home_club
             f["away_club"] = away_club
             f["hook"] = hook
+            f["hook_es"] = hook_es
             f["hashtags"] = hashtags
             updated = True
             print(f"🔄 Updated existing fixture on {date_str}: {clash_name}")
@@ -592,6 +667,7 @@ def add_fixture(date_str, clash_name, home_club, away_club, competition, hook=No
                 "away_club": away_club,
                 "hashtags": hashtags,
                 "hook": hook,
+                "hook_es": hook_es,
             }
         )
         print(f"➕ Added new fixture on {date_str}: {clash_name}")
@@ -817,6 +893,7 @@ CURATED_TOURNAMENT_FIXTURES = [
         "away_club": "Italy",
         "hashtags": ["#NationsLeague", "#France", "#Italy", "#FRAITA"],
         "hook": "🌍 NATIONS LEAGUE BLOCKBUSTER!",
+        "hook_es": "🌍 ¡PARTIDAZO DE NATIONS LEAGUE!",
     },
     {
         "date": "2026-11-17",
@@ -826,6 +903,7 @@ CURATED_TOURNAMENT_FIXTURES = [
         "away_club": "Switzerland",
         "hashtags": ["#NationsLeague", "#Spain", "#Switzerland", "#SUIESP"],
         "hook": "🌍 NATIONS LEAGUE CLASH!",
+        "hook_es": "🌍 ¡CHOQUE DE NATIONS LEAGUE!",
     },
     {
         "date": "2027-03-25",
@@ -835,6 +913,7 @@ CURATED_TOURNAMENT_FIXTURES = [
         "away_club": "Spain",
         "hashtags": ["#NationsLeague", "#Netherlands", "#Spain", "#NEDESP"],
         "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!",
+        "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
     },
     {
         "date": "2027-03-28",
@@ -844,6 +923,7 @@ CURATED_TOURNAMENT_FIXTURES = [
         "away_club": "Croatia",
         "hashtags": ["#NationsLeague", "#France", "#Croatia", "#FRACRO"],
         "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!",
+        "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!",
     },
 ]
 
@@ -1222,6 +1302,9 @@ def sync_football_data_api(
                         "away_club": a,
                         "hashtags": tags,
                         "hook": hook,
+                        "hook_es": generate_hook_es(
+                            hook, clash_name=clash_name, competition=comp_name
+                        ),
                     }
                 )
 

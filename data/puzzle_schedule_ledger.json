@@ -3037,17 +3037,17 @@
   },
   "2026-12-23": {
     "puzzles": {
-      "club_connect": 6,
       "top_transfers": 138,
-      "top_scorers": 47,
-      "linem_up": 35,
       "transfer_destination": 149,
-      "played_with": 87,
-      "teammates": 7,
-      "passport_fc": 128,
+      "top_scorers": 47,
+      "club_connect": 6,
       "player_chain": 104,
+      "played_with": 87,
+      "passport_fc": 128,
       "this_and_that": 52,
       "anyone_but": 54,
+      "linem_up": 35,
+      "teammates": 7,
       "more_or_less": 12
     },
     "matchday_context": null
@@ -3112,7 +3112,8 @@
         "#NewcastleUnited",
         "#ManchesterCity",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!"
     }
   },
   "2026-12-27": {
@@ -3192,7 +3193,8 @@
         "#AstonVilla",
         "#Liverpool",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!"
     }
   },
   "2026-12-31": {
@@ -3255,7 +3257,8 @@
         "#Fiorentina",
         "#Lazio",
         "#SerieA"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
     }
   },
   "2027-01-03": {
@@ -3284,7 +3287,8 @@
         "#Villarreal",
         "#Sevilla",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-01-04": {
@@ -3330,7 +3334,8 @@
         "#Milan",
         "#Fiorentina",
         "#SerieA"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
     }
   },
   "2027-01-06": {
@@ -3359,7 +3364,8 @@
         "#Lazio",
         "#Inter",
         "#SerieA"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
     }
   },
   "2027-01-07": {
@@ -3388,7 +3394,8 @@
         "#ManchesterUnited",
         "#NewcastleUnited",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!"
     }
   },
   "2027-01-08": {
@@ -3434,7 +3441,8 @@
         "#Roma",
         "#Milan",
         "#SerieA"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
     }
   },
   "2027-01-10": {
@@ -3463,7 +3471,8 @@
         "#AthleticClub",
         "#Villarreal",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-01-11": {
@@ -3509,7 +3518,8 @@
         "#Leipzig",
         "#VfBStuttgart",
         "#Bundesliga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
     }
   },
   "2027-01-13": {
@@ -3538,7 +3548,8 @@
         "#BayernMunich",
         "#BayerLeverkusen",
         "#Bundesliga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
     }
   },
   "2027-01-14": {
@@ -3584,7 +3595,8 @@
         "#Marseille",
         "#Lille",
         "#Ligue1"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!"
     }
   },
   "2027-01-16": {
@@ -3613,7 +3625,8 @@
         "#Napoli",
         "#Fiorentina",
         "#SerieA"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
     }
   },
   "2027-01-17": {
@@ -3642,7 +3655,8 @@
         "#AtleticoMadrid",
         "#RealSociedad",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-01-18": {
@@ -3689,7 +3703,8 @@
         "#ChampionsLeague",
         "#AstonVilla",
         "#BorussiaDortmund"
-      ]
+      ],
+      "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
     }
   },
   "2027-01-20": {
@@ -3719,7 +3734,8 @@
         "#ChampionsLeague",
         "#ManchesterUnited",
         "#BayernMunich"
-      ]
+      ],
+      "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
     }
   },
   "2027-01-21": {
@@ -3782,7 +3798,8 @@
         "#Arsenal",
         "#NewcastleUnited",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!"
     }
   },
   "2027-01-24": {
@@ -3811,7 +3828,8 @@
         "#RealMadrid",
         "#RealBetis",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-01-25": {
@@ -3875,7 +3893,8 @@
         "#ChampionsLeague",
         "#Feyenoord",
         "#Leipzig"
-      ]
+      ],
+      "hook_es": "⭐ ¡NOCHE DE CHAMPIONS LEAGUE!"
     }
   },
   "2027-01-28": {
@@ -3938,7 +3957,8 @@
         "#ASMonaco",
         "#ParisSaint-Germain",
         "#Ligue1"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!"
     }
   },
   "2027-01-31": {
@@ -3967,7 +3987,8 @@
         "#Barcelona",
         "#Valencia",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-02-01": {
@@ -4082,7 +4103,8 @@
         "#MUFC",
         "#Chelsea",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!"
     }
   },
   "2027-02-07": {
@@ -4111,7 +4133,8 @@
         "#AtalantaBC",
         "#Lazio",
         "#SerieA"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
     }
   },
   "2027-02-08": {
@@ -4175,7 +4198,8 @@
         "#COYS",
         "#ManCity",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!"
     }
   },
   "2027-02-11": {
@@ -4238,7 +4262,8 @@
         "#BorussiaDortmund",
         "#VfBStuttgart",
         "#Bundesliga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
     }
   },
   "2027-02-14": {
@@ -4269,7 +4294,8 @@
         "#SerieA",
         "#Inter",
         "#ACMilan"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE LA MADONNINA!"
     }
   },
   "2027-02-15": {
@@ -4383,7 +4409,8 @@
         "#EintrachtFrankfurt",
         "#Leipzig",
         "#Bundesliga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
     }
   },
   "2027-02-21": {
@@ -4413,7 +4440,8 @@
         "#Valencia",
         "#Villarreal",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI VALENCIANO!"
     }
   },
   "2027-02-22": {
@@ -4527,7 +4555,8 @@
         "#Leipzig",
         "#BayernMunich",
         "#Bundesliga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
     }
   },
   "2027-02-28": {
@@ -4556,7 +4585,8 @@
         "#AthleticClub",
         "#Barcelona",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-03-01": {
@@ -4619,7 +4649,8 @@
         "#Liverpool",
         "#AstonVilla",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!"
     }
   },
   "2027-03-04": {
@@ -4684,7 +4715,8 @@
         "#Bundesliga",
         "#BayernMunich",
         "#BVB"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE DER KLASSIKER!"
     }
   },
   "2027-03-07": {
@@ -4713,7 +4745,8 @@
         "#Sevilla",
         "#RealSociedad",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-03-08": {
@@ -4828,7 +4861,8 @@
         "#Arsenal",
         "#Chelsea",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡DUELO DEL DERBI DE LONDRES!"
     }
   },
   "2027-03-14": {
@@ -4857,7 +4891,8 @@
         "#Lazio",
         "#Juventus",
         "#SerieA"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
     }
   },
   "2027-03-15": {
@@ -4972,7 +5007,8 @@
         "#ManCity",
         "#MUFC",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE MÁNCHESTER!"
     }
   },
   "2027-03-21": {
@@ -5001,7 +5037,8 @@
         "#Marseille",
         "#Lyon",
         "#Ligue1"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!"
     }
   },
   "2027-03-22": {
@@ -5082,7 +5119,8 @@
         "#Netherlands",
         "#Spain",
         "#NEDESP"
-      ]
+      ],
+      "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!"
     }
   },
   "2027-03-26": {
@@ -5146,7 +5184,8 @@
         "#France",
         "#Croatia",
         "#FRACRO"
-      ]
+      ],
+      "hook_es": "🌍 ¡CUARTOS DE FINAL DE NATIONS LEAGUE!"
     }
   },
   "2027-03-29": {
@@ -5260,7 +5299,8 @@
         "#BayerLeverkusen",
         "#BorussiaDortmund",
         "#Bundesliga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
     }
   },
   "2027-04-04": {
@@ -5290,7 +5330,8 @@
         "#RealMadrid",
         "#Atleti",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI MADRILEÑO!"
     }
   },
   "2027-04-05": {
@@ -5404,7 +5445,8 @@
         "#Liverpool",
         "#NewcastleUnited",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA PREMIER!"
     }
   },
   "2027-04-11": {
@@ -5433,7 +5475,8 @@
         "#Villarreal",
         "#AthleticClub",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-04-12": {
@@ -5547,7 +5590,8 @@
         "#ParisSaint-Germain",
         "#Lille",
         "#Ligue1"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGUE 1!"
     }
   },
   "2027-04-18": {
@@ -5577,7 +5621,8 @@
         "#Roma",
         "#Lazio",
         "#SerieA"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE LA CAPITAL!"
     }
   },
   "2027-04-19": {
@@ -5640,7 +5685,8 @@
         "#Villarreal",
         "#AtleticoMadrid",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-04-22": {
@@ -5703,7 +5749,8 @@
         "#EintrachtFrankfurt",
         "#BayerLeverkusen",
         "#Bundesliga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
     }
   },
   "2027-04-25": {
@@ -5732,7 +5779,8 @@
         "#Juventus",
         "#Fiorentina",
         "#SerieA"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA SERIE A!"
     }
   },
   "2027-04-26": {
@@ -5847,7 +5895,8 @@
         "#Chelsea",
         "#Liverpool",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!"
     }
   },
   "2027-05-02": {
@@ -5878,7 +5927,8 @@
         "#AthleticClub",
         "#RealSociedad",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI VASCO!"
     }
   },
   "2027-05-03": {
@@ -5993,7 +6043,8 @@
         "#Liverpool",
         "#ManCity",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡CHOQUE DE TITANES EN LA PREMIER!"
     }
   },
   "2027-05-09": {
@@ -6023,7 +6074,8 @@
         "#RealMadrid",
         "#FCBarcelona",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE EL CLÁSICO!"
     }
   },
   "2027-05-10": {
@@ -6137,7 +6189,8 @@
         "#VfBStuttgart",
         "#Leipzig",
         "#Bundesliga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
     }
   },
   "2027-05-16": {
@@ -6168,7 +6221,8 @@
         "#SerieA",
         "#Inter",
         "#Juventus"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DEL DERBI DE ITALIA!"
     }
   },
   "2027-05-17": {
@@ -6282,7 +6336,8 @@
         "#BayernMunich",
         "#EintrachtFrankfurt",
         "#Bundesliga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA BUNDESLIGA!"
     }
   },
   "2027-05-23": {
@@ -6312,7 +6367,8 @@
         "#COYS",
         "#MUFC",
         "#PremierLeague"
-      ]
+      ],
+      "hook_es": "⚔️ ¡PARTIDAZO DE LA PREMIER LEAGUE!"
     }
   },
   "2027-05-24": {
@@ -6443,7 +6499,8 @@
         "#RealBetis",
         "#AtleticoMadrid",
         "#LaLiga"
-      ]
+      ],
+      "hook_es": "⚔️ ¡ESPECIAL DE JORNADA DE LA LIGA!"
     }
   },
   "2027-05-31": {
