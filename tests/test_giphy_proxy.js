@@ -214,8 +214,23 @@ function loadGasSandbox({
   const defaultCacheService = {
     getScriptCache: () => ({
       get: (k) => (Object.prototype.hasOwnProperty.call(cacheStore, k) ? cacheStore[k] : null),
+      getAll: (keys) => {
+        const out = {};
+        for (const k of keys) {
+          if (Object.prototype.hasOwnProperty.call(cacheStore, k)) {
+            out[k] = cacheStore[k];
+          }
+        }
+        return out;
+      },
       put: (k, v, ttl) => {
         cacheStore[k] = v;
+        cacheStore.__lastTtl = ttl;
+      },
+      putAll: (entries, ttl) => {
+        for (const [k, v] of Object.entries(entries)) {
+          cacheStore[k] = v;
+        }
         cacheStore.__lastTtl = ttl;
       },
     }),
@@ -223,6 +238,10 @@ function loadGasSandbox({
 
   const defaultLockService = {
     getScriptLock: () => ({
+      tryLock: () => true,
+      releaseLock: () => {},
+    }),
+    getDocumentLock: () => ({
       tryLock: () => true,
       releaseLock: () => {},
     }),
@@ -234,6 +253,7 @@ function loadGasSandbox({
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (key) => (key === 'GIPHY_API_KEY' ? apiKey : ''),
+        getProperties: () => (apiKey ? { GIPHY_API_KEY: apiKey } : {}),
       }),
     },
     CacheService: cacheService || defaultCacheService,
