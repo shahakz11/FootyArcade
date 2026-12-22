@@ -45,6 +45,7 @@ from scripts.brand_tokens import (
     is_rect_in_safe_zone,
     rgba,
 )
+from scripts.social_uploader_utils import get_operational_date
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"
@@ -709,8 +710,8 @@ def center_crop_and_fill_pil(
 
 
 def get_n_minus_2_date(reference_date: datetime.date | None = None) -> datetime.date:
-    """Computes the target date two days prior to reference_date (defaults to today - 2 days)."""
-    ref = reference_date if reference_date is not None else datetime.date.today()
+    """Computes the target date two days prior to reference_date (defaults to operational today - 2 days)."""
+    ref = reference_date if reference_date is not None else get_operational_date()
     return ref - datetime.timedelta(days=2)
 
 

@@ -12,7 +12,6 @@ import math
 import json
 import asyncio
 import tempfile
-import datetime
 from PIL import Image, ImageDraw
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +28,7 @@ from scripts.render_helpers import (
     get_font,
     open_rawvideo_ffmpeg_pipe,
 )
+from scripts.social_uploader_utils import get_operational_date
 from narration_tts import (
     DEFAULT_MIN_CUE_GAP_SEC,
     get_game_voice_script,
@@ -720,7 +720,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
     print(f"🎬 Initializing Arcade Video Synthesis for '{game_id}' [{norm_lang.upper()}]...")
     payload = load_game_payload(game_id)
     target_name = payload["target_name"]
-    date_str = datetime.date.today().strftime("%Y-%m-%d")
+    date_str = get_operational_date().strftime("%Y-%m-%d")
 
     if not output_path:
         sanitized = re.sub(r"[^\w\-]", "", target_name.replace(" ", "_"))

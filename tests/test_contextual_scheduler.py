@@ -267,7 +267,9 @@ class TestContextualScheduler(unittest.TestCase):
             tt = puzzles["top_transfers"]
             if tt % 2 == 1 and meta["puzzle_to_transfer_club"].get(tt) in clubs:
                 aligned_counts["top_transfers"] += 1
-            if puzzles["top_scorers"] in meta["scorers_comp_puzzles"].get(comp, []):
+            if any(
+                puzzles["top_scorers"] in meta["scorers_club_puzzles"].get(c, []) for c in clubs
+            ) or puzzles["top_scorers"] in meta["scorers_comp_puzzles"].get(comp, []):
                 aligned_counts["top_scorers"] += 1
             if any(
                 puzzles["linem_up"] in meta["linem_up_club_puzzles"].get(c, []) for c in clubs
@@ -1130,6 +1132,374 @@ class TestContextualScheduler(unittest.TestCase):
             "⚔️ ¡CLÁSICO PERSONALIZADO!",
         )
         self.assertEqual(cps._resolve_hook_es("UNKNOWN HOOK", ""), "⚔️ ¡ESPECIAL DE JORNADA!")
+
+    def test_top_scorers_club_matchday_alignment_alternation_and_comp_fallback(self):
+        """Top Scorers aligns to participating clubs on club matchdays, alternates on repeat derbies, and falls back to competition."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        # Verify Atalanta BC and VfB Stuttgart alias cleanly to their Top Scorers club puzzles
+        self.assertGreater(len(meta["scorers_club_puzzles"].get("atalanta bc", [])), 0)
+        self.assertGreater(len(meta["scorers_club_puzzles"].get("vfb stuttgart", [])), 0)
+
+        # Three North London Derbies within a 25-day window:
+        # Meeting 1 aligns to club 1, Meeting 2 alternates to club 2, Meeting 3 has both clubs
+        # inside their 100-day freeze window and falls back to Premier League competition Top Scorers.
+        fixtures = {
+            "2026-08-01": [
+                {
+                    "date": "2026-08-01",
+                    "clash_name": "North London Derby",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Tottenham",
+                    "hook": "⚔️ NORTH LONDON DERBY SPECIAL!",
+                    "hashtags": ["#NorthLondonDerby"],
+                }
+            ],
+            "2026-08-15": [
+                {
+                    "date": "2026-08-15",
+                    "clash_name": "North London Derby",
+                    "competition": "Premier League",
+                    "home_club": "Tottenham",
+                    "away_club": "Arsenal",
+                    "hook": "⚔️ NORTH LONDON DERBY SPECIAL!",
+                    "hashtags": ["#NorthLondonDerby"],
+                }
+            ],
+            "2026-08-25": [
+                {
+                    "date": "2026-08-25",
+                    "clash_name": "North London Derby",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Tottenham",
+                    "hook": "⚔️ NORTH LONDON DERBY SPECIAL!",
+                    "hashtags": ["#NorthLondonDerby"],
+                }
+            ],
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=35,
+                freeze_before="2026-07-26",
+                existing_ledger={},
+            )
+
+        ts_1 = out["2026-08-01"]["puzzles"]["top_scorers"]
+        ts_2 = out["2026-08-15"]["puzzles"]["top_scorers"]
+        ts_3 = out["2026-08-25"]["puzzles"]["top_scorers"]
+
+        club_1 = meta["puzzle_to_scorers_club"].get(ts_1)
+        club_2 = meta["puzzle_to_scorers_club"].get(ts_2)
+        self.assertIn(club_1, {"arsenal", "tottenham"})
+        self.assertIn(club_2, {"arsenal", "tottenham"})
+        self.assertNotEqual(club_1, club_2, "Repeat derby must alternate Top Scorers club")
+        self.assertIn(
+            ts_3,
+            meta["scorers_comp_puzzles"].get("premier league", []),
+            "When both clubs are frozen, top_scorers must fall back to competition Top Scorers",
+        )
+
+        valid, issues = audit_schedule_freeze(out, entity_freeze_after="2026-07-26")
+        self.assertTrue(valid, f"Top Scorers schedule violated freeze: {issues}")
+
+    def test_top_scorers_fixture_lookahead_prevents_burn(self):
+        """Non-matchday rotation must not burn upcoming club Top Scorers puzzles within the 100-day window."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        arsenal_p = meta["scorers_club_puzzles"]["arsenal"][0]
+        # Seed day 0 with (arsenal_p - 1) so rotation_cursor["top_scorers"] starts directly at Arsenal
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {"top_scorers": arsenal_p - 1},
+                "matchday_context": None,
+            }
+        }
+        upcoming_fixtures = {
+            "2026-08-06": [
+                {
+                    "date": "2026-08-06",
+                    "clash_name": "North London Derby",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Tottenham",
+                    "hook": "⚔️ NORTH LONDON DERBY SPECIAL!",
+                    "hashtags": ["#NorthLondonDerby"],
+                }
+            ]
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=upcoming_fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=12,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        for d_str in sorted(out.keys()):
+            if "2026-07-28" <= d_str <= "2026-08-05":
+                ts_club = meta["puzzle_to_scorers_club"].get(out[d_str]["puzzles"]["top_scorers"])
+                self.assertNotIn(
+                    ts_club,
+                    {"arsenal", "tottenham"},
+                    f"top_scorers burned upcoming fixture club '{ts_club}' on non-matchday {d_str}",
+                )
+
+        md_club = meta["puzzle_to_scorers_club"].get(out["2026-08-06"]["puzzles"]["top_scorers"])
+        self.assertIn(md_club, {"arsenal", "tottenham"})
+
+    def test_transfer_destination_shared_club_priority_fallback_and_lookahead(self):
+        """Transfer Destination prioritizes shared-club players, protects upcoming bridge players, and falls back cleanly."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        el_clasico_bridges = meta["destination_pair_puzzles"].get(("barcelona", "real madrid"), [])
+        self.assertGreater(
+            len(el_clasico_bridges),
+            0,
+            "Expected at least one shared-club Transfer Destination puzzle for Barcelona & Real Madrid",
+        )
+        figo_p = el_clasico_bridges[0]
+
+        # Seed cursor right before Figo so non-matchday rotation would burn him without lookahead.
+        # Place North London Derby (no shared-club player) on 2026-08-01, Arsenal vs Chelsea (has shared-club
+        # bridge players) on 2026-08-04, and El Clásico (Figo) on 2026-08-06.
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {"transfer_destination": figo_p - 1},
+                "matchday_context": None,
+            }
+        }
+        fixtures = {
+            "2026-08-01": [
+                {
+                    "date": "2026-08-01",
+                    "clash_name": "North London Derby",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Tottenham",
+                    "hook": "⚔️ NORTH LONDON DERBY SPECIAL!",
+                    "hashtags": ["#NorthLondonDerby"],
+                }
+            ],
+            "2026-08-04": [
+                {
+                    "date": "2026-08-04",
+                    "clash_name": "Arsenal vs Chelsea (London Derby)",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Chelsea",
+                    "hook": "⚔️ LONDON DERBY SHOWDOWN!",
+                    "hashtags": ["#LondonDerby"],
+                }
+            ],
+            "2026-08-06": [
+                {
+                    "date": "2026-08-06",
+                    "clash_name": "El Clásico",
+                    "competition": "La Liga",
+                    "home_club": "Barcelona",
+                    "away_club": "Real Madrid",
+                    "hook": "⚔️ EL CLÁSICO SPECIAL!",
+                    "hashtags": ["#ElClasico"],
+                }
+            ],
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=12,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        # Non-matchdays before 2026-08-06 must NOT burn El Clásico's bridge player
+        for d_str in sorted(out.keys()):
+            if "2026-07-28" <= d_str <= "2026-08-05":
+                self.assertNotEqual(
+                    out[d_str]["puzzles"]["transfer_destination"],
+                    figo_p,
+                    f"transfer_destination burned upcoming El Clásico bridge player #{figo_p} on {d_str}",
+                )
+
+        # North London Derby (no shared-club player): falls back to an Arsenal or Tottenham player
+        # and avoids burning an Arsenal+Chelsea bridge player ahead of 2026-08-04.
+        nld_td = out["2026-08-01"]["puzzles"]["transfer_destination"]
+        nld_clubs = meta["puzzle_to_destination_clubs"].get(nld_td, frozenset())
+        self.assertTrue(
+            bool(nld_clubs & {"arsenal", "tottenham"}),
+            f"Expected North London Derby transfer_destination #{nld_td} to connect to Arsenal or Tottenham, got {nld_clubs}",
+        )
+        self.assertFalse(
+            {"arsenal", "chelsea"}.issubset(nld_clubs),
+            f"Single-club fallback on North London Derby should avoid burning upcoming Arsenal+Chelsea bridge #{nld_td}",
+        )
+
+        # Arsenal vs Chelsea: must pick a player who played for BOTH Arsenal and Chelsea
+        ld_td = out["2026-08-04"]["puzzles"]["transfer_destination"]
+        ld_clubs = meta["puzzle_to_destination_clubs"].get(ld_td, frozenset())
+        self.assertTrue(
+            {"arsenal", "chelsea"}.issubset(ld_clubs),
+            f"Expected Arsenal vs Chelsea transfer_destination #{ld_td} to bridge both clubs, got {ld_clubs}",
+        )
+
+        # El Clásico: must pick a player who played for BOTH Barcelona and Real Madrid
+        ec_td = out["2026-08-06"]["puzzles"]["transfer_destination"]
+        ec_clubs = meta["puzzle_to_destination_clubs"].get(ec_td, frozenset())
+        self.assertTrue(
+            {"barcelona", "real madrid"}.issubset(ec_clubs),
+            f"Expected El Clásico transfer_destination #{ec_td} to bridge both clubs, got {ec_clubs}",
+        )
+
+        valid, issues = audit_schedule_freeze(out, entity_freeze_after="2026-07-27")
+        self.assertTrue(valid, f"Transfer Destination schedule violated freeze: {issues}")
+
+    def test_top_scorers_and_transfer_destination_entity_freeze_detection(self):
+        """Verifies audit_schedule_freeze catches injected top_scorers club and transfer_destination player repeats."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        fresh_ledger = build_schedule_ledger(
+            total_days=365, freeze_before="2026-07-26", existing_ledger={}
+        )
+        valid, issues = audit_schedule_freeze(fresh_ledger, entity_freeze_after="2026-07-26")
+        self.assertTrue(valid, f"Fresh 365-day ledger violated entity/puzzle freeze: {issues}")
+
+        meta = load_puzzle_metadata()
+        dates = sorted(fresh_ledger.keys())
+
+        # 1. Inject a top_scorers club entity repeat within 5 days using two distinct puzzle IDs
+        club_ts_dates = [
+            d
+            for d in dates[:50]
+            if fresh_ledger[d]["puzzles"]["top_scorers"] in meta["puzzle_to_scorers_club"]
+        ]
+        self.assertGreaterEqual(len(club_ts_dates), 2)
+        d1, d2 = club_ts_dates[0], club_ts_dates[1]
+        ts_p1 = fresh_ledger[d1]["puzzles"]["top_scorers"]
+        ts_p2 = fresh_ledger[d2]["puzzles"]["top_scorers"]
+        self.assertNotEqual(ts_p1, ts_p2)
+
+        patched_ts_meta = dict(meta)
+        patched_ts_clubs = dict(meta["puzzle_to_scorers_club"])
+        patched_ts_raw = dict(meta["puzzle_to_scorers_club_raw"])
+        patched_ts_clubs[ts_p2] = patched_ts_clubs[ts_p1]
+        patched_ts_raw[ts_p2] = patched_ts_raw[ts_p1]
+        patched_ts_meta["puzzle_to_scorers_club"] = patched_ts_clubs
+        patched_ts_meta["puzzle_to_scorers_club_raw"] = patched_ts_raw
+
+        with mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_ts_meta):
+            ts_valid, ts_viols = audit_schedule_freeze(
+                fresh_ledger, entity_freeze_after="2026-07-26"
+            )
+        self.assertFalse(ts_valid, "Audit must fail when the same top_scorers club repeats <100d")
+        self.assertTrue(
+            any("Entity Freeze Violation in top_scorers" in v for v in ts_viols),
+            f"Expected top_scorers entity freeze violation, got: {ts_viols}",
+        )
+
+        # 2. Inject a transfer_destination player_id repeat within 5 days using two distinct puzzle IDs
+        td_p1 = fresh_ledger[dates[10]]["puzzles"]["transfer_destination"]
+        td_p2 = fresh_ledger[dates[15]]["puzzles"]["transfer_destination"]
+        self.assertNotEqual(td_p1, td_p2)
+
+        patched_td_meta = dict(meta)
+        patched_td_ids = dict(meta["puzzle_to_destination_player_id"])
+        patched_td_names = dict(meta["puzzle_to_destination_player_name"])
+        patched_td_ids[td_p2] = patched_td_ids[td_p1]
+        patched_td_names[td_p2] = patched_td_names[td_p1]
+        patched_td_meta["puzzle_to_destination_player_id"] = patched_td_ids
+        patched_td_meta["puzzle_to_destination_player_name"] = patched_td_names
+
+        with mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_td_meta):
+            td_valid, td_viols = audit_schedule_freeze(
+                fresh_ledger, entity_freeze_after="2026-07-26"
+            )
+        self.assertFalse(
+            td_valid, "Audit must fail when the same transfer_destination player repeats <100d"
+        )
+        self.assertTrue(
+            any("Entity Freeze Violation in transfer_destination" in v for v in td_viols),
+            f"Expected transfer_destination entity freeze violation, got: {td_viols}",
+        )
+
+    def test_upcoming_ledger_top_scorers_and_transfer_destination_alignment(self):
+        """Verifies regenerated ledger aligns top_scorers (club-first) and transfer_destination (shared-club-first) on future matchdays."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        club_days = 0
+        ts_club_aligned = 0
+        ts_any_aligned = 0
+        td_both_eligible = 0
+        td_both_aligned = 0
+        td_any_aligned = 0
+
+        for d_str, entry in sorted(self.ledger.items()):
+            if d_str <= "2026-12-23":
+                continue
+            ctx = entry.get("matchday_context")
+            if not ctx:
+                continue
+            comp = canonicalize_competition_name(ctx.get("competition", ""))
+            if comp in cps.INTERNATIONAL_COMPETITIONS:
+                continue
+            club_days += 1
+            h = canonicalize_club_name(ctx.get("home_club", ""))
+            a = canonicalize_club_name(ctx.get("away_club", ""))
+            clubs = {h, a}
+            pair = tuple(sorted([h, a]))
+            puzzles = entry["puzzles"]
+
+            ts_p = puzzles["top_scorers"]
+            is_ts_club = meta["puzzle_to_scorers_club"].get(ts_p) in clubs
+            is_ts_comp = ts_p in meta["scorers_comp_puzzles"].get(comp, [])
+            if is_ts_club:
+                ts_club_aligned += 1
+            if is_ts_club or is_ts_comp:
+                ts_any_aligned += 1
+
+            td_p = puzzles["transfer_destination"]
+            td_clubs = meta["puzzle_to_destination_clubs"].get(td_p, frozenset())
+            if meta["destination_pair_puzzles"].get(pair):
+                td_both_eligible += 1
+            if h in td_clubs and a in td_clubs:
+                td_both_aligned += 1
+            if clubs & td_clubs:
+                td_any_aligned += 1
+
+        self.assertGreater(club_days, 0)
+        self.assertGreaterEqual(
+            ts_club_aligned / club_days,
+            0.60,
+            f"Expected >=60% top_scorers club alignment on future matchdays, got {ts_club_aligned}/{club_days}",
+        )
+        self.assertEqual(
+            ts_any_aligned,
+            club_days,
+            f"Expected 100% top_scorers club-or-competition alignment, got {ts_any_aligned}/{club_days}",
+        )
+        self.assertGreater(td_both_eligible, 0)
+        self.assertGreaterEqual(
+            td_both_aligned / td_both_eligible,
+            0.90,
+            f"Expected >=90% shared-club transfer_destination alignment on eligible matchdays, got {td_both_aligned}/{td_both_eligible}",
+        )
+        self.assertEqual(
+            td_any_aligned,
+            club_days,
+            f"Expected 100% transfer_destination club alignment on future matchdays, got {td_any_aligned}/{club_days}",
+        )
 
 
 if __name__ == "__main__":

@@ -41,6 +41,7 @@ const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v8_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
+const SHEET_SPREADSHEET_ID_PROP_KEY = 'SHEET_SPREADSHEET_ID';
 const SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v2_puzzle_overrides';
 const OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
 const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent stale dedup keys)
@@ -67,6 +68,92 @@ const PUZZLE_OVERRIDES_HEADERS = [
   'Player ID',
   'Applied Date',
 ];
+
+/**
+ * Persists the active spreadsheet ID in both ScriptCache (6h fast lookup) and
+ * ScriptProperties (permanent fallback across cache expiries).
+ */
+function persistSpreadsheetId_(spreadsheetId) {
+  if (typeof spreadsheetId !== 'string') {
+    return;
+  }
+  const trimmedId = spreadsheetId.trim();
+  if (!trimmedId) {
+    return;
+  }
+  safeCachePutJson_(
+    SHEET_SPREADSHEET_ID_CACHE_KEY,
+    { id: trimmedId },
+    SHEET_HEADERS_CACHE_TTL_SECONDS
+  );
+  try {
+    if (
+      typeof PropertiesService !== 'undefined' &&
+      PropertiesService &&
+      typeof PropertiesService.getScriptProperties === 'function'
+    ) {
+      const props = PropertiesService.getScriptProperties();
+      if (props && typeof props.setProperty === 'function') {
+        const existing =
+          typeof props.getProperty === 'function'
+            ? props.getProperty(SHEET_SPREADSHEET_ID_PROP_KEY)
+            : '';
+        if (existing !== trimmedId) {
+          props.setProperty(SHEET_SPREADSHEET_ID_PROP_KEY, trimmedId);
+        }
+      }
+    }
+  } catch (e) {}
+}
+
+/**
+ * Resolves the persisted spreadsheet ID from ScriptCache first, falling back to
+ * permanent ScriptProperties and repopulating ScriptCache without opening the workbook.
+ */
+function getPersistedSpreadsheetId_() {
+  const cachedSheetMeta = safeCacheGetJson_(SHEET_SPREADSHEET_ID_CACHE_KEY);
+  if (cachedSheetMeta && typeof cachedSheetMeta.id === 'string' && cachedSheetMeta.id.trim()) {
+    return cachedSheetMeta.id.trim();
+  }
+  try {
+    if (
+      typeof PropertiesService !== 'undefined' &&
+      PropertiesService &&
+      typeof PropertiesService.getScriptProperties === 'function'
+    ) {
+      const props = PropertiesService.getScriptProperties();
+      const propId =
+        props && typeof props.getProperty === 'function'
+          ? props.getProperty(SHEET_SPREADSHEET_ID_PROP_KEY)
+          : '';
+      if (typeof propId === 'string' && propId.trim()) {
+        const trimmedPropId = propId.trim();
+        safeCachePutJson_(
+          SHEET_SPREADSHEET_ID_CACHE_KEY,
+          { id: trimmedPropId },
+          SHEET_HEADERS_CACHE_TTL_SECONDS
+        );
+        return trimmedPropId;
+      }
+    }
+  } catch (e) {}
+  return '';
+}
+
+/**
+ * Opens the active spreadsheet via SpreadsheetApp and permanently persists its ID
+ * so subsequent requests can use Sheets API v4 without loading the workbook.
+ */
+function getActiveSpreadsheetAndPersistId_() {
+  const doc = SpreadsheetApp.getActiveSpreadsheet();
+  if (doc && typeof doc.getId === 'function') {
+    const activeSpreadsheetId = doc.getId();
+    if (activeSpreadsheetId) {
+      persistSpreadsheetId_(activeSpreadsheetId);
+    }
+  }
+  return doc;
+}
 
 /**
  * Computes UTF-8 byte length of a string without relying on Node-only APIs.
@@ -1152,10 +1239,11 @@ const VAR_MAX_WATERFALL_ATTEMPTS = 14;
 const VAR_MAX_CONSECUTIVE_GROUNDED_429 = 2;
 const VAR_ZERO_LIMIT_QUOTA_RE = /limit:\s*0\b/i;
 const VAR_SEARCH_GROUNDING_UNAVAILABLE_RE =
-  /(?:limit:\s*0\b|plan\s+and\s+billing\s+details|(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission))/i;
+  /(?:limit:\s*0\b|(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission))/i;
 const VAR_GROUNDING_TOOL_BAD_REQUEST_RE =
   /(?:google[\s_-]*search|search[\s_-]*grounding|grounding|\btools\b)/i;
 const VAR_GROUNDING_COOLDOWN_TTL_SECONDS = 3600;
+const VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS = 300;
 const VAR_DEADLINE_MS = 22000;
 const VAR_RETRY_BASE_DELAY_MS = 500;
 const VAR_RETRY_MAX_DELAY_MS = 4000;
@@ -1181,10 +1269,14 @@ function validateVarPayload(payload) {
   if (!gameId || !Object.prototype.hasOwnProperty.call(VAR_ALLOWED_GAME_IDS, gameId)) {
     return 'Invalid or unsupported gameId';
   }
-  if (typeof payload.guess !== 'string' || !payload.guess.trim()) {
+  if (typeof payload.guess !== 'string') {
     return 'Missing or invalid guess';
   }
-  if (payload.guess.trim().length > VAR_MAX_GUESS_LENGTH) {
+  const sanitizedGuess = sanitizeVarText(payload.guess);
+  if (!sanitizedGuess) {
+    return 'Missing or invalid guess';
+  }
+  if (sanitizedGuess.length > VAR_MAX_GUESS_LENGTH) {
     return 'Guess exceeds maximum length of ' + VAR_MAX_GUESS_LENGTH + ' characters';
   }
   if (payload.theme !== undefined && payload.theme !== null) {
@@ -1570,7 +1662,7 @@ function doPost(e) {
       return jsonResponse_({ status: 'ignored', reason: 'Non-production or template URL' });
     }
 
-    const doc = SpreadsheetApp.getActiveSpreadsheet();
+    const doc = getActiveSpreadsheetAndPersistId_();
     const sheetName = type === 'feedback' ? 'Feedback' : 'Events';
     let sheet = doc.getSheetByName(sheetName);
     const now = new Date();
@@ -2137,9 +2229,20 @@ function supportsGeminiThinkingLevel_(modelName) {
   return /^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))/i.test(String(modelName || '').trim());
 }
 
-function buildVarGroundingCooldownCacheKey_(geminiApiKey) {
+function buildVarGroundingCooldownCacheKey_(geminiApiKey, modelName) {
   if (!geminiApiKey) return '';
-  return 'var_grounding_unavail_v1_' + computeSha256Hex_(geminiApiKey).slice(0, 16);
+  const keyHash = computeSha256Hex_(geminiApiKey).slice(0, 16);
+  if (typeof modelName === 'string' && modelName.trim()) {
+    const cleanModel = modelName
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, '')
+      .slice(0, 48);
+    if (cleanModel) {
+      return 'var_grounding_unavail_v2_' + keyHash + '_' + cleanModel;
+    }
+  }
+  return 'var_grounding_unavail_v1_' + keyHash;
 }
 
 /**
@@ -2147,7 +2250,8 @@ function buildVarGroundingCooldownCacheKey_(geminiApiKey) {
  * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
  * generationConfig.responseMimeType='application/json' when false). Short-circuits remaining
  * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key
- * (and caches the cooldown per API-key fingerprint for VAR_GROUNDING_COOLDOWN_TTL_SECONDS),
+ * (caching a 1-hour key-level cooldown for hard denials such as limit: 0 / HTTP 403 / tool 400,
+ * and a short 5-minute per-model cooldown for repeated transient HTTP 429 bursts),
  * applies bounded jittered Utilities.sleep backoff on transient HTTP 429/503 within VAR_DEADLINE_MS,
  * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
@@ -2163,6 +2267,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     cachedGroundingCooldown && cachedGroundingCooldown.unavailable === true
   );
   let consecutiveGrounded429 = 0;
+  let transient429GroundedModels = [];
   let attemptCount = 0;
 
   for (let i = 0; i < tierSteps.length; i++) {
@@ -2170,6 +2275,13 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     const useSearch = Boolean(step && step.useSearch);
     if (useSearch && skipRemainingGrounded) {
       continue;
+    }
+    if (useSearch && geminiApiKey && step && step.model) {
+      const modelCooldownKey = buildVarGroundingCooldownCacheKey_(geminiApiKey, step.model);
+      const cachedModelCooldown = modelCooldownKey ? safeCacheGetJson_(modelCooldownKey) : null;
+      if (cachedModelCooldown && cachedModelCooldown.unavailable === true) {
+        continue;
+      }
     }
 
     if (attemptCount > 0 && Date.now() - startMs >= VAR_DEADLINE_MS) {
@@ -2252,21 +2364,38 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       if (isSearchGroundingUnavailableError_(step, evaluated)) {
         skipRemainingGrounded = true;
         shortCircuitedGrounded = true;
+        if (groundingCooldownKey) {
+          safeCachePutJson_(
+            groundingCooldownKey,
+            { unavailable: true },
+            VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+          );
+        }
       } else if (evaluated && evaluated.statusCode === 429) {
         consecutiveGrounded429++;
+        if (step && step.model) {
+          transient429GroundedModels.push(step.model);
+        }
         if (consecutiveGrounded429 >= VAR_MAX_CONSECUTIVE_GROUNDED_429) {
           skipRemainingGrounded = true;
           shortCircuitedGrounded = true;
+          for (let m = 0; m < transient429GroundedModels.length; m++) {
+            const modelCooldownKey = buildVarGroundingCooldownCacheKey_(
+              geminiApiKey,
+              transient429GroundedModels[m]
+            );
+            if (modelCooldownKey) {
+              safeCachePutJson_(
+                modelCooldownKey,
+                { unavailable: true, transient: true },
+                VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
+              );
+            }
+          }
         }
       } else {
         consecutiveGrounded429 = 0;
-      }
-      if (shortCircuitedGrounded && groundingCooldownKey) {
-        safeCachePutJson_(
-          groundingCooldownKey,
-          { unavailable: true },
-          VAR_GROUNDING_COOLDOWN_TTL_SECONDS
-        );
+        transient429GroundedModels = [];
       }
     }
 
@@ -2951,28 +3080,53 @@ function handleVarCheck(payload) {
       url: url,
     };
 
-    let appendedVarReviewFast = false;
-    if (
+    const hasSheetsValuesAppend = Boolean(
       typeof Sheets !== 'undefined' &&
       Sheets &&
       Sheets.Spreadsheets &&
       Sheets.Spreadsheets.Values &&
       typeof Sheets.Spreadsheets.Values.append === 'function'
-    ) {
-      const cachedSheetMeta = safeCacheGetJson_(SHEET_SPREADSHEET_ID_CACHE_KEY);
-      const cachedVarHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
+    );
+    const hasSheetsValuesGet = Boolean(
+      hasSheetsValuesAppend && typeof Sheets.Spreadsheets.Values.get === 'function'
+    );
+    let spreadsheetId = getPersistedSpreadsheetId_();
+    let appendedVarReviewFast = false;
+    if (hasSheetsValuesAppend && spreadsheetId) {
+      let cachedVarHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
       if (
-        cachedSheetMeta &&
-        typeof cachedSheetMeta.id === 'string' &&
-        cachedSheetMeta.id &&
-        Array.isArray(cachedVarHeaders) &&
-        cachedVarHeaders.length > 0
+        (!Array.isArray(cachedVarHeaders) || cachedVarHeaders.length < 24) &&
+        hasSheetsValuesGet
       ) {
+        try {
+          const varHeaderRes = Sheets.Spreadsheets.Values.get(spreadsheetId, "'VAR Reviews'!1:1");
+          const fetchedVarHeaders =
+            varHeaderRes &&
+            Array.isArray(varHeaderRes.values) &&
+            Array.isArray(varHeaderRes.values[0])
+              ? varHeaderRes.values[0]
+              : null;
+          if (fetchedVarHeaders && fetchedVarHeaders.length >= 24) {
+            cachedVarHeaders = fetchedVarHeaders;
+            safeCachePutJson_(
+              SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS,
+              cachedVarHeaders,
+              SHEET_HEADERS_CACHE_TTL_SECONDS
+            );
+          }
+        } catch (sheetsHeaderErr) {
+          console.warn(
+            'Sheets v4 VAR Reviews header fetch failed; falling back to SpreadsheetApp:',
+            sheetsHeaderErr
+          );
+        }
+      }
+      if (Array.isArray(cachedVarHeaders) && cachedVarHeaders.length > 0) {
         try {
           const fastVarRow = buildVarReviewsRow(cachedVarHeaders, varRowData);
           Sheets.Spreadsheets.Values.append(
             { values: [sanitizeRow(fastVarRow)] },
-            cachedSheetMeta.id,
+            spreadsheetId,
             "'VAR Reviews'!A1",
             { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
           );
@@ -2987,29 +3141,28 @@ function handleVarCheck(payload) {
     }
 
     let doc = null;
-    if (!appendedVarReviewFast || (varResult.accepted && !varResult.isError)) {
-      doc = SpreadsheetApp.getActiveSpreadsheet();
-      if (doc && typeof doc.getId === 'function') {
-        const activeSpreadsheetId = doc.getId();
-        if (activeSpreadsheetId) {
-          safeCachePutJson_(
-            SHEET_SPREADSHEET_ID_CACHE_KEY,
-            { id: activeSpreadsheetId },
-            SHEET_HEADERS_CACHE_TTL_SECONDS
-          );
+    const getWorkbook = () => {
+      if (!doc) {
+        doc = getActiveSpreadsheetAndPersistId_();
+        if (!spreadsheetId) {
+          spreadsheetId = getPersistedSpreadsheetId_();
         }
       }
-    }
+      return doc;
+    };
 
-    if (!appendedVarReviewFast && doc) {
-      let sheet = doc.getSheetByName('VAR Reviews');
-      if (!sheet) {
-        sheet = doc.insertSheet('VAR Reviews');
-        safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
+    if (!appendedVarReviewFast) {
+      const activeDoc = getWorkbook();
+      if (activeDoc) {
+        let sheet = activeDoc.getSheetByName('VAR Reviews');
+        if (!sheet) {
+          sheet = activeDoc.insertSheet('VAR Reviews');
+          safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
+        }
+        const varHeaders = ensureVarReviewsHeaders(sheet);
+        const varRow = buildVarReviewsRow(varHeaders, varRowData);
+        sheet.appendRow(sanitizeRow(varRow));
       }
-      const varHeaders = ensureVarReviewsHeaders(sheet);
-      const varRow = buildVarReviewsRow(varHeaders, varRowData);
-      sheet.appendRow(sanitizeRow(varRow));
     }
 
     // If accepted, stage in "Puzzle Overrides" with Status = 'Pending' until human approval
@@ -3066,28 +3219,6 @@ function handleVarCheck(payload) {
         }
 
         if (acquiredOverrideLock) {
-          let overridesSheet = doc.getSheetByName('Puzzle Overrides');
-          let createdOverridesSheet = false;
-          let overrideHeaderMap;
-          if (!overridesSheet) {
-            overridesSheet = doc.insertSheet('Puzzle Overrides');
-            overridesSheet.appendRow(PUZZLE_OVERRIDES_HEADERS);
-            overridesSheet
-              .getRange(1, 1, 1, PUZZLE_OVERRIDES_HEADERS.length)
-              .setFontWeight('bold')
-              .setBackground('#1c1b1b')
-              .setFontColor('#39ff14');
-            overrideHeaderMap = buildHeaderIndexMap_(PUZZLE_OVERRIDES_HEADERS);
-            safeCachePutJson_(
-              SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
-              overrideHeaderMap,
-              SHEET_HEADERS_CACHE_TTL_SECONDS
-            );
-            createdOverridesSheet = true;
-          } else {
-            overrideHeaderMap = ensurePuzzleOverridesHeaderMap_(overridesSheet);
-          }
-
           const overrideScopeKey = buildOverrideScopeKey_(
             resolvedStepNumber,
             resolvedTableNumbers,
@@ -3099,119 +3230,199 @@ function handleVarCheck(payload) {
             guess,
             overrideScopeKey
           );
-          let overrideKeyIndex = createdOverridesSheet
-            ? {}
-            : safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
-          let alreadySaved = false;
+          const overrideRowValues = {
+            timestamp: timestamp,
+            'game id': sanitizeVarText(gameId, 64),
+            'puzzle number': puzzleNum,
+            'player name': sanitizeVarText(guess, 150),
+            stat: sanitizeVarText(varResult.stat || '', 120),
+            'fee amount': Number(varResult.fee_amount) || 0,
+            year: sanitizeVarText(varResult.year || '', 32),
+            'from club': sanitizeVarText(varResult.from_club || '', 120),
+            'to club': sanitizeVarText(varResult.to_club || varResult.club || theme || '', 120),
+            goals: parseInt(varResult.goals, 10) || 0,
+            reason: sanitizeVarText(varResult.reason || '', 400),
+            status: 'Pending',
+            'puzzle id': resolvedOverridePuzzleId,
+            'table number': resolvedTableNumber,
+            'table numbers':
+              resolvedTableNumbers.length > 0 ? JSON.stringify(resolvedTableNumbers) : '',
+            nationality: sanitizeVarText(varResult.nationality || '', 80),
+            club: sanitizeVarText(varResult.club || '', 120),
+            appearances: sanitizeVarText(varResult.appearances || '', 32),
+            'step number': resolvedStepNumber,
+            'player id': resolvedPlayerId,
+            'applied date': '',
+          };
 
-          if (
-            overrideKeyIndex &&
-            typeof overrideKeyIndex === 'object' &&
-            !Array.isArray(overrideKeyIndex)
-          ) {
-            alreadySaved = Object.prototype.hasOwnProperty.call(overrideKeyIndex, dedupKey);
-          } else {
-            overrideKeyIndex = {};
-            const existingRows = overridesSheet.getDataRange().getValues();
-            const existingHeaderMap = buildHeaderIndexMap_(
-              existingRows.length > 0 ? existingRows[0] : []
-            );
-            const gidCol =
-              existingHeaderMap['game id'] !== undefined ? existingHeaderMap['game id'] : 1;
-            const pnumCol =
-              existingHeaderMap['puzzle number'] !== undefined
-                ? existingHeaderMap['puzzle number']
-                : 2;
-            const pidCol =
-              existingHeaderMap['puzzle id'] !== undefined ? existingHeaderMap['puzzle id'] : -1;
-            const nameCol =
-              existingHeaderMap['player name'] !== undefined ? existingHeaderMap['player name'] : 3;
-            const stepCol =
-              existingHeaderMap['step number'] !== undefined
-                ? existingHeaderMap['step number']
-                : -1;
-            const tblNumCol =
-              existingHeaderMap['table number'] !== undefined
-                ? existingHeaderMap['table number']
-                : -1;
-            const tblNumsCol =
-              existingHeaderMap['table numbers'] !== undefined
-                ? existingHeaderMap['table numbers']
-                : -1;
+          let stagedOverrideFast = false;
+          if (hasSheetsValuesAppend && spreadsheetId) {
+            try {
+              let fastHeaderMap = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES);
+              let fastKeyIndex = safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
+              const headersValid = isCompletePuzzleOverridesHeaderMap_(fastHeaderMap);
+              const keysValid = Boolean(
+                fastKeyIndex && typeof fastKeyIndex === 'object' && !Array.isArray(fastKeyIndex)
+              );
+              let fastReady = false;
+              let fastAlreadySaved = false;
 
-            for (let r = 1; r < existingRows.length; r++) {
-              const er = existingRows[r];
-              const existingPid = normalizeOverridePuzzleId_(
-                pidCol >= 0 ? er[pidCol] : '',
-                er[pnumCol]
-              );
-              const existingScope = buildOverrideScopeKey_(
-                stepCol >= 0 ? er[stepCol] : 0,
-                tblNumsCol >= 0 ? er[tblNumsCol] : '',
-                tblNumCol >= 0 ? er[tblNumCol] : 0
-              );
-              const rowKey = buildOverrideDedupKey_(
-                er[gidCol],
-                existingPid,
-                er[nameCol],
-                existingScope
-              );
-              overrideKeyIndex[rowKey] = 1;
-              if (rowKey === dedupKey) {
-                alreadySaved = true;
+              if (headersValid && keysValid) {
+                fastAlreadySaved = Object.prototype.hasOwnProperty.call(fastKeyIndex, dedupKey);
+                fastReady = true;
+              } else if (hasSheetsValuesGet) {
+                if (!keysValid) {
+                  const ovRes = Sheets.Spreadsheets.Values.get(spreadsheetId, "'Puzzle Overrides'");
+                  const ovRows = ovRes && Array.isArray(ovRes.values) ? ovRes.values : [];
+                  if (ovRows.length > 0 && Array.isArray(ovRows[0]) && ovRows[0].length > 0) {
+                    const fetchedHeaderMap = buildHeaderIndexMap_(ovRows[0]);
+                    if (isCompletePuzzleOverridesHeaderMap_(fetchedHeaderMap)) {
+                      fastHeaderMap = fetchedHeaderMap;
+                      safeCachePutJson_(
+                        SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
+                        fastHeaderMap,
+                        SHEET_HEADERS_CACHE_TTL_SECONDS
+                      );
+                      const dedupScan = buildOverrideKeyIndexFromRows_(ovRows, dedupKey);
+                      fastKeyIndex = dedupScan.overrideKeyIndex;
+                      fastAlreadySaved = dedupScan.alreadySaved;
+                      safeCachePutJson_(
+                        OVERRIDE_KEYS_CACHE_KEY,
+                        fastKeyIndex,
+                        OVERRIDE_KEYS_CACHE_TTL_SECONDS
+                      );
+                      fastReady = true;
+                    }
+                  }
+                } else {
+                  fastAlreadySaved = Object.prototype.hasOwnProperty.call(fastKeyIndex, dedupKey);
+                  if (fastAlreadySaved) {
+                    fastReady = true;
+                  } else {
+                    const ovHeaderRes = Sheets.Spreadsheets.Values.get(
+                      spreadsheetId,
+                      "'Puzzle Overrides'!1:1"
+                    );
+                    const ovHeaderRow =
+                      ovHeaderRes &&
+                      Array.isArray(ovHeaderRes.values) &&
+                      Array.isArray(ovHeaderRes.values[0])
+                        ? ovHeaderRes.values[0]
+                        : [];
+                    if (ovHeaderRow.length > 0) {
+                      const fetchedHeaderMap = buildHeaderIndexMap_(ovHeaderRow);
+                      if (isCompletePuzzleOverridesHeaderMap_(fetchedHeaderMap)) {
+                        fastHeaderMap = fetchedHeaderMap;
+                        safeCachePutJson_(
+                          SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
+                          fastHeaderMap,
+                          SHEET_HEADERS_CACHE_TTL_SECONDS
+                        );
+                        fastReady = true;
+                      }
+                    }
+                  }
+                }
               }
+
+              if (fastReady) {
+                if (!fastAlreadySaved) {
+                  const fastOverrideRow = buildPuzzleOverrideRow_(fastHeaderMap, overrideRowValues);
+                  Sheets.Spreadsheets.Values.append(
+                    { values: [sanitizeRow(fastOverrideRow)] },
+                    spreadsheetId,
+                    "'Puzzle Overrides'!A1",
+                    { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+                  );
+                  invalidateOverridesCache_(gameId);
+                  invalidateApprovedOverridesCache_();
+                  fastKeyIndex[dedupKey] = 1;
+                  safeCachePutJson_(
+                    OVERRIDE_KEYS_CACHE_KEY,
+                    fastKeyIndex,
+                    OVERRIDE_KEYS_CACHE_TTL_SECONDS
+                  );
+                }
+                stagedOverrideFast = true;
+              }
+            } catch (ovSheetsApiErr) {
+              console.warn(
+                'Sheets v4 Puzzle Overrides staging failed; falling back to SpreadsheetApp:',
+                ovSheetsApiErr
+              );
             }
-            safeCachePutJson_(
-              OVERRIDE_KEYS_CACHE_KEY,
-              overrideKeyIndex,
-              OVERRIDE_KEYS_CACHE_TTL_SECONDS
-            );
           }
 
-          if (!alreadySaved) {
-            const overrideRow = buildPuzzleOverrideRow_(overrideHeaderMap, {
-              timestamp: timestamp,
-              'game id': sanitizeVarText(gameId, 64),
-              'puzzle number': puzzleNum,
-              'player name': sanitizeVarText(guess, 150),
-              stat: sanitizeVarText(varResult.stat || '', 120),
-              'fee amount': Number(varResult.fee_amount) || 0,
-              year: sanitizeVarText(varResult.year || '', 32),
-              'from club': sanitizeVarText(varResult.from_club || '', 120),
-              'to club': sanitizeVarText(varResult.to_club || varResult.club || theme || '', 120),
-              goals: parseInt(varResult.goals, 10) || 0,
-              reason: sanitizeVarText(varResult.reason || '', 400),
-              status: 'Pending',
-              'puzzle id': resolvedOverridePuzzleId,
-              'table number': resolvedTableNumber,
-              'table numbers':
-                resolvedTableNumbers.length > 0 ? JSON.stringify(resolvedTableNumbers) : '',
-              nationality: sanitizeVarText(varResult.nationality || '', 80),
-              club: sanitizeVarText(varResult.club || '', 120),
-              appearances: sanitizeVarText(varResult.appearances || '', 32),
-              'step number': resolvedStepNumber,
-              'player id': resolvedPlayerId,
-              'applied date': '',
-            });
-            overridesSheet.appendRow(sanitizeRow(overrideRow));
-            if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
-              const newOverrideRow = overridesSheet.getLastRow();
-              const statusColNumber =
-                (overrideHeaderMap['status'] !== undefined ? overrideHeaderMap['status'] : 11) + 1;
-              const ovRule = SpreadsheetApp.newDataValidation()
-                .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
-                .setAllowInvalid(false)
-                .build();
-              overridesSheet.getRange(newOverrideRow, statusColNumber).setDataValidation(ovRule);
+          if (!stagedOverrideFast) {
+            const activeDoc = getWorkbook();
+            let overridesSheet = activeDoc.getSheetByName('Puzzle Overrides');
+            let createdOverridesSheet = false;
+            let overrideHeaderMap;
+            if (!overridesSheet) {
+              overridesSheet = activeDoc.insertSheet('Puzzle Overrides');
+              overridesSheet.appendRow(PUZZLE_OVERRIDES_HEADERS);
+              overridesSheet
+                .getRange(1, 1, 1, PUZZLE_OVERRIDES_HEADERS.length)
+                .setFontWeight('bold')
+                .setBackground('#1c1b1b')
+                .setFontColor('#39ff14');
+              overrideHeaderMap = buildHeaderIndexMap_(PUZZLE_OVERRIDES_HEADERS);
+              safeCachePutJson_(
+                SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
+                overrideHeaderMap,
+                SHEET_HEADERS_CACHE_TTL_SECONDS
+              );
+              createdOverridesSheet = true;
+            } else {
+              overrideHeaderMap = ensurePuzzleOverridesHeaderMap_(overridesSheet);
             }
-            invalidateOverridesCache_(gameId);
-            invalidateApprovedOverridesCache_();
-            overrideKeyIndex[dedupKey] = 1;
-            safeCachePutJson_(
-              OVERRIDE_KEYS_CACHE_KEY,
-              overrideKeyIndex,
-              OVERRIDE_KEYS_CACHE_TTL_SECONDS
-            );
+
+            let overrideKeyIndex = createdOverridesSheet
+              ? {}
+              : safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
+            let alreadySaved = false;
+
+            if (
+              overrideKeyIndex &&
+              typeof overrideKeyIndex === 'object' &&
+              !Array.isArray(overrideKeyIndex)
+            ) {
+              alreadySaved = Object.prototype.hasOwnProperty.call(overrideKeyIndex, dedupKey);
+            } else {
+              const existingRows = overridesSheet.getDataRange().getValues();
+              const dedupScan = buildOverrideKeyIndexFromRows_(existingRows, dedupKey);
+              overrideKeyIndex = dedupScan.overrideKeyIndex;
+              alreadySaved = dedupScan.alreadySaved;
+              safeCachePutJson_(
+                OVERRIDE_KEYS_CACHE_KEY,
+                overrideKeyIndex,
+                OVERRIDE_KEYS_CACHE_TTL_SECONDS
+              );
+            }
+
+            if (!alreadySaved) {
+              const overrideRow = buildPuzzleOverrideRow_(overrideHeaderMap, overrideRowValues);
+              overridesSheet.appendRow(sanitizeRow(overrideRow));
+              if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
+                const newOverrideRow = overridesSheet.getLastRow();
+                const statusColNumber =
+                  (overrideHeaderMap['status'] !== undefined ? overrideHeaderMap['status'] : 11) +
+                  1;
+                const ovRule = SpreadsheetApp.newDataValidation()
+                  .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
+                  .setAllowInvalid(false)
+                  .build();
+                overridesSheet.getRange(newOverrideRow, statusColNumber).setDataValidation(ovRule);
+              }
+              invalidateOverridesCache_(gameId);
+              invalidateApprovedOverridesCache_();
+              overrideKeyIndex[dedupKey] = 1;
+              safeCachePutJson_(
+                OVERRIDE_KEYS_CACHE_KEY,
+                overrideKeyIndex,
+                OVERRIDE_KEYS_CACHE_TTL_SECONDS
+              );
+            }
           }
         }
       } catch (ovErr) {
@@ -3276,6 +3487,45 @@ function handleVarCheck(payload) {
   }
 
   return jsonResponse_(responsePayload);
+}
+
+/**
+ * Builds the Puzzle Overrides deduplication key index from a 2D sheet rows array
+ * (where row 0 is the header row) and reports whether dedupKey is already present.
+ */
+function buildOverrideKeyIndexFromRows_(existingRows, dedupKey) {
+  const overrideKeyIndex = {};
+  let alreadySaved = false;
+  const rows = Array.isArray(existingRows) ? existingRows : [];
+  const existingHeaderMap = buildHeaderIndexMap_(rows.length > 0 ? rows[0] : []);
+  const gidCol = existingHeaderMap['game id'] !== undefined ? existingHeaderMap['game id'] : 1;
+  const pnumCol =
+    existingHeaderMap['puzzle number'] !== undefined ? existingHeaderMap['puzzle number'] : 2;
+  const pidCol = existingHeaderMap['puzzle id'] !== undefined ? existingHeaderMap['puzzle id'] : -1;
+  const nameCol =
+    existingHeaderMap['player name'] !== undefined ? existingHeaderMap['player name'] : 3;
+  const stepCol =
+    existingHeaderMap['step number'] !== undefined ? existingHeaderMap['step number'] : -1;
+  const tblNumCol =
+    existingHeaderMap['table number'] !== undefined ? existingHeaderMap['table number'] : -1;
+  const tblNumsCol =
+    existingHeaderMap['table numbers'] !== undefined ? existingHeaderMap['table numbers'] : -1;
+
+  for (let r = 1; r < rows.length; r++) {
+    const er = rows[r] || [];
+    const existingPid = normalizeOverridePuzzleId_(pidCol >= 0 ? er[pidCol] : '', er[pnumCol]);
+    const existingScope = buildOverrideScopeKey_(
+      stepCol >= 0 ? er[stepCol] : 0,
+      tblNumsCol >= 0 ? er[tblNumsCol] : '',
+      tblNumCol >= 0 ? er[tblNumCol] : 0
+    );
+    const rowKey = buildOverrideDedupKey_(er[gidCol], existingPid, er[nameCol], existingScope);
+    overrideKeyIndex[rowKey] = 1;
+    if (rowKey === dedupKey) {
+      alreadySaved = true;
+    }
+  }
+  return { overrideKeyIndex: overrideKeyIndex, alreadySaved: alreadySaved };
 }
 
 /**
@@ -3451,7 +3701,7 @@ function parseOverrideSheetRow_(row, headerMap, rowIndex) {
  * Shared helper for marking a human-approved row in a review/override sheet as applied.
  */
 function markSheetRowApplied_(payload, config) {
-  const doc = SpreadsheetApp.getActiveSpreadsheet();
+  const doc = getActiveSpreadsheetAndPersistId_();
   const sheet = doc.getSheetByName(config.sheetName);
   if (!sheet) {
     return jsonResponse_({
@@ -3576,7 +3826,7 @@ function handleMarkReviewApplied(payload) {
  * Handles daily puzzle verification cron audit reports
  */
 function handlePuzzleAudit(payload) {
-  const doc = SpreadsheetApp.getActiveSpreadsheet();
+  const doc = getActiveSpreadsheetAndPersistId_();
   const sheetName = 'Puzzle Audits';
   let sheet = doc.getSheetByName(sheetName);
 
@@ -3710,7 +3960,7 @@ function getApprovedSheetRows_(config) {
     });
   }
 
-  const doc = SpreadsheetApp.getActiveSpreadsheet();
+  const doc = getActiveSpreadsheetAndPersistId_();
   const sheet = doc.getSheetByName(config.sheetName);
   const approved = [];
 
@@ -3857,7 +4107,7 @@ function doGet(e) {
         }
       }
 
-      const doc = SpreadsheetApp.getActiveSpreadsheet();
+      const doc = getActiveSpreadsheetAndPersistId_();
       const sheet = doc.getSheetByName('Puzzle Overrides');
       const allApprovedOverrides = [];
 
@@ -4129,7 +4379,7 @@ function handleGiphySearch(params) {
  */
 function repairFeedbackSheet() {
   try {
-    const doc = SpreadsheetApp.getActiveSpreadsheet();
+    const doc = getActiveSpreadsheetAndPersistId_();
     const sheet = doc.getSheetByName('Feedback');
     if (!sheet) {
       return { status: 'error', message: "No 'Feedback' sheet found" };

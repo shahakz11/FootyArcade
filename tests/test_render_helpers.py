@@ -353,7 +353,9 @@ class TestGetNMinus2Date(unittest.TestCase):
         )
 
     def test_default_uses_today_minus_two(self):
-        expected = datetime.date.today() - datetime.timedelta(days=2)
+        from scripts.social_uploader_utils import get_operational_date
+
+        expected = get_operational_date() - datetime.timedelta(days=2)
         self.assertEqual(rh.get_n_minus_2_date(), expected)
 
 

@@ -853,8 +853,170 @@ function runTests() {
       );
     }
 
-    // 3e. Billing/plan 429 short-circuits on attempt 1 with 0 sleep and caches grounding cooldown per API key
+    // 3e. Generic plan/billing 429 does NOT trip isSearchGroundingUnavailableError_ or 1h global cooldown;
+    // repeated transient 429s write only short 5-minute per-model cooldowns; explicit limit: 0 / grounding 429 still caches 1h cooldown
     {
+      const generic429Body =
+        '{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details."}}';
+      const genericCheckEnv = loadGasSandbox({ geminiKey: 'generic-429-key' });
+      assert.strictEqual(
+        genericCheckEnv.sandbox.isSearchGroundingUnavailableError_(
+          { model: 'gemini-3.8-flash', useSearch: true },
+          { ok: false, statusCode: 429, rawResponse: generic429Body, error: '' }
+        ),
+        false,
+        'Generic plan/billing 429 must NOT match isSearchGroundingUnavailableError_'
+      );
+      assert.strictEqual(
+        genericCheckEnv.sandbox.isSearchGroundingUnavailableError_(
+          { model: 'gemini-3.8-flash', useSearch: true },
+          {
+            ok: false,
+            statusCode: 429,
+            rawResponse: 'Quota exceeded, limit: 0 for model gemini-3.8-flash',
+            error: '',
+          }
+        ),
+        true,
+        'Explicit limit: 0 429 must match isSearchGroundingUnavailableError_'
+      );
+      assert.strictEqual(
+        genericCheckEnv.sandbox.isSearchGroundingUnavailableError_(
+          { model: 'gemini-3.8-flash', useSearch: true },
+          {
+            ok: false,
+            statusCode: 429,
+            rawResponse: 'Google Search grounding quota exceeded for this project',
+            error: '',
+          }
+        ),
+        true,
+        'Grounding-specific quota 429 must match isSearchGroundingUnavailableError_'
+      );
+      assert.strictEqual(
+        genericCheckEnv.sandbox.isSearchGroundingUnavailableError_(
+          { model: 'gemini-3.8-flash', useSearch: true },
+          { ok: false, statusCode: 403, rawResponse: 'Forbidden', error: '' }
+        ),
+        true,
+        'HTTP 403 must match isSearchGroundingUnavailableError_'
+      );
+
+      // Single transient plan/billing 429 on model 1 retries model 2 grounded and writes 0 cooldowns
+      const single429Cache = createMockCache();
+      const single429Env = loadGasSandbox({
+        geminiKey: 'transient-key-1',
+        cache: single429Cache,
+        fetchHandler: (url, opts, callNum) => {
+          const body = JSON.parse(opts.payload);
+          if (callNum === 1) {
+            assert(url.includes('gemini-3.8-flash:generateContent'));
+            assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
+            return makeHttpErrorResponse(429, generic429Body, { 'Retry-After': '0' });
+          }
+          assert(url.includes('gemini-3.6-flash:generateContent'));
+          assert(
+            Array.isArray(body.tools) && body.tools[0].googleSearch,
+            'Single generic 429 must fall back to next grounded model, not ungrounded'
+          );
+          return makeGeminiOkResponse({
+            accepted: true,
+            reason:
+              'Verified Arsenal and Chelsea spells with live Search Grounding on secondary model.',
+          });
+        },
+      });
+      const single429Res = invokeVarCheck(single429Env.sandbox, {
+        gameId: 'player_chain',
+        puzzleNum: 13,
+        theme: 'Arsenal & Chelsea',
+        clubs: ['Arsenal', 'Chelsea'],
+        guess: 'Transient 429 Single Call',
+        visitorId: 'v-bill-single',
+      });
+      assert.strictEqual(single429Res.isError, false);
+      assert.strictEqual(single429Res.accepted, true);
+      assert.strictEqual(single429Env.fetchCalls.length, 2);
+      for (const k of single429Cache.store.keys()) {
+        assert(
+          !k.startsWith('var_grounding_unavail_'),
+          `Single generic 429 must not write any grounding cooldown key, found ${k}`
+        );
+      }
+
+      // Repeated transient 429 burst (2 consecutive) writes only 5-minute per-model cooldowns,
+      // keeping other grounded models active on the next appeal
+      const burstCache = createMockCache();
+      const burstEnv = loadGasSandbox({
+        geminiKey: 'transient-burst-key',
+        cache: burstCache,
+        fetchHandler: (url, opts, callNum) => {
+          const body = JSON.parse(opts.payload);
+          if (callNum <= 2) {
+            assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
+            return makeHttpErrorResponse(429, generic429Body, { 'Retry-After': '0' });
+          }
+          if (callNum === 3) {
+            assert.strictEqual(body.tools, undefined);
+            return makeGeminiOkResponse({
+              accepted: false,
+              reason: 'Ungrounded fallback after burst.',
+            });
+          }
+          // Next appeal skips cooled gemini-3.8-flash & gemini-3.6-flash and runs gemini-3.5-flash-lite grounded!
+          assert(
+            url.includes('gemini-3.5-flash-lite:generateContent'),
+            `Expected next appeal to probe uncooled grounded model gemini-3.5-flash-lite, got ${url}`
+          );
+          assert(
+            Array.isArray(body.tools) && body.tools[0].googleSearch,
+            'Other grounded models must remain enabled after a per-model transient 429 burst'
+          );
+          return makeGeminiOkResponse({
+            accepted: true,
+            reason: 'Verified Arsenal and Chelsea spells grounded on gemini-3.5-flash-lite.',
+          });
+        },
+      });
+      const burstRes1 = invokeVarCheck(burstEnv.sandbox, {
+        gameId: 'player_chain',
+        puzzleNum: 13,
+        theme: 'Arsenal & Chelsea',
+        guess: 'Burst 429 Appeal 1',
+        visitorId: 'v-burst-1',
+      });
+      assert.strictEqual(burstRes1.isError, false);
+      assert.strictEqual(burstEnv.fetchCalls.length, 3);
+      const globalKey = burstEnv.sandbox.buildVarGroundingCooldownCacheKey_('transient-burst-key');
+      assert.strictEqual(
+        burstCache.store.has(globalKey),
+        false,
+        'Transient 429 burst must NOT write 1-hour global grounding cooldown'
+      );
+      const m1Key = burstEnv.sandbox.buildVarGroundingCooldownCacheKey_(
+        'transient-burst-key',
+        'gemini-3.8-flash'
+      );
+      const m2Key = burstEnv.sandbox.buildVarGroundingCooldownCacheKey_(
+        'transient-burst-key',
+        'gemini-3.6-flash'
+      );
+      assert.strictEqual(burstCache.ttls.get(m1Key), 300, 'Model 1 cooldown must use 5-min TTL');
+      assert.strictEqual(burstCache.ttls.get(m2Key), 300, 'Model 2 cooldown must use 5-min TTL');
+
+      const burstRes2 = invokeVarCheck(burstEnv.sandbox, {
+        gameId: 'player_chain',
+        puzzleNum: 14,
+        theme: 'Arsenal & Chelsea',
+        clubs: ['Arsenal', 'Chelsea'],
+        guess: 'Burst 429 Appeal 2',
+        visitorId: 'v-burst-2',
+      });
+      assert.strictEqual(burstRes2.isError, false);
+      assert.strictEqual(burstRes2.accepted, true);
+      assert.strictEqual(burstEnv.fetchCalls.length, 4);
+
+      // Explicit limit: 0 grounding 429 still short-circuits on attempt 1 with 0 sleep and caches 1h cooldown per API key
       const sharedCache = createMockCache();
       const billingEnv = loadGasSandbox({
         geminiKey: 'free-tier-key-A',
@@ -866,7 +1028,7 @@ function runTests() {
             assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
             return makeHttpErrorResponse(
               429,
-              '{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details."}}',
+              '{"error":{"code":429,"message":"Quota exceeded for metric: search_grounding_free_tier, limit: 0"}}',
               { 'Retry-After': '10' }
             );
           }
@@ -883,23 +1045,25 @@ function runTests() {
         gameId: 'player_chain',
         puzzleNum: 13,
         theme: 'Arsenal & Chelsea',
-        guess: 'Billing 429 First Call',
+        guess: 'Limit Zero 429 First Call',
         visitorId: 'v-bill-1',
       });
       assert.strictEqual(firstRes.isError, false);
       assert.strictEqual(
         billingEnv.fetchCalls.length,
         2,
-        'Plan/billing 429 must short-circuit on attempt 1 (2 calls total)'
+        'Explicit limit: 0 429 must short-circuit on attempt 1 (2 calls total)'
       );
-      assert.strictEqual(billingEnv.sleepCalls.length, 0, 'Plan/billing 429 must not sleep');
+      assert.strictEqual(billingEnv.sleepCalls.length, 0, 'Explicit limit: 0 429 must not sleep');
+      const hardKey = billingEnv.sandbox.buildVarGroundingCooldownCacheKey_('free-tier-key-A');
+      assert.strictEqual(sharedCache.ttls.get(hardKey), 3600);
 
       // Second distinct appeal on the same key skips grounded steps completely (1 call total)
       const secondRes = invokeVarCheck(billingEnv.sandbox, {
         gameId: 'player_chain',
         puzzleNum: 14,
         theme: 'Arsenal & Chelsea',
-        guess: 'Billing 429 Second Call',
+        guess: 'Limit Zero 429 Second Call',
         visitorId: 'v-bill-2',
       });
       assert.strictEqual(secondRes.isError, false);
@@ -1710,6 +1874,339 @@ function runTests() {
     assert.strictEqual(varSheet.stats.appendCalls, 3);
     console.log(
       '  ✓ Sheets API v4 fast-path skips SpreadsheetApp workbook load on warm VAR appends and falls back cleanly on error'
+    );
+  }
+
+  // 9. Sheets API v4 Puzzle Overrides staging + permanent ScriptProperties SHEET_SPREADSHEET_ID persistence
+  {
+    const fullVarHeaders = [
+      'Timestamp',
+      'Visitor ID',
+      'Session ID',
+      'Game ID',
+      'Puzzle Number',
+      'Puzzle ID',
+      'Theme',
+      'Guessed Player',
+      'Decision',
+      'Reason',
+      'Stat',
+      'Fee Amount',
+      'Year',
+      'From Club',
+      'To Club',
+      'Goals',
+      'Appearances',
+      'Nationality',
+      'Model Used',
+      'Prompt Sent to AI',
+      'Full AI Response (Raw JSON)',
+      'Full Request Payload',
+      'Error / Exception Details',
+      'URL',
+    ];
+    const fullOverrideHeaders = [
+      'Timestamp',
+      'Game ID',
+      'Puzzle Number',
+      'Player Name',
+      'Stat',
+      'Fee Amount',
+      'Year',
+      'From Club',
+      'To Club',
+      'Goals',
+      'Reason',
+      'Status',
+      'Puzzle ID',
+      'Table Number',
+      'Table Numbers',
+      'Nationality',
+      'Club',
+      'Appearances',
+      'Step Number',
+      'Player ID',
+      'Applied Date',
+    ];
+
+    const v4VarRows = [fullVarHeaders];
+    const v4OverrideRows = [
+      fullOverrideHeaders,
+      [
+        '2026-12-15T00:00:00Z',
+        'top_transfers',
+        10,
+        'Zinedine Zidane',
+        '€77.5M',
+        77500000,
+        '2001',
+        'Juventus',
+        'Real Madrid',
+        0,
+        'Verified',
+        'Approved',
+        'tt-10',
+        0,
+        '',
+        '',
+        '',
+        '',
+        0,
+        '',
+        '',
+      ],
+    ];
+    const v4Gets = [];
+    const v4Appends = [];
+    let getActiveCount = 0;
+    let throwOnOverrideV4 = false;
+
+    const fallbackVarSheet = createTrackedSheet([fullVarHeaders]);
+    const fallbackOvSheet = createTrackedSheet([fullOverrideHeaders]);
+    const env = loadGasSandbox({
+      extraProps: { SHEET_SPREADSHEET_ID: 'persisted-sheet-id-999' },
+      sheets: { 'VAR Reviews': fallbackVarSheet, 'Puzzle Overrides': fallbackOvSheet },
+      fetchHandler: () =>
+        makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Verified transfer record.',
+          stat: '€100.0M Transfer',
+          fee_amount: 100000000,
+          year: '2019',
+          from_club: 'Chelsea',
+          to_club: 'Real Madrid',
+        }),
+    });
+    const origGetActive = env.sandbox.SpreadsheetApp.getActiveSpreadsheet;
+    env.sandbox.SpreadsheetApp.getActiveSpreadsheet = () => {
+      getActiveCount++;
+      const doc = origGetActive();
+      doc.getId = () => 'persisted-sheet-id-999';
+      return doc;
+    };
+    env.sandbox.Sheets = {
+      Spreadsheets: {
+        Values: {
+          get: (spreadsheetId, range) => {
+            v4Gets.push({ spreadsheetId, range });
+            if (range.includes('Puzzle Overrides') && throwOnOverrideV4) {
+              throw new Error('Simulated v4 get failure');
+            }
+            if (range === "'VAR Reviews'!1:1") {
+              return { values: [v4VarRows[0]] };
+            }
+            if (range === "'Puzzle Overrides'") {
+              return { values: v4OverrideRows.map((r) => [...r]) };
+            }
+            if (range === "'Puzzle Overrides'!1:1") {
+              return { values: [v4OverrideRows[0]] };
+            }
+            return { values: [] };
+          },
+          append: (body, spreadsheetId, range, opts) => {
+            if (range.includes('Puzzle Overrides') && throwOnOverrideV4) {
+              throw new Error('Simulated v4 append failure');
+            }
+            v4Appends.push({ body, spreadsheetId, range, opts });
+            if (range === "'VAR Reviews'!A1") {
+              v4VarRows.push(body.values[0]);
+            } else if (range === "'Puzzle Overrides'!A1") {
+              v4OverrideRows.push(body.values[0]);
+            }
+          },
+        },
+      },
+    };
+
+    // Seed overrides caches to verify invalidation after v4 append
+    env.mockCache.put('overrides_v1_all', JSON.stringify([{ cached: true }]), 600);
+    env.mockCache.put('overrides_v1_game_top_transfers', JSON.stringify([{ cached: true }]), 600);
+    env.mockCache.put('approved_overrides_v1', JSON.stringify([{ cached: true }]), 300);
+
+    // 9a. Cold ScriptCache (simulating 6-hour expiry) with SHEET_SPREADSHEET_ID in ScriptProperties:
+    // resolves ID from ScriptProperties, repopulates ScriptCache, stages Puzzle Overrides via v4 with 0 SpreadsheetApp loads
+    const coldAcceptedRes = invokeVarCheck(env.sandbox, {
+      gameId: 'top_transfers',
+      puzzleNum: 10,
+      puzzleId: 'tt-10',
+      theme: 'Real Madrid',
+      guess: 'Eden Hazard',
+      context: 'Cutoff fee is €30.0M',
+      visitorId: 'v-ov-v4-1',
+    });
+    assert.strictEqual(coldAcceptedRes.accepted, true);
+    assert.strictEqual(coldAcceptedRes.isError, false);
+    assert.strictEqual(
+      getActiveCount,
+      0,
+      'Accepted appeal with persisted SHEET_SPREADSHEET_ID must make 0 SpreadsheetApp.getActiveSpreadsheet() calls'
+    );
+    assert.strictEqual(
+      JSON.parse(env.mockCache.get('sheet_spreadsheet_id_v1')).id,
+      'persisted-sheet-id-999',
+      'Resolving from ScriptProperties must repopulate ScriptCache'
+    );
+    assert(
+      v4Gets.some((g) => g.range === "'VAR Reviews'!1:1"),
+      'Cold ScriptCache must fetch VAR Reviews headers via Sheets v4'
+    );
+    assert(
+      v4Gets.some((g) => g.range === "'Puzzle Overrides'"),
+      'Cold ScriptCache must fetch Puzzle Overrides via Sheets v4'
+    );
+    const ovAppend1 = v4Appends.find((a) => a.range === "'Puzzle Overrides'!A1");
+    assert(ovAppend1, 'Accepted appeal must append to Puzzle Overrides via Sheets v4');
+    assert.strictEqual(ovAppend1.spreadsheetId, 'persisted-sheet-id-999');
+    assert.strictEqual(ovAppend1.opts.valueInputOption, 'RAW');
+    assert.strictEqual(ovAppend1.opts.insertDataOption, 'INSERT_ROWS');
+    assert.strictEqual(ovAppend1.body.values[0][3], 'Eden Hazard');
+    assert.strictEqual(ovAppend1.body.values[0][11], 'Pending');
+    assert.strictEqual(
+      env.mockCache.get('overrides_v1_all'),
+      null,
+      'v4 Puzzle Overrides append must invalidate overrides_v1_all'
+    );
+    assert.strictEqual(
+      env.mockCache.get('overrides_v1_game_top_transfers'),
+      null,
+      'v4 Puzzle Overrides append must invalidate per-game overrides cache'
+    );
+    assert.strictEqual(
+      env.mockCache.get('approved_overrides_v1'),
+      null,
+      'v4 Puzzle Overrides append must invalidate approved_overrides_v1'
+    );
+
+    // 9b. Warm accepted appeal (new player) uses cached headers & dedup index: 0 Values.get, 1 Puzzle Overrides Values.append, 0 SpreadsheetApp
+    const getsBeforeWarm = v4Gets.length;
+    const warmAcceptedRes = invokeVarCheck(env.sandbox, {
+      gameId: 'top_transfers',
+      puzzleNum: 10,
+      puzzleId: 'tt-10',
+      theme: 'Real Madrid',
+      guess: 'Gareth Bale',
+      context: 'Cutoff fee is €30.0M',
+      visitorId: 'v-ov-v4-2',
+    });
+    assert.strictEqual(warmAcceptedRes.accepted, true);
+    assert.strictEqual(getActiveCount, 0);
+    assert.strictEqual(
+      v4Gets.length - getsBeforeWarm,
+      0,
+      'Warm accepted appeal must make 0 Sheets.Spreadsheets.Values.get calls'
+    );
+    assert.strictEqual(
+      v4Appends.filter((a) => a.range === "'Puzzle Overrides'!A1").length,
+      2,
+      'Warm accepted appeal must append 2nd Puzzle Overrides row via v4'
+    );
+
+    // 9c. Duplicate accepted appeal (same player different case + different context) deduplicates with 0 appends and 0 SpreadsheetApp
+    const ovAppendsBeforeDup = v4Appends.filter((a) => a.range === "'Puzzle Overrides'!A1").length;
+    const dupAcceptedRes = invokeVarCheck(env.sandbox, {
+      gameId: 'top_transfers',
+      puzzleNum: 10,
+      puzzleId: 'tt-10',
+      theme: 'Real Madrid',
+      guess: 'gareth bale',
+      context: 'Cutoff fee is €30.0M (second appeal)',
+      visitorId: 'v-ov-v4-3',
+    });
+    assert.strictEqual(dupAcceptedRes.accepted, true);
+    assert.strictEqual(getActiveCount, 0);
+    assert.strictEqual(
+      v4Appends.filter((a) => a.range === "'Puzzle Overrides'!A1").length,
+      ovAppendsBeforeDup,
+      'Duplicate accepted appeal must not append a duplicate Puzzle Overrides row'
+    );
+
+    // 9d. When Sheets v4 throws on Puzzle Overrides, seamlessly falls back to SpreadsheetApp
+    throwOnOverrideV4 = true;
+    const fallbackAcceptedRes = invokeVarCheck(env.sandbox, {
+      gameId: 'top_transfers',
+      puzzleNum: 10,
+      puzzleId: 'tt-10',
+      theme: 'Real Madrid',
+      guess: 'Jude Bellingham',
+      context: 'Cutoff fee is €30.0M',
+      visitorId: 'v-ov-v4-4',
+    });
+    assert.strictEqual(fallbackAcceptedRes.accepted, true);
+    assert.strictEqual(
+      getActiveCount,
+      1,
+      'Sheets v4 Puzzle Overrides error must fall back to SpreadsheetApp'
+    );
+    assert.strictEqual(
+      fallbackOvSheet.stats.appendCalls,
+      1,
+      'Fallback SpreadsheetApp must append the Puzzle Overrides row'
+    );
+
+    // 9e. Cold workbook load persists SHEET_SPREADSHEET_ID in ScriptProperties so clearing ScriptCache avoids future workbook loads
+    let coldBootActiveCalls = 0;
+    const bootVarSheet = createTrackedSheet([fullVarHeaders]);
+    const bootOvSheet = createTrackedSheet([fullOverrideHeaders]);
+    const bootV4Appends = [];
+    const bootEnv = loadGasSandbox({
+      sheets: { 'VAR Reviews': bootVarSheet, 'Puzzle Overrides': bootOvSheet },
+      fetchHandler: () =>
+        makeGeminiOkResponse({
+          accepted: false,
+          reason: 'Rejected.',
+        }),
+    });
+    const origBootGetActive = bootEnv.sandbox.SpreadsheetApp.getActiveSpreadsheet;
+    bootEnv.sandbox.SpreadsheetApp.getActiveSpreadsheet = () => {
+      coldBootActiveCalls++;
+      const doc = origBootGetActive();
+      doc.getId = () => 'newly-discovered-sheet-id';
+      return doc;
+    };
+    bootEnv.sandbox.Sheets = {
+      Spreadsheets: {
+        Values: {
+          get: (_id, range) =>
+            range === "'VAR Reviews'!1:1" ? { values: [fullVarHeaders] } : { values: [] },
+          append: (body, id, range, opts) => {
+            bootV4Appends.push({ body, id, range, opts });
+          },
+        },
+      },
+    };
+    invokeVarCheck(bootEnv.sandbox, {
+      gameId: 'passport_fc',
+      puzzleNum: 201,
+      theme: 'Brazil + Real Madrid',
+      guess: 'First Cold Boot',
+      visitorId: 'v-boot-1',
+    });
+    assert.strictEqual(coldBootActiveCalls, 1);
+    assert.strictEqual(
+      bootEnv.sandbox.PropertiesService.getScriptProperties().getProperty('SHEET_SPREADSHEET_ID'),
+      'newly-discovered-sheet-id',
+      'SpreadsheetApp.getActiveSpreadsheet() must permanently persist SHEET_SPREADSHEET_ID in ScriptProperties'
+    );
+    // Simulate 6-hour ScriptCache expiry
+    bootEnv.mockCache.store.clear();
+    bootEnv.mockCache.ttls.clear();
+    invokeVarCheck(bootEnv.sandbox, {
+      gameId: 'passport_fc',
+      puzzleNum: 202,
+      theme: 'Brazil + Real Madrid',
+      guess: 'After 6h Cache Expiry',
+      visitorId: 'v-boot-2',
+    });
+    assert.strictEqual(
+      coldBootActiveCalls,
+      1,
+      'After 6-hour ScriptCache expiry, next appeal must resolve SHEET_SPREADSHEET_ID from ScriptProperties without opening workbook'
+    );
+    assert.strictEqual(bootV4Appends.length, 1);
+    assert.strictEqual(bootV4Appends[0].id, 'newly-discovered-sheet-id');
+
+    console.log(
+      '  ✓ Sheets API v4 Puzzle Overrides staging & permanent ScriptProperties spreadsheet ID persistence verified'
     );
   }
 

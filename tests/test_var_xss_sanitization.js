@@ -476,6 +476,62 @@ async function runTests() {
     );
   }
 
+  // 6. Tag-only / markup-only guesses fail fast in validateVarPayload with zero Gemini API calls
+  {
+    const { sandbox, urlFetchCalls } = loadGasSandbox({});
+    const tagOnlyGuesses = [
+      '<script>alert(1)</script>',
+      '<b></b>',
+      '   <img src=x onerror=alert(1)>   ',
+      '<style>body{display:none}</style>',
+      '<>',
+    ];
+    for (const badGuess of tagOnlyGuesses) {
+      assert.strictEqual(
+        sandbox.validateVarPayload({
+          gameId: 'top_transfers',
+          guess: badGuess,
+        }),
+        'Missing or invalid guess',
+        `validateVarPayload must reject tag-only guess: ${badGuess}`
+      );
+      const res = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'var_check',
+                gameId: 'top_transfers',
+                puzzleNum: 10,
+                theme: 'Real Madrid',
+                guess: badGuess,
+                visitorId: 'v-tag-only',
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(res.status, 'error');
+      assert.strictEqual(res.accepted, false);
+      assert.strictEqual(res.isError, true);
+      assert.strictEqual(res.message, 'Missing or invalid guess');
+    }
+    assert.strictEqual(
+      urlFetchCalls.length,
+      0,
+      'Tag-only guesses must make zero upstream Gemini API calls'
+    );
+    assert.strictEqual(
+      sandbox.validateVarPayload({
+        gameId: 'top_transfers',
+        guess: '<b>' + 'a'.repeat(101) + '</b>',
+      }),
+      'Guess exceeds maximum length of 100 characters',
+      'validateVarPayload must enforce VAR_MAX_GUESS_LENGTH on sanitized guess'
+    );
+    console.log('  ✓ Tag-only guesses fail fast in validateVarPayload with zero Gemini API calls');
+  }
+
   console.log('\n✅ All VAR XSS sanitization tests passed!');
 }
 
