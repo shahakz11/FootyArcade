@@ -316,8 +316,8 @@ function runTests() {
   // 2. Sequential waterfall: 1 call on healthy appeal, 0 fetchAll calls, bounded Retry-After sleep on 429/503, immediate fallback on 404/invalid JSON
   {
     const expectedWaterfallModels = [
-      'gemini-4-hydrogen',
       'gemini-helium',
+      'gemini-4-hydrogen',
       'gemini-3.8-flash',
       'gemini-3.6-flash',
       'gemini-3.5-flash-lite',
@@ -325,13 +325,18 @@ function runTests() {
       'gemini-3-flash-preview',
     ];
 
-    // 2a. Healthy appeal -> exactly 1 Gemini fetch to gemini-4-hydrogen and 0 fetchAll calls
+    // 2a. Healthy appeal -> exactly 1 Gemini fetch to gemini-helium and 0 fetchAll calls
     const { sandbox, fetchAllCalls, fetchCalls, sleepCalls, logs } = loadGasSandbox({
       fetchHandler: (url, opts) => {
         assert(url.includes(`${expectedWaterfallModels[0]}:generateContent`));
         assert.strictEqual(opts.headers['x-goog-api-key'], 'test-gemini-key');
         const body = JSON.parse(opts.payload);
         assert(Array.isArray(body.tools) && body.tools[0].googleSearch, 'Must enable googleSearch');
+        assert.deepStrictEqual(
+          body.generationConfig.thinkingConfig,
+          { thinkingLevel: 'LOW' },
+          'Gemini 4/Helium/3.x requests must set thinkingConfig.thinkingLevel=LOW to avoid 35s+ timeouts'
+        );
         assert.strictEqual(
           body.generationConfig.responseMimeType,
           undefined,
@@ -406,25 +411,25 @@ function runTests() {
       .find((obj) => obj && obj.event === 'var_check_timing');
     assert(timingLog, 'Expected var_check_timing log entry');
     assert.strictEqual(timingLog.tierUsed, 1);
-    assert.strictEqual(timingLog.modelUsed, 'gemini-4-hydrogen (Search Grounded)');
+    assert.strictEqual(timingLog.modelUsed, 'gemini-helium (Search Grounded)');
     assert.strictEqual(typeof timingLog.llmElapsedMs, 'number');
     assert.strictEqual(typeof timingLog.sheetsElapsedMs, 'number');
     assert.strictEqual(typeof timingLog.totalElapsedMs, 'number');
 
-    // 2b. HTTP 429 on gemini-4-hydrogen with Retry-After: 2 -> bounded jittered Utilities.sleep then queries gemini-helium once
+    // 2b. HTTP 429 on gemini-helium with Retry-After: 2 -> bounded jittered Utilities.sleep then queries gemini-4-hydrogen once
     const clock429 = { now: 1000000 };
     const env429 = loadGasSandbox({
       clock: clock429,
       fetchHandler: (url, _opts, callNum) => {
         clock429.now += 800;
         if (callNum === 1) {
-          assert(url.includes('gemini-4-hydrogen:generateContent'));
+          assert(url.includes('gemini-helium:generateContent'));
           return makeHttpErrorResponse(429, 'Rate limit exceeded', { 'Retry-After': '2' });
         }
-        assert(url.includes('gemini-helium:generateContent'));
+        assert(url.includes('gemini-4-hydrogen:generateContent'));
         return makeGeminiOkResponse({
           accepted: true,
-          reason: 'Recovered via gemini-helium after 429',
+          reason: 'Recovered via gemini-4-hydrogen after 429',
           goals: 15,
           stat: '15 Goals',
         });
@@ -482,7 +487,7 @@ function runTests() {
       `Expected capped sleep <= 4000ms, got ${env503.sleepCalls[0]}`
     );
 
-    // 2d. HTTP 404 or invalid JSON on gemini-4-hydrogen -> immediate fallback with 0 sleep
+    // 2d. HTTP 404 or invalid JSON on gemini-helium -> immediate fallback with 0 sleep
     const immediateFailoverCases = [
       { name: 'HTTP 404', primaryRes: makeHttpErrorResponse(404, 'Model not found') },
       {
@@ -500,13 +505,13 @@ function runTests() {
       const env = loadGasSandbox({
         fetchHandler: (url, _opts, callNum) => {
           if (callNum === 1) {
-            assert(url.includes('gemini-4-hydrogen:generateContent'));
+            assert(url.includes('gemini-helium:generateContent'));
             return fc.primaryRes;
           }
-          assert(url.includes('gemini-helium:generateContent'));
+          assert(url.includes('gemini-4-hydrogen:generateContent'));
           return makeGeminiOkResponse({
             accepted: true,
-            reason: `Recovered via gemini-helium after ${fc.name}`,
+            reason: `Recovered via gemini-4-hydrogen after ${fc.name}`,
             goals: 15,
             stat: '15 Goals',
           });
@@ -530,16 +535,56 @@ function runTests() {
         `${fc.name} must fall back immediately (0 sleep)`
       );
     }
+
+    // 2e. Thought parts (part.thought === true) are ignored when extracting JSON verdicts
+    {
+      const thoughtEnv = loadGasSandbox({
+        fetchHandler: () => ({
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      { thought: true, text: 'Internal reasoning: {not json}' },
+                      {
+                        text: JSON.stringify({
+                          accepted: true,
+                          reason: 'Verified cleanly after skipping thought part.',
+                          goals: 15,
+                          stat: '15 Goals',
+                        }),
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+        }),
+      });
+      const thoughtRes = invokeVarCheck(thoughtEnv.sandbox, {
+        gameId: 'top_scorers',
+        puzzleNum: 8,
+        theme: 'Champions League 2023/24',
+        guess: 'Harry Kane Thought Check',
+        context: 'Cutoff is 8 goals',
+        visitorId: 'v-thought',
+      });
+      assert.strictEqual(thoughtRes.accepted, true);
+      assert.strictEqual(thoughtRes.isError, false);
+      assert.strictEqual(thoughtEnv.fetchCalls.length, 1);
+    }
     console.log(
-      '  ✓ Sequential waterfall makes 1 call on healthy path, sleeps on 429/503 with Retry-After, and falls back immediately on 404/invalid JSON'
+      '  ✓ Sequential waterfall makes 1 call on healthy path, sleeps on 429/503 with Retry-After, skips thought parts, and falls back immediately on 404/invalid JSON'
     );
   }
 
   // 3. Grounded + ungrounded fallback waterfall (7 active models), free-tier short-circuiting, optional VAR_FALLBACK_MODEL, & VAR_DEADLINE_MS guard
   {
     const expectedWaterfallModels = [
-      'gemini-4-hydrogen',
       'gemini-helium',
+      'gemini-4-hydrogen',
       'gemini-3.8-flash',
       'gemini-3.6-flash',
       'gemini-3.5-flash-lite',
@@ -555,8 +600,8 @@ function runTests() {
         makeRes: (callNum) =>
           makeHttpErrorResponse(429, `Quota ${callNum}`, { 'Retry-After': '1' }),
         expectedSequence: [
-          { model: 'gemini-4-hydrogen', useSearch: true },
           { model: 'gemini-helium', useSearch: true },
+          { model: 'gemini-4-hydrogen', useSearch: true },
           ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: false })),
         ],
       },
@@ -616,6 +661,11 @@ function runTests() {
           `${af.name}: expected step ${idx + 1} to call ${expectedStep.model}, got ${call.url}`
         );
         const body = JSON.parse(call.opts.payload);
+        assert.deepStrictEqual(
+          body.generationConfig.thinkingConfig,
+          { thinkingLevel: 'LOW' },
+          `${af.name}: step ${idx + 1} must set thinkingConfig.thinkingLevel=LOW`
+        );
         if (expectedStep.useSearch) {
           assert(
             Array.isArray(body.tools) && body.tools[0].googleSearch,
@@ -658,16 +708,16 @@ function runTests() {
           freeTierClock.now += 700;
           const body = JSON.parse(opts.payload);
           if (callNum === 1) {
-            assert(url.includes('gemini-4-hydrogen:generateContent'));
+            assert(url.includes('gemini-helium:generateContent'));
             assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
             return makeHttpErrorResponse(
               429,
-              'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-4-hydrogen',
+              'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-helium',
               { 'Retry-After': '15' }
             );
           }
-          assert.strictEqual(callNum, 2, 'Must jump straight to ungrounded gemini-4-hydrogen');
-          assert(url.includes('gemini-4-hydrogen:generateContent'));
+          assert.strictEqual(callNum, 2, 'Must jump straight to ungrounded gemini-helium');
+          assert(url.includes('gemini-helium:generateContent'));
           assert.strictEqual(body.tools, undefined, 'Ungrounded fallback must omit tools');
           assert.strictEqual(
             body.generationConfig.responseMimeType,
@@ -713,14 +763,14 @@ function runTests() {
         })
         .find((o) => o && o.event === 'var_check_timing');
       assert(timingLog, 'Expected timing log for free-tier ungrounded recovery');
-      assert.strictEqual(timingLog.modelUsed, 'gemini-4-hydrogen (Ungrounded)');
+      assert.strictEqual(timingLog.modelUsed, 'gemini-helium (Ungrounded)');
       assert.strictEqual(timingLog.tierUsed, 2);
       assert(
         timingLog.totalElapsedMs < 5000,
         `Free-tier ungrounded recovery must stay fast, got ${timingLog.totalElapsedMs}ms`
       );
       assert(
-        String(varSheet._rows[1][22]).includes('gemini-4-hydrogen (search=true) HTTP 429'),
+        String(varSheet._rows[1][22]).includes('gemini-helium (search=true) HTTP 429'),
         'VAR Reviews error column should record the grounded 429 before ungrounded recovery'
       );
     }
@@ -745,7 +795,7 @@ function runTests() {
           }
           assert.strictEqual(body.tools, undefined);
           assert.strictEqual(body.generationConfig.responseMimeType, 'application/json');
-          assert(url.includes('gemini-4-hydrogen:generateContent'));
+          assert(url.includes('gemini-helium:generateContent'));
           return makeGeminiOkResponse({
             accepted: false,
             reason: `Recovered ungrounded after ${scCase.name}`,
@@ -778,7 +828,7 @@ function runTests() {
             return makeHttpErrorResponse(429, 'Too many requests', { 'Retry-After': '1' });
           }
           assert.strictEqual(callNum, 3, 'Must short-circuit to ungrounded on call 3');
-          assert(url.includes('gemini-4-hydrogen:generateContent'));
+          assert(url.includes('gemini-helium:generateContent'));
           assert.strictEqual(body.tools, undefined);
           assert.strictEqual(body.generationConfig.responseMimeType, 'application/json');
           return makeGeminiOkResponse({
@@ -1337,7 +1387,7 @@ function runTests() {
           });
         }
         if (scenario === 'primary_429_failover') {
-          if (url.includes('gemini-4-hydrogen:')) {
+          if (url.includes('gemini-helium:')) {
             clock.now += LATENCY.gemini429Ms;
             return makeHttpErrorResponse(429, 'Rate limited', { 'Retry-After': '0' });
           }

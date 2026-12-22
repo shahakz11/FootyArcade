@@ -2080,8 +2080,12 @@ function evaluateGeminiVarResponse_(step, res) {
     let partText = '';
     if (candidate && candidate.content && candidate.content.parts) {
       for (let p = 0; p < candidate.content.parts.length; p++) {
-        if (candidate.content.parts[p].text) {
-          partText += candidate.content.parts[p].text;
+        const part = candidate.content.parts[p];
+        if (part && part.thought === true) {
+          continue;
+        }
+        if (part && part.text) {
+          partText += part.text;
         }
       }
     }
@@ -2119,6 +2123,16 @@ function evaluateGeminiVarResponse_(step, res) {
     error:
       'Gemini ' + step.model + ' (' + searchFlag + ') HTTP ' + code + ': ' + text.substring(0, 150),
   };
+}
+
+/**
+ * Returns true for Gemini 3.x, Gemini 4.x, and Gemini Helium models that support
+ * generationConfig.thinkingConfig.thinkingLevel on generateContent.
+ * Constraining VAR fact-checks to LOW prevents default HIGH reasoning on Gemini 4/Helium
+ * from exceeding the 35s frontend AbortController timeout.
+ */
+function supportsGeminiThinkingLevel_(modelName) {
+  return /^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))/i.test(String(modelName || '').trim());
 }
 
 /**
@@ -2161,6 +2175,11 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     const generationConfig = {
       temperature: 0.0,
     };
+    if (supportsGeminiThinkingLevel_(step.model)) {
+      generationConfig.thinkingConfig = {
+        thinkingLevel: 'LOW',
+      };
+    }
     const geminiBody = {
       contents: [
         {
@@ -2437,8 +2456,8 @@ function handleVarCheck(payload) {
       // Sequential Gemini waterfall: prefer search-grounded models, then fall back to ungrounded
       // generateContent on active free-tier models when Search Grounding is unavailable.
       const waterfallModels = [
-        'gemini-4-hydrogen',
         'gemini-helium',
+        'gemini-4-hydrogen',
         'gemini-3.8-flash',
         'gemini-3.6-flash',
         'gemini-3.5-flash-lite',
