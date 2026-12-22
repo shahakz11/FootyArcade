@@ -36,54 +36,15 @@ import csv
 import html as html_lib
 import json
 import os
-import re
 import sys
 from collections import defaultdict
-
-MATCH_ROUNDS_ES = {
-    "group stage": "Fase de Grupos",
-    "last 16": "Octavos de Final",
-    "round of 16": "Octavos de Final",
-    "round of 32": "Dieciseisavos de Final",
-    "quarter-finals": "Cuartos de Final",
-    "quarter-final": "Cuartos de Final",
-    "semi-finals": "Semifinales",
-    "semi-final": "Semifinales",
-    "final": "Final",
-    "third place": "Tercer Puesto",
-    "3rd place": "Tercer Puesto",
-    "intermediate stage": "Ronda Intermedia",
-    "play-offs": "Play-Offs",
-    "playoffs": "Play-Offs",
-    "classic": "Clásico",
-}
-
-
-def translate_match_round(round_str: str, lang: str = "es") -> str:
-    """Translate match-round labels into Spanish, mirroring FootyI18n.translateMatchRound."""
-    if not round_str:
-        return ""
-    raw = str(round_str).strip()
-    if lang != "es":
-        return raw
-    m = re.match(r"^(?:(\d+)\.\s*matchday|matchday\s*(\d+))$", raw, re.IGNORECASE)
-    if m:
-        return f"Jornada {m.group(1) or m.group(2)}"
-    leg = re.search(r"\s+(1st|2nd)\s+leg$", raw, re.IGNORECASE)
-    base = raw[: leg.start()].strip() if leg else raw
-    tx = MATCH_ROUNDS_ES.get(base.lower())
-    if tx:
-        suffix = (" (Ida)" if leg.group(1).startswith("1") else " (Vuelta)") if leg else ""
-        return f"{tx}{suffix}"
-    g = re.match(r"^group\s+([a-z0-9]+)$", raw, re.IGNORECASE)
-    return f"Grupo {g.group(1).upper()}" if g else raw
-
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
 from fetch_daily import ASSET_VERSION, render_inline_consent_init_tag
+from scripts.i18n_es import MATCH_ROUNDS_ES, translate_match_round  # noqa: F401
 from scripts.build_geo_surfaces import (
     accent_hue_from_hex,
     format_lives_label,

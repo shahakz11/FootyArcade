@@ -24,7 +24,15 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
-from scripts.build_content_hubs import translate_match_round
+from scripts.i18n_es import (
+    localize_anyone_but_label_es,
+    translate_clue_tier_es,
+    translate_formation_es,
+    translate_match_round,
+    translate_nationality_es,
+    translate_passport_tier_es,
+    translate_position_es,
+)
 from scripts.jsonld_graph import (
     ORG_ID,
     WEBSITE_ID,
@@ -469,6 +477,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         used_subjects.add(_norm(nation))
         used_subjects.add(_norm(player))
         nat_added += 1
+        nation_es = translate_nationality_es(nation)
         easy.append(
             {
                 "difficulty": "easy",
@@ -480,8 +489,8 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "source_csv": "daily_nationality_transfer_games.csv",
                 "q_en": f"Which footballer holds the record transfer fee for {nation} in Playmaker's Transfermarkt nationality ledger?",
                 "a_en": f"{player} leads {nation}'s verified transfer table at {_format_fee(fee)}, moving from {from_club} to {to_club} in {year}.",
-                "q_es": f"¿Qué futbolista ostenta el fichaje récord de {nation} en la tabla verificada de Transfermarkt?",
-                "a_es": f"{player} encabeza la tabla verificada de traspasos de {nation} con {_format_fee_es(fee)}, pasando de {from_club} a {to_club} en {year}.",
+                "q_es": f"¿Qué futbolista ostenta el fichaje récord de {nation_es} en la tabla verificada de Transfermarkt?",
+                "a_es": f"{player} encabeza la tabla verificada de traspasos de {nation_es} con {_format_fee_es(fee)}, pasando de {from_club} a {to_club} en {year}.",
             }
         )
 
@@ -550,6 +559,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         pw_used_days.add(gday)
         pw_easy_added += 1
         clubs_str = ", ".join(clubs) if clubs else "club & European competitions"
+        clubs_str_es = ", ".join(clubs) if clubs else "competiciones de clubes y europeas"
         easy.append(
             {
                 "difficulty": "easy",
@@ -562,7 +572,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "q_en": f"Who is {mystery}'s #1 most frequent competitive career teammate in Playmaker's Transfermarkt database?",
                 "a_en": f"{mate}, sharing {apps} competitive appearances alongside {mystery} at {clubs_str}.",
                 "q_es": f"¿Quién es el compañero #1 con más partidos oficiales junto a {mystery} en Transfermarkt?",
-                "a_es": f"{mate}, con {apps} partidos oficiales compartidos junto a {mystery} en {clubs_str}.",
+                "a_es": f"{mate}, con {apps} partidos oficiales compartidos junto a {mystery} en {clubs_str_es}.",
             }
         )
 
@@ -662,6 +672,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             continue
         pp_used_days.add(gday)
         pp_med_added += 1
+        nation_es = translate_nationality_es(nation)
         medium.append(
             {
                 "difficulty": "medium",
@@ -673,8 +684,8 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "source_csv": "daily_passport_fc_games.csv",
                 "q_en": f"Name verified {nation} footballers who represented {club} in Playmaker's Passport FC database ({pool_size} eligible players).",
                 "a_en": f"Verified {nation} players for {club} include {', '.join(samples[:4])} (out of {pool_size} qualifying senior records since 1990 plus historic legends).",
-                "q_es": f"Nombra futbolistas verificados de {nation} que jugaron en {club} en la base de Pasaporte FC ({pool_size} elegibles).",
-                "a_es": f"Entre los futbolistas verificados de {nation} en {club} figuran {', '.join(samples[:4])} (de un total de {pool_size} registros válidos).",
+                "q_es": f"Nombra futbolistas verificados de {nation_es} que jugaron en {club} en la base de Pasaporte FC ({pool_size} elegibles).",
+                "a_es": f"Entre los futbolistas verificados de {nation_es} en {club} figuran {', '.join(samples[:4])} (de un total de {pool_size} registros válidos).",
             }
         )
 
@@ -706,6 +717,9 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         used_subjects.add(_norm(target))
         chain_added += 1
         chain_str = " → ".join(clubs)
+        chain_str_es = " → ".join(translate_nationality_es(c) for c in clubs)
+        nation_es = translate_nationality_es(nation)
+        pos_es = translate_position_es(pos)
         medium.append(
             {
                 "difficulty": "medium",
@@ -717,8 +731,8 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "source_csv": "daily_player_chain_games.csv",
                 "q_en": f"Which {nation} footballer links this entire career club chain: {chain_str}?",
                 "a_en": f"{target} ({nation}, {pos}) connects all clubs in the chain ({chain_str}) in Transfermarkt's verified career ledger.",
-                "q_es": f"¿Qué futbolista de {nation} conecta toda esta cadena de clubes: {chain_str}?",
-                "a_es": f"{target} ({nation}, {pos}) conecta todos los clubes de la cadena ({chain_str}) según Transfermarkt.",
+                "q_es": f"¿Qué futbolista de {nation_es} conecta toda esta cadena de clubes: {chain_str_es}?",
+                "a_es": f"{target} ({nation_es}, {pos_es}) conecta todos los clubes de la cadena ({chain_str_es}) según Transfermarkt.",
             }
         )
 
@@ -779,6 +793,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             continue
         pp_used_days.add(gday)
         unicorn_added += 1
+        nation_es = translate_nationality_es(nation)
         hard.append(
             {
                 "difficulty": "hard",
@@ -790,8 +805,8 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "source_csv": "daily_passport_fc_games.csv",
                 "q_en": f"Passport FC Unicorn: Only {pool_size} verified {nation} {'player appears' if pool_size == 1 else 'players appear'} in {club}'s club passport. Who?",
                 "a_en": f"{', '.join(valids)} ({nation} — {club}).",
-                "q_es": f"Unicornio de Pasaporte FC: Solo {pool_size} {'futbolista verificado' if pool_size == 1 else 'futbolistas verificados'} de {nation} figura en el historial de {club}. ¿Quién es?",
-                "a_es": f"{', '.join(valids)} ({nation} — {club}).",
+                "q_es": f"Unicornio de Pasaporte FC: Solo {pool_size} {'futbolista verificado' if pool_size == 1 else 'futbolistas verificados'} de {nation_es} figura en el historial de {club}. ¿Quién es?",
+                "a_es": f"{', '.join(valids)} ({nation_es} — {club}).",
             }
         )
 
@@ -814,6 +829,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         ab_used_days.add(gday)
         ab_added += 1
         sample = ", ".join(ans[:5])
+        label_es = localize_anyone_but_label_es(label)
         hard.append(
             {
                 "difficulty": "hard",
@@ -825,7 +841,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "source_csv": "daily_anyone_but_games.csv",
                 "q_en": f"Anyone But {excl_player}: Without naming {excl_player}, who else matches '{label}'?",
                 "a_en": f"Verified alternatives ({len(ans)} total) include {sample}.",
-                "q_es": f"Cualquiera Menos {excl_player}: Sin nombrar a {excl_player}, ¿qué otros futbolistas cumplen '{label}'?",
+                "q_es": f"Cualquiera Menos {excl_player}: Sin nombrar a {excl_player}, ¿qué otros futbolistas cumplen '{label_es}'?",
                 "a_es": f"Entre las {len(ans)} alternativas verificadas destacan {sample}.",
             }
         )
@@ -849,6 +865,11 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         pw_used_days.add(gday)
         pw_hard_added += 1
         clubs_str = ", ".join(clubs) if clubs else "top European competitions"
+        clubs_str_es = ", ".join(clubs) if clubs else "grandes competiciones europeas"
+        mate_nat = r.get("teammate_nationality", "")
+        mate_pos = r.get("teammate_position", "")
+        mate_nat_es = translate_nationality_es(mate_nat)
+        mate_pos_es = translate_position_es(mate_pos)
         hard.append(
             {
                 "difficulty": "hard",
@@ -859,9 +880,9 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "mode_es": "Jugó Con",
                 "source_csv": "daily_played_with_games.csv",
                 "q_en": f"Which footballer is {mystery}'s 20th most frequent career teammate with {apps} competitive matches shared at {clubs_str}?",
-                "a_en": f"{mate} ({r.get('teammate_nationality', '')}, {r.get('teammate_position', '')}) shared {apps} official matches with {mystery} at {clubs_str}.",
-                "q_es": f"¿Qué futbolista es el 20.º compañero más frecuente de {mystery} con {apps} partidos oficiales juntos en {clubs_str}?",
-                "a_es": f"{mate} ({r.get('teammate_nationality', '')}, {r.get('teammate_position', '')}) compartió {apps} partidos oficiales con {mystery} en {clubs_str}.",
+                "a_en": f"{mate} ({mate_nat}, {mate_pos}) shared {apps} official matches with {mystery} at {clubs_str}.",
+                "q_es": f"¿Qué futbolista es el 20.º compañero más frecuente de {mystery} con {apps} partidos oficiales juntos en {clubs_str_es}?",
+                "a_es": f"{mate} ({mate_nat_es}, {mate_pos_es}) compartió {apps} partidos oficiales con {mystery} en {clubs_str_es}.",
             }
         )
 
@@ -889,6 +910,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             continue
         scorer_days_used.add(gday)
         sc_hard_added += 1
+        nation_es = translate_nationality_es(nation)
         hard.append(
             {
                 "difficulty": "hard",
@@ -900,7 +922,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "source_csv": "daily_scorers_games.csv",
                 "q_en": f"In {target}, which {nation} player scored {goals} goals in {apps} appearances for {club} to finish inside the top 10?",
                 "a_en": f"{player} netted {goals} goals in {apps} appearances for {club} in {target} (Transfermarkt verified).",
-                "q_es": f"En {target}, ¿qué futbolista de {nation} anotó {goals} goles en {apps} partidos con {club} dentro del top 10?",
+                "q_es": f"En {target}, ¿qué futbolista de {nation_es} anotó {goals} goles en {apps} partidos con {club} dentro del top 10?",
                 "a_es": f"{player} marcó {goals} goles en {apps} partidos para {club} en {target} (verificado en Transfermarkt).",
             }
         )
@@ -925,6 +947,8 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         aclub = r.get("away_club_name", "")
         hform = r.get("home_club_formation", "")
         aform = r.get("away_club_formation", "")
+        hform_es = translate_formation_es(hform)
+        aform_es = translate_formation_es(aform)
         mdate = r.get("date", "")
         ref = r.get("referee", "")
         hard.append(
@@ -938,8 +962,8 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "source_csv": "daily_linem_up_games.csv",
                 "q_en": f"Tactical Lineup Check: In {clash} on {mdate} (referee: {ref}), which 6 starters are hidden across {hclub}'s {hform} and {aclub}'s {aform}?",
                 "a_en": f"{hclub} ({hform}): {', '.join(home_hidden)}. {aclub} ({aform}): {', '.join(away_hidden)}.",
-                "q_es": f"Reto Táctico de Onces: En {clash} del {mdate} (árbitro: {ref}), ¿qué 6 titulares aparecen ocultos en el {hform} de {hclub} y el {aform} de {aclub}?",
-                "a_es": f"{hclub} ({hform}): {', '.join(home_hidden)}. {aclub} ({aform}): {', '.join(away_hidden)}.",
+                "q_es": f"Reto Táctico de Onces: En {clash} del {mdate} (árbitro: {ref}), ¿qué 6 titulares aparecen ocultos en el {hform_es} de {hclub} y el {aform_es} de {aclub}?",
+                "a_es": f"{hclub} ({hform_es}): {', '.join(home_hidden)}. {aclub} ({aform_es}): {', '.join(away_hidden)}.",
             }
         )
 
@@ -1027,6 +1051,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         nation = pick.get("nationality", "").strip()
         if not target or not player:
             continue
+        nation_es = translate_nationality_es(nation)
         card = {
             "difficulty": "hard",
             "topic_en": "Deep Golden Boot Tables",
@@ -1037,7 +1062,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             "source_csv": "daily_scorers_games.csv",
             "q_en": f"In {target}, which {nation} player scored {goals} goals in {apps} appearances for {club} to finish inside the top 10?",
             "a_en": f"{player} netted {goals} goals in {apps} appearances for {club} in {target} (Transfermarkt verified).",
-            "q_es": f"En {target}, ¿qué futbolista de {nation} anotó {goals} goles en {apps} partidos con {club} dentro del top 10?",
+            "q_es": f"En {target}, ¿qué futbolista de {nation_es} anotó {goals} goles en {apps} partidos con {club} dentro del top 10?",
             "a_es": f"{player} marcó {goals} goles en {apps} partidos para {club} en {target} (verificado en Transfermarkt).",
         }
         if _is_card_clean(card):
@@ -1104,8 +1129,9 @@ def _summarize_yesterday_mode(gid, gd, is_es):
     """Returns (prompt_summary, answer_bullets_list) for a single mode's day_offset=1 puzzle."""
     if gid == "top_transfers":
         target = gd.get("name", "")
+        target_display = translate_nationality_es(target) if is_es else target
         prompt = (
-            f"Top 10 fichajes récord de {target}"
+            f"Top 10 fichajes récord de {target_display}"
             if is_es
             else f"Top 10 record signings for {target}"
         )
@@ -1126,8 +1152,10 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         player = gd.get("player_name", "")
         nat = gd.get("nationality", "")
         pos = gd.get("position", "")
+        nat_display = translate_nationality_es(nat) if is_es else nat
+        pos_display = translate_position_es(pos) if is_es else pos
         prompt = (
-            f"Trayectoria inversa de {player} ({nat}, {pos})"
+            f"Trayectoria inversa de {player} ({nat_display}, {pos_display})"
             if is_es
             else f"Reverse career path of {player} ({nat}, {pos})"
         )
@@ -1186,8 +1214,11 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         target = gd.get("target_player", "")
         nat = gd.get("target_nationality", "")
         pos = gd.get("target_position", "")
+        nat_display = translate_nationality_es(nat) if is_es else nat
+        pos_display = translate_position_es(pos) if is_es else pos
         steps = gd.get("steps", [])
         clubs = [s.get("club", "") for s in steps if s.get("club")]
+        clubs_display = [translate_nationality_es(c) for c in clubs] if is_es else clubs
         prompt = (
             f"Cadena de {len(steps)} clubes hacia el Jugador Misterioso"
             if is_es
@@ -1195,12 +1226,12 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         )
         bullets = [
             (
-                f"Jugador Misterioso: {target} ({nat}, {pos})"
+                f"Jugador Misterioso: {target} ({nat_display}, {pos_display})"
                 if is_es
                 else f"Mystery Player: {target} ({nat}, {pos})"
             ),
             (
-                f"Cadena de clubes: {' → '.join(clubs)}"
+                f"Cadena de clubes: {' → '.join(clubs_display)}"
                 if is_es
                 else f"Club Chain: {' → '.join(clubs)}"
             ),
@@ -1211,6 +1242,8 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         mystery = gd.get("mystery_player", "")
         nat = gd.get("mystery_nationality", "")
         pos = gd.get("mystery_position", "")
+        nat_display = translate_nationality_es(nat) if is_es else nat
+        pos_display = translate_position_es(pos) if is_es else pos
         prompt = (
             "5 compañeros revelados del 20.º al #1 en partidos juntos"
             if is_es
@@ -1218,17 +1251,18 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         )
         bullets = [
             (
-                f"Jugador Misterioso: {mystery} ({nat}, {pos})"
+                f"Jugador Misterioso: {mystery} ({nat_display}, {pos_display})"
                 if is_es
                 else f"Mystery Player: {mystery} ({nat}, {pos})"
             )
         ]
         for s in gd.get("steps", []):
             tier = s.get("clue_tier", "")
+            tier_display = translate_clue_tier_es(tier) if is_es else tier
             mate = s.get("teammate_name", "")
             apps = s.get("appearances_together", 0)
             lbl = "partidos juntos" if is_es else "shared matches"
-            bullets.append(f"{tier}: {mate} ({apps} {lbl})")
+            bullets.append(f"{tier_display}: {mate} ({apps} {lbl})")
         return prompt, bullets
 
     if gid == "passport_fc":
@@ -1244,9 +1278,16 @@ def _summarize_yesterday_mode(gid, gd, is_es):
             nation = s.get("nationality", "")
             pool = s.get("pool_size", 0)
             samples = s.get("sample_players") or s.get("valid_players", [])[:3]
-            bullets.append(
-                f"Tier {s.get('step_number', '')} ({diff}) — {nation} ({pool}): {', '.join(samples[:3])}"
-            )
+            if is_es:
+                diff_es = translate_passport_tier_es(diff)
+                nation_es = translate_nationality_es(nation)
+                bullets.append(
+                    f"Nivel {s.get('step_number', '')} ({diff_es}) — {nation_es} ({pool}): {', '.join(samples[:3])}"
+                )
+            else:
+                bullets.append(
+                    f"Tier {s.get('step_number', '')} ({diff}) — {nation} ({pool}): {', '.join(samples[:3])}"
+                )
         return prompt, bullets
 
     if gid == "this_and_that":
@@ -1281,9 +1322,10 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         bullets = []
         for t in gd.get("tables", []):
             lbl = t.get("label", "")
+            lbl_display = localize_anyone_but_label_es(lbl) if is_es else lbl
             ans = t.get("answers", [])
             bullets.append(
-                f"{lbl} ({len(ans)}): {', '.join(ans[:6])}" + ("…" if len(ans) > 6 else "")
+                f"{lbl_display} ({len(ans)}): {', '.join(ans[:6])}" + ("…" if len(ans) > 6 else "")
             )
         return prompt, bullets
 
@@ -1295,6 +1337,10 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         aclub = gd.get("away_club_name", "")
         hscore = gd.get("home_club_score", 0)
         ascore = gd.get("away_club_score", 0)
+        hform = gd.get("home_club_formation", "")
+        aform = gd.get("away_club_formation", "")
+        hform_display = translate_formation_es(hform) if is_es else hform
+        aform_display = translate_formation_es(aform) if is_es else aform
         prompt = f"{clash} ({mdate}, {stadium})" if is_es else f"{clash} ({mdate}, {stadium})"
         bullets = [
             (
@@ -1302,8 +1348,8 @@ def _summarize_yesterday_mode(gid, gd, is_es):
                 if is_es
                 else f"Final Score: {hclub} {hscore}–{ascore} {aclub}"
             ),
-            f"{hclub} ({gd.get('home_club_formation', '')}): {', '.join(gd.get('home_hidden_players', []))}",
-            f"{aclub} ({gd.get('away_club_formation', '')}): {', '.join(gd.get('away_hidden_players', []))}",
+            f"{hclub} ({hform_display}): {', '.join(gd.get('home_hidden_players', []))}",
+            f"{aclub} ({aform_display}): {', '.join(gd.get('away_hidden_players', []))}",
         ]
         return prompt, bullets
 
@@ -1312,9 +1358,11 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         main_name = main.get("name", "")
         nat = main.get("nationality", "")
         pos = main.get("position", "")
+        nat_display = translate_nationality_es(nat) if is_es else nat
+        pos_display = translate_position_es(pos) if is_es else pos
         mates = gd.get("teammates") or []
         prompt = (
-            f"10 compañeros en formato retrato junto a {main_name} ({nat}, {pos})"
+            f"10 compañeros en formato retrato junto a {main_name} ({nat_display}, {pos_display})"
             if is_es
             else f"10 portrait-round teammates who played alongside {main_name} ({nat}, {pos})"
         )
