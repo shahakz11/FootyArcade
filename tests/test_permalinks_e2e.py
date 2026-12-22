@@ -315,6 +315,78 @@ class TestPermalinksE2E(unittest.TestCase):
                     self.assertEqual(loc.count(), 1, f"{selector} must remain in DOM on {route}")
                     self.assertTrue(loc.is_visible(), f"{selector} must remain visible on {route}")
 
+    def test_top_transfers_previous_day_navigation_normal_and_degraded_js(self):
+        today_num = _get_embedded_puzzle_num("games/top_transfers.html")
+        dismiss_modals_script = """
+            localStorage.setItem('playmaker_cookie_consent', 'granted');
+            localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({analytics: true, ts: Date.now()}));
+            localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+        """
+
+        # 1. Normal fresh load: clicking Prev navigates today -> d1, Next navigates d1 -> today
+        page = self._new_page()
+        page.add_init_script(dismiss_modals_script)
+        page_errors: list[str] = []
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+        page.goto(
+            f"http://127.0.0.1:{self.port}/games/top_transfers.html", wait_until="networkidle"
+        )
+        page.wait_for_function(
+            "() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#')",
+            timeout=5000,
+        )
+        self.assertEqual(
+            page_errors, [], f"Unexpected page errors on top_transfers.html: {page_errors}"
+        )
+        self.assertEqual(
+            page.locator("#nav-back-btn").get_attribute("href"), "top_transfers_d1.html"
+        )
+        self.assertIsNone(page.locator("#nav-front-btn").get_attribute("href"))
+
+        with page.expect_navigation(
+            url=re.compile(r"/games/top_transfers_d1\.html$"), timeout=10000
+        ):
+            page.locator("#nav-back-btn").click()
+        page.wait_for_function(
+            f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{today_num - 1}')",
+            timeout=5000,
+        )
+        self.assertEqual(
+            page_errors, [], f"Unexpected page errors on top_transfers_d1.html: {page_errors}"
+        )
+        self.assertEqual(
+            page.locator("#nav-back-btn").get_attribute("href"), "top_transfers_d2.html"
+        )
+        self.assertEqual(page.locator("#nav-front-btn").get_attribute("href"), "top_transfers.html")
+
+        with page.expect_navigation(url=re.compile(r"/games/top_transfers\.html$"), timeout=10000):
+            page.locator("#nav-front-btn").click()
+        self.assertIn(f"#{today_num}", page.locator("#puzzle-badge").inner_text())
+
+        # 2. Degraded JS / simulated stale i18n bundle throwing before FootyUI.initDayNavigation():
+        # static compile-time fallback href on #nav-back-btn must still navigate to top_transfers_d1.html
+        degraded_page = self._new_page()
+        degraded_page.add_init_script(dismiss_modals_script)
+
+        def _break_i18n(route):
+            resp = route.fetch()
+            body = resp.text() + "\n;if (window.FootyI18n) { delete window.FootyI18n.tr; }\n"
+            route.fulfill(status=200, content_type="application/javascript", body=body)
+
+        degraded_page.route("**/games/footy-i18n.en.min.js*", _break_i18n)
+        degraded_page.goto(
+            f"http://127.0.0.1:{self.port}/games/top_transfers.html", wait_until="networkidle"
+        )
+        self.assertEqual(
+            degraded_page.locator("#nav-back-btn").get_attribute("href"),
+            "top_transfers_d1.html",
+            "Static fallback href must remain present even when JS boot throws",
+        )
+        with degraded_page.expect_navigation(
+            url=re.compile(r"/games/top_transfers_d1\.html$"), timeout=10000
+        ):
+            degraded_page.locator("#nav-back-btn").click()
+
 
 if __name__ == "__main__":
     unittest.main()

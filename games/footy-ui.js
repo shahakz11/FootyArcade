@@ -11389,7 +11389,7 @@
     // ────────────────────────────────────────────────────────
     // Public API
     // ────────────────────────────────────────────────────────
-    global.FootyUI = {
+    global.FootyUI = Object.assign(global.FootyUI || {}, {
       FootyAnnouncer,
       announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
       announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
@@ -11501,7 +11501,7 @@
       scrollToElement,
       renderOutcomeBadge,
       FootyConsent,
-    };
+    });
 
     global.FootyConsent = FootyConsent;
 

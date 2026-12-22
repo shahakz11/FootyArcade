@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
@@ -170,7 +171,7 @@ function buildFootyUiCompatEntry() {
   // ────────────────────────────────────────────────────────
   // Public API
   // ────────────────────────────────────────────────────────
-  global.FootyUI = {
+  global.FootyUI = Object.assign(global.FootyUI || {}, {
     FootyAnnouncer,
     announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
     announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
@@ -282,7 +283,7 @@ function buildFootyUiCompatEntry() {
     scrollToElement,
     renderOutcomeBadge,
     FootyConsent,
-  };
+  });
 
   global.FootyConsent = FootyConsent;
 
@@ -950,8 +951,93 @@ function buildStandaloneTarget(target, bilingualKeys) {
   return [{ relOut: target.out, absOut: outfile, content }];
 }
 
+const RUNTIME_CACHE_MANIFEST_REL = 'data/runtime_cache_manifest.json';
+const RUNTIME_CACHE_TRACKED_BUNDLES = [
+  'games/footy-ui.min.js',
+  'games/footy-shell.min.js',
+  'games/footy-ui.min.css',
+  'games/footy-i18n.en.min.js',
+  'games/footy-i18n.es.min.js',
+  'games/footy-lobby.min.js',
+  'games/footy-permalink.min.js',
+  'games/footy-league-mode.min.js',
+  'games/footy-engine-kit.min.js',
+  'games/footy-top10-engine.min.js',
+];
+
+function readAssetVersionFromFetchDaily(rootDir = ROOT) {
+  const src = fs.readFileSync(path.join(rootDir, 'fetch_daily.py'), 'utf8');
+  const m = src.match(/^ASSET_VERSION\s*=\s*["'](\d+)["']/m);
+  if (!m) {
+    throw new Error('Could not parse ASSET_VERSION from fetch_daily.py');
+  }
+  return m[1];
+}
+
+function computeRuntimeCacheManifest(outputs, assetVersion) {
+  const byRel = new Map(outputs.map((item) => [item.relOut, item.content]));
+  const chunks = outputs
+    .filter((item) => item.relOut.startsWith('games/chunks/') && item.relOut.endsWith('.js'))
+    .map((item) => path.basename(item.relOut))
+    .sort();
+  const bundles = {};
+  for (const rel of RUNTIME_CACHE_TRACKED_BUNDLES) {
+    const content = byRel.get(rel);
+    if (typeof content !== 'string') {
+      throw new Error(`Missing tracked runtime bundle in build outputs: ${rel}`);
+    }
+    bundles[rel] = crypto.createHash('sha256').update(content, 'utf8').digest('hex').slice(0, 16);
+  }
+  const fingerprint = crypto
+    .createHash('sha256')
+    .update(JSON.stringify({ chunks, bundles }), 'utf8')
+    .digest('hex')
+    .slice(0, 16);
+  return {
+    assetVersion: String(assetVersion),
+    chunks,
+    bundles,
+    runtimeFingerprint: fingerprint,
+  };
+}
+
+function validateRuntimeCacheManifest(committed, current) {
+  if (!committed || typeof committed !== 'object') {
+    return {
+      ok: false,
+      reason: `Missing ${RUNTIME_CACHE_MANIFEST_REL}. Run \`npm run build:runtime\` to generate it.`,
+    };
+  }
+  const sameChunks = JSON.stringify(committed.chunks || []) === JSON.stringify(current.chunks);
+  const sameBundles = JSON.stringify(committed.bundles || {}) === JSON.stringify(current.bundles);
+  const sameFingerprint = committed.runtimeFingerprint === current.runtimeFingerprint;
+  const contentChanged = !sameChunks || !sameBundles || !sameFingerprint;
+  const committedVer = String(committed.assetVersion || '');
+  const currentVer = String(current.assetVersion || '');
+
+  if (contentChanged && committedVer === currentVer) {
+    return {
+      ok: false,
+      reason:
+        `Runtime bundles or games/chunks/* filenames changed while ASSET_VERSION is still "${currentVer}". ` +
+        `Bump ASSET_VERSION in fetch_daily.py, update ?v= asset references (sw.js, templates, CSS font URL, compiled HTML), ` +
+        `and rerun \`npm run build:runtime\` so returning clients do not hit stale Playmaker caches.`,
+    };
+  }
+  if (committedVer !== currentVer || contentChanged) {
+    return {
+      ok: false,
+      reason:
+        `${RUNTIME_CACHE_MANIFEST_REL} is out of sync with ASSET_VERSION="${currentVer}" / built runtime outputs. ` +
+        `Run \`npm run build:runtime\` to refresh it.`,
+    };
+  }
+  return { ok: true, reason: '' };
+}
+
 async function main() {
   const checkOnly = process.argv.includes('--check');
+  const forceUpdateManifest = process.argv.includes('--update-cache-manifest');
   const bilingualKeys = getBilingualI18nKeys();
   const outputs = [
     ...(await buildFootyUiJs(bilingualKeys)),
@@ -1003,6 +1089,39 @@ async function main() {
     }
   }
 
+  const assetVersion = readAssetVersionFromFetchDaily(ROOT);
+  const currentManifest = computeRuntimeCacheManifest(outputs, assetVersion);
+  const manifestPath = path.join(ROOT, RUNTIME_CACHE_MANIFEST_REL);
+  const committedManifest = fs.existsSync(manifestPath)
+    ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+    : null;
+  const manifestValidation = validateRuntimeCacheManifest(committedManifest, currentManifest);
+
+  if (checkOnly) {
+    if (!manifestValidation.ok) {
+      stale.push(RUNTIME_CACHE_MANIFEST_REL);
+      console.error(
+        `  [check] ${RUNTIME_CACHE_MANIFEST_REL}  FAILED: ${manifestValidation.reason}`
+      );
+    } else {
+      console.log(
+        `  [check] ${RUNTIME_CACHE_MANIFEST_REL}  v${currentManifest.assetVersion} (${currentManifest.runtimeFingerprint})  OK`
+      );
+    }
+  } else if (
+    !committedManifest ||
+    forceUpdateManifest ||
+    String(committedManifest.assetVersion || '') !== currentManifest.assetVersion
+  ) {
+    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+    fs.writeFileSync(manifestPath, `${JSON.stringify(currentManifest, null, 2)}\n`, 'utf8');
+    console.log(
+      `  ${RUNTIME_CACHE_MANIFEST_REL}  v${currentManifest.assetVersion} (${currentManifest.runtimeFingerprint})`
+    );
+  } else if (!manifestValidation.ok) {
+    console.warn(`  [warn] ${manifestValidation.reason}`);
+  }
+
   if (checkOnly && stale.length > 0) {
     console.error(
       `Runtime build outputs are out of date (${stale.join(', ')}). Run \`npm run build:runtime\`.`
@@ -1022,4 +1141,9 @@ module.exports = {
   loadGamesSupportsVarMap,
   injectSupportsVarIntoRegistrySource,
   compactRegistrySource,
+  RUNTIME_CACHE_MANIFEST_REL,
+  RUNTIME_CACHE_TRACKED_BUNDLES,
+  readAssetVersionFromFetchDaily,
+  computeRuntimeCacheManifest,
+  validateRuntimeCacheManifest,
 };
