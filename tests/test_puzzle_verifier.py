@@ -5009,6 +5009,65 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         ).read()
         self.assertIn("verify_daily_puzzles.py --offsets 1-3 --no-fix --report-sheet", deploy_wf)
 
+    def test_this_and_that_auditor_enforces_per_id_metadata_parity(self):
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        # Pick a real player from all_players.json so catalog/shard ID checks pass cleanly
+        sample_pid = "161869"
+        cat_rec = v.players_by_id[sample_pid]
+        sample_name = cat_rec["Name"]
+        cat_nat = cat_rec["Nationality"]
+        cat_pos = cat_rec["Position"]
+        cat_mv = int(cat_rec.get("MarketValue") or 0)
+
+        wrong_nat = "Mali" if cat_nat != "Mali" else "Spain"
+        wrong_pos = "Goalkeeper" if cat_pos != "Goalkeeper" else "Attack"
+        wrong_mv = cat_mv + 5000000
+
+        bad_tat = {
+            "category": "club_club",
+            "statement_a": "Played for AS Monaco",
+            "statement_b": "Played for Everton",
+            "answer_names": [sample_name],
+            "valid_player_ids": [int(sample_pid)],
+            "answer_details": [
+                {
+                    "name": sample_name,
+                    "player_id": int(sample_pid),
+                    "nationality": wrong_nat,
+                    "position": wrong_pos,
+                    "market_value": wrong_mv,
+                }
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_this_and_that", return_value=(bad_tat, {})):
+            v.issues = []
+            v.audit_this_and_that(998)
+            err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("Metadata nationality mismatch" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("Metadata position mismatch" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("Metadata market_value mismatch" in m for m in err_msgs), err_msgs)
+
+        # Matching metadata produces zero metadata parity errors
+        good_tat = dict(bad_tat)
+        good_tat["answer_details"] = [
+            {
+                "name": sample_name,
+                "player_id": int(sample_pid),
+                "nationality": cat_nat,
+                "position": cat_pos,
+                "market_value": cat_mv,
+            }
+        ]
+        with patch("scripts.verify_daily_puzzles.load_this_and_that", return_value=(good_tat, {})):
+            v.issues = []
+            v.audit_this_and_that(998)
+            parity_errs = [
+                i["message"]
+                for i in v.issues
+                if i["severity"] == "ERROR" and "Metadata " in i["message"]
+            ]
+            self.assertEqual(parity_errs, [], parity_errs)
+
 
 if __name__ == "__main__":
     unittest.main()

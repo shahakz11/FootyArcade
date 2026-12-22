@@ -733,6 +733,29 @@ def sanitize_cloned_homonym_valuations(
                     r["MarketValue"] = int(authoritative_mv_by_id.get(r["player_id"], 0))
                     reset_count += 1
 
+        # Second pass: scrub non-identical high-tier (>= threshold) homonym leaks
+        # when another namesake holds a high valuation or is in legend_pids.
+        high_or_legend_pids = {
+            r["player_id"]
+            for r in recs
+            if r["player_id"] in legend_pids or int(r.get("MarketValue") or 0) >= threshold
+        }
+        if len(high_or_legend_pids) >= 2:
+            for r in recs:
+                pid = r["player_id"]
+                mv = int(r.get("MarketValue") or 0)
+                if mv < threshold or pid in legend_pids:
+                    continue
+                auth_mv = int(authoritative_mv_by_id.get(pid, 0))
+                if auth_mv >= mv:
+                    continue
+                max_club_mv, senior_cnt = _player_club_prominence(
+                    pid, pkl_clubs_by_id, club_mv_by_norm, country_norms
+                )
+                if max_club_mv == 0 or senior_cnt == 0:
+                    r["MarketValue"] = auth_mv
+                    reset_count += 1
+
     return reset_count
 
 
