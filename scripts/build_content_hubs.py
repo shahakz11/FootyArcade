@@ -1372,8 +1372,9 @@ LEAGUE_CONFIGS = [
         "hub_type": "international",
         "en_path": "/leagues/world-cup/",
         "es_path": "/es/ligas/mundial/",
-        "scorers_prefix": "",
-        "linem_up_comp": "",
+        "scorers_prefix": "FIFA World Cup",
+        "linem_up_comp": "fifa-world-cup",
+        "excluded_modes": ["club_connect"],
         "transfer_clubs": [],
         "world_cup_nations": [
             "Brazil",
@@ -2420,6 +2421,10 @@ def _get_league_pack_total(league_slug, game_id):
 
 def _format_league_pack_badge(game_id, pack_total, is_es=False, is_intl=False):
     if game_id == "top_scorers":
+        if is_intl:
+            if is_es:
+                return f"{pack_total} TORNEO" if pack_total == 1 else f"{pack_total} TORNEOS"
+            return f"{pack_total} TOURNAMENT" if pack_total == 1 else f"{pack_total} TOURNAMENTS"
         if is_es:
             return f"{pack_total} TEMPORADA" if pack_total == 1 else f"{pack_total} TEMPORADAS"
         return f"{pack_total} SEASON" if pack_total == 1 else f"{pack_total} SEASONS"
@@ -2447,7 +2452,9 @@ def _build_league_challenge_desc(
 ):
     if is_intl:
         intl_descs_es = {
+            "top_scorers": f"Adivina el top 10 de goleadores del Mundial en {pack_total} torneos históricos verificados.",
             "top_transfers": f"Adivina los 10 fichajes récord por selección en {pack_total} nacionalidades FIFA verificadas.",
+            "linem_up": f"Reconstruye el once inicial en {pack_total} {'partido histórico' if pack_total == 1 else 'partidos históricos'} de la Copa del Mundo.",
             "passport_fc": "Desbloquea 4 sellos progresivos de nacionalidad con estrellas y leyendas mundialistas.",
             "transfer_destination": "Recorre paso a paso y en orden inverso la carrera de estrellas internacionales.",
             "this_and_that": "Encuentra futbolistas que cumplan dos criterios combinados de club y selección.",
@@ -2458,7 +2465,9 @@ def _build_league_challenge_desc(
             "anyone_but": "Completa 3 tablas de criterios internacionales evitando a la estrella excluida.",
         }
         intl_descs_en = {
+            "top_scorers": f"Guess the top 10 FIFA World Cup goalscorers across {pack_total} iconic tournaments.",
             "top_transfers": f"Name the top 10 record signings across {pack_total} tracked FIFA nationalities.",
+            "linem_up": f"Identify the starting XI from {pack_total} iconic FIFA World Cup {'match' if pack_total == 1 else 'matches'}.",
             "passport_fc": "Unlock 4 progressive nationality stamps featuring World Cup stars and legends.",
             "transfer_destination": "Trace World Cup stars and international career paths club-by-club.",
             "this_and_that": "Name players matching dual intersections of nationalities and iconic clubs.",

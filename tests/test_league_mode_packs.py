@@ -40,7 +40,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             all_puzzles.extend(chunk["puzzles"])
         return manifest, all_puzzles
 
-    def test_all_81_league_packs_exist_and_contain_verified_league_puzzles(self):
+    def test_all_83_league_packs_exist_and_contain_verified_league_puzzles(self):
         configs = build_content_hubs.LEAGUE_CONFIGS
         self.assertEqual(len(configs), 7)
 
@@ -76,7 +76,12 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 if is_intl
                 else build_league_packs.DOMESTIC_MODES
             )
-            self.assertEqual(len(modes), 9 if is_intl else 12)
+            self.assertEqual(len(modes), 11 if is_intl else 12)
+            if is_intl:
+                self.assertEqual(cfg.get("excluded_modes"), ["club_connect"])
+                self.assertEqual(build_league_packs.CLUB_ONLY_MODES, ("club_connect",))
+                self.assertNotIn("club_connect", modes)
+                self.assertFalse((PACKS_ROOT / slug / "club_connect").exists())
 
             # Ensure no legacy monolithic {mode}.json files remain
             legacy_files = list((PACKS_ROOT / slug).glob("*.json"))
@@ -325,7 +330,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                                 self.assertNotEqual(prev.get("stat_key"), node.get("stat_key"))
                                 self.assertNotEqual(prev.get("stat_value"), node.get("stat_value"))
 
-        self.assertEqual(pack_count, 81)
+        self.assertEqual(pack_count, 83)
 
     def test_league_pack_chunk_size_total_budget_and_firebase_cache_headers(self):
         total_bytes = 0
@@ -406,7 +411,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 # Every challenge card must link to its promoted static canonical URL or ?league={slug}
                 from scripts import build_league_mode_pages
 
-                expected_mode_count = 9 if is_intl else 12
+                expected_mode_count = 11 if is_intl else 12
                 self.assertEqual(len(modes), expected_mode_count)
                 for mode in modes:
                     promoted = build_league_mode_pages.get_promoted_league_mode_href(
@@ -548,10 +553,10 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         self.assertEqual(js_domestic, list(build_league_packs.DOMESTIC_MODES))
         self.assertEqual(js_world_cup, list(build_league_packs.INTERNATIONAL_MODES))
 
-    def test_all_81_league_packs_match_fresh_builder_output(self):
+    def test_all_83_league_packs_match_fresh_builder_output(self):
         fresh_files = build_league_packs.build_all_league_pack_files(str(REPO_ROOT))
         manifest_keys = [k for k in fresh_files if k.endswith("/index.json")]
-        self.assertEqual(len(manifest_keys), 81)
+        self.assertEqual(len(manifest_keys), 83)
 
         committed_files = {
             p.relative_to(PACKS_ROOT).as_posix(): p.read_bytes()
@@ -574,7 +579,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             "Run `python3 scripts/build_league_packs.py` to regenerate.",
         )
 
-    def test_all_81_league_packs_have_zero_player_id_catalog_mismatches(self):
+    def test_all_83_league_packs_have_zero_player_id_catalog_mismatches(self):
         from scripts.alias_utils import get_canonical_player_resolver, normalize_entity_id
 
         resolver = get_canonical_player_resolver(str(REPO_ROOT))
@@ -617,7 +622,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
         pack_files = sorted(PACKS_ROOT.rglob("*.json"))
         manifest_files = [p for p in pack_files if p.name == "index.json"]
-        self.assertEqual(len(manifest_files), 81)
+        self.assertEqual(len(manifest_files), 83)
         for pack_path in pack_files:
             rel_path = str(pack_path.relative_to(REPO_ROOT))
             payload = json.loads(pack_path.read_text(encoding="utf-8"))
@@ -755,8 +760,35 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 all(not f for f in champ_flags[first_non_champ:]),
                 f"Champion-nation players must be prioritized first in world-cup/{mode}",
             )
+            if mode == "player_chain":
+                self.assertEqual(
+                    len(puzzles), build_league_packs.MAX_PLAYER_CHAIN_PUZZLES_PER_LEAGUE
+                )
+                self.assertGreaterEqual(
+                    sum(champ_flags),
+                    36,
+                    f"world-cup/player_chain must prioritize champion nations before slicing (>=36, got {sum(champ_flags)})",
+                )
 
-        # 5. world-cup/more_or_less includes both champion and non-champion qualifiers
+        # 5. world-cup/top_scorers and world-cup/linem_up ship verified deterministic World Cup packs
+        _, wc_ts = self._load_pack_puzzles("world-cup", "top_scorers")
+        self.assertGreaterEqual(len(wc_ts), 7)
+        for entry in wc_ts:
+            self.assertTrue(entry["data"]["name"].startswith("FIFA World Cup "))
+            self.assertEqual(len(entry["data"]["scorers"]), 10)
+            for sc in entry["data"]["scorers"]:
+                self.assertIsNotNone(sc.get("player_id"))
+
+        _, wc_lu = self._load_pack_puzzles("world-cup", "linem_up")
+        self.assertGreaterEqual(len(wc_lu), 8)
+        for entry in wc_lu:
+            data = entry["data"]
+            self.assertEqual(data.get("competition_name"), "fifa-world-cup")
+            self.assertEqual(len(data.get("home_lineup", [])), 11)
+            self.assertEqual(len(data.get("away_lineup", [])), 11)
+            self.assertEqual(data.get("total_missing"), 6)
+
+        # 6. world-cup/more_or_less includes both champion and non-champion qualifiers
         _, wc_mol = self._load_pack_puzzles("world-cup", "more_or_less")
         mol_nats = [node["nationality"] for p in wc_mol for node in p["data"]["chain"]]
         self.assertTrue(all(n in qualifier_set for n in mol_nats))

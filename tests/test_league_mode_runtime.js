@@ -1416,13 +1416,17 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     );
     assert.strictEqual(gameEndEvt.league_id, 'world-cup');
 
-    // FootyDailyProgress filters to World Cup's 9 supported modes, appends ?league=world-cup, and routes hub to /es/ligas/mundial/
+    // FootyDailyProgress filters to World Cup's 11 supported modes, appends ?league=world-cup, and routes hub to /es/ligas/mundial/
     const snap = sandbox.FootyUI.FootyDailyProgress.getSnapshot({
       excludeGameId: 'top_transfers',
       context: 'game',
       lang: 'es',
     });
-    assert.strictEqual(snap.total, 9, 'World Cup snapshot must include only its 9 supported games');
+    assert.strictEqual(
+      snap.total,
+      11,
+      'World Cup snapshot must include only its 11 supported games (excluding club_connect)'
+    );
     assert.strictEqual(
       snap.completed,
       1,
@@ -3703,6 +3707,27 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         `Expected empty league_id in getActiveGameMetadata for ${tc.pathname}${tc.search}`
       );
     }
+  }
+
+  // 39b. Lazy-load: world-cup now supports top_scorers and linem_up (only club_connect is excluded)
+  for (const tc of [
+    { pathname: '/games/top_scorers.html', search: '?league=world-cup', gameId: 'top_scorers' },
+    { pathname: '/games/linem_up.html', search: '?league=world-cup', gameId: 'linem_up' },
+  ]) {
+    const { sandbox, appendedScripts } = createLazySandbox({
+      pathname: tc.pathname,
+      search: tc.search,
+      lang: 'en',
+    });
+    assert.strictEqual(
+      appendedScripts.length,
+      1,
+      `Expected 1 dynamic script load for ${tc.pathname}${tc.search}`
+    );
+    assert.strictEqual(
+      sandbox.FootyUI.hasPendingLeagueParam(tc.search, tc.pathname, tc.gameId),
+      true
+    );
   }
 
   // 40. Lazy-load: dynamic script load failure falls back cleanly to daily mode and emits page_view with league_id: ''
