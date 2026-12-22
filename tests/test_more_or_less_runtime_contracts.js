@@ -652,6 +652,17 @@ async function runTests() {
       false,
       'Restored completed puzzle should show inline summary card'
     );
+    const restoredGiveUpBtn = restored.elementsById.get('give-up-btn');
+    assert.strictEqual(
+      restoredGiveUpBtn.classList.contains('hidden'),
+      true,
+      'Restored partial puzzle must hide #give-up-btn'
+    );
+    assert.strictEqual(
+      restoredGiveUpBtn.disabled,
+      true,
+      'Restored partial puzzle must disable #give-up-btn'
+    );
     // Click SUMMARY to reopen end-game modal
     restored.elementsById.get('inline-modal-btn').click();
     const restoredEndEvents = restored.trackedEvents.filter((e) => e.eventName === 'game_end');
@@ -670,7 +681,122 @@ async function runTests() {
     assert.ok(restored.clipboardWrites[0].includes('CHAIN SURVIVED!'));
     assert.ok(restored.clipboardWrites[0].includes('❤️ 3 left'));
     assert.ok(restored.clipboardWrites[0].includes('🟩🟩🟥🟩🟩\n🟩🟥🟩🟩🟩'));
-    console.log('  ✓ Reload/restore preserves outcome, lives, emoji grid, and suppresses game_end');
+
+    // Reload / Restore across win, out-of-lives, and surrender (including 0-round immediate surrender)
+    const activeEnv = createHarness({
+      lang: 'en',
+      puzzleNum: 42,
+      isoDate: '2026-12-19T12:00:00Z',
+    });
+    assert.strictEqual(
+      activeEnv.elementsById.get('give-up-btn').classList.contains('hidden'),
+      false,
+      'Active puzzle must keep #give-up-btn visible'
+    );
+    assert.strictEqual(
+      activeEnv.elementsById.get('give-up-btn').disabled,
+      false,
+      'Active puzzle must keep #give-up-btn enabled'
+    );
+
+    const makeRestoredStorage = (record) => ({
+      footy_v2_more_or_less: JSON.stringify({
+        played: 1,
+        won: record.won ? 1 : 0,
+        streak: record.won ? 1 : 0,
+        bestStreak: record.won ? 1 : 0,
+        lastPlayedDate: '2026-12-19',
+        lastPuzzleNum: 42,
+        history: { 42: { date: '2026-12-19', maxScore: 10, ...record } },
+      }),
+    });
+    const sampleRounds = (count, wrongIdxSet = new Set()) =>
+      Array.from({ length: count }, (_, idx) => ({
+        round: idx + 1,
+        challengerName: `Player ${idx + 1}`,
+        challengerStatKey: 'club.goals',
+        challengerVal: 100,
+        anchorVal: 90,
+        isCorrect: !wrongIdxSet.has(idx),
+      }));
+
+    const reloadCases = [
+      {
+        label: 'win',
+        record: {
+          won: true,
+          outcome: 'win',
+          score: 10,
+          lives: 5,
+          livesLeft: 5,
+          rounds: sampleRounds(10),
+        },
+      },
+      {
+        label: 'out_of_lives',
+        record: {
+          won: false,
+          outcome: 'loss',
+          outcomeReason: 'out_of_lives',
+          score: 0,
+          lives: 0,
+          livesLeft: 0,
+          rounds: sampleRounds(5, new Set([0, 1, 2, 3, 4])),
+        },
+      },
+      {
+        label: 'surrender_mid_run',
+        record: {
+          won: false,
+          outcome: 'loss',
+          outcomeReason: 'give_up',
+          score: 2,
+          lives: 4,
+          livesLeft: 4,
+          rounds: sampleRounds(3, new Set([1])),
+        },
+      },
+      {
+        label: 'surrender_zero_rounds',
+        record: {
+          won: false,
+          outcome: 'loss',
+          outcomeReason: 'give_up',
+          score: 0,
+          lives: 5,
+          livesLeft: 5,
+          rounds: [],
+        },
+      },
+    ];
+    for (const { label, record } of reloadCases) {
+      const envCase = createHarness({
+        lang: 'en',
+        puzzleNum: 42,
+        isoDate: '2026-12-19T12:00:00Z',
+        initialLocalStorage: makeRestoredStorage(record),
+      });
+      const btn = envCase.elementsById.get('give-up-btn');
+      assert.strictEqual(
+        btn.classList.contains('hidden'),
+        true,
+        `Restored ${label} puzzle must hide #give-up-btn`
+      );
+      assert.strictEqual(btn.disabled, true, `Restored ${label} puzzle must disable #give-up-btn`);
+      assert.strictEqual(
+        envCase.elementsById.get('arena-section').classList.contains('hidden'),
+        true,
+        `Restored ${label} puzzle must hide #arena-section`
+      );
+      assert.strictEqual(
+        envCase.elementsById.get('inline-summary-card').classList.contains('hidden'),
+        false,
+        `Restored ${label} puzzle must show #inline-summary-card`
+      );
+    }
+    console.log(
+      '  ✓ Reload/restore hides & disables #give-up-btn across all completed outcomes and preserves state'
+    );
   }
 
   // 3. Spanish (ES) partial finish inline share

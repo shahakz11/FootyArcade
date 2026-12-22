@@ -9,7 +9,9 @@ verifier (`scripts/verify_daily_puzzles.py`).
 Dates before `LEDGER_CUTOVER_DATE` always resolve to linear chronological puzzle IDs
 to guarantee historical immutability. Dates on or after `LEDGER_CUTOVER_DATE` resolve
 to the contextual matchday content ID from `data/puzzle_schedule_ledger.json` when
-present, falling back to the linear chronological puzzle number when absent.
+present, falling back to the cycle-wrapped content ID when absent. Chronological
+puzzle numbers (`chrono_pnum`) increase monotonically (`days_diff + 1`) and never
+wrap at `cycle_days`.
 """
 
 from __future__ import annotations
@@ -77,7 +79,7 @@ def resolve_puzzle_ids(
     effective_cycle = (
         int(cycle_days) if cycle_days and int(cycle_days) > 0 else int(default_cycle_days)
     )
-    chrono_pnum = (days_diff % effective_cycle) + 1
+    chrono_pnum = days_diff + 1
 
     date_str = target_d.strftime("%Y-%m-%d")
     cutover_str = (
@@ -86,7 +88,7 @@ def resolve_puzzle_ids(
         else str(cutover_date)
     )
 
-    content_id = chrono_pnum
+    content_id = (days_diff % effective_cycle) + 1
     if date_str >= cutover_str and schedule_ledger and game_id and date_str in schedule_ledger:
         day_entry = schedule_ledger.get(date_str)
         if isinstance(day_entry, dict):
