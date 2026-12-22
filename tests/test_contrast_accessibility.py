@@ -1215,17 +1215,23 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertGreaterEqual(contrast_ratio(resting_border, input_bg), 3.0)
         self.assertGreaterEqual(contrast_ratio(placeholder_fg, input_bg), 4.5)
 
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
-            dev_css = f.read()
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), "r", encoding="utf-8"
+        ) as f:
+            deferred_dev_css = f.read()
         with open(
             os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), "r", encoding="utf-8"
         ) as f:
             min_css = f.read()
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.min.css"), "r", encoding="utf-8"
+        ) as f:
+            deferred_min_css = f.read()
 
         self.assertRegex(
-            dev_css,
+            deferred_dev_css,
             r"\.fa-feedback-input::placeholder\s*\{[^}]*color:\s*var\(--fa-text-placeholder,\s*#a3a3a3\);[^}]*opacity:\s*1;",
-            "games/footy-ui.css missing .fa-feedback-input::placeholder AA contrast rule",
+            "games/footy-ui-deferred.css missing .fa-feedback-input::placeholder AA contrast rule",
         )
         self.assertRegex(
             min_css,
@@ -1233,9 +1239,9 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             "games/footy-ui.min.css missing :root --fa-text-placeholder:#a3a3a3 token",
         )
         self.assertRegex(
-            min_css,
+            deferred_min_css,
             r"\.fa-feedback-input::placeholder\{[^}]*color:var\(--fa-text-placeholder(?:,\s*#a3a3a3)?\)[^}]*opacity:1",
-            "games/footy-ui.min.css missing compiled .fa-feedback-input::placeholder rule",
+            "games/footy-ui-deferred.min.css missing compiled .fa-feedback-input::placeholder rule",
         )
 
         for rel_path in ("contact.html", os.path.join("es", "contact.html")):
@@ -1772,7 +1778,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
     def test_onboarding_active_badge_css_rule_and_contrast_tokens(self):
         """WCAG 2.2 SC 1.4.3: .htp-v.htp-c-a restores --fa-text-strong and prevents duplicate translucent compositing."""
-        for rel_path in ("src/footy-ui/css/onboarding.css", "games/footy-ui.css"):
+        for rel_path in ("src/footy-ui/css/onboarding.css", "games/footy-ui-deferred.css"):
             with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as fh:
                 css = fh.read()
             match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)

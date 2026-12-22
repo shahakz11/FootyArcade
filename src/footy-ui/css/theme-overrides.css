@@ -1,0 +1,180 @@
+/* ── Header Settings Trigger, Lobby Status Badges & Theme/High-Contrast Overrides ── */
+.fa-header-settings-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ── Semantic Lobby Status Badges (Theme & High-Contrast Aware) ── */
+.fa-status-badge-won {
+  background-color: rgba(var(--fa-correct-rgb), 0.15) !important;
+  border-color: rgba(var(--fa-correct-rgb), 0.38) !important;
+  color: var(--fa-correct-hex) !important;
+}
+.fa-status-badge-partial {
+  background-color: rgba(var(--fa-partial-rgb), 0.16) !important;
+  border-color: rgba(var(--fa-partial-rgb), 0.38) !important;
+  color: var(--fa-partial-text) !important;
+}
+.fa-status-badge-loss {
+  background-color: rgba(var(--fa-error-rgb), 0.15) !important;
+  border-color: rgba(var(--fa-error-rgb), 0.38) !important;
+  color: var(--fa-error-hex) !important;
+}
+.fa-status-badge-in-progress {
+  background-color: rgba(var(--fa-in-progress-rgb), 0.16) !important;
+  border-color: rgba(var(--fa-in-progress-rgb), 0.4) !important;
+  color: var(--fa-in-progress-text) !important;
+}
+:is(
+    .fa-status-badge-won,
+    .fa-status-badge-partial,
+    .fa-status-badge-loss,
+    .fa-status-badge-in-progress
+  )
+  .material-symbols-outlined {
+  color: inherit !important;
+}
+
+/* ── High Contrast Mode Overrides (Dark + High Contrast) ─── */
+:root[data-contrast='high'] .glass-card:hover {
+  border-color: var(--fa-correct-hex);
+  box-shadow: 0 0 20px rgba(var(--fa-correct-rgb), 0.22);
+}
+
+:root[data-contrast='high'] .fa-daily-strip-seg--won {
+  background: var(--fa-correct-hex);
+  box-shadow: 0 0 6px rgba(var(--fa-correct-rgb), 0.45);
+}
+
+:root[data-contrast='high'] .fa-daily-strip-streak {
+  background: rgba(var(--fa-correct-rgb), 0.18);
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-correct-hex);
+}
+
+:root[data-contrast='high'] .fa-daily-strip-share-btn {
+  border-color: var(--fa-border-strong);
+  color: var(--fa-text-strong);
+}
+
+:root[data-contrast='high'] .fa-daily-strip-share-btn--primary {
+  background: var(--fa-correct-hex);
+  border-color: transparent;
+  color: var(--fa-accent-btn-text);
+  box-shadow: none;
+}
+
+:root[data-contrast='high'] .fa-daily-strip-seg--partial,
+:root[data-contrast='high'] .fa-daily-strip-seg--in_progress {
+  background: var(--fa-partial-text);
+  border-color: var(--fa-partial-text);
+}
+
+:root[data-contrast='high'] #btn-more {
+  border-color: rgb(var(--fa-positive-border-rgb));
+}
+
+:root[data-contrast='high'] #btn-less {
+  border-color: rgb(var(--fa-negative-border-rgb));
+}
+
+:root[data-contrast='high'] .fa-outcome-badge--solved {
+  border-color: rgba(var(--fa-positive-border-rgb), 0.85);
+}
+
+:root[data-contrast='high'] .fa-outcome-badge--revealed {
+  border-color: rgba(var(--fa-negative-border-rgb), 0.85);
+}
+
+:root[data-contrast='high'] .fa-outcome-badge--missed {
+  border-color: rgba(var(--fa-error-rgb), 0.85);
+}
+
+/* ── Light Mode Tailwind Utility & Header Bridges ────────── */
+:root[data-theme='light'] header {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-bottom-color: var(--fa-border-subtle) !important;
+  box-shadow: 0 2px 14px rgba(15, 23, 42, 0.08) !important;
+}
+
+:root[data-theme='light'] header img[src*='playmaker_header_logo'] {
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25)) brightness(0.28) contrast(1.25);
+}
+
+:root[data-theme='light'] #lang-switcher {
+  background-color: rgba(15, 23, 42, 0.05) !important;
+  border-color: var(--fa-border-default) !important;
+}
+
+:root[data-theme='light'] #lang-switcher span {
+  color: var(--fa-lang-inactive-text, #334155);
+}
+
+:root[data-theme='light'] .glass-card {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--fa-border-subtle);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='light'] .glass-card:hover {
+  border-color: var(--fa-correct-hex);
+  box-shadow: 0 10px 24px rgba(var(--fa-correct-rgb), 0.16);
+}
+
+:root[data-theme='light'] .glass-card h4:not([class*='fa-accent-']) {
+  color: var(--fa-text-strong);
+}
+
+:root[data-theme='light'] .fa-daily-strip-seg--won {
+  box-shadow: none;
+}
+
+:root[data-theme='light']
+  :is(.text-white\/60, .text-white\/70, .text-white\/80, .text-on-surface-variant\/80) {
+  color: var(--fa-text-muted);
+}
+
+:root[data-theme='light'] .bg-white\/5 {
+  background-color: rgba(15, 23, 42, 0.05);
+}
+
+:root[data-theme='light'] .bg-white\/10 {
+  background-color: rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme='light'] :is(.border-white\/5, .border-white\/10) {
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme='light'] :is(.bg-black\/30, .bg-black\/40) {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='light']
+  .text-white:not(.bg-accent):not([class*='bg-emerald']):not([class*='bg-green']):not(
+    [class*='bg-red']
+  ) {
+  color: var(--fa-text-primary);
+}
+
+:root[data-theme='light'] .bg-accent.text-black {
+  color: var(--fa-accent-btn-text);
+}
+
+:root[data-theme='light'] :is(.text-emerald-300, .text-emerald-400) {
+  color: var(--fa-correct-hex);
+}
+
+:root[data-theme='light'] :is(.text-rose-300, .text-rose-400) {
+  color: var(--fa-error-hex);
+}
+
+:root[data-theme='light'] :is(.text-amber-300, .text-amber-400, .text-\[\#f59e0b\]) {
+  color: var(--fa-partial-text);
+}
+
+:root[data-theme='light'] :is(.text-\[\#00f0ff\], .text-\[\#a855f7\], main [style*='color:#']) {
+  color: rgb(var(--fa-accent-rgb)) !important;
+}
