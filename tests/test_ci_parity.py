@@ -2529,6 +2529,14 @@ updates:
                 ),
             )
             self.assertIn("permissions:\n  contents: read", text)
+            self.assertNotIn(
+                "group: ${{ github.workflow }}-",
+                text,
+                (
+                    f".github/workflows/{name} must use a workflow-specific concurrency group "
+                    "prefix instead of github.workflow so workflow_call from deploy.yml does not deadlock"
+                ),
+            )
 
         deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
         deploy_blocks = _parse_workflow_job_blocks(deploy_text)

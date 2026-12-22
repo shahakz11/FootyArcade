@@ -1711,11 +1711,50 @@ function doPost(e) {
       return handleOutreachReferral(payload);
     }
 
-    const doc = getActiveSpreadsheetAndPersistId_();
-    const sheetName = type === 'feedback' ? 'Feedback' : 'Events';
-    let sheet = doc.getSheetByName(sheetName);
     const now = new Date();
     const timestamp = now.toISOString();
+    const sheetName = type === 'feedback' ? 'Feedback' : 'Events';
+
+    const hasSheetsValuesAppend = Boolean(
+      typeof Sheets !== 'undefined' &&
+      Sheets &&
+      Sheets.Spreadsheets &&
+      Sheets.Spreadsheets.Values &&
+      typeof Sheets.Spreadsheets.Values.append === 'function'
+    );
+    const persistedSpreadsheetId = hasSheetsValuesAppend ? getPersistedSpreadsheetId_() : '';
+    if (hasSheetsValuesAppend && persistedSpreadsheetId) {
+      const headerCacheKey =
+        type === 'feedback' ? SHEET_HEADERS_CACHE_KEY_FEEDBACK : SHEET_HEADERS_CACHE_KEY_EVENTS;
+      const cachedHeaders = safeCacheGetJson_(headerCacheKey);
+      if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
+        try {
+          const fastRow =
+            type === 'feedback'
+              ? buildFeedbackRow(cachedHeaders, payload, timestamp)
+              : buildEventsRow(
+                  cachedHeaders,
+                  payload,
+                  resolveEventTimestamp(payload.timestamp, now)
+                );
+          Sheets.Spreadsheets.Values.append(
+            { values: [sanitizeRow(fastRow)] },
+            persistedSpreadsheetId,
+            "'" + sheetName + "'!A1",
+            { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+          );
+          return jsonResponse_({ status: 'success' });
+        } catch (sheetsFastErr) {
+          console.warn(
+            'Sheets v4 fast append failed for ' + sheetName + '; falling back to SpreadsheetApp:',
+            sheetsFastErr
+          );
+        }
+      }
+    }
+
+    const doc = getActiveSpreadsheetAndPersistId_();
+    let sheet = doc.getSheetByName(sheetName);
 
     if (type === 'feedback') {
       if (!sheet) {
@@ -2294,6 +2333,17 @@ function buildVarGroundingCooldownCacheKey_(geminiApiKey, modelName) {
   return 'var_grounding_unavail_v1_' + keyHash;
 }
 
+function buildVarUngroundedCooldownCacheKey_(geminiApiKey, modelName) {
+  if (!geminiApiKey || typeof modelName !== 'string' || !modelName.trim()) return '';
+  const keyHash = computeSha256Hex_(geminiApiKey).slice(0, 16);
+  const cleanModel = modelName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '')
+    .slice(0, 48);
+  return cleanModel ? 'var_ungrounded_rl_v1_' + keyHash + '_' + cleanModel : '';
+}
+
 /**
  * Executes a sequential waterfall of Gemini models using UrlFetchApp.fetch.
  * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
@@ -2301,6 +2351,7 @@ function buildVarGroundingCooldownCacheKey_(geminiApiKey, modelName) {
  * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key
  * (caching a 1-hour key-level cooldown for hard denials such as limit: 0 / HTTP 403 / tool 400,
  * and a short 5-minute per-model cooldown for repeated transient HTTP 429 bursts),
+ * caches a 5-minute per-model cooldown on ungrounded HTTP 429s so exhausted models are skipped,
  * applies bounded jittered Utilities.sleep backoff on transient HTTP 429/503 within VAR_DEADLINE_MS,
  * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
@@ -2329,6 +2380,15 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       const modelCooldownKey = buildVarGroundingCooldownCacheKey_(geminiApiKey, step.model);
       const cachedModelCooldown = modelCooldownKey ? safeCacheGetJson_(modelCooldownKey) : null;
       if (cachedModelCooldown && cachedModelCooldown.unavailable === true) {
+        continue;
+      }
+    }
+    if (!useSearch && geminiApiKey && step && step.model) {
+      const ungroundedCooldownKey = buildVarUngroundedCooldownCacheKey_(geminiApiKey, step.model);
+      const cachedUngroundedCooldown = ungroundedCooldownKey
+        ? safeCacheGetJson_(ungroundedCooldownKey)
+        : null;
+      if (cachedUngroundedCooldown && cachedUngroundedCooldown.unavailable === true) {
         continue;
       }
     }
@@ -2425,26 +2485,45 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
         if (step && step.model) {
           transient429GroundedModels.push(step.model);
         }
+        const rawErrBody = (evaluated.rawResponse || '') + ' ' + (evaluated.error || '');
+        const isPlanBilling429 = /plan\s+and\s+billing\s+details/i.test(rawErrBody);
         if (consecutiveGrounded429 >= VAR_MAX_CONSECUTIVE_GROUNDED_429) {
           skipRemainingGrounded = true;
           shortCircuitedGrounded = true;
-          for (let m = 0; m < transient429GroundedModels.length; m++) {
-            const modelCooldownKey = buildVarGroundingCooldownCacheKey_(
-              geminiApiKey,
-              transient429GroundedModels[m]
+          if (isPlanBilling429 && groundingCooldownKey) {
+            safeCachePutJson_(
+              groundingCooldownKey,
+              { unavailable: true },
+              VAR_GROUNDING_COOLDOWN_TTL_SECONDS
             );
-            if (modelCooldownKey) {
-              safeCachePutJson_(
-                modelCooldownKey,
-                { unavailable: true, transient: true },
-                VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
+          } else {
+            for (let m = 0; m < transient429GroundedModels.length; m++) {
+              const modelCooldownKey = buildVarGroundingCooldownCacheKey_(
+                geminiApiKey,
+                transient429GroundedModels[m]
               );
+              if (modelCooldownKey) {
+                safeCachePutJson_(
+                  modelCooldownKey,
+                  { unavailable: true, transient: true },
+                  VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
+                );
+              }
             }
           }
         }
       } else {
         consecutiveGrounded429 = 0;
         transient429GroundedModels = [];
+      }
+    } else if (evaluated && evaluated.statusCode === 429 && geminiApiKey && step && step.model) {
+      const ungroundedCooldownKey = buildVarUngroundedCooldownCacheKey_(geminiApiKey, step.model);
+      if (ungroundedCooldownKey) {
+        safeCachePutJson_(
+          ungroundedCooldownKey,
+          { unavailable: true, transient: true },
+          VAR_GROUNDING_TRANSIENT_COOLDOWN_TTL_SECONDS
+        );
       }
     }
 
@@ -2655,10 +2734,10 @@ function handleVarCheck(payload) {
       // Sequential Gemini waterfall: prefer search-grounded models, then fall back to ungrounded
       // generateContent on active free-tier models when Search Grounding is unavailable.
       const waterfallModels = [
-        'gemini-3.8-flash',
-        'gemini-3.6-flash',
         'gemini-3.5-flash-lite',
         'gemini-3.1-flash-lite',
+        'gemini-3.8-flash',
+        'gemini-3.6-flash',
         'gemini-helium',
         'gemini-4-hydrogen',
         'gemini-3-flash-preview',
@@ -3168,6 +3247,14 @@ function handleVarCheck(payload) {
             'Sheets v4 VAR Reviews header fetch failed; falling back to SpreadsheetApp:',
             sheetsHeaderErr
           );
+          const safeHeaderErr = redactSensitiveText(
+            String(sheetsHeaderErr),
+            sensitiveSecrets
+          ).slice(0, 240);
+          varRowData.errorDetails =
+            (varRowData.errorDetails ? varRowData.errorDetails + ' | ' : '') +
+            'Sheets v4 header fallback: ' +
+            safeHeaderErr;
         }
       }
       if (Array.isArray(cachedVarHeaders) && cachedVarHeaders.length > 0) {
@@ -3185,6 +3272,14 @@ function handleVarCheck(payload) {
             'Sheets v4 fast append failed; falling back to SpreadsheetApp:',
             sheetsApiErr
           );
+          const safeSheetsErr = redactSensitiveText(String(sheetsApiErr), sensitiveSecrets).slice(
+            0,
+            240
+          );
+          varRowData.errorDetails =
+            (varRowData.errorDetails ? varRowData.errorDetails + ' | ' : '') +
+            'Sheets v4 append fallback: ' +
+            safeSheetsErr;
         }
       }
     }
