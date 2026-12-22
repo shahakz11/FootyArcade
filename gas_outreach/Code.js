@@ -48,6 +48,15 @@ const DAILY_MONITOR_HANDLER = 'runDailyOutreachMonitor';
 const DAILY_PIPELINE_HANDLER = 'runDailyOutreachPipeline';
 const DAILY_OUTREACH_TRIGGER_HANDLERS = [DAILY_MONITOR_HANDLER, DAILY_PIPELINE_HANDLER];
 const AUTO_SEND_ENABLED_PROPERTY = 'OUTREACH_AUTO_SEND_ENABLED';
+const FOLLOWUP_ENABLED_PROPERTY = 'OUTREACH_FOLLOWUP_ENABLED';
+const FOLLOWUP_DELAY_DAYS = 7;
+const MAX_FOLLOWUP_STAGE = 2;
+const FOLLOWUP_BLOCKED_STATUSES = ['REPLIED', 'BOUNCED', 'UNSUBSCRIBED', 'FALLBACK_SENT', 'SKIP'];
+const WEEKLY_FALLBACK_DIGEST_HANDLER = 'sendWeeklyFallbackDigest';
+const FALLBACK_QUEUE_TAB = 'Fallback Queue';
+const COL_THREAD_ID = 11;
+const COL_FOLLOWUP_STAGE = 12;
+const COL_NEXT_ACTION_DATE = 13;
 const DAILY_SEND_CAP_PROPERTY = 'OUTREACH_DAILY_SEND_CAP';
 const PER_TAB_SHARE_PROPERTY = 'OUTREACH_PER_TAB_SHARE';
 const BOUNCE_RATE_MAX_PCT_PROPERTY = 'OUTREACH_BOUNCE_RATE_MAX_PCT';
@@ -721,6 +730,9 @@ const HEADERS = [
   'Email Body',
   'Sent Timestamp',
   'Notes / Log',
+  'Thread ID',
+  'Follow-Up Stage',
+  'Next Action Date',
 ];
 
 const OUTREACH_ATTRIBUTION_HEADERS = [
@@ -2372,6 +2384,16 @@ function onOpen() {
       '9. 🚀 Activar pipeline diario completo (Monitor + Auto-Envío EN/ES — reemplaza monitor)',
       'installDailyOutreachPipelineTrigger'
     )
+    .addSeparator()
+    .addItem('10. 🔁 Enviar seguimientos pendientes (7 días — Manual)', 'runManualDueFollowUps')
+    .addItem(
+      '11. 📋 Generar resumen y copy de Fallback (BOUNCED / NEEDS_FALLBACK)',
+      'openFallbackCopySummary'
+    )
+    .addItem(
+      '12. 📅 Activar resumen semanal de Fallback (Digest)',
+      'installWeeklyFallbackDigestTrigger'
+    )
     .addToUi();
 }
 
@@ -2466,6 +2488,19 @@ function setupSheetTab(tabName, leads) {
 
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  } else {
+    const existingHeaderRow = sheet.getRange(1, 1, 1, HEADERS.length).getValues()[0] || [];
+    const expectedTrailing = HEADERS.slice(10);
+    let needsTrailingHeaders = false;
+    for (let h = 0; h < expectedTrailing.length; h++) {
+      if (String(existingHeaderRow[10 + h] || '').trim() !== expectedTrailing[h]) {
+        needsTrailingHeaders = true;
+        break;
+      }
+    }
+    if (needsTrailingHeaders) {
+      sheet.getRange(1, COL_THREAD_ID, 1, expectedTrailing.length).setValues([expectedTrailing]);
+    }
   }
 
   const existingData = sheet.getDataRange().getValues();
@@ -2498,6 +2533,9 @@ function setupSheetTab(tabName, leads) {
         lead.fallbackUrl || '',
         lead.subject || '',
         lead.body || '',
+        '',
+        '',
+        '',
         '',
         '',
       ]);
@@ -2575,6 +2613,9 @@ function setupSheetTab(tabName, leads) {
   sheet.setColumnWidth(8, 420); // Body
   sheet.setColumnWidth(9, 170); // Timestamp
   sheet.setColumnWidth(10, 250); // Notes / Log
+  sheet.setColumnWidth(COL_THREAD_ID, 180); // Thread ID
+  sheet.setColumnWidth(COL_FOLLOWUP_STAGE, 120); // Follow-Up Stage
+  sheet.setColumnWidth(COL_NEXT_ACTION_DATE, 140); // Next Action Date
 
   safeSpreadsheetFlush();
 
@@ -2870,6 +2911,9 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       body,
       '',
       notesLog,
+      '',
+      '',
+      '',
     ])
   );
 
@@ -3080,6 +3124,58 @@ function resumeBatchSendOutreach() {
 }
 
 /**
+ * Formats a timestamp in milliseconds as a UTC ISO date string (YYYY-MM-DD).
+ */
+function formatIsoDateOnly(timestampMs) {
+  return new Date(timestampMs).toISOString().slice(0, 10);
+}
+
+/**
+ * Computes an ISO date string (YYYY-MM-DD) `daysAhead` days after `baseMs`.
+ */
+function computeNextActionDateIso(baseMs, daysAhead) {
+  const offsetDays = typeof daysAhead === 'number' && Number.isFinite(daysAhead) ? daysAhead : 0;
+  return formatIsoDateOnly(baseMs + offsetDays * 24 * 60 * 60 * 1000);
+}
+
+/**
+ * Normalizes a sheet cell value (ISO string or Date object) to YYYY-MM-DD, or '' if invalid.
+ */
+function normalizeIsoDateOnly(value) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+  const str = String(value || '')
+    .replace(/^'/, '')
+    .trim();
+  if (!str) return '';
+  const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) return isoMatch[1];
+  const parsed = Date.parse(str);
+  if (!Number.isNaN(parsed)) {
+    return new Date(parsed).toISOString().slice(0, 10);
+  }
+  return '';
+}
+
+/**
+ * Sends an initial outreach email via GmailApp.createDraft(...).send() so the Gmail
+ * thread ID can be captured directly from the sent message.
+ */
+function sendInitialEmailAndCaptureThreadId(recipient, subject, body, sendOptions) {
+  const draft = GmailApp.createDraft(recipient, subject, body, sendOptions);
+  const sentMessage = draft.send();
+  let threadId = '';
+  if (sentMessage && typeof sentMessage.getThread === 'function') {
+    const thread = sentMessage.getThread();
+    if (thread && typeof thread.getId === 'function') {
+      threadId = String(thread.getId() || '').trim();
+    }
+  }
+  return threadId;
+}
+
+/**
  * Sends pending emails for the currently selected active tab (or targetTabName / Spanish by default)
  * with concurrency locking, Gmail quota reserve checks, per-run send cap,
  * blank subject/body guards, immediate SpreadsheetApp.flush() durability,
@@ -3271,14 +3367,19 @@ function batchSendActiveTabOutreach(targetTabName) {
 
       try {
         const compliantBody = ensureOutboundBodyCompliance(body, isSpanishTab, complianceConfig);
-        GmailApp.sendEmail(recipient, subject, compliantBody, {
+        const threadId = sendInitialEmailAndCaptureThreadId(recipient, subject, compliantBody, {
           name: complianceConfig.senderName,
           replyTo: complianceConfig.replyTo,
         });
 
+        const sentAtMs = Date.now();
+        const nextActionDate = computeNextActionDateIso(sentAtMs, FOLLOWUP_DELAY_DAYS);
         sheet.getRange(rowIndex, 1).setValue('SENT');
-        sheet.getRange(rowIndex, 9).setValue(new Date().toISOString());
+        sheet.getRange(rowIndex, 9).setValue(new Date(sentAtMs).toISOString());
         sheet.getRange(rowIndex, 10).setValue('Successfully dispatched via Gmail');
+        sheet.getRange(rowIndex, COL_THREAD_ID).setValue(sanitizeCellValue(threadId));
+        sheet.getRange(rowIndex, COL_FOLLOWUP_STAGE).setValue(1);
+        sheet.getRange(rowIndex, COL_NEXT_ACTION_DATE).setValue(nextActionDate);
         safeSpreadsheetFlush();
         sentCount++;
         suppressedRecipients.set(normalizedRecipient, { status: 'SENT', tab: 'current run' });
@@ -4350,6 +4451,9 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
           pitch.body,
           '',
           notesLog,
+          '',
+          '',
+          '',
         ])
       );
 
@@ -4577,7 +4681,7 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces) {
  * Outreach - Spanish tabs with LockService, quota reserve, suppression map, jittered delays,
  * immediate SpreadsheetApp.flush(), and MAX_EXECUTION_MS budgeting.
  */
-function sendDailyBilingualBatch(startTimeMs) {
+function sendDailyBilingualBatch(startTimeMs, maxSendsOverride) {
   const lock = LockService.getScriptLock();
   if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
     Logger.log('Daily bilingual send skipped: script lock unavailable.');
@@ -4616,11 +4720,30 @@ function sendDailyBilingualBatch(startTimeMs) {
       };
     }
 
-    const dailyCap = getConfiguredIntProperty(DAILY_SEND_CAP_PROPERTY, DEFAULT_DAILY_SEND_CAP, 1);
+    const configuredDailyCap = getConfiguredIntProperty(
+      DAILY_SEND_CAP_PROPERTY,
+      DEFAULT_DAILY_SEND_CAP,
+      1
+    );
+    const dailyCap =
+      typeof maxSendsOverride === 'number' && Number.isFinite(maxSendsOverride)
+        ? Math.max(0, Math.min(configuredDailyCap, Math.floor(maxSendsOverride)))
+        : configuredDailyCap;
     const quotaReserve = getConfiguredIntProperty(QUOTA_RESERVE_PROPERTY, DEFAULT_QUOTA_RESERVE, 0);
     const enShare = getConfiguredShareFraction(PER_TAB_SHARE_PROPERTY, DEFAULT_PER_TAB_SHARE_PCT);
 
     let remainingQuota = MailApp.getRemainingDailyQuota();
+    if (dailyCap <= 0) {
+      return {
+        sent: 0,
+        sentEn: 0,
+        sentEs: 0,
+        skipped: 0,
+        errors: 0,
+        stoppedReason: 'daily_cap',
+        remainingQuota: remainingQuota,
+      };
+    }
     if (remainingQuota <= quotaReserve) {
       Logger.log(
         'Daily bilingual send stopped before starting: remaining quota (' +
@@ -4748,16 +4871,26 @@ function sendDailyBilingualBatch(startTimeMs) {
           isSpanishChosen,
           complianceConfig
         );
-        GmailApp.sendEmail(item.recipient, item.subject, compliantBody, {
-          name: complianceConfig.senderName,
-          replyTo: complianceConfig.replyTo,
-        });
+        const threadId = sendInitialEmailAndCaptureThreadId(
+          item.recipient,
+          item.subject,
+          compliantBody,
+          {
+            name: complianceConfig.senderName,
+            replyTo: complianceConfig.replyTo,
+          }
+        );
 
+        const sentAtMs = Date.now();
+        const nextActionDate = computeNextActionDateIso(sentAtMs, FOLLOWUP_DELAY_DAYS);
         chosen.sheet.getRange(item.rowIndex, 1).setValue('SENT');
-        chosen.sheet.getRange(item.rowIndex, 9).setValue(new Date().toISOString());
+        chosen.sheet.getRange(item.rowIndex, 9).setValue(new Date(sentAtMs).toISOString());
         chosen.sheet
           .getRange(item.rowIndex, 10)
           .setValue('Successfully dispatched via daily auto-send');
+        chosen.sheet.getRange(item.rowIndex, COL_THREAD_ID).setValue(sanitizeCellValue(threadId));
+        chosen.sheet.getRange(item.rowIndex, COL_FOLLOWUP_STAGE).setValue(1);
+        chosen.sheet.getRange(item.rowIndex, COL_NEXT_ACTION_DATE).setValue(nextActionDate);
         safeSpreadsheetFlush();
 
         chosen.sent++;
@@ -4903,7 +5036,54 @@ function runDailyOutreachPipeline() {
     };
   }
 
-  const batch = sendDailyBilingualBatch(startTimeMs);
+  const dailyCap = getConfiguredIntProperty(DAILY_SEND_CAP_PROPERTY, DEFAULT_DAILY_SEND_CAP, 1);
+  const followupEnabled = getConfiguredBoolProperty(FOLLOWUP_ENABLED_PROPERTY, false);
+
+  let followups = {
+    sent: 0,
+    sentEn: 0,
+    sentEs: 0,
+    skipped: 0,
+    errors: 0,
+    stoppedReason: followupEnabled ? 'skipped' : 'followup_disabled',
+    remainingQuota: MailApp.getRemainingDailyQuota(),
+  };
+
+  if (followupEnabled) {
+    followups = sendDueFollowUps({
+      startTimeMs: startTimeMs,
+      maxSends: dailyCap,
+      bypassGate: false,
+      showAlert: false,
+    });
+  }
+
+  const remainingDailyCap = Math.max(0, dailyCap - (followups.sent || 0));
+  let batch;
+  if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+    batch = {
+      sent: 0,
+      sentEn: 0,
+      sentEs: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: 'time_limit',
+      remainingQuota: MailApp.getRemainingDailyQuota(),
+    };
+  } else if (remainingDailyCap <= 0) {
+    batch = {
+      sent: 0,
+      sentEn: 0,
+      sentEs: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: 'daily_cap',
+      remainingQuota: MailApp.getRemainingDailyQuota(),
+    };
+  } else {
+    batch = sendDailyBilingualBatch(startTimeMs, remainingDailyCap);
+  }
+
   Logger.log(
     'Daily outreach pipeline complete. Sent: ' +
       batch.sent +
@@ -4911,6 +5091,12 @@ function runDailyOutreachPipeline() {
       batch.sentEn +
       ', ES: ' +
       batch.sentEs +
+      '), FollowUps: ' +
+      followups.sent +
+      ' (EN: ' +
+      followups.sentEn +
+      ', ES: ' +
+      followups.sentEs +
       '), Skipped: ' +
       batch.skipped +
       ', Errors: ' +
@@ -4924,7 +5110,9 @@ function runDailyOutreachPipeline() {
     replies: replies,
     bounces: bounces,
     autoSendEnabled: true,
+    followupEnabled: followupEnabled,
     circuitBreaker: circuitBreaker,
+    followups: followups,
     sent: batch.sent,
     sentEn: batch.sentEn,
     sentEs: batch.sentEs,
@@ -4932,6 +5120,830 @@ function runDailyOutreachPipeline() {
     errors: batch.errors,
     stoppedReason: batch.stoppedReason,
     remainingQuota: batch.remainingQuota,
+  };
+}
+
+/**
+ * Builds a Set of normalized lowercase recipient emails across both tabs that must NEVER
+ * receive an automated follow-up (REPLIED, BOUNCED, UNSUBSCRIBED, FALLBACK_SENT, SKIP,
+ * or any recipient that already reached Follow-Up Stage >= 2).
+ */
+function buildFollowUpBlockedRecipientsSet(ss) {
+  const blocked = new Set();
+  const tabs = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
+
+  for (let t = 0; t < tabs.length; t++) {
+    const tabSheet = ss.getSheetByName(tabs[t]);
+    if (!tabSheet) continue;
+    const data = tabSheet.getDataRange().getValues();
+    for (let r = 1; r < data.length; r++) {
+      const row = data[r];
+      const status = String(row[0] || '')
+        .trim()
+        .toUpperCase();
+      const email = String(row[3] || '')
+        .trim()
+        .toLowerCase();
+      if (!email) continue;
+      const stage = parseInt(String(row[COL_FOLLOWUP_STAGE - 1] || '').trim(), 10);
+      if (
+        FOLLOWUP_BLOCKED_STATUSES.indexOf(status) !== -1 ||
+        (Number.isFinite(stage) && stage >= MAX_FOLLOWUP_STAGE)
+      ) {
+        blocked.add(email);
+      }
+    }
+  }
+
+  return blocked;
+}
+
+/**
+ * Inspects a GmailThread and returns true if it contains zero messages, an unidentifiable
+ * sender, any bounce daemon message, or any non-draft message from an external sender.
+ */
+function threadHasExternalOrBounceMessage(thread, selfAddresses) {
+  if (!thread || typeof thread.getMessages !== 'function') {
+    return true;
+  }
+  const messages = thread.getMessages() || [];
+  if (messages.length === 0) {
+    return true;
+  }
+
+  let sawSelfMessage = false;
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    if (!msg) continue;
+    if (typeof msg.isDraft === 'function' && msg.isDraft()) {
+      continue;
+    }
+    const fromRaw = typeof msg.getFrom === 'function' ? msg.getFrom() : '';
+    const fromEmail = extractEmailAddress(fromRaw);
+    if (!fromEmail) {
+      return true;
+    }
+    if (/^(?:mailer-daemon|postmaster)@/i.test(fromEmail)) {
+      return true;
+    }
+    if (!selfAddresses.has(fromEmail)) {
+      return true;
+    }
+    sawSelfMessage = true;
+  }
+
+  return !sawSelfMessage;
+}
+
+/**
+ * Builds a concise localized EN or ES 7-day in-thread follow-up body containing
+ * the required opt-out and compliance footer.
+ */
+function buildFollowUpReplyBody(company, isSpanish, complianceConfig) {
+  const cleanCompany = String(company || '').trim();
+  const greetingName = cleanCompany ? cleanCompany : isSpanish ? 'equipo' : 'there';
+  const signoffName = (complianceConfig && complianceConfig.senderName) || 'Playmaker Team';
+
+  let baseBody;
+  if (isSpanish) {
+    baseBody =
+      'Hola equipo de ' +
+      greetingName +
+      ',\n\n' +
+      'Solo quería dar un breve toque por si mi correo anterior quedó enterrado esta semana. ' +
+      'Si os encaja probar un enlace directo a los 12 retos diarios gratuitos de fútbol en Playmaker ' +
+      '(' +
+      PLAYMAKER_URL_ES +
+      ') con vuestra comunidad, estaré encantado de compartir más detalles.\n\n' +
+      'Un saludo,\n' +
+      signoffName;
+  } else {
+    baseBody =
+      'Hi ' +
+      greetingName +
+      ' team,\n\n' +
+      'Just floating this back to the top of your inbox in case it got buried this week. ' +
+      'If sharing a free daily football trivia link from Playmaker (' +
+      PLAYMAKER_URL_EN +
+      ') could be a fun fit for your audience, I would be glad to send over any details.\n\n' +
+      'Best regards,\n' +
+      signoffName;
+  }
+
+  return ensureOutboundBodyCompliance(baseBody, isSpanish, complianceConfig);
+}
+
+/**
+ * 🔁 Sends at most one compliant 7-day in-thread follow-up reply to eligible stage-1 SENT rows
+ * across both outreach tabs, sharing daily cap, quota reserve, MAX_EXECUTION_MS, and LockService.
+ */
+function sendDueFollowUps(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const bypassGate = opts.bypassGate === true;
+  const showAlert = opts.showAlert === true;
+  const startedAt =
+    typeof opts.startTimeMs === 'number' && Number.isFinite(opts.startTimeMs)
+      ? opts.startTimeMs
+      : Date.now();
+
+  if (!bypassGate && !getConfiguredBoolProperty(FOLLOWUP_ENABLED_PROPERTY, false)) {
+    return {
+      sent: 0,
+      sentEn: 0,
+      sentEs: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: 'followup_disabled',
+      remainingQuota: MailApp.getRemainingDailyQuota(),
+    };
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
+    Logger.log('Follow-up pass skipped: script lock unavailable.');
+    if (showAlert) {
+      showUiAlertIfAvailable(
+        'Follow-Up Pass Skipped',
+        'Another outreach run is already active. Wait for it to finish before running follow-ups.'
+      );
+    }
+    return {
+      sent: 0,
+      sentEn: 0,
+      sentEs: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: 'locked',
+      remainingQuota: null,
+    };
+  }
+
+  try {
+    const ss = getTargetSpreadsheet();
+    const complianceConfig = getOutreachComplianceConfig();
+    if (!complianceConfig.isValid) {
+      const configErrorMsg =
+        'Blocked outreach follow-up send: missing or invalid required Script Properties (' +
+        complianceConfig.missing.join(', ') +
+        '). Configure OUTREACH_SENDER_NAME, OUTREACH_REPLY_TO, and OUTREACH_POSTAL_ADDRESS in Project Settings -> Script Properties.';
+      Logger.log(configErrorMsg);
+      if (showAlert) {
+        showUiAlertIfAvailable('Follow-Up Configuration Error', configErrorMsg);
+      }
+      return {
+        sent: 0,
+        sentEn: 0,
+        sentEs: 0,
+        skipped: 0,
+        errors: 1,
+        stoppedReason: 'missing_compliance_config',
+        configError: configErrorMsg,
+        missingProperties: complianceConfig.missing,
+        remainingQuota: MailApp.getRemainingDailyQuota(),
+      };
+    }
+
+    const configuredDailyCap = getConfiguredIntProperty(
+      DAILY_SEND_CAP_PROPERTY,
+      DEFAULT_DAILY_SEND_CAP,
+      1
+    );
+    const maxSends =
+      typeof opts.maxSends === 'number' && Number.isFinite(opts.maxSends)
+        ? Math.max(0, Math.min(configuredDailyCap, Math.floor(opts.maxSends)))
+        : configuredDailyCap;
+    const quotaReserve = getConfiguredIntProperty(QUOTA_RESERVE_PROPERTY, DEFAULT_QUOTA_RESERVE, 0);
+
+    let remainingQuota = MailApp.getRemainingDailyQuota();
+    if (maxSends <= 0) {
+      return {
+        sent: 0,
+        sentEn: 0,
+        sentEs: 0,
+        skipped: 0,
+        errors: 0,
+        stoppedReason: 'daily_cap',
+        remainingQuota: remainingQuota,
+      };
+    }
+
+    if (remainingQuota <= quotaReserve) {
+      Logger.log(
+        'Follow-up pass stopped before starting: remaining quota (' +
+          remainingQuota +
+          ') <= reserve (' +
+          quotaReserve +
+          ').'
+      );
+      if (showAlert) {
+        showUiAlertIfAvailable(
+          'Follow-Up Pass Stopped',
+          'Remaining Gmail quota (' +
+            remainingQuota +
+            ') is at or below reserve (' +
+            quotaReserve +
+            '). No follow-ups were sent.'
+        );
+      }
+      return {
+        sent: 0,
+        sentEn: 0,
+        sentEs: 0,
+        skipped: 0,
+        errors: 0,
+        stoppedReason: 'quota_reserve',
+        remainingQuota: remainingQuota,
+      };
+    }
+
+    const selfAddresses = new Set();
+    const senderEmail = getOutreachSenderEmail();
+    if (senderEmail) selfAddresses.add(senderEmail);
+    if (complianceConfig.replyTo) selfAddresses.add(complianceConfig.replyTo.toLowerCase());
+
+    const blockedRecipients = buildFollowUpBlockedRecipientsSet(ss);
+    const followedUpThisRun = new Set();
+    const todayIso = formatIsoDateOnly(startedAt);
+    const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+
+    let totalSent = 0;
+    let sentEn = 0;
+    let sentEs = 0;
+    let skippedCount = 0;
+    let errorCount = 0;
+    let stoppedReason = 'completed';
+
+    for (let t = 0; t < tabs.length; t++) {
+      if (stoppedReason !== 'completed') break;
+
+      const tabName = tabs[t];
+      const isSpanish = tabName === OUTREACH_TAB_ES;
+      const sheet = ss.getSheetByName(tabName);
+      if (!sheet) continue;
+
+      const data = sheet.getDataRange().getValues();
+      for (let r = 1; r < data.length; r++) {
+        const row = data[r];
+        const status = String(row[0] || '')
+          .trim()
+          .toUpperCase();
+        if (status !== 'SENT') continue;
+
+        const stage = parseInt(String(row[COL_FOLLOWUP_STAGE - 1] || '').trim(), 10);
+        if (stage !== 1) continue;
+
+        const threadId = String(row[COL_THREAD_ID - 1] || '')
+          .replace(/^'/, '')
+          .trim();
+        if (!threadId) {
+          skippedCount++;
+          continue;
+        }
+
+        const nextActionIso = normalizeIsoDateOnly(row[COL_NEXT_ACTION_DATE - 1]);
+        if (!nextActionIso || nextActionIso > todayIso) {
+          continue;
+        }
+
+        const recipient = String(row[3] || '')
+          .trim()
+          .toLowerCase();
+        if (!recipient || blockedRecipients.has(recipient) || followedUpThisRun.has(recipient)) {
+          skippedCount++;
+          continue;
+        }
+
+        if (Date.now() - startedAt >= MAX_EXECUTION_MS) {
+          stoppedReason = 'time_limit';
+          break;
+        }
+
+        if (totalSent >= maxSends) {
+          stoppedReason = 'daily_cap';
+          break;
+        }
+
+        remainingQuota = MailApp.getRemainingDailyQuota();
+        if (remainingQuota <= quotaReserve) {
+          stoppedReason = 'quota_reserve';
+          break;
+        }
+
+        let thread = null;
+        try {
+          if (typeof GmailApp.getThreadById === 'function') {
+            thread = GmailApp.getThreadById(threadId);
+          }
+        } catch (lookupErr) {
+          Logger.log(
+            'Follow-up skipped: GmailApp.getThreadById failed for ' + threadId + ': ' + lookupErr
+          );
+          thread = null;
+        }
+
+        if (!thread || threadHasExternalOrBounceMessage(thread, selfAddresses)) {
+          skippedCount++;
+          continue;
+        }
+
+        const rowIndex = r + 1;
+        const company = String(row[1] || '').trim();
+        try {
+          const replyBody = buildFollowUpReplyBody(company, isSpanish, complianceConfig);
+          thread.reply(replyBody, {
+            name: complianceConfig.senderName,
+            replyTo: complianceConfig.replyTo,
+          });
+
+          const sentAtMs = Date.now();
+          const existingNotes = String(row[9] || '').trim();
+          const followupNote =
+            '[' + new Date(sentAtMs).toISOString() + '] Sent 7-day in-thread follow-up (stage 2)';
+          const mergedNotes = existingNotes ? existingNotes + ' | ' + followupNote : followupNote;
+
+          sheet.getRange(rowIndex, COL_FOLLOWUP_STAGE).setValue(MAX_FOLLOWUP_STAGE);
+          sheet.getRange(rowIndex, COL_NEXT_ACTION_DATE).setValue('');
+          sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(mergedNotes));
+          safeSpreadsheetFlush();
+
+          totalSent++;
+          if (isSpanish) sentEs++;
+          else sentEn++;
+          followedUpThisRun.add(recipient);
+          blockedRecipients.add(recipient);
+
+          Logger.log(
+            'Sent 7-day follow-up [' + tabName + '] to: ' + recipient + ' (thread=' + threadId + ')'
+          );
+
+          if (totalSent >= maxSends) {
+            stoppedReason = 'daily_cap';
+            break;
+          }
+
+          if (Date.now() - startedAt < MAX_EXECUTION_MS) {
+            Utilities.sleep(getRandomSendDelayMs());
+          }
+        } catch (sendErr) {
+          errorCount++;
+          Logger.log('Error sending follow-up to ' + recipient + ': ' + sendErr);
+        }
+      }
+    }
+
+    remainingQuota = MailApp.getRemainingDailyQuota();
+    if (showAlert) {
+      showUiAlertIfAvailable(
+        'Follow-Up Pass Complete',
+        'Sent: ' +
+          totalSent +
+          ' (EN: ' +
+          sentEn +
+          ', ES: ' +
+          sentEs +
+          ')\nSkipped: ' +
+          skippedCount +
+          '\nErrors: ' +
+          errorCount +
+          '\nStopped: ' +
+          stoppedReason +
+          '\nRemaining Gmail quota: ' +
+          remainingQuota
+      );
+    }
+
+    return {
+      sent: totalSent,
+      sentEn: sentEn,
+      sentEs: sentEs,
+      skipped: skippedCount,
+      errors: errorCount,
+      stoppedReason: stoppedReason,
+      remainingQuota: remainingQuota,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 🔁 Sheets menu action: runs due 7-day follow-ups on demand with operator summary alert.
+ */
+function runManualDueFollowUps() {
+  return sendDueFollowUps({ bypassGate: true, showAlert: true });
+}
+
+/**
+ * Extracts the UTM-tagged Playmaker URL from an outreach Email Body, or synthesizes a
+ * localized UTM-tagged fallback URL if none is present.
+ */
+function extractPlaymakerUtmUrlFromBody(emailBody, company, isSpanish) {
+  const bodyStr = String(emailBody || '');
+  const matches = bodyStr.match(/https:\/\/playmaker\.best[^\s)"'<>]*/gi) || [];
+  let firstClean = '';
+  for (let i = 0; i < matches.length; i++) {
+    const cleaned = matches[i].replace(/[.,;:!?]+$/, '');
+    if (!firstClean) firstClean = cleaned;
+    if (/utm_source=/i.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  if (firstClean) {
+    return firstClean;
+  }
+  const routePath = isSpanish ? '/es/' : '/';
+  const campaign = isSpanish ? OUTREACH_UTM_CAMPAIGN_ES : OUTREACH_UTM_CAMPAIGN_EN;
+  return buildPlaymakerUtmUrl(routePath, normalizeProspectSlug(company, ''), campaign, 'fallback');
+}
+
+/**
+ * Classifies a lead's fallback destination as 'social_dm' or 'web_form'.
+ */
+function classifyFallbackChannelType(fallbackChannel, fallbackUrl) {
+  const combined = (String(fallbackChannel || '') + ' ' + String(fallbackUrl || '')).toLowerCase();
+  const socialPattern =
+    /\b(?:twitter|x\.com|instagram|linkedin|tiktok|discord|telegram|youtube|reddit|facebook|dm|social)\b|@[a-z0-9_]{2,}/i;
+  if (socialPattern.test(combined)) {
+    return 'social_dm';
+  }
+  return 'web_form';
+}
+
+/**
+ * Generates localized EN or ES fallback outreach copy tailored to social DM vs web contact forms.
+ */
+function buildFallbackCopyForLead(lead) {
+  const company = String((lead && lead.company) || '').trim() || 'Team';
+  const category = String((lead && lead.category) || '').trim();
+  const fallbackChannel = String((lead && lead.fallbackChannel) || '').trim();
+  const fallbackUrl = String((lead && lead.fallbackUrl) || '').trim();
+  const isSpanish = Boolean(lead && lead.isSpanish);
+  const senderName =
+    String((lead && lead.senderName) || '').trim() ||
+    getConfiguredStringProperty(SENDER_NAME_PROPERTY) ||
+    'Playmaker Team';
+
+  const playmakerUrl = extractPlaymakerUtmUrlFromBody(lead && lead.emailBody, company, isSpanish);
+  const channelType = classifyFallbackChannelType(fallbackChannel, fallbackUrl);
+
+  if (channelType === 'social_dm') {
+    const dmMessage = isSpanish
+      ? '¡Hola ' +
+        company +
+        '! Creamos Playmaker, un arcade gratuito con 12 retos diarios de fútbol sin registro (Top Fichajes, Once Inicial, Pasaporte FC y más). ¿Os apetece probar un reto diario con vuestra comunidad? ' +
+        playmakerUrl
+      : 'Hey ' +
+        company +
+        "! We built Playmaker — a free, no-signup arcade of 12 daily football trivia games (Top Transfers, Lin'em Up, Passport FC & more). Would love to share a daily challenge link for your audience: " +
+        playmakerUrl;
+    return {
+      channelType: channelType,
+      playmakerUrl: playmakerUrl,
+      subject: '',
+      message: dmMessage,
+      copyText: dmMessage,
+    };
+  }
+
+  let subject;
+  let message;
+  if (isSpanish) {
+    subject = 'Colaboración de trivia diaria de fútbol para ' + company + ' — Playmaker';
+    message =
+      'Hola equipo de ' +
+      company +
+      ',\n\n' +
+      'Os escribimos porque vuestra cobertura' +
+      (category ? ' (' + category + ')' : '') +
+      ' encaja genial con Playmaker, un arcade gratuito y sin registro con 12 juegos diarios de trivia futbolera basados en datos verificados.\n\n' +
+      'Cada reto se reinicia a las 00:00 UTC y genera resultados sin spoilers listos para compartir. Podéis probarlo aquí: ' +
+      playmakerUrl +
+      '\n\n' +
+      '¿Podemos explorar incluir un enlace de reto diario para vuestra audiencia?\n\n' +
+      'Un saludo,\n' +
+      senderName;
+  } else {
+    subject = 'Daily football trivia partnership idea for ' + company + ' — Playmaker';
+    message =
+      'Hi ' +
+      company +
+      ' team,\n\n' +
+      'Reaching out because your ' +
+      (category ? category + ' ' : '') +
+      'audience is a great match for Playmaker, a free, no-signup arcade of 12 daily football trivia puzzles powered by verified career and match data.\n\n' +
+      'All 12 modes reset daily at 00:00 UTC with spoiler-free share grids. You can try it live here: ' +
+      playmakerUrl +
+      '\n\n' +
+      'Would you be open to featuring a daily challenge link for your community?\n\n' +
+      'Best regards,\n' +
+      senderName;
+  }
+
+  const copyText = (isSpanish ? 'Asunto: ' : 'Subject: ') + subject + '\n\n' + message;
+  return {
+    channelType: channelType,
+    playmakerUrl: playmakerUrl,
+    subject: subject,
+    message: message,
+    copyText: copyText,
+  };
+}
+
+/**
+ * Collects all BOUNCED and NEEDS_FALLBACK rows across both English and Spanish outreach tabs
+ * with generated localized fallback copy.
+ */
+function collectFallbackLeads(ss) {
+  const targetSs = ss || getTargetSpreadsheet();
+  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+  const byTab = Object.create(null);
+  const items = [];
+  let bouncedCount = 0;
+  let needsFallbackCount = 0;
+  const senderName = getConfiguredStringProperty(SENDER_NAME_PROPERTY) || 'Playmaker Team';
+
+  for (let t = 0; t < tabs.length; t++) {
+    const tabName = tabs[t];
+    byTab[tabName] = [];
+    const sheet = targetSs.getSheetByName(tabName);
+    if (!sheet) continue;
+
+    const isSpanish = tabName === OUTREACH_TAB_ES;
+    const data = sheet.getDataRange().getValues();
+    for (let r = 1; r < data.length; r++) {
+      const row = data[r];
+      const status = String(row[0] || '')
+        .trim()
+        .toUpperCase();
+      if (status !== 'BOUNCED' && status !== 'NEEDS_FALLBACK') continue;
+
+      if (status === 'BOUNCED') bouncedCount++;
+      else needsFallbackCount++;
+
+      const company = String(row[1] || '').trim();
+      const category = String(row[2] || '').trim();
+      const fallbackChannel = String(row[4] || '').trim();
+      const fallbackUrl = String(row[5] || '').trim();
+      const emailBody = String(row[7] || '');
+
+      const generated = buildFallbackCopyForLead({
+        company: company,
+        category: category,
+        fallbackChannel: fallbackChannel,
+        fallbackUrl: fallbackUrl,
+        emailBody: emailBody,
+        isSpanish: isSpanish,
+        senderName: senderName,
+      });
+
+      const entry = {
+        tabName: tabName,
+        rowIndex: r + 1,
+        status: status,
+        language: isSpanish ? 'ES' : 'EN',
+        company: company,
+        category: category,
+        fallbackChannel: fallbackChannel,
+        fallbackUrl: fallbackUrl,
+        channelType: generated.channelType,
+        playmakerUrl: generated.playmakerUrl,
+        subject: generated.subject,
+        message: generated.message,
+        copyText: generated.copyText,
+      };
+      byTab[tabName].push(entry);
+      items.push(entry);
+    }
+  }
+
+  return {
+    total: items.length,
+    bouncedCount: bouncedCount,
+    needsFallbackCount: needsFallbackCount,
+    byTab: byTab,
+    items: items,
+  };
+}
+
+/**
+ * 📋 Sheets menu action: writes/refreshes the 'Fallback Queue' tab with every BOUNCED and
+ * NEEDS_FALLBACK lead across both tabs and ready-to-paste EN/ES copy, then displays a summary.
+ */
+function openFallbackCopySummary() {
+  const ss = getTargetSpreadsheet();
+  const collected = collectFallbackLeads(ss);
+
+  let queueSheet = ss.getSheetByName(FALLBACK_QUEUE_TAB);
+  if (!queueSheet) {
+    queueSheet = ss.insertSheet(FALLBACK_QUEUE_TAB);
+  } else if (typeof queueSheet.clearContents === 'function') {
+    queueSheet.clearContents();
+  }
+
+  const queueHeaders = [
+    'Tab',
+    'Row',
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Channel Type',
+    'Playmaker UTM URL',
+    'Ready-to-Paste Copy',
+  ];
+  const rows = [queueHeaders];
+  for (let i = 0; i < collected.items.length; i++) {
+    const item = collected.items[i];
+    rows.push(
+      sanitizeRow([
+        item.tabName,
+        item.rowIndex,
+        item.status,
+        item.company,
+        item.category,
+        item.fallbackChannel,
+        item.fallbackUrl,
+        item.channelType,
+        item.playmakerUrl,
+        item.copyText,
+      ])
+    );
+  }
+  queueSheet.getRange(1, 1, rows.length, queueHeaders.length).setValues(rows);
+  safeSpreadsheetFlush();
+
+  showUiAlertIfAvailable(
+    'Fallback Copy Summary Ready',
+    'Found ' +
+      collected.total +
+      ' fallback leads (BOUNCED: ' +
+      collected.bouncedCount +
+      ', NEEDS_FALLBACK: ' +
+      collected.needsFallbackCount +
+      ').\n\nAll links and localized EN/ES copy were written to the "' +
+      FALLBACK_QUEUE_TAB +
+      '" tab. After sending manually, update each lead\'s status to FALLBACK_SENT.'
+  );
+
+  return {
+    total: collected.total,
+    bounced: collected.bouncedCount,
+    needsFallback: collected.needsFallbackCount,
+    sheetName: FALLBACK_QUEUE_TAB,
+    items: collected.items,
+  };
+}
+
+/**
+ * Formats the weekly fallback digest email body grouped by tab (EN / ES).
+ */
+function formatWeeklyFallbackDigestBody(collected) {
+  const lines = [
+    'Playmaker Outreach — Weekly Fallback Digest',
+    'Total actionable leads: ' +
+      collected.total +
+      ' (BOUNCED: ' +
+      collected.bouncedCount +
+      ', NEEDS_FALLBACK: ' +
+      collected.needsFallbackCount +
+      ')',
+    'After contacting a partner manually, update their row status to FALLBACK_SENT.',
+    '',
+  ];
+
+  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+  for (let t = 0; t < tabs.length; t++) {
+    const tabName = tabs[t];
+    const tabItems = collected.byTab[tabName] || [];
+    if (tabItems.length === 0) continue;
+
+    lines.push('========================================');
+    lines.push(tabName + ' (' + tabItems.length + ')');
+    lines.push('========================================');
+    lines.push('');
+
+    for (let i = 0; i < tabItems.length; i++) {
+      const item = tabItems[i];
+      lines.push(
+        '[' +
+          item.status +
+          '] ' +
+          item.company +
+          ' (Row ' +
+          item.rowIndex +
+          (item.category ? ' — ' + item.category : '') +
+          ')'
+      );
+      lines.push(
+        'Channel: ' +
+          (item.fallbackChannel || item.channelType) +
+          ' | URL / Handle: ' +
+          item.fallbackUrl
+      );
+      lines.push('Copy (' + item.language + ' — ' + item.channelType + '):');
+      lines.push(item.copyText);
+      lines.push('----------------------------------------');
+      lines.push('');
+    }
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * 📅 Weekly digest function: emails the active script user a grouped list of all
+ * BOUNCED and NEEDS_FALLBACK rows across both tabs with fallback URLs and ready-to-paste copy.
+ */
+function sendWeeklyFallbackDigest() {
+  const ss = getTargetSpreadsheet();
+  const collected = collectFallbackLeads(ss);
+
+  if (collected.total === 0) {
+    Logger.log('Weekly fallback digest skipped: no BOUNCED or NEEDS_FALLBACK leads found.');
+    return {
+      sent: false,
+      reason: 'no_fallback_leads',
+      total: 0,
+      bounced: 0,
+      needsFallback: 0,
+    };
+  }
+
+  const recipientEmail =
+    getOutreachSenderEmail() || getConfiguredStringProperty(REPLY_TO_PROPERTY).toLowerCase();
+  if (!recipientEmail) {
+    Logger.log('Weekly fallback digest skipped: could not determine active user email.');
+    return {
+      sent: false,
+      reason: 'missing_recipient',
+      total: collected.total,
+      bounced: collected.bouncedCount,
+      needsFallback: collected.needsFallbackCount,
+    };
+  }
+
+  const subject =
+    'Playmaker Weekly Fallback Digest: ' +
+    collected.total +
+    ' leads (' +
+    collected.bouncedCount +
+    ' BOUNCED, ' +
+    collected.needsFallbackCount +
+    ' NEEDS_FALLBACK)';
+  const body = formatWeeklyFallbackDigestBody(collected);
+
+  GmailApp.sendEmail(recipientEmail, subject, body);
+  Logger.log(
+    'Sent weekly fallback digest to ' + recipientEmail + ' (' + collected.total + ' leads).'
+  );
+
+  return {
+    sent: true,
+    recipient: recipientEmail,
+    total: collected.total,
+    bounced: collected.bouncedCount,
+    needsFallback: collected.needsFallbackCount,
+    subject: subject,
+    body: body,
+  };
+}
+
+/**
+ * Installs a deduplicated weekly time-driven trigger for sendWeeklyFallbackDigest(),
+ * preserving daily monitor/pipeline triggers and all unrelated triggers.
+ */
+function installWeeklyFallbackDigestTrigger() {
+  const removedExisting = clearPendingResumeTriggers(WEEKLY_FALLBACK_DIGEST_HANDLER);
+
+  const timeTrigger = ScriptApp.newTrigger(WEEKLY_FALLBACK_DIGEST_HANDLER).timeBased();
+  if (
+    typeof timeTrigger.onWeekDay === 'function' &&
+    ScriptApp.WeekDay &&
+    ScriptApp.WeekDay.MONDAY !== undefined
+  ) {
+    timeTrigger.onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(9).create();
+  } else {
+    timeTrigger.everyWeeks(1).atHour(9).create();
+  }
+
+  Logger.log(
+    'Installed weekly fallback digest trigger for ' +
+      WEEKLY_FALLBACK_DIGEST_HANDLER +
+      ' (removed ' +
+      removedExisting +
+      ' existing triggers).'
+  );
+  showUiAlertIfAvailable(
+    'Weekly Fallback Digest Trigger Installed',
+    'Scheduled ' +
+      WEEKLY_FALLBACK_DIGEST_HANDLER +
+      ' to run weekly on Mondays at 09:00 with all BOUNCED and NEEDS_FALLBACK leads.'
+  );
+  return {
+    installed: true,
+    handler: WEEKLY_FALLBACK_DIGEST_HANDLER,
+    removedExisting: removedExisting,
   };
 }
 

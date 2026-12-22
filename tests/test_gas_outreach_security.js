@@ -375,6 +375,19 @@ function loadOutreachSandbox({
           quotaCounter = Math.max(0, quotaCounter - 1);
         }
       },
+      createDraft: (recipient, subject, body, opts) => ({
+        send: () => {
+          if (gmailSendHandler) {
+            gmailSendHandler(recipient, subject, body, opts);
+          }
+          sentEmails.push({ recipient, subject, body, opts });
+          if (typeof remainingQuota === 'number') {
+            quotaCounter = Math.max(0, quotaCounter - 1);
+          }
+          const threadId = 'thread_' + sentEmails.length;
+          return { getThread: () => ({ getId: () => threadId }) };
+        },
+      }),
     },
     ContentService: {
       MimeType: { JSON: 'application/json' },
@@ -2254,7 +2267,7 @@ function runTests() {
 
     // Verify all 13 missing rows were appended in a single batched setValues() call
     const batchAppends = esSheet._setValuesCalls.filter(
-      (c) => c.numRows === 13 && c.numCols === 10
+      (c) => c.numRows === 13 && c.numCols === 13
     );
     assert.strictEqual(
       batchAppends.length,
@@ -2801,12 +2814,12 @@ function runTests() {
 
     const readyRow = enSheet._rows.find((r) => r[3] === 'partners@readyfooty.com');
     assert.ok(readyRow);
-    assert.strictEqual(readyRow.length, 10);
+    assert.strictEqual(readyRow.length, 13);
     assert.strictEqual(readyRow[0], 'READY');
 
     const lowScoreRow = esSheet._rows.find((r) => r[3] === 'hola@lowscore.es');
     assert.ok(lowScoreRow);
-    assert.strictEqual(lowScoreRow.length, 10);
+    assert.strictEqual(lowScoreRow.length, 13);
     assert.strictEqual(lowScoreRow[0], 'PENDING_REVIEW');
 
     const unverifiedRow = enSheet._rows.find((r) => r[3] === 'info@unverifiedmx.com');
