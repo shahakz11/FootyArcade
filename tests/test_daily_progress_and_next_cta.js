@@ -211,10 +211,14 @@ function createEnv({
   };
 
   const mockFetch = (fetchUrl, opts) => {
-    fetchCalls.push({
-      url: fetchUrl,
-      body: opts && opts.body ? JSON.parse(opts.body) : null,
-    });
+    const body = opts && opts.body ? JSON.parse(opts.body) : null;
+    if (body && body.type === 'analytics_batch' && Array.isArray(body.events)) {
+      for (const ev of body.events) {
+        fetchCalls.push({ url: fetchUrl, body: ev });
+      }
+    } else {
+      fetchCalls.push({ url: fetchUrl, body });
+    }
     return Promise.resolve({
       ok: true,
       text: () => Promise.resolve(JSON.stringify({ status: 'success' })),
@@ -910,6 +914,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.strictEqual(tracked.params.streak, 3);
     assert.strictEqual(tracked.params.arcade_streak, undefined);
     assert.strictEqual(tracked.params.locale, 'en');
+    env.FootyUI.flushAnalyticsBatch();
     const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
     assert.ok(ev, 'Web Share must emit daily_scorecard_share event');
     assert.strictEqual(ev.body.method, 'web_share');
@@ -964,6 +969,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.strictEqual(res.method, 'cancelled');
     assert.strictEqual(clipboardCalled, false, 'AbortError must not trigger clipboard fallback');
     assert.strictEqual(toastCalled, false, 'AbortError must not show a toast');
+    env.FootyUI.flushAnalyticsBatch();
     const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
     assert.ok(ev, 'AbortError must emit daily_scorecard_share event');
     assert.strictEqual(ev.body.method, 'native_share_cancelled');
@@ -1021,6 +1027,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.strictEqual(tracked.params.streak, 2);
     assert.strictEqual(tracked.params.arcade_streak, undefined);
     assert.strictEqual(tracked.params.locale, 'es');
+    env.FootyUI.flushAnalyticsBatch();
     const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
     assert.ok(ev, 'Clipboard fallback must emit daily_scorecard_share event');
     assert.strictEqual(ev.body.method, 'clipboard');

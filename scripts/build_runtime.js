@@ -240,6 +240,7 @@ function buildFootyUiCompatEntry() {
     getSessionId,
     getDisplayMode,
     replayOfflineTelemetryQueue,
+    flushAnalyticsBatch,
     normalizeStr,
     CLUB_ALIASES,
     canonicalClub,

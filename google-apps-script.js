@@ -1689,6 +1689,80 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
   }
 }
 
+const ANALYTICS_BATCH_MAX_EVENTS = 50;
+const ANALYTICS_BATCH_LOCK_TIMEOUT_MS = 10000;
+
+function isValidProductionAnalyticsUrl_(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  const lower = rawUrl.toLowerCase();
+  return (
+    lower.includes('playmaker.best') &&
+    !lower.includes('/templates/') &&
+    !lower.includes('_template.html')
+  );
+}
+
+function handleAnalyticsBatch_(payload) {
+  if (!Array.isArray(payload.events)) {
+    return jsonResponse_({ status: 'error', message: 'Invalid analytics_batch payload' });
+  }
+
+  const cappedEvents = payload.events.slice(0, ANALYTICS_BATCH_MAX_EVENTS);
+  const validEvents = [];
+  for (let i = 0; i < cappedEvents.length; i++) {
+    const item = cappedEvents[i];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    if (!isValidProductionAnalyticsUrl_(item.url)) continue;
+    validEvents.push(item);
+  }
+
+  if (validEvents.length === 0) {
+    return jsonResponse_({ status: 'ignored', written: 0, reason: 'No valid production events' });
+  }
+
+  const now = new Date();
+  const doc = getActiveSpreadsheetAndPersistId_();
+  let sheet = doc.getSheetByName('Events');
+  if (!sheet) {
+    sheet = doc.insertSheet('Events');
+  }
+  const eventHeaders = ensureEventsHeaders(sheet);
+  const rows = validEvents.map((item) => {
+    const eventTimestamp = resolveEventTimestamp(item.timestamp, now);
+    return sanitizeRow(buildEventsRow(eventHeaders, item, eventTimestamp));
+  });
+
+  let docLock = null;
+  let lockAcquired = false;
+  try {
+    if (
+      typeof LockService !== 'undefined' &&
+      LockService &&
+      typeof LockService.getDocumentLock === 'function'
+    ) {
+      docLock = LockService.getDocumentLock();
+      if (docLock && typeof docLock.tryLock === 'function') {
+        lockAcquired = Boolean(docLock.tryLock(ANALYTICS_BATCH_LOCK_TIMEOUT_MS));
+        if (!lockAcquired) {
+          return jsonResponse_({ status: 'error', message: 'Document lock timeout' });
+        }
+      }
+    }
+    const startRow = sheet.getLastRow() + 1;
+    sheet.getRange(startRow, 1, rows.length, eventHeaders.length).setValues(rows);
+  } finally {
+    if (docLock && lockAcquired && typeof docLock.releaseLock === 'function') {
+      try {
+        docLock.releaseLock();
+      } catch (releaseErr) {
+        console.warn('Analytics batch lock release failed:', releaseErr);
+      }
+    }
+  }
+
+  return jsonResponse_({ status: 'success', written: rows.length });
+}
+
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
@@ -1765,6 +1839,11 @@ function doPost(e) {
         status: 'success',
         rollup: runOutreachAttributionRollup(),
       });
+    }
+
+    // ── 1i. Batched Analytics Events ─────────────────────────────
+    if (type === 'analytics_batch' || payload.action === 'analytics_batch') {
+      return handleAnalyticsBatch_(payload);
     }
 
     // ── 2. Guard for general feedback/events ─────────────────────
