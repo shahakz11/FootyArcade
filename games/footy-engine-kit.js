@@ -107,7 +107,9 @@
       storage._solveTimer = solveTimer;
       if (modal) modal._solveTimer = solveTimer;
     }
-    if (cfg.dayNavigation) FootyUI.initDayNavigation?.(cfg.dayNavigation);
+    if (cfg.dayNavigation && FootyUI.initDayNavigation) {
+      FootyUI.initDayNavigation(cfg.dayNavigation);
+    }
     return { storage, wrongGuesses, livesCtrl, modal, solveTimer };
   }
 

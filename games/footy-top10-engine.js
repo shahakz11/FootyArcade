@@ -564,12 +564,10 @@
         actionsDiv.id = `row-actions-${i}`;
         if (isGuessed || gameOver) actionsDiv.style.display = 'none';
 
-        const mkActionBtn = (id, cls, aria, iconCls, iconName, onClick, disabled) => {
+        const mkActionBtn = (id, cls, iconCls, iconName, onClick, disabled) => {
           const b = mk('button', cls);
           b.type = 'button';
           b.id = id;
-          b.title = aria;
-          b.setAttribute('aria-label', aria);
           if (disabled) b.disabled = true;
           b.addEventListener('click', onClick);
           const ic = mk('span', iconCls, iconName);
@@ -578,31 +576,32 @@
           return b;
         };
 
-        actionsDiv.appendChild(
-          mkActionBtn(
-            `hint-btn-${i}`,
-            hasHints
-              ? HINT_BTN_USED
-              : `${HINT_BTN_BASE} bg-accent/10 border-accent/30 text-accent hover:bg-accent/20 hover:border-accent/50`,
-            hintAria,
-            hasHints
-              ? 'material-symbols-outlined text-lg text-correct/50'
-              : 'material-symbols-outlined text-lg',
-            hasHints ? 'check_circle' : 'lightbulb',
-            () => revealHint(i),
-            hasHints
-          )
+        const hintBtn = mkActionBtn(
+          `hint-btn-${i}`,
+          hasHints
+            ? HINT_BTN_USED
+            : `${HINT_BTN_BASE} bg-accent/10 border-accent/30 text-accent hover:bg-accent/20 hover:border-accent/50`,
+          hasHints
+            ? 'material-symbols-outlined text-lg text-correct/50'
+            : 'material-symbols-outlined text-lg',
+          hasHints ? 'check_circle' : 'lightbulb',
+          () => revealHint(i),
+          hasHints
         );
-        actionsDiv.appendChild(
-          mkActionBtn(
-            `reveal-btn-${i}`,
-            `${HINT_BTN_BASE} border-white/15 bg-white/5 text-on-surface-variant hover:bg-white/10 hover:text-white hover:border-white/25`,
-            revealAria,
-            'material-symbols-outlined text-lg',
-            'visibility',
-            () => revealPlayerRow(i)
-          )
+        hintBtn.title = hintAria;
+        hintBtn.setAttribute('aria-label', hintAria);
+        actionsDiv.appendChild(hintBtn);
+
+        const revealBtn = mkActionBtn(
+          `reveal-btn-${i}`,
+          `${HINT_BTN_BASE} border-white/15 bg-white/5 text-on-surface-variant hover:bg-white/10 hover:text-white hover:border-white/25`,
+          'material-symbols-outlined text-lg',
+          'visibility',
+          () => revealPlayerRow(i)
         );
+        revealBtn.title = revealAria;
+        revealBtn.setAttribute('aria-label', revealAria);
+        actionsDiv.appendChild(revealBtn);
         actionsTd.appendChild(actionsDiv);
 
         const outcomeDiv = mk(
