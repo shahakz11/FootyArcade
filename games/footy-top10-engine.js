@@ -15,6 +15,7 @@
     const INITIAL_LIVES = config.initialLives;
     const DATA_KEY = config.dataKey;
     const VAR_STORAGE_PREFIX = config.varStoragePrefix;
+    const POOL_MV_FIELD = config.poolMarketValueField;
 
     const activeGameData = config.getGameData();
     const activeAllPlayers = Array.isArray(config.allPlayers) ? config.allPlayers : [];
@@ -34,20 +35,157 @@
     const setItems = (arr) => {
       activeGameData[DATA_KEY] = arr;
     };
+    const getPlayerId = (obj) => {
+      if (obj && obj.player_id !== undefined && obj.player_id !== null) {
+        const id = String(obj.player_id).trim();
+        if (id !== '') return id;
+      }
+      return null;
+    };
     const getItemKey =
       typeof config.getItemKey === 'function'
         ? config.getItemKey
-        : (item) => {
-            if (
-              item &&
-              item.player_id !== undefined &&
-              item.player_id !== null &&
-              String(item.player_id).trim() !== ''
-            ) {
-              return String(item.player_id).trim();
+        : (item, index) => {
+            const pid = getPlayerId(item);
+            if (pid !== null) return pid;
+            if (item && item.is_var && item.player_name) {
+              return `var:${FootyUI.normalizeStr(item.player_name)}`;
             }
-            return item ? item.player_name : '';
+            return `row:${index}`;
           };
+
+    const defaultBuildPoolFallback = (gameData, basePlayers) => {
+      const pool = [...basePlayers];
+      const addedIds = new Set();
+      const addedNames = new Set();
+      pool.forEach((p) => {
+        const pid = getPlayerId(p);
+        if (pid !== null) addedIds.add(pid);
+        if (p && p.Name) addedNames.add(p.Name.toLowerCase());
+      });
+      const boardItems = Array.isArray(gameData && gameData[DATA_KEY]) ? gameData[DATA_KEY] : [];
+      boardItems.forEach((item) => {
+        if (!item || !item.player_name) return;
+        const pid = getPlayerId(item);
+        const nl = item.player_name.toLowerCase();
+        const mv = POOL_MV_FIELD ? parseFloat(item[POOL_MV_FIELD]) || 50000000 : 50000000;
+        if (pid !== null) {
+          if (!addedIds.has(pid)) {
+            addedIds.add(pid);
+            addedNames.add(nl);
+            pool.push({
+              player_id: item.player_id,
+              Name: item.player_name,
+              Nationality: item.nationality || '',
+              Position: item.position || 'Player',
+              Age: 0,
+              MarketValue: mv,
+            });
+          }
+        } else if (!addedNames.has(nl)) {
+          addedNames.add(nl);
+          pool.push({
+            Name: item.player_name,
+            Nationality: item.nationality || '',
+            Position: item.position || 'Player',
+            Age: 0,
+            MarketValue: mv,
+          });
+        }
+      });
+      return pool;
+    };
+
+    const defaultResolveSavedKeys = (entries, targetSet, items) => {
+      if (!Array.isArray(entries)) return;
+      const validKeys = new Set(items.map((item, i) => getItemKey(item, i)));
+      entries.forEach((entry) => {
+        const rawKey = String(entry ?? '').trim();
+        if (!rawKey) return;
+        if (validKeys.has(rawKey)) {
+          targetSet.add(rawKey);
+        } else {
+          // Backward compatibility: legacy saves stored player_name strings
+          const matchIdx = items.findIndex((item, i) => {
+            const k = getItemKey(item, i);
+            return !targetSet.has(k) && FootyUI.isPlayerMatch(rawKey, item.player_name);
+          });
+          if (matchIdx !== -1) {
+            targetSet.add(getItemKey(items[matchIdx], matchIdx));
+          }
+        }
+      });
+    };
+
+    const defaultResolveUnsolvedBoardMatch = (raw, normRaw, items, guessed, pool) => {
+      const unsolvedBoardMatch = items.find((item, idx) => {
+        const k = getItemKey(item, idx);
+        return (
+          !guessed.has(k) &&
+          (FootyUI.isPlayerMatch(item.player_name, raw) ||
+            FootyUI.normalizeStr(item.player_name) === normRaw)
+        );
+      });
+      const targetPid = getPlayerId(unsolvedBoardMatch);
+      if (targetPid !== null) {
+        return (
+          pool.find((p) => getPlayerId(p) === targetPid) || {
+            player_id: unsolvedBoardMatch.player_id,
+            Name: unsolvedBoardMatch.player_name,
+            Nationality: unsolvedBoardMatch.nationality || '',
+          }
+        );
+      }
+      return null;
+    };
+
+    const defaultMatchGuess = (matched, items, guessed, wrong) => {
+      const matchedId = getPlayerId(matched);
+
+      // 1. Find matching unsolved row (prefer exact player_id match first)
+      let matchedIdx = -1;
+      if (matchedId !== null) {
+        matchedIdx = items.findIndex((item, idx) => {
+          const itemKey = getItemKey(item, idx);
+          if (guessed.has(itemKey)) return false;
+          return getPlayerId(item) === matchedId;
+        });
+      }
+      if (matchedIdx === -1) {
+        matchedIdx = items.findIndex((item, idx) => {
+          const itemKey = getItemKey(item, idx);
+          if (guessed.has(itemKey)) return false;
+          // If both carry distinct player_ids, FootyUI.isPlayerMatch returns false
+          return FootyUI.isPlayerMatch(matched, item);
+        });
+      }
+
+      // 2. Duplicate check: only block if this exact player_id (or legacy name-only entry) was already guessed
+      let alreadyCorrect = false;
+      if (matchedIdx === -1) {
+        if (matchedId !== null && guessed.has(matchedId)) {
+          alreadyCorrect = true;
+        } else {
+          alreadyCorrect = items.some((item, idx) => {
+            const itemKey = getItemKey(item, idx);
+            return guessed.has(itemKey) && FootyUI.isPlayerMatch(matched, item);
+          });
+        }
+      }
+      const alreadyWrong =
+        matchedIdx === -1 &&
+        !alreadyCorrect &&
+        Boolean(wrong && typeof wrong.has === 'function' && wrong.has(matched));
+
+      return {
+        alreadyCorrect,
+        alreadyWrong,
+        matchedIndices: matchedIdx !== -1 ? [matchedIdx] : [],
+      };
+    };
+
+    const matchGuessFn =
+      typeof config.matchGuess === 'function' ? config.matchGuess : defaultMatchGuess;
 
     // ── Game State ────────────────────────────────────────────
     let score = 0;
@@ -200,21 +338,13 @@
       }
 
       const items = getItems();
-      if (typeof config.resolveSavedKeys === 'function') {
-        config.resolveSavedKeys(saved.guessedPlayers, guessedPlayers, items);
-        config.resolveSavedKeys(saved.manuallyRevealed, manuallyRevealed, items);
-        config.resolveSavedKeys(saved.revealedHints, revealedHints, items);
-      } else {
-        if (Array.isArray(saved.guessedPlayers)) {
-          saved.guessedPlayers.forEach((p) => guessedPlayers.add(p));
-        }
-        if (Array.isArray(saved.manuallyRevealed)) {
-          saved.manuallyRevealed.forEach((p) => manuallyRevealed.add(p));
-        }
-        if (Array.isArray(saved.revealedHints)) {
-          saved.revealedHints.forEach((p) => revealedHints.add(p));
-        }
-      }
+      const resolveKeys =
+        typeof config.resolveSavedKeys === 'function'
+          ? config.resolveSavedKeys
+          : defaultResolveSavedKeys;
+      resolveKeys(saved.guessedPlayers, guessedPlayers, items);
+      resolveKeys(saved.manuallyRevealed, manuallyRevealed, items);
+      resolveKeys(saved.revealedHints, revealedHints, items);
 
       if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
         wrongGuesses.restore(saved.wrongGuesses);
@@ -519,14 +649,12 @@
       let matched = selected;
       const items = getItems();
 
-      if (!matched && typeof config.resolveUnsolvedBoardMatch === 'function') {
-        matched = config.resolveUnsolvedBoardMatch(
-          raw,
-          normRaw,
-          items,
-          guessedPlayers,
-          allPlayersPool
-        );
+      if (!matched) {
+        const resolveUnsolved =
+          typeof config.resolveUnsolvedBoardMatch === 'function'
+            ? config.resolveUnsolvedBoardMatch
+            : defaultResolveUnsolvedBoardMatch;
+        matched = resolveUnsolved(raw, normRaw, items, guessedPlayers, allPlayersPool);
       }
       if (!matched) {
         matched =
@@ -550,42 +678,11 @@
       document.getElementById('autocomplete-list').classList.add('hidden');
       dropdown.clearSelection();
 
-      let alreadyCorrect;
-      let alreadyWrong;
-      let matchedIndices = [];
-
-      if (typeof config.matchGuess === 'function') {
-        const matchRes = config.matchGuess(matched, items, guessedPlayers, wrongGuesses);
-        alreadyCorrect = Boolean(matchRes.alreadyCorrect);
-        alreadyWrong = Boolean(matchRes.alreadyWrong);
-        matchedIndices = Array.isArray(matchRes.matchedIndices) ? matchRes.matchedIndices : [];
-      } else {
-        const matchedId =
-          matched &&
-          matched.player_id !== undefined &&
-          matched.player_id !== null &&
-          String(matched.player_id).trim() !== ''
-            ? String(matched.player_id).trim()
-            : null;
-        alreadyCorrect =
-          (matchedId !== null && guessedPlayers.has(matchedId)) ||
-          items.some((item, idx) => {
-            const itemKey = getItemKey(item, idx);
-            return guessedPlayers.has(itemKey) && FootyUI.isPlayerMatch(matched, item);
-          }) ||
-          Array.from(guessedPlayers).some(
-            (p) => !/^\d+$/.test(String(p)) && FootyUI.isPlayerMatch(p, matched)
-          );
-        alreadyWrong = wrongGuesses.has(matched);
-        if (!alreadyCorrect && !alreadyWrong) {
-          items.forEach((item, idx) => {
-            const itemKey = getItemKey(item, idx);
-            if (FootyUI.isPlayerMatch(matched, item) && !guessedPlayers.has(itemKey)) {
-              matchedIndices.push(idx);
-            }
-          });
-        }
-      }
+      const matchRes = matchGuessFn(matched, items, guessedPlayers, wrongGuesses);
+      const alreadyCorrect = Boolean(matchRes && matchRes.alreadyCorrect);
+      const alreadyWrong = Boolean(matchRes && matchRes.alreadyWrong);
+      const matchedIndices =
+        matchRes && Array.isArray(matchRes.matchedIndices) ? matchRes.matchedIndices : [];
 
       const puzzleTarget = (activeGameData && activeGameData.name) || '';
 
@@ -968,7 +1065,7 @@
       allPlayersPool =
         typeof config.buildPoolFallback === 'function'
           ? config.buildPoolFallback(activeGameData, activeAllPlayers)
-          : [...activeAllPlayers];
+          : defaultBuildPoolFallback(activeGameData, activeAllPlayers);
 
       // Lives
       livesCtrl = new FootyUI.FootyLives({
@@ -996,30 +1093,8 @@
           if (typeof config.isUsedFn === 'function') {
             return Boolean(config.isUsedFn(p, getItems(), guessedPlayers, wrongGuesses));
           }
-          if (typeof config.matchGuess === 'function') {
-            const res = config.matchGuess(p, getItems(), guessedPlayers, wrongGuesses);
-            return Boolean(res && (res.alreadyCorrect || res.alreadyWrong));
-          }
-          const pId =
-            p &&
-            p.player_id !== undefined &&
-            p.player_id !== null &&
-            String(p.player_id).trim() !== ''
-              ? String(p.player_id).trim()
-              : null;
-          const usedCorrect =
-            (pId !== null && guessedPlayers.has(pId)) ||
-            getItems().some((item, idx) => {
-              const itemKey = getItemKey(item, idx);
-              return guessedPlayers.has(itemKey) && FootyUI.isPlayerMatch(p, item);
-            }) ||
-            Array.from(guessedPlayers).some(
-              (g) => !/^\d+$/.test(String(g)) && FootyUI.isPlayerMatch(g, p)
-            );
-          return Boolean(
-            usedCorrect ||
-            (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p))
-          );
+          const res = matchGuessFn(p, getItems(), guessedPlayers, wrongGuesses);
+          return Boolean(res && (res.alreadyCorrect || res.alreadyWrong));
         },
       });
 
