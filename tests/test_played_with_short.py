@@ -56,11 +56,12 @@ class TestPlayedWithDateAndSelection(unittest.TestCase):
         self.assertEqual(rps.get_n_minus_2_date(ref_date), expected)
 
     def test_n_minus_2_date_default_is_today_minus_two(self):
-        """Verifies that calling get_n_minus_2_date() without args defaults to today - 2 days."""
+        """Verifies that calling get_n_minus_2_date() without args defaults to operational today - 2 days."""
         if rps is None or not hasattr(rps, "get_n_minus_2_date"):
             self.skipTest("render_played_with_short.get_n_minus_2_date not available")
-        today = datetime.date.today()
-        expected = today - datetime.timedelta(days=2)
+        from scripts.social_uploader_utils import get_operational_date
+
+        expected = get_operational_date() - datetime.timedelta(days=2)
         self.assertEqual(rps.get_n_minus_2_date(), expected)
 
     def test_puzzle_day_for_date_launch_day(self):
