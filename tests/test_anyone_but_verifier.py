@@ -239,6 +239,37 @@ class TestAnyoneButVerifier(unittest.TestCase):
         self.assertEqual(headers.get("x-goog-api-key"), "INERT_TEST_GEMINI_KEY")
         self.assertEqual(res.get("qualifying_players"), ["Ederson"])
 
+    def test_build_catalog_lookup_preserves_highest_ranked_homonym(self):
+        from scripts.verify_anyone_but_llm import _build_catalog_lookup
+
+        homonym_list = [
+            {"Name": "Rodri", "player_id": 357565, "MarketValue": 130_000_000, "Aliases": []},
+            {"Name": "Rodri", "player_id": 999999, "MarketValue": 1_500_000, "Aliases": []},
+        ]
+        lookup = _build_catalog_lookup(homonym_list)
+        self.assertEqual(lookup["rodri"]["player_id"], 357565)
+        self.assertEqual(lookup["rodri"]["MarketValue"], 130_000_000)
+
+    def test_call_gemini_uses_rate_limiter(self):
+        from scripts.verify_anyone_but_llm import call_gemini
+
+        acquired = []
+
+        class _FakeLimiter:
+            def acquire(self, provider):
+                acquired.append(provider)
+
+            def backoff(self, provider, delay):
+                pass
+
+        with patch(
+            "scripts.verify_anyone_but_llm._call_gemini", return_value={"ok": True}
+        ) as mock_call:
+            res = call_gemini("sys", "usr", api_key="KEY", rate_limiter=_FakeLimiter())
+
+        self.assertTrue(res["ok"])
+        self.assertIsNotNone(mock_call.call_args.kwargs.get("rate_limiter"))
+
 
 if __name__ == "__main__":
     unittest.main()

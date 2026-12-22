@@ -9,10 +9,10 @@
     "settings-3PATGSTX.js",
     "share-QLQAMATS.js",
     "stats-KJFKSTWL.js",
-    "var-MQXZM5QA.js"
+    "var-6NH5LHHU.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "8bc463017547284e",
+    "games/footy-ui.min.js": "945d6c88ecd5a4e1",
     "games/footy-shell.min.js": "026419a89401dd04",
     "games/footy-ui.min.css": "ff911467fb34f390",
     "games/footy-i18n.en.min.js": "92406a107a34190b",
@@ -23,5 +23,5 @@
     "games/footy-engine-kit.min.js": "b9a0ab7306c15ec7",
     "games/footy-top10-engine.min.js": "559a789ff8d08dd2"
   },
-  "runtimeFingerprint": "34321240a78b80cb"
+  "runtimeFingerprint": "d102d87bc93c8953"
 }

@@ -544,9 +544,17 @@ export function startVarReview(opts) {
       const isRateLimited = result.rateLimited === true;
       const isDailyLimit = isRateLimited && result.rateLimitScope === 'daily';
       modalCard.classList.add('var-error');
-      varState.tokens = 1;
-      varState.checkedPlayers.delete(normGuess);
-      if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 1 }, '1 left');
+      varState.tokens = isDailyLimit ? 0 : 1;
+      if (!isDailyLimit) {
+        varState.checkedPlayers.delete(normGuess);
+      }
+      if (badgeEl) {
+        badgeEl.textContent = varT(
+          'var_left_badge',
+          { count: varState.tokens },
+          isDailyLimit ? '0' : '1 left'
+        );
+      }
       if (titleEl) {
         titleEl.textContent = isRateLimited
           ? varT('var_rate_limit_title', 'VAR RATE LIMITED')
