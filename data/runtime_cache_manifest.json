@@ -14,14 +14,14 @@
   "bundles": {
     "games/footy-ui.min.js": "0dec68894acbbdb2",
     "games/footy-shell.min.js": "7843d241daf93fcc",
-    "games/footy-ui.min.css": "f7db290564943bad",
+    "games/footy-ui.min.css": "cb17d6e002d6187b",
     "games/footy-i18n.en.min.js": "92406a107a34190b",
     "games/footy-i18n.es.min.js": "ebf81da766e738f0",
-    "games/footy-lobby.min.js": "5c95f5bc65a5ff8b",
+    "games/footy-lobby.min.js": "d21a707eba079a91",
     "games/footy-permalink.min.js": "afb68f007989821c",
     "games/footy-league-mode.min.js": "9e00605367f3c50c",
     "games/footy-engine-kit.min.js": "b9a0ab7306c15ec7",
     "games/footy-top10-engine.min.js": "f01b43bc38066898"
   },
-  "runtimeFingerprint": "f3b990c7f94e590b"
+  "runtimeFingerprint": "48d3dd5546de8a29"
 }
