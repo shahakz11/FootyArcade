@@ -285,17 +285,10 @@ export function FootyWrongGuesses(sectionId, containerId) {
   function findMatchKey(parsed) {
     if (!parsed) return null;
     if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
-    const isNumQuery = parsed.id !== null && /^\d+$/.test(parsed.id);
     let fallbackKey = null;
     entries.forEach((entry, k) => {
       if (parsed.id !== null && entry.id !== null) {
         if (entry.id === parsed.id) {
-          fallbackKey = k;
-        } else if (
-          !(isNumQuery && /^\d+$/.test(entry.id)) &&
-          parsed.norm &&
-          entry.norm === parsed.norm
-        ) {
           fallbackKey = k;
         }
       } else if (parsed.norm && entry.norm === parsed.norm) {

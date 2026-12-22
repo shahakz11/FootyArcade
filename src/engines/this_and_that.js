@@ -968,9 +968,15 @@ FootyUI.bootGamePermalink(
         for (let i = 0; i < validAnswerNames.length; i++) {
           const ansName = validAnswerNames[i];
           const ansPid = normalizePid(validPlayerIds[i]);
+          const ansDetail = Array.isArray(puzzleData.answer_details)
+            ? puzzleData.answer_details[i]
+            : null;
+          const ansNationality =
+            (ansDetail && (ansDetail.nationality || ansDetail.Nationality)) || '';
           let ansTarget;
           if (ansPid !== null) {
             ansTarget = { Name: ansName, player_id: validPlayerIds[i] };
+            if (ansNationality) ansTarget.nationality = ansNationality;
           } else {
             const ansNorm = norm(ansName);
             ansTarget =
