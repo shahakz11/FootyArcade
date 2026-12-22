@@ -284,12 +284,11 @@ def _extract_target_optional_imports(test_file: Path, class_name: str | None = N
 
     unconditional_top_imports: set[str] = set()
     optional_symbol_to_pkg: dict[str, set[str]] = {}
-    class_node: ast.ClassDef | None = None
+    class_defs: dict[str, ast.ClassDef] = {}
 
     for stmt in tree.body:
         if isinstance(stmt, ast.ClassDef):
-            if stmt.name == class_name:
-                class_node = stmt
+            class_defs[stmt.name] = stmt
             continue
         if isinstance(stmt, ast.Try):
             try_pkgs = _optional_imports_in_node(stmt)
@@ -304,17 +303,27 @@ def _extract_target_optional_imports(test_file: Path, class_name: str | None = N
             continue
         unconditional_top_imports.update(_optional_imports_in_node(stmt))
 
-    if class_node is None:
+    if class_name not in class_defs:
         raise AssertionError(
             f"Target class {class_name!r} not found in {test_file.relative_to(REPO_ROOT)}"
         )
 
     required = set(unconditional_top_imports)
-    required.update(_optional_imports_in_node(class_node))
-
-    for child in ast.walk(class_node):
-        if isinstance(child, ast.Name) and child.id in optional_symbol_to_pkg:
-            required.update(optional_symbol_to_pkg[child.id])
+    visited_classes: set[str] = set()
+    queue: list[str] = [class_name]
+    while queue:
+        current_name = queue.pop()
+        if current_name in visited_classes or current_name not in class_defs:
+            continue
+        visited_classes.add(current_name)
+        current_node = class_defs[current_name]
+        required.update(_optional_imports_in_node(current_node))
+        for child in ast.walk(current_node):
+            if isinstance(child, ast.Name) and child.id in optional_symbol_to_pkg:
+                required.update(optional_symbol_to_pkg[child.id])
+        for base in current_node.bases:
+            if isinstance(base, ast.Name) and base.id in class_defs:
+                queue.append(base.id)
 
     return required
 
@@ -1249,9 +1258,19 @@ class TestCiParity(unittest.TestCase):
             "playwright-e2e-shard must install pinned axe-core via npm ci",
         )
         self.assertIn(
+            "if: ${{ matrix.needs_axe }}",
+            ci_blocks["playwright-e2e-shard"],
+            "playwright-e2e-shard must gate Node.js / npm ci setup on matrix.needs_axe",
+        )
+        self.assertIn(
             "AXE_CORE_PATH",
             ci_blocks["playwright-e2e-shard"],
             "playwright-e2e-shard must expose AXE_CORE_PATH for axe-core contrast tests",
+        )
+        self.assertRegex(
+            ci_blocks["playwright-e2e-shard"],
+            r'(?s)NEEDS_AXE:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}.*if\s+\[\s*"\$NEEDS_AXE"\s*=\s*"true"\s*\];\s*then\s+export\s+AXE_CORE_PATH=',
+            "playwright-e2e-shard must only export AXE_CORE_PATH when matrix.needs_axe is true",
         )
 
         # All stages in scripts/verify_ci.py that run unittest targets must enforce --fail-on-skip
@@ -1801,23 +1820,49 @@ jobs:
         self.assertIn("ldd", shard_block)
         self.assertIn("python3 -m playwright install-deps chromium", shard_block)
 
-        # Split matrix include entries by "- shard:" and verify 3 shards with zero target overlap
+        # Split matrix include entries by "- shard:" and verify 4 shards with zero target overlap
         shard_sections = re.split(r"(?m)^\s*-\s+shard:\s*(\d+)\s*$", shard_block)
         # re.split with one capture group yields [prefix, id1, body1, id2, body2, ...]
         shard_ids = shard_sections[1::2]
         shard_bodies = shard_sections[2::2]
         self.assertEqual(
             shard_ids,
-            ["1", "2", "3"],
-            f"Expected 3 Playwright E2E shards (1, 2, 3), got {shard_ids}",
+            ["1", "2", "3", "4"],
+            f"Expected 4 Playwright E2E shards (1, 2, 3, 4), got {shard_ids}",
         )
 
         # Trim the last shard body before steps: so we only inspect matrix target declarations
+        steps_block = shard_bodies[-1].split("\n    steps:", 1)[1]
         shard_bodies[-1] = shard_bodies[-1].split("\n    steps:", 1)[0]
 
+        expected_needs_axe = {
+            "contrast-a11y-1": "true",
+            "contrast-a11y-2": "true",
+            "gameplay-e2e": "false",
+            "focus-layout-e2e": "false",
+        }
+        seen_names: list[str] = []
         seen_targets: dict[tuple[Path, str | None], str] = {}
         overlaps: list[str] = []
         for shard_id, body in zip(shard_ids, shard_bodies):
+            name_match = re.search(r"(?m)^\s*name:\s*([A-Za-z0-9_-]+)\s*$", body)
+            self.assertIsNotNone(
+                name_match, f"Playwright shard {shard_id} must declare a shard name"
+            )
+            shard_name = name_match.group(1)
+            seen_names.append(shard_name)
+
+            needs_axe_match = re.search(r"(?m)^\s*needs_axe:\s*(true|false)\s*$", body)
+            self.assertIsNotNone(
+                needs_axe_match,
+                f"Playwright shard {shard_id} ({shard_name}) must declare boolean needs_axe",
+            )
+            self.assertEqual(
+                needs_axe_match.group(1),
+                expected_needs_axe.get(shard_name),
+                f"Unexpected needs_axe value for shard {shard_id} ({shard_name})",
+            )
+
             targets = _extract_python_test_targets(body)
             self.assertGreater(
                 len(targets),
@@ -1835,16 +1880,40 @@ jobs:
                     seen_targets[target] = shard_id
 
         self.assertEqual(
+            seen_names,
+            ["contrast-a11y-1", "contrast-a11y-2", "gameplay-e2e", "focus-layout-e2e"],
+            f"Unexpected Playwright E2E shard names: {seen_names}",
+        )
+        self.assertEqual(
             overlaps,
             [],
             f"Playwright shards have overlapping targets: {overlaps}",
         )
 
+        # Verify Node setup, npm ci, and AXE_CORE_PATH are gated on matrix.needs_axe
+        self.assertRegex(
+            steps_block,
+            r"- name: Set up Node\.js 22\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+uses:\s*actions/setup-node@",
+            "Set up Node.js 22 step must be gated with if: ${{ matrix.needs_axe }}",
+        )
+        self.assertRegex(
+            steps_block,
+            r"- name: Install root Node dependencies \(pinned axe-core\)\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+run:\s*npm ci --no-audit --no-fund",
+            "Install root Node dependencies step must be gated with if: ${{ matrix.needs_axe }}",
+        )
+        self.assertNotRegex(
+            steps_block,
+            r"(?m)^\s+AXE_CORE_PATH:",
+            "AXE_CORE_PATH must not be set unconditionally in step env",
+        )
+
         # Verify lightweight aggregator job preserves the required Playwright E2E Tests check name
+        # and uses !cancelled() so superseded PR runs report as cancelled rather than failed.
         aggregator_block = ci_blocks["playwright-e2e-tests"]
         self.assertIn("name: Playwright E2E Tests", aggregator_block)
         self.assertIn("playwright-e2e-shard", aggregator_block)
-        self.assertIn("if: always()", aggregator_block)
+        self.assertIn("if: ${{ !cancelled() }}", aggregator_block)
+        self.assertNotIn("if: always()", aggregator_block)
         self.assertIn("needs.playwright-e2e-shard.result", aggregator_block)
 
     def test_deploy_workflow_hardens_artifact_integrity_provenance_and_firebase_cli(self):

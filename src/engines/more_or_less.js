@@ -26,24 +26,10 @@ FootyUI.bootGamePermalink(
     const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
-    function tr(key, params, fallback) {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-        const val = FootyI18n.t(key, params);
-        if (val && val !== key) return val;
-      }
-      let out = fallback || key;
-      if (params && typeof params === 'object') {
-        Object.keys(params).forEach((k) => {
-          out = out.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
-        });
-      }
-      return out;
-    }
-
     function statLabel(statKey) {
       const entry = STAT_I18N_MAP[statKey];
       if (!entry) return String(statKey || '');
-      return tr(entry[0], null, entry[1]);
+      return FootyI18n.tr(entry[0], entry[1]);
     }
 
     function formatNumber(val) {
@@ -215,36 +201,38 @@ FootyUI.bootGamePermalink(
 
     function initUI() {
       document.getElementById('puzzle-badge').textContent =
-        `${tr('puzzle', null, 'PUZZLE')} #${puzzleNum}`;
+        `${FootyI18n.tr('puzzle', 'PUZZLE')} #${puzzleNum}`;
 
       const titleEl = document.getElementById('game-title-heading');
-      if (titleEl) titleEl.textContent = tr('mol_title', null, 'MORE OR LESS');
+      if (titleEl) titleEl.textContent = FootyI18n.tr('mol_title', 'MORE OR LESS');
       const subEl = document.getElementById('game-subtitle-heading');
       if (subEl)
-        subEl.textContent = tr(
+        subEl.textContent = FootyI18n.tr(
           'mol_subtitle',
-          null,
           'Compare Verified Career Stats Across 10 Rounds'
         );
       const anchorBadge = document.getElementById('anchor-role-badge');
-      if (anchorBadge) anchorBadge.textContent = tr('mol_anchor_badge', null, 'ANCHOR');
+      if (anchorBadge) anchorBadge.textContent = FootyI18n.tr('mol_anchor_badge', 'ANCHOR');
       const challengerBadge = document.getElementById('challenger-role-badge');
       if (challengerBadge)
-        challengerBadge.textContent = tr('mol_challenger_badge', null, 'CHALLENGER');
+        challengerBadge.textContent = FootyI18n.tr('mol_challenger_badge', 'CHALLENGER');
       const moreLbl = document.getElementById('btn-more-label');
-      if (moreLbl) moreLbl.textContent = tr('mol_more_btn', null, 'MORE');
+      if (moreLbl) moreLbl.textContent = FootyI18n.tr('mol_more_btn', 'MORE');
       const lessLbl = document.getElementById('btn-less-label');
-      if (lessLbl) lessLbl.textContent = tr('mol_less_btn', null, 'LESS');
+      if (lessLbl) lessLbl.textContent = FootyI18n.tr('mol_less_btn', 'LESS');
       const kbdHint = document.getElementById('kbd-hint');
       if (kbdHint)
-        kbdHint.textContent = tr('mol_kbd_hint', null, 'Keyboard: ↑ / M for More · ↓ / L for Less');
+        kbdHint.textContent = FootyI18n.tr(
+          'mol_kbd_hint',
+          'Keyboard: ↑ / M for More · ↓ / L for Less'
+        );
       const livesLbl = document.getElementById('lives-label');
-      if (livesLbl) livesLbl.textContent = `${tr('lives', null, 'Lives')}:`;
+      if (livesLbl) livesLbl.textContent = `${FootyI18n.tr('lives', 'Lives')}:`;
       const giveUpLbl = document.getElementById('give-up-btn-label');
-      if (giveUpLbl) giveUpLbl.textContent = tr('give_up', null, 'Give Up');
+      if (giveUpLbl) giveUpLbl.textContent = FootyI18n.tr('give_up', 'Give Up');
       const breakdownHeading = document.getElementById('modal-breakdown-heading');
       if (breakdownHeading)
-        breakdownHeading.textContent = tr('mol_breakdown_title', null, 'ROUND BREAKDOWN');
+        breakdownHeading.textContent = FootyI18n.tr('mol_breakdown_title', 'ROUND BREAKDOWN');
 
       FootyUI.initGameNote(gameNote);
     }
@@ -312,15 +300,15 @@ FootyUI.bootGamePermalink(
     function renderState(animateSlide = false) {
       const score = getScore();
       const roundDisplay = Math.min(currentRoundIdx + 1, totalRounds);
-      document.getElementById('round-counter-label').textContent = tr(
+      document.getElementById('round-counter-label').textContent = FootyI18n.tr(
         'mol_round_of',
-        { round: roundDisplay, total: totalRounds },
-        `Round ${roundDisplay}/${totalRounds}`
+        `Round ${roundDisplay}/${totalRounds}`,
+        { round: roundDisplay, total: totalRounds }
       );
-      document.getElementById('score-counter-label').textContent = tr(
+      document.getElementById('score-counter-label').textContent = FootyI18n.tr(
         'mol_score_of',
-        { score, total: totalRounds },
-        `Score: ${score}/${totalRounds}`
+        `Score: ${score}/${totalRounds}`,
+        { score, total: totalRounds }
       );
       renderProgressBar();
 
@@ -380,16 +368,16 @@ FootyUI.bootGamePermalink(
         challenger.name
       );
 
-      document.getElementById('comparison-prompt').textContent = tr(
+      document.getElementById('comparison-prompt').textContent = FootyI18n.tr(
         'mol_prompt',
+        `Does ${challenger.name} have MORE or LESS ${statLabel(challenger.stat_key)} than ${anchor.name} has ${statLabel(anchor.stat_key)} (${formatNumber(anchor.stat_value)})?`,
         {
           challenger: challenger.name,
           challengerStat: statLabel(challenger.stat_key),
           anchor: anchor.name,
           anchorStat: statLabel(anchor.stat_key),
           anchorVal: formatNumber(anchor.stat_value),
-        },
-        `Does ${challenger.name} have MORE or LESS ${statLabel(challenger.stat_key)} than ${anchor.name} has ${statLabel(anchor.stat_key)} (${formatNumber(anchor.stat_value)})?`
+        }
       );
 
       setControlsDisabled(false);
@@ -441,14 +429,14 @@ FootyUI.bootGamePermalink(
         valEl.className =
           'font-headline text-4xl sm:text-5xl text-positive-border tracking-wide tabular-nums';
         challengerCard.classList.add('border-positive-border');
-        const msg = tr(
+        const msg = FootyI18n.tr(
           'mol_correct_toast',
+          `Correct! ${challenger.name} has ${formatNumber(challenger.stat_value)} ${statLabel(challenger.stat_key)} ✅`,
           {
             name: challenger.name,
             val: formatNumber(challenger.stat_value),
             stat: statLabel(challenger.stat_key),
-          },
-          `Correct! ${challenger.name} has ${formatNumber(challenger.stat_value)} ${statLabel(challenger.stat_key)} ✅`
+          }
         );
         FootyUI.toast(msg, 'success');
         if (typeof FootyUI.announce === 'function') FootyUI.announce(msg);
@@ -457,14 +445,14 @@ FootyUI.bootGamePermalink(
           'font-headline text-4xl sm:text-5xl text-negative-border tracking-wide tabular-nums';
         challengerCard.classList.add('border-negative');
         livesCtrl.loseLife();
-        const msg = tr(
+        const msg = FootyI18n.tr(
           'mol_wrong_toast',
+          `Wrong! ${challenger.name} has ${formatNumber(challenger.stat_value)} ${statLabel(challenger.stat_key)} — lost 1 life`,
           {
             name: challenger.name,
             val: formatNumber(challenger.stat_value),
             stat: statLabel(challenger.stat_key),
-          },
-          `Wrong! ${challenger.name} has ${formatNumber(challenger.stat_value)} ${statLabel(challenger.stat_key)} — lost 1 life`
+          }
         );
         FootyUI.toast(msg, 'error');
         if (typeof FootyUI.announce === 'function') FootyUI.announce(msg, { assertive: true });
@@ -628,33 +616,33 @@ FootyUI.bootGamePermalink(
       const lossRound = Math.max(1, roundResults.length);
       const msg =
         outcome === 'win'
-          ? tr(
+          ? FootyI18n.tr(
               'mol_win_msg',
-              { total: totalRounds, lives: livesLeft },
-              `You conquered the ${totalRounds}-round chain with ${livesLeft} lives left!`
+              `You conquered the ${totalRounds}-round chain with ${livesLeft} lives left!`,
+              { total: totalRounds, lives: livesLeft }
             )
           : outcome === 'partial'
-            ? tr(
+            ? FootyI18n.tr(
                 'mol_partial_msg',
-                { total: totalRounds, score },
-                `You completed all ${totalRounds} rounds with ${score}/${totalRounds} right!`
+                `You completed all ${totalRounds} rounds with ${score}/${totalRounds} right!`,
+                { total: totalRounds, score }
               )
             : isSurrender
               ? roundResults.length === 0
-                ? tr(
+                ? FootyI18n.tr(
                     'mol_surrender_zero_msg',
-                    { total: totalRounds },
-                    `You gave up before making a guess. Final score: 0/${totalRounds}.`
+                    `You gave up before making a guess. Final score: 0/${totalRounds}.`,
+                    { total: totalRounds }
                   )
-                : tr(
+                : FootyI18n.tr(
                     'mol_surrender_msg',
-                    { score, total: totalRounds },
-                    `You ended the run early. Final score: ${score}/${totalRounds}.`
+                    `You ended the run early. Final score: ${score}/${totalRounds}.`,
+                    { score, total: totalRounds }
                   )
-              : tr(
+              : FootyI18n.tr(
                   'mol_loss_msg',
-                  { round: lossRound, score, total: totalRounds },
-                  `Out of lives on Round ${lossRound}! Final score: ${score}/${totalRounds}.`
+                  `Out of lives on Round ${lossRound}! Final score: ${score}/${totalRounds}.`,
+                  { round: lossRound, score, total: totalRounds }
                 );
 
       const backInTimeLinks = isBackInTime
@@ -665,12 +653,12 @@ FootyUI.bootGamePermalink(
         ...shareOpts,
         title:
           outcome === 'win'
-            ? tr('outcome_perfect_title', null, 'MASTERMIND!')
+            ? FootyI18n.tr('outcome_perfect_title', 'MASTERMIND!')
             : outcome === 'partial'
-              ? tr('outcome_partial_title', null, 'GRITTY FINISH!')
+              ? FootyI18n.tr('outcome_partial_title', 'GRITTY FINISH!')
               : isSurrender
-                ? tr('mol_surrender_title', null, 'GAVE UP')
-                : tr('outcome_loss_title', null, 'GAME OVER'),
+                ? FootyI18n.tr('mol_surrender_title', 'GAVE UP')
+                : FootyI18n.tr('outcome_loss_title', 'GAME OVER'),
         message: msg,
         streak: stats.streak || 0,
         isBackInTime,

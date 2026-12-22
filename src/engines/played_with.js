@@ -291,10 +291,7 @@ FootyUI.bootGamePermalink(
           step: revealedClues.length,
           lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
         });
-        const isEs =
-          (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
-          (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
-          (typeof location !== 'undefined' && location.pathname.includes('/es/'));
+        const isEs = FootyI18n.isSpanish();
         const msg = isEs
           ? `¡Nacionalidad revelada: ${natVal}! 💡`
           : `Nationality revealed: ${natVal} 💡`;
@@ -336,10 +333,7 @@ FootyUI.bootGamePermalink(
           step: revealedClues.length,
           lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
         });
-        const isEs =
-          (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
-          (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
-          (typeof location !== 'undefined' && location.pathname.includes('/es/'));
+        const isEs = FootyI18n.isSpanish();
         const msg = isEs ? `¡Posición revelada: ${posVal}! 💡` : `Position revealed: ${posVal} 💡`;
         FootyUI.toast(msg, 'info');
       });

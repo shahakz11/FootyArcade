@@ -1193,6 +1193,15 @@
     return currentLang || 'en';
   }
 
+  function isSpanish() {
+    const p = typeof window !== 'undefined' && window.location?.pathname;
+    return (
+      getLang() === 'es' ||
+      (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
+      (typeof p === 'string' && (p === '/es' || p.includes('/es/')))
+    );
+  }
+
   function setLang(lang) {
     if (lang !== 'es' && lang !== 'en') lang = 'en';
     currentLang = lang;
@@ -1217,26 +1226,22 @@
   }
 
   /**
+   * Translates a given key with an explicit fallback string and optional interpolation params.
+   */
+  function tr(key, fallback, params, langOverride) {
+    const dict = TRANSLATIONS[langOverride || currentLang || 'en'] || TRANSLATIONS.en;
+    let str = String(dict[key] ?? TRANSLATIONS.en[key] ?? fallback ?? key);
+    if (params && typeof params === 'object') {
+      for (const k of Object.keys(params)) str = str.replaceAll(`{${k}}`, String(params[k]));
+    }
+    return str;
+  }
+
+  /**
    * Translates a given key with optional string interpolation params.
    */
   function t(key, params, langOverride) {
-    const lang = langOverride || currentLang || 'en';
-    const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
-    let str =
-      dict[key] !== undefined
-        ? dict[key]
-        : TRANSLATIONS.en[key] !== undefined
-          ? TRANSLATIONS.en[key]
-          : typeof params === 'string'
-            ? params
-            : key;
-
-    if (params && typeof params === 'object') {
-      Object.keys(params).forEach((k) => {
-        str = str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
-      });
-    }
-    return str;
+    return tr(key, typeof params === 'string' ? params : key, params, langOverride);
   }
 
   /**
@@ -1594,7 +1599,9 @@
   global.FootyI18n = {
     getLang,
     setLang,
+    isSpanish,
     t,
+    tr,
     escapeAttr,
     applyTranslations,
     getCounterpartUrl,

@@ -604,7 +604,7 @@ FootyUI.bootGamePermalink(
       if (!step) return;
 
       document.getElementById('progress-step').textContent = activeStepIndex + 1;
-      const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+      const isEs = FootyI18n.isSpanish();
       if (isEs) {
         const demonymEs =
           typeof FootyI18n !== 'undefined'
@@ -692,14 +692,12 @@ FootyUI.bootGamePermalink(
         lives: livesCtrl.get(),
       });
 
-      const hintToastMsg =
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('toast_hint_revealed')
-          : document.documentElement.lang === 'es' || location.pathname.includes('/es/')
-            ? '¡Pista revelada! 💡'
-            : 'Hint revealed! 💡';
+      const isEs = FootyI18n.isSpanish();
+      const hintToastMsg = FootyI18n.tr(
+        'toast_hint_revealed',
+        isEs ? '¡Pista revelada! 💡' : 'Hint revealed! 💡'
+      );
       FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
-      const isEs = document.documentElement.lang === 'es' || location.pathname.includes('/es/');
       const posDisplay =
         isEs && typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
           ? FootyI18n.translatePosition(pos)
@@ -1340,11 +1338,6 @@ FootyUI.bootGamePermalink(
       const container = document.getElementById('summary-breakdown-container');
       container.textContent = '';
 
-      const t = (key, params) =>
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-          ? FootyI18n.t(key, params)
-          : key;
-
       const steps = activeGameData.steps || [];
       steps.forEach((st, idx) => {
         const rec = stepRecords[idx];
@@ -1370,7 +1363,7 @@ FootyUI.bootGamePermalink(
         const subSpan = document.createElement('span');
         subSpan.className = 'text-[11px] font-mono text-on-surface-variant block';
         const localizedDiff = localizeDifficulty(st.difficulty);
-        const eligibleText = t('passport_eligible_players', { count: poolCount });
+        const eligibleText = FootyI18n.tr('passport_eligible_players', null, { count: poolCount });
         subSpan.textContent = `${localizedDiff} • ${eligibleText}`;
         metaWrap.appendChild(natSpan);
         metaWrap.appendChild(subSpan);
@@ -1395,7 +1388,9 @@ FootyUI.bootGamePermalink(
             'text-xs font-mono text-correct font-bold flex items-center gap-1';
           statusIcon.textContent = 'check_circle';
           statusBadge.appendChild(statusIcon);
-          const solvedText = t('passport_solved_player', { player: rec.guessed || '' });
+          const solvedText = FootyI18n.tr('passport_solved_player', null, {
+            player: rec.guessed || '',
+          });
           statusBadge.appendChild(document.createTextNode(` ${solvedText}`));
           statusWrap.appendChild(statusBadge);
           if (
@@ -1417,7 +1412,9 @@ FootyUI.bootGamePermalink(
           statusBadge.className = 'text-xs font-mono text-error font-bold flex items-center gap-1';
           statusIcon.textContent = 'cancel';
           statusBadge.appendChild(statusIcon);
-          const missedText = rec ? t('passport_skipped') : t('passport_unfinished');
+          const missedText = rec
+            ? FootyI18n.tr('passport_skipped')
+            : FootyI18n.tr('passport_unfinished');
           statusBadge.appendChild(document.createTextNode(` ${missedText}`));
           statusWrap.appendChild(statusBadge);
         }
@@ -1443,7 +1440,7 @@ FootyUI.bootGamePermalink(
         const summary = document.createElement('summary');
         summary.className = 'text-xs font-mono text-accent hover:underline flex items-center gap-1';
         const summaryLabel = document.createElement('span');
-        summaryLabel.textContent = t('passport_view_all_qualifying', {
+        summaryLabel.textContent = FootyI18n.tr('passport_view_all_qualifying', null, {
           count: canonicalPool.length,
         });
         const expandIcon = document.createElement('span');

@@ -9,19 +9,6 @@
 (function (global) {
   'use strict';
 
-  function t(key, params, fallback) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-      return FootyI18n.t(key, params);
-    }
-    let out = fallback !== undefined ? fallback : key;
-    if (params && typeof params === 'object') {
-      Object.keys(params).forEach((k) => {
-        out = out.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
-      });
-    }
-    return out;
-  }
-
   function init(config) {
     const GAME_ID = config.gameId;
     const ACCENT_HEX = config.accentHex;
@@ -159,16 +146,16 @@
         outcome,
         isPartial,
         title: result.won
-          ? t('top10_completed_title', null, 'COMPLETED')
+          ? FootyI18n.tr('top10_completed_title', 'COMPLETED')
           : isPartial
-            ? t('top10_solid_effort_title', null, 'SOLID EFFORT!')
-            : t('top10_game_over_title', null, 'GAME OVER'),
+            ? FootyI18n.tr('top10_solid_effort_title', 'SOLID EFFORT!')
+            : FootyI18n.tr('top10_game_over_title', 'GAME OVER'),
         message: result.won
-          ? t('top10_already_completed_msg', null, 'You have already completed this puzzle.')
-          : t(
+          ? FootyI18n.tr('top10_already_completed_msg', 'You have already completed this puzzle.')
+          : FootyI18n.tr(
               'top10_already_played_msg',
-              { score: result.score, total },
-              `You already played this puzzle. Final score: ${result.score} / ${total}.`
+              `You already played this puzzle. Final score: ${result.score} / ${total}.`,
+              { score: result.score, total }
             ),
         score: result.score,
         maxScore: total,
@@ -251,8 +238,8 @@
 
     function initUI() {
       document.getElementById('puzzle-badge').textContent = isBackInTime
-        ? t('puzzle_badge_past', { num: puzzleNum }, `PUZZLE #${puzzleNum} — PAST`)
-        : t('puzzle_badge_current', { num: puzzleNum }, `PUZZLE #${puzzleNum}`);
+        ? FootyI18n.tr('puzzle_badge_past', `PUZZLE #${puzzleNum} — PAST`, { num: puzzleNum })
+        : FootyI18n.tr('puzzle_badge_current', `PUZZLE #${puzzleNum}`, { num: puzzleNum });
       document.getElementById('target-name').textContent = activeGameData.name;
       document.getElementById('total-rows-counter').textContent = getItems().length;
 
@@ -278,8 +265,12 @@
       tbody.textContent = '';
 
       getItems().forEach((item, i) => {
-        const hintAria = t('row_hint_aria', { num: i + 1 }, `Reveal all hints for row #${i + 1}`);
-        const revealAria = t('row_reveal_aria', { num: i + 1 }, `Reveal player for row #${i + 1}`);
+        const hintAria = FootyI18n.tr('row_hint_aria', `Reveal all hints for row #${i + 1}`, {
+          num: i + 1,
+        });
+        const revealAria = FootyI18n.tr('row_reveal_aria', `Reveal player for row #${i + 1}`, {
+          num: i + 1,
+        });
         const itemKey = getItemKey(item, i);
         const isGuessed = guessedPlayers.has(itemKey);
         const isManual = manuallyRevealed.has(itemKey);
@@ -486,10 +477,13 @@
       if (guessedPlayers.has(itemKey) || manuallyRevealed.has(itemKey)) return;
 
       FootyUI.confirm({
-        title: t('top10_reveal_player_title', null, 'REVEAL PLAYER?'),
-        message: t('top10_reveal_player_msg', null, 'Are you sure you want to reveal this player?'),
-        confirmText: t('top10_reveal_player_confirm', null, 'REVEAL'),
-        cancelText: t('top10_reveal_player_cancel', null, 'CANCEL'),
+        title: FootyI18n.tr('top10_reveal_player_title', 'REVEAL PLAYER?'),
+        message: FootyI18n.tr(
+          'top10_reveal_player_msg',
+          'Are you sure you want to reveal this player?'
+        ),
+        confirmText: FootyI18n.tr('top10_reveal_player_confirm', 'REVEAL'),
+        cancelText: FootyI18n.tr('top10_reveal_player_cancel', 'CANCEL'),
         onConfirm: () => {
           FootyUI.trackHint({
             step: index + 1,
@@ -608,11 +602,9 @@
           extraDetails: 'duplicate guess',
         });
         FootyUI.toast(
-          t(
-            'toast_already_guessed',
-            { name: matched.Name },
-            `"${matched.Name}" was already guessed!`
-          ),
+          FootyI18n.tr('toast_already_guessed', `"${matched.Name}" was already guessed!`, {
+            name: matched.Name,
+          }),
           'error'
         );
         return;
@@ -644,12 +636,10 @@
         document.getElementById('score-counter').textContent = score;
         FootyUI.showFeedback({
           isCorrect: true,
-          title: t('top10_correct_title', null, 'CORRECT!'),
-          message: t(
-            'top10_correct_msg',
-            { name: matched.Name },
-            `${matched.Name} is on the list!`
-          ),
+          title: FootyI18n.tr('top10_correct_title', 'CORRECT!'),
+          message: FootyI18n.tr('top10_correct_msg', `${matched.Name} is on the list!`, {
+            name: matched.Name,
+          }),
         });
         checkWinLoss();
         saveCurrentProgress();
@@ -686,11 +676,11 @@
             : '';
         FootyUI.showFeedback({
           isCorrect: false,
-          title: t('top10_incorrect_title', null, 'INCORRECT!'),
-          message: t(
+          title: FootyI18n.tr('top10_incorrect_title', 'INCORRECT!'),
+          message: FootyI18n.tr(
             'top10_incorrect_msg',
-            { name: matched.Name },
-            `${matched.Name} is not on the list. Lost 1 life.`
+            `${matched.Name} is not on the list. Lost 1 life.`,
+            { name: matched.Name }
           ),
           guess: matched.Name,
           player_id: matched && matched.player_id != null ? matched.player_id : null,
@@ -777,17 +767,17 @@
         }
 
         const droppedText = droppedItem
-          ? t(
+          ? FootyI18n.tr(
               'top10_var_dropped_suffix',
-              { dropped: droppedItem.player_name, max: maxListLength },
-              ` (${droppedItem.player_name} moved off top ${maxListLength})`
+              ` (${droppedItem.player_name} moved off top ${maxListLength})`,
+              { dropped: droppedItem.player_name, max: maxListLength }
             )
           : '';
         const toastMsg =
-          t(
+          FootyI18n.tr(
             'top10_var_overruled_msg',
-            { player: playerName, rank: insertedIndex + 1 },
-            `VAR Overruled: ${playerName} inserted at #${insertedIndex + 1}!`
+            `VAR Overruled: ${playerName} inserted at #${insertedIndex + 1}!`,
+            { player: playerName, rank: insertedIndex + 1 }
           ) + droppedText;
         FootyUI.toast(toastMsg, 'success');
 
@@ -1114,14 +1104,13 @@
       document.getElementById('give-up-btn').addEventListener('click', () => {
         if (gameOver) return;
         FootyUI.confirm({
-          title: t('top10_give_up_title', null, 'GIVE UP?'),
-          message: t(
+          title: FootyI18n.tr('top10_give_up_title', 'GIVE UP?'),
+          message: FootyI18n.tr(
             'top10_give_up_msg',
-            null,
             'Are you sure you want to give up and reveal all answers?'
           ),
-          confirmText: t('top10_give_up_confirm', null, 'GIVE UP'),
-          cancelText: t('top10_give_up_cancel', null, 'KEEP PLAYING'),
+          confirmText: FootyI18n.tr('top10_give_up_confirm', 'GIVE UP'),
+          cancelText: FootyI18n.tr('top10_give_up_cancel', 'KEEP PLAYING'),
           onConfirm: () => {
             FootyUI.trackGiveUp({
               step: 1,
