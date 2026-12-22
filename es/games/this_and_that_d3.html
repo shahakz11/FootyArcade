@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=22"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=22"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-BZOLZXZB.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-CLW6EBQQ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=22" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=23"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=23"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-KUVWEDIQ.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-ZZZORAYB.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=23" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=22"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=23"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -173,8 +173,8 @@ PUZZLE #1
 </section>
 
 <section class="max-w-md mx-auto w-full">
-<div id="fa-lives-bar" class="flex items-center justify-between">
-<div class="flex items-center gap-3">
+<div id="fa-lives-bar" class="flex flex-wrap items-center justify-between gap-2">
+<div class="flex flex-wrap items-center gap-2">
 <div class="flex items-center gap-1.5 text-error" data-fa-heart>
 <span class="material-symbols-outlined fill-current text-lg" id="fa-heart-icon" aria-hidden="true">favorite</span>
 <span class="font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">Vidas:&nbsp;<span id="lives-counter">5</span></span>
@@ -184,6 +184,9 @@ PUZZLE #1
 </button>
 <button id="give-up-btn" class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Rendirse
+</button>
+<button id="pnp-trigger-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer" title="2 Jugadores Locales (Pasar y Jugar)">
+<span class="material-symbols-outlined text-xs" aria-hidden="true">group</span> Pasar y Jugar
 </button>
 </div>
 <div class="text-accent font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">
@@ -699,9 +702,9 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=22"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=22"></script>
-<script defer src="../../games/footy-permalink.min.js?v=22"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=23"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=23"></script>
+<script defer src="../../games/footy-permalink.min.js?v=23"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_club", "statement_a": "Played for Real Madrid", "statement_b": "Played for Bayer Leverkusen", "statement_a_es": "Jugó en el Real Madrid", "statement_b_es": "Jugó en el Bayer Leverkusen", "total_answers": 6, "answer_names": ["Chicharito", "Daniel Carvajal", "Emerson", "Toni Kroos", "Zé Roberto", "Lucas Vázquez"], "answer_details": [{"name": "Chicharito", "nationality": "Mexico", "position": "Attack", "market_value": 80000000, "player_id": 50935}, {"name": "Daniel Carvajal", "nationality": "Spain", "position": "Defender", "market_value": 80000000, "player_id": 138927}, {"name": "Emerson", "nationality": "Brazil", "position": "Midfield", "market_value": 80000000, "player_id": 70}, {"name": "Toni Kroos", "nationality": "Germany", "position": "Midfield", "market_value": 80000000, "player_id": 31909}, {"name": "Zé Roberto", "nationality": "Brazil", "position": "Midfield", "market_value": 80000000, "player_id": 89}, {"name": "Lucas Vázquez", "nationality": "Spain", "position": "Defender", "market_value": 25000000, "player_id": 221316}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "888887", "valid_player_ids": [50935, 138927, 70, 31909, 89, 221316]};
@@ -714,7 +717,7 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
         const DAY_OFFSET       = 3;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=22"></script>
-<script defer src="../../games/engines/this_and_that.min.js?v=22"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=23"></script>
+<script defer src="../../games/engines/this_and_that.min.js?v=23"></script>
 </body>
 </html>
