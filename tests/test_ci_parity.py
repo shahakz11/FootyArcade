@@ -2595,6 +2595,80 @@ updates:
                 f"AGENTS.md must document {expected!r} for the unified release gate",
             )
 
+    def test_deploy_workflow_gates_gas_deploys_behind_all_verification_jobs(self):
+        deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+        deploy_blocks = _parse_workflow_job_blocks(deploy_text)
+
+        required_verification_jobs = (
+            "detect_changes",
+            "compile_and_stage",
+            "attest_site",
+            "verify_daily_puzzles",
+            "verify_puzzle_integrity",
+        )
+
+        def _extract_job_needs(job_block: str) -> set[str]:
+            inline_match = re.search(r"(?m)^    needs:\s*\[([^\]]+)\]\s*$", job_block)
+            if inline_match:
+                return {item.strip() for item in inline_match.group(1).split(",") if item.strip()}
+            scalar_match = re.search(r"(?m)^    needs:\s*([A-Za-z0-9_-]+)\s*$", job_block)
+            if scalar_match:
+                return {scalar_match.group(1)}
+            block_match = re.search(
+                r"(?m)^    needs:[ \t]*\n((?:      -[ \t]*[A-Za-z0-9_-]+[ \t]*(?:\n|$))+)",
+                job_block,
+            )
+            self.assertIsNotNone(block_match, f"Could not parse needs: in job block:\n{job_block}")
+            assert block_match is not None
+            return set(
+                re.findall(r"(?m)^      -[ \t]*([A-Za-z0-9_-]+)[ \t]*$", block_match.group(1))
+            )
+
+        for job_id, output_key in (
+            ("deploy_gas", "deploy_gas"),
+            ("deploy_gas_outreach", "deploy_gas_outreach"),
+        ):
+            with self.subTest(job=job_id):
+                self.assertIn(job_id, deploy_blocks, f"deploy.yml must define {job_id}")
+                block = deploy_blocks[job_id]
+                needed_jobs = _extract_job_needs(block)
+                for upstream in required_verification_jobs:
+                    self.assertIn(
+                        upstream,
+                        needed_jobs,
+                        f"{job_id} must declare {upstream!r} in needs",
+                    )
+                    self.assertIn(
+                        f"needs.{upstream}.result == 'success'",
+                        block,
+                        f"{job_id} must require needs.{upstream}.result == 'success' in if",
+                    )
+                self.assertIn(
+                    "github.event_name != 'pull_request'",
+                    block,
+                    f"{job_id} must keep its pull_request skip guard",
+                )
+                self.assertIn(
+                    f"needs.detect_changes.outputs.{output_key} == 'true'",
+                    block,
+                    f"{job_id} must keep its detect_changes.{output_key} output guard",
+                )
+
+        # Preserve Firebase Hosting deploy job gating on all five verification jobs + deploy_gas
+        deploy_block = deploy_blocks["deploy"]
+        deploy_needs = _extract_job_needs(deploy_block)
+        for upstream in (*required_verification_jobs, "deploy_gas"):
+            self.assertIn(
+                upstream,
+                deploy_needs,
+                f"deploy must declare {upstream!r} in needs",
+            )
+        self.assertIn(
+            "(needs.deploy_gas.result == 'success' || needs.deploy_gas.result == 'skipped')",
+            deploy_block,
+            "deploy must allow deploy_gas to succeed or be skipped",
+        )
+
     def test_social_workflows_harden_secret_writes_and_cleanup(self):
         workflow_specs = (
             (
