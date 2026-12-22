@@ -56,14 +56,14 @@ content="Play our daily 10-round football teammate portrait quiz. Identify 10 ca
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=24" />
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=24" />
-<link rel="modulepreload" href="../games/chunks/chunk-BZOLZXZB.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-CLW6EBQQ.js"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=24"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=24" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=25" />
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=25" />
+<link rel="modulepreload" href="../games/chunks/chunk-KUVWEDIQ.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-ZZZORAYB.js"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=25"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=25" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=24"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=25"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -752,9 +752,9 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=24"></script>
-<script type="module" src="../games/footy-ui.min.js?v=24"></script>
-<script defer src="../games/footy-permalink.min.js?v=24"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=25"></script>
+<script type="module" src="../games/footy-ui.min.js?v=25"></script>
+<script defer src="../games/footy-permalink.min.js?v=25"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 6, "main_player": {"player_id": 249565, "name": "Youri Tielemans", "nationality": "Belgium", "position": "Midfield", "peak_value_eur": 55000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/249565-1716886438.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Monaco"], "matches_together": 2, "flag": "🇫🇷"}, {"player_id": 475411, "name": "Wesley Fofana", "nationality": "France", "position": "Defender", "peak_value_eur": 65000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/475411-1683899212.jpg?lm=1", "shared_clubs": ["Leicester City"], "matches_together": 45, "flag": "🇫🇷"}, {"player_id": 320141, "name": "Çağlar Söyüncü", "nationality": "Turkey", "position": "Defender", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/320141-1765458282.png?lm=1", "shared_clubs": ["Leicester City"], "matches_together": 106, "flag": "🇹🇷"}, {"player_id": 463618, "name": "Khéphren Thuram", "nationality": "France", "position": "Midfield", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/463618-1683889273.jpg?lm=1", "shared_clubs": ["Monaco"], "matches_together": 2, "flag": "🇫🇷"}, {"player_id": 131978, "name": "Ross Barkley", "nationality": "England", "position": "Midfield", "peak_value_eur": 30000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/131978-1662368517.jpg?lm=1", "shared_clubs": ["Aston Villa"], "matches_together": 39, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 129588, "name": "Dennis Praet", "nationality": "Belgium", "position": "Midfield", "peak_value_eur": 25000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/129588-1572887027.jpg?lm=1", "shared_clubs": ["Leicester City", "RSC Anderlecht"], "matches_together": 148, "flag": "🇧🇪"}, {"player_id": 202591, "name": "Benjamin Henrichs", "nationality": "Germany", "position": "Defender", "peak_value_eur": 20000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/202591-1715858341.jpg?lm=1", "shared_clubs": ["Monaco"], "matches_together": 20, "flag": "🇩🇪"}, {"player_id": 533662, "name": "Cameron Archer", "nationality": "England", "position": "Attack", "peak_value_eur": 18000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/533662-1641461875.jpg?lm=1", "shared_clubs": ["Aston Villa"], "matches_together": 1, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 157849, "name": "Lukasz Teodorczyk", "nationality": "Poland", "position": "Attack", "peak_value_eur": 12500000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/157849-1630653058.jpg?lm=1", "shared_clubs": ["RSC Anderlecht"], "matches_together": 37, "flag": "🇵🇱"}, {"player_id": 234189, "name": "Trezeguet", "nationality": "Egypt", "position": "Attack", "peak_value_eur": 11000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/234189-1780929645.jpg?lm=1", "shared_clubs": ["RSC Anderlecht"], "matches_together": 7, "flag": "🇪🇬"}]};
@@ -775,7 +775,7 @@ CLOSE
         
     </script>
 
-<script defer src="../games/footy-engine-kit.min.js?v=24"></script>
-<script defer src="../games/engines/teammates.min.js?v=24"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=25"></script>
+<script defer src="../games/engines/teammates.min.js?v=25"></script>
 </body>
 </html>
