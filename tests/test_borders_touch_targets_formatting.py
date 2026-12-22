@@ -359,6 +359,46 @@ console.log('PASS');
         self.assertEqual(proc.returncode, 0, f"Node test failed:\n{proc.stdout}\n{proc.stderr}")
         self.assertIn("PASS", proc.stdout)
 
+    def test_shared_mobile_gameplay_and_lobby_touch_targets(self):
+        css = read_file("games/footy-ui.css")
+
+        # .fa-filter-toggle aligns with .fa-filter-chip at 36px on desktop
+        toggle_base = re.search(r"\}\s*\.fa-filter-toggle\s*\{([^}]+)\}", css)
+        self.assertIsNotNone(toggle_base, ".fa-filter-toggle base rule missing")
+        self.assertIn("min-height: 36px", toggle_base.group(1))
+
+        # Lobby filter chips and toggle raise to 44px on mobile / coarse pointers
+        self.assertRegex(
+            css,
+            r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[^@]*\.fa-filter-chip,\s*\.fa-filter-toggle\s*\{[^}]*min-height:\s*44px",
+        )
+
+        # Shared gameplay controls enforce 44px height on mobile / coarse pointers
+        self.assertRegex(
+            css,
+            r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[^@]*#give-up-btn,\s*#add-life-btn,\s*#hint-btn,\s*#hint-nat-btn,\s*#nav-back-btn,\s*#nav-front-btn,\s*\.card-hint-btn\s*\{[^}]*min-height:\s*44px",
+        )
+
+        # Icon-only puzzle navigation arrows enforce 44px min-width and puzzle badge aligns at 44px
+        self.assertRegex(
+            css,
+            r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?#nav-back-btn,\s*#nav-front-btn\s*\{[^}]*min-width:\s*44px",
+        )
+        self.assertRegex(
+            css,
+            r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?#puzzle-badge:not\(\.hidden\)\s*\{[^}]*min-height:\s*44px",
+        )
+
+        # Club Connect player cards and hint buttons adjust for 44px mobile target without clipping
+        self.assertRegex(
+            css,
+            r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?#cards-grid\s+\.player-card\s*\{[^}]*min-height:\s*150px",
+        )
+        self.assertRegex(
+            css,
+            r"@media\s*\(max-width:\s*640px\),\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?#cards-grid\s+\.card-hint-btn\s*\{[^}]*min-height:\s*44px",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -346,23 +346,191 @@ async function testTop10ScoringPersistenceI18nAndOverrides() {
   const ttConfig = extractTop10Config('src/engines/top_transfers.js');
   const tsConfig = extractTop10Config('src/engines/top_scorers.js');
 
-  // 1. Canonical session keys match between save and restore even when puzzleId !== puzzleNum
-  const ctxMismatch = {
-    gameId: 'top_transfers',
-    puzzleNum: 42,
-    puzzleId: 'pl_99',
-    activeGameData: { puzzle_num: undefined },
-  };
+  // 1. Canonical session keys match between save and restore via FootyTop10 defaults even when puzzleId !== puzzleNum
   assert.strictEqual(
-    ttConfig.getVarSessionKey('save', ctxMismatch),
-    ttConfig.getVarSessionKey('restore', ctxMismatch),
-    'top_transfers save and restore sessionStorage keys must match'
+    ttConfig.getVarSessionKey,
+    undefined,
+    'top_transfers should rely on FootyTop10 default getVarSessionKey'
   );
   assert.strictEqual(
-    tsConfig.getVarSessionKey('save', { ...ctxMismatch, gameId: 'top_scorers' }),
-    tsConfig.getVarSessionKey('restore', { ...ctxMismatch, gameId: 'top_scorers' }),
-    'top_scorers save and restore sessionStorage keys must match'
+    tsConfig.getVarSessionKey,
+    undefined,
+    'top_scorers should rely on FootyTop10 default getVarSessionKey'
   );
+  assert.strictEqual(ttConfig.varStoragePrefix, 'var_transfers');
+  assert.strictEqual(tsConfig.varStoragePrefix, 'var_scorers');
+  {
+    const top10EngineCode = fs.readFileSync(
+      path.join(REPO_ROOT, 'games/footy-top10-engine.js'),
+      'utf8'
+    );
+    const checkDefaultVarSessionKeyParity = (cfg, items, approvalPayload, expectedKey) => {
+      const makeMockEl = (id = '') => ({
+        id,
+        value: '',
+        textContent: '',
+        innerHTML: '',
+        style: { setProperty: () => {} },
+        classList: {
+          add: () => {},
+          remove: () => {},
+          toggle: () => {},
+          contains: () => false,
+        },
+        setAttribute: () => {},
+        addEventListener: () => {},
+        appendChild: () => {},
+        querySelector: () => null,
+      });
+      const elements = new Map();
+      const getEl = (id) => {
+        if (!elements.has(id)) elements.set(id, makeMockEl(id));
+        return elements.get(id);
+      };
+      const restoreKeys = [];
+      const saveKeys = [];
+      const gameData = { name: 'Arsenal', mode: 'club', [cfg.dataKey]: items };
+      const sandbox = {
+        console,
+        document: {
+          readyState: 'complete',
+          getElementById: getEl,
+          createElement: (tag) => makeMockEl(tag),
+          addEventListener: () => {},
+        },
+        sessionStorage: {
+          getItem: (k) => {
+            restoreKeys.push(k);
+            return null;
+          },
+          setItem: (k) => {
+            saveKeys.push(k);
+          },
+        },
+        localStorage: { getItem: () => null, setItem: () => {} },
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        FootyUI: {
+          initAccentColor: () => {},
+          initGameNote: () => {},
+          initDayNavigation: () => {},
+          normalizeStr,
+          isClubMatch: (a, b) => normalizeStr(a) === normalizeStr(b),
+          isPlayerMatch: (a, b) => normalizeStr(a) === normalizeStr(b),
+          formatFee: (v) => `€${(v / 1e6).toFixed(1)}M`,
+          FootyCatalog: { findCached: () => null },
+          FootyStorage: class {
+            getPuzzleResult() {
+              return null;
+            }
+            getInProgress() {
+              return null;
+            }
+            saveInProgress() {}
+          },
+          FootyWrongGuesses: class {
+            has() {
+              return false;
+            }
+            delete() {}
+            getAll() {
+              return [];
+            }
+          },
+          FootyLives: class {
+            get() {
+              return 5;
+            }
+            add() {}
+            isDead() {
+              return false;
+            }
+          },
+          FootyDropdown: class {},
+          FootyModal: class {},
+          toast: () => {},
+          scrollToElement: () => {},
+        },
+        FootyI18n: { t: (_k, _p, fb) => fb || '', tr: (_k, fb) => fb || '' },
+      };
+      sandbox.window = sandbox;
+      vm.createContext(sandbox);
+      vm.runInContext(top10EngineCode, sandbox, { filename: 'games/footy-top10-engine.js' });
+      const inst = sandbox.FootyTop10.init({
+        gameId: cfg.gameId,
+        dataKey: cfg.dataKey,
+        varStoragePrefix: cfg.varStoragePrefix,
+        getGameData: () => gameData,
+        allPlayers: [],
+        puzzleNum: 42,
+        puzzleId: 'pl_99',
+        isBackInTime: false,
+        initialLives: 5,
+        getSortValue: cfg.getSortValue,
+        parseVarApproval: cfg.parseVarApproval,
+        renderRowCells: () => {},
+        hintElementIds: () => [],
+        getEndModalCopy: () => ({ title: '', message: '' }),
+      });
+      const ok = inst.handleVarApproved('Kai Havertz', approvalPayload);
+      assert.strictEqual(ok, true, `${cfg.gameId} VAR approval must succeed to exercise save key`);
+      assert.strictEqual(restoreKeys.length, 1, `${cfg.gameId} must read sessionStorage once`);
+      assert.strictEqual(saveKeys.length, 1, `${cfg.gameId} must write sessionStorage once`);
+      assert.strictEqual(
+        saveKeys[0],
+        restoreKeys[0],
+        `${cfg.gameId} default save and restore sessionStorage keys must match`
+      );
+      assert.strictEqual(
+        saveKeys[0],
+        expectedKey,
+        `${cfg.gameId} default VAR sessionStorage key must include varStoragePrefix, gameId, and puzzleId`
+      );
+    };
+
+    checkDefaultVarSessionKeyParity(
+      ttConfig,
+      [
+        {
+          player_id: '1',
+          player_name: 'Declan Rice',
+          transfer_fee: 116600000,
+          from_club_name: 'West Ham',
+          to_club_name: 'Arsenal',
+        },
+        {
+          player_id: '2',
+          player_name: 'Nicolas Pepe',
+          transfer_fee: 80000000,
+          from_club_name: 'Lille',
+          to_club_name: 'Arsenal',
+        },
+      ],
+      {
+        accepted: true,
+        fee_amount: 85000000,
+        from_club: 'Chelsea',
+        to_club: 'Arsenal',
+        year: '2023',
+        reason: 'Verified incoming transfer to Arsenal.',
+      },
+      'var_transfers_top_transfers_pl_99'
+    );
+    checkDefaultVarSessionKeyParity(
+      tsConfig,
+      [
+        { player_id: '1', player_name: 'Thierry Henry', goals: 228 },
+        { player_id: '2', player_name: 'Ian Wright', goals: 185 },
+      ],
+      {
+        accepted: true,
+        goals: 190,
+        club: 'Arsenal',
+        reason: 'Verified goal tally.',
+      },
+      'var_scorers_top_scorers_pl_99'
+    );
+  }
 
   // 2. top_scorers parseCloudOverride rejects missing goals, below-cutoff goals, and >17 UCL goals
   const scorersGame = {
@@ -567,7 +735,6 @@ async function testTop10ScoringPersistenceI18nAndOverrides() {
         isBackInTime: false,
         initialLives,
         getSortValue: ttConfig.getSortValue,
-        getVarSessionKey: ttConfig.getVarSessionKey,
         parseVarApproval: ttConfig.parseVarApproval,
         renderRowCells: () => {},
         hintElementIds: () => [],

@@ -1348,7 +1348,9 @@ class PuzzleVerifier:
         self.all_clubs, self.all_players, self.club_set, self.player_set = load_master_entities()
         self._shard_player_ids = None
 
-        clubs_path = os.path.abspath("all_clubs.json") if os.path.exists("all_clubs.json") else None
+        clubs_path = (
+            os.path.realpath("all_clubs.json") if os.path.exists("all_clubs.json") else None
+        )
         if clubs_path is not None and _matches_cached_sequence(
             self.all_clubs, load_json_cached(clubs_path)
         ):
@@ -1359,7 +1361,7 @@ class PuzzleVerifier:
             club_indexes = _build_verifier_club_index_bundle(self.all_clubs)
 
         players_path = (
-            os.path.abspath("all_players.json") if os.path.exists("all_players.json") else None
+            os.path.realpath("all_players.json") if os.path.exists("all_players.json") else None
         )
         if players_path is not None and _matches_cached_sequence(
             self.all_players, load_raw_all_players(players_path)
@@ -3496,7 +3498,7 @@ class PuzzleVerifier:
         if cached_path and os.path.exists(cached_path):
             candidate_path = cached_path
         elif os.path.exists("all_players.json"):
-            candidate_path = os.path.abspath("all_players.json")
+            candidate_path = os.path.realpath("all_players.json")
         else:
             candidate_path = None
 
