@@ -859,5 +859,178 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 
 
+class TestFetchDailyHubBuildGuard(unittest.TestCase):
+    """Regression tests ensuring partial fetch_daily runs do not rewrite hubs or prune archives."""
+
+    @classmethod
+    def setUpClass(cls):
+        games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+        cls.sample_game_id = next(g["id"] for g in games if g.get("status") != "coming_soon")
+
+    def _run_mocked_fetch_daily(self, cli_args):
+        import io
+        from contextlib import redirect_stdout
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_root = pathlib.Path(tmpdir)
+            en_archive = tmp_root / "answers" / "2026-12-14" / "index.html"
+            es_archive = tmp_root / "es" / "respuestas" / "2026-12-14" / "index.html"
+            en_archive.parent.mkdir(parents=True, exist_ok=True)
+            es_archive.parent.mkdir(parents=True, exist_ok=True)
+            en_archive.write_text("<html>en archive sentinel</html>", encoding="utf-8")
+            es_archive.write_text("<html>es archive sentinel</html>", encoding="utf-8")
+
+            out_dir = tmp_root / "games"
+            es_out_dir = tmp_root / "es" / "games"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            es_out_dir.mkdir(parents=True, exist_ok=True)
+
+            call_order = []
+
+            def _record_geo(*args, **kwargs):
+                call_order.append("geo")
+                return {"llms": "llms.txt", "en_home": "index.html", "es_home": "es/index.html"}
+
+            def _record_sw(*args, **kwargs):
+                call_order.append("sw")
+
+            def _record_hubs(*args, **kwargs):
+                call_order.append("hubs")
+                return ["trivia/index.html", "answers/index.html"]
+
+            def _record_sitemap(*args, **kwargs):
+                call_order.append("sitemap")
+                return "sitemap.xml"
+
+            stdout_buf = io.StringIO()
+            with (
+                mock.patch.object(sys, "argv", ["fetch_daily.py", *cli_args]),
+                mock.patch.object(fetch_daily, "ROOT_DIR", str(tmp_root)),
+                mock.patch.object(fetch_daily, "OUTPUT_DIR", str(out_dir)),
+                mock.patch.object(fetch_daily, "ES_OUTPUT_DIR", str(es_out_dir)),
+                mock.patch.object(fetch_daily, "export_static_libraries"),
+                mock.patch.object(fetch_daily, "verify_puzzle_entity_integrity", return_value=[]),
+                mock.patch.object(fetch_daily, "compile_game") as mock_compile,
+                mock.patch.object(
+                    fetch_daily,
+                    "export_published_puzzle_archive",
+                    return_value={"written": 0, "skipped": 0, "removed": 0},
+                ),
+                mock.patch.object(
+                    fetch_daily.build_geo_surfaces,
+                    "generate_all_geo_surfaces",
+                    side_effect=_record_geo,
+                ) as mock_geo,
+                mock.patch.object(
+                    fetch_daily,
+                    "sync_service_worker_and_homepages",
+                    side_effect=_record_sw,
+                ) as mock_sw,
+                mock.patch.object(
+                    fetch_daily.build_content_hubs,
+                    "generate_all_content_hubs",
+                    side_effect=_record_hubs,
+                ) as mock_hubs,
+                mock.patch.object(
+                    fetch_daily,
+                    "generate_sitemap_xml",
+                    side_effect=_record_sitemap,
+                ) as mock_sitemap,
+                redirect_stdout(stdout_buf),
+            ):
+                fetch_daily.main()
+
+            return {
+                "stdout": stdout_buf.getvalue(),
+                "call_order": call_order,
+                "mock_compile": mock_compile,
+                "mock_geo": mock_geo,
+                "mock_sw": mock_sw,
+                "mock_hubs": mock_hubs,
+                "mock_sitemap": mock_sitemap,
+                "en_archive_exists": en_archive.is_file(),
+                "es_archive_exists": es_archive.is_file(),
+                "en_archive_content": en_archive.read_text(encoding="utf-8")
+                if en_archive.is_file()
+                else None,
+                "es_archive_content": es_archive.read_text(encoding="utf-8")
+                if es_archive.is_file()
+                else None,
+            }
+
+    def test_partial_build_flags_skip_content_hubs_and_preserve_dated_archives(self):
+        """Partial/custom flags (--game, --offset, --puzzle, --random) must not invoke hub generation."""
+        cases = [
+            ("--game", ["--game", self.sample_game_id, "--max-back-days", "0"]),
+            ("--offset", ["--offset", "-5", "--max-back-days", "0"]),
+            ("--puzzle", ["--puzzle", "12", "--max-back-days", "0"]),
+            ("--random", ["--random", "--max-back-days", "0"]),
+        ]
+        for label, cli_args in cases:
+            with self.subTest(flag=label):
+                result = self._run_mocked_fetch_daily(cli_args)
+                result["mock_compile"].assert_called()
+                result["mock_hubs"].assert_not_called()
+                result["mock_geo"].assert_not_called()
+                result["mock_sw"].assert_not_called()
+                result["mock_sitemap"].assert_not_called()
+                self.assertEqual(result["call_order"], [])
+                self.assertTrue(
+                    result["en_archive_exists"],
+                    f"{label} run unexpectedly removed EN dated archive folder",
+                )
+                self.assertTrue(
+                    result["es_archive_exists"],
+                    f"{label} run unexpectedly removed ES dated archive folder",
+                )
+                self.assertEqual(result["en_archive_content"], "<html>en archive sentinel</html>")
+                self.assertEqual(result["es_archive_content"], "<html>es archive sentinel</html>")
+                self.assertIn("Skipping content hub", result["stdout"])
+
+    def test_full_build_runs_hubs_before_sitemap_including_force_and_max_back_days(self):
+        """Default full builds (and --force / --max-back-days alone) regenerate hubs before sitemap."""
+        cases = [
+            ("default", []),
+            ("--force", ["--force"]),
+            ("--max-back-days", ["--max-back-days", "1"]),
+        ]
+        for label, cli_args in cases:
+            with self.subTest(mode=label):
+                result = self._run_mocked_fetch_daily(cli_args)
+                result["mock_compile"].assert_called()
+                result["mock_geo"].assert_called_once()
+                result["mock_sw"].assert_called_once()
+                result["mock_hubs"].assert_called_once()
+                result["mock_sitemap"].assert_called_once()
+                self.assertEqual(result["call_order"], ["geo", "sw", "hubs", "sitemap"])
+
+    def test_rebuild_hubs_override_runs_hubs_on_partial_build_without_geo_or_sitemap(self):
+        """Passing --rebuild-hubs on a partial build regenerates hubs once while keeping GEO/sitemap skipped."""
+        cases = [
+            (
+                "--game + --rebuild-hubs",
+                ["--game", self.sample_game_id, "--max-back-days", "0", "--rebuild-hubs"],
+            ),
+            (
+                "--offset + --rebuild-hubs",
+                ["--offset", "-5", "--max-back-days", "0", "--rebuild-hubs"],
+            ),
+            (
+                "--puzzle + --rebuild-hubs",
+                ["--puzzle", "12", "--max-back-days", "0", "--rebuild-hubs"],
+            ),
+        ]
+        for label, cli_args in cases:
+            with self.subTest(mode=label):
+                result = self._run_mocked_fetch_daily(cli_args)
+                result["mock_compile"].assert_called()
+                result["mock_hubs"].assert_called_once()
+                result["mock_geo"].assert_not_called()
+                result["mock_sw"].assert_not_called()
+                result["mock_sitemap"].assert_not_called()
+                self.assertEqual(result["call_order"], ["hubs"])
+                self.assertIn("--rebuild-hubs", result["stdout"])
+
+
 if __name__ == "__main__":
     unittest.main()

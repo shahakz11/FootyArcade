@@ -70,12 +70,21 @@ ENTITY_FREEZE_CONFIG = {
         "entity_type": "clash_pair",
         "min_days": 40,  # 152 unique canonical club clash pairs across 360 puzzles
     },
+    "top_scorers": {
+        "entity_type": "club",
+        "min_days": FREEZE_DAYS,  # 262 unique club targets (+ 98 competition targets)
+    },
+    "transfer_destination": {
+        "entity_type": "player",
+        "min_days": FREEZE_DAYS,  # 360 unique player transfer paths
+    },
 }
 
 # Canonical club alias lookup for cross-CSV and fixture matching
 CLUB_CANONICAL_ALIASES = {
     "arsenal": ["arsenal fc", "the gunners"],
     "as monaco": ["monaco", "as monaco fc", "association sportive de monaco"],
+    "atalanta bc": ["atalanta", "atalanta bergamo"],
     "atletico madrid": [
         "atletico de madrid",
         "club atletico de madrid",
@@ -121,6 +130,7 @@ CLUB_CANONICAL_ALIASES = {
     "real sociedad": ["real sociedad de futbol"],
     "roma": ["as roma", "associazione sportiva roma"],
     "tottenham": ["tottenham hotspur", "spurs"],
+    "vfb stuttgart": ["stuttgart"],
 }
 
 COMPETITION_CANONICAL_ALIASES = {
@@ -408,6 +418,9 @@ def load_puzzle_metadata(base_dir=None):
     puzzle_to_transfer_nat_raw = {}
 
     scorers_comp_puzzles = defaultdict(list)
+    scorers_club_puzzles = defaultdict(list)
+    puzzle_to_scorers_club = {}
+    puzzle_to_scorers_club_raw = {}
 
     passport_club_puzzles = defaultdict(list)
     puzzle_to_passport_club = {}
@@ -420,6 +433,10 @@ def load_puzzle_metadata(base_dir=None):
     puzzle_to_linem_up_clash_raw = {}
 
     destination_club_puzzles = defaultdict(list)
+    destination_pair_puzzles = defaultdict(list)
+    destination_puzzle_clubs_raw = defaultdict(set)
+    puzzle_to_destination_player_id = {}
+    puzzle_to_destination_player_name = {}
     played_with_club_counts = defaultdict(Counter)
     puzzle_to_played_with_mystery_id = {}
     puzzle_to_played_with_mystery_name = {}
@@ -453,16 +470,26 @@ def load_puzzle_metadata(base_dir=None):
                     if pnum not in transfer_nat_puzzles[canon_nat]:
                         transfer_nat_puzzles[canon_nat].append(pnum)
 
-    # 3. daily_scorers_games.csv (top_scorers)
+    # 3. daily_scorers_games.csv (top_scorers: club targets + competition targets)
     scorers_path = os.path.join(root, "daily_scorers_games.csv")
     if os.path.exists(scorers_path):
         with open(scorers_path, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 target = (r.get("selected_target") or "").strip()
                 pnum = int(r.get("game_day", 1))
-                canon_comp = canonicalize_competition_name(target)
-                if canon_comp and pnum not in scorers_comp_puzzles[canon_comp]:
-                    scorers_comp_puzzles[canon_comp].append(pnum)
+                club_match = re.match(r"^(.*?)\s*\(\d{4}\s*[–—-]\s*\d{4}\)\s*$", target)
+                if club_match:
+                    raw_club = club_match.group(1).strip()
+                    canon_club = canonicalize_club_name(raw_club)
+                    if canon_club:
+                        puzzle_to_scorers_club[pnum] = canon_club
+                        puzzle_to_scorers_club_raw[pnum] = raw_club
+                        if pnum not in scorers_club_puzzles[canon_club]:
+                            scorers_club_puzzles[canon_club].append(pnum)
+                else:
+                    canon_comp = canonicalize_competition_name(target)
+                    if canon_comp and pnum not in scorers_comp_puzzles[canon_comp]:
+                        scorers_comp_puzzles[canon_comp].append(pnum)
 
     # 4. daily_passport_fc_games.csv (passport_fc)
     passport_path = os.path.join(root, "daily_passport_fc_games.csv")
@@ -510,10 +537,24 @@ def load_puzzle_metadata(base_dir=None):
         with open(destination_path, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
+                pid = str(r.get("player_id") or "").strip()
+                pname = (r.get("player_name") or "").strip()
+                if pid and pnum not in puzzle_to_destination_player_id:
+                    puzzle_to_destination_player_id[pnum] = pid
+                    puzzle_to_destination_player_name[pnum] = pname or pid
                 for col in ("from_club_name", "to_club_name"):
                     c = canonicalize_club_name(r.get(col, ""))
-                    if c and pnum not in destination_club_puzzles[c]:
-                        destination_club_puzzles[c].append(pnum)
+                    if c:
+                        destination_puzzle_clubs_raw[pnum].add(c)
+                        if pnum not in destination_club_puzzles[c]:
+                            destination_club_puzzles[c].append(pnum)
+
+        for pnum, clubs_set in destination_puzzle_clubs_raw.items():
+            sorted_clubs = sorted(clubs_set)
+            for i in range(len(sorted_clubs)):
+                for j in range(i + 1, len(sorted_clubs)):
+                    pair_key = (sorted_clubs[i], sorted_clubs[j])
+                    destination_pair_puzzles[pair_key].append(pnum)
 
     # 7. daily_played_with_games.csv (played_with)
     played_with_path = os.path.join(root, "daily_played_with_games.csv")
@@ -564,14 +605,20 @@ def load_puzzle_metadata(base_dir=None):
         transfer_club_puzzles,
         transfer_nat_puzzles,
         scorers_comp_puzzles,
+        scorers_club_puzzles,
         passport_club_puzzles,
         linem_up_clash_puzzles,
         linem_up_club_puzzles,
         linem_up_comp_puzzles,
         destination_club_puzzles,
+        destination_pair_puzzles,
     ):
         for k in idx_map:
             idx_map[k].sort()
+
+    puzzle_to_destination_clubs = {
+        pnum: frozenset(clubs_set) for pnum, clubs_set in destination_puzzle_clubs_raw.items()
+    }
 
     played_with_club_puzzles = {
         club: [p for p, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
@@ -590,6 +637,9 @@ def load_puzzle_metadata(base_dir=None):
         "puzzle_to_transfer_nat": puzzle_to_transfer_nat,
         "puzzle_to_transfer_nat_raw": puzzle_to_transfer_nat_raw,
         "scorers_comp_puzzles": dict(scorers_comp_puzzles),
+        "scorers_club_puzzles": dict(scorers_club_puzzles),
+        "puzzle_to_scorers_club": puzzle_to_scorers_club,
+        "puzzle_to_scorers_club_raw": puzzle_to_scorers_club_raw,
         "passport_club_puzzles": dict(passport_club_puzzles),
         "puzzle_to_passport_club": puzzle_to_passport_club,
         "puzzle_to_passport_club_raw": puzzle_to_passport_club_raw,
@@ -599,6 +649,10 @@ def load_puzzle_metadata(base_dir=None):
         "puzzle_to_linem_up_clash": puzzle_to_linem_up_clash,
         "puzzle_to_linem_up_clash_raw": puzzle_to_linem_up_clash_raw,
         "destination_club_puzzles": dict(destination_club_puzzles),
+        "destination_pair_puzzles": dict(destination_pair_puzzles),
+        "puzzle_to_destination_clubs": puzzle_to_destination_clubs,
+        "puzzle_to_destination_player_id": puzzle_to_destination_player_id,
+        "puzzle_to_destination_player_name": puzzle_to_destination_player_name,
         "played_with_club_puzzles": played_with_club_puzzles,
         "puzzle_to_played_with_mystery_id": puzzle_to_played_with_mystery_id,
         "puzzle_to_played_with_mystery_name": puzzle_to_played_with_mystery_name,
@@ -641,6 +695,16 @@ def _entity_for_puzzle(game_id, pnum, metadata):
         if not raw_clash and clash_key:
             raw_clash = " vs ".join(clash_key)
         return ("linem_up", clash_key, raw_clash) if clash_key else (None, None, None)
+
+    if game_id == "top_scorers":
+        canon = metadata.get("puzzle_to_scorers_club", {}).get(pnum)
+        raw = metadata.get("puzzle_to_scorers_club_raw", {}).get(pnum, canon)
+        return ("top_scorers", canon, raw) if canon else (None, None, None)
+
+    if game_id == "transfer_destination":
+        pid = metadata.get("puzzle_to_destination_player_id", {}).get(pnum)
+        pname = metadata.get("puzzle_to_destination_player_name", {}).get(pnum, pid)
+        return ("transfer_destination", pid, pname) if pid else (None, None, None)
 
     return (None, None, None)
 
@@ -725,6 +789,30 @@ def _build_fixture_lookahead_index(fixtures_map, start_date, total_days):
                     if away_e:
                         entities[away_e].append((fx_day_idx, is_primary, home_e))
             day_upcoming[bucket] = dict(entities)
+
+        # Transfer Destination lookahead: upcoming fixture club pairs and participating clubs
+        # within the transfer_destination freeze window so non-matchday rotation avoids burning
+        # derby-bridge players and club-connected players ahead of upcoming matchdays.
+        td_min_days = ENTITY_FREEZE_CONFIG["transfer_destination"]["min_days"]
+        td_end_idx = d_idx + td_min_days
+        td_pairs = defaultdict(list)
+        td_clubs = defaultdict(list)
+        for fx_day_idx, fx_pairs in club_fixture_days:
+            if fx_day_idx <= d_idx:
+                continue
+            if fx_day_idx >= td_end_idx:
+                break
+            for is_primary, home_e, away_e in fx_pairs:
+                if home_e and away_e:
+                    pair_key = tuple(sorted([home_e, away_e]))
+                    td_pairs[pair_key].append((fx_day_idx, is_primary))
+                if home_e:
+                    td_clubs[home_e].append((fx_day_idx, is_primary, away_e))
+                if away_e:
+                    td_clubs[away_e].append((fx_day_idx, is_primary, home_e))
+        day_upcoming["transfer_destination_pairs"] = dict(td_pairs)
+        day_upcoming["transfer_destination_clubs"] = dict(td_clubs)
+
         upcoming_by_day.append(day_upcoming)
 
     return upcoming_by_day, frozenset(dynamic_marquee_clubs)
@@ -772,11 +860,14 @@ def build_schedule_ledger(
     club_puzzles = metadata["transfer_club_puzzles"]
     nat_puzzles = metadata["transfer_nat_puzzles"]
     scorers_comp_puzzles = metadata["scorers_comp_puzzles"]
+    scorers_club_puzzles = metadata["scorers_club_puzzles"]
     passport_club_puzzles = metadata["passport_club_puzzles"]
     linem_up_clash_puzzles = metadata["linem_up_clash_puzzles"]
     linem_up_club_puzzles = metadata["linem_up_club_puzzles"]
     linem_up_comp_puzzles = metadata["linem_up_comp_puzzles"]
     destination_club_puzzles = metadata["destination_club_puzzles"]
+    destination_pair_puzzles = metadata["destination_pair_puzzles"]
+    puzzle_to_destination_clubs = metadata["puzzle_to_destination_clubs"]
     played_with_club_puzzles = metadata["played_with_club_puzzles"]
     teammates_club_puzzles = metadata["teammates_club_puzzles"]
 
@@ -789,12 +880,14 @@ def build_schedule_ledger(
         "club_connect": {},
         "top_transfers": {},
         "passport_fc": {},
+        "top_scorers": {},
     }
     last_used_nationalities = {
         "top_transfers": {},
     }
     last_used_players = {
         "played_with": {},
+        "transfer_destination": {},
     }
     last_used_clashes = {
         "linem_up": {},
@@ -808,10 +901,14 @@ def build_schedule_ledger(
             return last_used_clubs["top_transfers"]
         if bucket == "passport_fc":
             return last_used_clubs["passport_fc"]
+        if bucket == "top_scorers":
+            return last_used_clubs["top_scorers"]
         if bucket == "top_transfers_nationality":
             return last_used_nationalities["top_transfers"]
         if bucket == "played_with":
             return last_used_players["played_with"]
+        if bucket == "transfer_destination":
+            return last_used_players["transfer_destination"]
         if bucket == "linem_up":
             return last_used_clashes["linem_up"]
         return None
@@ -824,6 +921,7 @@ def build_schedule_ledger(
     bucket_valid_entities = {
         "passport_fc": set(metadata.get("passport_club_puzzles", {}).keys()),
         "club_connect": set(club_puzzles.keys()),
+        "top_scorers": set(scorers_club_puzzles.keys()),
         "top_transfers_club": {
             c for c, pids in club_puzzles.items() if any(p % 2 == 1 for p in pids)
         },
@@ -939,6 +1037,20 @@ def build_schedule_ledger(
                     and entity_key in upcoming_fixture_entities[day_idx].get(bucket, ())
                 ):
                     return False
+                if game_id == "transfer_destination":
+                    p_clubs = puzzle_to_destination_clubs.get(pnum)
+                    if p_clubs:
+                        upcoming_td_pairs = upcoming_fixture_entities[day_idx].get(
+                            "transfer_destination_pairs", ()
+                        )
+                        for h_club, a_club in upcoming_td_pairs:
+                            if h_club in p_clubs and a_club in p_clubs:
+                                return False
+                        upcoming_td_clubs = upcoming_fixture_entities[day_idx].get(
+                            "transfer_destination_clubs", ()
+                        )
+                        if any(c in upcoming_td_clubs for c in p_clubs):
+                            return False
 
             # 3. top_transfers parity: odd = club mode, even = nationality mode
             if game_id == "top_transfers" and target_club and pnum % 2 == 0:
@@ -1133,6 +1245,74 @@ def build_schedule_ledger(
                     enforce_entity_freeze=True,
                 ):
                     continue
+                if game_id == "transfer_destination":
+                    p_clubs = puzzle_to_destination_clubs.get(candidate, frozenset())
+                    upcoming_td_pairs = upcoming_fixture_entities[day_idx].get(
+                        "transfer_destination_pairs", {}
+                    )
+                    upcoming_td_clubs = upcoming_fixture_entities[day_idx].get(
+                        "transfer_destination_clubs", {}
+                    )
+                    kills_pair = 0
+                    bridges_pairs = 0
+                    kills_club = 0
+                    club_hits = 0
+                    nearest_delta = 10**9
+                    td_last_used = last_used_puzzles["transfer_destination"]
+
+                    for pair_key, fx_entries in upcoming_td_pairs.items():
+                        if pair_key[0] in p_clubs and pair_key[1] in p_clubs:
+                            bridges_pairs += len(fx_entries)
+                            pair_pool = destination_pair_puzzles.get(pair_key, [])
+                            for fx_day_idx, _is_primary in fx_entries:
+                                delta = fx_day_idx - day_idx
+                                if delta < nearest_delta:
+                                    nearest_delta = delta
+                                has_other = any(
+                                    other_p != candidate
+                                    and (
+                                        td_last_used.get(other_p) is None
+                                        or (fx_day_idx - td_last_used[other_p]) >= FREEZE_DAYS
+                                    )
+                                    for other_p in pair_pool
+                                )
+                                if not has_other:
+                                    kills_pair += 1
+
+                    for c in p_clubs:
+                        fx_entries = upcoming_td_clubs.get(c)
+                        if not fx_entries:
+                            continue
+                        club_hits += len(fx_entries)
+                        club_pool = destination_club_puzzles.get(c, [])
+                        for fx_day_idx, _is_primary, _opp in fx_entries:
+                            delta = fx_day_idx - day_idx
+                            if delta < nearest_delta:
+                                nearest_delta = delta
+                            has_other = any(
+                                other_p != candidate
+                                and (
+                                    td_last_used.get(other_p) is None
+                                    or (fx_day_idx - td_last_used[other_p]) >= FREEZE_DAYS
+                                )
+                                for other_p in club_pool
+                            )
+                            if not has_other:
+                                kills_club += 1
+
+                    pass2_candidates.append(
+                        (
+                            kills_pair,
+                            bridges_pairs,
+                            kills_club,
+                            club_hits,
+                            -nearest_delta,
+                            idx_pos,
+                            candidate,
+                        )
+                    )
+                    continue
+
                 bucket, entity_key, _ = _entity_for_puzzle(game_id, candidate, metadata)
                 upcoming_list = (
                     upcoming_fixture_entities[day_idx].get(bucket, {}).get(entity_key, [])
@@ -1177,7 +1357,7 @@ def build_schedule_ledger(
 
             if pass2_candidates:
                 pass2_candidates.sort()
-                chosen = pass2_candidates[0][5]
+                chosen = pass2_candidates[0][-1]
                 record_selection(game_id, chosen)
                 rotation_cursor[game_id] = (chosen % g_cycle) + 1
                 return chosen
@@ -1327,15 +1507,24 @@ def build_schedule_ledger(
                 if c and c not in matchday_canon_clubs:
                     matchday_canon_clubs.append(c)
 
-        # C. Top Scorers (Competition Matchday Target)
+        # C. Top Scorers (Club Matchday Target -> Competition Matchday Fallback)
         if "top_scorers" in game_meta_map:
             selected_ts = None
-            if fixture and canon_comp:
-                selected_ts = select_first_valid(
-                    "top_scorers",
-                    scorers_comp_puzzles.get(canon_comp, []),
-                    is_matchday=True,
-                )
+            if fixture:
+                for c in matchday_canon_clubs:
+                    selected_ts = select_first_valid(
+                        "top_scorers",
+                        scorers_club_puzzles.get(c, []),
+                        is_matchday=True,
+                    )
+                    if selected_ts is not None:
+                        break
+                if selected_ts is None and canon_comp:
+                    selected_ts = select_first_valid(
+                        "top_scorers",
+                        scorers_comp_puzzles.get(canon_comp, []),
+                        is_matchday=True,
+                    )
             if selected_ts is None:
                 select_from_rotation("top_scorers")
 
@@ -1367,17 +1556,54 @@ def build_schedule_ledger(
             if selected_lu is None:
                 select_from_rotation("linem_up")
 
-        # E. Transfer Destination (from_club_name / to_club_name Matchday Target)
+        # E. Transfer Destination (Shared-Club "Played For Both" -> Single-Club Matchday Target)
         if "transfer_destination" in game_meta_map:
             selected_td = None
-            for c in matchday_canon_clubs:
-                selected_td = select_first_valid(
-                    "transfer_destination",
-                    destination_club_puzzles.get(c, []),
-                    is_matchday=True,
-                )
-                if selected_td is not None:
-                    break
+            upcoming_td_pairs = upcoming_fixture_entities[day_idx].get(
+                "transfer_destination_pairs", {}
+            )
+
+            def _bridges_other_upcoming_pair(pnum, current_pair=None):
+                p_clubs = puzzle_to_destination_clubs.get(pnum)
+                if not p_clubs:
+                    return False
+                for pair_key in upcoming_td_pairs:
+                    if pair_key == current_pair:
+                        continue
+                    if pair_key[0] in p_clubs and pair_key[1] in p_clubs:
+                        return True
+                return False
+
+            if fixture and not is_international and derby_key:
+                pair_cands = destination_pair_puzzles.get(derby_key, [])
+                if pair_cands:
+                    non_conflicting_pair = [
+                        p for p in pair_cands if not _bridges_other_upcoming_pair(p, derby_key)
+                    ]
+                    conflicting_pair = [
+                        p for p in pair_cands if _bridges_other_upcoming_pair(p, derby_key)
+                    ]
+                    selected_td = select_first_valid(
+                        "transfer_destination",
+                        non_conflicting_pair + conflicting_pair,
+                        is_matchday=True,
+                    )
+
+            if selected_td is None:
+                for c in matchday_canon_clubs:
+                    club_cands = destination_club_puzzles.get(c, [])
+                    if not club_cands:
+                        continue
+                    non_bridge = [p for p in club_cands if not _bridges_other_upcoming_pair(p)]
+                    bridge = [p for p in club_cands if _bridges_other_upcoming_pair(p)]
+                    selected_td = select_first_valid(
+                        "transfer_destination",
+                        non_bridge + bridge,
+                        is_matchday=True,
+                    )
+                    if selected_td is not None:
+                        break
+
             if selected_td is None:
                 select_from_rotation("transfer_destination")
 

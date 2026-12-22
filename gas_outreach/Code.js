@@ -4051,200 +4051,242 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
     throw new Error('Invalid prospects payload: expected an array');
   }
 
-  const ss = getTargetSpreadsheet();
-  const suppressedRecipients = buildSuppressedRecipientsMap(ss);
-  const existingSnapshot = listExistingDomainsAndEmails(ss);
-  const existingEmails = new Set(existingSnapshot.emails);
-  const batchDomains = new Set();
-  const batchEmails = new Set();
+  const lock = LockService.getScriptLock();
+  if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
+    throw new Error('Could not acquire script lock for prospect ingestion; retry shortly');
+  }
 
-  const summary = {
-    insertedReady: 0,
-    insertedPendingReview: 0,
-    insertedNeedsFallback: 0,
-    skippedDuplicate: 0,
-    skippedSuppressed: 0,
-    rejectedInvalid: 0,
-    details: [],
-  };
+  try {
+    const ss = getTargetSpreadsheet();
+    const suppressedRecipients = buildSuppressedRecipientsMap(ss);
+    const existingSnapshot = listExistingDomainsAndEmails(ss);
+    const existingDomains = new Set(existingSnapshot.domains);
+    const existingEmails = new Set(existingSnapshot.emails);
+    const batchDomains = new Set();
+    const batchEmails = new Set();
 
-  const limit = Math.min(prospects.length, MAX_INGEST_BATCH_SIZE);
-  for (let i = 0; i < limit; i++) {
-    const item = prospects[i];
-    if (!item || typeof item !== 'object') {
-      summary.rejectedInvalid++;
-      continue;
-    }
+    const limit = Math.min(prospects.length, MAX_INGEST_BATCH_SIZE);
+    const truncatedCount = Math.max(0, prospects.length - limit);
 
-    let domain;
-    try {
-      domain = validateAndNormalizeDomain(item.domain);
-    } catch (err) {
-      summary.rejectedInvalid++;
-      summary.details.push({
-        domain: String(item.domain || ''),
-        status: 'rejected_invalid_domain',
-      });
-      continue;
-    }
+    const summary = {
+      insertedReady: 0,
+      insertedPendingReview: 0,
+      insertedNeedsFallback: 0,
+      skippedDuplicate: 0,
+      skippedSuppressed: 0,
+      rejectedInvalid: 0,
+      truncatedCount: truncatedCount,
+      truncated: truncatedCount > 0,
+      details: [],
+    };
 
-    if (item.parked === true || KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
-      summary.rejectedInvalid++;
-      summary.details.push({ domain: domain, status: 'rejected_parked' });
-      continue;
-    }
+    const pendingRowsByTab = Object.create(null);
 
-    if (batchDomains.has(domain) || isDomainDuplicateAcrossTabs(ss, domain)) {
-      summary.skippedDuplicate++;
-      summary.details.push({ domain: domain, status: 'skipped_duplicate_domain' });
-      continue;
-    }
-
-    const rawEmail = String(item.email || '')
-      .trim()
-      .toLowerCase();
-    let primaryEmail = '';
-    let blockedEmailNote = '';
-
-    if (rawEmail) {
-      if (suppressedRecipients.has(rawEmail)) {
-        summary.skippedSuppressed++;
-        summary.details.push({ domain: domain, email: rawEmail, status: 'skipped_suppressed' });
+    for (let i = 0; i < limit; i++) {
+      const item = prospects[i];
+      if (!item || typeof item !== 'object') {
+        summary.rejectedInvalid++;
         continue;
       }
-      if (existingEmails.has(rawEmail) || batchEmails.has(rawEmail)) {
-        summary.skippedDuplicate++;
+
+      let domain;
+      try {
+        domain = validateAndNormalizeDomain(item.domain);
+      } catch (err) {
+        summary.rejectedInvalid++;
         summary.details.push({
-          domain: domain,
-          email: rawEmail,
-          status: 'skipped_duplicate_email',
+          domain: String(item.domain || ''),
+          status: 'rejected_invalid_domain',
         });
         continue;
       }
-      if (isBlockedPrimaryEmail(rawEmail)) {
-        blockedEmailNote = 'Blocked/invalid primary inbox rejected (' + rawEmail + ')';
-      } else {
-        primaryEmail = rawEmail;
+
+      if (item.parked === true || KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
+        summary.rejectedInvalid++;
+        summary.details.push({ domain: domain, status: 'rejected_parked' });
+        continue;
       }
+
+      if (batchDomains.has(domain) || existingDomains.has(domain)) {
+        summary.skippedDuplicate++;
+        summary.details.push({ domain: domain, status: 'skipped_duplicate_domain' });
+        continue;
+      }
+
+      const rawEmail = String(item.email || '')
+        .trim()
+        .toLowerCase();
+      let primaryEmail = '';
+      let blockedEmailNote = '';
+
+      if (rawEmail) {
+        if (suppressedRecipients.has(rawEmail)) {
+          summary.skippedSuppressed++;
+          summary.details.push({ domain: domain, email: rawEmail, status: 'skipped_suppressed' });
+          continue;
+        }
+        if (existingEmails.has(rawEmail) || batchEmails.has(rawEmail)) {
+          summary.skippedDuplicate++;
+          summary.details.push({
+            domain: domain,
+            email: rawEmail,
+            status: 'skipped_duplicate_email',
+          });
+          continue;
+        }
+        if (isBlockedPrimaryEmail(rawEmail)) {
+          blockedEmailNote = 'Blocked/invalid primary inbox rejected (' + rawEmail + ')';
+        } else {
+          primaryEmail = rawEmail;
+        }
+      }
+
+      let isSpanish;
+      if (typeof item.isSpanish === 'boolean') {
+        isSpanish = item.isSpanish;
+      } else if (typeof item.language === 'string') {
+        isSpanish = item.language.trim().toLowerCase() === 'es';
+      } else {
+        isSpanish = Boolean(defaultIsSpanish);
+      }
+
+      const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
+
+      let company = String(item.company || '').trim();
+      if (!company) {
+        const label = domain.split('.')[0] || domain;
+        company = label.charAt(0).toUpperCase() + label.slice(1);
+      }
+
+      const category = resolveCategoryFromKey(item.categoryKey, domain, company, isSpanish);
+      const pitch = buildDynamicOutreachPitch({
+        company: company,
+        domain: domain,
+        categoryKey: category.key,
+        isSpanish: isSpanish,
+      });
+
+      const contactForm = String(item.contactForm || '').trim();
+      const socials = item.socials && typeof item.socials === 'object' ? item.socials : {};
+      let fallbackChannel = 'Web Form / Direct';
+      let fallbackUrl = /^https?:\/\//i.test(contactForm) ? contactForm : 'https://' + domain;
+      if (socials.twitter) {
+        fallbackUrl += ' (Twitter: ' + String(socials.twitter).trim() + ')';
+        fallbackChannel = contactForm ? 'Web Form / Twitter DM' : 'Twitter DM';
+      } else if (socials.linkedin) {
+        fallbackUrl += ' (LinkedIn: ' + String(socials.linkedin).trim() + ')';
+        fallbackChannel = contactForm ? 'Web Form / LinkedIn' : 'LinkedIn';
+      }
+
+      const relevanceScore = Number(item.relevanceScore || 0);
+      const mxVerified = item.mxVerified === true;
+      const sourceTag = String(item.source || 'discovery').trim();
+
+      let initialStatus;
+      let notesLog;
+      if (!primaryEmail) {
+        initialStatus = 'NEEDS_FALLBACK';
+        summary.insertedNeedsFallback++;
+        notesLog =
+          'Auto-discovered (' +
+          sourceTag +
+          ') from ' +
+          domain +
+          (blockedEmailNote ? ' — ' + blockedEmailNote : ' — No verified public email');
+      } else if (mxVerified && relevanceScore >= MIN_READY_RELEVANCE_SCORE) {
+        initialStatus = 'READY';
+        summary.insertedReady++;
+        notesLog =
+          'Auto-discovered & MX-verified (' +
+          sourceTag +
+          ', score=' +
+          relevanceScore +
+          ') from ' +
+          domain;
+      } else {
+        initialStatus = 'PENDING_REVIEW';
+        summary.insertedPendingReview++;
+        notesLog =
+          'Auto-discovered (' +
+          sourceTag +
+          ', score=' +
+          relevanceScore +
+          ', mx=' +
+          mxVerified +
+          ') — Needs manual review';
+      }
+
+      if (!pendingRowsByTab[tabName]) {
+        pendingRowsByTab[tabName] = [];
+      }
+      pendingRowsByTab[tabName].push(
+        sanitizeRow([
+          initialStatus,
+          company,
+          category.label,
+          primaryEmail,
+          fallbackChannel,
+          fallbackUrl,
+          pitch.subject,
+          pitch.body,
+          '',
+          notesLog,
+        ])
+      );
+
+      batchDomains.add(domain);
+      existingDomains.add(domain);
+      if (primaryEmail) {
+        batchEmails.add(primaryEmail);
+        existingEmails.add(primaryEmail);
+      }
+      summary.details.push({
+        domain: domain,
+        company: company,
+        email: primaryEmail,
+        tab: tabName,
+        status: initialStatus,
+      });
     }
 
-    let isSpanish;
-    if (typeof item.isSpanish === 'boolean') {
-      isSpanish = item.isSpanish;
-    } else if (typeof item.language === 'string') {
-      isSpanish = item.language.trim().toLowerCase() === 'es';
-    } else {
-      isSpanish = Boolean(defaultIsSpanish);
+    const tabsToWrite = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
+    let statusRule = null;
+    let wroteAny = false;
+
+    for (let t = 0; t < tabsToWrite.length; t++) {
+      const tabName = tabsToWrite[t];
+      const rowsToAppend = pendingRowsByTab[tabName];
+      if (!rowsToAppend || rowsToAppend.length === 0) continue;
+
+      const isSpanishTab = tabName === OUTREACH_TAB_ES;
+      let sheet = ss.getSheetByName(tabName);
+      if (!sheet) {
+        if (isSpanishTab) setupSpanishOutreachTab();
+        else setupEnglishOutreachTab();
+        sheet = ss.getSheetByName(tabName);
+      }
+
+      const startRow = sheet.getLastRow() + 1;
+      sheet
+        .getRange(startRow, 1, rowsToAppend.length, rowsToAppend[0].length)
+        .setValues(rowsToAppend);
+      if (!statusRule) {
+        statusRule = SpreadsheetApp.newDataValidation()
+          .requireValueInList(STATUS_OPTIONS, true)
+          .build();
+      }
+      sheet.getRange(startRow, 1, rowsToAppend.length, 1).setDataValidation(statusRule);
+      wroteAny = true;
     }
 
-    const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
-    let sheet = ss.getSheetByName(tabName);
-    if (!sheet) {
-      if (isSpanish) setupSpanishOutreachTab();
-      else setupEnglishOutreachTab();
-      sheet = ss.getSheetByName(tabName);
+    if (wroteAny) {
+      safeSpreadsheetFlush();
     }
 
-    let company = String(item.company || '').trim();
-    if (!company) {
-      const label = domain.split('.')[0] || domain;
-      company = label.charAt(0).toUpperCase() + label.slice(1);
-    }
-
-    const category = resolveCategoryFromKey(item.categoryKey, domain, company, isSpanish);
-    const pitch = buildDynamicOutreachPitch({
-      company: company,
-      domain: domain,
-      categoryKey: category.key,
-      isSpanish: isSpanish,
-    });
-
-    const contactForm = String(item.contactForm || '').trim();
-    const socials = item.socials && typeof item.socials === 'object' ? item.socials : {};
-    let fallbackChannel = 'Web Form / Direct';
-    let fallbackUrl = /^https?:\/\//i.test(contactForm) ? contactForm : 'https://' + domain;
-    if (socials.twitter) {
-      fallbackUrl += ' (Twitter: ' + String(socials.twitter).trim() + ')';
-      fallbackChannel = contactForm ? 'Web Form / Twitter DM' : 'Twitter DM';
-    } else if (socials.linkedin) {
-      fallbackUrl += ' (LinkedIn: ' + String(socials.linkedin).trim() + ')';
-      fallbackChannel = contactForm ? 'Web Form / LinkedIn' : 'LinkedIn';
-    }
-
-    const relevanceScore = Number(item.relevanceScore || 0);
-    const mxVerified = item.mxVerified === true;
-    const sourceTag = String(item.source || 'discovery').trim();
-
-    let initialStatus;
-    let notesLog;
-    if (!primaryEmail) {
-      initialStatus = 'NEEDS_FALLBACK';
-      summary.insertedNeedsFallback++;
-      notesLog =
-        'Auto-discovered (' +
-        sourceTag +
-        ') from ' +
-        domain +
-        (blockedEmailNote ? ' — ' + blockedEmailNote : ' — No verified public email');
-    } else if (mxVerified && relevanceScore >= MIN_READY_RELEVANCE_SCORE) {
-      initialStatus = 'READY';
-      summary.insertedReady++;
-      notesLog =
-        'Auto-discovered & MX-verified (' +
-        sourceTag +
-        ', score=' +
-        relevanceScore +
-        ') from ' +
-        domain;
-    } else {
-      initialStatus = 'PENDING_REVIEW';
-      summary.insertedPendingReview++;
-      notesLog =
-        'Auto-discovered (' +
-        sourceTag +
-        ', score=' +
-        relevanceScore +
-        ', mx=' +
-        mxVerified +
-        ') — Needs manual review';
-    }
-
-    sheet.appendRow(
-      sanitizeRow([
-        initialStatus,
-        company,
-        category.label,
-        primaryEmail,
-        fallbackChannel,
-        fallbackUrl,
-        pitch.subject,
-        pitch.body,
-        '',
-        notesLog,
-      ])
-    );
-
-    const lastRow = sheet.getLastRow();
-    const statusRule = SpreadsheetApp.newDataValidation()
-      .requireValueInList(STATUS_OPTIONS, true)
-      .build();
-    sheet.getRange(lastRow, 1).setDataValidation(statusRule);
-
-    batchDomains.add(domain);
-    if (primaryEmail) {
-      batchEmails.add(primaryEmail);
-      existingEmails.add(primaryEmail);
-    }
-    summary.details.push({
-      domain: domain,
-      company: company,
-      email: primaryEmail,
-      tab: tabName,
-      status: initialStatus,
-    });
+    return summary;
+  } finally {
+    lock.releaseLock();
   }
-
-  return summary;
 }
 
 /**

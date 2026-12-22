@@ -39,6 +39,7 @@ from scripts.render_helpers import (
     open_rawvideo_ffmpeg_pipe,
     render_caption_overlay,
 )
+from scripts.social_uploader_utils import get_operational_date
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
@@ -183,7 +184,7 @@ async def record_short_video(
 
             df = pd.read_csv("daily_this_and_that_games.csv")
             launch_date = datetime.date(2026, 11, 2)
-            today = datetime.date.today() + datetime.timedelta(days=day_offset)
+            today = get_operational_date() + datetime.timedelta(days=day_offset)
             game_day = max(1, (today - launch_date).days + 1)
             row = (
                 df[df["game_day"] == game_day].iloc[0]
@@ -594,7 +595,7 @@ async def record_short_video(
                 target_name = game_id.upper()
 
             target_clean = sanitize_filename(target_name)
-            target_date = (datetime.date.today() + datetime.timedelta(days=day_offset)).strftime(
+            target_date = (get_operational_date() + datetime.timedelta(days=day_offset)).strftime(
                 "%Y-%m-%d"
             )
 

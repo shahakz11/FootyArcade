@@ -943,6 +943,167 @@ class TestOutreachProspector(unittest.TestCase):
             self.assertEqual(output_domains & existing_domains, set())
             self.assertGreaterEqual(summary["skipped_duplicates"], 1)
 
+    def test_push_verified_prospects_batch_chunks_at_50_with_60s_timeout(self):
+        prospects = [
+            {
+                "domain": f"club{i}.example",
+                "company": f"Club {i}",
+                "email": f"partners@club{i}.example",
+                "mxVerified": True,
+                "parked": False,
+                "relevanceScore": 5,
+                "isSpanish": False,
+            }
+            for i in range(115)
+        ]
+        sent_chunks = []
+        observed_timeouts = []
+
+        def fake_urlopen(req, timeout=None):
+            body = json.loads(req.data.decode("utf-8"))
+            sent_chunks.append(body["prospects"])
+            observed_timeouts.append(timeout)
+            return FakeHTTPResponse(
+                {
+                    "status": "ok",
+                    "result": {
+                        "insertedReady": len(body["prospects"]),
+                        "insertedPendingReview": 0,
+                        "insertedNeedsFallback": 0,
+                        "skippedDuplicate": 0,
+                        "skippedSuppressed": 0,
+                        "rejectedInvalid": 0,
+                        "truncatedCount": 0,
+                        "truncated": False,
+                        "details": [{"domain": p["domain"]} for p in body["prospects"]],
+                    },
+                }
+            )
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/test-deploy/exec",
+                "OUTREACH_API_TOKEN": "batch-secret-token",
+            },
+            clear=True,
+        ):
+            with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                resp = outreach_prospector.push_verified_prospects_batch(prospects)
+
+        self.assertIsNotNone(resp)
+        self.assertEqual(resp["status"], "ok")
+        self.assertEqual([len(c) for c in sent_chunks], [50, 50, 15])
+        self.assertEqual(observed_timeouts, [60, 60, 60])
+        self.assertEqual(resp["chunks"], 3)
+        self.assertEqual(resp["result"]["insertedReady"], 115)
+        self.assertEqual(len(resp["result"]["details"]), 115)
+
+    def test_cli_discover_push_verified_exits_one_on_batch_push_failure(self):
+        def fake_discover(_lang, _norm, _fetch, **_kwargs):
+            return [
+                {
+                    "domain": "freshfootyquiz.example",
+                    "language": "en",
+                    "source": "itunes_podcasts",
+                }
+            ]
+
+        def fake_scan(domain, *, language="en", source="manual"):
+            return {
+                "domain": domain,
+                "company": "Fresh Footy Quiz",
+                "verified_emails": [f"partners@{domain}"],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": f"partners@{domain}",
+                "mx_verified": True,
+                "parked": False,
+                "relevance_score": 5,
+                "is_relevant": True,
+                "language": language,
+                "source": source,
+                "contact_forms": [],
+                "socials": {},
+            }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            json_out = os.path.join(tmpdir, "summary.json")
+            with (
+                mock.patch.object(
+                    outreach_prospector,
+                    "fetch_existing_sheet_domains",
+                    return_value=(set(), set()),
+                ),
+                mock.patch.object(
+                    outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+                ),
+                mock.patch.object(
+                    outreach_prospector, "scan_prospect_domain", side_effect=fake_scan
+                ),
+                mock.patch.object(
+                    outreach_prospector, "push_verified_prospects_batch", return_value=None
+                ),
+            ):
+                rc = outreach_prospector.main(
+                    [
+                        "--discover",
+                        "--lang",
+                        "en",
+                        "--max-prospects",
+                        "5",
+                        "--push-verified",
+                        "--json-out",
+                        json_out,
+                    ]
+                )
+            self.assertEqual(rc, 1)
+            summary = json.loads(pathlib.Path(json_out).read_text(encoding="utf-8"))
+            self.assertFalse(summary["ok"])
+            self.assertFalse(summary["push_ok"])
+            self.assertEqual(summary["accepted"], 1)
+
+    def test_cli_discover_push_verified_exits_one_on_domain_fetch_failure(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            json_out = os.path.join(tmpdir, "summary.json")
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/test-deploy/exec",
+                    "OUTREACH_API_TOKEN": "secret-token",
+                },
+                clear=True,
+            ):
+                with mock.patch(
+                    "urllib.request.urlopen", side_effect=urllib.error.URLError("network down")
+                ):
+                    rc = outreach_prospector.main(
+                        [
+                            "--discover",
+                            "--lang",
+                            "en",
+                            "--max-prospects",
+                            "5",
+                            "--push-verified",
+                            "--json-out",
+                            json_out,
+                        ]
+                    )
+            self.assertEqual(rc, 1)
+            summary = json.loads(pathlib.Path(json_out).read_text(encoding="utf-8"))
+            self.assertFalse(summary["ok"])
+            self.assertFalse(summary["domain_fetch_ok"])
+            self.assertTrue(summary["errors"])
+
+    def test_weekly_outreach_workflow_uploads_summary_artifact_and_writes_step_summary(self):
+        wf = (REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("actions/upload-artifact@", wf)
+        self.assertIn("/tmp/outreach_discovery_summary.json", wf)
+        self.assertIn("GITHUB_STEP_SUMMARY", wf)
+        self.assertGreaterEqual(wf.count("if: always()"), 2)
+
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
 OUTREACH_OPTOUT_EN = (

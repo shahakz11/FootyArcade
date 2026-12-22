@@ -446,6 +446,124 @@ class TestCareerFlightShort(unittest.TestCase):
         self.assertNotEqual(outro_no_cap.tobytes(), outro_cap_a.tobytes())
         self.assertNotEqual(outro_cap_a.tobytes(), outro_cap_b.tobytes())
 
+    def test_load_destination_puzzle_pre_and_post_cutover_schedule_resolver_parity(self):
+        """Verifies load_destination_puzzle routes through schedule_resolver for pre/post-cutover and pre-launch dates."""
+        from unittest.mock import patch
+        from scripts.schedule_resolver import resolve_game_puzzle_ids
+
+        # Pre-cutover dates (< 2026-09-16) must use linear chronological IDs and ignore ledger overrides
+        fake_pre_cutover_ledger = {
+            "2026-09-15": {"puzzles": {"transfer_destination": 123}},
+        }
+        with patch(
+            "scripts.schedule_resolver.load_schedule_ledger",
+            return_value=fake_pre_cutover_ledger,
+        ):
+            for pre_date in (datetime.date(2026, 9, 14), datetime.date(2026, 9, 15)):
+                _, expected_id = resolve_game_puzzle_ids(
+                    "transfer_destination", target_date=pre_date
+                )
+                loaded = load_destination_puzzle(target_date=pre_date)
+                self.assertEqual(loaded["puzzle_id"], expected_id)
+                self.assertNotEqual(loaded["puzzle_id"], 123)
+                self.assertEqual(loaded["target_date"], pre_date.strftime("%Y-%m-%d"))
+
+        # Post-cutover dates (>= 2026-09-16) must match resolve_game_puzzle_ids (including ledger overrides)
+        for post_date in (datetime.date(2026, 9, 16), datetime.date(2026, 12, 20)):
+            _, expected_id = resolve_game_puzzle_ids("transfer_destination", target_date=post_date)
+            loaded = load_destination_puzzle(target_date=post_date)
+            self.assertEqual(loaded["puzzle_id"], expected_id)
+            self.assertEqual(loaded["target_date"], post_date.strftime("%Y-%m-%d"))
+
+        # Pre-launch date (< 2026-07-27) returns (None, None) from resolver and falls back to puzzle #75
+        pre_launch = datetime.date(2026, 7, 26)
+        self.assertEqual(
+            resolve_game_puzzle_ids("transfer_destination", target_date=pre_launch),
+            (None, None),
+        )
+        fallback_loaded = load_destination_puzzle(target_date=pre_launch)
+        self.assertEqual(fallback_loaded["puzzle_id"], 75)
+        self.assertEqual(fallback_loaded["target_date"], "2026-07-26")
+
+    def test_operational_clock_midnight_utc_vs_asia_jerusalem_rollover(self):
+        """Verifies operational clock rolls over at midnight Asia/Jerusalem ahead of UTC and preserves UTC+2 fallback."""
+        import json
+        import tempfile
+        from unittest.mock import patch
+        from scripts import social_uploader_utils as suu
+        from scripts import upload_daily_shorts as uds
+
+        self.assertIs(uds.get_operational_date, suu.get_operational_date)
+
+        # 2026-09-20 22:15 UTC == 2026-09-21 01:15 Asia/Jerusalem (UTC+3 DST)
+        utc_instant = datetime.datetime(2026, 9, 20, 22, 15, 0, tzinfo=datetime.UTC)
+
+        class _FakeDateTime(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                if tz is not None:
+                    return utc_instant.astimezone(tz)
+                return utc_instant.replace(tzinfo=None)
+
+        with patch.object(suu.datetime, "datetime", _FakeDateTime):
+            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 9, 21))
+            self.assertEqual(get_n_minus_2_date(), datetime.date(2026, 9, 19))
+
+            with tempfile.TemporaryDirectory() as tmpdir:
+                data_dir = os.path.join(tmpdir, "data")
+                os.makedirs(data_dir, exist_ok=True)
+                ledger_path = os.path.join(data_dir, "puzzle_schedule_ledger.json")
+                with open(ledger_path, "w", encoding="utf-8") as f:
+                    json.dump(
+                        {
+                            "2026-09-20": {"matchday_context": {"hook": "UTC DAY"}},
+                            "2026-09-21": {"matchday_context": {"hook": "JERUSALEM NEXT DAY"}},
+                        },
+                        f,
+                    )
+                self.assertEqual(
+                    suu.load_matchday_context_for_date(base_dir=tmpdir),
+                    {"hook": "JERUSALEM NEXT DAY"},
+                )
+
+        # Fallback to fixed UTC+2 if PLAYMAKER_TZ fails on a runner
+        winter_utc = datetime.datetime(2026, 1, 15, 22, 30, 0, tzinfo=datetime.UTC)
+
+        class _FallbackDateTime(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                if tz is suu.PLAYMAKER_TZ:
+                    raise RuntimeError("ZoneInfo unavailable")
+                return winter_utc.astimezone(tz)
+
+        with patch.object(suu.datetime, "datetime", _FallbackDateTime):
+            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 1, 16))
+
+    def test_career_flight_n_minus_2_resolution_matches_with_and_without_date_str(self):
+        """Verifies get_target_name_from_game resolves the same N-2 puzzle with or without date_str."""
+        from unittest.mock import patch
+        from scripts import social_uploader_utils as suu
+        from scripts.upload_daily_shorts import get_target_name_from_game
+
+        # 2026-10-15 07:00 UTC == 2026-10-15 10:00 Asia/Jerusalem
+        fixed_utc = datetime.datetime(2026, 10, 15, 7, 0, 0, tzinfo=datetime.UTC)
+
+        class _FixedDateTime(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return (
+                    fixed_utc.astimezone(tz) if tz is not None else fixed_utc.replace(tzinfo=None)
+                )
+
+        with patch.object(suu.datetime, "datetime", _FixedDateTime):
+            name_without_date = get_target_name_from_game("career_flight")
+            name_with_date = get_target_name_from_game("career_flight", date_str="2026-10-15")
+            expected_puzzle = load_destination_puzzle(target_date=datetime.date(2026, 10, 13))
+
+            self.assertEqual(name_without_date, expected_puzzle["player_name"])
+            self.assertEqual(name_with_date, expected_puzzle["player_name"])
+            self.assertEqual(name_without_date, name_with_date)
+
 
 if __name__ == "__main__":
     unittest.main()
