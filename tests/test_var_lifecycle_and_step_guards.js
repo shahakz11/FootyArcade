@@ -213,13 +213,32 @@ function testCreateVarLifecycleController() {
   assert.strictEqual(endCalls, 0, 'Pending loss must pause while VAR modal is open');
   assert.deepStrictEqual(timers.getPendingDelays(), [1000]);
 
-  // 5. Rejection schedules 1000ms timer and triggers endGame once modal closes
+  // 5. Rejection helper schedules 1000ms timer when dead & not gameOver, and triggers endGame once modal closes
   setModalOpen(false);
-  varLifecycle.schedulePendingLoss(1000);
+  varLifecycle.handleRejection();
+  assert.deepStrictEqual(timers.getPendingDelays(), [1000]);
+  // Non-number argument (e.g. VAR result object) safely falls back to 1000ms
+  varLifecycle.handleRejection({ accepted: false });
+  assert.deepStrictEqual(timers.getPendingDelays(), [1000]);
+  // Custom delayMs is respected
+  varLifecycle.handleRejection(2500);
+  assert.deepStrictEqual(timers.getPendingDelays(), [2500]);
+  // Restore 1000ms default and flush to trigger endGame
+  varLifecycle.handleRejection();
   assert.deepStrictEqual(timers.getPendingDelays(), [1000]);
   timers.flushNext();
   assert.strictEqual(endCalls, 1, 'Pending loss must trigger endGame after timer expires');
   assert.strictEqual(gameOver, true);
+
+  // 5b. handleRejection no-ops when gameOver is true or player is not dead
+  varLifecycle.handleRejection();
+  assert.strictEqual(timers.pendingCount, 0, 'handleRejection must no-op when gameOver is true');
+  gameOver = false;
+  lives = 1;
+  varLifecycle.handleRejection();
+  assert.strictEqual(timers.pendingCount, 0, 'handleRejection must no-op when player is alive');
+  gameOver = true;
+  lives = 0;
 
   // 6. guardApproval rejects after gameOver
   let approvedCalls = 0;
@@ -876,8 +895,12 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
     );
     assert(src.includes('handleLifeLoss('), `${relPath} must call varLifecycle.handleLifeLoss`);
     assert(
-      src.includes('schedulePendingLoss(1000)'),
-      `${relPath} onVarRejected must schedule 1000ms pending loss`
+      src.includes('handleRejection('),
+      `${relPath} onVarRejected must delegate to varLifecycle.handleRejection`
+    );
+    assert(
+      !src.includes('schedulePendingLoss(1000)'),
+      `${relPath} must not duplicate inline schedulePendingLoss(1000) rejection callbacks`
     );
     assert(src.includes('clearPendingLoss()'), `${relPath} endGame must call clearPendingLoss()`);
     assert(
