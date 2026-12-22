@@ -62,6 +62,14 @@ import {
   upsertOverridePlayer,
   resolveOverrideSteps,
   syncPuzzleOverrides,
+  confirmModal,
+  buildBackInTimeLinks,
+  formatFee,
+  renderOutcomeBadge,
+  formatCompetition,
+  formatMatchDate,
+  initGameNote,
+  shakeElement,
 } from './lives.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
@@ -77,17 +85,6 @@ import {
   initLanguageSwitcher,
 } from './analytics.js';
 import { FootyDailyProgress, initGameSuggestions, autoInitSuggestions } from './daily-progress.js';
-import {
-  FootyModal,
-  confirmModal,
-  buildBackInTimeLinks,
-  formatFee,
-  renderOutcomeBadge,
-  formatCompetition,
-  formatMatchDate,
-  initGameNote,
-  shakeElement,
-} from './modal.js';
 
 if (import.meta.url) {
   runtimeState.entryScriptUrl = import.meta.url;
@@ -120,6 +117,87 @@ const loadOnboarding = _once(() =>
 );
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
+let _modalPromise = null;
+const loadModal = () =>
+  (_modalPromise ??= import('./modal.js').catch((err) => {
+    _modalPromise = null;
+    throw err;
+  }));
+
+function FootyModal(cfg) {
+  const safeCfg = cfg && typeof cfg === 'object' ? cfg : {};
+  const facade = this;
+  let impl = null;
+  let seq = 0;
+
+  this.resetTracking = () => {
+    if (impl) impl.resetTracking();
+  };
+
+  this.hide = () => {
+    seq += 1;
+    if (impl) {
+      impl.hide();
+      return;
+    }
+    const modalEl = $id(safeCfg.modalId || 'result-modal');
+    modalEl?.classList?.add('hidden');
+    if (modalEl) FootyDialog.close(modalEl);
+  };
+
+  this.show = (opts) => {
+    const reqSeq = ++seq;
+    if (impl) {
+      return impl.show(opts);
+    }
+    return loadModal()
+      .then((mod) => {
+        if (reqSeq !== seq) return;
+        if (!impl) {
+          const RealFootyModal = mod.FootyModal;
+          impl = new RealFootyModal(safeCfg, facade);
+        }
+        return impl.show(opts);
+      })
+      .catch((err) => {
+        if (typeof console !== 'undefined' && console.error) {
+          console.error('[FootyModal] Failed to load modal chunk:', err);
+        }
+        const modalEl = $id(safeCfg.modalId || 'result-modal');
+        modalEl?.classList?.add('hidden');
+        if (modalEl) FootyDialog.close(modalEl);
+      });
+  };
+}
+
+function scheduleModalPrefetch() {
+  if (
+    typeof document === 'undefined' ||
+    typeof window === 'undefined' ||
+    runtimeState.modalPrefetchScheduled ||
+    !$id('result-modal')
+  ) {
+    return;
+  }
+  runtimeState.modalPrefetchScheduled = true;
+  const triggerPrefetch = () => {
+    const run = () => {
+      loadModal().catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 4000 });
+    } else {
+      setTimeout(run, 1500);
+    }
+  };
+  const onFirstInteract = () => {
+    document.removeEventListener('pointerdown', onFirstInteract, true);
+    document.removeEventListener('keydown', onFirstInteract, true);
+    triggerPrefetch();
+  };
+  document.addEventListener('pointerdown', onFirstInteract, { capture: true, passive: true });
+  document.addEventListener('keydown', onFirstInteract, { capture: true, passive: true });
+}
 
 const GAME_ID_SET = new Set(GAMES_REGISTRY.map((g) => g.id));
 
@@ -349,6 +427,7 @@ function initFootyUIRuntime(global) {
     }
     mountStatsTrigger();
     mountSettingsTrigger();
+    scheduleModalPrefetch();
     if (!pendingLeague && !hasActiveLeague) {
       if (hasPendingChallengeSignal()) {
         loadChallenge().then((m) => m.initChallenge());
