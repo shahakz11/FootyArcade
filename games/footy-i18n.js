@@ -44,6 +44,12 @@
       settings_dark_theme_off_announce: 'Light mode enabled.',
       settings_high_contrast_on_announce: 'High contrast mode enabled.',
       settings_high_contrast_off_announce: 'High contrast mode disabled.',
+      rem_sub: 'DAILY REMINDERS',
+      rem_lbl: 'Daily Reminder Time',
+      rem_desc: 'Choose when to get reminded before the 00:00 UTC reset',
+      rem_ics: 'Download .ics',
+      rem_cap: 'Works with Apple Calendar, Google Calendar, and Outlook. No account needed.',
+      rem_cta: 'Set Daily Reminder',
       feedback: 'Feedback',
       share: 'Share',
       copy_btn: 'COPY',
@@ -107,6 +113,7 @@
       var_review: 'VAR Check',
       label_guess_player: 'Guess player',
       label_guess_club: 'Guess club',
+      clear_search_aria: 'Clear search',
       listbox_matching_players: 'Matching players',
       listbox_matching_clubs: 'Matching clubs',
       results_available_one: '1 result available',
@@ -633,6 +640,12 @@
       settings_dark_theme_off_announce: 'Modo claro activado.',
       settings_high_contrast_on_announce: 'Modo de alto contraste activado.',
       settings_high_contrast_off_announce: 'Modo de alto contraste desactivado.',
+      rem_sub: 'RECORDATORIOS DIARIOS',
+      rem_lbl: 'Hora del Recordatorio Diario',
+      rem_desc: 'Elige la hora antes del reinicio 00:00 UTC',
+      rem_ics: 'Descargar .ics',
+      rem_cap: 'Compatible con Apple, Google Calendar y Outlook. Sin cuenta.',
+      rem_cta: 'Recordatorio Diario',
       feedback: 'Comentarios',
       share: 'Compartir',
       copy_btn: 'COPIAR',
@@ -695,6 +708,7 @@
       var_review: 'Revisión VAR',
       label_guess_player: 'Adivinar jugador',
       label_guess_club: 'Adivinar club',
+      clear_search_aria: 'Borrar búsqueda',
       listbox_matching_players: 'Jugadores coincidentes',
       listbox_matching_clubs: 'Clubes coincidentes',
       results_available_one: '1 resultado disponible',
@@ -1198,24 +1212,13 @@
     },
   };
 
-  /**
-   * Determines current active language strictly from window.location.pathname.
-   */
   function detectLang() {
-    if (typeof window !== 'undefined' && window.location) {
-      const path = window.location.pathname || '';
-      if (path === '/es' || path.startsWith('/es/')) {
-        return 'es';
-      }
-    }
-    return 'en';
+    const p = typeof window !== 'undefined' && window.location?.pathname;
+    return p === '/es' || (typeof p === 'string' && p.startsWith('/es/')) ? 'es' : 'en';
   }
 
   let currentLang = detectLang();
-
-  function getLang() {
-    return currentLang || 'en';
-  }
+  const getLang = () => currentLang || 'en';
 
   function isSpanish() {
     const p = typeof window !== 'undefined' && window.location?.pathname;
@@ -1227,26 +1230,16 @@
   }
 
   function setLang(lang) {
-    if (lang !== 'es' && lang !== 'en') lang = 'en';
-    currentLang = lang;
+    currentLang = lang === 'es' ? 'es' : 'en';
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('playmaker_lang', lang);
-      }
-    } catch (e) {}
+      if (typeof localStorage !== 'undefined') localStorage.setItem('playmaker_lang', currentLang);
+    } catch (_) {}
   }
 
-  /**
-   * Escapes a string for safe interpolation inside double- or single-quoted HTML attributes.
-   */
   const ATTR_ESC = { '&': '&amp;', '"': '&quot;', "'": '&#39;', '<': '&lt;', '>': '&gt;' };
-  function escapeAttr(val) {
-    return val == null ? '' : String(val).replace(/[&"'<>]/g, (c) => ATTR_ESC[c]);
-  }
+  const escapeAttr = (val) =>
+    val == null ? '' : String(val).replace(/[&"'<>]/g, (c) => ATTR_ESC[c]);
 
-  /**
-   * Translates a given key with an explicit fallback string and optional interpolation params.
-   */
   function tr(key, fallback, params, langOverride) {
     const dict = TRANSLATIONS[langOverride || currentLang || 'en'] || TRANSLATIONS.en;
     let str = String(dict[key] ?? TRANSLATIONS.en[key] ?? fallback ?? key);
@@ -1256,22 +1249,23 @@
     return str;
   }
 
-  /**
-   * Translates a given key with optional string interpolation params.
-   */
-  function t(key, params, langOverride) {
-    return tr(key, typeof params === 'string' ? params : key, params, langOverride);
-  }
+  const t = (key, params, langOverride) =>
+    tr(key, typeof params === 'string' ? params : key, params, langOverride);
 
-  /**
-   * Deterministic bidirectional route map for bilingual content hubs and guides.
-   */
-  const COUNTERPART_ROUTES_EN_TO_ES = {
-    '/leagues/world-cup/': '/es/ligas/mundial/',
-    '/guides/': '/es/guias/',
-    '/trivia/': '/es/trivia/',
-    '/answers/': '/es/respuestas/',
+  const R_EN = {};
+  const R_ES = {};
+  const addRoute = (e, s) => {
+    R_EN[e] = s;
+    R_ES[s] = e;
   };
+  (
+    '/leagues/world-cup/;/es/ligas/mundial/\n' +
+    '/guides/;/es/guias/\n' +
+    '/trivia/;/es/trivia/\n' +
+    '/answers/;/es/respuestas/'
+  )
+    .split('\n')
+    .forEach((r) => addRoute(...r.split(';')));
   (
     'football-wordle-games;juegos-wordle-futbol\n' +
     'how-to-play;como-jugar\n' +
@@ -1281,123 +1275,82 @@
     .split('\n')
     .forEach((r) => {
       const [e, s] = r.split(';');
-      COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '/'] = '/es/guias/' + s + '/';
+      addRoute(`/guides/${e}/`, `/es/guias/${s}/`);
     });
   (
-    'more-or-less;mas-o-menos\n' +
-    'transfer-destination;destino-de-fichaje\n' +
     'linem-up;once-inicial\n' +
     'top-transfers;top-fichajes\n' +
     'club-connect;conexion-de-clubes\n' +
+    'top-scorers;maximos-goleadores\n' +
+    'more-or-less;mas-o-menos\n' +
+    'transfer-destination;destino-de-fichaje\n' +
     'player-chain;cadena-de-jugadores\n' +
     'teammates;companeros\n' +
-    'top-scorers;maximos-goleadores\n' +
     'this-and-that;esto-y-aquello\n' +
     'played-with;jugo-con\n' +
     'passport-fc;pasaporte-fc\n' +
     'anyone-but;cualquiera-menos'
   )
     .split('\n')
-    .forEach((r) => {
+    .forEach((r, i) => {
       const [e, s] = r.split(';');
-      COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '-strategy/'] =
-        '/es/guias/estrategia-' + s + '/';
+      addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
+      if (i < 4) {
+        'premier-league,la-liga,champions-league'
+          .split(',')
+          .forEach((l) => addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`));
+      }
     });
-  ['premier-league', 'la-liga', 'champions-league'].forEach((league) => {
-    [
-      ['club-connect', 'conexion-de-clubes'],
-      ['top-transfers', 'top-fichajes'],
-      ['top-scorers', 'maximos-goleadores'],
-      ['linem-up', 'once-inicial'],
-    ].forEach(([enMode, esMode]) => {
-      COUNTERPART_ROUTES_EN_TO_ES['/leagues/' + league + '/' + enMode + '/'] =
-        '/es/ligas/' + league + '/' + esMode + '/';
-    });
-  });
 
-  const COUNTERPART_ROUTES_ES_TO_EN = Object.fromEntries(
-    Object.entries(COUNTERPART_ROUTES_EN_TO_ES).map(([enPath, esPath]) => [esPath, enPath])
-  );
-
-  function normalizeDirectoryPath(rawPath) {
-    if (!rawPath) return '/';
-    let p = rawPath.replace(/\/index\.html$/i, '/');
-    if (!p.startsWith('/')) p = '/' + p;
-    if (!p.endsWith('/') && !/\.[a-z0-9]+$/i.test(p)) {
-      p += '/';
-    }
-    return p;
-  }
-
-  function getHreflangCounterpart(targetLang) {
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function')
-      return null;
-    const link = document.querySelector('link[rel="alternate"][hreflang="' + targetLang + '"]');
-    const href = link && link.getAttribute('href');
+  function getHreflangCounterpart(lang) {
+    const href =
+      typeof document !== 'undefined' &&
+      document.querySelector?.(`link[rel="alternate"][hreflang="${lang}"]`)?.getAttribute('href');
     if (!href) return null;
     try {
       return new URL(href, window.location.origin).pathname;
-    } catch (e) {
+    } catch (_) {
       return null;
     }
   }
 
-  /**
-   * Returns the counterpart URL for language toggling.
-   * e.g. /games/top_transfers.html -> /es/games/top_transfers.html
-   *      /leagues/premier-league/ -> /es/ligas/premier-league/
-   *      /guides/football-wordle-games/ -> /es/guias/juegos-wordle-futbol/
-   *      /es/guias/como-jugar/ -> /guides/how-to-play/
-   */
   function getCounterpartUrl(targetLang) {
     if (typeof window === 'undefined' || !window.location) return '/';
     const path = window.location.pathname || '/';
     const suffix = (window.location.search || '') + (window.location.hash || '');
-    const normPath = normalizeDirectoryPath(path);
+    let norm = path.replace(/\/index\.html$/i, '/');
+    if (!norm.startsWith('/')) norm = '/' + norm;
+    if (!norm.endsWith('/') && !/\.[a-z0-9]+$/i.test(norm)) norm += '/';
     const isEsPath = path.startsWith('/es/') || path === '/es';
-    let dest;
-
-    if (targetLang === 'es') {
-      if (COUNTERPART_ROUTES_EN_TO_ES[normPath]) {
-        dest = COUNTERPART_ROUTES_EN_TO_ES[normPath];
-      } else if (normPath.startsWith('/leagues/')) {
-        dest = normPath.replace(/^\/leagues\//, '/es/ligas/');
-      } else if (isEsPath) {
-        dest = path;
-      } else if (path === '/' || path === '/index.html') {
-        dest = '/es/';
-      } else if (
-        path.startsWith('/games/') ||
-        /^\/(?:about|contact|privacy|terms)\.html$/.test(path)
-      ) {
-        dest = '/es' + path;
-      } else {
-        dest = getHreflangCounterpart('es') || '/es/';
-      }
-    } else if (COUNTERPART_ROUTES_ES_TO_EN[normPath]) {
-      dest = COUNTERPART_ROUTES_ES_TO_EN[normPath];
-    } else if (normPath.startsWith('/es/ligas/')) {
-      dest = normPath.replace(/^\/es\/ligas\//, '/leagues/');
-    } else if (path.startsWith('/es/games/')) {
-      dest = path.replace('/es/games/', '/games/');
-    } else if (isEsPath) {
-      dest = getHreflangCounterpart('en') || '/' + path.replace(/^\/es\/?/, '');
-    } else {
-      dest = path;
-    }
-
+    const dest =
+      targetLang === 'es'
+        ? R_EN[norm] ||
+          (norm.startsWith('/leagues/')
+            ? norm.replace(/^\/leagues\//, '/es/ligas/')
+            : isEsPath
+              ? path
+              : path === '/' || path === '/index.html'
+                ? '/es/'
+                : path.startsWith('/games/') ||
+                    /^\/(?:about|contact|privacy|terms)\.html$/.test(path)
+                  ? '/es' + path
+                  : getHreflangCounterpart('es') || '/es/')
+        : R_ES[norm] ||
+          (norm.startsWith('/es/ligas/')
+            ? norm.replace(/^\/es\/ligas\//, '/leagues/')
+            : path.startsWith('/es/games/')
+              ? path.replace('/es/games/', '/games/')
+              : isEsPath
+                ? getHreflangCounterpart('en') || '/' + path.replace(/^\/es\/?/, '')
+                : path);
     return dest + suffix;
   }
 
-  /**
-   * Toggles language and navigates.
-   */
   function switchLanguage(targetLang) {
     const newLang = targetLang || (currentLang === 'es' ? 'en' : 'es');
     setLang(newLang);
-    const url = getCounterpartUrl(newLang);
     if (typeof window !== 'undefined' && window.location) {
-      window.location.href = url;
+      window.location.href = getCounterpartUrl(newLang);
     }
   }
 
@@ -1405,26 +1358,30 @@
    * Renders language toggle button HTML into any target container or generates snippet.
    */
   const POSITIONS_ES = {};
-  [
-    ['Forward|Attack|Attacker', 'Delantero'],
-    ['Midfield|Midfielder', 'Centrocampista'],
-    ['Defender|Defence|Defense', 'Defensa'],
-    ['Goalkeeper|Keeper', 'Portero'],
-    ['Centre-Back|Center-Back', 'Defensa Central'],
-    ['Left-Back', 'Lateral Izquierdo'],
-    ['Right-Back', 'Lateral Derecho'],
-    ['Central Midfield', 'Mediocentro'],
-    ['Attacking Midfield', 'Mediapunta'],
-    ['Defensive Midfield', 'Pivote'],
-    ['Left Winger', 'Extremo Izquierdo'],
-    ['Right Winger', 'Extremo Derecho'],
-    ['Second Striker', 'Segundo Delantero'],
-    ['Centre-Forward', 'Delantero Centro'],
-  ].forEach(([keys, label]) => {
-    keys.split('|').forEach((k) => {
-      POSITIONS_ES[k] = label;
+  const _fill = (t, s) =>
+    s.split('\n').forEach((r) => {
+      const [k, v] = r.split(';');
+      k.split('|').forEach((n) => {
+        t[n] = v;
+      });
     });
-  });
+  _fill(
+    POSITIONS_ES,
+    'Forward|Attack|Attacker;Delantero\n' +
+      'Midfield|Midfielder;Centrocampista\n' +
+      'Defender|Defence|Defense;Defensa\n' +
+      'Goalkeeper|Keeper;Portero\n' +
+      'Centre-Back|Center-Back;Defensa Central\n' +
+      'Left-Back;Lateral Izquierdo\n' +
+      'Right-Back;Lateral Derecho\n' +
+      'Central Midfield;Mediocentro\n' +
+      'Attacking Midfield;Mediapunta\n' +
+      'Defensive Midfield;Pivote\n' +
+      'Left Winger;Extremo Izquierdo\n' +
+      'Right Winger;Extremo Derecho\n' +
+      'Second Striker;Segundo Delantero\n' +
+      'Centre-Forward;Delantero Centro'
+  );
 
   const NATIONALITIES_ES = {};
   const DEMONYMS_ES = {};
@@ -1539,25 +1496,19 @@
   const translateDemonym = (n, l) => _tx(DEMONYMS_ES, n, l);
 
   const MATCH_ROUNDS_ES = {};
-  (
+  _fill(
+    MATCH_ROUNDS_ES,
     'group stage;Fase de Grupos\n' +
-    'last 16|round of 16;Octavos de Final\n' +
-    'round of 32;Dieciseisavos de Final\n' +
-    'quarter-finals|quarter-final;Cuartos de Final\n' +
-    'semi-finals|semi-final;Semifinales\n' +
-    'final;Final\n' +
-    'third place|3rd place;Tercer Puesto\n' +
-    'intermediate stage;Ronda Intermedia\n' +
-    'play-offs|playoffs;Play-Offs\n' +
-    'classic;Clásico'
-  )
-    .split('\n')
-    .forEach((r) => {
-      const [k, v] = r.split(';');
-      k.split('|').forEach((n) => {
-        MATCH_ROUNDS_ES[n] = v;
-      });
-    });
+      'last 16|round of 16;Octavos de Final\n' +
+      'round of 32;Dieciseisavos de Final\n' +
+      'quarter-finals|quarter-final;Cuartos de Final\n' +
+      'semi-finals|semi-final;Semifinales\n' +
+      'final;Final\n' +
+      'third place|3rd place;Tercer Puesto\n' +
+      'intermediate stage;Ronda Intermedia\n' +
+      'play-offs|playoffs;Play-Offs\n' +
+      'classic;Clásico'
+  );
 
   function translateMatchRound(round, lang) {
     if (!round) return '';
@@ -1602,16 +1553,12 @@
   }
 
   function applyTranslations(root) {
-    if (typeof document === 'undefined') return;
-    const scope = root || document;
-    if (typeof scope.querySelectorAll !== 'function') return;
-    const lang = getLang();
-    const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+    const scope = root || (typeof document !== 'undefined' && document);
+    if (!scope || typeof scope.querySelectorAll !== 'function') return;
+    const dict = TRANSLATIONS[getLang()] || TRANSLATIONS.en;
     scope.querySelectorAll('[data-i18n]').forEach((el) => {
-      const key = el.getAttribute('data-i18n');
-      if (key && dict[key] !== undefined) {
-        el.textContent = dict[key];
-      }
+      const v = dict[el.getAttribute('data-i18n')];
+      if (v !== undefined) el.textContent = v;
     });
   }
 
