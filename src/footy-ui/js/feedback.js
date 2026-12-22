@@ -9,6 +9,7 @@ import {
   ICON_RATE_REVIEW,
   ICON_CLOSE,
 } from './core.js';
+import { runtimeState } from './state.js';
 import { getGameDisplayName } from './registry.js';
 import { FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
@@ -290,10 +291,13 @@ export function initFeedbackSystem() {
 
   // Open modal helper
   const openFeedbackModal = (prefillOrTrigger) => {
-    const prefill =
-      prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number'
-        ? { triggerEl: prefillOrTrigger }
-        : prefillOrTrigger || {};
+    const isEl = prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number';
+    const attrCat = isEl && prefillOrTrigger.getAttribute?.('data-feedback-category');
+    const prefill = isEl
+      ? attrCat
+        ? { triggerEl: prefillOrTrigger, category: attrCat }
+        : { triggerEl: prefillOrTrigger }
+      : prefillOrTrigger || {};
     showFeedbackError('', false);
     syncContextUI(prefill);
     modal.classList.remove('hidden');
@@ -309,15 +313,17 @@ export function initFeedbackSystem() {
 
   openFeedbackModalHandler = openFeedbackModal;
 
-  trigger.addEventListener('click', () => openFeedbackModal({ triggerEl: trigger }));
+  if (!runtimeState.delegatedTriggers) {
+    trigger.addEventListener('click', () => openFeedbackModal({ triggerEl: trigger }));
 
-  document.querySelectorAll('[data-action="open-feedback"]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e?.preventDefault?.();
-      const attrCat = btn.getAttribute('data-feedback-category');
-      openFeedbackModal(attrCat ? { triggerEl: btn, category: attrCat } : { triggerEl: btn });
+    document.querySelectorAll('[data-action="open-feedback"]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e?.preventDefault?.();
+        const attrCat = btn.getAttribute('data-feedback-category');
+        openFeedbackModal(attrCat ? { triggerEl: btn, category: attrCat } : { triggerEl: btn });
+      });
     });
-  });
+  }
 
   // Close on background click
   modal.addEventListener('click', (e) => {

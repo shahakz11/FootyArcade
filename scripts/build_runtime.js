@@ -294,14 +294,15 @@ function buildFootyUiCompatEntry() {
   // DOM Ready Auto-initializations
   const _bootFootyUI = () => {
     FootyAnnouncer.init();
+    const activeGameId = getActiveGameMetadata().gameId;
+    const pendingLeague = isPendingLeagueLoad(activeGameId);
+    const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
+    if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
     initAnalyticsAndConsent();
     if (FootyConsent.getConsent() === null) {
       trackOutreachReferralLanding();
     }
-    const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
-    const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
-    if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
-    if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
+    if (!isLeagueLoadInFlight(activeGameId) && !hasActiveLeague) trackEvent('page_view');
     initFeedbackSystem();
     initSupportForms();
     initPWAInstall();

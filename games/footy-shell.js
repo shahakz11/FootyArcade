@@ -14,6 +14,7 @@
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
     entryScriptUrl: '',
+    delegatedTriggers: false,
   };
 
   // ── VAR System State (shared between core wrong-guess badges & lazy VAR modal) ──
@@ -412,13 +413,20 @@
 
   const isPendingLeagueLoad = (gameId) => {
     if (typeof window === 'undefined' || window.FootyLeagueMode?.active) return false;
-    const search = window.location?.search;
-    const pathname = window.location?.pathname;
-    if (window.FootyLeagueMode?.parseLeagueParams) {
-      return Boolean(window.FootyLeagueMode.parseLeagueParams(search, pathname, gameId));
-    }
-    return Boolean(window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId));
+    const { search, pathname } = window.location || {};
+    const lm = window.FootyLeagueMode;
+    return Boolean(
+      lm?.parseLeagueParams
+        ? lm.parseLeagueParams(search, pathname, gameId)
+        : window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId)
+    );
   };
+
+  const isLeagueLoadInFlight = (gameId) =>
+    typeof window !== 'undefined' &&
+    (window.FootyLeagueMode
+      ? Boolean(window.FootyLeagueMode.pendingLoad)
+      : isPendingLeagueLoad(gameId));
 
   function remapEmojiGrid(gridStr) {
     if (!gridStr) return '';
@@ -1954,8 +1962,8 @@
   // 10. GDPR Cookie Consent & Google Consent Mode v2
   // ────────────────────────────────────────────────────────
   function updateGtagConsent(status) {
-    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-      window.gtag('consent', 'update', {
+    if (typeof window !== 'undefined') {
+      window.gtag?.('consent', 'update', {
         ad_storage: status,
         ad_user_data: status,
         ad_personalization: status,
@@ -1995,7 +2003,7 @@
 
       if (!isGranted) {
         try {
-          if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('footy_session_id');
+          sessionStorage.removeItem('footy_session_id');
         } catch (e) {}
         clearAttributionStorage();
         clearPreConsentEvents();
@@ -2003,9 +2011,12 @@
 
       updateGtagConsent(normalized);
 
-      if (isGranted && typeof trackEvent === 'function') {
+      if (isGranted) {
         flushPreConsentEvents();
-        if (!runtimeState.hasTrackedPageView && !globalThis.FootyLeagueMode?.pendingLoad) {
+        if (
+          !runtimeState.hasTrackedPageView &&
+          !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
+        ) {
           trackEvent('page_view');
         }
         trackEvent('cookie_consent_decision', { consent_status: normalized });
@@ -2013,7 +2024,7 @@
 
       this.hideBanner();
 
-      if (typeof FootyI18n !== 'undefined' && typeof toast === 'function') {
+      if (typeof FootyI18n !== 'undefined') {
         toast(_tKey('toast_consent_saved', ''), 'success');
       }
     },
@@ -2025,16 +2036,13 @@
     _syncBannerMetrics(banner) {
       if (!banner || typeof document === 'undefined') return;
       const rect = banner.getBoundingClientRect?.();
-      let heightPx = 0;
-      if (rect?.height > 0) {
-        heightPx = Math.ceil(
-          typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
+      const heightPx = Math.ceil(
+        rect?.height > 0
+          ? typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
             ? Math.max(rect.height, window.innerHeight - rect.top)
             : rect.height
-        );
-      } else if (banner.offsetHeight > 0) {
-        heightPx = Math.ceil(banner.offsetHeight);
-      }
+          : Math.max(0, banner.offsetHeight || 0)
+      );
       document.documentElement?.style?.setProperty?.('--fa-consent-height', `${heightPx}px`);
       document.body?.classList?.add?.('fa-consent-open');
     },
@@ -2125,10 +2133,9 @@
       if (!banner || !opts?.focus) return;
       const ids = ['fa-consent-decline', 'fa-consent-accept', 'fa-consent-title'];
       const target =
-        (typeof banner.querySelector === 'function'
-          ? ids.map((id) => banner.querySelector(`#${id}`)).find(Boolean)
-          : null) || ids.map($id).find(Boolean);
-      if (typeof target?.focus === 'function') this._focusNoScroll(target);
+        ids.map((id) => banner.querySelector?.(`#${id}`)).find(Boolean) ||
+        ids.map($id).find(Boolean);
+      if (target?.focus) this._focusNoScroll(target);
     },
 
     hideBanner() {
@@ -2139,15 +2146,13 @@
 
       if (el) {
         const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-        const focusWasInside = Boolean(activeEl && (activeEl === el || el.contains?.(activeEl)));
-
-        if (triggerEl && triggerEl.isConnected !== false && typeof triggerEl.focus === 'function') {
+        if (triggerEl && triggerEl.isConnected !== false && triggerEl.focus) {
           try {
             triggerEl.focus();
           } catch (e) {}
-        } else if (focusWasInside && typeof document.querySelector === 'function') {
-          const mainEl = document.querySelector('main');
-          if (typeof mainEl?.focus === 'function') {
+        } else if (activeEl && (activeEl === el || el.contains?.(activeEl))) {
+          const mainEl = document.querySelector?.('main');
+          if (mainEl?.focus) {
             if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex')) {
               mainEl.setAttribute('tabindex', '-1');
             }
@@ -2196,15 +2201,15 @@
     // Error tracking catcher (anonymous exception logging)
     if (typeof window !== 'undefined') {
       const logErr = (description, fatal) => {
-        if (FootyConsent.getConsent() === 'granted' && window.gtag) {
-          window.gtag('event', 'exception', { description, fatal });
+        if (FootyConsent.getConsent() === 'granted') {
+          window.gtag?.('event', 'exception', { description, fatal });
         }
       };
       window.addEventListener('error', (e) =>
         logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)
       );
       window.addEventListener('unhandledrejection', (e) =>
-        logErr(`Unhandled Promise: ${e.reason ? e.reason.message || e.reason : 'unknown'}`, false)
+        logErr(`Unhandled Promise: ${e.reason?.message || e.reason || 'unknown'}`, false)
       );
     }
   }
@@ -3652,10 +3657,13 @@
 
     // Open modal helper
     const openFeedbackModal = (prefillOrTrigger) => {
-      const prefill =
-        prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number'
-          ? { triggerEl: prefillOrTrigger }
-          : prefillOrTrigger || {};
+      const isEl = prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number';
+      const attrCat = isEl && prefillOrTrigger.getAttribute?.('data-feedback-category');
+      const prefill = isEl
+        ? attrCat
+          ? { triggerEl: prefillOrTrigger, category: attrCat }
+          : { triggerEl: prefillOrTrigger }
+        : prefillOrTrigger || {};
       showFeedbackError('', false);
       syncContextUI(prefill);
       modal.classList.remove('hidden');
@@ -3671,15 +3679,17 @@
 
     openFeedbackModalHandler = openFeedbackModal;
 
-    trigger.addEventListener('click', () => openFeedbackModal({ triggerEl: trigger }));
+    if (!runtimeState.delegatedTriggers) {
+      trigger.addEventListener('click', () => openFeedbackModal({ triggerEl: trigger }));
 
-    document.querySelectorAll('[data-action="open-feedback"]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e?.preventDefault?.();
-        const attrCat = btn.getAttribute('data-feedback-category');
-        openFeedbackModal(attrCat ? { triggerEl: btn, category: attrCat } : { triggerEl: btn });
+      document.querySelectorAll('[data-action="open-feedback"]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e?.preventDefault?.();
+          const attrCat = btn.getAttribute('data-feedback-category');
+          openFeedbackModal(attrCat ? { triggerEl: btn, category: attrCat } : { triggerEl: btn });
+        });
       });
-    });
+    }
 
     // Close on background click
     modal.addEventListener('click', (e) => {

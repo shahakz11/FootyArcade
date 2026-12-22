@@ -373,13 +373,20 @@ export function setDisplayPrefs(partial) {
 
 export const isPendingLeagueLoad = (gameId) => {
   if (typeof window === 'undefined' || window.FootyLeagueMode?.active) return false;
-  const search = window.location?.search;
-  const pathname = window.location?.pathname;
-  if (window.FootyLeagueMode?.parseLeagueParams) {
-    return Boolean(window.FootyLeagueMode.parseLeagueParams(search, pathname, gameId));
-  }
-  return Boolean(window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId));
+  const { search, pathname } = window.location || {};
+  const lm = window.FootyLeagueMode;
+  return Boolean(
+    lm?.parseLeagueParams
+      ? lm.parseLeagueParams(search, pathname, gameId)
+      : window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId)
+  );
 };
+
+export const isLeagueLoadInFlight = (gameId) =>
+  typeof window !== 'undefined' &&
+  (window.FootyLeagueMode
+    ? Boolean(window.FootyLeagueMode.pendingLoad)
+    : isPendingLeagueLoad(gameId));
 
 export function remapEmojiGrid(gridStr) {
   if (!gridStr) return '';

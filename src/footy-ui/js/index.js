@@ -106,9 +106,7 @@ const loadVar = _once(() => import('./var.js'));
 const loadShare = _once(() => import('./share.js'));
 const loadChallenge = _once(() =>
   import('./challenge.js').then((mod) => {
-    if (typeof window !== 'undefined' && window.FootyUI) {
-      window.FootyUI._challengeApi = mod;
-    }
+    if (typeof window !== 'undefined' && window.FootyUI) window.FootyUI._challengeApi = mod;
     return mod;
   })
 );
@@ -116,9 +114,7 @@ const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadOnboarding = _once(() =>
   import('./onboarding.js').then((mod) => {
-    if (mod?.ONBOARDING_REGISTRY) {
-      Object.assign(ONBOARDING_REGISTRY, mod.ONBOARDING_REGISTRY);
-    }
+    if (mod?.ONBOARDING_REGISTRY) Object.assign(ONBOARDING_REGISTRY, mod.ONBOARDING_REGISTRY);
     return mod;
   })
 );
@@ -152,13 +148,10 @@ function shouldAutoOpenHowToPlayLight(id) {
 
 function hasPendingChallengeSignal() {
   try {
-    if (typeof window === 'undefined' || !window.location) return false;
-    const { hash = '', search = '' } = window.location;
+    const { hash = '', search = '' } = (typeof window !== 'undefined' && window.location) || {};
     if (/[?#&]c=/.test(search) || /[#&]c=/.test(hash)) return true;
-    if (typeof sessionStorage !== 'undefined' && sessionStorage) {
-      for (let i = 0; i < sessionStorage.length; i++) {
-        if (String(sessionStorage.key(i) || '').startsWith('fa_challenge_')) return true;
-      }
+    for (let i = 0; typeof sessionStorage !== 'undefined' && i < sessionStorage.length; i++) {
+      if (String(sessionStorage.key(i) || '').startsWith('fa_challenge_')) return true;
     }
   } catch (_) {}
   return false;
@@ -181,8 +174,7 @@ function mountSettingsTrigger() {
   applyDisplayPrefs(getDisplayPrefs());
   if ($id('fa-settings-btn')) return;
 
-  const header =
-    typeof document.querySelector === 'function' ? document.querySelector('header') : null;
+  const header = document.querySelector?.('header');
   if (!header) return;
 
   const isEs = isSpanishLocale();
@@ -191,7 +183,7 @@ function mountSettingsTrigger() {
     'fa-header-settings-btn',
     _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
     _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
-    'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+    'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
     (b) => loadSettings().then((m) => m.openSettingsModal(b))
   );
 
@@ -234,52 +226,19 @@ function mountFeedbackTrigger() {
   if (typeof document === 'undefined' || $id('fa-feedback-btn') || $id('fa-feedback-modal')) {
     return;
   }
-  const isEs = isSpanishLocale();
   const trigger = $el('button');
   trigger.type = 'button';
   trigger.className = 'fa-feedback-trigger';
   trigger.id = 'fa-feedback-btn';
-  trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>`;
+  trigger.innerHTML = `${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}<span>${_tKey('feedback', isSpanishLocale() ? 'Comentarios' : 'Feedback')}</span>`;
   const dock = $el('div');
   dock.className = 'fa-feedback-dock';
   dock.appendChild(trigger);
-
-  const feedbackHost =
-    (typeof document.querySelector === 'function'
-      ? document.querySelector('footer') || document.querySelector('main')
-      : null) || document.body;
-  if (feedbackHost && typeof feedbackHost.appendChild === 'function') {
-    feedbackHost.appendChild(dock);
-  }
-
-  const onFeedbackBootstrapClick = () => {
-    trigger.removeEventListener('click', onFeedbackBootstrapClick);
-    loadFeedback().then((m) => m.openFeedback());
-  };
-  trigger.addEventListener('click', onFeedbackBootstrapClick);
-}
-
-function mountHowToPlayTrigger() {
-  const htpBtn = $id('how-to-play-btn');
-  const htpModal = $id('how-to-play-modal');
-  if (!htpModal || htpModal.dataset?.htp) return;
-
-  const onHtpBootstrapClick = () => {
-    htpBtn?.removeEventListener('click', onHtpBootstrapClick);
-    loadOnboarding().then((m) => {
-      m.initHowToPlay();
-      htpBtn?.click();
-    });
-  };
-  htpBtn?.addEventListener('click', onHtpBootstrapClick);
-
-  const gameId = resolveGameIdLight();
-  if (shouldAutoOpenHowToPlayLight(gameId)) {
-    loadOnboarding().then((m) => {
-      htpBtn?.removeEventListener('click', onHtpBootstrapClick);
-      m.initHowToPlay();
-    });
-  }
+  (
+    document.querySelector?.('footer') ||
+    document.querySelector?.('main') ||
+    document.body
+  )?.appendChild?.(dock);
 }
 
 function initFootyUIRuntime(global) {
@@ -288,6 +247,22 @@ function initFootyUIRuntime(global) {
   }
 
   bindGameStartListeners();
+  if (!runtimeState.delegatedTriggers && typeof document !== 'undefined') {
+    runtimeState.delegatedTriggers = true;
+    document.addEventListener?.('click', (e) => {
+      const t = e?.target;
+      const el = (t?.closest ? t : t?.parentNode)?.closest?.(
+        '#fa-feedback-btn,[data-action="open-feedback"],#how-to-play-btn'
+      );
+      if (!el) return;
+      if (el.id === 'how-to-play-btn') {
+        loadOnboarding().then((m) => m.openHowToPlay(el));
+      } else {
+        if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
+        loadFeedback().then((m) => m.openFeedback(el));
+      }
+    });
+  }
 
   const _te = (name) => (params) => trackEvent(name, params);
   const _bindLazy = (target, load, names) => {
@@ -406,6 +381,9 @@ function initFootyUIRuntime(global) {
   // DOM Ready Auto-initializations
   const _bootFootyUI = () => {
     FootyAnnouncer.init();
+    const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    const hasActiveLeague = Boolean(global.FootyLeagueMode?.active);
+    if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
     initAnalyticsAndConsent();
     if (
       !FootyConsent.getConsent() &&
@@ -413,9 +391,6 @@ function initFootyUIRuntime(global) {
     ) {
       global.FootyUI.trackOutreachReferralLanding();
     }
-    const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
-    const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
-    if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
     if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
     mountFeedbackTrigger();
     if ($id('contact-form') || $id('report-bug-form')) {
@@ -424,7 +399,10 @@ function initFootyUIRuntime(global) {
     initPWAInstall();
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
-    mountHowToPlayTrigger();
+    const htpModal = $id('how-to-play-modal');
+    if (htpModal && !htpModal.dataset?.htp && shouldAutoOpenHowToPlayLight(resolveGameIdLight())) {
+      loadOnboarding().then((m) => m.initHowToPlay());
+    }
     mountStatsTrigger();
     mountSettingsTrigger();
     if (!pendingLeague && !hasActiveLeague) {

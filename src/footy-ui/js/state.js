@@ -7,6 +7,7 @@ export const runtimeState = {
   hasRestoredCompletedPuzzle: false,
   activeChallenge: null,
   entryScriptUrl: '',
+  delegatedTriggers: false,
 };
 
 // ── VAR System State (shared between core wrong-guess badges & lazy VAR modal) ──
