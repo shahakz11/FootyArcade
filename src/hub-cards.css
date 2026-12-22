@@ -1,10 +1,10 @@
 /* Shared compact card and accordion styles for Trivia and Answer hubs */
 
 .fa-qcard {
-  background: rgba(17, 17, 17, 0.72);
+  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle);
   border-radius: 1rem;
   padding: 1.25rem;
 }
@@ -36,44 +36,44 @@
 .fa-qbadge {
   padding: 0.125rem 0.625rem;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--fa-border-strong);
 }
 
 .fa-qbadge-easy {
-  background: rgba(57, 255, 20, 0.09);
-  border-color: rgba(57, 255, 20, 0.34);
-  color: #39ff14;
+  background: rgba(var(--fa-accent-green-rgb), var(--fa-accent-badge-bg-alpha));
+  border-color: rgba(var(--fa-accent-green-rgb), var(--fa-accent-badge-border-alpha));
+  color: var(--fa-accent-green);
 }
 
 .fa-qbadge-medium {
-  background: rgba(0, 240, 255, 0.09);
-  border-color: rgba(0, 240, 255, 0.34);
-  color: #00f0ff;
+  background: rgba(var(--fa-accent-cyan-rgb), var(--fa-accent-badge-bg-alpha));
+  border-color: rgba(var(--fa-accent-cyan-rgb), var(--fa-accent-badge-border-alpha));
+  color: var(--fa-accent-cyan);
 }
 
 .fa-qbadge-hard {
-  background: rgba(245, 158, 11, 0.09);
-  border-color: rgba(245, 158, 11, 0.34);
-  color: #f59e0b;
+  background: rgba(var(--fa-accent-amber-rgb), var(--fa-accent-badge-bg-alpha));
+  border-color: rgba(var(--fa-accent-amber-rgb), var(--fa-accent-badge-border-alpha));
+  color: var(--fa-accent-amber);
 }
 
 .fa-qlink {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #adaaaa;
+  color: var(--fa-text-muted);
   transition: color 150ms ease;
 }
 
 .fa-qlink:hover {
-  color: #39ff14;
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
 }
 
 .fa-qlink-acc {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #39ff14;
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
 }
 
 .fa-qlink-acc:hover {
@@ -91,7 +91,7 @@
   font-weight: 700;
   font-size: 1rem;
   line-height: 1.375;
-  color: #ffffff;
+  color: var(--fa-text-strong);
 }
 
 .fa-qsum::-webkit-details-marker {
@@ -99,7 +99,7 @@
 }
 
 .fa-chev {
-  color: #39ff14;
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
   font-size: 20px;
   flex-shrink: 0;
   transition: transform 150ms ease;
@@ -112,13 +112,13 @@ details[open] > summary .fa-chev {
 .fa-qbody {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--fa-border-subtle);
 }
 
 .fa-qbody > p {
   font-size: 0.875rem;
   line-height: 1.625;
-  color: #ffffff;
+  color: var(--fa-text-primary);
 }
 
 .fa-qfoot {
@@ -139,16 +139,16 @@ details[open] > summary .fa-chev {
     monospace
   );
   font-size: 11px;
-  color: #adaaaa;
+  color: var(--fa-text-muted);
 }
 
 /* Compact answer cards (rolling /answers/ hub & dated archive pages) */
 
 .fa-acard {
-  background: rgba(17, 17, 17, 0.72);
+  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle);
   border-radius: 1rem;
   padding: 1.25rem;
   display: flex;
@@ -167,7 +167,7 @@ details[open] > summary .fa-chev {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--fa-border-default);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -194,7 +194,7 @@ details[open] > summary .fa-chev {
     monospace
   );
   font-size: 11px;
-  color: #adaaaa;
+  color: var(--fa-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -202,15 +202,15 @@ details[open] > summary .fa-chev {
 .fa-aprompt {
   font-size: 0.875rem;
   line-height: 1.625;
-  color: #adaaaa;
+  color: var(--fa-text-muted);
   margin-top: 0.75rem;
 }
 
 .fa-adetails {
   margin-top: 0.75rem;
   border-radius: 0.75rem;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--fa-surface-subtle-bg);
+  border: 1px solid var(--fa-border-subtle);
   padding: 0.875rem 1rem;
 }
 
@@ -233,7 +233,7 @@ details[open] > summary .fa-chev {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #ffffff;
+  color: var(--fa-text-strong);
 }
 
 .fa-asum::-webkit-details-marker {
@@ -249,14 +249,14 @@ details[open] > summary .fa-chev {
 .fa-alist {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--fa-border-subtle);
   list-style: disc inside;
 }
 
 .fa-alist > li {
   font-size: 0.875rem;
   line-height: 1.6;
-  color: #ffffff;
+  color: var(--fa-text-primary);
 }
 
 .fa-alist > li + li {
@@ -265,7 +265,7 @@ details[open] > summary .fa-chev {
 
 .fa-afoot {
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--fa-border-subtle);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -300,21 +300,21 @@ details[open] > summary .fa-chev {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #adaaaa;
+  color: var(--fa-text-muted);
   transition: color 150ms ease;
 }
 
 .fa-actr:hover {
-  color: #ffffff;
+  color: var(--fa-text-strong);
 }
 
 /* Compact FAQ details and dated archive index cards */
 
 .fa-faq {
-  background: rgba(17, 17, 17, 0.72);
+  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--fa-border-subtle);
   border-radius: 0.75rem;
   padding: 1.125rem 1.25rem;
 }
@@ -323,7 +323,7 @@ details[open] > summary .fa-chev {
   margin-top: 0.75rem;
   font-size: 0.875rem;
   line-height: 1.625;
-  color: #adaaaa;
+  color: var(--fa-text-muted);
 }
 
 .fa-dlink {
@@ -333,30 +333,74 @@ details[open] > summary .fa-chev {
   gap: 0.75rem;
   padding: 0.875rem 1rem;
   border-radius: 0.75rem;
-  background: rgba(17, 17, 17, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.72);
+  border: 1px solid var(--fa-border-subtle);
   transition:
     border-color 150ms ease,
     background-color 150ms ease;
 }
 
 .fa-dlink:hover {
-  border-color: rgba(57, 255, 20, 0.45);
-  background: rgba(57, 255, 20, 0.06);
+  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), var(--fa-accent-hover-border-alpha, 0.45));
+  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.06);
 }
 
 .fa-tcell {
   display: inline-block;
   padding: 0.25rem 0.5rem;
   border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--fa-surface-subtle-bg);
+  border: 1px solid var(--fa-border-subtle);
   transition:
     background-color 150ms ease,
     color 150ms ease;
 }
 
 .fa-tcell:hover {
-  background: rgba(57, 255, 20, 0.2);
-  color: #39ff14;
+  background: rgba(var(--fa-accent-rgb, 57, 255, 20), var(--fa-accent-badge-bg-alpha, 0.12));
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+}
+
+/* Light Mode & High-Contrast theme overrides */
+
+:root[data-theme='light'] :is(.fa-qcard, .fa-acard, .fa-faq, .fa-dlink) {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: var(--fa-border-subtle);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme='light'] .fa-dlink:hover {
+  border-color: rgba(var(--fa-accent-rgb), var(--fa-accent-hover-border-alpha, 0.45));
+  background: rgba(var(--fa-accent-rgb), 0.06);
+}
+
+:root[data-theme='light'] .fa-aicon {
+  background: rgba(var(--fa-accent-rgb), var(--fa-accent-badge-bg-alpha, 0.08)) !important;
+  border-color: rgba(var(--fa-accent-rgb), var(--fa-accent-badge-border-alpha, 0.28)) !important;
+}
+
+:root[data-theme='light'] .fa-actr.opacity-60 {
+  opacity: 0.88;
+}
+
+:root[data-contrast='high'] :is(.fa-qcard, .fa-acard, .fa-faq, .fa-dlink, .fa-adetails, .fa-tcell) {
+  border-color: var(--fa-border-strong);
+}
+
+:root[data-contrast='high'] :is(.fa-qbadge-easy, .fa-qbadge-medium, .fa-qbadge-hard) {
+  border-color: currentColor;
+}
+
+:root[data-theme='light'][data-contrast='high'] :is(.fa-qcard, .fa-acard, .fa-faq, .fa-dlink) {
+  background: var(--fa-surface-bg);
+  border-color: var(--fa-border-strong);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme='light'][data-contrast='high'] .fa-aicon {
+  border-color: var(--fa-border-strong) !important;
+}
+
+:root[data-theme='light'][data-contrast='high'] .fa-actr.opacity-60 {
+  opacity: 1;
 }
