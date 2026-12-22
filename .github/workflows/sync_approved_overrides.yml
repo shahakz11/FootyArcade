@@ -10,6 +10,8 @@ on:
       - closed
     branches:
       - main
+    paths:
+      - 'daily_*_games.csv'
 
 permissions:
   contents: read
@@ -48,10 +50,8 @@ jobs:
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
         run: |
           if [ -z "$ADMIN_API_TOKEN" ]; then
-            echo "⚠️ ADMIN_API_TOKEN secret is not configured; skipping approved overrides and reviews sync."
-            echo '[]' > /tmp/applied_overrides.json
-            echo '[]' > /tmp/applied_reviews.json
-            exit 0
+            echo "::error::ADMIN_API_TOKEN secret is required to sync approved overrides and reviews." >&2
+            exit 1
           fi
           python3 scripts/verify_daily_puzzles.py \
             --sync-overrides-only \
@@ -81,7 +81,8 @@ jobs:
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
         run: |
           if [ -z "$ADMIN_API_TOKEN" ]; then
-            exit 0
+            echo "::error::ADMIN_API_TOKEN secret is required to mark overrides and reviews applied." >&2
+            exit 1
           fi
           if [ -s /tmp/applied_overrides.json ]; then
             HAS_OVERRIDES="$(python3 -c 'import json; d=json.load(open("/tmp/applied_overrides.json", encoding="utf-8")); print("true" if isinstance(d, list) and len(d) > 0 else "false")')"
@@ -110,8 +111,16 @@ jobs:
       - name: Commit and open or update Pull Request
         if: steps.changes.outputs.has_changes == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+          DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ -n "$PR_AUTO_UPDATE_TOKEN" ]; then
+            export GH_TOKEN="$PR_AUTO_UPDATE_TOKEN"
+          else
+            export GH_TOKEN="$DEFAULT_GITHUB_TOKEN"
+            echo "::warning::PR_AUTO_UPDATE_TOKEN is not configured; falling back to GITHUB_TOKEN. Pull request CI checks (ci.yml, deploy.yml, and lint.yml) will not trigger until PR_AUTO_UPDATE_TOKEN is configured."
+          fi
+
           BRANCH="chore/sync-approved-overrides"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -124,20 +133,22 @@ jobs:
           git commit -m "chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs"
 
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-          if GIT_CONFIG_COUNT=1 \
-            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-            git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-            git config --add remote.origin.fetch "+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
+          REMOTE_SHA="$(
             GIT_CONFIG_COUNT=1 \
             GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
             GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-              git fetch --depth=1 origin "$BRANCH"
+              git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{print $1}'
+          )"
+          if [ -n "$REMOTE_SHA" ]; then
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+              git fetch --no-tags --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
           fi
           GIT_CONFIG_COUNT=1 \
           GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
           GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-            git push --force-with-lease origin "$BRANCH"
+            git push --force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA" origin "$BRANCH"
 
           python3 - <<'PY'
           import json
@@ -213,6 +224,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref == 'chore/sync-approved-overrides'
     runs-on: ubuntu-latest
     timeout-minutes: 10

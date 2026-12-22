@@ -45,6 +45,28 @@ ANSWERS_ROUTE = {
     "es_path": "/es/respuestas/",
 }
 
+ACCENT_HEX_TO_HUE = {
+    "#00f0ff": "cyan",
+    "#39ff14": "green",
+    "#f59e0b": "amber",
+    "#a3e635": "lime",
+    "#e879f9": "fuchsia",
+    "#38bdf8": "sky",
+    "#f97316": "orange",
+    "#10b981": "emerald",
+    "#c084fc": "purple",
+    "#a855f7": "purple",
+    "#ff6699": "pink",
+    "#ec4899": "pink",
+    "#06b6d4": "teal",
+    "#f43f5e": "rose",
+    "#fb7185": "rose",
+}
+
+
+def resolve_accent_hue(hex_color):
+    return ACCENT_HEX_TO_HUE.get(str(hex_color or "").strip().lower(), "green")
+
 
 def _norm(text):
     return str(text or "").strip().lower()
@@ -1726,10 +1748,11 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
             )
             q_counter += 1
 
+        diff_hue = resolve_accent_hue(diff_color)
         sections_html.append(
             f'<section id="tier-{diff_key}" class="space-y-5">\n'
             f'<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">\n'
-            f'<div><h2 class="font-headline text-2xl sm:text-3xl italic uppercase" style="color:{diff_color}">{esc(diff_title)} ({len(qs)})</h2>'
+            f'<div><h2 class="font-headline text-2xl sm:text-3xl italic uppercase fa-accent-{diff_hue}">{esc(diff_title)} ({len(qs)})</h2>'
             f'<p class="font-body text-sm text-on-surface-variant mt-1">{esc(diff_desc)}</p></div>\n'
             f'<span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{esc(reveal_label)}</span>\n'
             f"</div>\n"
@@ -2094,25 +2117,26 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         )
 
         bullet_items = "".join(f"<li>{esc(b)}</li>" for b in bullets)
+        hue = resolve_accent_hue(col)
         cards_html.append(
             f'<article class="fa-acard">'
             f"<div>"
             f'<div class="fa-ahead">'
-            f'<div class="fa-aicon" style="background:{col}18;border-color:{col}40;color:{col}">'
+            f'<div class="fa-aicon fa-accent-badge-{hue}">'
             f'<span class="material-symbols-outlined text-[22px]" aria-hidden="true">{c["icon"]}</span></div>'
-            f'<div><h3 class="fa-atitle" style="color:{col}">{esc(mname)}</h3>'
+            f'<div><h3 class="fa-atitle fa-accent-{hue}">{esc(mname)}</h3>'
             f'<div class="fa-asub">{puzzle_lbl} #{c["puzzle_num"]} · {esc(c["date_str"])} UTC</div></div>'
             f"</div>"
             f'<p class="fa-aprompt">{esc(prompt)}</p>'
             f'<details class="fa-adetails">'
             f'<summary class="fa-asum"><span class="fa-asum-l">'
-            f'<span class="material-symbols-outlined text-[16px]" style="color:{col}" aria-hidden="true">visibility</span>'
+            f'<span class="material-symbols-outlined text-[16px] fa-accent-{hue}" aria-hidden="true">visibility</span>'
             f"<span>{esc(toggle_lbl)}</span></span>"
             f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
             f'<ul class="fa-alist">{bullet_items}</ul></details>'
             f"</div>"
             f'<div class="fa-afoot">'
-            f'<a href="{live_href}" class="fa-actl" style="color:{col}"><span>{esc(play_today_lbl)}</span>'
+            f'<a href="{live_href}" class="fa-actl fa-accent-{hue}"><span>{esc(play_today_lbl)}</span>'
             f'<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span></a>'
             f"{d1_action_html}"
             f"</div></article>"
@@ -2135,7 +2159,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         dated_href = f"{dated_archive_prefix}{d_str}/"
         recap_links_html.append(
             f'<a id="recap-d{d_off}" data-recap-date="{esc(d_str)}" href="{dated_href}" class="fa-dlink">'
-            f'<div><div class="fa-asub text-[#00f0ff]">{esc(day_tag)}</div>'
+            f'<div><div class="fa-asub fa-accent-cyan">{esc(day_tag)}</div>'
             f'<div class="font-title font-bold text-sm text-on-background">{esc(d_str)} UTC</div>'
             f'<div class="fa-asub">{esc(count_lbl)}</div></div>'
             f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
@@ -2389,25 +2413,26 @@ def render_dated_answers_archive_page(
             f"<span>{esc(no_archive_lbl)}</span></span>"
         )
         bullet_items = "".join(f"<li>{esc(b)}</li>" for b in bullets)
+        hue = resolve_accent_hue(col)
         cards_html.append(
             f'<article class="fa-acard">'
             f"<div>"
             f'<div class="fa-ahead">'
-            f'<div class="fa-aicon" style="background:{col}18;border-color:{col}40;color:{col}">'
+            f'<div class="fa-aicon fa-accent-badge-{hue}">'
             f'<span class="material-symbols-outlined text-[22px]" aria-hidden="true">{entry["icon"]}</span></div>'
-            f'<div><h2 class="fa-atitle" style="color:{col}">{esc(mname)}</h2>'
+            f'<div><h2 class="fa-atitle fa-accent-{hue}">{esc(mname)}</h2>'
             f'<div class="fa-asub">{puzzle_lbl} #{entry["puzzle_num"]} · {esc(d_str)} UTC</div></div>'
             f"</div>"
             f'<p class="fa-aprompt">{esc(prompt)}</p>'
             f'<details class="fa-adetails">'
             f'<summary class="fa-asum"><span class="fa-asum-l">'
-            f'<span class="material-symbols-outlined text-[16px]" style="color:{col}" aria-hidden="true">visibility</span>'
+            f'<span class="material-symbols-outlined text-[16px] fa-accent-{hue}" aria-hidden="true">visibility</span>'
             f"<span>{esc(toggle_lbl)}</span></span>"
             f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
             f'<ul class="fa-alist">{bullet_items}</ul></details>'
             f"</div>"
             f'<div class="fa-afoot">'
-            f'<a href="{live_href}" class="fa-actl" style="color:{col}"><span>{esc(play_today_lbl)}</span>'
+            f'<a href="{live_href}" class="fa-actl fa-accent-{hue}"><span>{esc(play_today_lbl)}</span>'
             f'<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span></a>'
             f"{arch_action_html}"
             f"</div></article>"

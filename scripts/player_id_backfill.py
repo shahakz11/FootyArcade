@@ -35,11 +35,11 @@ from scripts.alias_utils import (  # noqa: E402
 )
 
 _AB_CLUB_CLUB_RE = re.compile(r"^Played for BOTH (.+?) & (.+)$", re.I)
-_AB_NAT_CLUB_RE = re.compile(r"^(.+?)\s+players who played for\s+(.+)$", re.I)
+_AB_NAT_CLUB_RE = re.compile(r"^(.+?)\s+(?:players\s+)?who played for\s+(.+)$", re.I)
 _AB_CLUB_VALUE_RE = re.compile(
     r"^Played for (.+?)\s*\(peak market value\s*[≥>=]+\s*€(\d+)M\)$", re.I
 )
-_AB_NAT_GOALS_RE = re.compile(r"^(.+?)\s+players with\s+(\d+)\+\s+career goals$", re.I)
+_AB_NAT_GOALS_RE = re.compile(r"^(.+?)\s+(?:players\s+)?with\s+(\d+)\+\s+career goals$", re.I)
 _TAT_PLAYED_FOR_RE = re.compile(r"^Played for (.+)$")
 _TAT_NATION_RE = re.compile(r"^Represented (.+?) internationally$")
 
@@ -280,19 +280,27 @@ class PlayerIdResolver:
         if os.path.exists(stats_path):
             with open(stats_path, "r", encoding="utf-8") as f:
                 sdata = json.load(f)
-            players_dict = sdata.get("players") if isinstance(sdata, dict) else None
-            if isinstance(players_dict, dict):
-                for k, v in players_dict.items():
+            profiles_dict = (
+                (sdata.get("profiles") or sdata.get("players")) if isinstance(sdata, dict) else None
+            )
+            if isinstance(profiles_dict, dict):
+                for k, v in profiles_dict.items():
                     if isinstance(v, dict):
                         pid = normalize_entity_id(v.get("player_id") or k)
                         if pid is not None:
-                            self.career_goals_by_pid[str(pid)] = int(v.get("goals") or 0)
+                            direct_g = int(v.get("goals") or 0)
+                            club_g = int((v.get("club") or {}).get("goals") or 0)
+                            total_g = int((v.get("overall") or {}).get("total_goals") or 0)
+                            self.career_goals_by_pid[str(pid)] = max(direct_g, club_g, total_g)
             elif isinstance(sdata, list):
                 for v in sdata:
                     if isinstance(v, dict):
                         pid = normalize_entity_id(v.get("player_id"))
                         if pid is not None:
-                            self.career_goals_by_pid[str(pid)] = int(v.get("goals") or 0)
+                            direct_g = int(v.get("goals") or 0)
+                            club_g = int((v.get("club") or {}).get("goals") or 0)
+                            total_g = int((v.get("overall") or {}).get("total_goals") or 0)
+                            self.career_goals_by_pid[str(pid)] = max(direct_g, club_g, total_g)
 
     def _candidates_for_name(self, name):
         """Return deduplicated list of catalog candidate dicts for a player name."""

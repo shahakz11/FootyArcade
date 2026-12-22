@@ -36,6 +36,7 @@ import build_transfer_datasets as btr
 from scripts.alias_utils import normalize_search_text
 from scripts.nationality_utils import get_canonical_nationalities, normalize_nationality
 from scripts import player_scores_utils as psu
+from scripts import transfermarkt_club_aliases as tca
 from scripts.verify_daily_puzzles import PuzzleVerifier, load_master_entities
 
 
@@ -172,6 +173,68 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             self.assertIn("Luis Figo", vps)
             self.assertNotIn("Luís Figo", vps)
             self.assertNotIn("Diego Maradona", vps)
+
+    def test_verifier_passport_fc_shares_cached_career_index_and_invalidates_on_change(self):
+        import pickle
+        from scripts import player_catalog_cache as pcc
+        from scripts import verify_daily_puzzles as vdp
+
+        fake_db = (
+            {},
+            {},
+            {},
+            {},
+            {1001: {"Real Madrid", "Arsenal"}},
+        )
+        hist_v1 = {"Sample Legend": {"player_id": 1002, "clubs": ["Barcelona"]}}
+        hist_v2 = {"Sample Legend": {"player_id": 1002, "clubs": ["Barcelona", "Juventus"]}}
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pkl_path = os.path.join(tmpdir, ".player_career_db.pkl")
+            hist_path = os.path.join(tmpdir, "historical_careers.json")
+            with open(pkl_path, "wb") as f:
+                pickle.dump(fake_db, f)
+            with open(hist_path, "w", encoding="utf-8") as f:
+                json.dump(hist_v1, f)
+
+            try:
+                with (
+                    patch.object(vdp, "PROJECT_ROOT", tmpdir),
+                    patch.object(
+                        bpfc,
+                        "_build_offline_career_club_index",
+                        wraps=bpfc._build_offline_career_club_index,
+                    ) as mock_build,
+                ):
+                    verifier_1 = self._new_verifier()
+                    verifier_2 = self._new_verifier()
+                    e2c_1, alias_1, homonyms_1, pid_to_nat_1 = (
+                        verifier_1._get_passport_fc_career_index()
+                    )
+                    e2c_2, alias_2, homonyms_2, pid_to_nat_2 = (
+                        verifier_2._get_passport_fc_career_index()
+                    )
+
+                    self.assertEqual(mock_build.call_count, 1)
+                    self.assertIs(e2c_1, e2c_2)
+                    self.assertIs(alias_1, alias_2)
+                    self.assertIsNot(homonyms_1, homonyms_2)
+                    self.assertIsNot(pid_to_nat_1, pid_to_nat_2)
+                    self.assertIn("barcelona", e2c_1["1002"])
+                    self.assertNotIn("juventus", e2c_1["1002"])
+
+                    # Modifying a source file invalidates the shared cache for subsequent verifiers
+                    with open(hist_path, "w", encoding="utf-8") as f:
+                        json.dump(hist_v2, f)
+                    st = os.stat(hist_path)
+                    os.utime(hist_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+                    verifier_3 = self._new_verifier()
+                    e2c_3, _, _, _ = verifier_3._get_passport_fc_career_index()
+                    self.assertEqual(mock_build.call_count, 2)
+                    self.assertIn("juventus", e2c_3["1002"])
+            finally:
+                pcc.evict_json_cache_path(tmpdir)
 
     # ── 2. Player Chain ─────────────────────────────────────────────────
 
@@ -581,6 +644,105 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertEqual(psu.clean_club_name("FC AB"), "FC AB")
         self.assertEqual(psu.clean_club_name(""), "")
         self.assertEqual(psu.clean_club_name(None), "")
+
+    def test_transfermarkt_club_aliases_imports_with_stdlib_only(self):
+        real_import = builtins.__import__
+
+        def _guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
+            root = name.split(".", 1)[0]
+            if root in {"pandas", "kagglehub"}:
+                raise ImportError(f"blocked optional dependency: {name}")
+            return real_import(name, globals, locals, fromlist, level)
+
+        saved = sys.modules.pop("scripts.transfermarkt_club_aliases", None)
+        try:
+            with patch("builtins.__import__", side_effect=_guarded_import):
+                reloaded = importlib.import_module("scripts.transfermarkt_club_aliases")
+            self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 194)
+            self.assertEqual(len(reloaded.PLAYER_CHAIN_EXTRA_CLUB_ALIASES), 39)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_EXTRA_CLUB_ALIASES), 41)
+            self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 233)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 235)
+            self.assertTrue(callable(reloaded.strip_club_affixes))
+            self.assertTrue(callable(reloaded.normalize_al_prefix))
+        finally:
+            if saved is not None:
+                sys.modules["scripts.transfermarkt_club_aliases"] = saved
+
+    def test_transfermarkt_club_aliases_disjoint_keys_and_composition(self):
+        common_keys = set(tca.TRANSFERMARKT_COMMON_CLUB_ALIASES)
+        pc_extra_keys = set(tca.PLAYER_CHAIN_EXTRA_CLUB_ALIASES)
+        td_extra_keys = set(tca.TRANSFER_DATASET_EXTRA_CLUB_ALIASES)
+
+        self.assertEqual(len(common_keys), 194)
+        self.assertEqual(len(pc_extra_keys), 39)
+        self.assertEqual(len(td_extra_keys), 41)
+        self.assertEqual(common_keys & pc_extra_keys, set())
+        self.assertEqual(common_keys & td_extra_keys, set())
+        self.assertEqual(pc_extra_keys & td_extra_keys, set())
+
+        self.assertEqual(
+            tca.PLAYER_CHAIN_CLUB_ALIASES,
+            {**tca.TRANSFERMARKT_COMMON_CLUB_ALIASES, **tca.PLAYER_CHAIN_EXTRA_CLUB_ALIASES},
+        )
+        self.assertEqual(
+            tca.TRANSFER_DATASET_DEFAULT_ALIASES,
+            {**tca.TRANSFERMARKT_COMMON_CLUB_ALIASES, **tca.TRANSFER_DATASET_EXTRA_CLUB_ALIASES},
+        )
+        self.assertIs(bpc.ALIASES, tca.PLAYER_CHAIN_CLUB_ALIASES)
+
+        # Representative entries from common, player-chain extra, and transfer-dataset extra maps
+        self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["FC Internazionale Milano"], "Inter")
+        self.assertEqual(tca.TRANSFER_DATASET_DEFAULT_ALIASES["FC Internazionale Milano"], "Inter")
+        self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Shakhtar D."], "Shakhtar Donetsk")
+        self.assertNotIn("Shakhtar D.", tca.TRANSFER_DATASET_DEFAULT_ALIASES)
+        self.assertEqual(tca.TRANSFER_DATASET_DEFAULT_ALIASES["Associazione Sportiva Roma"], "Roma")
+        self.assertNotIn("Associazione Sportiva Roma", tca.PLAYER_CHAIN_CLUB_ALIASES)
+
+    def test_transfermarkt_club_aliases_helpers_and_builder_cleaners(self):
+        # Shared helper behavior
+        self.assertEqual(tca.strip_club_affixes("FC Al Wakrah SC."), "Al Wakrah")
+        self.assertEqual(
+            tca.strip_club_affixes("1. FC Club Union Berlin Football Club FC."), "Union Berlin"
+        )
+        self.assertEqual(tca.normalize_al_prefix("Al Wakrah"), "Al-Wakrah")
+        self.assertEqual(tca.normalize_al_prefix("Al-Hilal"), "Al-Hilal")
+        self.assertEqual(tca.normalize_al_prefix("Arsenal"), "Arsenal")
+
+        # build_player_chain_datasets.clean_club_name: youth, non-clubs, disambiguation, aliases, helpers
+        self.assertEqual(bpc.clean_club_name("Arsenal U21"), "")
+        self.assertEqual(bpc.clean_club_name("Real Madrid Castilla"), "")
+        self.assertEqual(bpc.clean_club_name("Retired"), "")
+        self.assertEqual(bpc.clean_club_name("Without Club"), "")
+        self.assertEqual(bpc.clean_club_name("Liverpool FC Montevideo"), "Liverpool Montevideo")
+        self.assertEqual(bpc.clean_club_name("Barcelona SC"), "Barcelona Guayaquil")
+        self.assertEqual(bpc.clean_club_name("Arsenal de Sarandí"), "Arsenal de Sarandí")
+        self.assertEqual(bpc.clean_club_name("Everton de Viña del Mar"), "Everton de Viña")
+        self.assertEqual(bpc.clean_club_name("FC Internazionale Milano"), "Inter")
+        self.assertEqual(bpc.clean_club_name("AS Roma"), "Roma")
+        self.assertEqual(bpc.clean_club_name("Shakhtar D."), "Shakhtar Donetsk")
+        self.assertEqual(bpc.clean_club_name("FC Al Wakrah SC."), "Al-Wakrah")
+        self.assertEqual(bpc.clean_club_name(None), "")
+
+        # build_transfer_datasets.build_transfer_club_cleaner: defaults, normalized lookup, overrides
+        default_cleaner = btr.build_transfer_club_cleaner()
+        self.assertEqual(default_cleaner("FC Internazionale Milano"), "Inter")
+        self.assertEqual(default_cleaner("AS Roma"), "Roma")
+        self.assertEqual(default_cleaner("Associazione Sportiva Roma"), "Roma")
+        self.assertEqual(default_cleaner("Al-Ahly"), "Al-Ahli")
+        self.assertEqual(default_cleaner("bayern munchen"), "Bayern Munich")
+        self.assertEqual(default_cleaner("FC Al Wakrah SC."), "Al-Wakrah")
+        self.assertEqual(default_cleaner(""), "")
+        self.assertEqual(default_cleaner(None), "")
+
+        override_cleaner = btr.build_transfer_club_cleaner(
+            {"Inter Milan": "Custom Inter", "Custom FC": "Custom Club"}
+        )
+        self.assertEqual(override_cleaner("Inter Milan"), "Custom Inter")
+        self.assertEqual(override_cleaner("inter milan"), "Custom Inter")
+        self.assertEqual(override_cleaner("Custom FC"), "Custom Club")
+        self.assertEqual(override_cleaner("custom fc"), "Custom Club")
+        self.assertEqual(override_cleaner("FC Bayern München"), "Bayern Munich")
 
     def test_load_all_players_nationality_maps_guards_non_dicts_and_strips_player_id(self):
         with tempfile.TemporaryDirectory() as tmpdir:

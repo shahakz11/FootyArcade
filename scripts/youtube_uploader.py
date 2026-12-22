@@ -17,6 +17,7 @@ from google.auth.transport.requests import Request
 try:
     from scripts.alias_utils import normalize_text
     from scripts.social_uploader_utils import (
+        GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ,
         load_matchday_context_for_date,
         to_playmaker_date_str as _to_playmaker_date_str,
@@ -24,6 +25,7 @@ try:
 except ImportError:
     from alias_utils import normalize_text
     from social_uploader_utils import (
+        GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ,
         load_matchday_context_for_date,
         to_playmaker_date_str as _to_playmaker_date_str,
@@ -454,68 +456,7 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
         )
 
         # Game generic title prefixes for matching even if target name varies
-        game_patterns = {
-            "top_transfers": [
-                "record transfers",
-                "top transfers",
-                "fichajes récord",
-                "fichajes record",
-            ],
-            "transfer_destination": [
-                "career path backwards",
-                "transfer destination",
-                "carrera del jugador misterioso",
-            ],
-            "career_flight": [
-                "career flight",
-                "flight map",
-                "career journey",
-                "where did he play",
-                "mapa de vuelos",
-                "¿dónde jugó?",
-            ],
-            "player_chain": [
-                "player chain",
-                "teammate chain",
-                "cadena de compañeros",
-                "cadena de jugadores",
-            ],
-            "club_connect": [
-                "which team all of these players transferred to",
-                "club connect",
-                "a qué equipo ficharon",
-            ],
-            "top_scorers": ["scored the most goals", "top scorers", "marcó más goles"],
-            "passport_fc": ["passport fc", "club passport", "pasaporte fc", "pasaporte de clubes"],
-            "played_with": [
-                "who am i?",
-                "i played with",
-                "guess this footballer from 5 teammates",
-                "#playedwith",
-                "¿quién soy?",
-                "jugué con",
-                "jugó con",
-                "#jugocon",
-            ],
-            "this_and_that": [
-                "this & that",
-                "this and that",
-                "who match both",
-                "#thisandthat",
-                "esto y aquello",
-                "jugó en ambos",
-                "#estoyaquello",
-            ],
-            "linem_up": [
-                "line'm up",
-                "lin'em up",
-                "linem up",
-                "who was better in their prime",
-                "#linemup",
-                "¿quién fue mejor en su prime",
-            ],
-        }
-        patterns = game_patterns.get(game_id, [])
+        patterns = GAME_DEDUP_PATTERNS.get(game_id, ())
 
         for v in vids:
             pub_date = _to_playmaker_date_str(v["snippet"].get("publishedAt", ""))

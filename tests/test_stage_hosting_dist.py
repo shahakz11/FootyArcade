@@ -779,6 +779,17 @@ class TestStageHostingDist(unittest.TestCase):
                 f"Expected live PUZZLE_NUMBER spoiler error, got: {errors}",
             )
 
+    def test_compute_live_today_puzzle_num_monotonic_past_cycle_boundary(self):
+        """_compute_live_today_puzzle_num stays monotonic (360, 361, 362) on 2027-07-21..23."""
+        from datetime import date
+
+        from scripts.stage_hosting_dist import _compute_live_today_puzzle_num
+
+        game_entry = {"id": "top_transfers", "launchDate": "2026-07-27", "cycleDays": 360}
+        self.assertEqual(_compute_live_today_puzzle_num(game_entry, date(2027, 7, 21)), 360)
+        self.assertEqual(_compute_live_today_puzzle_num(game_entry, date(2027, 7, 22)), 361)
+        self.assertEqual(_compute_live_today_puzzle_num(game_entry, date(2027, 7, 23)), 362)
+
 
 if __name__ == "__main__":
     unittest.main()

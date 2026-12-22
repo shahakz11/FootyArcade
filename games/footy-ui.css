@@ -43,7 +43,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=20) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=21) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1666,7 +1666,7 @@ body.fa-consent-open {
   gap: 8px;
   width: 100%;
   overflow-x: auto;
-  padding: 2px 4px 2px 0;
+  padding: 4px;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -1726,9 +1726,19 @@ body.fa-consent-open {
 .fa-filter-toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-height: 36px;
   padding: 5px 12px;
   font-size: 0.74rem;
+  box-sizing: border-box;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .fa-filter-chip,
+  .fa-filter-toggle {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
 }
 .fa-filter-chip:hover,
 .fa-filter-toggle:hover {
@@ -1785,6 +1795,7 @@ body.fa-consent-open {
 .fa-filter-reset-btn:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb));
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 .fa-lobby-empty {
   text-align: center;
@@ -3631,6 +3642,41 @@ footer {
   .slot-hint-btn {
     min-height: 44px;
     padding: 8px 6px;
+  }
+}
+@media (max-width: 640px), (pointer: coarse) {
+  #give-up-btn,
+  #add-life-btn,
+  #hint-btn,
+  #hint-nat-btn,
+  #nav-back-btn,
+  #nav-front-btn,
+  .card-hint-btn {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  #nav-back-btn,
+  #nav-front-btn {
+    min-width: 44px;
+    justify-content: center;
+  }
+  #puzzle-badge:not(.hidden) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  #cards-grid .player-card {
+    min-height: 150px;
+  }
+  #cards-grid .card-hint-btn {
+    min-height: 44px;
+    padding: 6px 4px;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 9px;
+    line-height: 1.1;
   }
 }
 .fa-outcome-badge {

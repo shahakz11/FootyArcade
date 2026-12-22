@@ -38,7 +38,7 @@
   gap: 8px;
   width: 100%;
   overflow-x: auto;
-  padding: 2px 4px 2px 0;
+  padding: 4px;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -98,9 +98,19 @@
 .fa-filter-toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-height: 36px;
   padding: 5px 12px;
   font-size: 0.74rem;
+  box-sizing: border-box;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .fa-filter-chip,
+  .fa-filter-toggle {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
 }
 .fa-filter-chip:hover,
 .fa-filter-toggle:hover {
@@ -152,6 +162,7 @@
 .fa-filter-reset-btn:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb));
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 .fa-lobby-empty {
   text-align: center;

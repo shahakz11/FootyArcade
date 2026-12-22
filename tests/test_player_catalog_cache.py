@@ -8,6 +8,7 @@ fast path in scripts/nationality_utils.py.
 import json
 import os
 import pickle
+import shutil
 import sys
 import tempfile
 import unittest
@@ -602,6 +603,443 @@ class TestPlayerCatalogCache(unittest.TestCase):
             player_catalog_cache.clear_player_catalog_cache()
             self.assertEqual(len(player_catalog_cache._SHARD_PLAYER_IDS_CACHE), 0)
             self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 0)
+
+    def test_passport_career_club_index_memoizes_caches_and_invalidates(self):
+        import build_passport_fc_datasets as bpfc
+
+        fake_db_v1 = (
+            {},
+            {},
+            {},
+            {},
+            {
+                101: {"FC Bayern München", "Real Madrid", "Arsenal"},
+                102: {"FC Bayern München", "Real Madrid", ""},
+                103: {"Arsenal", "Custom Alias FC"},
+            },
+        )
+        fake_db_v2 = (
+            {},
+            {},
+            {},
+            {},
+            {
+                101: {"FC Bayern München", "Liverpool"},
+            },
+        )
+        hist_v1 = {
+            "Legend One": {"player_id": 101, "clubs": ["Real Madrid", "Inter Milan"]},
+            "Legend Two": {"player_id": 104, "clubs": ["Arsenal", "Inter Milan"]},
+        }
+        hist_v2 = {
+            "Legend One": {"player_id": 101, "clubs": ["Real Madrid", "Juventus"]},
+            "Legend Two": {"player_id": 104, "clubs": ["Arsenal", "Inter Milan"]},
+        }
+        stats_v1 = {
+            "profiles": {
+                "102": {"player_id": 102, "club": {"clubs": ["Chelsea", "Real Madrid"]}},
+                "105": {"player_id": 105, "club": {"clubs": ["Chelsea", "FC Bayern München"]}},
+            }
+        }
+        stats_v2 = {
+            "profiles": {
+                "102": {"player_id": 102, "club": {"clubs": ["Chelsea", "AC Milan"]}},
+            }
+        }
+        cfg_v1 = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {"display_name": "Canonical Custom", "aliases": ["Custom Alias FC"]},
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+        cfg_v2 = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {"display_name": "Renamed Custom", "aliases": ["Custom Alias FC"]},
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pkl_path = os.path.join(tmp_dir, ".player_career_db.pkl")
+            hist_path = os.path.join(tmp_dir, "historical_careers.json")
+            stats_path = os.path.join(tmp_dir, "data", "player_career_stats_summary.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+
+            with open(pkl_path, "wb") as f:
+                pickle.dump(fake_db_v1, f)
+            _write_json(hist_path, hist_v1)
+            _write_json(stats_path, stats_v1)
+            _write_json(cfg_path, cfg_v1)
+
+            unique_raw_clubs = {
+                "FC Bayern München",
+                "Real Madrid",
+                "Arsenal",
+                "",
+                "Custom Alias FC",
+                "Inter Milan",
+                "Chelsea",
+            }
+
+            with (
+                mock.patch.object(
+                    bpfc,
+                    "normalize_passport_club_key",
+                    wraps=bpfc.normalize_passport_club_key,
+                ) as mock_norm_club,
+                mock.patch(
+                    "scripts.player_catalog_cache.pickle.load", wraps=pickle.load
+                ) as mock_pickle_load,
+            ):
+                e2c_1, alias_1 = bpfc.load_offline_career_club_index(tmp_dir)
+                e2c_2, alias_2 = bpfc.load_offline_career_club_index(tmp_dir)
+
+                # Cache hit returns exact same read-only objects without rebuilding
+                self.assertIs(e2c_1, e2c_2)
+                self.assertIs(alias_1, alias_2)
+                self.assertEqual(mock_pickle_load.call_count, 1)
+                self.assertEqual(
+                    mock_norm_club.call_count,
+                    len(unique_raw_clubs),
+                    f"Expected at most one normalize_passport_club_key call per unique raw club "
+                    f"({len(unique_raw_clubs)}), got {mock_norm_club.call_count}",
+                )
+
+                # Verify exact contents and read-only immutability
+                self.assertEqual(
+                    e2c_1["101"],
+                    frozenset({"fc bayern munchen", "real madrid", "arsenal", "inter"}),
+                )
+                self.assertEqual(
+                    e2c_1["102"],
+                    frozenset({"fc bayern munchen", "real madrid", "chelsea"}),
+                )
+                self.assertEqual(e2c_1["103"], frozenset({"arsenal", "canonical custom"}))
+                self.assertEqual(e2c_1["104"], frozenset({"arsenal", "inter"}))
+                self.assertEqual(e2c_1["105"], frozenset({"chelsea", "fc bayern munchen"}))
+                self.assertIsInstance(e2c_1["101"], frozenset)
+                with self.assertRaises(TypeError):
+                    e2c_1["999"] = frozenset({"test"})
+                with self.assertRaises(TypeError):
+                    alias_1["test"] = "mutated"
+
+                # Modifying historical_careers.json invalidates derived index without re-unpickling .pkl
+                _write_json(hist_path, hist_v2)
+                st = os.stat(hist_path)
+                os.utime(hist_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+                e2c_3, _ = bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertIn("juventus", e2c_3["101"])
+                self.assertNotIn("inter", e2c_3["101"])
+                self.assertEqual(mock_pickle_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 1)
+
+                # Modifying player_career_stats_summary.json invalidates derived index
+                _write_json(stats_path, stats_v2)
+                st = os.stat(stats_path)
+                os.utime(stats_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+                e2c_4, _ = bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertIn("ac milan", e2c_4["102"])
+                self.assertNotIn("105", e2c_4)
+
+                # Modifying aliases_config.json invalidates derived index
+                _write_json(cfg_path, cfg_v2)
+                st = os.stat(cfg_path)
+                os.utime(cfg_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+                e2c_5, alias_5 = bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertIn("renamed custom", e2c_5["103"])
+                self.assertEqual(alias_5.get("custom alias fc"), "renamed custom")
+
+                # Modifying .player_career_db.pkl invalidates both career DB and derived index
+                with open(pkl_path, "wb") as f:
+                    pickle.dump(fake_db_v2, f)
+                st = os.stat(pkl_path)
+                os.utime(pkl_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+                e2c_6, _ = bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertIn("liverpool", e2c_6["101"])
+                self.assertEqual(mock_pickle_load.call_count, 2)
+
+                # evict_json_cache_path evicts entries referencing any tracked file
+                player_catalog_cache.evict_json_cache_path(hist_path)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 0)
+
+                bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 1)
+                player_catalog_cache.evict_json_cache_path(cfg_path)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 0)
+
+                # clear_player_catalog_cache clears derived index cache
+                bpfc.load_offline_career_club_index(tmp_dir)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 1)
+                player_catalog_cache.clear_player_catalog_cache()
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 0)
+
+    def test_symlinked_files_and_shard_dirs_share_cache_entries(self):
+        sample_clubs = [{"name": "Arsenal", "club_id": 11, "aliases": ["The Gunners"]}]
+        sample_players = [
+            {
+                "Name": "Bukayo Saka",
+                "Nationality": "England",
+                "Position": "Attack",
+                "MarketValue": 140000000,
+                "player_id": 433177,
+                "Aliases": ["Saka"],
+            }
+        ]
+        sample_cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
+        sample_shard = [["Bukayo Saka", "England", "Attack", 140000000, 433177]]
+        sample_db = (
+            {"433177": {"Arsenal"}},
+            {"433177": {"nationality": "England"}},
+            {"Arsenal": {"433177"}},
+            {"433177": "Bukayo Saka"},
+            {"433177": {"Arsenal"}},
+        )
+
+        with (
+            tempfile.TemporaryDirectory() as real_dir,
+            tempfile.TemporaryDirectory() as link_parent,
+        ):
+            clubs_real = os.path.join(real_dir, "all_clubs.json")
+            players_real = os.path.join(real_dir, "all_players.json")
+            cfg_real = os.path.join(real_dir, "data", "aliases_config.json")
+            db_real = os.path.join(real_dir, ".player_career_db.pkl")
+            shard_dir_real = os.path.join(real_dir, "games", "catalog", "players")
+            shard_real = os.path.join(shard_dir_real, "b.json")
+
+            _write_json(clubs_real, sample_clubs)
+            _write_json(players_real, sample_players)
+            _write_json(cfg_real, sample_cfg)
+            _write_json(shard_real, sample_shard)
+            with open(db_real, "wb") as f:
+                pickle.dump(sample_db, f)
+
+            link_root = os.path.join(link_parent, "linked_repo")
+            os.symlink(real_dir, link_root)
+            clubs_link = os.path.join(link_parent, "all_clubs_link.json")
+            players_link = os.path.join(link_parent, "all_players_link.json")
+            db_link = os.path.join(link_parent, "career_db_link.pkl")
+            shard_dir_link = os.path.join(link_parent, "shards_link")
+            os.symlink(clubs_real, clubs_link)
+            os.symlink(players_real, players_link)
+            os.symlink(db_real, db_link)
+            os.symlink(shard_dir_real, shard_dir_link)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.json.load", wraps=json.load
+            ) as mock_json_load:
+                clubs_1 = player_catalog_cache.load_json_cached(clubs_real)
+                clubs_2 = player_catalog_cache.load_json_cached(clubs_link)
+                self.assertIs(clubs_1, clubs_2)
+                self.assertEqual(mock_json_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._JSON_CACHE), 1)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.json.load", wraps=json.load
+            ) as mock_json_load:
+                raw_1 = player_catalog_cache.load_raw_all_players(players_real)
+                raw_2 = player_catalog_cache.load_raw_all_players(players_link)
+                self.assertIs(raw_1, raw_2)
+                self.assertEqual(mock_json_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._RAW_CACHE), 1)
+
+            canon_1 = player_catalog_cache.load_canonical_all_players(
+                players_real, root_dir=real_dir
+            )
+            canon_2 = player_catalog_cache.load_canonical_all_players(
+                players_link, root_dir=link_root
+            )
+            self.assertIs(canon_1, canon_2)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 1)
+
+            sorted_1 = player_catalog_cache.load_sorted_canonical_all_players(
+                players_real, root_dir=real_dir
+            )
+            sorted_2 = player_catalog_cache.load_sorted_canonical_all_players(
+                players_link, root_dir=link_root
+            )
+            self.assertIs(sorted_1, sorted_2)
+            self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 1)
+
+            idx_1 = player_catalog_cache.load_canonical_player_indexes(
+                players_real, root_dir=real_dir
+            )
+            idx_2 = player_catalog_cache.load_canonical_player_indexes(
+                players_link, root_dir=link_root
+            )
+            self.assertIs(idx_1, idx_2)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_INDEX_CACHE), 1)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.pickle.load", wraps=pickle.load
+            ) as mock_pickle_load:
+                db_1 = player_catalog_cache.load_career_db_cached(db_real)
+                db_2 = player_catalog_cache.load_career_db_cached(db_link)
+                self.assertIs(db_1, db_2)
+                self.assertEqual(mock_pickle_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._CAREER_DB_CACHE), 1)
+
+            c_idx_1 = player_catalog_cache.load_cached_verifier_club_indexes(clubs_real)
+            c_idx_2 = player_catalog_cache.load_cached_verifier_club_indexes(clubs_link)
+            self.assertIs(c_idx_1, c_idx_2)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE["verifier_club_indexes"]), 1
+            )
+
+            p_idx_1 = player_catalog_cache.load_cached_verifier_player_indexes(players_real)
+            p_idx_2 = player_catalog_cache.load_cached_verifier_player_indexes(players_link)
+            self.assertIs(p_idx_1, p_idx_2)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE["verifier_player_indexes"]), 1
+            )
+
+            res_1 = player_catalog_cache.load_cached_player_resolver(
+                path=players_real, root_dir=real_dir
+            )
+            res_2 = player_catalog_cache.load_cached_player_resolver(
+                path=players_link, root_dir=link_root
+            )
+            self.assertIs(res_1, res_2)
+            self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 1)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.json.load", wraps=json.load
+            ) as mock_json_load:
+                shards_1 = player_catalog_cache.load_cached_shard_player_ids(shard_dir_real)
+                shards_2 = player_catalog_cache.load_cached_shard_player_ids(shard_dir_link)
+                self.assertIs(shards_1, shards_2)
+                self.assertEqual(mock_json_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._SHARD_PLAYER_IDS_CACHE), 1)
+
+            import build_passport_fc_datasets as bpfc
+
+            with mock.patch.object(
+                bpfc,
+                "_build_offline_career_club_index",
+                wraps=bpfc._build_offline_career_club_index,
+            ) as mock_build_passport_index:
+                p_e2c_1, p_alias_1 = bpfc.load_offline_career_club_index(real_dir)
+                p_e2c_2, p_alias_2 = bpfc.load_offline_career_club_index(link_root)
+                self.assertIs(p_e2c_1, p_e2c_2)
+                self.assertIs(p_alias_1, p_alias_2)
+                self.assertEqual(mock_build_passport_index.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._PASSPORT_CAREER_CLUB_INDEX_CACHE), 1)
+
+    def test_copied_files_remain_isolated_in_caches(self):
+        import fetch_daily
+
+        with tempfile.TemporaryDirectory() as src_dir, tempfile.TemporaryDirectory() as copy_dir:
+            orig_json = os.path.join(src_dir, "all_clubs.json")
+            copied_json = os.path.join(copy_dir, "all_clubs.json")
+            _write_json(orig_json, [{"name": "Arsenal", "club_id": 11}])
+            shutil.copy2(orig_json, copied_json)
+
+            orig_data = player_catalog_cache.load_json_cached(orig_json)
+            copied_data = player_catalog_cache.load_json_cached(copied_json)
+            self.assertIsNot(orig_data, copied_data)
+            self.assertEqual(len(player_catalog_cache._JSON_CACHE), 2)
+
+            # Mutating the copied file does not affect the original cached entry
+            _write_json(copied_json, [{"name": "Chelsea", "club_id": 631}])
+            st = os.stat(copied_json)
+            os.utime(copied_json, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+            self.assertEqual(player_catalog_cache.load_json_cached(orig_json)[0]["name"], "Arsenal")
+            self.assertEqual(
+                player_catalog_cache.load_json_cached(copied_json)[0]["name"], "Chelsea"
+            )
+
+            # fetch_daily CSV cache: symlink shares entry, copied CSV stays isolated
+            fetch_daily.clear_csv_loader_cache()
+            try:
+                orig_csv = os.path.join(src_dir, "daily_test.csv")
+                link_csv = os.path.join(copy_dir, "daily_test_link.csv")
+                copied_csv = os.path.join(copy_dir, "daily_test_copy.csv")
+                with open(orig_csv, "w", encoding="utf-8") as f:
+                    f.write("game_day,answer\n1,Arsenal\n")
+                os.symlink(orig_csv, link_csv)
+                shutil.copy2(orig_csv, copied_csv)
+
+                orig_idx = fetch_daily._get_csv_row_index(orig_csv)
+                link_idx = fetch_daily._get_csv_row_index(link_csv)
+                copied_idx = fetch_daily._get_csv_row_index(copied_csv)
+                self.assertIs(orig_idx, link_idx)
+                self.assertIsNot(orig_idx, copied_idx)
+                self.assertEqual(len(fetch_daily._CSV_ROW_INDEX_CACHE), 2)
+            finally:
+                fetch_daily.clear_csv_loader_cache()
+
+    def test_evict_json_cache_path_via_symlink_evicts_all_entries_for_target(self):
+        sample_players_v1 = [
+            {
+                "Name": "Player One",
+                "Nationality": "England",
+                "Position": "Forward",
+                "MarketValue": 10000000,
+                "player_id": 101,
+            }
+        ]
+        sample_players_v2 = sample_players_v1 + [
+            {
+                "Name": "Player Two",
+                "Nationality": "Spain",
+                "Position": "Midfield",
+                "MarketValue": 20000000,
+                "player_id": 202,
+            }
+        ]
+
+        with tempfile.TemporaryDirectory() as real_dir, tempfile.TemporaryDirectory() as link_dir:
+            players_real = os.path.join(real_dir, "all_players.json")
+            players_link = os.path.join(link_dir, "all_players.json")
+            _write_json(players_real, sample_players_v1)
+            os.symlink(players_real, players_link)
+
+            player_catalog_cache.load_json_cached(players_real)
+            player_catalog_cache.load_raw_all_players(players_real)
+            player_catalog_cache.load_canonical_all_players(players_real, root_dir=real_dir)
+            player_catalog_cache.load_sorted_canonical_all_players(players_real, root_dir=real_dir)
+            player_catalog_cache.load_canonical_player_indexes(players_real, root_dir=real_dir)
+            player_catalog_cache.load_cached_verifier_player_indexes(players_real)
+            player_catalog_cache.load_cached_player_resolver(path=players_real, root_dir=real_dir)
+
+            self.assertEqual(len(player_catalog_cache._JSON_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._RAW_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_INDEX_CACHE), 1)
+            self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 1)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE["verifier_player_indexes"]), 1
+            )
+
+            # Evicting via symlink clears all caches keyed on the underlying real path
+            player_catalog_cache.evict_json_cache_path(players_link)
+
+            self.assertEqual(len(player_catalog_cache._JSON_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._RAW_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._SORTED_CANONICAL_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_INDEX_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 0)
+            self.assertEqual(
+                len(player_catalog_cache._DERIVED_STAT_CACHE["verifier_player_indexes"]), 0
+            )
+
+            # Writing updated data (even with preserved mtime/size) reloads fresh payload
+            _write_json(players_real, sample_players_v2)
+            reloaded = player_catalog_cache.load_json_cached(players_real)
+            self.assertEqual(len(reloaded), 2)
 
 
 if __name__ == "__main__":

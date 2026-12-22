@@ -461,6 +461,19 @@
     };
   }
 
+  function getDisplayMode() {
+    try {
+      if (
+        typeof window !== 'undefined' &&
+        (window.matchMedia?.('(display-mode: standalone)')?.matches ||
+          window.navigator?.standalone === true ||
+          (typeof document !== 'undefined' && document.referrer?.includes?.('android-app://')))
+      )
+        return 'standalone';
+    } catch (_) {}
+    return 'browser';
+  }
+
   // ── Module: src/footy-ui/js/normalization.js ──
   // Accent-insensitive text normalization and entity matching helpers
 
@@ -926,18 +939,14 @@
   function isPlayerMatch(guess, target) {
     if (!guess || !target) return false;
 
-    // 1. Canonical player_id match first when both objects carry player_id
+    // 1. Strict canonical player_id equality whenever both objects carry a non-empty player_id
     const idG = _extractId(guess, 'player_id');
     const idT = _extractId(target, 'player_id');
-    let customIdFallback = false;
     if (idG !== null && idT !== null) {
-      if (idG === idT) return true;
-      // If both carry authoritative numeric Transfermarkt IDs and they differ, they are distinct players
-      if (/^\d+$/.test(idG) && /^\d+$/.test(idT)) return false;
-      customIdFallback = true;
+      return idG === idT;
     }
 
-    // 2. Fallback to normalized strings and Aliases
+    // 2. Fallback to normalized strings and Aliases only when at least one side lacks player_id
     const strG =
       typeof guess === 'object'
         ? guess.Name || guess.name || guess.player_name || ''
@@ -947,17 +956,6 @@
         ? target.Name || target.name || target.player_name || ''
         : String(target);
     if (!strG || !strT) return false;
-
-    // When falling back across a custom:player:* ID, disambiguate homonyms by nationality if both provide one
-    if (customIdFallback) {
-      const natG = typeof guess === 'object' ? guess.Nationality || guess.nationality || '' : '';
-      const natT = typeof target === 'object' ? target.Nationality || target.nationality || '' : '';
-      if (natG && natT) {
-        const canonNatG = normalizeStr(canonicalizeCountry(natG));
-        const canonNatT = normalizeStr(canonicalizeCountry(natT));
-        if (canonNatG && canonNatT && canonNatG !== canonNatT) return false;
-      }
-    }
 
     const normG = normalizeStr(strG);
     const normT = normalizeStr(strT);
@@ -1192,8 +1190,8 @@
   }
 
   /**
-   * Calculates the chronological puzzle number (1-based) for a given game.
-   * Matches the Python fetch_daily.py arithmetic: (target_date - launch_date).days % effective_cycle + 1
+   * Calculates the monotonic chronological puzzle number (1-based) for a given game.
+   * Matches the Python schedule_resolver.py arithmetic: (target_date - launch_date).days + 1
    */
   function getGamePuzzleNum(game, targetDate) {
     if (!game) return 0;
@@ -1207,8 +1205,7 @@
     const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
     const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
     if (daysDiff === null || daysDiff < 0) return 0;
-    const effectiveCycle = resolveGameCycleDays(game);
-    return (daysDiff % effectiveCycle) + 1;
+    return daysDiff + 1;
   }
 
   /**
@@ -4430,17 +4427,10 @@
     function findMatchKey(parsed) {
       if (!parsed) return null;
       if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
-      const isNumQuery = parsed.id !== null && /^\d+$/.test(parsed.id);
       let fallbackKey = null;
       entries.forEach((entry, k) => {
         if (parsed.id !== null && entry.id !== null) {
           if (entry.id === parsed.id) {
-            fallbackKey = k;
-          } else if (
-            !(isNumQuery && /^\d+$/.test(entry.id)) &&
-            parsed.norm &&
-            entry.norm === parsed.norm
-          ) {
             fallbackKey = k;
           }
         } else if (parsed.norm && entry.norm === parsed.norm) {
@@ -5096,12 +5086,14 @@
         } catch (e) {}
         clearAttributionStorage();
         clearPreConsentEvents();
+        replayOfflineTelemetryQueue();
       }
 
       updateGtagConsent(normalized);
 
       if (isGranted) {
         flushPreConsentEvents();
+        replayOfflineTelemetryQueue();
         if (
           !runtimeState.hasTrackedPageView &&
           !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
@@ -5277,18 +5269,18 @@
 
   function initAnalyticsAndConsent() {
     const consent = FootyConsent.getConsent();
-    if (consent !== 'denied') {
-      captureLandingAttribution();
-    }
+    if (consent !== 'denied') captureLandingAttribution();
     if (!consent) {
       FootyConsent.showBanner();
     } else {
       updateGtagConsent(consent);
+      replayOfflineTelemetryQueue();
     }
     FootyConsent.bindSettingsTriggers();
 
     // Error tracking catcher (anonymous exception logging)
     if (typeof window !== 'undefined') {
+      window.addEventListener?.('online', replayOfflineTelemetryQueue);
       const logErr = (description, fatal) => {
         if (FootyConsent.getConsent() === 'granted') {
           window.gtag?.('event', 'exception', { description, fatal });
@@ -5311,26 +5303,19 @@
 
   const getSessionStorage = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
 
-  function readAttributionStorage(key) {
-    try {
-      return getSessionStorage()?.getItem(key) || '';
-    } catch (e) {}
-    return '';
-  }
-
-  function writeAttributionStorage(key, value) {
+  const withSession = (fn, fb = '') => {
     try {
       const s = getSessionStorage();
-      if (s) value ? s.setItem(key, value) : s.removeItem(key);
-    } catch (e) {}
-  }
-
-  function clearAttributionStorage() {
-    try {
-      const s = getSessionStorage();
-      if (s) ATTRIBUTION_STORAGE_KEYS.forEach((key) => s.removeItem(key));
-    } catch (e) {}
-  }
+      return s ? fn(s) : fb;
+    } catch (_) {
+      return fb;
+    }
+  };
+  const readAttributionStorage = (key) => withSession((s) => s.getItem(key) || '');
+  const writeAttributionStorage = (key, value) =>
+    withSession((s) => (value ? s.setItem(key, value) : s.removeItem(key)));
+  const clearAttributionStorage = () =>
+    withSession((s) => ATTRIBUTION_STORAGE_KEYS.forEach((key) => s.removeItem(key)));
 
   const PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
 
@@ -5489,27 +5474,20 @@
   }
 
   // ── Feedback System ──────────────────────────────────────
-  const ROUTE_PREFIX_MAP =
-    'guides:guides,guias|leagues:leagues,ligas|answers:answers,respuestas|trivia:trivia'
-      .split('|')
-      .map((e) => {
-        const [r, s] = e.split(':');
-        return [r, s.split(',')];
-      });
+  const ROUTE_PREFIX_RE =
+    /^\/(?:(guides|guias)|(leagues|ligas)|(answers|respuestas)|(trivia))(?:\/|$)/;
   const SIMPLE_STANDALONE_ROUTES = new Set('contact,about,privacy,terms,marketing,404'.split(','));
 
   function classifyNonGameRoute(pathname) {
-    if (!pathname || typeof pathname !== 'string') return 'lobby';
-    let normalized = trimLow(pathname);
+    let normalized = typeof pathname === 'string' ? trimLow(pathname) : '';
     if (!normalized) return 'lobby';
     if (!normalized.startsWith('/')) normalized = '/' + normalized;
     normalized = normalized.replace(/\/{2,}/g, '/');
     if (/^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(normalized)) return 'lobby';
 
     const stripped = normalized.startsWith('/es/') ? normalized.slice(3) : normalized;
-    for (const [route, segs] of ROUTE_PREFIX_MAP) {
-      if (segs.some((s) => stripped === `/${s}` || stripped.startsWith(`/${s}/`))) return route;
-    }
+    const pm = stripped.match(ROUTE_PREFIX_RE);
+    if (pm) return pm[1] ? 'guides' : pm[2] ? 'leagues' : pm[3] ? 'answers' : 'trivia';
 
     const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
     return key === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(key) ? key : 'lobby';
@@ -5520,9 +5498,15 @@
       ? window.location.pathname
       : '';
 
+  const ARCHIVE_DATE_RE = /(?:^|\/)(?:es\/respuestas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
+
   function resolveGuideSlug(pathname) {
     const m = trimLow(pathname).match(/^\/(?:es\/guias|guides)\/([a-z0-9-]+)(?:\/|$)/);
     return m && m[1] !== 'index' ? m[1] : '';
+  }
+
+  function resolveArchiveDateSlug(pathname) {
+    return trimLow(pathname).match(ARCHIVE_DATE_RE)?.[1] || '';
   }
 
   const trimLow = (v) =>
@@ -5678,6 +5662,44 @@
     for (const e of q) trackEvent(e[0], e[1], e[2]);
   }
 
+  function replayOfflineTelemetryQueue() {
+    const c = FootyConsent.getConsent();
+    if (c === 'denied') {
+      try {
+        localStorage.removeItem('playmaker_offline_telemetry_queue');
+      } catch (_) {}
+      return 0;
+    }
+    if (c !== 'granted' || (typeof navigator !== 'undefined' && navigator.onLine === false))
+      return 0;
+    let items;
+    try {
+      const raw = localStorage.getItem('playmaker_offline_telemetry_queue');
+      if (!raw) return 0;
+      localStorage.removeItem('playmaker_offline_telemetry_queue');
+      items = JSON.parse(raw);
+    } catch (_) {
+      return 0;
+    }
+    if (!Array.isArray(items)) return 0;
+    const now = Date.now(),
+      valid = items
+        .filter(
+          (it) =>
+            typeof it?.eventName === 'string' &&
+            it.eventName &&
+            now - Date.parse(it.timestamp) <= 6048e5
+        )
+        .slice(-20);
+    for (const it of valid) {
+      const p = it.params && typeof it.params === 'object' ? { ...it.params } : {};
+      if (it.locale) p.locale = it.locale;
+      if (it.display_mode) p.display_mode = it.display_mode;
+      trackEvent(it.eventName, p, it.timestamp);
+    }
+    return valid.length;
+  }
+
   function clearPreConsentEvents() {
     preConsentQueue.length = 0;
     hasQueuedPageView = hasQueuedGameStart = false;
@@ -5709,12 +5731,9 @@
   }
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+    const cloneParams = () => (params && typeof params === 'object' ? { ...params } : {});
     if (heldEvents) {
-      heldEvents.push([
-        eventName,
-        params && typeof params === 'object' ? { ...params } : {},
-        queuedTimestamp,
-      ]);
+      heldEvents.push([eventName, cloneParams(), queuedTimestamp]);
       return;
     }
     const consent = FootyConsent.getConsent();
@@ -5734,8 +5753,8 @@
         }
         preConsentQueue.push({
           eventName,
-          params: params && typeof params === 'object' ? { ...params } : {},
-          timestamp: new Date().toISOString(),
+          params: cloneParams(),
+          timestamp: queuedTimestamp || new Date().toISOString(),
         });
         if (isPageView) hasQueuedPageView = true;
         if (isStart) hasQueuedGameStart = true;
@@ -5784,6 +5803,7 @@
     const shareSurface = params.shareSurface || params.share_surface || '';
     const shareUrl = params.shareUrl || params.share_url || '';
     const locale = getActiveLocale(params);
+    const displayMode = params.display_mode || getDisplayMode();
 
     const isDuplicate = params.isDuplicate ?? params.is_duplicate;
     const hintType = params.hintType ?? params.hint_type;
@@ -5795,7 +5815,9 @@
         extraDetails = extraDetails ? `${extraDetails} | ${k}: ${v}` : `${k}: ${v}`;
       }
     };
-    if (meta.gameId === 'guides') addDetail('guide', resolveGuideSlug(getPathname()));
+    const path = getPathname();
+    if (meta.gameId === 'guides') addDetail('guide', resolveGuideSlug(path));
+    if (meta.gameId === 'answers') addDetail('archive_date', resolveArchiveDateSlug(path));
     addDetail('source', urlSource);
     addDetail('method', params.method);
     addDetail('hintType', hintType);
@@ -5827,6 +5849,7 @@
       won: params.won,
       outcome: params.outcome,
       locale,
+      display_mode: displayMode,
       isCorrect: params.isCorrect ?? params.correct,
       isDuplicate,
       hintType,
@@ -5851,7 +5874,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -5860,7 +5883,7 @@
       if (params[k] !== undefined) payload[k] = params[k];
     }
     if (payload.league_id === undefined) {
-      const fallbackLeague = params.leagueId !== undefined ? params.leagueId : meta.league_id;
+      const fallbackLeague = params.leagueId ?? meta.league_id;
       if (fallbackLeague) payload.league_id = fallbackLeague;
     }
     if (payload.is_replay === undefined && (params.isReplay ?? meta.is_replay)) {
@@ -5881,7 +5904,7 @@
     ) {
       try {
         const gtagParams = {};
-        for (const pair of 'gameId:game_id,puzzleId:puzzle_id,puzzleNum:puzzle_num,won,outcome,locale,score,maxScore:max_score,lives,isCorrect:is_correct,isBackInTime:is_back_in_time,trafficSource:traffic_source,method,extraDetails:extra_details,step::0,target::0,isDuplicate:is_duplicate:0,hintType:hint_type:0,hintText:hint_text:0,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
+        for (const pair of 'gameId:game_id,puzzleId:puzzle_id,puzzleNum:puzzle_num,won,outcome,locale,display_mode,score,maxScore:max_score,lives,isCorrect:is_correct,isBackInTime:is_back_in_time,trafficSource:traffic_source,method,extraDetails:extra_details,step::0,target::0,isDuplicate:is_duplicate:0,hintType:hint_type:0,hintText:hint_text:0,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
           ','
         )) {
           const [pk, gk, mode] = pair.split(':');
@@ -5942,18 +5965,18 @@
     const toInt = (v) => parseInt(v, 10) || 0;
     const nonEmpty = (v) => v != null && String(v).trim() !== '';
     const rawPuzzleId = nonEmpty(ov.puzzleId)
-      ? String(ov.puzzleId)
+      ? ov.puzzleId
       : nonEmpty(ov.puzzleNum)
-        ? String(ov.puzzleNum)
+        ? ov.puzzleNum
         : '';
     const sanitized = {
       gameId: t(ov.gameId, 64),
-      puzzleNum: Number.isFinite(Number(ov.puzzleNum)) ? parseInt(ov.puzzleNum, 10) : 0,
+      puzzleNum: toInt(ov.puzzleNum),
       puzzleId: t(rawPuzzleId, 120),
       fee_amount: Number(ov.fee_amount) || 0,
       goals: toInt(ov.goals),
       step_number: toInt(ov.step_number),
-      player_id: nonEmpty(ov.player_id) ? t(String(ov.player_id), 64) : null,
+      player_id: nonEmpty(ov.player_id) ? t(ov.player_id, 64) : null,
     };
     for (const spec of 'player_name:150,stat:120,year:32,from_club:120,to_club:120,club:120,appearances:32,nationality:80,reason:400'.split(
       ','
@@ -6013,42 +6036,38 @@
   }
 
   async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
-    const puzzleKey = puzzleIdOrNum != null ? String(puzzleIdOrNum).trim() : '';
-    if (!gameId || !puzzleKey || puzzleKey === '0' || !FEEDBACK_WEBHOOK_URL) return;
-    const cacheKey = `fa_overrides_${gameId}_${puzzleKey}`;
-    const cacheTimeKey = `fa_overrides_time_${gameId}_${puzzleKey}`;
-    const now = Date.now();
-    const apply = (list) => {
-      if (list.length > 0 && typeof onApply === 'function') onApply(list);
-    };
+    const pk = puzzleIdOrNum != null ? String(puzzleIdOrNum).trim() : '';
+    if (!gameId || !pk || pk === '0' || !FEEDBACK_WEBHOOK_URL) return;
+    const ck = `fa_overrides_${gameId}_${pk}`,
+      tk = `fa_overrides_time_${gameId}_${pk}`,
+      now = Date.now(),
+      apply = (list) => list.length && typeof onApply === 'function' && onApply(list);
     try {
-      const cached = localStorage.getItem(cacheKey);
-      const cachedTime = parseInt(localStorage.getItem(cacheTimeKey) || '0', 10);
-      if (cached && cachedTime > 0 && now - cachedTime < 9e5) {
-        const rawParsed = JSON.parse(cached);
-        if (Array.isArray(rawParsed)) {
+      const c = localStorage.getItem(ck),
+        ct = parseInt(localStorage.getItem(tk) || '0', 10);
+      if (c && ct > 0 && now - ct < 9e5) {
+        const p = JSON.parse(c);
+        if (Array.isArray(p)) {
           try {
-            apply(sanitizeOverrideList(rawParsed, puzzleKey));
+            apply(sanitizeOverrideList(p, pk));
           } catch (_) {}
           return;
         }
       }
     } catch (_) {}
     try {
-      const enc = encodeURIComponent(puzzleKey);
+      const enc = encodeURIComponent(pk);
       const res = await fetch(
         `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${encodeURIComponent(gameId)}&puzzleId=${enc}&puzzleNum=${enc}`
       );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.status === 'success' && Array.isArray(data.overrides)) {
-          const list = sanitizeOverrideList(data.overrides, puzzleKey);
-          try {
-            localStorage.setItem(cacheKey, JSON.stringify(list));
-            localStorage.setItem(cacheTimeKey, String(now));
-          } catch (_) {}
-          apply(list);
-        }
+      const data = res.ok && (await res.json());
+      if (data?.status === 'success' && Array.isArray(data.overrides)) {
+        const list = sanitizeOverrideList(data.overrides, pk);
+        try {
+          localStorage.setItem(ck, JSON.stringify(list));
+          localStorage.setItem(tk, String(now));
+        } catch (_) {}
+        apply(list);
       }
     } catch (_) {}
   }
@@ -6062,13 +6081,9 @@
     if (runtimeState.hasRestoredCompletedPuzzle) return;
     if (!e || !e.target || typeof e.target.closest !== 'function') return;
 
-    const isGuessInputKeydown =
-      e.type === 'keydown' && !isInteractiveControlDisabled(e.target.closest('#guess-input'));
-    const isEnabledRevealClick =
-      e.type === 'click' &&
-      !isInteractiveControlDisabled(e.target.closest('button[onclick*="reveal"]'));
-
-    if (!isGuessInputKeydown && !isEnabledRevealClick) return;
+    const sel =
+      e.type === 'keydown' ? '#guess-input' : e.type === 'click' ? 'button[onclick*="reveal"]' : '';
+    if (!sel || isInteractiveControlDisabled(e.target.closest(sel))) return;
     const consent = FootyConsent.getConsent();
     if (consent === 'denied' || (consent === null && hasQueuedGameStart)) return;
 
@@ -6102,11 +6117,8 @@
   }
 
   function handleLanguageSwitcherClick(linkEl, event) {
-    if (!linkEl) return;
-    if (event && event.__faLangSwitchTracked) return;
-    if (event && typeof event === 'object') {
-      event.__faLangSwitchTracked = true;
-    }
+    if (!linkEl || event?.__faLangSwitchTracked) return;
+    if (event && typeof event === 'object') event.__faLangSwitchTracked = true;
     const sourceLocale = getActiveLocale();
     const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
     const meta = getActiveGameMetadata();
@@ -6131,10 +6143,9 @@
 
   function getControlTargetHref(el) {
     if (!el) return '';
-    const tag = String(el.tagName || '').toUpperCase();
     const getAttr = (name) => el.getAttribute?.(name) ?? null;
     const raw =
-      tag === 'A'
+      tagOf(el) === 'A'
         ? (getAttr('href') ?? el.href)
         : (getAttr('data-href') ?? el.dataset?.href ?? getAttr('href'));
     return String(raw ?? '').trim();
@@ -6143,17 +6154,14 @@
   function isHeaderArchiveControlInactive(el) {
     if (
       isInteractiveControlDisabled(el) ||
-      el.hidden === true ||
+      el.hidden ||
       el.hasAttribute?.('hidden') ||
       hasCssClass(el, 'hidden') ||
       hasCssClass(el, 'pointer-events-none')
     )
       return true;
-    if (String(el.tagName || '').toUpperCase() === 'A') {
-      const h = getControlTargetHref(el);
-      if (!h || h === '#' || /^javascript:/i.test(h)) return true;
-    }
-    return false;
+    const h = tagOf(el) === 'A' ? getControlTargetHref(el) : 'x';
+    return !h || h === '#' || /^javascript:/i.test(h);
   }
 
   function resolveHeaderArchiveDaysAgo(control, direction) {
@@ -6176,34 +6184,43 @@
   function findClosestControl(target, selector) {
     if (!target) return null;
     if (typeof target.closest === 'function') return target.closest(selector);
-    const up = (n) => n.parentNode || n.parentElement;
-    for (let node = target, g = 0; node && g < 12; node = up(node), g++) {
-      const tag = String(node.tagName || '').toUpperCase();
+    return findAncestor(target, (node) => {
+      const tag = tagOf(node);
       if (selector === HEADER_ARCHIVE_NAV_SELECTOR) {
-        if (
+        return (
           (tag === 'A' || tag === 'BUTTON') &&
           (HEADER_PREV_IDS.has(node.id) || HEADER_NEXT_IDS.has(node.id))
-        )
-          return node;
-      } else if (tag === 'A') {
-        if (selector === 'a[href]') return (node.getAttribute?.('href') ?? node.href) ? node : null;
-        if (selector === '#lang-switcher a') {
-          for (let p = up(node), pg = 0; p && pg < 6; p = up(p), pg++) {
-            if (p.id === 'lang-switcher') return node;
-          }
-          return null;
-        }
-        return node;
+        );
       }
-    }
-    return null;
+      if (tag !== 'A') return false;
+      if (selector === 'a[href]') return node.getAttribute?.('href') ?? node.href;
+      if (selector === '#lang-switcher a') {
+        return findAncestor(node.parentElement || node.parentNode, (p) => p.id === 'lang-switcher');
+      }
+      return true;
+    });
   }
 
   const SOCIAL_HOST_RE =
     /(?:^|\.)(?:(instagram\.com|instagr\.am)|(tiktok\.com)|(youtube\.com|youtu\.be))$/;
   const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html(?:[?#].*)?$/i;
   const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
+  const LOBBY_HREF_RE = /^\/(?:es\/?)?(?:[?#].*)?$/i;
   const CONTENT_CTA_ROUTES = new Set('guides,trivia,marketing,answers,leagues'.split(','));
+  const tagOf = (el) => String(el?.tagName || '').toUpperCase();
+  const getAnswersSurface = () =>
+    `answers_${resolveArchiveDateSlug(getPathname()) ? 'archive' : 'hub'}`;
+  const matchDailyGame = (h) => {
+    const m = h.match(GAME_HREF_RE);
+    return m && !/_(?:d|p)\d+$/i.test(m[1]) ? m[1] : '';
+  };
+
+  function findAncestor(el, pred) {
+    for (let n = el, g = 0; n && g < 16; n = n.parentElement || n.parentNode, g++) {
+      if (pred(n)) return n;
+    }
+    return null;
+  }
 
   function resolveSocialPlatform(href) {
     if (!/^https?:\/\//i.test(href)) return '';
@@ -6245,7 +6262,7 @@
           ) {
             return;
           }
-          const href = String(anchor.getAttribute?.('href') || anchor.href || '').trim();
+          const href = getControlTargetHref(anchor);
           const social = resolveSocialPlatform(href);
           if (social) {
             return trackEvent('outbound_social_click', {
@@ -6257,13 +6274,23 @@
           }
 
           if (gId === 'answers') {
+            const surface = getAnswersSurface();
             const m = href.match(ARCHIVE_HREF_RE);
             if (m) {
               const n = parseInt(m[3], 10);
               return trackEvent('archive_replay_click', {
                 game_id: m[1],
-                extraDetails: 'surface: answers_hub',
+                extraDetails: `surface: ${surface}`,
                 ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
+              });
+            }
+            const archiveTarget = resolveArchiveDateSlug(href);
+            if (archiveTarget) {
+              return trackEvent('content_cta_click', {
+                from_game: 'answers',
+                target: archiveTarget,
+                method: 'archive_date_nav',
+                extraDetails: `surface: ${surface}`,
               });
             }
           }
@@ -6273,30 +6300,27 @@
               /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
             );
             const cm = !qm && href.match(LEAGUE_PATH_RE);
-            const hasMode = Boolean(cm?.[2]);
-            const attrGame = hasMode ? dataAttr(anchor, 'game-id') : '';
-            const toGame = qm
-              ? qm[1]
-              : hasMode
-                ? isKnownGameId(attrGame)
-                  ? attrGame
-                  : resolveLeagueModeSlug(cm[2].toLowerCase())
-                : '';
-            const lg = qm
-              ? normalizeLeagueId(qm[2]) || meta.league_id
-              : hasMode
-                ? normalizeLeagueId(dataAttr(anchor, 'league-slug')) ||
-                  normalizeLeagueId(cm[1]) ||
-                  meta.league_id
-                : '';
-            if (toGame && lg) {
-              return trackEvent('league_hub_game_click', {
-                from_game: 'leagues',
-                to_game: toGame,
-                league_id: lg,
-                useBeacon: true,
-                extraDetails: `surface: league_hub | league: ${lg}`,
-              });
+            if (qm || cm?.[2]) {
+              const ag = cm && dataAttr(anchor, 'game-id');
+              const toGame = qm
+                ? qm[1]
+                : isKnownGameId(ag)
+                  ? ag
+                  : resolveLeagueModeSlug(cm[2].toLowerCase());
+              const lg =
+                (qm
+                  ? normalizeLeagueId(qm[2])
+                  : normalizeLeagueId(dataAttr(anchor, 'league-slug')) ||
+                    normalizeLeagueId(cm[1])) || meta.league_id;
+              if (toGame && lg) {
+                return trackEvent('league_hub_game_click', {
+                  from_game: 'leagues',
+                  to_game: toGame,
+                  league_id: lg,
+                  useBeacon: true,
+                  extraDetails: `surface: league_hub | league: ${lg}`,
+                });
+              }
             }
           }
 
@@ -6316,19 +6340,30 @@
           }
 
           if (CONTENT_CTA_ROUTES.has(gId)) {
-            const m = href.match(GAME_HREF_RE);
-            if (m && !/_(?:d|p)\d+$/i.test(m[1])) {
+            const toGame =
+              matchDailyGame(href) ||
+              (LOBBY_HREF_RE.test(href) &&
+              findAncestor(anchor, (n) => tagOf(n) === 'MAIN') &&
+              !findAncestor(
+                anchor,
+                (n) =>
+                  tagOf(n) === 'NAV' &&
+                  /breadcrumb|ruta/i.test(n.getAttribute?.('aria-label') || '')
+              )
+                ? 'lobby'
+                : '');
+            if (toGame) {
               return trackEvent('content_cta_click', {
                 from_game: gId,
-                to_game: m[1],
-                target: m[1],
-                extraDetails: `surface: ${gId}_cta`,
+                to_game: toGame,
+                target: toGame,
+                extraDetails: `surface: ${gId}_cta${toGame === 'lobby' ? ' | cta: lobby_hero' : ''}`,
               });
             }
           }
         }
 
-        if (!/\/games\/[\w-]+(?:_(?:d|p)\d+)?\.html/i.test(getPathname())) return;
+        if (!GAME_HREF_RE.test(getPathname())) return;
 
         const navControl = findClosestControl(target, HEADER_ARCHIVE_NAV_SELECTOR);
         if (!navControl || isHeaderArchiveControlInactive(navControl) || event?.__faArchiveTracked)
@@ -6341,6 +6376,35 @@
           days_ago: resolveHeaderArchiveDaysAgo(navControl, dir),
           extraDetails: `surface: header_nav | direction: ${dir}`,
         });
+      },
+      true
+    );
+
+    delegateRoot.addEventListener(
+      'toggle',
+      (event) => {
+        const d = event?.target;
+        if (tagOf(d) !== 'DETAILS' || d.open !== true || hasCssClass(d, 'fa-faq')) return;
+        const gId = getActiveGameMetadata().gameId;
+        const cls =
+          gId === 'answers' && hasCssClass(d, 'fa-adetails')
+            ? 'fa-acard'
+            : gId === 'trivia'
+              ? 'fa-qcard'
+              : '';
+        const card = cls && findAncestor(d, (n) => tagOf(n) === 'ARTICLE' && hasCssClass(n, cls));
+        for (const a of card?.querySelectorAll?.('a[href]') || []) {
+          const mode = matchDailyGame(getControlTargetHref(a));
+          if (mode) {
+            return trackEvent('spoiler_reveal', {
+              from_game: gId,
+              to_game: mode,
+              target: mode,
+              method: 'details_toggle',
+              extraDetails: `surface: ${gId === 'answers' ? getAnswersSurface() : 'trivia_hub'}`,
+            });
+          }
+        }
       },
       true
     );
@@ -7111,31 +7175,42 @@
   // PWA Service Worker & Install Prompt System
   // ────────────────────────────────────────────────────────
   let deferredInstallPrompt = null;
+  let lastInstallMethod = '';
 
   function isAppInstalled() {
-    if (typeof window === 'undefined') return false;
-    return (
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true ||
-      document.referrer.includes('android-app://')
-    );
+    return getDisplayMode() === 'standalone';
   }
 
+  const getUA = () =>
+    typeof navigator !== 'undefined' ? (navigator.userAgent || '').toLowerCase() : '';
+  const isIOSFamily = (ua) =>
+    /iphone|ipad|ipod/.test(ua) || (/macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+
   function isIOSDevice() {
-    if (typeof navigator === 'undefined') return false;
-    const ua = (navigator.userAgent || '').toLowerCase();
-    const isTouchMac = /macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
-    return (
-      (/iphone|ipad|ipod/.test(ua) || isTouchMac) && !ua.includes('crios') && !ua.includes('fxios')
-    );
+    const ua = getUA();
+    return isIOSFamily(ua) && !ua.includes('crios') && !ua.includes('fxios');
   }
+
+  function getPWAPlatform() {
+    const ua = getUA();
+    return isIOSFamily(ua) ? 'ios' : ua.includes('android') ? 'android' : 'desktop';
+  }
+
+  function pwaMeta(m) {
+    return {
+      platform: getPWAPlatform(),
+      install_method:
+        m ||
+        (deferredInstallPrompt ? 'native_prompt' : isIOSDevice() ? 'ios_sheet' : 'fallback_toast'),
+    };
+  }
+
+  const PWA_DISMISSED_KEY = 'playmaker_pwa_dismissed';
 
   function isPWADismissedRecently() {
     try {
-      const dismissedAt = localStorage.getItem('playmaker_pwa_dismissed');
-      if (!dismissedAt) return false;
-      const daysSince = (Date.now() - parseInt(dismissedAt, 10)) / (1000 * 60 * 60 * 24);
-      return daysSince < 7; // Cooldown for 7 days
+      const d = localStorage.getItem(PWA_DISMISSED_KEY);
+      return Boolean(d && Date.now() - +d < 6048e5);
     } catch (e) {
       return false;
     }
@@ -7167,12 +7242,16 @@
     }
   }
 
-  function dismissPWAPrompt() {
+  function applyPWACooldown() {
     try {
-      localStorage.setItem('playmaker_pwa_dismissed', Date.now().toString());
+      localStorage.setItem(PWA_DISMISSED_KEY, String(Date.now()));
     } catch (e) {}
     removePWABanner();
-    trackEvent('pwa_prompt_dismissed');
+  }
+
+  function dismissPWAPrompt(installMethod) {
+    applyPWACooldown();
+    trackEvent('pwa_prompt_dismissed', pwaMeta(installMethod));
   }
 
   function showIOSInstallSheet() {
@@ -7191,16 +7270,22 @@
       `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, 'fa-pwa-ios-ico-inline')}</span></div>` +
       `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install fa-pwa-ios-done">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
     document.body.appendChild(overlay);
+    const iosMeta = pwaMeta('ios_sheet');
+    trackEvent('pwa_ios_sheet_shown', iosMeta);
 
-    const closeBtn = overlay.querySelector('#fa-pwa-ios-close') || $id('fa-pwa-ios-close');
-    const doneBtn = overlay.querySelector('#fa-pwa-ios-done') || $id('fa-pwa-ios-done');
+    const q = (id) => overlay.querySelector(`#${id}`) || $id(id);
     let sheetClosed = false;
-    const closeSheet = () => {
+    const closeSheet = (completed = false) => {
       if (sheetClosed) return;
       sheetClosed = true;
       FootyDialog.close(overlay);
       overlay.remove();
-      dismissPWAPrompt();
+      if (completed) {
+        applyPWACooldown();
+        trackEvent('pwa_ios_guide_completed', iosMeta);
+      } else {
+        dismissPWAPrompt('ios_sheet');
+      }
       const a = typeof document !== 'undefined' ? document.activeElement : null;
       if (
         !a ||
@@ -7212,14 +7297,14 @@
         moveFocusSafely(null, getPWAFallbackTargets());
       }
     };
-    closeBtn?.addEventListener('click', closeSheet);
-    doneBtn?.addEventListener('click', closeSheet);
+    q('fa-pwa-ios-close')?.addEventListener('click', () => closeSheet(false));
+    q('fa-pwa-ios-done')?.addEventListener('click', () => closeSheet(true));
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) closeSheet();
+      if (e.target === overlay) closeSheet(false);
     });
     FootyDialog.open(overlay, {
       labelledBy: 'fa-pwa-ios-title',
-      onRequestClose: closeSheet,
+      onRequestClose: () => closeSheet(false),
     });
   }
 
@@ -7238,26 +7323,28 @@
       `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
       `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
     document.body.appendChild(wrap);
-    trackEvent('pwa_banner_shown');
+    trackEvent('pwa_banner_shown', pwaMeta());
 
     const installBtn = $id('fa-pwa-btn-install');
     const closeBtn = $id('fa-pwa-btn-close');
     let prompting = false;
     installBtn?.addEventListener('click', async () => {
       if (prompting) return;
-      trackEvent('pwa_install_click');
+      const meta = pwaMeta();
+      trackEvent('pwa_install_click', meta);
       if (deferredInstallPrompt) {
         const promptEvent = deferredInstallPrompt;
         deferredInstallPrompt = null;
+        lastInstallMethod = 'native_prompt';
         prompting = true;
         try {
           promptEvent.prompt();
           const { outcome } = await promptEvent.userChoice;
-          trackEvent('pwa_prompt_outcome', { outcome });
+          trackEvent('pwa_prompt_outcome', { ...meta, outcome });
           if (outcome === 'accepted') {
             removePWABanner();
           } else {
-            dismissPWAPrompt();
+            applyPWACooldown();
           }
         } finally {
           prompting = false;
@@ -7266,28 +7353,21 @@
         showIOSInstallSheet();
       } else {
         toast(uiT('pwa_fallback_guidance', ''));
-        dismissPWAPrompt();
+        dismissPWAPrompt('fallback_toast');
       }
     });
-    closeBtn?.addEventListener('click', dismissPWAPrompt);
+    closeBtn?.addEventListener('click', () => dismissPWAPrompt());
   }
 
-  function initPWAInstall() {
+  function initPWAInstall(skipSwReg) {
     if (typeof window === 'undefined') return;
 
     // Register Service Worker
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    if (!skipSwReg && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       const swUrl = '/sw.js';
-      const registerSW = () => {
-        navigator.serviceWorker.register(swUrl).catch((err) => {
-          console.debug('SW:', err);
-        });
-      };
-      if (document.readyState === 'complete') {
-        registerSW();
-      } else {
-        window.addEventListener('load', registerSW, { once: true });
-      }
+      const registerSW = () => navigator.serviceWorker.register(swUrl).catch(() => {});
+      if (document.readyState === 'complete') registerSW();
+      else window.addEventListener('load', registerSW, { once: true });
     }
 
     // Catch native install prompt
@@ -7304,7 +7384,7 @@
     }
 
     window.addEventListener('appinstalled', () => {
-      trackEvent('pwa_installed_success');
+      trackEvent('pwa_installed_success', pwaMeta(lastInstallMethod || 'native_prompt'));
       removePWABanner();
     });
   }
@@ -11575,6 +11655,8 @@
       upsertOverridePlayer,
       getVisitorId,
       getSessionId,
+      getDisplayMode,
+      replayOfflineTelemetryQueue,
       normalizeStr,
       CLUB_ALIASES,
       canonicalClub,

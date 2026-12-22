@@ -9,6 +9,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tomllib
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -25,10 +26,14 @@ LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
 AUTO_REPLY_WORKFLOW_PATH = WORKFLOWS_DIR / "auto_reply_comments.yml"
 WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
+SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_approved_overrides.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
 ESLINT_CONFIG_PATH = REPO_ROOT / "eslint.config.mjs"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
+PYPROJECT_TOML_PATH = REPO_ROOT / "pyproject.toml"
+PYTHON_VERSION_PATH = REPO_ROOT / ".python-version"
+BUILD_RUNTIME_JS_PATH = REPO_ROOT / "scripts" / "build_runtime.js"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
 REQUIREMENTS_IN_PATH = REPO_ROOT / "requirements.in"
@@ -2498,6 +2503,160 @@ updates:
             "gh pr edit must refresh existing PR descriptions via --body-file",
         )
 
+    def test_sync_approved_overrides_hardens_triggers_tokens_lease_and_fail_closed(self):
+        self.assertTrue(
+            SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH.is_file(),
+            ".github/workflows/sync_approved_overrides.yml must exist",
+        )
+        workflow_text = SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # Top-level permissions remain read-only; write permissions stay job-scoped
+        jobs_start = workflow_text.index("\njobs:\n")
+        top_level_block = workflow_text[:jobs_start]
+        self.assertIn("permissions:\n  contents: read", top_level_block)
+        self.assertNotIn("contents: write", top_level_block)
+        self.assertNotIn("pull-requests: write", top_level_block)
+
+        # pull_request trigger must filter on daily_*_games.csv paths
+        self.assertRegex(
+            top_level_block,
+            r"pull_request:\s*\n(?:[ \t]+[^\n]*\n)*?[ \t]+paths:\s*\n[ \t]+-\s*['\"]?daily_\*_games\.csv['\"]?",
+            "sync_approved_overrides.yml pull_request trigger must filter on paths: ['daily_*_games.csv']",
+        )
+
+        parsed_perms = _parse_workflow_write_permissions_and_checkouts(workflow_text)
+        self.assertFalse(parsed_perms["top_level_contents_write"])
+        self.assertIn("sync-approved-overrides", parsed_perms["jobs"])
+        self.assertTrue(parsed_perms["jobs"]["sync-approved-overrides"]["contents_write"])
+        self.assertEqual(
+            [flag for _, flag in parsed_perms["jobs"]["sync-approved-overrides"]["checkouts"]],
+            [False],
+            "sync-approved-overrides must keep persist-credentials: false on actions/checkout",
+        )
+        self.assertIn("mark-overrides-applied", parsed_perms["jobs"])
+        self.assertFalse(parsed_perms["jobs"]["mark-overrides-applied"]["contents_write"])
+        self.assertEqual(
+            [flag for _, flag in parsed_perms["jobs"]["mark-overrides-applied"]["checkouts"]],
+            [False],
+            "mark-overrides-applied must keep persist-credentials: false on actions/checkout",
+        )
+
+        # Inspect sync-approved-overrides job block
+        mark_job_marker = "\n  mark-overrides-applied:\n"
+        self.assertIn(mark_job_marker, workflow_text)
+        sync_job_block = workflow_text[jobs_start : workflow_text.index(mark_job_marker)]
+        mark_job_block = workflow_text[workflow_text.index(mark_job_marker) :]
+
+        # Fail closed when ADMIN_API_TOKEN is empty (no silent exit 0)
+        self.assertRegex(
+            sync_job_block,
+            r'if \[ -z "\$ADMIN_API_TOKEN" \]; then\s+echo "::error::[^\n]+"\s*>&2\s+exit 1\s+fi',
+            "sync-approved-overrides must emit ::error:: and exit 1 when ADMIN_API_TOKEN is empty",
+        )
+        self.assertNotRegex(
+            sync_job_block,
+            r'if \[ -z "\$ADMIN_API_TOKEN" \]; then[\s\S]*?exit 0[\s\S]*?fi',
+            "sync-approved-overrides must not exit 0 when ADMIN_API_TOKEN is missing",
+        )
+
+        # Inspect the commit and PR step
+        step_marker = "- name: Commit and open or update Pull Request"
+        self.assertIn(step_marker, sync_job_block)
+        step_block = sync_job_block[sync_job_block.index(step_marker) :]
+
+        # Prefer PR_AUTO_UPDATE_TOKEN with GITHUB_TOKEN fallback + ::warning::
+        self.assertIn("PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}", step_block)
+        self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
+        self.assertNotIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
+        self.assertRegex(
+            step_block,
+            r'if \[ -n "\$PR_AUTO_UPDATE_TOKEN" \]; then\s+export GH_TOKEN="\$PR_AUTO_UPDATE_TOKEN"',
+            "sync_approved_overrides.yml must prefer PR_AUTO_UPDATE_TOKEN for GH_TOKEN",
+        )
+        self.assertRegex(
+            step_block,
+            r'export GH_TOKEN="\$DEFAULT_GITHUB_TOKEN"\s+echo "::warning::',
+            "sync_approved_overrides.yml must emit a ::warning:: when falling back to GITHUB_TOKEN",
+        )
+
+        # Resolve remote SHA and fetch remote branch with ephemeral auth header before --force-with-lease
+        auth_prefix = (
+            r"GIT_CONFIG_COUNT=1\s+\\\s+"
+            r'GIT_CONFIG_KEY_0="http\.https://github\.com/\.extraheader"\s+\\\s+'
+            r'GIT_CONFIG_VALUE_0="\$AUTH_HEADER"\s+\\\s+'
+        )
+        ls_remote_match = re.search(
+            auth_prefix + r'git ls-remote --heads origin "refs/heads/\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            ls_remote_match,
+            "sync_approved_overrides.yml must query remote branch SHA with ephemeral GIT_CONFIG_* auth",
+        )
+        fetch_match = re.search(
+            auth_prefix
+            + r'git fetch --no-tags --depth=1 origin "\+refs/heads/\$BRANCH:refs/remotes/origin/\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            fetch_match,
+            "sync_approved_overrides.yml must fetch the remote sync branch ref with --no-tags --depth=1 and ephemeral GIT_CONFIG_* auth",
+        )
+        push_match = re.search(
+            auth_prefix
+            + r'git push --force-with-lease="refs/heads/\$BRANCH:\$REMOTE_SHA" origin "\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            push_match,
+            "sync_approved_overrides.yml must push with explicit --force-with-lease ref and REMOTE_SHA",
+        )
+        self.assertNotIn(
+            'git push --force-with-lease origin "$BRANCH"',
+            step_block,
+            "sync_approved_overrides.yml must not use bare --force-with-lease without explicit REMOTE_SHA",
+        )
+        assert ls_remote_match is not None and fetch_match is not None and push_match is not None
+        self.assertLess(
+            ls_remote_match.start(),
+            fetch_match.start(),
+            "git ls-remote must run before git fetch",
+        )
+        self.assertLess(
+            fetch_match.start(),
+            push_match.start(),
+            "git fetch must run before git push --force-with-lease",
+        )
+
+        # PR body uses --body-file for both edit and create
+        self.assertRegex(
+            step_block,
+            r"gh pr create\b[\s\S]*--body-file\s+",
+            "gh pr create must pass the description via --body-file",
+        )
+        self.assertRegex(
+            step_block,
+            r"gh pr edit\b[\s\S]*--body-file\s+",
+            "gh pr edit must refresh existing PR descriptions via --body-file",
+        )
+
+        # mark-overrides-applied must enforce same-repository merge guard
+        self.assertIn(
+            "github.event.pull_request.head.repo.full_name == github.repository",
+            mark_job_block,
+            "mark-overrides-applied must verify head.repo.full_name == github.repository",
+        )
+        self.assertIn(
+            "github.event.pull_request.merged == true",
+            mark_job_block,
+            "mark-overrides-applied must verify pull_request.merged == true",
+        )
+        self.assertIn(
+            "github.event.pull_request.head.ref == 'chore/sync-approved-overrides'",
+            mark_job_block,
+            "mark-overrides-applied must verify head.ref == 'chore/sync-approved-overrides'",
+        )
+
     def test_deploy_workflow_gates_releases_on_reusable_ci_and_lint_workflows(self):
         for name, path in (
             ("ci.yml", CI_WORKFLOW_PATH),
@@ -2529,6 +2688,14 @@ updates:
                 ),
             )
             self.assertIn("permissions:\n  contents: read", text)
+            self.assertNotIn(
+                "group: ${{ github.workflow }}-",
+                text,
+                (
+                    f".github/workflows/{name} must use a workflow-specific concurrency group "
+                    "prefix instead of github.workflow so workflow_call from deploy.yml does not deadlock"
+                ),
+            )
 
         deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
         deploy_blocks = _parse_workflow_job_blocks(deploy_text)
@@ -2594,6 +2761,80 @@ updates:
                 agents_text,
                 f"AGENTS.md must document {expected!r} for the unified release gate",
             )
+
+    def test_deploy_workflow_gates_gas_deploys_behind_all_verification_jobs(self):
+        deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+        deploy_blocks = _parse_workflow_job_blocks(deploy_text)
+
+        required_verification_jobs = (
+            "detect_changes",
+            "compile_and_stage",
+            "attest_site",
+            "verify_daily_puzzles",
+            "verify_puzzle_integrity",
+        )
+
+        def _extract_job_needs(job_block: str) -> set[str]:
+            inline_match = re.search(r"(?m)^    needs:\s*\[([^\]]+)\]\s*$", job_block)
+            if inline_match:
+                return {item.strip() for item in inline_match.group(1).split(",") if item.strip()}
+            scalar_match = re.search(r"(?m)^    needs:\s*([A-Za-z0-9_-]+)\s*$", job_block)
+            if scalar_match:
+                return {scalar_match.group(1)}
+            block_match = re.search(
+                r"(?m)^    needs:[ \t]*\n((?:      -[ \t]*[A-Za-z0-9_-]+[ \t]*(?:\n|$))+)",
+                job_block,
+            )
+            self.assertIsNotNone(block_match, f"Could not parse needs: in job block:\n{job_block}")
+            assert block_match is not None
+            return set(
+                re.findall(r"(?m)^      -[ \t]*([A-Za-z0-9_-]+)[ \t]*$", block_match.group(1))
+            )
+
+        for job_id, output_key in (
+            ("deploy_gas", "deploy_gas"),
+            ("deploy_gas_outreach", "deploy_gas_outreach"),
+        ):
+            with self.subTest(job=job_id):
+                self.assertIn(job_id, deploy_blocks, f"deploy.yml must define {job_id}")
+                block = deploy_blocks[job_id]
+                needed_jobs = _extract_job_needs(block)
+                for upstream in required_verification_jobs:
+                    self.assertIn(
+                        upstream,
+                        needed_jobs,
+                        f"{job_id} must declare {upstream!r} in needs",
+                    )
+                    self.assertIn(
+                        f"needs.{upstream}.result == 'success'",
+                        block,
+                        f"{job_id} must require needs.{upstream}.result == 'success' in if",
+                    )
+                self.assertIn(
+                    "github.event_name != 'pull_request'",
+                    block,
+                    f"{job_id} must keep its pull_request skip guard",
+                )
+                self.assertIn(
+                    f"needs.detect_changes.outputs.{output_key} == 'true'",
+                    block,
+                    f"{job_id} must keep its detect_changes.{output_key} output guard",
+                )
+
+        # Preserve Firebase Hosting deploy job gating on all five verification jobs + deploy_gas
+        deploy_block = deploy_blocks["deploy"]
+        deploy_needs = _extract_job_needs(deploy_block)
+        for upstream in (*required_verification_jobs, "deploy_gas"):
+            self.assertIn(
+                upstream,
+                deploy_needs,
+                f"deploy must declare {upstream!r} in needs",
+            )
+        self.assertIn(
+            "(needs.deploy_gas.result == 'success' || needs.deploy_gas.result == 'skipped')",
+            deploy_block,
+            "deploy must allow deploy_gas to succeed or be skipped",
+        )
 
     def test_social_workflows_harden_secret_writes_and_cleanup(self):
         workflow_specs = (
@@ -2765,6 +3006,255 @@ updates:
                         cleanup_block,
                         f"{workflow_path.name} cleanup step must delete {target}",
                     )
+
+    def test_python_target_version_parity_across_python_version_pyproject_and_agents_md(self):
+        py_version = PYTHON_VERSION_PATH.read_text(encoding="utf-8").strip()
+        version_match = re.fullmatch(r"(\d+)\.(\d+)", py_version)
+        self.assertIsNotNone(
+            version_match,
+            f".python-version must declare a major.minor Python version, got {py_version!r}",
+        )
+        assert version_match is not None
+        expected_ruff_target = f"py{version_match.group(1)}{version_match.group(2)}"
+
+        pyproject_data = tomllib.loads(PYPROJECT_TOML_PATH.read_text(encoding="utf-8"))
+        actual_ruff_target = pyproject_data.get("tool", {}).get("ruff", {}).get("target-version")
+        self.assertEqual(
+            actual_ruff_target,
+            expected_ruff_target,
+            (
+                f"pyproject.toml [tool.ruff] target-version ({actual_ruff_target!r}) must match "
+                f".python-version ({py_version!r} -> {expected_ruff_target!r})"
+            ),
+        )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        ruff_row_match = re.search(r"(?m)^\| `ruff check \.` \|.*$", agents_text)
+        self.assertIsNotNone(
+            ruff_row_match,
+            "AGENTS.md must contain a verification table row for `ruff check .`",
+        )
+        assert ruff_row_match is not None
+        expected_doc_target = f"`pyproject.toml` (`{expected_ruff_target}`)"
+        self.assertIn(
+            expected_doc_target,
+            ruff_row_match.group(0),
+            (
+                f"AGENTS.md `ruff check .` row must document {expected_doc_target} "
+                f"to match .python-version ({py_version}) and pyproject.toml"
+            ),
+        )
+        self.assertIn(
+            f"`.python-version` (`{py_version}`)",
+            agents_text,
+            f"AGENTS.md must document `.python-version` (`{py_version}`)",
+        )
+
+    def test_agents_md_css_build_check_matches_ci_workflow(self):
+        ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        css_job_block = ci_blocks["css-build-check"]
+        expected_commands = (
+            "npm run build:css",
+            "git diff --exit-code games/tailwind.min.css",
+            "npm run build:runtime:check",
+        )
+        for cmd in expected_commands:
+            self.assertIn(
+                cmd,
+                css_job_block,
+                f".github/workflows/ci.yml css-build-check job must execute {cmd!r}",
+            )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        section_match = re.search(
+            r"(?s)\*\*CSS Build Check \(`css-build-check`\)\*\*.*?(?=\n\d+\.\s+\*\*|\Z)",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            section_match,
+            "AGENTS.md must document the CSS Build Check (`css-build-check`) job",
+        )
+        assert section_match is not None
+        section_text = section_match.group(0)
+        for cmd in expected_commands:
+            self.assertIn(
+                cmd,
+                section_text,
+                (
+                    f"AGENTS.md `css-build-check` section must document {cmd!r} "
+                    "to stay in parity with .github/workflows/ci.yml"
+                ),
+            )
+
+    def test_agents_md_documents_runtime_sources_and_outputs(self):
+        build_runtime_text = BUILD_RUNTIME_JS_PATH.read_text(encoding="utf-8")
+        targets_match = re.search(
+            r"const STANDALONE_TARGETS = \[(.*?)\n\];",
+            build_runtime_text,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(
+            targets_match,
+            "scripts/build_runtime.js must define STANDALONE_TARGETS",
+        )
+        assert targets_match is not None
+        targets_block = targets_match.group(1)
+
+        standalone_sources: list[str] = []
+        for src in re.findall(r"src:\s*'([^']+)'", targets_block):
+            if src not in standalone_sources:
+                standalone_sources.append(src)
+        self.assertGreater(
+            len(standalone_sources),
+            0,
+            "Expected standalone runtime source entries in scripts/build_runtime.js",
+        )
+        if "src/engines/${game}.js" in targets_block:
+            standalone_sources.append("src/engines/*.js")
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        format_note_match = re.search(
+            r"(?m)^- After formatting or editing .*$",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            format_note_match,
+            "AGENTS.md must include the formatting/runtime build note",
+        )
+        assert format_note_match is not None
+        format_note = format_note_match.group(0)
+
+        deploy_note_match = re.search(
+            r"(?m)^- If you edit shared runtime assets .*$",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            deploy_note_match,
+            "AGENTS.md must include the deploy-gate shared runtime asset note",
+        )
+        assert deploy_note_match is not None
+        deploy_note = deploy_note_match.group(0)
+
+        for label, note_text in (
+            ("lint/format runtime note", format_note),
+            ("deploy-gate runtime note", deploy_note),
+        ):
+            missing_sources = [src for src in standalone_sources if src not in note_text]
+            self.assertEqual(
+                missing_sources,
+                [],
+                (
+                    f"AGENTS.md {label} is missing runtime source path(s) from "
+                    f"scripts/build_runtime.js: {missing_sources}"
+                ),
+            )
+            self.assertIn(
+                "games/footy-shell.{js,min.js}",
+                note_text,
+                f"AGENTS.md {label} must document `games/footy-shell.{{js,min.js}}` outputs",
+            )
+
+    def test_agents_md_documents_all_compile_and_stage_test_suites(self):
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        summary_match = re.search(
+            r"(?m)^The `deploy\.yml` stages execute .*$",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            summary_match,
+            "AGENTS.md must contain the `deploy.yml` stages summary paragraph",
+        )
+        assert summary_match is not None
+        summary_line = summary_match.group(0)
+
+        expected_js_suites: list[str] = []
+        expected_py_suites: list[str] = []
+        for check in STAGES["compile_and_stage"]:
+            if check.runtime == "node":
+                for arg in check.args:
+                    if arg.startswith("tests/") and arg.endswith(".js"):
+                        expected_js_suites.append(Path(arg).name)
+            elif check.runtime == "python":
+                for arg in check.args:
+                    if arg.startswith("tests/") and arg.endswith(".py"):
+                        expected_py_suites.append(Path(arg).name)
+                    elif _PY_DOTTED_TEST_RE.fullmatch(arg):
+                        expected_py_suites.append(arg)
+
+        self.assertGreater(
+            len(expected_js_suites),
+            0,
+            "Expected JS test suites in scripts/verify_ci.py compile_and_stage",
+        )
+        self.assertGreater(
+            len(expected_py_suites),
+            0,
+            "Expected Python test suites in scripts/verify_ci.py compile_and_stage",
+        )
+
+        missing_js = [suite for suite in expected_js_suites if suite not in summary_line]
+        self.assertEqual(
+            missing_js,
+            [],
+            (
+                "AGENTS.md `deploy.yml` stages summary is missing compile_and_stage JS test "
+                f"suite(s): {missing_js}"
+            ),
+        )
+        missing_py = [suite for suite in expected_py_suites if suite not in summary_line]
+        self.assertEqual(
+            missing_py,
+            [],
+            (
+                "AGENTS.md `deploy.yml` stages summary is missing compile_and_stage Python test "
+                f"suite(s): {missing_py}"
+            ),
+        )
+
+    def test_agents_md_documents_all_python_version_workflows(self):
+        workflow_files = sorted(
+            p for p in WORKFLOWS_DIR.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
+        )
+        expected_workflows = {
+            f".github/workflows/{p.name}"
+            for p in workflow_files
+            if re.search(
+                r"python-version-file:\s*['\"]?\.python-version['\"]?",
+                p.read_text(encoding="utf-8"),
+            )
+        }
+        self.assertGreater(
+            len(expected_workflows),
+            0,
+            "Expected at least one workflow reading python-version-file: '.python-version'",
+        )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        py_line_match = re.search(r"(?m)^- \*\*Python version\*\*:.*$", agents_text)
+        self.assertIsNotNone(
+            py_line_match,
+            "AGENTS.md must document `- **Python version**:` workflow list",
+        )
+        assert py_line_match is not None
+        documented_workflows = set(
+            re.findall(r"\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml", py_line_match.group(0))
+        )
+
+        missing = sorted(expected_workflows - documented_workflows)
+        extra = sorted(documented_workflows - expected_workflows)
+        self.assertEqual(
+            missing,
+            [],
+            f"AGENTS.md `.python-version` workflow list is missing workflow(s): {missing}",
+        )
+        self.assertEqual(
+            extra,
+            [],
+            (
+                "AGENTS.md `.python-version` workflow list includes workflow(s) that do not "
+                f"read `.python-version`: {extra}"
+            ),
+        )
 
 
 if __name__ == "__main__":
