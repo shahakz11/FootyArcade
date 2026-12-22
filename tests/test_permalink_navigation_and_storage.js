@@ -635,6 +635,121 @@ async function run() {
     );
   });
 
+  await test('Cycle boundary (2027-07-21..2027-07-23) keeps puzzle numbers monotonic across getGamePuzzleNum, initDayNavigation, bootGamePermalink, and buildBackInTimeLinks', async () => {
+    const backBtn = makeElement('A');
+    const frontBtn = makeElement('A');
+    const { sandbox } = createSandbox({
+      pathname: '/games/top_transfers.html',
+      elements: { 'nav-back-btn': backBtn, 'nav-front-btn': frontBtn },
+    });
+
+    // 1. getGamePuzzleNum across 2027-07-21, 2027-07-22, and 2027-07-23
+    const expectedByDate = [
+      ['2027-07-21', 360],
+      ['2027-07-22', 361],
+      ['2027-07-23', 362],
+    ];
+    for (const [dateStr, expectedNum] of expectedByDate) {
+      for (const gid of ['top_transfers', 'transfer_destination', 'top_scorers']) {
+        assert.strictEqual(
+          sandbox.FootyUI.getGamePuzzleNum(gid, dateStr),
+          expectedNum,
+          `${gid} on ${dateStr} must resolve monotonic puzzle #${expectedNum}`
+        );
+      }
+    }
+
+    // 2. initDayNavigation on day 361 (2027-07-22) daily page keeps prev-day link enabled
+    const dailyNav = sandbox.FootyUI.initDayNavigation({
+      gameId: 'top_transfers',
+      dayOffset: 0,
+      maxBackDays: 7,
+      puzzleNum: 361,
+      pathname: '/games/top_transfers.html',
+    });
+    assert.strictEqual(dailyNav.mode, 'daily');
+    assert.strictEqual(dailyNav.backHref, 'top_transfers_d1.html');
+    assert.strictEqual(dailyNav.frontHref, null);
+    assert.strictEqual(backBtn.getAttribute('href'), 'top_transfers_d1.html');
+    assert.strictEqual(backBtn.getAttribute('aria-disabled'), null);
+    assert.strictEqual(backBtn.classList.contains('opacity-30'), false);
+
+    // Permalink navigation on day 361 for #360 -> prev #359, next daily top_transfers.html
+    const permNav = sandbox.FootyUI.initDayNavigation({
+      gameId: 'top_transfers',
+      puzzleNum: 360,
+      todayPuzzleNum: 361,
+      pathname: '/games/top_transfers_p360.html',
+    });
+    assert.strictEqual(permNav.mode, 'permalink');
+    assert.strictEqual(permNav.backHref, 'top_transfers_p359.html');
+    assert.strictEqual(permNav.frontHref, 'top_transfers.html');
+
+    // 3. buildBackInTimeLinks on day 361 emits 7 links (#360 down to #354)
+    const links361 = sandbox.FootyUI.buildBackInTimeLinks('top_transfers', 7, null, 361);
+    assert.strictEqual(links361.length, 7, 'Day 361 must emit 7 Back-in-Time links');
+    assert.deepStrictEqual(
+      Array.from(links361, (l) => l.href),
+      [
+        'top_transfers_p360.html',
+        'top_transfers_p359.html',
+        'top_transfers_p358.html',
+        'top_transfers_p357.html',
+        'top_transfers_p356.html',
+        'top_transfers_p355.html',
+        'top_transfers_p354.html',
+      ]
+    );
+    assert.deepStrictEqual(
+      Array.from(links361, (l) => l.label),
+      [
+        'Puzzle #360',
+        'Puzzle #359',
+        'Puzzle #358',
+        'Puzzle #357',
+        'Puzzle #356',
+        'Puzzle #355',
+        'Puzzle #354',
+      ]
+    );
+
+    // Day 362 emits 7 links (#361 down to #355)
+    const links362 = sandbox.FootyUI.buildBackInTimeLinks('top_transfers', 7, null, 362);
+    assert.strictEqual(links362.length, 7);
+    assert.strictEqual(links362[0].href, 'top_transfers_p361.html');
+    assert.strictEqual(links362[6].href, 'top_transfers_p355.html');
+
+    // 4. bootGamePermalink on day 361 accepts older permalinks (p120 and p360) without 'future' error
+    for (const oldNum of [120, 360]) {
+      let started = null;
+      await sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: 'top_transfers',
+          pathname: `/games/top_transfers_p${oldNum}.html`,
+          todayPuzzleNum: 361,
+          embeddedPuzzleNum: 361,
+          embeddedPuzzleId: 1,
+          embeddedData: { club: 'Today Club' },
+          fetchFn: async () => ({
+            ok: true,
+            json: async () => ({
+              puzzleNum: oldNum,
+              puzzleId: oldNum,
+              data: { club: `Archive #${oldNum}` },
+            }),
+          }),
+        },
+        (payload) => {
+          started = payload;
+        }
+      );
+      assert.ok(started, `Permalink p${oldNum} must boot on day 361`);
+      assert.strictEqual(started.puzzleNum, oldNum);
+      assert.strictEqual(started.isBackInTime, true);
+      assert.strictEqual(started.dayOffset, 361 - oldNum);
+    }
+  });
+
   console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);
 }
 
