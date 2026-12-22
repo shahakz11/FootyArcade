@@ -97,28 +97,28 @@ const CHALLENGE_SCHEMA_VERSION = 1;
 const CHALLENGE_NAME_STORAGE_KEY = 'fa_challenge_name';
 const ONBOARDING_REGISTRY = {};
 
-// Cached dynamic imports grouped by on-demand modal feature
-const _lazy = (fn) => {
+// Cached dynamic imports grouped by on-demand feature
+const _once = (fn) => {
   let p;
   return () => (p ??= fn());
 };
-const loadVar = _lazy(() => import('./var.js'));
-const loadShare = _lazy(() => import('./share.js'));
-const loadChallenge = _lazy(() =>
+const loadVar = _once(() => import('./var.js'));
+const loadShare = _once(() => import('./share.js'));
+const loadChallenge = _once(() =>
   import('./challenge.js').then((mod) => {
     if (typeof window !== 'undefined' && window.FootyUI) window.FootyUI._challengeApi = mod;
     return mod;
   })
 );
-const loadFeedback = _lazy(() => import('./feedback.js'));
-const loadStats = _lazy(() => import('./stats.js'));
-const loadOnboarding = _lazy(() =>
+const loadFeedback = _once(() => import('./feedback.js'));
+const loadStats = _once(() => import('./stats.js'));
+const loadOnboarding = _once(() =>
   import('./onboarding.js').then((mod) => {
     if (mod?.ONBOARDING_REGISTRY) Object.assign(ONBOARDING_REGISTRY, mod.ONBOARDING_REGISTRY);
     return mod;
   })
 );
-const loadSettings = _lazy(() => import('./settings.js'));
+const loadSettings = _once(() => import('./settings.js'));
 
 const GAME_ID_SET = new Set(GAMES_REGISTRY.map((g) => g.id));
 
@@ -197,14 +197,15 @@ function mountSettingsTrigger() {
     ['lang-switcher', 1],
     ['nav-back-lobby', 0],
   ]) {
-    const ref = $id(id);
-    if (ref?.parentNode) {
-      ref.parentNode.insertBefore(btn, after ? ref.nextSibling || null : ref);
+    const anchor = $id(id);
+    if (anchor?.parentNode) {
+      anchor.parentNode.insertBefore(btn, after ? anchor.nextSibling || null : anchor);
       return;
     }
   }
-  const last = header.querySelector?.(':scope > div:last-child, :scope > nav:last-child');
-  (last?.appendChild ? last : header).appendChild?.(btn);
+  const target =
+    header.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || header;
+  target.appendChild?.(btn);
 }
 
 function mountStatsTrigger() {
@@ -255,15 +256,16 @@ function initFootyUIRuntime(global) {
     runtimeState.delegatedTriggers = true;
     document.addEventListener?.('click', (e) => {
       const t = e?.target;
-      const el = t?.closest ? t : t?.parentNode;
-      const fb = el?.closest?.('#fa-feedback-btn,[data-action="open-feedback"]');
-      if (fb) {
-        if (fb.id !== 'fa-feedback-btn') e.preventDefault?.();
-        loadFeedback().then((m) => m.openFeedback(fb));
-        return;
+      const el = (t?.closest ? t : t?.parentNode)?.closest?.(
+        '#fa-feedback-btn,[data-action="open-feedback"],#how-to-play-btn'
+      );
+      if (!el) return;
+      if (el.id === 'how-to-play-btn') {
+        loadOnboarding().then((m) => m.openHowToPlay(el));
+      } else {
+        if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
+        loadFeedback().then((m) => m.openFeedback(el));
       }
-      const htp = el?.closest?.('#how-to-play-btn');
-      if (htp) loadOnboarding().then((m) => m.openHowToPlay(htp));
     });
   }
 
@@ -361,25 +363,23 @@ function initFootyUIRuntime(global) {
     FootyConsent,
   });
 
-  _bindLazy(global.FootyUI, loadShare, 'share,shareWhatsApp,buildShareText,buildShareUrl');
-  _bindLazy(global.FootyUI, loadVar, 'showFeedback,startVarReview');
-  _bindLazy(
-    global.FootyUI,
-    loadFeedback,
-    'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms'
-  );
-  _bindLazy(global.FootyUI, loadOnboarding, 'initHowToPlay');
-  _bindLazy(
-    global.FootyUI,
-    loadStats,
-    'initStatsModal,openStatsModal,closeStatsModal,computeGameStatsData'
-  );
-  _bindLazy(global.FootyUI, loadSettings, 'openSettingsModal,closeSettingsModal');
-  _bindLazy(
-    global.FootyUI,
-    loadChallenge,
-    'sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderChallengeBanner,initChallenge'
-  );
+  for (const [load, names] of [
+    [loadShare, 'share,shareWhatsApp,buildShareText,buildShareUrl'],
+    [loadVar, 'showFeedback,startVarReview'],
+    [
+      loadFeedback,
+      'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
+    ],
+    [loadOnboarding, 'initHowToPlay'],
+    [loadStats, 'initStatsModal,openStatsModal,closeStatsModal,computeGameStatsData'],
+    [loadSettings, 'openSettingsModal,closeSettingsModal'],
+    [
+      loadChallenge,
+      'sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderChallengeBanner,initChallenge',
+    ],
+  ]) {
+    _bindLazy(global.FootyUI, load, names);
+  }
 
   global.FootyConsent = FootyConsent;
 
@@ -390,6 +390,12 @@ function initFootyUIRuntime(global) {
     const hasActiveLeague = Boolean(global.FootyLeagueMode?.active);
     if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
     initAnalyticsAndConsent();
+    if (
+      !FootyConsent.getConsent() &&
+      /utm_medium=outreach_email/i.test(global.location?.search || '')
+    ) {
+      global.FootyUI.trackOutreachReferralLanding();
+    }
     if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
     mountFeedbackTrigger();
     if ($id('contact-form') || $id('report-bug-form')) {

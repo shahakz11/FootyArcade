@@ -25,8 +25,8 @@ import {
 // 10. GDPR Cookie Consent & Google Consent Mode v2
 // ────────────────────────────────────────────────────────
 function updateGtagConsent(status) {
-  if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-    window.gtag('consent', 'update', {
+  if (typeof window !== 'undefined') {
+    window.gtag?.('consent', 'update', {
       ad_storage: status,
       ad_user_data: status,
       ad_personalization: status,
@@ -66,7 +66,7 @@ export const FootyConsent = {
 
     if (!isGranted) {
       try {
-        if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('footy_session_id');
+        sessionStorage.removeItem('footy_session_id');
       } catch (e) {}
       clearAttributionStorage();
       clearPreConsentEvents();
@@ -74,7 +74,7 @@ export const FootyConsent = {
 
     updateGtagConsent(normalized);
 
-    if (isGranted && typeof trackEvent === 'function') {
+    if (isGranted) {
       flushPreConsentEvents();
       if (
         !runtimeState.hasTrackedPageView &&
@@ -87,7 +87,7 @@ export const FootyConsent = {
 
     this.hideBanner();
 
-    if (typeof FootyI18n !== 'undefined' && typeof toast === 'function') {
+    if (typeof FootyI18n !== 'undefined') {
       toast(_tKey('toast_consent_saved', ''), 'success');
     }
   },
@@ -99,16 +99,13 @@ export const FootyConsent = {
   _syncBannerMetrics(banner) {
     if (!banner || typeof document === 'undefined') return;
     const rect = banner.getBoundingClientRect?.();
-    let heightPx = 0;
-    if (rect?.height > 0) {
-      heightPx = Math.ceil(
-        typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
+    const heightPx = Math.ceil(
+      rect?.height > 0
+        ? typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
           ? Math.max(rect.height, window.innerHeight - rect.top)
           : rect.height
-      );
-    } else if (banner.offsetHeight > 0) {
-      heightPx = Math.ceil(banner.offsetHeight);
-    }
+        : Math.max(0, banner.offsetHeight || 0)
+    );
     document.documentElement?.style?.setProperty?.('--fa-consent-height', `${heightPx}px`);
     document.body?.classList?.add?.('fa-consent-open');
   },
@@ -199,10 +196,8 @@ export const FootyConsent = {
     if (!banner || !opts?.focus) return;
     const ids = ['fa-consent-decline', 'fa-consent-accept', 'fa-consent-title'];
     const target =
-      (typeof banner.querySelector === 'function'
-        ? ids.map((id) => banner.querySelector(`#${id}`)).find(Boolean)
-        : null) || ids.map($id).find(Boolean);
-    if (typeof target?.focus === 'function') this._focusNoScroll(target);
+      ids.map((id) => banner.querySelector?.(`#${id}`)).find(Boolean) || ids.map($id).find(Boolean);
+    if (target?.focus) this._focusNoScroll(target);
   },
 
   hideBanner() {
@@ -213,15 +208,13 @@ export const FootyConsent = {
 
     if (el) {
       const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-      const focusWasInside = Boolean(activeEl && (activeEl === el || el.contains?.(activeEl)));
-
-      if (triggerEl && triggerEl.isConnected !== false && typeof triggerEl.focus === 'function') {
+      if (triggerEl && triggerEl.isConnected !== false && triggerEl.focus) {
         try {
           triggerEl.focus();
         } catch (e) {}
-      } else if (focusWasInside && typeof document.querySelector === 'function') {
-        const mainEl = document.querySelector('main');
-        if (typeof mainEl?.focus === 'function') {
+      } else if (activeEl && (activeEl === el || el.contains?.(activeEl))) {
+        const mainEl = document.querySelector?.('main');
+        if (mainEl?.focus) {
           if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex')) {
             mainEl.setAttribute('tabindex', '-1');
           }
@@ -270,15 +263,15 @@ export function initAnalyticsAndConsent() {
   // Error tracking catcher (anonymous exception logging)
   if (typeof window !== 'undefined') {
     const logErr = (description, fatal) => {
-      if (FootyConsent.getConsent() === 'granted' && window.gtag) {
-        window.gtag('event', 'exception', { description, fatal });
+      if (FootyConsent.getConsent() === 'granted') {
+        window.gtag?.('event', 'exception', { description, fatal });
       }
     };
     window.addEventListener('error', (e) =>
       logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)
     );
     window.addEventListener('unhandledrejection', (e) =>
-      logErr(`Unhandled Promise: ${e.reason ? e.reason.message || e.reason : 'unknown'}`, false)
+      logErr(`Unhandled Promise: ${e.reason?.message || e.reason || 'unknown'}`, false)
     );
   }
 }

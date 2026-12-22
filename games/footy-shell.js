@@ -2048,8 +2048,8 @@
   // 10. GDPR Cookie Consent & Google Consent Mode v2
   // ────────────────────────────────────────────────────────
   function updateGtagConsent(status) {
-    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-      window.gtag('consent', 'update', {
+    if (typeof window !== 'undefined') {
+      window.gtag?.('consent', 'update', {
         ad_storage: status,
         ad_user_data: status,
         ad_personalization: status,
@@ -2089,7 +2089,7 @@
 
       if (!isGranted) {
         try {
-          if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('footy_session_id');
+          sessionStorage.removeItem('footy_session_id');
         } catch (e) {}
         clearAttributionStorage();
         clearPreConsentEvents();
@@ -2097,7 +2097,7 @@
 
       updateGtagConsent(normalized);
 
-      if (isGranted && typeof trackEvent === 'function') {
+      if (isGranted) {
         flushPreConsentEvents();
         if (
           !runtimeState.hasTrackedPageView &&
@@ -2110,7 +2110,7 @@
 
       this.hideBanner();
 
-      if (typeof FootyI18n !== 'undefined' && typeof toast === 'function') {
+      if (typeof FootyI18n !== 'undefined') {
         toast(_tKey('toast_consent_saved', ''), 'success');
       }
     },
@@ -2122,16 +2122,13 @@
     _syncBannerMetrics(banner) {
       if (!banner || typeof document === 'undefined') return;
       const rect = banner.getBoundingClientRect?.();
-      let heightPx = 0;
-      if (rect?.height > 0) {
-        heightPx = Math.ceil(
-          typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
+      const heightPx = Math.ceil(
+        rect?.height > 0
+          ? typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
             ? Math.max(rect.height, window.innerHeight - rect.top)
             : rect.height
-        );
-      } else if (banner.offsetHeight > 0) {
-        heightPx = Math.ceil(banner.offsetHeight);
-      }
+          : Math.max(0, banner.offsetHeight || 0)
+      );
       document.documentElement?.style?.setProperty?.('--fa-consent-height', `${heightPx}px`);
       document.body?.classList?.add?.('fa-consent-open');
     },
@@ -2222,10 +2219,9 @@
       if (!banner || !opts?.focus) return;
       const ids = ['fa-consent-decline', 'fa-consent-accept', 'fa-consent-title'];
       const target =
-        (typeof banner.querySelector === 'function'
-          ? ids.map((id) => banner.querySelector(`#${id}`)).find(Boolean)
-          : null) || ids.map($id).find(Boolean);
-      if (typeof target?.focus === 'function') this._focusNoScroll(target);
+        ids.map((id) => banner.querySelector?.(`#${id}`)).find(Boolean) ||
+        ids.map($id).find(Boolean);
+      if (target?.focus) this._focusNoScroll(target);
     },
 
     hideBanner() {
@@ -2236,15 +2232,13 @@
 
       if (el) {
         const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-        const focusWasInside = Boolean(activeEl && (activeEl === el || el.contains?.(activeEl)));
-
-        if (triggerEl && triggerEl.isConnected !== false && typeof triggerEl.focus === 'function') {
+        if (triggerEl && triggerEl.isConnected !== false && triggerEl.focus) {
           try {
             triggerEl.focus();
           } catch (e) {}
-        } else if (focusWasInside && typeof document.querySelector === 'function') {
-          const mainEl = document.querySelector('main');
-          if (typeof mainEl?.focus === 'function') {
+        } else if (activeEl && (activeEl === el || el.contains?.(activeEl))) {
+          const mainEl = document.querySelector?.('main');
+          if (mainEl?.focus) {
             if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex')) {
               mainEl.setAttribute('tabindex', '-1');
             }
@@ -2293,15 +2287,15 @@
     // Error tracking catcher (anonymous exception logging)
     if (typeof window !== 'undefined') {
       const logErr = (description, fatal) => {
-        if (FootyConsent.getConsent() === 'granted' && window.gtag) {
-          window.gtag('event', 'exception', { description, fatal });
+        if (FootyConsent.getConsent() === 'granted') {
+          window.gtag?.('event', 'exception', { description, fatal });
         }
       };
       window.addEventListener('error', (e) =>
         logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)
       );
       window.addEventListener('unhandledrejection', (e) =>
-        logErr(`Unhandled Promise: ${e.reason ? e.reason.message || e.reason : 'unknown'}`, false)
+        logErr(`Unhandled Promise: ${e.reason?.message || e.reason || 'unknown'}`, false)
       );
     }
   }
@@ -3358,6 +3352,108 @@
         link?.addEventListener?.('click', (event) => handleLanguageSwitcherClick(link, event));
       });
     }
+  }
+
+  // ── Module: src/footy-ui/js/outreach-referral.js ──
+  // Cookieless outreach email referral landing counter (lazy-loaded on game pages)
+
+  const OUTREACH_UTM_MEDIUM = 'outreach_email';
+  const OUTREACH_PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
+  let hasTrackedOutreachReferral = false;
+
+  function normalizeOutreachSlug(value, maxLen = 120) {
+    const slug = String(value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    return maxLen > 0 && slug.length > maxLen ? slug.slice(0, maxLen).replace(/_+$/, '') : slug;
+  }
+
+  function normalizeOutreachRoutePath(pathname) {
+    let normalized = String(pathname || '/')
+      .trim()
+      .split(/[?#]/)[0];
+    if (!normalized) return '/';
+    if (!normalized.startsWith('/')) normalized = '/' + normalized;
+    normalized = normalized.replace(/\/{2,}/g, '/');
+    return normalized.slice(0, 200);
+  }
+
+  /**
+   * Sends a single cookieless, non-identifying aggregate ping per page load when a
+   * visitor lands on a production playmaker.best route with utm_medium=outreach_email
+   * and has not yet made a cookie consent decision (FootyConsent.getConsent() === null).
+   * Never sends when consent is 'denied' or 'granted', and never includes cookies or user IDs.
+   */
+  function trackOutreachReferralLanding() {
+    if (hasTrackedOutreachReferral) return false;
+    if (typeof FootyConsent === 'undefined' || FootyConsent.getConsent() !== null) return false;
+    if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
+    if (typeof window === 'undefined' || !window.location || typeof fetch !== 'function') {
+      return false;
+    }
+
+    const host = String(window.location.hostname || '').toLowerCase();
+    const rawPath = String(window.location.pathname || '/');
+    if (
+      !OUTREACH_PROD_HOST_RE.test(host) ||
+      rawPath.includes('/templates/') ||
+      rawPath.endsWith('_template.html')
+    ) {
+      return false;
+    }
+
+    let params;
+    try {
+      params = new URLSearchParams(window.location.search || '');
+    } catch (_) {
+      return false;
+    }
+
+    const utmMedium = String(params.get('utm_medium') || '')
+      .trim()
+      .toLowerCase();
+    if (utmMedium !== OUTREACH_UTM_MEDIUM) return false;
+
+    const utmSource = normalizeOutreachSlug(params.get('utm_source'));
+    if (!utmSource) return false;
+
+    const utmCampaign = normalizeOutreachSlug(params.get('utm_campaign'));
+    const utmContent = normalizeOutreachSlug(params.get('utm_content'));
+    const routePath = normalizeOutreachRoutePath(rawPath);
+    const locale = getActiveLocale();
+
+    const payload = {
+      type: 'outreach_referral',
+      date: new Date().toISOString().slice(0, 10),
+      utm_source: utmSource,
+      utm_medium: OUTREACH_UTM_MEDIUM,
+      utm_campaign: utmCampaign,
+      utm_content: utmContent,
+      locale,
+      path: routePath,
+      host,
+    };
+
+    hasTrackedOutreachReferral = true;
+
+    fetch(FEEDBACK_WEBHOOK_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      credentials: 'omit',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'text/plain;charset=UTF-8',
+      },
+      body: JSON.stringify(payload),
+    }).catch((err) => {
+      console.error('Outreach referral:', err);
+    });
+
+    return true;
   }
 
   // ── Module: src/footy-ui/js/feedback.js ──
@@ -4791,6 +4887,7 @@
       initReportBugForm,
       initSupportForms,
       trackEvent,
+      trackOutreachReferralLanding,
       getVisitorId,
       getSessionId,
       initPWAInstall,
@@ -4819,6 +4916,9 @@
     const _bootFootyShell = () => {
       FootyAnnouncer.init();
       initAnalyticsAndConsent();
+      if (FootyConsent.getConsent() === null) {
+        trackOutreachReferralLanding();
+      }
       initFeedbackSystem();
       initSupportForms();
       initPWAInstall();

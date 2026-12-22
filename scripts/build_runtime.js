@@ -26,6 +26,7 @@ const FOOTY_UI_JS_MODULES = [
   'storage.js',
   'consent.js',
   'analytics.js',
+  'outreach-referral.js',
   'feedback.js',
   'pwa.js',
   'onboarding.js',
@@ -50,6 +51,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'storage.js',
   'consent.js',
   'analytics.js',
+  'outreach-referral.js',
   'feedback.js',
   'pwa.js',
   'daily-progress.js',
@@ -143,8 +145,9 @@ function compactMinJsInlineStyles(code) {
 }
 
 function stripModuleSyntax(source) {
-  // Remove single-line and multi-line static import declarations.
+  // Remove single-line and multi-line static import and re-export declarations.
   let out = source.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\n?/gm, '');
+  out = out.replace(/^export\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"];\n?/gm, '');
   // Remove leading `export ` keyword on top-level declarations.
   out = out.replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, '');
   // Replace ESM-only import.meta.url for compatibility IIFE bundles.
@@ -218,6 +221,7 @@ function buildFootyUiCompatEntry() {
     createVarLifecycleController,
     getVarState: () => varState,
     trackEvent,
+    trackOutreachReferralLanding,
     trackGuess: _te('guess'),
     trackHint: _te('hint'),
     trackSkip: _te('skip'),
@@ -295,6 +299,9 @@ function buildFootyUiCompatEntry() {
     const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
     if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
     initAnalyticsAndConsent();
+    if (FootyConsent.getConsent() === null) {
+      trackOutreachReferralLanding();
+    }
     if (!isLeagueLoadInFlight(activeGameId) && !hasActiveLeague) trackEvent('page_view');
     initFeedbackSystem();
     initSupportForms();
