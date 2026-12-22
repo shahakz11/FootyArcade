@@ -315,6 +315,266 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
         self.assertIn("Fallback URL returned HTTP 404", joined)
         self.assertIn("playmaker.best URL did not return HTTP 200", joined)
 
+    def test_expanded_blocked_primary_prefixes_and_marcadorint_domain(self):
+        expected_prefixes = {
+            "support",
+            "soporte",
+            "api",
+            "noreply",
+            "no-reply",
+            "donotreply",
+            "do-not-reply",
+            "abuse",
+            "privacy",
+            "legal",
+            "billing",
+            "dpo",
+            "gdpr",
+            "help",
+            "webmaster",
+            "admin",
+            "careers",
+        }
+        self.assertEqual(verifier.BLOCKED_PRIMARY_PREFIXES, expected_prefixes)
+
+        new_prefixes = (
+            "abuse",
+            "privacy",
+            "legal",
+            "billing",
+            "dpo",
+            "gdpr",
+            "help",
+            "webmaster",
+            "admin",
+            "careers",
+        )
+        en = [
+            _make_valid_row(f"Prefix {p.title()} Co", f"{p}@prefix-{p}.example")
+            for p in new_prefixes
+        ]
+        es = [
+            _make_valid_row(
+                "Betting Portal ES",
+                "redaccion@marcadorint.com",
+                fallback_url="https://www.marcadorint.com/contacto/",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertFalse(report.ok)
+        joined = "\n".join(report.errors)
+        for p in new_prefixes:
+            self.assertIn(f"blocked primary inbox prefix '{p}@'", joined)
+        self.assertIn("known parked or mismatched domain 'marcadorint.com'", joined)
+
+    def test_bare_homepage_fallback_detection_offline_and_live(self):
+        self.assertTrue(verifier.is_bare_homepage_url("https://example.com"))
+        self.assertTrue(verifier.is_bare_homepage_url("https://example.com/"))
+        self.assertFalse(verifier.is_bare_homepage_url("https://example.com/contact"))
+        self.assertFalse(verifier.is_bare_homepage_url("https://example.com/about-us/"))
+
+        en = [
+            _make_valid_row(
+                "Bare Empty Path Co",
+                "editor@bareempty.example",
+                fallback_url="https://bareempty.example",
+            ),
+            _make_valid_row(
+                "Bare Slash Co",
+                "editor@bareslash.example",
+                fallback_url="https://bareslash.example/",
+            ),
+        ]
+        es = [
+            _make_valid_row(
+                "Proper Contact ES",
+                "hola@properes.example",
+                fallback_url="https://properes.example/contacto",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+        offline_warnings = "\n".join(report.warnings)
+        self.assertIn("https://bareempty.example", offline_warnings)
+        self.assertIn("https://bareslash.example/", offline_warnings)
+        self.assertNotIn("https://properes.example/contacto", offline_warnings)
+
+        def fake_resolve_mx(_domain: str, timeout: int = 8):
+            return "ok", ["aspmx.l.google.com"]
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://properes.example/contacto":
+                return 200, url, '<a href="mailto:hola@properes.example">Contacto</a>', None
+            return 200, url, "<html>OK</html>", None
+
+        with (
+            mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertTrue(report.ok)
+        live_warnings = "\n".join(report.warnings)
+        self.assertIn("[LIVE FALLBACK HOMEPAGE]", live_warnings)
+
+    def test_domain_http_failures_waf_and_cross_domain_redirects(self):
+        self.assertTrue(
+            verifier.is_cross_domain_redirect("oldbrand.example", "https://newowner.example/home")
+        )
+        self.assertFalse(
+            verifier.is_cross_domain_redirect("samebrand.example", "https://www.samebrand.example/")
+        )
+
+        en = [
+            _make_valid_row(
+                "TLS Failure Co",
+                "editor@tlsfail.example",
+                fallback_url="https://tlsfail.example/contact",
+            ),
+            _make_valid_row(
+                "WAF Protected Co",
+                "editor@wafsite.example",
+                fallback_url="https://wafsite.example/contact",
+            ),
+            _make_valid_row(
+                "Cross Redirect Co",
+                "editor@acquired.example",
+                fallback_url="https://acquired.example/contact",
+            ),
+            _make_valid_row(
+                "Server Error Co",
+                "editor@servererr.example",
+                fallback_url="https://servererr.example/contact",
+            ),
+        ]
+        es = [
+            _make_valid_row(
+                "Clean Domain ES",
+                "hola@cleanes.example",
+                fallback_url="https://cleanes.example/contacto",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_resolve_mx(_domain: str, timeout: int = 8):
+            return "ok", ["aspmx.l.google.com"]
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url in ("https://tlsfail.example", "http://tlsfail.example"):
+                return None, url, "", "URLError: certificate verify failed"
+            if url == "https://wafsite.example":
+                return 403, url, "Attention Required! Cloudflare", "HTTP 403"
+            if url == "https://wafsite.example/contact":
+                return 403, url, "Cloudflare challenge", "HTTP 403"
+            if url == "https://acquired.example":
+                return 200, "https://parentcorp.example/", "<html>Parent</html>", None
+            if url == "https://servererr.example":
+                return 502, url, "", "HTTP 502"
+            if url == "https://cleanes.example":
+                return 200, "https://www.cleanes.example/", "<html>Clean</html>", None
+            if url == "https://cleanes.example/contacto":
+                return 200, url, "<p>Email: hola@cleanes.example</p>", None
+            if url == "https://tlsfail.example/contact":
+                return 200, url, "<p>editor@tlsfail.example</p>", None
+            if url == "https://acquired.example/contact":
+                return 200, url, "<p>editor@acquired.example</p>", None
+            if url == "https://servererr.example/contact":
+                return 200, url, "<p>editor@servererr.example</p>", None
+            return 200, url, "<html>OK</html>", None
+
+        with (
+            mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertTrue(report.ok, f"Expected warnings only, got errors: {report.errors}")
+        joined_warnings = "\n".join(report.warnings)
+        self.assertIn(
+            "[LIVE DOMAIN HTTP] Email domain web fetch failed for tlsfail.example", joined_warnings
+        )
+        self.assertIn(
+            "[LIVE DOMAIN WAF] Email domain wafsite.example returned WAF/bot-protection HTTP 403",
+            joined_warnings,
+        )
+        self.assertIn(
+            "[LIVE FALLBACK WAF] Fallback URL returned WAF/bot-protection HTTP 403", joined_warnings
+        )
+        self.assertIn(
+            "[LIVE DOMAIN REDIRECT] Email domain acquired.example redirected cross-domain to https://parentcorp.example/",
+            joined_warnings,
+        )
+        self.assertIn(
+            "[LIVE DOMAIN HTTP] Email domain servererr.example returned HTTP 502", joined_warnings
+        )
+        self.assertNotIn("cleanes.example", joined_warnings)
+
+    def test_contact_page_email_extraction_and_mismatch_warnings(self):
+        html = (
+            '<img src="banner@2x.png">'
+            '<a href="mailto:Editors@ExampleNews.com?subject=Hi">Email</a>'
+            "<p>Or reach tips@examplenews.com.</p>"
+        )
+        extracted = verifier.extract_emails_from_html(html)
+        self.assertEqual(extracted, {"editors@examplenews.com", "tips@examplenews.com"})
+
+        en = [
+            _make_valid_row(
+                "Matched Contact Co",
+                "editors@matched.example",
+                fallback_url="https://matched.example/contact",
+            ),
+            _make_valid_row(
+                "Stale Contact Co",
+                "old@stale.example",
+                fallback_url="https://stale.example/contact",
+            ),
+        ]
+        es = [
+            _make_valid_row(
+                "JS Form ES",
+                "hola@jsform.example",
+                fallback_url="https://jsform.example/contacto",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_resolve_mx(_domain: str, timeout: int = 8):
+            return "ok", ["aspmx.l.google.com"]
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://matched.example/contact":
+                return 200, url, '<a href="mailto:editors@matched.example">Contact</a>', None
+            if url == "https://stale.example/contact":
+                return 200, url, "<p>Contact us at newdesk@stale.example</p>", None
+            if url == "https://jsform.example/contacto":
+                return 200, url, "<form><input type='text'></form>", None
+            return 200, url, "<html>OK</html>", None
+
+        with (
+            mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertTrue(report.ok, f"Mismatches must be warnings, got errors: {report.errors}")
+        joined_warnings = "\n".join(report.warnings)
+        self.assertNotIn("editors@matched.example", joined_warnings)
+        self.assertIn(
+            "Recipient Email 'old@stale.example' not found on contact page", joined_warnings
+        )
+        self.assertIn("newdesk@stale.example", joined_warnings)
+        self.assertIn(
+            "Recipient Email 'hola@jsform.example' not found on contact page", joined_warnings
+        )
+        self.assertIn("may be JS-rendered", joined_warnings)
+
 
 if __name__ == "__main__":
     unittest.main()
