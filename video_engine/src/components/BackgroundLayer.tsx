@@ -41,8 +41,7 @@ export const BackgroundLayer: React.FC = () => {
           transform: `rotate(${25 + sweepLeft}deg)`,
           transformOrigin: 'top left',
           background:
-            'radial-gradient(ellipse at top left, rgba(57, 255, 20, 0.16) 0%, rgba(57, 255, 20, 0.03) 45%, transparent 75%)',
-          filter: 'blur(35px)',
+            'radial-gradient(ellipse at top left, rgba(57, 255, 20, 0.14) 0%, rgba(57, 255, 20, 0.03) 42%, transparent 72%)',
           pointerEvents: 'none',
         }}
       />
@@ -56,8 +55,7 @@ export const BackgroundLayer: React.FC = () => {
           transform: `rotate(${-25 + sweepRight}deg)`,
           transformOrigin: 'top right',
           background:
-            'radial-gradient(ellipse at top right, rgba(57, 255, 20, 0.14) 0%, rgba(57, 255, 20, 0.03) 45%, transparent 75%)',
-          filter: 'blur(35px)',
+            'radial-gradient(ellipse at top right, rgba(57, 255, 20, 0.12) 0%, rgba(57, 255, 20, 0.03) 42%, transparent 72%)',
           pointerEvents: 'none',
         }}
       />
@@ -71,8 +69,7 @@ export const BackgroundLayer: React.FC = () => {
           transform: 'translateX(-50%)',
           width: 800,
           height: 400,
-          background: `radial-gradient(circle, rgba(57, 255, 20, ${0.12 * lightPulse}) 0%, transparent 70%)`,
-          filter: 'blur(40px)',
+          background: `radial-gradient(circle, rgba(57, 255, 20, ${0.11 * lightPulse}) 0%, transparent 68%)`,
           pointerEvents: 'none',
         }}
       />
@@ -113,8 +110,7 @@ export const BackgroundLayer: React.FC = () => {
             width: 320,
             height: 120,
             borderRadius: '50%',
-            background: 'radial-gradient(circle, rgba(57, 255, 20, 0.18) 0%, transparent 70%)',
-            filter: 'blur(20px)',
+            background: 'radial-gradient(circle, rgba(57, 255, 20, 0.16) 0%, transparent 68%)',
           }}
         />
       </div>

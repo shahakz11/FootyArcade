@@ -193,6 +193,7 @@ export default [
       sourceType: 'script',
       globals: {
         SpreadsheetApp: 'readonly',
+        Sheets: 'readonly',
         ContentService: 'readonly',
         UrlFetchApp: 'readonly',
         MailApp: 'readonly',

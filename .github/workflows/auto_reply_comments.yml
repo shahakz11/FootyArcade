@@ -65,6 +65,7 @@ jobs:
           YOUTUBE_TOKEN_BASE64: ${{ secrets.YOUTUBE_TOKEN_BASE64 }}
           INSTAGRAM_CONFIG: ${{ secrets.INSTAGRAM_CONFIG }}
         run: |
+          umask 077
           mkdir -p private
           if [[ ! "$INPUT_PLATFORM" =~ ^(all|youtube|instagram)$ ]]; then
             echo "❌ Error: Invalid platform '$INPUT_PLATFORM' (expected all, youtube, or instagram)." >&2
@@ -72,11 +73,11 @@ jobs:
           fi
 
           if [ -n "$YOUTUBE_TOKEN_JSON" ]; then
-            echo "$YOUTUBE_TOKEN_JSON" > private/youtube_token.json
+            printf '%s' "$YOUTUBE_TOKEN_JSON" > private/youtube_token.json
             chmod 600 private/youtube_token.json
             echo "✅ Restored YouTube credentials."
           elif [ -n "$YOUTUBE_TOKEN_BASE64" ]; then
-            echo "$YOUTUBE_TOKEN_BASE64" | base64 --decode > private/youtube_token.pickle
+            printf '%s' "$YOUTUBE_TOKEN_BASE64" | base64 --decode > private/youtube_token.pickle
             chmod 600 private/youtube_token.pickle
             echo "✅ Restored YouTube credentials from Base64."
           elif [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "youtube" ]; then
@@ -85,7 +86,7 @@ jobs:
           fi
 
           if [ -n "$INSTAGRAM_CONFIG" ]; then
-            echo "$INSTAGRAM_CONFIG" > private/instagram_config.json
+            printf '%s' "$INSTAGRAM_CONFIG" > private/instagram_config.json
             chmod 600 private/instagram_config.json
             echo "✅ Restored Instagram credentials."
           elif [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "instagram" ]; then
@@ -124,3 +125,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 scripts/ci_state_sync.py save --workflow auto_reply_comments
+
+      - name: Clean up API secrets & credentials
+        if: always()
+        run: |
+          rm -f \
+            private/youtube_token.json \
+            private/youtube_token.pickle \
+            private/instagram_config.json

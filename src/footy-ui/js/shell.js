@@ -58,7 +58,7 @@ function initFootyShellRuntime(global) {
   // ────────────────────────────────────────────────────────
   // Public Shell API
   // ────────────────────────────────────────────────────────
-  global.FootyUI = {
+  global.FootyUI = Object.assign(global.FootyUI || {}, {
     FootyAnnouncer,
     announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
     FootyDialog,
@@ -96,7 +96,7 @@ function initFootyShellRuntime(global) {
     prefersReducedMotion,
     scrollToElement,
     FootyConsent,
-  };
+  });
 
   global.FootyConsent = FootyConsent;
 

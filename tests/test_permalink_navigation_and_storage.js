@@ -578,6 +578,63 @@ async function run() {
     assert.deepStrictEqual(launched2.gameData, { grid: 'custom-p10' });
   });
 
+  await test('FootyUI runtime merges via Object.assign and preserves pre-existing footy-permalink methods', () => {
+    const backBtn = makeElement('A');
+    const frontBtn = makeElement('A');
+    const env = createSandbox({
+      pathname: '/games/top_transfers.html',
+      elements: { 'nav-back-btn': backBtn, 'nav-front-btn': frontBtn },
+    });
+
+    // Simulate fresh boot where footy-permalink.js executes BEFORE footy-ui.js
+    delete env.sandbox.FootyUI;
+    env.sandbox.document.readyState = 'loading';
+    vm.runInContext(PERMALINK_CODE, env.sandbox);
+    assert.strictEqual(typeof env.sandbox.FootyUI.initDayNavigation, 'function');
+    assert.strictEqual(typeof env.sandbox.FootyUI.bootGamePermalink, 'function');
+
+    vm.runInContext(UI_CODE, env.sandbox);
+    assert.strictEqual(
+      typeof env.sandbox.FootyUI.initDayNavigation,
+      'function',
+      'footy-ui.js must preserve pre-existing FootyUI.initDayNavigation'
+    );
+    assert.strictEqual(
+      typeof env.sandbox.FootyUI.bootGamePermalink,
+      'function',
+      'footy-ui.js must preserve pre-existing FootyUI.bootGamePermalink'
+    );
+    assert.strictEqual(
+      typeof env.sandbox.FootyUI.initAccentColor,
+      'function',
+      'footy-ui.js must still attach its own public API methods'
+    );
+
+    const nav = env.sandbox.FootyUI.initDayNavigation({
+      gameId: 'top_transfers',
+      dayOffset: 0,
+      maxBackDays: 7,
+      puzzleNum: 150,
+    });
+    assert.strictEqual(nav.backHref, 'top_transfers_d1.html');
+    assert.strictEqual(backBtn.getAttribute('href'), 'top_transfers_d1.html');
+
+    // Also verify modular ESM sources use Object.assign(global.FootyUI || {}, ...)
+    const uiIndexSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'index.js'),
+      'utf8'
+    );
+    const shellSrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-ui', 'js', 'shell.js'), 'utf8');
+    assert.ok(
+      uiIndexSrc.includes('global.FootyUI = Object.assign(global.FootyUI || {}, {'),
+      'src/footy-ui/js/index.js must merge global.FootyUI with Object.assign'
+    );
+    assert.ok(
+      shellSrc.includes('global.FootyUI = Object.assign(global.FootyUI || {}, {'),
+      'src/footy-ui/js/shell.js must merge global.FootyUI with Object.assign'
+    );
+  });
+
   console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);
 }
 

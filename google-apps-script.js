@@ -40,6 +40,7 @@ const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
 const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v8_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
+const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
 const SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v2_puzzle_overrides';
 const OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
 const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent stale dedup keys)
@@ -1151,9 +1152,10 @@ const VAR_MAX_WATERFALL_ATTEMPTS = 14;
 const VAR_MAX_CONSECUTIVE_GROUNDED_429 = 2;
 const VAR_ZERO_LIMIT_QUOTA_RE = /limit:\s*0\b/i;
 const VAR_SEARCH_GROUNDING_UNAVAILABLE_RE =
-  /(?:limit:\s*0\b|(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission))/i;
+  /(?:limit:\s*0\b|plan\s+and\s+billing\s+details|(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission))/i;
 const VAR_GROUNDING_TOOL_BAD_REQUEST_RE =
   /(?:google[\s_-]*search|search[\s_-]*grounding|grounding|\btools\b)/i;
+const VAR_GROUNDING_COOLDOWN_TTL_SECONDS = 3600;
 const VAR_DEADLINE_MS = 22000;
 const VAR_RETRY_BASE_DELAY_MS = 500;
 const VAR_RETRY_MAX_DELAY_MS = 4000;
@@ -2080,8 +2082,12 @@ function evaluateGeminiVarResponse_(step, res) {
     let partText = '';
     if (candidate && candidate.content && candidate.content.parts) {
       for (let p = 0; p < candidate.content.parts.length; p++) {
-        if (candidate.content.parts[p].text) {
-          partText += candidate.content.parts[p].text;
+        const part = candidate.content.parts[p];
+        if (part && part.thought === true) {
+          continue;
+        }
+        if (part && part.text) {
+          partText += part.text;
         }
       }
     }
@@ -2122,10 +2128,26 @@ function evaluateGeminiVarResponse_(step, res) {
 }
 
 /**
+ * Returns true for Gemini 3.x, Gemini 4.x, and Gemini Helium models that support
+ * generationConfig.thinkingConfig.thinkingLevel on generateContent.
+ * Constraining VAR fact-checks to LOW prevents default HIGH reasoning on Gemini 4/Helium
+ * from exceeding the 35s frontend AbortController timeout.
+ */
+function supportsGeminiThinkingLevel_(modelName) {
+  return /^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))/i.test(String(modelName || '').trim());
+}
+
+function buildVarGroundingCooldownCacheKey_(geminiApiKey) {
+  if (!geminiApiKey) return '';
+  return 'var_grounding_unavail_v1_' + computeSha256Hex_(geminiApiKey).slice(0, 16);
+}
+
+/**
  * Executes a sequential waterfall of Gemini models using UrlFetchApp.fetch.
  * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
  * generationConfig.responseMimeType='application/json' when false). Short-circuits remaining
- * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key,
+ * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key
+ * (and caches the cooldown per API-key fingerprint for VAR_GROUNDING_COOLDOWN_TTL_SECONDS),
  * applies bounded jittered Utilities.sleep backoff on transient HTTP 429/503 within VAR_DEADLINE_MS,
  * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
@@ -2133,7 +2155,13 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
   const startMs = typeof deadlineStartMs === 'number' ? deadlineStartMs : Date.now();
   const batchErrors = [];
   let lastRawResponse = '';
-  let skipRemainingGrounded = false;
+  const groundingCooldownKey = buildVarGroundingCooldownCacheKey_(geminiApiKey);
+  const cachedGroundingCooldown = groundingCooldownKey
+    ? safeCacheGetJson_(groundingCooldownKey)
+    : null;
+  let skipRemainingGrounded = Boolean(
+    cachedGroundingCooldown && cachedGroundingCooldown.unavailable === true
+  );
   let consecutiveGrounded429 = 0;
   let attemptCount = 0;
 
@@ -2161,6 +2189,11 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     const generationConfig = {
       temperature: 0.0,
     };
+    if (supportsGeminiThinkingLevel_(step.model)) {
+      generationConfig.thinkingConfig = {
+        thinkingLevel: 'LOW',
+      };
+    }
     const geminiBody = {
       contents: [
         {
@@ -2227,6 +2260,13 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
         }
       } else {
         consecutiveGrounded429 = 0;
+      }
+      if (shortCircuitedGrounded && groundingCooldownKey) {
+        safeCachePutJson_(
+          groundingCooldownKey,
+          { unavailable: true },
+          VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+        );
       }
     }
 
@@ -2437,12 +2477,12 @@ function handleVarCheck(payload) {
       // Sequential Gemini waterfall: prefer search-grounded models, then fall back to ungrounded
       // generateContent on active free-tier models when Search Grounding is unavailable.
       const waterfallModels = [
-        'gemini-4-hydrogen',
-        'gemini-helium',
         'gemini-3.8-flash',
         'gemini-3.6-flash',
         'gemini-3.5-flash-lite',
         'gemini-3.1-flash-lite',
+        'gemini-helium',
+        'gemini-4-hydrogen',
         'gemini-3-flash-preview',
       ];
       const extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
@@ -2861,13 +2901,6 @@ function handleVarCheck(payload) {
   // Log to "VAR Reviews" tab in Google Sheet
   const sheetsStartMs = Date.now();
   try {
-    const doc = SpreadsheetApp.getActiveSpreadsheet();
-    let sheet = doc.getSheetByName('VAR Reviews');
-    if (!sheet) {
-      sheet = doc.insertSheet('VAR Reviews');
-      safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
-    }
-
     const sensitiveSecrets = [geminiApiKey];
     const safeErrorDetails = redactSensitiveText(errorDetails, sensitiveSecrets);
     const safeRawResponse = truncateLogText_(
@@ -2886,8 +2919,7 @@ function handleVarCheck(payload) {
       VAR_LOG_MAX_REQUEST_PAYLOAD_CHARS
     );
 
-    const varHeaders = ensureVarReviewsHeaders(sheet);
-    const varRow = buildVarReviewsRow(varHeaders, {
+    const varRowData = {
       timestamp: timestamp,
       visitorId: visitorId,
       sessionId: sessionId,
@@ -2916,9 +2948,68 @@ function handleVarCheck(payload) {
       requestPayload: safeRequestPayload,
       errorDetails: safeErrorDetails,
       url: url,
-    });
+    };
 
-    sheet.appendRow(sanitizeRow(varRow));
+    let appendedVarReviewFast = false;
+    if (
+      typeof Sheets !== 'undefined' &&
+      Sheets &&
+      Sheets.Spreadsheets &&
+      Sheets.Spreadsheets.Values &&
+      typeof Sheets.Spreadsheets.Values.append === 'function'
+    ) {
+      const cachedSheetMeta = safeCacheGetJson_(SHEET_SPREADSHEET_ID_CACHE_KEY);
+      const cachedVarHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
+      if (
+        cachedSheetMeta &&
+        typeof cachedSheetMeta.id === 'string' &&
+        cachedSheetMeta.id &&
+        Array.isArray(cachedVarHeaders) &&
+        cachedVarHeaders.length > 0
+      ) {
+        try {
+          const fastVarRow = buildVarReviewsRow(cachedVarHeaders, varRowData);
+          Sheets.Spreadsheets.Values.append(
+            { values: [sanitizeRow(fastVarRow)] },
+            cachedSheetMeta.id,
+            "'VAR Reviews'!A1",
+            { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+          );
+          appendedVarReviewFast = true;
+        } catch (sheetsApiErr) {
+          console.warn(
+            'Sheets v4 fast append failed; falling back to SpreadsheetApp:',
+            sheetsApiErr
+          );
+        }
+      }
+    }
+
+    let doc = null;
+    if (!appendedVarReviewFast || (varResult.accepted && !varResult.isError)) {
+      doc = SpreadsheetApp.getActiveSpreadsheet();
+      if (doc && typeof doc.getId === 'function') {
+        const activeSpreadsheetId = doc.getId();
+        if (activeSpreadsheetId) {
+          safeCachePutJson_(
+            SHEET_SPREADSHEET_ID_CACHE_KEY,
+            { id: activeSpreadsheetId },
+            SHEET_HEADERS_CACHE_TTL_SECONDS
+          );
+        }
+      }
+    }
+
+    if (!appendedVarReviewFast && doc) {
+      let sheet = doc.getSheetByName('VAR Reviews');
+      if (!sheet) {
+        sheet = doc.insertSheet('VAR Reviews');
+        safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
+      }
+      const varHeaders = ensureVarReviewsHeaders(sheet);
+      const varRow = buildVarReviewsRow(varHeaders, varRowData);
+      sheet.appendRow(sanitizeRow(varRow));
+    }
 
     // If accepted, stage in "Puzzle Overrides" with Status = 'Pending' until human approval
     const resolvedOverridePuzzleId = sanitizeVarText(

@@ -203,11 +203,11 @@ async function runOfflinePageScript(html, { cachedUrls, gamesCatalog }) {
   const cacheEntries = cachedUrls.map((u) => ({ url: u }));
 
   const mockCaches = {
-    keys: async () => ['playmaker-v18', 'playmaker-v19'],
+    keys: async () => ['playmaker-v19', 'playmaker-v20'],
     open: async (name) => {
       assert.strictEqual(
         name,
-        'playmaker-v19',
+        'playmaker-v20',
         'Offline page must open highest playmaker-v* cache'
       );
       return {

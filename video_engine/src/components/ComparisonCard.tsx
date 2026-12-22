@@ -110,9 +110,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
         alignItems: 'center',
         justifyContent: 'space-between',
         boxSizing: 'border-box',
-        background: isDecided && isWinner ? 'rgba(19, 30, 19, 0.92)' : 'rgba(19, 19, 19, 0.86)',
-        backdropFilter: 'blur(18px)',
-        WebkitBackdropFilter: 'blur(18px)',
+        background: isDecided && isWinner ? 'rgba(19, 30, 19, 0.94)' : 'rgba(19, 19, 19, 0.90)',
         border:
           isDecided && isWinner
             ? `3px solid ${BRAND_COLORS.PITCH_NEON}`
@@ -228,9 +226,8 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
             borderRadius: '50%',
             background:
               isDecided && isWinner
-                ? 'radial-gradient(circle, rgba(57, 255, 20, 0.35) 0%, transparent 70%)'
-                : 'radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%)',
-            filter: 'blur(20px)',
+                ? 'radial-gradient(circle, rgba(57, 255, 20, 0.30) 0%, transparent 68%)'
+                : 'radial-gradient(circle, rgba(255, 255, 255, 0.13) 0%, transparent 68%)',
             top: 20,
           }}
         />
