@@ -189,11 +189,6 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
     return pool
 
 
-def _make_seeded_rng(puzzle_num: int) -> random.Random:
-    digest = hashlib.sha256(f"playmaker:more_or_less:v1:day:{int(puzzle_num)}".encode("utf-8"))
-    return random.Random(int.from_bytes(digest.digest()[:8], "big"))
-
-
 def _pick_next_node(
     pool: list[dict[str, Any]],
     rng: random.Random,

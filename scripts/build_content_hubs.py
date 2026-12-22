@@ -66,8 +66,6 @@ from scripts.jsonld_graph import (
     resolve_manifest_lastmod,
 )
 
-DATE_MODIFIED = resolve_date_modified()
-
 LEAGUE_CONFIGS = [
     {
         "slug": "premier-league",

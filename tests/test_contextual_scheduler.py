@@ -860,7 +860,9 @@ class TestContextualScheduler(unittest.TestCase):
         meta = load_puzzle_metadata()
         nat_puzzles = meta["transfer_nat_puzzles"]
         self.assertGreaterEqual(
-            len(nat_puzzles), 50, f"Expected >= 50 nationalities in CSV, found {len(nat_puzzles)}"
+            len(nat_puzzles),
+            50,
+            f"Expected at least 50 nationalities in CSV, found {len(nat_puzzles)}",
         )
 
         missing_even = [
@@ -1540,22 +1542,22 @@ class TestContextualScheduler(unittest.TestCase):
         td_both_eligible = 0
         td_both_aligned = 0
         td_any_aligned = 0
+        td_last_played = {}
 
-        td_last_used = {}
         for d_str, entry in sorted(self.ledger.items()):
             cur_date = date.fromisoformat(d_str)
             puzzles = entry["puzzles"]
             td_p = puzzles["transfer_destination"]
             if d_str <= "2026-12-23":
-                td_last_used[td_p] = cur_date
+                td_last_played[td_p] = cur_date
                 continue
             ctx = entry.get("matchday_context")
             if not ctx:
-                td_last_used[td_p] = cur_date
+                td_last_played[td_p] = cur_date
                 continue
             comp = canonicalize_competition_name(ctx.get("competition", ""))
             if comp in cps.INTERNATIONAL_COMPETITIONS:
-                td_last_used[td_p] = cur_date
+                td_last_played[td_p] = cur_date
                 continue
             club_days += 1
             h = canonicalize_club_name(ctx.get("home_club", ""))
@@ -1572,19 +1574,19 @@ class TestContextualScheduler(unittest.TestCase):
                 ts_any_aligned += 1
 
             td_clubs = meta["puzzle_to_destination_clubs"].get(td_p, frozenset())
-            pair_pool = meta["destination_pair_puzzles"].get(pair, [])
-            unfrozen_pair_pool = [
+            pair_candidates = meta["destination_pair_puzzles"].get(pair, [])
+            avail_pair_candidates = [
                 p
-                for p in pair_pool
-                if p not in td_last_used or (cur_date - td_last_used[p]).days >= cps.FREEZE_DAYS
+                for p in pair_candidates
+                if p not in td_last_played or (cur_date - td_last_played[p]).days >= cps.FREEZE_DAYS
             ]
-            if unfrozen_pair_pool:
+            if avail_pair_candidates:
                 td_both_eligible += 1
             if h in td_clubs and a in td_clubs:
                 td_both_aligned += 1
             if clubs & td_clubs:
                 td_any_aligned += 1
-            td_last_used[td_p] = cur_date
+            td_last_played[td_p] = cur_date
 
         self.assertGreater(club_days, 0)
         self.assertGreaterEqual(

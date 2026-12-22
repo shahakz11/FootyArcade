@@ -1135,25 +1135,6 @@ def _parse_passport_fc_entries(root_dir: str) -> list[tuple[int, int, int, dict]
     return entries
 
 
-def _load_passport_fc_world_cup_pack(
-    root_dir: str,
-    max_per_league: int = MAX_PASSPORT_FC_PUZZLES_PER_LEAGUE,
-) -> list[dict]:
-    """Build Passport FC pack for World Cup hub (>= 2 qualifier nation hits, highest count first)."""
-    parsed = _parse_passport_fc_entries(root_dir)
-    entries = [(-qh, -ch, day, g) for qh, ch, day, g in parsed if qh >= 2]
-    entries.sort(key=lambda t: (t[0], t[1], t[2]))
-    selected = entries[:max_per_league] if max_per_league > 0 else entries
-    return [
-        {
-            "id": f"{_slugify(g['club'])}-{idx}",
-            "puzzle_num": idx,
-            "data": g,
-        }
-        for idx, (_, _, _, g) in enumerate(selected, start=1)
-    ]
-
-
 def _load_passport_fc_packs(
     root_dir: str,
     league_configs: list[dict],
