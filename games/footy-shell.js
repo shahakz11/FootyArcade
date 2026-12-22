@@ -47,23 +47,16 @@
 
   // ── Canonical Domain & Route Enforcement ─────────────────
   function enforceCanonicalDomain() {
-    if (typeof window !== 'undefined' && window.location) {
-      const host = window.location.hostname;
-      const path = window.location.pathname;
-
-      // Redirect Firebase default subdomains to official domain
-      if (host === 'footyarcade.web.app' || host === 'footyarcade.firebaseapp.com') {
-        window.location.replace(
-          'https://playmaker.best' + path + window.location.search + window.location.hash
-        );
-        return true;
-      }
-
-      // Redirect any direct template file access to homepage
-      if (path.startsWith('/templates/') || path.includes('_template.html')) {
-        window.location.replace('https://playmaker.best/');
-        return true;
-      }
+    const loc = typeof window !== 'undefined' && window.location;
+    if (!loc) return false;
+    const { hostname: h, pathname: p } = loc;
+    if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
+      loc.replace(`https://playmaker.best${p}${loc.search}${loc.hash}`);
+      return true;
+    }
+    if (p.startsWith('/templates/') || p.includes('_template.html')) {
+      loc.replace('https://playmaker.best/');
+      return true;
     }
     return false;
   }
@@ -111,30 +104,19 @@
   }
 
   function fetchGiphyGif(query, callback) {
-    const cleanQuery = String(query || '')
+    const q = String(query || '')
       .trim()
       .replace(/\s+/g, ' ')
       .slice(0, 80);
-    if (!cleanQuery || !FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
-      return callback(null);
-    }
-
-    const url = `${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(cleanQuery)}`;
-
-    fetch(url)
-      .then((res) => {
-        if (!res || !res.ok) {
-          throw new Error(`Giphy proxy HTTP ${res ? res.status : 'unknown'}`);
-        }
-        return res.json();
+    if (!q || !FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return callback(null);
+    fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
+      .then((r) => {
+        if (!r?.ok) throw new Error(`Giphy proxy HTTP ${r ? r.status : 'unknown'}`);
+        return r.json();
       })
-      .then((data) => {
-        const gifUrl = data && typeof data.gifUrl === 'string' ? data.gifUrl.trim() : '';
-        if (gifUrl && /^https?:\/\//i.test(gifUrl)) {
-          callback(gifUrl);
-        } else {
-          callback(null);
-        }
+      .then((d) => {
+        const u = typeof d?.gifUrl === 'string' ? d.gifUrl.trim() : '';
+        callback(/^https?:\/\//i.test(u) ? u : null);
       })
       .catch((err) => {
         console.warn('Giphy:', err);
@@ -152,48 +134,36 @@
    * @param {string} hex — e.g. "#39ff14" or "#00f0ff"
    */
   function initAccentColor(hex) {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    document.documentElement.style.setProperty('--fa-accent-rgb', `${r},${g},${b}`);
-    document.documentElement.style.setProperty('--fa-accent-glow', `rgba(${r},${g},${b},0.25)`);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const st = document.documentElement.style;
+    st.setProperty('--fa-accent-rgb', `${r},${g},${b}`);
+    st.setProperty('--fa-accent-glow', `rgba(${r},${g},${b},0.25)`);
   }
 
   // ────────────────────────────────────────────────────────
   // 9. Utility helpers
   // ────────────────────────────────────────────────────────
   function formatFee(val, transferType) {
-    const isEs = isSpanishLocale();
+    const es = isSpanishLocale();
     const fee = parseFloat(val);
-    const typeStr = (transferType || '').toString().trim().toLowerCase();
-
+    const t = String(transferType || '')
+      .trim()
+      .toLowerCase();
     if (!isNaN(fee) && fee > 0) {
-      const formatted =
-        fee >= 1000000
-          ? `€${(fee / 1000000).toFixed(1)}M`
-          : fee >= 1000
-            ? `€${(fee / 1000).toFixed(0)}K`
+      const f =
+        fee >= 1e6
+          ? `€${(fee / 1e6).toFixed(1)}M`
+          : fee >= 1e3
+            ? `€${(fee / 1e3).toFixed(0)}K`
             : `€${fee}`;
-      if (typeStr === 'loan') {
-        return isEs ? `${formatted} (Cesión)` : `${formatted} (Loan)`;
-      }
-      return formatted;
+      return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
     }
-
-    if (typeStr === 'loan') {
-      return isEs ? 'Cesión' : 'Loan';
-    }
-    if (typeStr === 'return from loan' || typeStr === 'loan return') {
-      return isEs ? 'Fin de Cesión' : 'Loan Return';
-    }
-    if (typeStr === 'transfer' || typeStr === 'free' || typeStr === 'free transfer') {
-      return isEs ? 'Traspaso Libre' : 'Free Transfer';
-    }
-    if (typeStr === 'draft') {
-      return isEs ? 'Draft' : 'Draft';
-    }
-
-    return isEs ? 'Libre / Cesión' : 'Free / Loan';
+    if (t === 'loan') return es ? 'Cesión' : 'Loan';
+    if (t === 'return from loan' || t === 'loan return')
+      return es ? 'Fin de Cesión' : 'Loan Return';
+    if (t === 'transfer' || t === 'free' || t === 'free transfer')
+      return es ? 'Traspaso Libre' : 'Free Transfer';
+    return t === 'draft' ? 'Draft' : es ? 'Libre / Cesión' : 'Free / Loan';
   }
 
   function todayStr() {
@@ -216,10 +186,10 @@
    */
 
   function scrollToElement(el, opts) {
-    if (!el || typeof el.scrollIntoView !== 'function') return;
-    const options = Object.assign({}, opts || {});
-    options.behavior = prefersReducedMotion() ? 'auto' : options.behavior || 'smooth';
-    el.scrollIntoView(options);
+    el?.scrollIntoView?.({
+      ...opts,
+      behavior: prefersReducedMotion() ? 'auto' : opts?.behavior || 'smooth',
+    });
   }
 
   const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
@@ -265,30 +235,24 @@
    * @returns {string} HTML string for the badge
    */
   function renderOutcomeBadge(status, opts) {
-    const normalized = typeof status === 'string' ? status.trim().toLowerCase() : '';
-    if (normalized !== 'solved' && normalized !== 'missed' && normalized !== 'revealed') {
-      return '';
-    }
-
-    const options = opts && typeof opts === 'object' ? opts : {};
-    const isSolved = normalized === 'solved';
-    const isRevealed = normalized === 'revealed';
-    const iconName = isSolved ? 'check_circle' : isRevealed ? 'visibility' : 'cancel';
-
-    const keyMap = {
-      solved: { key: 'outcome_solved', en: 'Solved', es: 'Resuelto' },
-      missed: { key: 'outcome_missed', en: 'Missed', es: 'Fallado' },
-      revealed: { key: 'outcome_revealed', en: 'Revealed', es: 'Revelado' },
-    };
-    const cfg = keyMap[normalized];
-
-    const label = _tKey(cfg.key, isSpanishLocale() ? cfg.es : cfg.en);
-
-    const classes = ['fa-outcome-badge', `fa-outcome-badge--${normalized}`];
-    if (options.compact) classes.push('fa-outcome-badge--compact');
-    if (options.className) classes.push(String(options.className).trim());
-
-    return `<span class="${classes.join(' ')}" data-outcome="${normalized}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${iconName}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
+    const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+    const cfg = {
+      solved: ['check_circle', 'Solved', 'Resuelto'],
+      missed: ['cancel', 'Missed', 'Fallado'],
+      revealed: ['visibility', 'Revealed', 'Revelado'],
+    }[key];
+    if (!cfg) return '';
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
+    const cls = [
+      'fa-outcome-badge',
+      `fa-outcome-badge--${key}`,
+      o.compact && 'fa-outcome-badge--compact',
+      o.className && String(o.className).trim(),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return `<span class="${cls}" data-outcome="${key}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
   }
 
   const COMPETITION_LABELS = {
@@ -313,19 +277,15 @@
    */
 
   function formatCompetition(slug) {
-    if (slug == null) return '';
-    const raw = String(slug).trim();
+    const raw = slug == null ? '' : String(slug).trim();
     if (!raw) return '';
-    const key = raw.toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(COMPETITION_LABELS, key)) {
-      return COMPETITION_LABELS[key];
-    }
+    const hit = COMPETITION_LABELS[raw.toLowerCase()];
+    if (typeof hit === 'string') return hit;
     return raw
       .replace(/[-_]+/g, ' ')
-      .replace(/\s+/g, ' ')
       .trim()
-      .split(' ')
-      .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ''))
+      .split(/\s+/)
+      .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
       .join(' ');
   }
 
@@ -338,38 +298,17 @@
    * @returns {string}
    */
   function formatMatchDate(isoDate, lang) {
-    if (isoDate == null) return '';
-    const raw = String(isoDate).trim();
-    if (!raw) return '';
-
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-    if (!match) return raw;
-
-    const year = parseInt(match[1], 10);
-    const month = parseInt(match[2], 10);
-    const day = parseInt(match[3], 10);
-
-    if (month < 1 || month > 12 || day < 1 || day > 31) return raw;
-    const utcDate = new Date(Date.UTC(year, month - 1, day));
-    if (
-      utcDate.getUTCFullYear() !== year ||
-      utcDate.getUTCMonth() !== month - 1 ||
-      utcDate.getUTCDate() !== day
-    ) {
-      return raw;
-    }
-
-    const resolvedLang =
+    const raw = isoDate == null ? '' : String(isoDate).trim();
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (!m) return raw;
+    const [y, mo, d] = [+m[1], +m[2], +m[3]];
+    const u = new Date(Date.UTC(y, mo - 1, d));
+    if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
+    const isEs =
       typeof lang === 'string' && lang.trim()
-        ? lang.trim().toLowerCase()
-        : isSpanishLocale()
-          ? 'es'
-          : 'en';
-
-    if (resolvedLang.startsWith('es')) {
-      return `${day} ${ES_SHORT_MONTHS[month - 1]} ${year}`;
-    }
-    return `${EN_SHORT_MONTHS[month - 1]} ${day}, ${year}`;
+        ? lang.trim().toLowerCase().startsWith('es')
+        : isSpanishLocale();
+    return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
   }
 
   function initGameNote(note, opts) {
@@ -406,39 +345,21 @@
 
   function getDisplayPrefs() {
     try {
-      if (typeof localStorage !== 'undefined' && localStorage) {
-        const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const normalized = _normalizePrefs(parsed);
-          _memoryDisplayPrefs = normalized;
-          return { ...normalized };
-        }
-      }
-    } catch (e) {}
-
-    if (_memoryDisplayPrefs) {
-      return { ..._memoryDisplayPrefs };
-    }
-    return { ...DEFAULT_DISPLAY_PREFS };
+      const raw =
+        typeof localStorage !== 'undefined' && localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
+      if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
+    } catch (_) {}
+    return { ...(_memoryDisplayPrefs || DEFAULT_DISPLAY_PREFS) };
   }
 
   function applyDisplayPrefs(prefs) {
-    const normalized = _normalizePrefs(prefs);
-    _memoryDisplayPrefs = normalized;
-
-    if (typeof document !== 'undefined' && document.documentElement) {
-      const root = document.documentElement;
-      if (typeof root.setAttribute === 'function') {
-        root.setAttribute('data-theme', normalized.theme);
-        root.setAttribute('data-contrast', normalized.contrast);
-      }
+    const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
+    const root = typeof document !== 'undefined' ? document.documentElement : null;
+    if (root) {
+      root.setAttribute?.('data-theme', n.theme);
+      root.setAttribute?.('data-contrast', n.contrast);
       if (root.classList) {
-        if (normalized.theme === 'light') {
-          root.classList.remove('dark');
-        } else {
-          root.classList.add('dark');
-        }
+        n.theme === 'light' ? root.classList.remove('dark') : root.classList.add('dark');
       }
       if (typeof document.querySelector === 'function') {
         let meta = document.querySelector('meta[name="theme-color"]');
@@ -447,11 +368,10 @@
           meta.setAttribute('name', 'theme-color');
           document.head.appendChild(meta);
         }
-        meta?.setAttribute?.('content', normalized.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
+        meta?.setAttribute?.('content', n.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
       }
     }
-
-    return normalized;
+    return n;
   }
 
   function _syncSettingsSwitchStates(prefs) {
@@ -467,29 +387,26 @@
   }
 
   function setDisplayPrefs(partial) {
-    const current = getDisplayPrefs();
-    const next = _normalizePrefs({ ...current, ...(partial || {}) });
-    _memoryDisplayPrefs = next;
-
+    const next = (_memoryDisplayPrefs = _normalizePrefs({
+      ...getDisplayPrefs(),
+      ...(partial || {}),
+    }));
     try {
-      if (typeof localStorage !== 'undefined' && localStorage) {
-        localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
+      if (typeof localStorage !== 'undefined') {
+        localStorage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
       }
-    } catch (e) {}
-
+    } catch (_) {}
     applyDisplayPrefs(next);
     _syncSettingsSwitchStates(next);
-
-    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      try {
-        const evt =
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(
           typeof CustomEvent === 'function'
             ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-            : { type: 'footy:display-prefs-changed', detail: { ...next } };
-        window.dispatchEvent(evt);
-      } catch (e) {}
-    }
-
+            : { type: 'footy:display-prefs-changed', detail: { ...next } }
+        );
+      }
+    } catch (_) {}
     return next;
   }
 
@@ -517,15 +434,12 @@
   }
 
   function buildEmojiGrid(score, maxScore, won, isPartial = false) {
-    const cells = [];
+    let out = '';
     for (let i = 0; i < maxScore; i++) {
-      cells.push(i < score ? '🟩' : isPartial ? '🟨' : '⬛');
+      if (i && i % 5 === 0) out += '\n';
+      out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
     }
-    const rows = [];
-    for (let i = 0; i < cells.length; i += 5) {
-      rows.push(cells.slice(i, i + 5).join(''));
-    }
-    return remapEmojiGrid(rows.join('\n'));
+    return remapEmojiGrid(out);
   }
 
   function extractRarityEventFields(opts) {
@@ -2492,7 +2406,7 @@
 
   function classifyNonGameRoute(pathname) {
     if (!pathname || typeof pathname !== 'string') return 'lobby';
-    let normalized = pathname.trim().toLowerCase();
+    let normalized = trimLow(pathname);
     if (!normalized) return 'lobby';
     if (!normalized.startsWith('/')) normalized = '/' + normalized;
     normalized = normalized.replace(/\/{2,}/g, '/');
@@ -2513,21 +2427,40 @@
       : '';
 
   function resolveGuideSlug(pathname) {
-    const m = String(pathname || '')
-      .trim()
-      .toLowerCase()
-      .match(/^\/(?:es\/guias|guides)\/([a-z0-9-]+)(?:\/|$)/);
+    const m = trimLow(pathname).match(/^\/(?:es\/guias|guides)\/([a-z0-9-]+)(?:\/|$)/);
     return m && m[1] !== 'index' ? m[1] : '';
   }
+
+  const trimLow = (v) =>
+    String(v || '')
+      .trim()
+      .toLowerCase();
 
   const LEAGUE_SLUGS = new Set(
     'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'.split(',')
   );
+  const LEAGUE_PATH_RE =
+    /(?:^|\/)(?:es\/ligas|leagues)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?(?:\/(?:index\.html)?)?(?:[?#].*)?$/i;
+  const ES_MODE_SLUGS = {
+    'maximos-goleadores': 'top_scorers',
+    'top-fichajes': 'top_transfers',
+    'once-inicial': 'linem_up',
+    'conexion-de-clubes': 'club_connect',
+  };
+
+  const dataAttr = (el, k) =>
+    trimLow(
+      el?.getAttribute?.(`data-${k}`) ||
+        el?.dataset?.[k.replace(/-([a-z])/g, (_, c) => c.toUpperCase())]
+    );
+  const isKnownGameId = (id) => Boolean(id && GAMES_REGISTRY.some((g) => g.id === id));
+  const resolveLeagueModeSlug = (s) => {
+    const m = ES_MODE_SLUGS[s] || s.replace(/-/g, '_');
+    return isKnownGameId(m) ? m : '';
+  };
 
   function normalizeLeagueId(raw) {
-    const s = String(raw || '')
-      .trim()
-      .toLowerCase();
+    const s = trimLow(raw);
     const mapped = s === 'mundial' ? 'world-cup' : s;
     return LEAGUE_SLUGS.has(mapped) ? mapped : '';
   }
@@ -2535,48 +2468,54 @@
   function getActiveGameMetadata() {
     const path = getPathname();
     const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
-    const gameId = gameIdMatch ? gameIdMatch[1] : classifyNonGameRoute(path);
     const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
 
+    let gameId = gameIdMatch ? gameIdMatch[1] : '';
     let leagueId = '';
     let parsedLeague = null;
     if (gameIdMatch) {
-      const search = (typeof window !== 'undefined' && window.location?.search) || '';
-      if (
-        !/_(?:p|d)\d+\.html$/i.test(path) &&
-        typeof search === 'string' &&
-        search.includes('league=')
-      ) {
-        let sp = null;
-        try {
-          sp = new URLSearchParams(search);
-          leagueId = normalizeLeagueId(sp.get('league'));
-        } catch (_) {}
-        if (leagueId) {
-          const lm = window.FootyLeagueMode;
-          if (lm?.parseLeagueParams) {
-            parsedLeague = lm.parseLeagueParams(search, path, gameId);
-            if (!parsedLeague) leagueId = '';
-          } else if (
-            window.FootyUI?.hasPendingLeagueParam &&
-            !window.FootyUI.hasPendingLeagueParam(search, path, gameId)
-          ) {
-            leagueId = '';
-          }
-          if (leagueId && !parsedLeague && sp) {
-            const r = (sp.get('replay') || '').trim().toLowerCase();
-            parsedLeague = { replay: r === '1' || r === 'true' };
+      if (!/_(?:p|d)\d+\.html$/i.test(path)) {
+        const search = (typeof window !== 'undefined' && window.location?.search) || '';
+        if (typeof search === 'string' && search.includes('league=')) {
+          let sp = null;
+          try {
+            sp = new URLSearchParams(search);
+            leagueId = normalizeLeagueId(sp.get('league'));
+          } catch (_) {}
+          if (leagueId) {
+            const lm = window.FootyLeagueMode;
+            if (lm?.parseLeagueParams) {
+              parsedLeague = lm.parseLeagueParams(search, path, gameId);
+              if (!parsedLeague) leagueId = '';
+            } else if (
+              window.FootyUI?.hasPendingLeagueParam &&
+              !window.FootyUI.hasPendingLeagueParam(search, path, gameId)
+            ) {
+              leagueId = '';
+            }
+            if (leagueId && !parsedLeague && sp) {
+              const r = trimLow(sp.get('replay'));
+              parsedLeague = { replay: r === '1' || r === 'true' };
+            }
           }
         }
       }
     } else {
-      const hubMatch = path.match(/^\/(?:es\/ligas|leagues)\/([a-z0-9-]+)(?:\/|$)/i);
-      if (hubMatch) leagueId = normalizeLeagueId(hubMatch[1]);
+      const body = typeof document !== 'undefined' ? document.body : null;
+      const bodyMode = dataAttr(body, 'league-mode');
+      const bodySlug = normalizeLeagueId(dataAttr(body, 'league-slug'));
+      if (bodySlug && isKnownGameId(bodyMode)) {
+        gameId = bodyMode;
+        leagueId = bodySlug;
+      } else {
+        gameId = classifyNonGameRoute(path);
+        leagueId = bodySlug || normalizeLeagueId(path.match(LEAGUE_PATH_RE)?.[1]);
+      }
     }
 
-    let puzzleNum = parseInt(path.match(/_p(\d+)\.html$/)?.[1] || '0', 10);
+    let puzzleNum = +(path.match(/_p(\d+)\.html$/)?.[1] || 0);
     const numMatch = ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/);
-    if (numMatch) puzzleNum = parseInt(numMatch[1], 10);
+    if (numMatch) puzzleNum = +numMatch[1];
     let puzzleId = 0;
     if (typeof window !== 'undefined') {
       puzzleNum =
@@ -2593,24 +2532,20 @@
       puzzleNum,
       puzzleId,
       league_id: leagueId,
-      leagueSlug: hasAl ? String(al.slug).trim().toLowerCase() : '',
+      leagueSlug: hasAl ? trimLow(al.slug) : '',
       is_replay: hasAl ? Boolean(al.isReplay) : Boolean(parsedLeague?.replay),
     };
   }
 
   function getActiveLocale(params = {}) {
-    const norm = (v) =>
-      String(v || '')
-        .trim()
-        .toLowerCase();
-    if (typeof params?.locale === 'string' && norm(params.locale)) return norm(params.locale);
+    if (typeof params?.locale === 'string' && trimLow(params.locale)) return trimLow(params.locale);
     try {
       const lang = typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.();
-      if (lang) return norm(lang);
+      if (lang) return trimLow(lang);
     } catch (_) {}
     const p = getPathname();
     if (p === '/es' || p.startsWith('/es/')) return 'es';
-    const docLang = typeof document !== 'undefined' ? norm(document.documentElement?.lang) : '';
+    const docLang = typeof document !== 'undefined' ? trimLow(document.documentElement?.lang) : '';
     return docLang ? docLang.slice(0, 2) : 'en';
   }
 
@@ -2958,102 +2893,70 @@
 
   function resolveOverrideSteps(steps, ov, opts) {
     if (!Array.isArray(steps) || !ov || typeof ov !== 'object') return [];
-    let num = parseInt(ov.step_number, 10) || 0;
-    if (num <= 0) {
-      const m = `${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i);
-      if (m) num = parseInt(m[1], 10) || 0;
-    }
+    const num =
+      parseInt(ov.step_number, 10) ||
+      +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
     if (num > 0) {
-      const step = steps.find((s) => Number(s.step_number) === num) || steps[num - 1];
+      const step = steps.find((s) => +s.step_number === num) || steps[num - 1];
       return step ? [step] : [];
     }
-    if (opts && opts.matchNationality && ov.nationality) {
-      const nat = String(ov.nationality).trim().toLowerCase();
-      if (nat) {
-        return steps.filter(
-          (s) => s.nationality && String(s.nationality).trim().toLowerCase() === nat
-        );
-      }
-    }
-    return [];
+    const nat = opts?.matchNationality && trimLow(ov.nationality);
+    return nat ? steps.filter((s) => s.nationality && trimLow(s.nationality) === nat) : [];
   }
 
   function upsertOverridePlayer(pool, ov, defaults) {
-    if (!Array.isArray(pool) || !ov || !ov.player_name) return false;
-    const name = ov.player_name;
-    const normName = normalizeStr(name);
-    if (pool.some((p) => normalizeStr(p && p.Name) === normName)) return false;
-    pool.push(
-      Object.assign(
-        {
-          player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
-          Name: name,
-          Nationality: ov.nationality || '',
-          Position: 'Player',
-        },
-        defaults
-      )
-    );
+    if (!Array.isArray(pool) || !ov?.player_name) return false;
+    const normName = normalizeStr(ov.player_name);
+    if (pool.some((p) => normalizeStr(p?.Name) === normName)) return false;
+    pool.push({
+      player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
+      Name: ov.player_name,
+      Nationality: ov.nationality || '',
+      Position: 'Player',
+      ...defaults,
+    });
     return true;
   }
 
   async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
-    const puzzleKey =
-      puzzleIdOrNum !== undefined && puzzleIdOrNum !== null ? String(puzzleIdOrNum).trim() : '';
+    const puzzleKey = puzzleIdOrNum != null ? String(puzzleIdOrNum).trim() : '';
     if (!gameId || !puzzleKey || puzzleKey === '0' || !FEEDBACK_WEBHOOK_URL) return;
-
     const cacheKey = `fa_overrides_${gameId}_${puzzleKey}`;
     const cacheTimeKey = `fa_overrides_time_${gameId}_${puzzleKey}`;
     const now = Date.now();
-
-    // 1. Check local cache (valid for 15 minutes)
-    let hasFreshCache = false;
-    let cachedOverrides = [];
+    const apply = (list) => {
+      if (list.length > 0 && typeof onApply === 'function') onApply(list);
+    };
     try {
       const cached = localStorage.getItem(cacheKey);
       const cachedTime = parseInt(localStorage.getItem(cacheTimeKey) || '0', 10);
-      if (cached && cachedTime > 0 && now - cachedTime < 15 * 60 * 1000) {
+      if (cached && cachedTime > 0 && now - cachedTime < 9e5) {
         const rawParsed = JSON.parse(cached);
         if (Array.isArray(rawParsed)) {
-          cachedOverrides = sanitizeOverrideList(rawParsed, puzzleKey);
-          hasFreshCache = true;
+          try {
+            apply(sanitizeOverrideList(rawParsed, puzzleKey));
+          } catch (_) {}
+          return;
         }
       }
-    } catch (e) {}
-
-    if (hasFreshCache) {
-      if (cachedOverrides.length > 0 && typeof onApply === 'function') {
-        try {
-          onApply(cachedOverrides);
-        } catch (applyErr) {
-          console.debug('Overrides:', applyErr);
-        }
-      }
-      return;
-    }
-
-    // 2. Fetch fresh overrides from Apps Script backend
+    } catch (_) {}
     try {
-      const encodedPuzzle = encodeURIComponent(puzzleKey);
-      const url = `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${encodeURIComponent(gameId)}&puzzleId=${encodedPuzzle}&puzzleNum=${encodedPuzzle}`;
-      const res = await fetch(url);
+      const enc = encodeURIComponent(puzzleKey);
+      const res = await fetch(
+        `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${encodeURIComponent(gameId)}&puzzleId=${enc}&puzzleNum=${enc}`
+      );
       if (res.ok) {
         const data = await res.json();
         if (data.status === 'success' && Array.isArray(data.overrides)) {
-          const sanitizedOverrides = sanitizeOverrideList(data.overrides, puzzleKey);
+          const list = sanitizeOverrideList(data.overrides, puzzleKey);
           try {
-            localStorage.setItem(cacheKey, JSON.stringify(sanitizedOverrides));
-            localStorage.setItem(cacheTimeKey, now.toString());
-          } catch (storageErr) {}
-          if (sanitizedOverrides.length > 0 && typeof onApply === 'function') {
-            onApply(sanitizedOverrides);
-          }
+            localStorage.setItem(cacheKey, JSON.stringify(list));
+            localStorage.setItem(cacheTimeKey, String(now));
+          } catch (_) {}
+          apply(list);
         }
       }
-    } catch (err) {
-      // Non-blocking background sync
-      console.debug('Overrides sync:', err);
-    }
+    } catch (_) {}
   }
 
   // Auto game start detection
@@ -3091,24 +2994,15 @@
 
   function resolveLanguageSwitchTargetLocale(linkEl) {
     if (!linkEl) return '';
-    const getAttr = (name) => linkEl.getAttribute?.(name) ?? null;
-    const explicit =
-      getAttr('data-target-lang') ||
-      linkEl.dataset?.targetLang ||
-      getAttr('hreflang') ||
-      getAttr('lang');
-    if (explicit) {
-      const norm = String(explicit).trim().toLowerCase().slice(0, 2);
-      if (norm === 'en' || norm === 'es') return norm;
-    }
-    const onclickMatch = String(getAttr('onclick') || '').match(
-      /setLang\(\s*['"](en|es)['"]\s*\)/i
-    );
-    if (onclickMatch) return onclickMatch[1].toLowerCase();
-    if (/(?:^|\/)es(?:\/|$)/i.test(String(getAttr('href') || linkEl.href || ''))) return 'es';
-    const text = String(linkEl.textContent || '')
-      .trim()
-      .toLowerCase();
+    const g = (n) => linkEl.getAttribute?.(n) ?? null;
+    const exp = trimLow(
+      g('data-target-lang') || linkEl.dataset?.targetLang || g('hreflang') || g('lang')
+    ).slice(0, 2);
+    if (exp === 'en' || exp === 'es') return exp;
+    const m = String(g('onclick') || '').match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
+    if (m) return m[1].toLowerCase();
+    if (/(?:^|\/)es(?:\/|$)/i.test(String(g('href') || linkEl.href || ''))) return 'es';
+    const text = trimLow(linkEl.textContent);
     if (text === 'es' || text === 'en') return text;
     return getActiveLocale() === 'es' ? 'en' : 'es';
   }
@@ -3162,34 +3056,27 @@
     )
       return true;
     if (String(el.tagName || '').toUpperCase() === 'A') {
-      const href = getControlTargetHref(el);
-      if (!href || href === '#' || /^javascript:/i.test(href)) return true;
+      const h = getControlTargetHref(el);
+      if (!h || h === '#' || /^javascript:/i.test(h)) return true;
     }
     return false;
   }
 
   function resolveHeaderArchiveDaysAgo(control, direction) {
-    const targetHref = getControlTargetHref(control);
-    const dTargetMatch = targetHref.match(/_d(\d+)\.html(?:[?#].*)?$/i);
-    if (dTargetMatch) return parseInt(dTargetMatch[1], 10);
+    const h = getControlTargetHref(control);
+    const m = h.match(/_d(\d+)\.html(?:[?#].*)?$/i);
+    if (m) return +m[1];
     if (
       direction === 'next' &&
-      targetHref &&
-      /(?:^|\/)(?:es\/)?(?:games\/)?[a-zA-Z0-9_-]+\.html(?:[?#].*)?$/i.test(targetHref) &&
-      !/_(?:d|p)\d+\.html(?:[?#].*)?$/i.test(targetHref)
+      /(?:^|\/)(?:es\/)?(?:games\/)?[\w-]+\.html(?:[?#].*)?$/i.test(h) &&
+      !/_(?:d|p)\d+\.html(?:[?#].*)?$/i.test(h)
     ) {
       return 0;
     }
-
-    const dCurrentMatch = getPathname().match(/_d(\d+)\.html$/i);
-    const rawOffset = typeof window !== 'undefined' ? window.DAY_OFFSET : null;
-    const parsedOffset = rawOffset != null && rawOffset !== '' ? Number(rawOffset) : NaN;
-    const currentOffset = dCurrentMatch
-      ? parseInt(dCurrentMatch[1], 10)
-      : Number.isFinite(parsedOffset) && parsedOffset >= 0
-        ? parsedOffset
-        : 0;
-    return direction === 'prev' ? currentOffset + 1 : Math.max(0, currentOffset - 1);
+    const d = getPathname().match(/_d(\d+)\.html$/i);
+    const o = Number(typeof window !== 'undefined' ? window.DAY_OFFSET : NaN);
+    const cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
+    return direction === 'prev' ? cur + 1 : Math.max(0, cur - 1);
   }
 
   function findClosestControl(target, selector) {
@@ -3258,6 +3145,12 @@
         const gId = meta.gameId;
         const anchor = findClosestControl(target, 'a[href]');
         if (anchor) {
+          if (
+            hasCssClass(anchor, 'fa-suggestion-card') ||
+            anchor.matches?.('.fa-suggestion-card')
+          ) {
+            return;
+          }
           const href = String(anchor.getAttribute?.('href') || anchor.href || '').trim();
           const social = resolveSocialPlatform(href);
           if (social) {
@@ -3282,14 +3175,30 @@
           }
 
           if (gId === 'leagues') {
-            const m = href.match(
+            const qm = href.match(
               /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
             );
-            if (m) {
-              const lg = normalizeLeagueId(m[2]) || meta.league_id;
+            const cm = !qm && href.match(LEAGUE_PATH_RE);
+            const hasMode = Boolean(cm?.[2]);
+            const attrGame = hasMode ? dataAttr(anchor, 'game-id') : '';
+            const toGame = qm
+              ? qm[1]
+              : hasMode
+                ? isKnownGameId(attrGame)
+                  ? attrGame
+                  : resolveLeagueModeSlug(cm[2].toLowerCase())
+                : '';
+            const lg = qm
+              ? normalizeLeagueId(qm[2]) || meta.league_id
+              : hasMode
+                ? normalizeLeagueId(dataAttr(anchor, 'league-slug')) ||
+                  normalizeLeagueId(cm[1]) ||
+                  meta.league_id
+                : '';
+            if (toGame && lg) {
               return trackEvent('league_hub_game_click', {
                 from_game: 'leagues',
-                to_game: m[1],
+                to_game: toGame,
                 league_id: lg,
                 useBeacon: true,
                 extraDetails: `surface: league_hub | league: ${lg}`,
