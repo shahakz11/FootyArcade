@@ -721,7 +721,7 @@ class TestContextualScheduler(unittest.TestCase):
                 schedule_ledger=self.ledger,
             )
             tr_pair = trivia_pfn(0, launch_str, game_id=gid, cycle_days=360)
-            ver_cid = verify_daily_puzzles.calculate_puzzle_num(
+            ver_pair = verify_daily_puzzles.calculate_puzzle_num(
                 0,
                 launch_str,
                 cycle_days=360,
@@ -731,7 +731,7 @@ class TestContextualScheduler(unittest.TestCase):
             )
             self.assertEqual(fd_pair, (expected_chrono, expected_content))
             self.assertEqual(tr_pair, (expected_chrono, expected_content))
-            self.assertEqual(ver_cid, expected_content)
+            self.assertEqual(ver_pair, (expected_chrono, expected_content))
 
     def test_ligue_1_scorers_indexed_in_metadata(self):
         """All 14 Ligue 1 puzzles in daily_scorers_games.csv must index into scorers_comp_puzzles."""
