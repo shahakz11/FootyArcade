@@ -420,3 +420,16 @@ export function extractRarityEventFields(opts) {
     ...(pick && { rarest_pick: pick }),
   };
 }
+
+export function getDisplayMode() {
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        window.navigator?.standalone === true ||
+        (typeof document !== 'undefined' && document.referrer?.includes?.('android-app://')))
+    )
+      return 'standalone';
+  } catch (_) {}
+  return 'browser';
+}

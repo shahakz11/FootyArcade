@@ -13,7 +13,7 @@ import re
 import struct
 import unittest
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -64,7 +64,7 @@ class TestPwaManifests(unittest.TestCase):
             "rel_path": "manifest.json",
             "url": "https://playmaker.best/manifest.json",
             "expected_id": "/",
-            "expected_start_url": "/",
+            "expected_start_url": "/?utm_source=pwa&utm_medium=homescreen",
             "expected_scope": "/",
             "expected_lang": "en",
             "shortcut_prefix": "/games/",
@@ -73,7 +73,7 @@ class TestPwaManifests(unittest.TestCase):
             "rel_path": "es/manifest.json",
             "url": "https://playmaker.best/es/manifest.json",
             "expected_id": "/es/",
-            "expected_start_url": "/es/",
+            "expected_start_url": "/es/?utm_source=pwa&utm_medium=homescreen",
             "expected_scope": "/es/",
             "expected_lang": "es",
             "shortcut_prefix": "/es/games/",
@@ -204,6 +204,23 @@ class TestPwaManifests(unittest.TestCase):
                     f"Shortcut URL {url!r} in {spec['rel_path']} must start with {spec['shortcut_prefix']!r}",
                 )
                 resolved = urlparse(urljoin(spec["url"], url))
+                query = parse_qs(resolved.query)
+                game_id = Path(resolved.path).stem
+                self.assertEqual(
+                    query.get("utm_source"),
+                    ["pwa"],
+                    f"Shortcut {url!r} in {spec['rel_path']} missing utm_source=pwa",
+                )
+                self.assertEqual(
+                    query.get("utm_medium"),
+                    ["shortcut"],
+                    f"Shortcut {url!r} in {spec['rel_path']} missing utm_medium=shortcut",
+                )
+                self.assertEqual(
+                    query.get("utm_content"),
+                    [game_id],
+                    f"Shortcut {url!r} in {spec['rel_path']} missing utm_content={game_id}",
+                )
                 matched = _matches_firebase_redirect(resolved.path, redirect_sources)
                 self.assertIsNone(
                     matched,

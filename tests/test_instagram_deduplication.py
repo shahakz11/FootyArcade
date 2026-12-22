@@ -190,6 +190,111 @@ class TestInstagramDeduplication(unittest.TestCase):
             self.assertTrue(posted, f"Expected {game_id} to match via game_patterns fallback")
             self.assertEqual(url, f"https://www.instagram.com/reel/{game_id}/")
 
+    @patch("scripts.instagram_uploader.mark_as_posted")
+    @patch("scripts.instagram_uploader._load_ledger")
+    @patch("scripts.instagram_uploader.load_config")
+    @patch("urllib.request.urlopen")
+    def test_instagram_reconciled_bilingual_game_patterns_fallback(
+        self, mock_urlopen, mock_load_config, mock_load_ledger, _mock_mark
+    ):
+        """
+        Verifies reconciled English and Spanish fallback patterns match for
+        top_transfers, transfer_destination, and career_flight without false positives
+        across unrelated modes.
+        """
+        mock_load_ledger.return_value = {}
+        mock_load_config.return_value = {"access_token": "fake_token", "ig_user_id": "12345"}
+
+        cases = [
+            (
+                "top_transfers",
+                "es",
+                "¿Adivinas el fichaje #1 de este club? https://playmaker.best/es/games/top_transfers.html",
+                ("passport_fc", "club_connect", "career_flight"),
+            ),
+            (
+                "top_transfers",
+                "es",
+                "Top 5 fichajes record del verano https://playmaker.best/es/games/top_transfers.html",
+                ("passport_fc", "club_connect", "transfer_destination"),
+            ),
+            (
+                "transfer_destination",
+                "es",
+                "Adivina la carrera de esta leyenda https://playmaker.best/es/games/transfer_destination.html",
+                ("top_transfers", "career_flight", "player_chain"),
+            ),
+            (
+                "transfer_destination",
+                "es",
+                "Carrera del jugador misterioso hoy https://playmaker.best/es/games/transfer_destination.html",
+                ("top_transfers", "career_flight", "passport_fc"),
+            ),
+            (
+                "career_flight",
+                "en",
+                "Tracing this star's flight path across Europe! https://playmaker.best/games/career_flight.html",
+                ("top_transfers", "transfer_destination", "player_chain"),
+            ),
+            (
+                "career_flight",
+                "en",
+                "Where did he play next? Guess the clubs! https://playmaker.best/games/career_flight.html",
+                ("top_transfers", "transfer_destination", "club_connect"),
+            ),
+            (
+                "career_flight",
+                "es",
+                "Siguiendo toda la ruta de vuelos por el mundo https://playmaker.best/es/games/career_flight.html",
+                ("top_transfers", "passport_fc", "player_chain"),
+            ),
+            (
+                "career_flight",
+                "es",
+                "¿Dónde jugó? Adivina todos sus clubes https://playmaker.best/es/games/career_flight.html",
+                ("top_transfers", "transfer_destination", "club_connect"),
+            ),
+        ]
+
+        for idx, (game_id, lang, caption, unrelated_modes) in enumerate(cases):
+            permalink = f"https://www.instagram.com/reel/{game_id}_{idx}/"
+            mock_api_data = {
+                "data": [
+                    {
+                        "id": f"ig_{game_id}_{idx}",
+                        "timestamp": "2026-10-06T10:00:00+0000",
+                        "permalink": permalink,
+                        "caption": caption,
+                    }
+                ]
+            }
+            mock_resp = MagicMock()
+            mock_resp.read.return_value = json.dumps(mock_api_data).encode("utf-8")
+            mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+            posted, url = is_already_posted(
+                game_id, "2026-10-06", target_name="Unmatched Target", lang=lang
+            )
+            self.assertTrue(posted, f"Expected IG {game_id} ({lang}) to match: {caption!r}")
+            self.assertEqual(url, permalink)
+
+            for other_mode in unrelated_modes:
+                other_posted, other_url = is_already_posted(
+                    other_mode, "2026-10-06", target_name="Unmatched Target", lang=lang
+                )
+                self.assertFalse(
+                    other_posted,
+                    f"Unexpected IG false positive for {other_mode} on {game_id} caption: {caption!r}",
+                )
+                self.assertEqual(other_url, "")
+
+        # Unknown mode safely returns False via empty fallback tuple
+        unknown_posted, unknown_url = is_already_posted(
+            "unknown_mode", "2026-10-06", target_name="Unmatched Target", lang="en"
+        )
+        self.assertFalse(unknown_posted)
+        self.assertEqual(unknown_url, "")
+
 
 class TestYouTubeDeduplication(unittest.TestCase):
     @staticmethod
@@ -324,6 +429,117 @@ class TestYouTubeDeduplication(unittest.TestCase):
             )
             self.assertTrue(uploaded, f"Expected YouTube {game_id} fallback match")
             self.assertEqual(url, f"https://youtube.com/shorts/{vid_id}")
+
+    def test_youtube_reconciled_bilingual_game_patterns_fallback(self):
+        from scripts.social_uploader_utils import GAME_DEDUP_PATTERNS
+
+        yt_mod = self._import_youtube_uploader()
+        self.assertIs(yt_mod.GAME_DEDUP_PATTERNS, GAME_DEDUP_PATTERNS)
+        is_youtube_already_uploaded = yt_mod.is_youtube_already_uploaded
+
+        cases = [
+            (
+                "top_transfers",
+                "es",
+                "¿Adivinas el fichaje #1 del club? #Shorts",
+                "Juega en https://playmaker.best/es/games/top_transfers.html?utm_content=es",
+                "vid_tt_es_1",
+                ("passport_fc", "club_connect", "career_flight"),
+            ),
+            (
+                "top_transfers",
+                "es",
+                "Top 5 fichajes record #Shorts",
+                "Juega en https://playmaker.best/es/games/top_transfers.html?utm_content=es",
+                "vid_tt_es_2",
+                ("passport_fc", "club_connect", "transfer_destination"),
+            ),
+            (
+                "transfer_destination",
+                "es",
+                "Adivina la carrera de esta estrella #Shorts",
+                "Juega en https://playmaker.best/es/games/transfer_destination.html?utm_content=es",
+                "vid_td_es_1",
+                ("top_transfers", "career_flight", "player_chain"),
+            ),
+            (
+                "transfer_destination",
+                "es",
+                "Carrera del jugador misterioso #Shorts",
+                "Juega en https://playmaker.best/es/games/transfer_destination.html?utm_content=es",
+                "vid_td_es_2",
+                ("top_transfers", "career_flight", "passport_fc"),
+            ),
+            (
+                "career_flight",
+                "en",
+                "Tracing his flight path across Europe #Shorts",
+                "Play at https://playmaker.best/games/career_flight.html",
+                "vid_cf_en_1",
+                ("top_transfers", "transfer_destination", "player_chain"),
+            ),
+            (
+                "career_flight",
+                "en",
+                "Where did he play next? #Shorts",
+                "Play at https://playmaker.best/games/career_flight.html",
+                "vid_cf_en_2",
+                ("top_transfers", "transfer_destination", "club_connect"),
+            ),
+            (
+                "career_flight",
+                "es",
+                "Ruta de vuelos por el mundo #Shorts",
+                "Juega en https://playmaker.best/es/games/career_flight.html?utm_content=es",
+                "vid_cf_es_1",
+                ("top_transfers", "passport_fc", "player_chain"),
+            ),
+            (
+                "career_flight",
+                "es",
+                "¿Dónde jugó? Adivina sus clubes #Shorts",
+                "Juega en https://playmaker.best/es/games/career_flight.html?utm_content=es",
+                "vid_cf_es_2",
+                ("top_transfers", "transfer_destination", "club_connect"),
+            ),
+        ]
+
+        for game_id, lang, title, desc, vid_id, unrelated_modes in cases:
+            yt = self._mock_youtube(
+                [
+                    {
+                        "snippet": {
+                            "publishedAt": "2026-10-06T11:00:00Z",
+                            "title": title,
+                            "description": desc,
+                            "resourceId": {"videoId": vid_id},
+                        }
+                    }
+                ]
+            )
+            uploaded, url = is_youtube_already_uploaded(
+                game_id,
+                target_name="Unmatched Target",
+                date_str="2026-10-06",
+                youtube=yt,
+                lang=lang,
+            )
+            self.assertTrue(uploaded, f"Expected YT {game_id} ({lang}) to match: {title!r}")
+            self.assertEqual(url, f"https://youtube.com/shorts/{vid_id}")
+
+            for other_mode in unrelated_modes:
+                other_uploaded, other_url = is_youtube_already_uploaded(
+                    other_mode,
+                    target_name="Unmatched Target",
+                    date_str="2026-10-06",
+                    youtube=yt,
+                    lang=lang,
+                )
+                self.assertFalse(
+                    other_uploaded,
+                    f"Unexpected YT false positive for {other_mode} on {game_id} title: {title!r}",
+                )
+                self.assertEqual(other_url, "")
 
     def test_youtube_is_already_uploaded_forwards_date_str(self):
         yt_mod = self._import_youtube_uploader()

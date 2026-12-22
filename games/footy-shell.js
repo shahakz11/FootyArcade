@@ -461,6 +461,19 @@
     };
   }
 
+  function getDisplayMode() {
+    try {
+      if (
+        typeof window !== 'undefined' &&
+        (window.matchMedia?.('(display-mode: standalone)')?.matches ||
+          window.navigator?.standalone === true ||
+          (typeof document !== 'undefined' && document.referrer?.includes?.('android-app://')))
+      )
+        return 'standalone';
+    } catch (_) {}
+    return 'browser';
+  }
+
   // ── Module: src/footy-ui/js/registry.js ──
   // Live daily games registry and puzzle cycle date math
 
@@ -2006,12 +2019,14 @@
         } catch (e) {}
         clearAttributionStorage();
         clearPreConsentEvents();
+        replayOfflineTelemetryQueue();
       }
 
       updateGtagConsent(normalized);
 
       if (isGranted) {
         flushPreConsentEvents();
+        replayOfflineTelemetryQueue();
         if (
           !runtimeState.hasTrackedPageView &&
           !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
@@ -2187,18 +2202,18 @@
 
   function initAnalyticsAndConsent() {
     const consent = FootyConsent.getConsent();
-    if (consent !== 'denied') {
-      captureLandingAttribution();
-    }
+    if (consent !== 'denied') captureLandingAttribution();
     if (!consent) {
       FootyConsent.showBanner();
     } else {
       updateGtagConsent(consent);
+      replayOfflineTelemetryQueue();
     }
     FootyConsent.bindSettingsTriggers();
 
     // Error tracking catcher (anonymous exception logging)
     if (typeof window !== 'undefined') {
+      window.addEventListener?.('online', replayOfflineTelemetryQueue);
       const logErr = (description, fatal) => {
         if (FootyConsent.getConsent() === 'granted') {
           window.gtag?.('event', 'exception', { description, fatal });
@@ -2580,6 +2595,44 @@
     for (const e of q) trackEvent(e[0], e[1], e[2]);
   }
 
+  function replayOfflineTelemetryQueue() {
+    const c = FootyConsent.getConsent();
+    if (c === 'denied') {
+      try {
+        localStorage.removeItem('playmaker_offline_telemetry_queue');
+      } catch (_) {}
+      return 0;
+    }
+    if (c !== 'granted' || (typeof navigator !== 'undefined' && navigator.onLine === false))
+      return 0;
+    let items;
+    try {
+      const raw = localStorage.getItem('playmaker_offline_telemetry_queue');
+      if (!raw) return 0;
+      localStorage.removeItem('playmaker_offline_telemetry_queue');
+      items = JSON.parse(raw);
+    } catch (_) {
+      return 0;
+    }
+    if (!Array.isArray(items)) return 0;
+    const now = Date.now(),
+      valid = items
+        .filter(
+          (it) =>
+            typeof it?.eventName === 'string' &&
+            it.eventName &&
+            now - Date.parse(it.timestamp) <= 6048e5
+        )
+        .slice(-20);
+    for (const it of valid) {
+      const p = it.params && typeof it.params === 'object' ? { ...it.params } : {};
+      if (it.locale) p.locale = it.locale;
+      if (it.display_mode) p.display_mode = it.display_mode;
+      trackEvent(it.eventName, p, it.timestamp);
+    }
+    return valid.length;
+  }
+
   function clearPreConsentEvents() {
     preConsentQueue.length = 0;
     hasQueuedPageView = hasQueuedGameStart = false;
@@ -2634,7 +2687,7 @@
         preConsentQueue.push({
           eventName,
           params: cloneParams(),
-          timestamp: new Date().toISOString(),
+          timestamp: queuedTimestamp || new Date().toISOString(),
         });
         if (isPageView) hasQueuedPageView = true;
         if (isStart) hasQueuedGameStart = true;
@@ -2683,6 +2736,7 @@
     const shareSurface = params.shareSurface || params.share_surface || '';
     const shareUrl = params.shareUrl || params.share_url || '';
     const locale = getActiveLocale(params);
+    const displayMode = params.display_mode || getDisplayMode();
 
     const isDuplicate = params.isDuplicate ?? params.is_duplicate;
     const hintType = params.hintType ?? params.hint_type;
@@ -2728,6 +2782,7 @@
       won: params.won,
       outcome: params.outcome,
       locale,
+      display_mode: displayMode,
       isCorrect: params.isCorrect ?? params.correct,
       isDuplicate,
       hintType,
@@ -2752,7 +2807,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -2782,7 +2837,7 @@
     ) {
       try {
         const gtagParams = {};
-        for (const pair of 'gameId:game_id,puzzleId:puzzle_id,puzzleNum:puzzle_num,won,outcome,locale,score,maxScore:max_score,lives,isCorrect:is_correct,isBackInTime:is_back_in_time,trafficSource:traffic_source,method,extraDetails:extra_details,step::0,target::0,isDuplicate:is_duplicate:0,hintType:hint_type:0,hintText:hint_text:0,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
+        for (const pair of 'gameId:game_id,puzzleId:puzzle_id,puzzleNum:puzzle_num,won,outcome,locale,display_mode,score,maxScore:max_score,lives,isCorrect:is_correct,isBackInTime:is_back_in_time,trafficSource:traffic_source,method,extraDetails:extra_details,step::0,target::0,isDuplicate:is_duplicate:0,hintType:hint_type:0,hintText:hint_text:0,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
           ','
         )) {
           const [pk, gk, mode] = pair.split(':');
@@ -2914,42 +2969,38 @@
   }
 
   async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
-    const puzzleKey = puzzleIdOrNum != null ? String(puzzleIdOrNum).trim() : '';
-    if (!gameId || !puzzleKey || puzzleKey === '0' || !FEEDBACK_WEBHOOK_URL) return;
-    const cacheKey = `fa_overrides_${gameId}_${puzzleKey}`;
-    const cacheTimeKey = `fa_overrides_time_${gameId}_${puzzleKey}`;
-    const now = Date.now();
-    const apply = (list) => {
-      if (list.length > 0 && typeof onApply === 'function') onApply(list);
-    };
+    const pk = puzzleIdOrNum != null ? String(puzzleIdOrNum).trim() : '';
+    if (!gameId || !pk || pk === '0' || !FEEDBACK_WEBHOOK_URL) return;
+    const ck = `fa_overrides_${gameId}_${pk}`,
+      tk = `fa_overrides_time_${gameId}_${pk}`,
+      now = Date.now(),
+      apply = (list) => list.length && typeof onApply === 'function' && onApply(list);
     try {
-      const cached = localStorage.getItem(cacheKey);
-      const cachedTime = parseInt(localStorage.getItem(cacheTimeKey) || '0', 10);
-      if (cached && cachedTime > 0 && now - cachedTime < 9e5) {
-        const rawParsed = JSON.parse(cached);
-        if (Array.isArray(rawParsed)) {
+      const c = localStorage.getItem(ck),
+        ct = parseInt(localStorage.getItem(tk) || '0', 10);
+      if (c && ct > 0 && now - ct < 9e5) {
+        const p = JSON.parse(c);
+        if (Array.isArray(p)) {
           try {
-            apply(sanitizeOverrideList(rawParsed, puzzleKey));
+            apply(sanitizeOverrideList(p, pk));
           } catch (_) {}
           return;
         }
       }
     } catch (_) {}
     try {
-      const enc = encodeURIComponent(puzzleKey);
+      const enc = encodeURIComponent(pk);
       const res = await fetch(
         `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${encodeURIComponent(gameId)}&puzzleId=${enc}&puzzleNum=${enc}`
       );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.status === 'success' && Array.isArray(data.overrides)) {
-          const list = sanitizeOverrideList(data.overrides, puzzleKey);
-          try {
-            localStorage.setItem(cacheKey, JSON.stringify(list));
-            localStorage.setItem(cacheTimeKey, String(now));
-          } catch (_) {}
-          apply(list);
-        }
+      const data = res.ok && (await res.json());
+      if (data?.status === 'success' && Array.isArray(data.overrides)) {
+        const list = sanitizeOverrideList(data.overrides, pk);
+        try {
+          localStorage.setItem(ck, JSON.stringify(list));
+          localStorage.setItem(tk, String(now));
+        } catch (_) {}
+        apply(list);
       }
     } catch (_) {}
   }
@@ -4057,31 +4108,42 @@
   // PWA Service Worker & Install Prompt System
   // ────────────────────────────────────────────────────────
   let deferredInstallPrompt = null;
+  let lastInstallMethod = '';
 
   function isAppInstalled() {
-    if (typeof window === 'undefined') return false;
-    return (
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true ||
-      document.referrer.includes('android-app://')
-    );
+    return getDisplayMode() === 'standalone';
   }
 
+  const getUA = () =>
+    typeof navigator !== 'undefined' ? (navigator.userAgent || '').toLowerCase() : '';
+  const isIOSFamily = (ua) =>
+    /iphone|ipad|ipod/.test(ua) || (/macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+
   function isIOSDevice() {
-    if (typeof navigator === 'undefined') return false;
-    const ua = (navigator.userAgent || '').toLowerCase();
-    const isTouchMac = /macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
-    return (
-      (/iphone|ipad|ipod/.test(ua) || isTouchMac) && !ua.includes('crios') && !ua.includes('fxios')
-    );
+    const ua = getUA();
+    return isIOSFamily(ua) && !ua.includes('crios') && !ua.includes('fxios');
   }
+
+  function getPWAPlatform() {
+    const ua = getUA();
+    return isIOSFamily(ua) ? 'ios' : ua.includes('android') ? 'android' : 'desktop';
+  }
+
+  function pwaMeta(m) {
+    return {
+      platform: getPWAPlatform(),
+      install_method:
+        m ||
+        (deferredInstallPrompt ? 'native_prompt' : isIOSDevice() ? 'ios_sheet' : 'fallback_toast'),
+    };
+  }
+
+  const PWA_DISMISSED_KEY = 'playmaker_pwa_dismissed';
 
   function isPWADismissedRecently() {
     try {
-      const dismissedAt = localStorage.getItem('playmaker_pwa_dismissed');
-      if (!dismissedAt) return false;
-      const daysSince = (Date.now() - parseInt(dismissedAt, 10)) / (1000 * 60 * 60 * 24);
-      return daysSince < 7; // Cooldown for 7 days
+      const d = localStorage.getItem(PWA_DISMISSED_KEY);
+      return Boolean(d && Date.now() - +d < 6048e5);
     } catch (e) {
       return false;
     }
@@ -4113,12 +4175,16 @@
     }
   }
 
-  function dismissPWAPrompt() {
+  function applyPWACooldown() {
     try {
-      localStorage.setItem('playmaker_pwa_dismissed', Date.now().toString());
+      localStorage.setItem(PWA_DISMISSED_KEY, String(Date.now()));
     } catch (e) {}
     removePWABanner();
-    trackEvent('pwa_prompt_dismissed');
+  }
+
+  function dismissPWAPrompt(installMethod) {
+    applyPWACooldown();
+    trackEvent('pwa_prompt_dismissed', pwaMeta(installMethod));
   }
 
   function showIOSInstallSheet() {
@@ -4137,16 +4203,22 @@
       `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, 'fa-pwa-ios-ico-inline')}</span></div>` +
       `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install fa-pwa-ios-done">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
     document.body.appendChild(overlay);
+    const iosMeta = pwaMeta('ios_sheet');
+    trackEvent('pwa_ios_sheet_shown', iosMeta);
 
-    const closeBtn = overlay.querySelector('#fa-pwa-ios-close') || $id('fa-pwa-ios-close');
-    const doneBtn = overlay.querySelector('#fa-pwa-ios-done') || $id('fa-pwa-ios-done');
+    const q = (id) => overlay.querySelector(`#${id}`) || $id(id);
     let sheetClosed = false;
-    const closeSheet = () => {
+    const closeSheet = (completed = false) => {
       if (sheetClosed) return;
       sheetClosed = true;
       FootyDialog.close(overlay);
       overlay.remove();
-      dismissPWAPrompt();
+      if (completed) {
+        applyPWACooldown();
+        trackEvent('pwa_ios_guide_completed', iosMeta);
+      } else {
+        dismissPWAPrompt('ios_sheet');
+      }
       const a = typeof document !== 'undefined' ? document.activeElement : null;
       if (
         !a ||
@@ -4158,14 +4230,14 @@
         moveFocusSafely(null, getPWAFallbackTargets());
       }
     };
-    closeBtn?.addEventListener('click', closeSheet);
-    doneBtn?.addEventListener('click', closeSheet);
+    q('fa-pwa-ios-close')?.addEventListener('click', () => closeSheet(false));
+    q('fa-pwa-ios-done')?.addEventListener('click', () => closeSheet(true));
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) closeSheet();
+      if (e.target === overlay) closeSheet(false);
     });
     FootyDialog.open(overlay, {
       labelledBy: 'fa-pwa-ios-title',
-      onRequestClose: closeSheet,
+      onRequestClose: () => closeSheet(false),
     });
   }
 
@@ -4184,26 +4256,28 @@
       `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
       `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
     document.body.appendChild(wrap);
-    trackEvent('pwa_banner_shown');
+    trackEvent('pwa_banner_shown', pwaMeta());
 
     const installBtn = $id('fa-pwa-btn-install');
     const closeBtn = $id('fa-pwa-btn-close');
     let prompting = false;
     installBtn?.addEventListener('click', async () => {
       if (prompting) return;
-      trackEvent('pwa_install_click');
+      const meta = pwaMeta();
+      trackEvent('pwa_install_click', meta);
       if (deferredInstallPrompt) {
         const promptEvent = deferredInstallPrompt;
         deferredInstallPrompt = null;
+        lastInstallMethod = 'native_prompt';
         prompting = true;
         try {
           promptEvent.prompt();
           const { outcome } = await promptEvent.userChoice;
-          trackEvent('pwa_prompt_outcome', { outcome });
+          trackEvent('pwa_prompt_outcome', { ...meta, outcome });
           if (outcome === 'accepted') {
             removePWABanner();
           } else {
-            dismissPWAPrompt();
+            applyPWACooldown();
           }
         } finally {
           prompting = false;
@@ -4212,28 +4286,21 @@
         showIOSInstallSheet();
       } else {
         toast(uiT('pwa_fallback_guidance', ''));
-        dismissPWAPrompt();
+        dismissPWAPrompt('fallback_toast');
       }
     });
-    closeBtn?.addEventListener('click', dismissPWAPrompt);
+    closeBtn?.addEventListener('click', () => dismissPWAPrompt());
   }
 
-  function initPWAInstall() {
+  function initPWAInstall(skipSwReg) {
     if (typeof window === 'undefined') return;
 
     // Register Service Worker
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    if (!skipSwReg && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       const swUrl = '/sw.js';
-      const registerSW = () => {
-        navigator.serviceWorker.register(swUrl).catch((err) => {
-          console.debug('SW:', err);
-        });
-      };
-      if (document.readyState === 'complete') {
-        registerSW();
-      } else {
-        window.addEventListener('load', registerSW, { once: true });
-      }
+      const registerSW = () => navigator.serviceWorker.register(swUrl).catch(() => {});
+      if (document.readyState === 'complete') registerSW();
+      else window.addEventListener('load', registerSW, { once: true });
     }
 
     // Catch native install prompt
@@ -4250,7 +4317,7 @@
     }
 
     window.addEventListener('appinstalled', () => {
-      trackEvent('pwa_installed_success');
+      trackEvent('pwa_installed_success', pwaMeta(lastInstallMethod || 'native_prompt'));
       removePWABanner();
     });
   }
@@ -4836,6 +4903,8 @@
       initAccentColor,
       isSpanishLocale,
       getUrlSource,
+      getDisplayMode,
+      replayOfflineTelemetryQueue,
       remapEmojiGrid,
       todayStr,
       toast,

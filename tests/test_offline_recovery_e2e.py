@@ -348,7 +348,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     """() => {
                         const heading = document.getElementById('offline-heading');
                         const retryBtn = document.getElementById('retry-btn');
-                        const lobbyLink = document.querySelector('.actions a[href="/"]');
+                        const lobbyLink = document.getElementById('lobby-btn');
                         return {
                             lang: document.documentElement.lang,
                             headingText: heading ? heading.textContent.trim() : '',
@@ -362,7 +362,9 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertEqual(initial["lang"], "en")
             self.assertEqual(initial["headingText"], "You're Offline")
             self.assertTrue(initial["hasRetryBtn"])
-            self.assertEqual(initial["lobbyHref"], "/")
+            self.assertEqual(
+                initial["lobbyHref"], "/?utm_source=offline_fallback&utm_medium=cached_game"
+            )
 
             page.evaluate("() => { window.__beforeRetryReload = true; }")
             page.click("#retry-btn")
@@ -375,7 +377,9 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertEqual(after_retry["lang"], "en")
             self.assertEqual(after_retry["headingText"], "You're Offline")
             self.assertTrue(after_retry["hasRetryBtn"])
-            self.assertEqual(after_retry["lobbyHref"], "/")
+            self.assertEqual(
+                after_retry["lobbyHref"], "/?utm_source=offline_fallback&utm_medium=cached_game"
+            )
         finally:
             context.close()
 
@@ -393,7 +397,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 """() => {
                     const heading = document.getElementById('offline-heading');
                     const retryBtn = document.getElementById('retry-btn');
-                    const lobbyLink = document.querySelector('.actions a[href="/es/"]');
+                    const lobbyLink = document.getElementById('lobby-btn');
                     return {
                         lang: document.documentElement.lang,
                         headingText: heading ? heading.textContent.trim() : '',
@@ -405,7 +409,9 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertEqual(es_fallback["lang"], "es")
             self.assertEqual(es_fallback["headingText"], "Estás Sin Conexión")
             self.assertTrue(es_fallback["hasRetryBtn"])
-            self.assertEqual(es_fallback["lobbyHref"], "/es/")
+            self.assertEqual(
+                es_fallback["lobbyHref"], "/es/?utm_source=offline_fallback&utm_medium=cached_game"
+            )
         finally:
             context.close()
 
@@ -612,6 +618,62 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     self.assertIn(expected_live_h1, recovered["h1Text"].upper())
                 finally:
                     context.close()
+
+    def test_offline_telemetry_queue_and_manifest_utm_offline_navigation(self) -> None:
+        """Offline fallback queues telemetry when consented, attaches recovery UTM to cached games, and manifest UTM URLs serve cached pages offline."""
+        context = self._new_context()
+        try:
+            page = context.new_page()
+            self._register_and_activate_sw(page)
+            page.evaluate("() => localStorage.setItem('playmaker_cookie_consent', 'granted')")
+
+            # Cache /games/played_with.html online
+            played_with_url = f"{self.base_url}/games/played_with.html"
+            page.goto(played_with_url, wait_until="load")
+            self._wait_for_cached_url(page, played_with_url)
+
+            # Go offline: manifest shortcut UTM URL must resolve to cached played_with.html
+            context.set_offline(True)
+            shortcut_url = (
+                f"{self.base_url}/games/played_with.html"
+                "?utm_source=pwa&utm_medium=shortcut&utm_content=played_with"
+            )
+            page.goto(shortcut_url, wait_until="domcontentloaded")
+            shortcut_state = page.evaluate(
+                """() => ({
+                    hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                    search: window.location.search,
+                })"""
+            )
+            self.assertFalse(shortcut_state["hasOfflineHeading"])
+            self.assertIn("utm_source=pwa", shortcut_state["search"])
+
+            # Navigating to an uncached game offline shows offline.html, appends recovery UTM, and queues offline_fallback_shown
+            page.goto(f"{self.base_url}/games/club_connect.html", wait_until="domcontentloaded")
+            page.wait_for_function(
+                "() => document.querySelectorAll('#cached-list a.cached-link').length > 0",
+                timeout=10000,
+            )
+            offline_telemetry = page.evaluate(
+                """() => {
+                    const link = document.querySelector('#cached-list a.cached-link');
+                    const queue = JSON.parse(localStorage.getItem('playmaker_offline_telemetry_queue') || '[]');
+                    return {
+                        cachedHref: link ? link.getAttribute('href') : null,
+                        queue,
+                    };
+                }"""
+            )
+            self.assertEqual(
+                offline_telemetry["cachedHref"],
+                "/games/played_with.html?utm_source=offline_fallback&utm_medium=cached_game",
+            )
+            self.assertGreaterEqual(len(offline_telemetry["queue"]), 1)
+            self.assertEqual(offline_telemetry["queue"][-1]["eventName"], "offline_fallback_shown")
+            self.assertEqual(offline_telemetry["queue"][-1]["locale"], "en")
+            self.assertEqual(offline_telemetry["queue"][-1]["params"]["cached_game_count"], 1)
+        finally:
+            context.close()
 
 
 if __name__ == "__main__":

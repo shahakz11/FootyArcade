@@ -106,6 +106,7 @@ try:
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
         load_aliases_config,
+        normalize_entity_id,
         normalize_search_text,
         normalize_text,
         validate_aliases_config,
@@ -121,6 +122,7 @@ except ImportError:
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
         load_aliases_config,
+        normalize_entity_id,
         normalize_search_text,
         normalize_text,
         validate_aliases_config,
@@ -1100,8 +1102,12 @@ def cross_examine_pool_with_ai(
 _ANYONE_BUT_REF_CACHE = None
 _ANYONE_BUT_CAREER_DB_CACHE = None
 
-_AB_NAT_CLUB_RE = re.compile(r"^(.+?)\s+who played for\s+(.+)$")
-_AB_NAT_GOALS_RE = re.compile(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$")
+_AB_CLUB_CLUB_RE = re.compile(r"^Played for BOTH (.+?) & (.+)$", re.I)
+_AB_NAT_CLUB_RE = re.compile(r"^(.+?)\s+(?:players\s+)?who played for\s+(.+)$", re.I)
+_AB_CLUB_VALUE_RE = re.compile(
+    r"^Played for (.+?)\s*\(peak market value\s*[≥>=]+\s*€(\d+)M\)$", re.I
+)
+_AB_NAT_GOALS_RE = re.compile(r"^(.+?)\s+(?:players\s+)?with\s+(\d+)\+\s*career goals$", re.I)
 
 
 def _get_anyone_but_ref_data(reload_cache=False):
@@ -1114,6 +1120,7 @@ def _get_anyone_but_ref_data(reload_cache=False):
         load_player_whitelist_with_lookups,
         load_career_goals,
     )
+    from build_player_chain_datasets import clean_club_name
 
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
     id_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
@@ -1125,6 +1132,38 @@ def _get_anyone_but_ref_data(reload_cache=False):
         g = int(rec.get("goals", 0) or 0)
         if nat and name and g > 0:
             goals_by_nat.setdefault(nat, []).append((name, g))
+
+    hist_clubs_by_pid = {}
+    hist_path = os.path.join(PROJECT_ROOT, "historical_careers.json")
+    if os.path.exists(hist_path):
+        for hdata in load_json_cached(hist_path).values():
+            if not isinstance(hdata, dict):
+                continue
+            hpid = normalize_entity_id(hdata.get("player_id"))
+            if hpid is not None:
+                hist_clubs_by_pid[str(hpid)] = {
+                    clean_club_name(c) or c for c in (hdata.get("clubs") or []) if c
+                }
+
+    stats_clubs_by_pid = {}
+    stats_mv_by_pid = {}
+    stats_path = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+    if os.path.exists(stats_path):
+        profiles = load_json_cached(stats_path).get("profiles", {})
+        if isinstance(profiles, dict):
+            for pid_str, prof in profiles.items():
+                if not isinstance(prof, dict):
+                    continue
+                spid = normalize_entity_id(prof.get("player_id", pid_str))
+                if spid is None:
+                    continue
+                pkey = str(spid)
+                pmv = float(prof.get("peak_market_value") or 0.0)
+                if pmv > stats_mv_by_pid.get(pkey, 0.0):
+                    stats_mv_by_pid[pkey] = pmv
+                sclubs = (prof.get("club") or {}).get("clubs") or []
+                if sclubs:
+                    stats_clubs_by_pid[pkey] = {clean_club_name(c) or c for c in sclubs if c}
 
     csv_nat_goals = {}
     csv_path = os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv")
@@ -1160,6 +1199,9 @@ def _get_anyone_but_ref_data(reload_cache=False):
         "id_goals": id_goals,
         "goals_by_nat": goals_by_nat,
         "csv_nat_goals": csv_nat_goals,
+        "hist_clubs_by_pid": hist_clubs_by_pid,
+        "stats_clubs_by_pid": stats_clubs_by_pid,
+        "stats_mv_by_pid": stats_mv_by_pid,
     }
     return _ANYONE_BUT_REF_CACHE
 
@@ -1171,6 +1213,39 @@ def _get_anyone_but_career_db():
         _, _, club_to_entities, entity_name, _ = load_career_db_cached(cache_path)
         return (club_to_entities, entity_name)
     return ({}, {})
+
+
+def _get_anyone_but_entity_clubs_map():
+    """Lazily load entity_clubs from .player_career_db.pkl for ID-keyed career checks."""
+    cache_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
+    if os.path.exists(cache_path):
+        _, _, _, _, entity_clubs = load_career_db_cached(cache_path)
+        return entity_clubs
+    return {}
+
+
+def _get_anyone_but_pid_clubs(pid_key, ref_data):
+    """Return all verified canonical clubs for a specific player_id across career DB, historical_careers, and stats summary."""
+    entity_clubs = _get_anyone_but_entity_clubs_map()
+    clubs = set()
+    if pid_key in entity_clubs:
+        clubs.update(entity_clubs[pid_key])
+    try:
+        int_pid = int(pid_key)
+        if int_pid in entity_clubs:
+            clubs.update(entity_clubs[int_pid])
+    except (ValueError, TypeError):
+        pass
+    clubs.update(ref_data.get("hist_clubs_by_pid", {}).get(pid_key, ()))
+    clubs.update(ref_data.get("stats_clubs_by_pid", {}).get(pid_key, ()))
+    return clubs
+
+
+def _get_anyone_but_pid_peak_mv(pid_key, ref_data):
+    """Return verified peak market value in EUR for a specific player_id."""
+    cat_mv = float(ref_data.get("by_id", {}).get(pid_key, {}).get("market_value", 0.0) or 0.0)
+    stats_mv = float(ref_data.get("stats_mv_by_pid", {}).get(pid_key, 0.0) or 0.0)
+    return max(cat_mv, stats_mv)
 
 
 def _expected_nat_goals_pool(ref_data, canon_nat, thresh, excluded_player):
@@ -1185,14 +1260,37 @@ def _expected_nat_goals_pool(ref_data, canon_nat, thresh, excluded_player):
     return {normalize_player_name(n): n for n in deduped}
 
 
-def _verify_nat_club_answer_nationality(answer_name, req_nat, club_raw, ref_data):
+def _verify_nat_club_answer_nationality(answer_name, req_nat, club_raw, ref_data, answer_pid=None):
     """
-    Verify that `answer_name` matches `req_nat` in all_players.json and canonical player_id
-    metadata for `nat_club` tables. Returns (is_valid, reason).
+    Verify that `answer_name` (and `answer_pid` when provided) matches `req_nat` and `club_raw`
+    in all_players.json and canonical career metadata for `nat_club` tables.
+    Returns (is_valid, reason).
     """
     players = ref_data["players"]
     by_id = ref_data["by_id"]
     by_norm_name_nat = ref_data["by_norm_name_nat"]
+
+    if answer_pid is not None and str(answer_pid).strip() != "":
+        norm_pid = normalize_entity_id(answer_pid)
+        if norm_pid is None:
+            return False, f"invalid player_id={answer_pid!r}"
+        pid_key = str(norm_pid)
+        id_rec = by_id.get(pid_key)
+        if id_rec is None:
+            return False, f"player_id={pid_key} not found in all_players.json"
+        actual_nat = normalize_nationality(id_rec.get("nationality", ""))
+        if actual_nat != req_nat:
+            return (
+                False,
+                f"player_id={pid_key} has nationality '{actual_nat or 'Unknown'}', expected '{req_nat}'",
+            )
+        from build_player_chain_datasets import clean_club_name
+
+        canon_club = clean_club_name(club_raw) or club_raw
+        pid_clubs = _get_anyone_but_pid_clubs(pid_key, ref_data)
+        if canon_club not in pid_clubs:
+            return False, f"player_id={pid_key} is not club-verified for '{canon_club}'"
+        return True, ""
 
     clean_a = re.sub(r"[\u200b-\u200f\u202a-\u202e\ufeff]", "", str(answer_name or "")).strip()
     norm_a = normalize_search_text(clean_a)
@@ -3488,10 +3586,16 @@ class PuzzleVerifier:
                 elif m_ng_pre:
                     table_nat = get_nation_from_demonym(m_ng_pre.group(1).strip())
 
+                answer_ids = tbl.get("answer_player_ids")
+                has_aligned_ids = isinstance(answer_ids, list) and len(answer_ids) == len(answers)
+
                 seen_ident_keys = {}
-                for a in answers:
+                for idx_a, a in enumerate(answers):
+                    raw_aid = answer_ids[idx_a] if has_aligned_ids else None
                     self.ensure_player_exists(a, "anyone_but", puzzle_num)
-                    ans_pid = resolver.resolve_player_id(name=a, nationality=table_nat)
+                    ans_pid = resolver.resolve_player_id(
+                        player_id=raw_aid, name=a, nationality=table_nat
+                    )
                     is_excl_leak = bool(
                         excluded_norm and normalize_player_name(a) == excluded_norm
                     ) or resolver.is_same_player(
@@ -3520,8 +3624,7 @@ class PuzzleVerifier:
                         )
                     else:
                         seen_ident_keys[ident_key] = a
-                answer_ids = tbl.get("answer_player_ids")
-                if not isinstance(answer_ids, list) or len(answer_ids) != len(answers):
+                if not has_aligned_ids:
                     self.log_issue(
                         "anyone_but",
                         puzzle_num,
@@ -3545,17 +3648,24 @@ class PuzzleVerifier:
                                 a,
                             )
 
-                # Tier 1 Check 1 & 3: Nationality validation (nat_club & nat_goals) + ID-verified nat_goals completeness
+                # Tier 1 ID-keyed table validation across nat_club, nat_goals, club_club, and club_value
                 m_nc = _AB_NAT_CLUB_RE.match(t_label)
                 m_ng = _AB_NAT_GOALS_RE.match(t_label)
+                m_cc = _AB_CLUB_CLUB_RE.match(t_label)
+                m_cv = _AB_CLUB_VALUE_RE.match(t_label)
 
                 if m_nc:
                     req_nat = get_nation_from_demonym(m_nc.group(1).strip())
                     club_raw = m_nc.group(2).strip()
                     if req_nat:
-                        for a in answers:
+                        for idx_a, a in enumerate(answers):
+                            if self._is_approved_override(
+                                "anyone_but", puzzle_num, f"table:{t_num}", a
+                            ):
+                                continue
+                            aid = answer_ids[idx_a] if has_aligned_ids else None
                             ok_nat, reason = _verify_nat_club_answer_nationality(
-                                a, req_nat, club_raw, ref_data
+                                a, req_nat, club_raw, ref_data, answer_pid=aid
                             )
                             if not ok_nat:
                                 self.log_issue(
@@ -3563,11 +3673,51 @@ class PuzzleVerifier:
                                     puzzle_num,
                                     "ERROR",
                                     f"Table {t_num} ({t_label}): nationality mismatch for '{a}' ({reason})",
+                                    "player",
+                                    a,
                                 )
                 elif m_ng:
                     req_nat = get_nation_from_demonym(m_ng.group(1).strip())
                     thresh = int(m_ng.group(2))
                     if req_nat:
+                        if has_aligned_ids:
+                            for a, aid in zip(answers, answer_ids):
+                                if self._is_approved_override(
+                                    "anyone_but", puzzle_num, f"table:{t_num}", a
+                                ):
+                                    continue
+                                norm_aid = normalize_entity_id(aid)
+                                pid_key = str(norm_aid) if norm_aid is not None else ""
+                                id_rec = ref_data["by_id"].get(pid_key)
+                                actual_nat = (
+                                    normalize_nationality(id_rec.get("nationality", ""))
+                                    if id_rec
+                                    else ""
+                                )
+                                if not id_rec or actual_nat != req_nat:
+                                    self.log_issue(
+                                        "anyone_but",
+                                        puzzle_num,
+                                        "ERROR",
+                                        f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) has "
+                                        f"nationality '{actual_nat or 'Unknown'}', expected '{req_nat}'",
+                                        "player",
+                                        a,
+                                    )
+                                    continue
+                                grec = ref_data["id_goals"].get(pid_key)
+                                actual_goals = int(grec.get("goals", 0) or 0) if grec else 0
+                                if actual_goals < thresh:
+                                    self.log_issue(
+                                        "anyone_but",
+                                        puzzle_num,
+                                        "ERROR",
+                                        f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) has "
+                                        f"{actual_goals} verified career goals (< {thresh}+)",
+                                        "player",
+                                        a,
+                                    )
+
                         expected_map = _expected_nat_goals_pool(
                             ref_data, req_nat, thresh, excluded_player
                         )
@@ -3617,6 +3767,64 @@ class PuzzleVerifier:
                                 "label": t_label,
                             }
                         )
+                elif m_cc and has_aligned_ids:
+                    from build_player_chain_datasets import clean_club_name
+
+                    ca = clean_club_name(m_cc.group(1).strip()) or m_cc.group(1).strip()
+                    cb = clean_club_name(m_cc.group(2).strip()) or m_cc.group(2).strip()
+                    for a, aid in zip(answers, answer_ids):
+                        if self._is_approved_override(
+                            "anyone_but", puzzle_num, f"table:{t_num}", a
+                        ):
+                            continue
+                        norm_aid = normalize_entity_id(aid)
+                        pid_key = str(norm_aid) if norm_aid is not None else ""
+                        pid_clubs = _get_anyone_but_pid_clubs(pid_key, ref_data)
+                        if ca not in pid_clubs or cb not in pid_clubs:
+                            missing = [c for c in (ca, cb) if c not in pid_clubs]
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) is not "
+                                f"club-verified for {missing}",
+                                "player",
+                                a,
+                            )
+                elif m_cv and has_aligned_ids:
+                    from build_player_chain_datasets import clean_club_name
+
+                    club = clean_club_name(m_cv.group(1).strip()) or m_cv.group(1).strip()
+                    thresh_eur = int(m_cv.group(2)) * 1_000_000
+                    for a, aid in zip(answers, answer_ids):
+                        if self._is_approved_override(
+                            "anyone_but", puzzle_num, f"table:{t_num}", a
+                        ):
+                            continue
+                        norm_aid = normalize_entity_id(aid)
+                        pid_key = str(norm_aid) if norm_aid is not None else ""
+                        pid_clubs = _get_anyone_but_pid_clubs(pid_key, ref_data)
+                        if club not in pid_clubs:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) is not "
+                                f"club-verified for '{club}'",
+                                "player",
+                                a,
+                            )
+                        peak_mv = _get_anyone_but_pid_peak_mv(pid_key, ref_data)
+                        if peak_mv < thresh_eur:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): player '{a}' (player_id={aid}) peak market value "
+                                f"€{peak_mv / 1_000_000:.1f}M is below €{thresh_eur // 1_000_000}M threshold",
+                                "player",
+                                a,
+                            )
 
             summary_lines.append(
                 f"- Table {t_num} ({t_label}): {len(answers)} answers (e.g. {answers[:3]})"

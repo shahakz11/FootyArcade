@@ -1287,12 +1287,13 @@ async function runTests() {
         rarity_score: 64,
         rarity_tier: 'rarity_tier_unicorn',
         rarest_pick: 'Stole Dimitrievski',
+        display_mode: 'standalone',
       }).status,
       'success'
     );
     assert.strictEqual(eventsSheet.stats.row1HeaderReads, 1);
-    assert.strictEqual(mockCache.ttls.get('sheet_headers_v8_events'), 21600);
-    const cachedEventHeaders = JSON.parse(mockCache.store.get('sheet_headers_v8_events'));
+    assert.strictEqual(mockCache.ttls.get('sheet_headers_v9_events'), 21600);
+    const cachedEventHeaders = JSON.parse(mockCache.store.get('sheet_headers_v9_events'));
     const writtenEventRow = eventsSheet._rows[eventsSheet._rows.length - 1];
     assert.strictEqual(writtenEventRow[cachedEventHeaders.indexOf('Rarity Score')], 64);
     assert.strictEqual(
@@ -1303,6 +1304,7 @@ async function runTests() {
       writtenEventRow[cachedEventHeaders.indexOf('Rarest Pick')],
       'Stole Dimitrievski'
     );
+    assert.strictEqual(writtenEventRow[cachedEventHeaders.indexOf('Display Mode')], 'standalone');
 
     const evReadsBeforeWarm = eventsSheet.stats.row1HeaderReads;
     const evLastColBeforeWarm = eventsSheet.stats.getLastColumnCalls;

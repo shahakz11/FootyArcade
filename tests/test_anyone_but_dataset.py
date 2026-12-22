@@ -308,6 +308,271 @@ class TestAnyoneButDataset(unittest.TestCase):
         self.assertIn("Thierry Henry", t3_day19["answers"])
         self.assertIn("Michel Platini", t3_day19["answers"])
 
+    def test_player_index_homonym_id_isolation_and_peak_market_value(self):
+        """PlayerIndex isolates homonyms by player_id across peak market value, nat_club, club_club, club_value, and nat_goals."""
+        from build_anyone_but_datasets import PlayerIndex, build_whitelist_lookups
+
+        synthetic_catalog = [
+            {
+                "player_id": 466805,
+                "Name": "Nico González",
+                "Nationality": "Spain",
+                "Position": "Midfield",
+                "MarketValue": 45_000_000,
+            },
+            {
+                "player_id": 486031,
+                "Name": "Nico González",
+                "Nationality": "Argentina",
+                "Position": "Attack",
+                "MarketValue": 40_000_000,
+            },
+            {
+                "player_id": 3140,
+                "Name": "Ronaldo",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 100_000_000,
+            },
+            {
+                "player_id": 405768,
+                "Name": "Ronaldo",
+                "Nationality": "Brazil",
+                "Position": "Midfield",
+                "MarketValue": 2_000_000,
+            },
+            {
+                "player_id": 57229,
+                "Name": "Paulinho",
+                "Nationality": "Brazil",
+                "Position": "Midfield",
+                "MarketValue": 40_000_000,
+            },
+            {
+                "player_id": 211072,
+                "Name": "Paulinho",
+                "Nationality": "Portugal",
+                "Position": "Attack",
+                "MarketValue": 15_000_000,
+            },
+            {
+                "player_id": 28003,
+                "Name": "Lionel Messi",
+                "Nationality": "Argentina",
+                "Position": "Attack",
+                "MarketValue": 180_000_000,
+            },
+        ]
+        players, by_id, by_norm_nat = build_whitelist_lookups(synthetic_catalog)
+        club_to_entities = {
+            "Barcelona": {466805, 28003},
+            "Manchester City": {466805},
+            "Fiorentina": {486031},
+            "Juventus": {486031},
+            "Internacional": {405768},
+            "Real Madrid": {3140},
+        }
+        entity_name = {
+            466805: "Nico González",
+            486031: "Nico González",
+            3140: "Ronaldo",
+            405768: "Ronaldo",
+            57229: "Paulinho",
+            211072: "Paulinho",
+            28003: "Lionel Messi",
+        }
+        entity_clubs = {
+            466805: {"Barcelona", "Manchester City"},
+            486031: {"Fiorentina", "Juventus"},
+            3140: {"Real Madrid"},
+            405768: {"Internacional"},
+            28003: {"Barcelona"},
+        }
+        player_goals = {
+            "211072": {
+                "player_id": "211072",
+                "name": "Paulinho",
+                "nationality": "Portugal",
+                "goals": 130,
+            },
+            "57229": {
+                "player_id": "57229",
+                "name": "Paulinho",
+                "nationality": "Brazil",
+                "goals": 120,
+            },
+        }
+        # dc_market_values is strictly keyed by numeric player_id string
+        dc_mv = {"3140": 110_000_000.0}
+        index = PlayerIndex(
+            players,
+            {},
+            club_to_entities,
+            entity_name,
+            entity_clubs,
+            player_goals,
+            dc_mv,
+            by_id=by_id,
+            by_norm_name_nat=by_norm_nat,
+        )
+
+        # Low-value Ronaldo (405768) must NEVER inherit 3140's peak value
+        self.assertEqual(index.get_player_peak_value("Ronaldo", player_id=3140), 110_000_000.0)
+        self.assertEqual(index.get_player_peak_value("Ronaldo", player_id=405768), 2_000_000.0)
+        _, cv_ans, cv_pids = index.crit_club_value(
+            "Internacional", 30_000_000, "Lionel Messi", excluded_pid=28003
+        )
+        self.assertEqual(cv_ans, [])
+        self.assertEqual(cv_pids, [])
+
+        # nat_club preserves exact Argentine Nico González ID (486031)
+        _, nc_ans, nc_pids = index.crit_nat_club(
+            "Argentina", "Fiorentina", "Lionel Messi", excluded_pid=28003
+        )
+        self.assertEqual(nc_ans, ["Nico González"])
+        self.assertEqual(nc_pids, [486031])
+
+        # club_club preserves exact Spanish Nico González ID (466805)
+        _, cc_ans, cc_pids = index.crit_club_club(
+            "Barcelona", "Manchester City", "Lionel Messi", excluded_pid=28003
+        )
+        self.assertEqual(cc_ans, ["Nico González"])
+        self.assertEqual(cc_pids, [466805])
+
+        # nat_goals preserves exact Portuguese Paulinho ID (211072), never Brazilian 57229
+        _, ng_ans, ng_pids = index.crit_nat_goals(
+            "Portugal", 100, "Lionel Messi", excluded_pid=28003
+        )
+        self.assertEqual(ng_ans, ["Paulinho"])
+        self.assertEqual(ng_pids, [211072])
+
+    def test_canonicalize_existing_puzzles_keeps_ids_in_lockstep(self):
+        """canonicalize_existing_puzzles keeps answers, answer_player_ids, and answer_count in exact 1:1 alignment."""
+        import tempfile
+        from build_anyone_but_datasets import FIELDS, canonicalize_existing_puzzles
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_csv = os.path.join(tmpdir, "daily_anyone_but_games.csv")
+            # Inject: excluded-player leak (Lionel Messi), duplicate slot (Nico González 486031 twice),
+            # and unsorted order alongside Argentine Nico González (486031) & Ángel Di María (45320).
+            row = {
+                "game_day": "1",
+                "excluded_player": "Lionel Messi",
+                "excluded_player_id": "28003",
+                "table_number": "1",
+                "total_tables": "1",
+                "table_label": "Argentinian who played for Juventus",
+                "answers": json.dumps(
+                    ["Ángel Di María", "Lionel Messi", "Nico González", "Nico González"],
+                    ensure_ascii=False,
+                ),
+                "answer_player_ids": json.dumps([45320, 28003, 486031, 486031]),
+                "answer_count": "4",
+            }
+            with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=FIELDS)
+                w.writeheader()
+                w.writerow(row)
+
+            rows = canonicalize_existing_puzzles(tmp_csv)
+            self.assertEqual(len(rows), 1)
+            out_ans = json.loads(rows[0]["answers"])
+            out_pids = json.loads(rows[0]["answer_player_ids"])
+            self.assertEqual(len(out_ans), len(out_pids))
+            self.assertEqual(len(out_ans), int(rows[0]["answer_count"]))
+            self.assertEqual(out_ans, ["Nico González", "Ángel Di María"])
+            self.assertEqual(out_pids, [486031, 45320])
+
+    def test_zero_id_keyed_violations_across_daily_csv(self):
+        """All 1,080 rows in daily_anyone_but_games.csv have 0 ID-keyed nationality, club_club, and peak market value violations."""
+        from build_player_chain_datasets import clean_club_name
+        from scripts.alias_utils import normalize_entity_id
+        from scripts.nationality_utils import get_nation_from_demonym
+        from scripts.verify_daily_puzzles import (
+            _AB_CLUB_CLUB_RE,
+            _AB_CLUB_VALUE_RE,
+            _AB_NAT_CLUB_RE,
+            _AB_NAT_GOALS_RE,
+            _get_anyone_but_pid_clubs,
+            _get_anyone_but_pid_peak_mv,
+            _get_anyone_but_ref_data,
+        )
+
+        ref_data = _get_anyone_but_ref_data(reload_cache=True)
+        by_id = ref_data["by_id"]
+        id_goals = ref_data["id_goals"]
+
+        with open(CSV_PATH, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+
+        for r in rows:
+            gday = r["game_day"]
+            tnum = r["table_number"]
+            lbl = r["table_label"]
+            ans = json.loads(r["answers"])
+            aids = json.loads(r["answer_player_ids"])
+            self.assertEqual(
+                len(ans), len(aids), f"Day {gday} T{tnum}: misaligned answer_player_ids"
+            )
+
+            m_cc = _AB_CLUB_CLUB_RE.match(lbl)
+            m_nc = _AB_NAT_CLUB_RE.match(lbl)
+            m_cv = _AB_CLUB_VALUE_RE.match(lbl)
+            m_ng = _AB_NAT_GOALS_RE.match(lbl)
+
+            for a, aid in zip(ans, aids):
+                pid_s = str(normalize_entity_id(aid))
+                self.assertIn(pid_s, by_id, f"Day {gday} T{tnum}: {a} ({aid}) missing from by_id")
+                if m_nc:
+                    req_nat = get_nation_from_demonym(m_nc.group(1).strip())
+                    club = clean_club_name(m_nc.group(2).strip()) or m_nc.group(2).strip()
+                    self.assertEqual(
+                        by_id[pid_s].get("nationality"),
+                        req_nat,
+                        f"Day {gday} T{tnum} ({lbl}): {a} ({pid_s}) wrong nationality",
+                    )
+                    self.assertIn(
+                        club,
+                        _get_anyone_but_pid_clubs(pid_s, ref_data),
+                        f"Day {gday} T{tnum} ({lbl}): {a} ({pid_s}) missing club {club}",
+                    )
+                elif m_cc:
+                    ca = clean_club_name(m_cc.group(1).strip()) or m_cc.group(1).strip()
+                    cb = clean_club_name(m_cc.group(2).strip()) or m_cc.group(2).strip()
+                    clubs = _get_anyone_but_pid_clubs(pid_s, ref_data)
+                    self.assertIn(
+                        ca, clubs, f"Day {gday} T{tnum} ({lbl}): {a} ({pid_s}) missing {ca}"
+                    )
+                    self.assertIn(
+                        cb, clubs, f"Day {gday} T{tnum} ({lbl}): {a} ({pid_s}) missing {cb}"
+                    )
+                elif m_cv:
+                    club = clean_club_name(m_cv.group(1).strip()) or m_cv.group(1).strip()
+                    thresh = int(m_cv.group(2)) * 1_000_000
+                    self.assertIn(
+                        club,
+                        _get_anyone_but_pid_clubs(pid_s, ref_data),
+                        f"Day {gday} T{tnum} ({lbl}): {a} ({pid_s}) missing club {club}",
+                    )
+                    self.assertGreaterEqual(
+                        _get_anyone_but_pid_peak_mv(pid_s, ref_data),
+                        thresh,
+                        f"Day {gday} T{tnum} ({lbl}): {a} ({pid_s}) below €{thresh // 1_000_000}M",
+                    )
+                elif m_ng:
+                    req_nat = get_nation_from_demonym(m_ng.group(1).strip())
+                    thresh = int(m_ng.group(2))
+                    self.assertEqual(
+                        by_id[pid_s].get("nationality"),
+                        req_nat,
+                        f"Day {gday} T{tnum} ({lbl}): {a} ({pid_s}) wrong nationality",
+                    )
+                    self.assertGreaterEqual(
+                        id_goals.get(pid_s, {}).get("goals", 0),
+                        thresh,
+                        f"Day {gday} T{tnum} ({lbl}): {a} ({pid_s}) below {thresh}+ goals",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
