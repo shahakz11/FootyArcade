@@ -21,23 +21,19 @@
     if (id) n.id = id;
     if (cls) n.className = cls;
     if (txt != null) n.textContent = txt;
-    if (parent && isFn(parent.appendChild)) parent.appendChild(n);
+    parent?.appendChild?.(n);
     return n;
   };
+  const hasDom = () => typeof document !== 'undefined' && isFn(document.createElement);
+  const $ = (id) => document.getElementById(id);
 
   function onReady(fn) {
     if (!isFn(fn)) return;
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', fn);
-    } else {
-      fn();
-    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+    else fn();
   }
 
-  function getLeagueScope(gameId) {
-    const lm = window.FootyLeagueMode;
-    return lm && isFn(lm.getStorageScope) ? lm.getStorageScope(gameId) || '' : '';
-  }
+  const getLeagueScope = (gameId) => window.FootyLeagueMode?.getStorageScope?.(gameId) || '';
 
   function isActiveLeagueMode(gameId) {
     if (/_(?:p|d)\d+\.html$/i.test(window.location?.pathname || '')) return false;
@@ -59,9 +55,7 @@
     }
   }
 
-  function createSolveTimer(opts) {
-    return isFn(FootyUI.createSolveTimer) ? FootyUI.createSolveTimer(opts) : null;
-  }
+  const createSolveTimer = (opts) => FootyUI.createSolveTimer?.(opts) || null;
 
   /**
    * Initialize standard FootyUI widgets from per-game configuration options.
@@ -78,7 +72,7 @@
    */
   function createStandardUI(opts) {
     const cfg = opts || {};
-    if (cfg.accentColor && isFn(FootyUI.initAccentColor)) FootyUI.initAccentColor(cfg.accentColor);
+    if (cfg.accentColor) FootyUI.initAccentColor?.(cfg.accentColor);
     const storage =
       cfg.storage !== false && cfg.gameId ? new FootyUI.FootyStorage(cfg.gameId) : null;
     const wgCfg = typeof cfg.wrongGuesses === 'object' ? cfg.wrongGuesses : {};
@@ -113,9 +107,7 @@
       storage._solveTimer = solveTimer;
       if (modal) modal._solveTimer = solveTimer;
     }
-    if (cfg.dayNavigation && isFn(FootyUI.initDayNavigation)) {
-      FootyUI.initDayNavigation(cfg.dayNavigation);
-    }
+    if (cfg.dayNavigation) FootyUI.initDayNavigation?.(cfg.dayNavigation);
     return { storage, wrongGuesses, livesCtrl, modal, solveTimer };
   }
 
@@ -143,22 +135,17 @@
     const g = (k, s, def) =>
       loc(cfg[`${k}Key`] || `top10_give_up_${s}`, cfg[`${k}Fallback`] || def);
     const handler = () => {
-      if ((isFn(cfg.isGameOver) && cfg.isGameOver()) || (isFn(cfg.canGiveUp) && !cfg.canGiveUp())) {
-        return;
-      }
+      if (cfg.isGameOver?.() || (cfg.canGiveUp && !cfg.canGiveUp())) return;
       FootyUI.confirm({
         title: g('title', 'title', 'GIVE UP?'),
         message: g('message', 'msg', 'Are you sure you want to give up and reveal all answers?'),
         confirmText: g('confirm', 'confirm', 'GIVE UP'),
         cancelText: g('cancel', 'cancel', 'KEEP PLAYING'),
-        onConfirm: () => {
-          if (isFn(cfg.onConfirm)) cfg.onConfirm();
-        },
+        onConfirm: () => cfg.onConfirm?.(),
       });
     };
 
-    const btn = document.getElementById(cfg.buttonId || 'give-up-btn');
-    if (btn) btn.addEventListener('click', handler);
+    $(cfg.buttonId || 'give-up-btn')?.addEventListener('click', handler);
     return handler;
   }
 
@@ -181,7 +168,7 @@
    */
   function bindGuessEnter(opts) {
     const cfg = opts || {};
-    const input = document.getElementById(cfg.inputId || 'guess-input');
+    const input = $(cfg.inputId || 'guess-input');
     if (!input) return null;
 
     const listId = cfg.listId || 'autocomplete-list';
@@ -189,14 +176,14 @@
 
     const handler = (e) => {
       if (e.key !== 'Enter') return;
-      const list = document.getElementById(listId);
-      const isHidden = Boolean(list && list.classList.contains('hidden'));
+      const list = $(listId);
+      const isHidden = Boolean(list?.classList.contains('hidden'));
       const dd = isFn(cfg.dropdown) ? cfg.dropdown() : cfg.dropdown;
 
       if (mode === 'submit-when-hidden') {
         if (isHidden) {
           if (cfg.preventDefault) e.preventDefault();
-          if (isFn(cfg.onSubmit)) cfg.onSubmit();
+          cfg.onSubmit?.();
         }
         return;
       }
@@ -206,7 +193,7 @@
         dd.selectHighlightedOrTop();
         if (mode === 'select-or-submit') return;
       }
-      if (isFn(cfg.onSubmit)) cfg.onSubmit();
+      cfg.onSubmit?.();
     };
 
     input.addEventListener('keydown', handler);
@@ -239,17 +226,17 @@
 
     const resolve = (val) => (isFn(val) ? val() : val);
     const getStorage = () => resolve(cfg.storage);
-    const isOver = () => isFn(cfg.isGameOver) && cfg.isGameOver();
+    const isOver = () => Boolean(cfg.isGameOver?.());
     const getBit = () => Boolean(resolve(cfg.isBackInTime));
 
-    function runGuarded(exec) {
+    const runGuarded = (exec) => {
       if (!cfg.catchErrors) return exec();
       try {
         return exec();
       } catch (_) {
         return false;
       }
-    }
+    };
 
     function save() {
       if (pnp('isActive') || (!cfg.allowSaveWhenGameOver && isOver())) return false;
@@ -270,9 +257,7 @@
 
       return runGuarded(() => {
         const saved = store.getInProgress(resolve(cfg.puzzleNum), getBit());
-        if (!saved || (isFn(cfg.validateInProgress) && !cfg.validateInProgress(saved))) {
-          return false;
-        }
+        if (!saved || (cfg.validateInProgress && !cfg.validateInProgress(saved))) return false;
         if (saved.elapsedSec > 0) store._solveTimer?.restore?.(saved.elapsedSec);
         cfg.onRestoreInProgress(saved, { isRestore: true });
         return true;
@@ -286,17 +271,15 @@
       const pNum = resolve(cfg.puzzleNum);
       const isBit = getBit();
       const result = store.getPuzzleResult(pNum, isBit);
-      if (!result || (isFn(cfg.validateResult) && !cfg.validateResult(result))) return false;
+      if (!result || (cfg.validateResult && !cfg.validateResult(result))) return false;
       store._solveTimer?.destroy?.();
 
-      const stats = isFn(store.getStats)
-        ? store.getStats()
-        : { streak: result.streak || 0, bestStreak: 0 };
+      const stats = store.getStats?.() || { streak: result.streak || 0, bestStreak: 0 };
       const bitLinks =
-        isBit || typeof FootyUI === 'undefined' || !isFn(FootyUI.buildBackInTimeLinks)
+        isBit || typeof FootyUI === 'undefined'
           ? []
-          : FootyUI.buildBackInTimeLinks(cfg.gameId, resolve(cfg.maxBackDays), store, pNum);
-      const completedSnapshot = isFn(cfg.getCompletedSnapshotKey)
+          : FootyUI.buildBackInTimeLinks?.(cfg.gameId, resolve(cfg.maxBackDays), store, pNum) || [];
+      const completedSnapshot = cfg.getCompletedSnapshotKey
         ? readJsonStorage(cfg.getCompletedSnapshotKey(getLeagueScope(cfg.gameId), pNum, isBit))
         : null;
 
@@ -416,8 +399,7 @@
     let rarestPick = null;
     const pickBreakdown = [];
 
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
+    for (const item of items) {
       if (!item) continue;
       const isSolved = Boolean(item.name) && item.solved !== false;
       const benchmarks =
@@ -538,7 +520,7 @@
   }
 
   function createRarityBadge(weight, opts) {
-    if (typeof document === 'undefined' || !isFn(document.createElement)) return null;
+    if (!hasDom()) return null;
     const { w, meta, cls, pfx } = resolveBadgeProps(weight, opts);
     const span = mk('span', cls);
     span.title = meta.title;
@@ -569,13 +551,7 @@
         : 'Most Popular';
 
   function createCandidateBenchmarksStrip(b, opts) {
-    if (
-      (!b?.mostPopular && !b?.rarestPossible) ||
-      typeof document === 'undefined' ||
-      !isFn(document.createElement)
-    ) {
-      return null;
-    }
+    if ((!b?.mostPopular && !b?.rarestPossible) || !hasDom()) return null;
     const wrap = mk('div', opts?.className || BENCH_WRAP_CLS);
     [b.mostPopular, b.rarestPossible].forEach((item, isRarest) => {
       if (!item?.name) return;
@@ -694,8 +670,7 @@
       const tbody = mk('tbody', '', null, table);
       const missedLabel = loc('rarity_missed_label', 'Missed');
 
-      for (let i = 0; i < breakdown.length; i++) {
-        const entry = breakdown[i];
+      for (const entry of breakdown) {
         if (!entry) continue;
         const row = mk('tr', '', null, tbody);
         const pickCell = mk('div', 'fa-rarity-pick-cell', null, mk('td', '', null, row));
@@ -730,7 +705,7 @@
     }
   }
 
-  const pnp = (m, a) => (typeof window !== 'undefined' ? window.FootyPassAndPlay?.[m]?.(a) : null);
+  const pnp = (m, a) => window.FootyPassAndPlay?.[m]?.(a);
 
   window.FootyEngineKit = {
     onReady,
@@ -740,7 +715,7 @@
     bindGuessEnter,
     createPersistenceLifecycle,
     isPassAndPlayActive: () => !!pnp('isActive'),
-    canUsePassAndPlayHint: () => (pnp('isActive') ? !!pnp('canUseHint') : true),
+    canUsePassAndPlayHint: () => !pnp('isActive') || !!pnp('canUseHint'),
     consumePassAndPlayHint: (o) =>
       pnp('isActive') ? pnp('consumeHint', o) : { allowed: true, pnp: false },
     onGuessResult: (p) => pnp('onGuessResult', p) ?? null,
