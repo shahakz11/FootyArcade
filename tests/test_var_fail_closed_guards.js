@@ -2001,6 +2001,398 @@ function testNormalizeVarTextLatinFoldingParity() {
   );
 }
 
+function testCanonicalNationalityTaxonomyExhaustive() {
+  const { sandbox } = loadGasSandbox({});
+  const tax = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'data', 'nationality_taxonomy.json'), 'utf8')
+  );
+  const nations = tax.nations;
+  assert.strictEqual(nations.length, 230, 'Expected 230 nations in nationality_taxonomy.json');
+
+  // 1. 0 false positives across all 230 x 229 distinct canonical nation pairs
+  let falsePositives = 0;
+  for (let i = 0; i < nations.length; i++) {
+    for (let j = i + 1; j < nations.length; j++) {
+      const a = nations[i].canonical_name;
+      const b = nations[j].canonical_name;
+      if (sandbox.nationalityMatches_(a, b) || sandbox.nationalityMatches_(b, a)) {
+        falsePositives++;
+        assert.fail(`False positive nationality collision: "${a}" <-> "${b}"`);
+      }
+    }
+  }
+  assert.strictEqual(falsePositives, 0);
+
+  // Explicitly verify the 11 previously colliding nation pairs
+  const collisionPairs = [
+    ['Oman', 'Romania'],
+    ['Mali', 'Somalia'],
+    ['Niger', 'Nigeria'],
+    ['Ireland', 'Northern Ireland'],
+    ['Congo', 'DR Congo'],
+    ['Dominica', 'Dominican Republic'],
+    ['Guinea', 'Guinea-Bissau'],
+    ['Guinea', 'Equatorial Guinea'],
+    ['Guinea', 'Papua New Guinea'],
+    ['Sudan', 'South Sudan'],
+    ['Samoa', 'American Samoa'],
+  ];
+  for (const [a, b] of collisionPairs) {
+    assert.strictEqual(sandbox.nationalityMatches_(a, b), false, `${a} must not match ${b}`);
+    assert.strictEqual(sandbox.nationalityMatches_(b, a), false, `${b} must not match ${a}`);
+  }
+
+  // 2. 100% match rate on all 96 aliases and 230 demonyms
+  let aliasCount = 0;
+  let demonymCount = 0;
+  for (const n of nations) {
+    assert.strictEqual(
+      sandbox.nationalityMatches_(n.canonical_name, n.canonical_name),
+      true,
+      `Self-match failed for "${n.canonical_name}"`
+    );
+    if (n.demonym) {
+      demonymCount++;
+      assert.strictEqual(
+        sandbox.nationalityMatches_(n.demonym, n.canonical_name),
+        true,
+        `Demonym "${n.demonym}" must match "${n.canonical_name}"`
+      );
+      assert.strictEqual(
+        sandbox.nationalityMatches_(n.canonical_name, n.demonym),
+        true,
+        `"${n.canonical_name}" must match demonym "${n.demonym}"`
+      );
+    }
+    for (const alias of n.aliases || []) {
+      aliasCount++;
+      assert.strictEqual(
+        sandbox.nationalityMatches_(alias, n.canonical_name),
+        true,
+        `Alias "${alias}" must match "${n.canonical_name}"`
+      );
+      assert.strictEqual(
+        sandbox.nationalityMatches_(n.canonical_name, alias),
+        true,
+        `"${n.canonical_name}" must match alias "${alias}"`
+      );
+    }
+  }
+  assert.strictEqual(aliasCount, 96, 'Expected 96 aliases in nationality_taxonomy.json');
+  assert.strictEqual(demonymCount, 230, 'Expected 230 demonyms in nationality_taxonomy.json');
+  assert.strictEqual(sandbox.nationalityMatches_('Bosnian', 'Bosnia and Herzegovina'), true);
+  assert.strictEqual(sandbox.nationalityMatches_('Cabo Verde', 'Cape Verde'), true);
+
+  console.log(
+    `  ✓ nationalityMatches_ achieves 0 false positives across all ${nations.length} nations and 100% on ${aliasCount} aliases & ${demonymCount} demonyms`
+  );
+}
+
+function testCanonicalClubAliasesExhaustive() {
+  const { sandbox } = loadGasSandbox({});
+  const cfg = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
+  );
+  const groups = cfg.clubs.groups;
+  assert.strictEqual(groups.length, 66, 'Expected 66 club groups in aliases_config.json');
+
+  let aliasCount = 0;
+  for (const g of groups) {
+    for (const alias of g.aliases || []) {
+      aliasCount++;
+      assert.strictEqual(
+        sandbox.clubMatchesTheme_(alias, g.display_name),
+        true,
+        `GAS clubMatchesTheme_ failed for "${alias}" -> "${g.display_name}"`
+      );
+      assert.strictEqual(
+        sandbox.clubMatchesTheme_(g.display_name, alias),
+        true,
+        `GAS clubMatchesTheme_ failed for "${g.display_name}" -> "${alias}"`
+      );
+      assert.strictEqual(
+        CLIENT_NORM.canonicalClub(alias),
+        CLIENT_NORM.canonicalClub(g.display_name),
+        `Client canonicalClub mismatch for "${alias}" vs "${g.display_name}"`
+      );
+      assert.strictEqual(
+        isClubMatch(alias, g.display_name),
+        true,
+        `Client isClubMatch failed for "${alias}" -> "${g.display_name}"`
+      );
+    }
+  }
+  assert.strictEqual(aliasCount, 105, 'Expected 105 club aliases in aliases_config.json');
+
+  // Homonyms remain strictly distinct
+  assert.notStrictEqual(
+    CLIENT_NORM.canonicalClub('AC Milan'),
+    CLIENT_NORM.canonicalClub('Inter Milan')
+  );
+  assert.notStrictEqual(
+    CLIENT_NORM.canonicalClub('FC Barcelona'),
+    CLIENT_NORM.canonicalClub('Barcelona SC')
+  );
+  assert.strictEqual(sandbox.clubMatchesTheme_('AC Milan', 'Inter Milan'), false);
+  assert.strictEqual(sandbox.clubMatchesTheme_('FC Barcelona', 'Barcelona SC'), false);
+
+  console.log(
+    `  ✓ clubMatchesTheme_ and canonicalClub match 100% of ${aliasCount} club aliases across ${groups.length} groups while preserving homonyms`
+  );
+}
+
+function testEvidenceMentionsClubWordBoundaryAndAliases() {
+  const { sandbox } = loadGasSandbox({});
+
+  const falsePositiveCases = [
+    ['Romelu Lukaku starred for Inter Milan in Serie A.', 'AC Milan'],
+    ['Inter Milan', 'AC Milan'],
+    ['Played in the French second division.', 'FC Sion'],
+    ['Romario scored over 700 career goals.', 'AS Roma'],
+    ['Played for Barcelona SC in Ecuador.', 'FC Barcelona'],
+    ['Joined Inter Miami in MLS.', 'Inter Milan'],
+    ['Played for Espanyol Barcelona in La Liga.', 'FC Barcelona'],
+    ['Started at Liverpool Montevideo in Uruguay.', 'Liverpool'],
+    ['Played for Cercle Brugge in Belgium.', 'Club Brugge'],
+  ];
+
+  for (const [evidence, club] of falsePositiveCases) {
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(evidence, club),
+      false,
+      `GAS evidenceMentionsClub_ must reject "${club}" in "${evidence}"`
+    );
+    assert.strictEqual(
+      evidenceMentionsClub(evidence, club),
+      false,
+      `Client evidenceMentionsClub must reject "${club}" in "${evidence}"`
+    );
+  }
+
+  const aliasAcceptCases = [
+    ['Scored 15 goals for Wolves in the Premier League.', 'Wolverhampton Wanderers'],
+    ['Won Ligue 1 titles with PSG.', 'Paris Saint-Germain'],
+    ['Captained Spurs in the Champions League.', 'Tottenham Hotspur'],
+    ['Won La Liga with Barça in 2015.', 'FC Barcelona'],
+    ['Played for Hull in the Championship.', 'Hull City'],
+    ['Joined E. Frankfurt in 2021.', 'Eintracht Frankfurt'],
+  ];
+
+  for (const [evidence, club] of aliasAcceptCases) {
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(evidence, club),
+      true,
+      `GAS evidenceMentionsClub_ must accept "${club}" in "${evidence}"`
+    );
+    assert.strictEqual(
+      evidenceMentionsClub(evidence, club),
+      true,
+      `Client evidenceMentionsClub must accept "${club}" in "${evidence}"`
+    );
+  }
+
+  // End-to-end player_chain VAR check rejects Inter Milan when AC Milan is required
+  assertRejectedCleanly(
+    'player_chain Inter Milan must not satisfy AC Milan',
+    invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 91,
+        theme: 'Target Player: Paolo Maldini',
+        guess: 'Romelu Lukaku',
+        clubs: ['AC Milan', 'Chelsea'],
+        context: 'Player Chain Step 1. Constraint: Must have played for AC Milan & Chelsea.',
+      },
+      {
+        accepted: true,
+        club: 'Inter Milan',
+        reason: 'Romelu Lukaku played for Inter Milan and Chelsea.',
+      }
+    )
+  );
+
+  // End-to-end player_chain VAR check accepts canonical club aliases (Wolves & Spurs)
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 92,
+        theme: 'Target Player: Robbie Keane',
+        guess: 'Matt Doherty',
+        clubs: ['Wolverhampton Wanderers', 'Tottenham Hotspur'],
+        context:
+          'Player Chain Step 1. Constraint: Must have played for Wolverhampton Wanderers & Tottenham Hotspur.',
+      },
+      {
+        accepted: true,
+        club: 'Wolves',
+        reason: 'Matt Doherty played for Wolves and Spurs in the Premier League.',
+      }
+    );
+    assert.strictEqual(response.accepted, true, 'player_chain must accept Wolves & Spurs aliases');
+  }
+
+  console.log(
+    '  ✓ evidenceMentionsClub_ and evidenceMentionsClub enforce word boundaries, mask competing clubs, and support canonical aliases'
+  );
+}
+
+function testCommaFeeParsingReasonIsolationAndFailClosedMode() {
+  const { sandbox } = loadGasSandbox({});
+
+  assert.strictEqual(sandbox.parseNumericFee('850,000', ''), 850000);
+  assert.strictEqual(sandbox.parseNumericFee('17,500,000', ''), 17500000);
+  assert.strictEqual(sandbox.parseNumericFee('€850,000', ''), 850000);
+  assert.strictEqual(sandbox.parseNumericFee('€17,500,000', ''), 17500000);
+  assert.strictEqual(sandbox.parseNumericFee(0, '€850,000 Transfer'), 850000);
+  assert.strictEqual(sandbox.parseCutoffFeeFromContext('Cutoff: €850,000'), 850000);
+
+  // 1. Comma-separated low fee must NOT be scaled to €850M
+  assertRejectedCleanly(
+    'top_transfers 850,000 fee below 50M cutoff',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 93,
+        theme: 'Arsenal',
+        guess: 'Low Fee Player',
+        context:
+          'Top record signings / incoming transfers TO Arsenal (club mode). 10th-place cutoff fee is €50.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Signed for €850,000 which is below the €50M cutoff.',
+        stat: '€850,000 Transfer',
+        fee_amount: '850,000',
+        from_club: 'Lens',
+        to_club: 'Arsenal',
+      }
+    )
+  );
+
+  // 2. Cutoff fee mentioned in varResult.reason must NEVER be used as actualFee
+  assertRejectedCleanly(
+    'top_transfers ignores cutoff fee in varResult.reason',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 94,
+        theme: 'Arsenal',
+        guess: 'Cutoff Leak Player',
+        context:
+          'Top record signings / incoming transfers TO Arsenal (club mode). 10th-place cutoff fee is €50.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'The 10th-place cutoff fee is €50M and the transfer fee was undisclosed.',
+        stat: '',
+        fee_amount: 0,
+        from_club: 'Lyon',
+        to_club: 'Arsenal',
+      }
+    )
+  );
+
+  // 3. Fail-closed mode detection: context omitting both club and nationality mode indicators must reject
+  assertRejectedCleanly(
+    'top_transfers missing both club and nationality mode indicators',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 95,
+        theme: 'Arsenal',
+        guess: 'Ambiguous Mode Player',
+        context: 'Top transfers puzzle for Arsenal. 10th-place cutoff fee is €25.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Transferred for €80M.',
+        stat: '€80.0M Transfer',
+        fee_amount: 80000000,
+        from_club: 'Chelsea',
+        to_club: 'Real Madrid',
+        nationality: 'France',
+      }
+    )
+  );
+
+  console.log(
+    '  ✓ parseNumericFee handles thousands commas, top_transfers isolates varResult.reason, and unknown mode fails closed'
+  );
+}
+
+function testTransferDestinationDottedClubNames() {
+  const { sandbox } = loadGasSandbox({});
+
+  assert.strictEqual(
+    sandbox.parseTransferDestinationClubFromContext_(
+      'Transfer Destination Step 1 (2024): Morgan Guilavogui transferred TO FC St. Pauli. Player guessed "Lens" as the previous club (FROM club) immediately before joining FC St. Pauli.'
+    ),
+    'FC St. Pauli'
+  );
+  assert.strictEqual(
+    sandbox.parseTransferDestinationClubFromContext_(
+      'Transfer Destination Step 1 (2023): Luca Waldschmidt transferred TO 1. FC Köln. Player guessed "VfL Wolfsburg" as the previous club (FROM club) immediately before joining 1. FC Köln.'
+    ),
+    '1. FC Köln'
+  );
+  assert.strictEqual(
+    sandbox.parseTransferDestinationClubFromContext_(
+      'Transfer Destination Step 1: Player transferred TO FC St. Pauli.'
+    ),
+    'FC St. Pauli'
+  );
+  assert.strictEqual(
+    sandbox.parseTransferDestinationClubFromContext_(
+      'Transfer Destination Step 1: Player transferred TO 1. FC Köln.'
+    ),
+    '1. FC Köln'
+  );
+  assert.strictEqual(
+    sandbox.parseTransferDestinationClubFromContext_(
+      'Transfer Destination Step 1: Player transferred TO FC St. Pauli. Verify previous club.'
+    ),
+    'FC St. Pauli'
+  );
+  assert.strictEqual(
+    sandbox.parseTransferDestinationClubFromContext_(
+      'Transfer Destination Step 1: Player transferred TO 1. FC Köln. Verify previous club.'
+    ),
+    '1. FC Köln'
+  );
+
+  // End-to-end transfer_destination VAR check with dotted club names when destination_club is omitted
+  for (const [idx, club] of [
+    [96, 'FC St. Pauli'],
+    [97, '1. FC Köln'],
+  ]) {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: idx,
+        theme: 'Dotted Club Player',
+        guess: 'Hamburger SV',
+        context: `Transfer Destination Step 1 (2024): Dotted Club Player transferred TO ${club}. Player guessed "Hamburger SV" as the previous club (FROM club) immediately before joining ${club}.`,
+      },
+      {
+        accepted: true,
+        from_club: 'Hamburger SV',
+        to_club: club,
+        reason: `Transferred from Hamburger SV to ${club} in 2024.`,
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      `transfer_destination must accept dotted destination club "${club}"`
+    );
+  }
+
+  console.log(
+    '  ✓ parseTransferDestinationClubFromContext_ preserves FC St. Pauli and 1. FC Köln without truncation'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -2016,6 +2408,11 @@ function runAll() {
   testClubConnectAntiSpoilerSurnameRedaction();
   testAbbreviatedClubsServerClientParity();
   testNormalizeVarTextLatinFoldingParity();
+  testCanonicalNationalityTaxonomyExhaustive();
+  testCanonicalClubAliasesExhaustive();
+  testEvidenceMentionsClubWordBoundaryAndAliases();
+  testCommaFeeParsingReasonIsolationAndFailClosedMode();
+  testTransferDestinationDottedClubNames();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 

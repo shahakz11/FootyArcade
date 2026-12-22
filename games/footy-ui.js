@@ -839,32 +839,59 @@
   /**
    * Common club aliases and equivalence mapping
    */
+  // BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)
   const CLUB_ALIASES = _expandMap(
-    'manchester city|man city;manchester united|man utd|man united;tottenham hotspur|spurs|tottenham;' +
-      'newcastle united|newcastle;west ham united|west ham;wolverhampton wanderers|wolves|wolverhampton;' +
-      'leicester city|leicester;leeds united|leeds;brighton and hove albion|brighton|brighton hove albion;' +
-      'nottingham forest|nott m forest|nottm forest;ipswich town|ipswich;norwich city|norwich;' +
-      'swansea city|swansea;cardiff city|cardiff;new york city|new york;aston villa;' +
-      'barcelona|barca|fc barcelona;barcelona sc|barcelona sporting club|barcelona guayaquil;real madrid;atletico madrid|atletico|atletico de madrid;' +
-      'athletic bilbao|athletic|athletic club;sevilla|sevilla fc;real betis|betis;real sociedad;' +
-      'villarreal|villarreal cf;valencia|valencia cf;celta vigo|celta de vigo;espanyol|rcd espanyol;' +
-      'mallorca|rcd mallorca;bayern munich|bayern munchen|fc bayern|fc bayern munchen|fc bayern munich;' +
-      'borussia dortmund|dortmund|b dortmund|bor dortmund;' +
-      'bayer leverkusen|leverkusen|b leverkusen|bayer 04 leverkusen;' +
-      'rb leipzig|leipzig|rasenballsport leipzig;borussia monchengladbach|m gladbach|borussia m gladbach;' +
-      'schalke 04|schalke|fc schalke 04;tsg hoffenheim|hoffenheim|tsg 1899 hoffenheim|1899 hoffenheim;' +
-      'mainz 05|mainz|1 fsv mainz 05|fsv mainz 05;eintracht frankfurt|frankfurt;vfb stuttgart|stuttgart;' +
-      'vfl wolfsburg|wolfsburg;1 fc nurnberg|nuremberg|nurnberg|1 fc nuremberg;' +
-      '1 fc koln|koln|cologne|fc koln;inter milan|inter|internazionale|fc internazionale|fc internazionale milano;' +
-      'ac milan|milan;juventus|juve|juventus fc;as roma|roma;ssc napoli|napoli;ss lazio|lazio;' +
-      'atalanta|atalanta bc;acf fiorentina|fiorentina;paris saint germain|psg|paris sg;' +
-      'marseille|om|olympique marseille|olympique de marseille;lyon|ol|olympique lyon|olympique lyonnais;' +
-      'as monaco|monaco;lille osc|lille|losc lille;stade rennais|rennes|stade rennais fc;' +
-      'sporting cp|sporting|sporting lisbon;sl benfica|benfica;fc porto|porto;afc ajax|ajax;' +
-      'psv eindhoven|psv;feyenoord rotterdam|feyenoord;red bull salzburg|salzburg|rb salzburg;' +
-      'club brugge|brugge|bruges;lyngby|lyngby bk|lyngby boldklub;fc copenhagen|copenhagen',
+    '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
+      'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
+      'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;arsenal|arsenal fc;' +
+      'as monaco|association sportive de monaco|monaco;as roma|roma;aston villa;' +
+      'atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
+      'atletico madrid|atleti|atletico|atletico de madrid;' +
+      'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
+      'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
+      'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
+      'bayern munich|bayern|bayern munchen|fc bayern|fc bayern munchen|fc bayern munich;' +
+      'beerschot|beerschot v a|beerschot va|g beerschot|germ beerschot|kfco beerschot|vac beerschot;' +
+      'bologna|bologna fc 1909;borussia dortmund|b dortmund|bor dortmund|dortmund;' +
+      'borussia monchengladbach|borussia m gladbach|m gladbach;' +
+      'brighton and hove albion|brighton|brighton hove albion;cardiff city|cardiff;' +
+      'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
+      'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|club brugge kv;' +
+      'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
+      'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
+      'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
+      'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
+      'feyenoord rotterdam|feyenoord;fulham|fulham fc;galatasaray|galatasaray sk;' +
+      'hacken|bk hacken;hull city|hull;inter miami|inter miami cf;' +
+      'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
+      'ipswich town|ipswich;juventus|juve|juve e|juventus fc;lask|lask linz;leeds united|leeds;' +
+      'leicester city|leicester|leicester sa;lens|racing club de lens;' +
+      'lille osc|lille|losc lille;liverpool montevideo;liverpool|liverpool fc;' +
+      'lyngby|lyngby bk|lyngby boldklub;lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
+      'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
+      'manchester city|man city;manchester united|man united|man utd;' +
+      'marseille|olympique de marseille|olympique marseille|om;new york city|new york;' +
+      'newcastle united|newcastle;norwich city|norwich;' +
+      'nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
+      'paris saint germain|paris sg|psg;' +
+      'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
+      'racing|real racing club de santander;rb leipzig|leipzig|rasenballsport leipzig;' +
+      'real betis|betis|real betis balompie|real betis balompie s a d;' +
+      'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
+      'red bull salzburg|rb salzburg|salzburg;sabah|sabah fk;' +
+      'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
+      'sevilla|sevilla fc|sevilla s a d;sl benfica|benfica;' +
+      'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
+      'ssc napoli|napoli;stade rennais|rennes|stade rennais fc;swansea city|swansea;' +
+      'tottenham hotspur|spurs|tottenham;' +
+      'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
+      'u catolica|universidad catolica;valencia|valencia cf|valencia s a d;' +
+      'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;viking fotballklubb|viking fk;' +
+      'villarreal|villarreal cf;west ham united|west ham;' +
+      'wolverhampton wanderers|wolverhampton|wolves',
     true
   );
+  // END GENERATED: CLUB_ALIASES
 
   function canonicalClub(str) {
     if (!str) return '';
@@ -899,11 +926,33 @@
     const e = normalizeStr(evidenceText);
     const c = normalizeStr(requiredClub);
     if (!e || !c) return false;
-    if (e.includes(c)) return true;
-    const core = stripClubAffixes(c);
-    if (core.length > 2 && e.includes(core)) return true;
+    const target = canonicalClub(requiredClub);
+    let pad = ` ${e} `;
+    const keys = Object.keys(CLUB_ALIASES);
+    const comp = keys.filter(
+      (k) => k.includes(' ') && CLUB_ALIASES[k] !== target && pad.includes(` ${k} `)
+    );
+    comp.sort((a, b) => b.length - a.length);
+    for (const k of comp) pad = pad.split(` ${k} `).join(' ');
+    const cands = [c];
+    if (target) {
+      for (const k of keys) {
+        if (CLUB_ALIASES[k] === target && !cands.includes(k)) cands.push(k);
+      }
+    }
+    if (!CLUB_ALIASES[c]) {
+      const core = stripClubAffixes(c);
+      if (
+        core.length > 2 &&
+        (!CLUB_ALIASES[core] || CLUB_ALIASES[core] === target) &&
+        !cands.includes(core)
+      ) {
+        cands.push(core);
+      }
+    }
+    if (cands.some((k) => pad.includes(` ${k} `))) return true;
     const m = c.match(/^(?:[a-z]|atl|vit|indep|ph)\s+([a-z]{5,}(?:\s+[a-z]{2,})?)$/);
-    return Boolean(m && e.includes(m[1]));
+    return Boolean(m && pad.includes(` ${m[1]}`));
   }
 
   const _extractId = (obj, key) => {

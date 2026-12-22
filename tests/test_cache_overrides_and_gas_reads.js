@@ -681,7 +681,7 @@ async function runTests() {
               puzzleNum: 10,
               theme: 'Real Madrid',
               guess: 'Eden Hazard',
-              context: 'Cutoff: €30M',
+              context: 'Club mode. Cutoff: €30M',
               visitorId: 'vis-1',
             }),
           },
@@ -1619,7 +1619,7 @@ async function runTests() {
       puzzleId: 12,
       guess: 'Test Player',
       theme: 'Marker Club Alpha',
-      context: 'Cutoff fee: 999999999',
+      context: 'Club mode. Cutoff fee: 999999999',
       visitorId: 'visitor-alpha',
       sessionId: 'session-alpha',
     };
@@ -1636,7 +1636,7 @@ async function runTests() {
       puzzleId: 12,
       guess: 'Test Player',
       theme: 'Real Madrid',
-      context: 'Cutoff fee: 50000000',
+      context: 'Club mode. Cutoff fee: 50000000',
       visitorId: 'visitor-beta',
       sessionId: 'session-beta',
     };
@@ -1660,7 +1660,7 @@ async function runTests() {
     // Request 3: different context with same theme also misses cache
     const diffContextPayload = {
       ...legitPayload,
-      context: 'Cutoff fee: 90000000',
+      context: 'Club mode. Cutoff fee: 90000000',
       visitorId: 'visitor-gamma',
       sessionId: 'session-gamma',
     };
@@ -1675,7 +1675,7 @@ async function runTests() {
     const repeatLegitPayload = {
       ...legitPayload,
       theme: '  REAL   madrid ',
-      context: '  cutoff   FEE: 50000000 ',
+      context: '  club   MODE.  cutoff   FEE: 50000000 ',
       visitorId: 'visitor-delta',
       sessionId: 'session-delta',
     };

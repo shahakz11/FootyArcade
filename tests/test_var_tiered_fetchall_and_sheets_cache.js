@@ -359,7 +359,7 @@ function runTests() {
       puzzleNum: 10,
       theme: 'Real Madrid',
       guess: 'Aurelien Tchouameni',
-      context: 'Cutoff fee is €30.0M',
+      context: 'Club mode. Cutoff fee is €30.0M',
       visitorId: 'v-1',
     });
     assert.strictEqual(res.status, 'success');
@@ -1160,7 +1160,7 @@ function runTests() {
       puzzleId: 'tt-10',
       theme: 'Real Madrid',
       guess: 'Eden Hazard',
-      context: 'Cutoff fee is €30.0M',
+      context: 'Club mode. Cutoff fee is €30.0M',
       visitorId: 'v-cold',
     });
     assert.strictEqual(coldRes.accepted, true);
@@ -1183,7 +1183,7 @@ function runTests() {
       puzzleId: 'tt-10',
       theme: 'Real Madrid',
       guess: 'Gareth Bale',
-      context: 'Cutoff fee is €30.0M',
+      context: 'Club mode. Cutoff fee is €30.0M',
       visitorId: 'v-warm-1',
     });
     assert.strictEqual(warmRes.accepted, true);
@@ -1233,7 +1233,7 @@ function runTests() {
       puzzleId: 'tt-10',
       theme: 'Real Madrid',
       guess: 'gareth bale',
-      context: 'Cutoff fee is €30.0M (appeal 2)',
+      context: 'Club mode. Cutoff fee is €30.0M (appeal 2)',
       visitorId: 'v-warm-2',
     });
     assert.strictEqual(dupRes.accepted, true);
@@ -1350,7 +1350,7 @@ function runTests() {
       puzzleNum: 12,
       theme: 'Real Madrid',
       guess: 'Below Cutoff Player',
-      context: '10th-place cutoff fee is €23.0M',
+      context: 'Club mode. 10th-place cutoff fee is €23.0M',
       visitorId: 'v-cutoff-1',
     });
     assert.strictEqual(
@@ -1501,7 +1501,7 @@ function runTests() {
       puzzleId: 'b-1',
       theme: 'Real Madrid',
       guess: 'Warmup Player',
-      context: 'Cutoff fee is €30M',
+      context: 'Club mode. Cutoff fee is €30M',
       visitorId: 'bench-0',
     });
 
@@ -1513,7 +1513,7 @@ function runTests() {
       puzzleId: 'b-2',
       theme: 'Real Madrid',
       guess: 'Eden Hazard',
-      context: 'Cutoff fee is €30M',
+      context: 'Club mode. Cutoff fee is €30M',
       visitorId: 'bench-1',
     });
     const afterPrimaryOk = getLastTiming();

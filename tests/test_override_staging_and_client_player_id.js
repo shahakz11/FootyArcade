@@ -467,7 +467,7 @@ async function runTests() {
               theme: 'Real Madrid',
               guess: 'Eden Hazard',
               player_id: '50202',
-              context: 'Cutoff €30M',
+              context: 'Club mode. Cutoff €30M',
               visitorId: 'v-reorder',
             }),
           },
