@@ -9,6 +9,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tomllib
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -29,6 +30,9 @@ PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
 ESLINT_CONFIG_PATH = REPO_ROOT / "eslint.config.mjs"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
+PYPROJECT_TOML_PATH = REPO_ROOT / "pyproject.toml"
+PYTHON_VERSION_PATH = REPO_ROOT / ".python-version"
+BUILD_RUNTIME_JS_PATH = REPO_ROOT / "scripts" / "build_runtime.js"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
 REQUIREMENTS_IN_PATH = REPO_ROOT / "requirements.in"
@@ -2765,6 +2769,255 @@ updates:
                         cleanup_block,
                         f"{workflow_path.name} cleanup step must delete {target}",
                     )
+
+    def test_python_target_version_parity_across_python_version_pyproject_and_agents_md(self):
+        py_version = PYTHON_VERSION_PATH.read_text(encoding="utf-8").strip()
+        version_match = re.fullmatch(r"(\d+)\.(\d+)", py_version)
+        self.assertIsNotNone(
+            version_match,
+            f".python-version must declare a major.minor Python version, got {py_version!r}",
+        )
+        assert version_match is not None
+        expected_ruff_target = f"py{version_match.group(1)}{version_match.group(2)}"
+
+        pyproject_data = tomllib.loads(PYPROJECT_TOML_PATH.read_text(encoding="utf-8"))
+        actual_ruff_target = pyproject_data.get("tool", {}).get("ruff", {}).get("target-version")
+        self.assertEqual(
+            actual_ruff_target,
+            expected_ruff_target,
+            (
+                f"pyproject.toml [tool.ruff] target-version ({actual_ruff_target!r}) must match "
+                f".python-version ({py_version!r} -> {expected_ruff_target!r})"
+            ),
+        )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        ruff_row_match = re.search(r"(?m)^\| `ruff check \.` \|.*$", agents_text)
+        self.assertIsNotNone(
+            ruff_row_match,
+            "AGENTS.md must contain a verification table row for `ruff check .`",
+        )
+        assert ruff_row_match is not None
+        expected_doc_target = f"`pyproject.toml` (`{expected_ruff_target}`)"
+        self.assertIn(
+            expected_doc_target,
+            ruff_row_match.group(0),
+            (
+                f"AGENTS.md `ruff check .` row must document {expected_doc_target} "
+                f"to match .python-version ({py_version}) and pyproject.toml"
+            ),
+        )
+        self.assertIn(
+            f"`.python-version` (`{py_version}`)",
+            agents_text,
+            f"AGENTS.md must document `.python-version` (`{py_version}`)",
+        )
+
+    def test_agents_md_css_build_check_matches_ci_workflow(self):
+        ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        css_job_block = ci_blocks["css-build-check"]
+        expected_commands = (
+            "npm run build:css",
+            "git diff --exit-code games/tailwind.min.css",
+            "npm run build:runtime:check",
+        )
+        for cmd in expected_commands:
+            self.assertIn(
+                cmd,
+                css_job_block,
+                f".github/workflows/ci.yml css-build-check job must execute {cmd!r}",
+            )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        section_match = re.search(
+            r"(?s)\*\*CSS Build Check \(`css-build-check`\)\*\*.*?(?=\n\d+\.\s+\*\*|\Z)",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            section_match,
+            "AGENTS.md must document the CSS Build Check (`css-build-check`) job",
+        )
+        assert section_match is not None
+        section_text = section_match.group(0)
+        for cmd in expected_commands:
+            self.assertIn(
+                cmd,
+                section_text,
+                (
+                    f"AGENTS.md `css-build-check` section must document {cmd!r} "
+                    "to stay in parity with .github/workflows/ci.yml"
+                ),
+            )
+
+    def test_agents_md_documents_runtime_sources_and_outputs(self):
+        build_runtime_text = BUILD_RUNTIME_JS_PATH.read_text(encoding="utf-8")
+        targets_match = re.search(
+            r"const STANDALONE_TARGETS = \[(.*?)\n\];",
+            build_runtime_text,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(
+            targets_match,
+            "scripts/build_runtime.js must define STANDALONE_TARGETS",
+        )
+        assert targets_match is not None
+        targets_block = targets_match.group(1)
+
+        standalone_sources: list[str] = []
+        for src in re.findall(r"src:\s*'([^']+)'", targets_block):
+            if src not in standalone_sources:
+                standalone_sources.append(src)
+        self.assertGreater(
+            len(standalone_sources),
+            0,
+            "Expected standalone runtime source entries in scripts/build_runtime.js",
+        )
+        if "src/engines/${game}.js" in targets_block:
+            standalone_sources.append("src/engines/*.js")
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        format_note_match = re.search(
+            r"(?m)^- After formatting or editing .*$",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            format_note_match,
+            "AGENTS.md must include the formatting/runtime build note",
+        )
+        assert format_note_match is not None
+        format_note = format_note_match.group(0)
+
+        deploy_note_match = re.search(
+            r"(?m)^- If you edit shared runtime assets .*$",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            deploy_note_match,
+            "AGENTS.md must include the deploy-gate shared runtime asset note",
+        )
+        assert deploy_note_match is not None
+        deploy_note = deploy_note_match.group(0)
+
+        for label, note_text in (
+            ("lint/format runtime note", format_note),
+            ("deploy-gate runtime note", deploy_note),
+        ):
+            missing_sources = [src for src in standalone_sources if src not in note_text]
+            self.assertEqual(
+                missing_sources,
+                [],
+                (
+                    f"AGENTS.md {label} is missing runtime source path(s) from "
+                    f"scripts/build_runtime.js: {missing_sources}"
+                ),
+            )
+            self.assertIn(
+                "games/footy-shell.{js,min.js}",
+                note_text,
+                f"AGENTS.md {label} must document `games/footy-shell.{{js,min.js}}` outputs",
+            )
+
+    def test_agents_md_documents_all_compile_and_stage_test_suites(self):
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        summary_match = re.search(
+            r"(?m)^The `deploy\.yml` stages execute .*$",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            summary_match,
+            "AGENTS.md must contain the `deploy.yml` stages summary paragraph",
+        )
+        assert summary_match is not None
+        summary_line = summary_match.group(0)
+
+        expected_js_suites: list[str] = []
+        expected_py_suites: list[str] = []
+        for check in STAGES["compile_and_stage"]:
+            if check.runtime == "node":
+                for arg in check.args:
+                    if arg.startswith("tests/") and arg.endswith(".js"):
+                        expected_js_suites.append(Path(arg).name)
+            elif check.runtime == "python":
+                for arg in check.args:
+                    if arg.startswith("tests/") and arg.endswith(".py"):
+                        expected_py_suites.append(Path(arg).name)
+                    elif _PY_DOTTED_TEST_RE.fullmatch(arg):
+                        expected_py_suites.append(arg)
+
+        self.assertGreater(
+            len(expected_js_suites),
+            0,
+            "Expected JS test suites in scripts/verify_ci.py compile_and_stage",
+        )
+        self.assertGreater(
+            len(expected_py_suites),
+            0,
+            "Expected Python test suites in scripts/verify_ci.py compile_and_stage",
+        )
+
+        missing_js = [suite for suite in expected_js_suites if suite not in summary_line]
+        self.assertEqual(
+            missing_js,
+            [],
+            (
+                "AGENTS.md `deploy.yml` stages summary is missing compile_and_stage JS test "
+                f"suite(s): {missing_js}"
+            ),
+        )
+        missing_py = [suite for suite in expected_py_suites if suite not in summary_line]
+        self.assertEqual(
+            missing_py,
+            [],
+            (
+                "AGENTS.md `deploy.yml` stages summary is missing compile_and_stage Python test "
+                f"suite(s): {missing_py}"
+            ),
+        )
+
+    def test_agents_md_documents_all_python_version_workflows(self):
+        workflow_files = sorted(
+            p for p in WORKFLOWS_DIR.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
+        )
+        expected_workflows = {
+            f".github/workflows/{p.name}"
+            for p in workflow_files
+            if re.search(
+                r"python-version-file:\s*['\"]?\.python-version['\"]?",
+                p.read_text(encoding="utf-8"),
+            )
+        }
+        self.assertGreater(
+            len(expected_workflows),
+            0,
+            "Expected at least one workflow reading python-version-file: '.python-version'",
+        )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        py_line_match = re.search(r"(?m)^- \*\*Python version\*\*:.*$", agents_text)
+        self.assertIsNotNone(
+            py_line_match,
+            "AGENTS.md must document `- **Python version**:` workflow list",
+        )
+        assert py_line_match is not None
+        documented_workflows = set(
+            re.findall(r"\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml", py_line_match.group(0))
+        )
+
+        missing = sorted(expected_workflows - documented_workflows)
+        extra = sorted(documented_workflows - expected_workflows)
+        self.assertEqual(
+            missing,
+            [],
+            f"AGENTS.md `.python-version` workflow list is missing workflow(s): {missing}",
+        )
+        self.assertEqual(
+            extra,
+            [],
+            (
+                "AGENTS.md `.python-version` workflow list includes workflow(s) that do not "
+                f"read `.python-version`: {extra}"
+            ),
+        )
 
 
 if __name__ == "__main__":
