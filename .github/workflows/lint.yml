@@ -29,8 +29,12 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
-          cache: 'pip'
-          cache-dependency-path: '.github/workflows/lint.yml'
+
+      - name: Cache pip packages (Ruff)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-ruff-${{ hashFiles('.python-version') }}-0.17.6
 
       - name: Install pinned Ruff
         run: python -m pip install --disable-pip-version-check ruff==0.17.6
@@ -103,8 +107,12 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
-          cache: 'pip'
-          cache-dependency-path: '.github/workflows/lint.yml'
+
+      - name: Cache pip packages (pre-commit)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-pre-commit-${{ hashFiles('.python-version') }}-4.7.0
 
       - name: Cache pre-commit environments
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
