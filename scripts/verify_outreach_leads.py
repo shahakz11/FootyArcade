@@ -6,16 +6,17 @@ Validates outreach_english_leads.csv and outreach_spanish_leads.csv in two modes
   - Offline mode (default, safe for deterministic CI with zero network calls):
       * Required CSV columns, READY status, and minimum lead counts (>= 50 EN, >= 50 ES)
       * Strict email syntax, duplicate email & duplicate target company detection
-      * Blocked primary inbox prefixes (support@, soporte@, api@, noreply@, no-reply@)
-      * Known parked or mismatched domains (e.g. mundomaldini.com, rubenmartin.es)
-      * At least one valid http:// or https:// URL in Fallback URL / Handle
+      * Blocked primary inbox prefixes (17 compliance/support/misrouted prefixes)
+      * Known parked or mismatched domains (e.g. mundomaldini.com, rubenmartin.es, marcadorint.com)
+      * At least one valid http:// or https:// URL in Fallback URL / Handle and bare-homepage warnings
       * playmaker.best UTM parameter compliance & localized opt-out footers
   - Live mode (--live, explicit network verification):
       * DNS MX resolution (DoH + dig fallback), flagging NXDOMAIN, null MX, and
         registrar parking/forwarding MX patterns
-      * Email domain HTTP status & parking-page signature detection
-      * Fallback URL HTTP status (rejecting 4xx/5xx/connection errors) and
-        /contact -> bare homepage redirect detection
+      * Email domain HTTP/TLS/DNS/redirect health, WAF 403 classification, and
+        parking-page signature detection
+      * Fallback URL HTTP status (rejecting 4xx/5xx/connection errors, warning on WAF 403),
+        /contact -> bare homepage redirect detection, and published email extraction
       * 100% HTTP 200 verification on all playmaker.best links in email bodies
 """
 
@@ -90,6 +91,16 @@ BLOCKED_PRIMARY_PREFIXES = frozenset(
         "no-reply",
         "donotreply",
         "do-not-reply",
+        "abuse",
+        "privacy",
+        "legal",
+        "billing",
+        "dpo",
+        "gdpr",
+        "help",
+        "webmaster",
+        "admin",
+        "careers",
     }
 )
 
@@ -97,6 +108,7 @@ KNOWN_PARKED_OR_MISMATCHED_DOMAINS = frozenset(
     {
         "mundomaldini.com",
         "rubenmartin.es",
+        "marcadorint.com",
     }
 )
 
@@ -145,6 +157,29 @@ CONTACT_PATH_SEGMENTS = frozenset(
         "contacto",
         "contact-us",
         "contactus",
+    }
+)
+
+HTML_EMAIL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+")
+MAILTO_REGEX = re.compile(r"mailto:([^\"'?\s<>]+)", re.IGNORECASE)
+NON_EMAIL_ASSET_EXTENSIONS = frozenset(
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".svg",
+        ".webp",
+        ".ico",
+        ".css",
+        ".js",
+        ".woff",
+        ".woff2",
+        ".ttf",
+        ".eot",
+        ".mp4",
+        ".webm",
+        ".avif",
     }
 )
 
@@ -414,6 +449,12 @@ def validate_offline_rows(
                 report.errors.append(
                     f"{row_label}: Fallback URL / Handle must include at least one http:// or https:// URL"
                 )
+            else:
+                for fb_url in fallback_urls:
+                    if is_bare_homepage_url(fb_url):
+                        report.warnings.append(
+                            f"{row_label}: Fallback URL is a bare homepage (empty or root path): {fb_url}"
+                        )
 
             body = row.get("Email Body") or ""
             if company and body:
@@ -646,6 +687,76 @@ def is_contact_redirect_to_homepage(original_url: str, final_url: str) -> bool:
     return orig_path in CONTACT_PATH_SEGMENTS and final_path == ""
 
 
+def is_bare_homepage_url(url: str) -> bool:
+    """Returns True when a URL has an empty or root ('/') path."""
+    parsed = urllib.parse.urlparse(str(url or "").strip())
+    return bool(parsed.scheme in ("http", "https") and parsed.netloc) and (
+        parsed.path.strip("/") == ""
+    )
+
+
+def _normalize_host(host: str) -> str:
+    norm = (host or "").strip().lower().rstrip(".")
+    if norm.startswith("www."):
+        norm = norm[4:]
+    return norm
+
+
+def is_cross_domain_redirect(domain: str, final_url: str) -> bool:
+    """Returns True when final_url resolves to a different domain than the email domain."""
+    norm_domain = _normalize_host(domain)
+    final_host = _normalize_host(urllib.parse.urlparse(final_url or "").hostname or "")
+    if not norm_domain or not final_host:
+        return False
+    return (
+        final_host != norm_domain
+        and not final_host.endswith("." + norm_domain)
+        and not norm_domain.endswith("." + final_host)
+    )
+
+
+def is_waf_challenge(status_code: int | None, body: str = "") -> bool:
+    """Distinguishes known WAF/bot-protection challenges (e.g. Cloudflare/Akamai HTTP 403)."""
+    if status_code == 403:
+        return True
+    lower = (body or "").lower()
+    return status_code in (429, 503) and (
+        "cloudflare" in lower or "cf-ray" in lower or "akamai" in lower
+    )
+
+
+def extract_emails_from_html(html: str) -> set[str]:
+    """Extracts published mailto: and visible email addresses from HTML content."""
+    if not html or "@" not in html:
+        return set()
+    candidates: set[str] = set()
+    for raw in MAILTO_REGEX.findall(html):
+        decoded = urllib.parse.unquote(raw).strip()
+        for part in decoded.split(","):
+            candidates.add(part.strip().rstrip(".,;:!?)").lower())
+
+    # Scan bounded windows around '@' to guarantee O(n) performance on minified HTML/base64 data.
+    idx = 0
+    html_len = len(html)
+    while True:
+        at_pos = html.find("@", idx)
+        if at_pos == -1:
+            break
+        window = html[max(0, at_pos - 64) : min(html_len, at_pos + 255)]
+        for raw in HTML_EMAIL_REGEX.findall(window):
+            candidates.add(raw.strip().rstrip(".,;:!?)").lower())
+        idx = at_pos + 1
+
+    valid: set[str] = set()
+    for email in candidates:
+        if len(email) > 254 or not EMAIL_REGEX.match(email):
+            continue
+        if any(email.endswith(ext) for ext in NON_EMAIL_ASSET_EXTENSIONS):
+            continue
+        valid.add(email)
+    return valid
+
+
 def run_live_checks(
     en_rows: list[dict[str, str]],
     es_rows: list[dict[str, str]],
@@ -664,7 +775,7 @@ def run_live_checks(
 
     # 1. Collect unique email domains, fallback URLs, and playmaker.best URLs
     domain_to_rows: dict[str, list[str]] = {}
-    fallback_to_rows: dict[str, list[str]] = {}
+    fallback_to_entries: dict[str, list[tuple[str, str]]] = {}
     playmaker_urls: dict[str, list[str]] = {}
 
     for label, row in all_rows:
@@ -674,16 +785,17 @@ def run_live_checks(
             domain_to_rows.setdefault(domain, []).append(label)
 
         for fb_url in extract_http_urls(row.get("Fallback URL / Handle") or ""):
-            fallback_to_rows.setdefault(fb_url, []).append(label)
+            fallback_to_entries.setdefault(fb_url, []).append((label, email))
 
         for raw_pm in PLAYMAKER_URL_REGEX.findall(row.get("Email Body") or ""):
             clean_pm = raw_pm.rstrip(".,;:!?")
             base_pm = clean_pm.split("?", 1)[0]
             playmaker_urls.setdefault(base_pm, []).append(label)
 
-    # 2. Check MX records + email domain parking signatures
-    def _check_domain(domain: str) -> tuple[str, list[str]]:
+    # 2. Check MX records + email domain HTTP/TLS/redirect health & parking signatures
+    def _check_domain(domain: str) -> tuple[str, list[str], list[str]]:
         errs: list[str] = []
+        warns: list[str] = []
         status, exchanges = resolve_mx_records(domain, timeout=timeout)
         if status == "nxdomain":
             errs.append(f"MX NXDOMAIN for {domain}")
@@ -699,44 +811,98 @@ def run_live_checks(
                 errs.append(f"Suspect registrar/parking/forwarding MX {suspect!r} for {domain}")
 
         if domain not in PUBLIC_WEBMAIL_DOMAINS:
-            http_status, _final, body, _err = fetch_http_status(
+            https_status, https_final, body, https_err = fetch_http_status(
                 f"https://{domain}", timeout=timeout
             )
-            if http_status is None:
-                http_status, _final, body, _err = fetch_http_status(
+            http_status, final_url, fetch_err = https_status, https_final, https_err
+            if https_status is None:
+                http_status, final_url, body, http_err = fetch_http_status(
                     f"http://{domain}", timeout=timeout
                 )
+                if http_status is None:
+                    warns.append(
+                        f"[LIVE DOMAIN HTTP] Email domain web fetch failed for {domain} "
+                        f"(HTTPS: {https_err}; HTTP: {http_err})"
+                    )
+                else:
+                    fetch_err = http_err
+
+            if http_status is not None:
+                if is_waf_challenge(http_status, body):
+                    warns.append(
+                        f"[LIVE DOMAIN WAF] Email domain {domain} returned WAF/bot-protection HTTP {http_status}"
+                    )
+                elif http_status >= 400:
+                    detail = fetch_err or f"HTTP {http_status}"
+                    warns.append(f"[LIVE DOMAIN HTTP] Email domain {domain} returned {detail}")
+                if final_url and is_cross_domain_redirect(domain, final_url):
+                    warns.append(
+                        f"[LIVE DOMAIN REDIRECT] Email domain {domain} redirected cross-domain to {final_url}"
+                    )
+
             if body:
                 parked_sig = is_parked_html(body)
                 if parked_sig:
                     errs.append(f"Parked page signature {parked_sig!r} on domain {domain}")
-        return domain, errs
+        return domain, errs, warns
 
     report.mx_checked = len(domain_to_rows)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        for domain, errs in pool.map(_check_domain, sorted(domain_to_rows)):
+        for domain, errs, warns in pool.map(_check_domain, sorted(domain_to_rows)):
+            rows_str = ", ".join(domain_to_rows[domain][:3])
             for err in errs:
-                rows_str = ", ".join(domain_to_rows[domain][:3])
                 report.errors.append(f"[LIVE MX/WEB] {err} (used by {rows_str})")
+            for warn in warns:
+                report.warnings.append(f"{warn} (used by {rows_str})")
 
-    # 3. Check fallback URLs
-    def _check_fallback(url: str) -> tuple[str, list[str]]:
+    # 3. Check fallback URLs + extract published contact-page emails
+    def _check_fallback(url: str) -> tuple[str, list[str], list[str]]:
         errs: list[str] = []
-        status, final_url, _body, err_msg = fetch_http_status(url, timeout=timeout)
+        warns: list[str] = []
+        status, final_url, body, err_msg = fetch_http_status(url, timeout=timeout, max_bytes=524288)
         if status is None:
             errs.append(f"Fallback URL unreachable ({err_msg}): {url}")
+        elif is_waf_challenge(status, body):
+            warns.append(
+                f"[LIVE FALLBACK WAF] Fallback URL returned WAF/bot-protection HTTP {status}: {url}"
+            )
         elif status >= 400:
             errs.append(f"Fallback URL returned HTTP {status}: {url}")
         elif is_contact_redirect_to_homepage(url, final_url):
             errs.append(f"Fallback /contact URL redirects to bare homepage: {url} -> {final_url}")
-        return url, errs
+        else:
+            if is_bare_homepage_url(url):
+                warns.append(
+                    f"[LIVE FALLBACK HOMEPAGE] Fallback URL is a bare homepage (empty or root path): {url}"
+                )
+            else:
+                published_emails = extract_emails_from_html(body)
+                for label, expected_email in fallback_to_entries[url]:
+                    if expected_email and expected_email not in published_emails:
+                        if published_emails:
+                            sample = ", ".join(sorted(published_emails)[:5])
+                            warns.append(
+                                f"[LIVE FALLBACK EMAIL] {label}: Recipient Email {expected_email!r} "
+                                f"not found on contact page {url} (published: {sample})"
+                            )
+                        else:
+                            warns.append(
+                                f"[LIVE FALLBACK EMAIL] {label}: Recipient Email {expected_email!r} "
+                                f"not found on contact page {url} (no emails extracted; may be JS-rendered)"
+                            )
+        return url, errs, warns
 
-    report.fallback_urls_checked = len(fallback_to_rows)
+    report.fallback_urls_checked = len(fallback_to_entries)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        for url, errs in pool.map(_check_fallback, sorted(fallback_to_rows)):
+        for url, errs, warns in pool.map(_check_fallback, sorted(fallback_to_entries)):
+            rows_str = ", ".join(label for label, _ in fallback_to_entries[url][:3])
             for err in errs:
-                rows_str = ", ".join(fallback_to_rows[url][:3])
                 report.errors.append(f"[LIVE FALLBACK] {err} (used by {rows_str})")
+            for warn in warns:
+                if warn.startswith("[LIVE FALLBACK EMAIL]"):
+                    report.warnings.append(warn)
+                else:
+                    report.warnings.append(f"{warn} (used by {rows_str})")
 
     # 4. Check playmaker.best URLs return HTTP 200
     def _check_playmaker(url: str) -> tuple[str, list[str]]:
@@ -851,6 +1017,10 @@ def main(argv: list[str] | None = None) -> int:
                 f"{report.fallback_urls_checked} fallback URLs, "
                 f"{report.playmaker_urls_checked} playmaker.best paths"
             )
+        if report.warnings:
+            print(f"\n⚠️  Found {len(report.warnings)} warning(s):")
+            for warn in report.warnings:
+                print(f"  - {warn}")
         if report.errors:
             print(f"\n❌ Found {len(report.errors)} error(s):")
             for err in report.errors:
