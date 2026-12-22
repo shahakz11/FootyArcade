@@ -227,7 +227,7 @@ function runTests() {
           puzzleNum: 10,
           theme: 'Real Madrid',
           guess: 'Eden Hazard',
-          context: 'Cutoff: €30M',
+          context: 'Club mode. Cutoff: €30M',
         }),
       },
     });

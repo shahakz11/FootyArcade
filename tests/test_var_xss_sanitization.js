@@ -199,7 +199,7 @@ async function runTests() {
               puzzleNum: 1,
               theme: '<b>Target Club</b>',
               guess: markerTransfers,
-              context: 'Cutoff: 10M <script>bad()</script>',
+              context: 'Club mode. Cutoff: 10M <script>bad()</script>',
             }),
           },
         })

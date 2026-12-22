@@ -436,6 +436,15 @@ function attachGlobals(env) {
     configurable: true,
     writable: true,
   });
+  for (const prop of ['FootyUI', 'FootyConsent']) {
+    Object.defineProperty(globalThis, prop, {
+      get: () => env.win[prop],
+      set: (val) => {
+        env.win[prop] = val;
+      },
+      configurable: true,
+    });
+  }
 }
 
 async function flushMicrotasks(ticks = 6) {
