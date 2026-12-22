@@ -448,6 +448,7 @@
       top_scorers_partial_msg:
         'Full time whistle! You cleared the board and found {score} out of {total} top scorers.',
       top_scorers_loss_msg: 'You found {score} out of {total} top scorers.',
+      top_scorers_mob_goals: '({goals} goals)',
       this_and_that_locked_player: 'Locked Player',
 
       td_give_up_msg: 'Are you sure you want to give up and reveal the full career path?',
@@ -1036,6 +1037,7 @@
       top_scorers_partial_msg:
         '¡Pitido final! Completaste el tablero y acertaste {score} de {total} máximos goleadores.',
       top_scorers_loss_msg: 'Acertaste {score} de {total} máximos goleadores.',
+      top_scorers_mob_goals: '({goals} goles)',
       this_and_that_locked_player: 'Jugador Bloqueado',
 
       td_give_up_msg: '¿Estás seguro de que quieres rendirte y revelar toda la trayectoria?',
@@ -1454,7 +1456,6 @@
     'Egypt;Egipto;egipcio\n' +
     'Ghana;;ghanés\n' +
     'Turkey;Turquía;turco\n' +
-    'Türkiye;-;turco\n' +
     'Greece;Grecia;griego\n' +
     'Czech Republic|Czechia;República Checa;checo\n' +
     'Serbia;;serbio\n' +
@@ -1473,14 +1474,12 @@
     'Slovakia;Eslovaquia;eslovaco\n' +
     'Slovenia;Eslovenia;esloveno\n' +
     'Bosnia-Herzegovina|Bosnia and Herzegovina;Bosnia y Herzegovina;bosnio\n' +
-    'Bosnia & Herzegovina;-;bosnio\n' +
     'Finland;Finlandia;finlandés\n' +
     'Iceland;Islandia;islandés\n' +
     'Albania;;albanés\n' +
     'Georgia;;georgiano\n' +
     'Mali;Malí;maliense\n' +
     'Guinea;;guineano\n' +
-    'Guinea-Bissau;-;bisauguineano\n' +
     'Gabon;Gabón;gabonés\n' +
     'DR Congo|Democratic Republic of the Congo;RD Congo;congoleño\n' +
     'South Africa;Sudáfrica;sudafricano\n' +
@@ -1499,7 +1498,10 @@
     'Honduras;;hondureño\n' +
     'Panama;Panamá;panameño\n' +
     'Bolivia;;boliviano\n' +
-    'Trinidad and Tobago;Trinidad y Tobago;trinitense'
+    'Trinidad and Tobago;Trinidad y Tobago;trinitense\n' +
+    'Türkiye;-;turco\n' +
+    'Bosnia & Herzegovina;-;bosnio\n' +
+    'Guinea-Bissau;-;bisauguineano'
   )
     .split('\n')
     .forEach((row) => {
