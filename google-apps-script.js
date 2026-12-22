@@ -456,9 +456,9 @@ function getOverridesPerGameCacheKey_(gameId) {
 }
 
 /**
- * Invalidates get_overrides cache entries (global and per-game).
+ * Builds deduplicated get_overrides read-cache keys (global + per-game).
  */
-function invalidateOverridesCache_(gameId) {
+function getOverrideReadCacheKeys_(gameId) {
   const keys = [OVERRIDES_CACHE_KEY_ALL];
   const seen = {};
   seen[OVERRIDES_CACHE_KEY_ALL] = true;
@@ -479,6 +479,25 @@ function invalidateOverridesCache_(gameId) {
       }
     }
   }
+  return keys;
+}
+
+/**
+ * Invalidates get_overrides read caches and get_approved_overrides in one batch
+ * without deleting OVERRIDE_KEYS_CACHE_KEY (used after override staging updates
+ * OVERRIDE_KEYS_CACHE_KEY under lock).
+ */
+function invalidateOverrideReadCaches_(gameId) {
+  const keys = getOverrideReadCacheKeys_(gameId);
+  keys.push(APPROVED_OVERRIDES_CACHE_KEY);
+  safeCacheRemoveKeys_(keys);
+}
+
+/**
+ * Invalidates get_overrides cache entries (global and per-game) and dedup keys cache.
+ */
+function invalidateOverridesCache_(gameId) {
+  const keys = getOverrideReadCacheKeys_(gameId);
   keys.push(OVERRIDE_KEYS_CACHE_KEY);
   safeCacheRemoveKeys_(keys);
 }
@@ -1469,19 +1488,13 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
     }
 
     const cache = CacheService.getScriptCache();
-    if (!cache || typeof cache.get !== 'function' || typeof cache.put !== 'function') {
+    const canReadCache = Boolean(
+      cache && (typeof cache.getAll === 'function' || typeof cache.get === 'function')
+    );
+    const canWriteCache = Boolean(cache && typeof cache.put === 'function');
+    if (!canReadCache || !canWriteCache) {
       return { allowed: false, scope: 'error', retryAfterSec: 0 };
     }
-
-    lock = LockService.getScriptLock();
-    if (
-      !lock ||
-      typeof lock.tryLock !== 'function' ||
-      !lock.tryLock(VAR_RATE_LIMIT_LOCK_TIMEOUT_MS)
-    ) {
-      return { allowed: false, scope: 'error', retryAfterSec: 0 };
-    }
-    lockAcquired = true;
 
     const nowMs = Date.now();
     const windowMs = VAR_RATE_LIMIT_WINDOW_SEC * 1000;
@@ -1516,11 +1529,39 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
     const anonPoolCacheKey = 'var_rl_anon_pool_' + bucket;
     const globalCacheKey = 'var_rl_g_' + bucket;
     const dailyCacheKey = 'var_rl_d_' + utcDay;
+    const readKeys = isAnonymous
+      ? [visitorCacheKey, anonPoolCacheKey, globalCacheKey, dailyCacheKey]
+      : [visitorCacheKey, globalCacheKey, dailyCacheKey];
 
-    const visitorCount = parseNonNegativeIntStrict_(cache.get(visitorCacheKey));
-    const anonPoolCount = isAnonymous ? parseNonNegativeIntStrict_(cache.get(anonPoolCacheKey)) : 0;
-    const globalCount = parseNonNegativeIntStrict_(cache.get(globalCacheKey));
-    const cacheDailyCount = parseNonNegativeIntStrict_(cache.get(dailyCacheKey));
+    lock = LockService.getScriptLock();
+    if (
+      !lock ||
+      typeof lock.tryLock !== 'function' ||
+      !lock.tryLock(VAR_RATE_LIMIT_LOCK_TIMEOUT_MS)
+    ) {
+      return { allowed: false, scope: 'error', retryAfterSec: 0 };
+    }
+    lockAcquired = true;
+
+    let cachedValues;
+    if (typeof cache.getAll === 'function') {
+      cachedValues = cache.getAll(readKeys);
+      if (!cachedValues || typeof cachedValues !== 'object') {
+        return { allowed: false, scope: 'error', retryAfterSec: 0 };
+      }
+    } else {
+      cachedValues = {};
+      for (let i = 0; i < readKeys.length; i++) {
+        cachedValues[readKeys[i]] = cache.get(readKeys[i]);
+      }
+    }
+
+    const visitorCount = parseNonNegativeIntStrict_(cachedValues[visitorCacheKey]);
+    const anonPoolCount = isAnonymous
+      ? parseNonNegativeIntStrict_(cachedValues[anonPoolCacheKey])
+      : 0;
+    const globalCount = parseNonNegativeIntStrict_(cachedValues[globalCacheKey]);
+    const cacheDailyCount = parseNonNegativeIntStrict_(cachedValues[dailyCacheKey]);
 
     if (
       isNaN(visitorCount) ||
@@ -1540,8 +1581,28 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
       typeof PropertiesService.getScriptProperties === 'function'
     ) {
       scriptProps = PropertiesService.getScriptProperties();
-      if (scriptProps && typeof scriptProps.getProperty === 'function') {
-        const configuredDailyCap = scriptProps.getProperty('VAR_GLOBAL_MAX_PER_DAY');
+      if (scriptProps) {
+        let configuredDailyCap = null;
+        let rawDailyProp = null;
+        if (typeof scriptProps.getProperties === 'function') {
+          const allProps = scriptProps.getProperties();
+          if (!allProps || typeof allProps !== 'object') {
+            return { allowed: false, scope: 'error', retryAfterSec: 0 };
+          }
+          configuredDailyCap = Object.prototype.hasOwnProperty.call(
+            allProps,
+            'VAR_GLOBAL_MAX_PER_DAY'
+          )
+            ? allProps.VAR_GLOBAL_MAX_PER_DAY
+            : null;
+          rawDailyProp = Object.prototype.hasOwnProperty.call(allProps, VAR_DAILY_RL_PROP_KEY)
+            ? allProps[VAR_DAILY_RL_PROP_KEY]
+            : null;
+        } else if (typeof scriptProps.getProperty === 'function') {
+          configuredDailyCap = scriptProps.getProperty('VAR_GLOBAL_MAX_PER_DAY');
+          rawDailyProp = scriptProps.getProperty(VAR_DAILY_RL_PROP_KEY);
+        }
+
         if (
           configuredDailyCap !== null &&
           configuredDailyCap !== undefined &&
@@ -1552,7 +1613,6 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
             dailyCap = parsedCap;
           }
         }
-        const rawDailyProp = scriptProps.getProperty(VAR_DAILY_RL_PROP_KEY);
         if (rawDailyProp !== null && rawDailyProp !== undefined && rawDailyProp !== '') {
           const parsedDailyProp = JSON.parse(rawDailyProp);
           if (!parsedDailyProp || typeof parsedDailyProp !== 'object') {
@@ -1586,11 +1646,22 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
 
     const ttl = VAR_RATE_LIMIT_WINDOW_SEC + 5;
     const nextDailyCount = dailyCount + 1;
-    cache.put(visitorCacheKey, String(visitorCount + 1), ttl);
+    const minuteCounters = {};
+    minuteCounters[visitorCacheKey] = String(visitorCount + 1);
     if (isAnonymous) {
-      cache.put(anonPoolCacheKey, String(anonPoolCount + 1), ttl);
+      minuteCounters[anonPoolCacheKey] = String(anonPoolCount + 1);
     }
-    cache.put(globalCacheKey, String(globalCount + 1), ttl);
+    minuteCounters[globalCacheKey] = String(globalCount + 1);
+
+    if (typeof cache.putAll === 'function') {
+      cache.putAll(minuteCounters, ttl);
+    } else {
+      cache.put(visitorCacheKey, String(visitorCount + 1), ttl);
+      if (isAnonymous) {
+        cache.put(anonPoolCacheKey, String(anonPoolCount + 1), ttl);
+      }
+      cache.put(globalCacheKey, String(globalCount + 1), ttl);
+    }
     cache.put(dailyCacheKey, String(nextDailyCount), VAR_DAILY_RL_TTL_SECONDS);
 
     if (scriptProps && typeof scriptProps.setProperty === 'function') {
@@ -3433,58 +3504,82 @@ function handleVarCheck(payload) {
     if (varResult.accepted && !varResult.isError) {
       let overrideLock = null;
       let acquiredOverrideLock = false;
+      let stagedNewOverride = false;
       try {
+        const overrideScopeKey = buildOverrideScopeKey_(
+          resolvedStepNumber,
+          resolvedTableNumbers,
+          resolvedTableNumber
+        );
+        const dedupKey = buildOverrideDedupKey_(
+          gameId,
+          resolvedOverridePuzzleId,
+          guess,
+          overrideScopeKey
+        );
+        const overrideRowValues = {
+          timestamp: timestamp,
+          'game id': sanitizeVarText(gameId, 64),
+          'puzzle number': puzzleNum,
+          'player name': sanitizeVarText(guess, 150),
+          stat: sanitizeVarText(varResult.stat || '', 120),
+          'fee amount': Number(varResult.fee_amount) || 0,
+          year: sanitizeVarText(varResult.year || '', 32),
+          'from club': sanitizeVarText(varResult.from_club || '', 120),
+          'to club': sanitizeVarText(varResult.to_club || varResult.club || theme || '', 120),
+          goals: parseInt(varResult.goals, 10) || 0,
+          reason: sanitizeVarText(varResult.reason || '', 400),
+          status: 'Pending',
+          'puzzle id': resolvedOverridePuzzleId,
+          'table number': resolvedTableNumber,
+          'table numbers':
+            resolvedTableNumbers.length > 0 ? JSON.stringify(resolvedTableNumbers) : '',
+          nationality: sanitizeVarText(varResult.nationality || '', 80),
+          club: sanitizeVarText(varResult.club || '', 120),
+          appearances: sanitizeVarText(varResult.appearances || '', 32),
+          'step number': resolvedStepNumber,
+          'player id': resolvedPlayerId,
+          'applied date': '',
+        };
+        let statusValidationRule = null;
         if (
-          typeof LockService !== 'undefined' &&
-          LockService &&
-          typeof LockService.getScriptLock === 'function'
+          typeof SpreadsheetApp !== 'undefined' &&
+          SpreadsheetApp &&
+          typeof SpreadsheetApp.newDataValidation === 'function'
         ) {
-          overrideLock = LockService.getScriptLock();
-          acquiredOverrideLock = Boolean(overrideLock && overrideLock.tryLock(10000));
+          statusValidationRule = SpreadsheetApp.newDataValidation()
+            .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
+            .setAllowInvalid(false)
+            .build();
+        }
+
+        let hasOverrideLockService = false;
+        if (typeof LockService !== 'undefined' && LockService) {
+          if (typeof LockService.getDocumentLock === 'function') {
+            hasOverrideLockService = true;
+            overrideLock = LockService.getDocumentLock();
+          }
+          if (!overrideLock && typeof LockService.getScriptLock === 'function') {
+            hasOverrideLockService = true;
+            overrideLock = LockService.getScriptLock();
+          }
+        }
+        if (hasOverrideLockService) {
+          acquiredOverrideLock = Boolean(
+            overrideLock &&
+            typeof overrideLock.tryLock === 'function' &&
+            overrideLock.tryLock(10000)
+          );
           if (!acquiredOverrideLock) {
-            console.error('Failed to acquire script lock for Puzzle Overrides staging; skipping.');
+            console.error(
+              'Failed to acquire override lock for Puzzle Overrides staging; skipping.'
+            );
           }
         } else {
           acquiredOverrideLock = true;
         }
 
         if (acquiredOverrideLock) {
-          const overrideScopeKey = buildOverrideScopeKey_(
-            resolvedStepNumber,
-            resolvedTableNumbers,
-            resolvedTableNumber
-          );
-          const dedupKey = buildOverrideDedupKey_(
-            gameId,
-            resolvedOverridePuzzleId,
-            guess,
-            overrideScopeKey
-          );
-          const overrideRowValues = {
-            timestamp: timestamp,
-            'game id': sanitizeVarText(gameId, 64),
-            'puzzle number': puzzleNum,
-            'player name': sanitizeVarText(guess, 150),
-            stat: sanitizeVarText(varResult.stat || '', 120),
-            'fee amount': Number(varResult.fee_amount) || 0,
-            year: sanitizeVarText(varResult.year || '', 32),
-            'from club': sanitizeVarText(varResult.from_club || '', 120),
-            'to club': sanitizeVarText(varResult.to_club || varResult.club || theme || '', 120),
-            goals: parseInt(varResult.goals, 10) || 0,
-            reason: sanitizeVarText(varResult.reason || '', 400),
-            status: 'Pending',
-            'puzzle id': resolvedOverridePuzzleId,
-            'table number': resolvedTableNumber,
-            'table numbers':
-              resolvedTableNumbers.length > 0 ? JSON.stringify(resolvedTableNumbers) : '',
-            nationality: sanitizeVarText(varResult.nationality || '', 80),
-            club: sanitizeVarText(varResult.club || '', 120),
-            appearances: sanitizeVarText(varResult.appearances || '', 32),
-            'step number': resolvedStepNumber,
-            'player id': resolvedPlayerId,
-            'applied date': '',
-          };
-
           let stagedOverrideFast = false;
           if (hasSheetsValuesAppend && spreadsheetId) {
             try {
@@ -3496,6 +3591,7 @@ function handleVarCheck(payload) {
               );
               let fastReady = false;
               let fastAlreadySaved = false;
+              let fastIndexRebuiltFromSheet = false;
 
               if (headersValid && keysValid) {
                 fastAlreadySaved = Object.prototype.hasOwnProperty.call(fastKeyIndex, dedupKey);
@@ -3516,11 +3612,7 @@ function handleVarCheck(payload) {
                       const dedupScan = buildOverrideKeyIndexFromRows_(ovRows, dedupKey);
                       fastKeyIndex = dedupScan.overrideKeyIndex;
                       fastAlreadySaved = dedupScan.alreadySaved;
-                      safeCachePutJson_(
-                        OVERRIDE_KEYS_CACHE_KEY,
-                        fastKeyIndex,
-                        OVERRIDE_KEYS_CACHE_TTL_SECONDS
-                      );
+                      fastIndexRebuiltFromSheet = true;
                       fastReady = true;
                     }
                   }
@@ -3564,9 +3656,14 @@ function handleVarCheck(payload) {
                     "'Puzzle Overrides'!A1",
                     { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
                   );
-                  invalidateOverridesCache_(gameId);
-                  invalidateApprovedOverridesCache_();
                   fastKeyIndex[dedupKey] = 1;
+                  safeCachePutJson_(
+                    OVERRIDE_KEYS_CACHE_KEY,
+                    fastKeyIndex,
+                    OVERRIDE_KEYS_CACHE_TTL_SECONDS
+                  );
+                  stagedNewOverride = true;
+                } else if (fastIndexRebuiltFromSheet) {
                   safeCachePutJson_(
                     OVERRIDE_KEYS_CACHE_KEY,
                     fastKeyIndex,
@@ -3611,6 +3708,7 @@ function handleVarCheck(payload) {
               ? {}
               : safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
             let alreadySaved = false;
+            let indexRebuiltFromSheet = false;
 
             if (
               overrideKeyIndex &&
@@ -3623,30 +3721,29 @@ function handleVarCheck(payload) {
               const dedupScan = buildOverrideKeyIndexFromRows_(existingRows, dedupKey);
               overrideKeyIndex = dedupScan.overrideKeyIndex;
               alreadySaved = dedupScan.alreadySaved;
-              safeCachePutJson_(
-                OVERRIDE_KEYS_CACHE_KEY,
-                overrideKeyIndex,
-                OVERRIDE_KEYS_CACHE_TTL_SECONDS
-              );
+              indexRebuiltFromSheet = true;
             }
 
             if (!alreadySaved) {
               const overrideRow = buildPuzzleOverrideRow_(overrideHeaderMap, overrideRowValues);
               overridesSheet.appendRow(sanitizeRow(overrideRow));
-              if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
+              if (statusValidationRule) {
                 const newOverrideRow = overridesSheet.getLastRow();
                 const statusColNumber =
                   (overrideHeaderMap['status'] !== undefined ? overrideHeaderMap['status'] : 11) +
                   1;
-                const ovRule = SpreadsheetApp.newDataValidation()
-                  .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
-                  .setAllowInvalid(false)
-                  .build();
-                overridesSheet.getRange(newOverrideRow, statusColNumber).setDataValidation(ovRule);
+                overridesSheet
+                  .getRange(newOverrideRow, statusColNumber)
+                  .setDataValidation(statusValidationRule);
               }
-              invalidateOverridesCache_(gameId);
-              invalidateApprovedOverridesCache_();
               overrideKeyIndex[dedupKey] = 1;
+              safeCachePutJson_(
+                OVERRIDE_KEYS_CACHE_KEY,
+                overrideKeyIndex,
+                OVERRIDE_KEYS_CACHE_TTL_SECONDS
+              );
+              stagedNewOverride = true;
+            } else if (indexRebuiltFromSheet) {
               safeCachePutJson_(
                 OVERRIDE_KEYS_CACHE_KEY,
                 overrideKeyIndex,
@@ -3667,6 +3764,9 @@ function handleVarCheck(payload) {
             overrideLock.releaseLock();
           } catch (lockReleaseErr) {}
         }
+      }
+      if (stagedNewOverride) {
+        invalidateOverrideReadCaches_(gameId);
       }
     }
   } catch (sheetErr) {
@@ -4418,20 +4518,31 @@ function consumeGiphyFetchBudget_(cache) {
       return false;
     }
 
-    lock = LockService.getScriptLock();
-    if (!lock || !lock.tryLock(LOCK_TIMEOUT_MS)) {
-      return false;
-    }
-    lockAcquired = true;
-
     const now = new Date();
     const minuteBucket = Math.floor(now.getTime() / 60000);
     const utcDay = now.toISOString().slice(0, 10);
     const minuteKey = 'giphy_budget_min_' + minuteBucket;
     const dayKey = 'giphy_budget_day_' + utcDay;
 
-    const rawMin = activeCache.get(minuteKey);
-    const rawDay = activeCache.get(dayKey);
+    lock = LockService.getScriptLock();
+    if (!lock || !lock.tryLock(LOCK_TIMEOUT_MS)) {
+      return false;
+    }
+    lockAcquired = true;
+
+    let rawMin;
+    let rawDay;
+    if (typeof activeCache.getAll === 'function') {
+      const budgetValues = activeCache.getAll([minuteKey, dayKey]);
+      if (!budgetValues || typeof budgetValues !== 'object') {
+        return false;
+      }
+      rawMin = budgetValues[minuteKey];
+      rawDay = budgetValues[dayKey];
+    } else {
+      rawMin = activeCache.get(minuteKey);
+      rawDay = activeCache.get(dayKey);
+    }
     const minCount =
       rawMin !== null && rawMin !== undefined && rawMin !== '' ? parseInt(rawMin, 10) : 0;
     const dayCount =
