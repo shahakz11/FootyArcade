@@ -17,14 +17,18 @@ WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WORKSPACE_ROOT))
 
 from scripts.render_linemup_short import (
+    DEFAULT_DELAY_RENDER_TIMEOUT_MS,
     REQUIRED_AUDIO_ASSETS,
     REQUIRED_AVATAR_ASSETS,
     build_remotion_command,
     create_argument_parser,
+    execute_remotion_render,
+    get_default_ci_concurrency,
     get_default_gl_renderer,
     get_or_extract_payload,
     render_linemup_short,
     resolve_day_from_match_id,
+    resolve_diagnostic_log_path,
     validate_assets,
     verify_payload_schema,
 )
@@ -84,6 +88,30 @@ class TestArgumentParsing(unittest.TestCase):
         self.assertEqual(args.frames, "0-30")
         self.assertEqual(args.gl, "swangle")
         self.assertEqual(args.concurrency, 2)
+
+    def test_performance_and_diagnostics_cli_arguments(self):
+        defaults = self.parser.parse_args([])
+        self.assertIsNone(defaults.image_format)
+        self.assertIsNone(defaults.x264_preset)
+        self.assertEqual(defaults.delay_render_timeout_ms, DEFAULT_DELAY_RENDER_TIMEOUT_MS)
+        self.assertIsNone(defaults.log_file)
+
+        parsed = self.parser.parse_args(
+            [
+                "--image-format",
+                "png",
+                "--x264-preset",
+                "ultrafast",
+                "--delay-render-timeout-ms",
+                "90000",
+                "--log-file",
+                "/tmp/render.log",
+            ]
+        )
+        self.assertEqual(parsed.image_format, "png")
+        self.assertEqual(parsed.x264_preset, "ultrafast")
+        self.assertEqual(parsed.delay_render_timeout_ms, 90000)
+        self.assertEqual(parsed.log_file, "/tmp/render.log")
 
     def test_hardware_accel_explicit_flag(self):
         args_enabled = self.parser.parse_args(["--hardware-accel"])
@@ -274,6 +302,29 @@ class TestRemotionCommandGeneration(unittest.TestCase):
             get_default_gl_renderer("linux", {"CI": "true", "DISPLAY": ":99"}), "swangle"
         )
         self.assertEqual(get_default_gl_renderer("linux", {"DISPLAY": ":0"}), "swangle")
+        self.assertEqual(
+            get_default_gl_renderer("linux", {"REMOTION_GL": "swiftshader"}), "swiftshader"
+        )
+
+    def test_ci_concurrency_and_diagnostic_log_path_resolution(self):
+        self.assertEqual(get_default_ci_concurrency(1), 2)
+        self.assertEqual(get_default_ci_concurrency(2), 2)
+        self.assertEqual(get_default_ci_concurrency(4), 4)
+        self.assertEqual(get_default_ci_concurrency(16), 4)
+
+        self.assertEqual(
+            resolve_diagnostic_log_path(log_path="/tmp/custom.log", env={}),
+            Path("/tmp/custom.log"),
+        )
+        self.assertEqual(
+            resolve_diagnostic_log_path(env={"CI_DIAGNOSTICS_DIR": "/tmp/diag"}),
+            Path("/tmp/diag/linemup_render.log"),
+        )
+        self.assertEqual(
+            resolve_diagnostic_log_path(env={"CI": "true", "RUNNER_TEMP": "/tmp/runner"}),
+            Path("/tmp/runner/ci_diagnostics/linemup_render.log"),
+        )
+        self.assertIsNone(resolve_diagnostic_log_path(env={}))
 
     def test_default_command_generation(self):
         out_path = Path("/tmp/out.mp4")
@@ -305,6 +356,23 @@ class TestRemotionCommandGeneration(unittest.TestCase):
         self.assertIn("--gl=swangle", cmd)
         self.assertIn("--concurrency=2", cmd)
         self.assertIn("--codec=h264", cmd)
+        self.assertIn("--image-format=jpeg", cmd)
+        self.assertIn("--x264-preset=veryfast", cmd)
+
+    def test_command_with_custom_performance_flags(self):
+        cmd = build_remotion_command(
+            output_path="/tmp/out.mp4",
+            payload_path="/tmp/props.json",
+            hardware_accel=True,
+            gl="swiftshader",
+            image_format="png",
+            x264_preset="fast",
+            delay_render_timeout_ms=60000,
+        )
+        self.assertIn("--gl=swiftshader", cmd)
+        self.assertIn("--image-format=png", cmd)
+        self.assertIn("--x264-preset=fast", cmd)
+        self.assertIn("--timeout=60000", cmd)
 
     def test_command_without_hardware_accel(self):
         cmd = build_remotion_command(
@@ -467,6 +535,131 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                 render_runner=mock_runner,
             )
             self.assertEqual(code, 1)
+
+
+class TestTimeoutCleanupAndFailureDiagnostics(unittest.TestCase):
+    """Verifies process-group cleanup on timeout, tail capture, and structured diagnostics."""
+
+    def test_render_timeout_surfaces_last_progress_and_tail_in_diagnostics_and_stderr(self):
+        import io
+        from contextlib import redirect_stderr
+
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = Path(tmpdir) / "timed_out.mp4"
+            log_file = Path(tmpdir) / "render.log"
+            diag = {}
+
+            def mock_runner(cmd, cwd, env, timeout):
+                raise subprocess.TimeoutExpired(
+                    cmd=cmd,
+                    timeout=timeout,
+                    output="Bundling 100%\nRendered 412/1014, time remaining: 4m 10s\n",
+                    stderr="Chrome renderer busy\n",
+                )
+
+            stderr_buf = io.StringIO()
+            with redirect_stderr(stderr_buf):
+                code = render_linemup_short(
+                    props_file=str(real_day_1),
+                    output=str(out_file),
+                    overwrite=True,
+                    timeout=120,
+                    log_path=log_file,
+                    diagnostics=diag,
+                    render_runner=mock_runner,
+                )
+
+            self.assertEqual(code, 1)
+            stderr_text = stderr_buf.getvalue()
+            self.assertIn("timed out after 120s", stderr_text)
+            self.assertIn("Rendered 412/1014", stderr_text)
+            self.assertIn("Chrome renderer busy", stderr_text)
+            self.assertIn(str(log_file), stderr_text)
+            self.assertEqual(diag["status"], "timeout")
+            self.assertEqual(diag["timeout_sec"], 120)
+            self.assertIn("Rendered 412/1014", diag["last_progress"])
+            self.assertIn("Rendered 412/1014", diag["failure_reason"])
+
+    def test_render_failure_populates_diagnostics_and_stderr_tail(self):
+        import io
+        from contextlib import redirect_stderr
+
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = Path(tmpdir) / "failed.mp4"
+            diag = {}
+
+            def mock_runner(cmd, cwd, env, timeout):
+                return 2, "Bundling 100%\nRendered 10/1014\n", "Error: delayRender timeout\n", 14.5
+
+            stderr_buf = io.StringIO()
+            with redirect_stderr(stderr_buf):
+                code = render_linemup_short(
+                    props_file=str(real_day_1),
+                    output=str(out_file),
+                    overwrite=True,
+                    diagnostics=diag,
+                    render_runner=mock_runner,
+                )
+
+            self.assertEqual(code, 2)
+            self.assertEqual(diag["status"], "failed")
+            self.assertEqual(diag["exit_code"], 2)
+            self.assertIn("delayRender timeout", diag["output_tail"])
+            self.assertIn("delayRender timeout", stderr_buf.getvalue())
+
+    def test_execute_remotion_render_kills_process_group_and_captures_output_on_timeout(self):
+        import os
+        import time
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pid_file = Path(tmpdir) / "grandchild.pid"
+            log_file = Path(tmpdir) / "remotion.log"
+            child_script = (
+                "import subprocess, sys, time\n"
+                "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+                f"open({str(pid_file)!r}, 'w').write(str(p.pid))\n"
+                "print('Bundling 100%', flush=True)\n"
+                "print('Rendered 5/60, time remaining: 1m 0s', flush=True)\n"
+                "time.sleep(30)\n"
+            )
+            cmd = [sys.executable, "-u", "-c", child_script]
+            with self.assertRaises(subprocess.TimeoutExpired) as ctx:
+                execute_remotion_render(
+                    cmd=cmd,
+                    cwd=Path(tmpdir),
+                    timeout=1,
+                    log_path=log_file,
+                    stream_progress=False,
+                )
+
+            captured = str(ctx.exception.output or "")
+            self.assertIn("Bundling 100%", captured)
+            self.assertIn("Rendered 5/60", captured)
+            self.assertTrue(log_file.exists())
+            log_text = log_file.read_text(encoding="utf-8")
+            self.assertIn("Rendered 5/60", log_text)
+            self.assertIn("TIMED OUT", log_text)
+
+            # Verify grandchild process was also terminated by process-group cleanup
+            if pid_file.exists() and os.name != "nt":
+                grandchild_pid = int(pid_file.read_text(encoding="utf-8").strip())
+                deadline = time.time() + 3.0
+                still_alive = True
+                while time.time() < deadline:
+                    try:
+                        os.kill(grandchild_pid, 0)
+                        time.sleep(0.1)
+                    except ProcessLookupError:
+                        still_alive = False
+                        break
+                    except PermissionError:
+                        break
+                self.assertFalse(
+                    still_alive,
+                    f"Grandchild PID {grandchild_pid} should be terminated on render timeout",
+                )
 
 
 class TestLineMUpPostprocessPass(unittest.TestCase):
