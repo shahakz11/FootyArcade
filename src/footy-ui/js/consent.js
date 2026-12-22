@@ -1,5 +1,14 @@
 // GDPR Cookie Consent & Google Consent Mode v2
-import { $id, $el, isSpanishLocale, uiT, _tKey, faIconSvg, ICON_COOKIE } from './core.js';
+import {
+  $id,
+  $el,
+  isSpanishLocale,
+  uiT,
+  _tKey,
+  faIconSvg,
+  ICON_COOKIE,
+  isLeagueLoadInFlight,
+} from './core.js';
 import { runtimeState } from './state.js';
 import { toast } from './notifications.js';
 import {
@@ -7,6 +16,7 @@ import {
   captureLandingAttribution,
   clearPreConsentEvents,
   flushPreConsentEvents,
+  getActiveGameMetadata,
   trackEvent,
 } from './analytics.js';
 
@@ -66,7 +76,10 @@ export const FootyConsent = {
 
     if (isGranted && typeof trackEvent === 'function') {
       flushPreConsentEvents();
-      if (!runtimeState.hasTrackedPageView && !globalThis.FootyLeagueMode?.pendingLoad) {
+      if (
+        !runtimeState.hasTrackedPageView &&
+        !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
+      ) {
         trackEvent('page_view');
       }
       trackEvent('cookie_consent_decision', { consent_status: normalized });

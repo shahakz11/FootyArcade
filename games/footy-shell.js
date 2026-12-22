@@ -14,6 +14,7 @@
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
     entryScriptUrl: '',
+    delegatedTriggers: false,
   };
 
   // ── VAR System State (shared between core wrong-guess badges & lazy VAR modal) ──
@@ -495,13 +496,20 @@
 
   const isPendingLeagueLoad = (gameId) => {
     if (typeof window === 'undefined' || window.FootyLeagueMode?.active) return false;
-    const search = window.location?.search;
-    const pathname = window.location?.pathname;
-    if (window.FootyLeagueMode?.parseLeagueParams) {
-      return Boolean(window.FootyLeagueMode.parseLeagueParams(search, pathname, gameId));
-    }
-    return Boolean(window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId));
+    const { search, pathname } = window.location || {};
+    const lm = window.FootyLeagueMode;
+    return Boolean(
+      lm?.parseLeagueParams
+        ? lm.parseLeagueParams(search, pathname, gameId)
+        : window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId)
+    );
   };
+
+  const isLeagueLoadInFlight = (gameId) =>
+    typeof window !== 'undefined' &&
+    (window.FootyLeagueMode
+      ? Boolean(window.FootyLeagueMode.pendingLoad)
+      : isPendingLeagueLoad(gameId));
 
   function remapEmojiGrid(gridStr) {
     if (!gridStr) return '';
@@ -2091,7 +2099,10 @@
 
       if (isGranted && typeof trackEvent === 'function') {
         flushPreConsentEvents();
-        if (!runtimeState.hasTrackedPageView && !globalThis.FootyLeagueMode?.pendingLoad) {
+        if (
+          !runtimeState.hasTrackedPageView &&
+          !isLeagueLoadInFlight(getActiveGameMetadata().gameId)
+        ) {
           trackEvent('page_view');
         }
         trackEvent('cookie_consent_decision', { consent_status: normalized });
@@ -3626,10 +3637,13 @@
 
     // Open modal helper
     const openFeedbackModal = (prefillOrTrigger) => {
-      const prefill =
-        prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number'
-          ? { triggerEl: prefillOrTrigger }
-          : prefillOrTrigger || {};
+      const isEl = prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number';
+      const attrCat = isEl && prefillOrTrigger.getAttribute?.('data-feedback-category');
+      const prefill = isEl
+        ? attrCat
+          ? { triggerEl: prefillOrTrigger, category: attrCat }
+          : { triggerEl: prefillOrTrigger }
+        : prefillOrTrigger || {};
       showFeedbackError('', false);
       syncContextUI(prefill);
       modal.classList.remove('hidden');
@@ -3645,15 +3659,17 @@
 
     openFeedbackModalHandler = openFeedbackModal;
 
-    trigger.addEventListener('click', () => openFeedbackModal({ triggerEl: trigger }));
+    if (!runtimeState.delegatedTriggers) {
+      trigger.addEventListener('click', () => openFeedbackModal({ triggerEl: trigger }));
 
-    document.querySelectorAll('[data-action="open-feedback"]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e?.preventDefault?.();
-        const attrCat = btn.getAttribute('data-feedback-category');
-        openFeedbackModal(attrCat ? { triggerEl: btn, category: attrCat } : { triggerEl: btn });
+      document.querySelectorAll('[data-action="open-feedback"]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e?.preventDefault?.();
+          const attrCat = btn.getAttribute('data-feedback-category');
+          openFeedbackModal(attrCat ? { triggerEl: btn, category: attrCat } : { triggerEl: btn });
+        });
       });
-    });
+    }
 
     // Close on background click
     modal.addEventListener('click', (e) => {

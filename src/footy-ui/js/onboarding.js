@@ -1,5 +1,6 @@
 // Centralized Onboarding Controller & Visual How-To-Play Modal
 import { $id, $el, isSpanishLocale, escapeStatsHtml, isPendingLeagueLoad } from './core.js';
+import { runtimeState } from './state.js';
 import { isVarSupportedGame } from './registry.js';
 import { FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
@@ -296,12 +297,19 @@ function hydrateHowToPlayModal(htpModal, gameId) {
 }
 
 // Auto-init on DOM ready
-export function initHowToPlay() {
+export function initHowToPlay(opts) {
+  const isEl = Boolean(opts && typeof opts.nodeType === 'number');
+  const shouldOpen = isEl || Boolean(opts?.open);
+  const triggerElArg = isEl ? opts : opts?.triggerEl;
   const htpBtn = $id('how-to-play-btn');
   const htpModal = $id('how-to-play-modal');
   if (!htpModal) return;
   if (htpModal.dataset?.htp) {
-    htpModal._faScheduleAutoOpen?.();
+    if (shouldOpen) {
+      htpModal._faOpen?.(false, triggerElArg);
+    } else {
+      htpModal._faScheduleAutoOpen?.();
+    }
     return;
   }
   if (htpModal.dataset) htpModal.dataset.htp = '1';
@@ -337,13 +345,13 @@ export function initHowToPlay() {
       trackEvent('how_to_play_close', closeParams);
     }
   };
-  const openModal = (isAuto) => {
+  const openModal = (isAuto, triggerEl) => {
     interacted = true;
     openedAt = Date.now();
     openedAuto = Boolean(isAuto);
     htpModal.classList.remove('hidden');
     FootyDialog.open(htpModal, {
-      triggerEl: isAuto ? null : htpBtn,
+      triggerEl: isAuto ? null : triggerEl || $id('how-to-play-btn'),
       onRequestClose: () => closeModal('escape'),
     });
     trackEvent(
@@ -352,7 +360,10 @@ export function initHowToPlay() {
     );
   };
 
-  htpBtn?.addEventListener('click', () => openModal(false));
+  htpModal._faOpen = openModal;
+  if (!runtimeState.delegatedTriggers) {
+    htpBtn?.addEventListener('click', () => openModal(false));
+  }
   $id('close-how-to-play-btn')?.addEventListener('click', () => closeModal('close_button'));
   $id('close-how-to-play-btn2')?.addEventListener('click', () => closeModal('cta_button'));
   htpModal.addEventListener('click', (e) => {
@@ -370,5 +381,13 @@ export function initHowToPlay() {
     window.requestAnimationFrame(() => canAuto() && openModal(true));
   };
   htpModal._faScheduleAutoOpen = scheduleAutoOpen;
-  scheduleAutoOpen();
+  if (shouldOpen) {
+    openModal(false, triggerElArg);
+  } else {
+    scheduleAutoOpen();
+  }
+}
+
+export function openHowToPlay(triggerEl) {
+  initHowToPlay({ open: true, triggerEl });
 }

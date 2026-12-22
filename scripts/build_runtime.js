@@ -290,11 +290,12 @@ function buildFootyUiCompatEntry() {
   // DOM Ready Auto-initializations
   const _bootFootyUI = () => {
     FootyAnnouncer.init();
-    initAnalyticsAndConsent();
-    const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    const activeGameId = getActiveGameMetadata().gameId;
+    const pendingLeague = isPendingLeagueLoad(activeGameId);
     const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
     if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
-    if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
+    initAnalyticsAndConsent();
+    if (!isLeagueLoadInFlight(activeGameId) && !hasActiveLeague) trackEvent('page_view');
     initFeedbackSystem();
     initSupportForms();
     initPWAInstall();
