@@ -106,10 +106,25 @@ function createMockCache({ throwOnGet = false, throwOnPut = false, throwOnRemove
       if (throwOnGet) throw new Error('Cache get failed');
       return store.has(key) ? store.get(key) : null;
     },
+    getAll(keys) {
+      if (throwOnGet) throw new Error('Cache getAll failed');
+      const out = {};
+      for (const k of keys) {
+        if (store.has(k)) out[k] = store.get(k);
+      }
+      return out;
+    },
     put(key, value, ttl) {
       if (throwOnPut) throw new Error('Cache put failed');
       store.set(key, String(value));
       ttls.set(key, ttl);
+    },
+    putAll(entries, ttl) {
+      if (throwOnPut) throw new Error('Cache putAll failed');
+      for (const [k, v] of Object.entries(entries)) {
+        store.set(k, String(v));
+        ttls.set(k, ttl);
+      }
     },
     remove(key) {
       if (throwOnRemove) throw new Error('Cache remove failed');
@@ -212,10 +227,15 @@ function loadGasSandbox({
         tryLock: () => true,
         releaseLock: () => {},
       }),
+      getDocumentLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
     },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (k) => (propStore.has(k) ? propStore.get(k) : ''),
+        getProperties: () => Object.fromEntries(propStore.entries()),
         setProperty: (k, v) => {
           propStore.set(k, String(v));
         },

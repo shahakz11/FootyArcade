@@ -166,8 +166,30 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
         )
         self.assertRegex(
             css,
-            r'header\s+a\[aria-label="Back to game lobby"\],\s*header\s+a\[aria-label="Volver al lobby de juegos"\][^{]*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px',
-            "Expected >= 44px mobile touch-target rule for header back links",
+            r'header\s+a\[aria-label="Back to game lobby"\],\s*header\s+a\[aria-label="Volver al lobby de juegos"\][^{]*header\s*>\s*a:first-child\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px',
+            "Expected >= 44px mobile touch-target rule for header back links and direct-child Home links",
+        )
+
+        # Compact 16px / 12px mobile logo caps must be scoped to game headers only
+        self.assertRegex(
+            css,
+            r'@media\s*\(max-width:\s*639px\)\s*\{[\s\S]*?header\.fa-game-header\s+img\[src\*=["\']?playmaker_header_logo["\']?\]\s*\{[^}]*max-height:\s*16px',
+            "Expected 16px mobile logo cap below 640px to be scoped to header.fa-game-header",
+        )
+        self.assertRegex(
+            css,
+            r'@media\s*\(max-width:\s*380px\)\s*\{[\s\S]*?header\.fa-game-header\s+img\[src\*=["\']?playmaker_header_logo["\']?\]\s*\{[^}]*max-height:\s*12px',
+            "Expected 12px narrow-mobile logo cap at <= 380px to be scoped to header.fa-game-header",
+        )
+        self.assertRegex(
+            css,
+            r'@media\s*\(max-width:\s*380px\)\s*\{[\s\S]*?header:not\(\.fa-game-header\)\s+img\[src\*=["\']?playmaker_header_logo["\']?\]\s*\{[^}]*max-height:\s*28px',
+            "Expected gentle 28px narrow-mobile logo cap for non-game headers at <= 380px",
+        )
+        self.assertNotRegex(
+            css,
+            r'(?m)^\s*header\s+img\[src\*=["\']?playmaker_header_logo["\']?\]\s*\{[^}]*max-height:\s*(?:16|12)px',
+            "Unscoped header img[src*='playmaker_header_logo'] 16px/12px mobile cap must not exist",
         )
 
         # Info pages (EN & ES) must carry .fa-social-link in both header and footer (6 links total)
