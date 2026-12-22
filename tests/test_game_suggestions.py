@@ -218,8 +218,8 @@ class TestGameSuggestions(unittest.TestCase):
                 )
 
     def test_css_styles_exist(self):
-        """Verify CSS classes for the game suggestions component exist in games/footy-ui.css."""
-        css_path = os.path.join(self.root_dir, "games", "footy-ui.css")
+        """Verify CSS classes for the game suggestions component exist in games/footy-ui-deferred.css."""
+        css_path = os.path.join(self.root_dir, "games", "footy-ui-deferred.css")
         self.assertTrue(os.path.exists(css_path))
         with open(css_path, "r", encoding="utf-8") as f:
             css_content = f.read()
