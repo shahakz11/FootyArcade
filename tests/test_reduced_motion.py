@@ -120,9 +120,11 @@ class TestReducedMotion(unittest.TestCase):
     def test_no_non_essential_infinite_animations_in_footy_ui_css(self):
         import re
 
-        css_path = os.path.join(self.root_dir, "games", "footy-ui.css")
-        with open(css_path, "r", encoding="utf-8") as f:
-            css = f.read()
+        css_parts = []
+        for rel in ("footy-ui.css", "footy-ui-deferred.css"):
+            with open(os.path.join(self.root_dir, "games", rel), "r", encoding="utf-8") as f:
+                css_parts.append(f.read())
+        css = "\n".join(css_parts)
 
         # Verify shared ambient animations are capped to 2 iterations (<= 4s)
         self.assertIn("animation: fa-shimmer 2s 2;", css)
