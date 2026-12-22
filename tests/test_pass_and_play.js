@@ -416,6 +416,116 @@ async function runTests() {
     }
   }
 
+  // 5. Match-end result modal Share Result, WhatsApp, and Save Image controls (EN & ES) + zero localStorage writes
+  {
+    for (const lang of ['en', 'es']) {
+      const env = createTestEnv();
+      const { pnp, getLsWrites, document, window: win } = env;
+      const isSpanish = lang === 'es';
+      document.documentElement.lang = lang;
+      win.FootyUI.isSpanishLocale = () => isSpanish;
+      win.FootyI18n.isSpanish = () => isSpanish;
+      win.location.pathname = isSpanish
+        ? '/es/games/this_and_that.html'
+        : '/games/this_and_that.html';
+
+      const shareCalls = [];
+      const waCalls = [];
+      const imageCalls = [];
+      win.FootyUI.share = (opts) => shareCalls.push(opts);
+      win.FootyUI.shareWhatsApp = (opts) => waCalls.push(opts);
+      win.FootyUI.shareImage = async (opts) => {
+        imageCalls.push(opts);
+        return { method: 'image_download' };
+      };
+
+      // Enhance getElementById so clicks on buttons rendered via innerHTML work in mock DOM
+      const origGetById = document.getElementById;
+      const modalBtns = {};
+      const origAppend = document.body.appendChild.bind(document.body);
+      document.body.appendChild = (child) => {
+        const res = origAppend(child);
+        if (child && child.id === 'fa-pnp-result-modal') {
+          [
+            'fa-pnp-share-btn',
+            'fa-pnp-whatsapp-btn',
+            'fa-pnp-save-image-btn',
+            'fa-pnp-rematch-btn',
+            'fa-pnp-back-solo-btn',
+          ].forEach((bid) => {
+            if (child.innerHTML.includes(`id="${bid}"`)) {
+              const b = createFakeElement('button');
+              b.id = bid;
+              modalBtns[bid] = b;
+            }
+          });
+        }
+        return res;
+      };
+      document.getElementById = (id) => modalBtns[id] || origGetById(id);
+
+      pnp.startMatch(
+        {
+          gameId: 'this_and_that',
+          defaultLives: 3,
+          anchorSelector: '#fa-guess-panel',
+          getPuzzleNum: () => 42,
+          resetBoardForMatch() {},
+          revealAllRemaining() {},
+        },
+        {
+          p1Name: '<b>Alex</b>',
+          p2Name: 'VeryLongPlayerNameExceedingLimit',
+          livesPerPlayer: 3,
+        }
+      );
+
+      pnp.onGuessResult({ isCorrect: true, slotKey: 's1' });
+      pnp.onMatchEnd({ reason: 'board_cleared' });
+
+      const modal = origGetById('fa-pnp-result-modal');
+      assert.ok(modal, `${lang}: result modal must be rendered`);
+      assert.ok(
+        !modal.innerHTML.includes('<b>Alex</b>'),
+        `${lang}: HTML tags in player names must be sanitized/escaped`
+      );
+      assert.ok(
+        modal.innerHTML.includes(isSpanish ? 'Compartir Resultado' : 'Share Result'),
+        `${lang}: Share Result button must be localized`
+      );
+      assert.ok(modal.innerHTML.includes('WhatsApp'), `${lang}: WhatsApp button must be rendered`);
+      assert.ok(
+        modal.innerHTML.includes(isSpanish ? 'Guardar Imagen' : 'Save Image'),
+        `${lang}: Save Image button must be localized`
+      );
+      assert.ok(modalBtns['fa-pnp-share-btn'], `${lang}: #fa-pnp-share-btn must exist`);
+      assert.ok(modalBtns['fa-pnp-whatsapp-btn'], `${lang}: #fa-pnp-whatsapp-btn must exist`);
+      assert.ok(modalBtns['fa-pnp-save-image-btn'], `${lang}: #fa-pnp-save-image-btn must exist`);
+
+      modalBtns['fa-pnp-share-btn'].click();
+      modalBtns['fa-pnp-whatsapp-btn'].click();
+      modalBtns['fa-pnp-save-image-btn'].click();
+
+      assert.strictEqual(shareCalls.length, 1, `${lang}: Share Result must call FootyUI.share`);
+      assert.strictEqual(waCalls.length, 1, `${lang}: WhatsApp must call FootyUI.shareWhatsApp`);
+      assert.strictEqual(imageCalls.length, 1, `${lang}: Save Image must call FootyUI.shareImage`);
+
+      const opts = shareCalls[0];
+      assert.strictEqual(opts.gameId, 'this_and_that');
+      assert.strictEqual(opts.puzzleNum, 42);
+      assert.strictEqual(opts.includeChallenge, false);
+      assert.ok(
+        opts.url.includes('mode=pass-and-play'),
+        `${lang}: share URL must include mode=pass-and-play`
+      );
+      assert.strictEqual(opts.passAndPlay.p1.name, 'Alex');
+      assert.strictEqual(opts.passAndPlay.p2.name.length, 16);
+      assert.strictEqual(opts.passAndPlay.p1.score, 1);
+      assert.strictEqual(opts.passAndPlay.winnerIndex, 0);
+      assert.strictEqual(getLsWrites(), 0, `${lang}: sharing must never mutate localStorage`);
+    }
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 

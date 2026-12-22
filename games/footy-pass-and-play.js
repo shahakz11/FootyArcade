@@ -75,6 +75,10 @@
       livesLeftLabel: 'Lives Left',
       rematchBtn: 'Rematch (Next Puzzle)',
       backToSoloBtn: 'Back to Solo',
+      shareResultBtn: 'Share Result',
+      whatsappBtn: 'WhatsApp',
+      saveImageBtn: 'Save Image',
+      savingImageBtn: 'Generating...',
       loadingNext: 'Loading next puzzle...',
       packLoadErr: 'Could not load League Pack. Using current puzzle.',
       noMorePuzzles: 'No more unplayed puzzles in this pack — starting fresh!',
@@ -112,6 +116,10 @@
       livesLeftLabel: 'Vidas',
       rematchBtn: 'Revancha (Siguiente Reto)',
       backToSoloBtn: 'Volver a Solo',
+      shareResultBtn: 'Compartir Resultado',
+      whatsappBtn: 'WhatsApp',
+      saveImageBtn: 'Guardar Imagen',
+      savingImageBtn: 'Generando...',
       loadingNext: 'Cargando siguiente reto...',
       packLoadErr: 'No se pudo cargar el Pack de Liga. Usando el reto actual.',
       noMorePuzzles: '¡No quedan retos sin jugar en este pack — empezando de nuevo!',
@@ -485,6 +493,85 @@
         cursor: pointer;
       }
       .fa-pnp-btn-secondary:hover { background: rgba(255, 255, 255, 0.12); }
+      .fa-pnp-btn-primary:focus-visible,
+      .fa-pnp-btn-secondary:focus-visible,
+      .fa-pnp-btn-share:focus-visible,
+      .fa-pnp-btn-wa:focus-visible,
+      .fa-pnp-btn-img:focus-visible {
+        outline: 2px solid #ffffff;
+        outline-offset: 2px;
+      }
+      .fa-pnp-share-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+      .fa-pnp-btn-share {
+        grid-column: 1 / -1;
+        width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        border-radius: 0.85rem;
+        background: #4edea3;
+        color: #062116;
+        border: none;
+        padding: 0.72rem 1rem;
+        font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
+        font-size: 0.92rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        cursor: pointer;
+      }
+      .fa-pnp-btn-share:hover { filter: brightness(1.06); }
+      .fa-pnp-btn-wa,
+      .fa-pnp-btn-img {
+        width: 100%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        border-radius: 0.85rem;
+        padding: 0.65rem 0.75rem;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+      }
+      .fa-pnp-btn-wa {
+        background: rgba(37, 211, 102, 0.14);
+        border: 1px solid rgba(37, 211, 102, 0.45);
+        color: #86efac;
+      }
+      .fa-pnp-btn-wa:hover { background: rgba(37, 211, 102, 0.24); }
+      .fa-pnp-btn-img {
+        background: rgba(183, 109, 255, 0.14);
+        border: 1px solid rgba(183, 109, 255, 0.45);
+        color: #ddb7ff;
+      }
+      .fa-pnp-btn-img:hover { background: rgba(183, 109, 255, 0.24); }
+      .fa-pnp-btn-img:disabled { opacity: 0.6; cursor: wait; }
+      html[data-theme="light"] .fa-pnp-btn-wa {
+        background: rgba(21, 128, 61, 0.1);
+        border-color: rgba(21, 128, 61, 0.4);
+        color: #166534;
+      }
+      html[data-theme="light"] .fa-pnp-btn-img {
+        background: rgba(126, 34, 206, 0.1);
+        border-color: rgba(126, 34, 206, 0.4);
+        color: #6b21a8;
+      }
+      html[data-theme="light"] .fa-pnp-btn-primary:focus-visible,
+      html[data-theme="light"] .fa-pnp-btn-secondary:focus-visible,
+      html[data-theme="light"] .fa-pnp-btn-share:focus-visible,
+      html[data-theme="light"] .fa-pnp-btn-wa:focus-visible,
+      html[data-theme="light"] .fa-pnp-btn-img:focus-visible {
+        outline-color: #18181b;
+      }
       .fa-pnp-res-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1161,6 +1248,70 @@
     return winnerInfo;
   }
 
+  function buildShareOptions(winnerInfo) {
+    if (!matchState) return null;
+    const resolvedWinner = winnerInfo || getWinnerInfo();
+    const p1 = matchState.players[0];
+    const p2 = matchState.players[1];
+    const packMeta = matchState.packSlug
+      ? LEAGUE_PACKS.find((p) => p.slug === matchState.packSlug)
+      : null;
+    const leagueName = packMeta ? (isEs() ? packMeta.es : packMeta.en) : '';
+
+    let rawUrl = '';
+    if (global.location) {
+      const { hostname: host, pathname: path, search = '', href } = global.location;
+      const base =
+        host === 'playmaker.best' || host === 'www.playmaker.best' || !path || path === '/'
+          ? href
+          : 'https://playmaker.best' + (path.startsWith('/') ? path : '/' + path) + (search || '');
+      try {
+        const parsed = new URL(base, 'https://playmaker.best');
+        parsed.searchParams.set('mode', 'pass-and-play');
+        if (matchState.packSlug) parsed.searchParams.set('league', matchState.packSlug);
+        rawUrl = parsed.toString();
+      } catch (_) {
+        rawUrl = base.includes('mode=pass-and-play')
+          ? base
+          : `${base}${base.includes('?') ? '&' : '?'}mode=pass-and-play`;
+      }
+    }
+
+    return {
+      gameId: matchState.gameId,
+      puzzleNum: matchState.puzzleNum,
+      url: rawUrl || undefined,
+      includeChallenge: false,
+      shareSurface: 'pass_and_play_result',
+      score: Math.max(p1.score, p2.score),
+      maxScore: p1.score + p2.score || 1,
+      won: !resolvedWinner.isDraw,
+      outcome: resolvedWinner.isDraw ? 'partial' : 'win',
+      lives: Math.max(p1.lives, p2.lives),
+      leagueName,
+      passAndPlay: {
+        p1: {
+          name: sanitizePlayerName(p1.name, t('p1Default')),
+          score: p1.score,
+          lives: p1.lives,
+          maxLives: p1.maxLives,
+        },
+        p2: {
+          name: sanitizePlayerName(p2.name, t('p2Default')),
+          score: p2.score,
+          lives: p2.lives,
+          maxLives: p2.maxLives,
+        },
+        winnerIndex: resolvedWinner.winnerIndex,
+        isDraw: resolvedWinner.isDraw,
+        livesPerPlayer: matchState.livesPerPlayer,
+        puzzleLabel: matchState.puzzleLabel,
+        packSlug: matchState.packSlug || '',
+        leagueName,
+      },
+    };
+  }
+
   function renderResultModal({ winnerIndex, winner, isDraw, p1, p2 }) {
     if (typeof document === 'undefined') return;
     closeResultModal();
@@ -1196,6 +1347,11 @@
             <span style="font-size:0.72rem;color:#988d9f;">${escapeHtml(t('livesLeftLabel'))}: ${p2.lives}/${p2.maxLives}</span>
           </div>
         </div>
+        <div class="fa-pnp-share-grid">
+          <button type="button" id="fa-pnp-share-btn" class="fa-pnp-btn-share">${escapeHtml(t('shareResultBtn'))}</button>
+          <button type="button" id="fa-pnp-whatsapp-btn" class="fa-pnp-btn-wa">${escapeHtml(t('whatsappBtn'))}</button>
+          <button type="button" id="fa-pnp-save-image-btn" class="fa-pnp-btn-img">${escapeHtml(t('saveImageBtn'))}</button>
+        </div>
         <div style="display:flex;flex-direction:column;gap:0.5rem;">
           <button type="button" id="fa-pnp-rematch-btn" class="fa-pnp-btn-primary">${escapeHtml(t('rematchBtn'))}</button>
           <button type="button" id="fa-pnp-back-solo-btn" class="fa-pnp-btn-secondary">${escapeHtml(t('backToSoloBtn'))}</button>
@@ -1205,7 +1361,34 @@
 
     document.body.appendChild(backdrop);
 
+    const shareOpts = buildShareOptions({ winnerIndex, winner, isDraw });
+    const shareBtn = document.getElementById('fa-pnp-share-btn');
+    const waBtn = document.getElementById('fa-pnp-whatsapp-btn');
+    const saveImgBtn = document.getElementById('fa-pnp-save-image-btn');
     const rematchBtn = document.getElementById('fa-pnp-rematch-btn');
+
+    shareBtn?.addEventListener('click', () => {
+      if (shareOpts && typeof global.FootyUI?.share === 'function') {
+        global.FootyUI.share(shareOpts);
+      }
+    });
+    waBtn?.addEventListener('click', () => {
+      if (shareOpts && typeof global.FootyUI?.shareWhatsApp === 'function') {
+        global.FootyUI.shareWhatsApp(shareOpts);
+      }
+    });
+    saveImgBtn?.addEventListener('click', async () => {
+      if (!shareOpts || typeof global.FootyUI?.shareImage !== 'function') return;
+      saveImgBtn.disabled = true;
+      const origLabel = saveImgBtn.textContent;
+      saveImgBtn.textContent = t('savingImageBtn');
+      try {
+        await global.FootyUI.shareImage(shareOpts);
+      } finally {
+        saveImgBtn.disabled = false;
+        saveImgBtn.textContent = origLabel;
+      }
+    });
     rematchBtn?.addEventListener('click', () => rematch(rematchBtn));
     document.getElementById('fa-pnp-back-solo-btn')?.addEventListener('click', () => exitToSolo());
     rematchBtn?.focus?.();
@@ -1288,6 +1471,7 @@
     onMatchEnd,
     rematch,
     exitToSolo,
+    buildShareOptions,
     sanitizePlayerName,
     createOwnerBadgeElement,
     renderOwnerBadgeHtml,

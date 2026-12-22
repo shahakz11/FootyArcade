@@ -919,6 +919,7 @@ function compactFallbackGamesSource(rawSource) {
     'livesLabel_es',
     'launchDate',
     'cycleDays',
+    'supportsPassAndPlay',
   ]);
   const canPack = list.every((g) => {
     const ks = Object.keys(g);
@@ -943,15 +944,17 @@ function compactFallbackGamesSource(rawSource) {
         g.cycleDays === 360 ? '' : g.cycleDays,
         g.livesLabel || '',
         g.livesLabel_es || '',
+        g.supportsPassAndPlay ? '1' : '',
       ].join('\t')
     )
     .join('\n');
   const replacement = [
     `const FALLBACK_GAMES = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
-    "  const [id, category, name, name_es, description, description_es, icon, accentHex, _l, launchDate, _c, _ll, _lles] = _r.split('\\t');",
+    "  const [id, category, name, name_es, description, description_es, icon, accentHex, _l, launchDate, _c, _ll, _lles, _pnp] = _r.split('\\t');",
     '  const _g = { id, category, name, name_es, description, description_es, link: `games/${id}.html`, link_es: `es/games/${id}.html`, icon, accentHex, initialLives: _l === "" ? 5 : +_l, launchDate, cycleDays: _c ? +_c : 360 };',
     '  if (_ll) _g.livesLabel = _ll;',
     '  if (_lles) _g.livesLabel_es = _lles;',
+    '  if (_pnp) _g.supportsPassAndPlay = true;',
     '  return _g;',
     '});',
   ].join('\n');
