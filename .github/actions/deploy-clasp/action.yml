@@ -1,0 +1,46 @@
+name: Deploy via clasp
+description: Install pinned clasp CLI, restore $HOME/.clasprc.json with 0600 permissions, run the deploy command, and always clean up credentials.
+
+inputs:
+  clasprc-json:
+    description: Contents of the CLASPRC_JSON secret to write to $HOME/.clasprc.json.
+    required: true
+  deploy-command:
+    description: Shell command to run after restoring clasp credentials.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install pinned clasp CLI
+      shell: bash
+      run: npm ci --no-audit --no-fund
+
+    - name: Restore clasp credentials
+      shell: bash
+      env:
+        CLASPRC_JSON: ${{ inputs.clasprc-json }}
+      run: |
+        if [ -z "$CLASPRC_JSON" ]; then
+          echo "::error::CLASPRC_JSON secret is empty or not configured."
+          exit 1
+        fi
+        umask 077
+        printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+        chmod 600 "$HOME/.clasprc.json"
+
+    - name: Run clasp deployment command
+      shell: bash
+      env:
+        DEPLOY_COMMAND: ${{ inputs.deploy-command }}
+      run: |
+        if [ -z "$DEPLOY_COMMAND" ]; then
+          echo "::error::deploy-command input is empty."
+          exit 1
+        fi
+        bash -euo pipefail -c "$DEPLOY_COMMAND"
+
+    - name: Clean up clasp credentials
+      if: always()
+      shell: bash
+      run: rm -f "$HOME/.clasprc.json"

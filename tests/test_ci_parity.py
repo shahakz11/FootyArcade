@@ -19,6 +19,7 @@ from scripts.run_unittest import normalize_target, run_targets, should_fail_on_s
 from scripts.verify_ci import REPO_ROOT, STAGES, Check, build_command, run_stages
 
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
+ACTIONS_DIR = REPO_ROOT / ".github" / "actions"
 DEPENDABOT_CONFIG_PATH = REPO_ROOT / ".github" / "dependabot.yml"
 DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
@@ -1006,8 +1007,13 @@ class TestCiParity(unittest.TestCase):
         self.assertNotIn("paths-ignore:", ci_text)
         self.assertIn("npm run test:js", ci_text)
         self.assertIn("npm run build:css", ci_text)
-        self.assertIn("npm run build", ci_text)
+        self.assertIn("uses: ./.github/actions/setup-video-engine", ci_text)
         self.assertNotIn("npx tsc --noEmit", ci_text)
+
+        video_engine_action = (ACTIONS_DIR / "setup-video-engine" / "action.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("npm run build", video_engine_action)
 
         lint_text = LINT_WORKFLOW_PATH.read_text(encoding="utf-8")
         self.assertIn("npm --prefix video_engine run typecheck", lint_text)
@@ -1127,7 +1133,25 @@ class TestCiParity(unittest.TestCase):
         )
         self.assertNotIn("--no-cache-dir", video_block)
         self.assertNotIn("npx tsc --noEmit", video_block)
-        self.assertIn("npm run build", video_block)
+        self.assertIn("uses: ./.github/actions/setup-ffmpeg", video_block)
+        self.assertIn("uses: ./.github/actions/setup-video-engine", video_block)
+        self.assertIn("build: 'true'", video_block)
+
+        video_engine_action = (ACTIONS_DIR / "setup-video-engine" / "action.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("npm ci --no-audit --no-fund", video_engine_action)
+        self.assertIn("ln -sfn ../../assets public/assets", video_engine_action)
+        self.assertIn("ln -sfn ../../data public/data", video_engine_action)
+        self.assertIn("npm run build", video_engine_action)
+
+        playwright_action = (ACTIONS_DIR / "setup-playwright-chromium" / "action.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
+            playwright_action,
+        )
 
         self.assertTrue(
             DAILY_SHORTS_WORKFLOW_PATH.is_file(),
@@ -1136,11 +1160,10 @@ class TestCiParity(unittest.TestCase):
         daily_text = DAILY_SHORTS_WORKFLOW_PATH.read_text(encoding="utf-8")
         self.assertIn("cache: 'pip'", daily_text)
         self.assertIn("cache-dependency-path: 'requirements.txt'", daily_text)
-        self.assertIn(
-            "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
-            daily_text,
-        )
-        self.assertIn("npm ci --no-audit --no-fund", daily_text)
+        self.assertIn("uses: ./.github/actions/setup-ffmpeg", daily_text)
+        self.assertIn("uses: ./.github/actions/setup-playwright-chromium", daily_text)
+        self.assertIn("uses: ./.github/actions/setup-video-engine", daily_text)
+        self.assertNotIn("ln -sf ", daily_text)
 
     def test_dependency_tier_parity_for_playwright_and_pillow_tests(self):
         ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -1428,21 +1451,33 @@ class TestCiParity(unittest.TestCase):
         )
         self.assertGreater(len(workflow_files), 0, "No workflow files found in .github/workflows/")
 
+        action_files = sorted(
+            p
+            for p in ACTIONS_DIR.glob("*/action.y*ml")
+            if p.is_file() and p.suffix in {".yml", ".yaml"}
+        )
+        self.assertGreaterEqual(
+            len(action_files),
+            5,
+            "Expected at least 5 local composite actions in .github/actions/*/action.yml",
+        )
+
         uses_line_re = re.compile(r"^\s*(?:-\s*)?uses:\s*['\"]?(actions/[^\s'\"]+)['\"]?(.*)$")
         pin_re = re.compile(r"^(actions/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)@([0-9a-f]{40})$")
         version_comment_re = re.compile(r"^\s*#\s*(v(\d+)(?:\.\d+)*)\b")
 
         seen_pins: dict[str, dict[tuple[str, str], list[str]]] = {}
 
-        for workflow_path in workflow_files:
-            lines = workflow_path.read_text(encoding="utf-8").splitlines()
+        for yaml_path in [*workflow_files, *action_files]:
+            rel_path = yaml_path.relative_to(REPO_ROOT).as_posix()
+            lines = yaml_path.read_text(encoding="utf-8").splitlines()
             for line_no, line in enumerate(lines, start=1):
                 match = uses_line_re.match(line)
                 if not match:
                     continue
 
                 spec, trailing = match.groups()
-                location = f".github/workflows/{workflow_path.name}:{line_no}"
+                location = f"{rel_path}:{line_no}"
 
                 pin_match = pin_re.match(spec)
                 self.assertIsNotNone(
@@ -1907,12 +1942,21 @@ jobs:
             "python-pipeline-tests must key its pip cache on .python-version and filtered requirements hash",
         )
 
-        # Verify playwright-e2e-shard derives both pip and Chromium cache keys from requirements.txt
+        # Verify playwright-e2e-shard derives its pip cache key from requirements.txt
+        # and delegates Chromium caching to setup-playwright-chromium
         playwright_job_block = ci_blocks["playwright-e2e-shard"]
         self.assertIn(
-            "grep -iE '^playwright==' requirements.txt",
+            "uses: ./.github/actions/setup-playwright-chromium",
             playwright_job_block,
-            "playwright-e2e-shard must extract the pinned playwright version from requirements.txt",
+            "playwright-e2e-shard must invoke ./.github/actions/setup-playwright-chromium",
+        )
+        playwright_action_text = (
+            ACTIONS_DIR / "setup-playwright-chromium" / "action.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "grep -iE '^playwright==' requirements.txt",
+            playwright_action_text,
+            "setup-playwright-chromium action must extract the pinned playwright version from requirements.txt",
         )
         self.assertIn(
             "grep -iE '^greenlet==' requirements.txt",
@@ -1926,8 +1970,8 @@ jobs:
         )
         self.assertIn(
             "${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
-            playwright_job_block,
-            "playwright-e2e-shard must key its Playwright Chromium cache on requirements.txt",
+            playwright_action_text,
+            "setup-playwright-chromium action must key its Playwright Chromium cache on requirements.txt",
         )
 
     def test_playwright_e2e_sharding_aggregator_and_cached_deps_guard(self):
@@ -1936,8 +1980,13 @@ jobs:
 
         shard_block = ci_blocks["playwright-e2e-shard"]
         self.assertIn("fail-fast: false", shard_block)
-        self.assertIn("ldd", shard_block)
-        self.assertIn("python3 -m playwright install-deps chromium", shard_block)
+        self.assertIn("uses: ./.github/actions/setup-playwright-chromium", shard_block)
+
+        playwright_action_text = (
+            ACTIONS_DIR / "setup-playwright-chromium" / "action.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("ldd", playwright_action_text)
+        self.assertIn("python3 -m playwright install-deps chromium", playwright_action_text)
 
         # Split matrix include entries by "- shard:" and verify 4 shards with zero target overlap
         shard_sections = re.split(r"(?m)^\s*-\s+shard:\s*(\d+)\s*$", shard_block)
@@ -3005,6 +3054,38 @@ updates:
             ),
         )
 
+        restore_action_path = ACTIONS_DIR / "restore-social-credentials" / "action.yml"
+        self.assertTrue(
+            restore_action_path.is_file(),
+            ".github/actions/restore-social-credentials/action.yml must exist",
+        )
+        restore_action_text = restore_action_path.read_text(encoding="utf-8")
+
+        # Require umask 077 before creating private/ inside the composite action
+        umask_match = re.search(r"(?m)^\s+umask 077\s*$", restore_action_text)
+        mkdir_match = re.search(r"(?m)^\s+mkdir -p private\s*$", restore_action_text)
+        self.assertIsNotNone(
+            umask_match,
+            "restore-social-credentials action must set 'umask 077'",
+        )
+        self.assertIsNotNone(
+            mkdir_match,
+            "restore-social-credentials action must create private/",
+        )
+        assert umask_match is not None and mkdir_match is not None
+        self.assertLess(
+            umask_match.start(),
+            mkdir_match.start(),
+            "restore-social-credentials action must set 'umask 077' before 'mkdir -p private'",
+        )
+
+        # Reject echo-based secret writes/pipes
+        self.assertNotRegex(
+            restore_action_text,
+            r"\becho\b[^\n]*\$\{?(?:YOUTUBE_TOKEN_JSON|YOUTUBE_TOKEN_BASE64|INSTAGRAM_CONFIG|TIKTOK_CONFIG)\}?\b[^\n]*(?:>|\|)",
+            "restore-social-credentials action must not write or pipe secrets using echo",
+        )
+
         for workflow_path, secret_writes, cleanup_targets, preceding_steps in workflow_specs:
             with self.subTest(workflow=workflow_path.name):
                 self.assertTrue(
@@ -3032,50 +3113,30 @@ updates:
                 restore_block = workflow_text[
                     restore_start : restore_start + len(restore_marker) + next_step_match.start()
                 ]
-
-                # Require umask 077 before creating private/
-                umask_match = re.search(r"(?m)^\s+umask 077\s*$", restore_block)
-                mkdir_match = re.search(r"(?m)^\s+mkdir -p private\s*$", restore_block)
-                self.assertIsNotNone(
-                    umask_match,
-                    f"{workflow_path.name} must set 'umask 077' in {restore_marker!r}",
-                )
-                self.assertIsNotNone(
-                    mkdir_match,
-                    f"{workflow_path.name} must create private/ in {restore_marker!r}",
-                )
-                assert umask_match is not None and mkdir_match is not None
-                self.assertLess(
-                    umask_match.start(),
-                    mkdir_match.start(),
-                    f"{workflow_path.name} must set 'umask 077' before 'mkdir -p private'",
-                )
-
-                # Reject echo-based secret writes/pipes
-                self.assertNotRegex(
+                self.assertIn(
+                    "uses: ./.github/actions/restore-social-credentials",
                     restore_block,
-                    r"\becho\b[^\n]*\$\{?(?:YOUTUBE_TOKEN_JSON|YOUTUBE_TOKEN_BASE64|INSTAGRAM_CONFIG|TIKTOK_CONFIG)\}?\b[^\n]*(?:>|\|)",
-                    f"{workflow_path.name} must not write or pipe secrets using echo",
+                    f"{workflow_path.name} must delegate credential restoration to ./.github/actions/restore-social-credentials",
                 )
 
-                # Require printf '%s' + chmod 600 for every secret file
+                # Require printf '%s' + chmod 600 for every secret file in the shared composite action
                 for write_pattern, chmod_cmd in secret_writes:
-                    write_match = re.search(write_pattern, restore_block)
+                    write_match = re.search(write_pattern, restore_action_text)
                     self.assertIsNotNone(
                         write_match,
-                        f"{workflow_path.name} must write secret with {write_pattern}",
+                        f"restore-social-credentials action must write secret with {write_pattern}",
                     )
-                    chmod_pos = restore_block.find(chmod_cmd)
+                    chmod_pos = restore_action_text.find(chmod_cmd)
                     self.assertNotEqual(
                         chmod_pos,
                         -1,
-                        f"{workflow_path.name} must enforce {chmod_cmd!r}",
+                        f"restore-social-credentials action must enforce {chmod_cmd!r}",
                     )
                     assert write_match is not None
                     self.assertLess(
                         write_match.start(),
                         chmod_pos,
-                        f"{workflow_path.name} must run {chmod_cmd!r} after writing the secret file",
+                        f"restore-social-credentials action must run {chmod_cmd!r} after writing the secret file",
                     )
 
                 # Require a trailing if: always() cleanup step after state sync/save
