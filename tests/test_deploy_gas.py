@@ -218,17 +218,27 @@ class TestDeployWorkflowContract(unittest.TestCase):
 
     def test_deploy_gas_job_security_and_strict_mode(self):
         self.assertIn("deploy_gas:", self.workflow_text)
-        self.assertIn("CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}", self.workflow_text)
-        self.assertIn("umask 077", self.workflow_text)
-        self.assertIn('chmod 600 "$HOME/.clasprc.json"', self.workflow_text)
+        job_start = self.workflow_text.index("\n  deploy_gas:")
+        job_end = self.workflow_text.index("\n  deploy_gas_outreach:", job_start)
+        job_block = self.workflow_text[job_start:job_end]
+
+        self.assertIn("uses: ./.github/actions/deploy-clasp", job_block)
+        self.assertIn("clasprc-json: ${{ secrets.CLASPRC_JSON }}", job_block)
         self.assertIn(
-            'python3 scripts/deploy_gas.py --strict --description "CI deploy ${GITHUB_SHA}"',
-            self.workflow_text,
+            'deploy-command: python3 scripts/deploy_gas.py --strict --description "CI deploy ${GITHUB_SHA}"',
+            job_block,
         )
-        self.assertIn('rm -f "$HOME/.clasprc.json"', self.workflow_text)
+
+        action_path = os.path.join(ROOT_DIR, ".github", "actions", "deploy-clasp", "action.yml")
+        with open(action_path, "r", encoding="utf-8") as fh:
+            action_text = fh.read()
+        self.assertIn("npm ci --no-audit --no-fund", action_text)
+        self.assertIn("umask 077", action_text)
+        self.assertIn('chmod 600 "$HOME/.clasprc.json"', action_text)
+        self.assertIn('rm -f "$HOME/.clasprc.json"', action_text)
         self.assertRegex(
-            self.workflow_text,
-            r"name: Clean up clasp credentials\n        if: always\(\)\n        run: \|\n          rm -f \"\$HOME/\.clasprc\.json\"",
+            action_text,
+            r"name: Clean up clasp credentials\n      if: always\(\)\n      shell: bash\n      run: rm -f \"\$HOME/\.clasprc\.json\"",
         )
 
     def test_hosting_deploy_gated_on_detect_changes_and_deploy_gas(self):

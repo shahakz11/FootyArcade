@@ -142,32 +142,13 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Install pinned clasp CLI
-        run: |
-          npm ci --no-audit --no-fund
-
-      - name: Restore clasp credentials
-        env:
-          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
-        run: |
-          if [ -z "$CLASPRC_JSON" ]; then
-            echo "::error::CLASPRC_JSON secret is empty or not configured."
-            exit 1
-          fi
-          umask 077
-          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
-          chmod 600 "$HOME/.clasprc.json"
-
       - name: Deploy Google Apps Script with strict health check
+        uses: ./.github/actions/deploy-clasp
         env:
           GITHUB_SHA: ${{ github.sha }}
-        run: |
-          python3 scripts/deploy_gas.py --strict --description "CI deploy ${GITHUB_SHA}"
-
-      - name: Clean up clasp credentials
-        if: always()
-        run: |
-          rm -f "$HOME/.clasprc.json"
+        with:
+          clasprc-json: ${{ secrets.CLASPRC_JSON }}
+          deploy-command: python3 scripts/deploy_gas.py --strict --description "CI deploy ${GITHUB_SHA}"
 
   deploy_gas_outreach:
     name: Deploy Google Apps Script Outreach
@@ -210,35 +191,16 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Install pinned clasp CLI
-        run: |
-          npm ci --no-audit --no-fund
-
-      - name: Restore clasp credentials
-        env:
-          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
-        run: |
-          if [ -z "$CLASPRC_JSON" ]; then
-            echo "::error::CLASPRC_JSON secret is empty or not configured."
-            exit 1
-          fi
-          umask 077
-          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
-          chmod 600 "$HOME/.clasprc.json"
-
       - name: Deploy Outreach Apps Script via clasp with live smoke test
+        uses: ./.github/actions/deploy-clasp
         env:
           GITHUB_SHA: ${{ github.sha }}
           OUTREACH_DEPLOYMENT_ID: ${{ secrets.OUTREACH_DEPLOYMENT_ID }}
           OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
           OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
-        run: |
-          python3 scripts/deploy_gas_outreach.py --description "CI deploy ${GITHUB_SHA}"
-
-      - name: Clean up clasp credentials
-        if: always()
-        run: |
-          rm -f "$HOME/.clasprc.json"
+        with:
+          clasprc-json: ${{ secrets.CLASPRC_JSON }}
+          deploy-command: python3 scripts/deploy_gas_outreach.py --description "CI deploy ${GITHUB_SHA}"
 
   compile_and_stage:
     name: Compile, Stage & Verify Site Guardrails

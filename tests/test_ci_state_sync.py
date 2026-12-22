@@ -765,20 +765,28 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertIn("persist-credentials: false", content)
         self.assertIn("group: daily-shorts-reels", content)
         self.assertIn("scripts/ci_state_sync.py restore", content)
-        self.assertIn("scripts/ci_state_sync.py record-tiktok-hash", content)
         self.assertIn("scripts/ci_state_sync.py sync-tiktok-secret", content)
         self.assertIn("SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}", content)
         self.assertIn("scripts/ci_state_sync.py save --workflow daily_shorts_reels", content)
         self.assertGreaterEqual(content.count("if: always()"), 2)
 
-        # Pre-flight SECRETS_WRITE_TOKEN check when TIKTOK_CONFIG is active
+        # Pre-flight SECRETS_WRITE_TOKEN check and TikTok hash recording via shared composite action
         restore_step = content[
             content.index("- name: Restore API Secrets & Credentials") : content.index(
                 "- name: Verify Credentials Health"
             )
         ]
-        self.assertIn("SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}", restore_step)
-        self.assertIn('if [ -z "$SECRETS_WRITE_TOKEN" ]; then', restore_step)
+        self.assertIn("uses: ./.github/actions/restore-social-credentials", restore_step)
+        self.assertIn("enable-tiktok: 'true'", restore_step)
+        self.assertIn("secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}", restore_step)
+
+        action_path = os.path.join(
+            BASE_DIR, ".github", "actions", "restore-social-credentials", "action.yml"
+        )
+        with open(action_path, "r", encoding="utf-8") as f:
+            action_content = f.read()
+        self.assertIn("scripts/ci_state_sync.py record-tiktok-hash", action_content)
+        self.assertIn('if [ -z "$SECRETS_WRITE_TOKEN" ]; then', action_content)
 
         # Independent credential health probes + step summary + sanitized failure log upload
         verify_step = content[
@@ -823,10 +831,20 @@ class TestWorkflowWiring(unittest.TestCase):
                 "- name: Run Auto-Reply Engine"
             )
         ]
-        self.assertIn("INPUT_PLATFORM", restore_step)
-        self.assertIn("YOUTUBE_TOKEN_JSON", restore_step)
-        self.assertIn("INSTAGRAM_CONFIG", restore_step)
-        self.assertIn("exit 1", restore_step)
+        self.assertIn("uses: ./.github/actions/restore-social-credentials", restore_step)
+        self.assertIn("platform: ${{ github.event.inputs.platform || 'all' }}", restore_step)
+        self.assertIn("youtube-token-json: ${{ secrets.YOUTUBE_TOKEN_JSON }}", restore_step)
+        self.assertIn("instagram-config: ${{ secrets.INSTAGRAM_CONFIG }}", restore_step)
+
+        action_path = os.path.join(
+            BASE_DIR, ".github", "actions", "restore-social-credentials", "action.yml"
+        )
+        with open(action_path, "r", encoding="utf-8") as f:
+            action_content = f.read()
+        self.assertIn("INPUT_PLATFORM", action_content)
+        self.assertIn("YOUTUBE_TOKEN_JSON", action_content)
+        self.assertIn("INSTAGRAM_CONFIG", action_content)
+        self.assertIn("exit 1", action_content)
 
         # GITHUB_TOKEN must be scoped exclusively to Save Automation State
         self.assertEqual(content.count("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"), 1)

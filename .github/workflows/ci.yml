@@ -47,6 +47,7 @@ jobs:
             tests/test_broll_manager.py \
             tests/test_canonical_builders_and_verifier.py \
             tests/test_ci_state_sync.py \
+            tests/test_clasp_deploy_utils.py \
             tests.test_csv_prefix_utils.TestReadExistingCsvPrefix \
             tests.test_csv_prefix_utils.TestReadExistingCsvPrefixDfStub \
             tests.test_csv_prefix_utils.TestBuilderCallbackWrappers \
@@ -169,21 +170,12 @@ jobs:
           cache-dependency-path: 'requirements.txt'
 
       - name: Ensure FFmpeg is installed
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version | head -n 1
+        uses: ./.github/actions/setup-ffmpeg
 
       - name: Install video_engine dependencies and build Remotion bundle
-        run: |
-          cd video_engine
-          npm ci --no-audit --no-fund
-          mkdir -p public
-          ln -sfn ../../assets public/assets
-          ln -sfn ../../data public/data
-          npm run build
+        uses: ./.github/actions/setup-video-engine
+        with:
+          build: 'true'
 
       - name: Run Remotion composition unit tests
         run: |
@@ -201,12 +193,7 @@ jobs:
           persist-credentials: false
 
       - name: Ensure FFmpeg is installed
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version | head -n 1
+        uses: ./.github/actions/setup-ffmpeg
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -327,50 +314,8 @@ jobs:
           pip install --upgrade pip
           pip install -c requirements.txt playwright
 
-      - name: Extract pinned Playwright version
-        id: playwright-version
-        run: |
-          PLAYWRIGHT_VERSION="$(grep -iE '^playwright==' requirements.txt | head -n 1 | sed -E 's/^playwright==([^ ;#]+).*/\1/I')"
-          if [ -z "$PLAYWRIGHT_VERSION" ]; then
-            echo "❌ Error: Could not determine pinned playwright version from requirements.txt" >&2
-            exit 1
-          fi
-          echo "version=${PLAYWRIGHT_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Pinned Playwright version: ${PLAYWRIGHT_VERSION}"
-
-      - name: Cache Playwright Chromium browser
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
-
-      - name: Install Playwright Chromium dependencies
-        env:
-          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
-        run: |
-          if [ "$CACHE_HIT" != "true" ]; then
-            python3 -m playwright install --with-deps chromium
-          else
-            mapfile -t chrome_bins < <(find -L "$HOME/.cache/ms-playwright" -maxdepth 4 -path '*/chromium*' -type f \( -name chrome -o -name chrome-headless-shell -o -name headless_shell \) -executable 2>/dev/null || true)
-            missing_libs=0
-            if [ "${#chrome_bins[@]}" -eq 0 ]; then
-              missing_libs=1
-            else
-              for bin in "${chrome_bins[@]}"; do
-                if ! ldd_out="$(ldd "$bin" 2>&1)" || grep -q "not found" <<< "$ldd_out"; then
-                  missing_libs=1
-                  break
-                fi
-              done
-            fi
-            if [ "$missing_libs" -eq 0 ]; then
-              echo "✅ Cached Chromium binaries (${chrome_bins[*]}) have all shared libraries present; skipping playwright install-deps."
-            else
-              echo "ℹ️ Missing Chromium binary or shared libraries; running playwright install-deps chromium."
-              python3 -m playwright install-deps chromium
-            fi
-          fi
+      - name: Set up Playwright Chromium
+        uses: ./.github/actions/setup-playwright-chromium
 
       - name: Run Playwright E2E shard (${{ matrix.name }})
         env:

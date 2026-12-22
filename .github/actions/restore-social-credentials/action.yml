@@ -1,0 +1,89 @@
+name: Restore Social Credentials
+description: Restore YouTube, Instagram, and optional TikTok credentials into private/ with 0600 permissions.
+
+inputs:
+  platform:
+    description: Platform to validate and restore credentials for (all, youtube, or instagram).
+    required: false
+    default: 'all'
+  enable-tiktok:
+    description: Whether to restore optional TikTok credentials, enforce SECRETS_WRITE_TOKEN, and record the TikTok hash.
+    required: false
+    default: 'false'
+  youtube-token-json:
+    description: Contents of the YOUTUBE_TOKEN_JSON secret.
+    required: false
+    default: ''
+  youtube-token-base64:
+    description: Contents of the YOUTUBE_TOKEN_BASE64 secret.
+    required: false
+    default: ''
+  instagram-config:
+    description: Contents of the INSTAGRAM_CONFIG secret.
+    required: false
+    default: ''
+  tiktok-config:
+    description: Contents of the TIKTOK_CONFIG secret.
+    required: false
+    default: ''
+  secrets-write-token:
+    description: Contents of the SECRETS_WRITE_TOKEN secret required when TIKTOK_CONFIG is set.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Restore API Secrets & Credentials
+      shell: bash
+      env:
+        INPUT_PLATFORM: ${{ inputs.platform }}
+        ENABLE_TIKTOK: ${{ inputs.enable-tiktok }}
+        YOUTUBE_TOKEN_JSON: ${{ inputs.youtube-token-json }}
+        YOUTUBE_TOKEN_BASE64: ${{ inputs.youtube-token-base64 }}
+        INSTAGRAM_CONFIG: ${{ inputs.instagram-config }}
+        TIKTOK_CONFIG: ${{ inputs.tiktok-config }}
+        SECRETS_WRITE_TOKEN: ${{ inputs.secrets-write-token }}
+      run: |
+        umask 077
+        mkdir -p private
+        if [[ ! "$INPUT_PLATFORM" =~ ^(all|youtube|instagram)$ ]]; then
+          echo "❌ Error: Invalid platform '$INPUT_PLATFORM' (expected all, youtube, or instagram)." >&2
+          exit 1
+        fi
+
+        if [ -n "$YOUTUBE_TOKEN_JSON" ]; then
+          printf '%s' "$YOUTUBE_TOKEN_JSON" > private/youtube_token.json
+          chmod 600 private/youtube_token.json
+          echo "✅ Restored YouTube credentials from JSON."
+        elif [ -n "$YOUTUBE_TOKEN_BASE64" ]; then
+          printf '%s' "$YOUTUBE_TOKEN_BASE64" | base64 --decode > private/youtube_token.pickle
+          chmod 600 private/youtube_token.pickle
+          echo "✅ Restored YouTube credentials from Base64 pickle."
+        elif [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "youtube" ]; then
+          echo "❌ Error: Neither YOUTUBE_TOKEN_JSON nor YOUTUBE_TOKEN_BASE64 secret is configured for platform '$INPUT_PLATFORM'!" >&2
+          exit 1
+        fi
+
+        if [ -n "$INSTAGRAM_CONFIG" ]; then
+          printf '%s' "$INSTAGRAM_CONFIG" > private/instagram_config.json
+          chmod 600 private/instagram_config.json
+          echo "✅ Restored Instagram credentials."
+        elif [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "instagram" ]; then
+          echo "❌ Error: INSTAGRAM_CONFIG secret is missing for platform '$INPUT_PLATFORM'!" >&2
+          exit 1
+        fi
+
+        if [ "$ENABLE_TIKTOK" = "true" ]; then
+          if [ -n "$TIKTOK_CONFIG" ]; then
+            if [ -z "$SECRETS_WRITE_TOKEN" ]; then
+              echo "❌ Error: TIKTOK_CONFIG is configured, but SECRETS_WRITE_TOKEN is empty! Configure the SECRETS_WRITE_TOKEN repository secret (fine-grained PAT with Actions Secrets write permission) so rotated TikTok OAuth tokens are persisted instead of silently lost." >&2
+              exit 1
+            fi
+            printf '%s' "$TIKTOK_CONFIG" > private/tiktok_config.json
+            chmod 600 private/tiktok_config.json
+            echo "✅ Restored TikTok credentials."
+          fi
+
+          python3 scripts/ci_state_sync.py record-tiktok-hash --hash-file "$RUNNER_TEMP/tiktok_config.sha256"
+        fi
