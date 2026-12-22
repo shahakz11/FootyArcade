@@ -63,6 +63,7 @@ jobs:
             tests/test_nationality_taxonomy.py \
             tests/test_oauth_and_credentials_hardening.py \
             tests/test_outcome_status_badges.py \
+            tests/test_outreach_attribution_reporting.py \
             tests/test_outreach_discovery.py \
             tests/test_outreach_prospector.py \
             tests/test_passport_fc_add_life.py \

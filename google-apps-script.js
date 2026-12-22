@@ -45,6 +45,31 @@ const SHEET_SPREADSHEET_ID_PROP_KEY = 'SHEET_SPREADSHEET_ID';
 const SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v2_puzzle_overrides';
 const OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
 const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent stale dedup keys)
+const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
+const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
+const OUTREACH_UTM_MEDIUM = 'outreach_email';
+const OUTREACH_REFERRALS_HEADERS = [
+  'UTC Date',
+  'UTM Source',
+  'UTM Medium',
+  'UTM Campaign',
+  'UTM Content',
+  'Locale',
+  'Path',
+  'Landings',
+  'Last Updated',
+];
+const OUTREACH_ROLLUP_HEADERS = [
+  'UTM Source',
+  'UTM Campaign',
+  'UTM Content',
+  'Cookieless Landings',
+  'Consented Visits',
+  'Game Starts',
+  'Press Kit Downloads',
+  'Last Referral At',
+  'Rollup Updated At',
+];
 const PUZZLE_OVERRIDES_HEADERS = [
   'Timestamp',
   'Game ID',
@@ -1651,6 +1676,25 @@ function doPost(e) {
       return handleMarkOverrideApplied(payload);
     }
 
+    // ── 1g. Fetch Outreach Attribution Rollup (Admin Auth Required) ──
+    if (type === 'get_outreach_attribution') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return handleGetOutreachAttribution();
+    }
+
+    // ── 1h. Trigger Outreach Attribution Rollup & Optional Sync (Admin Auth Required) ──
+    if (type === 'run_outreach_attribution_rollup') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return jsonResponse_({
+        status: 'success',
+        rollup: runOutreachAttributionRollup(),
+      });
+    }
+
     // ── 2. Guard for general feedback/events ─────────────────────
     // Only record events from the production domain, and never from template URLs
     if (
@@ -1660,6 +1704,11 @@ function doPost(e) {
         url.includes('_template.html'))
     ) {
       return jsonResponse_({ status: 'ignored', reason: 'Non-production or template URL' });
+    }
+
+    // ── 2b. Cookieless Outreach Referral Aggregate Counter ───────
+    if (type === 'outreach_referral') {
+      return handleOutreachReferral(payload);
     }
 
     const doc = getActiveSpreadsheetAndPersistId_();
@@ -3169,8 +3218,15 @@ function handleVarCheck(payload) {
       normalizeOverridePuzzleId_(puzzleId, puzzleNum),
       120
     );
+    const parsePositiveStep_ = (val) => {
+      const parsed = parseInt(val, 10);
+      return parsed > 0 ? parsed : 0;
+    };
     let resolvedStepNumber =
-      parseInt(varResult.step_number || payload.step_number || payload.stepNumber || 0, 10) || 0;
+      parsePositiveStep_(payload.step_number) ||
+      parsePositiveStep_(payload.stepNumber) ||
+      parsePositiveStep_(varResult.step_number) ||
+      0;
     if (
       !resolvedStepNumber &&
       (gameId === 'passport_fc' || gameId === 'player_chain' || gameId === 'transfer_destination')
@@ -3187,16 +3243,15 @@ function handleVarCheck(payload) {
     const resolvedTableNumber =
       parseInt(varResult.table_number, 10) ||
       (resolvedTableNumbers.length > 0 ? resolvedTableNumbers[0] : 0);
-    const rawPlayerId =
-      varResult.player_id !== undefined &&
-      varResult.player_id !== null &&
-      String(varResult.player_id).trim() !== ''
-        ? varResult.player_id
-        : payload.player_id !== undefined && payload.player_id !== null
-          ? payload.player_id
-          : payload.playerId !== undefined && payload.playerId !== null
-            ? payload.playerId
-            : '';
+    const hasUsablePlayerId_ = (val) =>
+      val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== '0';
+    const rawPlayerId = hasUsablePlayerId_(payload.player_id)
+      ? payload.player_id
+      : hasUsablePlayerId_(payload.playerId)
+        ? payload.playerId
+        : hasUsablePlayerId_(varResult.player_id)
+          ? varResult.player_id
+          : '';
     const resolvedPlayerId = sanitizeVarText(String(rawPlayerId), 64);
 
     if (varResult.accepted && !varResult.isError) {
@@ -4887,4 +4942,563 @@ function nationalityMatches_(returnedNat, requiredNat) {
     if (g.includes(a) && g.includes(b)) return true;
   }
   return false;
+}
+
+// ── Cookieless Outreach Referrals & Closed-Loop Attribution Rollup ─────────
+
+const PROD_PLAYMAKER_HOST_RE = /^(?:www\.)?playmaker\.best$/i;
+const ISO_UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const OUTREACH_CONVERSION_EVENTS = {
+  page_view: 'consented_visits',
+  game_start: 'game_starts',
+  press_kit_download: 'press_kit_downloads',
+};
+
+/**
+ * Normalizes an outreach UTM slug (matches gas_outreach/Code.js normalizeProspectSlug).
+ */
+function normalizeOutreachSlug_(value, maxLen) {
+  const limit = typeof maxLen === 'number' && maxLen > 0 ? maxLen : 120;
+  let slug = String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  if (slug.length > limit) {
+    slug = slug.slice(0, limit).replace(/_+$/, '');
+  }
+  return slug;
+}
+
+/**
+ * Normalizes a route path for aggregate cookieless outreach referral rows (no query/hash).
+ */
+function normalizeOutreachPath_(rawPath) {
+  let normalized = String(rawPath || '/')
+    .trim()
+    .split(/[?#]/)[0];
+  if (!normalized) return '/';
+  if (!normalized.startsWith('/')) normalized = '/' + normalized;
+  normalized = normalized.replace(/\/{2,}/g, '/');
+  return normalized.slice(0, 200);
+}
+
+/**
+ * Validates that an outreach_referral payload originates from production playmaker.best
+ * and does not reference template paths.
+ */
+function isProductionOutreachPayload_(payload) {
+  const rawUrl = String(payload.url || '')
+    .trim()
+    .toLowerCase();
+  const rawHost = String(payload.host || '')
+    .trim()
+    .toLowerCase();
+  const rawPath = String(payload.path || '')
+    .trim()
+    .toLowerCase();
+
+  if (
+    rawPath.includes('/templates/') ||
+    rawPath.includes('_template.html') ||
+    rawUrl.includes('/templates/') ||
+    rawUrl.includes('_template.html')
+  ) {
+    return false;
+  }
+
+  if (rawUrl) {
+    const match = rawUrl.match(/^https?:\/\/([^/?#:]+)/);
+    const urlHost = match ? match[1] : '';
+    if (!PROD_PLAYMAKER_HOST_RE.test(urlHost)) {
+      return false;
+    }
+  }
+
+  if (rawHost) {
+    if (!PROD_PLAYMAKER_HOST_RE.test(rawHost)) {
+      return false;
+    }
+  }
+
+  if (!rawUrl && !rawHost) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Converts a cell value (possibly a Date object from Sheets) into a YYYY-MM-DD UTC string.
+ */
+function toUtcDateCellString_(val) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10);
+  }
+  const str = String(val || '').trim();
+  if (ISO_UTC_DATE_RE.test(str)) return str;
+  if (str.length >= 10 && ISO_UTC_DATE_RE.test(str.slice(0, 10))) {
+    return str.slice(0, 10);
+  }
+  return str;
+}
+
+/**
+ * Converts a cell value (possibly a Date object from Sheets) into an ISO-8601 timestamp string.
+ */
+function toIsoTimestampCellString_(val) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return val.toISOString();
+  }
+  const str = String(val || '').trim();
+  if (!str) return '';
+  if (ISO_UTC_DATE_RE.test(str)) {
+    return str + 'T00:00:00.000Z';
+  }
+  const parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) {
+    return parsed.toISOString();
+  }
+  return str;
+}
+
+/**
+ * Ensures the Outreach_Referrals sheet has the standard aggregate header row.
+ */
+function ensureOutreachReferralsHeaders_(sheet) {
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(OUTREACH_REFERRALS_HEADERS.slice());
+    styleHeaderRange_(sheet.getRange(1, 1, 1, OUTREACH_REFERRALS_HEADERS.length), '#39ff14');
+    return OUTREACH_REFERRALS_HEADERS.slice();
+  }
+  return sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0];
+}
+
+/**
+ * Handles type: "outreach_referral" cookieless aggregate counter increments.
+ * Stores strictly non-identifying aggregate counters in Outreach_Referrals.
+ */
+function handleOutreachReferral(payload) {
+  if (!isProductionOutreachPayload_(payload)) {
+    return jsonResponse_({ status: 'ignored', reason: 'Non-production or template URL' });
+  }
+
+  const utmMedium = String(payload.utm_medium || payload.utmMedium || '')
+    .trim()
+    .toLowerCase();
+  if (utmMedium !== OUTREACH_UTM_MEDIUM) {
+    return jsonResponse_({ status: 'ignored', reason: 'Unsupported utm_medium' });
+  }
+
+  const utmSource = normalizeOutreachSlug_(payload.utm_source || payload.utmSource);
+  if (!utmSource) {
+    return jsonResponse_({ status: 'ignored', reason: 'Missing utm_source' });
+  }
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const rawDate = String(payload.date || '').trim();
+  const utcDate = ISO_UTC_DATE_RE.test(rawDate) ? rawDate : nowIso.slice(0, 10);
+  const utmCampaign = normalizeOutreachSlug_(payload.utm_campaign || payload.utmCampaign);
+  const utmContent = normalizeOutreachSlug_(payload.utm_content || payload.utmContent);
+  const rawLocale = String(payload.locale || 'en')
+    .trim()
+    .toLowerCase()
+    .slice(0, 8);
+  const locale = rawLocale === 'es' ? 'es' : 'en';
+  const routePath = normalizeOutreachPath_(payload.path);
+
+  let lock = null;
+  let lockAcquired = false;
+  try {
+    if (typeof LockService !== 'undefined' && LockService && LockService.getScriptLock) {
+      lock = LockService.getScriptLock();
+      lockAcquired = lock.tryLock(5000);
+    }
+  } catch (lockErr) {
+    lockAcquired = false;
+  }
+
+  try {
+    const doc = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME);
+    if (!sheet) {
+      sheet = doc.insertSheet(OUTREACH_REFERRALS_SHEET_NAME);
+    }
+    ensureOutreachReferralsHeaders_(sheet);
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow > 1) {
+      const data = sheet.getRange(2, 1, lastRow - 1, OUTREACH_REFERRALS_HEADERS.length).getValues();
+      for (let i = 0; i < data.length; i++) {
+        const row = data[i];
+        if (
+          toUtcDateCellString_(row[0]) === utcDate &&
+          normalizeOutreachSlug_(row[1]) === utmSource &&
+          String(row[2] || '')
+            .trim()
+            .toLowerCase() === OUTREACH_UTM_MEDIUM &&
+          normalizeOutreachSlug_(row[3]) === utmCampaign &&
+          normalizeOutreachSlug_(row[4]) === utmContent &&
+          String(row[5] || '')
+            .trim()
+            .toLowerCase() === locale &&
+          normalizeOutreachPath_(row[6]) === routePath
+        ) {
+          const currentCount = parseInt(row[7], 10) || 0;
+          const nextCount = currentCount + 1;
+          const rowNumber = i + 2;
+          sheet.getRange(rowNumber, 8).setValue(nextCount);
+          sheet.getRange(rowNumber, 9).setValue(nowIso);
+          return jsonResponse_({ status: 'success', landings: nextCount });
+        }
+      }
+    }
+
+    sheet.appendRow(
+      sanitizeRow([
+        utcDate,
+        utmSource,
+        OUTREACH_UTM_MEDIUM,
+        utmCampaign,
+        utmContent,
+        locale,
+        routePath,
+        1,
+        nowIso,
+      ])
+    );
+
+    return jsonResponse_({ status: 'success', landings: 1 });
+  } finally {
+    if (lock && lockAcquired) {
+      try {
+        lock.releaseLock();
+      } catch (releaseErr) {}
+    }
+  }
+}
+
+/**
+ * Aggregates Outreach_Referrals cookieless landings and consented Events
+ * (page_view, game_start, press_kit_download) where UTM Medium === 'outreach_email'.
+ * Keeps cookieless_landings strictly separate from consented_visits.
+ */
+function computeOutreachAttributionRollup(doc) {
+  const spreadsheet = doc || SpreadsheetApp.getActiveSpreadsheet();
+  const generatedAt = new Date().toISOString();
+  const partnerMap = {};
+  const segmentMap = {};
+  const activeCampaignSet = {};
+  let latestOverall = '';
+
+  const maxTimestamp = (a, b) => {
+    if (!a) return b || '';
+    if (!b) return a;
+    return b > a ? b : a;
+  };
+
+  const ensurePartner = (slug) => {
+    if (!partnerMap[slug]) {
+      partnerMap[slug] = {
+        utm_source: slug,
+        cookieless_landings: 0,
+        consented_visits: 0,
+        game_starts: 0,
+        press_kit_downloads: 0,
+        last_referral_at: '',
+        campaigns: {},
+        contents: {},
+      };
+    }
+    return partnerMap[slug];
+  };
+
+  const ensureSegment = (slug, campaign, content) => {
+    const key = [slug, campaign, content].join('|');
+    if (!segmentMap[key]) {
+      segmentMap[key] = {
+        utm_source: slug,
+        utm_campaign: campaign,
+        utm_content: content,
+        cookieless_landings: 0,
+        consented_visits: 0,
+        game_starts: 0,
+        press_kit_downloads: 0,
+        last_referral_at: '',
+      };
+    }
+    return segmentMap[key];
+  };
+
+  // 1. Aggregate cookieless Outreach_Referrals landings
+  const referralsSheet = spreadsheet
+    ? spreadsheet.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME)
+    : null;
+  if (referralsSheet && referralsSheet.getLastRow() > 1) {
+    const refData = referralsSheet.getDataRange().getValues();
+    const refHeaders = buildHeaderIndexMap_(refData[0] || []);
+    const dateIdx = refHeaders['utc date'] !== undefined ? refHeaders['utc date'] : 0;
+    const sourceIdx = refHeaders['utm source'] !== undefined ? refHeaders['utm source'] : 1;
+    const mediumIdx = refHeaders['utm medium'] !== undefined ? refHeaders['utm medium'] : 2;
+    const campaignIdx = refHeaders['utm campaign'] !== undefined ? refHeaders['utm campaign'] : 3;
+    const contentIdx = refHeaders['utm content'] !== undefined ? refHeaders['utm content'] : 4;
+    const landingsIdx = refHeaders['landings'] !== undefined ? refHeaders['landings'] : 7;
+    const updatedIdx = refHeaders['last updated'] !== undefined ? refHeaders['last updated'] : 8;
+
+    for (let i = 1; i < refData.length; i++) {
+      const row = refData[i];
+      const medium = String(row[mediumIdx] || '')
+        .trim()
+        .toLowerCase();
+      if (medium && medium !== OUTREACH_UTM_MEDIUM) continue;
+
+      const source = normalizeOutreachSlug_(row[sourceIdx]);
+      if (!source) continue;
+
+      const campaign = normalizeOutreachSlug_(row[campaignIdx]);
+      const content = normalizeOutreachSlug_(row[contentIdx]);
+      const landings = parseInt(row[landingsIdx], 10) || 0;
+      if (landings <= 0) continue;
+
+      const ts =
+        toIsoTimestampCellString_(row[updatedIdx]) || toIsoTimestampCellString_(row[dateIdx]);
+
+      const partner = ensurePartner(source);
+      partner.cookieless_landings += landings;
+      partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
+      if (campaign) {
+        partner.campaigns[campaign] = true;
+        activeCampaignSet[campaign] = true;
+      }
+      if (content) partner.contents[content] = true;
+
+      const seg = ensureSegment(source, campaign, content);
+      seg.cookieless_landings += landings;
+      seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
+      latestOverall = maxTimestamp(latestOverall, ts);
+    }
+  }
+
+  // 2. Aggregate consented Events rows where UTM Medium === 'outreach_email'
+  const eventsSheet = spreadsheet ? spreadsheet.getSheetByName('Events') : null;
+  if (eventsSheet && eventsSheet.getLastRow() > 1) {
+    const evData = eventsSheet.getDataRange().getValues();
+    const evHeaders = buildHeaderIndexMap_(evData[0] || []);
+    const tsIdx = evHeaders['timestamp'] !== undefined ? evHeaders['timestamp'] : 0;
+    const eventNameIdx = evHeaders['event name'] !== undefined ? evHeaders['event name'] : 1;
+    const sourceIdx =
+      evHeaders['url source'] !== undefined
+        ? evHeaders['url source']
+        : evHeaders['source'] !== undefined
+          ? evHeaders['source']
+          : evHeaders['traffic source'] !== undefined
+            ? evHeaders['traffic source']
+            : -1;
+    const mediumIdx =
+      evHeaders['utm medium'] !== undefined
+        ? evHeaders['utm medium']
+        : evHeaders['utm_medium'] !== undefined
+          ? evHeaders['utm_medium']
+          : -1;
+    const campaignIdx =
+      evHeaders['utm campaign'] !== undefined
+        ? evHeaders['utm campaign']
+        : evHeaders['utm_campaign'] !== undefined
+          ? evHeaders['utm_campaign']
+          : -1;
+    const contentIdx =
+      evHeaders['utm content'] !== undefined
+        ? evHeaders['utm content']
+        : evHeaders['utm_content'] !== undefined
+          ? evHeaders['utm_content']
+          : -1;
+
+    if (mediumIdx >= 0 && sourceIdx >= 0) {
+      for (let i = 1; i < evData.length; i++) {
+        const row = evData[i];
+        const medium = String(row[mediumIdx] || '')
+          .trim()
+          .toLowerCase();
+        if (medium !== OUTREACH_UTM_MEDIUM) continue;
+
+        const eventName = String(row[eventNameIdx] || '')
+          .trim()
+          .toLowerCase();
+        const metricField = OUTREACH_CONVERSION_EVENTS[eventName];
+        if (!metricField) continue;
+
+        const source = normalizeOutreachSlug_(row[sourceIdx]);
+        if (!source) continue;
+
+        const campaign = campaignIdx >= 0 ? normalizeOutreachSlug_(row[campaignIdx]) : '';
+        const content = contentIdx >= 0 ? normalizeOutreachSlug_(row[contentIdx]) : '';
+        const ts = toIsoTimestampCellString_(row[tsIdx]);
+
+        const partner = ensurePartner(source);
+        partner[metricField] += 1;
+        partner.last_referral_at = maxTimestamp(partner.last_referral_at, ts);
+        if (campaign) {
+          partner.campaigns[campaign] = true;
+          activeCampaignSet[campaign] = true;
+        }
+        if (content) partner.contents[content] = true;
+
+        const seg = ensureSegment(source, campaign, content);
+        seg[metricField] += 1;
+        seg.last_referral_at = maxTimestamp(seg.last_referral_at, ts);
+        latestOverall = maxTimestamp(latestOverall, ts);
+      }
+    }
+  }
+
+  const byPartner = {};
+  const partners = [];
+  const totals = {
+    cookieless_landings: 0,
+    consented_visits: 0,
+    game_starts: 0,
+    press_kit_downloads: 0,
+    active_partners: 0,
+    active_campaigns: Object.keys(activeCampaignSet).length,
+    last_referral_at: latestOverall,
+  };
+
+  const partnerKeys = Object.keys(partnerMap).sort();
+  for (let i = 0; i < partnerKeys.length; i++) {
+    const p = partnerMap[partnerKeys[i]];
+    const normalizedPartner = {
+      utm_source: p.utm_source,
+      cookieless_landings: p.cookieless_landings,
+      consented_visits: p.consented_visits,
+      game_starts: p.game_starts,
+      press_kit_downloads: p.press_kit_downloads,
+      last_referral_at: p.last_referral_at,
+      campaigns: Object.keys(p.campaigns).sort(),
+      contents: Object.keys(p.contents).sort(),
+    };
+    byPartner[p.utm_source] = normalizedPartner;
+    partners.push(normalizedPartner);
+    totals.cookieless_landings += p.cookieless_landings;
+    totals.consented_visits += p.consented_visits;
+    totals.game_starts += p.game_starts;
+    totals.press_kit_downloads += p.press_kit_downloads;
+  }
+  totals.active_partners = partners.length;
+
+  const bySegment = Object.keys(segmentMap)
+    .sort()
+    .map((k) => segmentMap[k]);
+
+  return {
+    generatedAt: generatedAt,
+    totals: totals,
+    byPartner: byPartner,
+    partners: partners,
+    bySegment: bySegment,
+  };
+}
+
+/**
+ * Admin endpoint handler returning the live outreach attribution rollup.
+ */
+function handleGetOutreachAttribution() {
+  const rollup = computeOutreachAttributionRollup(SpreadsheetApp.getActiveSpreadsheet());
+  return jsonResponse_({
+    status: 'success',
+    generatedAt: rollup.generatedAt,
+    totals: rollup.totals,
+    byPartner: rollup.byPartner,
+    partners: rollup.partners,
+    bySegment: rollup.bySegment,
+  });
+}
+
+/**
+ * Scheduled rollup job: computes Outreach_Referrals + consented Events attribution,
+ * writes the Outreach_Attribution_Rollup summary tab, and optionally syncs to gas_outreach
+ * when OUTREACH_WEBHOOK_URL and OUTREACH_API_TOKEN are set in Script Properties.
+ */
+function runOutreachAttributionRollup() {
+  const doc = SpreadsheetApp.getActiveSpreadsheet();
+  const rollup = computeOutreachAttributionRollup(doc);
+
+  let summarySheet = doc.getSheetByName(OUTREACH_ROLLUP_SHEET_NAME);
+  if (!summarySheet) {
+    summarySheet = doc.insertSheet(OUTREACH_ROLLUP_SHEET_NAME);
+  }
+  if (typeof summarySheet.clearContents === 'function') {
+    summarySheet.clearContents();
+  }
+  summarySheet
+    .getRange(1, 1, 1, OUTREACH_ROLLUP_HEADERS.length)
+    .setValues([OUTREACH_ROLLUP_HEADERS]);
+  styleHeaderRange_(summarySheet.getRange(1, 1, 1, OUTREACH_ROLLUP_HEADERS.length), '#39ff14');
+
+  if (rollup.bySegment.length > 0) {
+    const rows = rollup.bySegment.map((seg) =>
+      sanitizeRow([
+        seg.utm_source,
+        seg.utm_campaign,
+        seg.utm_content,
+        seg.cookieless_landings,
+        seg.consented_visits,
+        seg.game_starts,
+        seg.press_kit_downloads,
+        seg.last_referral_at,
+        rollup.generatedAt,
+      ])
+    );
+    summarySheet.getRange(2, 1, rows.length, OUTREACH_ROLLUP_HEADERS.length).setValues(rows);
+  }
+
+  let syncResult = { synced: false, reason: 'not_configured' };
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const outreachWebhookUrl = (props.getProperty('OUTREACH_WEBHOOK_URL') || '').trim();
+    const outreachApiToken = (props.getProperty('OUTREACH_API_TOKEN') || '').trim();
+    if (outreachWebhookUrl && outreachApiToken && typeof UrlFetchApp !== 'undefined') {
+      const resp = UrlFetchApp.fetch(outreachWebhookUrl, {
+        method: 'post',
+        contentType: 'application/json',
+        muteHttpExceptions: true,
+        payload: JSON.stringify({
+          action: 'sync_outreach_attribution',
+          token: outreachApiToken,
+          partners: rollup.byPartner,
+          generatedAt: rollup.generatedAt,
+        }),
+      });
+      syncResult = {
+        synced: resp.getResponseCode() >= 200 && resp.getResponseCode() < 300,
+        statusCode: resp.getResponseCode(),
+      };
+    }
+  } catch (syncErr) {
+    syncResult = { synced: false, error: String(syncErr) };
+  }
+
+  return {
+    generatedAt: rollup.generatedAt,
+    totals: rollup.totals,
+    segmentCount: rollup.bySegment.length,
+    partnerCount: rollup.partners.length,
+    sync: syncResult,
+  };
+}
+
+/**
+ * Installs a daily time-based trigger for runOutreachAttributionRollup() if not already present.
+ */
+function installOutreachRollupTrigger() {
+  const existing = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === 'runOutreachAttributionRollup') {
+      return { installed: false, reason: 'already_exists' };
+    }
+  }
+  ScriptApp.newTrigger('runOutreachAttributionRollup').timeBased().everyDays(1).atHour(3).create();
+  return { installed: true };
 }
