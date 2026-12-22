@@ -11,6 +11,11 @@ from datetime import datetime, UTC
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from fetch_analytics import fetch_outreach_attribution  # noqa: E402
 
 
 def count_csv_rows(path: Path) -> int:
@@ -113,10 +118,42 @@ def collect_shorts_and_outreach() -> dict:
 
     en_leads = ROOT / "outreach_english_leads.csv"
     es_leads = ROOT / "outreach_spanish_leads.csv"
+    attribution = fetch_outreach_attribution()
+    attribution_summary = {
+        "available": bool(attribution.get("available")),
+        "generated_at": attribution.get("generated_at", ""),
+        "totals": attribution.get(
+            "totals",
+            {
+                "cookieless_landings": 0,
+                "consented_visits": 0,
+                "game_starts": 0,
+                "press_kit_downloads": 0,
+                "active_partners": 0,
+                "active_campaigns": 0,
+                "last_referral_at": "",
+            },
+        ),
+        "top_partners": sorted(
+            attribution.get("partners", []),
+            key=lambda p: (
+                int(p.get("cookieless_landings", 0) or 0) + int(p.get("consented_visits", 0) or 0),
+                int(p.get("game_starts", 0) or 0),
+            ),
+            reverse=True,
+        )[:10],
+    }
+    if attribution.get("reason"):
+        attribution_summary["reason"] = attribution["reason"]
+    if attribution.get("error"):
+        attribution_summary["error"] = attribution["error"]
 
     return {
         "dataSource": "football-shorts-and-outreach",
-        "description": "Output shorts video count/latest files and English/Spanish outreach lead counts.",
+        "description": (
+            "Output shorts video count/latest files, English/Spanish outreach lead counts, "
+            "and live outreach referral/conversion attribution totals."
+        ),
         "annotations": {"project": "football", "stream": "shorts_and_outreach"},
         "data": {
             "collected_at_utc": datetime.now(UTC).isoformat(),
@@ -126,6 +163,7 @@ def collect_shorts_and_outreach() -> dict:
                 "english_rows": count_csv_rows(en_leads),
                 "spanish_rows": count_csv_rows(es_leads),
             },
+            "outreach_attribution": attribution_summary,
         },
     }
 

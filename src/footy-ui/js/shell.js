@@ -38,6 +38,7 @@ import {
   initDelegatedAnalyticsTracking,
   initLanguageSwitcher,
 } from './analytics.js';
+import { trackOutreachReferralLanding } from './outreach-referral.js';
 import {
   submitFeedbackPayload,
   openFeedback,
@@ -76,6 +77,7 @@ function initFootyShellRuntime(global) {
     initReportBugForm,
     initSupportForms,
     trackEvent,
+    trackOutreachReferralLanding,
     getVisitorId,
     getSessionId,
     initPWAInstall,
@@ -104,6 +106,9 @@ function initFootyShellRuntime(global) {
   const _bootFootyShell = () => {
     FootyAnnouncer.init();
     initAnalyticsAndConsent();
+    if (FootyConsent.getConsent() === null) {
+      trackOutreachReferralLanding();
+    }
     initFeedbackSystem();
     initSupportForms();
     initPWAInstall();

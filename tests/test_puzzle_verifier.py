@@ -2657,10 +2657,17 @@ class TestPuzzleVerifier(unittest.TestCase):
                     "statement_b": "Played for PSG",
                     "statement_a_es": "Jugó en el Barcelona",
                     "statement_b_es": "Jugó en el PSG",
-                    "total_answers": "1",
-                    "answer_names": json.dumps(["Lionel Messi"]),
+                    "total_answers": "4",
+                    "answer_names": json.dumps(
+                        ["Lionel Messi", "Neymar", "Zlatan Ibrahimovic", "Dani Alves"]
+                    ),
                     "answer_details": json.dumps(
-                        [{"name": "Lionel Messi", "nationality": "Argentina"}]
+                        [
+                            {"name": "Lionel Messi", "nationality": "Argentina"},
+                            {"name": "Neymar", "nationality": "Brazil"},
+                            {"name": "Zlatan Ibrahimovic", "nationality": "Sweden"},
+                            {"name": "Dani Alves", "nationality": "Brazil"},
+                        ]
                     ),
                 }
             )
@@ -2870,7 +2877,7 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         with open(tat_csv, "r", encoding="utf-8") as f:
             tat_rows = list(csv.DictReader(f))
-        self.assertEqual(tat_rows[0]["total_answers"], "2")
+        self.assertEqual(tat_rows[0]["total_answers"], "5")
         self.assertIn("Ronaldinho", json.loads(tat_rows[0]["answer_names"]))
         self.assertNotIn("Already Applied Player", json.loads(tat_rows[0]["answer_names"]))
 

@@ -1176,12 +1176,19 @@ def _verify_nat_club_answer_nationality(answer_name, req_nat, club_raw, ref_data
 
 class PuzzleVerifier:
     def __init__(
-        self, fix_mode=False, dry_run=False, check_pool_parity=True, strict_league_data=False
+        self,
+        fix_mode=False,
+        dry_run=False,
+        check_pool_parity=True,
+        strict_league_data=False,
+        override_ledger_path=None,
     ):
         self.fix_mode = fix_mode
         self.dry_run = dry_run
         self.check_pool_parity = check_pool_parity
         self.strict_league_data = strict_league_data
+        self._override_ledger_path = override_ledger_path
+        self._override_ledger_index = None
         self.all_clubs, self.all_players, self.club_set, self.player_set = load_master_entities()
         self._shard_player_ids = None
 
@@ -1241,6 +1248,28 @@ class PuzzleVerifier:
         else:
             self._selectable_club_norms = club_indexes["_selectable_club_norms"]
             self._selectable_club_canons = club_indexes["_selectable_club_canons"]
+
+    def _is_approved_override(self, game_id, puzzle_num, target_slot, player_name):
+        """Return True iff the exact (gameId, puzzleNum, target_slot, normalized_player_name) is in the committed override ledger."""
+        if self._override_ledger_index is None:
+            self._override_ledger_index = load_approved_override_index(
+                ledger_path=self._override_ledger_path
+            )
+        if not self._override_ledger_index:
+            return False
+        try:
+            pnum_int = int(puzzle_num)
+        except (TypeError, ValueError):
+            return False
+        norm_name = _normalize_override_ledger_name(player_name)
+        if not norm_name:
+            return False
+        return (
+            str(game_id).strip(),
+            pnum_int,
+            str(target_slot).strip(),
+            norm_name,
+        ) in self._override_ledger_index
 
     def _rebuild_selectable_club_index(self):
         """Precompute normalized and FootyUI.canonicalClub keys for selectable club names in all_clubs.json."""
@@ -3522,6 +3551,10 @@ class PuzzleVerifier:
                         # Check for unverified / wrong-nationality answers
                         for norm_a, disp_a in actual_map.items():
                             if norm_a not in expected_map:
+                                if self._is_approved_override(
+                                    "anyone_but", puzzle_num, f"table:{t_num}", disp_a
+                                ):
+                                    continue
                                 canon_rec = ref_data["players"].get(disp_a)
                                 canon_nat = (
                                     canon_rec.get("nationality", "Unknown")
@@ -3576,7 +3609,13 @@ class PuzzleVerifier:
                     (a_tbl, b_tbl) if a_tbl["threshold"] <= b_tbl["threshold"] else (b_tbl, a_tbl)
                 )
                 if low["threshold"] < high["threshold"]:
-                    inversions = sorted(high["answers_norm"] - low["answers_norm"])
+                    inversions = sorted(
+                        inv
+                        for inv in (high["answers_norm"] - low["answers_norm"])
+                        if not self._is_approved_override(
+                            "anyone_but", puzzle_num, f"table:{high['table_number']}", inv
+                        )
+                    )
                     if inversions:
                         self.log_issue(
                             "anyone_but",
@@ -3598,7 +3637,13 @@ class PuzzleVerifier:
                     continue
                 if cur["threshold"] < peer["threshold"]:
                     inversions = sorted(
-                        (peer["answers_norm"] - {cur["excluded_norm"]}) - cur["answers_norm"]
+                        inv
+                        for inv in (
+                            (peer["answers_norm"] - {cur["excluded_norm"]}) - cur["answers_norm"]
+                        )
+                        if not self._is_approved_override(
+                            "anyone_but", peer["game_day"], f"table:{peer['table_number']}", inv
+                        )
                     )
                     if inversions:
                         self.log_issue(
@@ -3611,7 +3656,13 @@ class PuzzleVerifier:
                         break
                 elif cur["threshold"] > peer["threshold"]:
                     inversions = sorted(
-                        (cur["answers_norm"] - {peer["excluded_norm"]}) - peer["answers_norm"]
+                        inv
+                        for inv in (
+                            (cur["answers_norm"] - {peer["excluded_norm"]}) - peer["answers_norm"]
+                        )
+                        if not self._is_approved_override(
+                            "anyone_but", puzzle_num, f"table:{cur['table_number']}", inv
+                        )
                     )
                     if inversions:
                         self.log_issue(
@@ -3624,7 +3675,13 @@ class PuzzleVerifier:
                         break
                 else:
                     inversions = sorted(
-                        (cur["answers_norm"] - {peer["excluded_norm"]}) - peer["answers_norm"]
+                        inv
+                        for inv in (
+                            (cur["answers_norm"] - {peer["excluded_norm"]}) - peer["answers_norm"]
+                        )
+                        if not self._is_approved_override(
+                            "anyone_but", puzzle_num, f"table:{cur['table_number']}", inv
+                        )
                     )
                     if inversions:
                         self.log_issue(
@@ -3941,6 +3998,10 @@ class PuzzleVerifier:
                                         valid_single_norms.add(normalize_str(ename[eid]))
                             for ans in answers:
                                 if normalize_str(ans) not in valid_single_norms:
+                                    if self._is_approved_override(
+                                        "this_and_that", puzzle_num, "answer_names", ans
+                                    ):
+                                        continue
                                     self.log_issue(
                                         "this_and_that",
                                         puzzle_num,
@@ -3976,7 +4037,12 @@ class PuzzleVerifier:
                         expected_by_norm[k] for k in expected_by_norm if k not in actual_by_norm
                     )
                     extra = sorted(
-                        actual_by_norm[k] for k in actual_by_norm if k not in expected_by_norm
+                        actual_by_norm[k]
+                        for k in actual_by_norm
+                        if k not in expected_by_norm
+                        and not self._is_approved_override(
+                            "this_and_that", puzzle_num, "answer_names", actual_by_norm[k]
+                        )
                     )
                     if missing:
                         self.log_issue(
@@ -6113,8 +6179,227 @@ def _sync_pool_player_ids(
 _POOL_FIELD_TO_ID_COL = {
     ("this_and_that", "answer_names"): "valid_player_ids",
     ("player_chain", "valid_players"): "valid_player_ids",
+    ("passport_fc", "valid_players"): "valid_player_ids",
     ("anyone_but", "answers"): "answer_player_ids",
 }
+
+DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH = os.path.join(
+    PROJECT_ROOT, "data", "approved_override_ledger.json"
+)
+APPROVED_OVERRIDE_LEDGER_PATH = DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH
+
+
+def _normalize_override_ledger_name(player_name):
+    from scripts.alias_utils import normalize_search_text
+
+    return normalize_search_text(str(player_name or ""))
+
+
+def _resolve_override_ledger_path(csv_path=None, ledger_path=None):
+    if ledger_path is not None:
+        return ledger_path
+    if APPROVED_OVERRIDE_LEDGER_PATH != DEFAULT_APPROVED_OVERRIDE_LEDGER_PATH:
+        return APPROVED_OVERRIDE_LEDGER_PATH
+    if csv_path is not None:
+        csv_dir = os.path.dirname(os.path.abspath(csv_path))
+        if csv_dir != os.path.abspath(PROJECT_ROOT):
+            return os.path.join(csv_dir, "approved_override_ledger.json")
+    return APPROVED_OVERRIDE_LEDGER_PATH
+
+
+def load_approved_override_ledger(ledger_path=None):
+    path = _resolve_override_ledger_path(ledger_path=ledger_path)
+    if not path or not os.path.exists(path):
+        return {"version": 1, "entries": []}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("entries"), list):
+            return {"version": int(data.get("version") or 1), "entries": list(data["entries"])}
+    except Exception:
+        pass
+    return {"version": 1, "entries": []}
+
+
+def load_approved_override_index(ledger_path=None):
+    ledger = load_approved_override_ledger(ledger_path=ledger_path)
+    index = set()
+    for entry in ledger.get("entries", []):
+        if not isinstance(entry, dict):
+            continue
+        gid = str(entry.get("gameId") or "").strip()
+        target_slot = str(entry.get("target_slot") or "").strip()
+        raw_norm = entry.get("normalized_player_name") or entry.get("player_name") or ""
+        norm_name = _normalize_override_ledger_name(raw_norm)
+        try:
+            pnum = int(entry.get("puzzleNum"))
+        except (TypeError, ValueError):
+            continue
+        if gid and pnum > 0 and target_slot and norm_name:
+            index.add((gid, pnum, target_slot, norm_name))
+    return index
+
+
+def _override_ledger_entry_key(entry):
+    return (
+        str(entry.get("gameId") or "").strip(),
+        int(entry.get("puzzleNum")),
+        str(entry.get("target_slot") or "").strip(),
+        _normalize_override_ledger_name(
+            entry.get("normalized_player_name") or entry.get("player_name") or ""
+        ),
+    )
+
+
+def record_approved_override_ledger_entries(new_entries, ledger_path=None):
+    """Upsert approved override entries into the Git-tracked JSON ledger atomically.
+
+    Returns (changed: bool, original_bytes: bytes | None).
+    """
+    path = _resolve_override_ledger_path(ledger_path=ledger_path)
+    original_bytes = None
+    if os.path.exists(path):
+        with open(path, "rb") as orig_f:
+            original_bytes = orig_f.read()
+
+    ledger = load_approved_override_ledger(ledger_path=path)
+    entries = list(ledger.get("entries", []))
+    by_key = {}
+    for idx, existing in enumerate(entries):
+        if not isinstance(existing, dict):
+            continue
+        try:
+            by_key[_override_ledger_entry_key(existing)] = idx
+        except (TypeError, ValueError):
+            continue
+
+    changed = False
+    for entry in new_entries:
+        key = _override_ledger_entry_key(entry)
+        if key in by_key:
+            existing = entries[by_key[key]]
+            # Preserve existing entry unless new metadata (e.g. rowIndex or player_id) is missing
+            updated = dict(existing)
+            if entry.get("rowIndex") is not None and updated.get("rowIndex") is None:
+                updated["rowIndex"] = entry["rowIndex"]
+            if entry.get("player_id") and not updated.get("player_id"):
+                updated["player_id"] = entry["player_id"]
+            if updated != existing:
+                entries[by_key[key]] = updated
+                changed = True
+        else:
+            entries.append(entry)
+            by_key[key] = len(entries) - 1
+            changed = True
+
+    if not changed:
+        return False, original_bytes
+
+    entries.sort(
+        key=lambda e: (
+            str(e.get("gameId") or ""),
+            int(e.get("puzzleNum") or 0),
+            str(e.get("target_slot") or ""),
+            str(e.get("normalized_player_name") or ""),
+        )
+    )
+    payload = {"version": 1, "entries": entries}
+    parent_dir = os.path.dirname(os.path.abspath(path))
+    if parent_dir and not os.path.exists(parent_dir):
+        os.makedirs(parent_dir, exist_ok=True)
+    _atomic_write_bytes(
+        path,
+        (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
+    )
+    return True, original_bytes
+
+
+def extract_applied_manifest_from_merge(ledger_path=None, base_ledger_json=None, pr_body=""):
+    """Build a deduplicated applied-override manifest from the committed ledger delta
+    and validated PR body manifest. Raises ValueError if no valid entries are found."""
+    combined = []
+    seen = set()
+
+    def _add_candidate(raw_entry):
+        if not isinstance(raw_entry, dict):
+            return
+        row_index = raw_entry.get("rowIndex")
+        gid = str(raw_entry.get("gameId") or "").strip()
+        if row_index is None or not gid:
+            return
+        try:
+            row_index_int = int(row_index)
+        except (TypeError, ValueError):
+            return
+        if row_index_int <= 0:
+            return
+        pnum = raw_entry.get("puzzleNum")
+        puzzle_id = str(raw_entry.get("puzzleId") or pnum or "").strip()
+        player_name = str(raw_entry.get("player_name") or "").strip()
+        dedup_key = (row_index_int, gid, puzzle_id, _normalize_override_ledger_name(player_name))
+        if dedup_key in seen:
+            return
+        seen.add(dedup_key)
+        item = {
+            "rowIndex": row_index_int,
+            "gameId": gid,
+            "puzzleId": puzzle_id,
+            "player_name": player_name,
+        }
+        if pnum is not None:
+            try:
+                item["puzzleNum"] = int(pnum)
+            except (TypeError, ValueError):
+                pass
+        combined.append(item)
+
+    # 1. Committed ledger delta (HEAD vs base commit)
+    base_keys = set()
+    if base_ledger_json:
+        try:
+            base_data = json.loads(base_ledger_json)
+            if isinstance(base_data, dict) and isinstance(base_data.get("entries"), list):
+                for entry in base_data["entries"]:
+                    if isinstance(entry, dict):
+                        try:
+                            base_keys.add(_override_ledger_entry_key(entry))
+                        except (TypeError, ValueError):
+                            pass
+        except Exception:
+            pass
+
+    head_ledger = load_approved_override_ledger(ledger_path=ledger_path)
+    for entry in head_ledger.get("entries", []):
+        if not isinstance(entry, dict):
+            continue
+        try:
+            key = _override_ledger_entry_key(entry)
+        except (TypeError, ValueError):
+            continue
+        if key not in base_keys:
+            _add_candidate(entry)
+
+    # 2. Validated PR body manifest
+    if pr_body:
+        match = re.search(
+            r"<!--\s*OVERRIDE_SYNC_MANIFEST_START\s*(.*?)\s*OVERRIDE_SYNC_MANIFEST_END\s*-->",
+            pr_body,
+            re.DOTALL,
+        )
+        if match:
+            try:
+                parsed = json.loads(match.group(1))
+                if isinstance(parsed, list):
+                    for entry in parsed:
+                        _add_candidate(entry)
+            except Exception as err:
+                raise ValueError(f"Invalid JSON in PR body OVERRIDE_SYNC_MANIFEST: {err}") from err
+
+    if not combined:
+        raise ValueError(
+            "No applied override manifest entries found in committed ledger delta or PR body."
+        )
+    return combined
 
 
 def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
@@ -6472,11 +6757,12 @@ def mark_override_applied(
             return resp.status == 200
 
 
-def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
+def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledger_path=None):
     """
     Validates an approved Puzzle Overrides row for one of the 6 VAR games, applies it
-    atomically to the backing daily_*.csv file, runs deterministic re-validation
-    (rolling back on any ERROR), and recompiles the affected game HTML.
+    atomically to the backing daily_*.csv file, records the override in the approved
+    override ledger, runs deterministic re-validation (rolling back CSV and ledger on
+    any ERROR), and recompiles the affected game HTML.
     Returns (success: bool, message: str).
     """
     applied_date = str(item.get("appliedDate") or item.get("applied_date") or "").strip()
@@ -6543,6 +6829,11 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         parsed_pid = int(raw_item_pid) if re.fullmatch(r"\d+", raw_item_pid) else raw_item_pid
         explicit_pool_ids = {norm_target: parsed_pid}
 
+    row_changed = False
+    ledger_slots = []
+    ledger_player_name = player_name
+    ledger_player_id = raw_item_pid
+
     if gid == "top_transfers":
         try:
             fee_val = float(item.get("fee_amount") or 0)
@@ -6555,7 +6846,9 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         already_present = any(
             normalize_str(str(r.get("player_name", ""))) == norm_target for r in day_rows
         )
+        ledger_slots = ["transfers"]
         if not already_present:
+            row_changed = True
             existing_fees = []
             for r in day_rows:
                 try:
@@ -6620,7 +6913,9 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         already_present = any(
             normalize_str(str(r.get("player_name", ""))) == norm_target for r in day_rows
         )
+        ledger_slots = ["scorers"]
         if not already_present:
+            row_changed = True
             existing_goals = []
             for r in day_rows:
                 try:
@@ -6674,6 +6969,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         if not step_indices:
             return False, f"No row found for [{gid} #{pnum}] step {step_num}"
 
+        ledger_slots = [f"step:{step_num}"]
         for idx in step_indices:
             r = rows[idx]
             try:
@@ -6683,9 +6979,12 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             except Exception:
                 return False, f"Malformed JSON in valid_players for [{gid} #{pnum}] step {step_num}"
 
+            prev_valid_players = r.get("valid_players", "")
+            prev_valid_ids = r.get("valid_player_ids", "")
+            prev_pool_size = r.get("pool_size", "")
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["valid_players"] = json.dumps(new_list, ensure_ascii=False)
-            if gid == "player_chain":
+            if gid in ("player_chain", "passport_fc"):
                 _sync_pool_player_ids(
                     r,
                     fieldnames,
@@ -6696,8 +6995,15 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
                 )
             if gid == "passport_fc" and "pool_size" in fieldnames:
                 r["pool_size"] = str(len(new_list))
+            if (
+                r.get("valid_players", "") != prev_valid_players
+                or r.get("valid_player_ids", "") != prev_valid_ids
+                or r.get("pool_size", "") != prev_pool_size
+            ):
+                row_changed = True
 
     elif gid == "this_and_that":
+        ledger_slots = ["answer_names"]
         for idx in day_indices:
             r = rows[idx]
             try:
@@ -6708,8 +7014,19 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
                 return False, f"Malformed JSON in answer_names for [{gid} #{pnum}]"
 
             new_list = _dedupe_canonical_names(existing_list + [player_name])
+            if not (4 <= len(new_list) <= 9):
+                return (
+                    False,
+                    f"This & That pool size {len(new_list)} outside allowed [4, 9] range for [{gid} #{pnum}]",
+                )
+            prev_answer_names = r.get("answer_names", "")
+            prev_valid_ids = r.get("valid_player_ids", "")
+            prev_total = r.get("total_answers", "")
+            prev_details = r.get("answer_details", "")
             r["answer_names"] = json.dumps(new_list, ensure_ascii=False)
             resolved_pid = _resolve_override_player_id(item, player_name)
+            if resolved_pid is not None and not ledger_player_id:
+                ledger_player_id = str(resolved_pid).strip()
             extra_id_map = {norm_target: resolved_pid} if resolved_pid is not None else None
             _sync_pool_player_ids(
                 r,
@@ -6748,6 +7065,13 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
                             r["answer_details"] = json.dumps(details, ensure_ascii=False)
                 except Exception:
                     pass
+            if (
+                r.get("answer_names", "") != prev_answer_names
+                or r.get("valid_player_ids", "") != prev_valid_ids
+                or r.get("total_answers", "") != prev_total
+                or r.get("answer_details", "") != prev_details
+            ):
+                row_changed = True
 
     elif gid == "anyone_but":
         target_tables = _parse_override_table_numbers(
@@ -6772,6 +7096,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
                 f"Table number(s) {missing_tables} not found for [{gid} #{pnum}]",
             )
 
+        ledger_slots = [f"table:{tnum}" for tnum in target_tables]
         for tnum in target_tables:
             r = rows[table_row_map[tnum]]
             try:
@@ -6781,6 +7106,9 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             except Exception:
                 return False, f"Malformed JSON in answers for [{gid} #{pnum}] table {tnum}"
 
+            prev_answers = r.get("answers", "")
+            prev_answer_ids = r.get("answer_player_ids", "")
+            prev_count = r.get("answer_count", "")
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["answers"] = json.dumps(new_list, ensure_ascii=False)
             _sync_pool_player_ids(
@@ -6793,6 +7121,12 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             )
             if "answer_count" in fieldnames:
                 r["answer_count"] = str(len(new_list))
+            if (
+                r.get("answers", "") != prev_answers
+                or r.get("answer_player_ids", "") != prev_answer_ids
+                or r.get("answer_count", "") != prev_count
+            ):
+                row_changed = True
 
     elif gid == "club_connect":
         canonical_club = _resolve_verified_club_name(player_name)
@@ -6804,6 +7138,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         if "accepted_clubs" not in fieldnames:
             fieldnames = list(fieldnames) + ["accepted_clubs"]
         norm_canon = normalize_str(canonical_club)
+        ledger_slots = ["accepted_clubs"]
+        ledger_player_name = canonical_club
         for idx in day_indices:
             r = rows[idx]
             raw_acc = str(r.get("accepted_clubs") or "").strip()
@@ -6819,6 +7155,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             already_has = any(normalize_str(str(c)) == norm_canon for c in existing_clubs)
             if not already_has:
                 existing_clubs.append(canonical_club)
+                row_changed = True
             r["accepted_clubs"] = json.dumps(existing_clubs, ensure_ascii=False)
 
     elif gid == "transfer_destination":
@@ -6858,19 +7195,68 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         else:
             existing_clubs = []
         norm_canon = normalize_str(canonical_club)
+        ledger_slots = [f"step:{step_num}"]
+        ledger_player_name = canonical_club
         already_has = any(normalize_str(str(c)) == norm_canon for c in existing_clubs)
         if not already_has:
             existing_clubs.append(canonical_club)
+            row_changed = True
         r["accepted_clubs"] = json.dumps(existing_clubs, ensure_ascii=False)
 
-    # Atomically write updated CSV, then re-validate deterministically
-    _atomic_write_csv(csv_path, fieldnames, rows)
+    if not row_changed:
+        return True, f"Already present in {csv_path} [{gid} #{pnum}] '{player_name}'"
 
-    check_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+    # Atomically write updated CSV and ledger, then re-validate deterministically
+    effective_ledger_path = _resolve_override_ledger_path(
+        csv_path=csv_path, ledger_path=ledger_path
+    )
+    if not ledger_player_id and gid not in ("club_connect", "transfer_destination"):
+        resolved_ledger_pid = _resolve_override_player_id(item, player_name)
+        if resolved_ledger_pid is not None:
+            ledger_player_id = str(resolved_ledger_pid).strip()
+
+    now_iso = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    ledger_entries = []
+    for slot in ledger_slots:
+        entry = {
+            "gameId": gid,
+            "puzzleNum": pnum,
+            "puzzleId": str(item.get("puzzleId") or pnum),
+            "target_slot": slot,
+            "player_name": ledger_player_name,
+            "normalized_player_name": _normalize_override_ledger_name(ledger_player_name),
+            "applied_at": now_iso,
+        }
+        if ledger_player_id:
+            entry["player_id"] = ledger_player_id
+        if item.get("rowIndex") is not None:
+            entry["rowIndex"] = item.get("rowIndex")
+        ledger_entries.append(entry)
+
+    _atomic_write_csv(csv_path, fieldnames, rows)
+    ledger_changed, original_ledger_bytes = record_approved_override_ledger_entries(
+        ledger_entries, ledger_path=effective_ledger_path
+    )
+
+    check_verifier = PuzzleVerifier(
+        fix_mode=False,
+        dry_run=True,
+        check_pool_parity=False,
+        override_ledger_path=effective_ledger_path,
+    )
     check_verifier.run_deterministic_audit(gid, pnum)
     errors = [i for i in check_verifier.issues if i["severity"] == "ERROR"]
     if errors:
         _atomic_write_bytes(csv_path, original_bytes)
+        if ledger_changed:
+            if original_ledger_bytes is None:
+                if os.path.exists(effective_ledger_path):
+                    try:
+                        os.unlink(effective_ledger_path)
+                    except OSError:
+                        pass
+            else:
+                _atomic_write_bytes(effective_ledger_path, original_ledger_bytes)
         return (
             False,
             f"Deterministic re-validation failed after override (rolled back): {errors[0]['message']}",
@@ -6899,19 +7285,20 @@ def _write_applied_manifest(manifest_path, applied_items):
     )
 
 
-def mark_overrides_applied_from_manifest(manifest_path):
+def mark_overrides_applied_from_manifest(manifest_path, require_non_empty=False):
     """
     Reads a JSON manifest of applied Puzzle Overrides rows and stamps Applied Date
     in Google Sheets via mark_override_applied(). Returns (marked_count, failed_count).
+    When require_non_empty=True, a missing or empty manifest counts as a failure.
     """
     if not manifest_path or not os.path.exists(manifest_path):
         print(f"  [Google Sheets] Manifest file not found: {manifest_path}")
-        return 0, 0
+        return 0, (1 if require_non_empty else 0)
     with open(manifest_path, "r", encoding="utf-8") as mf:
         entries = json.load(mf)
     if not isinstance(entries, list) or not entries:
         print("  [Google Sheets] Manifest contains no overrides to mark as applied.")
-        return 0, 0
+        return 0, (1 if require_non_empty else 0)
 
     marked = 0
     failed = 0
@@ -7038,6 +7425,35 @@ def sync_approved_overrides(recompile=True, mark_applied=True, manifest_path=Non
                     "puzzleNum": pnum,
                     "player_name": player_name,
                 }
+                already_present_in_csv = msg.startswith("Already present")
+                if already_present_in_csv and not mark_applied and row_index is not None:
+                    # Override is already live in CSVs (no git diff); stamp Applied Date directly
+                    # so the Sheet row does not stay permanently unstamped.
+                    try:
+                        stamped = mark_override_applied(
+                            row_index,
+                            gid,
+                            manifest_entry["puzzleId"],
+                            puzzle_num=pnum,
+                            player_name=player_name,
+                        )
+                        if stamped:
+                            print(
+                                f"  ✓ {msg} — stamped Applied Date directly (already present in CSV)"
+                            )
+                        else:
+                            print(
+                                f"  ⚠️ {msg} — failed to stamp Applied Date directly; keeping in manifest"
+                            )
+                            applied_items.append(manifest_entry)
+                    except Exception as mark_err:
+                        print(
+                            f"  ⚠️ {msg} — error stamping Applied Date directly ({mark_err}); keeping in manifest"
+                        )
+                        applied_items.append(manifest_entry)
+                    applied_count += 1
+                    continue
+
                 applied_items.append(manifest_entry)
 
                 if mark_applied and row_index is not None:
@@ -7480,6 +7896,12 @@ def main():
         help="Stamp Applied Date in Google Sheets for all rows listed in the given JSON manifest and exit.",
     )
     parser.add_argument(
+        "--require-non-empty-manifest",
+        action="store_true",
+        default=False,
+        help="Fail non-zero when --mark-applied-from-manifest receives a missing or empty manifest.",
+    )
+    parser.add_argument(
         "--exit-zero",
         action="store_true",
         default=False,
@@ -7489,7 +7911,10 @@ def main():
 
     if args.mark_applied_from_manifest:
         print(f"📝 Marking overrides applied from manifest: {args.mark_applied_from_manifest}")
-        marked, failed = mark_overrides_applied_from_manifest(args.mark_applied_from_manifest)
+        marked, failed = mark_overrides_applied_from_manifest(
+            args.mark_applied_from_manifest,
+            require_non_empty=args.require_non_empty_manifest,
+        )
         print(f"  Summary: {marked} marked applied, {failed} failed.")
         if failed > 0 and not args.exit_zero:
             sys.exit(1)
