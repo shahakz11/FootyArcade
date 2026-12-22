@@ -64,7 +64,6 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           borderRadius: 24,
           padding: '6px 20px',
           marginBottom: 12,
-          backdropFilter: 'blur(10px)',
         }}
       >
         <span style={{ fontSize: 14, color: BRAND_COLORS.PITCH_NEON }}>●</span>

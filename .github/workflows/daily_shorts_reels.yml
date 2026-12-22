@@ -57,7 +57,7 @@ concurrency:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20 # Fast, lean execution (<3 minutes per run)
+    timeout-minutes: 25 # Allows full Remotion render + failure diagnostics upload
     permissions:
       contents: write
     env:
@@ -241,6 +241,7 @@ jobs:
       - name: Run Shorts & Reels Publisher
         env:
           CI: "true"
+          CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"
           INPUT_MODE: ${{ github.event.inputs.mode }}
           INPUT_GAME: ${{ github.event.inputs.game }}
           INPUT_LANG: ${{ github.event.inputs.lang }}

@@ -180,11 +180,14 @@ def select_games_for_mode(
     return daily_short  # 17:00 PM UTC Video Short window
 
 
-FAILURE_STATUSES = frozenset({"Render Failed", "Upload Error", "Queue Error", "Auth Error"})
+FAILURE_STATUSES = frozenset(
+    {"Render Failed", "Render Timeout", "Upload Error", "Queue Error", "Auth Error"}
+)
 
 _FAILURE_CLASSIFICATION_MAP = {
     "Auth Error": "credential_error",
     "Render Failed": "render_failure",
+    "Render Timeout": "render_timeout",
     "Upload Error": "platform_upload_error",
     "Queue Error": "platform_upload_error",
 }
@@ -920,6 +923,8 @@ async def process_all_games(
             custom_yt_desc = None
             custom_yt_tags = None
             audio_track_title = "Trending Football Beat"
+            render_failure_status = "Render Failed"
+            render_failure_detail = "—"
 
             try:
                 if game_id == "career_flight":
@@ -1259,7 +1264,12 @@ async def process_all_games(
                         else:
                             video_path = None
                     else:
-                        from scripts.render_linemup_short import render_linemup_short
+                        from scripts.render_linemup_short import (
+                            DEFAULT_CI_RENDER_TIMEOUT_SEC,
+                            DEFAULT_RENDER_TIMEOUT_SEC,
+                            get_default_ci_concurrency,
+                            render_linemup_short,
+                        )
 
                         os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
                         video_out = os.path.join(
@@ -1267,17 +1277,49 @@ async def process_all_games(
                             "output_shorts",
                             f"linemup_day_{game_day}_{today_str}{lang_suffix}.mp4",
                         )
+                        is_ci = os.environ.get("CI") == "true"
+                        default_timeout = (
+                            DEFAULT_CI_RENDER_TIMEOUT_SEC if is_ci else DEFAULT_RENDER_TIMEOUT_SEC
+                        )
+                        try:
+                            linemup_timeout = int(
+                                os.environ.get("LINEMUP_RENDER_TIMEOUT", str(default_timeout))
+                            )
+                        except ValueError:
+                            linemup_timeout = default_timeout
+                        env_concurrency = os.environ.get("REMOTION_CONCURRENCY", "").strip()
+                        try:
+                            linemup_concurrency = (
+                                int(env_concurrency)
+                                if env_concurrency
+                                else (get_default_ci_concurrency() if is_ci else None)
+                            )
+                        except ValueError:
+                            linemup_concurrency = get_default_ci_concurrency() if is_ci else None
+                        linemup_gl = os.environ.get("REMOTION_GL", "").strip() or (
+                            "swiftshader" if (is_ci and sys.platform.startswith("linux")) else None
+                        )
+                        linemup_diagnostics = {}
                         rc = render_linemup_short(
                             day=game_day_cycled,
                             output=video_out,
                             hardware_accel=True,
                             overwrite=True,
                             lang=norm_lang,
+                            timeout=linemup_timeout,
+                            gl=linemup_gl,
+                            concurrency=linemup_concurrency,
+                            diagnostics=linemup_diagnostics,
                         )
                         if rc == 0 and os.path.exists(video_out):
                             video_path = video_out
                         else:
                             video_path = None
+                            if linemup_diagnostics.get("status") == "timeout":
+                                render_failure_status = "Render Timeout"
+                            render_failure_detail = linemup_diagnostics.get("failure_reason") or (
+                                f"render_linemup_short exited with code {rc}"
+                            )
 
                 elif game_id in ("player_chain", "passport_fc"):
                     if target_date_override is not None:
@@ -1355,19 +1397,25 @@ async def process_all_games(
 
                 print(f"❌ Video rendering exception for {game_name}: {e}")
                 traceback.print_exc()
+                render_failure_detail = f"{type(e).__name__}: {e}"
                 video_path, target_name = None, ""
 
             if not video_path or not os.path.exists(video_path):
-                print(f"❌ Failed to render video for {game_name}. Skipping...")
+                detail_suffix = (
+                    f" ({render_failure_detail})"
+                    if render_failure_detail and render_failure_detail != "—"
+                    else ""
+                )
+                print(f"❌ Failed to render video for {game_name}{detail_suffix}. Skipping...")
                 results.append(
                     {
                         "game": game_name,
-                        "yt_status": "Render Failed",
-                        "yt_url": "—",
-                        "ig_status": "Render Failed",
-                        "ig_url": "—",
-                        "tt_status": "Render Failed",
-                        "tt_url": "—",
+                        "yt_status": render_failure_status,
+                        "yt_url": render_failure_detail,
+                        "ig_status": render_failure_status,
+                        "ig_url": render_failure_detail,
+                        "tt_status": render_failure_status,
+                        "tt_url": render_failure_detail,
                     }
                 )
                 continue

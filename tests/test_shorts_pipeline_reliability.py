@@ -194,6 +194,7 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
     def test_classify_failure_status_and_step_summary_on_linem_up_failure(self):
         self.assertEqual(classify_failure_status("Auth Error"), "credential_error")
         self.assertEqual(classify_failure_status("Render Failed"), "render_failure")
+        self.assertEqual(classify_failure_status("Render Timeout"), "render_timeout")
         self.assertEqual(classify_failure_status("Upload Error"), "platform_upload_error")
         self.assertEqual(classify_failure_status("Queue Error"), "platform_upload_error")
         self.assertEqual(classify_failure_status("Live Now"), "")
@@ -201,8 +202,8 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
         failing_results = [
             {
                 "game": "Lin'em Up",
-                "yt_status": "Render Failed",
-                "yt_url": "—",
+                "yt_status": "Render Timeout",
+                "yt_url": "Remotion render timed out after 900s (last progress: Rendered 412/1014)",
                 "ig_status": "Auth Error",
                 "ig_url": "Bearer SECRET_TOKEN_123456 failed",
                 "tt_status": "Upload Error",
@@ -226,7 +227,8 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
                 summary_text = f.read()
             self.assertIn("Daily Publisher Failure Diagnostics", summary_text)
             self.assertIn("`linem_up`", summary_text)
-            self.assertIn("`render_failure`", summary_text)
+            self.assertIn("`render_timeout`", summary_text)
+            self.assertIn("Rendered 412/1014", summary_text)
             self.assertIn("`credential_error`", summary_text)
             self.assertIn("`platform_upload_error`", summary_text)
             self.assertIn("[REDACTED]", summary_text)
@@ -340,6 +342,10 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
         step_block = self.workflow_text[idx : idx + 250]
         self.assertIn("if: github.event.inputs.dry_run != 'true'", step_block)
         self.assertIn("scripts/auto_reply_comments.py", step_block)
+
+    def test_publisher_step_exports_ci_diagnostics_dir_and_timeout_headroom(self):
+        self.assertIn("timeout-minutes: 25", self.workflow_text)
+        self.assertIn('CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"', self.workflow_text)
 
 
 if __name__ == "__main__":
