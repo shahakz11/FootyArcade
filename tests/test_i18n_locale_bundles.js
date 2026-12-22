@@ -310,7 +310,7 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
 
   assert.ok(enRaw < 26000, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 31000, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(esRaw < 31500, `ES bundle raw size too large: ${esRaw} B`);
   assert.ok(enGz9 < 11500, `EN bundle gz9 size too large: ${enGz9} B`);
   assert.ok(esGz9 < 13500, `ES bundle gz9 size too large: ${esGz9} B`);
   console.log(

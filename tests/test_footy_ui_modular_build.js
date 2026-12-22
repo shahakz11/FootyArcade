@@ -416,9 +416,18 @@ async function verifyFootyUiApiParity() {
     );
   }
 
-  // 5. Verify GAMES_REGISTRY exposes boolean supportsVar matching games.json across all 4 bundles
+  // 5. Verify GAMES_REGISTRY exposes supportsVar, initialLives, and lowerIsBetter matching games.json across all 4 bundles
   const gamesJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8'));
-  const expectedSupportsVar = new Map(gamesJson.map((g) => [g.id, g.supportsVar]));
+  const expectedMeta = new Map(
+    gamesJson.map((g) => [
+      g.id,
+      {
+        supportsVar: g.supportsVar,
+        initialLives: g.initialLives,
+        lowerIsBetter: g.lowerIsBetter,
+      },
+    ])
+  );
   for (const [bundleLabel, registry] of [
     ['games/footy-ui.js', devSandbox.FootyUI.GAMES_REGISTRY],
     ['games/footy-ui.min.js', minSandbox.FootyUI.GAMES_REGISTRY],
@@ -427,10 +436,11 @@ async function verifyFootyUiApiParity() {
   ]) {
     assert.strictEqual(
       registry.length,
-      expectedSupportsVar.size,
+      expectedMeta.size,
       `${bundleLabel}: GAMES_REGISTRY length must match games.json`
     );
     for (const entry of registry) {
+      const exp = expectedMeta.get(entry.id);
       assert.strictEqual(
         typeof entry.supportsVar,
         'boolean',
@@ -438,8 +448,28 @@ async function verifyFootyUiApiParity() {
       );
       assert.strictEqual(
         entry.supportsVar,
-        expectedSupportsVar.get(entry.id),
+        exp.supportsVar,
         `${bundleLabel}: GAMES_REGISTRY[${entry.id}].supportsVar must match games.json`
+      );
+      assert.strictEqual(
+        Number.isInteger(entry.initialLives),
+        true,
+        `${bundleLabel}: GAMES_REGISTRY[${entry.id}].initialLives must be integer`
+      );
+      assert.strictEqual(
+        entry.initialLives,
+        exp.initialLives,
+        `${bundleLabel}: GAMES_REGISTRY[${entry.id}].initialLives must match games.json`
+      );
+      assert.strictEqual(
+        typeof entry.lowerIsBetter,
+        'boolean',
+        `${bundleLabel}: GAMES_REGISTRY[${entry.id}].lowerIsBetter must be boolean`
+      );
+      assert.strictEqual(
+        entry.lowerIsBetter,
+        exp.lowerIsBetter,
+        `${bundleLabel}: GAMES_REGISTRY[${entry.id}].lowerIsBetter must match games.json`
       );
     }
   }
