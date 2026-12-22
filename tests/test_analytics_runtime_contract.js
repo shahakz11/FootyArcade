@@ -5253,6 +5253,329 @@ async function runSupportFormTests() {
     );
   }
 
+  // ── Test 21: Hub & archive delegated tracking (spoiler_reveal, archive_date, archive_date_nav, lobby_hero CTAs) ──
+  {
+    const makeDomNode = (tagName, { className = '', attrs = {}, open = false } = {}) => {
+      const classes = new Set(className.split(/\s+/).filter(Boolean));
+      const attrMap = Object.assign({}, attrs);
+      const node = {
+        tagName: tagName.toUpperCase(),
+        className,
+        classList: { contains: (c) => classes.has(c) },
+        open,
+        parentNode: null,
+        parentElement: null,
+        children: [],
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null),
+        hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrMap, k),
+        appendChild(child) {
+          child.parentNode = this;
+          child.parentElement = this;
+          this.children.push(child);
+          return child;
+        },
+        querySelectorAll(sel) {
+          const out = [];
+          const walk = (n) => {
+            for (const ch of n.children || []) {
+              if (sel === 'a[href]' && ch.tagName === 'A' && (ch.getAttribute('href') || ch.href)) {
+                out.push(ch);
+              }
+              walk(ch);
+            }
+          };
+          walk(this);
+          return out;
+        },
+      };
+      if (attrs.href) node.href = attrs.href;
+      return node;
+    };
+
+    // 21a. Answers hub & dated archive: spoiler_reveal on <details class="fa-adetails">, archive_date in extraDetails,
+    //      answers_archive vs answers_hub surface, dated archive nav clicks, and <details class="fa-faq"> exclusion
+    for (const tc of [
+      {
+        url: 'https://playmaker.best/answers/',
+        gameHref: '/games/top_transfers.html',
+        replayHref: '/games/top_transfers_d1.html',
+        navHref: '/answers/2026-12-20/',
+        expectedSurface: 'answers_hub',
+        expectedArchiveDate: '',
+        expectedNavTarget: '2026-12-20',
+      },
+      {
+        url: 'https://playmaker.best/es/respuestas/',
+        gameHref: '/es/games/linem_up.html',
+        replayHref: '/es/games/linem_up_d1.html',
+        navHref: '/es/respuestas/2026-12-21/',
+        expectedSurface: 'answers_hub',
+        expectedArchiveDate: '',
+        expectedNavTarget: '2026-12-21',
+      },
+      {
+        url: 'https://playmaker.best/answers/2026-12-20/',
+        gameHref: '/games/player_chain.html',
+        replayHref: '/games/player_chain_d2.html',
+        navHref: '/answers/2026-12-19/',
+        expectedSurface: 'answers_archive',
+        expectedArchiveDate: '2026-12-20',
+        expectedNavTarget: '2026-12-19',
+      },
+      {
+        url: 'https://playmaker.best/es/respuestas/2026-12-20/',
+        gameHref: '/es/games/club_connect.html',
+        replayHref: '/es/games/club_connect_d2.html',
+        navHref: '/es/respuestas/2026-12-21/',
+        expectedSurface: 'answers_archive',
+        expectedArchiveDate: '2026-12-20',
+        expectedNavTarget: '2026-12-21',
+      },
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: tc.url,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      assert.strictEqual(
+        env.doc.body.hasCaptureListener('toggle'),
+        true,
+        `Capture-phase toggle listener must be registered on ${tc.url}`
+      );
+
+      // page_view on dated archive includes archive_date, while hub does not
+      const pv = env.fetchCalls.find((c) => c.body && c.body.eventName === 'page_view');
+      assert.ok(pv, `page_view must fire on ${tc.url}`);
+      if (tc.expectedArchiveDate) {
+        assert.ok(
+          pv.body.extraDetails.includes(`archive_date: ${tc.expectedArchiveDate}`),
+          `page_view on ${tc.url} must include archive_date: ${tc.expectedArchiveDate}`
+        );
+      } else {
+        assert.ok(
+          !pv.body.extraDetails.includes('archive_date:'),
+          `page_view on ${tc.url} must not include archive_date`
+        );
+      }
+
+      const expectedMode = tc.gameHref.match(/games\/([\w-]+)\.html/)[1];
+      const card = makeDomNode('article', { className: 'fa-acard' });
+      const details = makeDomNode('details', { className: 'fa-adetails', open: true });
+      const playLink = makeDomNode('a', { attrs: { href: tc.gameHref } });
+      const replayLink = makeDomNode('a', { attrs: { href: tc.replayHref } });
+      card.appendChild(details);
+      card.appendChild(playLink);
+      card.appendChild(replayLink);
+
+      // Opening <details class="fa-adetails"> emits spoiler_reveal once
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+      env.doc.body.dispatchEvent('toggle', { target: details });
+      const reveals = env.fetchCalls.filter((c) => c.body && c.body.eventName === 'spoiler_reveal');
+      assert.strictEqual(
+        reveals.length,
+        1,
+        `Opening fa-adetails on ${tc.url} must emit 1 spoiler_reveal`
+      );
+      assert.strictEqual(reveals[0].body.from_game, 'answers');
+      assert.strictEqual(reveals[0].body.to_game, expectedMode);
+      assert.strictEqual(reveals[0].body.target, expectedMode);
+      assert.strictEqual(reveals[0].body.method, 'details_toggle');
+      assert.ok(reveals[0].body.extraDetails.includes(`surface: ${tc.expectedSurface}`));
+      if (tc.expectedArchiveDate) {
+        assert.ok(reveals[0].body.extraDetails.includes(`archive_date: ${tc.expectedArchiveDate}`));
+      }
+
+      // Closing <details class="fa-adetails"> emits nothing
+      env.fetchCalls.length = 0;
+      details.open = false;
+      env.doc.body.dispatchEvent('toggle', { target: details });
+      assert.strictEqual(
+        env.fetchCalls.length,
+        0,
+        `Closing fa-adetails on ${tc.url} must emit nothing`
+      );
+
+      // Opening <details class="fa-faq"> emits nothing
+      const faqDetails = makeDomNode('details', { className: 'fa-faq', open: true });
+      card.appendChild(faqDetails);
+      env.doc.body.dispatchEvent('toggle', { target: faqDetails });
+      assert.strictEqual(env.fetchCalls.length, 0, `Opening fa-faq on ${tc.url} must emit nothing`);
+
+      // Archive replay link emits archive_replay_click with answers_archive on dated archives and answers_hub on hubs
+      beaconCalls.length = 0;
+      env.doc.body.dispatchEvent('click', { target: replayLink });
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `Replay click on ${tc.url} must dispatch via sendBeacon`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'archive_replay_click');
+      assert.strictEqual(beaconCalls[0].body.gameId, expectedMode);
+      assert.ok(
+        beaconCalls[0].body.extraDetails.includes(`surface: ${tc.expectedSurface}`),
+        `archive_replay_click on ${tc.url} must report surface: ${tc.expectedSurface}`
+      );
+      if (tc.expectedArchiveDate) {
+        assert.ok(
+          beaconCalls[0].body.extraDetails.includes(`archive_date: ${tc.expectedArchiveDate}`),
+          `archive_replay_click on ${tc.url} must include archive_date: ${tc.expectedArchiveDate}`
+        );
+      }
+
+      // Dated archive navigation link emits content_cta_click via sendBeacon with target date slug
+      beaconCalls.length = 0;
+      const navLink = makeDomNode('a', { attrs: { href: tc.navHref } });
+      env.doc.body.dispatchEvent('click', { target: navLink });
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `Archive nav click ${tc.navHref} must dispatch via sendBeacon`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+      assert.strictEqual(beaconCalls[0].body.from_game, 'answers');
+      assert.strictEqual(beaconCalls[0].body.target, tc.expectedNavTarget);
+      assert.strictEqual(beaconCalls[0].body.method, 'archive_date_nav');
+      assert.ok(beaconCalls[0].body.extraDetails.includes(`surface: ${tc.expectedSurface}`));
+    }
+
+    // 21b. Trivia hubs (EN & ES): Q&A <details> inside article.fa-qcard emits spoiler_reveal with surface: trivia_hub
+    for (const [triviaUrl, gameHref, expectedMode] of [
+      ['https://playmaker.best/trivia/', '/games/top_scorers.html', 'top_scorers'],
+      ['https://playmaker.best/es/trivia/', '/es/games/passport_fc.html', 'passport_fc'],
+    ]) {
+      const env = createRuntimeEnv({ url: triviaUrl, consent: 'granted' });
+      const qcard = makeDomNode('article', { className: 'fa-qcard' });
+      const qlink = makeDomNode('a', { attrs: { href: gameHref } });
+      const qdetails = makeDomNode('details', { open: true });
+      qcard.appendChild(qlink);
+      qcard.appendChild(qdetails);
+
+      env.fetchCalls.length = 0;
+      env.doc.body.dispatchEvent('toggle', { target: qdetails });
+      const reveals = env.fetchCalls.filter((c) => c.body && c.body.eventName === 'spoiler_reveal');
+      assert.strictEqual(
+        reveals.length,
+        1,
+        `Opening Q&A details on ${triviaUrl} must emit 1 spoiler_reveal`
+      );
+      assert.strictEqual(reveals[0].body.from_game, 'trivia');
+      assert.strictEqual(reveals[0].body.to_game, expectedMode);
+      assert.strictEqual(reveals[0].body.target, expectedMode);
+      assert.strictEqual(reveals[0].body.method, 'details_toggle');
+      assert.ok(reveals[0].body.extraDetails.includes('surface: trivia_hub'));
+
+      // Closing emits nothing; fa-faq emits nothing
+      env.fetchCalls.length = 0;
+      qdetails.open = false;
+      env.doc.body.dispatchEvent('toggle', { target: qdetails });
+      const faqDetails = makeDomNode('details', { className: 'fa-faq', open: true });
+      qcard.appendChild(faqDetails);
+      env.doc.body.dispatchEvent('toggle', { target: faqDetails });
+      assert.strictEqual(
+        env.fetchCalls.length,
+        0,
+        `Closing Q&A or opening fa-faq on ${triviaUrl} must emit nothing`
+      );
+    }
+
+    // 21c. Lobby hero CTAs (/ and /es/) inside <main> outside breadcrumbs emit content_cta_click with to_game='lobby',
+    //      while <header>, <footer>, and EN/ES breadcrumb nav links emit nothing
+    for (const tc of [
+      {
+        url: 'https://playmaker.best/guides/daily-football-trivia-alternatives/',
+        lobbyHref: '/',
+        breadcrumbLabel: 'Breadcrumb',
+        expectedFrom: 'guides',
+        expectedGuide: 'daily-football-trivia-alternatives',
+      },
+      {
+        url: 'https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/',
+        lobbyHref: '/es/?ref=hero',
+        breadcrumbLabel: 'Ruta de navegación',
+        expectedFrom: 'guides',
+        expectedGuide: 'alternativas-trivia-futbol-diaria',
+      },
+      {
+        url: 'https://playmaker.best/answers/',
+        lobbyHref: '/#modes',
+        breadcrumbLabel: 'Breadcrumb',
+        expectedFrom: 'answers',
+        expectedGuide: '',
+      },
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: tc.url,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      const header = makeDomNode('header');
+      const headerLink = makeDomNode('a', { attrs: { href: tc.lobbyHref } });
+      header.appendChild(headerLink);
+
+      const footer = makeDomNode('footer');
+      const footerLink = makeDomNode('a', { attrs: { href: tc.lobbyHref } });
+      footer.appendChild(footerLink);
+
+      const main = makeDomNode('main');
+      const crumbNav = makeDomNode('nav', { attrs: { 'aria-label': tc.breadcrumbLabel } });
+      const crumbLink = makeDomNode('a', { attrs: { href: tc.lobbyHref } });
+      crumbNav.appendChild(crumbLink);
+      main.appendChild(crumbNav);
+
+      const heroSection = makeDomNode('section');
+      const heroLink = makeDomNode('a', { attrs: { href: tc.lobbyHref } });
+      heroSection.appendChild(heroLink);
+      main.appendChild(heroSection);
+
+      // Header, footer, and breadcrumb links to / or /es/ must emit 0 events
+      env.doc.body.dispatchEvent('click', { target: headerLink });
+      env.doc.body.dispatchEvent('click', { target: footerLink });
+      env.doc.body.dispatchEvent('click', { target: crumbLink });
+      assert.strictEqual(
+        beaconCalls.length,
+        0,
+        `Header, footer, and ${tc.breadcrumbLabel} lobby links on ${tc.url} must emit nothing`
+      );
+
+      // Hero CTA inside <main> emits content_cta_click with to_game='lobby' via sendBeacon
+      env.doc.body.dispatchEvent('click', { target: heroLink });
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `Hero lobby CTA on ${tc.url} must dispatch via sendBeacon`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+      assert.strictEqual(beaconCalls[0].body.from_game, tc.expectedFrom);
+      assert.strictEqual(beaconCalls[0].body.to_game, 'lobby');
+      assert.strictEqual(beaconCalls[0].body.target, 'lobby');
+      assert.ok(
+        beaconCalls[0].body.extraDetails.includes(
+          `surface: ${tc.expectedFrom}_cta | cta: lobby_hero`
+        ),
+        `Hero lobby CTA on ${tc.url} must include surface and cta: lobby_hero`
+      );
+      if (tc.expectedGuide) {
+        assert.ok(
+          beaconCalls[0].body.extraDetails.includes(`guide: ${tc.expectedGuide}`),
+          `Hero lobby CTA on ${tc.url} must include guide: ${tc.expectedGuide}`
+        );
+      }
+    }
+
+    console.log(
+      '  ✓ Test 21 Passed: Hub & archive delegated tracking (spoiler_reveal, archive_date, archive_date_nav, lobby_hero CTAs) verified across EN/ES routes'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 
