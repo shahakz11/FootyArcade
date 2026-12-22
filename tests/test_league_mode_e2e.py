@@ -262,6 +262,108 @@ class TestLeagueModeE2E(unittest.TestCase):
         finally:
             context.close()
 
+    def test_mobile_league_mode_bar_compact_two_rows_en_and_es(self):
+        """On 390x844 mobile, #fa-league-mode-bar stays compact (<95px, single action row) with #guess-input above the fold."""
+        context = self.browser.new_context(viewport={"width": 390, "height": 844})
+        _block_external_requests(context)
+        try:
+            page = context.new_page()
+            for locale, route in (
+                ("en", f"/games/top_transfers.html?league={LEAGUE_SLUG}"),
+                ("es", f"/es/games/top_transfers.html?league={LEAGUE_SLUG}"),
+            ):
+                page_errors: list[str] = []
+
+                def _on_error(exc, errors=page_errors):
+                    errors.append(str(exc))
+
+                page.on("pageerror", _on_error)
+                try:
+                    page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                    page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+                    page.wait_for_function(
+                        "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active)",
+                        timeout=10000,
+                    )
+                    close_htp = page.locator("#close-how-to-play-btn2")
+                    if close_htp.is_visible():
+                        close_htp.click()
+                        page.wait_for_selector("#how-to-play-modal", state="hidden", timeout=3000)
+
+                    metrics = page.evaluate(
+                        """() => {
+                            const rect = (sel) => {
+                                const el = document.querySelector(sel);
+                                if (!el) return null;
+                                const r = el.getBoundingClientRect();
+                                return {
+                                    top: r.top,
+                                    bottom: r.bottom,
+                                    left: r.left,
+                                    right: r.right,
+                                    width: r.width,
+                                    height: r.height,
+                                };
+                            };
+                            return {
+                                bar: rect('#fa-league-mode-bar'),
+                                prev: rect('#fa-lm-prev'),
+                                next: rect('#fa-lm-next'),
+                                hub: rect('#fa-lm-hub'),
+                                daily: rect('#fa-lm-daily'),
+                                guessInput: rect('#guess-input'),
+                                scrollWidth: document.documentElement.scrollWidth,
+                                clientWidth: document.documentElement.clientWidth,
+                            };
+                        }"""
+                    )
+                finally:
+                    page.remove_listener("pageerror", _on_error)
+
+                with self.subTest(locale=locale, route=route):
+                    self.assertEqual(
+                        page_errors, [], f"Unexpected pageerror on {route}: {page_errors}"
+                    )
+                    self.assertIsNotNone(metrics["bar"], f"#fa-league-mode-bar missing on {route}")
+                    self.assertLess(
+                        metrics["bar"]["height"],
+                        95,
+                        f"#fa-league-mode-bar too tall on {locale} 390x844: {metrics['bar']['height']:.1f}px",
+                    )
+
+                    controls = [
+                        ("prev", metrics["prev"]),
+                        ("next", metrics["next"]),
+                        ("hub", metrics["hub"]),
+                        ("daily", metrics["daily"]),
+                    ]
+                    for name, box in controls:
+                        self.assertIsNotNone(box, f"Control {name} missing on {route}")
+                        self.assertGreaterEqual(
+                            box["height"],
+                            36,
+                            f"Control {name} height < 36px on {locale}: {box['height']:.1f}px",
+                        )
+                    tops = [box["top"] for _, box in controls]
+                    self.assertLessEqual(
+                        max(tops) - min(tops),
+                        2.0,
+                        f"League mode controls wrapped onto multiple rows on {locale}: tops={tops}",
+                    )
+                    self.assertLessEqual(
+                        metrics["scrollWidth"],
+                        metrics["clientWidth"],
+                        f"Horizontal overflow on {locale} 390x844: scrollWidth={metrics['scrollWidth']} > clientWidth={metrics['clientWidth']}",
+                    )
+                    self.assertIsNotNone(metrics["guessInput"], f"#guess-input missing on {route}")
+                    self.assertLessEqual(
+                        metrics["guessInput"]["bottom"],
+                        844,
+                        f"#guess-input pushed below 844px fold on {locale}: bottom={metrics['guessInput']['bottom']:.1f}px",
+                    )
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONUNBUFFERED", "1")

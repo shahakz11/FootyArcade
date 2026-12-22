@@ -596,6 +596,86 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     }
   }
 
+  // 4c. Mobile <=639px CSS keeps .fa-lm-actions non-wrapping with 36px icon chevrons while preserving WCAG 2.2 SC 2.5.3 labels
+  {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'top_transfers',
+      count: 3,
+      puzzles: [
+        { id: 'pl-1', puzzle_num: 1, data: { name: 'Liverpool', transfers: [] } },
+        { id: 'pl-2', puzzle_num: 2, data: { name: 'Arsenal', transfers: [] } },
+        { id: 'pl-3', puzzle_num: 3, data: { name: 'Chelsea', transfers: [] } },
+      ],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox, main } = createSandbox({
+      pathname: '/games/top_transfers.html',
+      search: '?league=premier-league&p=2',
+      lang: 'en',
+      fetchImpl: async (url) => responder(url),
+    });
+    await sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'top_transfers',
+        embeddedData: {},
+        embeddedPuzzleNum: 1,
+      },
+      () => {}
+    );
+    const styleEl = sandbox.document.getElementById('fa-league-mode-styles');
+    assert.ok(styleEl && typeof styleEl.textContent === 'string', 'Injected style tag must exist');
+    const css = styleEl.textContent;
+    const mobileIdx = css.indexOf('@media(max-width:639px){');
+    assert.ok(mobileIdx !== -1, 'Mobile media query must use @media(max-width:639px)');
+    assert.strictEqual(
+      css.indexOf('@media(max-width:640px){'),
+      -1,
+      'Legacy @media(max-width:640px) query must be replaced by max-width:639px'
+    );
+    const mobileCss = css.slice(mobileIdx);
+    assert.ok(
+      /#fa-league-mode-bar\s+\.fa-lm-actions\{[^}]*flex-wrap:nowrap/.test(mobileCss),
+      'Mobile .fa-lm-actions must enforce flex-wrap:nowrap'
+    );
+    assert.ok(
+      mobileCss.includes('#fa-league-mode-bar #fa-lm-prev,#fa-league-mode-bar #fa-lm-next{') &&
+        mobileCss.includes('flex:0 0 36px') &&
+        mobileCss.includes('min-width:36px') &&
+        mobileCss.includes('min-height:36px'),
+      'Mobile #fa-lm-prev and #fa-lm-next must be fixed 36px square icon buttons'
+    );
+    assert.ok(
+      mobileCss.includes('#fa-lm-prev>span:not(.material-symbols-outlined)') &&
+        mobileCss.includes('#fa-lm-next>span:not(.material-symbols-outlined)') &&
+        mobileCss.includes('clip:rect(0,0,0,0)'),
+      'Mobile #fa-lm-prev and #fa-lm-next text spans must be visually hidden via CSS'
+    );
+    assert.ok(
+      mobileCss.includes('#fa-league-mode-bar #fa-lm-hub,#fa-league-mode-bar #fa-lm-daily{') &&
+        mobileCss.includes('flex:1 1 0') &&
+        mobileCss.includes('min-width:0'),
+      'Mobile #fa-lm-hub and #fa-lm-daily must share remaining row width with flex:1 1 0 and min-width:0'
+    );
+
+    const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
+    assert.ok(bar, 'Context bar must render');
+    assert.ok(
+      bar.innerHTML.includes('aria-label="Previous league puzzle"') &&
+        bar.innerHTML.includes('<span>Previous</span>'),
+      '#fa-lm-prev must preserve unmodified <span> label and aria-label for WCAG 2.2 SC 2.5.3'
+    );
+    assert.ok(
+      bar.innerHTML.includes('aria-label="Next league puzzle"') &&
+        bar.innerHTML.includes('<span>Next</span>'),
+      '#fa-lm-next must preserve unmodified <span> label and aria-label for WCAG 2.2 SC 2.5.3'
+    );
+  }
+
   // 5. Iconic match deep link ?league=premier-league&match=3838015 selects exact match in linem_up
   {
     const mockPack = {
