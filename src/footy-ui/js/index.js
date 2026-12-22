@@ -207,14 +207,9 @@ function mountSettingsTrigger() {
     (b) => loadSettings().then((m) => m.openSettingsModal(b))
   );
 
-  const htpBtn = $id('how-to-play-btn');
-  if (htpBtn?.parentNode) {
-    htpBtn.parentNode.insertBefore(btn, htpBtn.nextSibling || null);
-    return;
-  }
-  const langSwitcher = $id('lang-switcher');
-  if (langSwitcher?.parentNode) {
-    langSwitcher.parentNode.insertBefore(btn, langSwitcher.nextSibling || null);
+  const anchor = $id('how-to-play-btn') || $id('lang-switcher');
+  if (anchor?.parentNode) {
+    anchor.parentNode.insertBefore(btn, anchor.nextSibling || null);
     return;
   }
   const backLobbyLink = $id('nav-back-lobby');
@@ -222,15 +217,9 @@ function mountSettingsTrigger() {
     backLobbyLink.parentNode.insertBefore(btn, backLobbyLink);
     return;
   }
-  const lastContainer =
-    typeof header.querySelector === 'function'
-      ? header.querySelector(':scope > div:last-child, :scope > nav:last-child')
-      : null;
-  if (lastContainer && typeof lastContainer.appendChild === 'function') {
-    lastContainer.appendChild(btn);
-  } else if (typeof header.appendChild === 'function') {
-    header.appendChild(btn);
-  }
+  (
+    header.querySelector?.(':scope > div:last-child, :scope > nav:last-child') || header
+  ).appendChild?.(btn);
 }
 
 function mountStatsTrigger() {
