@@ -4,6 +4,7 @@ import {
   $el,
   isSpanishLocale,
   _tKey,
+  getDisplayPrefs,
   remapEmojiGrid,
   buildEmojiGrid,
   extractRarityEventFields,
@@ -634,6 +635,137 @@ export function shareWhatsApp(opts) {
     '_blank',
     'noopener,noreferrer'
   );
+}
+
+let _scorecardModPromise = null;
+function _loadScorecardImage() {
+  if (typeof globalThis !== 'undefined' && globalThis.FootyScorecardImage) {
+    return Promise.resolve(globalThis.FootyScorecardImage);
+  }
+  return (_scorecardModPromise ??= import('./scorecard-image.js'));
+}
+
+function _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum) {
+  const isEs = isSpanishLocale();
+  const score = opts.score ?? 0;
+  const maxScore = opts.maxScore ?? 10;
+  const won = !!opts.won;
+  const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+  const isPartial = outcome === 'partial';
+  const lives = opts.lives ?? 0;
+  const regEntry = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
+  const gameName =
+    opts.gameName ||
+    (regEntry
+      ? _tKey(regEntry.nameKey, regEntry.defaultName, regEntry.defaultName, isEs ? 'es' : 'en')
+      : isEs
+        ? 'Trivia de Fútbol'
+        : 'Daily Football Quiz');
+
+  const rawActiveLeague = typeof window !== 'undefined' ? window.FootyLeagueMode?.active : null;
+  const resolvedPath = typeof window !== 'undefined' ? window.location?.pathname || '' : '';
+  const isArchiveRoute = /_(?:p|d)\d+\.html$/i.test(resolvedPath);
+  const leagueName =
+    opts.leagueName ||
+    (rawActiveLeague?.slug &&
+    rawActiveLeague?.leagueName &&
+    !isArchiveRoute &&
+    (!rawActiveLeague.gameId || !resolvedGameId || rawActiveLeague.gameId === resolvedGameId)
+      ? String(rawActiveLeague.leagueName).trim()
+      : '');
+
+  const emojiGrid = opts.customEmojiGrid
+    ? remapEmojiGrid(opts.customEmojiGrid)
+    : buildEmojiGrid(score, maxScore, won, isPartial);
+
+  const isRarityMode = ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(
+    resolvedGameId
+  );
+  const rarityScore =
+    isRarityMode && Number.isFinite(Number(opts.rarityScore))
+      ? Math.round(Number(opts.rarityScore))
+      : undefined;
+  const rarityTier =
+    rarityScore !== undefined
+      ? opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '')
+      : '';
+
+  let streak = Number(opts.streak) || 0;
+  if (!streak && resolvedGameId && typeof window !== 'undefined' && window.FootyUI?.FootyStorage) {
+    try {
+      streak = Number(new window.FootyUI.FootyStorage(resolvedGameId).getStats()?.streak) || 0;
+    } catch (_) {}
+  }
+
+  return {
+    gameId: resolvedGameId,
+    gameName,
+    puzzleNum: resolvedPuzzleNum,
+    leagueName,
+    subtitle: (opts.targetName || '').trim(),
+    emojiGrid,
+    score,
+    maxScore,
+    lives,
+    won,
+    isPartial,
+    outcome,
+    streak,
+    rarityScore,
+    rarityTier,
+    lang: isEs ? 'es' : 'en',
+    displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+  };
+}
+
+/**
+ * Lazily loads the Canvas 2D PNG generator, renders a 1080x1080 scorecard PNG,
+ * and shares it via navigator.share({ files }) or falls back to a PNG download.
+ */
+export async function shareImage(opts) {
+  opts = opts || runtimeState.lastEndGameOpts || {};
+  const meta = getActiveGameMetadata();
+  const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
+  const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
+  const shareSource = opts.source || opts.shareSource || 'image';
+  const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
+  const isEs = isSpanishLocale();
+  const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
+  const suffix =
+    Number.isInteger(Number(resolvedPuzzleNum)) && Number(resolvedPuzzleNum) > 0
+      ? `-${resolvedPuzzleNum}`
+      : `-${new Date().toISOString().slice(0, 10)}`;
+  const filename = `playmaker-${safeId}${suffix}.png`;
+
+  try {
+    const renderer = await _loadScorecardImage();
+    const data = _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum);
+    const result = await renderer.renderAndShareGameScorecard(data, {
+      filename,
+      title: `Playmaker · ${data.gameName}${resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : ''}`,
+      text: buildShareText(opts, shareSource),
+      canvasFactory: opts.canvasFactory,
+      navigatorObj: opts.navigatorObj,
+      FileCtor: opts.FileCtor,
+      downloadImpl: opts.downloadImpl,
+    });
+
+    if (result.method === 'web_share_image') {
+      _trackShareEvent('web_share_image', 'image', shareUrl, resolvedGameId, opts);
+    } else if (result.method === 'cancelled') {
+      _trackShareEvent('native_share_cancelled', 'image', shareUrl, resolvedGameId, opts);
+    } else {
+      toast(
+        _tKey('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', {}, isEs ? 'es' : 'en'),
+        'success'
+      );
+      _trackShareEvent('image_download', 'image', shareUrl, resolvedGameId, opts);
+    }
+    return result;
+  } catch (err) {
+    toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, isEs ? 'es' : 'en'), 'error');
+    return { method: 'error', error: err };
+  }
 }
 
 function _showManualCopyBox(text) {

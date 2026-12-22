@@ -1458,6 +1458,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ("FOUND</span>", "ENCONTRADOS</span>"),
         ("ENTER A QUALIFYING FOOTBALLER:", "ESCRIBE UN FUTBOLISTA VÁLIDO:"),
         ("Give Up</span>", "Rendirse</span>"),
+        ('title="Local 2-Player Pass &amp; Play"', 'title="2 Jugadores Locales (Pasar y Jugar)"'),
+        (" Pass &amp; Play", " Pasar y Jugar"),
         (">GIVE UP?</h3>", ">¿RENDIRSE?</h3>"),
         (
             "Are you sure you want to give up? All remaining qualifying footballers will be revealed and this puzzle will be marked as surrendered.",

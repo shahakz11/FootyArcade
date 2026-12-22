@@ -380,7 +380,7 @@ function initFootyUIRuntime(global) {
   });
 
   for (const [load, names] of [
-    [loadShare, 'share,shareWhatsApp,buildShareText,buildShareUrl'],
+    [loadShare, 'share,shareWhatsApp,shareImage,buildShareText,buildShareUrl'],
     [loadVar, 'showFeedback,startVarReview'],
     [
       loadFeedback,

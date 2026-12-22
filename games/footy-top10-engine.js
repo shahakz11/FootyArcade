@@ -17,10 +17,12 @@
     const VAR_STORAGE_PREFIX = config.varStoragePrefix;
     const POOL_MV_FIELD = config.poolMarketValueField;
 
-    const activeGameData = config.getGameData();
+    const initialSoloGameData = config.getGameData();
+    let activeGameData = initialSoloGameData;
     const activeAllPlayers = Array.isArray(config.allPlayers) ? config.allPlayers : [];
-    const puzzleNum = config.puzzleNum !== undefined ? config.puzzleNum : 0;
-    const puzzleId =
+    const initialSoloPuzzleNum = config.puzzleNum !== undefined ? config.puzzleNum : 0;
+    let puzzleNum = initialSoloPuzzleNum;
+    let puzzleId =
       config.puzzleId !== undefined
         ? config.puzzleId
         : activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num)
@@ -204,11 +206,6 @@
       'wrong-guesses-container'
     );
     let livesCtrl, dropdown, modal, solveTimer;
-    function createTop10SolveTimer(onPauseSave) {
-      return typeof FootyUI !== 'undefined' && typeof FootyUI.createSolveTimer === 'function'
-        ? FootyUI.createSolveTimer({ onPauseSave })
-        : null;
-    }
     const varLifecycle =
       typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
         ? FootyUI.createVarLifecycleController({
@@ -315,12 +312,80 @@
       if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
     }
 
+    let pnpPromise = null;
+    const getPnp = () => (typeof window !== 'undefined' ? window.FootyPassAndPlay : null);
+    const isPnpActive = () => Boolean(getPnp()?.isActive?.());
+    function loadPassAndPlay() {
+      if (getPnp()) return Promise.resolve(getPnp());
+      if (pnpPromise) return pnpPromise;
+      const target = typeof document !== 'undefined' && (document.head || document.body);
+      if (!target?.appendChild) return Promise.reject();
+      const sc =
+        document.currentScript?.getAttribute?.('src') ||
+        document.querySelector?.('script[src*="footy-top10-engine"]')?.getAttribute?.('src') ||
+        '';
+      const path = (typeof window !== 'undefined' && window.location?.pathname) || '';
+      const url = sc
+        ? sc.replace(/footy-top10-engine(?:\.min)?\.js/, 'footy-pass-and-play.min.js')
+        : `${path.includes('/es/games/') ? '../../games/' : '../games/'}footy-pass-and-play.min.js`;
+      pnpPromise = new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = url;
+        s.onload = () => (getPnp() ? res(getPnp()) : rej());
+        s.onerror = rej;
+        target.appendChild(s);
+      });
+      return pnpPromise;
+    }
+
+    function tagRowOwner(index, owner) {
+      if (!owner) return;
+      const outcomeEl = document.getElementById(`row-outcome-${index}`);
+      if (outcomeEl && getPnp()?.renderOwnerBadgeHtml) {
+        outcomeEl.innerHTML = getPnp().renderOwnerBadgeHtml(owner);
+        outcomeEl.classList.remove('hidden');
+      }
+      const row = document.getElementById(`row-${index}`);
+      if (row) {
+        row.classList.remove('fa-pnp-slot-p1', 'fa-pnp-slot-p2');
+        row.classList.add(owner.index === 0 ? 'fa-pnp-slot-p1' : 'fa-pnp-slot-p2');
+      }
+    }
+
+    function resetBoardState(nextData, nextNum, nextId, nextLives) {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
+      if (nextData) activeGameData = nextData;
+      if (nextNum != null) puzzleNum = nextNum;
+      if (nextId != null) puzzleId = nextId;
+      score = 0;
+      gameOver = false;
+      guessedPlayers = new Set();
+      manuallyRevealed = new Set();
+      revealedHints = new Set();
+      initialListLength = getItems().length;
+      if (wrongGuesses && typeof wrongGuesses.restore === 'function') wrongGuesses.restore([]);
+      if (livesCtrl && typeof livesCtrl.set === 'function') {
+        livesCtrl.set(nextLives != null ? nextLives : INITIAL_LIVES);
+      }
+      allPlayersPool =
+        typeof config.buildPoolFallback === 'function'
+          ? config.buildPoolFallback(activeGameData, activeAllPlayers)
+          : defaultBuildPoolFallback(activeGameData, activeAllPlayers);
+      if (dropdown && typeof dropdown.setData === 'function') dropdown.setData(allPlayersPool);
+      const scoreEl = document.getElementById('score-counter');
+      if (scoreEl) scoreEl.textContent = '0';
+      const targetEl = document.getElementById('target-name');
+      if (targetEl) targetEl.textContent = activeGameData.name || '';
+      const totalEl = document.getElementById('total-rows-counter');
+      if (totalEl) totalEl.textContent = getItems().length;
+      if (typeof config.applyHeaderLabels === 'function') config.applyHeaderLabels(activeGameData);
+      const gp = document.getElementById('fa-guess-panel');
+      if (gp) gp.style.display = '';
+      renderTable();
+    }
+
     function saveCurrentProgress() {
-      if (gameOver) return;
-      const elapsedSec =
-        solveTimer && (solveTimer.isStarted() || solveTimer.getElapsedSec() > 0)
-          ? solveTimer.getElapsedSec()
-          : undefined;
+      if (gameOver || isPnpActive()) return;
       storage.saveInProgress(
         puzzleNum,
         {
@@ -330,7 +395,6 @@
           manuallyRevealed: Array.from(manuallyRevealed),
           revealedHints: Array.from(revealedHints),
           wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
-          ...(elapsedSec !== undefined ? { elapsedSec } : {}),
         },
         isBackInTime
       );
@@ -339,9 +403,7 @@
     function restoreInProgressState() {
       const saved = storage.getInProgress(puzzleNum, isBackInTime);
       if (!saved) return;
-      if (typeof saved.elapsedSec === 'number' && saved.elapsedSec > 0) {
-        solveTimer?.restore?.(saved.elapsedSec);
-      }
+      if (saved.elapsedSec > 0) solveTimer?.restore?.(saved.elapsedSec);
 
       if (typeof saved.score === 'number') {
         score = saved.score;
@@ -547,7 +609,13 @@
         const outcomeDiv = document.createElement('div');
         outcomeDiv.id = `row-outcome-${i}`;
         outcomeDiv.className = `flex items-center justify-center ${outcomeStatus ? '' : 'hidden'}`;
-        if (outcomeBadgeHtml) outcomeDiv.innerHTML = outcomeBadgeHtml;
+        const pnpOwner = isPnpActive() ? getPnp()?.getOwner?.(i) : null;
+        if (pnpOwner && getPnp()?.renderOwnerBadgeHtml) {
+          outcomeDiv.innerHTML = getPnp().renderOwnerBadgeHtml(pnpOwner);
+          outcomeDiv.classList.remove('hidden');
+        } else if (outcomeBadgeHtml) {
+          outcomeDiv.innerHTML = outcomeBadgeHtml;
+        }
         actionsTd.appendChild(outcomeDiv);
 
         row.appendChild(actionsTd);
@@ -559,7 +627,6 @@
       const item = getItems()[index];
       if (item) revealedHints.add(getItemKey(item, index));
       if (!silent) {
-        solveTimer?.start?.();
         FootyUI.trackHint({
           step: index + 1,
           hintType: 'row_hints',
@@ -631,7 +698,6 @@
         confirmText: FootyI18n.tr('top10_reveal_player_confirm', 'REVEAL'),
         cancelText: FootyI18n.tr('top10_reveal_player_cancel', 'CANCEL'),
         onConfirm: () => {
-          solveTimer?.start?.();
           FootyUI.trackHint({
             step: index + 1,
             hintType: 'player_reveal',
@@ -649,9 +715,11 @@
     }
 
     async function submitGuess() {
+      const pnpMode = isPnpActive();
       if (
         gameOver ||
-        (livesCtrl &&
+        (!pnpMode &&
+          livesCtrl &&
           ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
             (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
       )
@@ -660,7 +728,6 @@
       const errEl = document.getElementById('error-message');
       const raw = input.value.trim();
       if (!raw) return;
-      solveTimer?.start?.();
 
       const normRaw = FootyUI.normalizeStr(raw);
       const selected = dropdown.getSelected();
@@ -749,6 +816,16 @@
           maxScore: items.length,
         });
         document.getElementById('score-counter').textContent = score;
+        if (pnpMode) {
+          getPnp()?.onGuessResult?.({
+            isCorrect: true,
+            points: 1,
+            slotIds: matchedIndices,
+            guessName: matched.Name,
+            boardExhausted: guessedPlayers.size >= items.length,
+          });
+          return;
+        }
         FootyUI.showFeedback({
           isCorrect: true,
           title: FootyI18n.tr('top10_correct_title', 'CORRECT!'),
@@ -760,6 +837,21 @@
         saveCurrentProgress();
       } else {
         wrongGuesses.add(matched);
+        if (pnpMode) {
+          FootyUI.toast(
+            FootyI18n.tr(
+              'top10_incorrect_msg',
+              `${matched.Name} is not on the list. Lost 1 life.`,
+              { name: matched.Name }
+            ),
+            'error'
+          );
+          getPnp()?.onGuessResult?.({
+            isCorrect: false,
+            guessName: matched.Name,
+          });
+          return;
+        }
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
         FootyUI.trackGuess({
           guess: matched.Name,
@@ -1017,21 +1109,17 @@
 
       document.getElementById('fa-guess-panel').style.display = 'none';
 
+      if (isPnpActive()) {
+        getPnp()?.onMatchEnd?.({ reason: 'board_complete' });
+        return;
+      }
+
       const total = items.length;
       const isFullWin = score >= total;
       const isPartial = !isFullWin && score >= total / 2;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
-      const solveTimeSec = solveTimer ? solveTimer.stop() : null;
-      const stats = storage.recordResult(
-        puzzleNum,
-        isFullWin,
-        score,
-        total,
-        isBackInTime,
-        outcome,
-        solveTimeSec ? { solveTimeSec } : null
-      );
+      const stats = storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome);
 
       document.getElementById('modal-best').textContent = stats.bestStreak;
 
@@ -1057,7 +1145,6 @@
         lives: livesCtrl.get(),
         initialLives: INITIAL_LIVES,
         streak: stats.streak,
-        solveTimeSec,
         targetName: activeGameData.name,
         ...extraFields,
         backInTimeLinks: bitLinks,
@@ -1132,9 +1219,8 @@
         streakId: 'modal-streak',
         backInTimeContainerId: 'back-in-time-container',
       });
-
-      solveTimer = createTop10SolveTimer(() => {
-        if (!gameOver) saveCurrentProgress();
+      solveTimer = FootyUI.createSolveTimer?.({
+        onPauseSave: () => !gameOver && saveCurrentProgress(),
       });
       storage._solveTimer = solveTimer;
       modal._solveTimer = solveTimer;
@@ -1198,6 +1284,58 @@
         });
       }
 
+      const openPnp = () =>
+        loadPassAndPlay()
+          .then((pnp) =>
+            pnp.openSetup({
+              gameId: GAME_ID,
+              initialLives: INITIAL_LIVES,
+              getPuzzleNum: () => puzzleNum,
+              tagSlot: tagRowOwner,
+              revealAllRemaining: () => {
+                gameOver = true;
+                getItems().forEach((item, i) => {
+                  revealHint(i, true);
+                  const itemKey = getItemKey(item, i);
+                  if (!guessedPlayers.has(itemKey)) {
+                    const row = document.getElementById(`row-${i}`);
+                    const textEl = row?.querySelector('.player-name');
+                    const rEl = row?.querySelector('.redacted-box');
+                    if (textEl) {
+                      textEl.textContent = item.player_name;
+                      textEl.classList.remove('hidden');
+                      textEl.classList.add('text-error/80');
+                    }
+                    if (rEl) rEl.classList.add('hidden');
+                    row?.classList.add('bg-error/5');
+                  }
+                  document.getElementById(`row-actions-${i}`)?.style.setProperty('display', 'none');
+                });
+              },
+              resetBoardForMatch: (newData, meta) => {
+                resetBoardState(
+                  newData || initialSoloGameData,
+                  meta?.puzzleNum ?? initialSoloPuzzleNum,
+                  meta?.puzzleId ?? puzzleId,
+                  meta?.livesPerPlayer ?? INITIAL_LIVES
+                );
+              },
+              exitToSolo: () => {
+                resetBoardState(initialSoloGameData, initialSoloPuzzleNum, puzzleId, INITIAL_LIVES);
+                initUI();
+                checkAlreadyPlayed();
+                if (!gameOver) restoreInProgressState();
+              },
+            })
+          )
+          .catch(() => {});
+      document.getElementById('pnp-trigger-btn')?.addEventListener('click', openPnp);
+      try {
+        if (new URLSearchParams(window.location?.search || '').get('mode') === 'pass-and-play') {
+          setTimeout(openPnp, 0);
+        }
+      } catch (_) {}
+
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
       document.getElementById('guess-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -1245,6 +1383,9 @@
         lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
       }),
       getControls: () => ({ livesCtrl, dropdown, modal, storage, wrongGuesses }),
+      onGuessResult: (payload) => getPnp()?.onGuessResult?.(payload) || null,
+      onTurnAdvance: () => getPnp()?.onTurnAdvance?.() || null,
+      onMatchEnd: (info) => getPnp()?.onMatchEnd?.(info),
       submitGuess,
       revealHint,
       revealPlayerRow,
