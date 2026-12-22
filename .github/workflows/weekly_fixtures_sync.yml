@@ -50,7 +50,23 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Sync fixtures from Football-Data.org API
+      - name: Preflight secrets and fallback mode check
+        env:
+          FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
+          PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+        run: |
+          if [ -n "$FOOTBALL_DATA_API_KEY" ]; then
+            echo "✅ FOOTBALL_DATA_API_KEY is configured (primary: Football-Data.org, fallback: free zero-key ESPN Soccer JSON)."
+          else
+            echo "::warning::FOOTBALL_DATA_API_KEY secret is not configured; running in free zero-key ESPN Soccer fallback mode."
+          fi
+          if [ -n "$PR_AUTO_UPDATE_TOKEN" ]; then
+            echo "✅ PR_AUTO_UPDATE_TOKEN is configured for PR creation and CI trigger."
+          else
+            echo "::warning::PR_AUTO_UPDATE_TOKEN is not configured; PR creation will fall back to GITHUB_TOKEN."
+          fi
+
+      - name: Sync fixtures from Football-Data.org API (with zero-key ESPN fallback)
         env:
           FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
           INPUT_REFRESH: ${{ github.event.inputs.refresh }}
@@ -62,10 +78,6 @@ jobs:
             exit 1
           fi
 
-          if [ -z "$FOOTBALL_DATA_API_KEY" ]; then
-            echo "::warning::FOOTBALL_DATA_API_KEY secret is not configured; strict sync will fail if cached competitions are stale."
-          fi
-
           CMD=(python3 scripts/sync_fixtures_calendar.py --sync-api --strict-sync --ttl-hours "$TTL_HOURS")
           if [ "$INPUT_REFRESH" = "true" ]; then
             CMD+=(--refresh)
@@ -75,7 +87,7 @@ jobs:
           printf '\n'
           "${CMD[@]}"
 
-          python3 scripts/sync_fixtures_calendar.py --validate --strict-raw-cache
+          python3 scripts/sync_fixtures_calendar.py --validate --strict-raw-cache --max-cache-age-hours 168
 
       - name: Regenerate contextual puzzle schedule ledger
         run: |

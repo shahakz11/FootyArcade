@@ -345,7 +345,7 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
         self.assertTrue(matched_es_hook["ig_caption"].startswith("⚔️ ¡ESPECIAL EL CLÁSICO!\n"))
         self.assertTrue(matched_es_hook["tt_caption"].startswith("⚔️ ¡ESPECIAL EL CLÁSICO!\n"))
 
-    def test_all_72_ledger_matchdays_have_hook_es_and_decorate_spanish_cleanly(self):
+    def test_all_ledger_matchdays_have_hook_es_and_decorate_spanish_cleanly(self):
         ledger_path = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
         with open(ledger_path, "r", encoding="utf-8") as f:
             ledger = json.load(f)
@@ -355,7 +355,7 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
             for date_key, entry in ledger.items()
             if isinstance(entry, dict) and isinstance(entry.get("matchday_context"), dict)
         ]
-        self.assertEqual(len(matchday_entries), 72)
+        self.assertGreaterEqual(len(matchday_entries), 72)
 
         for date_key, ctx in matchday_entries:
             hook_en = str(ctx.get("hook") or "").strip()

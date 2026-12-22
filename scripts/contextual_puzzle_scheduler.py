@@ -1136,8 +1136,17 @@ def build_schedule_ledger(
                     "hashtags", [f"#{home.replace(' ', '')}", f"#{away.replace(' ', '')}"]
                 ),
             }
-            if fixture.get("hook_es"):
-                ctx_entry["hook_es"] = fixture["hook_es"]
+            hook_es = fixture.get("hook_es")
+            if not hook_es:
+                try:
+                    from scripts.sync_fixtures_calendar import generate_hook_es
+                except ImportError:
+                    from sync_fixtures_calendar import generate_hook_es
+                hook_es = generate_hook_es(
+                    ctx_entry["hook"], clash_name=clash_name, competition=comp
+                )
+            if hook_es:
+                ctx_entry["hook_es"] = hook_es
             day_entry["matchday_context"] = ctx_entry
 
         # Ordered club targets for secondary matchday-aligned modes
