@@ -213,7 +213,7 @@ function createTrackedSheet(initialRows = []) {
 function createMockCache({ throwOnGet = false, throwOnPut = false, throwOnRemove = false } = {}) {
   const store = new Map();
   const ttls = new Map();
-  const ops = { gets: 0, puts: 0, removes: 0 };
+  const ops = { gets: 0, getAlls: 0, puts: 0, putAlls: 0, removes: 0 };
   return {
     store,
     ttls,
@@ -223,11 +223,28 @@ function createMockCache({ throwOnGet = false, throwOnPut = false, throwOnRemove
       if (throwOnGet) throw new Error('Cache get failed');
       return store.has(key) ? store.get(key) : null;
     },
+    getAll(keys) {
+      ops.getAlls++;
+      if (throwOnGet) throw new Error('Cache getAll failed');
+      const out = {};
+      for (const k of keys) {
+        if (store.has(k)) out[k] = store.get(k);
+      }
+      return out;
+    },
     put(key, value, ttl) {
       ops.puts++;
       if (throwOnPut) throw new Error('Cache put failed');
       store.set(key, String(value));
       ttls.set(key, ttl);
+    },
+    putAll(entries, ttl) {
+      ops.putAlls++;
+      if (throwOnPut) throw new Error('Cache putAll failed');
+      for (const [k, v] of Object.entries(entries)) {
+        store.set(k, String(v));
+        ttls.set(k, ttl);
+      }
     },
     remove(key) {
       ops.removes++;
@@ -280,6 +297,10 @@ function loadGasSandbox({
         tryLock: () => true,
         releaseLock: () => {},
       }),
+      getDocumentLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -287,6 +308,12 @@ function loadGasSandbox({
           if (key === 'GEMINI_API_KEY') return geminiKey;
           if (key === 'ADMIN_API_TOKEN') return adminToken;
           return '';
+        },
+        getProperties: () => {
+          const out = {};
+          if (geminiKey) out.GEMINI_API_KEY = geminiKey;
+          if (adminToken) out.ADMIN_API_TOKEN = adminToken;
+          return out;
         },
       }),
     },
