@@ -507,15 +507,17 @@ FootyUI.bootGamePermalink(
           const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
           const slotEl = document.createElement('div');
           const slotWeight =
-            (isSolved || gameOver) &&
-            hasKit &&
-            typeof FootyEngineKit.lookupPlayerRarityWeight === 'function'
-              ? FootyEngineKit.lookupPlayerRarityWeight(
-                  ans,
-                  tbl.answers,
-                  tbl.rarity_weights,
-                  buckets
-                )
+            (isSolved || gameOver) && hasKit
+              ? typeof FootyEngineKit.getRarityWeightAtIndex === 'function'
+                ? FootyEngineKit.getRarityWeightAtIndex(sIdx, tbl.rarity_weights, buckets)
+                : typeof FootyEngineKit.lookupPlayerRarityWeight === 'function'
+                  ? FootyEngineKit.lookupPlayerRarityWeight(
+                      ans,
+                      tbl.answers,
+                      tbl.rarity_weights,
+                      buckets
+                    )
+                  : null
               : null;
           const normAns = gameOver ? normalizePlayerName(ans) : '';
           const isRarestSlot = Boolean(gameOver && rareNorm && normAns === rareNorm);
@@ -1324,13 +1326,18 @@ FootyUI.bootGamePermalink(
         totalSlots += answers.length;
         const solvedSet = solvedAnswers[idx];
         if (solvedSet && solvedSet.size > 0) {
+          const lookupWeight =
+            typeof FootyEngineKit.createRarityLookup === 'function'
+              ? FootyEngineKit.createRarityLookup(answers, tbl.rarity_weights, buckets)
+              : (name) =>
+                  FootyEngineKit.lookupPlayerRarityWeight(
+                    name,
+                    answers,
+                    tbl.rarity_weights,
+                    buckets
+                  );
           solvedSet.forEach((name) => {
-            const w = FootyEngineKit.lookupPlayerRarityWeight(
-              name,
-              answers,
-              tbl.rarity_weights,
-              buckets
-            );
+            const w = lookupWeight(name);
             picks.push({
               name,
               weight: w,
