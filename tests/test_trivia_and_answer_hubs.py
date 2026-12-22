@@ -835,6 +835,77 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             self.assertEqual(dm_1, target_date_str)
             self.assertEqual(dm_2, target_date_str)
 
+    def test_semantic_accent_classes_and_no_inline_hex_styles_across_all_18_pages(self):
+        """All 18 generated pages use hub-cards.min.css and semantic .fa-accent-* classes without inline hex colors."""
+        hues = {
+            build_trivia_and_answers.resolve_accent_hue(g.get("accentHex")) for g in self.live_games
+        }
+        self.assertEqual(
+            len(hues),
+            len(self.live_games),
+            f"Expected distinct semantic accent hues for all {len(self.live_games)} live modes, got {hues}",
+        )
+
+        today_date = self._hub_base_date()
+        expected_dates = [
+            (today_date - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)
+        ]
+        all_pages = [
+            "trivia/index.html",
+            "es/trivia/index.html",
+            "answers/index.html",
+            "es/respuestas/index.html",
+            *(f"answers/{d}/index.html" for d in expected_dates),
+            *(f"es/respuestas/{d}/index.html" for d in expected_dates),
+        ]
+        self.assertEqual(len(all_pages), 18)
+
+        for rel_path in all_pages:
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn(
+                "games/hub-cards.min.css",
+                html,
+                f"{rel_path} must link games/hub-cards.min.css",
+            )
+            self.assertNotRegex(
+                html,
+                r'class="[^"]*\b(?:fa-aicon|fa-atitle|fa-actl)\b[^"]*"[^>]*style="[^"]*color:#',
+                f"{rel_path} still has inline hex color style on card icon/title/CTA",
+            )
+            self.assertNotRegex(
+                html,
+                r'style="[^"]*color:#[^"]*"[^>]*class="[^"]*\b(?:fa-aicon|fa-atitle|fa-actl)\b',
+                f"{rel_path} still has inline hex color style on card icon/title/CTA",
+            )
+            self.assertNotIn(
+                'class="fa-asub text-[#00f0ff]"',
+                html,
+                f"{rel_path} must use fa-accent-cyan instead of text-[#00f0ff] on .fa-dlink date tags",
+            )
+            if "trivia" in rel_path:
+                for hue in ("green", "cyan", "amber"):
+                    self.assertIn(
+                        f"fa-accent-{hue}",
+                        html,
+                        f"{rel_path} missing semantic tier heading class fa-accent-{hue}",
+                    )
+            else:
+                self.assertRegex(
+                    html,
+                    r'class="fa-aicon fa-accent-badge-[a-z]+"',
+                    f"{rel_path} missing semantic .fa-accent-badge-* class on .fa-aicon",
+                )
+                self.assertRegex(
+                    html,
+                    r'class="fa-atitle fa-accent-[a-z]+"',
+                    f"{rel_path} missing semantic .fa-accent-* class on .fa-atitle",
+                )
+                self.assertRegex(
+                    html,
+                    r'class="fa-actl fa-accent-[a-z]+"',
+                    f"{rel_path} missing semantic .fa-accent-* class on .fa-actl",
+                )
+
     def test_trivia_and_answers_hubs_emit_localized_dataset_jsonld(self):
         """Verify trivia and answers EN/ES hubs emit valid schema.org/Dataset JSON-LD linked to #organization."""
         targets = (
