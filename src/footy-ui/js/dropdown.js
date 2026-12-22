@@ -572,11 +572,33 @@ export function FootyDropdown(cfg) {
           !list.classList.contains('hidden') &&
           (input.value || '').trim() === activeRenderQuery
         ) {
+          const prevActiveIdx = activeIndex;
+          const prevActiveItem =
+            prevActiveIdx >= 0 && prevActiveIdx < currentItems.length
+              ? currentItems[prevActiveIdx]
+              : null;
           const refreshed = searchAndRankPools(activeRenderPools, activeRenderQuery).slice(
             0,
             maxResults
           );
           renderList(refreshed, activeRenderQuery, { fetchError: lastFetchError });
+          if (prevActiveIdx >= 0 && currentItems.length > 0) {
+            let nextIdx = -1;
+            if (prevActiveItem !== null) {
+              nextIdx = currentItems.indexOf(prevActiveItem);
+              if (nextIdx < 0) {
+                const prevLabel = getItemLabel(prevActiveItem);
+                nextIdx = currentItems.findIndex((it) => getItemLabel(it) === prevLabel);
+              }
+            }
+            if (nextIdx < 0) {
+              nextIdx = Math.min(prevActiveIdx, currentItems.length - 1);
+            }
+            activeIndex = findNextSelectableIndex(nextIdx, 1);
+            if (activeIndex >= 0) {
+              highlight(activeIndex);
+            }
+          }
         }
       } else {
         pool.si();
