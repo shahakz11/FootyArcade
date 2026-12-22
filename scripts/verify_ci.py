@@ -113,6 +113,15 @@ STAGES: dict[str, tuple[Check, ...]] = {
             ),
         ),
         Check(
+            name="Verify offline fallback page template parity",
+            runtime="python",
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_offline_pages_parity.py",
+            ),
+        ),
+        Check(
             name="Verify Firebase Hosting staging tests",
             runtime="python",
             args=(
