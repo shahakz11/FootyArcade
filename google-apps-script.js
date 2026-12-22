@@ -1151,9 +1151,10 @@ const VAR_MAX_WATERFALL_ATTEMPTS = 14;
 const VAR_MAX_CONSECUTIVE_GROUNDED_429 = 2;
 const VAR_ZERO_LIMIT_QUOTA_RE = /limit:\s*0\b/i;
 const VAR_SEARCH_GROUNDING_UNAVAILABLE_RE =
-  /(?:limit:\s*0\b|(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission))/i;
+  /(?:limit:\s*0\b|plan\s+and\s+billing\s+details|(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission))/i;
 const VAR_GROUNDING_TOOL_BAD_REQUEST_RE =
   /(?:google[\s_-]*search|search[\s_-]*grounding|grounding|\btools\b)/i;
+const VAR_GROUNDING_COOLDOWN_TTL_SECONDS = 3600;
 const VAR_DEADLINE_MS = 22000;
 const VAR_RETRY_BASE_DELAY_MS = 500;
 const VAR_RETRY_MAX_DELAY_MS = 4000;
@@ -2135,11 +2136,17 @@ function supportsGeminiThinkingLevel_(modelName) {
   return /^gemini-(?:helium|4(?:\.|-[a-z])|3(?:\.|-[a-z]))/i.test(String(modelName || '').trim());
 }
 
+function buildVarGroundingCooldownCacheKey_(geminiApiKey) {
+  if (!geminiApiKey) return '';
+  return 'var_grounding_unavail_v1_' + computeSha256Hex_(geminiApiKey).slice(0, 16);
+}
+
 /**
  * Executes a sequential waterfall of Gemini models using UrlFetchApp.fetch.
  * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
  * generationConfig.responseMimeType='application/json' when false). Short-circuits remaining
- * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key,
+ * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key
+ * (and caches the cooldown per API-key fingerprint for VAR_GROUNDING_COOLDOWN_TTL_SECONDS),
  * applies bounded jittered Utilities.sleep backoff on transient HTTP 429/503 within VAR_DEADLINE_MS,
  * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
@@ -2147,7 +2154,13 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
   const startMs = typeof deadlineStartMs === 'number' ? deadlineStartMs : Date.now();
   const batchErrors = [];
   let lastRawResponse = '';
-  let skipRemainingGrounded = false;
+  const groundingCooldownKey = buildVarGroundingCooldownCacheKey_(geminiApiKey);
+  const cachedGroundingCooldown = groundingCooldownKey
+    ? safeCacheGetJson_(groundingCooldownKey)
+    : null;
+  let skipRemainingGrounded = Boolean(
+    cachedGroundingCooldown && cachedGroundingCooldown.unavailable === true
+  );
   let consecutiveGrounded429 = 0;
   let attemptCount = 0;
 
@@ -2246,6 +2259,13 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
         }
       } else {
         consecutiveGrounded429 = 0;
+      }
+      if (shortCircuitedGrounded && groundingCooldownKey) {
+        safeCachePutJson_(
+          groundingCooldownKey,
+          { unavailable: true },
+          VAR_GROUNDING_COOLDOWN_TTL_SECONDS
+        );
       }
     }
 
