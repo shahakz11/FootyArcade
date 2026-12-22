@@ -4371,9 +4371,13 @@
       clearPendingLoss();
       return out === undefined ? true : !!out;
     };
+    const handleRejection = (delayMs = 1000) => {
+      if (!isOver() && getLc()?.isDead?.()) schedulePendingLoss(toMs(delayMs, 1000));
+    };
     return {
       canOfferVar,
       handleLifeLoss,
+      handleRejection,
       schedulePendingLoss,
       clearPendingLoss,
       guardApproval,
