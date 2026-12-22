@@ -345,7 +345,13 @@ export function FootyModal(cfg) {
 
     if (iconEl) {
       iconEl.setAttribute('aria-hidden', 'true');
-      iconEl.textContent = isWin ? 'emoji_events' : isPartial ? 'military_tech' : 'dangerous';
+      if (isWin) {
+        iconEl.textContent = 'emoji_events';
+      } else if (isPartial) {
+        iconEl.textContent = 'military_tech';
+      } else {
+        iconEl.textContent = 'dangerous';
+      }
       iconEl.className = `material-symbols-outlined text-6xl ${toneCls}`;
     }
     const defaultTitle = isWin
