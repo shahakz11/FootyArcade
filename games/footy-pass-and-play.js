@@ -189,8 +189,44 @@
   }
 
   function resolveGamesBase() {
+    try {
+      const assetPrefix =
+        typeof document !== 'undefined' &&
+        document.body &&
+        typeof document.body.getAttribute === 'function'
+          ? document.body.getAttribute('data-asset-prefix') || ''
+          : '';
+      if (assetPrefix) {
+        return `${assetPrefix.endsWith('/') ? assetPrefix : `${assetPrefix}/`}games/`;
+      }
+    } catch (_) {}
     const path = (global.location && global.location.pathname) || '';
-    return path.includes('/es/games/') ? '../../games/' : '../games/';
+    if (path.includes('/es/ligas/')) return '../../../../games/';
+    if (path.includes('/leagues/')) return '../../../games/';
+    if (path.includes('/es/games/')) return '../../games/';
+    return '../games/';
+  }
+
+  function unwrapPuzzlePayload(payload) {
+    return payload && payload.data !== undefined ? payload.data : payload;
+  }
+
+  function resolvePuzzleId(payload, fallback) {
+    if (!payload || typeof payload !== 'object') return fallback;
+    return payload.puzzle_id ?? payload.puzzleId ?? payload.id ?? fallback;
+  }
+
+  function getActiveLeagueSession(gameId) {
+    const lm = global.FootyLeagueMode?.active;
+    if (!lm || !lm.slug) return null;
+    if (gameId && lm.gameId && lm.gameId !== gameId) return null;
+    return lm;
+  }
+
+  function formatPackName(slug, fallbackName) {
+    const packObj = LEAGUE_PACKS.find((p) => p.slug === slug);
+    if (packObj) return isEs() ? packObj.es : packObj.en;
+    return fallbackName || slug;
   }
 
   function resolveAssetVersionQuery() {
@@ -720,6 +756,9 @@
   }
 
   function hideSoloControls() {
+    hiddenSoloNodes.forEach(({ el, prevDisplay }) => {
+      if (el) el.style.display = prevDisplay || '';
+    });
     hiddenSoloNodes = [];
     if (typeof document === 'undefined') return;
     const livesBar = document.getElementById('fa-lives-bar');
@@ -734,6 +773,11 @@
         hiddenSoloNodes.push({ el: heartBox, prevDisplay: heartBox.style.display });
         heartBox.style.display = 'none';
       }
+    }
+    const leagueBar = document.getElementById('fa-league-mode-bar');
+    if (leagueBar) {
+      hiddenSoloNodes.push({ el: leagueBar, prevDisplay: leagueBar.style.display });
+      leagueBar.style.display = 'none';
     }
     const triggerBtn = document.getElementById('pnp-trigger-btn');
     if (triggerBtn) {
@@ -1018,14 +1062,16 @@
     const items = Array.isArray(chunk) ? chunk : Array.isArray(chunk?.puzzles) ? chunk.puzzles : [];
     const puzzle = items[idx % chunkSize];
     if (!puzzle) throw new Error('Puzzle missing in chunk');
-    const packObj = LEAGUE_PACKS.find((p) => p.slug === slug);
-    const packName = packObj ? (isEs() ? packObj.es : packObj.en) : slug;
-    const pNum = Number(puzzle.puzzle_num) || idx + 1;
+    const unwrapped = unwrapPuzzlePayload(puzzle);
+    if (!unwrapped || typeof unwrapped !== 'object') throw new Error('Invalid puzzle payload');
+    const packName = formatPackName(slug, slug);
+    const pNum = Number(puzzle.puzzle_num ?? puzzle.puzzleNum) || idx + 1;
+    const pId = resolvePuzzleId(puzzle, pNum);
     return {
-      puzzleData: puzzle.data && typeof puzzle.data === 'object' ? puzzle.data : puzzle,
+      puzzleData: unwrapped,
       meta: {
         puzzleNum: pNum,
-        puzzleId: puzzle.puzzle_id || puzzle.id || pNum,
+        puzzleId: pId,
         packSlug: slug,
         packIndex: idx,
         packCount: count,
@@ -1039,10 +1085,23 @@
     const gameId = activeAdapter.gameId;
     const played = matchState.playedKeys;
 
-    // 1. If a league pack was chosen, advance within that pack
+    if (!matchState.packSlug) {
+      const activeLeague = getActiveLeagueSession(gameId);
+      if (activeLeague) {
+        const activeIdx = Number.isFinite(Number(activeLeague.index))
+          ? Number(activeLeague.index)
+          : 0;
+        matchState.packSlug = activeLeague.slug;
+        matchState.packIndex = activeIdx;
+        matchState.packCount = Number(activeLeague.total) || 0;
+        played.add(`league:${activeLeague.slug}:${activeIdx}`);
+      }
+    }
+
+    // 1. If a league pack was chosen or inherited from FootyLeagueMode, advance within that pack
     if (matchState.packSlug) {
       const startIdx = (matchState.packIndex || 0) + 1;
-      const total = matchState.packCount || 10;
+      const total = matchState.packCount > 0 ? matchState.packCount : 10;
       for (let offset = 0; offset < total; offset++) {
         const candidateIdx = (startIdx + offset) % total;
         const key = `league:${matchState.packSlug}:${candidateIdx}`;
@@ -1066,16 +1125,17 @@
       const key = `archive:${candidateNum}`;
       if (played.has(key)) continue;
       try {
-        const data = await fetchJson(
+        const payload = await fetchJson(
           `${base}puzzles/${encodeURIComponent(gameId)}/p${candidateNum}.json`
         );
-        if (data && typeof data === 'object') {
+        const unwrapped = unwrapPuzzlePayload(payload);
+        if (unwrapped && typeof unwrapped === 'object') {
           played.add(key);
           return {
-            puzzleData: data,
+            puzzleData: unwrapped,
             meta: {
               puzzleNum: candidateNum,
-              puzzleId: data.puzzle_id || candidateNum,
+              puzzleId: resolvePuzzleId(payload, candidateNum),
               packSlug: '',
               label: `${t('dailyPuzzle')} #${candidateNum}`,
             },
@@ -1122,8 +1182,15 @@
     backdrop.setAttribute('aria-modal', 'true');
     backdrop.setAttribute('aria-labelledby', 'fa-pnp-setup-title');
 
+    const activeLeague = getActiveLeagueSession(activeAdapter.gameId);
+    const defaultPackSlug =
+      activeLeague && LEAGUE_PACKS.some((p) => p.slug === activeLeague.slug)
+        ? activeLeague.slug
+        : '';
+
     const packOptionsHtml = LEAGUE_PACKS.map(
-      (p) => `<option value="${p.slug}">${escapeHtml(isEs() ? p.es : p.en)}</option>`
+      (p) =>
+        `<option value="${p.slug}"${p.slug === defaultPackSlug ? ' selected' : ''}>${escapeHtml(isEs() ? p.es : p.en)}</option>`
     ).join('');
 
     const lifeButtonsHtml = DEFAULT_LIVES_OPTIONS.map(
@@ -1168,6 +1235,7 @@
     const p1Input = document.getElementById('fa-pnp-p1-input');
     const p2Input = document.getElementById('fa-pnp-p2-input');
     const packSelect = document.getElementById('fa-pnp-pack-select');
+    if (packSelect && defaultPackSlug) packSelect.value = defaultPackSlug;
     const startBtn = document.getElementById('fa-pnp-start-btn');
     const livesGroup = document.getElementById('fa-pnp-lives-group');
 
@@ -1204,8 +1272,14 @@
 
       let loaded = null;
       if (packSlug) {
+        const startIdx =
+          activeLeague &&
+          packSlug === activeLeague.slug &&
+          Number.isFinite(Number(activeLeague.index))
+            ? Number(activeLeague.index)
+            : 0;
         try {
-          loaded = await loadLeaguePackPuzzle(packSlug, activeAdapter.gameId, 0);
+          loaded = await loadLeaguePackPuzzle(packSlug, activeAdapter.gameId, startIdx);
         } catch (_) {
           if (global.FootyUI?.toast) global.FootyUI.toast(t('packLoadErr'), 'info');
         }
@@ -1243,12 +1317,32 @@
       Number(cfg.livesPerPlayer) || activeAdapter.initialLives || 5
     );
     const loaded = cfg.loadedPuzzle || null;
-    const curPuzzleNum = loaded?.meta?.puzzleNum || Number(activeAdapter.getPuzzleNum?.()) || 1;
-    const puzzleLabel = loaded?.meta?.label || `${t('dailyPuzzle')} #${curPuzzleNum}`;
+    const activeLeague = getActiveLeagueSession(activeAdapter.gameId);
+    const inheritedLeague = !loaded && activeLeague ? activeLeague : null;
+    const resolvedPackSlug = loaded?.meta?.packSlug || cfg.packSlug || inheritedLeague?.slug || '';
+    const resolvedPackIndex = loaded
+      ? Number(loaded.meta?.packIndex) || 0
+      : inheritedLeague && Number.isFinite(Number(inheritedLeague.index))
+        ? Number(inheritedLeague.index)
+        : 0;
+    const resolvedPackCount = loaded
+      ? Number(loaded.meta?.packCount) || 0
+      : Number(inheritedLeague?.total) || 0;
+    const curPuzzleNum =
+      loaded?.meta?.puzzleNum ||
+      Number(inheritedLeague?.puzzleNum) ||
+      Number(activeAdapter.getPuzzleNum?.()) ||
+      1;
+    const curPuzzleId = loaded?.meta?.puzzleId ?? inheritedLeague?.puzzleId ?? curPuzzleNum;
+    const puzzleLabel =
+      loaded?.meta?.label ||
+      (inheritedLeague
+        ? `${formatPackName(inheritedLeague.slug, inheritedLeague.leagueName)} · ${t('puzzleHash')}${resolvedPackIndex + 1}`
+        : `${t('dailyPuzzle')} #${curPuzzleNum}`);
 
     const playedKeys = new Set();
-    if (loaded && cfg.packSlug) {
-      playedKeys.add(`league:${cfg.packSlug}:${loaded.meta.packIndex || 0}`);
+    if (resolvedPackSlug) {
+      playedKeys.add(`league:${resolvedPackSlug}:${resolvedPackIndex}`);
     } else {
       playedKeys.add(`archive:${curPuzzleNum}`);
     }
@@ -1261,9 +1355,9 @@
       startingIndex: 0,
       activeIndex: 0,
       livesPerPlayer,
-      packSlug: cfg.packSlug || '',
-      packIndex: loaded?.meta?.packIndex || 0,
-      packCount: loaded?.meta?.packCount || 0,
+      packSlug: resolvedPackSlug,
+      packIndex: resolvedPackIndex,
+      packCount: resolvedPackCount,
       fallbackPackIndex: 0,
       puzzleNum: curPuzzleNum,
       puzzleLabel,
@@ -1295,7 +1389,7 @@
     if (typeof activeAdapter.resetBoardForMatch === 'function') {
       activeAdapter.resetBoardForMatch(loaded ? loaded.puzzleData : null, {
         puzzleNum: curPuzzleNum,
-        puzzleId: loaded?.meta?.puzzleId || curPuzzleNum,
+        puzzleId: curPuzzleId,
         livesPerPlayer,
         isRematch: false,
       });
@@ -1665,6 +1759,8 @@
     exitToSolo,
     buildShareOptions,
     sanitizePlayerName,
+    resolveGamesBase,
+    unwrapPuzzlePayload,
     createOwnerBadgeElement,
     renderOwnerBadgeHtml,
     LEAGUE_PACKS,
