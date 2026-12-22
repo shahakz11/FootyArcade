@@ -895,11 +895,7 @@
           context: varContext,
           livesCtrl,
           onVarAccepted: (res) => handleVarApproved(matched, res),
-          onVarRejected: () => {
-            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
-              varLifecycle.schedulePendingLoss(1000);
-            }
-          },
+          onVarRejected: () => varLifecycle?.handleRejection(),
         });
       }
     }

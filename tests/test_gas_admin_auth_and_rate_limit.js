@@ -85,8 +85,20 @@ function createMockCache() {
   return {
     _store: store,
     get: (key) => (store.has(key) ? store.get(key) : null),
+    getAll: (keys) => {
+      const out = {};
+      for (const k of keys) {
+        if (store.has(k)) out[k] = store.get(k);
+      }
+      return out;
+    },
     put: (key, value) => {
       store.set(key, String(value));
+    },
+    putAll: (entries) => {
+      for (const [k, v] of Object.entries(entries)) {
+        store.set(k, String(v));
+      }
     },
   };
 }
@@ -114,12 +126,25 @@ function loadGasSandbox({
 
   const lockStats = {
     getScriptLockCalls: 0,
+    getDocumentLockCalls: 0,
     tryLockCalls: 0,
     releaseLockCalls: 0,
   };
   const defaultLockService = {
     getScriptLock: () => {
       lockStats.getScriptLockCalls++;
+      return {
+        tryLock: () => {
+          lockStats.tryLockCalls++;
+          return true;
+        },
+        releaseLock: () => {
+          lockStats.releaseLockCalls++;
+        },
+      };
+    },
+    getDocumentLock: () => {
+      lockStats.getDocumentLockCalls++;
       return {
         tryLock: () => {
           lockStats.tryLockCalls++;
@@ -157,6 +182,7 @@ function loadGasSandbox({
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (key) => (propStore.has(key) ? propStore.get(key) : ''),
+        getProperties: () => Object.fromEntries(propStore.entries()),
         setProperty: (key, val) => {
           propStore.set(key, String(val));
         },

@@ -1023,7 +1023,8 @@ def verify_staged_dist(
     )
     errors.extend(league_pack_errors)
 
-    # 10. Verify every ESM chunk imported by dist/games/footy-ui.min.js exists under dist/games/chunks/.
+    # 10. Verify every ESM chunk imported by dist/games/footy-ui.min.js exists under dist/games/chunks/,
+    # and every staged game HTML page preloads all static chunks with valid chunk targets.
     footy_ui_min = dist_dir / "games" / "footy-ui.min.js"
     if footy_ui_min.is_file():
         ui_text = footy_ui_min.read_text(encoding="utf-8")
@@ -1033,6 +1034,29 @@ def verify_staged_dist(
             if not chunk_path.is_file():
                 errors.append(
                     f"Missing ESM chunk referenced by games/footy-ui.min.js in dist/: games/{chunk_rel}"
+                )
+
+        static_chunks = sorted(
+            set(re.findall(r"""(?:\bfrom|\bimport)\s*['"]\./chunks/([^'"]+\.js)['"]""", ui_text))
+        )
+        preload_re = re.compile(
+            r"""<link\s+rel=["']modulepreload["']\s+href=["']((?:\.\./|/)*games/chunks/([^"']+\.js))["']"""
+        )
+        for html_path in sorted(dist_dir.rglob("*.html")):
+            html_text = html_path.read_text(encoding="utf-8")
+            if "footy-ui.min.js" not in html_text:
+                continue
+            rel_html = html_path.relative_to(dist_dir).as_posix()
+            found_preloads = sorted(set(m.group(2) for m in preload_re.finditer(html_text)))
+            for chunk_name in found_preloads:
+                if not (dist_dir / "games" / "chunks" / chunk_name).is_file():
+                    errors.append(
+                        f"Missing modulepreload chunk referenced by {rel_html}: games/chunks/{chunk_name}"
+                    )
+            missing_static = [c for c in static_chunks if c not in found_preloads]
+            if missing_static:
+                errors.append(
+                    f"{rel_html} missing modulepreload for static footy-ui.min.js chunk(s): {', '.join(missing_static)}"
                 )
 
     # 11. Verify every staged HTML file includes manifest, theme-color, and apple-touch-icon.

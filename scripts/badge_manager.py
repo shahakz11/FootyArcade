@@ -295,7 +295,7 @@ def get_club_badge(club_name, size=(160, 160)):
             with Image.open(cache_path) as raw_im:
                 im = raw_im.convert("RGBA")
             if im.size != target_size:
-                im = im.resize(target_size, Image.LANCZOS)
+                im = im.resize(target_size, Image.Resampling.LANCZOS)
             return _store_badge_in_cache(cache_key, im)
         except Exception:
             pass
@@ -339,7 +339,7 @@ def get_club_badge(club_name, size=(160, 160)):
                 if os.path.exists(temp_save):
                     os.remove(temp_save)
                 if im.size != target_size:
-                    im = im.resize(target_size, Image.LANCZOS)
+                    im = im.resize(target_size, Image.Resampling.LANCZOS)
                 return _store_badge_in_cache(cache_key, im)
         except Exception as e:
             print(f"⚠️ Failed to download crest for '{canonical}' ({crest_url}): {e}")

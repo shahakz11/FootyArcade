@@ -35,8 +35,14 @@
   }
 
   function getLeagueScope(gameId) {
-    const lm = typeof window !== 'undefined' && window.FootyLeagueMode;
+    const lm = window.FootyLeagueMode;
     return lm && isFn(lm.getStorageScope) ? lm.getStorageScope(gameId) || '' : '';
+  }
+
+  function isActiveLeagueMode(gameId) {
+    if (/_(?:p|d)\d+\.html$/i.test(window.location?.pathname || '')) return false;
+    const a = window.FootyLeagueMode?.active;
+    return Boolean(a && a.slug && (!a.gameId || a.gameId === gameId));
   }
 
   /**
@@ -723,6 +729,7 @@
     onTurnAdvance: () => pnp('onTurnAdvance') ?? null,
     onMatchEnd: (i) => pnp('onMatchEnd', i) ?? null,
     getLeagueScope,
+    isActiveLeagueMode,
     readJsonStorage,
     getRarityWeightAtIndex,
     createRarityLookup,

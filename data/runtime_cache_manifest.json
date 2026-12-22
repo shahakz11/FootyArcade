@@ -1,10 +1,12 @@
 {
-  "assetVersion": "21",
+  "assetVersion": "22",
   "chunks": [
     "challenge-IZOEHM7M.js",
     "chunk-D6CWH6CC.js",
     "chunk-DKWQAFLS.js",
+    "chunk-NY5PIJYN.js",
     "feedback-JTTT4NJ6.js",
+    "modal-EID7P7UW.js",
     "onboarding-GMVIZMB2.js",
     "pwa-X6RJHCG7.js",
     "settings-QIAAVEKY.js",
@@ -13,16 +15,16 @@
     "var-UZP6ZHM2.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "660c87bb5d2dd1fb",
+    "games/footy-ui.min.js": "8ea2d88a31825cca",
     "games/footy-shell.min.js": "5fd5c9ec429e36f8",
-    "games/footy-ui.min.css": "c6355d12efde1d63",
-    "games/footy-i18n.en.min.js": "5fffff0da92f11cf",
-    "games/footy-i18n.es.min.js": "657e40d54023e1d1",
-    "games/footy-lobby.min.js": "d21a707eba079a91",
+    "games/footy-ui.min.css": "9478c051b43a7201",
+    "games/footy-i18n.en.min.js": "276c8386db188ea9",
+    "games/footy-i18n.es.min.js": "09a68acf3f87314d",
+    "games/footy-lobby.min.js": "92a288588aca056d",
     "games/footy-permalink.min.js": "58c762ae653045ba",
-    "games/footy-league-mode.min.js": "163ecf9eee83496f",
-    "games/footy-engine-kit.min.js": "f3d3ea923d4bca88",
-    "games/footy-top10-engine.min.js": "b70289263b6015ed"
+    "games/footy-league-mode.min.js": "eb16d9c3ad07a02d",
+    "games/footy-engine-kit.min.js": "606300560aa45ff3",
+    "games/footy-top10-engine.min.js": "3fc3fc2eb52e2554"
   },
-  "runtimeFingerprint": "b491c901c956bfa0"
+  "runtimeFingerprint": "93aa68c1740069e1"
 }

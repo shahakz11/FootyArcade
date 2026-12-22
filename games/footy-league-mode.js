@@ -1216,6 +1216,12 @@
           const origShow = instance.show.bind(instance);
           instance.show = function (opts) {
             const res = origShow(opts);
+            if (res && typeof res.then === 'function') {
+              return res.then((val) => {
+                injectModalReplayCta();
+                return val;
+              });
+            }
             injectModalReplayCta();
             return res;
           };

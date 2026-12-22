@@ -114,7 +114,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "21"
+ASSET_VERSION = "22"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 2000
 
@@ -218,84 +218,7 @@ def compact_compiled_game_html(html_text):
 
 
 from scripts import build_content_hubs
-
-DEMONYM_EN_TO_ES = {
-    "Algerian": "Argelino",
-    "American": "Estadounidense",
-    "Argentinian": "Argentino",
-    "Austrian": "Austriaco",
-    "Belgian": "Belga",
-    "Bosnian": "Bosnio",
-    "Brazilian": "Brasileño",
-    "Chilean": "Chileno",
-    "Colombian": "Colombiano",
-    "Croatian": "Croata",
-    "Danish": "Danés",
-    "Dutch": "Neerlandés",
-    "Egyptian": "Egipcio",
-    "English": "Inglés",
-    "French": "Francés",
-    "German": "Alemán",
-    "Ghanaian": "Ghanés",
-    "Greek": "Griego",
-    "Hungarian": "Húngaro",
-    "Icelandic": "Islandés",
-    "Irish": "Irlandés",
-    "Italian": "Italiano",
-    "Ivorian": "Marfileño",
-    "Japanese": "Japonés",
-    "Mexican": "Mexicano",
-    "Moroccan": "Marroquí",
-    "Nigerian": "Nigeriano",
-    "Northern Irish": "Norirlandés",
-    "Norwegian": "Noruego",
-    "Paraguayan": "Paraguayo",
-    "Peruvian": "Peruano",
-    "Polish": "Polaco",
-    "Portuguese": "Portugués",
-    "Romanian": "Rumano",
-    "Scottish": "Escocés",
-    "Senegalese": "Senegalés",
-    "Serbian": "Serbio",
-    "Slovak": "Eslovaco",
-    "Slovenian": "Esloveno",
-    "South African": "Sudafricano",
-    "South Korean": "Surcoreano",
-    "Spanish": "Español",
-    "Swedish": "Sueco",
-    "Swiss": "Suizo",
-    "Turkish": "Turco",
-    "Ukrainian": "Ucraniano",
-    "Uruguayan": "Uruguayo",
-    "Venezuelan": "Venezolano",
-    "Welsh": "Galés",
-}
-
-
-def localize_anyone_but_label_es(label: str) -> str:
-    # 1. Played for BOTH {club_a} & {club_b}
-    m = re.match(r"^Played for BOTH (.+?) & (.+?)$", label)
-    if m:
-        return f"Jugó tanto en {m.group(1)} como en {m.group(2)}"
-
-    # 2. Played for {club} (peak market value ≥ €{N}M)
-    m = re.match(r"^Played for (.+?) \(peak (?:market value )?[≥>=]+ €(\d+)M\)$", label)
-    if m:
-        return f"Jugó en {m.group(1)} (valor de mercado máx. ≥ €{m.group(2)}M)"
-
-    # 3. {Nationality} who played for {club}
-    m = re.match(r"^(.+?) who played for (.+?)$", label)
-    if m:
-        nat_es = DEMONYM_EN_TO_ES.get(m.group(1), m.group(1))
-        return f"{nat_es} que jugó en {m.group(2)}"
-
-    # 4. {Nationality} with {N}+ career goals
-    m = re.match(r"^(.+?) with (\d+)\+ career goals$", label)
-    if m:
-        nat_es = DEMONYM_EN_TO_ES.get(m.group(1), m.group(1))
-        return f"{nat_es} con {m.group(2)}+ goles en su carrera"
-
-    return label
+from scripts.i18n_es import DEMONYM_EN_TO_ES, localize_anyone_but_label_es  # noqa: F401
 
 
 def load_seo_metadata(path=None):
@@ -2653,6 +2576,77 @@ def export_static_libraries():
             print(f"  ✓ Removed legacy monolithic catalog {legacy_path}")
 
 
+def get_static_footy_ui_chunks(root_dir=ROOT_DIR):
+    """Extracts the sorted list of static ESM chunks imported by games/footy-ui.min.js."""
+    entry_path = os.path.join(root_dir, "games", "footy-ui.min.js")
+    if not os.path.isfile(entry_path):
+        return []
+    with open(entry_path, "r", encoding="utf-8") as f:
+        entry_text = f.read()
+
+    static_entry_re = re.compile(r"""(?:\bfrom|\bimport)\s*["']\./chunks/([^"']+\.js)["']""")
+    static_chunk_re = re.compile(r"""(?:\bfrom|\bimport)\s*["']\./([^/"']+\.js)["']""")
+
+    visited = set()
+    queue = []
+    for chunk_name in static_entry_re.findall(entry_text):
+        if chunk_name not in visited:
+            visited.add(chunk_name)
+            queue.append(chunk_name)
+
+    while queue:
+        current = queue.pop(0)
+        chunk_path = os.path.join(root_dir, "games", "chunks", current)
+        if not os.path.isfile(chunk_path):
+            continue
+        with open(chunk_path, "r", encoding="utf-8") as f:
+            chunk_text = f.read()
+        for dep_name in static_chunk_re.findall(chunk_text):
+            if dep_name not in visited:
+                visited.add(dep_name)
+                queue.append(dep_name)
+
+    return sorted(visited)
+
+
+def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chunks=None):
+    """Idempotently syncs <link rel="modulepreload"> tags for static footy-ui.min.js chunks."""
+    if "footy-ui.min.js" not in html_text:
+        return html_text
+    chunks = sorted(
+        set(
+            static_chunks
+            if static_chunks is not None
+            else get_static_footy_ui_chunks(root_dir=root_dir)
+        )
+    )
+    cleaned = re.sub(
+        r'^[ \t]*<link\s+rel="modulepreload"\s+href="[^"]*games/chunks/[^"]+\.js"\s*/?>[ \t]*\r?\n?',
+        "",
+        html_text,
+        flags=re.MULTILINE,
+    )
+    if not chunks:
+        return cleaned
+
+    css_pattern = re.compile(
+        r'^([ \t]*)(<link\s+rel="stylesheet"\s+href="((?:\.\./|/)*)games/footy-ui\.min\.css(?:\?v=[^"]*)?"\s*/?>)',
+        flags=re.MULTILINE,
+    )
+    if not css_pattern.search(cleaned):
+        return cleaned
+
+    def _replace_css(match):
+        indent, css_tag, prefix = match.group(1), match.group(2), match.group(3)
+        preload_lines = [
+            f'{indent}<link rel="modulepreload" href="{prefix}games/chunks/{chunk}"/>'
+            for chunk in chunks
+        ]
+        return f"{indent}{css_tag}\n" + "\n".join(preload_lines)
+
+    return css_pattern.sub(_replace_css, cleaned, count=1)
+
+
 def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     pattern = re.compile(
@@ -2755,6 +2749,34 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             rf"\1?v={version}\2",
             sw_updated,
         )
+        static_chunks = get_static_footy_ui_chunks(root_dir=root_dir)
+        precache_re = re.compile(r"(const\s+PRECACHE_ASSETS\s*=\s*\[)(.*?)(\];)", re.DOTALL)
+        precache_match = precache_re.search(sw_updated)
+        if precache_match:
+            existing_entries = [
+                entry
+                for entry in re.findall(r"'([^']+)'", precache_match.group(2))
+                if not re.match(r"^\./games/chunks/[^/]+\.js$", entry)
+            ]
+            chunk_entries = [f"./games/chunks/{chunk}" for chunk in static_chunks]
+            ui_idx = next(
+                (
+                    idx
+                    for idx, entry in enumerate(existing_entries)
+                    if re.match(r"^\./games/footy-ui\.min\.js(?:\?v=[^']*)?$", entry)
+                ),
+                None,
+            )
+            if ui_idx is not None:
+                existing_entries[ui_idx + 1 : ui_idx + 1] = chunk_entries
+            else:
+                existing_entries.extend(chunk_entries)
+            formatted_entries = "\n".join(f"  '{entry}'," for entry in existing_entries)
+            sw_updated = precache_re.sub(
+                rf"\1\n{formatted_entries}\n\3",
+                sw_updated,
+                count=1,
+            )
         if sw_updated != sw_text:
             with open(sw_path, "w", encoding="utf-8") as f:
                 f.write(sw_updated)
@@ -4419,6 +4441,7 @@ def compile_game(
 
         # Normalize shared asset query string versions and inline consent/prefetch snippets across EN and ES compiled pages
         en_html = inject_asset_version(en_html, ASSET_VERSION)
+        en_html = inject_static_chunk_modulepreloads(en_html, ROOT_DIR)
         en_html = inject_static_day_nav_hrefs(
             en_html,
             game_id=game_id,
@@ -4451,6 +4474,7 @@ def compile_game(
             day_offset=0 if is_permalink_page else day_offset,
         )
         es_html = inject_asset_version(es_html, ASSET_VERSION)
+        es_html = inject_static_chunk_modulepreloads(es_html, ROOT_DIR)
         es_html = inject_inline_consent_init(es_html, ROOT_DIR)
         es_html = inject_inline_route_prefetch(es_html, ROOT_DIR)
         if is_archive_page:
