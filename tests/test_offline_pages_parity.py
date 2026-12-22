@@ -1,0 +1,137 @@
+"""Parity tests for generated bilingual offline fallback pages.
+
+Verifies that:
+1. ``offline.html`` and ``es/offline.html`` match rendered output from
+   ``templates/offline/offline.html`` via ``scripts/build_offline_pages.py``.
+2. Rendered pages contain zero unreplaced ``{{...}}`` placeholders.
+3. Both offline pages remain completely self-contained with zero external
+   network dependencies (fonts, scripts, stylesheets, or remote URLs).
+4. Spanish offline recovery paths and metadata (``manifest.json``,
+   ``../assets/apple-touch-icon.png``, ``name_es``, ``/es``, ``/es/games/``)
+   are preserved verbatim.
+5. ``generate_offline_pages`` deterministically writes both files into a
+   temporary output directory.
+"""
+
+from __future__ import annotations
+
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts import build_offline_pages
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+EXTERNAL_URL_RE = re.compile(r"https?://", re.IGNORECASE)
+EXTERNAL_SCRIPT_RE = re.compile(r"<script\b[^>]*\bsrc=", re.IGNORECASE)
+EXTERNAL_STYLESHEET_RE = re.compile(r'<link\b[^>]*\brel=["\']stylesheet["\']', re.IGNORECASE)
+
+
+class TestOfflinePagesParity(unittest.TestCase):
+    def test_template_lives_outside_game_template_globs(self):
+        template_path = ROOT_DIR / build_offline_pages.TEMPLATE_REL_PATH
+        self.assertTrue(template_path.is_file(), f"Missing template: {template_path}")
+        self.assertEqual(template_path.parent.name, "offline")
+        self.assertFalse(
+            template_path.name.endswith("_template.html"),
+            "Offline template must not match templates/*_template.html",
+        )
+
+    def test_committed_offline_pages_match_rendered_template(self):
+        template_text = build_offline_pages.load_offline_template(ROOT_DIR)
+        for locale, rel_path in build_offline_pages.LOCALE_OUTPUT_PATHS.items():
+            expected = build_offline_pages.render_offline_page(locale, template_text=template_text)
+            actual = (ROOT_DIR / rel_path).read_text(encoding="utf-8")
+            self.assertEqual(
+                actual,
+                expected,
+                f"{rel_path} is out of sync with {build_offline_pages.TEMPLATE_REL_PATH}. "
+                "Run `python3 scripts/build_offline_pages.py` to regenerate.",
+            )
+
+    def test_rendered_pages_have_no_unreplaced_placeholders(self):
+        template_text = build_offline_pages.load_offline_template(ROOT_DIR)
+        for locale in build_offline_pages.LOCALE_CONFIGS:
+            rendered = build_offline_pages.render_offline_page(locale, template_text=template_text)
+            self.assertEqual(
+                build_offline_pages.PLACEHOLDER_RE.findall(rendered),
+                [],
+                f"Unreplaced placeholders found in {locale} offline page",
+            )
+            self.assertNotIn("{{", rendered)
+            self.assertNotIn("}}", rendered)
+
+    def test_offline_pages_have_zero_external_dependencies(self):
+        for locale, rel_path in build_offline_pages.LOCALE_OUTPUT_PATHS.items():
+            html = (ROOT_DIR / rel_path).read_text(encoding="utf-8")
+            self.assertNotIn(
+                "fonts.googleapis.com",
+                html,
+                f"{rel_path} ({locale}) must not reference Google Fonts",
+            )
+            self.assertNotIn(
+                "fonts.gstatic.com",
+                html,
+                f"{rel_path} ({locale}) must not reference fonts.gstatic.com",
+            )
+            self.assertIsNone(
+                EXTERNAL_SCRIPT_RE.search(html),
+                f"{rel_path} ({locale}) must not load external scripts",
+            )
+            self.assertIsNone(
+                EXTERNAL_STYLESHEET_RE.search(html),
+                f"{rel_path} ({locale}) must not load external stylesheets",
+            )
+            self.assertEqual(
+                EXTERNAL_URL_RE.findall(html),
+                [],
+                f"{rel_path} ({locale}) must not contain external http(s) URLs",
+            )
+
+    def test_spanish_offline_recovery_and_metadata_preserved(self):
+        es_html = (ROOT_DIR / "es" / "offline.html").read_text(encoding="utf-8")
+        self.assertIn('<html lang="es">', es_html)
+        self.assertIn('<link rel="manifest" href="manifest.json"/>', es_html)
+        self.assertIn(
+            '<link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>',
+            es_html,
+        )
+        self.assertIn("locale: 'es',", es_html)
+        self.assertIn(
+            "titles[catalog[i].id] = catalog[i].name_es || catalog[i].name || '';",
+            es_html,
+        )
+        self.assertIn(
+            "if (p === '/es/' || p === '/es' || p === '/es/index.html') hasLobby = true;",
+            es_html,
+        )
+        self.assertIn(
+            r"var m = p.match(/^\/es\/games\/([a-z0-9_-]+?)(?:_p\d+)?\.html$/);",
+            es_html,
+        )
+        self.assertIn(
+            "if (m && !games[m[1]]) games[m[1]] = '/es/games/' + m[1] + '.html';",
+            es_html,
+        )
+
+    def test_generate_offline_pages_writes_both_locales_to_temp_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            outputs = build_offline_pages.generate_offline_pages(
+                root_dir=tmp_root,
+                template_root_dir=ROOT_DIR,
+            )
+            self.assertEqual(set(outputs.keys()), {"en", "es"})
+            for locale, rel_path in build_offline_pages.LOCALE_OUTPUT_PATHS.items():
+                written_path = Path(outputs[locale])
+                self.assertEqual(written_path, tmp_root / rel_path)
+                self.assertTrue(written_path.is_file())
+                self.assertEqual(
+                    written_path.read_text(encoding="utf-8"),
+                    (ROOT_DIR / rel_path).read_text(encoding="utf-8"),
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
