@@ -1888,9 +1888,15 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     if game_id == "anyone_but":
 
         def _rep_label(match):
-            return f'"label": "{localize_anyone_but_label_es(match.group(1))}"'
+            try:
+                decoded = json.loads(match.group(1))
+            except json.JSONDecodeError:
+                return match.group(0)
+            localized = localize_anyone_but_label_es(decoded)
+            safe_localized = _escape_inline_script_json(json.dumps(localized, ensure_ascii=False))
+            return f'"label": {safe_localized}'
 
-        es_html = re.sub(r'"label":\s*"([^"]+)"', _rep_label, es_html)
+        es_html = re.sub(r'"label":\s*("(?:[^"\\]|\\.)*")', _rep_label, es_html)
 
     # 7. Inject Spanish game note and language setter in JS data
     safe_note_es = game_cfg.get("note_es", "").replace("\\", "\\\\").replace('"', '\\"')

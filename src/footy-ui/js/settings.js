@@ -14,6 +14,27 @@ import {
 } from './core.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { trackEvent } from './analytics.js';
+import {
+  getReminderPrefs,
+  setReminderPrefs,
+  normalizeReminderTime,
+  buildGoogleCalendarUrl,
+  downloadDailyReminderIcs,
+  openGoogleCalendarReminder,
+} from './reminders.js';
+
+export {
+  getReminderPrefs,
+  setReminderPrefs,
+  buildDailyReminderIcs,
+  buildGoogleCalendarUrl,
+  downloadDailyReminderIcs,
+  openGoogleCalendarReminder,
+} from './reminders.js';
+
+const ICON_CALENDAR = 'M3 4h18v18H3zm13-2v4M8 2v4M3 10h18';
+const ICON_EXTERNAL_LINK =
+  'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6m4-3h6v6m-11 5L21 3';
 
 function _ensureSettingsModal() {
   let modal = $id('fa-settings-modal');
@@ -40,8 +61,10 @@ export function openSettingsModal(triggerEl) {
   if (typeof document === 'undefined' || !document.body) return;
   const modal = _ensureSettingsModal();
   const prefs = getDisplayPrefs();
+  const reminderPrefs = getReminderPrefs();
   const isEs = isSpanishLocale();
   const esc = escapeStatsHtml;
+  const initialGcalUrl = buildGoogleCalendarUrl({ time: reminderPrefs.time, isEs });
 
   const renderRow = (prefix, toggleId, checked, label, desc) =>
     `<div class="fa-settings-row"><div class="fa-settings-copy">` +
@@ -87,9 +110,50 @@ export function openSettingsModal(triggerEl) {
       _tKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
       _tKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
     ) +
+    `</div><div class="fa-settings-section fa-reminders-section">` +
+    `<h3 class="fa-settings-section-title">${esc(_tKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
+    `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
+    `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_tKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
+    `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(_tKey('rem_desc', isEs ? 'Elige cuándo recibir aviso antes del reinicio 00:00 UTC' : 'Choose when to get reminded before the 00:00 UTC reset'))}</span>` +
+    `</div><input type="time" id="fa-reminder-time-input" class="fa-reminder-time-input" value="${esc(reminderPrefs.time)}" aria-labelledby="fa-setting-reminder-label" aria-describedby="fa-setting-reminder-desc" /></div>` +
+    `<div class="fa-reminder-actions">` +
+    `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(ICON_CALENDAR, 15, 'shrink-0')}<span>${esc(_tKey('rem_ics', isEs ? 'Descargar .ics' : 'Download .ics'))}</span></button>` +
+    `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(ICON_EXTERNAL_LINK, 15, 'shrink-0')}<span>Google Calendar</span></a>` +
+    `</div><p class="fa-reminder-caption">${esc(_tKey('rem_cap', isEs ? 'Compatible con Apple, Google Calendar y Outlook. Sin cuenta.' : 'Works with Apple Calendar, Google Calendar, and Outlook. No account needed.'))}</p>` +
     `</div></div>`;
 
   modal.querySelector('#fa-settings-close-btn')?.addEventListener('click', closeSettingsModal);
+
+  const timeInput = modal.querySelector('#fa-reminder-time-input');
+  const icsBtn = modal.querySelector('#fa-reminder-ics-btn');
+  const gcalBtn = modal.querySelector('#fa-reminder-gcal-btn');
+
+  const syncReminderTime = (announce) => {
+    const nextTime = normalizeReminderTime(timeInput?.value);
+    if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
+    setReminderPrefs({ time: nextTime });
+    if (gcalBtn) gcalBtn.setAttribute('href', buildGoogleCalendarUrl({ time: nextTime, isEs }));
+    if (announce) {
+      FootyAnnouncer.announce(
+        isEs ? `Hora fijada a las ${nextTime}.` : `Reminder time set to ${nextTime}.`,
+        'polite'
+      );
+    }
+    return nextTime;
+  };
+
+  timeInput?.addEventListener('change', () => syncReminderTime(true));
+  timeInput?.addEventListener('input', () => syncReminderTime(false));
+
+  icsBtn?.addEventListener('click', () => {
+    const selectedTime = syncReminderTime(false);
+    downloadDailyReminderIcs({ time: selectedTime, isEs });
+  });
+
+  gcalBtn?.addEventListener('click', () => {
+    const selectedTime = syncReminderTime(false);
+    openGoogleCalendarReminder({ time: selectedTime, isEs, skipOpen: true });
+  });
 
   const bindToggle = (id, key, onVal, offVal, onMsg, offMsg) => {
     modal.querySelector(id)?.addEventListener('click', () => {

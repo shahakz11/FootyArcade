@@ -24,6 +24,8 @@ import {
   formatSolveTime,
   playSfx,
 } from './core.js';
+
+const ICON_BELL = 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0';
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';
@@ -1121,11 +1123,13 @@ export function FootyModal(cfg, facade) {
                 `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
               );
           const resetLabel = uiT('daily_reset_in', 'NEXT RESET IN');
+          const reminderLabel = uiT('rem_cta', isEs ? 'Recordatorio Diario' : 'Set Daily Reminder');
           const initialCountdown = FootyDailyProgress.formatUtcCountdown();
 
           progressEl.innerHTML = renderBar(
             playedLabel,
-            `${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>`,
+            `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
+              `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`,
             playedLabel,
             snapshot.total,
             snapshot.completed,
@@ -1138,6 +1142,11 @@ export function FootyModal(cfg, facade) {
               timerEl.textContent = formatted;
             });
           }
+
+          const reminderBtn = qId(progressEl, 'fa-modal-reminder-btn');
+          reminderBtn?.addEventListener?.('click', () => {
+            window.FootyUI?.openSettingsModal?.(reminderBtn);
+          });
 
           const bindDailyCta = (id, ev, to) =>
             qId(ctaWrap, id)?.addEventListener?.('click', () =>
