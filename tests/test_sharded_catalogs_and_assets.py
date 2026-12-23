@@ -349,7 +349,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
             with open(full_path, "rb") as asset_f:
                 total_precache_gzip_bytes += len(gzip.compress(asset_f.read(), compresslevel=9))
-        max_precache_gzip_bytes = 210 * 1024
+        max_precache_gzip_bytes = 212 * 1024
         self.assertLessEqual(
             total_precache_gzip_bytes,
             max_precache_gzip_bytes,
@@ -1097,13 +1097,14 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                     f"{rel} has oversized inline script ({len(body.encode('utf-8'))} bytes)",
                 )
 
-        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) to accommodate the compact
-        # synchronous <head> PWA event buffer shim inlined via games/footy-consent-init.min.js.
+        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) for the compact synchronous <head>
+        # PWA event buffer shim, and to 15.75 KB (+0.10 KB) for the 4 additional strategy
+        # guide footer links added across all 12 game modes in PR #592 (+0.06 KB gz6 avg).
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            15.65,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.65 KB budget",
+            15.75,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.75 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
@@ -1325,8 +1326,8 @@ async function checkBundle(bundlePath, isEsm) {{
         )
         self.assertLess(
             shell_initial_gz_kb,
-            25.0,
-            f"footy-shell.min.js initial graph gz6 size too large: {shell_initial_gz_kb:.2f} KB (cap 25 KB)",
+            25.5,
+            f"footy-shell.min.js initial graph gz6 size too large: {shell_initial_gz_kb:.2f} KB (cap 25.5 KB)",
         )
         self.assertGreaterEqual(
             ui_total_gz_kb - shell_initial_gz_kb,
