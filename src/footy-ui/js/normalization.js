@@ -260,7 +260,7 @@ const _expandMap = (str, includeFirst) => {
   return out;
 };
 
-export const CANONICAL_COUNTRY_MAP = /* @__PURE__ */ _expandMap(
+const CANONICAL_COUNTRY_MAP = /* @__PURE__ */ _expandMap(
   'Ivory Coast|cote d ivoire;Bosnia and Herzegovina|bosnia herzegovina;' +
     'South Korea|korea south|republic of korea;North Korea|korea north;' +
     'Turkey|turkiye;United States|usa|u s a|united states of america;' +
