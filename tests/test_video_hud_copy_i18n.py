@@ -38,6 +38,7 @@ from scripts.nationality_utils import (
 )
 from scripts.social_config import build_utm_url
 from scripts.video_copy_i18n import (
+    GEO_COUNTRY_NAMES_ES,
     format_competition_name,
     format_fifa_code,
     format_linem_up_subtitle,
@@ -184,8 +185,11 @@ class TestFifaCodeAndCareerFlight360Days(unittest.TestCase):
         for country in sorted(geo_countries):
             canon = normalize_nationality(country)
             self.assertTrue(
-                country in NATIONALITIES_ES or canon in NATIONALITIES_ES,
-                f"geo_manager country {country!r} missing from data/i18n_es_glossary.json",
+                country in NATIONALITIES_ES
+                or canon in NATIONALITIES_ES
+                or country in GEO_COUNTRY_NAMES_ES
+                or canon in GEO_COUNTRY_NAMES_ES,
+                f"geo_manager country {country!r} missing from Spanish country lookup tables",
             )
             es_name = localize_country_name(country, lang="es")
             self.assertTrue(es_name)
@@ -194,6 +198,10 @@ class TestFifaCodeAndCareerFlight360Days(unittest.TestCase):
         self.assertEqual(localize_country_name("Germany", lang="es"), "Alemania")
         self.assertEqual(localize_country_name("Italy", lang="es"), "Italia")
         self.assertEqual(localize_country_name("Spain", lang="es"), "España")
+        self.assertEqual(localize_country_name("Monaco", lang="es"), "Mónaco")
+        self.assertEqual(localize_country_name("Europe", lang="es"), "Europa")
+        self.assertEqual(localize_country_name("United Kingdom", lang="es"), "Reino Unido")
+        self.assertEqual(localize_country_name("China", lang="es"), "China")
         self.assertEqual(localize_country_name("England", lang="en"), "England")
 
 

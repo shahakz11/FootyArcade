@@ -124,11 +124,24 @@ def format_player_fifa_badge(player_name: str, nationality: str, *, strict: bool
     return name_upper
 
 
+# Geographic-only country/region labels present in scripts/geo_manager.py and
+# data/club_locations.json that are not player nationalities in
+# data/i18n_es_glossary.json (keeping "Monaco" out of NATIONALITIES_ES avoids
+# colliding with the club name "Monaco" in Spanish answer hubs).
+GEO_COUNTRY_NAMES_ES: dict[str, str] = {
+    "China": "China",
+    "Europe": "Europa",
+    "Monaco": "Mónaco",
+    "United Kingdom": "Reino Unido",
+}
+
+
 def localize_country_name(country: str, lang: str = "en") -> str:
     """
     Localizes an English country/nationality name for HUD display.
     In Spanish, checks ``data/i18n_es_glossary.json`` directly and via canonical
-    nationality normalization so aliases (e.g. 'Türkiye', 'Côte d'Ivoire') resolve cleanly.
+    nationality normalization so aliases (e.g. 'Türkiye', 'Côte d'Ivoire') resolve cleanly,
+    falling back to ``GEO_COUNTRY_NAMES_ES`` for geographic-only club locations.
     """
     raw = str(country or "").strip()
     if not raw:
@@ -140,6 +153,10 @@ def localize_country_name(country: str, lang: str = "en") -> str:
     canon = normalize_nationality(raw)
     if canon and canon in NATIONALITIES_ES:
         return NATIONALITIES_ES[canon]
+    if raw in GEO_COUNTRY_NAMES_ES:
+        return GEO_COUNTRY_NAMES_ES[raw]
+    if canon and canon in GEO_COUNTRY_NAMES_ES:
+        return GEO_COUNTRY_NAMES_ES[canon]
     return translate_nationality_es(raw)
 
 
