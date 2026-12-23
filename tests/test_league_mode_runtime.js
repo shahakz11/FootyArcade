@@ -2851,6 +2851,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       fetchImpl: async (url) => responder(url),
     });
 
+    const today = new Date().toISOString().slice(0, 10);
     const originalLeaguePayload = JSON.stringify({
       played: 3,
       won: 3,
