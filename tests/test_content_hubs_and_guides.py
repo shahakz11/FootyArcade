@@ -1631,13 +1631,17 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     )
 
     def test_two_player_guide_bilingual_schema_itemlist_and_word_count(self):
-        """Verify EN/ES 2-player guides emit Article, 6-mode ItemList, BreadcrumbList, FAQPage, hreflang, and >=600 words."""
+        """Verify EN/ES 2-player guides emit Article, 10-mode ItemList, BreadcrumbList, FAQPage, hreflang, and >=600 words."""
         pnp_slugs = [
             "top_transfers",
+            "transfer_destination",
             "top_scorers",
+            "player_chain",
             "passport_fc",
             "this_and_that",
             "anyone_but",
+            "linem_up",
+            "teammates",
             "more_or_less",
         ]
         for rel_path, lang, en_url, es_url in (
@@ -1674,7 +1678,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 self.assertIn(required_type, types, f"{rel_path} missing {required_type} JSON-LD")
 
             item_list = next(n for n in graph if n.get("@type") == "ItemList")
-            self.assertEqual(item_list.get("numberOfItems"), 6)
+            self.assertEqual(item_list.get("numberOfItems"), len(pnp_slugs))
             listed_urls = [el.get("url", "") for el in item_list.get("itemListElement", [])]
             prefix = "/es/games/" if lang == "es" else "/games/"
             for slug in pnp_slugs:
@@ -1723,6 +1727,81 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 text.lower(),
                 f"{rel} contains duplicate 'verified verified' wording",
             )
+
+    def test_league_mode_pages_hide_and_strip_day_nav_links(self):
+        """Verify all generated League x Mode subpages hide #nav-back-btn/#nav-front-btn and emit no *_d1.html links."""
+        from scripts import build_league_mode_pages
+
+        for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
+            for rel_path in (entry["en_path"], entry["es_path"]):
+                page_file = REPO_ROOT / rel_path.lstrip("/") / "index.html"
+                self.assertTrue(page_file.is_file(), f"Missing League x Mode page: {page_file}")
+                html = page_file.read_text(encoding="utf-8")
+
+                for nav_id in ("nav-back-btn", "nav-front-btn"):
+                    match = re.search(
+                        rf'<a\b[^>]*\bid=["\']{nav_id}["\'][^>]*>',
+                        html,
+                        flags=re.IGNORECASE,
+                    )
+                    self.assertIsNotNone(match, f"{rel_path} missing #{nav_id}")
+                    tag = match.group(0)
+                    self.assertNotRegex(
+                        tag,
+                        r'\bhref\s*=\s*["\']',
+                        f"{rel_path} #{nav_id} must not carry an href attribute: {tag}",
+                    )
+                    self.assertIn(
+                        'aria-disabled="true"',
+                        tag,
+                        f'{rel_path} #{nav_id} must set aria-disabled="true": {tag}',
+                    )
+                    self.assertIn(
+                        'tabindex="-1"',
+                        tag,
+                        f'{rel_path} #{nav_id} must set tabindex="-1": {tag}',
+                    )
+                    cls_match = re.search(r'\bclass=(["\'])(.*?)\1', tag, flags=re.IGNORECASE)
+                    self.assertIsNotNone(cls_match, f"{rel_path} #{nav_id} missing class attribute")
+                    self.assertIn(
+                        "hidden",
+                        cls_match.group(2).split(),
+                        f"{rel_path} #{nav_id} must include hidden class: {tag}",
+                    )
+
+                d1_links = re.findall(
+                    r'href=["\'][^"\']*_d1\.html["\']',
+                    html,
+                    flags=re.IGNORECASE,
+                )
+                self.assertEqual(
+                    d1_links,
+                    [],
+                    f"{rel_path} must not emit *_d1.html links: {d1_links}",
+                )
+
+        # Unit checks for _strip_day_nav_links edge cases (single/double quotes, existing hidden, no class, idempotency)
+        sample = (
+            '<a id="nav-back-btn" href=\'club_connect_d1.html\' class="btn flex">Prev</a>'
+            '<a id="nav-front-btn" href="club_connect.html" class="btn hidden" aria-disabled="false" tabindex="0">Next</a>'
+        )
+        stripped_once = build_league_mode_pages._strip_day_nav_links(sample)
+        stripped_twice = build_league_mode_pages._strip_day_nav_links(stripped_once)
+        self.assertEqual(stripped_once, stripped_twice, "_strip_day_nav_links must be idempotent")
+        self.assertNotIn("href=", stripped_once)
+        self.assertIn(
+            '<a id="nav-back-btn" aria-disabled="true" tabindex="-1" class="btn flex hidden">Prev</a>',
+            stripped_once,
+        )
+        self.assertIn(
+            '<a id="nav-front-btn" aria-disabled="true" tabindex="-1" class="btn hidden">Next</a>',
+            stripped_once,
+        )
+        no_class_sample = '<a id="nav-back-btn" href="top_scorers_d1.html">Prev</a>'
+        self.assertEqual(
+            build_league_mode_pages._strip_day_nav_links(no_class_sample),
+            '<a id="nav-back-btn" aria-disabled="true" tabindex="-1" class="hidden">Prev</a>',
+        )
 
 
 class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):

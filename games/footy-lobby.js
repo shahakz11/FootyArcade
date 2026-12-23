@@ -57,6 +57,7 @@
       initialLives: 5,
       launchDate: '2026-07-27',
       cycleDays: 360,
+      supportsPassAndPlay: true,
     },
     {
       id: 'top_scorers',
@@ -109,6 +110,7 @@
       initialLives: 5,
       launchDate: '2026-09-11',
       cycleDays: 360,
+      supportsPassAndPlay: true,
     },
     {
       id: 'played_with',
@@ -196,6 +198,7 @@
       initialLives: 5,
       launchDate: '2026-11-23',
       cycleDays: 360,
+      supportsPassAndPlay: true,
     },
     {
       id: 'teammates',
@@ -215,6 +218,7 @@
       livesLabel_es: 'Sin límite (10 rondas)',
       launchDate: '2026-12-16',
       cycleDays: 365,
+      supportsPassAndPlay: true,
     },
     {
       id: 'more_or_less',

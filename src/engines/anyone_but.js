@@ -543,7 +543,11 @@ FootyUI.bootGamePermalink(
 
           if (isSolved) {
             const owner = slotOwners[hintKey] || null;
-            slotEl.className = `slot-solved px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between gap-2 font-bold animate-fadeIn${owner ? (owner.playerIndex === 0 ? ' fa-pnp-claimed-p1' : ' fa-pnp-claimed-p2') : ''}`;
+            slotEl.className =
+              'slot-solved px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between gap-2 font-bold animate-fadeIn';
+            if (owner) {
+              FootyEngineKit.applySlotOwnerClass?.(slotEl, owner);
+            }
             const leftGroup = document.createElement('span');
             leftGroup.className = 'flex items-center gap-1.5 min-w-0';
             const nameSpan = document.createElement('span');
@@ -724,13 +728,27 @@ FootyUI.bootGamePermalink(
       if (!gameOver) restoreInProgressState();
     }
 
+    function revealAllRemaining() {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
+      gameOver = true;
+      const guessPanel = document.getElementById('fa-guess-panel');
+      if (guessPanel) guessPanel.classList.add('hidden');
+      const addLifeBtn = document.getElementById('add-life-btn');
+      if (addLifeBtn) addLifeBtn.classList.add('hidden');
+      const giveUpBtn = document.getElementById('give-up-btn');
+      if (giveUpBtn) giveUpBtn.classList.add('hidden');
+      renderTables();
+      updateScoreBar();
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
-      defaultLives: INITIAL_LIVES,
+      initialLives: INITIAL_LIVES,
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
+      revealAllRemaining,
       resetBoardForMatch,
       exitToSolo,
     };
