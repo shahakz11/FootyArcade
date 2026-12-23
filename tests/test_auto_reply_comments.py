@@ -2094,8 +2094,9 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
             for tmpl in en_templates:
                 rendered = tmpl.format(player="Stephan El Shaarawy")
                 self.assertIn("link in bio", rendered.lower())
-                self.assertIn("utm_source=tiktok", rendered)
-                self.assertIn("utm_medium=comment_reply", rendered)
+                self.assertIn("playmaker.best", rendered)
+                self.assertNotIn("utm_", rendered)
+                self.assertNotIn("https://", rendered)
                 self.assertNotIn("/es/", rendered)
 
             es_templates = get_comment_reply_templates(
@@ -2108,9 +2109,9 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
             for tmpl in es_templates:
                 rendered = tmpl.format(player="Luka Modrić")
                 self.assertIn("enlace en la bio", rendered.lower())
-                self.assertIn("utm_source=tiktok", rendered)
-                self.assertIn("/es/", rendered)
-                self.assertIn("utm_content=es", rendered)
+                self.assertIn("playmaker.best/es/", rendered)
+                self.assertNotIn("utm_", rendered)
+                self.assertNotIn("https://", rendered)
 
             self.assertTrue(any(str(mode_count) in t for t in en_templates))
             self.assertTrue(any(str(mode_count) in t for t in es_templates))
@@ -2122,7 +2123,8 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
             game_id="player_chain",
             lang="en",
         )
-        self.assertIn("utm_source=tiktok", tt_msg)
+        self.assertIn("playmaker.best", tt_msg)
+        self.assertNotIn("utm_", tt_msg)
         self.assertIn("link in bio", tt_msg.lower())
 
     def test_tiktok_runner_configured_live_posts_replies_and_persists_ledger(self):
@@ -2271,13 +2273,13 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
 
             by_comment = {p["comment_id"]: p["text"] for p in posted_payloads}
             # "El Shaarawy" must route to English, NOT Spanish
-            self.assertIn("utm_source=tiktok", by_comment["tt_c_en"])
+            self.assertIn("playmaker.best", by_comment["tt_c_en"])
+            self.assertNotIn("utm_", by_comment["tt_c_en"])
             self.assertIn("link in bio", by_comment["tt_c_en"].lower())
             self.assertNotIn("/es/", by_comment["tt_c_en"])
             # "para mi Modric" must route to Spanish
-            self.assertIn("utm_source=tiktok", by_comment["tt_c_es"])
-            self.assertIn("/es/", by_comment["tt_c_es"])
-            self.assertIn("utm_content=es", by_comment["tt_c_es"])
+            self.assertIn("playmaker.best/es/", by_comment["tt_c_es"])
+            self.assertNotIn("utm_", by_comment["tt_c_es"])
             self.assertIn("enlace en la bio", by_comment["tt_c_es"].lower())
 
             saved_ledger = load_ledger(tt_ledger)
@@ -2467,7 +2469,304 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
             action_text = f.read()
         self.assertIn("^(all|youtube|instagram|tiktok)$", action_text)
         self.assertIn("tiktok-business-config:", action_text)
+        self.assertIn("require-tiktok-business:", action_text)
         self.assertIn("private/tiktok_business_config.json", action_text)
+        self.assertIn("::warning title=TikTok Auto-Reply Degraded::", action_text)
+        self.assertIn("GITHUB_STEP_SUMMARY", action_text)
+        self.assertIn("REQUIRE_TIKTOK_AUTO_REPLY", wf_text)
+        self.assertIn("--require-tiktok", wf_text)
+
+    def test_player_chain_newline_captions_en_and_es_lf_and_crlf(self):
+        """Regression test: EN and ES Player Chain captions with LF or CRLF newlines must match."""
+        barca_chelsea_players = ["Cesc Fàbregas", "Deco", "Pedro", "Samuel Eto'o"]
+        pools = [
+            {
+                "type": "player_chain",
+                "entity_1": "Barcelona",
+                "entity_2": "Chelsea",
+                "players": barca_chelsea_players,
+            }
+        ]
+
+        en_lf = "Name ONE player who played for BOTH Barcelona & Chelsea\nDrop your answer below!"
+        en_crlf = (
+            "Name ONE player who played for BOTH Barcelona & Chelsea\r\nDrop your answer below!"
+        )
+        es_lf = "Nombra UN jugador que jugó en AMBOS Barcelona y Chelsea\n¡Deja tu respuesta abajo!"
+        es_crlf = (
+            "Nombra UN jugador que jugó en AMBOS Barcelona y Chelsea\r\n¡Deja tu respuesta abajo!"
+        )
+
+        self.assertEqual(extract_pool_from_caption(en_lf, pools), barca_chelsea_players)
+        self.assertEqual(extract_pool_from_caption(en_crlf, pools), barca_chelsea_players)
+        self.assertEqual(extract_pool_from_caption(es_lf, pools), barca_chelsea_players)
+        self.assertEqual(extract_pool_from_caption(es_crlf, pools), barca_chelsea_players)
+
+    def test_tiktok_degraded_warning_and_strict_enforcement_modes(self):
+        """Verifies degraded structured summary + ::warning:: vs strict --require-tiktok / env failure."""
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        ok_yt = {
+            "platform": "youtube",
+            "ok": True,
+            "error_type": None,
+            "error": None,
+            "checked": 10,
+            "matched": 2,
+            "replied": 0,
+        }
+        ok_ig = {
+            "platform": "instagram",
+            "ok": True,
+            "error_type": None,
+            "error": None,
+            "checked": 5,
+            "matched": 1,
+            "replied": 0,
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            missing_cfg = os.path.join(tmpdir, "missing_tiktok_business_config.json")
+
+            # 1. Non-strict platform=all under GITHUB_ACTIONS=true emits warning + structured summary
+            buf = io.StringIO()
+            with (
+                patch.dict(
+                    os.environ,
+                    {"GITHUB_ACTIONS": "true", "REQUIRE_TIKTOK_AUTO_REPLY": "false"},
+                    clear=False,
+                ),
+                patch.object(ar, "TIKTOK_BUSINESS_CONFIG_FILE", missing_cfg),
+                patch.object(ar, "run_youtube_auto_replies", return_value=ok_yt),
+                patch.object(ar, "run_instagram_auto_replies", return_value=ok_ig),
+                redirect_stdout(buf),
+            ):
+                results = ar.main(["--dry-run"])
+
+            output = buf.getvalue()
+            self.assertFalse(ar.has_fatal_auto_reply_errors(results))
+            self.assertTrue(results["youtube"]["ok"])
+            self.assertTrue(results["instagram"]["ok"])
+            self.assertTrue(results["tiktok"]["ok"])
+            self.assertTrue(results["tiktok"]["degraded"])
+            self.assertEqual(results["tiktok"]["status"], "degraded")
+            self.assertIn("::warning title=TikTok Auto-Reply Degraded::", output)
+            self.assertIn("[AUTO-REPLY-STATUS]", output)
+            self.assertIn("[AUTO-REPLY-RUN-SUMMARY]", output)
+
+            status_lines = [
+                line.split("[AUTO-REPLY-STATUS] ", 1)[1]
+                for line in output.splitlines()
+                if "[AUTO-REPLY-STATUS] " in line
+            ]
+            self.assertEqual(len(status_lines), 1)
+            parsed_status = json.loads(status_lines[0])
+            self.assertEqual(parsed_status["platform"], "tiktok")
+            self.assertEqual(parsed_status["status"], "degraded")
+            self.assertEqual(parsed_status["reason"], "missing_credentials")
+
+            # 2. Strict enforcement via CLI flag --require-tiktok fails closed on platform=all
+            with (
+                patch.dict(os.environ, {"REQUIRE_TIKTOK_AUTO_REPLY": "false"}, clear=False),
+                patch.object(ar, "TIKTOK_BUSINESS_CONFIG_FILE", missing_cfg),
+                patch.object(ar, "run_youtube_auto_replies", return_value=ok_yt),
+                patch.object(ar, "run_instagram_auto_replies", return_value=ok_ig),
+                redirect_stdout(io.StringIO()),
+            ):
+                with self.assertRaises(SystemExit) as ctx_flag:
+                    ar.main(["--dry-run", "--require-tiktok"])
+                self.assertEqual(ctx_flag.exception.code, 1)
+
+            # 3. Strict enforcement via REQUIRE_TIKTOK_AUTO_REPLY=true env var fails closed
+            with (
+                patch.dict(os.environ, {"REQUIRE_TIKTOK_AUTO_REPLY": "true"}, clear=False),
+                patch.object(ar, "TIKTOK_BUSINESS_CONFIG_FILE", missing_cfg),
+                patch.object(ar, "run_youtube_auto_replies", return_value=ok_yt),
+                patch.object(ar, "run_instagram_auto_replies", return_value=ok_ig),
+                redirect_stdout(io.StringIO()),
+            ):
+                with self.assertRaises(SystemExit) as ctx_env:
+                    ar.main(["--dry-run"])
+                self.assertEqual(ctx_env.exception.code, 1)
+
+    def test_new_mode_pool_loaders_and_caption_matchers_en_and_es(self):
+        """Verifies pool loading and EN/ES caption matching for newly added modes."""
+        import scripts.auto_reply_comments as ar
+
+        ab_pools = ar.load_anyone_but_pools()
+        ts_pools = ar.load_top_scorers_pools()
+        tm_pools = ar.load_teammates_pools()
+        tr_pools = ar.load_top_transfers_pools()
+        cc_pools = ar.load_club_connect_pools()
+
+        self.assertGreater(len(ab_pools), 0)
+        self.assertGreater(len(ts_pools), 0)
+        self.assertGreater(len(tm_pools), 0)
+        self.assertGreater(len(tr_pools), 0)
+        self.assertGreater(len(cc_pools), 0)
+
+        # Anyone But: excluded player must not appear in valid answers
+        ab_day1 = next(p for p in ab_pools if p["game_day"] == 1)
+        self.assertNotIn(
+            normalize_text(ab_day1["excluded_player"]),
+            {normalize_text(p) for p in ab_day1["players"]},
+        )
+
+        # Top Transfers: both club and nationality variants loaded
+        tr_variants = {p["variant"] for p in tr_pools}
+        self.assertEqual(tr_variants, {"club", "nationality"})
+
+        combined_pools = [
+            ab_day1,
+            next(p for p in ts_pools if p["game_day"] == 1),
+            next(p for p in ts_pools if "(2012" in p["target"]),
+            next(p for p in tm_pools if p["game_day"] == 1),
+            next(p for p in tr_pools if p["variant"] == "club" and p["game_day"] == 1),
+            next(p for p in tr_pools if p["variant"] == "nationality" and p["game_day"] == 2),
+            next(p for p in cc_pools if p["game_day"] == 1),
+        ]
+
+        ts_day1 = combined_pools[1]
+        ts_club = combined_pools[2]
+        tm_day1 = combined_pools[3]
+        tr_club1 = combined_pools[4]
+        tr_nat2 = combined_pools[5]
+        cc_day1 = combined_pools[6]
+
+        # Anyone But EN & ES
+        self.assertEqual(
+            extract_pool_from_caption("Anyone But #1 | Drop your pick below!", combined_pools),
+            ab_day1["players"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                f"Cualquiera Menos: {ab_day1['excluded_player']} ⚽", combined_pools
+            ),
+            ab_day1["players"],
+        )
+
+        # Top Scorers EN & ES (day number + target name)
+        self.assertEqual(
+            extract_pool_from_caption("Top Scorers #1 — Name a top 10 scorer!", combined_pools),
+            ts_day1["players"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                f"Máximos Goleadores: {ts_day1['target']} ⚽ #Shorts", combined_pools
+            ),
+            ts_day1["players"],
+        )
+        base_club_target = ts_club["target"].split(" (")[0]
+        self.assertEqual(
+            extract_pool_from_caption(
+                f"Top Scorers: {base_club_target} — who makes the top 10?", combined_pools
+            ),
+            ts_club["players"],
+        )
+
+        # Teammates EN & ES (exact render_teammates_short.py patterns)
+        self.assertEqual(
+            extract_pool_from_caption(
+                f"GUESS {tm_day1['main_player']}'s Teammate! #1 ⚽️ #Shorts", combined_pools
+            ),
+            tm_day1["players"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                f"¡ADIVINA al compañero de {tm_day1['main_player']}! #1 ⚽️ #Shorts",
+                combined_pools,
+            ),
+            tm_day1["players"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                f"Compañeros: ¿Con quién jugó {tm_day1['main_player']}?", combined_pools
+            ),
+            tm_day1["players"],
+        )
+
+        # Top Transfers EN & ES (odd=club, even=nationality, plus Spanish nationality name)
+        self.assertEqual(
+            extract_pool_from_caption("Top Transfers #1 | Name a record signing!", combined_pools),
+            tr_club1["players"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Top Fichajes #2 | ¿Quién está en el top 10?", combined_pools
+            ),
+            tr_nat2["players"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(f"Top Fichajes: {tr_club1['target']} ⚽", combined_pools),
+            tr_club1["players"],
+        )
+        # Day 2 nationality is Italy -> "Italia" in Spanish
+        self.assertEqual(
+            extract_pool_from_caption("Top Fichajes: Italia 🇮🇹", combined_pools),
+            tr_nat2["players"],
+        )
+
+        # Club Connect EN & ES + club answer matching
+        self.assertEqual(
+            extract_pool_from_caption("Club Connect #1 | 5 players, 1 club!", combined_pools),
+            cc_day1["players"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Conexión de Clubes #1 | ¿Qué club fichó a los 5?", combined_pools
+            ),
+            cc_day1["players"],
+        )
+        self.assertEqual(
+            match_comment_to_pool(
+                f"Definitely {cc_day1['club']}!", cc_day1["players"], pool_type="club_connect"
+            ),
+            cc_day1["club"],
+        )
+
+        # More or Less explicitly classified as unsupported -> always returns None
+        self.assertIsNone(
+            extract_pool_from_caption("More or Less #1 | Higher or Lower? #Shorts", combined_pools)
+        )
+        self.assertIsNone(
+            extract_pool_from_caption("Más o Menos #1 | ¿Mayor o menor? #masomenos", combined_pools)
+        )
+
+    def test_games_json_active_mode_catalog_parity(self):
+        """Every active mode in games.json must be loaded or explicitly classified unsupported."""
+        import scripts.auto_reply_comments as ar
+        from scripts.social_config import GAME_ROUTE_ALIASES, load_active_games
+
+        active_mode_ids = {g["id"] for g in load_active_games()}
+        self.assertGreaterEqual(len(active_mode_ids), 12)
+
+        all_pools = get_all_active_daily_answer_pools()
+        loaded_canonical_modes = {
+            GAME_ROUTE_ALIASES.get(p.get("type"), p.get("type"))
+            for p in all_pools
+            if p.get("players")
+        }
+
+        unsupported_modes = set(ar.UNSUPPORTED_AUTO_REPLY_MODES.keys())
+        self.assertEqual(
+            loaded_canonical_modes & unsupported_modes,
+            set(),
+            "A mode cannot be both loaded and listed as unsupported",
+        )
+        self.assertEqual(
+            loaded_canonical_modes,
+            set(ar.SUPPORTED_AUTO_REPLY_MODES),
+            "Loaded pool types must match SUPPORTED_AUTO_REPLY_MODES registry",
+        )
+        self.assertEqual(
+            loaded_canonical_modes | unsupported_modes,
+            active_mode_ids,
+            "Every active mode in games.json must be either loaded or explicitly unsupported",
+        )
 
 
 if __name__ == "__main__":

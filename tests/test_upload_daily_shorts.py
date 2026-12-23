@@ -384,6 +384,87 @@ class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
         mock_yt.assert_not_called()
         mock_ig.assert_not_called()
 
+    @patch("scripts.upload_daily_shorts.upload_short")
+    @patch("scripts.upload_daily_shorts.upload_reel_now")
+    @patch("scripts.render_linemup_short.render_linemup_short")
+    async def test_linem_up_linux_ci_gl_defaults_to_none_when_env_unset(
+        self, mock_render, _mock_ig, _mock_yt
+    ):
+        """Linux CI must pass gl=None when REMOTION_GL is unset so render_linemup_short uses swangle."""
+
+        def fake_render(*args, **kwargs):
+            out_file = kwargs.get("output")
+            if out_file:
+                os.makedirs(os.path.dirname(out_file), exist_ok=True)
+                with open(out_file, "w") as f:
+                    f.write("mock video content")
+            return 0
+
+        mock_render.side_effect = fake_render
+        clean_env = {k: v for k, v in os.environ.items() if k != "REMOTION_GL"}
+        clean_env["CI"] = "true"
+
+        with (
+            patch.dict(os.environ, clean_env, clear=True),
+            patch("scripts.upload_daily_shorts.sys.platform", "linux"),
+        ):
+            await process_all_games(
+                mode="linem_up",
+                selected_game="linem_up",
+                dry_run=True,
+                day=1,
+                no_youtube=True,
+                no_instagram=True,
+                no_tiktok=True,
+            )
+
+        mock_render.assert_called_once()
+        self.assertIsNone(mock_render.call_args.kwargs.get("gl"))
+
+        out_path = mock_render.call_args.kwargs.get("output")
+        if out_path and os.path.exists(out_path):
+            os.remove(out_path)
+
+    @patch("scripts.upload_daily_shorts.upload_short")
+    @patch("scripts.upload_daily_shorts.upload_reel_now")
+    @patch("scripts.render_linemup_short.render_linemup_short")
+    async def test_linem_up_linux_ci_forwards_explicit_remotion_gl_override(
+        self, mock_render, _mock_ig, _mock_yt
+    ):
+        """Explicit REMOTION_GL env var must be stripped and forwarded as gl on Linux CI."""
+
+        def fake_render(*args, **kwargs):
+            out_file = kwargs.get("output")
+            if out_file:
+                os.makedirs(os.path.dirname(out_file), exist_ok=True)
+                with open(out_file, "w") as f:
+                    f.write("mock video content")
+            return 0
+
+        mock_render.side_effect = fake_render
+        override_env = {**os.environ, "CI": "true", "REMOTION_GL": "  swiftshader  "}
+
+        with (
+            patch.dict(os.environ, override_env, clear=True),
+            patch("scripts.upload_daily_shorts.sys.platform", "linux"),
+        ):
+            await process_all_games(
+                mode="linem_up",
+                selected_game="linem_up",
+                dry_run=True,
+                day=1,
+                no_youtube=True,
+                no_instagram=True,
+                no_tiktok=True,
+            )
+
+        mock_render.assert_called_once()
+        self.assertEqual(mock_render.call_args.kwargs.get("gl"), "swiftshader")
+
+        out_path = mock_render.call_args.kwargs.get("output")
+        if out_path and os.path.exists(out_path):
+            os.remove(out_path)
+
 
 class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
     """Verifies TikTok upload result status mapping in process_all_games."""

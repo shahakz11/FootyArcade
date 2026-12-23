@@ -1977,6 +1977,8 @@
         if (
           child.id === 'fa-toast-container' ||
           child.id === 'fa-cookie-consent-banner' ||
+          child.id === FootyAnnouncer.POLITE_ID ||
+          child.id === FootyAnnouncer.ASSERTIVE_ID ||
           (child.classList && child.classList.contains('fa-toast'))
         )
           return;
@@ -2002,32 +2004,18 @@
     }
 
     function ensureDialogAria(el, opts) {
-      if (!el || typeof el.setAttribute !== 'function') return;
+      if (!el?.setAttribute) return;
       el.setAttribute('role', 'dialog');
       el.setAttribute('aria-modal', 'true');
-
-      let labelledBy = opts && opts.labelledBy ? opts.labelledBy : null;
-      if (!labelledBy && typeof el.getAttribute === 'function') {
-        const existing = el.getAttribute('aria-labelledby');
-        if (existing && existing.trim()) {
-          labelledBy = existing.trim();
-        }
-      }
-
-      if (!labelledBy && typeof el.querySelector === 'function') {
-        const heading = el.querySelector('h1, h2, h3, h4, h5, h6');
+      let labelledBy = opts?.labelledBy || el.getAttribute?.('aria-labelledby')?.trim() || null;
+      if (!labelledBy) {
+        const heading = el.querySelector?.('h1, h2, h3, h4, h5, h6');
         if (heading) {
-          if (!heading.id) {
-            const baseId = el.id ? `${el.id}-title` : `fa-dialog-title-${++titleIdCounter}`;
-            heading.id = baseId;
-          }
+          heading.id ||= el.id ? `${el.id}-title` : `fa-dialog-title-${++titleIdCounter}`;
           labelledBy = heading.id;
         }
       }
-
-      if (labelledBy) {
-        el.setAttribute('aria-labelledby', labelledBy);
-      }
+      if (labelledBy) el.setAttribute('aria-labelledby', labelledBy);
     }
 
     function handleKeydown(e) {
@@ -2131,21 +2119,27 @@
       stack.push(entry);
       syncBackgroundInert();
       notifyDialogChange();
-
-      let target = resolveInitialFocus(el, opts.initialFocus);
-      if (target && !isElementVisible(target, el)) target = null;
-      if (!target) target = getFocusableElements(el)[0] || null;
-      if (target) {
-        focusSafely(target);
-      } else {
-        if (el.getAttribute?.('tabindex') === null) {
-          el.setAttribute('tabindex', '-1');
-          entry.addedTabIndex = true;
-        }
-        focusSafely(el);
-      }
+      focusView(el, opts.initialFocus);
 
       return entry;
+    }
+
+    function focusView(el, targetOrSelector) {
+      const entry = el && stack.find((item) => item.el === el);
+      if (!entry) return null;
+      let target = resolveInitialFocus(el, targetOrSelector);
+      if (target && (target.isConnected === false || !isElementVisible(target, el))) target = null;
+      target ||= getFocusableElements(el)[0];
+      if (target) {
+        focusSafely(target);
+        return target;
+      }
+      if (el.getAttribute?.('tabindex') === null) {
+        el.setAttribute('tabindex', '-1');
+        entry.addedTabIndex = true;
+      }
+      focusSafely(el);
+      return el;
     }
 
     function close(el) {
@@ -2195,6 +2189,7 @@
     return {
       open,
       close,
+      focusView,
       setDismissible,
       isOpen,
       getStack,
@@ -2208,11 +2203,12 @@
   // 2b. Shared Focus Handoff Helpers (WCAG 2.2 SC 2.4.3)
   // ────────────────────────────────────────────────────────
   function isElementFocusableTarget(el) {
-    if (!el || typeof el.focus !== 'function') return false;
-    if (el.isConnected === false) return false;
-    if (el.disabled) return false;
-    const boundary = typeof document !== 'undefined' && document.body ? document.body : null;
-    return FootyDialog.isElementVisible(el, boundary);
+    return Boolean(
+      el?.focus &&
+      el.isConnected !== false &&
+      !el.disabled &&
+      FootyDialog.isElementVisible(el, typeof document !== 'undefined' ? document.body : null)
+    );
   }
 
   function resolveFocusElement(candidate) {
@@ -2426,6 +2422,103 @@
     }
     FootyAnnouncer.announce(msg, 'assertive');
     return msg;
+  }
+
+  // ────────────────────────────────────────────────────────
+  // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
+  // ────────────────────────────────────────────────────────
+  function initBypassAndLandmarks() {
+    if (typeof document === 'undefined' || !document.body) {
+      return { skipLink: null, main: null, nav: null };
+    }
+
+    const isEs = isSpanishLocale();
+    const skipLabel = uiT(
+      'skip_to_main',
+      isEs ? 'Saltar al contenido principal' : 'Skip to main content'
+    );
+    const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
+
+    // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
+    const main = document.querySelector?.('main') || null;
+    let targetId = 'main-content';
+    if (main) {
+      if (!main.id) {
+        main.id = targetId;
+      } else {
+        targetId = main.id;
+      }
+      if (
+        typeof main.hasAttribute === 'function'
+          ? !main.hasAttribute('tabindex')
+          : main.getAttribute?.('tabindex') == null
+      ) {
+        main.setAttribute?.('tabindex', '-1');
+      }
+    }
+
+    // 2. Prepend a single focus-only skip link as the first child of <body>
+    let skipLink = document.querySelector?.('.fa-skip-link') || null;
+    if (main && !skipLink && typeof document.createElement === 'function') {
+      skipLink = $el('a');
+      skipLink.className = 'fa-skip-link';
+      skipLink.setAttribute?.('href', `#${targetId}`);
+      skipLink.textContent = skipLabel;
+      skipLink.addEventListener?.('click', (e) => {
+        const target = $id(targetId) || document.querySelector?.('main');
+        if (!target) return;
+        e?.preventDefault?.();
+        if (
+          typeof target.hasAttribute === 'function'
+            ? !target.hasAttribute('tabindex')
+            : target.getAttribute?.('tabindex') == null
+        ) {
+          target.setAttribute?.('tabindex', '-1');
+        }
+        FootyDialog.focusSafely(target);
+        scrollToElement(target, { block: 'start' });
+      });
+
+      if (typeof document.body.insertBefore === 'function') {
+        document.body.insertBefore(skipLink, document.body.firstChild || null);
+      } else if (typeof document.body.prepend === 'function') {
+        document.body.prepend(skipLink);
+      }
+    }
+
+    // 3. Mark the header control group as a named navigation landmark (WCAG ARIA11)
+    let nav = null;
+    const header = document.querySelector?.('header') || null;
+    if (header) {
+      const existingHeaderNav =
+        header.getAttribute?.('role') === 'navigation'
+          ? header
+          : header.querySelector?.('nav, [role="navigation"]') || null;
+      if (existingHeaderNav) {
+        nav = existingHeaderNav;
+      } else {
+        let navTarget = header.querySelector?.('.fa-game-header-controls') || null;
+        if (!navTarget) {
+          const children = Array.from(header.children || []);
+          for (let i = children.length - 1; i >= 0; i--) {
+            if ((children[i]?.tagName || '').toUpperCase() === 'DIV') {
+              navTarget = children[i];
+              break;
+            }
+          }
+        }
+        if (!navTarget) {
+          navTarget = header.querySelector?.('div:last-child') || null;
+        }
+        if (navTarget?.setAttribute) {
+          navTarget.setAttribute('role', 'navigation');
+          navTarget.setAttribute('aria-label', navLabel);
+          nav = navTarget;
+        }
+      }
+    }
+
+    return { skipLink, main, nav };
   }
 
   // ── Module: src/footy-ui/js/notifications.js ──
@@ -8934,7 +9027,7 @@
       return (
         `<div class="fa-lobby-stats-empty-panel" id="stats-lobby-empty-state">` +
         `<div class="fa-lobby-stats-empty-icon"><span class="material-symbols-outlined" aria-hidden="true">emoji_events</span></div>` +
-        `<h3 class="font-headline fa-lobby-stats-empty-title">${escapeStatsHtml(emptyTitle)}</h3>` +
+        `<h3 id="stats-lobby-detail-title" class="font-headline fa-lobby-stats-empty-title">${escapeStatsHtml(emptyTitle)}</h3>` +
         `<p class="fa-lobby-stats-empty-desc">${escapeStatsHtml(emptyDesc)}</p>` +
         (firstGame
           ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn" data-lobby-cta-game="${escapeStatsHtml(firstGame.id)}" data-lobby-cta-surface="empty_state"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
@@ -9034,8 +9127,13 @@
     const closeText = statsT('pwa_close_label', isEs ? 'Cerrar' : 'Close');
     const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
     const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
+    const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
     const arcadeStreakLabel = isEs ? 'Racha Arcade' : 'Arcade Streak';
     const bestGameStreakLabel = isEs ? 'Mejor Racha' : 'Best Game Streak';
+    const detailFallbackLabel = statsT(
+      'stats_title',
+      isEs ? 'Estadísticas del juego' : 'Game statistics'
+    );
     const playedShort = isEs ? 'jug.' : 'played';
     const bestShort = isEs ? 'Mejor' : 'Best';
     const playNowLabel = isEs ? 'Jugar' : 'Play';
@@ -9072,7 +9170,7 @@
           `<span class="fa-lobby-row-name">${escapeStatsHtml(game.name)}</span>` +
           `<span class="fa-lobby-row-meta">${d.played} ${escapeStatsHtml(playedShort)} · ${d.winPct}% · ${escapeStatsHtml(bestShort)} ${d.bestStreak}</span>` +
           `</span>` +
-          `<span class="${streakCls}" aria-label="${escapeStatsHtml(`${statsT('streak', 'Streak')}: ${d.streak}`)}"><span aria-hidden="true">🔥</span> ${d.streak}</span>` +
+          `<span class="${streakCls}"><span aria-hidden="true">🔥</span> <span class="fa-sr-only">${escapeStatsHtml(streakLabel)}: </span>${d.streak}</span>` +
           `</button>` +
           `<div class="fa-lobby-row-status">${rightActionHtml}</div>` +
           `</div>`
@@ -9084,6 +9182,14 @@
     const countdownInitial = formatTimeUntilNextUtcDay();
 
     const emptyCardCls = lobbyData.totalPlayed === 0 ? ' is-empty' : '';
+    const initialDetailHtml = renderLobbyDetailHtml(
+      lobbyData,
+      lobbyModalState.selectedGameId,
+      isEs
+    );
+    const initialDetailNameAttr = initialDetailHtml.includes('id="stats-lobby-detail-title"')
+      ? 'aria-labelledby="stats-lobby-detail-title"'
+      : `aria-label="${escapeStatsHtml(detailFallbackLabel)}"`;
     modal.innerHTML =
       `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}" data-stats-game="lobby">` +
       `<div class="fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(title)}</h2>` +
@@ -9092,7 +9198,7 @@
       `<div class="fa-stats-strip fa-lobby-stats-strip" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}</div>` +
       `<div class="fa-lobby-stats-body" id="stats-lobby-body">` +
       `<div class="fa-lobby-stats-list" id="stats-lobby-list" role="region" aria-label="${escapeStatsHtml(subtitle)}">${rowsHtml}</div>` +
-      `<div class="fa-lobby-stats-detail" id="stats-lobby-detail" role="region" aria-live="polite">${renderLobbyDetailHtml(lobbyData, lobbyModalState.selectedGameId, isEs)}</div>` +
+      `<div class="fa-lobby-stats-detail" id="stats-lobby-detail" role="region" ${initialDetailNameAttr}>${initialDetailHtml}</div>` +
       `</div>` +
       `<footer class="fa-stats-footer fa-lobby-stats-footer" id="stats-modal-footer">` +
       `<div class="fa-lobby-countdown-wrap"><span class="fa-lobby-countdown-dot" aria-hidden="true"></span>` +
@@ -9116,13 +9222,38 @@
         btn?.setAttribute?.('aria-pressed', match ? 'true' : 'false');
       });
 
+      const isMobileViewport =
+        typeof window !== 'undefined' &&
+        typeof window.innerWidth === 'number' &&
+        window.innerWidth < 768;
+
       const detailEl = $id('stats-lobby-detail') || modal.querySelector?.('#stats-lobby-detail');
       if (detailEl) {
-        detailEl.innerHTML = renderLobbyDetailHtml(lobbyData, gameId, isEs);
+        const detailHtml = renderLobbyDetailHtml(lobbyData, gameId, isEs);
+        detailEl.innerHTML = detailHtml;
+        if (detailHtml.includes('id="stats-lobby-detail-title"')) {
+          detailEl.setAttribute?.('aria-labelledby', 'stats-lobby-detail-title');
+          detailEl.removeAttribute?.('aria-label');
+        } else {
+          detailEl.removeAttribute?.('aria-labelledby');
+          detailEl.setAttribute?.('aria-label', detailFallbackLabel);
+        }
         const backBtn = detailEl.querySelector?.('#stats-lobby-back-btn');
         backBtn?.addEventListener?.('click', returnToOverview);
-        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+        if (isMobileViewport) {
           backBtn?.focus?.();
+        }
+      }
+
+      if (!isMobileViewport) {
+        const selectedGame = lobbyData.games.find((g) => g.id === gameId);
+        if (selectedGame) {
+          const d = selectedGame.data;
+          const statusMeta = getLobbyStatusMeta(selectedGame.status, isEs);
+          const announcement = isEs
+            ? `Estadísticas de ${selectedGame.name}: ${d.played} jugadas, ${d.winPct}% victoria, ${statusMeta.label}`
+            : `${selectedGame.name} statistics: ${d.played} played, ${d.winPct}% win rate, ${statusMeta.label}`;
+          FootyAnnouncer.announce(announcement, 'polite');
         }
       }
 
@@ -10278,6 +10409,42 @@
     return c;
   }
 
+  function _getChallengeBannerFallbackTargets(excludeEl) {
+    const targets = ['#guess-input'];
+    if (typeof document === 'undefined') return targets;
+    for (const root of [
+      document.querySelector?.('main'),
+      document.querySelector?.('header'),
+      document.body,
+    ]) {
+      const el =
+        root && FootyDialog.getFocusableElements(root).find((c) => !excludeEl?.contains?.(c));
+      if (el && !targets.includes(el)) targets.push(el);
+    }
+    return targets;
+  }
+
+  function _removeChallengeBanner(banner) {
+    if (!banner) return;
+    preserveFocusOnRemoval(
+      banner,
+      () => {
+        banner.remove ? banner.remove() : banner.classList?.add('hidden');
+      },
+      {
+        container: banner,
+        fallbackSelectors: _getChallengeBannerFallbackTargets(banner),
+      }
+    );
+  }
+
+  function _focusOpenChallengeView(target) {
+    const modal = $id('fa-open-challenge-modal');
+    if (modal && FootyDialog.isOpen(modal)) {
+      FootyDialog.focusView(modal, target);
+    }
+  }
+
   function dismissChallengeBanner() {
     const b = $id('fa-challenge-banner');
     const wasInvalidBanner = Boolean(
@@ -10285,7 +10452,7 @@
     );
     if (b) {
       if (wasInvalidBanner) b.classList?.remove('fa-challenge-banner--invalid');
-      b.remove ? b.remove() : b.classList?.add('hidden');
+      _removeChallengeBanner(b);
     }
     const active = runtimeState.activeChallenge;
     const meta = getActiveGameMetadata();
@@ -11313,7 +11480,7 @@
     const dismissBtn = _ocQ(banner, 'fa-challenge-dismiss-btn');
     if (dismissBtn) {
       dismissBtn.onclick = () => {
-        banner.remove ? banner.remove() : banner.classList?.add('hidden');
+        _removeChallengeBanner(banner);
       };
     }
     const lobbyBtn = $id('fa-oc-lobby-btn');
@@ -11346,7 +11513,7 @@
 
   function closeOpenChallengeModal() {
     const modal = $id('fa-open-challenge-modal');
-    if (!modal) return;
+    if (!modal || (modal.classList?.contains('hidden') && !FootyDialog.isOpen(modal))) return;
     modal.classList?.add('hidden');
     FootyDialog.close(modal);
   }
@@ -11460,6 +11627,7 @@
             justCreated: true,
             shareSurface: 'oc_create_complete',
           });
+          _focusOpenChallengeView('#fa-oc-copy-btn');
         } else {
           if (errEl) {
             errEl.textContent = res?.message || _ocCreateFailMsg();
@@ -11528,8 +11696,10 @@
     const peekBtn = _ocQ(card, 'fa-oc-peek-board-btn');
 
     if (peekBtn) {
-      peekBtn.onclick = () =>
+      peekBtn.onclick = () => {
         _renderDashboardView(card, challenge, { shareSurface: 'oc_join_peek' });
+        _focusOpenChallengeView('#fa-oc-copy-btn');
+      };
     }
 
     if (form) {
@@ -11576,6 +11746,7 @@
           const updated = subRes?.challenge || challenge;
           renderOpenChallengeBanner(updated);
           _renderDashboardView(card, updated, { shareSurface: 'oc_join_submit' });
+          _focusOpenChallengeView('#fa-oc-copy-btn');
           return;
         }
 
@@ -11624,7 +11795,15 @@
       .filter((t) => Number.isFinite(t) && t > 0);
     const bestTimeStr = timed.length ? formatSolveTime(Math.min(...timed)) : '—';
 
+    const isEs = isSpanishLocale();
+    const lang = isEs ? 'es' : 'en';
     const copyLabel = _ocT('oc_copy_link', 'Copy Link', 'Copiar Enlace');
+    const shareUrlAria = _tKey(
+      'oc_share_url_aria',
+      isEs ? 'Enlace del reto' : 'Challenge share link',
+      {},
+      lang
+    );
     const imageLabel = _ocT('oc_share_image', 'Share Image', 'Compartir Imagen');
     const refreshLabel = _ocT('oc_refresh', 'Refresh', 'Actualizar');
     const playLabel = _ocT('oc_play_now', 'Play Puzzle', 'Jugar Reto');
@@ -11770,7 +11949,7 @@
       syncNoticeHtml +
         returningBanner +
         `<div class="fa-oc-share-bar">` +
-        `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(copyLabel)}" />` +
+        `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(shareUrlAria)}" />` +
         `<div class="fa-oc-share-actions">` +
         `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
         `<button id="fa-oc-image-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
@@ -11867,6 +12046,7 @@
             shareSurface: 'oc_dashboard_refresh',
             isRefresh: true,
           });
+          _focusOpenChallengeView('#fa-oc-refresh-btn');
           toast(_ocT('oc_updated_now', 'Updated just now', 'Actualizado ahora'));
         } else {
           refreshBtn.disabled = false;
@@ -11898,6 +12078,7 @@
         if (syncRes?.status === 'success' && syncRes.challenge) {
           renderOpenChallengeBanner(syncRes.challenge);
           _renderDashboardView(card, syncRes.challenge, { shareSurface: 'oc_dashboard_retry' });
+          _focusOpenChallengeView('#fa-oc-copy-btn');
           toast(
             _ocT(
               'oc_sync_success',
@@ -11909,6 +12090,7 @@
           _renderDashboardView(card, syncRes?.challenge || challenge, {
             shareSurface: 'oc_dashboard_retry',
           });
+          _focusOpenChallengeView(syncRes?.terminal ? '#fa-oc-copy-btn' : '#fa-oc-retry-sync-btn');
           toast(
             syncRes?.terminal
               ? syncRes.message
@@ -11927,6 +12109,7 @@
       playNowBtn.onclick = () => {
         if (!joined?.playerName) {
           _renderJoinView(card, challenge);
+          _focusOpenChallengeView('#fa-oc-join-name-input');
         } else {
           closeOpenChallengeModal();
         }
@@ -11969,11 +12152,13 @@
                   shareSurface: opts.shareSurface || 'header_btn',
                   isRefresh: true,
                 });
+                _focusOpenChallengeView('#fa-oc-copy-btn');
               }
             } else if (syncRes?.terminal && !modal.classList?.contains('hidden')) {
               _renderDashboardView(card, syncRes.challenge || active, {
                 shareSurface: opts.shareSurface || 'header_btn',
               });
+              _focusOpenChallengeView('#fa-oc-copy-btn');
             }
           })
           .catch(() => {});
@@ -11990,7 +12175,7 @@
     modal.classList?.remove('hidden');
     FootyDialog.open(modal, {
       triggerEl: opts.triggerEl || null,
-      onClose: closeOpenChallengeModal,
+      onRequestClose: closeOpenChallengeModal,
     });
     return modal;
   }
@@ -17946,6 +18131,7 @@
         FootyAnnouncer,
         announce: (...a) => FootyAnnouncer.announce(...a),
         FootyDialog,
+        initBypassAndLandmarks,
         FootyStorage,
         initAccentColor,
         isSpanishLocale,
@@ -17984,6 +18170,7 @@
     global.FootyConsent = FootyConsent;
 
     const boot = () => {
+      initBypassAndLandmarks();
       FootyAnnouncer.init();
       const daily = onPreBoot?.();
       initAnalyticsAndConsent();

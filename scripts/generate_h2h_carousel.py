@@ -19,7 +19,7 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.player_stats_aggregator import PlayerStatsAggregator
 from scripts.player_image_manager import resolve_player_image_path, sanitize_filename
-from scripts.social_config import build_utm_url, get_active_mode_count
+from scripts.social_config import format_platform_cta_url, get_active_mode_count
 from scripts.social_uploader_utils import get_operational_date
 
 TEMPLATE_PATH = os.path.join(BASE_DIR, "templates", "carousel", "h2h_carousel_template.html")
@@ -125,10 +125,11 @@ def generate_h2h_caption(stats_a: dict, stats_b: dict) -> str:
     tag_b = "#" + sanitize_filename(name_b).replace("_", "")
 
     mode_count = get_active_mode_count()
-    play_url = build_utm_url(
-        source="instagram",
+    play_url = format_platform_cta_url(
+        platform="instagram",
         medium="carousel",
         campaign="h2h_showdown",
+        lang="en",
     )
 
     caption = (
@@ -141,7 +142,7 @@ def generate_h2h_caption(stats_a: dict, stats_b: dict) -> str:
         f"💬 THE DEBATE:\n"
         f"If you could build a team around one in their peak prime season, who are you picking?\n\n"
         f"Drop your pick below! 👇\n\n"
-        f"🎮 Test your football IQ across {mode_count} free daily games at {play_url}\n\n"
+        f"🎮 Test your football IQ across {mode_count} free daily games at {play_url} (link in bio)\n\n"
         f"{tag_a} {tag_b} #football #soccer #footballtrivia #ucl #championsleague #premierleague #laliga #footballstats #playmaker"
     )
     return caption

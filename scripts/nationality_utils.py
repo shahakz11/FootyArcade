@@ -10,6 +10,7 @@ Exposes:
   - get_demonym(country)
   - get_nation_from_demonym(demonym)
   - get_flag_emoji(country)
+  - get_fifa_code(country)
   - is_known_nationality(value)
   - get_canonical_nationalities()
 
@@ -258,6 +259,23 @@ def get_flag_emoji(country, root_dir=None):
     if entry.get("flag_emoji"):
         return entry["flag_emoji"]
     return _iso_alpha2_to_flag(entry.get("iso_code", ""))
+
+
+def get_fifa_code(country, root_dir=None):
+    """
+    Returns the official uppercase FIFA alpha-3 code for a country name (or alias)
+    from data/nationality_taxonomy.json (e.g. 'Nigeria' -> 'NGA', 'Japan' -> 'JPN',
+    'DR Congo' -> 'COD'). Returns '' if empty or unmapped; never slices raw strings.
+    """
+    canon = normalize_nationality(country, root_dir=root_dir)
+    if not canon:
+        return ""
+    idx = _build_index(root_dir)
+    entry = idx["canonical_to_entry"].get(canon)
+    if not entry:
+        return ""
+    code = str(entry.get("fifa_code") or "").strip().upper()
+    return code
 
 
 def is_known_nationality(value, root_dir=None):

@@ -1,5 +1,5 @@
 // Accessible live-region announcer, modal dialog controller, and focus preservation
-import { $id, $el, isSpanishLocale, uiT } from './core.js';
+import { $id, $el, isSpanishLocale, uiT, scrollToElement } from './core.js';
 
 // ────────────────────────────────────────────────────────
 // 1.5. FootyAnnouncer — Centralized ARIA Live-Region Utility (WCAG 2.2 4.1.3)
@@ -294,6 +294,8 @@ export const FootyDialog = (() => {
       if (
         child.id === 'fa-toast-container' ||
         child.id === 'fa-cookie-consent-banner' ||
+        child.id === FootyAnnouncer.POLITE_ID ||
+        child.id === FootyAnnouncer.ASSERTIVE_ID ||
         (child.classList && child.classList.contains('fa-toast'))
       )
         return;
@@ -319,32 +321,18 @@ export const FootyDialog = (() => {
   }
 
   function ensureDialogAria(el, opts) {
-    if (!el || typeof el.setAttribute !== 'function') return;
+    if (!el?.setAttribute) return;
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-
-    let labelledBy = opts && opts.labelledBy ? opts.labelledBy : null;
-    if (!labelledBy && typeof el.getAttribute === 'function') {
-      const existing = el.getAttribute('aria-labelledby');
-      if (existing && existing.trim()) {
-        labelledBy = existing.trim();
-      }
-    }
-
-    if (!labelledBy && typeof el.querySelector === 'function') {
-      const heading = el.querySelector('h1, h2, h3, h4, h5, h6');
+    let labelledBy = opts?.labelledBy || el.getAttribute?.('aria-labelledby')?.trim() || null;
+    if (!labelledBy) {
+      const heading = el.querySelector?.('h1, h2, h3, h4, h5, h6');
       if (heading) {
-        if (!heading.id) {
-          const baseId = el.id ? `${el.id}-title` : `fa-dialog-title-${++titleIdCounter}`;
-          heading.id = baseId;
-        }
+        heading.id ||= el.id ? `${el.id}-title` : `fa-dialog-title-${++titleIdCounter}`;
         labelledBy = heading.id;
       }
     }
-
-    if (labelledBy) {
-      el.setAttribute('aria-labelledby', labelledBy);
-    }
+    if (labelledBy) el.setAttribute('aria-labelledby', labelledBy);
   }
 
   function handleKeydown(e) {
@@ -446,21 +434,27 @@ export const FootyDialog = (() => {
     stack.push(entry);
     syncBackgroundInert();
     notifyDialogChange();
-
-    let target = resolveInitialFocus(el, opts.initialFocus);
-    if (target && !isElementVisible(target, el)) target = null;
-    if (!target) target = getFocusableElements(el)[0] || null;
-    if (target) {
-      focusSafely(target);
-    } else {
-      if (el.getAttribute?.('tabindex') === null) {
-        el.setAttribute('tabindex', '-1');
-        entry.addedTabIndex = true;
-      }
-      focusSafely(el);
-    }
+    focusView(el, opts.initialFocus);
 
     return entry;
+  }
+
+  function focusView(el, targetOrSelector) {
+    const entry = el && stack.find((item) => item.el === el);
+    if (!entry) return null;
+    let target = resolveInitialFocus(el, targetOrSelector);
+    if (target && (target.isConnected === false || !isElementVisible(target, el))) target = null;
+    target ||= getFocusableElements(el)[0];
+    if (target) {
+      focusSafely(target);
+      return target;
+    }
+    if (el.getAttribute?.('tabindex') === null) {
+      el.setAttribute('tabindex', '-1');
+      entry.addedTabIndex = true;
+    }
+    focusSafely(el);
+    return el;
   }
 
   function close(el) {
@@ -510,6 +504,7 @@ export const FootyDialog = (() => {
   return {
     open,
     close,
+    focusView,
     setDismissible,
     isOpen,
     getStack,
@@ -523,11 +518,12 @@ export const FootyDialog = (() => {
 // 2b. Shared Focus Handoff Helpers (WCAG 2.2 SC 2.4.3)
 // ────────────────────────────────────────────────────────
 function isElementFocusableTarget(el) {
-  if (!el || typeof el.focus !== 'function') return false;
-  if (el.isConnected === false) return false;
-  if (el.disabled) return false;
-  const boundary = typeof document !== 'undefined' && document.body ? document.body : null;
-  return FootyDialog.isElementVisible(el, boundary);
+  return Boolean(
+    el?.focus &&
+    el.isConnected !== false &&
+    !el.disabled &&
+    FootyDialog.isElementVisible(el, typeof document !== 'undefined' ? document.body : null)
+  );
 }
 
 function resolveFocusElement(candidate) {
@@ -741,4 +737,101 @@ export function showGuessError(msg, elOrId = 'error-message') {
   }
   FootyAnnouncer.announce(msg, 'assertive');
   return msg;
+}
+
+// ────────────────────────────────────────────────────────
+// 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
+// ────────────────────────────────────────────────────────
+export function initBypassAndLandmarks() {
+  if (typeof document === 'undefined' || !document.body) {
+    return { skipLink: null, main: null, nav: null };
+  }
+
+  const isEs = isSpanishLocale();
+  const skipLabel = uiT(
+    'skip_to_main',
+    isEs ? 'Saltar al contenido principal' : 'Skip to main content'
+  );
+  const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
+
+  // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
+  const main = document.querySelector?.('main') || null;
+  let targetId = 'main-content';
+  if (main) {
+    if (!main.id) {
+      main.id = targetId;
+    } else {
+      targetId = main.id;
+    }
+    if (
+      typeof main.hasAttribute === 'function'
+        ? !main.hasAttribute('tabindex')
+        : main.getAttribute?.('tabindex') == null
+    ) {
+      main.setAttribute?.('tabindex', '-1');
+    }
+  }
+
+  // 2. Prepend a single focus-only skip link as the first child of <body>
+  let skipLink = document.querySelector?.('.fa-skip-link') || null;
+  if (main && !skipLink && typeof document.createElement === 'function') {
+    skipLink = $el('a');
+    skipLink.className = 'fa-skip-link';
+    skipLink.setAttribute?.('href', `#${targetId}`);
+    skipLink.textContent = skipLabel;
+    skipLink.addEventListener?.('click', (e) => {
+      const target = $id(targetId) || document.querySelector?.('main');
+      if (!target) return;
+      e?.preventDefault?.();
+      if (
+        typeof target.hasAttribute === 'function'
+          ? !target.hasAttribute('tabindex')
+          : target.getAttribute?.('tabindex') == null
+      ) {
+        target.setAttribute?.('tabindex', '-1');
+      }
+      FootyDialog.focusSafely(target);
+      scrollToElement(target, { block: 'start' });
+    });
+
+    if (typeof document.body.insertBefore === 'function') {
+      document.body.insertBefore(skipLink, document.body.firstChild || null);
+    } else if (typeof document.body.prepend === 'function') {
+      document.body.prepend(skipLink);
+    }
+  }
+
+  // 3. Mark the header control group as a named navigation landmark (WCAG ARIA11)
+  let nav = null;
+  const header = document.querySelector?.('header') || null;
+  if (header) {
+    const existingHeaderNav =
+      header.getAttribute?.('role') === 'navigation'
+        ? header
+        : header.querySelector?.('nav, [role="navigation"]') || null;
+    if (existingHeaderNav) {
+      nav = existingHeaderNav;
+    } else {
+      let navTarget = header.querySelector?.('.fa-game-header-controls') || null;
+      if (!navTarget) {
+        const children = Array.from(header.children || []);
+        for (let i = children.length - 1; i >= 0; i--) {
+          if ((children[i]?.tagName || '').toUpperCase() === 'DIV') {
+            navTarget = children[i];
+            break;
+          }
+        }
+      }
+      if (!navTarget) {
+        navTarget = header.querySelector?.('div:last-child') || null;
+      }
+      if (navTarget?.setAttribute) {
+        navTarget.setAttribute('role', 'navigation');
+        navTarget.setAttribute('aria-label', navLabel);
+        nav = navTarget;
+      }
+    }
+  }
+
+  return { skipLink, main, nav };
 }

@@ -13,10 +13,12 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const i18nCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-i18n.js'), 'utf8');
 const uiCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-ui.js'), 'utf8');
 
-function createHarness(pathname) {
+function createHarness(pathname, opts = {}) {
   const elementsById = new Map();
   const docListeners = new Map();
   const localStore = new Map();
+  const pendingTimeouts = new Map();
+  let nextTimeoutId = 1;
 
   function createEl(tagName, id = '') {
     const classes = new Set();
@@ -194,8 +196,11 @@ function createHarness(pathname) {
 
   const gtagCalls = [];
   const beaconCalls = [];
+  function FakeHTMLElement() {}
+  FakeHTMLElement.prototype.inert = false;
   const windowObj = {
     document,
+    innerWidth: typeof opts.innerWidth === 'number' ? opts.innerWidth : 1280,
     location: {
       pathname,
       hostname: 'playmaker.best',
@@ -226,8 +231,15 @@ function createHarness(pathname) {
     navigator: windowObj.navigator,
     gtag: windowObj.gtag,
     console,
-    setTimeout,
-    clearTimeout,
+    HTMLElement: FakeHTMLElement,
+    setTimeout: (fn) => {
+      const id = nextTimeoutId++;
+      pendingTimeouts.set(id, fn);
+      return id;
+    },
+    clearTimeout: (id) => {
+      pendingTimeouts.delete(id);
+    },
     setInterval,
     clearInterval,
     Date,
@@ -256,15 +268,23 @@ function createHarness(pathname) {
     (docListeners.get('DOMContentLoaded') || []).forEach((fn) => fn());
   }
 
+  function flushTimeouts() {
+    const callbacks = Array.from(pendingTimeouts.values());
+    pendingTimeouts.clear();
+    callbacks.forEach((fn) => fn());
+  }
+
   return {
     window: windowObj,
     document,
     localStorage,
+    header,
     headerControls,
     htpBtn,
     gtagCalls,
     beaconCalls,
     fireDOMContentLoaded,
+    flushTimeouts,
     FootyUI: windowObj.FootyUI,
     FootyI18n: windowObj.FootyI18n,
   };
@@ -332,6 +352,34 @@ test('mounts #stats-btn beside #fa-settings-btn on lobby pages and opens lobby o
   assert.ok(
     modal.innerHTML.includes('id="stats-lobby-empty-state"'),
     'first-time visitor with 0 played should see empty state prompt'
+  );
+  assert.ok(
+    modal.innerHTML.includes(
+      '<h3 id="stats-lobby-detail-title" class="font-headline fa-lobby-stats-empty-title">'
+    ),
+    'empty-state heading must expose id="stats-lobby-detail-title" for aria-labelledby'
+  );
+  assert.ok(
+    modal.innerHTML.includes(
+      'id="stats-lobby-detail" role="region" aria-labelledby="stats-lobby-detail-title"'
+    ),
+    '#stats-lobby-detail must be a named region via aria-labelledby'
+  );
+  assert.ok(
+    !modal.innerHTML.includes('id="stats-lobby-detail" role="region" aria-live="polite"') &&
+      !modal.innerHTML.includes('aria-live="polite"'),
+    '#stats-lobby-detail must not set aria-live="polite"'
+  );
+  assert.ok(
+    !modal.innerHTML.includes('fa-lobby-row-streak" aria-label=') &&
+      !modal.innerHTML.includes('fa-lobby-row-streak is-active" aria-label='),
+    '.fa-lobby-row-streak generic span must not set prohibited aria-label'
+  );
+  assert.ok(
+    modal.innerHTML.includes(
+      '<span aria-hidden="true">🔥</span> <span class="fa-sr-only">Streak: </span>0</span>'
+    ),
+    '.fa-lobby-row-streak should expose localized .fa-sr-only streak text beside aria-hidden flame'
   );
   for (const game of h.FootyUI.GAMES_REGISTRY) {
     assert.ok(
@@ -431,7 +479,146 @@ test('localizes lobby stats modal completely in Spanish on /es/', () => {
   assert.ok(modal.innerHTML.includes('Top Fichajes'), 'Spanish localized game name');
   assert.ok(modal.innerHTML.includes('Jugar'), 'Spanish play action label');
   assert.ok(modal.innerHTML.includes('Aún no has completado puzzles'), 'Spanish empty state');
+  assert.ok(
+    modal.innerHTML.includes(
+      'id="stats-lobby-detail" role="region" aria-labelledby="stats-lobby-detail-title"'
+    ),
+    'Spanish #stats-lobby-detail must use aria-labelledby without aria-live'
+  );
+  assert.ok(
+    modal.innerHTML.includes(
+      '<span aria-hidden="true">🔥</span> <span class="fa-sr-only">Racha: </span>0</span>'
+    ),
+    'Spanish .fa-lobby-row-streak must use .fa-sr-only Racha label'
+  );
   h.FootyUI.closeStatsModal();
+});
+
+test('keeps #fa-live-polite and #fa-live-assertive non-inert while modal is open and announces desktop vs mobile game switches in EN and ES', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const seedStats = (h) => {
+    h.localStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 4,
+        won: 3,
+        streak: 2,
+        bestStreak: 3,
+        lastPlayedDate: today,
+        lastPuzzleNum: 150,
+        history: {
+          150: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        },
+      })
+    );
+    h.localStorage.setItem(
+      'footy_v2_club_connect',
+      JSON.stringify({
+        played: 2,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 80,
+        history: {
+          80: { won: true, outcome: 'win', score: 2, maxScore: 5, date: today },
+        },
+      })
+    );
+  };
+
+  // English desktop (1280px): live regions stay non-inert and game switch announces concisely
+  const hEnDesktop = createHarness('/index.html', { innerWidth: 1280 });
+  seedStats(hEnDesktop);
+  hEnDesktop.fireDOMContentLoaded();
+  hEnDesktop.FootyUI.openStatsModal('lobby');
+
+  const politeEn = hEnDesktop.document.getElementById('fa-live-polite');
+  const assertiveEn = hEnDesktop.document.getElementById('fa-live-assertive');
+  assert.ok(politeEn && assertiveEn, 'FootyAnnouncer live regions must exist');
+  assert.strictEqual(
+    hEnDesktop.header.inert,
+    true,
+    'background header should be marked inert while dialog is open'
+  );
+  assert.ok(!politeEn.inert, '#fa-live-polite must NOT be marked inert while dialog is open');
+  assert.ok(!assertiveEn.inert, '#fa-live-assertive must NOT be marked inert while dialog is open');
+  assert.strictEqual(
+    politeEn.getAttribute('aria-hidden'),
+    null,
+    '#fa-live-polite must not be aria-hidden while dialog is open'
+  );
+
+  const modalEnDesktop = hEnDesktop.document.getElementById('stats-modal');
+  modalEnDesktop._faLobbySelectGame('club_connect');
+  hEnDesktop.flushTimeouts();
+  assert.strictEqual(
+    politeEn.textContent,
+    'Club Connect statistics: 2 played, 50% win rate, Won',
+    'desktop English game switch should announce concise localized summary'
+  );
+  hEnDesktop.FootyUI.closeStatsModal();
+
+  // Spanish desktop (1280px): announces concise Spanish summary
+  const hEsDesktop = createHarness('/es/', { innerWidth: 1280 });
+  seedStats(hEsDesktop);
+  hEsDesktop.fireDOMContentLoaded();
+  hEsDesktop.FootyUI.openStatsModal('lobby');
+  const politeEs = hEsDesktop.document.getElementById('fa-live-polite');
+  assert.ok(!politeEs.inert, 'Spanish #fa-live-polite must remain non-inert while dialog is open');
+  const modalEsDesktop = hEsDesktop.document.getElementById('stats-modal');
+  modalEsDesktop._faLobbySelectGame('club_connect');
+  hEsDesktop.flushTimeouts();
+  assert.strictEqual(
+    politeEs.textContent,
+    'Estadísticas de Conexión de Clubes: 2 jugadas, 50% victoria, Ganado',
+    'desktop Spanish game switch should announce concise localized summary'
+  );
+  hEsDesktop.FootyUI.closeStatsModal();
+
+  // English mobile (375px): focuses #stats-lobby-back-btn and skips live announcement
+  const hEnMobile = createHarness('/index.html', { innerWidth: 375 });
+  seedStats(hEnMobile);
+  hEnMobile.fireDOMContentLoaded();
+  hEnMobile.FootyUI.openStatsModal('lobby');
+  const politeEnMobile = hEnMobile.document.getElementById('fa-live-polite');
+  politeEnMobile.textContent = '';
+  const modalEnMobile = hEnMobile.document.getElementById('stats-modal');
+  modalEnMobile._faLobbySelectGame('club_connect');
+  hEnMobile.flushTimeouts();
+  assert.strictEqual(
+    hEnMobile.document.activeElement?.id,
+    'stats-lobby-back-btn',
+    'mobile drill-down should move focus to #stats-lobby-back-btn'
+  );
+  assert.strictEqual(
+    politeEnMobile.textContent,
+    '',
+    'mobile drill-down must skip live announcement to avoid double-speaking'
+  );
+  hEnMobile.FootyUI.closeStatsModal();
+
+  // Spanish mobile (375px): focuses #stats-lobby-back-btn and skips live announcement
+  const hEsMobile = createHarness('/es/', { innerWidth: 375 });
+  seedStats(hEsMobile);
+  hEsMobile.fireDOMContentLoaded();
+  hEsMobile.FootyUI.openStatsModal('lobby');
+  const politeEsMobile = hEsMobile.document.getElementById('fa-live-polite');
+  politeEsMobile.textContent = '';
+  const modalEsMobile = hEsMobile.document.getElementById('stats-modal');
+  modalEsMobile._faLobbySelectGame('club_connect');
+  hEsMobile.flushTimeouts();
+  assert.strictEqual(
+    hEsMobile.document.activeElement?.id,
+    'stats-lobby-back-btn',
+    'Spanish mobile drill-down should move focus to #stats-lobby-back-btn'
+  );
+  assert.strictEqual(
+    politeEsMobile.textContent,
+    '',
+    'Spanish mobile drill-down must skip live announcement'
+  );
+  hEsMobile.FootyUI.closeStatsModal();
 });
 
 test('computes board-game metrics, Win %, score tiers, excludes bit_* archives, and highlights today', () => {

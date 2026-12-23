@@ -1,0 +1,468 @@
+"""Tests for .github/workflows/sync_cronjob_org.yml and scripts/setup_cronjob_org.py."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+import scripts.setup_cronjob_org as cron
+
+WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "sync_cronjob_org.yml"
+
+STUB_SETUP_SCRIPT = textwrap.dedent(
+    """\
+    #!/usr/bin/env python3
+    import os
+    import sys
+    from pathlib import Path
+
+    args = sys.argv[1:]
+    calls_file = Path(os.environ["STUB_CALLS_FILE"])
+    with calls_file.open("a", encoding="utf-8") as fh:
+        fh.write(" ".join(args) + "\\n")
+
+    state_file = Path(os.environ["STUB_STATE_FILE"])
+    scenario = os.environ.get("STUB_SCENARIO", "in_sync")
+
+    if "--check" in args:
+        if scenario == "auth_401":
+            print("  ❌ Could not fetch existing jobs: HTTP 401 - Unauthorized")
+            sys.exit(1)
+        if scenario == "drift_then_fixed" and not state_file.exists():
+            for i in range(1, 8):
+                print(f"  ✅ OK: 'Job {i}' (Job ID: {i})")
+            for i in range(8, 13):
+                print(f"  ❌ MISSING: 'Job {i} [ES]'")
+            print("\\n❌ Drift check failed: 5 job(s) missing, disabled, or misconfigured.")
+            sys.exit(1)
+        if scenario == "always_drift":
+            for i in range(1, 8):
+                print(f"  ✅ OK: 'Job {i}' (Job ID: {i})")
+            for i in range(8, 13):
+                print(f"  ❌ DRIFT: 'Job {i} [ES]' (Job ID: {i}) -> enabled=False (expected True)")
+            print("\\n❌ Drift check failed: 5 job(s) missing, disabled, or misconfigured.")
+            sys.exit(1)
+        for i in range(1, 13):
+            print(f"  ✅ OK: 'Job {i}' (Job ID: {i})")
+        print("\\n✨ All 12 Playmaker jobs are present, enabled, and in sync!")
+        sys.exit(0)
+
+    if "--sync" in args:
+        if scenario == "sync_auth_403":
+            print("  ❌ Could not fetch existing jobs: HTTP 403 - Forbidden")
+            sys.exit(1)
+        if scenario == "sync_fail":
+            print("  ❌ Synchronization completed with 1 error(s).")
+            sys.exit(1)
+        state_file.write_text("synced", encoding="utf-8")
+        print("\\n✨ All active Playmaker jobs are synchronized in cron-job.org!")
+        sys.exit(0)
+
+    print(f"Unexpected args: {args}", file=sys.stderr)
+    sys.exit(2)
+    """
+)
+
+
+def _extract_run_script(workflow_text: str) -> str:
+    """Extract the `run: |` block for the sync/check step from sync_cronjob_org.yml."""
+    lines = workflow_text.splitlines()
+    start_idx = None
+    run_indent = None
+    for idx, line in enumerate(lines):
+        stripped = line.lstrip(" ")
+        if stripped == "run: |":
+            start_idx = idx + 1
+            run_indent = len(line) - len(stripped)
+            break
+    if start_idx is None or run_indent is None:
+        raise AssertionError("Could not locate `run: |` block in sync_cronjob_org.yml")
+
+    script_lines: list[str] = []
+    block_indent: int | None = None
+    for line in lines[start_idx:]:
+        if not line.strip():
+            script_lines.append("")
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent <= run_indent:
+            break
+        if block_indent is None:
+            block_indent = indent
+        script_lines.append(line[block_indent:])
+
+    return "\n".join(script_lines) + "\n"
+
+
+class TestSyncCronjobOrgWorkflowConfig(unittest.TestCase):
+    """Validates triggers, paths, permissions, concurrency, and shell syntax of sync_cronjob_org.yml."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.workflow_text = WORKFLOW_PATH.read_text(encoding="utf-8")
+        cls.run_script = _extract_run_script(cls.workflow_text)
+
+    def test_triggers_push_schedule_and_workflow_dispatch(self) -> None:
+        # Path-scoped push trigger on main
+        self.assertRegex(
+            self.workflow_text,
+            r"(?ms)^  push:\s*\n    branches:\s*\n      - main\s*\n    paths:\s*\n"
+            r"      - ['\"]?scripts/setup_cronjob_org\.py['\"]?\s*\n"
+            r"      - ['\"]?\.github/workflows/sync_cronjob_org\.yml['\"]?\s*$",
+        )
+        # Daily schedule at 06:15 UTC
+        self.assertRegex(
+            self.workflow_text,
+            r"(?m)^\s*-\s*cron:\s*'15 6 \* \* \*'\s*$",
+        )
+        # Manual workflow_dispatch with check/sync choice input defaulting to check
+        self.assertIn("workflow_dispatch:", self.workflow_text)
+        self.assertIn("default: 'check'", self.workflow_text)
+        self.assertRegex(self.workflow_text, r"(?m)^\s*- check\s*$")
+        self.assertRegex(self.workflow_text, r"(?m)^\s*- sync\s*$")
+
+    def test_permissions_and_concurrency_guardrails(self) -> None:
+        self.assertRegex(
+            self.workflow_text,
+            r"(?ms)^permissions:\s*\n  contents: read\s*$",
+        )
+        self.assertRegex(
+            self.workflow_text,
+            r"(?ms)^concurrency:\s*\n  group: sync-cronjob-org\s*\n  cancel-in-progress: false\s*$",
+        )
+        self.assertIn("EVENT_NAME: ${{ github.event_name }}", self.workflow_text)
+        self.assertIn("INPUT_ACTION: ${{ github.event.inputs.action }}", self.workflow_text)
+        self.assertIn("CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}", self.workflow_text)
+        self.assertIn("GITHUB_CRON_TOKEN: ${{ secrets.GITHUB_CRON_TOKEN }}", self.workflow_text)
+
+    def test_run_script_passes_bash_syntax_check(self) -> None:
+        proc = subprocess.run(
+            ["bash", "-n"],
+            input=self.run_script,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(proc.returncode, 0, f"bash -n failed:\n{proc.stderr}")
+
+
+class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
+    """Executes the extracted workflow shell script against a stub setup_cronjob_org.py."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.run_script = _extract_run_script(WORKFLOW_PATH.read_text(encoding="utf-8"))
+
+    def _run_workflow_step(
+        self,
+        *,
+        event_name: str,
+        input_action: str = "",
+        cronjob_api_key: str | None = "TEST_SECRET_CRON_KEY_123",
+        github_cron_token: str | None = "TEST_SECRET_GH_PAT_456",
+        scenario: str = "in_sync",
+    ) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            scripts_dir = tmp_path / "scripts"
+            scripts_dir.mkdir(parents=True, exist_ok=True)
+            stub_path = scripts_dir / "setup_cronjob_org.py"
+            stub_path.write_text(STUB_SETUP_SCRIPT, encoding="utf-8")
+
+            calls_file = tmp_path / "calls.txt"
+            state_file = tmp_path / "synced.flag"
+            summary_file = tmp_path / "step_summary.md"
+
+            env = {
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "EVENT_NAME": event_name,
+                "INPUT_ACTION": input_action,
+                "GITHUB_STEP_SUMMARY": str(summary_file),
+                "STUB_CALLS_FILE": str(calls_file),
+                "STUB_STATE_FILE": str(state_file),
+                "STUB_SCENARIO": scenario,
+            }
+            if cronjob_api_key is not None:
+                env["CRONJOB_API_KEY"] = cronjob_api_key
+            if github_cron_token is not None:
+                env["GITHUB_CRON_TOKEN"] = github_cron_token
+
+            proc = subprocess.run(
+                ["bash", "-c", self.run_script],
+                cwd=tmp_path,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            calls = (
+                [
+                    line.strip()
+                    for line in calls_file.read_text(encoding="utf-8").splitlines()
+                    if line
+                ]
+                if calls_file.exists()
+                else []
+            )
+            summary = summary_file.read_text(encoding="utf-8") if summary_file.exists() else ""
+
+            # Guardrail: secrets must never leak into stdout, stderr, or step summary
+            for secret in (cronjob_api_key, github_cron_token):
+                if secret:
+                    self.assertNotIn(secret, proc.stdout)
+                    self.assertNotIn(secret, proc.stderr)
+                    self.assertNotIn(secret, summary)
+
+            return proc, calls, summary
+
+    def test_push_event_runs_sync_then_check_and_writes_summary(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="push",
+            input_action="",
+            scenario="drift_then_fixed",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ["--sync", "--check"])
+        self.assertIn("| Trigger event | `push` |", summary)
+        self.assertIn("| Operation mode | `sync` |", summary)
+        self.assertIn("| Sync outcome | Synced and verified |", summary)
+        self.assertIn("| Verified jobs | 12 / 12 |", summary)
+
+    def test_schedule_event_in_sync_skips_sync(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="schedule",
+            scenario="in_sync",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ["--check"])
+        self.assertIn("| Trigger event | `schedule` |", summary)
+        self.assertIn("| Operation mode | `auto-remediate` |", summary)
+        self.assertIn("| Sync outcome | In sync (no drift detected) |", summary)
+        self.assertIn("| Verified jobs | 12 / 12 |", summary)
+
+    def test_schedule_event_with_drift_auto_remediates_and_verifies(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="schedule",
+            scenario="drift_then_fixed",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ["--check", "--sync", "--check"])
+        self.assertIn("| Trigger event | `schedule` |", summary)
+        self.assertIn("| Operation mode | `auto-remediate` |", summary)
+        self.assertIn("| Sync outcome | Drift detected and auto-remediated |", summary)
+        self.assertIn("| Verified jobs | 12 / 12 |", summary)
+
+    def test_schedule_event_with_drift_fails_loudly_when_github_token_missing(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="schedule",
+            github_cron_token="",
+            scenario="drift_then_fixed",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, ["--check"])
+        self.assertIn("::error::", proc.stderr)
+        self.assertIn("GITHUB_CRON_TOKEN", proc.stderr)
+        self.assertIn("missing GITHUB_CRON_TOKEN", summary)
+        self.assertIn("| Verified jobs | 7 / 12 |", summary)
+        self.assertIn("#### Remediation", summary)
+
+    def test_workflow_dispatch_check_runs_check_only_without_github_token(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="workflow_dispatch",
+            input_action="check",
+            github_cron_token="",
+            scenario="in_sync",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ["--check"])
+        self.assertIn("| Trigger event | `workflow_dispatch` |", summary)
+        self.assertIn("| Operation mode | `check` |", summary)
+        self.assertIn("| Sync outcome | Verified in sync (check-only) |", summary)
+        self.assertIn("| Verified jobs | 12 / 12 |", summary)
+
+    def test_workflow_dispatch_sync_runs_sync_then_check(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="workflow_dispatch",
+            input_action="sync",
+            scenario="drift_then_fixed",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ["--sync", "--check"])
+        self.assertIn("| Trigger event | `workflow_dispatch` |", summary)
+        self.assertIn("| Operation mode | `sync` |", summary)
+        self.assertIn("| Sync outcome | Synced and verified |", summary)
+        self.assertIn("| Verified jobs | 12 / 12 |", summary)
+
+    def test_workflow_dispatch_invalid_action_fails_loudly(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="workflow_dispatch",
+            input_action="delete_all",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, [])
+        self.assertIn("::error::Unsupported action 'delete_all'", proc.stderr)
+        self.assertIn("Failed: unsupported action 'delete_all'", summary)
+
+    def test_missing_cronjob_api_key_fails_loudly_across_events(self) -> None:
+        for event_name, action in (
+            ("push", ""),
+            ("schedule", ""),
+            ("workflow_dispatch", "check"),
+            ("workflow_dispatch", "sync"),
+        ):
+            with self.subTest(event_name=event_name, action=action):
+                proc, calls, summary = self._run_workflow_step(
+                    event_name=event_name,
+                    input_action=action,
+                    cronjob_api_key="",
+                )
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(calls, [])
+                self.assertIn("::error::CRONJOB_API_KEY", proc.stderr)
+                self.assertIn("Failed: missing CRONJOB_API_KEY", summary)
+                self.assertIn("#### Remediation", summary)
+
+    def test_missing_github_cron_token_fails_before_sync(self) -> None:
+        for event_name, action in (("push", ""), ("workflow_dispatch", "sync")):
+            with self.subTest(event_name=event_name, action=action):
+                proc, calls, summary = self._run_workflow_step(
+                    event_name=event_name,
+                    input_action=action,
+                    github_cron_token="",
+                )
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(calls, [])
+                self.assertIn("::error::GITHUB_CRON_TOKEN", proc.stderr)
+                self.assertIn("Failed: missing GITHUB_CRON_TOKEN", summary)
+                self.assertIn("#### Remediation", summary)
+
+    def test_auth_rejection_fails_loudly_without_retrying_sync_on_schedule(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="schedule",
+            scenario="auth_401",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, ["--check"])
+        self.assertIn("::error::CRONJOB_API_KEY was rejected", proc.stderr)
+        self.assertIn("HTTP 401/403", summary)
+        self.assertIn("#### Remediation", summary)
+
+
+class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
+    """Verifies all 12 JOB_SPECS entries (including all 5 Spanish slots) and sync idempotency."""
+
+    def test_all_twelve_job_specs_and_five_spanish_slots(self) -> None:
+        self.assertEqual(len(cron.JOB_SPECS), 12)
+
+        es_slots: dict[str, tuple[int, int]] = {}
+        en_slots: dict[str, tuple[int, int]] = {}
+        other_workflows: set[str] = set()
+
+        for spec in cron.JOB_SPECS:
+            wf = spec["workflow"]
+            if wf == "daily_shorts_reels.yml":
+                inputs = spec["body"]["inputs"]
+                mode = inputs["mode"]
+                lang = inputs.get("lang", "en")
+                slot = (spec["schedule"]["hours"][0], spec["schedule"]["minutes"][0])
+                self.assertEqual(spec["schedule"]["timezone"], "UTC")
+                if lang == "es":
+                    es_slots[mode] = slot
+                    self.assertIn("[ES]", spec["title"])
+                else:
+                    en_slots[mode] = slot
+                    self.assertNotIn("[ES]", spec["title"])
+            else:
+                other_workflows.add(wf)
+
+        self.assertEqual(
+            es_slots,
+            {
+                "short": (1, 30),
+                "linem_up": (12, 30),
+                "this_and_that": (15, 30),
+                "played_with": (18, 30),
+                "career_flight": (20, 30),
+            },
+        )
+        self.assertEqual(
+            en_slots,
+            {
+                "linem_up": (3, 0),
+                "career_flight": (7, 0),
+                "played_with": (14, 0),
+                "short": (17, 0),
+                "this_and_that": (23, 0),
+            },
+        )
+        self.assertEqual(other_workflows, {"deploy.yml", "auto_reply_comments.yml"})
+
+    def test_repeated_sync_is_idempotent_and_handles_429_retries(self) -> None:
+        stored_jobs: list[dict] = []
+        next_id = [100]
+        call_methods: list[str] = []
+        rate_limited_once = [False]
+
+        def fake_urlopen(req, timeout=20):
+            method = req.get_method()
+            call_methods.append(method)
+            if method == "PUT" and not rate_limited_once[0]:
+                rate_limited_once[0] = True
+                raise urllib.error.HTTPError(
+                    req.full_url,
+                    429,
+                    "Too Many Requests",
+                    hdrs=None,
+                    fp=io.BytesIO(b"rate limited"),
+                )
+
+            resp = mock.MagicMock()
+            if method == "GET" and req.full_url.endswith("/jobs"):
+                payload = {"jobs": [json.loads(json.dumps(j)) for j in stored_jobs]}
+            elif method == "PUT":
+                body = json.loads(req.data.decode("utf-8"))
+                job_obj = dict(body["job"])
+                job_obj["jobId"] = next_id[0]
+                next_id[0] += 1
+                stored_jobs.append(job_obj)
+                payload = {"jobId": job_obj["jobId"]}
+            else:
+                raise AssertionError(f"Unexpected HTTP call: {method} {req.full_url}")
+
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            resp.__exit__.return_value = None
+            return resp
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch("time.sleep", return_value=None) as mock_sleep,
+        ):
+            self.assertTrue(cron.deploy_via_cronjob_api("KEY_1", "PAT_1"))
+            self.assertEqual(len(stored_jobs), 12)
+            self.assertTrue(rate_limited_once[0])
+            self.assertTrue(mock_sleep.called)
+
+            # Second sync must create/patch/delete 0 jobs (idempotent)
+            call_methods.clear()
+            self.assertTrue(cron.deploy_via_cronjob_api("KEY_1", "PAT_1"))
+            self.assertEqual(call_methods, ["GET"])
+            self.assertEqual(len(stored_jobs), 12)
+
+            # Check passes with all 12 jobs in sync
+            self.assertTrue(cron.check_cronjob_api("KEY_1"))
+
+
+if __name__ == "__main__":
+    unittest.main()

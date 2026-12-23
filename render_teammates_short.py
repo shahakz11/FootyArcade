@@ -444,15 +444,14 @@ def generate_social_copy(
         "grandes clubes" if norm_lang == "es" else "top clubs"
     )
 
-    from scripts.social_config import build_utm_url
+    from scripts.social_config import format_platform_cta_url
 
-    play_url = build_utm_url(
-        source="instagram",
+    play_url = format_platform_cta_url(
+        platform="instagram",
         medium="reels",
         campaign="teammates_daily",
         game_id="teammates",
         lang=norm_lang,
-        content="es" if norm_lang == "es" else None,
     )
 
     if norm_lang == "es":

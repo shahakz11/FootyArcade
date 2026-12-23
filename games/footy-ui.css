@@ -43,7 +43,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=35) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=36) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -2045,7 +2045,9 @@ footer {
   header #stats-btn,
   header #how-to-play-btn,
   header #fa-settings-btn,
-  header .fa-header-report-btn {
+  header .fa-header-report-btn,
+  header #fa-open-challenge-btn,
+  header .fa-header-oc-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2261,6 +2263,14 @@ footer {
     color: CanvasText;
     forced-color-adjust: auto;
   }
+  .fa-skip-link:focus-visible {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
 }
 .fa-leaderboard-table button:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
@@ -2358,6 +2368,22 @@ footer {
     flex-wrap: wrap;
   }
 }
+@media (max-width: 420px) {
+  header.fa-game-header {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  header.fa-game-header > .fa-game-header-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  header.fa-game-header ~ main {
+    padding-top: 7rem;
+  }
+}
 @media (max-width: 400px) {
   div.fa-standings-stats {
     display: grid;
@@ -2379,6 +2405,57 @@ footer {
     letter-spacing: 0.03em;
     overflow-wrap: anywhere;
   }
+}
+.fa-skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.75rem;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  z-index: 100002;
+}
+.fa-skip-link:focus-visible {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: nowrap;
+  background: #39ff14;
+  color: #000000;
+  font-family:
+    "Space Grotesk",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border: 2px solid #0b0d0e;
+  border-radius: 9999px;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: 0 0 14px rgba(57, 255, 20, 0.65), 0 4px 16px rgba(0, 0, 0, 0.75);
+}
+:root[data-theme=light] .fa-skip-link:focus-visible {
+  outline-color: #0f172a;
+}
+#main-content {
+  scroll-margin-top: 5rem;
 }
 @media (prefers-reduced-motion: reduce) {
   html {

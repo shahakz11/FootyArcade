@@ -1854,7 +1854,11 @@ jobs:
         self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
         self.assertIn("git ls-files '*.command' '*.sh'", hygiene_block)
         self.assertIn("bash -n", hygiene_block)
-        self.assertIn("shellcheck", hygiene_block)
+        self.assertNotRegex(
+            hygiene_block,
+            r"(?m)^\s*shellcheck\s+",
+            "repo-hygiene job must run pinned shellcheck via pre-commit instead of system shellcheck",
+        )
         self.assertIn(
             "python3 scripts/lint_composite_actions.py",
             hygiene_block,
@@ -1878,6 +1882,20 @@ jobs:
             hygiene_block,
         )
         self.assertIn("--all-files", hygiene_block)
+        pre_commit_loop_match = re.search(
+            r"for hook in (?P<hooks>[\s\S]*?);\s*do\s+pre-commit run \"\$hook\" --all-files",
+            hygiene_block,
+        )
+        self.assertIsNotNone(
+            pre_commit_loop_match,
+            'repo-hygiene job must iterate over hooks with pre-commit run "$hook" --all-files',
+        )
+        assert pre_commit_loop_match is not None
+        pre_commit_hooks_in_ci = {
+            token
+            for token in pre_commit_loop_match.group("hooks").replace("\\", " ").split()
+            if token
+        }
         for hook_id in (
             "check-yaml",
             "check-json",
@@ -1885,11 +1903,12 @@ jobs:
             "check-merge-conflict",
             "trailing-whitespace",
             "end-of-file-fixer",
+            "shellcheck",
         ):
             self.assertIn(
                 hook_id,
-                hygiene_block,
-                f"repo-hygiene job must run structural pre-commit hook {hook_id!r}",
+                pre_commit_hooks_in_ci,
+                f"repo-hygiene job must run pre-commit hook {hook_id!r} via pre-commit",
             )
         self.assertNotIn("continue-on-error: true", hygiene_block)
 
@@ -1938,8 +1957,13 @@ jobs:
         )
         self.assertRegex(
             pre_commit_text,
-            r"- id: prettier[\s\S]*?types_or:\s*\[[^\]]*\bcss\b[^\]]*\]",
+            r"- id: prettier(?:(?!- id:)[\s\S])*?types_or:\s*\[[^\]]*\bcss\b[^\]]*\]",
             "prettier pre-commit hook must include css in types_or",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: prettier(?:(?!- id:)[\s\S])*?types_or:\s*\[[^\]]*\bjson\b[^\]]*\]",
+            "prettier pre-commit hook must include json in types_or",
         )
         self.assertRegex(
             pre_commit_text,
