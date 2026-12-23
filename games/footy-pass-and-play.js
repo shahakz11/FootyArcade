@@ -1116,37 +1116,7 @@
       return loadLeaguePackPuzzle(matchState.packSlug, gameId, startIdx % total);
     }
 
-    // 2. Try 7-day archive puzzles (games/puzzles/{gameId}/p{N}.json)
-    const curNum = Number(matchState.puzzleNum) || Number(activeAdapter.getPuzzleNum?.()) || 1;
-    const base = resolveGamesBase();
-    for (let step = 1; step <= 7; step++) {
-      const candidateNum = curNum - step;
-      if (candidateNum < 1) break;
-      const key = `archive:${candidateNum}`;
-      if (played.has(key)) continue;
-      try {
-        const payload = await fetchJson(
-          `${base}puzzles/${encodeURIComponent(gameId)}/p${candidateNum}.json`
-        );
-        const unwrapped = unwrapPuzzlePayload(payload);
-        if (unwrapped && typeof unwrapped === 'object') {
-          played.add(key);
-          return {
-            puzzleData: unwrapped,
-            meta: {
-              puzzleNum: candidateNum,
-              puzzleId: resolvePuzzleId(payload, candidateNum),
-              packSlug: '',
-              label: `${t('dailyPuzzle')} #${candidateNum}`,
-            },
-          };
-        }
-      } catch (_) {
-        // Archive JSON may not exist for this puzzle number; fall through to league pack
-      }
-    }
-
-    // 3. Fallback to Champions League pack in memory
+    // 2. Transition directly from default Current Puzzle to Champions League pack in memory
     try {
       const fallbackSlug = 'champions-league';
       const idx = matchState.fallbackPackIndex || 0;

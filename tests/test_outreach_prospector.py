@@ -580,8 +580,8 @@ class TestOutreachProspector(unittest.TestCase):
 
             scanned = []
 
-            def fake_scan(domain):
-                scanned.append(domain)
+            def fake_scan(domain, *, language="es"):
+                scanned.append((domain, language))
                 return {
                     "domain": domain,
                     "company": domain.split(".")[0].title(),
@@ -612,7 +612,7 @@ class TestOutreachProspector(unittest.TestCase):
                 )
 
             self.assertEqual(rc, 0)
-            self.assertEqual(scanned, ["biwenger.com", "whoareya.com"])
+            self.assertEqual(scanned, [("biwenger.com", "en"), ("whoareya.com", "en")])
             mock_sleep.assert_called_once_with(0.25)
 
             with csv_out.open(encoding="utf-8", newline="") as fh:
@@ -643,7 +643,7 @@ class TestOutreachProspector(unittest.TestCase):
             rc = outreach_prospector.main(["fotmob.com", "--en", "--push"])
 
         self.assertEqual(rc, 0)
-        mock_scan.assert_called_once_with("fotmob.com")
+        mock_scan.assert_called_once_with("fotmob.com", language="en")
         mock_push.assert_called_once_with("fotmob.com", is_spanish=False)
 
     def test_discovery_parses_itunes_podcast_payload_and_rss_fallback(self):
@@ -1103,6 +1103,307 @@ class TestOutreachProspector(unittest.TestCase):
         self.assertIn("/tmp/outreach_discovery_summary.json", wf)
         self.assertIn("GITHUB_STEP_SUMMARY", wf)
         self.assertGreaterEqual(wf.count("if: always()"), 2)
+        self.assertIn("cron: '0 4 * * 0'", wf)
+        self.assertNotIn("cron: '0 7 * * 0'", wf)
+        self.assertIn('"${GITHUB_EVENT_NAME:-}" = "schedule"', wf)
+        self.assertIn('if [ "$INPUT_DRY_RUN" = "true" ]; then', wf)
+
+    def test_push_verified_prospects_batch_retries_transient_lock_responses_with_backoff(self):
+        sample = [
+            {
+                "domain": "footyquiz.example",
+                "company": "Footy Quiz",
+                "email": "partners@footyquiz.example",
+                "mxVerified": True,
+                "parked": False,
+                "relevanceScore": 5,
+                "isSpanish": False,
+            }
+        ]
+        responses = [
+            FakeHTTPResponse({"status": "busy", "message": "Pipeline busy"}),
+            FakeHTTPResponse({"status": "locked", "message": "Script lock held"}),
+            FakeHTTPResponse(
+                {
+                    "status": "error",
+                    "code": "locked",
+                    "retryable": True,
+                    "message": "Could not acquire script lock for prospect ingestion after waiting 15000ms; retry shortly",
+                }
+            ),
+            FakeHTTPResponse({"status": "ok", "result": {"insertedReady": 1}}),
+        ]
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/test-deploy/exec",
+                "OUTREACH_API_TOKEN": "batch-secret-token",
+            },
+            clear=True,
+        ):
+            with (
+                mock.patch("urllib.request.urlopen", side_effect=responses) as mock_open,
+                mock.patch("time.sleep") as mock_sleep,
+            ):
+                resp = outreach_prospector.push_verified_prospects_batch(sample)
+
+        self.assertIsNotNone(resp)
+        self.assertEqual(resp["status"], "ok")
+        self.assertEqual(resp["result"]["insertedReady"], 1)
+        self.assertEqual(mock_open.call_count, 4)
+        self.assertEqual(
+            [call.args[0] for call in mock_sleep.call_args_list],
+            [2.0, 4.0, 8.0],
+        )
+
+    def test_push_verified_prospects_batch_caps_retries_and_returns_none_when_exhausted(self):
+        sample = [
+            {
+                "domain": "footyquiz.example",
+                "company": "Footy Quiz",
+                "email": "partners@footyquiz.example",
+                "mxVerified": True,
+                "parked": False,
+                "relevanceScore": 5,
+                "isSpanish": False,
+            }
+        ]
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/test-deploy/exec",
+                "OUTREACH_API_TOKEN": "batch-secret-token",
+            },
+            clear=True,
+        ):
+            with (
+                mock.patch(
+                    "urllib.request.urlopen",
+                    side_effect=lambda *_a, **_kw: FakeHTTPResponse(
+                        {"status": "locked", "message": "Script lock unavailable"}
+                    ),
+                ) as mock_open,
+                mock.patch("time.sleep") as mock_sleep,
+            ):
+                resp = outreach_prospector.push_verified_prospects_batch(sample)
+
+        self.assertIsNone(resp)
+        self.assertEqual(mock_open.call_count, outreach_prospector.INGEST_LOCK_MAX_RETRIES + 1)
+        self.assertEqual(
+            [call.args[0] for call in mock_sleep.call_args_list],
+            [2.0, 4.0, 8.0, 16.0],
+        )
+
+    def test_push_verified_prospects_batch_does_not_retry_permanent_errors(self):
+        sample = [
+            {
+                "domain": "footyquiz.example",
+                "company": "Footy Quiz",
+                "email": "partners@footyquiz.example",
+                "mxVerified": True,
+                "parked": False,
+                "relevanceScore": 5,
+                "isSpanish": False,
+            }
+        ]
+        permanent_responses = [
+            {"status": "unauthorized"},
+            {"status": "error", "message": "Invalid prospects payload: expected an array"},
+            {"status": "error", "message": "Invalid domain: blocked domain"},
+        ]
+
+        for payload in permanent_responses:
+            with self.subTest(payload=payload):
+                with mock.patch.dict(
+                    os.environ,
+                    {
+                        "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/test-deploy/exec",
+                        "OUTREACH_API_TOKEN": "batch-secret-token",
+                    },
+                    clear=True,
+                ):
+                    with (
+                        mock.patch(
+                            "urllib.request.urlopen",
+                            return_value=FakeHTTPResponse(payload),
+                        ) as mock_open,
+                        mock.patch("time.sleep") as mock_sleep,
+                    ):
+                        resp = outreach_prospector.push_verified_prospects_batch(sample)
+
+                self.assertIsNone(resp)
+                self.assertEqual(mock_open.call_count, 1)
+                mock_sleep.assert_not_called()
+
+    def test_extract_contacts_and_scan_filter_contact_forms_to_sorted_same_site_urls(self):
+        html = """
+        <html>
+          <head><title>Footy Quiz - Premier League Trivia</title></head>
+          <body>
+            <a href="https://support.zendesk.com/hc/en-us/contact">Offsite Zendesk</a>
+            <a href="https://otherfootball.example/contact">Offsite Domain</a>
+            <a href="https://sub.footyquiz.example/contact">Subdomain</a>
+            <a href="/support-center#top">Support</a>
+            <a href="/contact-us">Contact</a>
+            <a href="/advertise">Advertise</a>
+            <a href="/help-desk">Help</a>
+            <a href="https://www.footyquiz.example/contact-us">Duplicate WWW</a>
+          </body>
+        </html>
+        """
+        extracted = outreach_prospector.extract_contacts_from_html(
+            html, "https://footyquiz.example"
+        )
+        self.assertEqual(
+            extracted["contact_forms"],
+            [
+                "https://footyquiz.example/advertise",
+                "https://footyquiz.example/contact-us",
+                "https://footyquiz.example/help-desk",
+            ],
+        )
+
+        with (
+            mock.patch.object(
+                outreach_prospector,
+                "fetch_url",
+                return_value=(html, "https://footyquiz.example"),
+            ),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            scan_res = outreach_prospector.scan_prospect_domain("footyquiz.example", language="en")
+
+        self.assertEqual(
+            scan_res["contact_forms"],
+            [
+                "https://footyquiz.example/advertise",
+                "https://footyquiz.example/contact-us",
+                "https://footyquiz.example/help-desk",
+            ],
+        )
+        payload = outreach_prospector.build_verified_prospect_payload(scan_res)
+        self.assertEqual(payload["contactForm"], "https://footyquiz.example/advertise")
+
+    def test_cli_manual_mode_exits_one_when_push_fails_and_passes_language(self):
+        fake_result = {
+            "domain": "fotmob.com",
+            "company": "FotMob",
+            "verified_emails": ["press@fotmob.com"],
+            "unverified_emails": [],
+            "contact_forms": [],
+            "socials": {},
+        }
+        with (
+            mock.patch.object(
+                outreach_prospector, "scan_prospect_domain", return_value=fake_result
+            ) as mock_scan,
+            mock.patch.object(
+                outreach_prospector, "push_to_google_sheet", return_value=False
+            ) as mock_push,
+        ):
+            rc = outreach_prospector.main(["fotmob.com", "--en", "--push"])
+
+        self.assertEqual(rc, 1)
+        mock_scan.assert_called_once_with("fotmob.com", language="en")
+        mock_push.assert_called_once_with("fotmob.com", is_spanish=False)
+
+    def test_run_discovery_pipeline_flushes_partial_summary_on_exception_and_sigterm(self):
+        import signal
+
+        def fake_discover(_lang, _norm, _fetch, **_kwargs):
+            return [
+                {"domain": "firstfooty.example", "language": "en", "source": "itunes_podcasts"},
+                {"domain": "secondfooty.example", "language": "en", "source": "itunes_podcasts"},
+            ]
+
+        def _ok_scan_result(domain, language, source):
+            return {
+                "domain": domain,
+                "company": domain.split(".")[0].title(),
+                "verified_emails": [f"partners@{domain}"],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": f"partners@{domain}",
+                "mx_verified": True,
+                "parked": False,
+                "relevance_score": 5,
+                "is_relevant": True,
+                "language": language,
+                "source": source,
+                "contact_forms": [],
+                "socials": {},
+            }
+
+        # 1. Partial summary flushed when an unexpected exception aborts scanning
+        def fake_scan_raises(domain, *, language="en", source="manual"):
+            if domain == "secondfooty.example":
+                raise RuntimeError("simulated scan crash")
+            return _ok_scan_result(domain, language, source)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            json_out = os.path.join(tmpdir, "partial_exception.json")
+            with (
+                mock.patch.object(
+                    outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+                ),
+                mock.patch.object(
+                    outreach_prospector, "scan_prospect_domain", side_effect=fake_scan_raises
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "simulated scan crash"):
+                    outreach_prospector.run_discovery_pipeline(
+                        languages=("en",),
+                        max_prospects=5,
+                        dry_run=True,
+                        json_out=json_out,
+                    )
+
+            summary = json.loads(pathlib.Path(json_out).read_text(encoding="utf-8"))
+            self.assertFalse(summary["ok"])
+            self.assertEqual(summary["scanned"], 1)
+            self.assertEqual(summary["accepted"], 1)
+            self.assertEqual([p["domain"] for p in summary["prospects"]], ["firstfooty.example"])
+            self.assertTrue(any("simulated scan crash" in err for err in summary["errors"]))
+
+        # 2. Partial summary flushed on SIGTERM and previous handler restored
+        if hasattr(signal, "SIGTERM"):
+            prev_handler = signal.getsignal(signal.SIGTERM)
+
+            def fake_scan_sigterm(domain, *, language="en", source="manual"):
+                if domain == "secondfooty.example":
+                    os.kill(os.getpid(), signal.SIGTERM)
+                return _ok_scan_result(domain, language, source)
+
+            with tempfile.TemporaryDirectory() as tmpdir:
+                json_out = os.path.join(tmpdir, "partial_sigterm.json")
+                with (
+                    mock.patch.object(
+                        outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+                    ),
+                    mock.patch.object(
+                        outreach_prospector, "scan_prospect_domain", side_effect=fake_scan_sigterm
+                    ),
+                ):
+                    with self.assertRaises(SystemExit) as cm:
+                        outreach_prospector.run_discovery_pipeline(
+                            languages=("en",),
+                            max_prospects=5,
+                            dry_run=True,
+                            json_out=json_out,
+                        )
+
+                self.assertEqual(cm.exception.code, 128 + signal.SIGTERM)
+                self.assertIs(signal.getsignal(signal.SIGTERM), prev_handler)
+                summary = json.loads(pathlib.Path(json_out).read_text(encoding="utf-8"))
+                self.assertFalse(summary["ok"])
+                self.assertEqual(summary["scanned"], 1)
+                self.assertEqual(summary["accepted"], 1)
+                self.assertEqual(
+                    [p["domain"] for p in summary["prospects"]], ["firstfooty.example"]
+                )
+                self.assertTrue(any("terminated early" in err for err in summary["errors"]))
 
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)

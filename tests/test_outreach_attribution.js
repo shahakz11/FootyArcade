@@ -332,18 +332,39 @@ function createMockSheet(name, initialRows = []) {
   };
 }
 
-function loadAnalyticsGas(initialSheets = {}, scriptProps = {}) {
+function loadAnalyticsGas(
+  initialSheets = {},
+  scriptProps = {},
+  { fetchResponder = null, uiAvailable = false } = {}
+) {
   const sheets = {};
   for (const [k, v] of Object.entries(initialSheets)) {
     sheets[k] = createMockSheet(k, v);
   }
   const urlFetchCalls = [];
+  const menuItems = [];
 
   const mockSpreadsheet = {
     getSheetByName: (name) => sheets[name] || null,
     insertSheet: (name) => {
       sheets[name] = createMockSheet(name, []);
       return sheets[name];
+    },
+  };
+
+  const mockUi = {
+    createMenu: (title) => {
+      const menu = {
+        addItem(label, fnName) {
+          menuItems.push({ menuTitle: title, label, fnName });
+          return menu;
+        },
+        addSeparator() {
+          return menu;
+        },
+        addToUi() {},
+      };
+      return menu;
     },
   };
 
@@ -355,6 +376,12 @@ function loadAnalyticsGas(initialSheets = {}, scriptProps = {}) {
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       flush: () => {},
+      getUi: () => {
+        if (!uiAvailable) {
+          throw new Error('UI unavailable');
+        }
+        return mockUi;
+      },
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -386,6 +413,9 @@ function loadAnalyticsGas(initialSheets = {}, scriptProps = {}) {
     UrlFetchApp: {
       fetch: (url, opts) => {
         urlFetchCalls.push({ url, opts });
+        if (typeof fetchResponder === 'function') {
+          return fetchResponder(url, opts);
+        }
         return { getResponseCode: () => 200, getContentText: () => '{"status":"ok"}' };
       },
     },
@@ -395,7 +425,7 @@ function loadAnalyticsGas(initialSheets = {}, scriptProps = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
   const ctx = vm.createContext(sandbox);
   vm.runInContext(code, ctx);
-  return { ctx, sheets, urlFetchCalls };
+  return { ctx, sheets, urlFetchCalls, menuItems };
 }
 
 // Test 5: google-apps-script.js increments Outreach_Referrals counter without raw visitor IDs
@@ -790,6 +820,181 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}) {
   assert.strictEqual(esRow[17], '2026-12-22T11:00:00.000Z');
   console.log(
     '  ✓ gas_outreach/Code.js sync_outreach_attribution enforces auth and updates EN & ES tabs'
+  );
+}
+
+// Test 8: runOutreachAttributionRollup rejects HTTP 200 JSON unauthorized/error/invalid-JSON responses
+{
+  const baseProps = {
+    OUTREACH_WEBHOOK_URL: 'https://script.google.com/macros/s/outreach/exec',
+    OUTREACH_API_TOKEN: 'outreach-secret',
+  };
+
+  // 8a: HTTP 200 with { status: "unauthorized" }
+  {
+    const { ctx } = loadAnalyticsGas({}, baseProps, {
+      fetchResponder: () => ({
+        getResponseCode: () => 200,
+        getContentText: () => JSON.stringify({ status: 'unauthorized' }),
+      }),
+    });
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, false);
+    assert.strictEqual(res.sync.statusCode, 200);
+    assert.strictEqual(res.sync.responseStatus, 'unauthorized');
+    assert.ok(res.sync.error && res.sync.error.includes('unauthorized'));
+  }
+
+  // 8b: HTTP 200 with { status: "error", message: "Sheet unavailable" }
+  {
+    const { ctx } = loadAnalyticsGas({}, baseProps, {
+      fetchResponder: () => ({
+        getResponseCode: () => 200,
+        getContentText: () => JSON.stringify({ status: 'error', message: 'Sheet unavailable' }),
+      }),
+    });
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, false);
+    assert.strictEqual(res.sync.statusCode, 200);
+    assert.strictEqual(res.sync.responseStatus, 'error');
+    assert.strictEqual(res.sync.error, 'Sheet unavailable');
+  }
+
+  // 8c: HTTP 200 with non-JSON HTML error body
+  {
+    const { ctx } = loadAnalyticsGas({}, baseProps, {
+      fetchResponder: () => ({
+        getResponseCode: () => 200,
+        getContentText: () => '<html><body>Authorization required</body></html>',
+      }),
+    });
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, false);
+    assert.strictEqual(res.sync.statusCode, 200);
+    assert.ok(res.sync.error && res.sync.error.includes('Invalid JSON'));
+  }
+
+  // 8d: HTTP 500 even if body says status ok
+  {
+    const { ctx } = loadAnalyticsGas({}, baseProps, {
+      fetchResponder: () => ({
+        getResponseCode: () => 500,
+        getContentText: () => JSON.stringify({ status: 'ok' }),
+      }),
+    });
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, false);
+    assert.strictEqual(res.sync.statusCode, 500);
+  }
+
+  console.log(
+    '  ✓ runOutreachAttributionRollup sets sync.synced=false on HTTP 200 unauthorized/error/invalid-JSON responses'
+  );
+}
+
+// Test 9: google-apps-script.js onOpen() exposes installOutreachRollupTrigger and runOutreachAttributionRollup
+{
+  const { ctx, menuItems } = loadAnalyticsGas({}, {}, { uiAvailable: true });
+  ctx.onOpen();
+  const fnNames = menuItems.map((item) => item.fnName);
+  assert.ok(
+    fnNames.includes('runOutreachAttributionRollup'),
+    'onOpen menu must expose runOutreachAttributionRollup'
+  );
+  assert.ok(
+    fnNames.includes('installOutreachRollupTrigger'),
+    'onOpen menu must expose installOutreachRollupTrigger'
+  );
+
+  // Also verify onOpen does not throw when UI is unavailable
+  const headless = loadAnalyticsGas({}, {}, { uiAvailable: false });
+  assert.doesNotThrow(() => headless.ctx.onOpen());
+  console.log(
+    '  ✓ google-apps-script.js onOpen() exposes runOutreachAttributionRollup and installOutreachRollupTrigger'
+  );
+}
+
+// Test 10: Migrated 15-col sheet keeps attribution in N-R on subsequent sync_outreach_attribution without duplicating headers
+{
+  const pre475Headers = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Cookieless Landings',
+    'Consented Visits',
+    'Game Starts',
+    'Press Kit Downloads',
+    'Last Referral At',
+  ];
+  const initialSheets = {
+    'Outreach - English': [
+      pre475Headers,
+      [
+        'SENT',
+        'The Athletic',
+        'editorial',
+        'tips@theathletic.com',
+        '',
+        'https://theathletic.com',
+        'Subj',
+        'Body',
+        '2026-12-20',
+        '',
+        10,
+        3,
+        2,
+        1,
+        '2026-12-21T08:00:00.000Z',
+      ],
+    ],
+  };
+
+  const { ctx, sheets } = loadOutreachGas(initialSheets, { OUTREACH_API_TOKEN: 'outreach-secret' });
+  ctx.migrateAndEnsureFollowUpHeaders_(sheets['Outreach - English']);
+
+  const res = JSON.parse(
+    ctx
+      .doPost({
+        postData: {
+          contents: JSON.stringify({
+            action: 'sync_outreach_attribution',
+            token: 'outreach-secret',
+            partners: {
+              the_athletic: {
+                utm_source: 'the_athletic',
+                cookieless_landings: 15,
+                consented_visits: 6,
+                game_starts: 4,
+                press_kit_downloads: 2,
+                last_referral_at: '2026-12-22T12:00:00.000Z',
+              },
+            },
+          }),
+        },
+      })
+      .getContent()
+  );
+
+  assert.strictEqual(res.status, 'ok');
+  assert.strictEqual(
+    sheets['Outreach - English']._rows[0].length,
+    18,
+    'Must not duplicate headers'
+  );
+  assert.strictEqual(sheets['Outreach - English']._rows[1][13], 15);
+  assert.strictEqual(sheets['Outreach - English']._rows[1][14], 6);
+  assert.strictEqual(sheets['Outreach - English']._rows[1][15], 4);
+  assert.strictEqual(sheets['Outreach - English']._rows[1][16], 2);
+  assert.strictEqual(sheets['Outreach - English']._rows[1][17], '2026-12-22T12:00:00.000Z');
+  console.log(
+    '  ✓ Post-migration sync_outreach_attribution updates N-R in place without duplicating headers'
   );
 }
 

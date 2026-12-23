@@ -235,6 +235,7 @@ function loadGasOutreach({ urlFetchHandler = null, sheets = {} } = {}) {
     code +
       '\nthis.__EXPORTS = {' +
       ' SPANISH_LEADS, ENGLISH_LEADS,' +
+      ' BLOCKED_PRIMARY_EMAIL_PREFIXES, KNOWN_PARKED_DOMAINS,' +
       ' OUTREACH_UTM_MEDIUM, OUTREACH_UTM_CAMPAIGN_EN, OUTREACH_UTM_CAMPAIGN_ES,' +
       ' OUTREACH_OPTOUT_EN, OUTREACH_OPTOUT_ES,' +
       ' PLAYMAKER_URL_EN, PLAYMAKER_URL_ES' +
@@ -271,8 +272,22 @@ const BLOCKED_PRIMARY_PREFIXES = new Set([
   'no-reply',
   'donotreply',
   'do-not-reply',
+  'abuse',
+  'privacy',
+  'legal',
+  'billing',
+  'dpo',
+  'gdpr',
+  'help',
+  'webmaster',
+  'admin',
+  'careers',
 ]);
-const KNOWN_PARKED_OR_MISMATCHED_DOMAINS = new Set(['mundomaldini.com', 'rubenmartin.es']);
+const KNOWN_PARKED_OR_MISMATCHED_DOMAINS = new Set([
+  'mundomaldini.com',
+  'rubenmartin.es',
+  'marcadorint.com',
+]);
 
 function validateOfflineContactHygiene(
   csvRows,
@@ -906,6 +921,73 @@ function runTests() {
 
     console.log(
       '  ✓ ingestVerifiedProspects emits UTM-compliant bilingual pitches with opt-out footers and contact hygiene'
+    );
+  }
+
+  // 8. Parity check: blocked primary prefixes (17) and parked domains (3) stay in lockstep across GAS, JS tests, and Python verifier
+  {
+    const gasPrefixes = Array.from(gas.BLOCKED_PRIMARY_EMAIL_PREFIXES).sort();
+    const jsPrefixes = Array.from(BLOCKED_PRIMARY_PREFIXES).sort();
+    const gasParked = Array.from(gas.KNOWN_PARKED_DOMAINS).sort();
+    const jsParked = Array.from(KNOWN_PARKED_OR_MISMATCHED_DOMAINS).sort();
+
+    assert.strictEqual(gasPrefixes.length, 17, 'GAS must define all 17 blocked primary prefixes');
+    assert.deepStrictEqual(
+      gasPrefixes,
+      jsPrefixes,
+      'GAS BLOCKED_PRIMARY_EMAIL_PREFIXES must match JS test BLOCKED_PRIMARY_PREFIXES'
+    );
+    assert.strictEqual(gasParked.length, 3, 'GAS must define all 3 known parked domains');
+    assert.deepStrictEqual(
+      gasParked,
+      jsParked,
+      'GAS KNOWN_PARKED_DOMAINS must match JS test KNOWN_PARKED_OR_MISMATCHED_DOMAINS'
+    );
+
+    const pySource = fs.readFileSync(
+      path.join(REPO_ROOT, 'scripts', 'verify_outreach_leads.py'),
+      'utf8'
+    );
+    const extractPySet = (constName) => {
+      const match = pySource.match(
+        new RegExp(`${constName}\\s*=\\s*frozenset\\(\\s*\\{([\\s\\S]*?)\\}\\s*\\)`)
+      );
+      assert.ok(match, `Could not parse ${constName} from scripts/verify_outreach_leads.py`);
+      return Array.from(match[1].matchAll(/"([^"]+)"/g), (m) => m[1]).sort();
+    };
+    assert.deepStrictEqual(
+      gasPrefixes,
+      extractPySet('BLOCKED_PRIMARY_PREFIXES'),
+      'GAS BLOCKED_PRIMARY_EMAIL_PREFIXES must match scripts/verify_outreach_leads.py'
+    );
+    assert.deepStrictEqual(
+      gasParked,
+      extractPySet('KNOWN_PARKED_OR_MISMATCHED_DOMAINS'),
+      'GAS KNOWN_PARKED_DOMAINS must match scripts/verify_outreach_leads.py'
+    );
+
+    for (const prefix of gasPrefixes) {
+      assert.strictEqual(
+        sandbox.isBlockedPrimaryEmail(`${prefix}@example-club.com`),
+        true,
+        `isBlockedPrimaryEmail must reject blocked prefix "${prefix}@"`
+      );
+    }
+    for (const parkedDomain of gasParked) {
+      assert.strictEqual(
+        sandbox.isBlockedPrimaryEmail(`editorial@${parkedDomain}`),
+        true,
+        `isBlockedPrimaryEmail must reject parked domain "${parkedDomain}"`
+      );
+    }
+    assert.strictEqual(
+      sandbox.isBlockedPrimaryEmail('editorial@validclub.com'),
+      false,
+      'isBlockedPrimaryEmail must allow clean editorial addresses'
+    );
+
+    console.log(
+      '  ✓ Blocked primary prefixes (17) and parked domains (3) match across GAS, JS tests, and Python verifier'
     );
   }
 

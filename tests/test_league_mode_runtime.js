@@ -2828,7 +2828,6 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
 
   // 24. Replay FootyStorage wrapper: pre/post-boot construction, in-memory session, localStorage preservation, dailyOnly bypass
   {
-    const today = new Date().toISOString().slice(0, 10);
     const mockPack = {
       league: 'premier-league',
       name_en: 'Premier League',
@@ -2851,17 +2850,19 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       fetchImpl: async (url) => responder(url),
     });
 
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     const originalLeaguePayload = JSON.stringify({
       played: 3,
       won: 3,
       streak: 3,
       bestStreak: 3,
-      lastPlayedDate: today,
+      lastPlayedDate: yesterday,
       lastPuzzleNum: 3,
       history: {
-        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
-        2: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
-        3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterday },
+        2: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterday },
+        3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterday },
       },
     });
     const originalDailyPayload = JSON.stringify({
