@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
+from scripts.audio_manager import select_audio_track
 from scripts.badge_manager import get_club_badge, normalize_club_name
 from scripts.render_helpers import (
     FFMPEG_EXE,
@@ -708,7 +709,9 @@ def build_arcade_timeline(
     return cue_timeline, sfx_timeline, resolved_schedule, total_duration
 
 
-async def render_arcade_video(game_id="top_transfers", output_path=None, force=False, lang="en"):
+async def render_arcade_video(
+    game_id="top_transfers", output_path=None, force=False, lang="en", audio_path=None
+):
     """
     Synthesizes the complete 1080x1920 MP4 video for game_id using direct canvas rendering.
     """
@@ -751,8 +754,18 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
         voice_wav = os.path.join(temp_dir, "master_voice.wav")
         generate_narration_audio_track_from_cues(cue_timeline, TOTAL_DURATION, voice_wav)
 
+        music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
+        if music_bed is None:
+            music_bed = select_audio_track(game_id=game_id)
+
         master_audio_wav = os.path.join(temp_dir, "master_audio.wav")
-        build_audio_track(sfx_timeline, TOTAL_DURATION, master_audio_wav, voice_wav_path=voice_wav)
+        build_audio_track(
+            sfx_timeline,
+            TOTAL_DURATION,
+            master_audio_wav,
+            voice_wav_path=voice_wav,
+            music_bed_path=music_bed,
+        )
 
         # 2. Render Video Frames directly into single-pass FFmpeg pipe
         print(f"🖼️ Rendering {TOTAL_FRAMES} high-resolution frames (1080x1920 @ {FPS}fps)...")
@@ -969,6 +982,11 @@ if __name__ == "__main__":
     )
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--lang", default="en", choices=["en", "es"])
+    parser.add_argument("--audio", type=str, default=None, help="Path to custom music WAV bed")
     args = parser.parse_args()
 
-    asyncio.run(render_arcade_video(game_id=args.game, force=args.force, lang=args.lang))
+    asyncio.run(
+        render_arcade_video(
+            game_id=args.game, force=args.force, lang=args.lang, audio_path=args.audio
+        )
+    )

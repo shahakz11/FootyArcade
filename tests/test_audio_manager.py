@@ -183,5 +183,178 @@ class TestAudioManagerFiltering(unittest.TestCase):
             )
 
 
+class TestCuratedMusicBedIntegration(unittest.TestCase):
+    def test_build_audio_track_loads_curated_wav_loops_trims_and_preserves_44k(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import audio_sfx
+
+        curated_wav = os.path.join(BASE_DIR, "assets", "audio", "track_pulse_phonk.wav")
+        self.assertTrue(os.path.exists(curated_wav))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1) Longer duration (10.0s) requires looping the 7.5s curated bed
+            looped_out = os.path.join(tmpdir, "looped.wav")
+            audio_sfx.build_audio_track(
+                [("whoosh", 0.5)],
+                10.0,
+                looped_out,
+                music_bed_path=curated_wav,
+            )
+            sr_loop, data_loop = wavfile.read(looped_out)
+            self.assertEqual(sr_loop, audio_sfx.SAMPLE_RATE)
+            self.assertEqual(data_loop.ndim, 1)
+            self.assertEqual(len(data_loop), int(audio_sfx.SAMPLE_RATE * 10.5))
+            # Tail beyond 7.5s must still contain looped audio energy
+            tail_rms = float(
+                np.sqrt(
+                    np.mean((data_loop[int(8.0 * sr_loop) :].astype(np.float32) / 32768.0) ** 2)
+                )
+            )
+            self.assertGreater(tail_rms, 0.005)
+
+            # 2) Shorter duration (2.0s) trims cleanly and differs from procedural fallback
+            trimmed_out = os.path.join(tmpdir, "trimmed.wav")
+            proc_out = os.path.join(tmpdir, "proc.wav")
+            audio_sfx.build_audio_track([], 2.0, trimmed_out, music_bed_path=curated_wav)
+            audio_sfx.build_audio_track([], 2.0, proc_out, music_bed_path=None)
+            sr_trim, data_trim = wavfile.read(trimmed_out)
+            _, data_proc = wavfile.read(proc_out)
+            self.assertEqual(sr_trim, audio_sfx.SAMPLE_RATE)
+            self.assertEqual(len(data_trim), len(data_proc))
+            self.assertFalse(np.array_equal(data_trim, data_proc))
+
+    def test_build_audio_track_resamples_and_downmixes_stereo_bed(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import audio_sfx
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            stereo_22k = os.path.join(tmpdir, "stereo_22k.wav")
+            sr_in = 22050
+            t = np.linspace(0.0, 1.0, sr_in, endpoint=False, dtype=np.float32)
+            left = 0.5 * np.sin(2.0 * np.pi * 440.0 * t)
+            right = 0.5 * np.sin(2.0 * np.pi * 660.0 * t)
+            stereo = np.stack([left, right], axis=1)
+            wavfile.write(stereo_22k, sr_in, (stereo * 32767).astype(np.int16))
+
+            out_wav = os.path.join(tmpdir, "out.wav")
+            audio_sfx.build_audio_track([], 2.0, out_wav, music_bed_path=stereo_22k)
+            sr_out, data_out = wavfile.read(out_wav)
+            self.assertEqual(sr_out, audio_sfx.SAMPLE_RATE)
+            self.assertEqual(data_out.ndim, 1)
+            self.assertEqual(len(data_out), int(audio_sfx.SAMPLE_RATE * 2.5))
+            rms = float(np.sqrt(np.mean((data_out.astype(np.float32) / 32768.0) ** 2)))
+            self.assertGreater(rms, 0.02)
+
+    def test_build_audio_track_falls_back_when_bed_missing_or_corrupt(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import audio_sfx
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_out = os.path.join(tmpdir, "base.wav")
+            missing_out = os.path.join(tmpdir, "missing.wav")
+            corrupt_bed = os.path.join(tmpdir, "corrupt.wav")
+            corrupt_out = os.path.join(tmpdir, "corrupt_out.wav")
+
+            with open(corrupt_bed, "wb") as fh:
+                fh.write(b"NOT_A_WAV_FILE" * 100)
+
+            with patch.object(
+                audio_sfx,
+                "generate_background_rhythm_bed",
+                wraps=audio_sfx.generate_background_rhythm_bed,
+            ) as spy_rhythm:
+                np.random.seed(42)
+                audio_sfx.build_audio_track([], 1.5, base_out, music_bed_path=None)
+                np.random.seed(42)
+                audio_sfx.build_audio_track(
+                    [], 1.5, missing_out, music_bed_path=os.path.join(tmpdir, "does_not_exist.wav")
+                )
+                np.random.seed(42)
+                audio_sfx.build_audio_track([], 1.5, corrupt_out, music_bed_path=corrupt_bed)
+                self.assertEqual(spy_rhythm.call_count, 3)
+
+            _, d_base = wavfile.read(base_out)
+            _, d_missing = wavfile.read(missing_out)
+            _, d_corrupt = wavfile.read(corrupt_out)
+            self.assertTrue(np.array_equal(d_base, d_missing))
+            self.assertTrue(np.array_equal(d_base, d_corrupt))
+
+    def test_synthesize_career_audio_uses_curated_bed_and_falls_back(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import render_career_flight_short as rcfs
+
+        curated_wav = os.path.join(BASE_DIR, "assets", "audio", "stadium_hype_anthem.wav")
+        timeline = {
+            "total_duration": 3.0,
+            "intro_frames": 30,
+            "leg_duration": 1.0,
+            "legs": [{"travel_method": "flight"}],
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            curated_out = os.path.join(tmpdir, "curated.wav")
+            fallback_out = os.path.join(tmpdir, "fallback.wav")
+            missing_out = os.path.join(tmpdir, "missing.wav")
+
+            with patch.object(
+                rcfs,
+                "generate_background_rhythm_bed",
+                wraps=rcfs.generate_background_rhythm_bed,
+            ) as spy_rhythm:
+                np.random.seed(42)
+                rcfs.synthesize_career_audio(timeline, curated_out, music_bed_path=curated_wav)
+                self.assertEqual(spy_rhythm.call_count, 0)
+
+                np.random.seed(42)
+                rcfs.synthesize_career_audio(timeline, fallback_out, music_bed_path=None)
+                np.random.seed(42)
+                rcfs.synthesize_career_audio(
+                    timeline, missing_out, music_bed_path=os.path.join(tmpdir, "nope.wav")
+                )
+                self.assertEqual(spy_rhythm.call_count, 2)
+
+            sr_c, d_c = wavfile.read(curated_out)
+            _, d_f = wavfile.read(fallback_out)
+            _, d_m = wavfile.read(missing_out)
+            self.assertEqual(sr_c, rcfs.SAMPLE_RATE)
+            self.assertFalse(np.array_equal(d_c, d_f))
+            self.assertTrue(np.array_equal(d_f, d_m))
+
+    def test_all_seven_python_renderers_import_and_call_select_audio_track(self):
+        import ast
+
+        renderers = [
+            "render_ugc_short.py",
+            "render_played_with_short.py",
+            "render_teammates_short.py",
+            "render_arcade_short.py",
+            "render_career_flight_short.py",
+            "record_real_ui_short.py",
+            "render_this_and_that_final_video.py",
+        ]
+        for rel_path in renderers:
+            full_path = os.path.join(BASE_DIR, rel_path)
+            with open(full_path, "r", encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), filename=rel_path)
+
+            imported = any(
+                isinstance(node, ast.ImportFrom)
+                and node.module == "scripts.audio_manager"
+                and any(alias.name == "select_audio_track" for alias in node.names)
+                for node in ast.walk(tree)
+            )
+            called = any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "select_audio_track"
+                for node in ast.walk(tree)
+            )
+            self.assertTrue(imported, f"{rel_path} must import select_audio_track")
+            self.assertTrue(called, f"{rel_path} must call select_audio_track")
+
+
 if __name__ == "__main__":
     unittest.main()

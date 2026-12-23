@@ -842,6 +842,61 @@ def _run_async_safely(coro_or_res: Any) -> Any:
         return pool.submit(asyncio.run, coro_or_res).result()
 
 
+def build_speech_ducking_filter_complex(
+    *,
+    voice_input: str = "0:a",
+    bed_input: str = "1:a",
+    voice_volume: float = 1.0,
+    bed_volume: float = 0.22,
+    duration_mode: str = "longest",
+    bed_first: bool = False,
+    threshold: float = 0.02,
+    ratio: float = 6.0,
+    attack_ms: float = 25.0,
+    release_ms: float = 180.0,
+    knee: float = 2.82843,
+    limiter_limit: float = 0.95,
+    post_filter: str | None = None,
+    output_label: str = "a",
+) -> str:
+    """
+    Builds a shared FFmpeg filter_complex graph that:
+    1. Splits the narration stream (`asplit=2`) so one copy acts as the sidechain key.
+    2. Ducks the background bed with `sidechaincompress` (fast 25 ms attack, smooth 180 ms
+       release, RMS detection) to match `audio_sfx.apply_dynamic_ducking`.
+    3. Mixes voice and ducked bed with `amix=inputs=2:duration=...:dropout_transition=0:normalize=0`
+       so narration gain is never halved and never jumps when either stream ends.
+    4. Caps summed peaks cleanly with `alimiter` (`level=disabled`) before any downstream
+       `loudnorm` or AAC encoding.
+    """
+    v_vol = max(0.0, float(voice_volume))
+    b_vol = max(0.0, float(bed_volume))
+    sc_threshold = max(0.001, min(1.0, float(threshold)))
+    sc_ratio = max(1.0, min(20.0, float(ratio)))
+    sc_attack = max(0.01, min(2000.0, float(attack_ms)))
+    sc_release = max(0.01, min(9000.0, float(release_ms)))
+    sc_knee = max(1.0, min(8.0, float(knee)))
+    lim = max(0.0625, min(1.0, float(limiter_limit)))
+
+    mix_inputs = "[bed_ducked][v_mix]" if bed_first else "[v_mix][bed_ducked]"
+    tail_filters = (
+        f"amix=inputs=2:duration={duration_mode}:dropout_transition=0:normalize=0,"
+        f"alimiter=limit={lim:g}:attack=5:release=50:level=disabled"
+    )
+    if post_filter:
+        tail_filters = f"{tail_filters},{post_filter}"
+
+    return (
+        f"[{voice_input}]volume={v_vol:.2f},asplit=2[v_mix][v_sc];"
+        f"[{bed_input}]volume={b_vol:.2f}[bed_in];"
+        f"[bed_in][v_sc]sidechaincompress="
+        f"threshold={sc_threshold:g}:ratio={sc_ratio:g}:"
+        f"attack={sc_attack:g}:release={sc_release:g}:"
+        f"knee={sc_knee:g}:detection=rms:makeup=1[bed_ducked];"
+        f"{mix_inputs}{tail_filters}[{output_label}]"
+    )
+
+
 def mix_narration_over_bed(
     narration_wav: str,
     bed_audio_path: str | None,
@@ -854,13 +909,24 @@ def mix_narration_over_bed(
     ffmpeg_exe: str | None = None,
 ) -> str:
     """
-    Mixes a narration WAV track over a ducked background music or procedural SFX bed
-    using FFmpeg `amix`. Falls back to `narration_wav` if no bed exists or mixing fails.
+    Mixes a narration WAV track over a sidechain-ducked background music or procedural SFX bed
+    using FFmpeg (`asplit=2`, `sidechaincompress`, `amix` with `normalize=0`, and `alimiter`).
+    Falls back to `narration_wav` if no bed exists or mixing fails.
     """
     if not bed_audio_path or not os.path.exists(bed_audio_path):
         return narration_wav
 
     dur = max(0.5, float(duration))
+    filter_complex = build_speech_ducking_filter_complex(
+        voice_input="0:a",
+        bed_input="1:a",
+        voice_volume=voice_volume,
+        bed_volume=bed_volume,
+        duration_mode="longest",
+        bed_first=False,
+        post_filter=f"atrim=0:{dur:.2f}",
+        output_label="a",
+    )
     cmd: list[str] = [ffmpeg_exe or FFMPEG_EXE, "-y", "-i", narration_wav]
     if loop_bed:
         cmd.extend(["-stream_loop", "-1"])
@@ -869,11 +935,7 @@ def mix_narration_over_bed(
             "-i",
             bed_audio_path,
             "-filter_complex",
-            (
-                f"[0:a]volume={voice_volume:.2f}[v];"
-                f"[1:a]volume={bed_volume:.2f}[m];"
-                f"[v][m]amix=inputs=2:duration=longest:dropout_transition=2,atrim=0:{dur:.2f}[a]"
-            ),
+            filter_complex,
             "-map",
             "[a]",
             "-t",

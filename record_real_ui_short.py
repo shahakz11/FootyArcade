@@ -22,6 +22,7 @@ from narration_tts import (
     pre_synthesize_voice_script,
     generate_narration_audio_track_from_cues,
 )
+from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import (
     FRAME_HEIGHT,
     FRAME_WIDTH,
@@ -163,7 +164,13 @@ def compute_hold_frames_for_cue(
 
 
 async def record_short_video(
-    game_id="top_transfers", day_offset=0, fast_mode=False, port=8080, force=False, lang="en"
+    game_id="top_transfers",
+    day_offset=0,
+    fast_mode=False,
+    port=8080,
+    force=False,
+    lang="en",
+    audio_path=None,
 ):
     norm_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
     is_es = norm_lang == "es"
@@ -1047,9 +1054,17 @@ async def record_short_video(
                 except Exception as e:
                     print(f"⚠️ Voiceover synthesis error: {e}. Falling back to pure SFX.")
 
+                music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
+                if music_bed is None:
+                    music_bed = select_audio_track(game_id=game_id)
+
                 print(f"🔊 Synthesizing audio track ({len(audio_events)} SFX events)...")
                 build_audio_track(
-                    audio_events, total_dur, wav_track_path, voice_wav_path=synthesized_voice
+                    audio_events,
+                    total_dur,
+                    wav_track_path,
+                    voice_wav_path=synthesized_voice,
+                    music_bed_path=music_bed,
                 )
 
                 print(
@@ -1129,6 +1144,12 @@ if __name__ == "__main__":
         choices=["en", "es"],
         help="Target language for video rendering and narration (default: en)",
     )
+    parser.add_argument(
+        "--audio",
+        type=str,
+        default=None,
+        help="Optional path to custom background music WAV bed",
+    )
     args = parser.parse_args()
 
     server_proc = ensure_server_running(args.port)
@@ -1141,6 +1162,7 @@ if __name__ == "__main__":
                 port=args.port,
                 force=args.force,
                 lang=args.lang,
+                audio_path=args.audio,
             )
         )
     finally:
