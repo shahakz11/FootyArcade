@@ -97,7 +97,7 @@ def sync_secrets(owner="shahakz11", repo="FootyArcade"):
     # Sync YOUTUBE_TOKEN_JSON
     json_path = os.path.join(PRIVATE_DIR, "youtube_token.json")
     if os.path.exists(json_path):
-        with open(json_path, "r", encoding="utf-8") as f:
+        with open(json_path, encoding="utf-8") as f:
             set_github_secret("YOUTUBE_TOKEN_JSON", f.read())
 
     # Sync YOUTUBE_TOKEN_BASE64
@@ -109,13 +109,13 @@ def sync_secrets(owner="shahakz11", repo="FootyArcade"):
     # Sync INSTAGRAM_CONFIG if present
     ig_path = os.path.join(PRIVATE_DIR, "instagram_config.json")
     if os.path.exists(ig_path):
-        with open(ig_path, "r", encoding="utf-8") as f:
+        with open(ig_path, encoding="utf-8") as f:
             set_github_secret("INSTAGRAM_CONFIG", f.read())
 
     # Sync TIKTOK_CONFIG if present
     tt_path = os.path.join(PRIVATE_DIR, "tiktok_config.json")
     if os.path.exists(tt_path):
-        with open(tt_path, "r", encoding="utf-8") as f:
+        with open(tt_path, encoding="utf-8") as f:
             set_github_secret("TIKTOK_CONFIG", f.read())
 
     print("✨ Sync completed successfully!")

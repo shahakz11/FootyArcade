@@ -27,7 +27,7 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _read_text(rel_path):
-    with open(os.path.join(ROOT_DIR, rel_path), "r", encoding="utf-8") as f:
+    with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as f:
         return f.read()
 
 
@@ -72,7 +72,7 @@ class TestDatasetClaimsParity(unittest.TestCase):
             r"UEFA Champions League|UEFA Europa League)\s+\d{4}/\d{2}$"
         )
         targets = set()
-        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(csv_path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 target = (row.get("selected_target") or "").strip()
                 if target:
@@ -83,11 +83,9 @@ class TestDatasetClaimsParity(unittest.TestCase):
         has_all_time_or_national = len(non_seasonal_targets) > 0
 
         if not has_all_time_or_national:
-            with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
                 games = json.load(f)
-            with open(
-                os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8"
-            ) as f:
+            with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), encoding="utf-8") as f:
                 seo_meta = json.load(f)
 
             ts_game = next(g for g in games if g["id"] == "top_scorers")
@@ -165,7 +163,7 @@ class TestDatasetClaimsParity(unittest.TestCase):
         total_rows = 0
         zero_or_sub_1m_rows = 0
         loan_rows = 0
-        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(csv_path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 total_rows += 1
                 fee_raw = (row.get("transfer_fee") or "").strip()
@@ -180,9 +178,9 @@ class TestDatasetClaimsParity(unittest.TestCase):
 
         self.assertGreater(total_rows, 0, "daily_destination_games.csv must not be empty")
 
-        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
-        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), encoding="utf-8") as f:
             seo_meta = json.load(f)
 
         td_game = next(g for g in games if g["id"] == "transfer_destination")
@@ -255,7 +253,7 @@ class TestDatasetClaimsParity(unittest.TestCase):
         self.assertTrue(os.path.exists(csv_path), "daily_linem_up_games.csv must exist")
 
         it1_matches = []
-        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(csv_path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 comp = (row.get("competition") or "").strip().upper()
                 comp_name = (row.get("competition_name") or "").strip().lower()

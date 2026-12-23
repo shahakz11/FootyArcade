@@ -342,7 +342,7 @@ class TestTopScorersDatasetBuilders(unittest.TestCase):
 class TestTopScorersCsvAndVerifier(unittest.TestCase):
     def test_csv_has_360_unique_days_with_player_ids_and_full_non_big5_totals(self):
         csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         self.assertEqual(len(rows), 3600)
@@ -554,10 +554,10 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
         import json
 
         csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
-        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
             all_players = json.load(f)
         by_id = {
             p["player_id"]: p
@@ -627,7 +627,7 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
         for fname in os.listdir(shards_dir):
             if fname.startswith("_") or not fname.endswith(".json"):
                 continue
-            with open(os.path.join(shards_dir, fname), "r", encoding="utf-8") as sf:
+            with open(os.path.join(shards_dir, fname), encoding="utf-8") as sf:
                 entries = json.load(sf)
             for tup in entries:
                 if isinstance(tup, list) and len(tup) >= 5 and isinstance(tup[4], int):
@@ -652,7 +652,7 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
 
         non_latin_re = re.compile(r"[\u0400-\u04FF\u0370-\u03FF\u0600-\u06FF\u4E00-\u9FFF]")
         csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             for row_idx, row in enumerate(csv.DictReader(f), start=2):
                 for col in ("selected_target", "club_name"):
                     val = (row.get(col) or "").strip()
@@ -674,7 +674,7 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
     def test_world_cup_1998_top_scorers_includes_luis_hernandez_and_catalog_parity(self):
         import json
 
-        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
             all_players = json.load(f)
         by_id = {str(p.get("player_id")): p for p in all_players}
 
@@ -691,7 +691,7 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
 
         # Verify Luis Hernández is exported in player catalog shards distinct from defenders
         lui_shard_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "lui.json")
-        with open(lui_shard_path, "r", encoding="utf-8") as f:
+        with open(lui_shard_path, encoding="utf-8") as f:
             lui_shard = json.load(f)
         self.assertTrue(
             any(
@@ -715,12 +715,11 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
 
         # Verify raw data/world_cup_top_scorers.json and compiled pack c0.json
         with open(
-            os.path.join(ROOT_DIR, "data", "world_cup_top_scorers.json"), "r", encoding="utf-8"
+            os.path.join(ROOT_DIR, "data", "world_cup_top_scorers.json"), encoding="utf-8"
         ) as f:
             raw_wc = json.load(f)
         with open(
             os.path.join(ROOT_DIR, "games", "league-packs", "world-cup", "top_scorers", "c0.json"),
-            "r",
             encoding="utf-8",
         ) as f:
             pack_wc = [p["data"] for p in json.load(f)["puzzles"]]

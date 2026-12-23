@@ -44,16 +44,16 @@ class TestThisAndThatIntegrity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.engine = ThisAndThatEngine()
-        with open(os.path.join(PROJECT_ROOT, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "all_players.json"), encoding="utf-8") as f:
             cls.all_players = json.load(f)
         cls.whitelist = {p["Name"] for p in cls.all_players}
         cls.whitelist_norm = {normalize_search_text(p["Name"]) for p in cls.all_players}
 
-        with open(HONOURS_REGISTRY_PATH, "r", encoding="utf-8") as f:
+        with open(HONOURS_REGISTRY_PATH, encoding="utf-8") as f:
             cls.registry = json.load(f)
         cls.honours_by_id = {h["id"]: h for h in cls.registry.get("honours", [])}
 
-        with open(OUTPUT_CSV, "r", encoding="utf-8") as f:
+        with open(OUTPUT_CSV, encoding="utf-8") as f:
             cls.rows = list(csv.DictReader(f))
 
         cls._cached_master_entities = load_master_entities()
@@ -211,7 +211,7 @@ class TestThisAndThatIntegrity(unittest.TestCase):
 
     def test_all_cycle_puzzles_full_pool_parity(self):
         """All rows of daily_this_and_that_games.csv (1..cycleDays) match exact full intersections with zero dropped players."""
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             cycle_days = next(
                 int(g["cycleDays"]) for g in json.load(f) if g["id"] == "this_and_that"
             )
@@ -372,9 +372,7 @@ class TestThisAndThatIntegrity(unittest.TestCase):
         self.assertEqual(reason, "tm_id_mismatch_homonym_rejected")
 
         subotic_ap = next(p for p in self.all_players if p.get("player_id") == 40995)
-        with open(
-            os.path.join(PROJECT_ROOT, "historical_careers.json"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(PROJECT_ROOT, "historical_careers.json"), encoding="utf-8") as f:
             hc = json.load(f)
         subotic_hc = hc["Neven Subotic"]
         self.assertEqual(subotic_ap["Nationality"], "Serbia")

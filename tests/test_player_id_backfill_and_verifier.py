@@ -489,7 +489,7 @@ class TestVerifierPlayerIdEnforcement(unittest.TestCase):
             )
         try:
             backfill_player_chain_csv_player_ids(tmp_csv, resolver=resolver)
-            with open(tmp_csv, "r", encoding="utf-8", newline="") as f:
+            with open(tmp_csv, encoding="utf-8", newline="") as f:
                 rows = list(csv.DictReader(f))
             vids = [str(x) for x in json.loads(rows[0]["valid_player_ids"])]
             self.assertIn("8198", vids)
@@ -740,7 +740,7 @@ class TestVerifierPlayerIdEnforcement(unittest.TestCase):
                 nat_csv, mode="nationality", resolver=mini_resolver
             )
             self.assertEqual(updated, 0)
-            with open(nat_csv, "r", encoding="utf-8", newline="") as f:
+            with open(nat_csv, encoding="utf-8", newline="") as f:
                 rows = list(csv.DictReader(f))
             self.assertEqual(rows[0]["player_id"], "2002")
 

@@ -17,10 +17,10 @@ class TestAnyoneButDataset(unittest.TestCase):
 
     def test_puzzle_count_and_tables(self):
         games_json = os.path.join(os.path.dirname(os.path.dirname(__file__)), "games.json")
-        with open(games_json, "r", encoding="utf-8") as f:
+        with open(games_json, encoding="utf-8") as f:
             cycle_days = next(int(g["cycleDays"]) for g in json.load(f) if g["id"] == "anyone_but")
 
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         self.assertEqual(
@@ -177,7 +177,7 @@ class TestAnyoneButDataset(unittest.TestCase):
 
         ref_data = _get_anyone_but_ref_data(reload_cache=True)
 
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         for r in rows:
@@ -236,7 +236,7 @@ class TestAnyoneButDataset(unittest.TestCase):
         from scripts.nationality_utils import get_nation_from_demonym
         from scripts.name_normalization import normalize_player_name
 
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         by_nat = defaultdict(list)
@@ -502,7 +502,7 @@ class TestAnyoneButDataset(unittest.TestCase):
         by_id = ref_data["by_id"]
         id_goals = ref_data["id_goals"]
 
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         for r in rows:

@@ -36,7 +36,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
     def test_passport_fc_template_no_static_barcelona_flash(self):
         """Verify templates/passport_fc_template.html has neutral placeholders and no hardcoded Barcelona in hero/step DOM."""
         template_path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
-        with open(template_path, "r", encoding="utf-8") as f:
+        with open(template_path, encoding="utf-8") as f:
             content = f.read()
 
         # 1. Anchor club hero card header should be neutral placeholder "..."
@@ -74,7 +74,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
 
         # 6. initUI() JS fallback should not default to BARCELONA
         with open(
-            os.path.join(REPO_ROOT, "src", "engines", "passport_fc.js"), "r", encoding="utf-8"
+            os.path.join(REPO_ROOT, "src", "engines", "passport_fc.js"), encoding="utf-8"
         ) as f:
             engine = f.read()
         self.assertIn("activeGameData.club || '...'", engine)
@@ -93,7 +93,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
         )
 
         for game_file in en_games + es_games:
-            with open(game_file, "r", encoding="utf-8") as f:
+            with open(game_file, encoding="utf-8") as f:
                 content = f.read()
 
             rel_path = os.path.relpath(game_file, REPO_ROOT)
@@ -196,7 +196,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
     def test_template_and_compiled_pages_gate_input_focus(self):
         """Verify passport_fc engine gates input.focus() in updateActiveStepPanel() and all pages load it."""
         engine_path = os.path.join(REPO_ROOT, "src", "engines", "passport_fc.js")
-        with open(engine_path, "r", encoding="utf-8") as f:
+        with open(engine_path, encoding="utf-8") as f:
             self._assert_gated_focus_contract(f.read(), "src/engines/passport_fc.js")
 
         template_path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
@@ -211,7 +211,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
 
         for game_file in [template_path] + en_games + es_games:
             rel_path = os.path.relpath(game_file, REPO_ROOT)
-            with open(game_file, "r", encoding="utf-8") as f:
+            with open(game_file, encoding="utf-8") as f:
                 self.assertIn(
                     "engines/passport_fc.min.js?v=",
                     f.read(),
