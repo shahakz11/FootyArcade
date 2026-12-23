@@ -102,7 +102,7 @@ class TestDeterministicRarityBuild(unittest.TestCase):
 
     def test_i18n_has_all_rarity_keys_in_en_and_es_and_spanish_localization_preserves_payload(self):
         i18n_path = os.path.join(ROOT_DIR, "games", "footy-i18n.js")
-        with open(i18n_path, "r", encoding="utf-8") as f:
+        with open(i18n_path, encoding="utf-8") as f:
             i18n_js = f.read()
 
         required_keys = (

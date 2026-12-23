@@ -136,7 +136,7 @@ def load_matchday_context_for_date(date_str=None, base_dir=None):
     ledger_path = os.path.join(root_dir, "data", "puzzle_schedule_ledger.json")
     if os.path.exists(ledger_path):
         try:
-            with open(ledger_path, "r", encoding="utf-8") as f:
+            with open(ledger_path, encoding="utf-8") as f:
                 ledger = json.load(f)
                 return ledger.get(date_str, {}).get("matchday_context")
         except Exception:
@@ -148,7 +148,7 @@ def load_json_file(path, default=_UNSET):
     """Loads a JSON file, returning a fallback default when missing or unreadable."""
     if os.path.exists(path):
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             return {} if default is _UNSET else default
@@ -168,7 +168,7 @@ def load_json_config(config_path, missing_message=None):
     """Loads a required JSON config file or raises FileNotFoundError with missing_message."""
     if not os.path.exists(config_path):
         raise FileNotFoundError(missing_message or f"Configuration not found at {config_path}!")
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path, encoding="utf-8") as f:
         return json.load(f)
 
 

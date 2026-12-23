@@ -352,7 +352,7 @@ class TestClaspDeployUtils(unittest.TestCase):
             self.assertIn(
                 "Computed deploy_custom=true (event=push, source=event_before)", stdout_text
             )
-            with open(gh_out, "r", encoding="utf-8") as fh:
+            with open(gh_out, encoding="utf-8") as fh:
                 self.assertEqual(fh.read().strip(), "deploy_custom=true")
 
     def test_build_clasp_cmd_prefers_local_bin_and_falls_back_to_pinned_npx(self):

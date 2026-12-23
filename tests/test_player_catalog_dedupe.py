@@ -61,13 +61,13 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         ki_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "ki.json")
         ti_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "ti.json")
 
-        with open(yi_path, "r", encoding="utf-8") as f:
+        with open(yi_path, encoding="utf-8") as f:
             yi_names = {row[0] for row in json.load(f)}
-        with open(yl_path, "r", encoding="utf-8") as f:
+        with open(yl_path, encoding="utf-8") as f:
             yl_names = {row[0] for row in json.load(f)}
-        with open(ki_path, "r", encoding="utf-8") as f:
+        with open(ki_path, encoding="utf-8") as f:
             ki_names = {row[0] for row in json.load(f)}
-        with open(ti_path, "r", encoding="utf-8") as f:
+        with open(ti_path, encoding="utf-8") as f:
             ti_names = {row[0] for row in json.load(f)}
 
         self.assertIn("Kenan Yıldız", yi_names)
@@ -221,7 +221,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         unique_players = set()
         for fname in shard_files:
             shard_path = os.path.join(players_dir, fname)
-            with open(shard_path, "r", encoding="utf-8") as f:
+            with open(shard_path, encoding="utf-8") as f:
                 rows = json.load(f)
             seen_in_shard = set()
             seen_custom_name_nat = set()
@@ -330,7 +330,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
             if not fname.endswith(".json"):
                 continue
             shard_path = os.path.join(players_dir, fname)
-            with open(shard_path, "r", encoding="utf-8") as f:
+            with open(shard_path, encoding="utf-8") as f:
                 content = f.read()
             self.assertIsNone(
                 INVISIBLE_CHARS_RE.search(content),
@@ -339,7 +339,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
 
     def test_aliases_config_has_no_orphaned_all_groups_or_conflicts(self):
         cfg_path = os.path.join(ROOT_DIR, "data", "aliases_config.json")
-        with open(cfg_path, "r", encoding="utf-8") as f:
+        with open(cfg_path, encoding="utf-8") as f:
             cfg = json.load(f)
         p_groups = cfg.get("players", {}).get("groups", [])
         all_groups = [
@@ -363,7 +363,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         import collections
         from scripts.alias_utils import is_numeric_entity_id
 
-        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
             players = json.load(f)
 
         by_name = collections.defaultdict(list)
@@ -483,7 +483,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         self.assertEqual(collapse_whitespace("  Thonny   Anderson  "), "Thonny Anderson")
         self.assertEqual(collapse_whitespace("Nemanja\u200b  Vidić\u200e"), "Nemanja Vidić")
 
-        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
             players = json.load(f)
 
         double_spaced = [
@@ -538,7 +538,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
     def test_no_compound_positions_across_datasets_and_stats_parity(self):
         import csv
 
-        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
             players = json.load(f)
         ap_compound = [
             (p.get("player_id"), p.get("Name"), p.get("Position"))
@@ -549,9 +549,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
             ap_compound, [], f"Compound positions in all_players.json: {ap_compound[:5]}"
         )
 
-        with open(
-            os.path.join(ROOT_DIR, "daily_destination_games.csv"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(ROOT_DIR, "daily_destination_games.csv"), encoding="utf-8") as f:
             dest_compound = [
                 (r.get("player_id"), r.get("player_name"), r.get("position"))
                 for r in csv.DictReader(f)
@@ -563,7 +561,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
             f"Compound positions in daily_destination_games.csv: {dest_compound[:5]}",
         )
 
-        with open(os.path.join(ROOT_DIR, "historical_careers.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "historical_careers.json"), encoding="utf-8") as f:
             hc = json.load(f)
         hc_compound = [
             (k, v.get("position"))
@@ -578,7 +576,6 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         # Strict numeric player_id parity with data/player_career_stats_summary.json
         with open(
             os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json"),
-            "r",
             encoding="utf-8",
         ) as f:
             profiles = json.load(f).get("profiles") or {}

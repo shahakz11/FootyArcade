@@ -130,7 +130,7 @@ def _get_club_canonical_lookup():
     # 1. Load canonical display names from all_clubs.json (prefer numeric Transfermarkt clubs)
     if os.path.exists(ALL_CLUBS_FILE):
         try:
-            with open(ALL_CLUBS_FILE, "r", encoding="utf-8") as f:
+            with open(ALL_CLUBS_FILE, encoding="utf-8") as f:
                 clubs_data = json.load(f)
             # Process numeric clubs first so they always take precedence over custom entries
             ordered = sorted(
@@ -217,7 +217,7 @@ def load_fixtures():
     if not os.path.exists(FIXTURES_FILE):
         return []
     try:
-        with open(FIXTURES_FILE, "r", encoding="utf-8") as f:
+        with open(FIXTURES_FILE, encoding="utf-8") as f:
             return json.load(f)
     except Exception as e:
         print(f"❌ Error loading {FIXTURES_FILE}: {e}")
@@ -453,7 +453,7 @@ def validate_raw_api_cache(
     if not os.path.exists(raw_cache_path):
         return False, [f"Raw API cache file missing: {raw_cache_path}"]
     try:
-        with open(raw_cache_path, "r", encoding="utf-8") as f:
+        with open(raw_cache_path, encoding="utf-8") as f:
             raw_data = json.load(f)
     except Exception as e:
         return False, [f"Failed to read raw API cache {raw_cache_path}: {e}"]
@@ -488,7 +488,7 @@ def _load_raw_api_club_match_dates(raw_cache_path):
     if not raw_cache_path or not os.path.exists(raw_cache_path):
         return club_dates
     try:
-        with open(raw_cache_path, "r", encoding="utf-8") as f:
+        with open(raw_cache_path, encoding="utf-8") as f:
             raw_data = json.load(f)
     except Exception:
         return club_dates
@@ -1194,7 +1194,7 @@ def sync_football_data_api(
     if os.path.exists(raw_cache_path):
         print(f"📦 Loading cached matches from {raw_cache_path}...")
         try:
-            with open(raw_cache_path, "r", encoding="utf-8") as f:
+            with open(raw_cache_path, encoding="utf-8") as f:
                 loaded = json.load(f)
                 if isinstance(loaded, dict):
                     raw_data = loaded
