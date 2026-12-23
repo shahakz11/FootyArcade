@@ -20,6 +20,7 @@ sys.path.insert(0, BASE_DIR)
 from scripts.player_stats_aggregator import PlayerStatsAggregator
 from scripts.player_image_manager import resolve_player_image_path, sanitize_filename
 from scripts.social_config import build_utm_url, get_active_mode_count
+from scripts.social_uploader_utils import get_operational_date
 
 TEMPLATE_PATH = os.path.join(BASE_DIR, "templates", "carousel", "h2h_carousel_template.html")
 OUTPUT_CAROUSEL_DIR = os.path.join(BASE_DIR, "output_carousel")
@@ -45,7 +46,7 @@ CURATED_MATCHUPS = [
 def get_daily_h2h_matchup(date_str: str | None = None) -> tuple[str, str]:
     """Deterministically returns the H2H matchup for the given date."""
     if not date_str:
-        dt = datetime.date.today()
+        dt = get_operational_date()
     else:
         dt = datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
 
@@ -156,7 +157,7 @@ async def render_carousel_slides_async(
     from playwright.async_api import async_playwright
 
     if not date_str:
-        date_str = datetime.date.today().strftime("%Y-%m-%d")
+        date_str = get_operational_date().strftime("%Y-%m-%d")
 
     agg = PlayerStatsAggregator(lazy_load=False)
     stats_a = agg.get_player_career_stats(player_a_name)

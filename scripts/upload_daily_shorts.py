@@ -415,7 +415,10 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
         try:
             from render_played_with_short import load_played_with_puzzle
 
-            p_data = load_played_with_puzzle(day=day, date_str=date_str)
+            played_with_target_date = get_n_minus_2_date(get_operational_date(date_str))
+            p_data = load_played_with_puzzle(
+                day=day, date_str=played_with_target_date.strftime("%Y-%m-%d")
+            )
             game_day = p_data.get("game_day") or p_data.get("day")
             if game_day:
                 return f"WHO AM I? #{game_day}"
@@ -461,11 +464,8 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
 
     if game_id in ("player_chain", "passport_fc"):
         try:
-            target_dt = get_operational_date(date_str) if date_str else None
-            if target_dt is not None:
-                ugc = extract_ugc_data(game_id, day=day, target_date=target_dt)
-            else:
-                ugc = extract_ugc_data(game_id, day=day)
+            target_dt = get_operational_date(date_str)
+            ugc = extract_ugc_data(game_id, day=day, target_date=target_dt)
             return f"{ugc['entity_1']} & {ugc['entity_2']}"
         except Exception:
             pass
@@ -557,7 +557,7 @@ async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=Fa
 
     # 2. Render slides
     print(f"🎨 Rendering 6 high-contrast comparison slides for {p_a} vs {p_b}...")
-    slides, caption = await render_carousel_slides_async(p_a, p_b)
+    slides, caption = await render_carousel_slides_async(p_a, p_b, date_str=today_str)
     print(f"✅ Generated {len(slides)} slides.")
 
     if dry_run:
@@ -646,7 +646,6 @@ async def process_all_games(
 
     op_date = get_operational_date(date)
     today_str = op_date.strftime("%Y-%m-%d")
-    target_date_override = op_date if date else None
     now_utc = datetime.datetime.now(datetime.UTC)
     curr_hour = now_utc.hour
     mode_lower = (mode or "auto").lower()
@@ -964,7 +963,10 @@ async def process_all_games(
                         generate_social_copy as generate_played_with_social_copy,
                     )
 
-                    puzzle_data = load_played_with_puzzle(day=day, date_str=date)
+                    played_with_target_date = get_n_minus_2_date(op_date)
+                    puzzle_data = load_played_with_puzzle(
+                        day=day, date_str=played_with_target_date.strftime("%Y-%m-%d")
+                    )
                     target_name = puzzle_data["mystery_player"]
                     social_meta = generate_played_with_social_copy(puzzle_data, lang=norm_lang)
 
@@ -1334,12 +1336,7 @@ async def process_all_games(
                             )
 
                 elif game_id in ("player_chain", "passport_fc"):
-                    if target_date_override is not None:
-                        ugc_data = extract_ugc_data(
-                            game_id, day=day, target_date=target_date_override
-                        )
-                    else:
-                        ugc_data = extract_ugc_data(game_id, day=day)
+                    ugc_data = extract_ugc_data(game_id, day=day, target_date=op_date)
                     target_name = f"{ugc_data['entity_1']} & {ugc_data['entity_2']}"
 
                     broll_clip = select_broll_clip(

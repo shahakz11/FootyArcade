@@ -16,6 +16,7 @@ import datetime
 import json
 import os
 import sys
+import types
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -26,10 +27,14 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 import fetch_daily
+import record_real_ui_short as rru
 import render_played_with_short as rps
 import render_teammates_short as rts
 import render_ugc_short as rugc
+from scripts import generate_h2h_carousel as h2h
 from scripts import schedule_resolver as sr
+from scripts import social_uploader_utils as suu
+from scripts import tiktok_uploader as ttu
 from scripts import upload_daily_shorts as uds
 
 
@@ -220,10 +225,8 @@ class TestShortsScheduleParity(unittest.TestCase):
         )
         self.assertEqual((chrono, content), (5, 5))
 
-    def test_ugc_short_uses_operational_date_asia_jerusalem_across_midnight_utc(self):
-        """render_ugc_short.get_today_puzzle_day uses Asia/Jerusalem operational date (e.g., 23:30 UTC -> next local day)."""
-        import scripts.social_uploader_utils as suu
-
+    def test_ugc_short_uses_operational_date_across_timezone_boundary(self):
+        """render_ugc_short.get_today_puzzle_day uses PLAYMAKER_TZ (Asia/Jerusalem) during the 21:00-23:59 UTC window."""
         # 2026-12-19 23:30 UTC is 2026-12-20 01:30 in Asia/Jerusalem (UTC+2)
         utc_2330 = datetime.datetime(2026, 12, 19, 23, 30, 0, tzinfo=datetime.UTC)
 
@@ -248,6 +251,90 @@ class TestShortsScheduleParity(unittest.TestCase):
                     "player_chain", datetime.date(2026, 12, 20), self.games_by_id
                 ),
             )
+
+    def test_upload_daily_shorts_played_with_dated_target_name_uses_n_minus_2(self):
+        """Dated played_with target name applies N-2 offset instead of resolving live N-0 puzzle."""
+        # 2026-12-22 minus 2 days = 2026-12-20, whose ledger content_id for played_with is 269
+        expected_n_minus_2_day = _expected_from_fetch_daily(
+            "played_with", datetime.date(2026, 12, 20), self.games_by_id
+        )
+        self.assertEqual(expected_n_minus_2_day, 269)
+        self.assertEqual(
+            uds.get_target_name_from_game("played_with", date_str="2026-12-22"),
+            f"WHO AM I? #{expected_n_minus_2_day}",
+        )
+        # Explicit day override still takes precedence over date_str
+        self.assertEqual(
+            uds.get_target_name_from_game("played_with", day=7, date_str="2026-12-22"),
+            "WHO AM I? #7",
+        )
+
+    def test_h2h_matchup_default_uses_operational_date_in_utc_boundary_window(self):
+        """get_daily_h2h_matchup() defaults to PLAYMAKER_TZ operational date during 21:00-23:59 UTC."""
+
+        class _FakeDateTime(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                utc_dt = cls(2026, 12, 19, 22, 30, 0, tzinfo=datetime.UTC)
+                if tz is not None:
+                    return utc_dt.astimezone(tz)
+                return cls(2026, 12, 19, 22, 30, 0)
+
+        with patch.object(suu.datetime, "datetime", _FakeDateTime):
+            self.assertEqual(
+                h2h.get_daily_h2h_matchup(),
+                h2h.get_daily_h2h_matchup("2026-12-20"),
+            )
+            self.assertNotEqual(
+                h2h.get_daily_h2h_matchup(),
+                h2h.get_daily_h2h_matchup("2026-12-19"),
+            )
+
+    def test_tiktok_uploader_cli_marks_posted_using_operational_date(self):
+        """tiktok_uploader.main() records ledger date using get_operational_date() in 21:00-23:59 UTC."""
+        import tempfile
+
+        class _FakeDateTime(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                utc_dt = cls(2026, 12, 19, 22, 30, 0, tzinfo=datetime.UTC)
+                if tz is not None:
+                    return utc_dt.astimezone(tz)
+                return cls(2026, 12, 19, 22, 30, 0)
+
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as tmp_vid:
+            with (
+                patch.object(suu.datetime, "datetime", _FakeDateTime),
+                patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "tiktok_uploader.py",
+                        "--upload",
+                        tmp_vid.name,
+                        "--game",
+                        "player_chain",
+                        "--target",
+                        "Arsenal & Chelsea",
+                    ],
+                ),
+                patch.object(
+                    ttu,
+                    "upload_tiktok_now",
+                    return_value=("pub_123", {"status": "PUBLISH_COMPLETE"}),
+                ),
+                patch.object(ttu, "mark_as_posted") as mock_mark,
+            ):
+                ttu.main()
+
+        mock_mark.assert_called_once_with(
+            "player_chain",
+            "2026-12-20",
+            "pub_123",
+            target_name="Arsenal & Chelsea",
+            post_data={"status": "PUBLISH_COMPLETE"},
+            lang="en",
+        )
 
     def test_upload_daily_shorts_target_name_uses_ledger_content_id(self):
         """get_target_name_from_game selects the ledger-resolved row for this_and_that and linem_up."""
@@ -356,6 +443,212 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(captured.get("day"), 219)
         if captured.get("output") and os.path.exists(captured["output"]):
             os.remove(captured["output"])
+
+    async def test_record_real_ui_short_this_and_that_ledger_override_cycle_wrap_and_pre_launch(
+        self,
+    ):
+        """record_real_ui_short routes this_and_that through resolve_game_puzzle_ids."""
+        cases = [
+            # Ledger override on 2026-12-20 -> Day 49
+            (datetime.date(2026, 12, 20), 49),
+            # Cycle wrap after 2027-10-28 (launch 2026-11-02, cycleDays 360): 2027-10-29 -> Day 2
+            (datetime.date(2027, 10, 29), 2),
+            # Pre-launch date -> resolve_game_puzzle_ids returns (None, None) -> fallback Day 1
+            (datetime.date(2026, 11, 1), 1),
+        ]
+        tat_df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
+
+        for op_date, expected_day in cases:
+            captured = {}
+
+            async def _fake_render_video(game_day, output_mp4, lang="en"):
+                captured["game_day"] = game_day
+                captured["output_mp4"] = output_mp4
+                return output_mp4
+
+            with (
+                patch.object(rru, "acquire_recording_lock", return_value=None),
+                patch.object(rru, "release_recording_lock", return_value=None),
+                patch.object(rru, "get_operational_date", return_value=op_date),
+                patch(
+                    "render_this_and_that_final_video.render_video",
+                    new=AsyncMock(side_effect=_fake_render_video),
+                ),
+            ):
+                out_mp4, target_name = await rru.record_short_video(game_id="this_and_that")
+
+            expected_row = tat_df[tat_df["game_day"] == expected_day].iloc[0]
+            expected_target = f"{expected_row['statement_a']} & {expected_row['statement_b']}"
+            self.assertEqual(
+                captured["game_day"],
+                expected_day,
+                f"Expected game_day={expected_day} on {op_date}",
+            )
+            self.assertEqual(target_name, expected_target)
+            self.assertIn(
+                f"this_and_that_day_{expected_day}_{op_date.strftime('%Y-%m-%d')}", out_mp4
+            )
+
+    async def test_played_with_render_branch_applies_n_minus_2_for_dated_runs(self):
+        """process_all_games passes N-2 date_str to load_played_with_puzzle on dated runs."""
+        captured = {}
+        real_load = rps.load_played_with_puzzle
+
+        def _spy_load(day=None, date_str=None):
+            captured["day"] = day
+            captured["date_str"] = date_str
+            return real_load(day=day, date_str=date_str)
+
+        with (
+            patch("render_played_with_short.load_played_with_puzzle", side_effect=_spy_load),
+            patch(
+                "render_played_with_short.render_played_with_video",
+                return_value="/tmp/mock_pw.mp4",
+            ),
+            patch.object(uds, "ensure_server_running", return_value=None),
+            patch.object(uds, "is_youtube_already_uploaded", return_value=False),
+            patch.object(uds, "is_ig_already_posted", return_value=False),
+        ):
+            await uds.process_all_games(
+                mode="played_with",
+                selected_game="played_with",
+                date="2026-12-22",
+                dry_run=True,
+                no_youtube=True,
+                no_instagram=True,
+                no_tiktok=True,
+            )
+
+        self.assertIsNone(captured.get("day"))
+        self.assertEqual(captured.get("date_str"), "2026-12-20")
+
+    async def test_publish_daily_h2h_carousel_forwards_date_str_to_renderer(self):
+        """publish_daily_h2h_carousel forwards date_str=today_str to render_carousel_slides_async."""
+        with (
+            patch(
+                "scripts.generate_h2h_carousel.get_daily_h2h_matchup",
+                return_value=("Eden Hazard", "Neymar"),
+            ) as mock_matchup,
+            patch(
+                "scripts.generate_h2h_carousel.render_carousel_slides_async",
+                new_callable=AsyncMock,
+                return_value=(["/tmp/slide_1.png"], "caption"),
+            ) as mock_render,
+        ):
+            res = await uds.publish_daily_h2h_carousel(
+                dry_run=True, force=True, no_instagram=True, date="2026-12-20"
+            )
+
+        self.assertEqual(res["ig_status"], "Dry Run")
+        mock_matchup.assert_called_once_with(date_str="2026-12-20")
+        mock_render.assert_awaited_once_with("Eden Hazard", "Neymar", date_str="2026-12-20")
+
+    async def test_render_carousel_slides_async_defaults_to_operational_date(self):
+        """render_carousel_slides_async uses get_operational_date() when date_str is omitted."""
+        import tempfile
+
+        class _FakeDateTime(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                utc_dt = cls(2026, 12, 19, 22, 30, 0, tzinfo=datetime.UTC)
+                if tz is not None:
+                    return utc_dt.astimezone(tz)
+                return cls(2026, 12, 19, 22, 30, 0)
+
+        fake_stats = {
+            "name": "Eden Hazard",
+            "nationality": "Belgium",
+            "position": "Attack",
+            "sub_position": "Left Winger",
+            "image_url": "",
+            "peak_market_value": 150000000,
+            "overall": {
+                "total_appearances": 600,
+                "total_goals": 160,
+                "total_assists": 150,
+                "total_ga": 310,
+                "goals_per_game": 0.27,
+                "mins_per_ga": 140.0,
+            },
+            "club": {"goals": 127, "appearances": 474},
+            "international": {
+                "caps": 126,
+                "goals": 33,
+                "world_cup_goals": 3,
+                "euro_goals": 1,
+                "copa_america_goals": 0,
+                "qualifier_goals": 15,
+            },
+        }
+        fake_stats_b = {**fake_stats, "name": "Neymar"}
+
+        class _FakePage:
+            async def goto(self, *args, **kwargs):
+                pass
+
+            async def evaluate(self, *args, **kwargs):
+                pass
+
+            async def wait_for_timeout(self, *args, **kwargs):
+                pass
+
+            async def screenshot(self, path, **kwargs):
+                with open(path, "wb") as f:
+                    f.write(b"png")
+
+        class _FakeBrowser:
+            async def new_page(self, **kwargs):
+                return _FakePage()
+
+            async def close(self):
+                pass
+
+        class _FakePlaywrightCtx:
+            class _Chromium:
+                async def launch(self, **kwargs):
+                    return _FakeBrowser()
+
+            chromium = _Chromium()
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+        class _FakeAgg:
+            def __init__(self, lazy_load=False):
+                pass
+
+            def get_player_career_stats(self, name):
+                return fake_stats if name == "Eden Hazard" else fake_stats_b
+
+        fake_playwright_mod = types.ModuleType("playwright")
+        fake_playwright_async_api = types.ModuleType("playwright.async_api")
+        fake_playwright_async_api.async_playwright = lambda: _FakePlaywrightCtx()
+        fake_playwright_mod.async_api = fake_playwright_async_api
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with (
+                patch.object(suu.datetime, "datetime", _FakeDateTime),
+                patch.object(h2h, "OUTPUT_CAROUSEL_DIR", tmp_dir),
+                patch.object(h2h, "PlayerStatsAggregator", _FakeAgg),
+                patch.object(h2h, "resolve_player_image_path", return_value="/tmp/img.png"),
+                patch.dict(
+                    sys.modules,
+                    {
+                        "playwright": fake_playwright_mod,
+                        "playwright.async_api": fake_playwright_async_api,
+                    },
+                ),
+            ):
+                slides, _ = await h2h.render_carousel_slides_async("Eden Hazard", "Neymar")
+
+            self.assertEqual(len(slides), 6)
+            self.assertTrue(
+                all("h2h_eden_hazard_vs_neymar_2026-12-20" in s for s in slides),
+                f"Expected operational date 2026-12-20 in slide paths, got {slides}",
+            )
 
 
 if __name__ == "__main__":

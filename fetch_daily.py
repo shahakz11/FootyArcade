@@ -3128,8 +3128,8 @@ def load_top_scorers(puzzle_num):
                 "player_id": player_id,
                 "player_name": r.get("player_name", ""),
                 "club_name": r.get("club_name", ""),
-                "goals": int(float(r.get("goals", "0"))),
-                "appearances": int(float(r.get("appearances", "0"))),
+                "goals": int(float((r.get("goals") or "").strip() or "0")),
+                "appearances": int(float((r.get("appearances") or "").strip() or "0")),
                 "nationality": r.get("nationality", ""),
             }
         )
@@ -3493,9 +3493,8 @@ def load_played_with(puzzle_num):
     return game_data, extra
 
 
-def load_anyone_but(puzzle_num):
+def load_anyone_but(puzzle_num, csv_path="daily_anyone_but_games.csv"):
     """Returns (game_data_dict, extra_data_dict) for the anyone_but game."""
-    csv_path = "daily_anyone_but_games.csv"
     index = _get_csv_row_index(csv_path)
     if index is None:
         print(f"  ERROR: {csv_path} not found.")
