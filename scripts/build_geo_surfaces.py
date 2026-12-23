@@ -35,6 +35,8 @@ from scripts.jsonld_graph import (
     _load_default_games,
     build_breadcrumb_node,
     build_dataset_node,
+    build_faq_node,
+    build_item_list_node,
     build_org_description,
     build_organization_node,
     build_website_node,
@@ -1205,20 +1207,7 @@ def _build_game_jsonld_graph(
                     for idx, step in enumerate(steps_src, start=1)
                 ],
             },
-            {
-                "@type": "FAQPage",
-                "mainEntity": [
-                    {
-                        "@type": "Question",
-                        "name": faq["question"],
-                        "acceptedAnswer": {
-                            "@type": "Answer",
-                            "text": faq["answer"],
-                        },
-                    }
-                    for faq in faqs_src
-                ],
-            },
+            build_faq_node(faqs_src),
         ],
     }
 
@@ -1637,20 +1626,6 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
         )
         list_name = "Playmaker Daily Football Trivia Game Modes"
 
-    item_list_elements = []
-    for idx, g in enumerate(live_games, start=1):
-        gid = g["id"]
-        item_list_elements.append(
-            {
-                "@type": "ListItem",
-                "position": idx,
-                "name": g["name_es"] if is_es else g["name"],
-                "url": f"{SITE_URL}/es/games/{gid}.html"
-                if is_es
-                else f"{SITE_URL}/games/{gid}.html",
-            }
-        )
-
     faqs_src = build_homepage_faqs(games, lang="es" if is_es else "en")
 
     return {
@@ -1680,26 +1655,20 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
                     "priceCurrency": "USD",
                 },
             },
-            {
-                "@type": "ItemList",
-                "name": list_name,
-                "numberOfItems": len(item_list_elements),
-                "itemListElement": item_list_elements,
-            },
-            {
-                "@type": "FAQPage",
-                "mainEntity": [
-                    {
-                        "@type": "Question",
-                        "name": faq["question"],
-                        "acceptedAnswer": {
-                            "@type": "Answer",
-                            "text": faq["answer"],
-                        },
-                    }
-                    for faq in faqs_src
+            build_item_list_node(
+                name=list_name,
+                items=[
+                    (
+                        g["name_es"] if is_es else g["name"],
+                        f"{SITE_URL}/es/games/{g['id']}.html"
+                        if is_es
+                        else f"{SITE_URL}/games/{g['id']}.html",
+                    )
+                    for g in live_games
                 ],
-            },
+                node_id=None,
+            ),
+            build_faq_node(faqs_src),
         ],
     }
 
