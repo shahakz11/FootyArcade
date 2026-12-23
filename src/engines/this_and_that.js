@@ -830,13 +830,31 @@ FootyUI.bootGamePermalink(
       if (!gameOver) restoreInProgressState();
     }
 
+    function revealAllRemaining() {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
+      gameOver = true;
+      const gp = document.getElementById('fa-guess-panel');
+      if (gp) gp.style.display = 'none';
+      document.getElementById('add-life-btn')?.classList.add('hidden');
+      document.getElementById('give-up-btn')?.classList.add('hidden');
+      document.getElementById('give-up-trigger-btn')?.classList.add('hidden');
+      validAnswerNames.forEach((name, idx) => {
+        const slotKey = getAnswerSlotKey(idx);
+        const nVal = norm(name);
+        if (!guessedPlayers.has(slotKey) && !guessedPlayers.has(nVal)) {
+          revealPlayerCard(idx, name, false);
+        }
+      });
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
-      defaultLives: INITIAL_LIVES,
+      initialLives: INITIAL_LIVES,
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
+      revealAllRemaining,
       resetBoardForMatch,
       exitToSolo,
     };
@@ -1298,7 +1316,7 @@ FootyUI.bootGamePermalink(
         card.classList.remove('border-white/10');
         card.classList.add('correct-card-glow', 'bg-correct/10');
         if (owner) {
-          card.classList.add(owner.playerIndex === 0 ? 'fa-pnp-claimed-p1' : 'fa-pnp-claimed-p2');
+          FootyEngineKit.applySlotOwnerClass?.(card, owner);
         }
         badgeEl.classList.add('bg-correct/20', 'border-correct/40', 'text-correct');
         nameEl.classList.add('text-white');

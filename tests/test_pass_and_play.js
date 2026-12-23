@@ -1277,7 +1277,7 @@ async function runTests() {
           'exitToSolo',
           'tagSlot',
           'revealAllRemaining',
-          'fa-pnp-claimed-p1',
+          'applySlotOwnerClass',
           'mode=pass-and-play',
         ],
       },
@@ -1287,14 +1287,14 @@ async function runTests() {
         requiredSnippets: [
           "const GAME_ID = 'teammates'",
           'gameId: GAME_ID',
-          'defaultLives: 5',
+          'initialLives: 5',
           "anchorSelector: '#active-round-card'",
           'consumePassAndPlayHint',
           'resetBoardForMatch',
           'exitToSolo',
           'revealAllRemaining',
           'onReveal',
-          'fa-pnp-claimed-p1',
+          'applySlotOwnerClass',
           'mode=pass-and-play',
         ],
       },
@@ -1311,7 +1311,7 @@ async function runTests() {
           'syncPromptLabel',
           'onReveal',
           'remainingBonus',
-          'fa-pnp-claimed-p1',
+          'applySlotOwnerClass',
           'mode=pass-and-play',
         ],
       },
@@ -1327,7 +1327,7 @@ async function runTests() {
           'revealAllRemaining',
           'syncPromptLabel',
           'onReveal',
-          'fa-pnp-claimed-p1',
+          'applySlotOwnerClass',
           'mode=pass-and-play',
         ],
       },
@@ -2160,6 +2160,111 @@ async function runTests() {
     assert.strictEqual(saved.shotClockSeconds, 30);
     assert.strictEqual(saved.packSlug, 'premier-league');
     assert.strictEqual(getLsWrites(), 0);
+  }
+
+  // 12a. applySlotOwnerClass helper on FootyPassAndPlay and FootyEngineKit (null-safe + stale class cleanup)
+  {
+    const { pnp, kit, document } = createTestEnv();
+    assert.strictEqual(
+      typeof pnp.applySlotOwnerClass,
+      'function',
+      'FootyPassAndPlay must expose applySlotOwnerClass'
+    );
+    assert.strictEqual(
+      typeof kit.applySlotOwnerClass,
+      'function',
+      'FootyEngineKit must expose applySlotOwnerClass'
+    );
+
+    const slot = document.createElement('div');
+    // Null-safety checks
+    assert.doesNotThrow(() => pnp.applySlotOwnerClass(null, { index: 0 }));
+    assert.doesNotThrow(() => pnp.applySlotOwnerClass(undefined, { index: 1 }));
+    assert.doesNotThrow(() => pnp.applySlotOwnerClass({}, { index: 0 }));
+    assert.doesNotThrow(() => pnp.applySlotOwnerClass(slot, null));
+    assert.doesNotThrow(() => kit.applySlotOwnerClass(null, null));
+
+    // P1 applies fa-pnp-slot-p1
+    pnp.applySlotOwnerClass(slot, { index: 0, name: 'P1' });
+    assert.strictEqual(slot.classList.contains('fa-pnp-slot-p1'), true);
+    assert.strictEqual(slot.classList.contains('fa-pnp-slot-p2'), false);
+
+    // Switching to P2 via FootyEngineKit removes stale fa-pnp-slot-p1 and adds fa-pnp-slot-p2
+    kit.applySlotOwnerClass(slot, { index: 1, name: 'P2' });
+    assert.strictEqual(slot.classList.contains('fa-pnp-slot-p1'), false);
+    assert.strictEqual(slot.classList.contains('fa-pnp-slot-p2'), true);
+
+    // Passing null owner clears stale slot classes cleanly
+    kit.applySlotOwnerClass(slot, null);
+    assert.strictEqual(slot.classList.contains('fa-pnp-slot-p1'), false);
+    assert.strictEqual(slot.classList.contains('fa-pnp-slot-p2'), false);
+  }
+
+  // 12b. Cross-adapter Pass & Play contract test across every registered engine source
+  {
+    const enginesDir = path.join(ROOT, 'src', 'engines');
+    const engineFiles = fs
+      .readdirSync(enginesDir)
+      .filter((f) => f.endsWith('.js'))
+      .map((f) => path.join('src', 'engines', f));
+    const candidateFiles = ['games/footy-top10-engine.js', ...engineFiles];
+
+    const registeredAdapters = candidateFiles.filter((relPath) => {
+      const src = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+      return /(?:\.openSetup|bindPassAndPlay(?:\?\.)?)\s*\(/.test(src);
+    });
+
+    const expectedAdapters = [
+      'games/footy-top10-engine.js',
+      'src/engines/anyone_but.js',
+      'src/engines/linem_up.js',
+      'src/engines/more_or_less.js',
+      'src/engines/passport_fc.js',
+      'src/engines/player_chain.js',
+      'src/engines/teammates.js',
+      'src/engines/this_and_that.js',
+      'src/engines/transfer_destination.js',
+    ];
+    for (const expected of expectedAdapters) {
+      assert.ok(
+        registeredAdapters.includes(expected),
+        `Expected Pass & Play adapter source ${expected} to be registered`
+      );
+    }
+
+    for (const relPath of registeredAdapters) {
+      const src = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+      assert.ok(
+        /\binitialLives\s*:/.test(src),
+        `${relPath}: Pass & Play adapter must configure initialLives`
+      );
+      assert.ok(
+        /\brevealAllRemaining\b/.test(src),
+        `${relPath}: Pass & Play adapter must implement revealAllRemaining`
+      );
+      assert.ok(
+        !/\bdefaultLives\s*:/.test(src),
+        `${relPath}: Pass & Play adapter must not use deprecated defaultLives key`
+      );
+      assert.ok(
+        !/\bplayerIndex\b/.test(src),
+        `${relPath}: Pass & Play adapter must use owner.index (or applySlotOwnerClass), not playerIndex`
+      );
+      assert.ok(
+        !/fa-pnp-claimed-/.test(src),
+        `${relPath}: Pass & Play adapter must use fa-pnp-slot-p1/p2 (via applySlotOwnerClass), not fa-pnp-claimed-*`
+      );
+    }
+
+    const molSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'more_or_less.js'), 'utf8');
+    assert.ok(
+      molSrc.includes("getElementById('fa-pnp-result-modal')"),
+      'src/engines/more_or_less.js: keyboard handler must guard against #fa-pnp-result-modal'
+    );
+    assert.ok(
+      !molSrc.includes('fa-pnp-end-modal'),
+      'src/engines/more_or_less.js: must not reference non-existent #fa-pnp-end-modal'
+    );
   }
 
   // 14. Semantic theme tokens, 4-mode WCAG AA contrast, zero inline colors, 44px touch targets, and mobile stacking

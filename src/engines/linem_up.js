@@ -353,8 +353,7 @@ FootyUI.bootGamePermalink(
       slotOwners.set(String(slotId), owner);
       const slotEl = document.querySelector(`[data-player-id="${slotId}"]`);
       if (!slotEl) return;
-      slotEl.classList.remove('fa-pnp-claimed-p1', 'fa-pnp-claimed-p2');
-      slotEl.classList.add(owner.index === 0 ? 'fa-pnp-claimed-p1' : 'fa-pnp-claimed-p2');
+      FootyEngineKit.applySlotOwnerClass?.(slotEl, owner);
       const existing = slotEl.querySelector('.fa-pnp-owner-badge');
       if (existing) existing.remove();
       if (window.FootyPassAndPlay?.createOwnerBadgeElement) {
@@ -407,7 +406,7 @@ FootyUI.bootGamePermalink(
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: '#a3e635',
-      defaultLives: INITIAL_LIVES,
+      initialLives: INITIAL_LIVES,
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
@@ -781,11 +780,6 @@ FootyUI.bootGamePermalink(
         `;
       } else {
         const pnpOwner = isFound ? slotOwners.get(String(p.player_id)) || null : null;
-        const pnpClaimedCls = pnpOwner
-          ? pnpOwner.index === 0
-            ? ' fa-pnp-claimed-p1'
-            : ' fa-pnp-claimed-p2'
-          : '';
         // Revealed or Solved Starter: Name displayed clearly with 2-line wrapping
         card.className = `flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all flex flex-col justify-between ${
           isFound
@@ -793,7 +787,8 @@ FootyUI.bootGamePermalink(
               ? 'bg-correct/15 border-2 border-correct/80 slot-revealed-glow animate-slot-flip'
               : 'bg-correct/15 border-2 border-correct/80 slot-revealed-glow'
             : 'bg-surface-container-high border border-white/10'
-        }${pnpClaimedCls}`;
+        }`;
+        FootyEngineKit.applySlotOwnerClass?.(card, pnpOwner);
 
         const solvedOutcomeBadge =
           isFound && pnpOwner && window.FootyPassAndPlay?.renderOwnerBadgeHtml

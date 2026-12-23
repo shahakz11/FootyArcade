@@ -252,7 +252,7 @@ FootyUI.bootGamePermalink(
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
-      defaultLives: 5,
+      initialLives: 5,
       anchorSelector: '#active-round-card',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
@@ -902,12 +902,6 @@ FootyUI.bootGamePermalink(
 
       roundResults.forEach((r) => {
         const isGuessed = r.status === 'guessed';
-        const ownerCls =
-          isGuessed && r.pnpOwner
-            ? r.pnpOwner.index === 0
-              ? ' fa-pnp-claimed-p1'
-              : ' fa-pnp-claimed-p2'
-            : '';
         const ownerBadgeHtml =
           isGuessed && r.pnpOwner && window.FootyPassAndPlay?.renderOwnerBadgeHtml
             ? window.FootyPassAndPlay.renderOwnerBadgeHtml(r.pnpOwner)
@@ -915,7 +909,8 @@ FootyUI.bootGamePermalink(
         const row = document.createElement('div');
         row.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
           isGuessed ? 'bg-correct/10 border-correct/30' : 'bg-white/[0.03] border-white/10'
-        }${ownerCls}`;
+        }`;
+        FootyEngineKit.applySlotOwnerClass?.(row, isGuessed ? r.pnpOwner : null);
 
         const clubsText = (r.shared_clubs || []).join(', ');
         const statusLabel = isGuessed
