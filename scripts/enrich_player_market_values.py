@@ -263,7 +263,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
     stats_path = os.path.join(base_dir, "data", "player_career_stats_summary.json")
     if os.path.exists(stats_path):
         try:
-            with open(stats_path, "r", encoding="utf-8") as f:
+            with open(stats_path, encoding="utf-8") as f:
                 stats_data = json.load(f)
             for pid_str, prof in (stats_data.get("profiles") or {}).items():
                 if isinstance(prof, dict):
@@ -282,7 +282,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
     lu_path = os.path.join(base_dir, "daily_linem_up_games.csv")
     if os.path.exists(lu_path):
         try:
-            with open(lu_path, "r", encoding="utf-8") as f:
+            with open(lu_path, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     for col in ("home_lineup", "away_lineup"):
                         for p in json.loads(row.get(col) or "[]"):
@@ -303,7 +303,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
     dest_path = os.path.join(base_dir, "daily_destination_games.csv")
     if os.path.exists(dest_path):
         try:
-            with open(dest_path, "r", encoding="utf-8") as f:
+            with open(dest_path, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     _upsert(
                         row.get("player_id"),
@@ -320,7 +320,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
     pw_path = os.path.join(base_dir, "daily_played_with_games.csv")
     if os.path.exists(pw_path):
         try:
-            with open(pw_path, "r", encoding="utf-8") as f:
+            with open(pw_path, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     _upsert(
                         row.get("mystery_id"),
@@ -345,7 +345,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
     ab_path = os.path.join(base_dir, "daily_anyone_but_games.csv")
     if os.path.exists(ab_path):
         try:
-            with open(ab_path, "r", encoding="utf-8") as f:
+            with open(ab_path, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     _upsert(row.get("excluded_player_id"), row.get("excluded_player"))
         except Exception:
@@ -398,7 +398,7 @@ def _load_wikidata_metadata_cache(base_dir):
     if not os.path.exists(cache_path):
         return out
     try:
-        with open(cache_path, "r", encoding="utf-8") as f:
+        with open(cache_path, encoding="utf-8") as f:
             raw = json.load(f)
         if isinstance(raw, dict):
             for pid_str, rec in raw.items():
@@ -428,7 +428,7 @@ def _load_club_prominence_and_pkl_clubs(base_dir):
     clubs_path = os.path.join(base_dir, "all_clubs.json")
     if os.path.exists(clubs_path):
         try:
-            with open(clubs_path, "r", encoding="utf-8") as f:
+            with open(clubs_path, encoding="utf-8") as f:
                 clubs_data = json.load(f)
             for c in clubs_data:
                 if not isinstance(c, dict):
@@ -848,7 +848,7 @@ def main(argv=None):
     historical_path = os.path.join(base_dir, "historical_careers.json")
 
     print(f"Loading existing all_players.json from {all_players_path}...")
-    with open(all_players_path, "r", encoding="utf-8") as f:
+    with open(all_players_path, encoding="utf-8") as f:
         existing_players = json.load(f)
     print(f"Total existing players: {len(existing_players)}")
 
@@ -1015,7 +1015,7 @@ def main(argv=None):
 
     hist_careers = {}
     if os.path.exists(historical_path):
-        with open(historical_path, "r", encoding="utf-8") as f:
+        with open(historical_path, encoding="utf-8") as f:
             hist_careers = json.load(f)
         for legend_name, info in hist_careers.items():
             canon_hist_nat = normalize_nationality(info.get("nationality", ""))

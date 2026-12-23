@@ -12,7 +12,22 @@ exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "UP006", "UP007", "UP017", "UP022", "UP024", "UP035", "UP045"]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "UP006",
+    "UP007",
+    "UP012",
+    "UP015",
+    "UP017",
+    "UP022",
+    "UP024",
+    "UP035",
+    "UP041",
+    "UP045",
+]
 ignore = [
     # Scripts and tests adjust sys.path before importing repository modules.
     "E402",

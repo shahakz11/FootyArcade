@@ -52,7 +52,7 @@ class TestTeammatesDataset(unittest.TestCase):
         self.assertTrue(os.path.exists(CSV_PATH), f"{CSV_PATH} does not exist")
 
     def test_puzzle_count_uniqueness_and_constraints(self):
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             reader = csv.DictReader(f)
             self.assertTrue(
                 MAIN_REQUIRED_COLS.issubset(set(reader.fieldnames or [])),
@@ -273,7 +273,7 @@ class TestTeammatesDataset(unittest.TestCase):
         self.assertEqual(btd.clean_club_name("Fußballclub Red Bull Salzburg"), "Red Bull Salzburg")
 
         non_latin_re = re.compile(r"[\u0400-\u04FF\u0370-\u03FF\u0600-\u06FF\u4E00-\u9FFF]")
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 gday = row["game_day"]
                 for tm in json.loads(row["teammates"]):

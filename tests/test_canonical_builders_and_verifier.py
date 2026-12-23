@@ -71,7 +71,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
 
     def test_passport_fc_csv_zero_contradictions_and_exact_misses(self):
         csv_path = os.path.join(PROJECT_ROOT, "daily_passport_fc_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(len(rows), 1440)
         for r in rows:
@@ -166,7 +166,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
                     }
                 )
             bpfc.canonicalize_existing_puzzles(out_csv=csv_path, base_dir=PROJECT_ROOT)
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 row = next(csv.DictReader(f))
             vps = json.loads(row["valid_players"])
             self.assertIn("Cristiano Ronaldo", vps)
@@ -240,7 +240,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
 
     def test_player_chain_csv_monotonic_and_exact_target_membership(self):
         csv_path = os.path.join(PROJECT_ROOT, "daily_player_chain_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(len(rows), 1428)
         by_day = {}
@@ -312,7 +312,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
 
     def test_teammates_csv_all_nationalities_canonical(self):
         csv_path = os.path.join(PROJECT_ROOT, "daily_teammates_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(len(rows), 365)
         for r in rows:
@@ -411,7 +411,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             self.assertIn(n, self.canon_nats, f"Non-canonical nation in TOP_NATIONS: {n}")
 
         csv_path = os.path.join(PROJECT_ROOT, "daily_this_and_that_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(len(rows), 360)
         for r in rows:
@@ -525,9 +525,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             326: ("Deco", "8564"),
             335: ("Pelé", "custom:player:pele-brazil-attack"),
         }
-        with open(
-            os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv"), encoding="utf-8") as f:
             ab_by_day = {}
             for r in csv.DictReader(f):
                 ab_by_day.setdefault(int(r["game_day"]), r)
@@ -537,7 +535,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
 
         # 2. This & That Days 62, 86, 272
         with open(
-            os.path.join(PROJECT_ROOT, "daily_this_and_that_games.csv"), "r", encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "daily_this_and_that_games.csv"), encoding="utf-8"
         ) as f:
             tat_by_day = {int(r["game_day"]): r for r in csv.DictReader(f)}
         self.assertTrue(4 <= int(tat_by_day[62]["total_answers"]) <= 9)
@@ -547,7 +545,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
 
         # 3. Player Chain Days 2, 83, 155, 208
         with open(
-            os.path.join(PROJECT_ROOT, "daily_player_chain_games.csv"), "r", encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "daily_player_chain_games.csv"), encoding="utf-8"
         ) as f:
             pc_rows = list(csv.DictReader(f))
         pc_by_day = {}
@@ -562,7 +560,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
 
     def test_played_with_csv_zero_blank_or_non_canonical_nationalities(self):
         csv_path = os.path.join(PROJECT_ROOT, "daily_played_with_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(len(rows), 1825)
         for idx, r in enumerate(rows, start=2):
@@ -860,7 +858,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         pw_path = os.path.join(PROJECT_ROOT, "daily_played_with_games.csv")
         tm_path = os.path.join(PROJECT_ROOT, "daily_teammates_games.csv")
         pw_counts = {}
-        with open(pw_path, "r", encoding="utf-8") as f:
+        with open(pw_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pk = tuple(
                     sorted(
@@ -872,7 +870,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
                 )
                 pw_counts.setdefault(pk, set()).add(int(r["appearances_together"]))
 
-        with open(tm_path, "r", encoding="utf-8") as f:
+        with open(tm_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 m_norm = normalize_search_text(r["name"])
                 for tm in json.loads(r["teammates"]):
@@ -962,7 +960,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             ("daily_nationality_transfer_games.csv", True),
         ):
             csv_path = os.path.join(PROJECT_ROOT, fn)
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 rows = list(csv.DictReader(f))
             self.assertEqual(len(rows), 3600)
             for idx, r in enumerate(rows, start=2):
@@ -1024,7 +1022,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             )
             self.assertEqual(club_updates, 2)
             self.assertEqual(player_updates, 1)
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 row = next(csv.DictReader(f))
             self.assertEqual(row["player_name"], "Zinedine Zidane")
             self.assertEqual(row["from_club_name"], "Milan")

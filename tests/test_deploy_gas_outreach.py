@@ -308,7 +308,7 @@ class TestDetectOutreachChanges(unittest.TestCase):
                 ):
                     rc = deploy_gas_outreach.run_detect_changes_cli(repo_dir=tmpdir)
                 self.assertEqual(rc, 0)
-                with open(gh_out, "r", encoding="utf-8") as fh:
+                with open(gh_out, encoding="utf-8") as fh:
                     return fh.read().strip()
 
             self.assertEqual(
@@ -372,7 +372,7 @@ class TestDetectOutreachChanges(unittest.TestCase):
 class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open(WORKFLOW_PATH, "r", encoding="utf-8") as fh:
+        with open(WORKFLOW_PATH, encoding="utf-8") as fh:
             cls.workflow_text = fh.read()
 
     def test_deploy_workflow_wires_outreach_detection_and_independent_job(self):
@@ -400,7 +400,7 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
         self.assertIn("python3 scripts/deploy_gas_outreach.py", job_block)
 
         action_path = os.path.join(ROOT_DIR, ".github", "actions", "deploy-clasp", "action.yml")
-        with open(action_path, "r", encoding="utf-8") as fh:
+        with open(action_path, encoding="utf-8") as fh:
             action_text = fh.read()
         self.assertIn("npm ci --no-audit --no-fund", action_text)
         self.assertIn("umask 077", action_text)
@@ -418,7 +418,7 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
 
     def test_outreach_readme_documents_deploy_oauth_and_script_properties(self):
         self.assertTrue(os.path.isfile(OUTREACH_README_PATH))
-        with open(OUTREACH_README_PATH, "r", encoding="utf-8") as fh:
+        with open(OUTREACH_README_PATH, encoding="utf-8") as fh:
             readme = fh.read()
         for required_token in (
             "scripts/deploy_gas_outreach.py",

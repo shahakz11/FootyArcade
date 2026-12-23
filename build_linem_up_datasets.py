@@ -242,7 +242,7 @@ def build_player_catalog():
 
     ap_lookup = {}
     if os.path.exists(all_players_path):
-        with open(all_players_path, "r", encoding="utf-8") as f:
+        with open(all_players_path, encoding="utf-8") as f:
             raw_players = json.load(f)
         all_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
         for p in all_players:
@@ -528,7 +528,7 @@ def _read_existing_linem_up_prefix(csv_path, json_path, preserve_max_day=180):
         return "", None, [], 0, existing_df
     existing_json = []
     if os.path.exists(json_path):
-        with open(json_path, "r", encoding="utf-8") as jf:
+        with open(json_path, encoding="utf-8") as jf:
             existing_json = [
                 r for r in json.load(jf) if int(r.get("game_day", 0)) <= preserve_max_day
             ]
@@ -555,7 +555,7 @@ def generate_linem_up_dataset(target_days=TARGET_TOTAL_MATCHES, preserve_days=18
     all_players_norm = set()
     ap_json = os.path.join(BASE_DIR, "all_players.json")
     if os.path.exists(ap_json):
-        with open(ap_json, "r", encoding="utf-8") as f_ap:
+        with open(ap_json, encoding="utf-8") as f_ap:
             for item in json.load(f_ap):
                 if isinstance(item, dict) and item.get("Name"):
                     all_players_norm.add(_norm_ascii(item["Name"]))
@@ -566,7 +566,7 @@ def generate_linem_up_dataset(target_days=TARGET_TOTAL_MATCHES, preserve_days=18
     all_clubs_norm = set()
     ac_json = os.path.join(BASE_DIR, "all_clubs.json")
     if os.path.exists(ac_json):
-        with open(ac_json, "r", encoding="utf-8") as f_ac:
+        with open(ac_json, encoding="utf-8") as f_ac:
             for item in json.load(f_ac):
                 if isinstance(item, dict) and item.get("name"):
                     all_clubs_norm.add(_norm_ascii(item["name"]))
@@ -885,7 +885,7 @@ def canonicalize_existing_puzzles(
         return changed
 
     if os.path.exists(json_path):
-        with open(json_path, "r", encoding="utf-8") as f:
+        with open(json_path, encoding="utf-8") as f:
             records = json.load(f)
         for rec in records:
             for side_key, hidden_key in (
@@ -902,7 +902,7 @@ def canonicalize_existing_puzzles(
     if os.path.exists(csv_path):
         with open(csv_path, "rb") as fb:
             lt = "\r\n" if b"\r\n" in fb.read(4096) else "\n"
-        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(csv_path, encoding="utf-8", newline="") as f:
             reader = csv.DictReader(f)
             fieldnames = reader.fieldnames
             rows = list(reader)

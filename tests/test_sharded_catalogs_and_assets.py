@@ -30,7 +30,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertTrue(
             os.path.isfile(manifest_path), "Missing games/catalog/players/_manifest.json"
         )
-        with open(manifest_path, "r", encoding="utf-8") as f:
+        with open(manifest_path, encoding="utf-8") as f:
             manifest = json.load(f)
         self.assertIsInstance(manifest.get("split2"), list)
         self.assertIsInstance(manifest.get("split3"), list)
@@ -49,7 +49,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             os.path.join(clubs_dir, "_seed.json"),
         ):
             self.assertTrue(os.path.isfile(seed_path), f"Missing {seed_path}")
-            with open(seed_path, "r", encoding="utf-8") as f:
+            with open(seed_path, encoding="utf-8") as f:
                 seed_data = json.load(f)
             self.assertGreater(len(seed_data), 100)
             self.assertLessEqual(len(seed_data), 500)
@@ -111,7 +111,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
     def test_all_players_and_aliases_resolve_through_adaptive_manifest(self):
         players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
-        with open(os.path.join(players_dir, "_manifest.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(players_dir, "_manifest.json"), encoding="utf-8") as f:
             manifest = json.load(f)
 
         shard_names = {}
@@ -120,7 +120,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             if base in ("_seed.json", "_manifest.json"):
                 continue
             prefix = base[:-5]
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 shard_names[prefix] = {row[0] for row in json.load(f)}
 
         players = json.loads(fetch_daily.get_processed_all_players())
@@ -162,7 +162,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
         )
         for path in targets:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
             self.assertNotIn("cdn.tailwindcss.com", html, f"Tailwind CDN still present in {rel}")
@@ -174,7 +174,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unused_club_catalog_removed_from_linem_up_and_this_and_that(self):
         for name in ("linem_up_template.html", "this_and_that_template.html"):
             path = os.path.join(ROOT_DIR, "templates", name)
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             self.assertNotIn("footy-clubs", html)
             self.assertNotIn("catalogType: 'clubs'", html)
@@ -194,7 +194,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
         )
         for path in pages:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
             self.assertNotIn(
@@ -238,7 +238,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
     def test_service_worker_and_firebase_caching(self):
         expected_v = fetch_daily.ASSET_VERSION
-        with open(os.path.join(ROOT_DIR, "sw.js"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "sw.js"), encoding="utf-8") as f:
             sw = f.read()
 
         # CACHE_NAME must stay synced with fetch_daily.ASSET_VERSION
@@ -392,7 +392,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         ):
             full_path = os.path.join(ROOT_DIR, rel_path)
             self.assertTrue(os.path.isfile(full_path), f"Missing {rel_path}")
-            with open(full_path, "r", encoding="utf-8") as f:
+            with open(full_path, encoding="utf-8") as f:
                 offline_html = f.read()
             self.assertIn(expected_lang, offline_html)
             self.assertIn(expected_home, offline_html)
@@ -404,7 +404,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 "<script src=", offline_html, f"{rel_path} must not depend on external JS"
             )
 
-        with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "firebase.json"), encoding="utf-8") as f:
             fb = json.load(f)
         headers = fb.get("hosting", {}).get("headers", [])
         header_map = {h["source"]: {kv["key"]: kv["value"] for kv in h["headers"]} for h in headers}
@@ -462,7 +462,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         from scripts.alias_utils import normalize_search_text
 
         footy_ui_path = os.path.join(ROOT_DIR, "games", "footy-ui.js")
-        with open(footy_ui_path, "r", encoding="utf-8") as f:
+        with open(footy_ui_path, encoding="utf-8") as f:
             js = f.read()
 
         match = re.search(r"const\s+FAST_DIACRITIC_MAP\s*=\s*\{(.*?)\};", js, re.S)
@@ -487,7 +487,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
         # Verify Turkish dotless-i players are sharded under yi.json (not mis-sharded into yl.json)
         yi_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "yi.json")
-        with open(yi_path, "r", encoding="utf-8") as f:
+        with open(yi_path, encoding="utf-8") as f:
             yi_names = {row[0] for row in json.load(f)}
         for expected_player in ("Kenan Yıldız", "Rıdvan Yılmaz", "Çınar Yıldızlı"):
             self.assertIn(
@@ -498,7 +498,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
         yl_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "yl.json")
         if os.path.isfile(yl_path):
-            with open(yl_path, "r", encoding="utf-8") as f:
+            with open(yl_path, encoding="utf-8") as f:
                 yl_names = {row[0] for row in json.load(f)}
             self.assertNotIn(
                 "Kenan Yıldız", yl_names, "Kenan Yıldız should not be mis-sharded into yl.json"
@@ -630,10 +630,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
 
         # CSS custom properties must be preserved in footy-ui.min.css
-        with open(os.path.join(ROOT_DIR, "games", "footy-ui.min.css"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "games", "footy-ui.min.css"), encoding="utf-8") as f:
             min_css = f.read()
         with open(
-            os.path.join(ROOT_DIR, "games", "footy-ui-deferred.min.css"), "r", encoding="utf-8"
+            os.path.join(ROOT_DIR, "games", "footy-ui-deferred.min.css"), encoding="utf-8"
         ) as f:
             deferred_min_css = f.read()
         for prop in ("--fa-accent-rgb", "--fa-consent-height"):
@@ -692,7 +692,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 if not fn.endswith(".html"):
                     continue
                 full = os.path.join(dirpath, fn)
-                with open(full, "r", encoding="utf-8") as fh:
+                with open(full, encoding="utf-8") as fh:
                     page_html = fh.read()
                 if "footy-ui.min.css" not in page_html:
                     continue
@@ -967,7 +967,7 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
             f"Expected 83 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
             self.assertIn(
@@ -998,7 +998,7 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
             len(deployed_pages), 182, f"Expected >=182 deployed pages, found {len(deployed_pages)}"
         )
         for path in deployed_pages:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
             self.assertIsNone(
@@ -1010,7 +1010,7 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
 
     def test_extracted_minified_game_engines_and_html_budgets(self):
         expected_v = fetch_daily.ASSET_VERSION
-        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
             live_game_ids = [g["id"] for g in json.load(f) if g.get("status") != "coming_soon"]
         self.assertEqual(len(live_game_ids), 12)
 
@@ -1107,7 +1107,7 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
     def test_embedded_players_manifest_parity(self):
         """Verify games/footy-ui.js and games/footy-ui.min.js embed games/catalog/players/_manifest.json accurately."""
         manifest_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "_manifest.json")
-        with open(manifest_path, "r", encoding="utf-8") as f:
+        with open(manifest_path, encoding="utf-8") as f:
             expected_manifest = json.load(f)
 
         node_script = f"""
@@ -1540,7 +1540,7 @@ vm.createContext(sandbox);
             r'<script\b([^>]*)src="([^"]*footy-league-mode\.min\.js[^"]*)"([^>]*)>'
         )
         for path in non_game_pages:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
             m_shell = shell_mod_re.search(html)
@@ -1712,7 +1712,7 @@ vm.createContext(sandbox);
             r'<link\s+rel="modulepreload"\s+href="([^"]*games/chunks/([^"]+\.js))"\s*/?>'
         )
         for path in game_pages:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
             if "footy-ui.min.js" not in html:
@@ -1834,7 +1834,7 @@ vm.createContext(sandbox);
                     "];\n"
                 )
             fetch_daily.sync_service_worker_and_homepages(root_dir=tmpdir, version="21")
-            with open(os.path.join(tmpdir, "sw.js"), "r", encoding="utf-8") as f:
+            with open(os.path.join(tmpdir, "sw.js"), encoding="utf-8") as f:
                 updated_sw = f.read()
             self.assertIn("'./games/footy-ui-deferred.min.css?v=21'", updated_sw)
             self.assertIn("'./games/footy-pass-and-play.min.js?v=21'", updated_sw)
@@ -1898,7 +1898,7 @@ vm.createContext(sandbox);
                             continue
                         day_offset = int(m_day.group(1))
 
-                    with open(path, "r", encoding="utf-8") as f:
+                    with open(path, encoding="utf-8") as f:
                         html = f.read()
                     rel = os.path.relpath(path, ROOT_DIR)
                     m_pnum = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html)
@@ -1969,7 +1969,7 @@ vm.createContext(sandbox);
             os.path.isfile(manifest_path),
             "Missing data/runtime_cache_manifest.json — run `npm run build:runtime`",
         )
-        with open(manifest_path, "r", encoding="utf-8") as f:
+        with open(manifest_path, encoding="utf-8") as f:
             manifest = json.load(f)
 
         expected_v = str(fetch_daily.ASSET_VERSION)
@@ -2051,14 +2051,14 @@ vm.createContext(sandbox);
         share_src_path = os.path.join(ROOT_DIR, "src", "footy-ui", "js", "share.js")
         self.assertTrue(os.path.isfile(codec_path), "Missing src/footy-ui/js/challenge-codec.js")
 
-        with open(codec_path, "r", encoding="utf-8") as f:
+        with open(codec_path, encoding="utf-8") as f:
             codec_src = f.read()
         self.assertIsNone(
             re.search(r"""(?:^|\n)\s*import\b[^;]*from\s+['"]\./""", codec_src),
             "src/footy-ui/js/challenge-codec.js must not import other src/footy-ui/js/ modules",
         )
 
-        with open(share_src_path, "r", encoding="utf-8") as f:
+        with open(share_src_path, encoding="utf-8") as f:
             share_src = f.read()
         self.assertIsNone(
             re.search(r"""from\s+['"]\./challenge\.js['"]""", share_src),
@@ -2066,7 +2066,7 @@ vm.createContext(sandbox);
         )
 
         entry_path = os.path.join(ROOT_DIR, "games", "footy-ui.min.js")
-        with open(entry_path, "r", encoding="utf-8") as f:
+        with open(entry_path, encoding="utf-8") as f:
             entry_text = f.read()
 
         core_chunks = set(re.findall(r'from"\./chunks/([^"]+\.js)"', entry_text))
@@ -2091,7 +2091,7 @@ vm.createContext(sandbox);
             visited.add(cur)
             chunk_path = os.path.join(ROOT_DIR, "games", "chunks", cur)
             self.assertTrue(os.path.isfile(chunk_path), f"Missing share graph chunk {cur}")
-            with open(chunk_path, "r", encoding="utf-8") as f:
+            with open(chunk_path, encoding="utf-8") as f:
                 chunk_text = f.read()
             for dep in re.findall(r'from"\./([^"]+\.js)"', chunk_text):
                 if dep not in core_chunks and dep not in visited:

@@ -28,7 +28,7 @@ class TestSpanishLocalization(unittest.TestCase):
     def setUp(self):
         self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.games_json_path = os.path.join(self.root_dir, "games.json")
-        with open(self.games_json_path, "r", encoding="utf-8") as f:
+        with open(self.games_json_path, encoding="utf-8") as f:
             self.games = json.load(f)
         self.live_games = [g for g in self.games if g.get("status") != "coming_soon"]
 
@@ -137,7 +137,7 @@ class TestSpanishLocalization(unittest.TestCase):
                 rel_path = os.path.relpath(abs_path, self.root_dir).replace(os.sep, "/")
                 if rel_path in excluded_files:
                     continue
-                with open(abs_path, "r", encoding="utf-8", errors="ignore") as fh:
+                with open(abs_path, encoding="utf-8", errors="ignore") as fh:
                     content = fh.read()
                 found = {k for k in unreferenced if k in content}
                 if found:
@@ -159,7 +159,7 @@ class TestSpanishLocalization(unittest.TestCase):
         es_index = os.path.join(self.root_dir, "es", "index.html")
         self.assertTrue(os.path.exists(es_index), "es/index.html must exist")
 
-        with open(es_index, "r", encoding="utf-8") as f:
+        with open(es_index, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn('lang="es"', content)
@@ -181,7 +181,7 @@ class TestSpanishLocalization(unittest.TestCase):
     def test_english_hub_hreflang_tags(self):
         """Verify index.html contains bidirectional hreflang links."""
         en_index = os.path.join(self.root_dir, "index.html")
-        with open(en_index, "r", encoding="utf-8") as f:
+        with open(en_index, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn('<link rel="alternate" hreflang="en" href="https://playmaker.best/"', content)
@@ -203,9 +203,9 @@ class TestSpanishLocalization(unittest.TestCase):
             self.assertTrue(os.path.exists(en_file), f"English game file must exist: {en_file}")
             self.assertTrue(os.path.exists(es_file), f"Spanish game file must exist: {es_file}")
 
-            with open(en_file, "r", encoding="utf-8") as f:
+            with open(en_file, encoding="utf-8") as f:
                 en_content = f.read()
-            with open(es_file, "r", encoding="utf-8") as f:
+            with open(es_file, encoding="utf-8") as f:
                 es_content = f.read()
 
             # Verify HTML language tag
@@ -256,7 +256,7 @@ class TestSpanishLocalization(unittest.TestCase):
         }
         for gid, expected_title in title_map.items():
             es_file = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
-            with open(es_file, "r", encoding="utf-8") as f:
+            with open(es_file, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn(
                 f">{expected_title}<", content, f"{gid} must have Spanish title {expected_title}"
@@ -267,7 +267,7 @@ class TestSpanishLocalization(unittest.TestCase):
         """Verify comprehensive Spanish UI elements, table headers, and bottom sections."""
         # Check top_transfers
         tt_es = os.path.join(self.root_dir, "es", "games", "top_transfers.html")
-        with open(tt_es, "r", encoding="utf-8") as f:
+        with open(tt_es, encoding="utf-8") as f:
             tt_content = f.read()
         self.assertIn(">Jugador<", tt_content)
         self.assertIn(">Coste<", tt_content)
@@ -284,7 +284,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         # Check transfer_destination
         td_es = os.path.join(self.root_dir, "es", "games", "transfer_destination.html")
-        with open(td_es, "r", encoding="utf-8") as f:
+        with open(td_es, encoding="utf-8") as f:
             td_content = f.read()
         self.assertIn(">Reto de Trayectoria Deportiva<", td_content)
         self.assertIn("Jugador del Día", td_content)
@@ -298,7 +298,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         # Check top_scorers
         ts_es = os.path.join(self.root_dir, "es", "games", "top_scorers.html")
-        with open(ts_es, "r", encoding="utf-8") as f:
+        with open(ts_es, encoding="utf-8") as f:
             ts_content = f.read()
         self.assertIn(">Goles<", ts_content)
         self.assertIn(">Partidos<", ts_content)
@@ -308,7 +308,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         # Check club_connect
         cc_es = os.path.join(self.root_dir, "es", "games", "club_connect.html")
-        with open(cc_es, "r", encoding="utf-8") as f:
+        with open(cc_es, encoding="utf-8") as f:
             cc_content = f.read()
         self.assertIn("¿Qué Club Fichó a los 5 Jugadores?", cc_content)
         self.assertIn("Escribe el nombre del club...", cc_content)
@@ -318,7 +318,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         # Check player_chain
         pc_es = os.path.join(self.root_dir, "es", "games", "player_chain.html")
-        with open(pc_es, "r", encoding="utf-8") as f:
+        with open(pc_es, encoding="utf-8") as f:
             pc_content = f.read()
         self.assertIn(">CADENA DE JUGADORES<", pc_content)
         self.assertIn("Jugador Misterioso del Día", pc_content)
@@ -330,7 +330,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("COMPLETADO", pc_content)
         self.assertIn("engines/player_chain.min.js?v=", pc_content)
         with open(
-            os.path.join(self.root_dir, "src", "engines", "player_chain.js"), "r", encoding="utf-8"
+            os.path.join(self.root_dir, "src", "engines", "player_chain.js"), encoding="utf-8"
         ) as f:
             pc_engine = f.read()
         self.assertIn("pc_step_locked", pc_engine)
@@ -341,14 +341,14 @@ class TestSpanishLocalization(unittest.TestCase):
 
         # Check passport_fc
         pfc_es = os.path.join(self.root_dir, "es", "games", "passport_fc.html")
-        with open(pfc_es, "r", encoding="utf-8") as f:
+        with open(pfc_es, encoding="utf-8") as f:
             pfc_content = f.read()
         self.assertIn(">PASAPORTE FC<", pfc_content)
         self.assertIn("Sella el Pasaporte del Club", pfc_content)
         self.assertIn("PASAPORTE DEL CLUB DE HOY", pfc_content)
         self.assertIn("engines/passport_fc.min.js?v=", pfc_content)
         with open(
-            os.path.join(self.root_dir, "src", "engines", "passport_fc.js"), "r", encoding="utf-8"
+            os.path.join(self.root_dir, "src", "engines", "passport_fc.js"), encoding="utf-8"
         ) as f:
             pfc_engine = f.read()
         self.assertIn("pf_stamp_title", pfc_engine)
@@ -473,7 +473,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         rel_pages = set()
         for page_path in pages:
-            with open(page_path, "r", encoding="utf-8") as f:
+            with open(page_path, encoding="utf-8") as f:
                 content = f.read()
 
             rel_path = os.path.relpath(page_path, self.root_dir)
@@ -713,7 +713,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         checked_links = 0
         for page_path in pages:
-            with open(page_path, "r", encoding="utf-8") as f:
+            with open(page_path, encoding="utf-8") as f:
                 content = f.read()
             rel_path = os.path.relpath(page_path, self.root_dir)
             matches = list(legal_link_re.finditer(content))
@@ -784,7 +784,7 @@ class TestSpanishLocalization(unittest.TestCase):
             template_path = os.path.join(
                 self.root_dir, "templates", game.get("templateFile", f"{gid}_template.html")
             )
-            with open(template_path, "r", encoding="utf-8") as tf:
+            with open(template_path, encoding="utf-8") as tf:
                 template_html = tf.read()
             en_title_match = title_re.search(template_html)
             self.assertIsNotNone(en_title_match, f"Template {template_path} must contain <title>")
@@ -797,7 +797,7 @@ class TestSpanishLocalization(unittest.TestCase):
                     continue
                 self.assertTrue(os.path.exists(es_path), f"Missing Spanish page: {es_path}")
 
-                with open(es_path, "r", encoding="utf-8") as f:
+                with open(es_path, encoding="utf-8") as f:
                     es_html = f.read()
 
                 rel_path = os.path.relpath(es_path, self.root_dir)
@@ -993,7 +993,7 @@ class TestSpanishLocalization(unittest.TestCase):
     def test_root_relative_sw_and_pwa_icon_paths(self):
         """Verify footy-ui.js registers /sw.js and loads /assets/favicon-192.png root-relatively."""
         ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
-        with open(ui_path, "r", encoding="utf-8") as f:
+        with open(ui_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("const swUrl = '/sw.js';", content)
@@ -1059,7 +1059,7 @@ class TestSpanishLocalization(unittest.TestCase):
     def test_var_and_pwa_use_footy_i18n_keys(self):
         """Verify VAR modals and PWA install UI use FootyI18n.t() keys in games/footy-ui.js."""
         ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
-        with open(ui_path, "r", encoding="utf-8") as f:
+        with open(ui_path, encoding="utf-8") as f:
             content = f.read()
 
         expected_keys = [
@@ -1110,7 +1110,7 @@ class TestSpanishLocalization(unittest.TestCase):
         ]
         for gid in target_games:
             es_path = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
-            with open(es_path, "r", encoding="utf-8") as f:
+            with open(es_path, encoding="utf-8") as f:
                 content = f.read()
             for forbidden in forbidden_confirm_strings:
                 self.assertNotIn(
@@ -1123,7 +1123,7 @@ class TestSpanishLocalization(unittest.TestCase):
         """Verify Spanish games share https://playmaker.best/es/games/<id>.html URLs."""
         for gid in ["anyone_but", "passport_fc", "played_with", "player_chain"]:
             es_path = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
-            with open(es_path, "r", encoding="utf-8") as f:
+            with open(es_path, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn(
                 f"https://playmaker.best/es/games/{gid}.html",
@@ -1143,13 +1143,13 @@ class TestSpanishLocalization(unittest.TestCase):
     def test_linem_up_and_this_and_that_spanish_wiring(self):
         """Verify es/games/linem_up.html and es/games/this_and_that.html localize controls, zones, and metadata."""
         lu_path = os.path.join(self.root_dir, "es", "games", "linem_up.html")
-        with open(lu_path, "r", encoding="utf-8") as f:
+        with open(lu_path, encoding="utf-8") as f:
             lu_content = f.read()
         self.assertIn(">VIDAS</span>", lu_content)
         self.assertNotIn(">LIVES</span>", lu_content)
         self.assertIn("engines/linem_up.min.js?v=", lu_content)
         with open(
-            os.path.join(self.root_dir, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
+            os.path.join(self.root_dir, "src", "engines", "linem_up.js"), encoding="utf-8"
         ) as f:
             lu_engine = f.read()
         self.assertIn("FootyI18n.translateZone", lu_engine)
@@ -1158,16 +1158,16 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("outcome_lineups_completed", lu_engine)
 
         footy_ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
-        with open(footy_ui_path, "r", encoding="utf-8") as f:
+        with open(footy_ui_path, encoding="utf-8") as f:
             footy_ui_content = f.read()
         self.assertIn("titulares acertados", footy_ui_content)
 
         tat_path = os.path.join(self.root_dir, "es", "games", "this_and_that.html")
-        with open(tat_path, "r", encoding="utf-8") as f:
+        with open(tat_path, encoding="utf-8") as f:
             tat_content = f.read()
         self.assertIn("engines/this_and_that.min.js?v=", tat_content)
         with open(
-            os.path.join(self.root_dir, "src", "engines", "this_and_that.js"), "r", encoding="utf-8"
+            os.path.join(self.root_dir, "src", "engines", "this_and_that.js"), encoding="utf-8"
         ) as f:
             tat_engine = f.read()
         self.assertIn("— ANTERIOR", tat_engine)
@@ -1204,7 +1204,7 @@ class TestSpanishLocalization(unittest.TestCase):
         """Verify data/seo_metadata.json defines complete en and es metadata and JSON-LD for all 10 live games."""
         registry_path = os.path.join(self.root_dir, "data", "seo_metadata.json")
         self.assertTrue(os.path.exists(registry_path), "data/seo_metadata.json must exist")
-        with open(registry_path, "r", encoding="utf-8") as f:
+        with open(registry_path, encoding="utf-8") as f:
             registry = json.load(f)
 
         required_meta_keys = [
@@ -1276,7 +1276,7 @@ class TestSpanishLocalization(unittest.TestCase):
     def test_bilingual_head_metadata_and_jsonld_all_games_and_archives(self):
         """Verify all 10 EN and 10 ES game pages plus 7-day archives match data/seo_metadata.json with zero ES English bleed."""
         registry_path = os.path.join(self.root_dir, "data", "seo_metadata.json")
-        with open(registry_path, "r", encoding="utf-8") as f:
+        with open(registry_path, encoding="utf-8") as f:
             registry = json.load(f)
 
         es_english_bleed_patterns = [
@@ -1307,7 +1307,7 @@ class TestSpanishLocalization(unittest.TestCase):
                     if day_offset > 0 and not os.path.exists(fpath):
                         continue
                     self.assertTrue(os.path.exists(fpath), f"Missing compiled page: {fpath}")
-                    with open(fpath, "r", encoding="utf-8") as f:
+                    with open(fpath, encoding="utf-8") as f:
                         content = f.read()
 
                     rel_path = os.path.relpath(fpath, self.root_dir)
@@ -1509,7 +1509,7 @@ class TestSpanishLocalization(unittest.TestCase):
             expected_ld_lang,
         ) in expected_static:
             fpath = os.path.join(self.root_dir, rel_path)
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
             _, meta, ld_blocks = self._parse_head_meta_tags(content)
             self.assertEqual(
@@ -1584,7 +1584,7 @@ class TestSpanishLocalization(unittest.TestCase):
         ]
         for fpath in es_pages:
             rel = os.path.relpath(fpath, self.root_dir)
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
             self.assertNotRegex(
                 content,
@@ -1593,7 +1593,7 @@ class TestSpanishLocalization(unittest.TestCase):
             )
 
         lu_es = os.path.join(self.root_dir, "es", "games", "linem_up.html")
-        with open(lu_es, "r", encoding="utf-8") as f:
+        with open(lu_es, encoding="utf-8") as f:
             lu_content = f.read()
         self.assertIn("Once Inicial", lu_content)
         self.assertIn(">ONCE INICIAL<", lu_content)
@@ -1656,7 +1656,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         for page_path in es_pages:
             rel_path = os.path.relpath(page_path, self.root_dir)
-            with open(page_path, "r", encoding="utf-8") as f:
+            with open(page_path, encoding="utf-8") as f:
                 content = f.read()
 
             self.assertIn(
@@ -1687,7 +1687,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         for page_path in en_core_pages:
             rel_path = os.path.relpath(page_path, self.root_dir)
-            with open(page_path, "r", encoding="utf-8") as f:
+            with open(page_path, encoding="utf-8") as f:
                 content = f.read()
             sw_match = switcher_re.search(content)
             self.assertIsNotNone(sw_match, f"{rel_path} is missing #lang-switcher")
@@ -1725,7 +1725,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(data["es_partial"], "¡BUEN INTENTO!")
 
         tpl_path = os.path.join(self.root_dir, "src", "engines", "linem_up.js")
-        with open(tpl_path, "r", encoding="utf-8") as f:
+        with open(tpl_path, encoding="utf-8") as f:
             tpl = f.read()
         self.assertIn("FootyI18n.t('outcome_lineups_completed')", tpl)
         self.assertIn("FootyI18n.t('outcome_match_completed')", tpl)
@@ -1935,7 +1935,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(data["es"]["passport_difficulty_unicorn"], "El Unicornio")
 
         tpl_path = os.path.join(self.root_dir, "src", "engines", "passport_fc.js")
-        with open(tpl_path, "r", encoding="utf-8") as f:
+        with open(tpl_path, encoding="utf-8") as f:
             tpl = f.read()
         for key in [
             "passport_eligible_players",
@@ -2034,7 +2034,7 @@ class TestSpanishLocalization(unittest.TestCase):
         td_pages_checked = 0
         for page_path in es_pages:
             rel_path = os.path.relpath(page_path, self.root_dir)
-            with open(page_path, "r", encoding="utf-8") as f:
+            with open(page_path, encoding="utf-8") as f:
                 content = f.read()
 
             scripts = script_re.findall(content)
@@ -2066,7 +2066,6 @@ class TestSpanishLocalization(unittest.TestCase):
 
         with open(
             os.path.join(self.root_dir, "src", "engines", "transfer_destination.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             td_engine = f.read()
@@ -2095,7 +2094,7 @@ class TestSpanishLocalization(unittest.TestCase):
             os.path.join(self.root_dir, "src", "engines", "passport_fc.js"),
         ]
         for engine_path in player_engines:
-            with open(engine_path, "r", encoding="utf-8") as f:
+            with open(engine_path, encoding="utf-8") as f:
                 code = f.read()
             dd_idx = code.find("new FootyUI.FootyDropdown(")
             self.assertGreater(dd_idx, -1, f"{engine_path} must instantiate FootyUI.FootyDropdown")
@@ -2173,7 +2172,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertTrue(td_files, "Expected compiled es/games/transfer_destination*.html files")
         for fname in td_files:
             path = os.path.join(self.root_dir, "es", "games", fname)
-            with open(path, "r", encoding="utf-8") as fh:
+            with open(path, encoding="utf-8") as fh:
                 content = fh.read()
             non_script = "".join(fetch_daily._split_script_segments(content)[0::2])
             self.assertNotRegex(
@@ -2199,7 +2198,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertTrue(lu_files, "Expected compiled es/games/linem_up*.html files")
         for fname in lu_files:
             path = os.path.join(self.root_dir, "es", "games", fname)
-            with open(path, "r", encoding="utf-8") as fh:
+            with open(path, encoding="utf-8") as fh:
                 content = fh.read()
             non_script = "".join(fetch_daily._split_script_segments(content)[0::2])
             self.assertNotRegex(
@@ -2323,7 +2322,7 @@ class TestSpanishLocalization(unittest.TestCase):
             },
         }
         for rel_path, rules in engine_expectations.items():
-            with open(os.path.join(self.root_dir, rel_path), "r", encoding="utf-8") as fh:
+            with open(os.path.join(self.root_dir, rel_path), encoding="utf-8") as fh:
                 src = fh.read()
             for needle in rules["must_contain"]:
                 self.assertIn(needle, src, f"{rel_path} must contain {needle!r}")
@@ -2419,7 +2418,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         for fname in all_html:
             path = os.path.join(es_games_dir, fname)
-            with open(path, "r", encoding="utf-8") as fh:
+            with open(path, encoding="utf-8") as fh:
                 content = fh.read()
             non_script = "".join(fetch_daily._split_script_segments(content)[0::2])
             for pat in forbidden_modal_patterns:
@@ -2450,7 +2449,7 @@ class TestSpanishLocalization(unittest.TestCase):
     def test_played_with_metadata_localization_live_and_restored(self):
         """Verify played_with.js localizes nationality and position in both live and restored end-game paths."""
         pw_path = os.path.join(self.root_dir, "src", "engines", "played_with.js")
-        with open(pw_path, "r", encoding="utf-8") as fh:
+        with open(pw_path, encoding="utf-8") as fh:
             src = fh.read()
 
         self.assertNotIn(
@@ -2575,7 +2574,7 @@ class TestSpanishLocalization(unittest.TestCase):
         ]
 
         for path in hub_files:
-            with open(path, "r", encoding="utf-8") as fh:
+            with open(path, encoding="utf-8") as fh:
                 content = fh.read()
             non_script = "".join(fetch_daily._split_script_segments(content)[0::2])
             rel = os.path.relpath(path, self.root_dir)
@@ -2587,14 +2586,12 @@ class TestSpanishLocalization(unittest.TestCase):
                 )
 
         # Spot-check expected Spanish labels in Premier League & Champions League hubs
-        with open(
-            os.path.join(ligas_dir, "premier-league", "index.html"), "r", encoding="utf-8"
-        ) as fh:
+        with open(os.path.join(ligas_dir, "premier-league", "index.html"), encoding="utf-8") as fh:
             pl_html = fh.read()
         self.assertIn("Jornada 33", pl_html)
 
         with open(
-            os.path.join(ligas_dir, "champions-league", "index.html"), "r", encoding="utf-8"
+            os.path.join(ligas_dir, "champions-league", "index.html"), encoding="utf-8"
         ) as fh:
             ucl_html = fh.read()
         self.assertIn("Semifinales (Ida)", ucl_html)
@@ -2603,7 +2600,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         # Check Spanish trivia hub as well
         trivia_es_path = os.path.join(self.root_dir, "es", "trivia", "index.html")
-        with open(trivia_es_path, "r", encoding="utf-8") as fh:
+        with open(trivia_es_path, encoding="utf-8") as fh:
             trivia_es_html = fh.read()
         trivia_non_script = "".join(fetch_daily._split_script_segments(trivia_es_html)[0::2])
         for pat in english_round_patterns:
@@ -2616,7 +2613,7 @@ class TestSpanishLocalization(unittest.TestCase):
     def test_top_scorers_mobile_goal_label_localized_without_hardcoded_english(self):
         """Verify Top Scorers mobile goal suffix uses FootyI18n.tr('top_scorers_mob_goals') and renders Spanish 'goles'."""
         engine_path = os.path.join(self.root_dir, "src", "engines", "top_scorers.js")
-        with open(engine_path, "r", encoding="utf-8") as fh:
+        with open(engine_path, encoding="utf-8") as fh:
             engine_src = fh.read()
 
         self.assertIn("top_scorers_mob_goals", engine_src)
@@ -2660,7 +2657,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
         glossary_path = os.path.join(self.root_dir, "data", "i18n_es_glossary.json")
         self.assertTrue(os.path.isfile(glossary_path), "data/i18n_es_glossary.json must exist")
-        with open(glossary_path, "r", encoding="utf-8") as fh:
+        with open(glossary_path, encoding="utf-8") as fh:
             glossary = json.load(fh)
 
         self.assertEqual(i18n_es.POSITIONS_ES, glossary["positions"])
@@ -2742,7 +2739,7 @@ class TestSpanishLocalization(unittest.TestCase):
         checked_vg = 0
         for abs_path in es_pages:
             rel_path = os.path.relpath(abs_path, self.root_dir)
-            with open(abs_path, "r", encoding="utf-8") as f:
+            with open(abs_path, encoding="utf-8") as f:
                 content = f.read()
             blocks = re.findall(
                 r'<script\s+type="application/ld\+json">([\s\S]*?)</script>',
@@ -2781,7 +2778,7 @@ class TestSpanishLocalization(unittest.TestCase):
             "es/report-bug.html",
         ):
             abs_path = os.path.join(self.root_dir, *rel_path.split("/"))
-            with open(abs_path, "r", encoding="utf-8") as f:
+            with open(abs_path, encoding="utf-8") as f:
                 content = f.read()
             matches = re.findall(r"\bpuzzles\b", content, flags=re.IGNORECASE)
             self.assertEqual(
@@ -2795,9 +2792,9 @@ class TestSpanishLocalization(unittest.TestCase):
         for lang_prefix in ("games", os.path.join("es", "games")):
             pw_path = os.path.join(self.root_dir, lang_prefix, "played_with.html")
             tm_path = os.path.join(self.root_dir, lang_prefix, "teammates.html")
-            with open(pw_path, "r", encoding="utf-8") as f:
+            with open(pw_path, encoding="utf-8") as f:
                 pw_html = f.read()
-            with open(tm_path, "r", encoding="utf-8") as f:
+            with open(tm_path, encoding="utf-8") as f:
                 tm_html = f.read()
             pw_mod = re.search(r'<span\s+class="fa-h1-mod">([^<]+)</span>', pw_html)
             tm_mod = re.search(r'<span\s+class="fa-h1-mod">([^<]+)</span>', tm_html)

@@ -30,7 +30,7 @@ class TestRulesModalNavigation(unittest.TestCase):
     def setUp(self):
         self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.games_json_path = os.path.join(self.root_dir, "games.json")
-        with open(self.games_json_path, "r", encoding="utf-8") as f:
+        with open(self.games_json_path, encoding="utf-8") as f:
             self.games = json.load(f)
         self.live_games = [g for g in self.games if g.get("status") != "coming_soon"]
 
@@ -49,7 +49,7 @@ class TestRulesModalNavigation(unittest.TestCase):
         """Verify footy-ui.js has initHowToPlay implementation."""
         ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
         self.assertTrue(os.path.exists(ui_path))
-        with open(ui_path, "r", encoding="utf-8") as f:
+        with open(ui_path, encoding="utf-8") as f:
             content = f.read()
         self.assertIn("function initHowToPlay()", content)
         self.assertIn("how-to-play-btn", content)
@@ -65,7 +65,7 @@ class TestRulesModalNavigation(unittest.TestCase):
             tmpl_path = os.path.join(self.root_dir, "templates", tmpl_file)
             self.assertTrue(os.path.exists(tmpl_path), f"Template {tmpl_file} must exist")
 
-            with open(tmpl_path, "r", encoding="utf-8") as f:
+            with open(tmpl_path, encoding="utf-8") as f:
                 content = fetch_daily.expand_template_partials(f.read(), game)
 
             self._assert_how_to_play_button_has_icon(content, tmpl_file)
@@ -90,7 +90,7 @@ class TestRulesModalNavigation(unittest.TestCase):
             game_file = os.path.join(self.root_dir, "games", f"{gid}.html")
             self.assertTrue(os.path.exists(game_file), f"{game_file} must exist")
 
-            with open(game_file, "r", encoding="utf-8") as f:
+            with open(game_file, encoding="utf-8") as f:
                 content = f.read()
 
             self._assert_how_to_play_button_has_icon(content, f"{gid}.html")
@@ -106,7 +106,7 @@ class TestRulesModalNavigation(unittest.TestCase):
             game_file = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
             self.assertTrue(os.path.exists(game_file), f"{game_file} must exist")
 
-            with open(game_file, "r", encoding="utf-8") as f:
+            with open(game_file, encoding="utf-8") as f:
                 content = f.read()
 
             self._assert_how_to_play_button_has_icon(content, f"es/games/{gid}.html")
