@@ -252,119 +252,96 @@ function testScorecardLoaderResetContracts() {
 }
 
 async function testAllFivePassAndPlayLoaders() {
-  const engineSpecs = [
-    {
-      file: 'games/footy-top10-engine.js',
-      cacheVar: 'pnpPromise',
-      extractFn: (src) => {
-        const m = src.match(
-          /let pnpPromise = null;[\s\S]*?function loadPassAndPlay\(\) \{[\s\S]*?\n {4}\}/
-        );
-        assert.ok(m, 'Could not locate loadPassAndPlay in games/footy-top10-engine.js');
-        return m[0];
-      },
-      callerPattern: /\.catch\(\(\)\s*=>\s*FootyUI\?\.notifyLoadError\?\.\(\)\)/,
-    },
-    ...['anyone_but', 'more_or_less', 'passport_fc', 'this_and_that'].map((name) => ({
-      file: `src/engines/${name}.js`,
-      cacheVar: 'pnpLoadPromise',
-      extractFn: (src) => {
-        const m = src.match(
-          /let pnpLoadPromise = null;[\s\S]*?function loadPassAndPlay\(\) \{[\s\S]*?\n {4}\}/
-        );
-        assert.ok(m, `Could not locate loadPassAndPlay in src/engines/${name}.js`);
-        return m[0];
-      },
-      callerPattern: /\.catch\(\(\)\s*=>\s*window\.FootyUI\?\.notifyLoadError\?\.\(\)\)/,
-    })),
-  ];
+  const kitSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-engine-kit.js'), 'utf8');
+  assert.match(
+    kitSrc,
+    /\.catch\(\(\)\s*=>\s*window\.FootyUI\?\.notifyLoadError\?\.\(\)\)/,
+    'games/footy-engine-kit.js must notify via FootyUI.notifyLoadError() on Pass & Play load failure'
+  );
 
-  for (const spec of engineSpecs) {
-    const src = fs.readFileSync(path.join(ROOT, spec.file), 'utf8');
-    assert.match(
-      src,
-      spec.callerPattern,
-      `${spec.file} must notify via FootyUI.notifyLoadError() on Pass & Play load failure`
-    );
-
-    const loaderSnippet = spec.extractFn(src);
-    const { doc, head } = createMinimalDom();
-    let notifyCount = 0;
-    const sandbox = {
-      Error,
-      Promise,
-      document: doc,
-      FootyUI: {
-        notifyLoadError: () => {
-          notifyCount += 1;
-        },
-      },
-      location: { pathname: '/games/top_transfers.html' },
-    };
-    sandbox.window = sandbox;
-    vm.createContext(sandbox);
-    const wrapped = `
-      (function () {
-        ${loaderSnippet}
-        return {
-          loadPassAndPlay,
-          clickOpen: () => loadPassAndPlay().then((c) => c.openSetup()).catch(() => window.FootyUI?.notifyLoadError?.())
-        };
-      })()
-    `;
-    const harness = vm.runInContext(wrapped, sandbox, { filename: spec.file });
-
-    // Scenario A: Offline s.onerror -> clears cache, removes <script>, triggers notifyLoadError
-    const pOffline = harness.clickOpen();
-    assert.strictEqual(head.children.length, 1, `${spec.file}: script tag must be appended`);
-    const script1 = head.children[0];
-    assert.match(script1.src, /footy-pass-and-play\.min\.js$/);
-    script1.onerror(new Error('network error'));
-    await pOffline;
-    assert.strictEqual(
-      head.children.length,
-      0,
-      `${spec.file}: failed <script> tag must be removed on onerror`
-    );
-    assert.strictEqual(notifyCount, 1, `${spec.file}: notifyLoadError must be called on failure`);
-
-    // Scenario B: s.onload fires without window.FootyPassAndPlay -> clears cache, removes <script>, notifies
-    const pMissing = harness.clickOpen();
-    assert.strictEqual(head.children.length, 1, `${spec.file}: retry must append fresh script tag`);
-    const script2 = head.children[0];
-    assert.notStrictEqual(script2, script1, `${spec.file}: retry must create a new <script>`);
-    script2.onload();
-    await pMissing;
-    assert.strictEqual(
-      head.children.length,
-      0,
-      `${spec.file}: <script> tag must be removed when FootyPassAndPlay is missing`
-    );
-    assert.strictEqual(notifyCount, 2);
-
-    // Scenario C: Online retry succeeds and calls openSetup
-    let setupOpened = 0;
-    const pOnline = harness.clickOpen();
-    assert.strictEqual(
-      head.children.length,
-      1,
-      `${spec.file}: second retry must append fresh script`
-    );
-    const script3 = head.children[0];
-    sandbox.FootyPassAndPlay = {
-      openSetup: () => {
-        setupOpened += 1;
-      },
-    };
-    script3.onload();
-    await pOnline;
-    assert.strictEqual(setupOpened, 1, `${spec.file}: openSetup must run on online retry`);
-    assert.strictEqual(
-      notifyCount,
-      2,
-      `${spec.file}: successful retry must not trigger error toast`
+  for (const rel of [
+    'games/footy-top10-engine.js',
+    'src/engines/anyone_but.js',
+    'src/engines/more_or_less.js',
+    'src/engines/passport_fc.js',
+    'src/engines/this_and_that.js',
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(
+      src.includes('bindPassAndPlay(') || src.includes('bindPassAndPlay?.('),
+      `${rel} must delegate Pass & Play bootstrap to FootyEngineKit.bindPassAndPlay`
     );
   }
+
+  const { doc, head } = createMinimalDom();
+  let notifyCount = 0;
+  const sandbox = {
+    Error,
+    Promise,
+    document: doc,
+    FootyUI: {
+      notifyLoadError: () => {
+        notifyCount += 1;
+      },
+    },
+    location: { pathname: '/games/top_transfers.html', search: '' },
+    setTimeout,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(kitSrc, sandbox, { filename: 'games/footy-engine-kit.js' });
+
+  const openSetup = sandbox.FootyEngineKit.bindPassAndPlay({ gameId: 'top_transfers' });
+  const spec = { file: 'games/footy-engine-kit.js' };
+  const harness = { clickOpen: openSetup };
+
+  // Scenario A: Offline s.onerror -> clears cache, removes <script>, triggers notifyLoadError
+  const pOffline = harness.clickOpen();
+  assert.strictEqual(head.children.length, 1, `${spec.file}: script tag must be appended`);
+  const script1 = head.children[0];
+  assert.match(script1.src, /footy-pass-and-play\.min\.js$/);
+  script1.onerror(new Error('network error'));
+  await pOffline;
+  assert.strictEqual(
+    head.children.length,
+    0,
+    `${spec.file}: failed <script> tag must be removed on onerror`
+  );
+  assert.strictEqual(notifyCount, 1, `${spec.file}: notifyLoadError must be called on failure`);
+
+  // Scenario B: s.onload fires without window.FootyPassAndPlay -> clears cache, removes <script>, notifies
+  const pMissing = harness.clickOpen();
+  assert.strictEqual(head.children.length, 1, `${spec.file}: retry must append fresh script tag`);
+  const script2 = head.children[0];
+  assert.notStrictEqual(script2, script1, `${spec.file}: retry must create a new <script>`);
+  script2.onload();
+  await pMissing;
+  assert.strictEqual(
+    head.children.length,
+    0,
+    `${spec.file}: <script> tag must be removed when FootyPassAndPlay is missing`
+  );
+  assert.strictEqual(notifyCount, 2);
+
+  // Scenario C: Online retry succeeds and calls openSetup
+  let setupOpened = 0;
+  const pOnline = harness.clickOpen();
+  assert.strictEqual(
+    head.children.length,
+    1,
+    `${spec.file}: second retry must append fresh script`
+  );
+  const script3 = head.children[0];
+  sandbox.FootyPassAndPlay = {
+    openSetup: () => {
+      setupOpened += 1;
+    },
+  };
+  script3.onload();
+  await pOnline;
+  assert.strictEqual(setupOpened, 1, `${spec.file}: openSetup must run on online retry`);
+  assert.strictEqual(notifyCount, 2, `${spec.file}: successful retry must not trigger error toast`);
 
   console.log(
     '  ✓ All 5 Pass & Play loaders clear cache, remove failed <script>, toast, and retry'
