@@ -294,6 +294,7 @@ function createClientEnv({
   localStore = {},
   sessionStore = {},
   fetchImpl = null,
+  lobbyAnchorId = 'pnp-trigger-btn',
 } = {}) {
   const parsedUrl = new URL(url);
   const clipboardWrites = [];
@@ -312,6 +313,10 @@ function createClientEnv({
   const main = createMockElement('main-root', 'main');
   const livesSection = createMockElement('lives-sec', 'section');
   const livesBar = createMockElement('fa-lives-bar', 'div');
+  if (lobbyAnchorId) {
+    const anchorBtn = createMockElement(lobbyAnchorId, 'button');
+    livesBar.appendChild(anchorBtn);
+  }
   livesSection.appendChild(livesBar);
   main.appendChild(livesSection);
   body.appendChild(main);
@@ -912,6 +917,56 @@ function createClientEnv({
     esEnv.FootyUI.openOpenChallengeModal({ mode: 'create' });
     const esCard = esEnv.document.getElementById('fa-oc-card');
     assert.ok(esCard.innerHTML.includes('Crear Reto Abierto'), 'Spanish modal renders ES title');
+  });
+
+  await test('Client UI: puzzle lobby #fa-oc-lobby-btn mounts after PnP/Give Up, syncs active state, and ?mode=open-challenge auto-opens', async () => {
+    // 1. Mounts after #pnp-trigger-btn on Pass & Play games
+    const pnpEnv = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      lobbyAnchorId: 'pnp-trigger-btn',
+    });
+    const pnpLobbyBtn = pnpEnv.document.getElementById('fa-oc-lobby-btn');
+    assert.ok(pnpLobbyBtn, '#fa-oc-lobby-btn should mount after #pnp-trigger-btn');
+    assert.ok(pnpLobbyBtn.innerHTML.includes('Open Challenge'));
+
+    // 2. Mounts after #give-up-btn on non-Pass-&-Play games
+    const giveUpEnv = createClientEnv({
+      url: 'https://playmaker.best/games/club_connect.html',
+      lobbyAnchorId: 'give-up-btn',
+    });
+    const giveUpLobbyBtn = giveUpEnv.document.getElementById('fa-oc-lobby-btn');
+    assert.ok(giveUpLobbyBtn, '#fa-oc-lobby-btn should mount after #give-up-btn');
+
+    // Clicking #fa-oc-lobby-btn opens the Create Open Challenge modal
+    giveUpLobbyBtn.click();
+    await new Promise((r) => setImmediate(r));
+    assert.ok(
+      giveUpEnv.document.getElementById('fa-oc-create-form'),
+      'Clicking #fa-oc-lobby-btn should open Create modal'
+    );
+
+    // Active challenge banner updates #fa-oc-lobby-btn to active Leaderboard state
+    giveUpEnv.FootyUI.renderOpenChallengeBanner({
+      id: 'oc_actv1234',
+      creatorName: 'Host',
+      entries: [],
+    });
+    assert.ok(
+      giveUpLobbyBtn.classList.contains('is-active'),
+      'Active challenge must mark #fa-oc-lobby-btn as is-active'
+    );
+    assert.strictEqual(giveUpLobbyBtn.getAttribute('aria-pressed'), 'true');
+
+    // 3. ?mode=open-challenge auto-opens Create modal on boot
+    const deepLinkEnv = createClientEnv({
+      url: 'https://playmaker.best/games/club_connect.html?mode=open-challenge',
+      lobbyAnchorId: 'give-up-btn',
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.ok(
+      deepLinkEnv.document.getElementById('fa-oc-create-form'),
+      '?mode=open-challenge should auto-open Create modal on boot'
+    );
   });
 
   await test('Client UI: all 7 Open Challenge funnel events fire with tiebreaker & surface metadata', async () => {
