@@ -11933,10 +11933,12 @@
     const raw = String(emojiGrid || '').trim();
     if (!raw) return [];
     const classify = (ch) => {
-      if (ch === '🟩' || ch === '🟧' || ch === '✅' || ch === '⭐' || ch === '⭐️') return 'win';
+      if (ch === '🟩' || ch === '🟧' || ch === '✅' || ch === '⭐' || ch === '⭐️' || ch === '💜')
+        return 'win';
       if (ch === '🟨' || ch === '🟦' || ch === '⚡') return 'partial';
       if (ch === '🟥' || ch === '❌') return 'loss';
-      if (ch === '⬛' || ch === '⬜' || ch === '🔲' || ch === '🔳') return 'empty';
+      if (ch === '⬛' || ch === '⬜' || ch === '🔲' || ch === '🔳' || ch === '⏭' || ch === '⏭️')
+        return 'empty';
       return null;
     };
     return raw
@@ -12105,17 +12107,21 @@
     };
 
     ctx.save();
-    drawRoundedRect(ctx, x, y, size, size, Math.max(10, Math.round(size * 0.2)));
+    const radius =
+      size >= 30 ? Math.max(10, Math.round(size * 0.2)) : Math.max(3, Math.round(size * 0.22));
+    drawRoundedRect(ctx, x, y, size, size, radius);
     ctx.fillStyle = fillMap[kind] || palette.tileEmpty;
     ctx.fill();
-    ctx.lineWidth = 3;
+    ctx.lineWidth = size < 24 ? 1.5 : 3;
     ctx.strokeStyle = borderMap[kind] || palette.tileEmptyBorder;
     ctx.stroke();
 
     // Subtle top bevel highlight
-    drawRoundedRect(ctx, x + 5, y + 5, size - 10, Math.max(6, Math.round(size * 0.16)), 6);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.fill();
+    if (size >= 20) {
+      drawRoundedRect(ctx, x + 5, y + 5, size - 10, Math.max(6, Math.round(size * 0.16)), 6);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -12255,19 +12261,20 @@
       const maxCols = Math.max(...rows.map((r) => r.length));
       const innerW = CARD_SIZE - 260;
       const innerH = gridPanelHeight - 44;
-      const gap = maxCols > 8 ? 12 : 16;
-      const maxTileByW = Math.floor((innerW - gap * (maxCols - 1)) / maxCols);
-      const maxTileByH = Math.floor((innerH - gap * (rows.length - 1)) / rows.length);
-      const tileSize = Math.max(30, Math.min(82, maxTileByW, maxTileByH));
-      const totalH = rows.length * tileSize + (rows.length - 1) * gap;
+      const gapX = maxCols > 8 ? 12 : 16;
+      const gapY = rows.length > 6 ? 4 : rows.length > 4 ? 8 : gapX;
+      const maxTileByW = Math.floor((innerW - gapX * (maxCols - 1)) / maxCols);
+      const maxTileByH = Math.floor((innerH - gapY * (rows.length - 1)) / rows.length);
+      const tileSize = Math.max(14, Math.min(82, maxTileByW, maxTileByH));
+      const totalH = rows.length * tileSize + (rows.length - 1) * gapY;
       const startY = gridPanelY + Math.round((gridPanelHeight - totalH) / 2);
 
       rows.forEach((row, rIdx) => {
-        const rowW = row.length * tileSize + (row.length - 1) * gap;
+        const rowW = row.length * tileSize + (row.length - 1) * gapX;
         const startX = Math.round((CARD_SIZE - rowW) / 2);
-        const y = startY + rIdx * (tileSize + gap);
+        const y = startY + rIdx * (tileSize + gapY);
         row.forEach((kind, cIdx) => {
-          drawTile(ctx, startX + cIdx * (tileSize + gap), y, tileSize, kind, palette);
+          drawTile(ctx, startX + cIdx * (tileSize + gapX), y, tileSize, kind, palette);
         });
       });
     }
@@ -13744,12 +13751,33 @@
       } catch (_) {}
     }
 
+    const rawSubtitle = (opts.targetName || '').trim();
+    let subtitle = rawSubtitle;
+    if (resolvedGameId === 'transfer_destination') {
+      subtitle = isEs
+        ? `Trayectoria del Jugador (${maxScore} Fichajes)`
+        : `Mystery Player Career Path (${maxScore} Transfers)`;
+    } else if (resolvedGameId === 'club_connect') {
+      subtitle = isEs ? 'Conexión de Club Misterioso' : 'Mystery Club Connection';
+    } else if (resolvedGameId === 'player_chain') {
+      subtitle = isEs
+        ? `Cadena de Compañeros (${maxScore} Pasos)`
+        : `Teammate Chain (${maxScore} Steps)`;
+    } else if (resolvedGameId === 'played_with') {
+      subtitle = isEs ? 'Compañeros del Jugador Misterioso' : 'Mystery Player Teammates';
+    } else if (
+      resolvedGameId === 'this_and_that' &&
+      (!rawSubtitle || /^(this\s*&\s*that|esto\s+y\s+aquello)$/i.test(rawSubtitle))
+    ) {
+      subtitle = isEs ? 'Intersección de Futbolistas' : 'Footballer Intersection';
+    }
+
     return {
       gameId: resolvedGameId,
       gameName,
       puzzleNum: resolvedPuzzleNum,
       leagueName,
-      subtitle: (opts.targetName || '').trim(),
+      subtitle,
       emojiGrid,
       score,
       maxScore,
