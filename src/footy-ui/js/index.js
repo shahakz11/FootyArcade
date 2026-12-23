@@ -72,7 +72,7 @@ import {
   bindGameStartListeners,
 } from './analytics.js';
 import { initGameSuggestions, autoInitSuggestions } from './daily-progress.js';
-import { ensurePwaPromptBuffer } from './pwa-prompt-buffer.js';
+import { ensurePwaPromptBuffer, initPwaBoot } from './pwa-prompt-buffer.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 ensurePwaPromptBuffer();
@@ -350,10 +350,7 @@ bootstrapFootyRuntime(
     loadFeedback()
       .then((m) => m.initSupportForms())
       .catch(_noop),
-  () =>
-    loadPwa()
-      .then((m) => m.initPWAInstall(true))
-      .catch(_noop),
+  () => initPwaBoot(loadPwa),
   (daily) => {
     const gameId = resolveGameIdLight();
     const htpModal = $id('how-to-play-modal');

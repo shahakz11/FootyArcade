@@ -921,6 +921,358 @@ async function runTests() {
     'PASS: Keyboard focus preserved across iOS sheet close paths, banner dismissal, accepted prompt, and appinstalled'
   );
 
+  // 8. Cold boot must NOT eagerly import games/chunks/pwa-*.js on desktop, standalone, or dismissed sessions;
+  //    must defer iOS/iPadOS until the 2500ms timer fires; and must load pwa.js on eligible beforeinstallprompt
+  {
+    const { spawnSync } = require('child_process');
+
+    // Verify source entrypoints do not eagerly call loadPwa() on boot and sw.js omits pwa-*.js
+    for (const rel of ['src/footy-ui/js/shell.js', 'src/footy-ui/js/index.js']) {
+      const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      assert.strictEqual(
+        /loadPwa\(\)\s*\.then\(\(m\)\s*=>\s*m\.initPWAInstall\(true\)\)/.test(src),
+        false,
+        `${rel}: must not unconditionally call loadPwa() on boot`
+      );
+    }
+    const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+    assert.strictEqual(
+      /chunks\/pwa-[A-Z0-9]+\.js/.test(swSrc),
+      false,
+      'sw.js must not precache games/chunks/pwa-*.js'
+    );
+
+    function runIsolatedEsmPwaScenario(bundleRelPath, scenarioOpts) {
+      const entryUrl = pathToFileURL(path.join(ROOT, bundleRelPath)).href;
+      const hookSource = `
+        export async function resolve(specifier, context, nextResolve) {
+          const res = await nextResolve(specifier, context);
+          if (/\\/chunks\\/pwa-[^/]+\\.js/.test(res.url)) {
+            process.stderr.write('__PWA_CHUNK_IMPORT__:' + res.url + '\\n');
+          }
+          return res;
+        }
+      `;
+      const hookUrl = `data:text/javascript,${encodeURIComponent(hookSource)}`;
+      const runner = `
+        import { register } from 'node:module';
+        register(${JSON.stringify(hookUrl)});
+        const opts = JSON.parse(process.argv[1]);
+        const store = { ...(opts.storage || {}) };
+        const localStorage = {
+          getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+          setItem: (k, v) => { store[k] = String(v); },
+          removeItem: (k) => { delete store[k]; },
+        };
+        const sessionStore = {};
+        const sessionStorage = {
+          getItem: (k) => (Object.prototype.hasOwnProperty.call(sessionStore, k) ? sessionStore[k] : null),
+          setItem: (k, v) => { sessionStore[k] = String(v); },
+          removeItem: (k) => { delete sessionStore[k]; },
+        };
+        const windowListeners = {};
+        const timeouts = [];
+        const bodyChildren = [];
+        const virtualElements = new Map();
+        const makeEl = (tag, id = '') => ({
+          tagName: String(tag || 'DIV').toUpperCase(),
+          id,
+          className: '',
+          _innerHTML: '',
+          style: {},
+          dataset: {},
+          attributes: {},
+          listeners: {},
+          children: [],
+          parentNode: null,
+          isConnected: false,
+          classList: { _s: new Set(), add(...c) { c.forEach((x) => this._s.add(x)); }, remove(...c) { c.forEach((x) => this._s.delete(x)); }, contains(c) { return this._s.has(c); } },
+          set innerHTML(val) {
+            this._innerHTML = String(val);
+            const idRe = /id="([^"]+)"/g;
+            let m;
+            while ((m = idRe.exec(this._innerHTML)) !== null) {
+              if (!virtualElements.has(m[1])) virtualElements.set(m[1], makeEl('button', m[1]));
+            }
+          },
+          get innerHTML() { return this._innerHTML; },
+          setAttribute(n, v) { this.attributes[n] = String(v); },
+          getAttribute(n) { return Object.prototype.hasOwnProperty.call(this.attributes, n) ? this.attributes[n] : null; },
+          appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+          addEventListener(t, fn, o) { (this.listeners[t] ||= []).push({ fn, o }); },
+          removeEventListener(t, fn) { if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter((x) => x.fn !== fn); },
+          async click() { for (const x of [...(this.listeners.click || [])]) await x.fn({ target: this, preventDefault() {}, stopPropagation() {} }); },
+          querySelector(sel) { return sel?.startsWith('#') ? virtualElements.get(sel.slice(1)) || null : null; },
+          querySelectorAll() { return []; },
+          focus() {},
+          remove() {
+            const idx = bodyChildren.indexOf(this);
+            if (idx !== -1) bodyChildren.splice(idx, 1);
+            const idRe = /id="([^"]+)"/g;
+            let m;
+            while ((m = idRe.exec(this._innerHTML)) !== null) virtualElements.delete(m[1]);
+          },
+        });
+        const doc = {
+          readyState: 'complete',
+          referrer: opts.referrer || '',
+          activeElement: null,
+          documentElement: { lang: 'en', style: { setProperty() {} }, setAttribute() {}, classList: { add() {}, remove() {}, contains: () => false } },
+          head: { appendChild() {} },
+          body: {
+            children: bodyChildren,
+            appendChild(el) { el.parentNode = doc.body; bodyChildren.push(el); return el; },
+            querySelectorAll: () => [],
+            classList: { add() {}, remove() {}, contains: () => false },
+          },
+          scripts: [],
+          currentScript: null,
+          addEventListener() {},
+          removeEventListener() {},
+          createElement: (t) => makeEl(t),
+          getElementById: (id) => bodyChildren.find((n) => n.id === id) || virtualElements.get(id) || null,
+          querySelector: (sel) => (sel?.startsWith('#') ? doc.getElementById(sel.slice(1)) : null),
+          querySelectorAll: () => [],
+        };
+        const dataLayer = [];
+        const fetchCalls = [];
+        const mockWin = {
+          document: doc,
+          localStorage,
+          sessionStorage,
+          location: { hostname: 'playmaker.best', pathname: opts.pathname || '/', search: '', hash: '', origin: 'https://playmaker.best', href: 'https://playmaker.best' + (opts.pathname || '/') },
+          history: { replaceState() {} },
+          dataLayer,
+          matchMedia: (q) => ({ matches: q === '(display-mode: standalone)' ? Boolean(opts.standaloneMedia) : false, addEventListener() {}, removeEventListener() {} }),
+          addEventListener(t, fn, o) { (windowListeners[t] ||= []).push({ fn, o }); },
+          removeEventListener(t, fn) { if (windowListeners[t]) windowListeners[t] = windowListeners[t].filter((x) => x.fn !== fn); },
+          setTimeout(fn, delay) { const id = timeouts.length + 1; timeouts.push({ id, fn, delay }); return id; },
+          clearTimeout() {},
+        };
+        const dispatchWin = (t, ev = {}) => {
+          for (const x of [...(windowListeners[t] || [])]) {
+            x.fn(ev);
+            if (x.o?.once) mockWin.removeEventListener(t, x.fn);
+          }
+        };
+        globalThis.window = mockWin;
+        globalThis.self = mockWin;
+        globalThis.document = doc;
+        globalThis.localStorage = localStorage;
+        globalThis.sessionStorage = sessionStorage;
+        globalThis.location = mockWin.location;
+        globalThis.history = mockWin.history;
+        globalThis.dataLayer = dataLayer;
+        globalThis.matchMedia = mockWin.matchMedia;
+        globalThis.addEventListener = mockWin.addEventListener;
+        globalThis.removeEventListener = mockWin.removeEventListener;
+        const realSetTimeout = globalThis.setTimeout;
+        globalThis.setTimeout = mockWin.setTimeout;
+        globalThis.clearTimeout = mockWin.clearTimeout;
+        globalThis.fetch = (url, init) => {
+          fetchCalls.push({ url, body: init?.body || '' });
+          return Promise.resolve({ ok: true, text: () => Promise.resolve('{}'), json: () => Promise.resolve({}) });
+        };
+        const flush = async () => {
+          for (let i = 0; i < 6; i++) await Promise.resolve();
+          await new Promise((r) => realSetTimeout(r, 30));
+        };
+        Object.defineProperty(globalThis, 'navigator', {
+          value: {
+            language: 'en-US',
+            userAgent: opts.userAgent || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
+            maxTouchPoints: opts.maxTouchPoints ?? 0,
+            standalone: Boolean(opts.navigatorStandalone),
+            serviceWorker: { register: () => Promise.resolve({}) },
+          },
+          configurable: true,
+          writable: true,
+        });
+
+        await import(${JSON.stringify(entryUrl)});
+        await flush();
+
+        const result = {
+          hasBannerAfterBoot: Boolean(doc.getElementById('fa-pwa-banner-wrap')),
+          has2500Timer: timeouts.some((t) => t.delay === 2500),
+          preventedSync: false,
+          hasBannerAfterAction: false,
+          hasBannerAfterInstallClick: false,
+          dismissedKeyAfterClick: null,
+          promptCalls: 0,
+          installedTracked: false,
+        };
+
+        if (opts.action === 'beforeinstallprompt-accepted' || opts.action === 'beforeinstallprompt-dismissed') {
+          const outcome = opts.action.endsWith('accepted') ? 'accepted' : 'dismissed';
+          let prevented = false;
+          const ev = {
+            preventDefault() { prevented = true; },
+            prompt() { result.promptCalls += 1; },
+            userChoice: Promise.resolve({ outcome }),
+          };
+          dispatchWin('beforeinstallprompt', ev);
+          result.preventedSync = prevented;
+          await flush();
+          result.hasBannerAfterAction = Boolean(doc.getElementById('fa-pwa-banner-wrap'));
+          const btn = doc.getElementById('fa-pwa-btn-install');
+          if (btn) await btn.click();
+          await flush();
+          result.hasBannerAfterInstallClick = Boolean(doc.getElementById('fa-pwa-banner-wrap'));
+          result.dismissedKeyAfterClick = localStorage.getItem('playmaker_pwa_dismissed');
+        } else if (opts.action === 'run-ios-timer') {
+          const timer = timeouts.find((t) => t.delay === 2500);
+          if (timer) timer.fn();
+          await flush();
+          result.hasBannerAfterAction = Boolean(doc.getElementById('fa-pwa-banner-wrap'));
+        } else if (opts.action === 'appinstalled') {
+          dispatchWin('appinstalled');
+          await flush();
+          mockWin.FootyUI?.flushAnalyticsBatch?.({ useBeacon: false });
+          result.installedTracked = fetchCalls.some((c) => String(c.body).includes('pwa_installed_success'));
+        }
+
+        process.stdout.write(JSON.stringify(result));
+      `;
+
+      const res = spawnSync(
+        process.execPath,
+        ['--input-type=module', '-e', runner, JSON.stringify(scenarioOpts)],
+        { cwd: ROOT, encoding: 'utf8' }
+      );
+      assert.strictEqual(
+        res.status,
+        0,
+        `Isolated ESM PWA scenario failed for ${bundleRelPath} (${JSON.stringify(scenarioOpts)}):\n${res.stdout}\n${res.stderr}`
+      );
+      const pwaImports = (res.stderr || '')
+        .split('\n')
+        .filter((line) => line.startsWith('__PWA_CHUNK_IMPORT__:'));
+      return { data: JSON.parse(res.stdout), pwaImports };
+    }
+
+    const ipadOSUa =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+
+    for (const bundle of ['games/footy-ui.min.js', 'games/footy-shell.min.js']) {
+      // (a) Cold boot on desktop, standalone, and dismissed sessions must NOT import pwa-*.js
+      for (const [label, opts] of [
+        ['desktop', {}],
+        ['standalone', { standaloneMedia: true, userAgent: iosUa }],
+        [
+          'dismissed',
+          { storage: { playmaker_pwa_dismissed: String(Date.now()) }, userAgent: iosUa },
+        ],
+      ]) {
+        const { data, pwaImports } = runIsolatedEsmPwaScenario(bundle, opts);
+        assert.strictEqual(
+          pwaImports.length,
+          0,
+          `${bundle} (${label}): cold boot must trigger 0 pwa-*.js dynamic imports, got ${pwaImports.length}`
+        );
+        assert.strictEqual(
+          data.hasBannerAfterBoot,
+          false,
+          `${bundle} (${label}): no banner on boot`
+        );
+        assert.strictEqual(data.has2500Timer, false, `${bundle} (${label}): no 2500ms iOS timer`);
+      }
+
+      // (b) appinstalled without prior beforeinstallprompt tracks telemetry without importing pwa-*.js
+      {
+        const { data, pwaImports } = runIsolatedEsmPwaScenario(bundle, {
+          storage: { playmaker_cookie_consent: 'granted' },
+          action: 'appinstalled',
+        });
+        assert.strictEqual(
+          pwaImports.length,
+          0,
+          `${bundle} (appinstalled): must not load pwa-*.js`
+        );
+        assert.strictEqual(
+          data.installedTracked,
+          true,
+          `${bundle} (appinstalled): must track pwa_installed_success`
+        );
+      }
+
+      // (c) Eligible beforeinstallprompt calls preventDefault() synchronously, loads pwa.js, renders banner, and completes accepted/dismissed userChoice
+      for (const outcome of ['accepted', 'dismissed']) {
+        const { data, pwaImports } = runIsolatedEsmPwaScenario(bundle, {
+          action: `beforeinstallprompt-${outcome}`,
+        });
+        assert.strictEqual(
+          data.preventedSync,
+          true,
+          `${bundle} (${outcome}): must call preventDefault() synchronously`
+        );
+        assert.strictEqual(
+          pwaImports.length,
+          1,
+          `${bundle} (${outcome}): must lazily import pwa-*.js once`
+        );
+        assert.strictEqual(
+          data.hasBannerAfterAction,
+          true,
+          `${bundle} (${outcome}): must render #fa-pwa-banner-wrap`
+        );
+        assert.strictEqual(
+          data.promptCalls,
+          1,
+          `${bundle} (${outcome}): clicking Install must invoke prompt()`
+        );
+        assert.strictEqual(
+          data.hasBannerAfterInstallClick,
+          false,
+          `${bundle} (${outcome}): banner must be removed after ${outcome}`
+        );
+        if (outcome === 'dismissed') {
+          assert.ok(data.dismissedKeyAfterClick, `${bundle} (dismissed): must set 7-day cooldown`);
+        } else {
+          assert.strictEqual(
+            data.dismissedKeyAfterClick,
+            null,
+            `${bundle} (accepted): must not set cooldown`
+          );
+        }
+      }
+
+      // (d) Eligible iOS Safari and iPadOS schedule 2500ms timer without eagerly importing pwa.js, then load pwa.js when timer fires
+      for (const [label, opts] of [
+        ['iOS Safari', { userAgent: iosUa }],
+        ['iPadOS touch Mac', { userAgent: ipadOSUa, maxTouchPoints: 5 }],
+      ]) {
+        const cold = runIsolatedEsmPwaScenario(bundle, opts);
+        assert.strictEqual(
+          cold.pwaImports.length,
+          0,
+          `${bundle} (${label}): cold boot must NOT eagerly import pwa-*.js before 2500ms timer fires`
+        );
+        assert.strictEqual(
+          cold.data.has2500Timer,
+          true,
+          `${bundle} (${label}): must schedule 2500ms timer`
+        );
+
+        const afterTimer = runIsolatedEsmPwaScenario(bundle, { ...opts, action: 'run-ios-timer' });
+        assert.strictEqual(
+          afterTimer.pwaImports.length,
+          1,
+          `${bundle} (${label}): running 2500ms timer must load pwa-*.js`
+        );
+        assert.strictEqual(
+          afterTimer.data.hasBannerAfterAction,
+          true,
+          `${bundle} (${label}): running 2500ms timer must render #fa-pwa-banner-wrap`
+        );
+      }
+    }
+
+    console.log(
+      'PASS: Cold boot defers pwa-*.js across desktop/standalone/dismissed/iOS and lazily loads on eligible beforeinstallprompt or 2500ms iOS timer'
+    );
+  }
+
   console.log('\nAll PWA install tests passed.');
 }
 
