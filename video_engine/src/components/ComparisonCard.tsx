@@ -1,6 +1,13 @@
 import React from 'react';
 import { Img, interpolate, spring, staticFile, useVideoConfig } from 'remotion';
-import { DecisionSide, PlayerCard, getPlayerFormattedValue, getPlayerName } from '../types';
+import {
+  DecisionSide,
+  PlayerCard,
+  formatPlayerAge,
+  getPlayerFormattedValue,
+  getPlayerName,
+  getPlayerPosition,
+} from '../types';
 import { BRAND_COLORS, BRAND_FONTS } from '../theme';
 
 export const COMPARISON_CARD_WIDTH = 400;
@@ -73,7 +80,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   const filterStyle =
     isDecided && !isWinner ? `grayscale(${interpolate(decisionSpring, [0, 1], [0, 65])}%)` : 'none';
 
-  const name = getPlayerName(player);
+  const name = getPlayerName(player, lang);
   const formattedStat = getPlayerFormattedValue(player);
   const crestPath = player.clubCrest || player.crestPath || player.crest_path || '';
   const crestSrc = crestPath.startsWith('http')
@@ -91,7 +98,8 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   const showPortrait = Boolean(portraitSrc) && failedPortraitSrc !== portraitSrc;
   const shirtNum = player.shirtNumber ?? player.shirt_number;
   const flag = player.flag || '⚽';
-  const position = player.position || 'Player';
+  const position = getPlayerPosition(player, lang);
+  const ageLabel = formatPlayerAge(player.ageAtMatch ?? player.age_at_match, lang);
 
   return (
     <div
@@ -302,7 +310,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
         >
           <span>{flag}</span>
           <span>{position}</span>
-          {player.ageAtMatch && <span>• {player.ageAtMatch}y</span>}
+          {ageLabel && <span>• {ageLabel}</span>}
         </div>
       </div>
 
@@ -343,7 +351,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
               textTransform: 'uppercase',
             }}
           >
-            {criterion || 'Career Peak'}
+            {criterion || (lang === 'es' ? 'Valor Máximo' : 'Career Peak')}
           </span>
           <span
             style={{

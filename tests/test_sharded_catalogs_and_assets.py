@@ -1650,9 +1650,11 @@ vm.createContext(sandbox);
         # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
         # added to analytics.js in PR #525, the inline clear button / two-step Escape reset
         # added to dropdown.js in PR #532, the Open Challenge header trigger / lazy-loader
-        # facade added to index.js in PR #539, and the Transfermarkt club alias groups plus
-        # evidenceMentionsClub parity added to normalization.js in PR #562. Measuring the full
-        # initial graph (rather than entry alone) keeps the guard accurate now that
+        # facade added to index.js in PR #539, the Transfermarkt club alias groups plus
+        # evidenceMentionsClub parity added to normalization.js in PR #562, and the centralized
+        # Pass & Play analytics mode gate / custom parameters added to analytics.js and index.js
+        # in PR #570. Measuring the full initial graph (rather than entry alone) keeps the guard
+        # accurate now that
         # footy-shell.min.js shares the core chunks and gameplay-only helpers live in
         # footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(

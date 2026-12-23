@@ -378,6 +378,59 @@ class TestRemotionComposition(unittest.TestCase):
             if out_frame.exists():
                 out_frame.unlink()
 
+    def test_09_spanish_localization_audio_mixer_and_caption_contracts(self):
+        """Verify types.ts, ComparisonCard.tsx, AudioMixer.tsx, and LineMUpComposition.tsx contracts."""
+        from scripts.extract_linem_up_video_payload import LineUpVideoExtractor, POSITION_COORDS
+
+        types_code = (VIDEO_ENGINE_DIR / "src" / "types.ts").read_text(encoding="utf-8")
+        card_code = (VIDEO_ENGINE_DIR / "src" / "components" / "ComparisonCard.tsx").read_text(
+            encoding="utf-8"
+        )
+        audio_code = (VIDEO_ENGINE_DIR / "src" / "components" / "AudioMixer.tsx").read_text(
+            encoding="utf-8"
+        )
+        comp_code = (VIDEO_ENGINE_DIR / "src" / "LineMUpComposition.tsx").read_text(
+            encoding="utf-8"
+        )
+
+        # Every round label key from Python extractor exists in TypeScript ROUND_LABEL_ES_MAP
+        for en_label in LineUpVideoExtractor.ROUND_LABEL_ES_MAP:
+            self.assertIn(
+                f"'{en_label}'",
+                types_code,
+                f"ROUND_LABEL_ES_MAP in types.ts missing key: {en_label}",
+            )
+        self.assertIn(r"\(MISSING\)", types_code)
+        self.assertIn("(OCULTO)", types_code)
+
+        # Every position in POSITION_COORDS exists in TypeScript POSITION_ES_MAP
+        for pos in POSITION_COORDS:
+            self.assertIn(
+                pos.lower(),
+                types_code,
+                f"POSITION_ES_MAP in types.ts missing position: {pos}",
+            )
+
+        # ComparisonCard localizes position, age suffix, and fallback criterion
+        self.assertIn("getPlayerPosition", card_code)
+        self.assertIn("formatPlayerAge", card_code)
+        self.assertNotIn("player.position || 'Player'", card_code)
+        self.assertNotIn("{player.ageAtMatch}y", card_code)
+        self.assertIn("Valor Máximo", card_code)
+
+        # AudioMixer reads rotated musicTrack and narrationAudio from props with default fallback
+        self.assertIn("musicTrack", audio_code)
+        self.assertIn("narrationAudio", audio_code)
+        self.assertIn("DEFAULT_MUSIC_TRACK", audio_code)
+        self.assertNotIn("staticFile('assets/audio/brazilian_phonk_drift.wav')", audio_code)
+        self.assertIn("DEFAULT_MUSIC_TRACK = 'assets/audio/brazilian_phonk_drift.wav'", types_code)
+
+        # LineMUpComposition renders safe-zone captions from props and passes audio props
+        self.assertIn("getCaptions", comp_code)
+        self.assertIn("activeCaption", comp_code)
+        self.assertIn("musicTrack={musicTrack}", comp_code)
+        self.assertIn("narrationAudio={narrationAudio}", comp_code)
+
 
 if __name__ == "__main__":
     unittest.main()

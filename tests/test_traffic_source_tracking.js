@@ -946,6 +946,13 @@ async function runShareAttributionTests() {
     'Rarity Tier',
     'Rarest Pick',
     'Display Mode',
+    'League Pack',
+    'Lives Per Player',
+    'Winner',
+    'P1 Score',
+    'P2 Score',
+    'Reason',
+    'Round Number',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share

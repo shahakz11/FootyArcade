@@ -227,17 +227,19 @@ class TestShortsScheduleParity(unittest.TestCase):
         self.assertEqual((chrono, content), (5, 5))
 
     def test_ugc_short_uses_operational_date_across_timezone_boundary(self):
-        """render_ugc_short.get_today_puzzle_day uses PLAYMAKER_TZ during the 21:00-23:59 UTC window."""
+        """render_ugc_short.get_today_puzzle_day uses PLAYMAKER_TZ (Asia/Jerusalem) during the 21:00-23:59 UTC window."""
+        # 2026-12-19 23:30 UTC is 2026-12-20 01:30 in Asia/Jerusalem (UTC+2)
+        utc_2330 = datetime.datetime(2026, 12, 19, 23, 30, 0, tzinfo=datetime.UTC)
 
         class _FakeDateTime(datetime.datetime):
             @classmethod
             def now(cls, tz=None):
-                utc_dt = cls(2026, 12, 19, 22, 30, 0, tzinfo=datetime.UTC)
                 if tz is not None:
-                    return utc_dt.astimezone(tz)
-                return cls(2026, 12, 19, 22, 30, 0)
+                    return utc_2330.astimezone(tz)
+                return utc_2330.replace(tzinfo=None)
 
         with patch.object(suu.datetime, "datetime", _FakeDateTime):
+            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 12, 20))
             self.assertEqual(
                 rugc.get_today_puzzle_day("passport_fc"),
                 _expected_from_fetch_daily(
