@@ -170,21 +170,14 @@ function scheduleModalPrefetch() {
     return;
   }
   runtimeState.modalPrefetchScheduled = true;
-  const triggerPrefetch = () => {
-    const run = () => {
-      loadModal().catch(_noop);
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(run, { timeout: 4000 });
-    } else {
-      setTimeout(run, 1500);
-    }
-  };
   const evs = ['pointerdown', 'keydown'];
   const onFirstInteract = () => {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
-    triggerPrefetch();
+    const run = () => loadModal().catch(_noop);
+    window.requestIdleCallback
+      ? window.requestIdleCallback(run, { timeout: 4000 })
+      : setTimeout(run, 1500);
   };
   evs.forEach((ev) =>
     document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
@@ -228,28 +221,34 @@ function hasSignal(searchRe, hashRe, prefix) {
   return false;
 }
 
-const hasPendingOpenChallengeSignal = () => hasSignal(/[?&]oc=/, /[#&]oc=/, 'fa_oc_scope_');
+const hasPendingOpenChallengeSignal = () =>
+  hasSignal(/[?&](?:oc=|mode=open-challenge)/, /[#&]oc=/, 'fa_oc_scope_');
 
 const hasPendingChallengeSignal = () =>
   hasPendingOpenChallengeSignal() || hasSignal(/[?#&]c=/, /[#&]c=/, 'fa_challenge_');
 
 function mountOpenChallengeTrigger() {
   if (typeof document === 'undefined' || !resolveGameIdLight()) return;
-  const htpBtn = $id('how-to-play-btn');
-  if (!document.querySelector?.('header') || !htpBtn?.parentNode || $id('fa-open-challenge-btn')) {
-    return;
+  const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
+  const onClick = (b) =>
+    loadChallenge().then((m) => m.openOpenChallengeModal({ triggerEl: b }), notifyLoadError);
+  for (const [anchor, id, cls, aria] of [
+    [
+      document.querySelector?.('header') && $id('how-to-play-btn'),
+      'fa-open-challenge-btn',
+      'fa-header-oc-btn',
+      _tKey('oc_btn_aria', label),
+    ],
+    [$id('pnp-trigger-btn') || $id('give-up-btn'), 'fa-oc-lobby-btn'],
+  ]) {
+    if (!anchor?.parentNode || $id(id)) continue;
+    const b = createHeaderIconBtn(id, cls || id, aria || label, label, ICON_EMOJI_EVENTS, onClick);
+    if (!cls) {
+      b.className = id;
+      b.innerHTML += `<span>${label}</span>`;
+    }
+    anchor.parentNode.insertBefore(b, anchor.nextSibling || null);
   }
-
-  const isEs = isSpanishLocale();
-  const ocBtn = createHeaderIconBtn(
-    'fa-open-challenge-btn',
-    'fa-header-oc-btn',
-    _tKey('oc_btn_aria', isEs ? 'Reto Abierto' : 'Open Challenge'),
-    _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge'),
-    ICON_EMOJI_EVENTS,
-    (b) => loadChallenge().then((m) => m.openOpenChallengeModal({ triggerEl: b }), notifyLoadError)
-  );
-  htpBtn.parentNode.insertBefore(ocBtn, htpBtn.nextSibling || null);
 }
 
 const mountSettingsTrigger = () =>

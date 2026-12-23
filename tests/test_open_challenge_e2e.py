@@ -691,6 +691,83 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
 
                 self.assert_no_page_errors(guard, context=f"invalid_{kind}_{lang}")
 
+    def test_puzzle_lobby_button_and_mode_deeplink_en_and_es(self) -> None:
+        """Verify #fa-oc-lobby-btn on PnP and non-PnP games + ?mode=open-challenge auto-open."""
+        cases = [
+            ("en", "/games/top_transfers.html", "Open Challenge", "Leaderboard"),
+            ("en", "/games/club_connect.html", "Open Challenge", "Leaderboard"),
+            ("es", "/es/games/club_connect.html", "Reto Abierto", "Clasificación"),
+        ]
+
+        for lang, route_path, expected_label, expected_active_label in cases:
+            with self.subTest(lang=lang, route=route_path):
+                page, guard = self._open_oc_page()
+                page.goto(self.url_for(route_path), wait_until="domcontentloaded")
+
+                lobby_btn = page.locator("#fa-oc-lobby-btn")
+                lobby_btn.wait_for(state="visible", timeout=5000)
+                self.assertIn(expected_label.lower(), lobby_btn.inner_text().lower())
+
+                # Clicking puzzle-lobby button opens Create Open Challenge modal
+                lobby_btn.click()
+                page.locator("#fa-oc-create-form").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-oc-name-input").fill("LobbyHost")
+                page.locator("#fa-oc-submit-create-btn").click()
+                page.locator("#fa-oc-share-url-input").wait_for(state="visible", timeout=5000)
+
+                # Active challenge updates puzzle-lobby button to Leaderboard / Clasificación
+                self.assertTrue(
+                    lobby_btn.evaluate("el => el.classList.contains('is-active')"),
+                    "#fa-oc-lobby-btn should be marked is-active when challenge is active",
+                )
+                self.assertIn(expected_active_label.lower(), lobby_btn.inner_text().lower())
+                self.assert_no_page_errors(guard, context=f"puzzle_lobby_{lang}_{route_path}")
+
+        # Verify ?mode=open-challenge auto-opens Create modal directly
+        page, guard = self._open_oc_page()
+        page.goto(
+            self.url_for("/games/club_connect.html?mode=open-challenge"),
+            wait_until="domcontentloaded",
+        )
+        page.locator("#fa-oc-create-form").wait_for(state="visible", timeout=5000)
+        self.assert_no_page_errors(guard, context="mode_deeplink_en")
+
+    def test_site_lobby_open_challenge_discovery_en_and_es(self) -> None:
+        """Verify EN & ES site lobby Open Challenge filter chip, callout banner, and deep-link."""
+        cases = [
+            ("en", "/index.html", "Open Challenge", "Challenge Friends", "CREATE OPEN CHALLENGE"),
+            ("es", "/es/index.html", "Reto Abierto", "Retar Amigos", "CREAR RETO ABIERTO"),
+        ]
+
+        for lang, route_path, chip_text, callout_cta, card_cta in cases:
+            with self.subTest(lang=lang, route=route_path):
+                page, guard = self._open_oc_page()
+                page.goto(self.url_for(route_path), wait_until="domcontentloaded")
+
+                oc_chip = page.locator('button[data-category="open_challenge"]')
+                oc_chip.wait_for(state="visible", timeout=5000)
+                self.assertIn(chip_text, oc_chip.inner_text())
+
+                callout = page.locator("#fa-lobby-oc-callout")
+                callout.wait_for(state="visible", timeout=5000)
+                callout_btn = callout.locator('button[data-oc-callout-toggle="true"]')
+                self.assertIn(callout_cta, callout_btn.inner_text())
+
+                # Click callout CTA -> activates Open Challenge filter and rewrites card hrefs & CTAs
+                callout_btn.click()
+                self.assertTrue(oc_chip.evaluate("el => el.classList.contains('is-active')"))
+
+                card = page.locator('#games-grid a[data-game-id="club_connect"]')
+                card.wait_for(state="visible", timeout=5000)
+                href = card.get_attribute("href") or ""
+                self.assertIn("mode=open-challenge", href)
+                self.assertIn(card_cta, card.inner_text())
+
+                # Navigating via card opens puzzle and auto-opens Create Open Challenge modal
+                card.click()
+                page.locator("#fa-oc-create-form").wait_for(state="visible", timeout=8000)
+                self.assert_no_page_errors(guard, context=f"site_lobby_oc_{lang}")
+
 
 if __name__ == "__main__":
     unittest.main()

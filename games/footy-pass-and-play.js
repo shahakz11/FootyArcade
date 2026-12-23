@@ -779,6 +779,11 @@
       hiddenSoloNodes.push({ el: leagueBar, prevDisplay: leagueBar.style.display });
       leagueBar.style.display = 'none';
     }
+    const ocLobbyBtn = document.getElementById('fa-oc-lobby-btn');
+    if (ocLobbyBtn) {
+      hiddenSoloNodes.push({ el: ocLobbyBtn, prevDisplay: ocLobbyBtn.style.display });
+      ocLobbyBtn.style.display = 'none';
+    }
     const triggerBtn = document.getElementById('pnp-trigger-btn');
     if (triggerBtn) {
       triggerBtn.setAttribute('aria-pressed', 'true');

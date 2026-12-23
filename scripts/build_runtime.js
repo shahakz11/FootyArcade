@@ -364,20 +364,36 @@ function buildFootyUiCompatEntry() {
     initDelegatedAnalyticsTracking();
     initHowToPlay();
     initStatsModal();
-    if (typeof document !== 'undefined' && document.querySelector?.('header')) {
+    if (typeof document !== 'undefined') {
       const ocGameId = getActiveGameMetadata().gameId;
-      const ocHtpBtn = $id('how-to-play-btn');
-      if (ocGameId && ocGameId !== 'lobby' && ocHtpBtn?.parentNode && !$id('fa-open-challenge-btn')) {
+      if (ocGameId && ocGameId !== 'lobby') {
         const ocIsEs = isSpanishLocale();
-        const ocBtn = createHeaderIconBtn(
-          'fa-open-challenge-btn',
-          'fa-header-oc-btn',
-          _tKey('oc_btn_aria', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
-          _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
-          ICON_EMOJI_EVENTS,
-          (b) => openOpenChallengeModal({ triggerEl: b })
-        );
-        ocHtpBtn.parentNode.insertBefore(ocBtn, ocHtpBtn.nextSibling || null);
+        const ocLabel = _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge');
+        const ocOnClick = (b) => openOpenChallengeModal({ triggerEl: b });
+        for (const [anchor, id, cls, aria] of [
+          [
+            document.querySelector?.('header') && $id('how-to-play-btn'),
+            'fa-open-challenge-btn',
+            'fa-header-oc-btn',
+            _tKey('oc_btn_aria', ocLabel),
+          ],
+          [$id('pnp-trigger-btn') || $id('give-up-btn'), 'fa-oc-lobby-btn'],
+        ]) {
+          if (!anchor?.parentNode || $id(id)) continue;
+          const b = createHeaderIconBtn(
+            id,
+            cls || id,
+            aria || ocLabel,
+            ocLabel,
+            ICON_EMOJI_EVENTS,
+            ocOnClick
+          );
+          if (!cls) {
+            b.className = id;
+            b.innerHTML += '<span>' + ocLabel + '</span>';
+          }
+          anchor.parentNode.insertBefore(b, anchor.nextSibling || null);
+        }
       }
     }
     initDisplaySettings();

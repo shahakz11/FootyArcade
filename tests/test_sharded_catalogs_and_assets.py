@@ -349,7 +349,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
             with open(full_path, "rb") as asset_f:
                 total_precache_gzip_bytes += len(gzip.compress(asset_f.read(), compresslevel=9))
-        max_precache_gzip_bytes = 210 * 1024
+        max_precache_gzip_bytes = 212 * 1024
         self.assertLessEqual(
             total_precache_gzip_bytes,
             max_precache_gzip_bytes,
@@ -1646,11 +1646,12 @@ vm.createContext(sandbox);
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
-        # must stay at least 10,500 B raw and 4,100 B gz6 below the pre-#518 split baseline
+        # must stay at least 10,500 B raw and 3,950 B gz6 below the pre-#518 split baseline
         # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
         # added to analytics.js in PR #525, the inline clear button / two-step Escape reset
-        # added to dropdown.js in PR #532, and the Open Challenge header trigger / lazy-loader
-        # facade added to index.js in PR #539. Measuring the full initial graph (rather than entry
+        # added to dropdown.js in PR #532, the Open Challenge header trigger / lazy-loader
+        # facade added to index.js in PR #539, and the puzzle-lobby Open Challenge button +
+        # ?mode=open-challenge boot signal. Measuring the full initial graph (rather than entry
         # alone) keeps the guard accurate now that footy-shell.min.js shares the core chunks and
         # gameplay-only helpers live in footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
@@ -1660,8 +1661,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 4100,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 4100} B with lazy FootyModal",
+            52294 - 3950,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 3950} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

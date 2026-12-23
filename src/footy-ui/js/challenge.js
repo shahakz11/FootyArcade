@@ -1247,6 +1247,13 @@ export function renderOpenChallengeBanner(challenge) {
       banner.remove ? banner.remove() : banner.classList?.add('hidden');
     };
   }
+  const lobbyBtn = $id('fa-oc-lobby-btn');
+  if (lobbyBtn) {
+    lobbyBtn.classList?.add('is-active');
+    lobbyBtn.setAttribute?.('aria-pressed', 'true');
+    const lbl = lobbyBtn.querySelector?.('span');
+    if (lbl) lbl.textContent = boardLabel;
+  }
   return banner;
 }
 
@@ -1896,9 +1903,21 @@ export async function initOpenChallenge() {
   }
 
   const existing = getActiveOpenChallenge(meta.gameId, meta.puzzleNum, meta.leagueSlug);
+  let wantsOpenChallengeMode = false;
+  try {
+    wantsOpenChallengeMode =
+      new URLSearchParams(window.location.search || '').get('mode') === 'open-challenge';
+  } catch (_) {}
+
   if (existing) {
     renderOpenChallengeBanner(existing);
+    if (wantsOpenChallengeMode) {
+      openOpenChallengeModal({ mode: 'dashboard', challenge: existing });
+    }
     return existing;
+  }
+  if (wantsOpenChallengeMode) {
+    openOpenChallengeModal({ mode: 'create' });
   }
   return null;
 }

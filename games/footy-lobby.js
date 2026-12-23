@@ -11,7 +11,15 @@
 
   const DEFAULT_LAUNCH_DATE = '2026-07-27';
 
-  const CATEGORIES = ['all', 'transfers', 'connections', 'records', 'logic', 'two_player'];
+  const CATEGORIES = [
+    'all',
+    'transfers',
+    'connections',
+    'records',
+    'logic',
+    'two_player',
+    'open_challenge',
+  ];
 
   // ── Fallback game list (matches games.json) ──────────────────
   const FALLBACK_GAMES = [
@@ -235,7 +243,11 @@
       newBadge: 'New',
       playCta: 'PLAY CHALLENGE',
       play2pCta: 'PLAY 2P PASS & PLAY',
+      playOcCta: 'CREATE OPEN CHALLENGE',
       badge2pTitle: '2-Player Pass & Play',
+      ocCalloutText: 'Share a link & live leaderboard on any puzzle.',
+      ocCalloutCta: 'Challenge Friends',
+      ocCalloutResetCta: 'Show All',
       comingSoonBadge: 'Coming Soon',
       comingSoonCta: 'IN DEVELOPMENT',
       comingSoonTitle: 'Coming soon — stay tuned!',
@@ -254,6 +266,7 @@
         records: 'Stats & Lineups',
         logic: 'Criteria & Logic',
         two_player: '2-Player',
+        open_challenge: 'Open Challenge',
       },
       unplayedOnly: 'Unplayed only',
       showingCount: (shown, total) => `Showing ${shown} of ${total}`,
@@ -269,7 +282,11 @@
       newBadge: 'Nuevo',
       playCta: 'JUGAR RETO',
       play2pCta: 'JUGAR 2J PASAR Y JUGAR',
+      playOcCta: 'CREAR RETO ABIERTO',
       badge2pTitle: '2 Jugadores Pasar y Jugar',
+      ocCalloutText: 'Comparte enlace y ranking en vivo en cualquier juego.',
+      ocCalloutCta: 'Retar Amigos',
+      ocCalloutResetCta: 'Ver Todos',
       comingSoonBadge: 'Próximamente',
       comingSoonCta: 'EN DESARROLLO',
       comingSoonTitle: 'Próximamente disponible',
@@ -288,6 +305,7 @@
         records: 'Estadísticas y Onces',
         logic: 'Criterios y Lógica',
         two_player: '2 Jugadores',
+        open_challenge: 'Reto Abierto',
       },
       unplayedOnly: 'Solo sin jugar',
       showingCount: (shown, total) => `Mostrando ${shown} de ${total}`,
@@ -988,7 +1006,7 @@
     );
   }
 
-  function withPassAndPlayMode(href, enabled) {
+  function withQueryMode(href, modeVal, enabled) {
     const raw = String(href || '');
     if (!raw) return raw;
     const hashIdx = raw.indexOf('#');
@@ -998,12 +1016,20 @@
     const basePath = queryIdx >= 0 ? withoutHash.slice(0, queryIdx) : withoutHash;
     const params = new URLSearchParams(queryIdx >= 0 ? withoutHash.slice(queryIdx + 1) : '');
     if (enabled) {
-      params.set('mode', 'pass-and-play');
-    } else if (params.get('mode') === 'pass-and-play') {
+      params.set('mode', modeVal);
+    } else if (params.get('mode') === modeVal) {
       params.delete('mode');
     }
     const qs = params.toString();
     return `${basePath}${qs ? `?${qs}` : ''}${hash}`;
+  }
+
+  function withPassAndPlayMode(href, enabled) {
+    return withQueryMode(href, 'pass-and-play', enabled);
+  }
+
+  function withOpenChallengeMode(href, enabled) {
+    return withQueryMode(href, 'open-challenge', enabled);
   }
 
   function syncFilterPillsOverflow(filterEl) {
@@ -1079,6 +1105,13 @@
     scheduleUpdate();
   }
 
+  const chipCls = (cat) =>
+    cat === 'two_player'
+      ? 'fa-filter-chip fa-filter-chip-2p'
+      : cat === 'open_challenge'
+        ? 'fa-filter-chip fa-filter-chip-oc'
+        : 'fa-filter-chip';
+
   function mountFilterBar(filterEl) {
     const pillsWrap = document.createElement('div');
     pillsWrap.className = 'fa-filter-pills-wrap';
@@ -1089,24 +1122,28 @@
       pillsEl.setAttribute('role', 'group');
     }
 
+    const OC_ICON =
+      '<span class="material-symbols-outlined fa-oc-ico" aria-hidden="true">emoji_events</span>';
     const chipsByCat = {};
     const chipLabelsByCat = {};
     CATEGORIES.forEach((cat) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = cat === 'two_player' ? 'fa-filter-chip fa-filter-chip-2p' : 'fa-filter-chip';
+      btn.className = chipCls(cat);
       if (typeof btn.setAttribute === 'function') {
         btn.setAttribute('type', 'button');
         btn.setAttribute('data-category', cat);
       }
-      if (cat === 'two_player') {
+      if (cat === 'two_player' || cat === 'open_challenge') {
         const iconWrap = document.createElement('span');
         iconWrap.className = 'inline-flex items-center';
         if (typeof iconWrap.setAttribute === 'function') {
           iconWrap.setAttribute('aria-hidden', 'true');
         }
         iconWrap.innerHTML =
-          '<svg class="fa-filter-chip-2p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 20h5v-2a3 3 0 0 0-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 0 1 5.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 0 1 9.288 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>';
+          cat === 'two_player'
+            ? '<svg class="fa-filter-chip-2p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 20h5v-2a3 3 0 0 0-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 0 1 5.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 0 1 9.288 0M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>'
+            : OC_ICON;
         const labelEl = document.createElement('span');
         btn.appendChild(iconWrap);
         btn.appendChild(labelEl);
@@ -1160,9 +1197,19 @@
     metaEl.appendChild(toggleBtn);
     metaEl.appendChild(countEl);
 
+    const ocCalloutEl = document.createElement('div');
+    ocCalloutEl.id = 'fa-lobby-oc-callout';
+    ocCalloutEl.className =
+      'flex items-center flex-wrap justify-between gap-3 rounded-xl px-3.5 py-2.5';
+    ocCalloutEl.innerHTML = `<div class="flex items-center flex-wrap gap-2"><span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold uppercase">${OC_ICON}<b></b></span><span class="text-xs"></span></div><button type="button" class="fa-filter-chip fa-filter-chip-oc" data-oc-callout-toggle="true"></button>`;
+    const ocBadgeLabel = ocCalloutEl.querySelector?.('b') || null;
+    const ocDescEl = ocCalloutEl.querySelector?.('div>span:last-child') || null;
+    const ocActionBtn = ocCalloutEl.querySelector?.('button') || null;
+
     filterEl.innerHTML = '';
     filterEl.appendChild(pillsWrap);
     filterEl.appendChild(metaEl);
+    filterEl.appendChild(ocCalloutEl);
 
     const nodes = {
       pillsWrap,
@@ -1172,6 +1219,10 @@
       toggleBtn,
       toggleLabelEl,
       countEl,
+      ocCalloutEl,
+      ocBadgeLabel,
+      ocDescEl,
+      ocActionBtn,
     };
     filterEl._faFilterNodes = nodes;
     return nodes;
@@ -1239,11 +1290,24 @@
       const label = hasTr
         ? FootyI18n.tr(`lobby_cat_${cat}`, copy.categories[cat], null, lang)
         : copy.categories[cat];
-      const baseCls = cat === 'two_player' ? 'fa-filter-chip fa-filter-chip-2p' : 'fa-filter-chip';
-      setButtonActiveState(btn, baseCls, active);
+      setButtonActiveState(btn, chipCls(cat), active);
       const labelTarget = (nodes.chipLabelsByCat && nodes.chipLabelsByCat[cat]) || btn;
       if (labelTarget.textContent !== label) labelTarget.textContent = label;
     });
+
+    if (nodes.ocCalloutEl) {
+      const isOcActive = activeCategory === 'open_challenge';
+      nodes.ocCalloutEl.classList?.toggle?.('is-active', isOcActive);
+      const ocLabel = hasTr
+        ? FootyI18n.tr('lobby_cat_open_challenge', copy.categories.open_challenge, null, lang)
+        : copy.categories.open_challenge;
+      if (nodes.ocBadgeLabel) nodes.ocBadgeLabel.textContent = ocLabel;
+      if (nodes.ocDescEl) nodes.ocDescEl.textContent = copy.ocCalloutText;
+      if (nodes.ocActionBtn) {
+        setButtonActiveState(nodes.ocActionBtn, 'fa-filter-chip fa-filter-chip-oc', isOcActive);
+        nodes.ocActionBtn.textContent = isOcActive ? copy.ocCalloutResetCta : copy.ocCalloutCta;
+      }
+    }
 
     const unplayedLabel = hasTr
       ? FootyI18n.tr('lobby_unplayed_only', copy.unplayedOnly, null, lang)
@@ -1433,6 +1497,7 @@
       filterState && CATEGORIES.includes(filterState.category) ? filterState.category : 'all';
     const unplayedOnly = Boolean(filterState && filterState.unplayedOnly);
     const is2pFilter = activeCategory === 'two_player';
+    const isOcFilter = activeCategory === 'open_challenge';
 
     let shownCount = 0;
     let visibleTotal = 0;
@@ -1445,15 +1510,22 @@
       } else if (is2pFilter) {
         isVisible =
           Boolean(entry.game.supportsPassAndPlay) && (!unplayedOnly || !entry.isCompleted);
+      } else if (isOcFilter) {
+        isVisible = !unplayedOnly || !entry.isCompleted;
       } else {
         isVisible =
           (activeCategory === 'all' || entry.game.category === activeCategory) &&
           (!unplayedOnly || !entry.isCompleted);
       }
 
-      if (!entry.isComingSoon && entry.game.supportsPassAndPlay) {
+      if (!entry.isComingSoon) {
         const baseHref = entry.baseHref || entry.card._faBaseHref || entry.game.link;
-        const nextHref = is2pFilter ? withPassAndPlayMode(baseHref, true) : baseHref;
+        const nextHref =
+          is2pFilter && entry.game.supportsPassAndPlay
+            ? withPassAndPlayMode(baseHref, true)
+            : isOcFilter
+              ? withOpenChallengeMode(baseHref, true)
+              : baseHref;
         if (entry.card.href !== nextHref) {
           entry.card.href = nextHref;
         }
@@ -1470,7 +1542,12 @@
             : null;
         if (ctaEl) {
           const baseCta = entry.baseCtaText || entry.card._faBaseCtaText || copy.playCta;
-          const nextCta = is2pFilter ? copy.play2pCta : baseCta;
+          const nextCta =
+            is2pFilter && entry.game.supportsPassAndPlay
+              ? copy.play2pCta
+              : isOcFilter
+                ? copy.playOcCta
+                : baseCta;
           if (ctaEl.textContent !== nextCta) {
             ctaEl.textContent = nextCta;
           }
@@ -1758,6 +1835,14 @@
           return;
         }
         if (
+          findClickTarget(event?.target, 'button[data-oc-callout-toggle]', 'data-oc-callout-toggle')
+        ) {
+          const nextCat = filterState.category === 'open_challenge' ? 'all' : 'open_challenge';
+          filterState.category = nextCat;
+          applyFilterChange('category', nextCat);
+          return;
+        }
+        if (
           findClickTarget(event?.target, 'button[data-filter-unplayed]', 'data-filter-unplayed')
         ) {
           filterState.unplayedOnly = !filterState.unplayedOnly;
@@ -1918,6 +2003,7 @@
     renderDailyProgressStrip,
     getCatalogSignature,
     withPassAndPlayMode,
+    withOpenChallengeMode,
     formatCardMeta,
     isNewGame: isNewGameFn,
     getPuzzleNum: getPuzzleNumFn,
