@@ -2392,7 +2392,7 @@ class CanonicalPlayerResolver:
         if all_players is None:
             ap_path = os.path.join(self.root_dir, "all_players.json")
             if os.path.exists(ap_path):
-                with open(ap_path, "r", encoding="utf-8") as f:
+                with open(ap_path, encoding="utf-8") as f:
                     all_players = json.load(f)
             else:
                 all_players = []

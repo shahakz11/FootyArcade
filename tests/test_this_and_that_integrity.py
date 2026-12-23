@@ -44,16 +44,16 @@ class TestThisAndThatIntegrity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.engine = ThisAndThatEngine()
-        with open(os.path.join(PROJECT_ROOT, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "all_players.json"), encoding="utf-8") as f:
             cls.all_players = json.load(f)
         cls.whitelist = {p["Name"] for p in cls.all_players}
         cls.whitelist_norm = {normalize_search_text(p["Name"]) for p in cls.all_players}
 
-        with open(HONOURS_REGISTRY_PATH, "r", encoding="utf-8") as f:
+        with open(HONOURS_REGISTRY_PATH, encoding="utf-8") as f:
             cls.registry = json.load(f)
         cls.honours_by_id = {h["id"]: h for h in cls.registry.get("honours", [])}
 
-        with open(OUTPUT_CSV, "r", encoding="utf-8") as f:
+        with open(OUTPUT_CSV, encoding="utf-8") as f:
             cls.rows = list(csv.DictReader(f))
 
         cls._cached_master_entities = load_master_entities()
@@ -211,7 +211,7 @@ class TestThisAndThatIntegrity(unittest.TestCase):
 
     def test_all_cycle_puzzles_full_pool_parity(self):
         """All rows of daily_this_and_that_games.csv (1..cycleDays) match exact full intersections with zero dropped players."""
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             cycle_days = next(
                 int(g["cycleDays"]) for g in json.load(f) if g["id"] == "this_and_that"
             )
@@ -303,6 +303,80 @@ class TestThisAndThatIntegrity(unittest.TestCase):
             madrid_leverkusen,
             "Emerson (player_id 1969) played for both Real Madrid and Bayer Leverkusen",
         )
+
+    def test_ballon_dor_sparql_filters_deprecated_and_sub_awards_and_coverage_parity(self):
+        """fetch_ballon_dor_winners filters wikibase:DeprecatedRank, sub-award qualifiers, and aligns 1956-2025."""
+        from scripts.sync_honours_registry import HONOUR_DEFINITIONS, build_ballon_dor_sparql_query
+
+        bd_def = next(d for d in HONOUR_DEFINITIONS if d["id"] == "ballon_dor")
+        self.assertEqual(bd_def["max_year"], 2025)
+        self.assertIn("1956–2025", bd_def["coverage"])
+        self.assertIn("1956–2025", bd_def["coverage_es"])
+        self.assertIn("1956–2025", self.registry.get("coverage_window", ""))
+        self.assertEqual(self.honours_by_id["ballon_dor"]["coverage"], bd_def["coverage"])
+        self.assertEqual(self.honours_by_id["ballon_dor"]["coverage_es"], bd_def["coverage_es"])
+
+        query = build_ballon_dor_sparql_query(max_year=bd_def["max_year"])
+        self.assertIn("wikibase:DeprecatedRank", query)
+        self.assertIn("FILTER(?rank != wikibase:DeprecatedRank)", query)
+        self.assertIn("FILTER(?year <= 2025)", query)
+        for qual in ("pq:P166", "pq:P518", "pq:P642", "pq:P1013"):
+            self.assertIn(qual, query, f"Expected sub-award qualifier guard for {qual}")
+
+    def test_harry_kane_excluded_from_ballon_dor_and_day_39(self):
+        """Harry Kane (132098 / Q969725) is excluded from ballon_dor registry and Day 39 Bayern Munich puzzle."""
+        bd = self.honours_by_id["ballon_dor"]
+        self.assertNotIn("Harry Kane", bd["players"])
+        self.assertFalse(
+            any(
+                e.get("player_id") == 132098 or e.get("wikidata_qid") == "Q969725"
+                for e in bd["entries"]
+            ),
+            "Harry Kane (132098 / Q969725) must not appear in ballon_dor entries",
+        )
+
+        day39 = next(r for r in self.rows if int(r["game_day"]) == 39)
+        self.assertEqual(day39["statement_a"], "Won the Ballon d'Or")
+        self.assertEqual(day39["statement_b"], "Played for Bayern Munich")
+        answers = json.loads(day39["answer_names"])
+        pids = json.loads(day39["valid_player_ids"])
+        self.assertEqual(int(day39["total_answers"]), 5)
+        self.assertEqual(
+            set(answers),
+            {
+                "Franz Beckenbauer",
+                "Gerd Müller",
+                "Lothar Matthäus",
+                "Karl-Heinz Rummenigge",
+                "Jean-Pierre Papin",
+            },
+        )
+        self.assertNotIn("Harry Kane", answers)
+        self.assertNotIn(132098, pids)
+
+    def test_paolo_rossi_homonym_rejected_by_p2446_guard_and_subotic_nationality_parity(self):
+        """CatalogResolver rejects Paolo Rossi homonym (102059 vs P2446=116757), and Neven Subotic (40995) is Serbia."""
+        resolver = CatalogResolver(self.all_players)
+        status, match, reason = resolver.resolve(
+            {
+                "qid": "Q178628",
+                "label": "Paolo Rossi",
+                "tm_ids": {116757},
+                "birth_year": 1956,
+                "nationalities": {"Italy"},
+                "positions": {"association football forward"},
+            }
+        )
+        self.assertEqual(status, "not_in_catalog")
+        self.assertIsNone(match)
+        self.assertEqual(reason, "tm_id_mismatch_homonym_rejected")
+
+        subotic_ap = next(p for p in self.all_players if p.get("player_id") == 40995)
+        with open(os.path.join(PROJECT_ROOT, "historical_careers.json"), encoding="utf-8") as f:
+            hc = json.load(f)
+        subotic_hc = hc["Neven Subotic"]
+        self.assertEqual(subotic_ap["Nationality"], "Serbia")
+        self.assertEqual(subotic_hc["nationality"], "Serbia")
 
 
 if __name__ == "__main__":

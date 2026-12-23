@@ -46,7 +46,7 @@ from scripts.instagram_uploader import build_instagram_caption
 class TestContextualScheduler(unittest.TestCase):
     def setUp(self):
         self.fixtures = load_fixtures()
-        with open(LEDGER_FILE, "r", encoding="utf-8") as f:
+        with open(LEDGER_FILE, encoding="utf-8") as f:
             self.ledger = json.load(f)
         self.active_games = load_active_games()
 
@@ -60,7 +60,7 @@ class TestContextualScheduler(unittest.TestCase):
             is_valid,
             "Fixtures calendar and raw API cache must pass all strict schema validation rules",
         )
-        with open(os.path.join(BASE_DIR, "all_clubs.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(BASE_DIR, "all_clubs.json"), encoding="utf-8") as f:
             canonical_names = {
                 c["name"] for c in json.load(f) if isinstance(c, dict) and c.get("name")
             }
@@ -105,7 +105,7 @@ class TestContextualScheduler(unittest.TestCase):
             f"ahead of UTC today ({utc_today.isoformat()}); expected >= 180 days. "
             "Run: python3 scripts/contextual_puzzle_scheduler.py --generate --min-forward-days 365",
         )
-        with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(BASE_DIR, "games.json"), encoding="utf-8") as f:
             raw_games = json.load(f)
         expected_games = [g for g in raw_games if g.get("id") and g.get("status") != "coming_soon"]
         self.assertGreaterEqual(
@@ -500,7 +500,7 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertIn("2026-10-25", ledger)
         puzzles = ledger["2026-10-25"]["puzzles"]
         self.assertIn("top_scorers", puzzles)
-        with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(BASE_DIR, "games.json"), encoding="utf-8") as f:
             ts_cycle = next(
                 int(g.get("cycleDays", 180)) for g in json.load(f) if g["id"] == "top_scorers"
             )
@@ -729,7 +729,7 @@ class TestContextualScheduler(unittest.TestCase):
 
     def test_export_published_puzzle_archive_uses_ledger_post_cutover(self):
         """Verifies export_published_puzzle_archive writes linear pre-cutover and ledger post-cutover JSON."""
-        with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(BASE_DIR, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         cc_cfg = next(g for g in games if g["id"] == "club_connect")
 
@@ -745,7 +745,7 @@ class TestContextualScheduler(unittest.TestCase):
 
             archive_dir = os.path.join(tmpdir, "puzzles", "club_connect")
             # Pre-cutover puzzle #10 (2026-08-09 < 2026-09-16) stays linear
-            with open(os.path.join(archive_dir, "p10.json"), "r", encoding="utf-8") as f:
+            with open(os.path.join(archive_dir, "p10.json"), encoding="utf-8") as f:
                 p10 = json.load(f)
             expected_p10_data, _ = fetch_daily.load_club_connect(10)
             self.assertEqual(p10["puzzleNum"], 10)
@@ -753,7 +753,7 @@ class TestContextualScheduler(unittest.TestCase):
             self.assertEqual(p10["data"], expected_p10_data)
 
             # Post-cutover matchday #142 (2026-12-19 >= 2026-09-16) resolves ledger #357 (Liverpool)
-            with open(os.path.join(archive_dir, "p142.json"), "r", encoding="utf-8") as f:
+            with open(os.path.join(archive_dir, "p142.json"), encoding="utf-8") as f:
                 p142 = json.load(f)
             expected_p357_data, _ = fetch_daily.load_club_connect(357)
             self.assertEqual(p142["puzzleNum"], 142)
@@ -768,7 +768,7 @@ class TestContextualScheduler(unittest.TestCase):
         """Simulates 2027-07-21, 2027-07-22, and 2027-07-23 across schedule_resolver and archive export."""
         from scripts.schedule_resolver import resolve_game_puzzle_ids
 
-        with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(BASE_DIR, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         tt_cfg = next(g for g in games if g["id"] == "top_transfers")
 
@@ -853,7 +853,7 @@ class TestContextualScheduler(unittest.TestCase):
 
             p361_path = os.path.join(archive_dir, "p361.json")
             self.assertTrue(os.path.isfile(p361_path))
-            with open(p361_path, "r", encoding="utf-8") as f:
+            with open(p361_path, encoding="utf-8") as f:
                 p361 = json.load(f)
             expected_p1_data, _ = fetch_daily.load_top_transfers(1)
             self.assertEqual(p361["puzzleNum"], 361)
@@ -905,7 +905,7 @@ class TestContextualScheduler(unittest.TestCase):
 
     def test_ledger_matchday_context_zero_non_canonical_clubs(self):
         """All non-international matchday_context clubs in puzzle_schedule_ledger.json must be canonical."""
-        with open(os.path.join(BASE_DIR, "all_clubs.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(BASE_DIR, "all_clubs.json"), encoding="utf-8") as f:
             canonical_names = {
                 c["name"] for c in json.load(f) if isinstance(c, dict) and c.get("name")
             }
