@@ -52,7 +52,33 @@ const OPEN_CHALLENGES_SHEET_NAME = 'Open_Challenges';
 const OPEN_CHALLENGE_ENTRIES_SHEET_NAME = 'Open_Challenge_Entries';
 const OPEN_CHALLENGE_CACHE_PREFIX = 'open_challenge_v1_';
 const OPEN_CHALLENGE_CACHE_TTL_SECONDS = 300;
+const OPEN_CHALLENGE_NEGATIVE_CACHE_TTL_SECONDS = 60;
 const OPEN_CHALLENGE_MAX_ENTRIES = 200;
+const OPEN_CHALLENGE_LOCK_TIMEOUT_MS = 10000;
+const OPEN_CHALLENGE_ID_MAX_RETRIES = 5;
+const OPEN_CHALLENGE_TTL_DAYS = 30;
+const OPEN_CHALLENGE_RATE_LIMIT_PREFIX = 'oc_rl_v1_';
+const OPEN_CHALLENGE_RATE_LIMIT_WINDOW_SECONDS = 120;
+const OPEN_CHALLENGE_RATE_LIMITS = {
+  create_open_challenge: { participantMaxPerMin: 10, globalMaxPerMin: 120 },
+  submit_open_challenge_entry: { participantMaxPerMin: 15, globalMaxPerMin: 240 },
+  get_open_challenge: { participantMaxPerMin: 60, globalMaxPerMin: 600 },
+};
+// Keep in sync with GAMES_REGISTRY in src/footy-ui/js/registry.js
+const OPEN_CHALLENGE_GAME_RULES = {
+  top_transfers: { maxScore: 10, maxLives: 5 },
+  transfer_destination: { maxScore: 10, maxLives: 5 },
+  top_scorers: { maxScore: 10, maxLives: 6 },
+  club_connect: { maxScore: 5, maxLives: 3 },
+  player_chain: { maxScore: 8, maxLives: 5 },
+  played_with: { maxScore: 5, maxLives: 5 },
+  passport_fc: { maxScore: 6, maxLives: 5 },
+  this_and_that: { maxScore: 12, maxLives: 5 },
+  anyone_but: { maxScore: 60, maxLives: 5 },
+  linem_up: { maxScore: 11, maxLives: 5 },
+  teammates: { maxScore: 10, maxLives: 0 },
+  more_or_less: { maxScore: 10, maxLives: 5 },
+};
 const OPEN_CHALLENGE_HEADERS = [
   'Challenge ID',
   'Created At',
@@ -2058,20 +2084,23 @@ function doPost(e) {
       });
     }
 
+    // ── 1h2. Prune Expired Open Challenges (Admin Auth Required) ──
+    if (type === 'prune_open_challenges') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return jsonResponse_({
+        status: 'success',
+        prune: pruneExpiredOpenChallenges(),
+      });
+    }
+
     // ── 1i. Batched Analytics Events ─────────────────────────────
     if (type === 'analytics_batch' || payload.action === 'analytics_batch') {
       return handleAnalyticsBatch_(payload);
     }
 
-    // ── 1j. Open Challenge Create & Entry Submission ─────────────
-    if (type === 'create_open_challenge') {
-      return handleCreateOpenChallenge_(payload);
-    }
-    if (type === 'submit_open_challenge_entry') {
-      return handleSubmitOpenChallengeEntry_(payload);
-    }
-
-    // ── 2. Guard for general feedback/events ─────────────────────
+    // ── 2. Guard for general feedback/events & Open Challenge writes ──
     // Only record events from the production domain, and never from template URLs
     if (
       url &&
@@ -2080,6 +2109,14 @@ function doPost(e) {
         url.includes('_template.html'))
     ) {
       return jsonResponse_({ status: 'ignored', reason: 'Non-production or template URL' });
+    }
+
+    // ── 2a. Open Challenge Create & Entry Submission ─────────────
+    if (type === 'create_open_challenge') {
+      return handleCreateOpenChallenge_(payload);
+    }
+    if (type === 'submit_open_challenge_entry') {
+      return handleSubmitOpenChallengeEntry_(payload);
     }
 
     // ── 2b. Cookieless Outreach Referral Aggregate Counter ───────
@@ -6255,8 +6292,23 @@ function installOutreachRollupTrigger() {
 }
 
 /**
+ * Installs a daily time-based trigger for pruneExpiredOpenChallenges() if not already present.
+ */
+function installOpenChallengePruneTrigger() {
+  const existing = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === 'pruneExpiredOpenChallenges') {
+      return { installed: false, reason: 'already_exists' };
+    }
+  }
+  ScriptApp.newTrigger('pruneExpiredOpenChallenges').timeBased().everyDays(1).atHour(4).create();
+  return { installed: true };
+}
+
+/**
  * Adds a custom Playmaker Analytics menu to the spreadsheet UI so operators can
- * run or schedule the daily outreach attribution rollup without opening the script editor.
+ * run or schedule the daily outreach attribution rollup and Open Challenge pruning
+ * without opening the script editor.
  */
 function onOpen() {
   try {
@@ -6264,6 +6316,11 @@ function onOpen() {
     ui.createMenu('Playmaker Analytics')
       .addItem('Run Outreach Attribution Rollup Now', 'runOutreachAttributionRollup')
       .addItem('Install Daily Outreach Rollup Trigger (03:00)', 'installOutreachRollupTrigger')
+      .addItem('Prune Expired Open Challenges Now', 'pruneExpiredOpenChallenges')
+      .addItem(
+        'Install Daily Open Challenge Prune Trigger (04:00)',
+        'installOpenChallengePruneTrigger'
+      )
       .addToUi();
   } catch (err) {
     Logger.log('onOpen menu skipped (no UI context): ' + err);
@@ -6273,6 +6330,124 @@ function onOpen() {
 // ──────────────────────────────────────────────────────────────────────────
 // Open Challenge Multi-Player Persistence (Google Sheets + CacheService)
 // ──────────────────────────────────────────────────────────────────────────
+
+function acquireOpenChallengeDocumentLock_(timeoutMs) {
+  const waitMs =
+    typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : OPEN_CHALLENGE_LOCK_TIMEOUT_MS;
+  if (
+    typeof LockService === 'undefined' ||
+    !LockService ||
+    typeof LockService.getDocumentLock !== 'function'
+  ) {
+    return { lock: null, acquired: true };
+  }
+  const lock = LockService.getDocumentLock();
+  if (!lock || typeof lock.tryLock !== 'function') {
+    return { lock: null, acquired: true };
+  }
+  const acquired = Boolean(lock.tryLock(waitMs));
+  return { lock: lock, acquired: acquired };
+}
+
+function releaseOpenChallengeLock_(lockHandle) {
+  if (
+    lockHandle &&
+    lockHandle.acquired &&
+    lockHandle.lock &&
+    typeof lockHandle.lock.releaseLock === 'function'
+  ) {
+    try {
+      lockHandle.lock.releaseLock();
+    } catch (releaseErr) {
+      console.warn('Open Challenge document lock release failed:', releaseErr);
+    }
+  }
+}
+
+function getOpenChallengeGameRules_(gameId) {
+  const normalized = String(gameId || '')
+    .trim()
+    .toLowerCase();
+  if (!normalized || !Object.prototype.hasOwnProperty.call(OPEN_CHALLENGE_GAME_RULES, normalized)) {
+    return null;
+  }
+  return OPEN_CHALLENGE_GAME_RULES[normalized];
+}
+
+function validateOpenChallengePuzzleUrl_(raw) {
+  if (raw === undefined || raw === null) {
+    return { valid: true, url: '' };
+  }
+  const trimmed = String(raw).trim().slice(0, 300);
+  if (!trimmed) {
+    return { valid: true, url: '' };
+  }
+  // Restrict to exact https://playmaker.best or https://www.playmaker.best hosts (no ports, userinfo, or control chars)
+  // eslint-disable-next-line no-control-regex
+  const match = /^https:\/\/(www\.)?playmaker\.best([/?][^\s\u0000-\u001F\u007F]*)?$/i.exec(
+    trimmed
+  );
+  if (!match) {
+    return { valid: false, url: '' };
+  }
+  const lowerPath = (match[2] || '').toLowerCase();
+  if (lowerPath.indexOf('/templates/') !== -1 || lowerPath.indexOf('_template.html') !== -1) {
+    return { valid: false, url: '' };
+  }
+  return { valid: true, url: trimmed };
+}
+
+function checkOpenChallengeRateLimit_(action, participantId) {
+  const limits = OPEN_CHALLENGE_RATE_LIMITS[action];
+  if (!limits) {
+    return { allowed: true };
+  }
+  const cache = getScriptCacheSafe_();
+  if (!cache || typeof cache.get !== 'function' || typeof cache.put !== 'function') {
+    return { allowed: true };
+  }
+  try {
+    const nowMs = Date.now();
+    const minuteBucket = Math.floor(nowMs / 60000);
+    const retryAfterSec = Math.max(1, 60 - Math.floor((nowMs % 60000) / 1000));
+    const actorKey = sanitizeOpenChallengeParticipantId_(participantId) || 'anon';
+    const participantKey =
+      OPEN_CHALLENGE_RATE_LIMIT_PREFIX + 'p_' + action + '_' + minuteBucket + '_' + actorKey;
+    const globalKey = OPEN_CHALLENGE_RATE_LIMIT_PREFIX + 'g_' + action + '_' + minuteBucket;
+
+    const participantRaw = cache.get(participantKey);
+    const globalRaw = cache.get(globalKey);
+    const participantCount = participantRaw ? parseInt(participantRaw, 10) || 0 : 0;
+    const globalCount = globalRaw ? parseInt(globalRaw, 10) || 0 : 0;
+
+    if (participantCount >= limits.participantMaxPerMin) {
+      return { allowed: false, scope: 'participant', retryAfterSec: retryAfterSec };
+    }
+    if (globalCount >= limits.globalMaxPerMin) {
+      return { allowed: false, scope: 'global', retryAfterSec: retryAfterSec };
+    }
+
+    cache.put(
+      participantKey,
+      String(participantCount + 1),
+      OPEN_CHALLENGE_RATE_LIMIT_WINDOW_SECONDS
+    );
+    cache.put(globalKey, String(globalCount + 1), OPEN_CHALLENGE_RATE_LIMIT_WINDOW_SECONDS);
+    return { allowed: true };
+  } catch (err) {
+    console.warn('Open Challenge rate limit check failed open for ' + action + ':', err);
+    return { allowed: true };
+  }
+}
+
+function buildOpenChallengeRateLimitResponse_(rl) {
+  return jsonResponse_({
+    status: 'rate_limited',
+    message: 'Too many requests, please retry shortly',
+    scope: rl && rl.scope ? rl.scope : 'global',
+    retryAfterSec: rl && rl.retryAfterSec ? rl.retryAfterSec : 60,
+  });
+}
 
 function sanitizeOpenChallengeName_(raw) {
   if (raw === undefined || raw === null) return '';
@@ -6327,8 +6502,12 @@ function getOrCreateOpenChallengeSheet_(doc, sheetName, headers) {
   return sheet;
 }
 
-function parseOpenChallengeEntryInput_(raw) {
+function parseOpenChallengeEntryInput_(raw, gameId) {
   if (!raw || typeof raw !== 'object') return null;
+  const resolvedGameId = gameId !== undefined ? gameId : raw.gameId;
+  const gameRules = getOpenChallengeGameRules_(resolvedGameId);
+  if (!gameRules) return null;
+
   const playerName = sanitizeOpenChallengeName_(raw.playerName || raw.name || '');
   if (!playerName) return null;
   const participantId =
@@ -6342,13 +6521,13 @@ function parseOpenChallengeEntryInput_(raw) {
   if (
     !Number.isInteger(maxScore) ||
     maxScore < 1 ||
-    maxScore > 100 ||
+    maxScore > gameRules.maxScore ||
     !Number.isInteger(score) ||
     score < 0 ||
     score > maxScore ||
     !Number.isInteger(lives) ||
     lives < 0 ||
-    lives > 20
+    lives > gameRules.maxLives
   ) {
     return null;
   }
@@ -6404,6 +6583,15 @@ function parseOpenChallengeEntryInput_(raw) {
 function unquoteSheetCell_(val) {
   const s = val === undefined || val === null ? '' : String(val);
   return s.charAt(0) === "'" ? s.slice(1) : s;
+}
+
+function parseSheetTimestampMs_(val) {
+  if (val instanceof Date) {
+    return val.getTime();
+  }
+  const str = unquoteSheetCell_(val).trim();
+  if (!str) return NaN;
+  return Date.parse(str);
 }
 
 function readOpenChallengeFromSheets_(doc, challengeId) {
@@ -6490,8 +6678,16 @@ function handleGetOpenChallenge_(params) {
   if (!challengeId) {
     return jsonResponse_({ status: 'error', message: 'Invalid challenge ID' });
   }
+  const rl = checkOpenChallengeRateLimit_('get_open_challenge', params && params.participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
   const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challengeId;
   const cached = safeCacheGetJson_(cacheKey);
+  if (cached && cached.notFound === true) {
+    return jsonResponse_({ status: 'not_found', message: 'Challenge not found' });
+  }
   if (cached && cached.id === challengeId) {
     return jsonResponse_({ status: 'success', challenge: cached });
   }
@@ -6499,6 +6695,7 @@ function handleGetOpenChallenge_(params) {
   const doc = getActiveSpreadsheetAndPersistId_();
   const challenge = readOpenChallengeFromSheets_(doc, challengeId);
   if (!challenge) {
+    safeCachePutJson_(cacheKey, { notFound: true }, OPEN_CHALLENGE_NEGATIVE_CACHE_TTL_SECONDS);
     return jsonResponse_({ status: 'not_found', message: 'Challenge not found' });
   }
   safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
@@ -6513,7 +6710,7 @@ function handleCreateOpenChallenge_(payload) {
   const gameId = String(payload.gameId || '')
     .trim()
     .toLowerCase();
-  if (!/^[a-z0-9_-]{2,40}$/.test(gameId)) {
+  if (!getOpenChallengeGameRules_(gameId)) {
     return jsonResponse_({ status: 'error', message: 'Invalid gameId' });
   }
   const puzzleNum = Number(payload.puzzleNum) || 0;
@@ -6531,25 +6728,36 @@ function handleCreateOpenChallenge_(payload) {
       .toLowerCase() === 'es'
       ? 'es'
       : 'en';
-  const rawPuzzleUrl = String(payload.puzzleUrl || '')
-    .trim()
-    .slice(0, 300);
-  const puzzleUrl = /^https?:\/\//i.test(rawPuzzleUrl) ? rawPuzzleUrl : '';
+  const validatedPuzzleUrl = validateOpenChallengePuzzleUrl_(payload.puzzleUrl);
+  if (!validatedPuzzleUrl.valid) {
+    return jsonResponse_({ status: 'error', message: 'Invalid puzzleUrl' });
+  }
+  const puzzleUrl = validatedPuzzleUrl.url;
   const creatorParticipantId =
     sanitizeOpenChallengeParticipantId_(payload.participantId) ||
     'p_' + computeSha256Hex_(creatorName.toLowerCase() + ':' + Date.now()).slice(0, 16);
 
-  const initialEntry = payload.initialEntry
-    ? parseOpenChallengeEntryInput_(
-        Object.assign({}, payload.initialEntry, {
-          playerName: creatorName,
-          participantId: creatorParticipantId,
-        })
-      )
-    : null;
+  const rl = checkOpenChallengeRateLimit_('create_open_challenge', creatorParticipantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
 
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) {
+  let initialEntry = null;
+  if (payload.initialEntry !== undefined && payload.initialEntry !== null) {
+    initialEntry = parseOpenChallengeEntryInput_(
+      Object.assign({}, payload.initialEntry, {
+        playerName: creatorName,
+        participantId: creatorParticipantId,
+      }),
+      gameId
+    );
+    if (!initialEntry) {
+      return jsonResponse_({ status: 'error', message: 'Invalid initial entry payload' });
+    }
+  }
+
+  const lockHandle = acquireOpenChallengeDocumentLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
     return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
   }
   try {
@@ -6559,7 +6767,33 @@ function handleCreateOpenChallenge_(payload) {
       OPEN_CHALLENGES_SHEET_NAME,
       OPEN_CHALLENGE_HEADERS
     );
-    const challengeId = generateOpenChallengeId_();
+
+    const existingIds = new Set();
+    if (challengesSheet.getLastRow() >= 2) {
+      const existingData = challengesSheet.getDataRange().getValues();
+      for (let i = 1; i < existingData.length; i++) {
+        const existingId = normalizeOpenChallengeId_(unquoteSheetCell_(existingData[i][0]));
+        if (existingId) {
+          existingIds.add(existingId);
+        }
+      }
+    }
+
+    let challengeId = '';
+    for (let attempt = 0; attempt <= OPEN_CHALLENGE_ID_MAX_RETRIES; attempt++) {
+      const candidate = generateOpenChallengeId_();
+      if (candidate && !existingIds.has(candidate)) {
+        challengeId = candidate;
+        break;
+      }
+    }
+    if (!challengeId) {
+      return jsonResponse_({
+        status: 'error',
+        message: 'Failed to generate unique challenge ID, please retry',
+      });
+    }
+
     const createdAt = new Date().toISOString();
 
     challengesSheet.appendRow(
@@ -6613,14 +6847,12 @@ function handleCreateOpenChallenge_(payload) {
       lang: lang,
       entries: entries,
     };
-    safeCachePutJson_(
-      OPEN_CHALLENGE_CACHE_PREFIX + challengeId,
-      challenge,
-      OPEN_CHALLENGE_CACHE_TTL_SECONDS
-    );
+    const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challengeId;
+    safeCacheRemoveKeys_([cacheKey]);
+    safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
     return jsonResponse_({ status: 'success', challenge: challenge });
   } finally {
-    lock.releaseLock();
+    releaseOpenChallengeLock_(lockHandle);
   }
 }
 
@@ -6629,13 +6861,24 @@ function handleSubmitOpenChallengeEntry_(payload) {
   if (!challengeId) {
     return jsonResponse_({ status: 'error', message: 'Invalid challenge ID' });
   }
-  const entry = parseOpenChallengeEntryInput_(payload);
-  if (!entry) {
-    return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
+  const suppliedGameId =
+    payload.gameId !== undefined && payload.gameId !== null && String(payload.gameId).trim() !== ''
+      ? String(payload.gameId).trim().toLowerCase()
+      : '';
+  if (suppliedGameId && !getOpenChallengeGameRules_(suppliedGameId)) {
+    return jsonResponse_({ status: 'error', message: 'Invalid gameId' });
   }
 
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) {
+  const rl = checkOpenChallengeRateLimit_(
+    'submit_open_challenge_entry',
+    payload.participantId || payload.playerName || payload.name
+  );
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const lockHandle = acquireOpenChallengeDocumentLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
     return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
   }
   try {
@@ -6643,6 +6886,14 @@ function handleSubmitOpenChallengeEntry_(payload) {
     const challenge = readOpenChallengeFromSheets_(doc, challengeId);
     if (!challenge) {
       return jsonResponse_({ status: 'not_found', message: 'Challenge not found' });
+    }
+    if (suppliedGameId && suppliedGameId !== challenge.gameId) {
+      return jsonResponse_({ status: 'error', message: 'Game ID mismatch for challenge' });
+    }
+
+    const entry = parseOpenChallengeEntryInput_(payload, challenge.gameId);
+    if (!entry) {
+      return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
     }
 
     // Idempotent check: if this participant already submitted, preserve their original entry
@@ -6701,6 +6952,113 @@ function handleSubmitOpenChallengeEntry_(payload) {
       challenge: challenge,
     });
   } finally {
-    lock.releaseLock();
+    releaseOpenChallengeLock_(lockHandle);
+  }
+}
+
+/**
+ * Removes Open Challenges and child entries older than OPEN_CHALLENGE_TTL_DAYS (30 days).
+ * Uses DocumentLock and batched setValues + deleteRows compaction to stay well under
+ * Apps Script trigger execution limits.
+ */
+function pruneExpiredOpenChallenges(nowMsOverride) {
+  const lockHandle = acquireOpenChallengeDocumentLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
+    return {
+      prunedChallenges: 0,
+      prunedEntries: 0,
+      remainingChallenges: 0,
+      remainingEntries: 0,
+      skipped: true,
+      reason: 'lock_timeout',
+    };
+  }
+  try {
+    const nowMs =
+      typeof nowMsOverride === 'number' && Number.isFinite(nowMsOverride)
+        ? nowMsOverride
+        : Date.now();
+    const cutoffMs = nowMs - OPEN_CHALLENGE_TTL_DAYS * 86400 * 1000;
+    const doc = getActiveSpreadsheetAndPersistId_();
+
+    const expiredIds = new Set();
+    const activeIds = new Set();
+    let prunedChallenges = 0;
+    let remainingChallenges = 0;
+
+    const challengesSheet = doc.getSheetByName(OPEN_CHALLENGES_SHEET_NAME);
+    if (challengesSheet && challengesSheet.getLastRow() >= 2) {
+      const cData = challengesSheet.getDataRange().getValues();
+      const numCols = cData[0].length || OPEN_CHALLENGE_HEADERS.length;
+      const keptRows = [];
+      for (let i = 1; i < cData.length; i++) {
+        const row = cData[i];
+        const id = normalizeOpenChallengeId_(unquoteSheetCell_(row[0]));
+        const createdAtMs = parseSheetTimestampMs_(row[1]);
+        if (Number.isFinite(createdAtMs) && createdAtMs < cutoffMs) {
+          prunedChallenges += 1;
+          if (id) expiredIds.add(id);
+        } else {
+          keptRows.push(row);
+          if (id) activeIds.add(id);
+        }
+      }
+      remainingChallenges = keptRows.length;
+      if (prunedChallenges > 0) {
+        if (keptRows.length > 0) {
+          challengesSheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows);
+        }
+        challengesSheet.deleteRows(2 + keptRows.length, prunedChallenges);
+      }
+    }
+
+    let prunedEntries = 0;
+    let remainingEntries = 0;
+    const entriesSheet = doc.getSheetByName(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
+    if (entriesSheet && entriesSheet.getLastRow() >= 2) {
+      const eData = entriesSheet.getDataRange().getValues();
+      const numCols = eData[0].length || OPEN_CHALLENGE_ENTRIES_HEADERS.length;
+      const keptEntryRows = [];
+      for (let j = 1; j < eData.length; j++) {
+        const row = eData[j];
+        const entryChallengeId = normalizeOpenChallengeId_(unquoteSheetCell_(row[0]));
+        const submittedAtMs = parseSheetTimestampMs_(row[10]);
+        const isExpiredByParent = Boolean(entryChallengeId && expiredIds.has(entryChallengeId));
+        const isExpiredOrphan =
+          (!entryChallengeId || !activeIds.has(entryChallengeId)) &&
+          Number.isFinite(submittedAtMs) &&
+          submittedAtMs < cutoffMs;
+        if (isExpiredByParent || isExpiredOrphan) {
+          prunedEntries += 1;
+        } else {
+          keptEntryRows.push(row);
+        }
+      }
+      remainingEntries = keptEntryRows.length;
+      if (prunedEntries > 0) {
+        if (keptEntryRows.length > 0) {
+          entriesSheet.getRange(2, 1, keptEntryRows.length, numCols).setValues(keptEntryRows);
+        }
+        entriesSheet.deleteRows(2 + keptEntryRows.length, prunedEntries);
+      }
+    }
+
+    if (expiredIds.size > 0) {
+      const expiredCacheKeys = [];
+      expiredIds.forEach((id) => {
+        expiredCacheKeys.push(OPEN_CHALLENGE_CACHE_PREFIX + id);
+      });
+      safeCacheRemoveKeys_(expiredCacheKeys);
+    }
+
+    return {
+      prunedChallenges: prunedChallenges,
+      prunedEntries: prunedEntries,
+      remainingChallenges: remainingChallenges,
+      remainingEntries: remainingEntries,
+      cutoffIso: new Date(cutoffMs).toISOString(),
+    };
+  } finally {
+    releaseOpenChallengeLock_(lockHandle);
   }
 }
