@@ -114,27 +114,6 @@
     return fallback;
   }
 
-  function fetchGiphyGif(query, callback) {
-    const q = String(query || '')
-      .trim()
-      .replace(/\s+/g, ' ')
-      .slice(0, 80);
-    if (!q || !FEEDBACK_WEBHOOK_URL) return callback(null);
-    fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
-      .then((r) => {
-        if (!r?.ok) throw new Error(r?.status);
-        return r.json();
-      })
-      .then((d) => {
-        const u = typeof d?.gifUrl === 'string' ? d.gifUrl.trim() : '';
-        callback(/^https?:\/\//i.test(u) ? u : null);
-      })
-      .catch((err) => {
-        console.warn('Giphy:', err);
-        callback(null);
-      });
-  }
-
   // ────────────────────────────────────────────────────────
   // 8. initAccentColor — Set CSS custom properties from hex
   // ────────────────────────────────────────────────────────
@@ -187,35 +166,12 @@
     });
   }
 
-  const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
-  const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
-  const ICON_ARROW_FORWARD = 'M5 12h14m-7-7 7 7-7 7';
-  const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
-  const ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
-  const ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
   const ICON_CLOSE = 'M18 6 6 18M6 6l12 12';
   const ICON_COOKIE =
     'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M9 9h0m7 6h0m-4-3h0m-3 4h0';
-  const ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
   const ICON_EMOJI_EVENTS =
     'M6 4H3v4a3 3 0 0 0 3 3m12-7h3v4a3 3 0 0 1-3 3M6 3h12v6a6 6 0 0 1-12 0zm6 12v6m-4 0h8';
-  const ICON_FLAG = 'M4 22V4l8-1 8 2v11l-8-2-8 1';
-  const ICON_HISTORY = 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l4 2';
-  const ICON_HOME = 'M3 10 12 3l9 7v11H3zm6 11v-8h6v8';
-  const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
-  const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
-  const ICON_LEADERBOARD = 'M18 20V10M12 20V4M6 20v-6';
-  const ICON_LINK =
-    'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
-  const ICON_LIVE_TV = 'M3 7h18v14H3zm14-5-5 5-5-5';
   const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
-  const ICON_ROTATE_RIGHT = 'M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5';
-  const ICON_SHARE =
-    'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
-  const ICON_SPORTS_SOCCER =
-    'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
-  const ICON_WARNING =
-    'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 
   function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
     const c = className ? ` class="${className}"` : '';
@@ -444,17 +400,6 @@
       out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
     }
     return remapEmojiGrid(out);
-  }
-
-  function extractRarityEventFields(opts) {
-    if (!opts || !Number.isFinite(opts.rarityScore)) return;
-    const tier = opts.rarityTierKey || opts.rarityTier;
-    const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
-    return {
-      rarity_score: Math.round(opts.rarityScore),
-      ...(tier && { rarity_tier: tier }),
-      ...(pick && { rarest_pick: pick }),
-    };
   }
 
   function getDisplayMode() {
@@ -1309,30 +1254,11 @@
    * @returns {Element|null} The element that received focus, or null if none succeeded.
    */
   function moveFocusSafely(target, fallbackSelectors) {
-    const candidates = [];
-    if (Array.isArray(target)) {
-      candidates.push(...target);
-    } else if (target) {
-      candidates.push(target);
-    }
-
-    const fallbacks =
-      fallbackSelectors === undefined
-        ? ['#guess-input']
-        : Array.isArray(fallbackSelectors)
-          ? fallbackSelectors
-          : fallbackSelectors
-            ? [fallbackSelectors]
-            : [];
-    candidates.push(...fallbacks);
-
-    for (let i = 0; i < candidates.length; i++) {
-      const el = resolveFocusElement(candidates[i]);
-      if (el && isElementFocusableTarget(el)) {
-        if (FootyDialog.focusSafely(el)) {
-          return el;
-        }
-      }
+    const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+    const fallbacks = fallbackSelectors === undefined ? ['#guess-input'] : toArr(fallbackSelectors);
+    for (const cand of [...toArr(target), ...fallbacks]) {
+      const el = resolveFocusElement(cand);
+      if (el && isElementFocusableTarget(el) && FootyDialog.focusSafely(el)) return el;
     }
     return null;
   }
@@ -1357,27 +1283,22 @@
     const doc = typeof document !== 'undefined' ? document : null;
     const resolvedTrigger = resolveFocusElement(triggerEl);
     const resolvedContainer = resolveFocusElement(opts.container);
-    const activeBefore = doc ? doc.activeElement : null;
+    const activeBefore = doc?.activeElement || null;
+    const tryFocus = (el) => Boolean(el && moveFocusSafely(el, []));
 
     const triggerHeldFocus = Boolean(
       resolvedTrigger &&
       activeBefore &&
-      (activeBefore === resolvedTrigger ||
-        (typeof resolvedTrigger.contains === 'function' && resolvedTrigger.contains(activeBefore)))
+      (activeBefore === resolvedTrigger || resolvedTrigger.contains?.(activeBefore))
     );
     const containerHeldFocus = Boolean(
       resolvedContainer &&
       activeBefore &&
       activeBefore !== doc.body &&
       activeBefore !== doc.documentElement &&
-      typeof resolvedContainer.contains === 'function' &&
-      resolvedContainer.contains(activeBefore)
+      resolvedContainer.contains?.(activeBefore)
     );
-    const hadFocus = Boolean(opts.force) || triggerHeldFocus || containerHeldFocus;
-
-    if (!hadFocus) {
-      return mutationFn();
-    }
+    if (!opts.force && !triggerHeldFocus && !containerHeldFocus) return mutationFn();
 
     let prevIndex = -1;
     let nextSiblingEl = null;
@@ -1391,9 +1312,7 @@
         prevIndex = preList.indexOf(activeBefore);
       }
       if (prevIndex === -1 && needle) {
-        prevIndex = preList.findIndex(
-          (item) => typeof item.contains === 'function' && item.contains(needle)
-        );
+        prevIndex = preList.findIndex((item) => item.contains?.(needle));
       }
       if (prevIndex >= 0) {
         nextSiblingEl = preList[prevIndex + 1] || null;
@@ -1404,12 +1323,10 @@
     const result = mutationFn();
 
     // Do not steal focus if mutation opened a modal dialog
-    if (FootyDialog.isOpen()) {
-      return result;
-    }
+    if (FootyDialog.isOpen()) return result;
 
     // If focus already moved intentionally to another connected, visible focusable control, keep it
-    const activeAfter = doc ? doc.activeElement : null;
+    const activeAfter = doc?.activeElement || null;
     if (
       activeAfter &&
       activeAfter !== doc.body &&
@@ -1425,9 +1342,7 @@
     if (opts.preferredTarget) {
       const preferred =
         typeof opts.preferredTarget === 'function' ? opts.preferredTarget() : opts.preferredTarget;
-      if (preferred && moveFocusSafely(preferred, [])) {
-        return result;
-      }
+      if (tryFocus(preferred)) return result;
     }
 
     // Priority 2: Next (or previous if last) focusable control in DOM order within container
@@ -1436,37 +1351,33 @@
       if (
         nextSiblingEl &&
         nextSiblingEl !== resolvedTrigger &&
-        isElementFocusableTarget(nextSiblingEl)
+        isElementFocusableTarget(nextSiblingEl) &&
+        tryFocus(nextSiblingEl)
       ) {
-        if (moveFocusSafely(nextSiblingEl, [])) {
-          return result;
-        }
+        return result;
       }
-
       const postList = queryContainerFocusables(postContainer, opts.itemSelector);
-      if (postList.length > 0) {
-        const targetIdx = prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0;
-        if (moveFocusSafely(postList[targetIdx], [])) {
-          return result;
-        }
+      if (
+        postList.length > 0 &&
+        tryFocus(postList[prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0])
+      ) {
+        return result;
       }
-
       if (
         prevSiblingEl &&
         prevSiblingEl !== resolvedTrigger &&
-        isElementFocusableTarget(prevSiblingEl)
+        isElementFocusableTarget(prevSiblingEl) &&
+        tryFocus(prevSiblingEl)
       ) {
-        if (moveFocusSafely(prevSiblingEl, [])) {
-          return result;
-        }
+        return result;
       }
     }
 
     // Priority 3: Fallback selectors (defaults to '#guess-input')
-    const fallbacks =
-      opts.fallbackSelectors !== undefined ? opts.fallbackSelectors : ['#guess-input'];
-    moveFocusSafely(null, fallbacks);
-
+    moveFocusSafely(
+      null,
+      opts.fallbackSelectors !== undefined ? opts.fallbackSelectors : ['#guess-input']
+    );
     return result;
   }
 
@@ -1484,9 +1395,8 @@
   // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
   // ────────────────────────────────────────────────────────
   function initBypassAndLandmarks() {
-    if (typeof document === 'undefined' || !document.body) {
-      return { skipLink: null, main: null, nav: null };
-    }
+    const doc = typeof document !== 'undefined' && document.body ? document : null;
+    if (!doc) return { skipLink: null, main: null, nav: null };
 
     const isEs = isSpanishLocale();
     const skipLabel = uiT(
@@ -1494,78 +1404,53 @@
       isEs ? 'Saltar al contenido principal' : 'Skip to main content'
     );
     const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
+    const ensureTab = (el) => {
+      const has = el.hasAttribute
+        ? el.hasAttribute('tabindex')
+        : el.getAttribute?.('tabindex') != null;
+      if (!has) el.setAttribute?.('tabindex', '-1');
+    };
 
     // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
-    const main = document.querySelector?.('main') || null;
-    let targetId = 'main-content';
-    if (main) {
-      if (!main.id) {
-        main.id = targetId;
-      } else {
-        targetId = main.id;
-      }
-      if (
-        typeof main.hasAttribute === 'function'
-          ? !main.hasAttribute('tabindex')
-          : main.getAttribute?.('tabindex') == null
-      ) {
-        main.setAttribute?.('tabindex', '-1');
-      }
-    }
+    const main = doc.querySelector?.('main') || null;
+    const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
+    if (main) ensureTab(main);
 
     // 2. Prepend a single focus-only skip link as the first child of <body>
-    let skipLink = document.querySelector?.('.fa-skip-link') || null;
-    if (main && !skipLink && typeof document.createElement === 'function') {
+    let skipLink = doc.querySelector?.('.fa-skip-link') || null;
+    if (main && !skipLink && typeof doc.createElement === 'function') {
       skipLink = $el('a');
       skipLink.className = 'fa-skip-link';
       skipLink.setAttribute?.('href', `#${targetId}`);
       skipLink.textContent = skipLabel;
       skipLink.addEventListener?.('click', (e) => {
-        const target = $id(targetId) || document.querySelector?.('main');
+        const target = $id(targetId) || doc.querySelector?.('main');
         if (!target) return;
         e?.preventDefault?.();
-        if (
-          typeof target.hasAttribute === 'function'
-            ? !target.hasAttribute('tabindex')
-            : target.getAttribute?.('tabindex') == null
-        ) {
-          target.setAttribute?.('tabindex', '-1');
-        }
+        ensureTab(target);
         FootyDialog.focusSafely(target);
         scrollToElement(target, { block: 'start' });
       });
-
-      if (typeof document.body.insertBefore === 'function') {
-        document.body.insertBefore(skipLink, document.body.firstChild || null);
-      } else if (typeof document.body.prepend === 'function') {
-        document.body.prepend(skipLink);
-      }
+      if (doc.body.insertBefore) doc.body.insertBefore(skipLink, doc.body.firstChild || null);
+      else doc.body.prepend?.(skipLink);
     }
 
     // 3. Mark the header control group as a named navigation landmark (WCAG ARIA11)
     let nav = null;
-    const header = document.querySelector?.('header') || null;
+    const header = doc.querySelector?.('header') || null;
     if (header) {
-      const existingHeaderNav =
+      nav =
         header.getAttribute?.('role') === 'navigation'
           ? header
           : header.querySelector?.('nav, [role="navigation"]') || null;
-      if (existingHeaderNav) {
-        nav = existingHeaderNav;
-      } else {
-        let navTarget = header.querySelector?.('.fa-game-header-controls') || null;
-        if (!navTarget) {
-          const children = Array.from(header.children || []);
-          for (let i = children.length - 1; i >= 0; i--) {
-            if ((children[i]?.tagName || '').toUpperCase() === 'DIV') {
-              navTarget = children[i];
-              break;
-            }
-          }
-        }
-        if (!navTarget) {
-          navTarget = header.querySelector?.('div:last-child') || null;
-        }
+      if (!nav) {
+        const navTarget =
+          header.querySelector?.('.fa-game-header-controls') ||
+          Array.from(header.children || [])
+            .reverse()
+            .find((c) => (c?.tagName || '').toUpperCase() === 'DIV') ||
+          header.querySelector?.('div:last-child') ||
+          null;
         if (navTarget?.setAttribute) {
           navTarget.setAttribute('role', 'navigation');
           navTarget.setAttribute('aria-label', navLabel);
@@ -4244,46 +4129,117 @@
   }
 
   // ── Module: src/footy-ui/js/pwa-prompt-buffer.js ──
-  // Synchronous beforeinstallprompt buffer shared by shell.js, index.js, and pwa.js
-  let prompt = null,
-    win = null;
-  const onPrompt = (e) => {
+  // Synchronous beforeinstallprompt buffer and lightweight PWA boot listener
+  // shared by shell.js, index.js, and pwa.js so pwa.js stays off the critical boot path.
+
+  const _BIP = 'beforeinstallprompt',
+    _AI = 'appinstalled';
+  let _pwaPrompt = null,
+    _pwaWin = null,
+    _pwaLoad = null,
+    _pwaTimer = null;
+
+  const _pwaIneligible = () => {
+    if (getDisplayMode() === 'standalone') return true;
+    try {
+      return Date.now() - +localStorage.getItem('playmaker_pwa_dismissed') < 6048e5;
+    } catch (_) {
+      return false;
+    }
+  };
+  const _pwaCall = (fn) =>
+    !_pwaIneligible() &&
+    _pwaLoad?.().then(
+      (m) => m[fn](true),
+      () => {}
+    );
+  const _pwaEnv = () => {
+    const u = (typeof navigator !== 'undefined' ? navigator.userAgent || '' : '').toLowerCase();
+    return [u, /ip(hone|ad|od)/.test(u) || (/macintosh/.test(u) && navigator.maxTouchPoints > 1)];
+  };
+  const _pwaOff = (w, p, i) => {
+    w?.removeEventListener?.(_BIP, p);
+    w?.removeEventListener?.(_AI, i);
+  };
+  const _pwaClear = () => {
+    if (_pwaTimer) clearTimeout(_pwaTimer);
+    _pwaPrompt = _pwaTimer = null;
+  };
+
+  const _onPwaPrompt = (e) => {
     e.preventDefault();
-    prompt = e;
+    _pwaPrompt = e;
+    _pwaCall('initPWAInstall');
   };
-  const detach = () => {
-    win?.removeEventListener?.('beforeinstallprompt', onPrompt);
-    win = null;
+
+  const _onPwaInstalled = () => {
+    _pwaClear();
+    const [u, ios] = _pwaEnv();
+    trackEvent('pwa_installed_success', {
+      platform: ios ? 'ios' : u.includes('android') ? 'android' : 'desktop',
+      install_method: 'native_prompt',
+    });
+    $id('fa-pwa-banner-wrap')?.remove?.();
   };
+
+  const _detachPwaBoot = () => {
+    _pwaClear();
+    _pwaOff(_pwaWin, _onPwaPrompt, _onPwaInstalled);
+    _pwaWin = _pwaLoad = null;
+  };
+
   function ensurePwaPromptBuffer() {
-    if (
-      typeof window === 'undefined' ||
-      !window.addEventListener ||
-      window.__faPwaBuffer ||
-      win === window
-    )
-      return;
-    detach();
-    prompt = null;
-    (win = window).addEventListener('beforeinstallprompt', onPrompt);
+    if (typeof window === 'undefined' || !window.addEventListener || _pwaWin === window) return;
+    _detachPwaBoot();
+    if (!window.__faPwaBuffer) (_pwaWin = window).addEventListener(_BIP, _onPwaPrompt);
   }
+
+  function initPwaBoot(loadPwa) {
+    if (typeof window === 'undefined' || (_pwaWin === window && _pwaLoad)) return;
+    if (_pwaWin !== window) _detachPwaBoot();
+    _pwaLoad = loadPwa;
+
+    const buf = window.__faPwaBuffer;
+    const installed = buf?.installed;
+    if (buf) {
+      _pwaOff(window, buf.onPrompt, buf.onInstalled);
+      _pwaPrompt = buf.prompt || _pwaPrompt;
+      delete window.__faPwaBuffer;
+    }
+
+    if (_pwaWin !== window) (_pwaWin = window).addEventListener?.(_BIP, _onPwaPrompt);
+    window.addEventListener?.(_AI, _onPwaInstalled);
+
+    if (installed) return _onPwaInstalled();
+    if (_pwaPrompt) return _pwaCall('initPWAInstall');
+    const [u, ios] = _pwaEnv();
+    if (loadPwa && ios && !/crios|fxios/.test(u) && !_pwaIneligible()) {
+      _pwaTimer = setTimeout(() => _pwaCall('renderPWABanner'), 2500);
+    }
+  }
+
   function consumeBufferedInstallPrompt() {
-    detach();
-    const p = prompt;
-    prompt = null;
+    const p = _pwaPrompt;
+    _detachPwaBoot();
     return p;
   }
+
   ensurePwaPromptBuffer();
 
   // ── Module: src/footy-ui/js/pwa.js ──
   // PWA Service Worker registration & install prompt UI
+
+  const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
+  const _PWA_ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
+  const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
+  const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
 
   // ────────────────────────────────────────────────────────
   // PWA Service Worker & Install Prompt System
   // ────────────────────────────────────────────────────────
   let deferredInstallPrompt = null;
   let lastInstallMethod = '';
-  let listenersBound = false;
+  let listenersWin = null;
   let pendingBannerCleanup = null;
 
   const DEFERRED_CSS_FALLBACK_MS = 1500;
@@ -4452,7 +4408,7 @@
       `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" />` +
       `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
       `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
-      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
+      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(_PWA_ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
       `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
     document.body.appendChild(wrap);
     trackEvent('pwa_banner_shown', pwaMeta());
@@ -4568,8 +4524,8 @@
       }
     }
 
-    if (!listenersBound) {
-      listenersBound = true;
+    if (listenersWin !== window) {
+      listenersWin = window;
       window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.addEventListener('appinstalled', handleAppInstalled);
     }
@@ -4870,6 +4826,8 @@
 
   // ── Module: src/footy-ui/js/stats.js ──
   // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
+
+  const _STATS_ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 
   // ────────────────────────────────────────────────────────
   // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
@@ -5282,7 +5240,7 @@
     return (
       `<div class="fa-lobby-detail-inner" data-detail-game="${escapeStatsHtml(game.id)}">` +
       `<div class="${detailNavCls}">` +
-      `<button id="stats-lobby-back-btn" type="button" class="fa-lobby-back-btn">${statsSvg(15, 2.2, ICON_ARROW_BACK)}<span>${escapeStatsHtml(backLabel)}</span></button>` +
+      `<button id="stats-lobby-back-btn" type="button" class="fa-lobby-back-btn">${statsSvg(15, 2.2, _STATS_ICON_ARROW_BACK)}<span>${escapeStatsHtml(backLabel)}</span></button>` +
       playActionHtml +
       `</div>` +
       `<div class="fa-lobby-detail-head">` +

@@ -362,11 +362,16 @@ function testIndexAndShellContracts() {
       `${rel} must import shared _bindLazy from ./notifications.js instead of duplicating it`
     );
     assert.ok(src.includes('notifyLoadError'), `${rel} must import and expose notifyLoadError`);
-    // Ensure boot calls attach silent .catch(...)
+    // Ensure boot delegates PWA setup to lightweight initPwaBoot(loadPwa) instead of eagerly calling loadPwa()
+    assert.strictEqual(
+      /loadPwa\(\)\s*\.then\(\(m\)\s*=>\s*m\.initPWAInstall\(true\)\)/.test(src),
+      false,
+      `${rel} must not eagerly call loadPwa().then((m) => m.initPWAInstall(true)) on boot`
+    );
     assert.match(
       src,
-      /loadPwa\(\)\s*\.then\(\(m\)\s*=>\s*m\.initPWAInstall\(true\)\)\s*\.catch\(/,
-      `${rel} must attach silent .catch() to loadPwa boot call`
+      /initPwaBoot\(loadPwa\)/,
+      `${rel} must gate PWA boot behind initPwaBoot(loadPwa)`
     );
     assert.match(
       src,
@@ -374,6 +379,15 @@ function testIndexAndShellContracts() {
       `${rel} must attach silent .catch() to initSupportForms boot call`
     );
   }
+  const pwaBootSrc = fs.readFileSync(
+    path.join(ROOT, 'src/footy-ui/js/pwa-prompt-buffer.js'),
+    'utf8'
+  );
+  assert.match(
+    pwaBootSrc,
+    /_pwaLoad\?\.\(\)\.then\([\s\S]*?,\s*\(\)\s*=>\s*\{\}\s*\)/,
+    'src/footy-ui/js/pwa-prompt-buffer.js must attach a silent rejection handler to lazy loadPwa() calls'
+  );
   console.log(
     '  ✓ index.js and shell.js deduplicate _once/_bindLazy and guard click & boot loaders'
   );
