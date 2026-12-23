@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=26"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=26"/>
-<link rel="modulepreload" href="../games/chunks/chunk-FMOQEOAI.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-NE6UOO2Y.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=26" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=27"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=27"/>
+<link rel="modulepreload" href="../games/chunks/chunk-OGPWRPVP.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-TYLNLOQZ.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=27" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=26"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=27"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -537,6 +537,8 @@ Anyone But Strategy Guide
 <div class="fa-suggestions-back">
 <a href="../">← Back to Playmaker</a>
 <span aria-hidden="true"> · </span>
+<a href="/guides/anyone-but-strategy/">Anyone But Strategy Guide</a>
+<span aria-hidden="true"> · </span>
 <a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a>
 </div>
 </section>
@@ -642,14 +644,22 @@ Anyone But Strategy Guide
 <span aria-hidden="true">·</span>
 <a href="/guides/top-scorers-strategy/" class="hover:underline hover:text-accent transition-colors">Top Scorers Strategy</a>
 <span aria-hidden="true">·</span>
+<a href="/guides/this-and-that-strategy/" class="hover:underline hover:text-accent transition-colors">This &amp; That Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/played-with-strategy/" class="hover:underline hover:text-accent transition-colors">Played With Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/passport-fc-strategy/" class="hover:underline hover:text-accent transition-colors">Passport FC Strategy</a>
+<span aria-hidden="true">·</span>
+<a href="/guides/anyone-but-strategy/" class="hover:underline hover:text-accent transition-colors">Anyone But Strategy</a>
+<span aria-hidden="true">·</span>
 <a href="/guides/daily-football-trivia-alternatives/" class="hover:underline hover:text-accent transition-colors">Daily Trivia Alternatives</a>
 </div>
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=26"></script>
-<script type="module" src="../games/footy-ui.min.js?v=26"></script>
-<script defer src="../games/footy-permalink.min.js?v=26"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=27"></script>
+<script type="module" src="../games/footy-ui.min.js?v=27"></script>
+<script defer src="../games/footy-permalink.min.js?v=27"></script>
 
 <script id="daily-game-data">
         const DAILY_ANYONEBUT_GAME = {"excluded_player": "Sandro Tonali", "excluded_player_id": 397033, "total_tables": 3, "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "tables": [{"table_number": 1, "label": "Italian who played for Newcastle United", "answer_count": 4, "answers": ["Antonio Barreca", "Davide Santon", "Fabio Vignaroli", "Giuseppe Rossi"], "rarity_weights": "6657", "answer_player_ids": [241889, 84344, 17153, 19104]}, {"table_number": 2, "label": "Played for BOTH AC Milan \u0026 Newcastle United", "answer_count": 5, "answers": ["Fabricio Coloccini", "Jon Dahl Tomasson", "Malick Thiaw", "Oguchi Onyewu", "Patrick Kluivert"], "rarity_weights": "68868", "answer_player_ids": [6150, 4169, 521964, 12517, "custom:player:patrick-kluivert-netherlands-attack"]}, {"table_number": 3, "label": "Played for Newcastle United (peak market value ≥ €80M)", "answer_count": 15, "answers": ["Alan Shearer", "Alexander Isak", "Andy Cole", "Bruno Guimarães", "Chris Waddle", "David Ginola", "Faustino Asprilla", "Ian Rush", "John Barnes", "Jon Dahl Tomasson", "Mark Viduka", "Michael Owen", "Patrick Kluivert", "Paul Gascoigne", "Sol Campbell"], "rarity_weights": "898888888888888", "answer_player_ids": ["custom:player:alan-shearer-england-attack", 349066, 3238, 520624, "custom:player:chris-waddle-england-midfield", 104897, "custom:player:faustino-asprilla-colombia-attack", "custom:player:ian-rush-wales-attack", "custom:player:john-barnes-england-midfield", 4169, "custom:player:mark-viduka-australia-attack", 1397, "custom:player:patrick-kluivert-netherlands-attack", "custom:player:paul-gascoigne-england-midfield", 3198]}]};
@@ -661,7 +671,7 @@ Anyone But Strategy Guide
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/footy-engine-kit.min.js?v=26"></script>
-<script defer src="../games/engines/anyone_but.min.js?v=26"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=27"></script>
+<script defer src="../games/engines/anyone_but.min.js?v=27"></script>
 </body>
 </html>
