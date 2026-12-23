@@ -29,6 +29,8 @@ from scripts.broll_manager import (  # noqa: E402
     _get_video_dimensions,
     _is_preferred_hd_clip,
     _iter_iso_bmff_boxes,
+    is_off_brand_broll_clip,
+    is_off_brand_broll_text,
     validate_broll_dimensions,
 )
 from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
@@ -393,6 +395,11 @@ def fetch_pexels_broll(query, limit=2, max_duration_sec=10, api_key=None):
     Searches the Pexels Video API for 9:16 portrait >=720x1280 football B-roll clips,
     downloads matching streams, trims with FFmpeg, and saves validated clips to assets/broll/.
     """
+    is_off_brand_query, off_brand_reason = is_off_brand_broll_text(query)
+    if is_off_brand_query:
+        print(f"🚫 Rejected off-brand Pexels query '{query}': {off_brand_reason}")
+        return 0
+
     resolved_key = (api_key or os.environ.get("PEXELS_API_KEY") or "").strip()
     if not resolved_key:
         print(
@@ -423,6 +430,13 @@ def fetch_pexels_broll(query, limit=2, max_duration_sec=10, api_key=None):
         if saved_count >= limit:
             break
         if not isinstance(video, dict):
+            continue
+        is_off_brand_meta, off_brand_meta_reason = is_off_brand_broll_clip("", metadata=video)
+        if is_off_brand_meta:
+            print(
+                f"🚫 Skipping off-brand Pexels clip {video.get('id', 'unknown')}: "
+                f"{off_brand_meta_reason}"
+            )
             continue
         selected = select_pexels_video_file(video.get("video_files"))
         if not selected:
@@ -460,6 +474,11 @@ def fetch_pixabay_broll(query, limit=2, max_duration_sec=10, api_key=None):
     Searches the Pixabay Video API for 9:16 portrait >=720x1280 football B-roll clips,
     downloads matching streams, trims with FFmpeg, and saves validated clips to assets/broll/.
     """
+    is_off_brand_query, off_brand_reason = is_off_brand_broll_text(query)
+    if is_off_brand_query:
+        print(f"🚫 Rejected off-brand Pixabay query '{query}': {off_brand_reason}")
+        return 0
+
     resolved_key = (api_key or os.environ.get("PIXABAY_API_KEY") or "").strip()
     if not resolved_key:
         print(
@@ -491,6 +510,13 @@ def fetch_pixabay_broll(query, limit=2, max_duration_sec=10, api_key=None):
         if saved_count >= limit:
             break
         if not isinstance(hit, dict):
+            continue
+        is_off_brand_meta, off_brand_meta_reason = is_off_brand_broll_clip("", metadata=hit)
+        if is_off_brand_meta:
+            print(
+                f"🚫 Skipping off-brand Pixabay clip {hit.get('id', 'unknown')}: "
+                f"{off_brand_meta_reason}"
+            )
             continue
         selected = select_pixabay_video_stream(hit.get("videos"))
         if not selected:
@@ -525,6 +551,11 @@ def fetch_pixabay_broll(query, limit=2, max_duration_sec=10, api_key=None):
 
 def download_and_process_url(url, output_name=None, max_duration_sec=10):
     """Downloads a 9:16 portrait 720p+ HD video by URL and trims to max_duration_sec."""
+    is_off_brand, off_brand_reason = is_off_brand_broll_clip(output_name or "", metadata=url)
+    if is_off_brand:
+        print(f"🚫 Rejected off-brand B-roll URL/name: {off_brand_reason}")
+        return False
+
     os.makedirs(BROLL_DIR, exist_ok=True)
     temp_template = os.path.join(BROLL_DIR, "temp_download_%(id)s.%(ext)s")
 
@@ -582,6 +613,11 @@ def download_and_process_url(url, output_name=None, max_duration_sec=10):
 
 def search_and_download_broll(query, limit=2, max_duration_sec=10):
     """Searches YouTube and downloads clean 9:16 portrait 720p+ HD clips."""
+    is_off_brand, off_brand_reason = is_off_brand_broll_text(query)
+    if is_off_brand:
+        print(f"🚫 Rejected off-brand search query '{query}': {off_brand_reason}")
+        return 0
+
     os.makedirs(BROLL_DIR, exist_ok=True)
     print(f"\n🔍 Searching for: '{query}' (limit {limit})...")
 
@@ -658,17 +694,21 @@ def list_available_broll(audit=False):
     print(f"\n📂 Available B-roll Library ({len(files)} clips in assets/broll/):")
     preferred_hd_count = 0
     valid_pool_count = 0
+    off_brand_count = 0
     for idx, f in enumerate(files, 1):
         fpath = os.path.join(BROLL_DIR, f)
         size_mb = os.path.getsize(fpath) / (1024 * 1024)
         if audit:
             dims = _get_video_dimensions(fpath)
-            if dims is None:
-                dim_str = "unknown"
+            dim_str = "unknown" if dims is None else f"{dims[0]}x{dims[1]}"
+            is_off_brand, off_brand_reason = is_off_brand_broll_clip(f)
+            if is_off_brand:
+                tier = f"OFF-BRAND ({off_brand_reason})"
+                off_brand_count += 1
+            elif dims is None:
                 tier = "UNREADABLE"
             else:
                 w, h = dims
-                dim_str = f"{w}x{h}"
                 is_valid, reason = validate_broll_dimensions(w, h)
                 if not is_valid:
                     tier = f"INVALID ({reason})"
@@ -686,10 +726,13 @@ def list_available_broll(audit=False):
     if audit:
         total = len(files)
         hd_pct = (100.0 * preferred_hd_count / total) if total else 0.0
+        on_brand_count = total - off_brand_count
+        on_brand_pct = (100.0 * on_brand_count / total) if total else 100.0
         print(
             f"\n📊 HD Audit Summary: {preferred_hd_count}/{total} preferred HD "
             f"(>={PREFERRED_BROLL_WIDTH}x{PREFERRED_BROLL_HEIGHT}, {hd_pct:.1f}%), "
-            f"{valid_pool_count}/{total} valid 9:16 clips."
+            f"{valid_pool_count}/{total} valid 9:16 clips, "
+            f"{off_brand_count} off-brand ({on_brand_pct:.1f}% on-brand)."
         )
     print()
     return files

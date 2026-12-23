@@ -43,7 +43,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=35) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=36) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -2045,7 +2045,9 @@ footer {
   header #stats-btn,
   header #how-to-play-btn,
   header #fa-settings-btn,
-  header .fa-header-report-btn {
+  header .fa-header-report-btn,
+  header #fa-open-challenge-btn,
+  header .fa-header-oc-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2356,6 +2358,22 @@ footer {
     width: 100%;
     justify-content: center;
     flex-wrap: wrap;
+  }
+}
+@media (max-width: 420px) {
+  header.fa-game-header {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  header.fa-game-header > .fa-game-header-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  header.fa-game-header ~ main {
+    padding-top: 7rem;
   }
 }
 @media (max-width: 400px) {

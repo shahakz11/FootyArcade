@@ -96,6 +96,7 @@ jobs:
             tests/test_social_uploader_utils.py \
             tests/test_stage_hosting_dist.py \
             tests/test_sync_branch_protection.py \
+            tests/test_sync_cronjob_org.py \
             tests/test_template_partials_parity.py \
             tests/test_this_and_that_dataset.py \
             tests/test_this_and_that_frontend.py \
@@ -104,7 +105,8 @@ jobs:
             tests/test_trivia_and_answer_hubs.py \
             tests/test_unicode_normalization_and_reconciliation.py \
             tests/test_var_retry_feedback_404.py \
-            tests/test_verify_outreach_leads.py
+            tests/test_verify_outreach_leads.py \
+            tests/test_video_hud_copy_i18n.py
 
   js-tests:
     name: JavaScript Tests
