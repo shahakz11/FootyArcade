@@ -374,8 +374,7 @@ FootyUI.bootGamePermalink(
       stepOwners.set(Number(stepIdx), owner);
       const content = document.getElementById(`step-content-${stepIdx}`);
       if (content) {
-        content.classList.remove('fa-pnp-claimed-p1', 'fa-pnp-claimed-p2');
-        content.classList.add(owner.index === 0 ? 'fa-pnp-claimed-p1' : 'fa-pnp-claimed-p2');
+        FootyEngineKit.applySlotOwnerClass?.(content, owner);
       }
       const outcomeEl = document.getElementById(`step-outcome-${stepIdx}`);
       if (outcomeEl && window.FootyPassAndPlay?.renderOwnerBadgeHtml) {
@@ -465,7 +464,7 @@ FootyUI.bootGamePermalink(
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
-      defaultLives: INITIAL_LIVES,
+      initialLives: INITIAL_LIVES,
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
@@ -593,14 +592,11 @@ FootyUI.bootGamePermalink(
             }
           } else {
             const owner = stepOwners.get(i);
-            const ownerCls = owner
-              ? owner.index === 0
-                ? ' fa-pnp-claimed-p1'
-                : ' fa-pnp-claimed-p2'
-              : '';
             badge.className =
               'relative z-10 flex items-center justify-center w-10 h-10 rounded-full border border-accent bg-accent/10 text-accent font-mono font-bold text-xs shrink-0';
-            content.className = `flex-grow bg-surface border border-accent/20 rounded-2xl p-4 space-y-2 relative overflow-hidden${ownerCls}`;
+            content.className =
+              'flex-grow bg-surface border border-accent/20 rounded-2xl p-4 space-y-2 relative overflow-hidden';
+            FootyEngineKit.applySlotOwnerClass?.(content, owner);
             revFrom.classList.remove('text-error/85');
             if (outcomeEl) {
               if (owner && window.FootyPassAndPlay?.renderOwnerBadgeHtml) {
