@@ -327,6 +327,16 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "P2 Score",
             "Reason",
             "Round Number",
+            "Solve Time Sec",
+            "Challenger Solve Time Sec",
+            "Is Replay",
+            "Tie Breaker",
+            "Challenger Rarity",
+            "Outcome Reason",
+            "Platform",
+            "Install Method",
+            "Cached Game Count",
+            "Challenge ID",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -340,7 +350,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v10_events", gas_content)
+        self.assertIn("sheet_headers_v11_events", gas_content)
         self.assertIn("payload.display_mode", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
@@ -384,6 +394,16 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.p2_score",
             "payload.reason",
             "payload.round_number",
+            "payload.solve_time_sec",
+            "payload.challenger_solve_time_sec",
+            "payload.is_replay",
+            "payload.tie_breaker",
+            "payload.challenger_rarity",
+            "payload.outcome_reason",
+            "payload.platform",
+            "payload.install_method",
+            "payload.cached_game_count",
+            "payload.challenge_id",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 
@@ -1690,6 +1710,11 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             )
 
         self.assertEqual(
+            GA4_ONLY_CLIENT_EVENT_KEYS,
+            frozenset(),
+            f"GA4_ONLY_CLIENT_EVENT_KEYS must have zero exempted EXTRA_EVENT_KEYS: {GA4_ONLY_CLIENT_EVENT_KEYS}",
+        )
+        self.assertEqual(
             missing_in_analytics,
             {},
             f"Emitted event keys missing from src/footy-ui/js/analytics.js: {missing_in_analytics}",
@@ -1698,6 +1723,36 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             missing_in_gas,
             {},
             f"Emitted event keys missing from google-apps-script.js buildEventsRow: {missing_in_gas}",
+        )
+
+        # Assert every EXTRA_EVENT_KEYS entry maps in both buildEventsRow and ensureEventsHeaders
+        extra_keys_match = re.search(
+            r"const\s+EXTRA_EVENT_KEYS\s*=\s*['\"]([^'\"]+)['\"]\.split\(\s*['\"],['\"]\s*\)",
+            analytics_source,
+        )
+        self.assertIsNotNone(extra_keys_match, "Could not locate EXTRA_EVENT_KEYS in analytics.js")
+        extra_event_keys = [k.strip() for k in extra_keys_match.group(1).split(",") if k.strip()]
+        gas_handled_keys = _extract_gas_handled_keys(gas_source)
+        ensure_match = re.search(r"\bfunction\s+ensureEventsHeaders\s*\([^)]*\)\s*\{", gas_source)
+        self.assertIsNotNone(
+            ensure_match, "Could not locate ensureEventsHeaders in google-apps-script.js"
+        )
+        ensure_body = _extract_balanced_brace_block(gas_source, ensure_match.end() - 1) or ""
+        missing_extra_in_row = [k for k in extra_event_keys if k not in gas_handled_keys]
+        missing_extra_in_headers = [
+            k
+            for k in extra_event_keys
+            if f"'{k}'" not in ensure_body and f"'{k.replace('_', ' ')}'" not in ensure_body
+        ]
+        self.assertEqual(
+            missing_extra_in_row,
+            [],
+            f"EXTRA_EVENT_KEYS entries missing from buildEventsRow: {missing_extra_in_row}",
+        )
+        self.assertEqual(
+            missing_extra_in_headers,
+            [],
+            f"EXTRA_EVENT_KEYS entries missing from ensureEventsHeaders: {missing_extra_in_headers}",
         )
 
         # Negative / mutation verification: a simulated emitter key (including optional-chained calls)
@@ -2405,17 +2460,7 @@ console.log('SHELL_HUB_ARCHIVE_TRACKING_OK');
 
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
-GA4_ONLY_CLIENT_EVENT_KEYS = frozenset(
-    {
-        "is_replay",
-        "tie_breaker",
-        "challenger_rarity",
-        "outcome_reason",
-        "challenge_id",
-        "solve_time_sec",
-        "entry_source",
-    }
-)
+GA4_ONLY_CLIENT_EVENT_KEYS = frozenset()
 
 ANALYTICS_TO_GAS_KEY_ALIASES = {
     "game_id": "gameId",

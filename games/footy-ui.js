@@ -4553,11 +4553,16 @@
     activeWrongGuessesInstances.add(this);
   }
 
+  const normOverridePid = (v) => {
+    const s = String(v ?? '').trim();
+    return s && s !== '0' ? s : null;
+  };
+
   function resolveOverridePlayerId(ov, list, opts) {
     if (!ov || typeof ov !== 'object') return null;
     const idOf = (v) => {
-      const s = String(v ?? '').trim();
-      return s && s !== '0' ? (typeof v === 'string' ? s : v) : null;
+      const s = normOverridePid(v);
+      return s ? (typeof v === 'string' ? s : v) : null;
     };
     let id = idOf(ov.player_id);
     if (id !== null) return id;
@@ -4584,15 +4589,15 @@
 
   function upsertOverridePlayer(pool, ov, defaults) {
     if (!Array.isArray(pool) || !ov?.player_name) return false;
-    const normName = normalizeStr(ov.player_name);
-    if (pool.some((p) => normalizeStr(p?.Name) === normName)) return false;
-    pool.push({
-      player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
+    const entry = {
+      player_id: (ov.player_id ?? '') !== '' ? ov.player_id : null,
       Name: ov.player_name,
       Nationality: ov.nationality || '',
       Position: 'Player',
       ...defaults,
-    });
+    };
+    if (pool.some((p) => isPlayerMatch(entry, p))) return false;
+    pool.push(entry);
     return true;
   }
 
@@ -4623,15 +4628,10 @@
     const t = sanitizeOverrideText;
     const toInt = (v) => parseInt(v, 10) || 0;
     const nonEmpty = (v) => v != null && String(v).trim() !== '';
-    const rawPuzzleId = nonEmpty(ov.puzzleId)
-      ? ov.puzzleId
-      : nonEmpty(ov.puzzleNum)
-        ? ov.puzzleNum
-        : '';
     const sanitized = {
       gameId: t(ov.gameId, 64),
       puzzleNum: toInt(ov.puzzleNum),
-      puzzleId: t(rawPuzzleId, 120),
+      puzzleId: t(nonEmpty(ov.puzzleId) ? ov.puzzleId : ov.puzzleNum, 120),
       fee_amount: Number(ov.fee_amount) || 0,
       goals: toInt(ov.goals),
       step_number: toInt(ov.step_number),
@@ -4681,15 +4681,15 @@
   }
 
   async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
-    const pk = puzzleIdOrNum != null ? String(puzzleIdOrNum).trim() : '';
-    if (!gameId || !pk || pk === '0' || !FEEDBACK_WEBHOOK_URL) return;
+    const pk = normOverridePid(puzzleIdOrNum);
+    if (!gameId || !pk || !FEEDBACK_WEBHOOK_URL) return;
     const ck = `fa_overrides_${gameId}_${pk}`,
       tk = `fa_overrides_time_${gameId}_${pk}`,
       now = Date.now(),
-      apply = (list) => list.length && typeof onApply === 'function' && onApply(list);
+      apply = (list) => list.length && onApply?.(list);
     try {
       const c = localStorage.getItem(ck),
-        ct = parseInt(localStorage.getItem(tk) || '0', 10);
+        ct = +localStorage.getItem(tk) || 0;
       if (c && ct > 0 && now - ct < 9e5) {
         const p = JSON.parse(c);
         if (Array.isArray(p)) {
@@ -4847,7 +4847,7 @@
     setTimeout(() => el.classList.remove('animate-shake'), durationMs);
   }
 
-  const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback)|stats)-modal$/;
+  const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
 
   function createSolveTimer(opts = {}) {
     const asFn = (v) => (typeof v === 'function' ? v : null);
@@ -6429,7 +6429,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -10505,11 +10505,14 @@
       if (!isSameAsStored) {
         const r = decoded.rarityScore;
         const hasR = Number.isFinite(r);
+        const t = decoded.solveTimeSec;
+        const hasT = Number.isFinite(t) && t > 0;
         trackEvent('challenge_link_opened', {
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
           ...(hasR && { challenger_rarity: r }),
-          extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}${hasR ? ` | challenger_rarity: ${r}` : ''}`,
+          ...(hasT && { challenger_solve_time_sec: t }),
+          extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}${hasR ? ` | challenger_rarity: ${r}` : ''}${hasT ? ` | challenger_solve_time_sec: ${t}` : ''}`,
         });
       }
       return record;
@@ -13945,7 +13948,9 @@
 
   function registerWrongGuessVarAppeal(opts) {
     if (!opts?.guess) return;
-    activeWrongGuessesInstances.forEach((inst) => inst?.setVarAppeal?.(opts.guess, opts));
+    const hasPid = opts.player_id != null && String(opts.player_id).trim() !== '';
+    const target = hasPid ? { Name: opts.guess, player_id: opts.player_id } : opts.guess;
+    activeWrongGuessesInstances.forEach((inst) => inst?.setVarAppeal?.(target, opts));
   }
 
   /**
@@ -14525,9 +14530,11 @@
             `<div class="fa-var-paused"><div class="fa-var-paused-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
             `<span class="fa-var-paused-lbl">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
         }
-        const errorHeading = isRateLimited
-          ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
-          : varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
+        const errorHeading = isDailyLimit
+          ? varT('var_daily_limit_heading', 'DAILY LIMIT REACHED')
+          : isRateLimited
+            ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
+            : varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
         const errorReason = isDailyLimit
           ? varT('var_rate_limit_daily_reason', '')
           : isRateLimited
@@ -14855,6 +14862,30 @@
         (!activeGameId || !leagueApi.active.gameId || leagueApi.active.gameId === activeGameId)
           ? leagueApi.active
           : null;
+      const resolvedPuzzleNum =
+        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
+      const posSec = (v) => {
+        const n = Number(v);
+        return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+      };
+      let resolvedSolveTimeSec = posSec(
+        opts.solveTimeSec ??
+          (!isRestore
+            ? (host?._solveTimer?.getFinalSec?.() ?? self._solveTimer?.getFinalSec?.())
+            : null)
+      );
+      if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
+        try {
+          const st = new FootyStorage(activeGameId);
+          const stored =
+            (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
+            st.getTodayResult();
+          resolvedSolveTimeSec = posSec(stored?.solveTimeSec);
+        } catch (_) {}
+      }
+      if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
+        opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
+      }
       if (!isRestore && !hasTrackedGameEnd) {
         hasTrackedGameEnd = true;
         playSfx(outcome);
@@ -14924,6 +14955,7 @@
           streak: streakValue,
           daily_completed: dailyCompleted,
           is_returning_player: isReturningPlayer,
+          solve_time_sec: resolvedSolveTimeSec ?? undefined,
           extraDetails: opts.title,
           ...extractRarityEventFields(opts),
         });
@@ -14992,35 +15024,6 @@
       }
       if (msgEl) {
         msgEl.textContent = resolvedMsg;
-      }
-      const resolvedPuzzleNum =
-        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
-      const rawSolveTime =
-        opts.solveTimeSec ??
-        (!isRestore
-          ? (host?._solveTimer?.getFinalSec?.() ?? self._solveTimer?.getFinalSec?.())
-          : null);
-      let resolvedSolveTimeSec =
-        Number.isFinite(Number(rawSolveTime)) && Number(rawSolveTime) > 0
-          ? Math.round(Number(rawSolveTime))
-          : null;
-      if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
-        try {
-          const st = new FootyStorage(activeGameId);
-          const stored =
-            (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
-            st.getTodayResult();
-          if (
-            stored &&
-            Number.isFinite(Number(stored.solveTimeSec)) &&
-            Number(stored.solveTimeSec) > 0
-          ) {
-            resolvedSolveTimeSec = Math.round(Number(stored.solveTimeSec));
-          }
-        } catch (_) {}
-      }
-      if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
-        opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
       }
 
       if (scoreEl) {
@@ -15401,25 +15404,12 @@
               );
               h2hEl.setAttribute?.('role', 'region');
             }
-            const tieNote =
-              comparison.tieBreaker === 'rarity'
-                ? v === 'win'
-                  ? isEs
-                    ? ' (Ganado por Rareza)'
-                    : ' (Won on Rarity)'
-                  : isEs
-                    ? ' (Perdido por Rareza)'
-                    : ' (Lost on Rarity)'
-                : comparison.tieBreaker === 'time'
-                  ? v === 'win'
-                    ? isEs
-                      ? ' (Ganado por Tiempo)'
-                      : ' (Won on Time)'
-                    : isEs
-                      ? ' (Perdido por Tiempo)'
-                      : ' (Lost on Time)'
-                  : '';
+            const tb = comparison.tieBreaker;
             const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
+            const tieNote =
+              tb === 'rarity' || tb === 'time'
+                ? ` (${v === 'win' ? (isEs ? 'Ganado' : 'Won') : isEs ? 'Perdido' : 'Lost'} ${isEs ? 'por' : 'on'} ${tb === 'rarity' ? h2hRarityLabel : isEs ? 'Tiempo' : 'Time'})`
+                : '';
             const h2hCol = (lbl, sc, lv, out, r, tSec) => {
               const fmt = challengeApi.formatChallengeStats({
                 gameId: comparison.gameId || activeGameId,
@@ -15427,14 +15417,14 @@
                 maxScore: comparison.maxScore,
                 lives: lv,
                 outcome: out,
-                lang: isEs ? 'es' : 'en',
+                lang,
               });
               return (
                 `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div>` +
                 `<div class="fa-h2h-score">${escapeStatsHtml(fmt.scoreText)}</div>` +
                 `${fmt.showLives ? `<div class="fa-h2h-lives">${fmt.livesText}</div>` : ''}` +
                 `${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}` +
-                `${Number.isFinite(tSec) && tSec > 0 ? `<div class="fa-h2h-lives">⏱ ${formatSolveTime(tSec)}</div>` : ''}</div>`
+                `${posSec(tSec) ? `<div class="fa-h2h-lives">⏱ ${formatSolveTime(tSec)}</div>` : ''}</div>`
               );
             };
             h2hEl.className = `is-${v}`;
@@ -15470,6 +15460,9 @@
                 challenge_result: comparison.verdict,
                 tie_breaker: comparison.tieBreaker,
                 challenger_rarity: comparison.challengerRarity,
+                solve_time_sec:
+                  posSec(comparison.playerTimeSec) ?? resolvedSolveTimeSec ?? undefined,
+                challenger_solve_time_sec: posSec(comparison.challengerTimeSec) ?? undefined,
                 ...extractRarityEventFields(opts),
               });
             }

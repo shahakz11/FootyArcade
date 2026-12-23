@@ -460,6 +460,36 @@
         "type": 301
       },
       {
+        "source": "/about",
+        "destination": "/about.html",
+        "type": 301
+      },
+      {
+        "source": "/privacy",
+        "destination": "/privacy.html",
+        "type": 301
+      },
+      {
+        "source": "/terms",
+        "destination": "/terms.html",
+        "type": 301
+      },
+      {
+        "source": "/es/about",
+        "destination": "/es/about.html",
+        "type": 301
+      },
+      {
+        "source": "/es/privacy",
+        "destination": "/es/privacy.html",
+        "type": 301
+      },
+      {
+        "source": "/es/terms",
+        "destination": "/es/terms.html",
+        "type": 301
+      },
+      {
         "source": "/templates/top_transfers_template.html",
         "destination": "/games/top_transfers.html",
         "type": 301

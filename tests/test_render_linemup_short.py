@@ -895,6 +895,29 @@ class TestLineMUpPostprocessPass(unittest.TestCase):
         self.assertNotIn("libx264", joined)
         self.assertNotIn("ass=", joined)
 
+    def test_build_linemup_postprocess_cmd_with_narration_uses_sidechain_ducking(self):
+        from scripts.render_linemup_short import build_linemup_postprocess_cmd
+
+        cmd = build_linemup_postprocess_cmd(
+            "/tmp/in.mp4",
+            "/tmp/out.mp4",
+            narration_wav="/tmp/vo.wav",
+            bed_volume=0.25,
+            voice_volume=1.0,
+        )
+        self.assertIn("-filter_complex", cmd)
+        fc = cmd[cmd.index("-filter_complex") + 1]
+        self.assertIn("asplit=2", fc)
+        self.assertIn("sidechaincompress", fc)
+        self.assertIn("attack=25", fc)
+        self.assertIn("release=180", fc)
+        self.assertIn("amix=inputs=2:duration=first:dropout_transition=0:normalize=0", fc)
+        self.assertIn("alimiter", fc)
+        self.assertIn("loudnorm=I=-14:TP=-1.5:LRA=11", fc)
+        self.assertIn("-c:v", cmd)
+        self.assertEqual(cmd[cmd.index("-c:v") + 1], "copy")
+        self.assertIn("-shortest", cmd)
+
     def test_postprocess_linemup_video_replaces_atomically_and_cleans_temp_files(self):
         import scripts.render_linemup_short as rls
 

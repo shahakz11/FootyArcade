@@ -345,13 +345,130 @@ FootyUI.bootGamePermalink(
       },
 
       parseCloudOverride(ov, activeGameData, allPlayersPool) {
+        if (!ov || typeof ov !== 'object' || !ov.player_name) return null;
         const playerName = ov.player_name;
-        const feeNum = parseFloat(ov.fee_amount || 0);
+
+        // 1. Parse and validate numeric fee against 10th-place cutoff
+        let feeNum = 0;
+        if (typeof ov.fee_amount === 'number' && ov.fee_amount > 0) {
+          feeNum = ov.fee_amount;
+        } else {
+          const feeRaw =
+            typeof ov.fee_amount === 'string' && ov.fee_amount.trim() !== ''
+              ? ov.fee_amount.trim().toLowerCase()
+              : '';
+          const mFee = feeRaw.match(/€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+          if (mFee) {
+            let v = parseFloat(mFee[1]);
+            const u = (mFee[2] || '').toLowerCase();
+            if (u.startsWith('b')) v *= 1000000000;
+            else if (u.startsWith('m')) v *= 1000000;
+            else if (u.startsWith('k')) v *= 1000;
+            else if (v < 1000) v *= 1000000;
+            feeNum = v;
+          } else {
+            const raw = ((ov.stat || '') + ' ' + (ov.reason || '')).toLowerCase();
+            const m = raw.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+            if (m) {
+              let v = parseFloat(m[1]);
+              const u = (m[2] || '').toLowerCase();
+              if (u.startsWith('b')) v *= 1000000000;
+              else if (u.startsWith('m')) v *= 1000000;
+              else if (u.startsWith('k')) v *= 1000;
+              else if (v < 1000) v *= 1000000;
+              feeNum = v;
+            }
+          }
+        }
+        const transfers = Array.isArray(activeGameData?.transfers) ? activeGameData.transfers : [];
+        const lastTr = transfers[transfers.length - 1];
+        const minCutoff = parseFloat(lastTr?.transfer_fee || 0);
+        if (!(minCutoff > 0) || !(feeNum > 0) || feeNum < minCutoff) {
+          return null;
+        }
+
+        // 2. Validate club-mode incoming rules or nationality-mode rules
+        let fromClub = (ov.from_club || '').trim();
+        let toClub = (ov.to_club || '').trim();
+        if (activeGameData.mode === 'club') {
+          const anchorClub = activeGameData.name || '';
+          if (!toClub || !FootyUI.isClubMatch(toClub, anchorClub)) {
+            return null;
+          }
+          if (fromClub && FootyUI.isClubMatch(fromClub, anchorClub)) {
+            return null;
+          }
+          toClub = anchorClub;
+          if (!fromClub) fromClub = '—';
+        } else {
+          const requiredNat = activeGameData.name || '';
+          const returnedNat = (ov.nationality || '').trim();
+          const normRetNat = FootyUI.normalizeStr(returnedNat);
+          const normReqNat = FootyUI.normalizeStr(requiredNat);
+          const natGroups = [
+            ['england', 'english'],
+            ['spain', 'spanish'],
+            ['france', 'french'],
+            ['netherlands', 'dutch', 'holland'],
+            ['germany', 'german'],
+            ['italy', 'italian'],
+            ['portugal', 'portuguese'],
+            ['argentina', 'argentine', 'argentinian'],
+            ['brazil', 'brazilian'],
+            ['belgium', 'belgian'],
+            ['scotland', 'scottish'],
+            ['wales', 'welsh'],
+            ['ireland', 'irish'],
+            ['sweden', 'swedish'],
+            ['denmark', 'danish'],
+            ['norway', 'norwegian'],
+            ['poland', 'polish'],
+            ['turkey', 'turkish', 'turkiye'],
+            ['greece', 'greek'],
+            ['croatia', 'croatian'],
+            ['serbia', 'serbian'],
+            ['switzerland', 'swiss'],
+            ['austria', 'austrian'],
+            ['czech republic', 'czechia', 'czech'],
+            ['ivory coast', 'cote d ivoire', 'ivorian'],
+            ['south korea', 'korea republic', 'korean'],
+            ['united states', 'usa', 'american'],
+            ['japan', 'japanese'],
+            ['senegal', 'senegalese'],
+            ['nigeria', 'nigerian'],
+            ['morocco', 'moroccan'],
+            ['egypt', 'egyptian'],
+            ['colombia', 'colombian'],
+            ['uruguay', 'uruguayan'],
+            ['chile', 'chilean'],
+            ['mexico', 'mexican'],
+            ['canada', 'canadian'],
+            ['australia', 'australian'],
+          ];
+          const natOk =
+            Boolean(normRetNat && normReqNat) &&
+            (normRetNat === normReqNat ||
+              normRetNat.includes(normReqNat) ||
+              normReqNat.includes(normRetNat) ||
+              natGroups.some((g) => g.includes(normRetNat) && g.includes(normReqNat)));
+          if (!natOk) {
+            return null;
+          }
+          if (!fromClub) fromClub = '—';
+          if (!toClub) toClub = '—';
+        }
+
         const yearStr = ov.year || '2010';
-        const fromClub = ov.from_club || '—';
-        const toClub = activeGameData.mode === 'club' ? activeGameData.name : ov.to_club || '—';
+        const ovPid =
+          ov.player_id != null && String(ov.player_id).trim() !== '' ? ov.player_id : null;
         const poolList = Array.isArray(allPlayersPool) ? allPlayersPool : [];
         const poolPlayer =
+          (ovPid != null
+            ? poolList.find(
+                (p) =>
+                  p && p.player_id != null && String(p.player_id).trim() === String(ovPid).trim()
+              )
+            : null) ||
           poolList.find(
             (p) => p && FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
           ) ||
@@ -360,10 +477,7 @@ FootyUI.bootGamePermalink(
           typeof FootyUI.FootyCatalog.findCached === 'function'
             ? FootyUI.FootyCatalog.findCached('players', playerName)
             : null);
-        const resolvedPlayerId =
-          ov.player_id != null && String(ov.player_id).trim() !== ''
-            ? ov.player_id
-            : (poolPlayer?.player_id ?? null);
+        const resolvedPlayerId = ovPid ?? poolPlayer?.player_id ?? null;
 
         return {
           sortValue: feeNum,
@@ -380,7 +494,7 @@ FootyUI.bootGamePermalink(
           poolEntry: {
             ...(resolvedPlayerId != null ? { player_id: resolvedPlayerId } : {}),
             Name: playerName,
-            Nationality: '',
+            Nationality: ov.nationality || '',
             Position: 'Player',
             Age: 0,
           },

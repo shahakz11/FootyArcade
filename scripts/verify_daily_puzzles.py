@@ -5648,10 +5648,360 @@ class PuzzleVerifier:
                                 f"{label}: 'clubs' must be a non-empty list of non-empty strings",
                             )
 
+        # 2b. Audit data/world_cup_top_scorers.json
+        wc_ts_path = os.path.join(root_dir, "data", "world_cup_top_scorers.json")
+        if os.path.exists(wc_ts_path):
+            try:
+                with open(wc_ts_path, "r", encoding="utf-8") as f:
+                    wc_ts = json.load(f)
+            except Exception as exc:
+                self.log_issue(
+                    "world_cup_top_scorers",
+                    0,
+                    "ERROR",
+                    f"data/world_cup_top_scorers.json: failed to parse JSON ({exc})",
+                )
+                wc_ts = None
+
+            if wc_ts is not None:
+                if not isinstance(wc_ts, list) or not wc_ts:
+                    self.log_issue(
+                        "world_cup_top_scorers",
+                        0,
+                        "ERROR",
+                        "data/world_cup_top_scorers.json: top-level JSON must be a non-empty list",
+                    )
+                else:
+                    self._audit_world_cup_top_scorers_entries(
+                        wc_ts,
+                        dataset_label="world_cup_top_scorers",
+                        source_label="data/world_cup_top_scorers.json",
+                    )
+
+        # 2c. Audit data/world_cup_linem_up.json
+        wc_lu_path = os.path.join(root_dir, "data", "world_cup_linem_up.json")
+        if os.path.exists(wc_lu_path):
+            try:
+                with open(wc_lu_path, "r", encoding="utf-8") as f:
+                    wc_lu = json.load(f)
+            except Exception as exc:
+                self.log_issue(
+                    "world_cup_linem_up",
+                    0,
+                    "ERROR",
+                    f"data/world_cup_linem_up.json: failed to parse JSON ({exc})",
+                )
+                wc_lu = None
+
+            if wc_lu is not None:
+                if not isinstance(wc_lu, list) or not wc_lu:
+                    self.log_issue(
+                        "world_cup_linem_up",
+                        0,
+                        "ERROR",
+                        "data/world_cup_linem_up.json: top-level JSON must be a non-empty list",
+                    )
+                else:
+                    peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
+                    self._audit_world_cup_linem_up_matches(
+                        wc_lu,
+                        dataset_label="world_cup_linem_up",
+                        source_label="data/world_cup_linem_up.json",
+                        root_dir=root_dir,
+                        peak_mv_map=peak_mv_map,
+                    )
+
         # 3. Audit all static League Mode packs under games/league-packs/ for player_id -> Name parity
         self.audit_league_packs(root_dir=root_dir)
 
         return len(self.issues) - issues_before
+
+    def _load_peak_market_values(self, root_dir=PROJECT_ROOT):
+        """Load verified peak_market_value map {str(player_id): float} from player_career_stats_summary.json."""
+        candidates = [os.path.join(root_dir, "data", "player_career_stats_summary.json")]
+        if os.path.abspath(root_dir) != os.path.abspath(PROJECT_ROOT):
+            candidates.append(
+                os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+            )
+        for pcs_path in candidates:
+            if not os.path.isfile(pcs_path):
+                continue
+            try:
+                if os.path.abspath(pcs_path) == os.path.abspath(
+                    os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+                ):
+                    pcs = load_json_cached(pcs_path)
+                else:
+                    with open(pcs_path, "r", encoding="utf-8") as f:
+                        pcs = json.load(f)
+            except Exception:
+                continue
+            profiles = pcs.get("profiles") if isinstance(pcs, dict) else None
+            if not isinstance(profiles, dict):
+                continue
+            peak_map = {}
+            for pid, prof in profiles.items():
+                if not isinstance(prof, dict):
+                    continue
+                pmv = prof.get("peak_market_value")
+                if isinstance(pmv, (int, float)) and not isinstance(pmv, bool) and pmv > 0:
+                    peak_map[str(pid)] = float(pmv)
+            return peak_map
+        return {}
+
+    def _audit_world_cup_top_scorers_entries(
+        self,
+        tournaments,
+        dataset_label="world_cup_top_scorers",
+        source_label="data/world_cup_top_scorers.json",
+    ):
+        """Validate World Cup top scorers tournaments for catalog-ID parity and descending goal order."""
+        from scripts.alias_utils import normalize_entity_id
+
+        resolver = self._get_player_resolver()
+        for t_idx, raw_entry in enumerate(tournaments):
+            if not isinstance(raw_entry, dict):
+                self.log_issue(
+                    dataset_label,
+                    0,
+                    "ERROR",
+                    f"{source_label}[{t_idx}]: tournament entry must be an object",
+                )
+                continue
+            entry = raw_entry.get("data") if isinstance(raw_entry.get("data"), dict) else raw_entry
+            target = str(
+                entry.get("selected_target") or entry.get("name") or f"entry[{t_idx}]"
+            ).strip()
+            scorers = entry.get("scorers")
+            if not isinstance(scorers, list) or not scorers:
+                self.log_issue(
+                    dataset_label,
+                    0,
+                    "ERROR",
+                    f"{source_label} ({target}): missing or empty 'scorers' list",
+                )
+                continue
+
+            prev_goals = None
+            for s_idx, scorer in enumerate(scorers):
+                if not isinstance(scorer, dict):
+                    self.log_issue(
+                        dataset_label,
+                        0,
+                        "ERROR",
+                        f"{source_label} ({target})[{s_idx}]: scorer entry must be an object",
+                    )
+                    continue
+                raw_pid = scorer.get("player_id")
+                pid = normalize_entity_id(raw_pid)
+                pname = str(scorer.get("player_name") or scorer.get("name") or "").strip()
+                if pid is None:
+                    self.log_issue(
+                        dataset_label,
+                        0,
+                        "ERROR",
+                        f"{source_label} ({target})[{s_idx}] ({pname}): missing player_id",
+                        "player",
+                        pname,
+                    )
+                else:
+                    canon = resolver.canonical_name_for_id(pid)
+                    if canon is None:
+                        self.log_issue(
+                            dataset_label,
+                            0,
+                            "ERROR",
+                            f"{source_label} ({target})[{s_idx}]: player_id={pid} ('{pname}') "
+                            f"missing from all_players.json catalog",
+                            "player",
+                            pname,
+                        )
+                    elif pname and pname != canon:
+                        self.log_issue(
+                            dataset_label,
+                            0,
+                            "ERROR",
+                            f"{source_label} ({target})[{s_idx}]: player_id={pid} name '{pname}' "
+                            f"!= canonical all_players.json Name '{canon}'",
+                            "player",
+                            pname,
+                        )
+
+                goals = scorer.get("goals")
+                if isinstance(goals, bool) or not isinstance(goals, (int, float)) or goals <= 0:
+                    self.log_issue(
+                        dataset_label,
+                        0,
+                        "ERROR",
+                        f"{source_label} ({target})[{s_idx}] ({pname}): invalid goals={goals!r}",
+                    )
+                else:
+                    if prev_goals is not None and goals > prev_goals:
+                        self.log_issue(
+                            dataset_label,
+                            0,
+                            "ERROR",
+                            f"{source_label} ({target})[{s_idx}] ({pname}): scorers not sorted "
+                            f"descending by goals ({goals} > previous {prev_goals})",
+                        )
+                    prev_goals = goals
+
+    def _audit_world_cup_linem_up_matches(
+        self,
+        matches,
+        dataset_label="world_cup_linem_up",
+        source_label="data/world_cup_linem_up.json",
+        root_dir=PROJECT_ROOT,
+        peak_mv_map=None,
+    ):
+        """Validate World Cup Lin'em Up matches for catalog-ID parity, valuation bounds, and non-placeholder crests."""
+        from scripts.alias_utils import normalize_entity_id
+
+        resolver = self._get_player_resolver()
+        if peak_mv_map is None:
+            peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
+        unprofiled_synthetic_threshold = 80_000_000
+
+        for m_idx, raw_match in enumerate(matches):
+            if not isinstance(raw_match, dict):
+                self.log_issue(
+                    dataset_label,
+                    0,
+                    "ERROR",
+                    f"{source_label}[{m_idx}]: match entry must be an object",
+                )
+                continue
+            match = raw_match.get("data") if isinstance(raw_match.get("data"), dict) else raw_match
+            clash = str(
+                match.get("clash_name")
+                or f"{match.get('home_club_name', '?')} vs {match.get('away_club_name', '?')}"
+            ).strip()
+            match_label = f"{source_label} ({clash} {match.get('date', '')})".strip()
+
+            for crest_key in ("home_club_crest", "away_club_crest"):
+                crest_val = str(match.get(crest_key) or "").strip()
+                if not crest_val:
+                    self.log_issue(
+                        dataset_label,
+                        0,
+                        "ERROR",
+                        f"{match_label}: missing {crest_key}",
+                    )
+                    continue
+                if "mystery_origin.png" in crest_val.lower():
+                    self.log_issue(
+                        dataset_label,
+                        0,
+                        "ERROR",
+                        f"{match_label}: {crest_key} uses placeholder crest '{crest_val}'",
+                    )
+                    continue
+                crest_abs = os.path.join(root_dir, crest_val.lstrip("/"))
+                if not os.path.isfile(crest_abs):
+                    self.log_issue(
+                        dataset_label,
+                        0,
+                        "ERROR",
+                        f"{match_label}: {crest_key} file '{crest_val}' does not exist",
+                    )
+
+            for side in ("home_lineup", "away_lineup"):
+                lineup = match.get(side)
+                if not isinstance(lineup, list) or not lineup:
+                    self.log_issue(
+                        dataset_label,
+                        0,
+                        "ERROR",
+                        f"{match_label}: missing or empty {side}",
+                    )
+                    continue
+                for s_idx, slot in enumerate(lineup):
+                    if not isinstance(slot, dict):
+                        self.log_issue(
+                            dataset_label,
+                            0,
+                            "ERROR",
+                            f"{match_label} {side}[{s_idx}]: lineup slot must be an object",
+                        )
+                        continue
+                    raw_pid = slot.get("player_id")
+                    pid = normalize_entity_id(raw_pid)
+                    slot_name = str(
+                        slot.get("autocomplete_name")
+                        or slot.get("player_name")
+                        or slot.get("name")
+                        or ""
+                    ).strip()
+                    if pid is None:
+                        self.log_issue(
+                            dataset_label,
+                            0,
+                            "ERROR",
+                            f"{match_label} {side}[{s_idx}] ({slot_name}): missing player_id",
+                            "player",
+                            slot_name,
+                        )
+                    else:
+                        canon = resolver.canonical_name_for_id(pid)
+                        if canon is None:
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}]: player_id={pid} ('{slot_name}') "
+                                f"missing from all_players.json catalog",
+                                "player",
+                                slot_name,
+                            )
+                        elif slot_name and slot_name != canon:
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}]: player_id={pid} name '{slot_name}' "
+                                f"!= canonical all_players.json Name '{canon}'",
+                                "player",
+                                slot_name,
+                            )
+
+                    mv = slot.get("market_value")
+                    if mv is not None:
+                        if isinstance(mv, bool) or not isinstance(mv, (int, float)):
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}] ({slot_name}): invalid market_value={mv!r}",
+                            )
+                        elif mv <= 0:
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}] ({slot_name}): non-positive "
+                                f"market_value={mv} (expected verified peak_market_value or null)",
+                            )
+                        else:
+                            pid_str = str(pid) if pid is not None else ""
+                            peak_mv = peak_mv_map.get(pid_str)
+                            if peak_mv is not None:
+                                if mv > peak_mv:
+                                    self.log_issue(
+                                        dataset_label,
+                                        0,
+                                        "ERROR",
+                                        f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                        f"market_value={mv} exceeds verified peak_market_value={peak_mv}",
+                                    )
+                            elif mv >= unprofiled_synthetic_threshold:
+                                self.log_issue(
+                                    dataset_label,
+                                    0,
+                                    "ERROR",
+                                    f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                    f"unprofiled synthetic legend-tier market_value={mv} "
+                                    f"(>= {unprofiled_synthetic_threshold})",
+                                )
 
     def audit_league_packs(self, root_dir=PROJECT_ROOT):
         """Audit all JSON packs under games/league-packs/ for player_id -> canonical Name parity."""
@@ -5729,6 +6079,7 @@ class PuzzleVerifier:
                 for idx, v in enumerate(obj):
                     _walk_pack(v, rel_path, f"{json_path}[{idx}]")
 
+        peak_mv_map = None
         for pack_path in pack_files:
             rel_path = os.path.relpath(pack_path, root_dir)
             try:
@@ -5743,6 +6094,36 @@ class PuzzleVerifier:
                 )
                 continue
             _walk_pack(payload, rel_path, "")
+
+            rel_posix = rel_path.replace(os.sep, "/")
+            if (
+                rel_posix.startswith("games/league-packs/world-cup/top_scorers/c")
+                and rel_posix.endswith(".json")
+                and isinstance(payload, dict)
+            ):
+                puzzles = payload.get("puzzles")
+                if isinstance(puzzles, list):
+                    self._audit_world_cup_top_scorers_entries(
+                        puzzles,
+                        dataset_label="league_packs",
+                        source_label=rel_posix,
+                    )
+            elif (
+                rel_posix.startswith("games/league-packs/world-cup/linem_up/c")
+                and rel_posix.endswith(".json")
+                and isinstance(payload, dict)
+            ):
+                puzzles = payload.get("puzzles")
+                if isinstance(puzzles, list):
+                    if peak_mv_map is None:
+                        peak_mv_map = self._load_peak_market_values(root_dir=root_dir)
+                    self._audit_world_cup_linem_up_matches(
+                        puzzles,
+                        dataset_label="league_packs",
+                        source_label=rel_posix,
+                        root_dir=root_dir,
+                        peak_mv_map=peak_mv_map,
+                    )
 
         return len(self.issues) - issues_before
 

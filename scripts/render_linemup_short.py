@@ -45,6 +45,7 @@ if str(WORKSPACE_ROOT) not in sys.path:
 from scripts.render_helpers import (
     DEFAULT_LOUDNORM_FILTER,
     FFMPEG_EXE,
+    build_speech_ducking_filter_complex,
     prepare_narrated_audio_and_captions,
 )
 
@@ -732,30 +733,72 @@ def build_linemup_postprocess_cmd(
     input_mp4: str | Path,
     output_mp4: str | Path,
     *,
+    narration_wav: str | Path | None = None,
+    bed_volume: float = 0.25,
+    voice_volume: float = 1.0,
     ffmpeg_exe: str | None = None,
 ) -> list[str]:
     """
-    Constructs the fast audio-only FFmpeg loudness normalization command for Line'm Up:
+    Constructs the fast audio-only FFmpeg loudness normalization (and optional sidechain-ducked
+    narration mix) command for Line'm Up:
     - Copies the Remotion H.264 video stream without re-encoding (`-c:v copy`)
-    - Normalizes integrated loudness with DEFAULT_LOUDNORM_FILTER (-14 LUFS)
+    - When `narration_wav` is provided, ducks the input audio bed under narration via the shared
+      `build_speech_ducking_filter_complex` (`asplit=2`, `sidechaincompress`, `amix` with
+      `normalize=0`, `alimiter`) before `DEFAULT_LOUDNORM_FILTER`
+    - Otherwise normalizes integrated loudness directly with DEFAULT_LOUDNORM_FILTER (-14 LUFS)
     """
-    return [
-        ffmpeg_exe or FFMPEG_EXE,
-        "-y",
-        "-i",
-        str(input_mp4),
-        "-c:v",
-        "copy",
-        "-af",
-        DEFAULT_LOUDNORM_FILTER,
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-movflags",
-        "+faststart",
-        str(output_mp4),
-    ]
+    cmd: list[str] = [ffmpeg_exe or FFMPEG_EXE, "-y", "-i", str(input_mp4)]
+    if narration_wav:
+        filter_complex = build_speech_ducking_filter_complex(
+            voice_input="1:a",
+            bed_input="0:a",
+            voice_volume=voice_volume,
+            bed_volume=bed_volume,
+            duration_mode="first",
+            bed_first=True,
+            post_filter=DEFAULT_LOUDNORM_FILTER,
+            output_label="aout",
+        )
+        cmd.extend(
+            [
+                "-i",
+                str(narration_wav),
+                "-c:v",
+                "copy",
+                "-filter_complex",
+                filter_complex,
+                "-map",
+                "0:v:0",
+                "-map",
+                "[aout]",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-movflags",
+                "+faststart",
+                "-shortest",
+                str(output_mp4),
+            ]
+        )
+        return cmd
+
+    cmd.extend(
+        [
+            "-c:v",
+            "copy",
+            "-af",
+            DEFAULT_LOUDNORM_FILTER,
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+            str(output_mp4),
+        ]
+    )
+    return cmd
 
 
 def postprocess_linemup_video(
