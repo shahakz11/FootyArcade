@@ -979,9 +979,39 @@ def _rewrite_relative_paths(html_text, is_es):
         html_text = html_text.replace('src="../', 'src="../../../')
         game_prefix = "/games/"
 
-    # Rewrite sibling game links (e.g. href="top_transfers.html") to root-relative paths
+    # Strip daily archive href from #nav-back-btn on league-mode pages to match #nav-front-btn
+    def _disable_nav_back_btn(match):
+        tag_html = match.group(0)
+        cleaned = re.sub(r'\s+href="[^"]*"', "", tag_html, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s+href='[^']*'", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r'\s+aria-disabled="[^"]*"', "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s+aria-disabled='[^']*'", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r'\s+tabindex="[^"]*"', "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s+tabindex='[^']*'", "", cleaned, flags=re.IGNORECASE)
+        return re.sub(
+            r'(\bid=["\']nav-back-btn["\'])',
+            r'\1 aria-disabled="true" tabindex="-1"',
+            cleaned,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+
+    html_text = re.sub(
+        r'<a\b[^>]*\bid=["\']nav-back-btn["\'][^>]*>',
+        _disable_nav_back_btn,
+        html_text,
+        flags=re.IGNORECASE,
+    )
+
+    # Rewrite sibling game links (e.g. href="top_transfers.html") and any remaining relative
+    # archive links (e.g. href="top_transfers_d1.html") to root-relative paths
     for gid in ALL_GAME_IDS:
         html_text = html_text.replace(f'href="{gid}.html"', f'href="{game_prefix}{gid}.html"')
+        html_text = re.sub(
+            rf'href=(["\']){re.escape(gid)}_d([1-7])\.html\1',
+            rf"href=\1{game_prefix}{gid}_d\2.html\1",
+            html_text,
+        )
 
     return html_text
 

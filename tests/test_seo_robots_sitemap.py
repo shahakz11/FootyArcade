@@ -277,7 +277,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_parameterized_challenge_and_utm_urls_are_disallowed(self):
-        """Verify ?c=, ?challenge=, ?league=, ?d=, and ?utm_ variants are blocked for * and AI crawlers."""
+        """Verify ?c=, ?challenge=, ?league=, ?d=, ?utm_, ?oc=, ?mode=, and ?p= variants are blocked for * and AI crawlers."""
         crawlers = [
             "*",
             "GPTBot",
@@ -300,7 +300,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/games/transfer_destination.html",
             "https://playmaker.best/leagues/",
             "https://playmaker.best/leagues/premier-league/",
+            "https://playmaker.best/leagues/premier-league/club-connect/",
             "https://playmaker.best/es/ligas/la-liga/",
+            "https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/",
             "https://playmaker.best/guides/",
             "https://playmaker.best/trivia/",
             "https://playmaker.best/answers/",
@@ -316,6 +318,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "?p=3&d=2",
             "?utm_source=whatsapp&utm_medium=social_share",
             "?p=4&utm_source=share&utm_medium=social_share",
+            "?oc=open123",
+            "?foo=1&oc=open123",
+            "?mode=pass-and-play",
+            "?foo=1&mode=pass-and-play",
+            "?p=4",
+            "?foo=1&p=4",
         ]
 
         for agent in crawlers:
@@ -597,13 +605,31 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "Subdirectory redirect regex must not match root /index.html",
         )
 
+        trust_extless_routes = (
+            "/report-bug",
+            "/contact",
+            "/about",
+            "/privacy",
+            "/terms",
+            "/es/report-bug",
+            "/es/contact",
+            "/es/about",
+            "/es/privacy",
+            "/es/terms",
+        )
         expected_redirects = {
             "/index.html": "/",
             "/es/index.html": "/es/",
             "/report-bug": "/report-bug.html",
             "/contact": "/contact.html",
+            "/about": "/about.html",
+            "/privacy": "/privacy.html",
+            "/terms": "/terms.html",
             "/es/report-bug": "/es/report-bug.html",
             "/es/contact": "/es/contact.html",
+            "/es/about": "/es/about.html",
+            "/es/privacy": "/es/privacy.html",
+            "/es/terms": "/es/terms.html",
             "/templates/played_with_template.html": "/games/played_with.html",
             "/templates/this_and_that_template.html": "/games/this_and_that.html",
             "/templates/linem_up_template.html": "/games/linem_up.html",
@@ -611,7 +637,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         }
         rewrites = hosting.get("rewrites", [])
         rewrite_sources = {r.get("source") for r in rewrites}
-        for extless in ("/report-bug", "/contact", "/es/report-bug", "/es/contact"):
+        for extless in trust_extless_routes:
             self.assertNotIn(
                 extless,
                 rewrite_sources,
@@ -627,12 +653,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             dest, rtype, idx = redirect_by_source[source]
             self.assertEqual(dest, expected_dest, f"Wrong redirect destination for {source}")
             self.assertEqual(rtype, 301, f"Redirect for {source} must be HTTP 301")
-            if source.startswith("/templates/") or source in (
-                "/report-bug",
-                "/contact",
-                "/es/report-bug",
-                "/es/contact",
-            ):
+            if source.startswith("/templates/") or source in trust_extless_routes:
                 self.assertLess(
                     idx,
                     catch_all_idx,

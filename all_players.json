@@ -2158,6 +2158,13 @@
     "MarketValue": 80000000
   },
   {
+    "player_id": "custom:player:luis-hernandez-mexico-attack",
+    "Name": "Luis Hernández",
+    "Nationality": "Mexico",
+    "Position": "Attack",
+    "MarketValue": 80000000
+  },
+  {
     "player_id": 363205,
     "Name": "Gabriel Jesus",
     "Nationality": "Brazil",
