@@ -1354,7 +1354,7 @@ const VAR_MAX_CONTEXT_LENGTH = 600;
 const VAR_MAX_CONSECUTIVE_GROUNDED_429 = 2;
 const VAR_ZERO_LIMIT_QUOTA_RE = /limit:\s*0\b/i;
 const VAR_SEARCH_GROUNDING_UNAVAILABLE_RE =
-  /(?:limit:\s*0\b|(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission))/i;
+  /(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission)/i;
 const VAR_GROUNDING_TOOL_BAD_REQUEST_RE =
   /(?:google[\s_-]*search|search[\s_-]*grounding|grounding|\btools\b)/i;
 const VAR_GROUNDING_COOLDOWN_TTL_SECONDS = 3600;
@@ -2149,12 +2149,16 @@ function normalizeOverridePuzzleId_(puzzleId, puzzleNum) {
 
 /**
  * Builds a normalized target scope key for Puzzle Overrides deduplication
- * using step_number, sorted table_numbers, or table_number.
+ * using step_number, or sorted table_numbers/table_number (anyone_but only).
  */
-function buildOverrideScopeKey_(stepNumber, tableNumbers, tableNumber) {
+function buildOverrideScopeKey_(stepNumber, tableNumbers, tableNumber, gameId) {
   const stepNum = parseInt(stepNumber, 10) || 0;
   if (stepNum > 0) {
     return 'step:' + stepNum;
+  }
+  const normalizedGameId = gameId !== undefined && gameId !== null ? String(gameId).trim() : '';
+  if (normalizedGameId && normalizedGameId !== 'anyone_but') {
+    return '';
   }
   const tables = parseTableNumbersList_(tableNumbers, tableNumber);
   if (tables.length > 0) {
@@ -2168,20 +2172,29 @@ function buildOverrideScopeKey_(stepNumber, tableNumbers, tableNumber) {
  * gameId|puzzleId|guessLower|scopeKey.
  */
 function buildOverrideDedupKey_(gameId, puzzleId, guess, scopeOrOpts) {
+  const normalizedGameId = String(gameId || '').trim();
   let scopeKey = '';
   if (typeof scopeOrOpts === 'string') {
     scopeKey = scopeOrOpts.trim();
+    if (
+      normalizedGameId &&
+      normalizedGameId !== 'anyone_but' &&
+      scopeKey.indexOf('tables:') === 0
+    ) {
+      scopeKey = '';
+    }
   } else if (scopeOrOpts && typeof scopeOrOpts === 'object') {
     scopeKey = buildOverrideScopeKey_(
       scopeOrOpts.step_number !== undefined ? scopeOrOpts.step_number : scopeOrOpts.stepNumber,
       scopeOrOpts.table_numbers !== undefined
         ? scopeOrOpts.table_numbers
         : scopeOrOpts.tableNumbers,
-      scopeOrOpts.table_number !== undefined ? scopeOrOpts.table_number : scopeOrOpts.tableNumber
+      scopeOrOpts.table_number !== undefined ? scopeOrOpts.table_number : scopeOrOpts.tableNumber,
+      normalizedGameId
     );
   }
   return (
-    String(gameId || '').trim() +
+    normalizedGameId +
     '|' +
     String(puzzleId === undefined || puzzleId === null ? '' : puzzleId).trim() +
     '|' +
@@ -2231,8 +2244,8 @@ function getVarGameCriteria_(gameId, theme, guess) {
       theme +
       ') and the context specifies the active career transfer step (year and destination club TO which the player moved). The guessed club (' +
       guess +
-      ') MUST be the exact previous club (FROM club) that the player transferred FROM immediately before joining that destination club in that step (including official senior transfers, free transfers, loans, or loan returns, and official club aliases/name variants).\n' +
-      "   * Verify exact transfer direction (FROM guessed club -> TO destination club). If the player did not move FROM that club TO the specified destination club for that step, or if the direction is reversed, set accepted=false. Return exact 'from_club', 'to_club', and 'year'.",
+      ') MUST be the exact previous club (FROM club) that the player completed a paid permanent senior transfer FROM immediately before joining that destination club in that step (official club aliases/name variants are accepted). ONLY paid permanent senior transfers qualify — loans, loan returns, and free transfers are STRICTLY EXCLUDED and MUST be rejected with accepted=false.\n' +
+      "   * Verify exact transfer direction (FROM guessed club -> TO destination club). If the player did not complete a paid permanent senior transfer FROM that club TO the specified destination club for that step, or if the move was a loan, loan return, or free transfer, or if the direction is reversed, set accepted=false. Return exact 'from_club', 'to_club', and 'year'.",
     club_connect:
       "- For 'club_connect':\n" +
       '   * You MUST verify the guessed club (' +
@@ -2436,7 +2449,7 @@ function computeVarRetryDelayMs_(retryAfterSec) {
 
 /**
  * Returns true when a search-grounded Gemini failure indicates Search Grounding is unavailable
- * on the configured API key (e.g., free-tier HTTP 429 with limit: 0 / grounding quota exhaustion,
+ * on the configured API key (e.g., HTTP 429 with an explicit grounding/search quota error,
  * HTTP 403, or HTTP 400 rejecting googleSearch/tools), so remaining grounded steps can be skipped.
  */
 function isSearchGroundingUnavailableError_(step, evaluated) {
@@ -2578,7 +2591,7 @@ function buildVarUngroundedCooldownCacheKey_(geminiApiKey, modelName) {
  * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
  * generationConfig.responseMimeType='application/json' when false). Short-circuits remaining
  * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key
- * (caching a 1-hour key-level cooldown for hard denials such as limit: 0 / HTTP 403 / tool 400,
+ * (caching a 1-hour key-level cooldown for hard denials such as explicit grounding quota errors / HTTP 403 / tool 400,
  * and a short 5-minute per-model cooldown for repeated transient HTTP 429 bursts),
  * caches a 5-minute per-model cooldown on ungrounded HTTP 429s so exhausted models are skipped,
  * applies bounded jittered Utilities.sleep backoff on transient HTTP 429/503 within VAR_DEADLINE_MS,
@@ -2889,8 +2902,11 @@ function handleVarCheck(payload) {
         club: sanitizeVarText(cachedRuling.club || '', 120),
         appearances: sanitizeVarText(cachedRuling.appearances || '', 32),
         nationality: sanitizeVarText(cachedRuling.nationality || '', 80),
-        table_number: parseInt(cachedRuling.table_number, 10) || 0,
-        table_numbers: Array.isArray(cachedRuling.table_numbers) ? cachedRuling.table_numbers : [],
+        table_number: gameId === 'anyone_but' ? parseInt(cachedRuling.table_number, 10) || 0 : 0,
+        table_numbers:
+          gameId === 'anyone_but' && Array.isArray(cachedRuling.table_numbers)
+            ? cachedRuling.table_numbers
+            : [],
         statement_a_evidence: sanitizeVarText(cachedRuling.statement_a_evidence || '', 240),
         statement_b_evidence: sanitizeVarText(cachedRuling.statement_b_evidence || '', 240),
         isError: false,
@@ -3035,22 +3051,26 @@ function handleVarCheck(payload) {
           32
         );
         varResult.nationality = sanitizeVarText(parsed.nationality || '', 80);
-        varResult.table_number =
-          parseInt(
-            parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0,
-            10
-          ) || 0;
-        varResult.table_numbers = Array.isArray(parsed.table_numbers)
-          ? parsed.table_numbers
-              .map((n) => {
-                return parseInt(n, 10) || 0;
-              })
-              .filter((n) => {
-                return n > 0;
-              })
-          : varResult.table_number
-            ? [varResult.table_number]
-            : [];
+        const isAnyoneBut = gameId === 'anyone_but';
+        varResult.table_number = isAnyoneBut
+          ? parseInt(
+              parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0,
+              10
+            ) || 0
+          : 0;
+        varResult.table_numbers = isAnyoneBut
+          ? Array.isArray(parsed.table_numbers)
+            ? parsed.table_numbers
+                .map((n) => {
+                  return parseInt(n, 10) || 0;
+                })
+                .filter((n) => {
+                  return n > 0;
+                })
+            : varResult.table_number
+              ? [varResult.table_number]
+              : []
+          : [];
         varResult.step_number = parseInt(parsed.step_number, 10) || 0;
         varResult.player_id =
           parsed.player_id !== undefined && parsed.player_id !== null
@@ -3070,7 +3090,7 @@ function handleVarCheck(payload) {
         if (gameId === 'top_transfers') {
           const cutoffFee = parseCutoffFeeFromContext(context);
           const actualFee = parseNumericFee(varResult.fee_amount, varResult.stat || '');
-          if (actualFee > 0 && !varResult.fee_amount) {
+          if (Number.isFinite(actualFee) && actualFee > 0 && !varResult.fee_amount) {
             varResult.fee_amount = actualFee;
           }
           const isNationalityMode = /nationality\s*mode|represented\s+.+?\s+internationally/i.test(
@@ -3082,14 +3102,14 @@ function handleVarCheck(payload) {
               context || ''
             );
 
-          if (cutoffFee <= 0) {
+          if (!Number.isFinite(cutoffFee) || cutoffFee <= 0) {
             varResult.accepted = false;
             varResult.reason = 'Unable to verify transfer cutoff threshold from puzzle context.';
           } else if (!isClubMode && !isNationalityMode) {
             varResult.accepted = false;
             varResult.reason =
               'Unable to verify top transfers puzzle mode (club or nationality) from context.';
-          } else if (actualFee <= 0) {
+          } else if (!Number.isFinite(actualFee) || actualFee <= 0) {
             varResult.accepted = false;
             varResult.reason = 'Unable to verify an official transfer fee for ' + guess + '.';
           } else if (actualFee < cutoffFee) {
@@ -3132,11 +3152,9 @@ function handleVarCheck(payload) {
         } else if (gameId === 'top_scorers') {
           const cutoffGoals = parseCutoffGoalsFromContext(context);
           let actualGoals = parseInt(varResult.goals, 10) || 0;
-          if (!actualGoals && (varResult.stat || varResult.reason)) {
-            const gMatch = ((varResult.stat || '') + ' ' + (varResult.reason || '')).match(
-              /(\d+)\s*goals?/i
-            );
-            if (gMatch) actualGoals = parseInt(gMatch[1], 10);
+          if (!actualGoals && varResult.stat) {
+            const gMatch = String(varResult.stat).match(/(\d+)\s*goals?/i);
+            if (gMatch) actualGoals = parseInt(gMatch[1], 10) || 0;
           }
           if (actualGoals > 0 && !varResult.goals) {
             varResult.goals = actualGoals;
@@ -3561,13 +3579,14 @@ function handleVarCheck(payload) {
         resolvedStepNumber = parseInt(ctxStepMatch[1], 10) || 0;
       }
     }
-    const resolvedTableNumbers = parseTableNumbersList_(
-      varResult.table_numbers,
-      varResult.table_number
-    );
-    const resolvedTableNumber =
-      parseInt(varResult.table_number, 10) ||
-      (resolvedTableNumbers.length > 0 ? resolvedTableNumbers[0] : 0);
+    const isAnyoneButOverride = gameId === 'anyone_but';
+    const resolvedTableNumbers = isAnyoneButOverride
+      ? parseTableNumbersList_(varResult.table_numbers, varResult.table_number)
+      : [];
+    const resolvedTableNumber = isAnyoneButOverride
+      ? parseInt(varResult.table_number, 10) ||
+        (resolvedTableNumbers.length > 0 ? resolvedTableNumbers[0] : 0)
+      : 0;
     const hasUsablePlayerId_ = (val) =>
       val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== '0';
     const rawPlayerId = hasUsablePlayerId_(payload.player_id)
@@ -3587,7 +3606,8 @@ function handleVarCheck(payload) {
         const overrideScopeKey = buildOverrideScopeKey_(
           resolvedStepNumber,
           resolvedTableNumbers,
-          resolvedTableNumber
+          resolvedTableNumber,
+          gameId
         );
         const dedupKey = buildOverrideDedupKey_(
           gameId,
@@ -3921,13 +3941,16 @@ function buildOverrideKeyIndexFromRows_(existingRows, dedupKey) {
 
   for (let r = 1; r < rows.length; r++) {
     const er = rows[r] || [];
+    const existingGameId = String(er[gidCol] || '').trim();
+    const existingIsAnyoneBut = existingGameId === 'anyone_but';
     const existingPid = normalizeOverridePuzzleId_(pidCol >= 0 ? er[pidCol] : '', er[pnumCol]);
     const existingScope = buildOverrideScopeKey_(
       stepCol >= 0 ? er[stepCol] : 0,
-      tblNumsCol >= 0 ? er[tblNumsCol] : '',
-      tblNumCol >= 0 ? er[tblNumCol] : 0
+      existingIsAnyoneBut && tblNumsCol >= 0 ? er[tblNumsCol] : '',
+      existingIsAnyoneBut && tblNumCol >= 0 ? er[tblNumCol] : 0,
+      existingGameId
     );
-    const rowKey = buildOverrideDedupKey_(er[gidCol], existingPid, er[nameCol], existingScope);
+    const rowKey = buildOverrideDedupKey_(existingGameId, existingPid, er[nameCol], existingScope);
     overrideKeyIndex[rowKey] = 1;
     if (rowKey === dedupKey) {
       alreadySaved = true;
@@ -4925,41 +4948,46 @@ function parseVarJsonResponse(text) {
 }
 
 /**
- * Parses numeric transfer fee from number or string representation with units (e.g. 17500000, "€17.5M", "35m").
+ * Parses numeric transfer fee from number or string representation with units (e.g. 17500000, "€17.5M", "approx. €60,5M", "35m").
  */
 function parseNumericFee(feeVal, textFallback) {
-  if (typeof feeVal === 'number' && feeVal > 0) return feeVal;
+  if (typeof feeVal === 'number' && Number.isFinite(feeVal) && feeVal > 0) return feeVal;
   if (typeof feeVal === 'string' && feeVal.trim() !== '') {
     const str = feeVal
       .trim()
       .toLowerCase()
-      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
-    const m = str.match(/€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+      .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+    const m =
+      str.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i) ||
+      str.match(/(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
     if (m) {
       let v = parseFloat(m[1]);
-      const u = (m[2] || '').toLowerCase();
-      if (u.startsWith('b')) v *= 1000000000;
-      else if (u.startsWith('m')) v *= 1000000;
-      else if (u.startsWith('k')) v *= 1000;
-      else if (v < 1000) v *= 1000000;
-      return v;
-    }
-    const cleanNum = parseFloat(str.replace(/[^0-9.]/g, ''));
-    if (!isNaN(cleanNum) && cleanNum > 0) {
-      return cleanNum < 1000 ? cleanNum * 1000000 : cleanNum;
+      if (Number.isFinite(v) && v > 0) {
+        const u = (m[2] || '').toLowerCase();
+        if (u.startsWith('b')) v *= 1000000000;
+        else if (u.startsWith('m')) v *= 1000000;
+        else if (u.startsWith('k')) v *= 1000;
+        else if (v < 1000) v *= 1000000;
+        if (Number.isFinite(v) && v > 0) return v;
+      }
     }
   }
   if (textFallback && typeof textFallback === 'string') {
-    const cleanFallback = textFallback.replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
-    const mText = cleanFallback.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+    const cleanFallback = textFallback
+      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+      .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+    const mText = cleanFallback.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
     if (mText) {
       let vT = parseFloat(mText[1]);
-      const uT = (mText[2] || '').toLowerCase();
-      if (uT.startsWith('b')) vT *= 1000000000;
-      else if (uT.startsWith('m')) vT *= 1000000;
-      else if (uT.startsWith('k')) vT *= 1000;
-      else if (vT < 1000) vT *= 1000000;
-      return vT;
+      if (Number.isFinite(vT) && vT > 0) {
+        const uT = (mText[2] || '').toLowerCase();
+        if (uT.startsWith('b')) vT *= 1000000000;
+        else if (uT.startsWith('m')) vT *= 1000000;
+        else if (uT.startsWith('k')) vT *= 1000;
+        else if (vT < 1000) vT *= 1000000;
+        if (Number.isFinite(vT) && vT > 0) return vT;
+      }
     }
   }
   return 0;
@@ -4970,18 +4998,22 @@ function parseNumericFee(feeVal, textFallback) {
  */
 function parseCutoffFeeFromContext(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return 0;
-  const cleanCtx = contextStr.replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
+  const cleanCtx = contextStr
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+    .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
   const m = cleanCtx.match(
-    /cutoff\s*(?:fee)?\s*(?:is|:)?\s*€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i
+    /cutoff\s*(?:fee)?\s*(?:is|:)?\s*(?:(?:approx\.?|about|around|circa|ca\.?|~)\s*)?€?\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i
   );
   if (m) {
     let v = parseFloat(m[1]);
-    const u = (m[2] || '').toLowerCase();
-    if (u.startsWith('b')) v *= 1000000000;
-    else if (u.startsWith('m')) v *= 1000000;
-    else if (u.startsWith('k')) v *= 1000;
-    else if (v < 1000) v *= 1000000;
-    return v;
+    if (Number.isFinite(v) && v > 0) {
+      const u = (m[2] || '').toLowerCase();
+      if (u.startsWith('b')) v *= 1000000000;
+      else if (u.startsWith('m')) v *= 1000000;
+      else if (u.startsWith('k')) v *= 1000;
+      else if (v < 1000) v *= 1000000;
+      if (Number.isFinite(v) && v > 0) return v;
+    }
   }
   return 0;
 }
@@ -5173,7 +5205,7 @@ const VAR_CLUB_ALIASES_ = (() => {
     'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;arsenal|arsenal fc;' +
     'as monaco|association sportive de monaco|monaco;as roma|roma;aston villa;' +
     'atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-    'atletico madrid|atleti|atletico|atletico de madrid;' +
+    'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
     'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
     'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
     'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -5184,12 +5216,14 @@ const VAR_CLUB_ALIASES_ = (() => {
     'brighton and hove albion|brighton|brighton hove albion;cardiff city|cardiff;' +
     'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
     'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|club brugge kv;' +
+    'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
     'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
     'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
     'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
     'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
-    'feyenoord rotterdam|feyenoord;fulham|fulham fc;galatasaray|galatasaray sk;' +
-    'hacken|bk hacken;hull city|hull;inter miami|inter miami cf;' +
+    'feyenoord rotterdam|feyenoord;fulham|fulham fc;' +
+    'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
+    'galatasaray|galatasaray sk;hacken|bk hacken;hull city|hull;inter miami|inter miami cf;' +
     'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
     'ipswich town|ipswich;juventus|juve|juve e|juventus fc;lask|lask linz;leeds united|leeds;' +
     'leicester city|leicester|leicester sa;lens|racing club de lens;' +
@@ -5202,20 +5236,23 @@ const VAR_CLUB_ALIASES_ = (() => {
     'nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
     'paris saint germain|paris sg|psg;' +
     'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
+    'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg;' +
     'racing|real racing club de santander;rb leipzig|leipzig|rasenballsport leipzig;' +
     'real betis|betis|real betis balompie|real betis balompie s a d;' +
     'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
     'red bull salzburg|rb salzburg|salzburg;sabah|sabah fk;' +
     'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
-    'sevilla|sevilla fc|sevilla s a d;sl benfica|benfica;' +
-    'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
-    'ssc napoli|napoli;stade rennais|rennes|stade rennais fc;swansea city|swansea;' +
+    'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
+    'sl benfica|benfica;sporting cp|sporting|sporting lisbon;' +
+    'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+    'stade rennais|rennes|stade rennais fc;swansea city|swansea;' +
     'tottenham hotspur|spurs|tottenham;' +
     'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
     'u catolica|universidad catolica;valencia|valencia cf|valencia s a d;' +
     'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;viking fotballklubb|viking fk;' +
-    'villarreal|villarreal cf;west ham united|west ham;' +
-    'wolverhampton wanderers|wolverhampton|wolves';
+    'villarreal|villarreal cf;' +
+    'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
+    'west ham united|west ham;wolverhampton wanderers|wolverhampton|wolves';
   const out = {};
   const groups = spec.split(';');
   for (let gi = 0; gi < groups.length; gi++) {
@@ -5381,13 +5418,27 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
   const targetCanon = canonicalVarClub_(requiredClub);
   let paddedEvidence = ' ' + normEvidence + ' ';
 
+  const abbrevMatch = !VAR_CLUB_ALIASES_[normClub]
+    ? normClub.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/)
+    : null;
+  const abbrevPrefix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[1] : '';
+  const abbrevSuffix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[2] : '';
+
   // Mask competing multi-word club aliases belonging to a different canonical group
-  // (longest first) so e.g. "Inter Milan" never matches AC Milan's "milan" alias.
+  // (longest first) so e.g. "Inter Milan" never matches AC Milan's "milan" alias,
+  // while skipping full-name expansions that match an unmapped abbreviated club prefix+suffix.
   const aliasKeys = Object.keys(VAR_CLUB_ALIASES_);
   const competingMulti = [];
   for (let i = 0; i < aliasKeys.length; i++) {
     const k = aliasKeys[i];
     if (k.indexOf(' ') !== -1 && VAR_CLUB_ALIASES_[k] !== targetCanon) {
+      if (
+        abbrevSuffix &&
+        k.indexOf(abbrevPrefix) === 0 &&
+        k.slice(-(abbrevSuffix.length + 1)) === ' ' + abbrevSuffix
+      ) {
+        continue;
+      }
       if (paddedEvidence.indexOf(' ' + k + ' ') !== -1) {
         competingMulti.push(k);
       }
@@ -5431,8 +5482,7 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
   // "F. Düsseldorf" -> "Fortuna Düsseldorf", "G. Bordeaux" -> "Girondins de Bordeaux",
   // "Vit. Guimarães" -> "Vitória Guimarães", "Indep. Santa Fe" -> "Independiente Santa Fe",
   // "Ph. Union Acad" -> "Philadelphia Union Academy".
-  const abbrevMatch = normClub.match(/^(?:[a-z]|atl|vit|indep|ph)\s+([a-z]{5,}(?:\s+[a-z]{2,})?)$/);
-  if (abbrevMatch && abbrevMatch[1] && paddedEvidence.indexOf(' ' + abbrevMatch[1]) !== -1) {
+  if (abbrevSuffix && paddedEvidence.indexOf(' ' + abbrevSuffix) !== -1) {
     return true;
   }
   return false;
