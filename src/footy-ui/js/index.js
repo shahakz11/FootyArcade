@@ -100,7 +100,7 @@ if (import.meta.url) {
   runtimeState.entryScriptUrl = import.meta.url;
 }
 
-const CHALLENGE_SCHEMA_VERSION = 1;
+const CHALLENGE_SCHEMA_VERSION = 2;
 const CHALLENGE_NAME_STORAGE_KEY = 'fa_challenge_name';
 const ONBOARDING_REGISTRY = {};
 
@@ -422,7 +422,7 @@ function initFootyUIRuntime(global) {
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
     [
       loadChallenge,
-      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
+      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,hasSubmittedOpenChallenge,getOpenChallengeSyncState,retryPendingOpenChallengeSync,getOpenChallengeSyncCopy,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
     ],
   ]) {
     _bindLazy(global.FootyUI, load, names);
@@ -477,8 +477,8 @@ function initFootyUIRuntime(global) {
     if (!pendingLeague && !hasActiveLeague) {
       if (hasPendingChallengeSignal()) {
         _runLazy(loadChallenge, (m) => {
-          m.initChallenge();
           m.initOpenChallenge();
+          m.initChallenge();
         });
       }
       autoInitSuggestions();
