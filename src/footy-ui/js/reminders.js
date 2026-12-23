@@ -91,11 +91,15 @@ function _resolveReminderDates(time, now = new Date()) {
   const base = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
   const y = base.getFullYear();
   const mo = base.getMonth();
-  const day = base.getDate();
+  let day = base.getDate();
+  let start = new Date(y, mo, day, h, m, 0, 0);
+  if (start <= base) {
+    start = new Date(y, mo, ++day, h, m, 0, 0);
+  }
   return {
     normalized,
     base,
-    start: new Date(y, mo, day, h, m, 0, 0),
+    start,
     end: new Date(y, mo, day, h, m + REMINDER_DURATION_MINUTES, 0, 0),
   };
 }
