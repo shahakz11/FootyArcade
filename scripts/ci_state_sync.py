@@ -73,7 +73,7 @@ def _sha256_file(path: str) -> str | None:
 
 
 def _encode_github_basic_auth(token: str) -> str:
-    return base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+    return base64.b64encode(f"x-access-token:{token}".encode()).decode("ascii")
 
 
 def _redact_token(text: str, token: str | None = None) -> str:
@@ -379,7 +379,7 @@ def _load_baseline(private_dir: str) -> dict[str, str]:
     if not os.path.isfile(baseline_path):
         return {}
     try:
-        with open(baseline_path, "r", encoding="utf-8") as f:
+        with open(baseline_path, encoding="utf-8") as f:
             data = json.load(f)
             return data if isinstance(data, dict) else {}
     except Exception:
@@ -621,7 +621,7 @@ def sync_tiktok_secret(
 
     previous_hash = ""
     if os.path.isfile(hash_file):
-        with open(hash_file, "r", encoding="utf-8") as f:
+        with open(hash_file, encoding="utf-8") as f:
             previous_hash = f.read().strip()
 
     with open(config_path, "rb") as f:
@@ -735,7 +735,7 @@ def _collect_secret_values(private_dir: str | None = None) -> list[str]:
             if not os.path.isfile(cred_path) or os.path.islink(cred_path):
                 continue
             try:
-                with open(cred_path, "r", encoding="utf-8") as f:
+                with open(cred_path, encoding="utf-8") as f:
                     data = json.load(f)
             except Exception:
                 continue
@@ -783,7 +783,7 @@ def sanitize_failure_logs(
     def _copy_sanitized(src_path: str, dest_name: str) -> None:
         if not os.path.isfile(src_path) or os.path.islink(src_path):
             return
-        with open(src_path, "r", encoding="utf-8", errors="replace") as f:
+        with open(src_path, encoding="utf-8", errors="replace") as f:
             raw_text = f.read()
         clean_text = sanitize_log_text(raw_text, extra_secrets=secret_values)
         dest_path = os.path.join(output_dir, dest_name)

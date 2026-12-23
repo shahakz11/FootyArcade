@@ -768,11 +768,11 @@ def upload_image_to_cdn(filepath):
     # Strategy 2: tmpfiles.org
     try:
         body = bytearray()
-        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(f"--{boundary}\r\n".encode())
         body.extend(b'Content-Disposition: form-data; name="file"; filename="slide.png"\r\n')
         body.extend(b"Content-Type: image/png\r\n\r\n")
         body.extend(file_bytes)
-        body.extend(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+        body.extend(f"\r\n--{boundary}--\r\n".encode())
 
         req = urllib.request.Request(
             "https://tmpfiles.org/api/v1/upload",
@@ -798,11 +798,11 @@ def upload_image_to_cdn(filepath):
     # Strategy 3: uguu.se
     try:
         body = bytearray()
-        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(f"--{boundary}\r\n".encode())
         body.extend(b'Content-Disposition: form-data; name="files[]"; filename="slide.png"\r\n')
         body.extend(b"Content-Type: image/png\r\n\r\n")
         body.extend(file_bytes)
-        body.extend(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+        body.extend(f"\r\n--{boundary}--\r\n".encode())
 
         req = urllib.request.Request(
             "https://uguu.se/upload",
@@ -823,15 +823,15 @@ def upload_image_to_cdn(filepath):
     # Strategy 4: Catbox
     try:
         body = bytearray()
-        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(f"--{boundary}\r\n".encode())
         body.extend(b'Content-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n')
-        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(f"--{boundary}\r\n".encode())
         body.extend(
             b'Content-Disposition: form-data; name="fileToUpload"; filename="slide.png"\r\n'
         )
         body.extend(b"Content-Type: image/png\r\n\r\n")
         body.extend(file_bytes)
-        body.extend(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+        body.extend(f"\r\n--{boundary}--\r\n".encode())
 
         req = urllib.request.Request(
             "https://catbox.moe/user/api.php",
@@ -851,17 +851,17 @@ def upload_image_to_cdn(filepath):
     # Strategy 5: Litterbox
     try:
         body = bytearray()
-        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(f"--{boundary}\r\n".encode())
         body.extend(b'Content-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n')
-        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(f"--{boundary}\r\n".encode())
         body.extend(b'Content-Disposition: form-data; name="time"\r\n\r\n24h\r\n')
-        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(f"--{boundary}\r\n".encode())
         body.extend(
             b'Content-Disposition: form-data; name="fileToUpload"; filename="slide.png"\r\n'
         )
         body.extend(b"Content-Type: image/png\r\n\r\n")
         body.extend(file_bytes)
-        body.extend(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+        body.extend(f"\r\n--{boundary}--\r\n".encode())
 
         req = urllib.request.Request(
             "https://litterbox.catbox.moe/resources/internals/api.php",
@@ -1060,7 +1060,7 @@ def start_background_daemon():
     """Spawns the background daemon detached from the current process."""
     if os.path.exists(PID_FILE):
         try:
-            with open(PID_FILE, "r") as f:
+            with open(PID_FILE) as f:
                 old_pid = int(f.read().strip())
             # Check if running
             os.kill(old_pid, 0)

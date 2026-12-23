@@ -314,7 +314,7 @@ class TestFetchBrollIngestValidation(unittest.TestCase):
 
     def test_no_mp4v_or_videowriter_in_fetch_broll(self):
         path = os.path.join(BASE_DIR, "scripts", "fetch_broll.py")
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             src = f.read()
         self.assertNotIn("mp4v", src, "scripts/fetch_broll.py must not reference legacy mp4v")
         self.assertNotIn("VideoWriter", src, "scripts/fetch_broll.py must not use cv2.VideoWriter")
@@ -717,7 +717,7 @@ class TestSinglePassRendererContracts(unittest.TestCase):
     def test_no_mp4v_or_videowriter_in_migrated_renderers(self):
         for rel in self.MIGRATED_SCRIPTS:
             path = os.path.join(BASE_DIR, rel)
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 src = f.read()
             self.assertNotIn("VideoWriter", src, f"{rel} still references VideoWriter")
             self.assertNotIn("mp4v", src, f"{rel} still references mp4v")

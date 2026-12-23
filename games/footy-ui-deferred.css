@@ -3451,8 +3451,10 @@ textarea.fa-feedback-input:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   border: 1px solid var(--fa-border-default);
   border-radius: 8px;
@@ -4259,6 +4261,27 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
   border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.35);
   color: var(--fa-text-strong);
+}
+@media (max-width: 520px), (pointer: coarse) {
+  #fa-challenge-banner.fa-challenge-banner--open {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  #fa-challenge-banner.fa-challenge-banner--open .fa-challenge-banner-body {
+    flex: 1 1 100%;
+  }
+  #fa-challenge-banner.fa-challenge-banner--open .fa-oc-banner-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #fa-challenge-banner.fa-challenge-banner--open .fa-oc-banner-btn:first-child {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+  #fa-challenge-banner.fa-challenge-banner--open .fa-oc-banner-btn--ghost {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 @media (max-width: 480px) {
   .fa-oc-card {

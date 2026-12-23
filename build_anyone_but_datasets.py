@@ -1113,7 +1113,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
         by_norm_name_nat=by_norm_name_nat,
     )
 
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
     # Group rows by game_day while preserving exact order
@@ -1539,7 +1539,7 @@ def canonicalize_existing_puzzles(csv_path="daily_anyone_but_games.csv"):
     with open(csv_path, "rb") as fb:
         lt = "\r\n" if b"\r\n" in fb.read(4096) else "\n"
 
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames or FIELDS
         rows = list(reader)

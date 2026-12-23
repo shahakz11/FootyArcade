@@ -34,7 +34,7 @@ DEFAULT_SCOPES = "user.info.basic,video.upload,video.publish"
 def load_or_init_config():
     if os.path.exists(CONFIG_FILE):
         try:
-            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+            with open(CONFIG_FILE, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             return {}

@@ -103,7 +103,7 @@ class TestHeadingSemantics(unittest.TestCase):
         all_errors: list[str] = []
         for fpath in paths:
             rel_path = os.path.relpath(fpath, ROOT_DIR)
-            with open(fpath, "r", encoding="utf-8") as fh:
+            with open(fpath, encoding="utf-8") as fh:
                 content = fh.read()
             if rel_path.startswith("templates/") and rel_path.endswith("_template.html"):
                 import fetch_daily
@@ -123,7 +123,7 @@ class TestHeadingSemantics(unittest.TestCase):
         all_errors: list[str] = []
         for fpath in self._all_html_paths():
             rel_path = os.path.relpath(fpath, ROOT_DIR)
-            with open(fpath, "r", encoding="utf-8") as fh:
+            with open(fpath, encoding="utf-8") as fh:
                 content = fh.read()
             if rel_path.startswith("templates/") and rel_path.endswith("_template.html"):
                 import fetch_daily
@@ -153,7 +153,7 @@ class TestHeadingSemantics(unittest.TestCase):
         ]
         for rel_path, expected_level, expected_text in checks:
             with self.subTest(page=rel_path, heading=expected_text):
-                with open(os.path.join(ROOT_DIR, rel_path), "r", encoding="utf-8") as fh:
+                with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as fh:
                     content = fh.read()
                 headings = [
                     (int(m.group("level")), _strip_tags(m.group("inner")))
@@ -166,14 +166,10 @@ class TestHeadingSemantics(unittest.TestCase):
                 )
 
         # Ensure player_chain dynamic summary uses <p> with intact Spanish translation
-        with open(
-            os.path.join(ROOT_DIR, "es/games/player_chain.html"), "r", encoding="utf-8"
-        ) as fh:
+        with open(os.path.join(ROOT_DIR, "es/games/player_chain.html"), encoding="utf-8") as fh:
             es_chain = fh.read()
         self.assertIn("engines/player_chain.min.js?v=", es_chain)
-        with open(
-            os.path.join(ROOT_DIR, "src/engines/player_chain.js"), "r", encoding="utf-8"
-        ) as fh:
+        with open(os.path.join(ROOT_DIR, "src/engines/player_chain.js"), encoding="utf-8") as fh:
             pc_engine = fh.read()
         self.assertIn("const playedForP = document.createElement('p');", pc_engine)
         self.assertIn(

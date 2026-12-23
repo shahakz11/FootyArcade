@@ -234,7 +234,6 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         ]
         with open(
             os.path.join(PROJECT_ROOT, "src", "engines", "this_and_that.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             tat_engine = f.read()
@@ -252,7 +251,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertNotIn("text-white/40", tat_engine)
 
         for path in paths:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 content = f.read()
 
             self.assertNotIn("#a855f7", content, f"Legacy #a855f7 found in {path}")
@@ -278,7 +277,6 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         ]
         with open(
             os.path.join(PROJECT_ROOT, "src", "engines", "anyone_but.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             ab_engine = f.read()
@@ -287,7 +285,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertNotIn("text-accent/70", ab_engine)
 
         for path in paths:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 content = f.read()
             if path.endswith("_template.html"):
                 import fetch_daily
@@ -327,50 +325,45 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
     def test_anyone_but_registry_sync(self):
         """Verify #ff6699 is synced across games.json, footy-ui.js, registry.js, and footy-lobby.js."""
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         ab = next(g for g in games if g["id"] == "anyone_but")
         self.assertEqual(ab["accentHex"].lower(), "#ff6699")
 
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), encoding="utf-8") as f:
             ui_js = f.read()
         self.assertRegex(ui_js, r"id:\s*'anyone_but'[\s\S]*?color:\s*'#ff6699'")
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "registry.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             reg_js = f.read()
         self.assertRegex(reg_js, r"id:\s*'anyone_but'[\s\S]*?color:\s*'#ff6699'")
 
-        with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), encoding="utf-8") as f:
             lobby_js = f.read()
         self.assertRegex(lobby_js, r"id:\s*'anyone_but'[\s\S]*?accentHex:\s*'#ff6699'")
 
     def test_this_and_that_registry_sync(self):
         """Verify #c084fc is synced across games.json, footy-ui.js, and footy-lobby.js."""
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         tat = next(g for g in games if g["id"] == "this_and_that")
         self.assertEqual(tat["accentHex"].lower(), "#c084fc")
 
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), encoding="utf-8") as f:
             ui_js = f.read()
         self.assertRegex(ui_js, r"id:\s*'this_and_that'[\s\S]*?color:\s*'#c084fc'")
 
-        with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), encoding="utf-8") as f:
             lobby_js = f.read()
         self.assertRegex(lobby_js, r"id:\s*'this_and_that'[\s\S]*?accentHex:\s*'#c084fc'")
 
     def test_marketing_page_contrast_landmarks_and_headings(self):
         """Verify marketing.html uses compliant footer contrast, a single <main> landmark, and sequential headings."""
         path = os.path.join(PROJECT_ROOT, "marketing.html")
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             content = f.read()
 
         # WCAG 2.2 SC 1.4.3: footer must use full-opacity text-on-surface-variant (#a3a3a3 on #0e0e0e = 7.65:1)
@@ -510,7 +503,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
     def test_guess_input_css_rules_and_sw_cache_bump(self):
         """Verify shared #guess-input resting/hover/focus/forced-colors rules and SW cache bump."""
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), encoding="utf-8") as f:
             css = f.read()
 
         self.assertIn("--fa-input-border-resting: #8a8a8a;", css)
@@ -537,7 +530,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             r"@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*?input#guess-input\s*\{\s*border-color:\s*CanvasText;\s*\}",
         )
 
-        with open(os.path.join(PROJECT_ROOT, "sw.js"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "sw.js"), encoding="utf-8") as f:
             sw = f.read()
         cache_match = re.search(r"const\s+CACHE_NAME\s*=\s*'playmaker-v(\d+)'", sw)
         self.assertIsNotNone(cache_match, "CACHE_NAME not found in sw.js")
@@ -545,10 +538,10 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
     def test_feedback_input_and_icon_action_css_and_templates(self):
         """Verify .fa-feedback-input and .fa-icon-action-btn SC 1.4.11 CSS rules, forced-colors, and Anyone But compilation."""
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), encoding="utf-8") as f:
             css = f.read()
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), "r", encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), encoding="utf-8"
         ) as f:
             deferred_css = f.read()
 
@@ -617,7 +610,6 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         )
         with open(
             os.path.join(PROJECT_ROOT, "src", "engines", "anyone_but.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             ab_engine = f.read()
@@ -626,7 +618,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             "fa-icon-action-btn", ab_engine, "src/engines/anyone_but.js missing fa-icon-action-btn"
         )
         for path in ab_files:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, PROJECT_ROOT)
             self.assertNotIn(
@@ -642,7 +634,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         """WCAG 2.2 SC 1.4.11: verify resting #guess-input border >= 3:1 against fill and parent across all daily games."""
         browser, port = self._require_browser()
 
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = [g for g in json.load(f) if g.get("id") != "more_or_less"]
         self.assertGreaterEqual(
             len(games), 11, "Expected at least 11 daily text-input games in games.json"
@@ -802,7 +794,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
     def test_centralized_aa_contrast_tokens_and_static_markup(self):
         """Verify centralized AA tokens in footy-ui.css and clean contrast markup across all templates, static, compiled, and generated pages."""
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), encoding="utf-8") as f:
             css = f.read()
 
         for token in (
@@ -876,7 +868,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
         for path in all_html:
             rel = os.path.relpath(path, PROJECT_ROOT)
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             self.assertIsNone(
                 footer_bad_re.search(html), f"Low-contrast footer opacity class in {rel}"
@@ -894,7 +886,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         """WCAG 2.2 SC 1.4.3: verify composited luminance contrast >= 4.5:1 (3:1 large) across homepages, all 11 games, trust pages, 404, hubs, guides, trivia, and answers."""
         browser, port = self._require_browser()
 
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
 
         game_routes = ["/" + g["link"].lstrip("/") for g in games] + [
@@ -1220,15 +1212,13 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertGreaterEqual(contrast_ratio(placeholder_fg, input_bg), 4.5)
 
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), "r", encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), encoding="utf-8"
         ) as f:
             deferred_dev_css = f.read()
-        with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), encoding="utf-8") as f:
             min_css = f.read()
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.min.css"), "r", encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.min.css"), encoding="utf-8"
         ) as f:
             deferred_min_css = f.read()
 
@@ -1249,7 +1239,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         )
 
         for rel_path in ("contact.html", os.path.join("es", "contact.html")):
-            with open(os.path.join(PROJECT_ROOT, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as f:
                 html = f.read()
 
             for tag, field_id, extra_check in (
@@ -1510,7 +1500,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         ]
         for path in paths:
             rel = os.path.relpath(path, PROJECT_ROOT)
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 content = f.read()
 
             block_match = fallback_block_re.search(content)
@@ -1619,7 +1609,6 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "engines", "more_or_less.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             mol_engine = f.read()
@@ -1630,7 +1619,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
         for path in paths:
             rel = os.path.relpath(path, PROJECT_ROOT)
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 content = f.read()
 
             self.assertNotIn("#f43f5e", content, f"Legacy #f43f5e found in {rel}")
@@ -1668,26 +1657,23 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             )
 
         # Registry & guide metadata sync
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         mol = next(g for g in games if g["id"] == "more_or_less")
         self.assertEqual(mol["accentHex"].lower(), "#fb7185")
 
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), encoding="utf-8") as f:
             ui_js = f.read()
         self.assertRegex(ui_js, r"id:\s*'more_or_less'[\s\S]*?color:\s*'#fb7185'")
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "registry.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             reg_js = f.read()
         self.assertRegex(reg_js, r"id:\s*'more_or_less'[\s\S]*?color:\s*'#fb7185'")
 
-        with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), encoding="utf-8") as f:
             lobby_js = f.read()
         self.assertRegex(lobby_js, r"id:\s*'more_or_less'[\s\S]*?accentHex:\s*'#fb7185'")
 
@@ -1919,7 +1905,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
         # 1. Static token & cross-language markup assertions
         for rel_path, _route, page_lang, other_lang, other_href, other_label in offline_specs:
-            with open(os.path.join(PROJECT_ROOT, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as f:
                 html = f.read()
 
             self.assertIn(f'<html lang="{page_lang}">', html)
@@ -2130,7 +2116,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             fname = os.path.basename(path)
             if fname in exempt_files:
                 continue
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 for lineno, line in enumerate(f, start=1):
                     if "var(" in line:
                         continue
@@ -2254,7 +2240,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
     def test_hub_cards_css_uses_semantic_theme_tokens(self):
         """Guard against re-introducing bare dark-only hex/rgba pairs in src/hub-cards.css."""
         hub_css_path = os.path.join(PROJECT_ROOT, "src", "hub-cards.css")
-        with open(hub_css_path, "r", encoding="utf-8") as f:
+        with open(hub_css_path, encoding="utf-8") as f:
             css = f.read()
 
         for required_selector in (
@@ -2420,7 +2406,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
     def test_semantic_accent_token_palette_wcag_aa(self):
         """Verify all 12 semantic accent tokens exist and pass WCAG AA in Light and Light High-Contrast modes."""
         tokens_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "tokens-and-base.css")
-        with open(tokens_path, "r", encoding="utf-8") as f:
+        with open(tokens_path, encoding="utf-8") as f:
             css = f.read()
 
         hues = (
@@ -2485,7 +2471,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     )
 
         settings_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "settings.css")
-        with open(settings_path, "r", encoding="utf-8") as f:
+        with open(settings_path, encoding="utf-8") as f:
             settings_css = f.read()
         self.assertNotIn(
             '.glass-card span[style*="rgb("]',
@@ -2494,7 +2480,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         )
 
         lobby_path = os.path.join(PROJECT_ROOT, "games", "footy-lobby.js")
-        with open(lobby_path, "r", encoding="utf-8") as f:
+        with open(lobby_path, encoding="utf-8") as f:
             lobby_js = f.read()
         self.assertNotIn(
             "--fa-accent-rgb:${rgb}",
@@ -2653,7 +2639,6 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "tokens-and-base.css"),
-            "r",
             encoding="utf-8",
         ) as f:
             tokens_css = f.read()
@@ -2664,7 +2649,6 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "feedback.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             feedback_js = f.read()
@@ -2672,7 +2656,6 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "accessibility-and-reflow.css"),
-            "r",
             encoding="utf-8",
         ) as f:
             a11y_css = f.read()
@@ -2683,7 +2666,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             os.path.join("games", "more_or_less.html"),
             os.path.join("es", "games", "more_or_less.html"),
         ):
-            with open(os.path.join(PROJECT_ROOT, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as f:
                 html = f.read()
             self.assertNotIn(
                 "text-emerald-300", html, f"Found dark-only text-emerald-300 in {rel_path}"
@@ -3390,7 +3373,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         """Verify rarity badges (>=4.5:1), semantic breakdown table, keyboard scroll, and 320px reflow across all 4 modes."""
         browser, port = self._require_browser()
         axe_path = self._require_axe_path()
-        with open(axe_path, "r", encoding="utf-8") as f:
+        with open(axe_path, encoding="utf-8") as f:
             axe_src = f.read()
 
         modes = (
