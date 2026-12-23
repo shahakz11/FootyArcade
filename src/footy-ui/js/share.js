@@ -783,83 +783,6 @@ function _loadScorecardImage() {
   }));
 }
 
-function _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum) {
-  const isEs = isSpanishLocale();
-  const lang = isEs ? 'es' : 'en';
-  const score = opts.score ?? 0;
-  const maxScore = opts.maxScore ?? 10;
-  const won = !!opts.won;
-  const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
-  const isPartial = outcome === 'partial';
-  const lives = opts.lives ?? 0;
-  const gameName = _resolveImageGameName(resolvedGameId, opts.gameName, lang);
-  const leagueName = _resolveImageLeagueName(resolvedGameId, opts.leagueName);
-
-  const emojiGrid = opts.customEmojiGrid
-    ? remapEmojiGrid(opts.customEmojiGrid)
-    : buildEmojiGrid(score, maxScore, won, isPartial);
-
-  const isRarityMode = ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(
-    resolvedGameId
-  );
-  const rarityScore =
-    isRarityMode && Number.isFinite(Number(opts.rarityScore))
-      ? Math.round(Number(opts.rarityScore))
-      : undefined;
-  const rarityTier =
-    rarityScore !== undefined
-      ? opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '')
-      : '';
-
-  let streak = Number(opts.streak) || 0;
-  if (!streak && resolvedGameId && typeof window !== 'undefined' && window.FootyUI?.FootyStorage) {
-    try {
-      streak = Number(new window.FootyUI.FootyStorage(resolvedGameId).getStats()?.streak) || 0;
-    } catch (_) {}
-  }
-
-  const rawSubtitle = (opts.targetName || '').trim();
-  let subtitle = rawSubtitle;
-  if (resolvedGameId === 'transfer_destination') {
-    subtitle = isEs
-      ? `Trayectoria del Jugador (${maxScore} Fichajes)`
-      : `Mystery Player Career Path (${maxScore} Transfers)`;
-  } else if (resolvedGameId === 'club_connect') {
-    subtitle = isEs ? 'Conexión de Club Misterioso' : 'Mystery Club Connection';
-  } else if (resolvedGameId === 'player_chain') {
-    subtitle = isEs
-      ? `Cadena de Compañeros (${maxScore} Pasos)`
-      : `Teammate Chain (${maxScore} Steps)`;
-  } else if (resolvedGameId === 'played_with') {
-    subtitle = isEs ? 'Compañeros del Jugador Misterioso' : 'Mystery Player Teammates';
-  } else if (
-    resolvedGameId === 'this_and_that' &&
-    (!rawSubtitle || /^(this\s*&\s*that|esto\s+y\s+aquello)$/i.test(rawSubtitle))
-  ) {
-    subtitle = isEs ? 'Intersección de Futbolistas' : 'Footballer Intersection';
-  }
-
-  return {
-    gameId: resolvedGameId,
-    gameName,
-    puzzleNum: resolvedPuzzleNum,
-    leagueName,
-    subtitle,
-    emojiGrid,
-    score,
-    maxScore,
-    lives,
-    won,
-    isPartial,
-    outcome,
-    streak,
-    rarityScore,
-    rarityTier,
-    lang: isEs ? 'es' : 'en',
-    displayPrefs: opts.displayPrefs || getDisplayPrefs(),
-  };
-}
-
 function _resolveImageGameName(resolvedGameId, explicitName, lang) {
   if (explicitName) return explicitName;
   const reg = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
@@ -1005,7 +928,23 @@ export async function shareImage(opts) {
         )
       );
     } else {
-      const data = _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum);
+      const score = opts.score ?? 0;
+      const maxScore = opts.maxScore ?? 10;
+      const won = !!opts.won;
+      const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+      const data = renderer.buildGameScorecardPayload({
+        opts,
+        resolvedGameId,
+        resolvedPuzzleNum,
+        lang,
+        gameName: _resolveImageGameName(resolvedGameId, opts.gameName, lang),
+        leagueName: _resolveImageLeagueName(resolvedGameId, opts.leagueName),
+        emojiGrid: opts.customEmojiGrid
+          ? remapEmojiGrid(opts.customEmojiGrid)
+          : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
+        rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
+        displayPrefs,
+      });
       result = await renderer.renderAndShareGameScorecard(
         data,
         mkOpts(`playmaker-${safeId}${suffix}.png`, `Playmaker · ${data.gameName}${numSuffix}`)

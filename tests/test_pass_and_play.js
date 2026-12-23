@@ -955,7 +955,7 @@ async function runTests() {
     );
   }
 
-  // 7. Template, promoted league pages (12), and _d1.._d7 archive pages (76) eligibility & lazy-loading contract
+  // 7. Template, promoted league pages (12), and _d1.._d7 archive pages eligibility & lazy-loading contract
   {
     const eligible = [
       'this_and_that',
@@ -964,15 +964,12 @@ async function runTests() {
       'top_transfers',
       'top_scorers',
       'more_or_less',
-    ];
-    const ineligible = [
       'linem_up',
-      'transfer_destination',
       'teammates',
-      'club_connect',
       'player_chain',
-      'played_with',
+      'transfer_destination',
     ];
+    const ineligible = ['club_connect', 'played_with'];
 
     let archivePagesChecked = 0;
     for (const mode of eligible) {
@@ -1024,8 +1021,8 @@ async function runTests() {
       }
     }
     assert.ok(
-      archivePagesChecked >= 76 && archivePagesChecked <= 84,
-      `Expected 76-84 _d1.._d7 archive pages, checked ${archivePagesChecked}`
+      archivePagesChecked >= 120 && archivePagesChecked <= 140,
+      `Expected 120-140 _d1.._d7 archive pages, checked ${archivePagesChecked}`
     );
 
     const promotedPages = [
@@ -1263,6 +1260,242 @@ async function runTests() {
         reason: 'post_match',
       }
     );
+  }
+
+  // 8. Wave 1 & Wave 2 adapters (linem_up, teammates, player_chain, transfer_destination)
+  {
+    // 8a. Source contract checks for all 4 new engines
+    const engineContracts = [
+      {
+        id: 'linem_up',
+        file: 'src/engines/linem_up.js',
+        requiredSnippets: [
+          "const GAME_ID = 'linem_up'",
+          'gameId: GAME_ID',
+          'consumePassAndPlayHint',
+          'resetBoardForMatch',
+          'exitToSolo',
+          'tagSlot',
+          'revealAllRemaining',
+          'fa-pnp-claimed-p1',
+          'mode=pass-and-play',
+        ],
+      },
+      {
+        id: 'teammates',
+        file: 'src/engines/teammates.js',
+        requiredSnippets: [
+          "const GAME_ID = 'teammates'",
+          'gameId: GAME_ID',
+          'defaultLives: 5',
+          "anchorSelector: '#active-round-card'",
+          'consumePassAndPlayHint',
+          'resetBoardForMatch',
+          'exitToSolo',
+          'revealAllRemaining',
+          'onReveal',
+          'fa-pnp-claimed-p1',
+          'mode=pass-and-play',
+        ],
+      },
+      {
+        id: 'player_chain',
+        file: 'src/engines/player_chain.js',
+        requiredSnippets: [
+          "const GAME_ID = 'player_chain'",
+          'gameId: GAME_ID',
+          'consumePassAndPlayHint',
+          'resetBoardForMatch',
+          'exitToSolo',
+          'revealAllRemaining',
+          'syncPromptLabel',
+          'onReveal',
+          'remainingBonus',
+          'fa-pnp-claimed-p1',
+          'mode=pass-and-play',
+        ],
+      },
+      {
+        id: 'transfer_destination',
+        file: 'src/engines/transfer_destination.js',
+        requiredSnippets: [
+          "const GAME_ID = 'transfer_destination'",
+          'gameId: GAME_ID',
+          'resetBoardForMatch',
+          'exitToSolo',
+          'tagSlot',
+          'revealAllRemaining',
+          'syncPromptLabel',
+          'onReveal',
+          'fa-pnp-claimed-p1',
+          'mode=pass-and-play',
+        ],
+      },
+    ];
+
+    for (const c of engineContracts) {
+      const src = fs.readFileSync(path.join(ROOT, c.file), 'utf8');
+      for (const snippet of c.requiredSnippets) {
+        assert.ok(src.includes(snippet), `${c.file} must include ${snippet}`);
+      }
+    }
+
+    // 8b. Player Chain Mystery Player remaining-step bonus rule + #active-step-label sync + zero storage writes
+    {
+      const env = createTestEnv();
+      const { pnp, getLsWrites, document } = env;
+      const stepLabel = createFakeElement('span');
+      stepLabel.id = 'active-step-label';
+      stepLabel.textContent = 'STEP 1 OF 5';
+      document.body.appendChild(stepLabel);
+
+      let revealedAll = false;
+      const tagged = [];
+      const adapter = {
+        gameId: 'player_chain',
+        defaultLives: 5,
+        anchorSelector: '#fa-guess-panel',
+        getPuzzleNum: () => 12,
+        resetBoardForMatch() {},
+        tagSlot(slotId, owner) {
+          tagged.push({ slotId, ownerIndex: owner.index });
+        },
+        revealAllRemaining() {
+          revealedAll = true;
+        },
+        exitToSolo() {},
+      };
+
+      pnp.startMatch(adapter, { p1Name: 'P1', p2Name: 'P2', livesPerPlayer: 5 });
+      // Sync prompt label after step advance
+      stepLabel.textContent = 'STEP 2 OF 5';
+      pnp.syncPromptLabel();
+      assert.ok(
+        stepLabel.textContent.includes('P1') && stepLabel.textContent.includes('STEP 2 OF 5'),
+        'syncPromptLabel must preserve updated step text and prefix active player name'
+      );
+
+      // P1 solves step 0 (+1 pt) -> turn switches to P2
+      pnp.onGuessResult({ isCorrect: true, slotId: 'step_0', points: 1 });
+      assert.strictEqual(pnp.getState().players[0].score, 1);
+      assert.strictEqual(pnp.getState().activeIndex, 1);
+
+      // P2 nails the Mystery Player on step 1 of a 5-step chain -> +4 remaining-step bonus & boardExhausted
+      const remainingBonus = Math.max(1, 5 - 1);
+      const bonusRes = pnp.onGuessResult({
+        isCorrect: true,
+        slotId: 'step_1',
+        points: remainingBonus,
+        boardExhausted: true,
+      });
+      assert.strictEqual(pnp.getState().players[1].score, 4);
+      assert.strictEqual(bonusRes.ended, true);
+      const endRes = pnp.onMatchEnd({ reason: 'board_cleared' });
+      assert.strictEqual(endRes.winner.name, 'P2');
+      assert.strictEqual(endRes.isDraw, false);
+      assert.strictEqual(revealedAll, true);
+      assert.strictEqual(tagged.length, 2);
+      assert.strictEqual(
+        getLsWrites(),
+        0,
+        'player_chain Pass & Play must never write localStorage'
+      );
+    }
+
+    // 8c. Transfer Destination VAR approval + skip/reveal + #active-step-label sync + zero storage writes
+    {
+      const env = createTestEnv();
+      const { pnp, getLsWrites, document } = env;
+      const stepLabel = createFakeElement('span');
+      stepLabel.id = 'active-step-label';
+      stepLabel.textContent = 'TRANSFER 1 OF 4';
+      document.body.appendChild(stepLabel);
+
+      let resetCount = 0;
+      let exitCount = 0;
+      const tagged = [];
+      const adapter = {
+        gameId: 'transfer_destination',
+        defaultLives: 5,
+        anchorSelector: '#fa-guess-panel',
+        getPuzzleNum: () => 8,
+        resetBoardForMatch() {
+          resetCount++;
+        },
+        tagSlot(slotId, owner) {
+          tagged.push({ slotId, ownerIndex: owner.index });
+        },
+        revealAllRemaining() {},
+        exitToSolo() {
+          exitCount++;
+        },
+      };
+
+      pnp.startMatch(adapter, { p1Name: 'Ana', p2Name: 'Luis', livesPerPlayer: 5 });
+      assert.strictEqual(resetCount, 1);
+
+      // P1 gets a VAR-approved guess on step 0 -> +1 pt, switches to P2
+      pnp.onGuessResult({ isCorrect: true, slotId: '0' });
+      assert.strictEqual(pnp.getState().players[0].score, 1);
+      assert.strictEqual(pnp.getState().activeIndex, 1);
+      assert.deepStrictEqual(tagged[0], { slotId: '0', ownerIndex: 0 });
+
+      // Step advances and syncPromptLabel refreshes #active-step-label for P2
+      stepLabel.textContent = 'TRANSFER 2 OF 4';
+      pnp.syncPromptLabel();
+      assert.ok(
+        stepLabel.textContent.includes('LUIS') && stepLabel.textContent.includes('TRANSFER 2 OF 4'),
+        'transfer_destination syncPromptLabel must reflect P2 and updated transfer step'
+      );
+
+      // P2 reveals/skips step 1 -> deducts 1 life when deductLife is true, switches back to P1
+      pnp.onReveal({ slotId: '1', deductLife: true });
+      assert.strictEqual(pnp.getState().players[1].lives, 4);
+      assert.strictEqual(pnp.getState().activeIndex, 0);
+
+      // Exit to solo restores state with zero storage mutations
+      pnp.exitToSolo();
+      assert.strictEqual(exitCount, 1);
+      assert.strictEqual(pnp.isActive(), false);
+      assert.strictEqual(
+        getLsWrites(),
+        0,
+        'transfer_destination Pass & Play must never write localStorage'
+      );
+    }
+
+    // 8d. Teammates (defaultLives: 5) and Line'm Up (6 slots, hint gating) state isolation
+    {
+      for (const mode of ['teammates', 'linem_up']) {
+        const env = createTestEnv();
+        const { pnp, getLsWrites } = env;
+        let exited = false;
+        const adapter = {
+          gameId: mode,
+          defaultLives: 5,
+          anchorSelector: mode === 'teammates' ? '#active-round-card' : '#fa-guess-panel',
+          getPuzzleNum: () => 5,
+          resetBoardForMatch() {},
+          revealAllRemaining() {},
+          exitToSolo() {
+            exited = true;
+          },
+        };
+        const st = pnp.startMatch(adapter, { p1Name: 'P1', p2Name: 'P2', livesPerPlayer: 5 });
+        assert.strictEqual(st.livesPerPlayer, 5);
+        assert.strictEqual(pnp.consumeHint().allowed, true, `${mode}: first hint should succeed`);
+        assert.strictEqual(
+          pnp.consumeHint().allowed,
+          false,
+          `${mode}: second hint on same turn must be blocked`
+        );
+        pnp.onGuessResult({ isCorrect: true, slotId: 'slot-0' });
+        assert.strictEqual(pnp.getState().activeIndex, 1);
+        pnp.exitToSolo();
+        assert.strictEqual(exited, true);
+        assert.strictEqual(getLsWrites(), 0, `${mode} Pass & Play must never write localStorage`);
+      }
+    }
   }
 
   // 7. FootyDialog integration, Escape dismissal, zero leaked listeners, and onboarding suppression
@@ -1929,7 +2162,7 @@ async function runTests() {
     assert.strictEqual(getLsWrites(), 0);
   }
 
-  // 13. Semantic theme tokens, 4-mode WCAG AA contrast, zero inline colors, 44px touch targets, and mobile stacking
+  // 14. Semantic theme tokens, 4-mode WCAG AA contrast, zero inline colors, 44px touch targets, and mobile stacking
   {
     const env = createTestEnv();
     const { pnp, document } = env;
