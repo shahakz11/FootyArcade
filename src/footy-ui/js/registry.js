@@ -4,7 +4,6 @@
 // More Daily Challenges Suggestions Component
 // ────────────────────────────────────────────────────────
 export const DEFAULT_LAUNCH_DATE = '2026-07-27';
-export const DEFAULT_CYCLE_DAYS = 180;
 
 export const GAMES_REGISTRY = [
   {
@@ -148,22 +147,6 @@ export function getLaunchDaysDiff(launchStr, targetDate) {
   }
 
   return Math.floor((targetUtc - launchUtc) / (86400 * 1000));
-}
-
-export function resolveGameCycleDays(game) {
-  const rawCycle = game && game.cycleDays !== undefined ? parseInt(game.cycleDays, 10) : NaN;
-  if (Number.isFinite(rawCycle) && rawCycle > 0) {
-    return rawCycle;
-  }
-  if (game && game.id) {
-    const regEntry = GAMES_REGISTRY.find((g) => g.id === game.id);
-    const regCycle =
-      regEntry && regEntry.cycleDays !== undefined ? parseInt(regEntry.cycleDays, 10) : NaN;
-    if (Number.isFinite(regCycle) && regCycle > 0) {
-      return regCycle;
-    }
-  }
-  return DEFAULT_CYCLE_DAYS;
 }
 
 /**
