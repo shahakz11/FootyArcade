@@ -134,11 +134,11 @@ for g in games:
     launch = g.get("launchDate", "")
     cycle = g.get("cycleDays")
     fd_pnum, fd_cid = fetch_daily.puzzle_for_offset(0, launch, game_id=gid, cycle_days=cycle)
-    vd_cid = verify_daily_puzzles.calculate_puzzle_num(0, launch, cycle_days=cycle, game_id=gid)
+    vd_pnum, vd_cid = verify_daily_puzzles.calculate_puzzle_num(0, launch, cycle_days=cycle, game_id=gid)
     hub_pnum, hub_cid = hub_fn(0, launch, game_id=gid, cycle_days=cycle)
     results[gid] = {
         "fetch_daily": [fd_pnum, fd_cid],
-        "verify_daily": vd_cid,
+        "verify_daily": [vd_pnum, vd_cid],
         "answer_hub": [hub_pnum, hub_cid],
     }
 print(json.dumps({"utc_date": datetime.now(UTC).date().isoformat(), "games": results}, sort_keys=True))
@@ -168,12 +168,9 @@ print(json.dumps({"utc_date": datetime.now(UTC).date().isoformat(), "games": res
                 vals["answer_hub"],
                 f"fetch_daily vs build_trivia_and_answers mismatch for {gid}",
             )
-            expected_verifier_cid = (
-                vals["fetch_daily"][1] if vals["fetch_daily"][1] is not None else 1
-            )
             self.assertEqual(
                 vals["verify_daily"],
-                expected_verifier_cid,
+                vals["fetch_daily"],
                 f"verify_daily_puzzles vs fetch_daily mismatch for {gid}",
             )
 
@@ -199,17 +196,17 @@ print(json.dumps({"utc_date": datetime.now(UTC).date().isoformat(), "games": res
             fd_pnum, fd_cid = fetch_daily.puzzle_for_offset(
                 0, "2026-07-27", game_id="top_scorers", cycle_days=360
             )
-            vd_cid = verify_daily_puzzles.calculate_puzzle_num(
+            vd_pnum, vd_cid = verify_daily_puzzles.calculate_puzzle_num(
                 0, "2026-07-27", cycle_days=360, game_id="top_scorers"
             )
-            self.assertEqual(fd_cid, vd_cid)
+            self.assertEqual((fd_pnum, fd_cid), (vd_pnum, vd_cid))
             self.assertIsNotNone(fd_pnum)
 
 
 class TestVerifyDailyPuzzlesFixOffsetGuard(unittest.TestCase):
     def test_recompile_fixed_games_offset_rules(self):
         sample_games = [{"id": "top_scorers", "maxBackDays": 7}]
-        puzzles = {"top_scorers": 42}
+        puzzles = {"top_scorers": (149, 46)}
 
         # Forward offset (+1): must skip compile_game completely
         calls = []
@@ -217,20 +214,25 @@ class TestVerifyDailyPuzzlesFixOffsetGuard(unittest.TestCase):
             sample_games,
             puzzles,
             offset=1,
-            compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+            compile_fn=lambda g, p, day_offset=0, content_puzzle_id=None: calls.append(
+                (g["id"], p, day_offset, content_puzzle_id)
+            ),
         )
         self.assertEqual(calls, [])
         self.assertEqual(res, [])
 
-        # Today (0): must compile day_offset=0
+        # Today (0): must compile day_offset=0 with distinct chrono_pnum and content_puzzle_id
         calls.clear()
-        verify_daily_puzzles.recompile_fixed_games(
+        res_today = verify_daily_puzzles.recompile_fixed_games(
             sample_games,
             puzzles,
             offset=0,
-            compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+            compile_fn=lambda g, p, day_offset=0, content_puzzle_id=None: calls.append(
+                (g["id"], p, day_offset, content_puzzle_id)
+            ),
         )
-        self.assertEqual(calls, [("top_scorers", 42, 0)])
+        self.assertEqual(calls, [("top_scorers", 149, 0, 46)])
+        self.assertEqual(res_today, [("top_scorers", 149, 0, 46)])
 
         # Past archive (-1 and -7): must compile day_offset=1 and day_offset=7
         for past_off, expected_day_offset in ((-1, 1), (-7, 7)):
@@ -239,9 +241,11 @@ class TestVerifyDailyPuzzlesFixOffsetGuard(unittest.TestCase):
                 sample_games,
                 puzzles,
                 offset=past_off,
-                compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+                compile_fn=lambda g, p, day_offset=0, content_puzzle_id=None: calls.append(
+                    (g["id"], p, day_offset, content_puzzle_id)
+                ),
             )
-            self.assertEqual(calls, [("top_scorers", 42, expected_day_offset)])
+            self.assertEqual(calls, [("top_scorers", 149, expected_day_offset, 46)])
 
         # Outside archive window (-8 > maxBackDays=7): must skip compile_game
         calls.clear()
@@ -249,7 +253,9 @@ class TestVerifyDailyPuzzlesFixOffsetGuard(unittest.TestCase):
             sample_games,
             puzzles,
             offset=-8,
-            compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+            compile_fn=lambda g, p, day_offset=0, content_puzzle_id=None: calls.append(
+                (g["id"], p, day_offset, content_puzzle_id)
+            ),
         )
         self.assertEqual(calls, [])
 
@@ -259,9 +265,35 @@ class TestVerifyDailyPuzzlesFixOffsetGuard(unittest.TestCase):
             sample_games,
             {"top_scorers": "1..360"},
             offset=0,
-            compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+            compile_fn=lambda g, p, day_offset=0, content_puzzle_id=None: calls.append(
+                (g["id"], p, day_offset, content_puzzle_id)
+            ),
         )
         self.assertEqual(calls, [])
+
+        # Pre-launch (None, None) or non-positive IDs: must skip without raising TypeError
+        calls.clear()
+        for skipped_val in ((None, None), (None, 46), (149, None), (0, 46), (149, 0)):
+            verify_daily_puzzles.recompile_fixed_games(
+                sample_games,
+                {"top_scorers": skipped_val},
+                offset=0,
+                compile_fn=lambda g, p, day_offset=0, content_puzzle_id=None: calls.append(
+                    (g["id"], p, day_offset, content_puzzle_id)
+                ),
+            )
+        self.assertEqual(calls, [])
+
+        # Bare integer must be rejected clearly instead of silently conflating chrono and content IDs
+        with self.assertRaises(TypeError):
+            verify_daily_puzzles.recompile_fixed_games(
+                sample_games,
+                {"top_scorers": 46},
+                offset=0,
+                compile_fn=lambda g, p, day_offset=0, content_puzzle_id=None: calls.append(
+                    (g["id"], p, day_offset, content_puzzle_id)
+                ),
+            )
 
     def test_main_fix_forward_offset_skips_compile_game_and_preserves_d1_archive(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -314,6 +346,7 @@ class TestVerifyDailyPuzzlesFixOffsetGuard(unittest.TestCase):
             self.assertEqual(d1_path.read_text(encoding="utf-8"), "<!-- sentinel d1 archive -->")
 
     def test_main_fix_zero_and_negative_offsets_compile_expected_slot(self):
+        real_ledger = verify_daily_puzzles.load_schedule_ledger()
         for cli_offset, expected_day_offset in (("0", 0), ("-2", 2)):
             with tempfile.TemporaryDirectory() as tmpdir:
                 fake_verifier = mock.MagicMock()
@@ -340,6 +373,9 @@ class TestVerifyDailyPuzzlesFixOffsetGuard(unittest.TestCase):
                             "--no-report-sheet",
                         ],
                     ),
+                    mock.patch.object(
+                        verify_daily_puzzles, "load_schedule_ledger", return_value=real_ledger
+                    ),
                     mock.patch.object(verify_daily_puzzles, "GAMES_JSON", str(GAMES_JSON_PATH)),
                     mock.patch.object(
                         verify_daily_puzzles, "PuzzleVerifier", return_value=fake_verifier
@@ -359,8 +395,151 @@ class TestVerifyDailyPuzzlesFixOffsetGuard(unittest.TestCase):
                         os.chdir(orig_cwd)
 
                 mock_compile.assert_called_once()
-                _, kwargs = mock_compile.call_args
+                args_call, kwargs = mock_compile.call_args
                 self.assertEqual(kwargs.get("day_offset"), expected_day_offset)
+                games_data = json.loads(GAMES_JSON_PATH.read_text(encoding="utf-8"))
+                ts_cfg = next(g for g in games_data if g["id"] == "top_scorers")
+                expected_chrono, expected_content = verify_daily_puzzles.calculate_puzzle_num(
+                    int(cli_offset),
+                    ts_cfg.get("launchDate", ""),
+                    cycle_days=ts_cfg.get("cycleDays"),
+                    game_id="top_scorers",
+                )
+                self.assertEqual(args_call[1], expected_chrono)
+                self.assertEqual(kwargs.get("content_puzzle_id"), expected_content)
+
+    def test_main_fix_manual_puzzle_resolves_scheduled_offset_and_skips_unscheduled(self):
+        fixed_utc_now = datetime(2026, 12, 22, 12, 0, 0, tzinfo=UTC)
+
+        class _FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return fixed_utc_now.astimezone(tz) if tz is not None else fixed_utc_now
+
+        fake_ledger = {
+            "2026-12-20": {"puzzles": {"top_scorers": 44}},
+            "2026-12-22": {"puzzles": {"top_scorers": 46}},
+        }
+
+        for manual_puzzle, expected_call in (
+            ("44", (147, 2, 44)),
+            ("99", None),
+        ):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                fake_verifier = mock.MagicMock()
+                fake_verifier.issues = []
+                fake_verifier.fixes = ["fixed entity"]
+                fake_verifier.ai_checks = []
+                fake_verifier.skipped_league_checks = []
+                fake_verifier.audit_supporting_datasets.return_value = 0
+                fake_verifier.run_deterministic_audit.return_value = ("q", "s", {})
+                fake_verifier.save_fixes.return_value = 1
+
+                with (
+                    mock.patch.object(
+                        sys,
+                        "argv",
+                        [
+                            "verify_daily_puzzles.py",
+                            "--fix",
+                            "--puzzle",
+                            manual_puzzle,
+                            "--game",
+                            "top_scorers",
+                            "--no-ai-guard",
+                            "--no-report-sheet",
+                        ],
+                    ),
+                    mock.patch.object(verify_daily_puzzles, "datetime", _FrozenDatetime),
+                    mock.patch.object(
+                        verify_daily_puzzles, "load_schedule_ledger", return_value=fake_ledger
+                    ),
+                    mock.patch.object(
+                        verify_daily_puzzles,
+                        "_load_schedule_ledger_cached",
+                        return_value=fake_ledger,
+                    ),
+                    mock.patch.object(verify_daily_puzzles, "GAMES_JSON", str(GAMES_JSON_PATH)),
+                    mock.patch.object(
+                        verify_daily_puzzles, "PuzzleVerifier", return_value=fake_verifier
+                    ),
+                    mock.patch.object(verify_daily_puzzles, "sync_approved_reviews"),
+                    mock.patch.object(verify_daily_puzzles, "sync_approved_overrides"),
+                    mock.patch.object(
+                        verify_daily_puzzles, "verify_nationality_taxonomy", return_value=[]
+                    ),
+                    mock.patch.object(verify_daily_puzzles, "compile_game") as mock_compile,
+                ):
+                    orig_cwd = os.getcwd()
+                    try:
+                        os.chdir(tmpdir)
+                        verify_daily_puzzles.main()
+                    finally:
+                        os.chdir(orig_cwd)
+
+                if expected_call is None:
+                    mock_compile.assert_not_called()
+                else:
+                    mock_compile.assert_called_once()
+                    args_call, kwargs = mock_compile.call_args
+                    self.assertEqual(
+                        (args_call[1], kwargs.get("day_offset"), kwargs.get("content_puzzle_id")),
+                        expected_call,
+                    )
+
+    def test_main_fix_pre_launch_date_skips_recompilation_without_error(self):
+        pre_launch_utc = datetime(2026, 7, 20, 12, 0, 0, tzinfo=UTC)
+
+        class _FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return pre_launch_utc.astimezone(tz) if tz is not None else pre_launch_utc
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            fake_verifier = mock.MagicMock()
+            fake_verifier.issues = []
+            fake_verifier.fixes = ["fixed entity"]
+            fake_verifier.ai_checks = []
+            fake_verifier.skipped_league_checks = []
+            fake_verifier.audit_supporting_datasets.return_value = 0
+            fake_verifier.run_deterministic_audit.return_value = ("q", "s", {})
+            fake_verifier.save_fixes.return_value = 1
+
+            with (
+                mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "verify_daily_puzzles.py",
+                        "--fix",
+                        "--offset",
+                        "0",
+                        "--game",
+                        "top_scorers",
+                        "--no-ai-guard",
+                        "--no-report-sheet",
+                    ],
+                ),
+                mock.patch.object(verify_daily_puzzles, "datetime", _FrozenDatetime),
+                mock.patch.object(verify_daily_puzzles, "GAMES_JSON", str(GAMES_JSON_PATH)),
+                mock.patch.object(
+                    verify_daily_puzzles, "PuzzleVerifier", return_value=fake_verifier
+                ),
+                mock.patch.object(verify_daily_puzzles, "sync_approved_reviews"),
+                mock.patch.object(verify_daily_puzzles, "sync_approved_overrides"),
+                mock.patch.object(
+                    verify_daily_puzzles, "verify_nationality_taxonomy", return_value=[]
+                ),
+                mock.patch.object(verify_daily_puzzles, "compile_game") as mock_compile,
+            ):
+                orig_cwd = os.getcwd()
+                try:
+                    os.chdir(tmpdir)
+                    verify_daily_puzzles.main()
+                finally:
+                    os.chdir(orig_cwd)
+
+            mock_compile.assert_not_called()
 
 
 class TestArchiveLangSwitcherParity(unittest.TestCase):

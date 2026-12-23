@@ -450,7 +450,7 @@ def calculate_puzzle_num(
         cycle_days = _load_cycle_days_map().get(game_id)
     effective_cycle = int(cycle_days) if cycle_days and int(cycle_days) > 0 else TOTAL_DAYS
     ledger = schedule_ledger if schedule_ledger is not None else _load_schedule_ledger_cached()
-    _, content_id = resolve_puzzle_ids(
+    chrono_pnum, content_id = resolve_puzzle_ids(
         target_date,
         launch_date_str,
         game_id,
@@ -458,9 +458,107 @@ def calculate_puzzle_num(
         ledger,
         default_cycle_days=TOTAL_DAYS,
     )
-    if content_id is None:
-        return 1
-    return content_id
+    return chrono_pnum, content_id
+
+
+def find_scheduled_day_offsets_for_content_id(
+    gcfg,
+    content_id,
+    *,
+    base_date=None,
+    schedule_ledger=None,
+):
+    """Find live/archive (day_offset, chrono_pnum) slots in 0..maxBackDays whose content_id matches."""
+    if (
+        not gcfg
+        or not isinstance(content_id, int)
+        or isinstance(content_id, bool)
+        or content_id <= 0
+    ):
+        return []
+
+    gid = gcfg.get("id", "")
+    launch_date_str = gcfg.get("launchDate", "")
+    cycle_days = gcfg.get("cycleDays")
+    max_back_days = max(0, int(gcfg.get("maxBackDays", 7)))
+    ledger = schedule_ledger if schedule_ledger is not None else _load_schedule_ledger_cached()
+
+    matches = []
+    for day_offset in range(max_back_days + 1):
+        chrono_pnum, resolved_content_id = calculate_puzzle_num(
+            -day_offset,
+            launch_date_str,
+            cycle_days=cycle_days,
+            game_id=gid,
+            base_date=base_date,
+            schedule_ledger=ledger,
+        )
+        if chrono_pnum is None or resolved_content_id is None:
+            continue
+        if chrono_pnum > 0 and resolved_content_id == content_id:
+            matches.append((day_offset, chrono_pnum))
+    return matches
+
+
+def recompile_scheduled_days_for_content_id(
+    gcfg,
+    content_id,
+    *,
+    base_date=None,
+    schedule_ledger=None,
+    compile_fn=None,
+):
+    """Recompile only live/archive day offsets (0..maxBackDays) currently serving content_id."""
+    if not gcfg:
+        return []
+    compiler = compile_fn if compile_fn is not None else compile_game
+    matches = find_scheduled_day_offsets_for_content_id(
+        gcfg,
+        content_id,
+        base_date=base_date,
+        schedule_ledger=schedule_ledger,
+    )
+    recompiled = []
+    gid = gcfg.get("id", "")
+    for day_offset, chrono_pnum in matches:
+        compiler(
+            gcfg,
+            chrono_pnum,
+            day_offset=day_offset,
+            content_puzzle_id=content_id,
+        )
+        recompiled.append((gid, chrono_pnum, day_offset, content_id))
+    return recompiled
+
+
+def _format_puzzles_verified_for_report(puzzles_verified):
+    """Format puzzles_verified cleanly for JSON audit reports."""
+    formatted = {}
+    for gid, entry in puzzles_verified.items():
+        if isinstance(entry, tuple) and len(entry) == 2:
+            chrono_pnum, content_id = entry
+            formatted[gid] = {
+                "chrono_puzzle_num": chrono_pnum,
+                "content_id": content_id,
+            }
+        else:
+            formatted[gid] = entry
+    return formatted
+
+
+def _extract_sample_puzzle_num(puzzles_verified):
+    """Extract a scalar puzzle number for webhook reporting from puzzles_verified."""
+    if not puzzles_verified:
+        return 0
+    first_val = next(iter(puzzles_verified.values()))
+    if isinstance(first_val, tuple) and len(first_val) == 2:
+        chrono_pnum, content_id = first_val
+        if chrono_pnum is not None:
+            return chrono_pnum
+        if content_id is not None:
+            return content_id
+        return 0
+    return first_val
 
 
 NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 403, 404})
@@ -7244,7 +7342,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                 games_by_id = {g["id"]: g for g in json.load(gf)}
         gcfg = (games_by_id or {}).get(gid)
         if gcfg:
-            compile_game(gcfg, pnum, day_offset=0)
+            recompile_scheduled_days_for_content_id(gcfg, pnum)
 
     return True, f"Updated {csv_path} [{gid} #{pnum}] {field}"
 
@@ -8130,7 +8228,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                 games_by_id = {g["id"]: g for g in json.load(gf)}
         gcfg = (games_by_id or {}).get(gid)
         if gcfg:
-            compile_game(gcfg, pnum, day_offset=0)
+            recompile_scheduled_days_for_content_id(gcfg, pnum)
 
     return True, f"Applied override '{player_name}' to {csv_path} [{gid} #{pnum}]"
 
@@ -8698,11 +8796,36 @@ def recompile_fixed_games(games, puzzles_verified, offset, compile_fn=None):
     )
     for g in games:
         gid = g["id"]
-        p_num = puzzles_verified.get(gid)
+        entry = puzzles_verified.get(gid)
+        if isinstance(entry, tuple) and len(entry) == 2:
+            chrono_pnum, content_id = entry
+        elif isinstance(entry, int) and not isinstance(entry, bool):
+            raise TypeError(
+                f"recompile_fixed_games expected a (chrono_pnum, content_id) tuple for '{gid}', "
+                f"got bare int {entry!r}"
+            )
+        else:
+            continue
+
+        if (
+            not isinstance(chrono_pnum, int)
+            or isinstance(chrono_pnum, bool)
+            or chrono_pnum <= 0
+            or not isinstance(content_id, int)
+            or isinstance(content_id, bool)
+            or content_id <= 0
+        ):
+            continue
+
         max_back_days = int(g.get("maxBackDays", 7))
-        if isinstance(p_num, int) and p_num > 0 and archive_day_offset <= max_back_days:
-            compiler(g, p_num, day_offset=archive_day_offset)
-            recompiled.append((gid, p_num, archive_day_offset))
+        if archive_day_offset <= max_back_days:
+            compiler(
+                g,
+                chrono_pnum,
+                day_offset=archive_day_offset,
+                content_puzzle_id=content_id,
+            )
+            recompiled.append((gid, chrono_pnum, archive_day_offset, content_id))
     return recompiled
 
 
@@ -9017,25 +9140,30 @@ def main():
 
         seen_pnums = []
         for off in offsets:
-            p_num = (
-                args.puzzle
-                if args.puzzle > 0
-                else calculate_puzzle_num(
+            if args.puzzle > 0:
+                chrono_pnum, content_id = None, args.puzzle
+            else:
+                chrono_pnum, content_id = calculate_puzzle_num(
                     off,
                     g.get("launchDate", ""),
                     cycle_days=g.get("cycleDays"),
                     game_id=gid,
                     schedule_ledger=schedule_ledger,
                 )
-            )
-            seen_pnums.append(p_num)
+            audit_pnum = content_id if content_id is not None else 1
+            seen_pnums.append(audit_pnum)
             if off == primary_offset:
-                puzzles_verified[gid] = p_num
-            print(
-                f"🔍 [Tier 1 Deterministic] Checking [{g['name']}] — offset {off} (Puzzle #{p_num})..."
+                puzzles_verified[gid] = (chrono_pnum, content_id)
+            puzzle_label = (
+                f"Puzzle #{chrono_pnum}, content #{audit_pnum}"
+                if chrono_pnum is not None and chrono_pnum != audit_pnum
+                else f"Puzzle #{audit_pnum}"
             )
-            question, summary_str, meta = verifier.run_deterministic_audit(gid, p_num)
-            record_game_meta_entry(game_meta, gid, p_num, question, summary_str, meta)
+            print(
+                f"🔍 [Tier 1 Deterministic] Checking [{g['name']}] — offset {off} ({puzzle_label})..."
+            )
+            question, summary_str, meta = verifier.run_deterministic_audit(gid, audit_pnum)
+            record_game_meta_entry(game_meta, gid, audit_pnum, question, summary_str, meta)
 
         # Freshness check: when auditing multiple offsets without an explicit --puzzle override,
         # consecutive daily offsets must resolve to distinct puzzle numbers.
@@ -9087,7 +9215,16 @@ def main():
 
     # Recompile if fixes applied
     if fixes_count > 0 and not args.dry_run:
-        recompile_fixed_games(games, puzzles_verified, primary_offset)
+        if args.puzzle > 0:
+            for g in games:
+                if g["id"] in puzzles_verified:
+                    recompile_scheduled_days_for_content_id(
+                        g,
+                        args.puzzle,
+                        schedule_ledger=schedule_ledger,
+                    )
+        else:
+            recompile_fixed_games(games, puzzles_verified, primary_offset)
 
     exec_time = time.time() - start_time
     error_count = sum(1 for i in verifier.issues if i["severity"] == "ERROR")
@@ -9133,7 +9270,7 @@ def main():
             "offset": args.offset,
             "allDays": args.all_days,
             "status": overall_status,
-            "puzzles": puzzles_verified,
+            "puzzles": _format_puzzles_verified_for_report(puzzles_verified),
             "skippedLeagueChecks": len(verifier.skipped_league_checks),
             "issues": verifier.issues,
             "fixes": verifier.fixes,
@@ -9191,7 +9328,7 @@ def main():
                         }
                     )
 
-        sample_pnum = next(iter(puzzles_verified.values())) if puzzles_verified else 0
+        sample_pnum = _extract_sample_puzzle_num(puzzles_verified)
         send_webhook_report(
             target_date=target_date_str,
             puzzle_num=sample_pnum,

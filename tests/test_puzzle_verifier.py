@@ -86,19 +86,34 @@ class TestPuzzleVerifier(unittest.TestCase):
 
     def test_calculate_puzzle_num(self):
         # Default 180 fallback when no game_id or cycle_days supplied
-        p_today = calculate_puzzle_num(0)
-        p_tomorrow = calculate_puzzle_num(1)
+        chrono_today, p_today = calculate_puzzle_num(0)
+        chrono_tomorrow, p_tomorrow = calculate_puzzle_num(1)
+        self.assertGreaterEqual(chrono_today, 1)
+        self.assertEqual(chrono_tomorrow, chrono_today + 1)
         self.assertTrue(1 <= p_today <= 180)
         self.assertTrue(1 <= p_tomorrow <= 180)
         self.assertEqual((p_today % 180) + 1, p_tomorrow)
 
+        # Pre-launch date must return (None, None)
+        self.assertEqual(
+            calculate_puzzle_num(
+                0,
+                "2026-07-27",
+                cycle_days=360,
+                game_id="top_scorers",
+                base_date="2026-07-26",
+                schedule_ledger={},
+            ),
+            (None, None),
+        )
+
         # Per-game cycleDays from games.json (360-day and 365-day modes)
-        from datetime import date, timedelta
+        from datetime import UTC, datetime, timedelta
         from fetch_daily import load_schedule_ledger
         from scripts.schedule_resolver import resolve_puzzle_ids
 
         ledger = load_schedule_ledger()
-        today_d = date.today()
+        today_d = datetime.now(UTC).date()
         with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
             games = json.load(f)
         for g in games:
@@ -106,27 +121,34 @@ class TestPuzzleVerifier(unittest.TestCase):
             cycle = int(g["cycleDays"])
             launch = g.get("launchDate", "")
             self.assertGreaterEqual(cycle, 360, f"{gid} must have cycleDays >= 360")
-            p0 = calculate_puzzle_num(0, launch, cycle_days=cycle, game_id=gid)
-            p1 = calculate_puzzle_num(1, launch, cycle_days=cycle, game_id=gid)
+            c0, p0 = calculate_puzzle_num(0, launch, cycle_days=cycle, game_id=gid)
+            c1, p1 = calculate_puzzle_num(1, launch, cycle_days=cycle, game_id=gid)
+            self.assertGreaterEqual(c0, 1, f"{gid} c0={c0} must be >= 1")
+            self.assertEqual(c1, c0 + 1, f"{gid} chrono_pnum must advance by 1")
             self.assertTrue(1 <= p0 <= cycle, f"{gid} p0={p0} out of 1..{cycle}")
             self.assertTrue(1 <= p1 <= cycle, f"{gid} p1={p1} out of 1..{cycle}")
             self.assertNotEqual(p0, p1, f"{gid} consecutive offsets must be distinct")
 
-            # Verify resolved content IDs match the shared schedule resolver
-            _, expected_p0 = resolve_puzzle_ids(today_d, launch, gid, cycle, ledger)
-            _, expected_p1 = resolve_puzzle_ids(
+            # Verify resolved (chrono_pnum, content_id) pairs match the shared schedule resolver
+            expected_pair0 = resolve_puzzle_ids(today_d, launch, gid, cycle, ledger)
+            expected_pair1 = resolve_puzzle_ids(
                 today_d + timedelta(days=1), launch, gid, cycle, ledger
             )
-            self.assertEqual(p0, expected_p0, f"{gid} offset 0 mismatch vs schedule_resolver")
-            self.assertEqual(p1, expected_p1, f"{gid} offset 1 mismatch vs schedule_resolver")
+            self.assertEqual(
+                (c0, p0), expected_pair0, f"{gid} offset 0 mismatch vs schedule_resolver"
+            )
+            self.assertEqual(
+                (c1, p1), expected_pair1, f"{gid} offset 1 mismatch vs schedule_resolver"
+            )
 
             # Linear wrap still holds when no ledger overrides are applied
-            lin0 = calculate_puzzle_num(
+            lin_c0, lin0 = calculate_puzzle_num(
                 0, launch, cycle_days=cycle, game_id=gid, schedule_ledger={}
             )
-            lin1 = calculate_puzzle_num(
+            lin_c1, lin1 = calculate_puzzle_num(
                 1, launch, cycle_days=cycle, game_id=gid, schedule_ledger={}
             )
+            self.assertEqual(lin_c1, lin_c0 + 1)
             self.assertEqual(
                 (lin0 % cycle) + 1, lin1, f"{gid} linear wrap mismatch for cycle={cycle}"
             )
@@ -134,18 +156,18 @@ class TestPuzzleVerifier(unittest.TestCase):
         # Explicit 365-day wrap check for teammates (without schedule_ledger overrides)
         teammates = next(g for g in games if g["id"] == "teammates")
         self.assertEqual(teammates["cycleDays"], 365)
-        self.assertEqual(
-            calculate_puzzle_num(
-                0, teammates["launchDate"], cycle_days=365, game_id="teammates", schedule_ledger={}
-            ),
-            calculate_puzzle_num(
-                365,
-                teammates["launchDate"],
-                cycle_days=365,
-                game_id="teammates",
-                schedule_ledger={},
-            ),
+        tm_c0, tm_p0 = calculate_puzzle_num(
+            0, teammates["launchDate"], cycle_days=365, game_id="teammates", schedule_ledger={}
         )
+        tm_c365, tm_p365 = calculate_puzzle_num(
+            365,
+            teammates["launchDate"],
+            cycle_days=365,
+            game_id="teammates",
+            schedule_ledger={},
+        )
+        self.assertEqual(tm_c365, tm_c0 + 365)
+        self.assertEqual(tm_p0, tm_p365)
 
     def test_parse_offsets_arg(self):
         self.assertEqual(parse_offsets_arg("0-7", 1), [0, 1, 2, 3, 4, 5, 6, 7])
@@ -163,7 +185,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             gid = g["id"]
             pnums = []
             for offset in range(8):
-                pnum = calculate_puzzle_num(
+                _chrono, pnum = calculate_puzzle_num(
                     offset, g.get("launchDate", ""), cycle_days=g.get("cycleDays"), game_id=gid
                 )
                 pnums.append(pnum)
@@ -515,6 +537,10 @@ class TestPuzzleVerifier(unittest.TestCase):
             patch.dict(os.environ, {"ADMIN_API_TOKEN": "test-admin-secret"}),
             patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
             patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=fake_load_tat),
+            patch(
+                "scripts.verify_daily_puzzles.find_scheduled_day_offsets_for_content_id",
+                return_value=[(0, 149)],
+            ),
             patch("scripts.verify_daily_puzzles.compile_game") as mock_compile,
             patch("urllib.request.urlopen", side_effect=fake_urlopen),
         ):
@@ -522,6 +548,10 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         self.assertEqual(applied, 1)
         self.assertEqual(mock_compile.call_count, 1)
+        call_args, call_kwargs = mock_compile.call_args
+        self.assertEqual(call_args[1], 149)
+        self.assertEqual(call_kwargs.get("day_offset"), 0)
+        self.assertEqual(call_kwargs.get("content_puzzle_id"), 1)
         self.assertEqual(len(post_requests), 2)
         self.assertEqual(post_requests[0]["type"], "get_approved_reviews")
         self.assertEqual(post_requests[0]["adminToken"], "test-admin-secret")
@@ -2921,6 +2951,10 @@ class TestPuzzleVerifier(unittest.TestCase):
             patch.dict(os.environ, {"ADMIN_API_TOKEN": "test-override-admin"}),
             patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
             patch.object(PuzzleVerifier, "run_deterministic_audit", return_value=None),
+            patch(
+                "scripts.verify_daily_puzzles.find_scheduled_day_offsets_for_content_id",
+                return_value=[(0, 149)],
+            ),
             patch("scripts.verify_daily_puzzles.compile_game") as mock_compile,
             patch("urllib.request.urlopen", side_effect=fake_urlopen),
         ):
@@ -2928,6 +2962,10 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         self.assertEqual(applied, 6)
         self.assertEqual(mock_compile.call_count, 6)
+        for call in mock_compile.call_args_list:
+            self.assertEqual(call.args[1], 149)
+            self.assertEqual(call.kwargs.get("day_offset"), 0)
+            self.assertEqual(call.kwargs.get("content_puzzle_id"), 1)
 
         # 1 get_approved_overrides + 6 mark_override_applied calls (rows 2..7 only)
         self.assertEqual(len(post_requests), 7)
@@ -5067,6 +5105,177 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 if i["severity"] == "ERROR" and "Metadata " in i["message"]
             ]
             self.assertEqual(parity_errs, [], parity_errs)
+
+    def test_approved_review_and_override_recompile_only_matching_scheduled_offsets(self):
+        """apply_approved_review_to_csv and apply_approved_override_to_csv pass distinct
+        (chrono_pnum, content_puzzle_id) only for matching live/archive offsets in 0..maxBackDays."""
+        from datetime import UTC, datetime
+        from scripts.verify_daily_puzzles import (
+            apply_approved_override_to_csv,
+            apply_approved_review_to_csv,
+        )
+
+        fixed_utc = datetime(2026, 12, 22, 12, 0, 0, tzinfo=UTC)
+
+        class _FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return fixed_utc.astimezone(tz) if tz is not None else fixed_utc
+
+        # Launch 2026-07-27:
+        # 2026-12-22 (day_offset=0) -> chrono 149, content 46
+        # 2026-12-19 (day_offset=3) -> chrono 146, content 44
+        # 2026-12-23 (future +1)    -> chrono 150, content 47 (must NOT recompile)
+        # 2026-12-14 (day_offset=8) -> chrono 141, content 99 (outside maxBackDays=7, must NOT recompile)
+        fake_ledger = {
+            "2026-12-22": {"puzzles": {"top_scorers": 46}},
+            "2026-12-19": {"puzzles": {"top_scorers": 44}},
+            "2026-12-23": {"puzzles": {"top_scorers": 47}},
+            "2026-12-14": {"puzzles": {"top_scorers": 99}},
+        }
+        games_by_id = {
+            "top_scorers": {
+                "id": "top_scorers",
+                "launchDate": "2026-07-27",
+                "cycleDays": 360,
+                "maxBackDays": 7,
+            }
+        }
+
+        tmp_dir = tempfile.mkdtemp(prefix="fa_recompile_offsets_")
+        self.addCleanup(shutil.rmtree, tmp_dir, True)
+        csv_path = os.path.join(tmp_dir, "daily_scorers_games.csv")
+        ledger_path = os.path.join(tmp_dir, "approved_overrides.json")
+
+        def _write_scorers_csv():
+            with open(csv_path, "w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "game_day",
+                        "selected_target",
+                        "player_name",
+                        "club_name",
+                        "goals",
+                        "appearances",
+                        "nationality",
+                        "player_id",
+                    ],
+                )
+                writer.writeheader()
+                for day_num in (44, 46, 47, 99):
+                    writer.writerow(
+                        {
+                            "game_day": str(day_num),
+                            "selected_target": "Premier League 2023/24",
+                            "player_name": "Old Player",
+                            "club_name": "Arsenal",
+                            "goals": "20",
+                            "appearances": "30",
+                            "nationality": "England",
+                            "player_id": "1001",
+                        }
+                    )
+
+        patched_schemas = dict(GAME_CSV_SCHEMAS)
+        patched_schemas["top_scorers"] = dict(GAME_CSV_SCHEMAS["top_scorers"])
+        patched_schemas["top_scorers"]["csv_resolver"] = lambda _pnum: csv_path
+
+        # 1) apply_approved_review_to_csv: live (46 -> chrono 149, d=0), archive (44 -> chrono 146, d=3),
+        #    future (47 -> skipped), out-of-window (99 -> skipped)
+        for pnum, expected in (
+            (46, (149, 0, 46)),
+            (44, (146, 3, 44)),
+            (47, None),
+            (99, None),
+        ):
+            _write_scorers_csv()
+            with (
+                patch("scripts.verify_daily_puzzles.datetime", _FrozenDatetime),
+                patch(
+                    "scripts.verify_daily_puzzles._load_schedule_ledger_cached",
+                    return_value=fake_ledger,
+                ),
+                patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+                patch.object(PuzzleVerifier, "run_deterministic_audit", return_value=None),
+                patch("scripts.verify_daily_puzzles.compile_game") as mock_compile,
+            ):
+                ok, msg = apply_approved_review_to_csv(
+                    {
+                        "gameId": "top_scorers",
+                        "puzzleNum": pnum,
+                        "field": "player_name",
+                        "current": "Old Player",
+                        "correct": "New Player",
+                    },
+                    games_by_id=games_by_id,
+                    recompile=True,
+                )
+            self.assertTrue(ok, msg)
+            if expected is None:
+                mock_compile.assert_not_called()
+            else:
+                mock_compile.assert_called_once()
+                call_args, call_kwargs = mock_compile.call_args
+                self.assertEqual(
+                    (
+                        call_args[1],
+                        call_kwargs.get("day_offset"),
+                        call_kwargs.get("content_puzzle_id"),
+                    ),
+                    expected,
+                )
+
+        # 2) apply_approved_override_to_csv: same live/archive/out-of-window behavior
+        for pnum, expected in (
+            (46, (149, 0, 46)),
+            (44, (146, 3, 44)),
+            (47, None),
+            (99, None),
+        ):
+            _write_scorers_csv()
+            if os.path.exists(ledger_path):
+                os.unlink(ledger_path)
+            with (
+                patch("scripts.verify_daily_puzzles.datetime", _FrozenDatetime),
+                patch(
+                    "scripts.verify_daily_puzzles._load_schedule_ledger_cached",
+                    return_value=fake_ledger,
+                ),
+                patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+                patch.object(PuzzleVerifier, "run_deterministic_audit", return_value=None),
+                patch("scripts.verify_daily_puzzles.compile_game") as mock_compile,
+            ):
+                ok, msg = apply_approved_override_to_csv(
+                    {
+                        "gameId": "top_scorers",
+                        "puzzleNum": pnum,
+                        "puzzleId": str(pnum),
+                        "player_name": "Erling Haaland",
+                        "goals": 28,
+                        "club": "Manchester City",
+                        "appearances": "31",
+                        "nationality": "Norway",
+                        "player_id": "418560",
+                    },
+                    games_by_id=games_by_id,
+                    recompile=True,
+                    ledger_path=ledger_path,
+                )
+            self.assertTrue(ok, msg)
+            if expected is None:
+                mock_compile.assert_not_called()
+            else:
+                mock_compile.assert_called_once()
+                call_args, call_kwargs = mock_compile.call_args
+                self.assertEqual(
+                    (
+                        call_args[1],
+                        call_kwargs.get("day_offset"),
+                        call_kwargs.get("content_puzzle_id"),
+                    ),
+                    expected,
+                )
 
 
 if __name__ == "__main__":
