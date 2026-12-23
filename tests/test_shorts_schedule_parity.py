@@ -16,6 +16,7 @@ import datetime
 import json
 import os
 import sys
+import types
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -620,15 +621,23 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
             def get_player_career_stats(self, name):
                 return fake_stats if name == "Eden Hazard" else fake_stats_b
 
+        fake_playwright_mod = types.ModuleType("playwright")
+        fake_playwright_async_api = types.ModuleType("playwright.async_api")
+        fake_playwright_async_api.async_playwright = lambda: _FakePlaywrightCtx()
+        fake_playwright_mod.async_api = fake_playwright_async_api
+
         with tempfile.TemporaryDirectory() as tmp_dir:
             with (
                 patch.object(suu.datetime, "datetime", _FakeDateTime),
                 patch.object(h2h, "OUTPUT_CAROUSEL_DIR", tmp_dir),
                 patch.object(h2h, "PlayerStatsAggregator", _FakeAgg),
                 patch.object(h2h, "resolve_player_image_path", return_value="/tmp/img.png"),
-                patch(
-                    "playwright.async_api.async_playwright",
-                    return_value=_FakePlaywrightCtx(),
+                patch.dict(
+                    sys.modules,
+                    {
+                        "playwright": fake_playwright_mod,
+                        "playwright.async_api": fake_playwright_async_api,
+                    },
                 ),
             ):
                 slides, _ = await h2h.render_carousel_slides_async("Eden Hazard", "Neymar")
