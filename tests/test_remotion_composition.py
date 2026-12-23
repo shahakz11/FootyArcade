@@ -425,9 +425,12 @@ class TestRemotionComposition(unittest.TestCase):
         self.assertNotIn("staticFile('assets/audio/brazilian_phonk_drift.wav')", audio_code)
         self.assertIn("DEFAULT_MUSIC_TRACK = 'assets/audio/brazilian_phonk_drift.wav'", types_code)
 
-        # LineMUpComposition renders safe-zone captions from props and passes musicTrack without narrationAudio
-        self.assertIn("getCaptions", comp_code)
-        self.assertIn("activeCaption", comp_code)
+        # LineMUpComposition passes musicTrack without narrationAudio or burned-in subtitle captions
+        self.assertNotIn("getCaptions", comp_code)
+        self.assertNotIn("activeCaption", comp_code)
+        self.assertNotIn("CaptionCue", types_code)
+        self.assertNotIn("getCaptions", types_code)
+        self.assertNotIn("captions?:", types_code)
         self.assertIn("musicTrack={musicTrack}", comp_code)
         self.assertNotIn("narrationAudio", comp_code)
 

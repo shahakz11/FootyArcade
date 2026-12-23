@@ -154,18 +154,11 @@ class TestTeammatesShortUnit(unittest.TestCase):
             )
             self.assertEqual(frame.size, (1080, 1920))
 
-        # Verify optional caption_text renders cleanly on 1080x1920 frame
-        frame_with_cap = rts.render_teammates_frame(
-            None,
-            sample,
-            portrait_img=portrait,
-            round_num=5,
-            frame_idx=240,
-            total_frames=300,
-            caption_text="They played together at Real Madrid, Tottenham Hotspur.",
-            caption_cache={},
-        )
-        self.assertEqual(frame_with_cap.size, (1080, 1920))
+        import inspect
+
+        sig = inspect.signature(rts.render_teammates_frame)
+        self.assertNotIn("caption_text", sig.parameters)
+        self.assertNotIn("caption_cache", sig.parameters)
 
 
 class TestTeammatesShortRenderMP4(unittest.TestCase):

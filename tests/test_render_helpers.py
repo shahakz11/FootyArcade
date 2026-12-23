@@ -491,69 +491,22 @@ class TestPillowCaptionHelpers(unittest.TestCase):
             w, _ = rh._measure_text_bbox(font, line, stroke_width=4)
             self.assertLessEqual(w, 860)
 
-    def test_render_caption_overlay_stays_within_safe_zone(self):
-        try:
-            from PIL import Image  # noqa: F401
-        except ImportError:
-            self.skipTest("Pillow not installed in this Python environment")
-
-        safe_x = (70, 1010)
-        safe_y = (1465, 1650)
-        overlay = rh.render_caption_overlay(
-            "Number one signed from Borussia Dortmund for 103 million! Who is this superstar?",
-            width=1080,
-            height=1920,
-            safe_x=safe_x,
-            safe_y=safe_y,
-        )
-        self.assertEqual(overlay.size, (1080, 1920))
-        self.assertEqual(overlay.mode, "RGBA")
-        bbox = overlay.getbbox()
-        self.assertIsNotNone(bbox)
-        x0, y0, x1, y1 = bbox
-        self.assertGreaterEqual(x0, safe_x[0])
-        self.assertLessEqual(x1, safe_x[1])
-        self.assertGreaterEqual(y0, safe_y[0])
-        self.assertLessEqual(y1, safe_y[1])
-
-    def test_draw_caption_overlay_caches_and_composites_on_1080x1920(self):
-        try:
-            from PIL import Image
-            import numpy as np
-        except ImportError:
-            self.skipTest("Pillow / NumPy not installed in this Python environment")
-
-        base = Image.new("RGBA", (1080, 1920), (15, 20, 30, 255))
-        cache = {}
-        out1 = rh.draw_caption_overlay(base.copy(), "Guess the teammate!", cache=cache)
-        self.assertEqual(out1.size, (1080, 1920))
-        self.assertEqual(len(cache), 1)
-
-        with patch.object(
-            rh, "render_caption_overlay", side_effect=AssertionError("should use cache")
+    def test_burned_in_subtitle_and_caption_overlay_helpers_removed(self):
+        for removed_name in (
+            "DEFAULT_CAPTION_SAFE_X",
+            "DEFAULT_CAPTION_SAFE_Y",
+            "get_active_caption_text",
+            "render_caption_overlay",
+            "draw_caption_overlay",
+            "composite_caption_on_bgr_frame",
+            "_format_ass_timestamp",
+            "_escape_ass_text",
+            "build_ass_subtitles_from_schedule",
         ):
-            out2 = rh.draw_caption_overlay(base.copy(), "Guess the teammate!", cache=cache)
-        self.assertEqual(out2.size, (1080, 1920))
-
-        # Verify BGR compositing modifies pixels only inside the safe zone
-        bgr = np.zeros((1920, 1080, 3), dtype=np.uint8)
-        overlay = next(iter(cache.values()))
-        composited = rh.composite_caption_on_bgr_frame(bgr, overlay)
-        self.assertEqual(composited.shape, (1920, 1080, 3))
-        self.assertGreater(int(composited[1465:1650, 70:1010].sum()), 0)
-        self.assertEqual(int(composited[:1400, :].sum()), 0)
-
-    def test_get_active_caption_text(self):
-        schedule = [
-            {"start": 0.2, "end": 1.5, "text": "Intro hook"},
-            {"start": 2.0, "end": 3.5, "text": "Clue one"},
-        ]
-        self.assertIsNone(rh.get_active_caption_text(schedule, 0.1))
-        self.assertEqual(rh.get_active_caption_text(schedule, 0.2), "Intro hook")
-        self.assertEqual(rh.get_active_caption_text(schedule, 1.49), "Intro hook")
-        self.assertIsNone(rh.get_active_caption_text(schedule, 1.5))
-        self.assertEqual(rh.get_active_caption_text(schedule, 2.5), "Clue one")
-        self.assertIsNone(rh.get_active_caption_text([], 0.5))
+            self.assertFalse(
+                hasattr(rh, removed_name),
+                f"scripts.render_helpers must not expose removed subtitle helper {removed_name}",
+            )
 
 
 class TestOpenRawvideoFfmpegPipe(unittest.TestCase):
@@ -831,22 +784,6 @@ class TestSharedCaptionAndUgcBedAudioHelpers(unittest.TestCase):
 
             self.assertEqual(captured_loop_flags, [False])
             self.assertEqual(captured_writes, [70])
-
-    def test_build_ass_subtitles_from_schedule_respects_safe_zone(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            ass_path = os.path.join(tmpdir, "captions.ass")
-            rh.build_ass_subtitles_from_schedule(
-                [{"start": 0.25, "end": 2.1, "text": "Casillas or Courtois? Courtois!"}],
-                ass_path,
-            )
-            content = open(ass_path, "r", encoding="utf-8").read()
-            self.assertIn("PlayResX: 1080", content)
-            self.assertIn("PlayResY: 1920", content)
-            self.assertIn("Space Grotesk", content)
-            self.assertIn("Dialogue: 0,0:00:00.25,0:00:02.10,PlaymakerCaption", content)
-            self.assertIn("Casillas or Courtois? Courtois!", content)
-            # MarginL = 60, MarginR = 1080 - 910 = 170, MarginV = 1920 - 1510 = 410
-            self.assertIn(",60,170,410,1", content)
 
 
 class TestFitTextToBox(unittest.TestCase):

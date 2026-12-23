@@ -382,12 +382,16 @@ class TestCareerFlightShort(unittest.TestCase):
         self.assertIn("-movflags", cmd)
         self.assertEqual(cmd[cmd.index("-movflags") + 1], "+faststart")
 
-    def test_career_flight_caption_outro_cache_bypass_and_no_narration(self):
-        """Verifies outro frames re-composite when captions change and career flight has no narration helper."""
+    def test_career_flight_outro_cache_and_no_narration_or_captions(self):
+        """Verifies outro frames reuse render_cache and career flight has no narration or caption overlay params."""
+        import inspect
         from PIL import Image
         import render_career_flight_short as rcf
 
         self.assertFalse(hasattr(rcf, "build_career_flight_narration_cues"))
+        sig = inspect.signature(render_flight_frame)
+        self.assertNotIn("caption_text", sig.parameters)
+        self.assertNotIn("caption_cache", sig.parameters)
 
         puzzle = load_destination_puzzle(puzzle_num_override=10)
         tl = build_video_timeline(puzzle)
@@ -397,9 +401,8 @@ class TestCareerFlightShort(unittest.TestCase):
         car = Image.open(CAR_PATH).convert("RGBA") if os.path.exists(CAR_PATH) else None
         outro_idx = tl["total_frames"] - tl["outro_frames"]
         render_cache = {}
-        caption_cache = {}
 
-        outro_no_cap = render_flight_frame(
+        outro_a = render_flight_frame(
             outro_idx,
             tl,
             puzzle,
@@ -408,10 +411,8 @@ class TestCareerFlightShort(unittest.TestCase):
             None,
             car_sprite=car,
             render_cache=render_cache,
-            caption_text=None,
-            caption_cache=caption_cache,
         )
-        outro_cap_a = render_flight_frame(
+        outro_b = render_flight_frame(
             outro_idx + 1,
             tl,
             puzzle,
@@ -420,24 +421,10 @@ class TestCareerFlightShort(unittest.TestCase):
             None,
             car_sprite=car,
             render_cache=render_cache,
-            caption_text="Rate this career out of 10!",
-            caption_cache=caption_cache,
-        )
-        outro_cap_b = render_flight_frame(
-            outro_idx + 2,
-            tl,
-            puzzle,
-            globe,
-            airplane,
-            None,
-            car_sprite=car,
-            render_cache=render_cache,
-            caption_text="Drop your rating below!",
-            caption_cache=caption_cache,
         )
 
-        self.assertNotEqual(outro_no_cap.tobytes(), outro_cap_a.tobytes())
-        self.assertNotEqual(outro_cap_a.tobytes(), outro_cap_b.tobytes())
+        self.assertIn("outro_frame", render_cache)
+        self.assertEqual(outro_a.tobytes(), outro_b.tobytes())
 
     def test_load_destination_puzzle_pre_and_post_cutover_schedule_resolver_parity(self):
         """Verifies load_destination_puzzle routes through schedule_resolver for pre/post-cutover and pre-launch dates."""

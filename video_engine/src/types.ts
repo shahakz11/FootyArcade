@@ -97,12 +97,6 @@ export interface OutroCTA {
   badgeLabel?: string;
 }
 
-export interface CaptionCue {
-  start: number;
-  end: number;
-  text: string;
-}
-
 export type LineUpVideoPayload = {
   video_id?: string;
   videoId?: string;
@@ -132,7 +126,6 @@ export type LineUpVideoPayload = {
   outroCta?: OutroCTA;
   music_track?: string;
   musicTrack?: string;
-  captions?: CaptionCue[];
 };
 
 // ----------------- Normalized Accessors -----------------
@@ -222,21 +215,6 @@ export const DEFAULT_MUSIC_TRACK = 'assets/audio/brazilian_phonk_drift.wav';
 export function getMusicTrack(payload: LineUpVideoPayload): string {
   const raw = (payload.musicTrack || payload.music_track || '').trim().replace(/^\/+/, '');
   return raw || DEFAULT_MUSIC_TRACK;
-}
-
-export function getCaptions(payload: LineUpVideoPayload): CaptionCue[] {
-  if (!Array.isArray(payload.captions)) {
-    return [];
-  }
-  return payload.captions.filter(
-    (c): c is CaptionCue =>
-      Boolean(c) &&
-      typeof c.start === 'number' &&
-      typeof c.end === 'number' &&
-      typeof c.text === 'string' &&
-      c.end > c.start &&
-      c.text.trim().length > 0
-  );
 }
 
 export const ROUND_LABEL_ES_MAP: Record<string, string> = {

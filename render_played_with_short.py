@@ -42,13 +42,10 @@ from scripts.brand_tokens import (
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
-    DEFAULT_CAPTION_SAFE_X,
-    DEFAULT_CAPTION_SAFE_Y,
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
-    draw_caption_overlay,
     draw_text_with_outline_and_shadow,
     get_font,
     get_n_minus_2_date,
@@ -608,8 +605,6 @@ def render_played_with_frame(
     font_size: int | None = None,
     lang: str = "en",
     state_cache: dict[Any, Image.Image] | None = None,
-    caption_text: str | None = None,
-    caption_cache: dict[Any, Image.Image] | None = None,
 ) -> Image.Image:
     """
     Renders a single 1080x1920 frame for the Played With Short:
@@ -689,22 +684,7 @@ def render_played_with_frame(
             lang=norm_lang,
         )
 
-    composited = Image.alpha_composite(base, ui_overlay)
-    if caption_text:
-        composited = draw_caption_overlay(
-            composited,
-            caption_text,
-            cache=caption_cache,
-            safe_x=DEFAULT_CAPTION_SAFE_X,
-            safe_y=DEFAULT_CAPTION_SAFE_Y,
-            font_size=34,
-            min_font_size=22,
-            max_lines=2,
-            padding_x=24,
-            padding_y=10,
-            line_spacing=6,
-        )
-    return composited
+    return Image.alpha_composite(base, ui_overlay)
 
 
 def render_played_with_video(
@@ -822,7 +802,7 @@ def main():
         type=str,
         default="en",
         choices=["en", "es"],
-        help="Language for on-screen captions and metadata (en or es)",
+        help="Language for on-screen text and post metadata (en or es)",
     )
     parser.add_argument(
         "--preview",

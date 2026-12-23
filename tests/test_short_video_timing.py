@@ -57,6 +57,17 @@ class TestShortVideoTiming(unittest.TestCase):
             self.assertNotIn("prepare_narrated_audio_and_captions", source, rel_path)
             self.assertNotIn("apply_dynamic_ducking", source, rel_path)
             self.assertNotIn("mix_narration_over_bed", source, rel_path)
+            for forbidden_caption_symbol in (
+                "DEFAULT_CAPTION_SAFE_X",
+                "DEFAULT_CAPTION_SAFE_Y",
+                "draw_caption_overlay",
+                "render_caption_overlay",
+                "composite_caption_on_bgr_frame",
+                "get_active_caption_text",
+                "_format_ass_timestamp",
+                "build_ass_subtitles_from_schedule",
+            ):
+                self.assertNotIn(forbidden_caption_symbol, source, rel_path)
 
         remotion_files = [
             "video_engine/src/types.ts",
@@ -67,6 +78,9 @@ class TestShortVideoTiming(unittest.TestCase):
             source = open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8").read()
             self.assertNotIn("narrationAudio", source, rel_path)
             self.assertNotIn("narration_audio", source, rel_path)
+            self.assertNotIn("CaptionCue", source, rel_path)
+            self.assertNotIn("getCaptions", source, rel_path)
+            self.assertNotIn("activeCaption", source, rel_path)
 
     def test_arcade_short_timeline_uses_base_duration_without_narration(self):
         for game_id in ("top_transfers", "transfer_destination"):

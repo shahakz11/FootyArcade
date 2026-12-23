@@ -574,7 +574,7 @@ def main():
         type=str,
         default="en",
         choices=["en", "es"],
-        help="Language for on-screen text and captions (en or es)",
+        help="Language for on-screen text and post metadata (en or es)",
     )
     parser.add_argument(
         "--upload",

@@ -536,25 +536,20 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         )
         self.assertEqual(frame.size, (1080, 1920))
 
-    def test_played_with_caption_overlay_and_no_narration(self):
+    def test_played_with_no_narration_or_caption_overlay(self):
         if rps is None:
             self.skipTest("render_played_with_short not available")
+        import inspect
+
         self.assertFalse(hasattr(rps, "build_played_with_narration_cues"))
         self.assertFalse(hasattr(rps, "synthesize_played_with_narration"))
+        sig = inspect.signature(rps.render_played_with_frame)
+        self.assertNotIn("caption_text", sig.parameters)
+        self.assertNotIn("caption_cache", sig.parameters)
         puzzle = rps.load_played_with_puzzle(day=1)
 
-        # Optional caption overlay still composites visibly inside safe zone without mutating frame size
         base_frame = rps.render_played_with_frame(None, puzzle, frame_idx=30, total_frames=225)
-        captioned = rps.render_played_with_frame(
-            None,
-            puzzle,
-            frame_idx=30,
-            total_frames=225,
-            caption_text="Who am I?",
-            caption_cache={},
-        )
-        self.assertEqual(captioned.size, (1080, 1920))
-        self.assertNotEqual(base_frame.tobytes(), captioned.tobytes())
+        self.assertEqual(base_frame.size, (1080, 1920))
 
     def test_played_with_render_bilingual_uses_bed_audio_and_leaks_zero_wavs(self):
         if rps is None:

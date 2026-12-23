@@ -53,11 +53,8 @@ from scripts.brand_tokens import (
     rgba,
 )
 from scripts.render_helpers import (
-    DEFAULT_CAPTION_SAFE_X,
-    DEFAULT_CAPTION_SAFE_Y,
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
-    draw_caption_overlay,
     draw_fitted_text,
     fit_text_to_box,
     get_font,
@@ -901,8 +898,6 @@ def render_flight_frame(
     car_sprite=None,
     lang="en",
     render_cache=None,
-    caption_text=None,
-    caption_cache=None,
 ):
     """Renders a single 1080x1920 video frame with 3D Earth, flight/road trajectory, and HUD cards."""
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
@@ -961,22 +956,7 @@ def render_flight_frame(
     else:
         # Phase 3: Outro Recap / Full Global View
         if render_cache is not None and "outro_frame" in render_cache:
-            cached = render_cache["outro_frame"]
-            if caption_text:
-                return draw_caption_overlay(
-                    cached.copy(),
-                    caption_text,
-                    cache=caption_cache,
-                    safe_x=DEFAULT_CAPTION_SAFE_X,
-                    safe_y=DEFAULT_CAPTION_SAFE_Y,
-                    font_size=34,
-                    min_font_size=22,
-                    max_lines=2,
-                    padding_x=24,
-                    padding_y=10,
-                    line_spacing=6,
-                ).convert("RGB")
-            return cached
+            return render_cache["outro_frame"]
         is_intro = False
         is_outro = True
         active_leg_idx = num_legs - 1
@@ -1479,20 +1459,6 @@ def render_flight_frame(
     result = frame.convert("RGB")
     if is_outro and render_cache is not None:
         render_cache["outro_frame"] = result
-    if caption_text:
-        return draw_caption_overlay(
-            frame,
-            caption_text,
-            cache=caption_cache,
-            safe_x=DEFAULT_CAPTION_SAFE_X,
-            safe_y=DEFAULT_CAPTION_SAFE_Y,
-            font_size=34,
-            min_font_size=22,
-            max_lines=2,
-            padding_x=24,
-            padding_y=10,
-            line_spacing=6,
-        ).convert("RGB")
     return result
 
 

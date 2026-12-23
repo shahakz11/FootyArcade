@@ -58,7 +58,6 @@ from scripts.render_helpers import (
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
-    draw_caption_overlay,
     draw_text_with_outline_and_shadow,
     get_font,
     get_n_minus_2_date,
@@ -799,8 +798,6 @@ def render_teammates_frame(
     total_frames: int = 315,
     lang: str = "en",
     render_cache: dict[str, Any] | None = None,
-    caption_text: str | None = None,
-    caption_cache: dict[Any, Image.Image] | None = None,
 ) -> Image.Image:
     """
     Renders a single 1080x1920 frame for the Teammates Short:
@@ -921,21 +918,6 @@ def render_teammates_frame(
             font=get_font(80, bold=True, role="headline"),
             fill_color=TEXT_CRISP_RGB,
             stroke_width=6,
-        )
-
-    if caption_text:
-        base = draw_caption_overlay(
-            base,
-            caption_text,
-            cache=caption_cache,
-            safe_x=(60, SAFE_RIGHT - 12),
-            safe_y=(1268, SAFE_BOTTOM - 205),
-            font_size=32,
-            min_font_size=22,
-            max_lines=2,
-            padding_x=24,
-            padding_y=10,
-            line_spacing=6,
         )
 
     return base
@@ -1080,7 +1062,7 @@ def main():
         type=str,
         default="en",
         choices=["en", "es"],
-        help="Language for on-screen text and captions (en or es)",
+        help="Language for on-screen text and post metadata (en or es)",
     )
     parser.add_argument(
         "--audio", type=str, default=None, help="Optional custom background music WAV path"
