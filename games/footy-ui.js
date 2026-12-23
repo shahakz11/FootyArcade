@@ -5867,11 +5867,22 @@
       const hasChallengeFallback = Boolean(
         typeof rawC === 'string' && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
       );
+      const rawOc =
+        !explicitUrlSource && !prevStoredSource && !refSource && !hasChallengeFallback
+          ? readRawOpenChallengeParam()
+          : '';
+      const hasOpenChallengeFallback = Boolean(
+        typeof rawOc === 'string' && /^[a-z0-9_-]{6,24}$/i.test(rawOc.trim())
+      );
       const urlSource =
         explicitUrlSource ||
         prevStoredSource ||
         refSource ||
-        (hasChallengeFallback ? 'challenge_link' : '');
+        (hasChallengeFallback
+          ? 'challenge_link'
+          : hasOpenChallengeFallback
+            ? 'open_challenge_link'
+            : '');
       if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
 
       const sourceChanged = Boolean(
@@ -5892,7 +5903,10 @@
 
       const resolvedMedium =
         g('utm_medium') ||
-        (hasChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
+        ((hasChallengeFallback || hasOpenChallengeFallback) &&
+        !readAttributionStorage('fa_utm_medium')
+          ? 'social_share'
+          : '');
 
       return {
         urlSource,
@@ -6118,7 +6132,7 @@
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
-    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
+    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,open_challenge_created,open_challenge_opened,open_challenge_joined,open_challenge_completed,open_challenge_leaderboard_viewed,open_challenge_shared,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
       ','
     )
   );
@@ -6561,7 +6575,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -10902,6 +10916,60 @@
     return entry;
   }
 
+  const _ocQ = (root, id) => root.querySelector?.(`#${id}`) || $id(id);
+
+  const _ocT = (k, en, es, v) => {
+    const isEs = isSpanishLocale();
+    return _tKey(k, isEs ? es : en, v || {}, isEs ? 'es' : 'en');
+  };
+
+  const _ocCopyFailMsg = () =>
+    _ocT(
+      'oc_copy_failed',
+      'Could not copy link automatically.',
+      'No se pudo copiar el enlace automáticamente.'
+    );
+
+  function _ocEntryEventFields(id, entry, baseDetails) {
+    const details = [`challenge_id: ${id}`, ...(baseDetails || [])];
+    const fields = { challenge_id: id };
+    if (entry?.solveTimeSec != null) {
+      fields.solve_time_sec = entry.solveTimeSec;
+      details.push(`solve_time_sec: ${entry.solveTimeSec}`);
+    }
+    if (entry?.rarityScore != null) {
+      fields.rarity_score = entry.rarityScore;
+      details.push(`rarity_score: ${entry.rarityScore}`);
+    }
+    fields.extraDetails = details.join(' | ');
+    return fields;
+  }
+
+  function _ocTrackShare(challenge, shareSurface, method, shareChannel, shareUrl) {
+    trackEvent('open_challenge_shared', {
+      gameId: challenge.gameId,
+      puzzleNum: challenge.puzzleNum,
+      challenge_id: challenge.id,
+      method,
+      share_channel: shareChannel,
+      share_surface: shareSurface,
+      shareUrl,
+      extraDetails: `challenge_id: ${challenge.id} | share_channel: ${shareChannel} | share_surface: ${shareSurface}`,
+    });
+  }
+
+  const getOpenChallengeCopyToast = (copied) =>
+    copied
+      ? _ocT('oc_link_copied', 'Challenge link copied!', '¡Enlace del reto copiado!')
+      : _ocCopyFailMsg();
+
+  function _ocCopyAndShare(challenge, shareUrl, shareSurface) {
+    copyTextToClipboard(shareUrl).then((copied) => {
+      if (copied) _ocTrackShare(challenge, shareSurface, 'clipboard', 'copy_link', shareUrl);
+      toast(getOpenChallengeCopyToast(copied));
+    });
+  }
+
   async function createOpenChallenge(opts = {}) {
     const creatorName = sanitizeChallengeName(opts.creatorName || opts.name || getChallengeName());
     if (!creatorName) {
@@ -10981,7 +11049,10 @@
     trackEvent('open_challenge_created', {
       gameId,
       puzzleNum,
-      extraDetails: `has_initial_entry: ${Boolean(initialEntry)} | local_fallback: ${localFallback}`,
+      ..._ocEntryEventFields(challenge.id, initialEntry, [
+        `has_initial_entry: ${Boolean(initialEntry)}`,
+        `local_fallback: ${localFallback}`,
+      ]),
     });
 
     return {
@@ -11026,12 +11097,45 @@
     return { status: 'not_found', message: 'Challenge not found' };
   }
 
+  function hasSubmittedOpenChallenge(challengeId) {
+    const id = normalizeOpenChallengeId(challengeId);
+    if (!id) return false;
+    const joined = _readJoinedOpenChallenge(id);
+    const participantId = joined?.participantId || getOpenChallengeParticipantId();
+    if (joined?.submitted) return true;
+    const cached =
+      (runtimeState.activeOpenChallenge?.id === id ? runtimeState.activeOpenChallenge : null) ||
+      _readOpenChallengeCache()[id] ||
+      null;
+    return Boolean(
+      Array.isArray(cached?.entries) &&
+      cached.entries.some((e) => e.participantId === participantId)
+    );
+  }
+
   async function submitOpenChallengeEntry(challengeId, rawEntry) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return { status: 'error', message: 'Invalid challenge ID' };
 
     const joined = _readJoinedOpenChallenge(id);
     const participantId = joined?.participantId || getOpenChallengeParticipantId();
+    const cachedBefore =
+      (runtimeState.activeOpenChallenge?.id === id ? runtimeState.activeOpenChallenge : null) ||
+      _readOpenChallengeCache()[id] ||
+      null;
+    const existingCachedEntry = Array.isArray(cachedBefore?.entries)
+      ? cachedBefore.entries.find((e) => e.participantId === participantId) || null
+      : null;
+    if (cachedBefore && (joined?.submitted || existingCachedEntry)) {
+      runtimeState.activeOpenChallenge = cachedBefore;
+      return {
+        status: 'success',
+        duplicate: true,
+        entry: existingCachedEntry,
+        challenge: cachedBefore,
+      };
+    }
+
     const playerName = sanitizeChallengeName(
       rawEntry?.playerName || rawEntry?.name || joined?.playerName || getChallengeName()
     );
@@ -11065,9 +11169,7 @@
     }
 
     if (!challenge) {
-      const cached =
-        (runtimeState.activeOpenChallenge?.id === id ? runtimeState.activeOpenChallenge : null) ||
-        _readOpenChallengeCache()[id];
+      const cached = cachedBefore;
       if (!cached) return { status: 'not_found', message: 'Challenge not found' };
       const entries = Array.isArray(cached.entries) ? cached.entries.slice() : [];
       const existing = entries.find((e) => e.participantId === participantId);
@@ -11097,6 +11199,7 @@
         maxScore: entry.maxScore,
         lives: entry.lives,
         outcome: entry.outcome,
+        ..._ocEntryEventFields(challenge.id, entry),
       });
     }
     return { status: 'success', duplicate, entry, challenge };
@@ -11127,7 +11230,7 @@
     return null;
   }
 
-  function _copyTextToClipboard(text) {
+  function copyTextToClipboard(text) {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       return navigator.clipboard.writeText(text).then(
         () => true,
@@ -11161,40 +11264,25 @@
     if (!mount) return null;
 
     const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
     const count = Array.isArray(challenge.entries) ? challenge.entries.length : 0;
     const safeCreator = escapeStatsHtml(challenge.creatorName || (isEs ? 'Amigo' : 'Friend'));
     const text =
       count > 0
-        ? _tKey(
+        ? _ocT(
             'oc_banner_active',
-            isEs
-              ? `Reto Abierto · ${safeCreator} · ${count} jugaron`
-              : `Open Challenge · ${safeCreator} · ${count} played`,
-            { creator: safeCreator, count },
-            lang
+            `Open Challenge · ${safeCreator} · ${count} played`,
+            `Reto Abierto · ${safeCreator} · ${count} jugaron`,
+            { creator: safeCreator, count }
           )
-        : _tKey(
+        : _ocT(
             'oc_banner_waiting',
-            isEs
-              ? `Reto Abierto · ${safeCreator} · Esperando puntuaciones`
-              : `Open Challenge · ${safeCreator} · Waiting for scores`,
-            { creator: safeCreator },
-            lang
+            `Open Challenge · ${safeCreator} · Waiting for scores`,
+            `Reto Abierto · ${safeCreator} · Esperando puntuaciones`,
+            { creator: safeCreator }
           );
-    const boardLabel = _tKey(
-      'oc_view_board',
-      isEs ? 'Ver Clasificación' : 'View Leaderboard',
-      {},
-      lang
-    );
-    const copyLabel = _tKey('oc_copy_link', isEs ? 'Copiar Enlace' : 'Copy Link', {}, lang);
-    const dismissLabel = _tKey(
-      'challenge_dismiss_aria',
-      isEs ? 'Ocultar reto' : 'Dismiss challenge',
-      {},
-      lang
-    );
+    const boardLabel = _ocT('oc_view_board', 'View Leaderboard', 'Ver Clasificación');
+    const copyLabel = _ocT('oc_copy_link', 'Copy Link', 'Copiar Enlace');
+    const dismissLabel = _ocT('challenge_dismiss_aria', 'Dismiss challenge', 'Ocultar reto');
 
     let banner = $id('fa-challenge-banner');
     if (!banner) {
@@ -11205,10 +11293,7 @@
     banner.classList?.remove('hidden', 'fa-challenge-banner--invalid');
     banner.classList?.add('fa-challenge-banner--open');
     banner.setAttribute?.('role', 'region');
-    banner.setAttribute?.(
-      'aria-label',
-      _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge', {}, lang)
-    );
+    banner.setAttribute?.('aria-label', _ocT('oc_title', 'Open Challenge', 'Reto Abierto'));
     banner.innerHTML =
       `<div class="fa-challenge-banner-body">` +
       `${faIconSvg(ICON_EMOJI_EVENTS, 18, 'fa-challenge-banner-icon shrink-0')}` +
@@ -11220,30 +11305,21 @@
       `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}">${faIconSvg(ICON_CLOSE, 18)}</button>` +
       `</div>`;
 
-    const boardBtn =
-      $id('fa-oc-banner-board-btn') || banner.querySelector?.('#fa-oc-banner-board-btn');
+    const boardBtn = _ocQ(banner, 'fa-oc-banner-board-btn');
     if (boardBtn) {
-      boardBtn.onclick = () => openOpenChallengeModal({ mode: 'dashboard', triggerEl: boardBtn });
-    }
-    const copyBtn =
-      $id('fa-oc-banner-copy-btn') || banner.querySelector?.('#fa-oc-banner-copy-btn');
-    if (copyBtn) {
-      copyBtn.onclick = () => {
-        const shareUrl = buildOpenChallengeUrl(challenge.id, challenge);
-        _copyTextToClipboard(shareUrl).then(() => {
-          toast(
-            _tKey(
-              'oc_link_copied',
-              isEs ? '¡Enlace del reto copiado!' : 'Challenge link copied!',
-              {},
-              lang
-            )
-          );
+      boardBtn.onclick = () =>
+        openOpenChallengeModal({
+          mode: 'dashboard',
+          triggerEl: boardBtn,
+          shareSurface: 'oc_banner',
         });
-      };
     }
-    const dismissBtn =
-      $id('fa-challenge-dismiss-btn') || banner.querySelector?.('#fa-challenge-dismiss-btn');
+    const copyBtn = _ocQ(banner, 'fa-oc-banner-copy-btn');
+    if (copyBtn) {
+      copyBtn.onclick = () =>
+        _ocCopyAndShare(challenge, buildOpenChallengeUrl(challenge.id, challenge), 'oc_banner');
+    }
+    const dismissBtn = _ocQ(banner, 'fa-challenge-dismiss-btn');
     if (dismissBtn) {
       dismissBtn.onclick = () => {
         banner.remove ? banner.remove() : banner.classList?.add('hidden');
@@ -11305,40 +11381,21 @@
   function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry }) {
     const isEs = isSpanishLocale();
     const lang = isEs ? 'es' : 'en';
-    const title = _tKey(
-      'oc_create_heading',
-      isEs ? 'Crear Reto Abierto' : 'Create Open Challenge',
-      {},
-      lang
-    );
+    const title = _ocT('oc_create_heading', 'Create Open Challenge', 'Crear Reto Abierto');
     const sub = _resolvePuzzleSubtitle(gameId, puzzleNum, '', isEs);
-    const closeAria = _tKey(
-      'oc_close_aria',
-      isEs ? 'Cerrar Reto Abierto' : 'Close Open Challenge',
-      {},
-      lang
-    );
-    const desc = _tKey(
+    const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
+    const desc = _ocT(
       'oc_create_sub',
-      isEs
-        ? 'Comparte un enlace para que cualquier número de amigos jueguen este mismo reto y comparen su clasificación en vivo.'
-        : 'Share one link so any number of friends can play this exact puzzle and compare rankings live.',
-      {},
-      lang
+      'Share one link so any number of friends can play this exact puzzle and compare rankings live.',
+      'Comparte un enlace para que cualquier número de amigos jueguen este mismo reto y comparen su clasificación en vivo.'
     );
-    const nameLabel = _tKey('oc_name_label', isEs ? 'Tu nombre' : 'Your display name', {}, lang);
-    const namePh = _tKey(
+    const nameLabel = _ocT('oc_name_label', 'Your display name', 'Tu nombre');
+    const namePh = _ocT(
       'oc_name_placeholder',
-      isEs ? 'Escribe tu nombre (máx. 16)' : 'Enter your name (max 16)',
-      {},
-      lang
+      'Enter your name (max 16)',
+      'Escribe tu nombre (máx. 16)'
     );
-    const cta = _tKey(
-      'oc_create_cta',
-      isEs ? 'Crear y Copiar Enlace' : 'Create & Copy Link',
-      {},
-      lang
-    );
+    const cta = _ocT('oc_create_cta', 'Create & Copy Link', 'Crear y Copiar Enlace');
     const savedName = getChallengeName();
 
     card.innerHTML =
@@ -11353,14 +11410,13 @@
       `</form>` +
       `</div>`;
 
-    const closeBtn = card.querySelector?.('#fa-oc-close-btn') || $id('fa-oc-close-btn');
+    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
     if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
 
-    const form = card.querySelector?.('#fa-oc-create-form') || $id('fa-oc-create-form');
-    const input = card.querySelector?.('#fa-oc-name-input') || $id('fa-oc-name-input');
-    const errEl = card.querySelector?.('#fa-oc-form-error') || $id('fa-oc-form-error');
-    const submitBtn =
-      card.querySelector?.('#fa-oc-submit-create-btn') || $id('fa-oc-submit-create-btn');
+    const form = _ocQ(card, 'fa-oc-create-form');
+    const input = _ocQ(card, 'fa-oc-name-input');
+    const errEl = _ocQ(card, 'fa-oc-form-error');
+    const submitBtn = _ocQ(card, 'fa-oc-submit-create-btn');
 
     if (form) {
       form.onsubmit = async (e) => {
@@ -11368,11 +11424,10 @@
         const cleaned = sanitizeChallengeName(input?.value || '');
         if (!cleaned) {
           if (errEl) {
-            errEl.textContent = _tKey(
+            errEl.textContent = _ocT(
               'oc_name_required',
-              isEs ? 'Escribe tu nombre para continuar.' : 'Please enter your name to continue.',
-              {},
-              lang
+              'Please enter your name to continue.',
+              'Escribe tu nombre para continuar.'
             );
             errEl.classList?.remove('hidden');
           }
@@ -11382,7 +11437,7 @@
         errEl?.classList?.add('hidden');
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.innerHTML = `<span>${escapeStatsHtml(_tKey('oc_creating', isEs ? 'Creando...' : 'Creating...', {}, lang))}</span>`;
+          submitBtn.innerHTML = `<span>${escapeStatsHtml(_ocT('oc_creating', 'Creating...', 'Creando...'))}</span>`;
         }
         const resolvedInitial = initialEntry || runtimeState.lastEndGameOpts || null;
         const res = await createOpenChallenge({
@@ -11394,19 +11449,21 @@
           initialEntry: resolvedInitial,
         });
         if (res?.status === 'success' && res.challenge) {
-          await _copyTextToClipboard(res.url);
+          const copied = await copyTextToClipboard(res.url);
           toast(
-            _tKey(
-              'oc_created_toast',
-              isEs
-                ? '¡Enlace de Reto Abierto copiado! Compártelo con tus amigos.'
-                : 'Open Challenge link copied! Share it with friends.',
-              {},
-              lang
-            )
+            copied
+              ? _ocT(
+                  'oc_created_toast',
+                  'Open Challenge link copied! Share it with friends.',
+                  '¡Enlace de Reto Abierto copiado! Compártelo con tus amigos.'
+                )
+              : _ocCopyFailMsg()
           );
           renderOpenChallengeBanner(res.challenge);
-          _renderDashboardView(card, res.challenge, { justCreated: true });
+          _renderDashboardView(card, res.challenge, {
+            justCreated: true,
+            shareSurface: 'oc_create_complete',
+          });
         } else if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.innerHTML = `${faIconSvg(ICON_EMOJI_EVENTS, 17)}<span>${escapeStatsHtml(cta)}</span>`;
@@ -11417,65 +11474,45 @@
 
   function _renderJoinView(card, challenge) {
     const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
-    const title = _tKey(
-      'oc_join_heading',
-      isEs ? 'Unirse al Reto Abierto' : 'Join Open Challenge',
-      {},
-      lang
-    );
+    const title = _ocT('oc_join_heading', 'Join Open Challenge', 'Unirse al Reto Abierto');
     const sub = _resolvePuzzleSubtitle(
       challenge.gameId,
       challenge.puzzleNum,
       challenge.creatorName,
       isEs
     );
-    const closeAria = _tKey(
-      'oc_close_aria',
-      isEs ? 'Cerrar Reto Abierto' : 'Close Open Challenge',
-      {},
-      lang
-    );
+    const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
     const safeCreator = escapeStatsHtml(challenge.creatorName || (isEs ? 'Un amigo' : 'A friend'));
-    const invitedCopy = _tKey(
+    const invitedCopy = _ocT(
       'oc_join_invited_by',
-      isEs
-        ? `${safeCreator} te invitó a este Reto Abierto`
-        : `${safeCreator} invited you to this Open Challenge`,
-      { name: safeCreator },
-      lang
+      `${safeCreator} invited you to this Open Challenge`,
+      `${safeCreator} te invitó a este Reto Abierto`,
+      { name: safeCreator }
     );
     const count = Array.isArray(challenge.entries) ? challenge.entries.length : 0;
     const countBadge =
       count === 0
-        ? _tKey(
+        ? _ocT(
             'oc_join_zero_players',
-            isEs ? '¡Sé el primero en registrar tu puntuación!' : 'Be the first to set a score!',
-            {},
-            lang
+            'Be the first to set a score!',
+            '¡Sé el primero en registrar tu puntuación!'
           )
         : count === 1
-          ? _tKey('oc_join_one_player', isEs ? '1 jugador terminó' : '1 player finished', {}, lang)
-          : _tKey(
+          ? _ocT('oc_join_one_player', '1 player finished', '1 jugador terminó')
+          : _ocT(
               'oc_join_players_count',
-              isEs ? `${count} jugadores terminaron` : `${count} players finished`,
-              { count },
-              lang
+              `${count} players finished`,
+              `${count} jugadores terminaron`,
+              { count }
             );
-    const nameLabel = _tKey('oc_name_label', isEs ? 'Tu nombre' : 'Your display name', {}, lang);
-    const namePh = _tKey(
+    const nameLabel = _ocT('oc_name_label', 'Your display name', 'Tu nombre');
+    const namePh = _ocT(
       'oc_name_placeholder',
-      isEs ? 'Escribe tu nombre (máx. 16)' : 'Enter your name (max 16)',
-      {},
-      lang
+      'Enter your name (max 16)',
+      'Escribe tu nombre (máx. 16)'
     );
-    const joinCta = _tKey('oc_join_cta', isEs ? 'Unirme y Jugar' : 'Join & Play', {}, lang);
-    const boardCta = _tKey(
-      'oc_view_board',
-      isEs ? 'Ver Clasificación' : 'View Leaderboard',
-      {},
-      lang
-    );
+    const joinCta = _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar');
+    const boardCta = _ocT('oc_view_board', 'View Leaderboard', 'Ver Clasificación');
     const savedName = getChallengeName();
 
     card.innerHTML =
@@ -11492,16 +11529,17 @@
       `</form>` +
       `</div>`;
 
-    const closeBtn = card.querySelector?.('#fa-oc-close-btn') || $id('fa-oc-close-btn');
+    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
     if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
 
-    const form = card.querySelector?.('#fa-oc-join-form') || $id('fa-oc-join-form');
-    const input = card.querySelector?.('#fa-oc-join-name-input') || $id('fa-oc-join-name-input');
-    const errEl = card.querySelector?.('#fa-oc-form-error') || $id('fa-oc-form-error');
-    const peekBtn = card.querySelector?.('#fa-oc-peek-board-btn') || $id('fa-oc-peek-board-btn');
+    const form = _ocQ(card, 'fa-oc-join-form');
+    const input = _ocQ(card, 'fa-oc-join-name-input');
+    const errEl = _ocQ(card, 'fa-oc-form-error');
+    const peekBtn = _ocQ(card, 'fa-oc-peek-board-btn');
 
     if (peekBtn) {
-      peekBtn.onclick = () => _renderDashboardView(card, challenge, {});
+      peekBtn.onclick = () =>
+        _renderDashboardView(card, challenge, { shareSurface: 'oc_join_peek' });
     }
 
     if (form) {
@@ -11510,11 +11548,10 @@
         const cleaned = sanitizeChallengeName(input?.value || '');
         if (!cleaned) {
           if (errEl) {
-            errEl.textContent = _tKey(
+            errEl.textContent = _ocT(
               'oc_name_required',
-              isEs ? 'Escribe tu nombre para continuar.' : 'Please enter your name to continue.',
-              {},
-              lang
+              'Please enter your name to continue.',
+              'Escribe tu nombre para continuar.'
             );
             errEl.classList?.remove('hidden');
           }
@@ -11539,15 +11576,25 @@
         );
         runtimeState.activeOpenChallenge = challenge;
 
+        const hasCompletedGame = Boolean(
+          runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
+        );
+        trackEvent('open_challenge_joined', {
+          gameId: challenge.gameId,
+          puzzleNum: challenge.puzzleNum,
+          challenge_id: challenge.id,
+          extraDetails: `challenge_id: ${challenge.id} | auto_submit: ${hasCompletedGame}`,
+        });
+
         // If this device already completed the puzzle before joining, submit immediately and show dashboard
-        if (runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined) {
+        if (hasCompletedGame) {
           const subRes = await submitOpenChallengeEntry(
             challenge.id,
             Object.assign({}, runtimeState.lastEndGameOpts, { playerName: cleaned })
           );
           const updated = subRes?.challenge || challenge;
           renderOpenChallengeBanner(updated);
-          _renderDashboardView(card, updated, {});
+          _renderDashboardView(card, updated, { shareSurface: 'oc_join_submit' });
           return;
         }
 
@@ -11558,21 +11605,33 @@
   }
 
   function _renderDashboardView(card, challenge, opts = {}) {
+    const shareSurface =
+      opts.shareSurface ||
+      (opts.isRefresh
+        ? 'oc_dashboard_refresh'
+        : opts.justCreated
+          ? 'oc_create_complete'
+          : opts.returning
+            ? 'oc_returning_link'
+            : 'oc_dashboard');
+    const isRefresh = Boolean(opts.isRefresh);
+    trackEvent('open_challenge_leaderboard_viewed', {
+      gameId: challenge.gameId,
+      puzzleNum: challenge.puzzleNum,
+      challenge_id: challenge.id,
+      share_surface: shareSurface,
+      extraDetails: `challenge_id: ${challenge.id} | share_surface: ${shareSurface} | is_refresh: ${isRefresh}`,
+    });
     const isEs = isSpanishLocale();
     const lang = isEs ? 'es' : 'en';
-    const title = _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge', {}, lang);
+    const title = _ocT('oc_title', 'Open Challenge', 'Reto Abierto');
     const sub = _resolvePuzzleSubtitle(
       challenge.gameId,
       challenge.puzzleNum,
       challenge.creatorName,
       isEs
     );
-    const closeAria = _tKey(
-      'oc_close_aria',
-      isEs ? 'Cerrar Reto Abierto' : 'Close Open Challenge',
-      {},
-      lang
-    );
+    const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
     const shareUrl = buildOpenChallengeUrl(challenge.id, challenge);
     const mode = getChallengeModeMeta(challenge.gameId);
     const ranked = rankOpenChallengeEntries(challenge.entries || [], challenge.gameId);
@@ -11588,44 +11647,34 @@
       .filter((t) => Number.isFinite(t) && t > 0);
     const bestTimeStr = timed.length ? formatSolveTime(Math.min(...timed)) : '—';
 
-    const copyLabel = _tKey('oc_copy_link', isEs ? 'Copiar Enlace' : 'Copy Link', {}, lang);
-    const refreshLabel = _tKey('oc_refresh', isEs ? 'Actualizar' : 'Refresh', {}, lang);
-    const playLabel = _tKey('oc_play_now', isEs ? 'Jugar Reto' : 'Play Puzzle', {}, lang);
-    const youBadge = _tKey('oc_you_badge', isEs ? 'TÚ' : 'YOU', {}, lang);
-    const hostBadge = _tKey('oc_host_badge', isEs ? 'ANFITRIÓN' : 'HOST', {}, lang);
+    const copyLabel = _ocT('oc_copy_link', 'Copy Link', 'Copiar Enlace');
+    const refreshLabel = _ocT('oc_refresh', 'Refresh', 'Actualizar');
+    const playLabel = _ocT('oc_play_now', 'Play Puzzle', 'Jugar Reto');
+    const youBadge = _ocT('oc_you_badge', 'YOU', 'TÚ');
+    const hostBadge = _ocT('oc_host_badge', 'HOST', 'ANFITRIÓN');
     const tieNote = mode.lowerIsBetter
-      ? _tKey(
+      ? _ocT(
           'oc_tiebreak_note_lower',
-          isEs
-            ? 'Orden: Victoria → Menos pistas → Vidas → Rareza → Tiempo'
-            : 'Ranked by: Win → Fewest clues → Lives → Rarity → Time',
-          {},
-          lang
+          'Ranked by: Win → Fewest clues → Lives → Rarity → Time',
+          'Orden: Victoria → Menos pistas → Vidas → Rareza → Tiempo'
         )
-      : _tKey(
+      : _ocT(
           'oc_tiebreak_note',
-          isEs
-            ? 'Orden: Puntuación → Vidas → Rareza → Tiempo'
-            : 'Ranked by: Score → Lives left → Rarity → Solve time',
-          {},
-          lang
+          'Ranked by: Score → Lives left → Rarity → Solve time',
+          'Orden: Puntuación → Vidas → Rareza → Tiempo'
         );
 
     let boardHtml;
     if (ranked.length === 0) {
-      const emptyTitle = _tKey(
+      const emptyTitle = _ocT(
         'oc_empty_title',
-        isEs ? 'Esperando la primera puntuación' : 'Waiting for the first score',
-        {},
-        lang
+        'Waiting for the first score',
+        'Esperando la primera puntuación'
       );
-      const emptyDesc = _tKey(
+      const emptyDesc = _ocT(
         'oc_empty_desc',
-        isEs
-          ? 'Completa el reto o comparte el enlace para que tus amigos se unan y compitan.'
-          : 'Finish the puzzle or share the link so friends can join and post their scores.',
-        {},
-        lang
+        'Finish the puzzle or share the link so friends can join and post their scores.',
+        'Completa el reto o comparte el enlace para que tus amigos se unan y compitan.'
       );
       boardHtml =
         `<div class="fa-oc-empty">` +
@@ -11680,18 +11729,18 @@
 
       const waitingBanner =
         ranked.length === 1
-          ? `<div class="fa-oc-waiting-note">${escapeStatsHtml(_tKey('oc_waiting_friends', isEs ? '¡Ya estás en la tabla! Comparte el enlace para invitar amigos y actualiza para ver los resultados en vivo.' : 'You’re on the board! Share the link to invite friends and refresh for live rankings.', {}, lang))}</div>`
+          ? `<div class="fa-oc-waiting-note">${escapeStatsHtml(_ocT('oc_waiting_friends', 'You’re on the board! Share the link to invite friends and refresh for live rankings.', '¡Ya estás en la tabla! Comparte el enlace para invitar amigos y actualiza para ver los resultados en vivo.'))}</div>`
           : '';
 
       boardHtml =
         `<div class="fa-oc-table-wrap">` +
         `<table class="fa-oc-table" aria-label="${escapeStatsHtml(title)}">` +
         `<thead><tr>` +
-        `<th scope="col">${escapeStatsHtml(_tKey('oc_col_rank', '#', {}, lang))}</th>` +
-        `<th scope="col">${escapeStatsHtml(_tKey('oc_col_player', isEs ? 'Jugador' : 'Player', {}, lang))}</th>` +
-        `<th scope="col">${escapeStatsHtml(_tKey('oc_col_score', isEs ? 'Resultado' : 'Result', {}, lang))}</th>` +
-        `${mode.hasLives ? `<th scope="col">${escapeStatsHtml(_tKey('oc_col_lives', isEs ? 'Vidas' : 'Lives', {}, lang))}</th>` : ''}` +
-        `<th scope="col">${escapeStatsHtml(_tKey('oc_col_time', isEs ? 'Tiempo' : 'Time', {}, lang))}</th>` +
+        `<th scope="col">${escapeStatsHtml(_ocT('oc_col_rank', '#', '#'))}</th>` +
+        `<th scope="col">${escapeStatsHtml(_ocT('oc_col_player', 'Player', 'Jugador'))}</th>` +
+        `<th scope="col">${escapeStatsHtml(_ocT('oc_col_score', 'Result', 'Resultado'))}</th>` +
+        `${mode.hasLives ? `<th scope="col">${escapeStatsHtml(_ocT('oc_col_lives', 'Lives', 'Vidas'))}</th>` : ''}` +
+        `<th scope="col">${escapeStatsHtml(_ocT('oc_col_time', 'Time', 'Tiempo'))}</th>` +
         `</tr></thead>` +
         `<tbody>${rowsHtml}</tbody>` +
         `</table>` +
@@ -11702,12 +11751,12 @@
 
     const returningBanner =
       opts.returning && myEntry
-        ? `<div class="fa-oc-returning-note">${escapeStatsHtml(_tKey('oc_returning_notice', isEs ? `¡Bienvenido de nuevo, ${myEntry.playerName}! Tu resultado ya está guardado en esta clasificación.` : `Welcome back, ${myEntry.playerName}! Your result is already recorded on this leaderboard.`, { name: myEntry.playerName }, lang))}</div>`
+        ? `<div class="fa-oc-returning-note">${escapeStatsHtml(_ocT('oc_returning_notice', `Welcome back, ${myEntry.playerName}! Your result is already recorded on this leaderboard.`, `¡Bienvenido de nuevo, ${myEntry.playerName}! Tu resultado ya está guardado en esta clasificación.`, { name: myEntry.playerName }))}</div>`
         : '';
 
     const needsPlayCta = !myEntry && ranked.length > 0;
     const playCtaHtml = needsPlayCta
-      ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _tKey('oc_join_cta', isEs ? 'Unirme y Jugar' : 'Join & Play', {}, lang))}</button>`
+      ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
       : '';
 
     card.innerHTML =
@@ -11723,36 +11772,26 @@
       `</div>` +
       `</div>` +
       `<div class="fa-oc-summary-strip">` +
-      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_tKey('oc_stat_players', isEs ? 'Jugadores' : 'Players', {}, lang))}</span></div>` +
-      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_tKey('oc_stat_solved', isEs ? 'Resueltos' : 'Solved', {}, lang))}</span></div>` +
-      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_tKey('oc_stat_best_time', isEs ? 'Mejor Tiempo' : 'Best Time', {}, lang))}</span></div>` +
+      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_players', 'Players', 'Jugadores'))}</span></div>` +
+      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_solved', 'Solved', 'Resueltos'))}</span></div>` +
+      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_best_time', 'Best Time', 'Mejor Tiempo'))}</span></div>` +
       `</div>` +
       boardHtml +
       playCtaHtml +
       `</div>`;
 
-    const closeBtn = card.querySelector?.('#fa-oc-close-btn') || $id('fa-oc-close-btn');
+    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
     if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
 
-    const copyBtn = card.querySelector?.('#fa-oc-copy-btn') || $id('fa-oc-copy-btn');
+    const copyBtn = _ocQ(card, 'fa-oc-copy-btn');
     if (copyBtn) {
-      copyBtn.onclick = () => {
-        _copyTextToClipboard(shareUrl).then(() => {
-          toast(
-            _tKey(
-              'oc_link_copied',
-              isEs ? '¡Enlace del reto copiado!' : 'Challenge link copied!',
-              {},
-              lang
-            )
-          );
-        });
-      };
+      copyBtn.onclick = () => _ocCopyAndShare(challenge, shareUrl, 'oc_dashboard');
     }
 
-    const waBtn = card.querySelector?.('#fa-oc-wa-btn') || $id('fa-oc-wa-btn');
+    const waBtn = _ocQ(card, 'fa-oc-wa-btn');
     if (waBtn) {
       waBtn.onclick = () => {
+        _ocTrackShare(challenge, 'oc_dashboard', 'whatsapp', 'whatsapp', shareUrl);
         const gameName = getGameDisplayName
           ? getGameDisplayName(challenge.gameId)
           : challenge.gameId;
@@ -11772,7 +11811,7 @@
       };
     }
 
-    const refreshBtn = card.querySelector?.('#fa-oc-refresh-btn') || $id('fa-oc-refresh-btn');
+    const refreshBtn = _ocQ(card, 'fa-oc-refresh-btn');
     if (refreshBtn) {
       refreshBtn.onclick = async () => {
         refreshBtn.disabled = true;
@@ -11781,7 +11820,10 @@
         if (res?.status === 'success' && res.challenge) {
           runtimeState.activeOpenChallenge = res.challenge;
           renderOpenChallengeBanner(res.challenge);
-          _renderDashboardView(card, res.challenge, {});
+          _renderDashboardView(card, res.challenge, {
+            shareSurface: 'oc_dashboard_refresh',
+            isRefresh: true,
+          });
           toast(_tKey('oc_updated_now', isEs ? 'Actualizado ahora' : 'Updated just now', {}, lang));
         } else {
           refreshBtn.disabled = false;
@@ -11790,7 +11832,7 @@
       };
     }
 
-    const playNowBtn = card.querySelector?.('#fa-oc-play-now-btn') || $id('fa-oc-play-now-btn');
+    const playNowBtn = _ocQ(card, 'fa-oc-play-now-btn');
     if (playNowBtn) {
       playNowBtn.onclick = () => {
         if (!joined?.playerName) {
@@ -11822,7 +11864,11 @@
     if (mode === 'join' && active) {
       _renderJoinView(card, active);
     } else if (mode === 'dashboard' && active) {
-      _renderDashboardView(card, active, { returning: Boolean(opts.returning) });
+      _renderDashboardView(card, active, {
+        returning: Boolean(opts.returning),
+        shareSurface: opts.shareSurface,
+        isRefresh: Boolean(opts.isRefresh),
+      });
     } else {
       _renderCreateView(card, {
         gameId,
@@ -11857,11 +11903,22 @@
     if (rawOc !== null) {
       const id = normalizeOpenChallengeId(rawOc);
       if (!id) {
+        trackEvent('challenge_link_invalid', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          extraDetails: 'reason: malformed_id | link_type: open_challenge',
+        });
         renderInvalidChallengeBanner();
         return null;
       }
       const res = await fetchOpenChallenge(id);
       if (res?.status !== 'success' || !res.challenge) {
+        trackEvent('challenge_link_invalid', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          challenge_id: id,
+          extraDetails: `challenge_id: ${id} | reason: not_found | link_type: open_challenge`,
+        });
         const isEs = isSpanishLocale();
         const banner = renderInvalidChallengeBanner();
         const textEl = banner?.querySelector?.('.fa-challenge-banner-text');
@@ -11891,8 +11948,20 @@
           challenge.entries.some((e) => e.participantId === participantId))
       );
 
+      trackEvent('open_challenge_opened', {
+        gameId: challenge.gameId || meta.gameId,
+        puzzleNum: challenge.puzzleNum || meta.puzzleNum,
+        challenge_id: challenge.id,
+        extraDetails: `challenge_id: ${challenge.id} | already_submitted: ${alreadySubmitted} | has_joined_name: ${Boolean(joined?.playerName)}`,
+      });
+
       if (alreadySubmitted) {
-        openOpenChallengeModal({ mode: 'dashboard', challenge, returning: true });
+        openOpenChallengeModal({
+          mode: 'dashboard',
+          challenge,
+          returning: true,
+          shareSurface: 'oc_returning_link',
+        });
       } else if (!joined?.playerName) {
         openOpenChallengeModal({ mode: 'join', challenge });
       }
@@ -15648,6 +15717,7 @@
                   mode: 'dashboard',
                   challenge: runtimeState.activeOpenChallenge || challenge,
                   triggerEl: viewBtn,
+                  shareSurface: 'end_modal',
                 });
               };
             }
@@ -15655,22 +15725,40 @@
             if (copyBtn) {
               copyBtn.onclick = () => {
                 const shareUrl = challengeApi.buildOpenChallengeUrl(challenge.id, challenge);
-                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                  navigator.clipboard.writeText(shareUrl).catch(() => {});
-                }
-                window.FootyUI?.toast?.(
-                  uiT(
-                    'oc_link_copied',
-                    isEs ? '¡Enlace del reto copiado!' : 'Challenge link copied!'
-                  )
-                );
+                Promise.resolve(challengeApi.copyTextToClipboard?.(shareUrl)).then((copied) => {
+                  if (copied) {
+                    trackEvent('open_challenge_shared', {
+                      gameId: challenge.gameId || activeGameId,
+                      puzzleNum: challenge.puzzleNum || resolvedPuzzleNum,
+                      challenge_id: challenge.id,
+                      method: 'clipboard',
+                      share_channel: 'copy_link',
+                      share_surface: 'end_modal',
+                      shareUrl,
+                      extraDetails: `challenge_id: ${challenge.id} | share_channel: copy_link | share_surface: end_modal`,
+                    });
+                  }
+                  window.FootyUI?.toast?.(
+                    challengeApi.getOpenChallengeCopyToast
+                      ? challengeApi.getOpenChallengeCopyToast(copied)
+                      : copied
+                        ? uiT('oc_link_copied', 'Challenge link copied!')
+                        : uiT('oc_copy_failed', 'Could not copy link automatically.')
+                  );
+                });
               };
             }
           };
 
           if (activeOc) {
             drawActiveCard(activeOc);
-            if (opts.score !== undefined) {
+            const myPid = challengeApi.getOpenChallengeParticipantId();
+            const alreadySubmitted = Boolean(
+              (Array.isArray(activeOc.entries) &&
+                activeOc.entries.some((e) => e.participantId === myPid)) ||
+              challengeApi.hasSubmittedOpenChallenge?.(activeOc.id)
+            );
+            if (opts.score !== undefined && !(isRestore && alreadySubmitted)) {
               const entryPayload = {
                 score: opts.score,
                 maxScore: opts.maxScore ?? 10,
@@ -16200,6 +16288,9 @@
       createOpenChallenge,
       fetchOpenChallenge,
       submitOpenChallengeEntry,
+      hasSubmittedOpenChallenge,
+      copyTextToClipboard,
+      getOpenChallengeCopyToast,
       getActiveOpenChallenge,
       renderOpenChallengeBanner,
       openOpenChallengeModal,
@@ -16389,7 +16480,7 @@
             _tKey('oc_btn_aria', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
             _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
             ICON_EMOJI_EVENTS,
-            (b) => openOpenChallengeModal({ triggerEl: b })
+            (b) => openOpenChallengeModal({ triggerEl: b, shareSurface: 'header_btn' })
           );
           ocHtpBtn.parentNode.insertBefore(ocBtn, ocHtpBtn.nextSibling || null);
         }

@@ -2352,11 +2352,22 @@
       const hasChallengeFallback = Boolean(
         typeof rawC === 'string' && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
       );
+      const rawOc =
+        !explicitUrlSource && !prevStoredSource && !refSource && !hasChallengeFallback
+          ? readRawOpenChallengeParam()
+          : '';
+      const hasOpenChallengeFallback = Boolean(
+        typeof rawOc === 'string' && /^[a-z0-9_-]{6,24}$/i.test(rawOc.trim())
+      );
       const urlSource =
         explicitUrlSource ||
         prevStoredSource ||
         refSource ||
-        (hasChallengeFallback ? 'challenge_link' : '');
+        (hasChallengeFallback
+          ? 'challenge_link'
+          : hasOpenChallengeFallback
+            ? 'open_challenge_link'
+            : '');
       if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
 
       const sourceChanged = Boolean(
@@ -2377,7 +2388,10 @@
 
       const resolvedMedium =
         g('utm_medium') ||
-        (hasChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
+        ((hasChallengeFallback || hasOpenChallengeFallback) &&
+        !readAttributionStorage('fa_utm_medium')
+          ? 'social_share'
+          : '');
 
       return {
         urlSource,
@@ -2603,7 +2617,7 @@
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
-    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
+    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,open_challenge_created,open_challenge_opened,open_challenge_joined,open_challenge_completed,open_challenge_leaderboard_viewed,open_challenge_shared,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
       ','
     )
   );
@@ -3046,7 +3060,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;

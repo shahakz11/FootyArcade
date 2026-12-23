@@ -191,6 +191,9 @@ function buildFootyUiCompatEntry() {
     createOpenChallenge,
     fetchOpenChallenge,
     submitOpenChallengeEntry,
+    hasSubmittedOpenChallenge,
+    copyTextToClipboard,
+    getOpenChallengeCopyToast,
     getActiveOpenChallenge,
     renderOpenChallengeBanner,
     openOpenChallengeModal,
@@ -375,7 +378,7 @@ function buildFootyUiCompatEntry() {
           _tKey('oc_btn_aria', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
           _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
           ICON_EMOJI_EVENTS,
-          (b) => openOpenChallengeModal({ triggerEl: b })
+          (b) => openOpenChallengeModal({ triggerEl: b, shareSurface: 'header_btn' })
         );
         ocHtpBtn.parentNode.insertBefore(ocBtn, ocHtpBtn.nextSibling || null);
       }

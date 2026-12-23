@@ -2392,7 +2392,14 @@ console.log('SHELL_HUB_ARCHIVE_TRACKING_OK');
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
 GA4_ONLY_CLIENT_EVENT_KEYS = frozenset(
-    {"is_replay", "tie_breaker", "challenger_rarity", "outcome_reason"}
+    {
+        "is_replay",
+        "tie_breaker",
+        "challenger_rarity",
+        "outcome_reason",
+        "challenge_id",
+        "solve_time_sec",
+    }
 )
 
 ANALYTICS_TO_GAS_KEY_ALIASES = {
