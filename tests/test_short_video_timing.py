@@ -185,6 +185,203 @@ class TestShortVideoTiming(unittest.TestCase):
         # Ensure lowercase 'as' is not erroneously expanded
         self.assertIn("as a test", cleaned)
 
+    def test_spanish_voice_scripts_parity_all_modes(self):
+        from fetch_daily import GAME_LOADERS
+
+        game_ids = list(GAME_LOADERS.keys())
+        self.assertEqual(len(game_ids), 12)
+        self.assertIn("more_or_less", game_ids)
+
+        sample_extra = {
+            "transfers": [
+                {
+                    "player_name": "Jude Bellingham",
+                    "from_club_name": "Dortmund",
+                    "to_club_name": "Real Madrid",
+                    "transfer_fee": 103000000,
+                },
+                {
+                    "player_name": "Eden Hazard",
+                    "from_club_name": "Chelsea",
+                    "to_club_name": "Real Madrid",
+                    "transfer_fee": 115000000,
+                },
+                {
+                    "player_name": "Cristiano Ronaldo",
+                    "from_club_name": "Man Utd",
+                    "to_club_name": "Real Madrid",
+                    "transfer_fee": 94000000,
+                },
+                {
+                    "player_name": "Gareth Bale",
+                    "from_club_name": "Tottenham",
+                    "to_club_name": "Real Madrid",
+                    "transfer_fee": 101000000,
+                },
+                {
+                    "player_name": "Zinedine Zidane",
+                    "from_club_name": "Juventus",
+                    "to_club_name": "Real Madrid",
+                    "transfer_fee": 77500000,
+                },
+            ],
+            "scorers": [
+                {"player_name": "Cristiano Ronaldo", "club_name": "Real Madrid", "goals": 450},
+                {"player_name": "Karim Benzema", "club_name": "Real Madrid", "goals": 354},
+                {"player_name": "Raul", "club_name": "Real Madrid", "goals": 323},
+                {"player_name": "Alfredo Di Stefano", "club_name": "Real Madrid", "goals": 308},
+                {"player_name": "Santillana", "club_name": "Real Madrid", "goals": 290},
+            ],
+            "players": ["Cristiano Ronaldo", "Karim Benzema"],
+            "steps": [
+                {"club": "Real Madrid", "nationality": "Francia"},
+                {"active_clubs": ["Real Madrid", "Juventus"], "nationality": "Portugal"},
+            ],
+            "excluded_player": "Lionel Messi",
+            "categories": [
+                {"title": "Leyendas del Barcelona"},
+                {"title": "Campeones del Mundo"},
+            ],
+            "match_title": "Final Estambul 2005",
+            "home_team": "AC Milan",
+            "away_team": "Liverpool",
+            "main_player": {"name": "Luka Modric"},
+            "teammates": [
+                {"name": "Toni Kroos", "shared_clubs": ["Real Madrid"]},
+                {"name": "Gareth Bale", "shared_clubs": ["Tottenham"]},
+            ],
+            "statement_a": "Real Madrid",
+            "statement_b": "Bayern Munich",
+            "chain": [
+                {"name": "Kylian Mbappe", "stat_key": "career_goals", "stat_value": 310},
+                {"name": "Erling Haaland", "stat_key": "career_goals", "stat_value": 280},
+                {"name": "Harry Kane", "stat_key": "career_goals", "stat_value": 410},
+            ],
+        }
+
+        fallback_es = get_game_voice_script("unknown_nonexistent_mode", lang="es")
+        seen_intros = set()
+
+        for game_id in game_ids:
+            script = get_game_voice_script(
+                game_id, "Real Madrid", extra_data=sample_extra, lang="es"
+            )
+            self.assertIn("intro", script, f"Missing intro in Spanish script for {game_id}")
+            self.assertIn(
+                "cliffhanger", script, f"Missing cliffhanger in Spanish script for {game_id}"
+            )
+            self.assertNotEqual(
+                script,
+                fallback_es,
+                f"Spanish game mode '{game_id}' fell back to generic voice script",
+            )
+            self.assertNotIn(
+                script["intro"],
+                seen_intros,
+                f"Duplicate Spanish intro detected for '{game_id}': {script['intro']}",
+            )
+            seen_intros.add(script["intro"])
+
+            for key, text in script.items():
+                word_count = len(text.split())
+                self.assertLessEqual(
+                    word_count,
+                    16,
+                    f"Spanish cue '{key}' for {game_id} is too long ({word_count} words): '{text}'",
+                )
+
+            cliffhanger = script["cliffhanger"].lower()
+            self.assertTrue(
+                any(
+                    hook in cliffhanger
+                    for hook in ("bucle", "comenta", "comentarios", "adivina", "repita")
+                ),
+                f"Spanish cliffhanger for '{game_id}' missing loop/comment hook: {script['cliffhanger']}",
+            )
+
+        # Verify Spanish more_or_less has 5 cues and uses chain player names
+        mol_es = get_game_voice_script("more_or_less", extra_data=sample_extra, lang="es")
+        self.assertEqual(list(mol_es.keys()), ["intro", "clue_1", "clue_2", "cliffhanger", "outro"])
+        self.assertIn("Kylian Mbappe", mol_es["intro"])
+        self.assertIn("Erling Haaland", mol_es["intro"])
+        self.assertIn("Kylian Mbappe", mol_es["clue_1"])
+        self.assertIn("Erling Haaland", mol_es["clue_1"])
+        self.assertIn("Harry Kane", mol_es["clue_2"])
+
+        # Verify empty/short chain lists fall back cleanly without empty strings
+        mol_es_empty = get_game_voice_script("more_or_less", extra_data={"chain": []}, lang="es")
+        self.assertEqual(len(mol_es_empty), 5)
+        self.assertIn("esta estrella", mol_es_empty["intro"])
+        self.assertIn("el rival", mol_es_empty["intro"])
+        self.assertIn("el siguiente crack", mol_es_empty["clue_2"])
+
+        mol_es_short = get_game_voice_script(
+            "more_or_less",
+            extra_data={"chain": [{"name": "Pedri"}, {"name": "   "}]},
+            lang="es",
+        )
+        self.assertIn("Pedri", mol_es_short["intro"])
+        self.assertIn("el rival", mol_es_short["intro"])
+        self.assertIn("el siguiente crack", mol_es_short["clue_2"])
+
+    def test_played_with_teammate_name_lookup_and_blank_normalization(self):
+        # teammate_name-only schema from daily_played_with_games.csv
+        csv_schema_extra = {
+            "teammates": [
+                {"teammate_name": "Toni Kroos"},
+                {"teammate_name": "Luka Modric"},
+            ]
+        }
+        en_script = get_game_voice_script("played_with", extra_data=csv_schema_extra, lang="en")
+        es_script = get_game_voice_script("played_with", extra_data=csv_schema_extra, lang="es")
+        self.assertIn("Toni Kroos", en_script["clue_1"])
+        self.assertIn("Luka Modric", en_script["clue_2"])
+        self.assertIn("Toni Kroos", es_script["clue_1"])
+        self.assertIn("Luka Modric", es_script["clue_2"])
+
+        # Blank or whitespace 'name' must fall back to 'teammate_name'
+        blank_name_extra = {
+            "teammates": [
+                {"name": "", "teammate_name": "Sergio Ramos"},
+                {"name": "   ", "teammate_name": "  Marcelo  "},
+            ]
+        }
+        en_blank = get_game_voice_script("played_with", extra_data=blank_name_extra, lang="en")
+        es_blank = get_game_voice_script("played_with", extra_data=blank_name_extra, lang="es")
+        self.assertIn("Sergio Ramos", en_blank["clue_1"])
+        self.assertIn("Marcelo", en_blank["clue_2"])
+        self.assertIn("Sergio Ramos", es_blank["clue_1"])
+        self.assertIn("Marcelo", es_blank["clue_2"])
+
+        # Non-blank 'name' takes precedence over 'teammate_name'; all-blank uses placeholder
+        precedence_extra = {
+            "teammates": [
+                {"name": "Karim Benzema", "teammate_name": "Ignored Name"},
+                {"name": "  ", "teammate_name": "   "},
+            ]
+        }
+        en_prec = get_game_voice_script("played_with", extra_data=precedence_extra, lang="en")
+        es_prec = get_game_voice_script("played_with", extra_data=precedence_extra, lang="es")
+        self.assertIn("Karim Benzema", en_prec["clue_1"])
+        self.assertIn("another star", en_prec["clue_2"])
+        self.assertIn("Karim Benzema", es_prec["clue_1"])
+        self.assertIn("otra estrella", es_prec["clue_2"])
+
+    def test_clean_text_for_speech_spanish_club_phonetics(self):
+        cleaned_es = _clean_text_for_speech(
+            "VfB Stuttgart contra TSG Hoffenheim en playmaker.best", lang="es"
+        )
+        self.assertIn("uve efe be Stuttgart", cleaned_es)
+        self.assertIn("te ese ge Hoffenheim", cleaned_es)
+        self.assertNotIn("V f B", cleaned_es)
+        self.assertNotIn("T S G", cleaned_es)
+        self.assertIn("Playmaker punto best", cleaned_es)
+
+        # English pronunciation must remain unchanged
+        cleaned_en = _clean_text_for_speech("VfB Stuttgart vs TSG Hoffenheim", lang="en")
+        self.assertIn("V f B Stuttgart", cleaned_en)
+        self.assertIn("T S G Hoffenheim", cleaned_en)
+
     def test_synthesize_text_to_wav_enforces_edge_tts_and_ffmpeg_timeouts(self):
         class _HangingCommunicate:
             def __init__(self, *args, **kwargs):

@@ -54,8 +54,8 @@ PRONUNCIATION_REPLACEMENTS_ES = (
     (r"\bRB\b", "erre be", 0),
     (r"\bAC\b", "a ce", 0),
     (r"\bAS\b", "a ese", 0),
-    (r"\bVfB\b", "V f B", 0),
-    (r"\bTSG\b", "T S G", 0),
+    (r"\bVfB\b", "uve efe be", 0),
+    (r"\bTSG\b", "te ese ge", 0),
     (r"\bSC\b", "ese ce", 0),
     (r"\bXI\b", "once", 0),
 )
@@ -170,6 +170,41 @@ def format_fee_spoken(fee, lang="en"):
         return f"{m} million"
     except Exception:
         return "fichaje récord" if normalized_lang == "es" else "record fee"
+
+
+def _extract_teammate_name(teammates, idx, fallback):
+    """Extracts a non-blank teammate name from dict ('name' then 'teammate_name') or string entries."""
+    if teammates and len(teammates) > idx:
+        entry = teammates[idx]
+        if isinstance(entry, dict):
+            for key in ("name", "teammate_name"):
+                raw = entry.get(key)
+                if raw is not None:
+                    cleaned = str(raw).strip()
+                    if cleaned:
+                        return cleaned
+        elif entry is not None:
+            cleaned = str(entry).strip()
+            if cleaned:
+                return cleaned
+    return fallback
+
+
+def _extract_chain_player_name(chain, idx, fallback):
+    """Extracts a non-blank player name from a more_or_less chain node or returns fallback."""
+    if chain and len(chain) > idx:
+        node = chain[idx]
+        if isinstance(node, dict):
+            raw = node.get("name")
+            if raw is not None:
+                cleaned = str(raw).strip()
+                if cleaned:
+                    return cleaned
+        elif node is not None:
+            cleaned = str(node).strip()
+            if cleaned:
+                return cleaned
+    return fallback
 
 
 def get_game_voice_script(game_id, target_name="", extra_data=None, lang="en"):
@@ -343,20 +378,8 @@ def get_game_voice_script(game_id, target_name="", extra_data=None, lang="en"):
             }
         elif game_id == "played_with":
             teammates = extra_data.get("teammates", [])
-            if teammates and isinstance(teammates[0], dict):
-                tm1 = teammates[0].get("name") or teammates[0].get(
-                    "teammate_name", "este compañero"
-                )
-            elif teammates:
-                tm1 = str(teammates[0])
-            else:
-                tm1 = "este compañero"
-            if len(teammates) > 1 and isinstance(teammates[1], dict):
-                tm2 = teammates[1].get("name") or teammates[1].get("teammate_name", "otra estrella")
-            elif len(teammates) > 1:
-                tm2 = str(teammates[1])
-            else:
-                tm2 = "otra estrella"
+            tm1 = _extract_teammate_name(teammates, 0, "este compañero")
+            tm2 = _extract_teammate_name(teammates, 1, "otra estrella")
             return {
                 "intro": "¡Jugó Con! ¡Adivina al futbolista misterioso por sus compañeros!",
                 "clue_1": f"Primera pista: compartió vestuario con {tm1}!",
@@ -395,6 +418,18 @@ def get_game_voice_script(game_id, target_name="", extra_data=None, lang="en"):
                 "clue_2": f"Condición dos: {stmt_b}. ¡Deben cumplir ambas!",
                 "cliffhanger": "¿Quién cumple las dos? ¡Deja tu respuesta en los comentarios!",
                 "outro": "¡Comenta todos los cracks que sepas y juega en playmaker.best!",
+            }
+        elif game_id == "more_or_less":
+            chain = extra_data.get("chain", [])
+            p1 = _extract_chain_player_name(chain, 0, clean_target or "esta estrella")
+            p2 = _extract_chain_player_name(chain, 1, "el rival")
+            p3 = _extract_chain_player_name(chain, 2, "el siguiente crack")
+            return {
+                "intro": f"¡Más o Menos! ¿Supera {p2} a {p1}? ¡Demuestra cuánto sabes!",
+                "clue_1": f"Primer duelo: {p1} contra {p2}. ¿Más o menos?",
+                "clue_2": f"¡Siguiente! {p3} entra en la racha. ¡No falles!",
+                "cliffhanger": "¿Hasta dónde llega tu racha? ¡Comenta tu puntuación antes del bucle!",
+                "outro": "¡Deja tu mejor racha en comentarios y juega en playmaker.best!",
             }
         else:
             return {
@@ -565,18 +600,8 @@ def get_game_voice_script(game_id, target_name="", extra_data=None, lang="en"):
         }
     elif game_id == "played_with":
         teammates = extra_data.get("teammates", [])
-        if teammates and isinstance(teammates[0], dict):
-            tm1 = teammates[0].get("name", "this teammate")
-        elif teammates:
-            tm1 = str(teammates[0])
-        else:
-            tm1 = "this teammate"
-        if len(teammates) > 1 and isinstance(teammates[1], dict):
-            tm2 = teammates[1].get("name", "another star")
-        elif len(teammates) > 1:
-            tm2 = str(teammates[1])
-        else:
-            tm2 = "another star"
+        tm1 = _extract_teammate_name(teammates, 0, "this teammate")
+        tm2 = _extract_teammate_name(teammates, 1, "another star")
 
         return {
             "intro": "Played With! Guess the mystery baller from his teammates!",
@@ -621,21 +646,9 @@ def get_game_voice_script(game_id, target_name="", extra_data=None, lang="en"):
         }
     elif game_id == "more_or_less":
         chain = extra_data.get("chain", [])
-
-        def _chain_player_name(idx, fallback):
-            if len(chain) > idx:
-                node = chain[idx]
-                if isinstance(node, dict):
-                    name = str(node.get("name", "")).strip()
-                    if name:
-                        return name
-                elif str(node).strip():
-                    return str(node).strip()
-            return fallback
-
-        p1 = _chain_player_name(0, clean_target or "this star")
-        p2 = _chain_player_name(1, "the challenger")
-        p3 = _chain_player_name(2, "the next star")
+        p1 = _extract_chain_player_name(chain, 0, clean_target or "this star")
+        p2 = _extract_chain_player_name(chain, 1, "the challenger")
+        p3 = _extract_chain_player_name(chain, 2, "the next star")
 
         return {
             "intro": f"More or Less! Does {p2} beat {p1}? Test your ball knowledge!",
