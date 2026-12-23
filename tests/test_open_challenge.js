@@ -34,30 +34,147 @@ async function test(name, fn) {
 }
 
 // ── 1. GAS Sandbox Helper ────────────────────────────────────────────────
-function createGasSandbox() {
+function colLetterToIndex(letters) {
+  let idx = 0;
+  for (let i = 0; i < letters.length; i++) {
+    idx = idx * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return idx - 1;
+}
+
+function parseA1Range(a1) {
+  const bang = a1.indexOf('!');
+  const rawSheet = bang >= 0 ? a1.slice(0, bang) : a1;
+  const sheetName = rawSheet.replace(/^'|'$/g, '');
+  const cellPart = bang >= 0 ? a1.slice(bang + 1) : '';
+  const m = /^([A-Z]+)(\d+)(?::([A-Z]+)(\d*))?$/i.exec(cellPart);
+  if (!m) {
+    return { sheetName, startCol: 0, startRow: 1, endCol: null, endRow: null };
+  }
+  const startCol = colLetterToIndex(m[1].toUpperCase());
+  const startRow = Number(m[2]);
+  const endCol = m[3] ? colLetterToIndex(m[3].toUpperCase()) : startCol;
+  const endRow = m[4] ? Number(m[4]) : m[3] ? null : startRow;
+  return { sheetName, startCol, startRow, endCol, endRow };
+}
+
+function createGasSandbox(options = {}) {
+  const {
+    enableSheetsV4 = false,
+    failSheetsV4 = false,
+    enableTextFinder = false,
+    spreadsheetId = 'sheet_test_123',
+  } = options;
   const sheets = new Map();
   const cacheStore = new Map();
+  const cacheTtls = new Map();
   const scriptProps = new Map();
+  const metrics = {
+    spreadsheetOpens: 0,
+    getDataRangeCalls: 0,
+    getRangeCalls: 0,
+    textFinderCalls: 0,
+    cellsRead: 0,
+    sheetsAppendCalls: 0,
+    sheetsAppendArgs: [],
+    sheetsBatchGetCalls: 0,
+    sheetsBatchGetRanges: [],
+    sheetAppendRowCalls: 0,
+  };
+  let sheetsV4ShouldFail = Boolean(failSheetsV4);
+
+  function resetMetrics() {
+    metrics.spreadsheetOpens = 0;
+    metrics.getDataRangeCalls = 0;
+    metrics.getRangeCalls = 0;
+    metrics.textFinderCalls = 0;
+    metrics.cellsRead = 0;
+    metrics.sheetsAppendCalls = 0;
+    metrics.sheetsAppendArgs = [];
+    metrics.sheetsBatchGetCalls = 0;
+    metrics.sheetsBatchGetRanges = [];
+    metrics.sheetAppendRowCalls = 0;
+  }
 
   function makeSheet(name) {
     const rows = [];
-    return {
+    const sheet = {
       _rows: rows,
       getName: () => name,
       getLastRow: () => rows.length,
       getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
       appendRow: (row) => {
+        metrics.sheetAppendRowCalls += 1;
         rows.push([...row]);
       },
       getDataRange: () => ({
-        getValues: () => rows.map((r) => [...r]),
+        getValues: () => {
+          metrics.getDataRangeCalls += 1;
+          for (let i = 0; i < rows.length; i++) {
+            metrics.cellsRead += rows[i].length;
+          }
+          return rows.map((r) => [...r]);
+        },
       }),
       setFrozenRows: () => {},
     };
+
+    if (enableTextFinder) {
+      sheet.getRange = (startRow, startCol, numRows, numCols) => {
+        metrics.getRangeCalls += 1;
+        return {
+          getValues: () => {
+            const out = [];
+            for (let r = startRow - 1; r < startRow - 1 + numRows; r++) {
+              const src = rows[r] || [];
+              const slice = [];
+              for (let c = startCol - 1; c < startCol - 1 + numCols; c++) {
+                slice.push(c < src.length ? src[c] : '');
+              }
+              metrics.cellsRead += slice.length;
+              out.push(slice);
+            }
+            return out;
+          },
+          createTextFinder: (query) => {
+            let matchEntire = false;
+            const finder = {
+              matchEntireCell: (flag) => {
+                matchEntire = Boolean(flag);
+                return finder;
+              },
+              findAll: () => {
+                metrics.textFinderCalls += 1;
+                const needle = String(query).toLowerCase();
+                const found = [];
+                const lastIdx = Math.min(rows.length, startRow - 1 + numRows);
+                for (let r = startRow - 1; r < lastIdx; r++) {
+                  const row = rows[r] || [];
+                  for (let c = startCol - 1; c < startCol - 1 + numCols; c++) {
+                    const cell = row[c] === undefined || row[c] === null ? '' : String(row[c]);
+                    const lower = cell.toLowerCase();
+                    const hit = matchEntire ? lower === needle : lower.includes(needle);
+                    if (hit) {
+                      const rowNum = r + 1;
+                      const colNum = c + 1;
+                      found.push({ getRow: () => rowNum, getColumn: () => colNum });
+                    }
+                  }
+                }
+                return found;
+              },
+            };
+            return finder;
+          },
+        };
+      };
+    }
+
+    return sheet;
   }
 
   const doc = {
-    getId: () => 'sheet_test_123',
+    getId: () => spreadsheetId,
     getSheetByName: (name) => sheets.get(name) || null,
     insertSheet: (name) => {
       const s = makeSheet(name);
@@ -81,13 +198,28 @@ function createGasSandbox() {
     encodeURIComponent,
     decodeURIComponent,
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => doc,
+      getActiveSpreadsheet: () => {
+        metrics.spreadsheetOpens += 1;
+        return doc;
+      },
     },
     CacheService: {
       getScriptCache: () => ({
         get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
-        put: (k, v) => cacheStore.set(k, String(v)),
-        remove: (k) => cacheStore.delete(k),
+        put: (k, v, ttl) => {
+          cacheStore.set(k, String(v));
+          cacheTtls.set(k, ttl);
+        },
+        remove: (k) => {
+          cacheStore.delete(k);
+          cacheTtls.delete(k);
+        },
+        removeAll: (keys) => {
+          for (const k of keys) {
+            cacheStore.delete(k);
+            cacheTtls.delete(k);
+          }
+        },
       }),
     },
     PropertiesService: {
@@ -120,12 +252,88 @@ function createGasSandbox() {
     Logger: { log: () => {} },
   };
 
+  if (enableSheetsV4) {
+    sandbox.Sheets = {
+      Spreadsheets: {
+        Values: {
+          append: (resource, id, range, opts) => {
+            metrics.sheetsAppendCalls += 1;
+            metrics.sheetsAppendArgs.push({
+              resource,
+              id,
+              range,
+              opts: opts ? { ...opts } : opts,
+            });
+            if (sheetsV4ShouldFail) {
+              throw new Error('Simulated Sheets v4 append failure');
+            }
+            if (id !== spreadsheetId) {
+              throw new Error('Unknown spreadsheetId: ' + id);
+            }
+            const parsed = parseA1Range(range);
+            const sheet = sheets.get(parsed.sheetName);
+            if (!sheet) {
+              throw new Error('Unable to parse range: ' + range);
+            }
+            const rowsToAppend = (resource && resource.values) || [];
+            for (const row of rowsToAppend) {
+              sheet._rows.push([...row]);
+            }
+            return { updates: { updatedRows: rowsToAppend.length } };
+          },
+          batchGet: (id, params) => {
+            metrics.sheetsBatchGetCalls += 1;
+            const ranges = (params && params.ranges) || [];
+            metrics.sheetsBatchGetRanges.push([...ranges]);
+            if (sheetsV4ShouldFail) {
+              throw new Error('Simulated Sheets v4 batchGet failure');
+            }
+            if (id !== spreadsheetId) {
+              throw new Error('Unknown spreadsheetId: ' + id);
+            }
+            const valueRanges = ranges.map((r) => {
+              const parsed = parseA1Range(r);
+              const sheet = sheets.get(parsed.sheetName);
+              if (!sheet) {
+                throw new Error('Unable to parse range: ' + r);
+              }
+              const lastRow = parsed.endRow !== null ? parsed.endRow : sheet._rows.length;
+              const values = [];
+              for (let rowIdx = parsed.startRow - 1; rowIdx < lastRow; rowIdx++) {
+                if (rowIdx >= sheet._rows.length) break;
+                const src = sheet._rows[rowIdx] || [];
+                const endCol = parsed.endCol !== null ? parsed.endCol : Math.max(src.length - 1, 0);
+                const slice = [];
+                for (let c = parsed.startCol; c <= endCol; c++) {
+                  if (c < src.length) {
+                    slice.push(src[c]);
+                  }
+                }
+                metrics.cellsRead += slice.length;
+                values.push(slice);
+              }
+              return values.length > 0 ? { range: r, values } : { range: r };
+            });
+            return { spreadsheetId: id, valueRanges };
+          },
+        },
+      },
+    };
+  }
+
   vm.createContext(sandbox);
   vm.runInContext(GAS_CODE, sandbox, { filename: 'google-apps-script.js' });
   return {
     sandbox,
     sheets,
     cacheStore,
+    cacheTtls,
+    scriptProps,
+    metrics,
+    resetMetrics,
+    setSheetsV4Fail: (flag) => {
+      sheetsV4ShouldFail = Boolean(flag);
+    },
     post: (payload) =>
       JSON.parse(sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).getContent()),
     get: (params) => JSON.parse(sandbox.doGet({ parameter: params }).getContent()),
@@ -1314,6 +1522,464 @@ function createClientEnv({
       toasts[toasts.length - 1],
       'Could not copy link automatically.',
       'Copy failure must suppress success toast and show failure message'
+    );
+  });
+
+  // 4. GAS Cache-First, Sheets v4 Fast Path, Indexed Lookup & Benchmark Tests
+  await test('GAS v4: warm create_open_challenge and submit_open_challenge_entry use zero SpreadsheetApp opens and zero sheet reads', () => {
+    const gas = createGasSandbox({ enableSheetsV4: true, enableTextFinder: true });
+
+    // Cold bootstrap creates both sheets, persists spreadsheet ID, and sets sheet-initialized cache flags
+    const bootstrap = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Init',
+      participantId: 'p_init',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: { score: 8, maxScore: 10, lives: 3, outcome: 'partial', solveTimeSec: 60 },
+    });
+    assert.strictEqual(bootstrap.status, 'success');
+    assert.strictEqual(
+      gas.cacheTtls.get('open_challenge_v1_' + bootstrap.challenge.id),
+      21600,
+      'Open Challenge cache TTL must be 21600 seconds (6 hours)'
+    );
+
+    // Warm create_open_challenge (with initialEntry): zero SpreadsheetApp opens, 2 Sheets v4 appends
+    gas.resetMetrics();
+    const warmCreated = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'WarmCreator',
+      participantId: 'p_warm_creator',
+      gameId: 'top_transfers',
+      puzzleNum: 98,
+      lang: 'es',
+      initialEntry: { score: 10, maxScore: 10, lives: 5, outcome: 'win', solveTimeSec: 42 },
+    });
+    assert.strictEqual(warmCreated.status, 'success');
+    assert.strictEqual(
+      gas.metrics.spreadsheetOpens,
+      0,
+      'Warm create_open_challenge must make zero SpreadsheetApp.getActiveSpreadsheet calls'
+    );
+    assert.strictEqual(gas.metrics.getDataRangeCalls, 0);
+    assert.strictEqual(gas.metrics.sheetsAppendCalls, 2);
+    assert.deepStrictEqual(gas.metrics.sheetsAppendArgs[0].opts, {
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+    });
+    assert.deepStrictEqual(gas.metrics.sheetsAppendArgs[1].opts, {
+      valueInputOption: 'RAW',
+      insertDataOption: 'INSERT_ROWS',
+    });
+
+    // Warm submit_open_challenge_entry: zero SpreadsheetApp opens, zero sheet reads, 1 Sheets v4 append
+    gas.resetMetrics();
+    const warmSubmit = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: warmCreated.challenge.id,
+      participantId: 'p_friend_1',
+      playerName: 'FriendOne',
+      score: 9,
+      maxScore: 10,
+      lives: 4,
+      outcome: 'partial',
+      solveTimeSec: 55,
+      rarityScore: 120,
+    });
+    assert.strictEqual(warmSubmit.status, 'success');
+    assert.strictEqual(warmSubmit.duplicate, false);
+    assert.strictEqual(warmSubmit.challenge.entries.length, 2);
+    assert.strictEqual(
+      gas.metrics.spreadsheetOpens,
+      0,
+      'Warm submit_open_challenge_entry must make zero SpreadsheetApp.getActiveSpreadsheet calls'
+    );
+    assert.strictEqual(
+      gas.metrics.getDataRangeCalls,
+      0,
+      'Warm submit_open_challenge_entry must make zero getDataRange calls'
+    );
+    assert.strictEqual(
+      gas.metrics.sheetsBatchGetCalls,
+      0,
+      'Warm submit_open_challenge_entry must make zero sheet read RPCs'
+    );
+    assert.strictEqual(gas.metrics.cellsRead, 0);
+    assert.strictEqual(gas.metrics.sheetsAppendCalls, 1);
+
+    // Warm duplicate submit: zero reads, zero writes, zero SpreadsheetApp opens
+    gas.resetMetrics();
+    const warmDup = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: warmCreated.challenge.id,
+      participantId: 'p_friend_1',
+      playerName: 'FriendOne',
+      score: 1,
+      maxScore: 10,
+      lives: 0,
+      outcome: 'loss',
+    });
+    assert.strictEqual(warmDup.status, 'success');
+    assert.strictEqual(warmDup.duplicate, true);
+    assert.strictEqual(warmDup.entry.score, 9);
+    assert.strictEqual(gas.metrics.spreadsheetOpens, 0);
+    assert.strictEqual(gas.metrics.sheetsBatchGetCalls, 0);
+    assert.strictEqual(gas.metrics.sheetsAppendCalls, 0);
+
+    // Warm max-entries limit enforcement from cache without touching Sheets
+    const maxCacheKey = 'open_challenge_v1_' + warmCreated.challenge.id;
+    const cachedObj = JSON.parse(gas.cacheStore.get(maxCacheKey));
+    while (cachedObj.entries.length < 200) {
+      cachedObj.entries.push({
+        participantId: 'p_fill_' + cachedObj.entries.length,
+        playerName: 'Fill',
+        score: 5,
+        maxScore: 10,
+        lives: 2,
+        outcome: 'partial',
+        submittedAt: '2026-12-23T00:00:00Z',
+      });
+    }
+    gas.cacheStore.set(maxCacheKey, JSON.stringify(cachedObj));
+    gas.resetMetrics();
+    const limitRes = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: warmCreated.challenge.id,
+      participantId: 'p_overflow',
+      playerName: 'Overflow',
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      outcome: 'win',
+    });
+    assert.strictEqual(limitRes.status, 'error');
+    assert.match(limitRes.message, /limit reached/i);
+    assert.strictEqual(gas.metrics.spreadsheetOpens, 0);
+    assert.strictEqual(gas.metrics.sheetsAppendCalls, 0);
+  });
+
+  await test('GAS v4: cold get_open_challenge and submit_open_challenge_entry use indexed batchGet without getDataRange', () => {
+    const gas = createGasSandbox({ enableSheetsV4: true, enableTextFinder: true });
+
+    // Create two challenges and interleave entries so target entries span non-contiguous ranges
+    const c1 = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alpha',
+      participantId: 'p_alpha',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: { score: 8, maxScore: 10, lives: 3, outcome: 'partial', solveTimeSec: 70 },
+    });
+    const c2 = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Beta',
+      participantId: 'p_beta',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: { score: 9, maxScore: 10, lives: 4, outcome: 'partial', solveTimeSec: 65 },
+    });
+    gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: c1.challenge.id,
+      participantId: 'p_alpha_2',
+      playerName: 'Alpha2',
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      outcome: 'win',
+      solveTimeSec: 40,
+    });
+    gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: c1.challenge.id,
+      participantId: 'p_alpha_3',
+      playerName: 'Alpha3',
+      score: 7,
+      maxScore: 10,
+      lives: 2,
+      outcome: 'partial',
+      solveTimeSec: 80,
+    });
+
+    // Expire challenge cache entry only (keep spreadsheetId persisted in ScriptProperties)
+    gas.cacheStore.delete('open_challenge_v1_' + c1.challenge.id);
+    gas.resetMetrics();
+
+    const coldGet = gas.get({ action: 'get_open_challenge', id: c1.challenge.id });
+    assert.strictEqual(coldGet.status, 'success');
+    assert.strictEqual(coldGet.challenge.id, c1.challenge.id);
+    assert.strictEqual(coldGet.challenge.entries.length, 3);
+    assert.strictEqual(gas.metrics.spreadsheetOpens, 0);
+    assert.strictEqual(gas.metrics.getDataRangeCalls, 0);
+    assert.strictEqual(gas.metrics.sheetsBatchGetCalls, 2);
+    assert.deepStrictEqual(gas.metrics.sheetsBatchGetRanges[0], [
+      'Open_Challenges!A2:A',
+      'Open_Challenge_Entries!A2:A',
+    ]);
+    assert.deepStrictEqual(gas.metrics.sheetsBatchGetRanges[1], [
+      'Open_Challenges!A2:I2',
+      'Open_Challenge_Entries!A2:K2',
+      'Open_Challenge_Entries!A4:K5',
+    ]);
+
+    // Cold submit after cache expiry: 2 batchGets + 1 append, 0 SpreadsheetApp opens, 0 getDataRange
+    gas.cacheStore.delete('open_challenge_v1_' + c2.challenge.id);
+    gas.resetMetrics();
+    const coldSubmit = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: c2.challenge.id,
+      participantId: 'p_beta_2',
+      playerName: 'Beta2',
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      outcome: 'win',
+      solveTimeSec: 45,
+    });
+    assert.strictEqual(coldSubmit.status, 'success');
+    assert.strictEqual(coldSubmit.duplicate, false);
+    assert.strictEqual(coldSubmit.challenge.entries.length, 2);
+    assert.strictEqual(gas.metrics.spreadsheetOpens, 0);
+    assert.strictEqual(gas.metrics.getDataRangeCalls, 0);
+    assert.strictEqual(gas.metrics.sheetsBatchGetCalls, 2);
+    assert.strictEqual(gas.metrics.sheetsAppendCalls, 1);
+
+    // Cold not_found should stop after the first column-A batchGet
+    gas.resetMetrics();
+    const notFound = gas.get({ action: 'get_open_challenge', id: 'oc_notfound1' });
+    assert.strictEqual(notFound.status, 'not_found');
+    assert.strictEqual(gas.metrics.spreadsheetOpens, 0);
+    assert.strictEqual(gas.metrics.sheetsBatchGetCalls, 1);
+  });
+
+  await test('GAS fallback: Sheets v4 failures and unavailable environments fall back cleanly to SpreadsheetApp (TextFinder and minimal)', () => {
+    const gasV4Fail = createGasSandbox({
+      enableSheetsV4: true,
+      failSheetsV4: true,
+      enableTextFinder: true,
+    });
+    const gasMinimal = createGasSandbox({
+      enableSheetsV4: false,
+      enableTextFinder: false,
+    });
+
+    // Create on both sandboxes
+    const createdFail = gasV4Fail.post({
+      type: 'create_open_challenge',
+      creatorName: '=SUM(1,2)',
+      participantId: 'p_creator',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: { score: 9, maxScore: 10, lives: 4, outcome: 'partial', solveTimeSec: 50 },
+    });
+    const createdMin = gasMinimal.post({
+      type: 'create_open_challenge',
+      creatorName: '=SUM(1,2)',
+      participantId: 'p_creator',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: { score: 9, maxScore: 10, lives: 4, outcome: 'partial', solveTimeSec: 50 },
+    });
+    assert.strictEqual(createdFail.status, 'success');
+    assert.strictEqual(createdMin.status, 'success');
+    assert.strictEqual(createdFail.challenge.creatorName, createdMin.challenge.creatorName);
+
+    // Clear cache so get_open_challenge exercises Sheets v4 failure -> TextFinder fallback vs getDataRange fallback
+    gasV4Fail.cacheStore.delete('open_challenge_v1_' + createdFail.challenge.id);
+    gasMinimal.cacheStore.delete('open_challenge_v1_' + createdMin.challenge.id);
+    gasV4Fail.resetMetrics();
+
+    const fetchedFail = gasV4Fail.get({
+      action: 'get_open_challenge',
+      id: createdFail.challenge.id,
+    });
+    const fetchedMin = gasMinimal.get({
+      action: 'get_open_challenge',
+      id: createdMin.challenge.id,
+    });
+    assert.strictEqual(fetchedFail.status, 'success');
+    assert.strictEqual(fetchedMin.status, 'success');
+    assert.strictEqual(fetchedFail.challenge.creatorName, fetchedMin.challenge.creatorName);
+    assert.strictEqual(fetchedFail.challenge.entries.length, 1);
+    assert.strictEqual(fetchedMin.challenge.entries.length, 1);
+    assert.strictEqual(
+      fetchedFail.challenge.entries[0].score,
+      fetchedMin.challenge.entries[0].score
+    );
+    assert.strictEqual(
+      gasV4Fail.metrics.getDataRangeCalls,
+      0,
+      'SpreadsheetApp fallback with createTextFinder must not call getDataRange'
+    );
+    assert.ok(gasV4Fail.metrics.textFinderCalls >= 2, 'Should use createTextFinder on both sheets');
+
+    // Submit on Sheets v4 failure -> falls back cleanly to SpreadsheetApp appendRow
+    gasV4Fail.cacheStore.delete('open_challenge_v1_' + createdFail.challenge.id);
+    const subFail = gasV4Fail.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: createdFail.challenge.id,
+      participantId: 'p_joiner',
+      playerName: 'Joiner',
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      outcome: 'win',
+      solveTimeSec: 39,
+    });
+    const subMin = gasMinimal.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: createdMin.challenge.id,
+      participantId: 'p_joiner',
+      playerName: 'Joiner',
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      outcome: 'win',
+      solveTimeSec: 39,
+    });
+    assert.strictEqual(subFail.status, 'success');
+    assert.strictEqual(subMin.status, 'success');
+    assert.strictEqual(subFail.duplicate, false);
+    assert.strictEqual(subFail.challenge.entries.length, 2);
+    assert.strictEqual(subMin.challenge.entries.length, 2);
+  });
+
+  await test('GAS benchmark: multi-thousand-row dataset eliminates full-sheet scans and records before/after metrics', () => {
+    const CHALLENGE_ROWS = 2000;
+    const ENTRY_ROWS = 5000;
+    const TARGET_ID = 'oc_bench999';
+
+    function seedLargeSheets(gas) {
+      const cSheet =
+        gas.sandbox.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Open_Challenges');
+      cSheet._rows.push([
+        'Challenge ID',
+        'Created At',
+        'Game ID',
+        'Puzzle Number',
+        'League Slug',
+        'Creator Name',
+        'Creator Participant ID',
+        'Puzzle URL',
+        'Lang',
+      ]);
+      for (let i = 1; i <= CHALLENGE_ROWS; i++) {
+        const id = i === 1850 ? TARGET_ID : 'oc_' + String(10000000 + i).slice(-8);
+        cSheet._rows.push([
+          id,
+          '2026-12-23T00:00:00Z',
+          'top_transfers',
+          97,
+          '',
+          'Player' + i,
+          'p_' + i,
+          'https://playmaker.best/games/top_transfers_p97.html',
+          'en',
+        ]);
+      }
+
+      const eSheet =
+        gas.sandbox.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Open_Challenge_Entries');
+      eSheet._rows.push([
+        'Challenge ID',
+        'Participant ID',
+        'Player Name',
+        'Score',
+        'Max Score',
+        'Lives',
+        'Attempts',
+        'Outcome',
+        'Solve Time Sec',
+        'Rarity Score',
+        'Submitted At',
+      ]);
+      const targetEntryRows = new Set([1200, 1201, 1202, 4500, 4501]);
+      for (let j = 1; j <= ENTRY_ROWS; j++) {
+        const isTarget = targetEntryRows.has(j);
+        const id = isTarget
+          ? TARGET_ID
+          : 'oc_' + String(10000000 + ((j % CHALLENGE_ROWS) + 1)).slice(-8);
+        eSheet._rows.push([
+          id,
+          'p_entry_' + j,
+          'Entrant' + j,
+          8,
+          10,
+          3,
+          '',
+          'partial',
+          60,
+          '',
+          '2026-12-23T00:00:00Z',
+        ]);
+      }
+      gas.scriptProps.set('SHEET_SPREADSHEET_ID', 'sheet_test_123');
+      gas.cacheStore.set('sheet_init_v1_open_challenges', 'true');
+      gas.cacheStore.set('sheet_init_v1_open_challenge_entries', 'true');
+      gas.resetMetrics();
+    }
+
+    // Baseline: minimal full-sheet scan (simulates pre-optimization getDataRange behavior)
+    const legacyGas = createGasSandbox({ enableSheetsV4: false, enableTextFinder: false });
+    seedLargeSheets(legacyGas);
+    const tLegacyStart = process.hrtime.bigint();
+    const legacyRes = legacyGas.get({ action: 'get_open_challenge', id: TARGET_ID });
+    const legacyMs = Number(process.hrtime.bigint() - tLegacyStart) / 1e6;
+    assert.strictEqual(legacyRes.status, 'success');
+    assert.strictEqual(legacyRes.challenge.entries.length, 5);
+    const legacyCellsRead = legacyGas.metrics.cellsRead;
+    assert.strictEqual(legacyGas.metrics.getDataRangeCalls, 2);
+
+    // Optimized cold get_open_challenge via Sheets v4 indexed batchGet
+    const v4Gas = createGasSandbox({ enableSheetsV4: true, enableTextFinder: true });
+    seedLargeSheets(v4Gas);
+    const tColdStart = process.hrtime.bigint();
+    const coldRes = v4Gas.get({ action: 'get_open_challenge', id: TARGET_ID });
+    const coldMs = Number(process.hrtime.bigint() - tColdStart) / 1e6;
+    assert.strictEqual(coldRes.status, 'success');
+    assert.strictEqual(coldRes.challenge.entries.length, 5);
+    assert.strictEqual(v4Gas.metrics.spreadsheetOpens, 0);
+    assert.strictEqual(
+      v4Gas.metrics.getDataRangeCalls,
+      0,
+      'Cold Sheets v4 lookup must never fall back to getDataRange'
+    );
+    assert.strictEqual(v4Gas.metrics.sheetsBatchGetCalls, 2);
+    const coldV4CellsRead = v4Gas.metrics.cellsRead;
+    assert.ok(
+      coldV4CellsRead < legacyCellsRead * 0.15,
+      `Expected >85% cell read reduction on cold miss (${coldV4CellsRead} vs ${legacyCellsRead})`
+    );
+
+    // Optimized warm submit_open_challenge_entry via CacheService + Sheets v4 append
+    v4Gas.resetMetrics();
+    const tWarmStart = process.hrtime.bigint();
+    const warmRes = v4Gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: TARGET_ID,
+      participantId: 'p_new_bench',
+      playerName: 'BenchPlayer',
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      outcome: 'win',
+      solveTimeSec: 38,
+    });
+    const warmMs = Number(process.hrtime.bigint() - tWarmStart) / 1e6;
+    assert.strictEqual(warmRes.status, 'success');
+    assert.strictEqual(warmRes.challenge.entries.length, 6);
+    assert.strictEqual(v4Gas.metrics.spreadsheetOpens, 0);
+    assert.strictEqual(v4Gas.metrics.getDataRangeCalls, 0);
+    assert.strictEqual(v4Gas.metrics.sheetsBatchGetCalls, 0);
+    assert.strictEqual(v4Gas.metrics.cellsRead, 0);
+    assert.strictEqual(v4Gas.metrics.sheetsAppendCalls, 1);
+
+    console.log(
+      `    [Benchmark ${CHALLENGE_ROWS} challenges / ${ENTRY_ROWS} entries] ` +
+        `Legacy full scan: ${legacyCellsRead} cells (${legacyMs.toFixed(2)}ms) | ` +
+        `Sheets v4 cold lookup: ${coldV4CellsRead} cells, 2 batchGet, 0 workbook opens (${coldMs.toFixed(2)}ms) | ` +
+        `Cache-first warm submit: 0 cells read, 0 workbook opens, 1 append (${warmMs.toFixed(2)}ms)`
     );
   });
 

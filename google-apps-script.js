@@ -51,7 +51,9 @@ const OUTREACH_UTM_MEDIUM = 'outreach_email';
 const OPEN_CHALLENGES_SHEET_NAME = 'Open_Challenges';
 const OPEN_CHALLENGE_ENTRIES_SHEET_NAME = 'Open_Challenge_Entries';
 const OPEN_CHALLENGE_CACHE_PREFIX = 'open_challenge_v1_';
-const OPEN_CHALLENGE_CACHE_TTL_SECONDS = 300;
+const OPEN_CHALLENGE_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+const SHEET_INIT_CACHE_KEY_OPEN_CHALLENGES = 'sheet_init_v1_open_challenges';
+const SHEET_INIT_CACHE_KEY_OPEN_CHALLENGE_ENTRIES = 'sheet_init_v1_open_challenge_entries';
 const OPEN_CHALLENGE_MAX_ENTRIES = 200;
 const OPEN_CHALLENGE_HEADERS = [
   'Challenge ID',
@@ -6313,6 +6315,33 @@ function generateOpenChallengeId_() {
   return 'oc_' + suffix;
 }
 
+function hasSheetsValuesMethod_(methodName) {
+  return Boolean(
+    typeof Sheets !== 'undefined' &&
+    Sheets &&
+    Sheets.Spreadsheets &&
+    Sheets.Spreadsheets.Values &&
+    typeof Sheets.Spreadsheets.Values[methodName] === 'function'
+  );
+}
+
+function getOpenChallengeSheetInitCacheKey_(sheetName) {
+  if (sheetName === OPEN_CHALLENGES_SHEET_NAME) {
+    return SHEET_INIT_CACHE_KEY_OPEN_CHALLENGES;
+  }
+  if (sheetName === OPEN_CHALLENGE_ENTRIES_SHEET_NAME) {
+    return SHEET_INIT_CACHE_KEY_OPEN_CHALLENGE_ENTRIES;
+  }
+  return '';
+}
+
+function markOpenChallengeSheetInitialized_(sheetName) {
+  const initCacheKey = getOpenChallengeSheetInitCacheKey_(sheetName);
+  if (initCacheKey) {
+    safeCachePutJson_(initCacheKey, true, SHEET_HEADERS_CACHE_TTL_SECONDS);
+  }
+}
+
 function getOrCreateOpenChallengeSheet_(doc, sheetName, headers) {
   let sheet = doc.getSheetByName(sheetName);
   if (!sheet) {
@@ -6324,7 +6353,233 @@ function getOrCreateOpenChallengeSheet_(doc, sheetName, headers) {
       sheet.setFrozenRows(1);
     }
   }
+  markOpenChallengeSheetInitialized_(sheetName);
   return sheet;
+}
+
+function appendOpenChallengeRow_(sheetName, headers, rowValues, docRef) {
+  const sanitized = sanitizeRow(rowValues);
+  const initCacheKey = getOpenChallengeSheetInitCacheKey_(sheetName);
+  if (hasSheetsValuesMethod_('append')) {
+    const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+    const sheetInitialized = Boolean(initCacheKey && safeCacheGetJson_(initCacheKey));
+    if (persistedSpreadsheetId && sheetInitialized) {
+      try {
+        Sheets.Spreadsheets.Values.append(
+          { values: [sanitized] },
+          persistedSpreadsheetId,
+          "'" + sheetName + "'!A1",
+          { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+        );
+        return docRef || null;
+      } catch (sheetsFastErr) {
+        console.warn(
+          'Sheets v4 fast append failed for ' + sheetName + '; falling back to SpreadsheetApp:',
+          sheetsFastErr
+        );
+        if (initCacheKey) {
+          safeCacheRemoveKeys_([initCacheKey]);
+        }
+      }
+    }
+  }
+
+  const doc = docRef || getActiveSpreadsheetAndPersistId_();
+  const sheet = getOrCreateOpenChallengeSheet_(doc, sheetName, headers);
+  sheet.appendRow(sanitized);
+  return doc;
+}
+
+function groupContiguousRowNumbers_(rowNumbers) {
+  if (!Array.isArray(rowNumbers) || rowNumbers.length === 0) {
+    return [];
+  }
+  const sorted = rowNumbers.filter((n) => Number.isInteger(n) && n >= 2).sort((a, b) => a - b);
+  if (sorted.length === 0) {
+    return [];
+  }
+  const ranges = [];
+  let start = sorted[0];
+  let end = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    const n = sorted[i];
+    if (n === end) {
+      continue;
+    }
+    if (n === end + 1) {
+      end = n;
+    } else {
+      ranges.push({ start: start, end: end });
+      start = n;
+      end = n;
+    }
+  }
+  ranges.push({ start: start, end: end });
+  return ranges;
+}
+
+function parseOpenChallengeMetaRow_(row, expectedChallengeId) {
+  if (!Array.isArray(row) || row.length === 0) {
+    return null;
+  }
+  const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row[0]));
+  if (!rowId || (expectedChallengeId && rowId !== expectedChallengeId)) {
+    return null;
+  }
+  return {
+    id: rowId,
+    createdAt: unquoteSheetCell_(row[1]),
+    gameId: unquoteSheetCell_(row[2]),
+    puzzleNum: Number(row[3]) || 0,
+    leagueSlug: unquoteSheetCell_(row[4]),
+    creatorName: sanitizeOpenChallengeName_(unquoteSheetCell_(row[5])),
+    creatorParticipantId: sanitizeOpenChallengeParticipantId_(unquoteSheetCell_(row[6])),
+    puzzleUrl: unquoteSheetCell_(row[7]),
+    lang: unquoteSheetCell_(row[8]) === 'es' ? 'es' : 'en',
+    entries: [],
+  };
+}
+
+function parseOpenChallengeEntryRow_(r, expectedChallengeId) {
+  if (!Array.isArray(r) || r.length === 0) {
+    return null;
+  }
+  const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(r[0]));
+  if (rowId !== expectedChallengeId) {
+    return null;
+  }
+  const rawAttempts = r[6];
+  const rawTime = r[8];
+  const rawRarity = r[9];
+  const entry = {
+    participantId: sanitizeOpenChallengeParticipantId_(unquoteSheetCell_(r[1])),
+    playerName: sanitizeOpenChallengeName_(unquoteSheetCell_(r[2])),
+    score: Number(r[3]) || 0,
+    maxScore: Number(r[4]) || 1,
+    lives: Number(r[5]) || 0,
+    outcome: unquoteSheetCell_(r[7]) || 'loss',
+    submittedAt: unquoteSheetCell_(r[10]),
+  };
+  if (
+    rawAttempts !== '' &&
+    rawAttempts !== null &&
+    rawAttempts !== undefined &&
+    Number.isFinite(Number(rawAttempts))
+  ) {
+    entry.attempts = Number(rawAttempts);
+  }
+  if (
+    rawTime !== '' &&
+    rawTime !== null &&
+    rawTime !== undefined &&
+    Number.isFinite(Number(rawTime)) &&
+    Number(rawTime) > 0
+  ) {
+    entry.solveTimeSec = Number(rawTime);
+  }
+  if (
+    rawRarity !== '' &&
+    rawRarity !== null &&
+    rawRarity !== undefined &&
+    Number.isFinite(Number(rawRarity))
+  ) {
+    entry.rarityScore = Number(rawRarity);
+  }
+  return entry;
+}
+
+function readOpenChallengeFromSheetsV4_(spreadsheetId, challengeId) {
+  try {
+    const idBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+      ranges: [OPEN_CHALLENGES_SHEET_NAME + '!A2:A', OPEN_CHALLENGE_ENTRIES_SHEET_NAME + '!A2:A'],
+    });
+    if (!idBatch || !Array.isArray(idBatch.valueRanges) || idBatch.valueRanges.length < 2) {
+      return { ok: false };
+    }
+    const challengeIds = Array.isArray(idBatch.valueRanges[0] && idBatch.valueRanges[0].values)
+      ? idBatch.valueRanges[0].values
+      : [];
+    const entryIds = Array.isArray(idBatch.valueRanges[1] && idBatch.valueRanges[1].values)
+      ? idBatch.valueRanges[1].values
+      : [];
+
+    if (challengeIds.length > 0) {
+      markOpenChallengeSheetInitialized_(OPEN_CHALLENGES_SHEET_NAME);
+    }
+    if (entryIds.length > 0) {
+      markOpenChallengeSheetInitialized_(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
+    }
+
+    let challengeRowNum = -1;
+    for (let i = 0; i < challengeIds.length; i++) {
+      const row = challengeIds[i];
+      const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row && row[0]));
+      if (rowId === challengeId) {
+        challengeRowNum = i + 2;
+        break;
+      }
+    }
+    if (challengeRowNum < 2) {
+      return { ok: true, challenge: null };
+    }
+
+    const entryRowNums = [];
+    for (let j = 0; j < entryIds.length; j++) {
+      const row = entryIds[j];
+      const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row && row[0]));
+      if (rowId === challengeId) {
+        entryRowNums.push(j + 2);
+      }
+    }
+
+    const groupedEntryRanges = groupContiguousRowNumbers_(entryRowNums);
+    const fetchRanges = [
+      OPEN_CHALLENGES_SHEET_NAME + '!A' + challengeRowNum + ':I' + challengeRowNum,
+    ];
+    for (let k = 0; k < groupedEntryRanges.length; k++) {
+      const seg = groupedEntryRanges[k];
+      fetchRanges.push(OPEN_CHALLENGE_ENTRIES_SHEET_NAME + '!A' + seg.start + ':K' + seg.end);
+    }
+
+    const dataBatch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+      ranges: fetchRanges,
+    });
+    if (!dataBatch || !Array.isArray(dataBatch.valueRanges) || dataBatch.valueRanges.length < 1) {
+      return { ok: false };
+    }
+
+    const metaValues = Array.isArray(dataBatch.valueRanges[0] && dataBatch.valueRanges[0].values)
+      ? dataBatch.valueRanges[0].values
+      : [];
+    const meta = parseOpenChallengeMetaRow_(metaValues[0], challengeId);
+    if (!meta) {
+      return { ok: true, challenge: null };
+    }
+
+    for (let rIdx = 1; rIdx < dataBatch.valueRanges.length; rIdx++) {
+      const segValues = Array.isArray(
+        dataBatch.valueRanges[rIdx] && dataBatch.valueRanges[rIdx].values
+      )
+        ? dataBatch.valueRanges[rIdx].values
+        : [];
+      for (let m = 0; m < segValues.length; m++) {
+        const parsedEntry = parseOpenChallengeEntryRow_(segValues[m], challengeId);
+        if (parsedEntry) {
+          meta.entries.push(parsedEntry);
+        }
+      }
+    }
+
+    return { ok: true, challenge: meta };
+  } catch (sheetsReadErr) {
+    console.warn(
+      'Sheets v4 indexed lookup failed for Open Challenge ' +
+        challengeId +
+        '; falling back to SpreadsheetApp:',
+      sheetsReadErr
+    );
+    return { ok: false };
+  }
 }
 
 function parseOpenChallengeEntryInput_(raw) {
@@ -6406,79 +6661,105 @@ function unquoteSheetCell_(val) {
   return s.charAt(0) === "'" ? s.slice(1) : s;
 }
 
-function readOpenChallengeFromSheets_(doc, challengeId) {
-  const challengesSheet = doc.getSheetByName(OPEN_CHALLENGES_SHEET_NAME);
+function readOpenChallengeFromSheets_(doc, challengeId, state) {
+  if (!doc && hasSheetsValuesMethod_('batchGet')) {
+    const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+    if (persistedSpreadsheetId) {
+      const v4Result = readOpenChallengeFromSheetsV4_(persistedSpreadsheetId, challengeId);
+      if (v4Result && v4Result.ok) {
+        return v4Result.challenge;
+      }
+    }
+  }
+
+  const activeDoc = doc || getActiveSpreadsheetAndPersistId_();
+  if (state && typeof state === 'object') {
+    state.doc = activeDoc;
+  }
+
+  const challengesSheet = activeDoc.getSheetByName(OPEN_CHALLENGES_SHEET_NAME);
   if (!challengesSheet || challengesSheet.getLastRow() < 2) {
     return null;
   }
-  const cData = challengesSheet.getDataRange().getValues();
+  markOpenChallengeSheetInitialized_(OPEN_CHALLENGES_SHEET_NAME);
+
   let meta = null;
-  for (let i = 1; i < cData.length; i++) {
-    const row = cData[i];
-    const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(row[0]));
-    if (rowId === challengeId) {
-      meta = {
-        id: rowId,
-        createdAt: unquoteSheetCell_(row[1]),
-        gameId: unquoteSheetCell_(row[2]),
-        puzzleNum: Number(row[3]) || 0,
-        leagueSlug: unquoteSheetCell_(row[4]),
-        creatorName: sanitizeOpenChallengeName_(unquoteSheetCell_(row[5])),
-        creatorParticipantId: sanitizeOpenChallengeParticipantId_(unquoteSheetCell_(row[6])),
-        puzzleUrl: unquoteSheetCell_(row[7]),
-        lang: unquoteSheetCell_(row[8]) === 'es' ? 'es' : 'en',
-        entries: [],
-      };
-      break;
+  const challengesLastRow = challengesSheet.getLastRow();
+  const challengesColA =
+    typeof challengesSheet.getRange === 'function'
+      ? challengesSheet.getRange(2, 1, challengesLastRow - 1, 1)
+      : null;
+  if (challengesColA && typeof challengesColA.createTextFinder === 'function') {
+    const matches = challengesColA.createTextFinder(challengeId).matchEntireCell(true).findAll();
+    if (Array.isArray(matches) && matches.length > 0) {
+      for (let i = 0; i < matches.length; i++) {
+        const rowNum = typeof matches[i].getRow === 'function' ? matches[i].getRow() : 0;
+        if (rowNum >= 2) {
+          const rowValues = challengesSheet
+            .getRange(rowNum, 1, 1, OPEN_CHALLENGE_HEADERS.length)
+            .getValues();
+          meta = parseOpenChallengeMetaRow_(rowValues && rowValues[0], challengeId);
+          if (meta) {
+            break;
+          }
+        }
+      }
+    }
+  } else {
+    const cData = challengesSheet.getDataRange().getValues();
+    for (let i = 1; i < cData.length; i++) {
+      meta = parseOpenChallengeMetaRow_(cData[i], challengeId);
+      if (meta) {
+        break;
+      }
     }
   }
   if (!meta) return null;
 
-  const entriesSheet = doc.getSheetByName(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
+  const entriesSheet = activeDoc.getSheetByName(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
   if (entriesSheet && entriesSheet.getLastRow() >= 2) {
-    const eData = entriesSheet.getDataRange().getValues();
-    for (let j = 1; j < eData.length; j++) {
-      const r = eData[j];
-      const rowId = normalizeOpenChallengeId_(unquoteSheetCell_(r[0]));
-      if (rowId !== challengeId) continue;
-      const rawAttempts = r[6];
-      const rawTime = r[8];
-      const rawRarity = r[9];
-      const entry = {
-        participantId: sanitizeOpenChallengeParticipantId_(unquoteSheetCell_(r[1])),
-        playerName: sanitizeOpenChallengeName_(unquoteSheetCell_(r[2])),
-        score: Number(r[3]) || 0,
-        maxScore: Number(r[4]) || 1,
-        lives: Number(r[5]) || 0,
-        outcome: unquoteSheetCell_(r[7]) || 'loss',
-        submittedAt: unquoteSheetCell_(r[10]),
-      };
-      if (
-        rawAttempts !== '' &&
-        rawAttempts !== null &&
-        rawAttempts !== undefined &&
-        Number.isFinite(Number(rawAttempts))
-      ) {
-        entry.attempts = Number(rawAttempts);
+    markOpenChallengeSheetInitialized_(OPEN_CHALLENGE_ENTRIES_SHEET_NAME);
+    const entriesLastRow = entriesSheet.getLastRow();
+    const entriesColA =
+      typeof entriesSheet.getRange === 'function'
+        ? entriesSheet.getRange(2, 1, entriesLastRow - 1, 1)
+        : null;
+    if (entriesColA && typeof entriesColA.createTextFinder === 'function') {
+      const entryMatches = entriesColA
+        .createTextFinder(challengeId)
+        .matchEntireCell(true)
+        .findAll();
+      const matchedRowNums = [];
+      if (Array.isArray(entryMatches)) {
+        for (let m = 0; m < entryMatches.length; m++) {
+          const rowNum =
+            typeof entryMatches[m].getRow === 'function' ? entryMatches[m].getRow() : 0;
+          if (rowNum >= 2) {
+            matchedRowNums.push(rowNum);
+          }
+        }
       }
-      if (
-        rawTime !== '' &&
-        rawTime !== null &&
-        rawTime !== undefined &&
-        Number.isFinite(Number(rawTime)) &&
-        Number(rawTime) > 0
-      ) {
-        entry.solveTimeSec = Number(rawTime);
+      const groupedRanges = groupContiguousRowNumbers_(matchedRowNums);
+      for (let g = 0; g < groupedRanges.length; g++) {
+        const seg = groupedRanges[g];
+        const segRows = entriesSheet
+          .getRange(seg.start, 1, seg.end - seg.start + 1, OPEN_CHALLENGE_ENTRIES_HEADERS.length)
+          .getValues();
+        for (let k = 0; k < segRows.length; k++) {
+          const parsedEntry = parseOpenChallengeEntryRow_(segRows[k], challengeId);
+          if (parsedEntry) {
+            meta.entries.push(parsedEntry);
+          }
+        }
       }
-      if (
-        rawRarity !== '' &&
-        rawRarity !== null &&
-        rawRarity !== undefined &&
-        Number.isFinite(Number(rawRarity))
-      ) {
-        entry.rarityScore = Number(rawRarity);
+    } else {
+      const eData = entriesSheet.getDataRange().getValues();
+      for (let j = 1; j < eData.length; j++) {
+        const parsedEntry = parseOpenChallengeEntryRow_(eData[j], challengeId);
+        if (parsedEntry) {
+          meta.entries.push(parsedEntry);
+        }
       }
-      meta.entries.push(entry);
     }
   }
 
@@ -6496,8 +6777,7 @@ function handleGetOpenChallenge_(params) {
     return jsonResponse_({ status: 'success', challenge: cached });
   }
 
-  const doc = getActiveSpreadsheetAndPersistId_();
-  const challenge = readOpenChallengeFromSheets_(doc, challengeId);
+  const challenge = readOpenChallengeFromSheets_(null, challengeId);
   if (!challenge) {
     return jsonResponse_({ status: 'not_found', message: 'Challenge not found' });
   }
@@ -6553,17 +6833,14 @@ function handleCreateOpenChallenge_(payload) {
     return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
   }
   try {
-    const doc = getActiveSpreadsheetAndPersistId_();
-    const challengesSheet = getOrCreateOpenChallengeSheet_(
-      doc,
-      OPEN_CHALLENGES_SHEET_NAME,
-      OPEN_CHALLENGE_HEADERS
-    );
     const challengeId = generateOpenChallengeId_();
     const createdAt = new Date().toISOString();
+    let doc = null;
 
-    challengesSheet.appendRow(
-      sanitizeRow([
+    doc = appendOpenChallengeRow_(
+      OPEN_CHALLENGES_SHEET_NAME,
+      OPEN_CHALLENGE_HEADERS,
+      [
         challengeId,
         createdAt,
         gameId,
@@ -6573,18 +6850,16 @@ function handleCreateOpenChallenge_(payload) {
         creatorParticipantId,
         puzzleUrl,
         lang,
-      ])
+      ],
+      doc
     );
 
     const entries = [];
     if (initialEntry) {
-      const entriesSheet = getOrCreateOpenChallengeSheet_(
-        doc,
+      appendOpenChallengeRow_(
         OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
-        OPEN_CHALLENGE_ENTRIES_HEADERS
-      );
-      entriesSheet.appendRow(
-        sanitizeRow([
+        OPEN_CHALLENGE_ENTRIES_HEADERS,
+        [
           challengeId,
           initialEntry.participantId,
           initialEntry.playerName,
@@ -6596,7 +6871,8 @@ function handleCreateOpenChallenge_(payload) {
           initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
           initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
           initialEntry.submittedAt,
-        ])
+        ],
+        doc
       );
       entries.push(initialEntry);
     }
@@ -6639,8 +6915,17 @@ function handleSubmitOpenChallengeEntry_(payload) {
     return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
   }
   try {
-    const doc = getActiveSpreadsheetAndPersistId_();
-    const challenge = readOpenChallengeFromSheets_(doc, challengeId);
+    const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challengeId;
+    const cached = safeCacheGetJson_(cacheKey);
+    let challenge =
+      cached && cached.id === challengeId && Array.isArray(cached.entries) ? cached : null;
+    let doc = null;
+
+    if (!challenge) {
+      const readState = { doc: null };
+      challenge = readOpenChallengeFromSheets_(null, challengeId, readState);
+      doc = readState.doc;
+    }
     if (!challenge) {
       return jsonResponse_({ status: 'not_found', message: 'Challenge not found' });
     }
@@ -6650,11 +6935,7 @@ function handleSubmitOpenChallengeEntry_(payload) {
       (e) => e.participantId && e.participantId === entry.participantId
     );
     if (existing) {
-      safeCachePutJson_(
-        OPEN_CHALLENGE_CACHE_PREFIX + challengeId,
-        challenge,
-        OPEN_CHALLENGE_CACHE_TTL_SECONDS
-      );
+      safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
       return jsonResponse_({
         status: 'success',
         duplicate: true,
@@ -6667,13 +6948,10 @@ function handleSubmitOpenChallengeEntry_(payload) {
       return jsonResponse_({ status: 'error', message: 'Challenge participant limit reached' });
     }
 
-    const entriesSheet = getOrCreateOpenChallengeSheet_(
-      doc,
+    appendOpenChallengeRow_(
       OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
-      OPEN_CHALLENGE_ENTRIES_HEADERS
-    );
-    entriesSheet.appendRow(
-      sanitizeRow([
+      OPEN_CHALLENGE_ENTRIES_HEADERS,
+      [
         challengeId,
         entry.participantId,
         entry.playerName,
@@ -6685,15 +6963,12 @@ function handleSubmitOpenChallengeEntry_(payload) {
         entry.solveTimeSec !== null ? entry.solveTimeSec : '',
         entry.rarityScore !== null ? entry.rarityScore : '',
         entry.submittedAt,
-      ])
+      ],
+      doc
     );
 
     challenge.entries.push(entry);
-    safeCachePutJson_(
-      OPEN_CHALLENGE_CACHE_PREFIX + challengeId,
-      challenge,
-      OPEN_CHALLENGE_CACHE_TTL_SECONDS
-    );
+    safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
     return jsonResponse_({
       status: 'success',
       duplicate: false,
