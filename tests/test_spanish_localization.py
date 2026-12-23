@@ -336,7 +336,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("pc_step_locked", pc_engine)
         self.assertIn("Tu elección:", pc_engine)
         self.assertIn("Jugó en:", pc_engine)
-        self.assertIn("Mostrar los ${validList.length} futbolistas válidos", pc_engine)
+        self.assertIn("Mostrar los ${totalValidCount} futbolistas válidos", pc_engine)
         self.assertIn('id="fa-game-suggestions"', pc_content)
 
         # Check passport_fc

@@ -18,8 +18,10 @@ import csv
 import importlib
 import json
 import os
+import re
 import sys
 import tempfile
+import types
 import unittest
 from unittest.mock import patch
 
@@ -609,12 +611,50 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
                 reloaded = importlib.import_module("scripts.player_scores_utils")
             self.assertEqual(reloaded.PINNED_PLAYER_SCORES_VERSION, "679")
             self.assertEqual(len(reloaded.CLUB_ALIASES), 45)
+            self.assertIsInstance(reloaded.YOUTH_CLUB_NAME_RE, re.Pattern)
+            self.assertTrue(reloaded.YOUTH_CLUB_NAME_RE.search("Real Madrid Castilla"))
+            self.assertTrue(reloaded.YOUTH_CLUB_NAME_RE.search("Ajax U21"))
+            self.assertFalse(reloaded.YOUTH_CLUB_NAME_RE.search("Real Madrid"))
             self.assertTrue(callable(reloaded.clean_club_name))
             self.assertTrue(callable(reloaded.resolve_player_scores_dataset_path))
             self.assertTrue(callable(reloaded.load_all_players_nationality_maps))
         finally:
             if saved is not None:
                 sys.modules["scripts.player_scores_utils"] = saved
+
+    def test_youth_club_name_re_shared_bindings_and_stdlib_verifier(self):
+        from scripts import verify_daily_puzzles as vdp
+
+        self.assertIs(vdp.YOUTH_CLUB_NAME_RE, psu.YOUTH_CLUB_NAME_RE)
+        with open(
+            os.path.join(PROJECT_ROOT, "scripts", "verify_daily_puzzles.py"),
+            encoding="utf-8",
+        ) as f:
+            vdp_src = f.read()
+        self.assertNotIn("youth_club_re", vdp_src)
+
+        saved_pandas = sys.modules.get("pandas")
+        saved_agg = sys.modules.pop("scripts.player_stats_aggregator", None)
+        inserted_stub = False
+        try:
+            if "pandas" not in sys.modules:
+                pandas_stub = types.ModuleType("pandas")
+                pandas_stub.DataFrame = object
+                pandas_stub.Series = object
+                sys.modules["pandas"] = pandas_stub
+                inserted_stub = True
+            agg = importlib.import_module("scripts.player_stats_aggregator")
+            self.assertIs(agg.YOUTH_CLUB_NAME_RE, psu.YOUTH_CLUB_NAME_RE)
+        finally:
+            if saved_agg is not None:
+                sys.modules["scripts.player_stats_aggregator"] = saved_agg
+            else:
+                sys.modules.pop("scripts.player_stats_aggregator", None)
+            if inserted_stub:
+                if saved_pandas is None:
+                    sys.modules.pop("pandas", None)
+                else:
+                    sys.modules["pandas"] = saved_pandas
 
     def test_player_scores_utils_shared_bindings_and_club_cleaning(self):
         for mod in (bpw, btd):
