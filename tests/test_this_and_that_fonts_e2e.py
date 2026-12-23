@@ -29,6 +29,7 @@ from scripts.brand_tokens import (
     SAFE_TOP,
     is_rect_in_safe_zone,
 )
+from tests._playwright_e2e_helpers import create_isolated_page
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -88,66 +89,74 @@ class TestThisAndThatFontsAndSafeZoneE2E(unittest.TestCase):
         with sync_playwright() as p:
             browser = p.chromium.launch(**launch_kwargs)
             try:
-                page = browser.new_page(viewport={"width": FRAME_WIDTH, "height": FRAME_HEIGHT})
                 for lang in ("en", "es"):
                     with self.subTest(lang=lang), tempfile.TemporaryDirectory() as td:
                         temp_html = Path(td) / "index.html"
                         temp_html.write_text(_build_temp_html(lang), encoding="utf-8")
 
-                        page.goto(temp_html.as_uri(), wait_until="networkidle")
-                        fonts_status = page.evaluate(
-                            """async () => {
-                                const faces = Array.from(document.fonts);
-                                await Promise.all(faces.map(f => f.load().catch(() => null)));
-                                await document.fonts.ready;
-                                return Array.from(document.fonts).map(f => ({
-                                    family: String(f.family || '').replace(/^["']|["']$/g, ''),
-                                    weight: String(f.weight || ''),
-                                    status: String(f.status || ''),
-                                }));
-                            }"""
+                        context, page, guard = create_isolated_page(
+                            browser,
+                            viewport={"width": FRAME_WIDTH, "height": FRAME_HEIGHT},
                         )
-
-                        errored = [f for f in fonts_status if f["status"] == "error"]
-                        self.assertEqual(errored, [], f"Font load errors in {lang}: {errored}")
-                        loaded = {
-                            (f["family"], f["weight"])
-                            for f in fonts_status
-                            if f["status"] == "loaded"
-                        }
-                        for pair in EXPECTED_FONT_FACES:
-                            self.assertIn(
-                                pair,
-                                loaded,
-                                f"Expected bundled font {pair} to be loaded in {lang}; got {fonts_status}",
+                        try:
+                            page.goto(temp_html.as_uri(), wait_until="networkidle")
+                            fonts_status = page.evaluate(
+                                """async () => {
+                                    const faces = Array.from(document.fonts);
+                                    await Promise.all(faces.map(f => f.load().catch(() => null)));
+                                    await document.fonts.ready;
+                                    return Array.from(document.fonts).map(f => ({
+                                        family: String(f.family || '').replace(/^["']|["']$/g, ''),
+                                        weight: String(f.weight || ''),
+                                        status: String(f.status || ''),
+                                    }));
+                                }"""
                             )
 
-                        header_box = page.locator(".broadcast-header").bounding_box()
-                        footer_box = page.locator(".broadcast-footer").bounding_box()
-                        self.assertIsNotNone(header_box)
-                        self.assertIsNotNone(footer_box)
+                            errored = [f for f in fonts_status if f["status"] == "error"]
+                            self.assertEqual(errored, [], f"Font load errors in {lang}: {errored}")
+                            loaded = {
+                                (f["family"], f["weight"])
+                                for f in fonts_status
+                                if f["status"] == "loaded"
+                            }
+                            for pair in EXPECTED_FONT_FACES:
+                                self.assertIn(
+                                    pair,
+                                    loaded,
+                                    f"Expected bundled font {pair} to be loaded in {lang}; got {fonts_status}",
+                                )
 
-                        hx0 = header_box["x"]
-                        hy0 = header_box["y"]
-                        hx1 = hx0 + header_box["width"]
-                        hy1 = hy0 + header_box["height"]
-                        self.assertGreaterEqual(hx0, SAFE_LEFT)
-                        self.assertLessEqual(hx1, SAFE_RIGHT_FULL)
-                        self.assertGreaterEqual(hy0, SAFE_TOP)
-                        self.assertLessEqual(hy1, SAFE_BOTTOM)
+                            header_box = page.locator(".broadcast-header").bounding_box()
+                            footer_box = page.locator(".broadcast-footer").bounding_box()
+                            self.assertIsNotNone(header_box)
+                            self.assertIsNotNone(footer_box)
 
-                        fx0 = footer_box["x"]
-                        fy0 = footer_box["y"]
-                        fx1 = fx0 + footer_box["width"]
-                        fy1 = fy0 + footer_box["height"]
-                        self.assertGreaterEqual(fx0, SAFE_LEFT)
-                        self.assertLessEqual(fx1, SAFE_RIGHT)
-                        self.assertGreaterEqual(fy0, SAFE_TOP)
-                        self.assertLessEqual(fy1, SAFE_BOTTOM)
-                        self.assertTrue(
-                            is_rect_in_safe_zone(fx0, fy0, fx1, fy1),
-                            f"Footer box out of safe zone for {lang}: {footer_box}",
-                        )
+                            hx0 = header_box["x"]
+                            hy0 = header_box["y"]
+                            hx1 = hx0 + header_box["width"]
+                            hy1 = hy0 + header_box["height"]
+                            self.assertGreaterEqual(hx0, SAFE_LEFT)
+                            self.assertLessEqual(hx1, SAFE_RIGHT_FULL)
+                            self.assertGreaterEqual(hy0, SAFE_TOP)
+                            self.assertLessEqual(hy1, SAFE_BOTTOM)
+
+                            fx0 = footer_box["x"]
+                            fy0 = footer_box["y"]
+                            fx1 = fx0 + footer_box["width"]
+                            fy1 = fy0 + footer_box["height"]
+                            self.assertGreaterEqual(fx0, SAFE_LEFT)
+                            self.assertLessEqual(fx1, SAFE_RIGHT)
+                            self.assertGreaterEqual(fy0, SAFE_TOP)
+                            self.assertLessEqual(fy1, SAFE_BOTTOM)
+                            self.assertTrue(
+                                is_rect_in_safe_zone(fx0, fy0, fx1, fy1),
+                                f"Footer box out of safe zone for {lang}: {footer_box}",
+                            )
+
+                            guard.assert_no_errors(f"this_and_that_fonts {lang}")
+                        finally:
+                            context.close()
             finally:
                 browser.close()
 

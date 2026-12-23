@@ -9,6 +9,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import tomllib
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -333,6 +334,161 @@ def _extract_target_optional_imports(test_file: Path, class_name: str | None = N
                 queue.append(base.id)
 
     return required
+
+
+_E2E_GUARD_SYMBOLS = frozenset(
+    {
+        "PageErrorGuard",
+        "PlaywrightE2ETestCase",
+        "create_isolated_page",
+        "open_guarded_page",
+    }
+)
+
+
+def _is_playwright_e2e_module(tree: ast.Module) -> bool:
+    """Return True if *tree* imports Playwright or the shared Playwright E2E harness."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "playwright" or alias.name.startswith("playwright."):
+                    return True
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            if (
+                node.module == "playwright"
+                or node.module.startswith("playwright.")
+                or node.module.endswith("_playwright_e2e_helpers")
+            ):
+                return True
+    return False
+
+
+def _uses_page_error_guard(tree: ast.Module) -> bool:
+    """Return True if *tree* imports and actively uses PageErrorGuard or a guarded helper."""
+    imported_guard_names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name in _E2E_GUARD_SYMBOLS:
+                    imported_guard_names.add(alias.asname or alias.name)
+
+    target_names = _E2E_GUARD_SYMBOLS | imported_guard_names
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            for base in node.bases:
+                if isinstance(base, ast.Name) and base.id in target_names:
+                    return True
+                if isinstance(base, ast.Attribute) and base.attr in _E2E_GUARD_SYMBOLS:
+                    return True
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id in target_names:
+                return True
+            if isinstance(node.func, ast.Attribute) and node.func.attr in _E2E_GUARD_SYMBOLS:
+                return True
+    return False
+
+
+def _iter_own_scope(root: ast.AST):
+    """Yield AST nodes within *root* without descending into nested functions or classes."""
+    stack = list(ast.iter_child_nodes(root))
+    while stack:
+        current = stack.pop()
+        yield current
+        if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        stack.extend(ast.iter_child_nodes(current))
+
+
+def _node_calls_attr(node: ast.AST, attr_name: str) -> bool:
+    return any(
+        isinstance(child, ast.Call)
+        and isinstance(child.func, ast.Attribute)
+        and child.func.attr == attr_name
+        for child in _iter_own_scope(node)
+    )
+
+
+def _node_checks_local_host(node: ast.AST) -> bool:
+    for child in _iter_own_scope(node):
+        if isinstance(child, ast.Name) and child.id in {"LOCAL_HOSTS", "is_local_url"}:
+            return True
+        if isinstance(child, ast.Constant) and isinstance(child.value, str):
+            lowered = child.value.lower()
+            if "127.0.0.1" in lowered or "localhost" in lowered:
+                return True
+    return False
+
+
+def _find_e2e_runtime_guard_violations(test_files: list[Path]) -> list[str]:
+    """Scan Playwright `tests/test_*e2e*.py` modules for missing PageErrorGuard or external route.abort()."""
+    violations: list[str] = []
+    for test_file in sorted(test_files):
+        source = test_file.read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=str(test_file))
+        if not _is_playwright_e2e_module(tree):
+            continue
+
+        try:
+            rel = str(test_file.relative_to(REPO_ROOT))
+        except ValueError:
+            rel = test_file.name
+
+        if not _uses_page_error_guard(tree):
+            violations.append(
+                f"{rel} is a Playwright E2E suite without PageErrorGuard "
+                "(use PlaywrightE2ETestCase, create_isolated_page, open_guarded_page, or PageErrorGuard)"
+            )
+
+        funcs_by_name: dict[str, list[ast.FunctionDef | ast.AsyncFunctionDef]] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                funcs_by_name.setdefault(node.name, []).append(node)
+
+        flagged_lines: set[int] = set()
+
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "route"
+                and len(node.args) >= 2
+            ):
+                pattern_arg, handler_arg = node.args[0], node.args[1]
+                is_external_filter = (
+                    isinstance(pattern_arg, ast.Constant) and pattern_arg.value == "**/*"
+                ) or _node_checks_local_host(pattern_arg)
+                if not is_external_filter:
+                    continue
+
+                handler_aborts = False
+                if isinstance(handler_arg, ast.Lambda):
+                    handler_aborts = _node_calls_attr(handler_arg, "abort")
+                elif isinstance(handler_arg, ast.Name):
+                    handler_aborts = any(
+                        _node_calls_attr(fn, "abort")
+                        for fn in funcs_by_name.get(handler_arg.id, ())
+                    )
+                if handler_aborts and node.lineno not in flagged_lines:
+                    flagged_lines.add(node.lineno)
+                    violations.append(
+                        f"{rel}:{node.lineno} calls route.abort() inside an external host blocker; "
+                        "use install_external_route_blocker instead"
+                    )
+
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                if (
+                    _node_calls_attr(node, "abort")
+                    and (_node_calls_attr(node, "continue_") or _node_checks_local_host(node))
+                    and node.lineno not in flagged_lines
+                ):
+                    flagged_lines.add(node.lineno)
+                    violations.append(
+                        f"{rel}:{node.lineno} invokes route.abort() inside an external host blocker; "
+                        "use install_external_route_blocker instead"
+                    )
+
+    return violations
 
 
 def _validate_dependency_tier_assignments(
@@ -3446,6 +3602,72 @@ updates:
                 f"read `.python-version`: {extra}"
             ),
         )
+
+    def test_all_playwright_e2e_suites_use_page_error_guard_and_no_external_route_abort(self):
+        e2e_files = sorted((REPO_ROOT / "tests").glob("test_*e2e*.py"))
+        self.assertGreaterEqual(
+            len(e2e_files),
+            10,
+            f"Expected at least 10 tests/test_*e2e*.py suites, found {len(e2e_files)}",
+        )
+        violations = _find_e2e_runtime_guard_violations(e2e_files)
+        self.assertEqual(
+            violations,
+            [],
+            "Playwright E2E runtime guard violations detected:\n" + "\n".join(violations),
+        )
+
+    def test_e2e_runtime_guard_check_rejects_unguarded_suite_and_external_route_abort(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+
+            unguarded = tmp_path / "test_unguarded_e2e.py"
+            unguarded.write_text(
+                "from playwright.sync_api import sync_playwright\n"
+                "def run():\n"
+                "    with sync_playwright() as p:\n"
+                "        b = p.chromium.launch()\n"
+                "        page = b.new_page()\n"
+                "        page.goto('http://127.0.0.1:8000')\n",
+                encoding="utf-8",
+            )
+            unguarded_violations = _find_e2e_runtime_guard_violations([unguarded])
+            self.assertEqual(len(unguarded_violations), 1)
+            self.assertIn("without PageErrorGuard", unguarded_violations[0])
+
+            aborting = tmp_path / "test_external_abort_e2e.py"
+            aborting.write_text(
+                "from tests._playwright_e2e_helpers import PageErrorGuard\n"
+                "LOCAL_HOSTS = {'127.0.0.1', 'localhost'}\n"
+                "def setup(ctx):\n"
+                "    def _block(route):\n"
+                "        if '127.0.0.1' in route.request.url:\n"
+                "            route.continue_()\n"
+                "        else:\n"
+                "            route.abort()\n"
+                "    ctx.route('**/*', _block)\n"
+                "    page = ctx.new_page()\n"
+                "    return page, PageErrorGuard(page)\n",
+                encoding="utf-8",
+            )
+            abort_violations = _find_e2e_runtime_guard_violations([aborting])
+            self.assertGreaterEqual(len(abort_violations), 1)
+            self.assertTrue(
+                any("route.abort()" in v for v in abort_violations),
+                f"Expected external route.abort() violation, got: {abort_violations}",
+            )
+
+            valid_local_abort = tmp_path / "test_valid_guarded_e2e.py"
+            valid_local_abort.write_text(
+                "from tests._playwright_e2e_helpers import PlaywrightE2ETestCase\n"
+                "class TestSample(PlaywrightE2ETestCase):\n"
+                "    def test_ok(self):\n"
+                "        page, guard = self.open_isolated_page()\n"
+                "        page.route('**/games/puzzles/**', lambda r: r.abort())\n"
+                "        guard.assert_no_errors()\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(_find_e2e_runtime_guard_violations([valid_local_abort]), [])
 
 
 if __name__ == "__main__":

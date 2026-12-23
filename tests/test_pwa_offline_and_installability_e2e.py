@@ -89,15 +89,12 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
 
     def _new_context(self):
         """Create an isolated browser context with Service Workers enabled."""
-        from tests._playwright_e2e_helpers import install_external_route_blocker
+        from tests._playwright_e2e_helpers import create_service_worker_context
 
-        context = self.browser.new_context(
+        return create_service_worker_context(
+            self.browser,
             viewport={"width": 1280, "height": 800},
-            service_workers="allow",
-        )
-        install_external_route_blocker(context)
-        context.add_init_script(
-            """() => {
+            init_script="""() => {
                 try {
                     localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
                         essential: true, analytics: false, timestamp: Date.now()
@@ -106,9 +103,13 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
                     localStorage.setItem('footy_v2_club_connect_htp_seen', '1');
                 } catch (e) {}
-            }"""
+            }""",
         )
-        return context
+
+    def _open_page(self, context, **guard_kwargs):
+        from tests._playwright_e2e_helpers import open_guarded_page
+
+        return open_guarded_page(context, **guard_kwargs)
 
     def _wait_for_sw_controller(self, page) -> dict:
         """Navigate to /index.html and deterministically wait for SW ready + controller takeover."""
@@ -171,7 +172,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         """Loading /index.html activates /sw.js, claims control, and populates PRECACHE_ASSETS."""
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(context)
             sw_info = self._wait_for_sw_controller(page)
 
             self.assertEqual(sw_info["activeState"], "activated")
@@ -194,6 +195,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     cached_set,
                     f"Precache asset {asset!r} missing from {self.cache_name}",
                 )
+            guard.assert_no_errors("sw registers activates and takes control")
         finally:
             context.close()
 
@@ -201,7 +203,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         """Visiting /games/top_transfers.html online caches it for clean offline replay."""
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(context)
             self._wait_for_sw_controller(page)
 
             game_url = f"{self.base_url}/games/top_transfers.html"
@@ -225,6 +227,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 "Cached /games/top_transfers.html must replay offline instead of offline.html",
             )
             self.assertIn("TOP TRANSFERS", state["h1Text"].upper())
+            guard.assert_no_errors("cached page replays offline")
         finally:
             context.close()
 
@@ -238,7 +241,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             with self.subTest(route=route):
                 context = self._new_context()
                 try:
-                    page = context.new_page()
+                    page, guard = self._open_page(context)
                     self._wait_for_sw_controller(page)
 
                     context.set_offline(True)
@@ -255,6 +258,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     self.assertEqual(fallback["lang"], expected_lang)
                     self.assertEqual(fallback["heading"], expected_heading)
                     self.assertTrue(fallback["hasRetryBtn"])
+                    guard.assert_no_errors(f"offline fallback {route}")
                 finally:
                     context.close()
 
@@ -268,9 +272,10 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
 
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(context)
             for page_path, expected_manifest_path in pages_to_check:
                 with self.subTest(page=page_path):
+                    guard.clear()
                     page.goto(f"{self.base_url}{page_path}", wait_until="load")
                     result = page.evaluate(
                         """async () => {
@@ -323,6 +328,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                             icon_check["contentType"].lower(),
                             f"Manifest icon {icon_check['src']!r} had unexpected content-type {icon_check['contentType']!r}",
                         )
+                    guard.assert_no_errors(f"manifest fetch {page_path}")
         finally:
             context.close()
 
@@ -330,7 +336,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         """Offline game completion displays styled #result-modal and local menus open cleanly with zero HTTP 503 responses."""
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(context)
             self._wait_for_sw_controller(page)
             page.evaluate(
                 """() => {
@@ -454,6 +460,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 [],
                 f"Expected zero HTTP 503 responses offline, got: {status_503_urls}",
             )
+            guard.assert_no_errors("offline result modal and local menus")
         finally:
             context.close()
 
