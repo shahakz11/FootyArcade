@@ -1300,6 +1300,391 @@ async function runTests() {
     );
   }
 
+  // 9. Semantic theme tokens, 4-mode WCAG AA contrast, zero inline colors, 44px touch targets, and mobile stacking
+  {
+    const env = createTestEnv();
+    const { pnp, document } = env;
+    const adapter = {
+      gameId: 'this_and_that',
+      initialLives: 5,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 52,
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+
+    pnp.openSetup(adapter);
+    const styleEl = document.getElementById('fa-pnp-styles');
+    assert.ok(styleEl && styleEl.textContent, 'injectStyles() must mount #fa-pnp-styles');
+    const css = styleEl.textContent;
+
+    // 8a. Scoped semantic custom properties for all 4 theme modes referencing shared --fa-* tokens
+    assert.ok(css.includes(':root {'), 'Styles must define Dark Mode :root token block');
+    assert.ok(
+      css.includes('html[data-theme="light"] {'),
+      'Styles must define Light Mode token block'
+    );
+    assert.ok(
+      css.includes('html[data-contrast="high"] {'),
+      'Styles must define Dark High Contrast token block'
+    );
+    assert.ok(
+      css.includes('html[data-theme="light"][data-contrast="high"] {'),
+      'Styles must define Light High Contrast token block'
+    );
+    assert.ok(
+      css.includes('--fa-pnp-tile-bg:') &&
+        css.includes('var(--fa-surface-bg') &&
+        css.includes('var(--fa-text-strong') &&
+        css.includes('var(--fa-accent-purple'),
+      'Scoped --fa-pnp-* tokens must reference shared --fa-* tokens'
+    );
+
+    // 8b. No Light Mode specificity override clobbering .is-selected or .is-waiting .fa-pnp-name
+    assert.ok(
+      !/html\[data-theme="light"\]\s+\.fa-pnp-life-opt\b/.test(css),
+      'Light Mode must not override .fa-pnp-life-opt with higher specificity than .is-selected'
+    );
+    assert.ok(
+      !/html\[data-theme="light"\]\s+\.fa-pnp-name\b/.test(css),
+      'Light Mode must not override .fa-pnp-name with higher specificity than .is-waiting .fa-pnp-name'
+    );
+    assert.ok(
+      css.includes('.fa-pnp-life-opt.is-selected') &&
+        css.includes('var(--fa-pnp-life-selected-bg)') &&
+        css.includes('var(--fa-pnp-life-selected-border)'),
+      '.fa-pnp-life-opt.is-selected must use dedicated selected background and border tokens'
+    );
+
+    // 8c. 44x44px touch targets on .fa-pnp-link-btn and mobile stacking media query
+    assert.ok(
+      /\.fa-pnp-link-btn\s*\{[^}]*min-height:\s*44px;[^}]*min-width:\s*44px;/s.test(css),
+      '.fa-pnp-link-btn must enforce 44x44px minimum touch targets'
+    );
+    assert.ok(
+      css.includes('.fa-pnp-link-btn:focus-visible'),
+      '.fa-pnp-link-btn must define a clear :focus-visible state'
+    );
+    assert.ok(
+      /@media\s*\(max-width:\s*520px\)\s*\{[\s\S]*\.fa-pnp-tile-bottom\s*\{[^}]*flex-direction:\s*column;/s.test(
+        css
+      ),
+      'Mobile media query (<=520px) must stack .fa-pnp-tile-bottom vertically'
+    );
+    assert.ok(
+      css.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'),
+      '.fa-pnp-board must preserve 2-column side-by-side grid layout'
+    );
+
+    // 8d. Zero inline style="...color:..." in openSetup() and renderResultModal()
+    const setupModal = document.getElementById('fa-pnp-setup-modal');
+    assert.ok(setupModal, 'Setup modal must exist');
+    assert.ok(
+      !/style="[^"]*color\s*:/i.test(setupModal.innerHTML),
+      'openSetup() must not emit inline color styles'
+    );
+    assert.ok(
+      setupModal.innerHTML.includes('class="fa-pnp-dialog-title"') &&
+        setupModal.innerHTML.includes('class="fa-pnp-dialog-subtitle"') &&
+        setupModal.innerHTML.includes('class="fa-pnp-dialog-note"'),
+      'openSetup() must use semantic CSS classes for heading, subtitle, and note'
+    );
+
+    pnp.startMatch(adapter, { p1Name: 'Player 1', p2Name: 'Player 2', livesPerPlayer: 5 });
+    pnp.onGuessResult({ isCorrect: true, slotId: 0 });
+    pnp.onMatchEnd({ reason: 'board_complete' });
+    const resultModal = document.getElementById('fa-pnp-result-modal');
+    assert.ok(resultModal, 'Result modal must exist');
+    assert.ok(
+      !/style="[^"]*color\s*:/i.test(resultModal.innerHTML),
+      'renderResultModal() must not emit inline color styles'
+    );
+    assert.ok(
+      resultModal.innerHTML.includes('class="fa-pnp-result-title is-p1"') &&
+        resultModal.innerHTML.includes('class="fa-pnp-res-tag"') &&
+        resultModal.innerHTML.includes('class="fa-pnp-res-lives"'),
+      'renderResultModal() must use semantic CSS classes for headings and card metadata'
+    );
+
+    // 8e. Programmatic WCAG AA contrast verification across Dark, Light, Dark HC, and Light HC
+    const baseTokensCss = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'css', 'tokens-and-base.css'),
+      'utf8'
+    );
+
+    function extractVars(source, selectorRegex) {
+      const m = source.match(selectorRegex);
+      assert.ok(m, `Missing CSS block matching ${selectorRegex}`);
+      const vars = Object.create(null);
+      const re = /(--[a-z0-9-]+)\s*:\s*([^;]+);/gi;
+      let hit;
+      while ((hit = re.exec(m[1])) !== null) {
+        vars[hit[1]] = hit[2].replace(/\s*!important\s*$/, '').trim();
+      }
+      return vars;
+    }
+
+    function resolveVarValue(raw, vars, depth = 0) {
+      if (!raw || depth > 8) return raw;
+      return raw.replace(/var\((--[a-z0-9-]+)(?:,\s*([^)]+))?\)/gi, (_all, name, fallback) => {
+        if (vars[name] !== undefined) return resolveVarValue(vars[name], vars, depth + 1);
+        return fallback ? resolveVarValue(fallback.trim(), vars, depth + 1) : '';
+      });
+    }
+
+    function parseCssColor(str) {
+      const s = String(str || '').trim();
+      if (s.startsWith('#')) {
+        const hex = s.slice(1);
+        const full =
+          hex.length === 3
+            ? hex
+                .split('')
+                .map((c) => c + c)
+                .join('')
+            : hex;
+        return {
+          r: parseInt(full.slice(0, 2), 16),
+          g: parseInt(full.slice(2, 4), 16),
+          b: parseInt(full.slice(4, 6), 16),
+          a: 1,
+        };
+      }
+      const m = s.match(
+        /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i
+      );
+      if (!m) throw new Error(`Unparseable color: ${str}`);
+      return {
+        r: Number(m[1]),
+        g: Number(m[2]),
+        b: Number(m[3]),
+        a: m[4] === undefined ? 1 : Number(m[4]),
+      };
+    }
+
+    function composite(fg, bg) {
+      const a = fg.a;
+      return {
+        r: fg.r * a + bg.r * (1 - a),
+        g: fg.g * a + bg.g * (1 - a),
+        b: fg.b * a + bg.b * (1 - a),
+        a: 1,
+      };
+    }
+
+    function luminance(c) {
+      const lin = (v) => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+    }
+
+    function contrastRatio(fg, bg) {
+      const l1 = luminance(fg);
+      const l2 = luminance(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    const baseDark = extractVars(baseTokensCss, /:root\s*\{([\s\S]*?)\n\}/);
+    const baseLight = extractVars(baseTokensCss, /:root\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/);
+    const baseDarkHc = extractVars(
+      baseTokensCss,
+      /:root\[data-contrast='high'\]\s*\{([\s\S]*?)\n\}/
+    );
+    const baseLightHc = extractVars(
+      baseTokensCss,
+      /:root\[data-theme='light'\]\[data-contrast='high'\]\s*\{([\s\S]*?)\n\}/
+    );
+
+    const pnpDark = extractVars(css, /:root\s*\{([\s\S]*?)\n\s*\}/);
+    const pnpLight = extractVars(css, /html\[data-theme="light"\]\s*\{([\s\S]*?)\n\s*\}/);
+    const pnpDarkHc = extractVars(css, /html\[data-contrast="high"\]\s*\{([\s\S]*?)\n\s*\}/);
+    const pnpLightHc = extractVars(
+      css,
+      /html\[data-theme="light"\]\[data-contrast="high"\]\s*\{([\s\S]*?)\n\s*\}/
+    );
+
+    const modes = [
+      {
+        name: 'dark',
+        pageBg: { r: 14, g: 14, b: 14, a: 1 },
+        vars: { ...baseDark, ...pnpDark },
+      },
+      {
+        name: 'light',
+        pageBg: { r: 246, g: 247, b: 249, a: 1 },
+        vars: { ...baseDark, ...baseLight, ...pnpDark, ...pnpLight },
+      },
+      {
+        name: 'dark-hc',
+        pageBg: { r: 14, g: 14, b: 14, a: 1 },
+        vars: { ...baseDark, ...baseDarkHc, ...pnpDark, ...pnpDarkHc },
+      },
+      {
+        name: 'light-hc',
+        pageBg: { r: 246, g: 247, b: 249, a: 1 },
+        vars: {
+          ...baseDark,
+          ...baseLight,
+          ...baseDarkHc,
+          ...baseLightHc,
+          ...pnpDark,
+          ...pnpLight,
+          ...pnpDarkHc,
+          ...pnpLightHc,
+        },
+      },
+    ];
+
+    const pairs = [
+      { label: 'setup title', fg: '--fa-pnp-p1-accent', bg: ['--fa-pnp-dialog-bg'], min: 3.0 },
+      {
+        label: 'setup subtitle',
+        fg: '--fa-pnp-text-secondary',
+        bg: ['--fa-pnp-dialog-bg'],
+        min: 4.5,
+      },
+      { label: 'setup note', fg: '--fa-pnp-text-muted', bg: ['--fa-pnp-dialog-bg'], min: 4.5 },
+      {
+        label: 'life selected',
+        fg: '--fa-pnp-life-selected-text',
+        bg: ['--fa-pnp-dialog-bg', '--fa-pnp-life-selected-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'life unselected',
+        fg: '--fa-pnp-text-secondary',
+        bg: ['--fa-pnp-dialog-bg', '--fa-pnp-control-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'primary CTA',
+        fg: '--fa-pnp-btn-primary-text',
+        bg: ['--fa-pnp-btn-primary-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'secondary CTA',
+        fg: '--fa-pnp-btn-secondary-text',
+        bg: ['--fa-pnp-dialog-bg', '--fa-pnp-btn-secondary-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'share CTA',
+        fg: '--fa-pnp-btn-share-text',
+        bg: ['--fa-pnp-btn-share-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'meta link btn',
+        fg: '--fa-pnp-link-text',
+        bg: [],
+        min: 4.5,
+      },
+      {
+        label: 'pack pill',
+        fg: '--fa-pnp-pack-text',
+        bg: ['--fa-pnp-pack-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'P1 active turn pill',
+        fg: '--fa-pnp-p1-pill-text',
+        bg: ['--fa-pnp-tile-bg', '--fa-pnp-p1-pill-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'P2 active turn pill',
+        fg: '--fa-pnp-p2-pill-text',
+        bg: ['--fa-pnp-tile-bg', '--fa-pnp-p2-pill-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'waiting turn pill',
+        fg: '--fa-pnp-pill-text',
+        bg: ['--fa-pnp-tile-waiting-bg', '--fa-pnp-pill-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'out turn pill',
+        fg: '--fa-pnp-out-pill-text',
+        bg: ['--fa-pnp-tile-waiting-bg', '--fa-pnp-out-pill-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'waiting player name',
+        fg: '--fa-pnp-waiting-name',
+        bg: ['--fa-pnp-tile-waiting-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'hint pill available',
+        fg: '--fa-pnp-hint-text',
+        bg: ['--fa-pnp-tile-bg', '--fa-pnp-hint-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'hint pill used',
+        fg: '--fa-pnp-hint-used-text',
+        bg: ['--fa-pnp-tile-bg', '--fa-pnp-hint-used-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'result draw title',
+        fg: '--fa-pnp-draw-accent',
+        bg: ['--fa-pnp-dialog-bg'],
+        min: 3.0,
+      },
+      {
+        label: 'result P2 win title',
+        fg: '--fa-pnp-p2-accent',
+        bg: ['--fa-pnp-dialog-bg'],
+        min: 3.0,
+      },
+      {
+        label: 'result lives meta',
+        fg: '--fa-pnp-text-muted',
+        bg: ['--fa-pnp-dialog-bg', '--fa-pnp-control-bg'],
+        min: 4.5,
+      },
+    ];
+
+    for (const mode of modes) {
+      for (const pair of pairs) {
+        let bg = mode.pageBg;
+        for (const bgToken of pair.bg) {
+          const resolvedBg = resolveVarValue(mode.vars[bgToken], mode.vars);
+          bg = composite(parseCssColor(resolvedBg), bg);
+        }
+        const resolvedFg = resolveVarValue(mode.vars[pair.fg], mode.vars);
+        const fg = composite(parseCssColor(resolvedFg), bg);
+        const ratio = contrastRatio(fg, bg);
+        assert.ok(
+          ratio >= pair.min,
+          `${mode.name} ${pair.label} contrast ${ratio.toFixed(2)}:1 < ${pair.min}:1 (fg=${resolvedFg})`
+        );
+      }
+
+      // Selected life pill must differ visually from unselected life pill in every mode
+      const selBg = resolveVarValue(mode.vars['--fa-pnp-life-selected-bg'], mode.vars);
+      const unselBg = resolveVarValue(mode.vars['--fa-pnp-control-bg'], mode.vars);
+      const selBorder = resolveVarValue(mode.vars['--fa-pnp-life-selected-border'], mode.vars);
+      const unselBorder = resolveVarValue(mode.vars['--fa-pnp-border'], mode.vars);
+      assert.notStrictEqual(
+        selBg,
+        unselBg,
+        `${mode.name}: selected life pill bg must differ from unselected`
+      );
+      assert.notStrictEqual(
+        selBorder,
+        unselBorder,
+        `${mode.name}: selected life pill border must differ from unselected`
+      );
+    }
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 
