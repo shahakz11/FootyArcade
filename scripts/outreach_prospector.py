@@ -17,7 +17,6 @@ import pathlib
 import re
 import signal
 import socket
-import subprocess
 import sys
 import time
 import urllib.error
@@ -33,10 +32,14 @@ from outreach_discovery import (  # noqa: E402
     discover_candidate_domains,
     is_blocked_email_prefix,
     is_parked_html,
-    is_suspect_mx_host,
     score_football_relevance,
     select_primary_email,
     select_rotated_seeds,
+)
+from outreach_domain_checks import (  # noqa: E402
+    USER_AGENT,
+    is_suspect_mx_host,
+    resolve_mx_records,
 )
 from verify_outreach_leads import (  # noqa: E402
     DEFAULT_EN_CSV,
@@ -52,7 +55,6 @@ except ImportError:
     DNS_AVAILABLE = False
 
 
-USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 WEBAPP_URL_ENV = "OUTREACH_WEBAPP_URL"
 API_TOKEN_ENV = "OUTREACH_API_TOKEN"
 INGEST_BATCH_CHUNK_SIZE = 50
@@ -65,7 +67,6 @@ LOCK_CONTENTION_MESSAGE_REGEX = re.compile(
     r"\b(?:script\s+lock|lock\s+(?:contention|timeout|unavailable|busy)|lock(?:ed)?)\b",
     re.IGNORECASE,
 )
-DOH_RESOLVE_URL = "https://dns.google/resolve"
 MAX_REDIRECT_HOPS = 3
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
 REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
@@ -376,82 +377,6 @@ def fetch_url(
     return None, canonical_base_url
 
 
-def _is_valid_mx_record_data(data: str) -> bool:
-    """Returns True for non-null, non-parking MX record data like '10 mail.example.com.'."""
-    parts = str(data).strip().split()
-    if len(parts) < 2:
-        return False
-    exchange = parts[1].strip()
-    return bool(exchange and exchange != "." and not is_suspect_mx_host(exchange))
-
-
-def _query_doh_mx(domain: str, timeout: int = 5) -> bool | None:
-    """Queries Google DNS-over-HTTPS for MX records.
-
-    Returns True if at least one valid MX (type 15) record exists, False on NXDOMAIN
-    or empty MX answers, and None on network/HTTP/JSON/SERVFAIL lookup errors.
-    """
-    query = urllib.parse.urlencode({"name": domain, "type": "MX"})
-    req = urllib.request.Request(
-        f"{DOH_RESOLVE_URL}?{query}",
-        headers={"Accept": "application/dns-json", "User-Agent": USER_AGENT},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except Exception:
-        return None
-
-    if not isinstance(payload, dict):
-        return None
-
-    status = payload.get("Status")
-    if status == 3:  # NXDOMAIN
-        return False
-    if status != 0:  # SERVFAIL or unexpected RCODE -> transient error
-        return None
-
-    answers = payload.get("Answer") or []
-    if not isinstance(answers, list):
-        return False
-
-    for ans in answers:
-        if (
-            isinstance(ans, dict)
-            and ans.get("type") == 15
-            and _is_valid_mx_record_data(ans.get("data", ""))
-        ):
-            return True
-    return False
-
-
-def _query_dig_mx(domain: str, timeout: int = 5) -> bool | None:
-    """Fallback MX lookup using `dig +short MX <domain>`.
-
-    Returns True if at least one valid MX record is returned, False if dig succeeds
-    with no MX answers, and None if dig is missing, times out, or errors.
-    """
-    try:
-        proc = subprocess.run(
-            ["dig", "+short", "MX", domain],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except Exception:
-        return None
-
-    if proc.returncode != 0:
-        return None
-
-    lines = [line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
-    if any(line.startswith(";;") for line in lines):
-        return None
-
-    return any(_is_valid_mx_record_data(line) for line in lines)
-
-
 def _check_email_domain_mx(email: str) -> bool | None:
     """Checks MX records for an email's domain.
 
@@ -479,11 +404,12 @@ def _check_email_domain_mx(email: str) -> bool | None:
                 return False
             return None
 
-    doh_result = _query_doh_mx(domain)
-    if doh_result is not None:
-        return doh_result
-
-    return _query_dig_mx(domain)
+    status, exchanges = resolve_mx_records(domain, timeout=5)
+    if status == "error":
+        return None
+    if status in ("nxdomain", "null_mx", "no_mx"):
+        return False
+    return any(not is_suspect_mx_host(ex) for ex in exchanges)
 
 
 def verify_email_domain(email: str) -> bool:

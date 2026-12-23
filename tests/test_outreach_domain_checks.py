@@ -1,0 +1,237 @@
+"""Unit tests for shared outreach DNS MX and domain-parking helpers."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import subprocess
+import sys
+import unittest
+import urllib.error
+from unittest import mock
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import outreach_discovery  # noqa: E402
+import outreach_domain_checks as odc  # noqa: E402
+import outreach_prospector  # noqa: E402
+import verify_outreach_leads as verifier  # noqa: E402
+
+
+class FakeResponse:
+    def __init__(self, payload: bytes | str):
+        self._raw = payload.encode("utf-8") if isinstance(payload, str) else payload
+
+    def read(self, _amt: int = -1) -> bytes:
+        return self._raw
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+class TestQueryDohMxRecords(unittest.TestCase):
+    def test_ok_parses_exchanges_normalizes_case_and_ignores_non_mx(self):
+        payload = {
+            "Status": 0,
+            "Answer": [
+                {"type": 1, "data": "93.184.216.34"},
+                {"type": 15, "data": "10 ASPMX.L.GOOGLE.COM."},
+                {"type": 15, "data": "20 alt1.aspmx.l.google.com."},
+                {"type": 15, "data": "malformed"},
+                "not-a-dict",
+            ],
+        }
+        with mock.patch(
+            "urllib.request.urlopen", return_value=FakeResponse(json.dumps(payload))
+        ) as m:
+            status, exchanges = odc.query_doh_mx_records("fotmob.com", timeout=6)
+
+        self.assertEqual(status, "ok")
+        self.assertEqual(exchanges, ["aspmx.l.google.com", "alt1.aspmx.l.google.com"])
+        self.assertEqual(m.call_args.kwargs["timeout"], 6)
+        req = m.call_args.args[0]
+        self.assertIn(odc.DOH_RESOLVE_URL, req.full_url)
+        self.assertIn("name=fotmob.com", req.full_url)
+        self.assertIn("type=MX", req.full_url)
+
+    def test_nxdomain_status_3(self):
+        with mock.patch(
+            "urllib.request.urlopen", return_value=FakeResponse(json.dumps({"Status": 3}))
+        ):
+            self.assertEqual(odc.query_doh_mx_records("missing.invalid"), ("nxdomain", []))
+
+    def test_null_mx_status(self):
+        payload = {"Status": 0, "Answer": [{"type": 15, "data": "0 ."}]}
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(json.dumps(payload))):
+            self.assertEqual(odc.query_doh_mx_records("nullmx.example"), ("null_mx", []))
+
+    def test_no_mx_when_empty_or_non_list_answer(self):
+        for payload in (
+            {"Status": 0},
+            {"Status": 0, "Answer": []},
+            {"Status": 0, "Answer": [{"type": 1, "data": "1.2.3.4"}]},
+            {"Status": 0, "Answer": "unexpected-string"},
+            {"Status": 0, "Answer": {"type": 15, "data": "10 mail.example.com."}},
+        ):
+            with self.subTest(payload=payload):
+                with mock.patch(
+                    "urllib.request.urlopen", return_value=FakeResponse(json.dumps(payload))
+                ):
+                    self.assertEqual(odc.query_doh_mx_records("nomx.example"), ("no_mx", []))
+
+    def test_error_on_servfail_non_dict_json_or_network_failure(self):
+        with mock.patch(
+            "urllib.request.urlopen", return_value=FakeResponse(json.dumps({"Status": 2}))
+        ):
+            self.assertEqual(odc.query_doh_mx_records("servfail.example"), ("error", []))
+
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(json.dumps(["bad"]))):
+            self.assertEqual(odc.query_doh_mx_records("badjson.example"), ("error", []))
+
+        with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+            self.assertEqual(odc.query_doh_mx_records("offline.example"), ("error", []))
+
+
+class TestQueryDigMxRecordsAndFallback(unittest.TestCase):
+    def test_dig_ok_null_mx_and_no_mx(self):
+        dig_ok = subprocess.CompletedProcess(
+            args=["dig", "+short", "MX", "example.com"],
+            returncode=0,
+            stdout="10 Mail.Example.COM.\n20 backup.example.com.\n",
+            stderr="",
+        )
+        with mock.patch("subprocess.run", return_value=dig_ok) as m:
+            self.assertEqual(
+                odc.query_dig_mx_records("example.com", timeout=5),
+                ("ok", ["mail.example.com", "backup.example.com"]),
+            )
+            self.assertEqual(m.call_args.kwargs["timeout"], 5)
+
+        dig_null = subprocess.CompletedProcess(
+            args=["dig", "+short", "MX", "nullmx.example"],
+            returncode=0,
+            stdout="0 .\n",
+            stderr="",
+        )
+        with mock.patch("subprocess.run", return_value=dig_null):
+            self.assertEqual(odc.query_dig_mx_records("nullmx.example"), ("null_mx", []))
+
+        dig_empty = subprocess.CompletedProcess(
+            args=["dig", "+short", "MX", "nomx.example"],
+            returncode=0,
+            stdout="",
+            stderr="",
+        )
+        with mock.patch("subprocess.run", return_value=dig_empty):
+            self.assertEqual(odc.query_dig_mx_records("nomx.example"), ("no_mx", []))
+
+    def test_dig_error_on_nonzero_comment_output_or_missing_binary(self):
+        dig_nonzero = subprocess.CompletedProcess(
+            args=["dig", "+short", "MX", "err.example"], returncode=9, stdout="", stderr="timeout"
+        )
+        with mock.patch("subprocess.run", return_value=dig_nonzero):
+            self.assertEqual(odc.query_dig_mx_records("err.example"), ("error", []))
+
+        dig_comment = subprocess.CompletedProcess(
+            args=["dig", "+short", "MX", "err.example"],
+            returncode=0,
+            stdout=";; connection timed out; no servers could be reached\n",
+            stderr="",
+        )
+        with mock.patch("subprocess.run", return_value=dig_comment):
+            self.assertEqual(odc.query_dig_mx_records("err.example"), ("error", []))
+
+        with mock.patch("subprocess.run", side_effect=FileNotFoundError("dig not found")):
+            self.assertEqual(odc.query_dig_mx_records("err.example"), ("error", []))
+
+    def test_resolve_mx_records_falls_back_only_on_error_and_forwards_timeout(self):
+        with (
+            mock.patch.object(odc, "query_doh_mx_records", return_value=("nxdomain", [])) as m_doh,
+            mock.patch.object(odc, "query_dig_mx_records") as m_dig,
+        ):
+            self.assertEqual(odc.resolve_mx_records("dead.invalid", timeout=5), ("nxdomain", []))
+            m_doh.assert_called_once_with("dead.invalid", timeout=5)
+            m_dig.assert_not_called()
+
+        with (
+            mock.patch.object(odc, "query_doh_mx_records", return_value=("error", [])) as m_doh,
+            mock.patch.object(
+                odc, "query_dig_mx_records", return_value=("ok", ["mx.fallback.example"])
+            ) as m_dig,
+        ):
+            self.assertEqual(
+                odc.resolve_mx_records("fallback.example", timeout=5),
+                ("ok", ["mx.fallback.example"]),
+            )
+            m_doh.assert_called_once_with("fallback.example", timeout=5)
+            m_dig.assert_called_once_with("fallback.example", timeout=5)
+
+
+class TestSuspectMxAndParkedHtml(unittest.TestCase):
+    def test_is_suspect_mx_host_and_has_suspect_mx(self):
+        self.assertTrue(odc.is_suspect_mx_host(""))
+        self.assertTrue(odc.is_suspect_mx_host("."))
+        self.assertTrue(odc.is_suspect_mx_host("EFORWARD1.REGISTRAR-SERVERS.COM."))
+        self.assertTrue(odc.is_suspect_mx_host("mail.sedoparking.com"))
+        self.assertFalse(odc.is_suspect_mx_host("aspmx.l.google.com."))
+
+        self.assertEqual(
+            odc.has_suspect_mx(["aspmx.l.google.com", "mail.SedoParking.com"]),
+            "mail.SedoParking.com",
+        )
+        self.assertIsNone(odc.has_suspect_mx(["aspmx.l.google.com", "alt1.aspmx.l.google.com"]))
+
+    def test_find_parked_html_signature(self):
+        self.assertEqual(
+            odc.find_parked_html_signature('<link rel="stylesheet" href="/PARKING2.CSS">'),
+            "parking2.css",
+        )
+        self.assertEqual(
+            odc.find_parked_html_signature("<html><body>Buy This Domain today!</body></html>"),
+            "buy this domain",
+        )
+        self.assertIsNone(odc.find_parked_html_signature("<html><body>Football Quiz</body></html>"))
+        self.assertIsNone(odc.find_parked_html_signature(""))
+
+
+class TestSharedModuleIntegrationContracts(unittest.TestCase):
+    def test_reexports_and_return_type_contracts(self):
+        self.assertIs(verifier.resolve_mx_records, odc.resolve_mx_records)
+        self.assertIs(verifier.has_suspect_mx, odc.has_suspect_mx)
+        self.assertIs(verifier.is_parked_html, odc.find_parked_html_signature)
+        self.assertEqual(verifier.is_parked_html("This domain is parked"), "this domain is parked")
+        self.assertIsNone(verifier.is_parked_html("<html>Clean</html>"))
+
+        self.assertIs(outreach_discovery.is_suspect_mx_host, odc.is_suspect_mx_host)
+        self.assertIs(outreach_discovery.is_parked_html("This domain is parked"), True)
+        self.assertIs(outreach_discovery.is_parked_html("<html>Clean</html>"), False)
+
+    def test_prospector_maps_resolve_mx_records_statuses_with_5s_timeout(self):
+        cases = [
+            (("error", []), None),
+            (("nxdomain", []), False),
+            (("null_mx", []), False),
+            (("no_mx", []), False),
+            (("ok", ["mail.sedoparking.com"]), False),
+            (("ok", ["mail.sedoparking.com", "aspmx.l.google.com"]), True),
+        ]
+        for resolve_result, expected in cases:
+            with self.subTest(resolve_result=resolve_result):
+                with (
+                    mock.patch.object(outreach_prospector, "DNS_AVAILABLE", False),
+                    mock.patch.object(
+                        outreach_prospector, "resolve_mx_records", return_value=resolve_result
+                    ) as m_resolve,
+                ):
+                    self.assertIs(
+                        outreach_prospector._check_email_domain_mx("press@fotmob.com"), expected
+                    )
+                    m_resolve.assert_called_once_with("fotmob.com", timeout=5)
+
+
+if __name__ == "__main__":
+    unittest.main()

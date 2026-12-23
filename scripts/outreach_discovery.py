@@ -19,7 +19,9 @@ import datetime
 import html as html_module
 import json
 import math
+import pathlib
 import re
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -28,16 +30,20 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from verify_outreach_leads import (
+_SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from outreach_domain_checks import (  # noqa: E402
+    PARKING_HTML_SIGNATURES as PARKING_HTML_SIGNATURES,
+    SUSPECT_MX_PATTERNS as SUSPECT_MX_PATTERNS,
+    USER_AGENT as USER_AGENT,
+    find_parked_html_signature,
+    is_suspect_mx_host as is_suspect_mx_host,
+)
+from verify_outreach_leads import (  # noqa: E402
     BLOCKED_PRIMARY_PREFIXES,
     KNOWN_PARKED_OR_MISMATCHED_DOMAINS,
-    PARKING_HTML_SIGNATURES,
-    SUSPECT_MX_PATTERNS,
-)
-
-USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 )
 
 ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
@@ -596,20 +602,9 @@ def is_blocked_email_prefix(email: str) -> bool:
     return local_part in BLOCKED_PRIMARY_PREFIXES
 
 
-def is_suspect_mx_host(mx_host: str) -> bool:
-    """Returns True if an MX exchange hostname matches known parking/registrar patterns."""
-    cleaned = str(mx_host or "").strip().lower().rstrip(".")
-    if not cleaned or cleaned == ".":
-        return True
-    return any(pattern in cleaned for pattern in SUSPECT_MX_PATTERNS)
-
-
 def is_parked_html(html: str) -> bool:
     """Returns True if the fetched HTML contains domain-parking signatures."""
-    if not html:
-        return False
-    lower_html = html.lower()
-    return any(sig in lower_html for sig in PARKING_HTML_SIGNATURES)
+    return find_parked_html_signature(html) is not None
 
 
 def select_primary_email(emails: list[str] | set[str]) -> tuple[str, list[str]]:

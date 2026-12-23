@@ -69,6 +69,7 @@ jobs:
             tests/test_outcome_status_badges.py \
             tests/test_outreach_attribution_reporting.py \
             tests/test_outreach_discovery.py \
+            tests/test_outreach_domain_checks.py \
             tests/test_outreach_prospector.py \
             tests/test_passport_fc_add_life.py \
             tests/test_passport_fc_disambiguation.py \

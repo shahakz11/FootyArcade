@@ -28,7 +28,7 @@ import html as html_module
 import json
 import pathlib
 import re
-import subprocess
+import sys
 import time
 import unicodedata
 import urllib.error
@@ -37,6 +37,22 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
+
+_SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from outreach_domain_checks import (  # noqa: E402
+    DOH_RESOLVE_URL as DOH_RESOLVE_URL,
+    PARKING_HTML_SIGNATURES as PARKING_HTML_SIGNATURES,
+    SUSPECT_MX_PATTERNS as SUSPECT_MX_PATTERNS,
+    USER_AGENT as USER_AGENT,
+    find_parked_html_signature as is_parked_html,
+    has_suspect_mx as has_suspect_mx,
+    query_dig_mx_records as query_dig_mx_records,
+    query_doh_mx_records as query_doh_mx_records,
+    resolve_mx_records as resolve_mx_records,
+)
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_EN_CSV = REPO_ROOT / "outreach_english_leads.csv"
@@ -50,12 +66,6 @@ MIN_ES_LATAM_LEADS = 24
 MIN_ES_LATAM_PODCASTS = 4
 REQUIRED_ES_LATAM_COUNTRIES = ("argentina", "mexico", "colombia", "peru", "chile")
 MIN_ES_LEADS_PER_LATAM_COUNTRY = 2
-
-USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
-)
-DOH_RESOLVE_URL = "https://dns.google/resolve"
 
 REQUIRED_COLUMNS = (
     "Status",
@@ -112,31 +122,6 @@ KNOWN_PARKED_OR_MISMATCHED_DOMAINS = frozenset(
         "rubenmartin.es",
         "marcadorint.com",
     }
-)
-
-SUSPECT_MX_PATTERNS = (
-    "buzondecorreo.com",
-    "registrar-servers.com",
-    "sedoparking.com",
-    "parkingcrew.net",
-    "bodis.com",
-    "afternic.com",
-    "park-mx.",
-    "above.com",
-    "hugedomains.com",
-)
-
-PARKING_HTML_SIGNATURES = (
-    "parking2.css",
-    "sedoparking",
-    "domain is for sale",
-    "buy this domain",
-    "this domain is parked",
-    "parked free, courtesy of",
-    "dan.com/buy-domain",
-    "afternic.com",
-    "bodis.com",
-    "hugedomains.com",
 )
 
 PUBLIC_WEBMAIL_DOMAINS = frozenset(
@@ -556,120 +541,6 @@ def validate_offline_rows(
                 )
 
     return report
-
-
-def query_doh_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]:
-    """Queries Google DNS-over-HTTPS for MX records.
-
-    Returns (status_code, mx_exchanges):
-      - ('ok', ['aspmx.l.google.com', ...])
-      - ('nxdomain', [])
-      - ('null_mx', [])
-      - ('no_mx', [])
-      - ('error', [])
-    """
-    query = urllib.parse.urlencode({"name": domain, "type": "MX"})
-    req = urllib.request.Request(
-        f"{DOH_RESOLVE_URL}?{query}",
-        headers={"Accept": "application/dns-json", "User-Agent": USER_AGENT},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except Exception:
-        return "error", []
-
-    if not isinstance(payload, dict):
-        return "error", []
-
-    rcode = payload.get("Status")
-    if rcode == 3:
-        return "nxdomain", []
-    if rcode != 0:
-        return "error", []
-
-    answers = payload.get("Answer") or []
-    exchanges: list[str] = []
-    saw_null_mx = False
-    for ans in answers:
-        if not isinstance(ans, dict) or ans.get("type") != 15:
-            continue
-        parts = str(ans.get("data", "")).strip().split()
-        if len(parts) < 2:
-            continue
-        exchange = parts[1].strip().lower()
-        if exchange == ".":
-            saw_null_mx = True
-        else:
-            exchanges.append(exchange.rstrip("."))
-
-    if exchanges:
-        return "ok", exchanges
-    if saw_null_mx:
-        return "null_mx", []
-    return "no_mx", []
-
-
-def query_dig_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]:
-    try:
-        proc = subprocess.run(
-            ["dig", "+short", "MX", domain],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except Exception:
-        return "error", []
-
-    if proc.returncode != 0:
-        return "error", []
-
-    lines = [line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
-    if any(line.startswith(";;") for line in lines):
-        return "error", []
-
-    exchanges: list[str] = []
-    saw_null_mx = False
-    for line in lines:
-        parts = line.split()
-        if len(parts) < 2:
-            continue
-        exchange = parts[1].strip().lower()
-        if exchange == ".":
-            saw_null_mx = True
-        else:
-            exchanges.append(exchange.rstrip("."))
-
-    if exchanges:
-        return "ok", exchanges
-    if saw_null_mx:
-        return "null_mx", []
-    return "no_mx", []
-
-
-def resolve_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]:
-    status, exchanges = query_doh_mx_records(domain, timeout=timeout)
-    if status != "error":
-        return status, exchanges
-    return query_dig_mx_records(domain, timeout=timeout)
-
-
-def has_suspect_mx(exchanges: list[str]) -> str | None:
-    for exch in exchanges:
-        lower = exch.lower()
-        for pat in SUSPECT_MX_PATTERNS:
-            if pat in lower:
-                return exch
-    return None
-
-
-def is_parked_html(html: str) -> str | None:
-    lower = (html or "").lower()
-    for sig in PARKING_HTML_SIGNATURES:
-        if sig in lower:
-            return sig
-    return None
 
 
 def _is_blocked_email_domain(domain: str) -> bool:
