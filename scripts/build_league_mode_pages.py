@@ -80,7 +80,7 @@ PROMOTED_MODES = (
         "short_es": "Máximos Goleadores",
         "guide_en": "/guides/top-scorers-strategy/",
         "guide_es": "/es/guias/estrategia-maximos-goleadores/",
-        "unit_en": "verified seasons",
+        "unit_en": "seasons",
         "unit_es": "temporadas verificadas",
     },
     {
@@ -661,7 +661,9 @@ def _render_jsonld(
             "url": canonical_url,
             "description": desc,
             "inLanguage": "es" if is_es else "en",
-            "genre": ["Football Trivia", "Soccer Quiz", "Browser Puzzle Game"],
+            "genre": ["Trivia", "Deportes"]
+            if is_es
+            else ["Football Trivia", "Soccer Quiz", "Browser Puzzle Game"],
             "gamePlatform": "Web Browser",
             "applicationCategory": "Game",
             "operatingSystem": "Any",
