@@ -336,6 +336,10 @@ function run() {
   for (const lead of outreach.ENGLISH_LEADS) {
     auditPitch(`EN:${lead.company}`, lead.subject, lead.body, false, games);
     assert.ok(
+      lead.body.includes('https://playmaker.best/marketing.html?'),
+      `EN:${lead.company} must include English press kit UTM link`
+    );
+    assert.ok(
       lead.body.includes(outreach.OUTREACH_PRIVACY_EN),
       `EN:${lead.company} must include EN GDPR privacy notice`
     );
@@ -353,6 +357,10 @@ function run() {
 
   for (const lead of outreach.SPANISH_LEADS) {
     auditPitch(`ES:${lead.company}`, lead.subject, lead.body, true, games);
+    assert.ok(
+      lead.body.includes('https://playmaker.best/es/marketing.html?'),
+      `ES:${lead.company} must include Spanish press kit UTM link`
+    );
     assert.ok(
       lead.body.includes(outreach.OUTREACH_PRIVACY_ES),
       `ES:${lead.company} must include ES GDPR privacy notice`
@@ -416,6 +424,16 @@ function run() {
         categoryKey === 'enterprise_scores',
         `${tag}: opt-in pilot note must appear only for enterprise_scores`
       );
+      if (categoryKey === 'creator') {
+        assert.ok(
+          pitch.body.includes('Open Challenge'),
+          `${tag}: creator pitch must highlight Open Challenge`
+        );
+        assert.ok(
+          /Pass & Play/i.test(pitch.body),
+          `${tag}: creator pitch must highlight 2-Player Pass & Play`
+        );
+      }
     }
   }
   console.log(

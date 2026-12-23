@@ -7,6 +7,7 @@ import fnmatch
 import http.server
 import json
 import re
+import tempfile
 import threading
 import unittest
 from pathlib import Path
@@ -15,6 +16,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 import fetch_daily
+from tests._playwright_e2e_helpers import PageErrorGuard, install_external_route_blocker
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIREBASE_JSON_PATH = REPO_ROOT / "firebase.json"
@@ -188,6 +190,30 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         page.on("response", _on_response)
         self.addCleanup(ctx.close)
         return page, page_errors, http_errors
+
+    def _new_guarded_page(self, viewport: dict[str, int] | None = None):
+        """Create an offline-isolated page monitored by PageErrorGuard."""
+        ctx = self.browser.new_context(
+            viewport=viewport or {"width": 1280, "height": 900},
+            service_workers="block",
+            accept_downloads=True,
+        )
+        ctx.add_init_script(
+            """
+            localStorage.setItem('playmaker_cookie_consent', 'granted');
+            localStorage.setItem(
+                'fa_cookie_consent_v1',
+                JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
+            );
+            localStorage.setItem('footy_v2_played_with_htp_seen', '1');
+            localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+            """
+        )
+        page = ctx.new_page()
+        guard = PageErrorGuard(page)
+        install_external_route_blocker(page, guard.blocked_external_requests)
+        self.addCleanup(ctx.close)
+        return page, guard
 
     def _assert_clean_session(
         self, page_errors: list[str], http_errors: list[tuple[str, int]], label: str
@@ -763,6 +789,188 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                             self.assertIn("challenged you", banner_text)
 
                 self._assert_clean_session(page_errors, http_errors, case["name"])
+
+    def test_lobby_stats_modal_lazy_load_and_mobile_drilldown_en_and_es(self):
+        """Lobby #lobby-stats-btn lazy-loads stats chunk, drills into a game, and restores focus on mobile."""
+        cases = (
+            ("en", "/index.html"),
+            ("es", "/es/index.html"),
+        )
+        for lang, route in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_guarded_page(viewport={"width": 390, "height": 844})
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                page.evaluate(
+                    """() => {
+                        const sWon = new FootyUI.FootyStorage('top_transfers');
+                        sWon.recordResult(101, true, 10, 10, false, 'win', { solveTimeSec: 54 });
+                        const sPartial = new FootyUI.FootyStorage('top_scorers');
+                        sPartial.recordResult(101, false, 7, 10, false, 'partial');
+                    }"""
+                )
+                page.reload(wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                stats_btn = page.locator("#lobby-stats-btn")
+                stats_btn.wait_for(state="visible", timeout=5000)
+
+                with page.expect_response(
+                    lambda resp: "/games/chunks/stats-" in resp.url and resp.url.endswith(".js"),
+                    timeout=10000,
+                ) as resp_info:
+                    stats_btn.click()
+
+                self.assertEqual(
+                    resp_info.value.status,
+                    200,
+                    f"{route}: lazy stats chunk must return HTTP 200",
+                )
+
+                lobby_card = page.locator("#stats-modal .fa-stats-card--lobby")
+                lobby_card.wait_for(state="visible", timeout=5000)
+
+                row_btn = page.locator('#stats-modal button[data-lobby-game-id="top_transfers"]')
+                row_btn.wait_for(state="visible", timeout=5000)
+                row_btn.click()
+
+                back_btn = page.locator("#stats-lobby-back-btn")
+                back_btn.wait_for(state="visible", timeout=5000)
+                drill_state = page.evaluate(
+                    """() => {
+                        const card = document.querySelector('#stats-modal .fa-stats-card--lobby');
+                        const active = document.activeElement;
+                        return {
+                            isDrilldown: Boolean(card && card.classList.contains('is-drilldown')),
+                            activeId: active ? active.id : '',
+                        };
+                    }"""
+                )
+                self.assertTrue(
+                    drill_state["isDrilldown"],
+                    f"{route}: lobby stats card should enter .is-drilldown on mobile",
+                )
+                self.assertEqual(
+                    drill_state["activeId"],
+                    "stats-lobby-back-btn",
+                    f"{route}: mobile drill-down should focus #stats-lobby-back-btn",
+                )
+
+                back_btn.click()
+                page.wait_for_function(
+                    """() => {
+                        const card = document.querySelector('#stats-modal .fa-stats-card--lobby');
+                        return Boolean(card && !card.classList.contains('is-drilldown'));
+                    }""",
+                    timeout=5000,
+                )
+                returned_game_id = page.evaluate(
+                    """() => document.activeElement?.getAttribute?.('data-lobby-game-id') || ''"""
+                )
+                self.assertEqual(
+                    returned_game_id,
+                    "top_transfers",
+                    f"{route}: #stats-lobby-back-btn must restore focus to the selected game row",
+                )
+
+                guard.assert_no_errors(f"lobby stats modal {route}")
+
+    def test_lobby_png_scorecard_download_en_and_es(self):
+        """Clicking #fa-hub-share-image-btn after a completed game downloads a valid PNG in EN and ES."""
+        png_signature = b"\x89PNG\r\n\x1a\n"
+        cases = (
+            ("en", "/index.html"),
+            ("es", "/es/index.html"),
+        )
+        for lang, route in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_guarded_page()
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                page.evaluate(
+                    """() => {
+                        const sWon = new FootyUI.FootyStorage('top_transfers');
+                        sWon.recordResult(101, true, 10, 10, false, 'win', { solveTimeSec: 48 });
+                    }"""
+                )
+                page.reload(wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                image_btn = page.locator("#fa-hub-share-image-btn")
+                image_btn.wait_for(state="visible", timeout=5000)
+
+                with page.expect_download(timeout=15000) as download_info:
+                    image_btn.click()
+
+                download = download_info.value
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    target = Path(tmpdir) / (download.suggested_filename or "scorecard.png")
+                    download.save_as(str(target))
+                    data = target.read_bytes()
+
+                self.assertGreater(len(data), len(png_signature), f"{route}: PNG must be non-empty")
+                self.assertEqual(
+                    data[:8],
+                    png_signature,
+                    f"{route}: downloaded file does not start with 8-byte PNG signature",
+                )
+
+                guard.assert_no_errors(f"lobby PNG scorecard {route}")
+
+    def test_lobby_settings_daily_reminders_en_and_es(self):
+        """Lobby Settings updates Google Calendar link and downloads a valid recurring .ics in EN and ES."""
+        chosen_time = "19:45"
+        cases = (
+            ("en", "/index.html"),
+            ("es", "/es/index.html"),
+        )
+        for lang, route in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_guarded_page()
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                settings_btn = page.locator("#fa-settings-btn")
+                settings_btn.wait_for(state="visible", timeout=5000)
+                settings_btn.click()
+
+                time_input = page.locator("#fa-reminder-time-input")
+                time_input.wait_for(state="visible", timeout=5000)
+                time_input.fill(chosen_time)
+                time_input.dispatch_event("change")
+
+                gcal_btn = page.locator("#fa-reminder-gcal-btn")
+                gcal_btn.wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    """() => {
+                        const a = document.getElementById('fa-reminder-gcal-btn');
+                        const href = a ? a.getAttribute('href') || '' : '';
+                        return href.includes('calendar.google.com') && href.includes('T194500');
+                    }""",
+                    timeout=5000,
+                )
+                gcal_href = gcal_btn.get_attribute("href") or ""
+                self.assertIn("calendar.google.com", gcal_href)
+                self.assertIn("RRULE%3AFREQ%3DDAILY", gcal_href)
+                self.assertIn("T194500", gcal_href)
+
+                ics_btn = page.locator("#fa-reminder-ics-btn")
+                with page.expect_download(timeout=10000) as download_info:
+                    ics_btn.click()
+
+                download = download_info.value
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    target = Path(tmpdir) / (download.suggested_filename or "reminder.ics")
+                    download.save_as(str(target))
+                    ics_text = target.read_text(encoding="utf-8")
+
+                self.assertIn("BEGIN:VCALENDAR", ics_text)
+                self.assertIn("RRULE:FREQ=DAILY", ics_text)
+                self.assertIn("T194500", ics_text)
+
+                guard.assert_no_errors(f"lobby settings daily reminders {route}")
 
 
 if __name__ == "__main__":
