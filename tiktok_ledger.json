@@ -174,5 +174,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-23_linem_up": {
+    "game_id": "linem_up",
+    "date": "2026-12-23",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7722330610576164882",
+    "target_name": "Liverpool FC vs Manchester United",
+    "posted_at": "2026-12-23T03:09:29.347714+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
