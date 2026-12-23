@@ -3057,7 +3057,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -5688,8 +5688,14 @@
     return { ...next };
   }
 
-  function getReminderSiteUrl(isEs = isSpanishLocale()) {
-    return isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+  function getReminderSiteUrl(isEs = isSpanishLocale(), opts = {}) {
+    const base = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+    const rawContent = typeof opts === 'string' ? opts : (opts?.utm_content ?? opts?.utmContent);
+    const content = typeof rawContent === 'string' ? rawContent.trim() : '';
+    const qs =
+      'utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder' +
+      (content ? `&utm_content=${encodeURIComponent(content)}` : '');
+    return `${base}?${qs}`;
   }
 
   function escapeIcsText(value) {
@@ -5774,9 +5780,10 @@
     return { normalized, base, start, end };
   }
 
-  function _resolveReminderCopy(opts = {}) {
+  function _resolveReminderCopy(opts = {}, defaultUtmContent = '') {
     const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
-    const url = opts.url || getReminderSiteUrl(isEs);
+    const utmContent = opts.utm_content ?? opts.utmContent ?? defaultUtmContent;
+    const url = opts.url || getReminderSiteUrl(isEs, { utm_content: utmContent });
     const title =
       opts.title ||
       (isEs ? 'Playmaker Trivia Diario de Fútbol' : 'Playmaker Daily Football Trivia');
@@ -5789,7 +5796,7 @@
   }
 
   function buildDailyReminderIcs(opts = {}) {
-    const { isEs, url, title, description } = _resolveReminderCopy(opts);
+    const { isEs, url, title, description } = _resolveReminderCopy(opts, 'ics');
     const { base, start, end } = _resolveReminderDates(
       opts.time ?? getReminderPrefs().time,
       opts.now
@@ -5822,7 +5829,7 @@
   }
 
   function buildGoogleCalendarUrl(opts = {}) {
-    const { title, description } = _resolveReminderCopy(opts);
+    const { title, description } = _resolveReminderCopy(opts, 'gcal');
     const { start, end } = _resolveReminderDates(opts.time ?? getReminderPrefs().time, opts.now);
     const qs = [
       'action=TEMPLATE',
@@ -5989,6 +5996,15 @@
     const icsBtn = modal.querySelector('#fa-reminder-ics-btn');
     const gcalBtn = modal.querySelector('#fa-reminder-gcal-btn');
 
+    const triggerId = triggerEl?.id || '';
+    const entry_source =
+      triggerId === 'fa-modal-reminder-btn'
+        ? 'result_modal_reminder_cta'
+        : triggerId === 'fa-settings-btn'
+          ? 'header_settings_btn'
+          : triggerId || 'programmatic';
+    let lastCommittedTime = reminderPrefs.time;
+
     const syncReminderTime = (announce) => {
       const nextTime = normalizeReminderTime(timeInput?.value);
       if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
@@ -5999,6 +6015,10 @@
           isEs ? `Hora fijada a las ${nextTime}.` : `Reminder time set to ${nextTime}.`,
           'polite'
         );
+        if (nextTime !== lastCommittedTime) {
+          lastCommittedTime = nextTime;
+          trackEvent('daily_reminder_time_change', { value: nextTime });
+        }
       }
       return nextTime;
     };
@@ -6064,7 +6084,7 @@
       labelledBy: 'fa-settings-modal-title',
       onRequestClose: closeSettingsModal,
     });
-    trackEvent('settings_modal_open');
+    trackEvent('settings_modal_open', { entry_source });
   }
 
   function _createSettingsButton() {

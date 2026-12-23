@@ -187,7 +187,7 @@ function _buildChallengePayloadFromOpts(opts) {
   return payload;
 }
 
-function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
+function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts, extraFields) {
   const shareSurface = opts?.shareSurface || opts?.share_surface;
   trackEvent('share', {
     method,
@@ -202,6 +202,7 @@ function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
     lives: opts.lives,
     ...(shareSurface && { share_surface: shareSurface }),
     ...extractRarityEventFields(opts),
+    ...extraFields,
   });
 }
 
@@ -837,7 +838,10 @@ export async function shareImage(opts) {
     : `playmaker-${safeId}${suffix}.png`;
 
   try {
-    const renderer = await _loadScorecardImage();
+    const renderer =
+      typeof opts.loadRenderer === 'function'
+        ? await opts.loadRenderer()
+        : await _loadScorecardImage();
     let result;
     if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
       const regEntry = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
@@ -889,6 +893,11 @@ export async function shareImage(opts) {
       _trackShareEvent('web_share_image', 'image', shareUrl, resolvedGameId, opts);
     } else if (result.method === 'cancelled') {
       _trackShareEvent('native_share_cancelled', 'image', shareUrl, resolvedGameId, opts);
+    } else if (result.downloaded === false) {
+      toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, isEs ? 'es' : 'en'), 'error');
+      _trackShareEvent('image_download_failed', 'image', shareUrl, resolvedGameId, opts, {
+        outcome_reason: 'download_unavailable',
+      });
     } else {
       toast(
         _tKey('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', {}, isEs ? 'es' : 'en'),
@@ -898,7 +907,12 @@ export async function shareImage(opts) {
     }
     return result;
   } catch (err) {
+    const outcome_reason =
+      String(err?.name || 'unknown_error')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 48) || 'unknown_error';
     toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, isEs ? 'es' : 'en'), 'error');
+    _trackShareEvent('image_error', 'image', shareUrl, resolvedGameId, opts, { outcome_reason });
     return { method: 'error', error: err };
   }
 }

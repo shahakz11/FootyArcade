@@ -128,6 +128,15 @@ export function openSettingsModal(triggerEl) {
   const icsBtn = modal.querySelector('#fa-reminder-ics-btn');
   const gcalBtn = modal.querySelector('#fa-reminder-gcal-btn');
 
+  const triggerId = triggerEl?.id || '';
+  const entry_source =
+    triggerId === 'fa-modal-reminder-btn'
+      ? 'result_modal_reminder_cta'
+      : triggerId === 'fa-settings-btn'
+        ? 'header_settings_btn'
+        : triggerId || 'programmatic';
+  let lastCommittedTime = reminderPrefs.time;
+
   const syncReminderTime = (announce) => {
     const nextTime = normalizeReminderTime(timeInput?.value);
     if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
@@ -138,6 +147,10 @@ export function openSettingsModal(triggerEl) {
         isEs ? `Hora fijada a las ${nextTime}.` : `Reminder time set to ${nextTime}.`,
         'polite'
       );
+      if (nextTime !== lastCommittedTime) {
+        lastCommittedTime = nextTime;
+        trackEvent('daily_reminder_time_change', { value: nextTime });
+      }
     }
     return nextTime;
   };
@@ -203,7 +216,7 @@ export function openSettingsModal(triggerEl) {
     labelledBy: 'fa-settings-modal-title',
     onRequestClose: closeSettingsModal,
   });
-  trackEvent('settings_modal_open');
+  trackEvent('settings_modal_open', { entry_source });
 }
 
 function _createSettingsButton() {

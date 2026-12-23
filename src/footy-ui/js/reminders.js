@@ -44,8 +44,14 @@ export function setReminderPrefs(partial) {
   return { ...next };
 }
 
-export function getReminderSiteUrl(isEs = isSpanishLocale()) {
-  return isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+export function getReminderSiteUrl(isEs = isSpanishLocale(), opts = {}) {
+  const base = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+  const rawContent = typeof opts === 'string' ? opts : (opts?.utm_content ?? opts?.utmContent);
+  const content = typeof rawContent === 'string' ? rawContent.trim() : '';
+  const qs =
+    'utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder' +
+    (content ? `&utm_content=${encodeURIComponent(content)}` : '');
+  return `${base}?${qs}`;
 }
 
 export function escapeIcsText(value) {
@@ -122,9 +128,10 @@ function _resolveReminderDates(time, now = new Date()) {
   return { normalized, base, start, end };
 }
 
-function _resolveReminderCopy(opts = {}) {
+function _resolveReminderCopy(opts = {}, defaultUtmContent = '') {
   const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
-  const url = opts.url || getReminderSiteUrl(isEs);
+  const utmContent = opts.utm_content ?? opts.utmContent ?? defaultUtmContent;
+  const url = opts.url || getReminderSiteUrl(isEs, { utm_content: utmContent });
   const title =
     opts.title || (isEs ? 'Playmaker Trivia Diario de Fútbol' : 'Playmaker Daily Football Trivia');
   const description =
@@ -136,7 +143,7 @@ function _resolveReminderCopy(opts = {}) {
 }
 
 export function buildDailyReminderIcs(opts = {}) {
-  const { isEs, url, title, description } = _resolveReminderCopy(opts);
+  const { isEs, url, title, description } = _resolveReminderCopy(opts, 'ics');
   const { base, start, end } = _resolveReminderDates(
     opts.time ?? getReminderPrefs().time,
     opts.now
@@ -169,7 +176,7 @@ export function buildDailyReminderIcs(opts = {}) {
 }
 
 export function buildGoogleCalendarUrl(opts = {}) {
-  const { title, description } = _resolveReminderCopy(opts);
+  const { title, description } = _resolveReminderCopy(opts, 'gcal');
   const { start, end } = _resolveReminderDates(opts.time ?? getReminderPrefs().time, opts.now);
   const qs = [
     'action=TEMPLATE',

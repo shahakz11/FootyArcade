@@ -720,7 +720,7 @@
     const shareUrl = buildDailyScorecardUrl(lang, 'image');
     const filename = `playmaker-daily-${dateStr}.png`;
 
-    const trackShare = (method) => {
+    const trackShare = (method, extra) => {
       if (typeof FootyUI !== 'undefined') {
         FootyUI.trackEvent?.('daily_scorecard_share', {
           method,
@@ -730,6 +730,7 @@
           daily_completed: snapshot.completed,
           streak: arcadeStreak,
           locale: lang,
+          ...extra,
         });
       }
     };
@@ -771,6 +772,11 @@
         trackShare('web_share_image');
       } else if (result.method === 'cancelled') {
         trackShare('native_share_cancelled');
+      } else if (result.downloaded === false) {
+        const errFb = isEs ? 'Error PNG.' : 'PNG error.';
+        const errMsg = hasTr ? FootyI18n.tr('img_err', errFb, null, lang) : errFb;
+        ui()?.toast?.(errMsg, 'error');
+        trackShare('image_download_failed', { outcome_reason: 'download_unavailable' });
       } else {
         const savedFb = isEs ? '¡PNG listo!' : 'PNG saved!';
         const savedMsg = hasTr ? FootyI18n.tr('img_ok', savedFb, null, lang) : savedFb;
@@ -779,9 +785,14 @@
       }
       return result;
     } catch (err) {
+      const outcome_reason =
+        String(err?.name || 'unknown_error')
+          .replace(/[^a-zA-Z0-9_-]/g, '_')
+          .slice(0, 48) || 'unknown_error';
       const errFb = isEs ? 'Error PNG.' : 'PNG error.';
       const errMsg = hasTr ? FootyI18n.tr('img_err', errFb, null, lang) : errFb;
       ui()?.toast?.(errMsg, 'error');
+      trackShare('image_error', { outcome_reason });
       return { method: 'error', error: err };
     }
   }
@@ -933,7 +944,11 @@
         shareImageBtnEl.innerHTML = `${downloadSvg}<span>${genLabel}</span>`;
         Promise.resolve(shareDailyScorecardImage({ snapshot, arcadeStreak, lang }))
           .then((res) => {
-            if (res && (res.method === 'image_download' || res.method === 'web_share_image')) {
+            if (
+              res &&
+              (res.method === 'web_share_image' ||
+                (res.method === 'image_download' && res.downloaded !== false))
+            ) {
               shareImageBtnEl.innerHTML = `${downloadSvg}<span>${savedBtnLabel}</span>`;
               setTimeout(() => {
                 shareImageBtnEl.innerHTML = defaultHtml;
