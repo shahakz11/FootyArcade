@@ -164,17 +164,36 @@ function createTestEnv(opts = {}) {
   };
 
   const defaultFetch = async (url) => {
-    if (url.includes('p9.json')) {
+    if (url.includes('league-packs/champions-league/') && url.includes('/index.json')) {
+      return {
+        ok: true,
+        json: async () => ({ count: 2, chunk_size: 10, version: 'v1' }),
+      };
+    }
+    if (url.includes('league-packs/champions-league/') && url.includes('/c0.json')) {
       return {
         ok: true,
         json: async () => ({
-          puzzleNum: 9,
-          puzzleId: 'archive-tat-9',
-          data: {
-            statement_a: 'Played for Real Madrid',
-            statement_b: 'Played for Chelsea',
-            answer_names: ['Eden Hazard'],
-          },
+          puzzles: [
+            {
+              id: 'cl-tat-1',
+              puzzle_num: 1,
+              data: {
+                statement_a: 'Played for Real Madrid',
+                statement_b: 'Played for Chelsea',
+                answer_names: ['Eden Hazard'],
+              },
+            },
+            {
+              id: 'cl-tat-2',
+              puzzle_num: 2,
+              data: {
+                statement_a: 'Played for Barcelona',
+                statement_b: 'Played for PSG',
+                answer_names: ['Neymar'],
+              },
+            },
+          ],
         }),
       };
     }
@@ -260,7 +279,7 @@ async function runTests() {
 
   // 3. Full 2-player turn lifecycle, scoring, per-player life loss, elimination skipping, match end, rematch, solo exit, zero localStorage writes
   {
-    const { pnp, kit, trackedEvents, getLsWrites, document } = createTestEnv();
+    const { pnp, kit, trackedEvents, fetchedUrls, getLsWrites, document } = createTestEnv();
     let resetCalls = 0;
     let lastResetData = null;
     let lastResetMeta = null;
@@ -365,16 +384,22 @@ async function runTests() {
       'pass_and_play_complete should be tracked with winner=player_1'
     );
 
-    // Rematch -> loads wrapped archive p9.json, unwraps .data, resets scores/lives in memory, emits pass_and_play_rematch
+    // Rematch -> transitions directly to champions-league pack without probing /games/puzzles/, unwraps .data, resets scores/lives in memory, emits pass_and_play_rematch
     await pnp.rematch();
     assert.strictEqual(resetCalls, 2);
     assert.ok(
+      !fetchedUrls.some((u) => u.includes('puzzles/')),
+      `Default rematch must never fetch /games/puzzles/ URLs, got: ${fetchedUrls.join(', ')}`
+    );
+    assert.ok(
       lastResetData && lastResetData.statement_a === 'Played for Real Madrid',
-      'Rematch should unwrap archive p9.json .data payload'
+      'Rematch should unwrap champions-league puzzle #1 .data payload'
     );
     assert.strictEqual(lastResetData.data, undefined, 'Unwrapped payload must not remain wrapped');
-    assert.strictEqual(lastResetMeta.puzzleNum, 9);
-    assert.strictEqual(lastResetMeta.puzzleId, 'archive-tat-9');
+    assert.strictEqual(lastResetMeta.puzzleNum, 1);
+    assert.strictEqual(lastResetMeta.puzzleId, 'cl-tat-1');
+    assert.strictEqual(pnp.getState().packSlug, 'champions-league');
+    assert.strictEqual(pnp.getState().packIndex, 0);
     assert.strictEqual(pnp.getState().players[0].score, 0);
     assert.strictEqual(pnp.getState().players[1].score, 0);
     assert.strictEqual(pnp.getState().players[0].lives, 2);
@@ -384,6 +409,17 @@ async function runTests() {
       trackedEvents.some((e) => e.name === 'pass_and_play_rematch'),
       'pass_and_play_rematch should be tracked'
     );
+
+    // Consecutive rematch -> advances to champions-league puzzle #2 without duplicates or /games/puzzles/ fetches
+    await pnp.rematch();
+    assert.strictEqual(resetCalls, 3);
+    assert.ok(
+      !fetchedUrls.some((u) => u.includes('puzzles/')),
+      `Subsequent rematch must never fetch /games/puzzles/ URLs, got: ${fetchedUrls.join(', ')}`
+    );
+    assert.strictEqual(lastResetData.statement_a, 'Played for Barcelona');
+    assert.strictEqual(lastResetMeta.puzzleId, 'cl-tat-2');
+    assert.strictEqual(pnp.getState().packIndex, 1);
 
     // Exit to Solo -> deactivates Pass & Play, removes HUD, invokes adapter.exitToSolo
     pnp.exitToSolo();
@@ -599,7 +635,7 @@ async function runTests() {
     ];
 
     for (const { gameId, field, data } of modePayloads) {
-      const { pnp } = createTestEnv({
+      const { pnp, fetchedUrls } = createTestEnv({
         pathname: `/games/${gameId}.html`,
         fetch: async (url) => {
           if (url.includes(`league-packs/champions-league/${gameId}/index.json`)) {
@@ -616,12 +652,6 @@ async function runTests() {
               }),
             };
           }
-          if (url.includes(`puzzles/${gameId}/p4.json`)) {
-            return {
-              ok: true,
-              json: async () => ({ id: `arch-${gameId}-4`, puzzle_num: 4, data }),
-            };
-          }
           return { ok: false, status: 404 };
         },
       });
@@ -630,7 +660,7 @@ async function runTests() {
       assert.strictEqual(pnp.unwrapPuzzlePayload({ id: 'x', data })[field], data[field]);
       assert.strictEqual(pnp.unwrapPuzzlePayload(data)[field], data[field]);
 
-      // Verify League Pack rematch unwraps .data and resolves puzzleId from id
+      // Verify default Current Puzzle rematch transitions directly to champions-league without /games/puzzles/ fetches
       let lastData = null;
       let lastMeta = null;
       const adapter = {
@@ -643,22 +673,37 @@ async function runTests() {
         },
       };
 
-      // Archive rematch unwrap check
+      // Default Current Puzzle rematch check
       pnp.startMatch(adapter, { p1Name: 'P1', p2Name: 'P2' });
       await pnp.rematch();
       assert.ok(
+        !fetchedUrls.some((u) => u.includes('puzzles/')),
+        `${gameId} default rematch must never fetch /games/puzzles/ URLs`
+      );
+      assert.ok(
         lastData && lastData[field] !== undefined,
-        `${gameId} archive rematch must unwrap .${field}`
+        `${gameId} default rematch must unwrap .${field}`
       );
       assert.strictEqual(
         lastData.data,
         undefined,
-        `${gameId} archive rematch payload must be unwrapped`
+        `${gameId} default rematch payload must be unwrapped`
       );
-      assert.strictEqual(lastMeta.puzzleId, `arch-${gameId}-4`);
+      assert.strictEqual(lastMeta.puzzleId, `cl-${gameId}-1`);
+      assert.strictEqual(pnp.getState().packSlug, 'champions-league');
+      assert.strictEqual(pnp.getState().packIndex, 0);
+
+      // Consecutive rematch advances within champions-league without duplicates
+      await pnp.rematch();
+      assert.ok(
+        !fetchedUrls.some((u) => u.includes('puzzles/')),
+        `${gameId} second rematch must never fetch /games/puzzles/ URLs`
+      );
+      assert.strictEqual(lastMeta.puzzleId, `cl-${gameId}-2`);
+      assert.strictEqual(pnp.getState().packIndex, 1);
       pnp.exitToSolo();
 
-      // League Pack rematch unwrap check
+      // Explicit League Pack rematch unwrap check
       pnp.startMatch(adapter, {
         p1Name: 'P1',
         p2Name: 'P2',

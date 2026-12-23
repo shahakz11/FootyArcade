@@ -370,6 +370,104 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 self._assert_clean_session(page_errors, http_errors, f"category filters {route}")
 
+    def test_lobby_two_player_filter_badges_and_pnp_links_en_and_es(self):
+        """2-Player filter chip, 2P card badges, and ?mode=pass-and-play links work in EN and ES lobbies."""
+        expected_pnp_ids = {
+            "this_and_that",
+            "anyone_but",
+            "passport_fc",
+            "top_transfers",
+            "top_scorers",
+            "more_or_less",
+        }
+        cases = (
+            ("en", "/index.html", "Showing 6 of 12", "Showing 12 of 12"),
+            ("es", "/es/index.html", "Mostrando 6 de 12", "Mostrando 12 de 12"),
+        )
+        for lang, route, expected_2p_showing, expected_all_showing in cases:
+            with self.subTest(lang=lang, route=route):
+                page, page_errors, http_errors = self._new_monitored_page()
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                chip_2p = page.locator(
+                    "#fa-lobby-filters button.fa-filter-chip-2p[data-category='two_player']"
+                )
+                self.assertTrue(
+                    chip_2p.is_visible(),
+                    f"{route} 2-Player filter chip (.fa-filter-chip-2p) should be visible",
+                )
+
+                # Verify [data-pnp-badge="true"] is present on exactly the 6 Pass & Play games
+                badged_ids = set(
+                    page.evaluate(
+                        """() => Array.from(document.querySelectorAll('#games-grid a[data-game-id]'))
+                            .filter((card) => Boolean(card.querySelector('[data-pnp-badge="true"]')))
+                            .map((card) => card.getAttribute('data-game-id'))"""
+                    )
+                )
+                self.assertEqual(
+                    badged_ids,
+                    expected_pnp_ids,
+                    f"{route} [data-pnp-badge='true'] mismatch: got {badged_ids}",
+                )
+
+                # Activate 2-Player filter chip
+                chip_2p.click()
+                self._wait_for_lobby_cards(page, 6)
+                self.assertEqual(
+                    chip_2p.get_attribute("aria-pressed"),
+                    "true",
+                    f"{route} 2-Player filter chip should have aria-pressed='true'",
+                )
+                self.assertEqual(
+                    page.locator("#fa-lobby-filters .fa-filter-count").inner_text().strip(),
+                    expected_2p_showing,
+                    f"{route} showing count mismatch for two_player filter",
+                )
+
+                visible_2p_cards = page.evaluate(
+                    """() => Array.from(document.querySelectorAll('#games-grid a[data-game-id]:not([hidden])')).map((el) => ({
+                        id: el.getAttribute('data-game-id'),
+                        href: el.getAttribute('href') || '',
+                        hasBadge: Boolean(el.querySelector('[data-pnp-badge="true"]')),
+                    }))"""
+                )
+                self.assertEqual(
+                    {c["id"] for c in visible_2p_cards},
+                    expected_pnp_ids,
+                    f"{route} two_player filter should show only the 6 supported games",
+                )
+                for card in visible_2p_cards:
+                    self.assertTrue(
+                        card["hasBadge"],
+                        f"{route} visible 2P card {card['id']} missing [data-pnp-badge='true']",
+                    )
+                    self.assertIn(
+                        "?mode=pass-and-play",
+                        card["href"],
+                        f"{route} 2P card {card['id']} href must include ?mode=pass-and-play, got {card['href']!r}",
+                    )
+
+                # Switching back to All restores 12 cards and strips ?mode=pass-and-play from hrefs
+                page.locator("#fa-lobby-filters button[data-category='all']").click()
+                self._wait_for_lobby_cards(page, 12)
+                self.assertEqual(
+                    page.locator("#fa-lobby-filters .fa-filter-count").inner_text().strip(),
+                    expected_all_showing,
+                )
+                restored_hrefs = page.evaluate(
+                    """() => Array.from(document.querySelectorAll('#games-grid a[data-game-id]')).map((el) => el.getAttribute('href') || '')"""
+                )
+                self.assertTrue(
+                    all("mode=pass-and-play" not in href for href in restored_hrefs),
+                    f"{route} restoring All filter must remove mode=pass-and-play from card hrefs: {restored_hrefs}",
+                )
+
+                self._assert_clean_session(
+                    page_errors, http_errors, f"two_player lobby discovery {route}"
+                )
+
     def test_lobby_seeded_progress_scorecard_and_unplayed_toggle_en_and_es(self):
         """Seeding 1 won + 1 partial game updates sorting, badges, strip, streak, counters, scorecard, and Unplayed-only."""
         cases = (
