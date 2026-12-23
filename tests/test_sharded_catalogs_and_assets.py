@@ -1539,10 +1539,33 @@ vm.createContext(sandbox);
         league_dep_re = re.compile(
             r'<script\b([^>]*)src="([^"]*footy-league-mode\.min\.js[^"]*)"([^>]*)>'
         )
+        shell_static_chunks = fetch_daily.get_static_footy_shell_chunks(ROOT_DIR)
+        self.assertGreaterEqual(
+            len(shell_static_chunks),
+            1,
+            "Expected at least one static chunk for games/footy-shell.min.js",
+        )
+        shell_preload_re = re.compile(
+            r'<link\s+rel="modulepreload"\s+href="([^"]*games/chunks/([^"]+\.js))"\s*/?>'
+        )
         for path in non_game_pages:
             with open(path, encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
+            rel_posix = rel.replace(os.sep, "/")
+            expected_prefix = "/" if rel_posix == "404.html" else "../" * rel_posix.count("/")
+            head_end = html.lower().find("</head>")
+            self.assertGreater(head_end, 0, f"{rel} missing </head>")
+            head_html = html[:head_end]
+            found_preload_hrefs = [m.group(1) for m in shell_preload_re.finditer(head_html)]
+            expected_preload_hrefs = [
+                f"{expected_prefix}games/chunks/{c}" for c in shell_static_chunks
+            ]
+            self.assertEqual(
+                found_preload_hrefs,
+                expected_preload_hrefs,
+                f"{rel} <head> modulepreload links must match static footy-shell.min.js chunks with prefix {expected_prefix!r}",
+            )
             m_shell = shell_mod_re.search(html)
             self.assertIsNotNone(
                 m_shell,
@@ -1861,6 +1884,52 @@ vm.createContext(sandbox);
             self.assertIn("chunk-NEW11111.js", tmp_html)
             self.assertNotIn("modal-AAA11111.js", tmp_html)
             self.assertNotIn("share-BBB22222.js", tmp_html)
+
+            # Shell entry static chunk extraction & modulepreload injection across all prefix depths
+            with open(
+                os.path.join(tmpdir, "games", "footy-shell.min.js"), "w", encoding="utf-8"
+            ) as f:
+                f.write(
+                    'import{a}from"./chunks/chunk-SHELL1.js";'
+                    'import("./chunks/feedback-LAZY.js");'
+                    'import("./chunks/stats-LAZY.js");'
+                    'import("./chunks/settings-LAZY.js");'
+                    'import("./chunks/pwa-LAZY.js");'
+                )
+            with open(
+                os.path.join(tmpdir, "games", "chunks", "chunk-SHELL1.js"), "w", encoding="utf-8"
+            ) as f:
+                f.write('import{b}from"./chunk-SHELL2.js";')
+            tmp_shell_static = fetch_daily.get_static_footy_shell_chunks(root_dir=tmpdir)
+            self.assertEqual(tmp_shell_static, ["chunk-SHELL1.js", "chunk-SHELL2.js"])
+            for prefix in ("", "/", "../", "../../", "../../../"):
+                shell_html = (
+                    '<!DOCTYPE html><html lang="en"><head>\n'
+                    f'    <link rel="stylesheet" href="{prefix}games/footy-ui.min.css?v=35"/>\n'
+                    f'    <link rel="modulepreload" href="{prefix}games/chunks/chunk-STALE.js"/>\n'
+                    f'</head><body><script type="module" src="{prefix}games/footy-shell.min.js?v=35"></script></body></html>'
+                )
+                synced_shell = fetch_daily.inject_static_chunk_modulepreloads(
+                    shell_html, root_dir=tmpdir
+                )
+                self.assertNotIn("chunk-STALE.js", synced_shell)
+                for c in tmp_shell_static:
+                    self.assertIn(
+                        f'<link rel="modulepreload" href="{prefix}games/chunks/{c}"/>',
+                        synced_shell,
+                    )
+                for lazy_chunk in (
+                    "feedback-LAZY.js",
+                    "stats-LAZY.js",
+                    "settings-LAZY.js",
+                    "pwa-LAZY.js",
+                ):
+                    self.assertNotIn(lazy_chunk, synced_shell)
+                # Idempotent on second run
+                self.assertEqual(
+                    synced_shell,
+                    fetch_daily.inject_static_chunk_modulepreloads(synced_shell, root_dir=tmpdir),
+                )
 
     def test_compiled_daily_and_archive_pages_emit_static_nav_hrefs(self):
         """Compiled EN and ES daily/archive pages must carry static fallback hrefs on #nav-back-btn / #nav-front-btn."""

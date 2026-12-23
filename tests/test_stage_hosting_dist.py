@@ -825,6 +825,53 @@ class TestStageHostingDist(unittest.TestCase):
                 f"Expected drifted modulepreload chunk error, got {errors}",
             )
 
+    def test_verify_fails_when_shell_page_modulepreload_missing_or_wrong_prefix(self):
+        """Verification fails if a staged footy-shell.min.js page omits a static chunk modulepreload, drifts, or uses the wrong path prefix."""
+        import re
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            index_page = dist_dir / "index.html"
+            orig_index = index_page.read_text(encoding="utf-8")
+
+            # 1. Strip modulepreload tags from index.html -> verify_staged_dist must report missing static shell chunk preload
+            stripped_index = re.sub(
+                r'<link\s+rel="modulepreload"\s+href="[^"]*games/chunks/[^"]+\.js"\s*/?>\r?\n?',
+                "",
+                orig_index,
+            )
+            index_page.write_text(stripped_index, encoding="utf-8")
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "index.html missing modulepreload for static footy-shell.min.js chunk" in err
+                    for err in errors
+                ),
+                f"Expected missing shell modulepreload error for index.html, got {errors}",
+            )
+
+            # 2. Restore index.html and inject wrong prefix on nested shell page -> verify_staged_dist must report prefix mismatch
+            index_page.write_text(orig_index, encoding="utf-8")
+            guide_page = dist_dir / "guides" / "how-to-play" / "index.html"
+            orig_guide = guide_page.read_text(encoding="utf-8")
+            wrong_prefix_guide = orig_guide.replace(
+                'rel="modulepreload" href="../../games/chunks/',
+                'rel="modulepreload" href="../games/chunks/',
+                1,
+            )
+            guide_page.write_text(wrong_prefix_guide, encoding="utf-8")
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "guides/how-to-play/index.html modulepreload href" in err
+                    and "expected '../../'" in err
+                    for err in errors
+                ),
+                f"Expected modulepreload prefix mismatch error, got {errors}",
+            )
+
     def test_compute_live_today_puzzle_num_monotonic_past_cycle_boundary(self):
         """_compute_live_today_puzzle_num stays monotonic (360, 361, 362) on 2027-07-21..23."""
         from datetime import date

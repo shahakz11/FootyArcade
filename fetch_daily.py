@@ -2634,9 +2634,13 @@ def _is_offline_essential_chunk_name(chunk_name):
     return any(chunk_name.startswith(f"{prefix}-") for prefix in OFFLINE_ESSENTIAL_CHUNK_PREFIXES)
 
 
-def get_static_footy_ui_chunks(root_dir=ROOT_DIR, include_offline_essential=False):
-    """Extracts sorted static ESM chunks imported by games/footy-ui.min.js (optionally plus offline-essential chunks)."""
-    entry_path = os.path.join(root_dir, "games", "footy-ui.min.js")
+def get_static_entry_chunks(
+    entry_rel_path="games/footy-ui.min.js",
+    root_dir=ROOT_DIR,
+    include_offline_essential=False,
+):
+    """Extracts sorted static ESM chunks imported by an entry bundle (optionally plus offline-essential chunks)."""
+    entry_path = os.path.join(root_dir, *entry_rel_path.split("/"))
     if not os.path.isfile(entry_path):
         return []
     with open(entry_path, encoding="utf-8") as f:
@@ -2674,22 +2678,46 @@ def get_static_footy_ui_chunks(root_dir=ROOT_DIR, include_offline_essential=Fals
     return sorted(visited)
 
 
+def get_static_footy_ui_chunks(root_dir=ROOT_DIR, include_offline_essential=False):
+    """Extracts sorted static ESM chunks imported by games/footy-ui.min.js (optionally plus offline-essential chunks)."""
+    return get_static_entry_chunks(
+        entry_rel_path="games/footy-ui.min.js",
+        root_dir=root_dir,
+        include_offline_essential=include_offline_essential,
+    )
+
+
+def get_static_footy_shell_chunks(root_dir=ROOT_DIR):
+    """Extracts sorted static ESM chunks imported by games/footy-shell.min.js."""
+    return get_static_entry_chunks(
+        entry_rel_path="games/footy-shell.min.js",
+        root_dir=root_dir,
+        include_offline_essential=False,
+    )
+
+
 def get_precache_footy_ui_chunks(root_dir=ROOT_DIR):
     """Extracts sorted static + offline-essential ESM chunks (with transitive static deps) for sw.js precaching."""
     return get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=True)
 
 
 def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chunks=None):
-    """Idempotently syncs <link rel="modulepreload"> tags for static footy-ui.min.js chunks."""
-    if "footy-ui.min.js" not in html_text:
-        return html_text
-    chunks = sorted(
-        set(
+    """Idempotently syncs <link rel="modulepreload"> tags for static footy-ui.min.js or footy-shell.min.js chunks."""
+    if "footy-ui.min.js" in html_text:
+        default_chunks = (
             static_chunks
             if static_chunks is not None
             else get_static_footy_ui_chunks(root_dir=root_dir)
         )
-    )
+    elif "footy-shell.min.js" in html_text:
+        default_chunks = (
+            static_chunks
+            if static_chunks is not None
+            else get_static_footy_shell_chunks(root_dir=root_dir)
+        )
+    else:
+        return html_text
+    chunks = sorted(set(default_chunks))
     cleaned = re.sub(
         r'^[ \t]*<link\s+rel="modulepreload"\s+href="[^"]*games/chunks/[^"]+\.js"\s*/?>[ \t]*\r?\n?',
         "",

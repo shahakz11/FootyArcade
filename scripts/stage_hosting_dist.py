@@ -1107,41 +1107,85 @@ def verify_staged_dist(
     )
     errors.extend(league_pack_errors)
 
-    # 10. Verify every ESM chunk imported by dist/games/footy-ui.min.js exists under dist/games/chunks/,
-    # and every staged game HTML page preloads all static chunks with valid chunk targets.
-    footy_ui_min = dist_dir / "games" / "footy-ui.min.js"
-    if footy_ui_min.is_file():
-        ui_text = footy_ui_min.read_text(encoding="utf-8")
-        chunk_refs = sorted(set(re.findall(r"""['"]\./(chunks/[^'"]+\.js)['"]""", ui_text)))
+    # 10. Verify every ESM chunk imported by dist/games/footy-ui.min.js and dist/games/footy-shell.min.js
+    # exists under dist/games/chunks/, and every staged HTML page loading either bundle preloads all
+    # transitive static chunks with valid chunk targets and matching relative/root prefixes.
+    static_entry_re = re.compile(r"""(?:\bfrom|\bimport)\s*['"]\./chunks/([^'"]+\.js)['"]""")
+    static_chunk_re = re.compile(r"""(?:\bfrom|\bimport)\s*['"]\./([^/'"]+\.js)['"]""")
+
+    def _collect_transitive_static_chunks(entry_text: str) -> list[str]:
+        visited: set[str] = set()
+        queue: list[str] = []
+        for cname in static_entry_re.findall(entry_text):
+            if cname not in visited:
+                visited.add(cname)
+                queue.append(cname)
+        while queue:
+            current = queue.pop(0)
+            cpath = dist_dir / "games" / "chunks" / current
+            if not cpath.is_file():
+                continue
+            ctext = cpath.read_text(encoding="utf-8")
+            for dep in static_chunk_re.findall(ctext):
+                if dep not in visited:
+                    visited.add(dep)
+                    queue.append(dep)
+        return sorted(visited)
+
+    entry_static_chunks: dict[str, list[str]] = {}
+    for entry_name in ("footy-ui.min.js", "footy-shell.min.js"):
+        entry_min = dist_dir / "games" / entry_name
+        if not entry_min.is_file():
+            continue
+        entry_text = entry_min.read_text(encoding="utf-8")
+        chunk_refs = sorted(set(re.findall(r"""['"]\./(chunks/[^'"]+\.js)['"]""", entry_text)))
         for chunk_rel in chunk_refs:
             chunk_path = dist_dir / "games" / chunk_rel
             if not chunk_path.is_file():
                 errors.append(
-                    f"Missing ESM chunk referenced by games/footy-ui.min.js in dist/: games/{chunk_rel}"
+                    f"Missing ESM chunk referenced by games/{entry_name} in dist/: games/{chunk_rel}"
                 )
+        entry_static_chunks[entry_name] = _collect_transitive_static_chunks(entry_text)
 
-        static_chunks = sorted(
-            set(re.findall(r"""(?:\bfrom|\bimport)\s*['"]\./chunks/([^'"]+\.js)['"]""", ui_text))
-        )
+    if entry_static_chunks:
         preload_re = re.compile(
-            r"""<link\s+rel=["']modulepreload["']\s+href=["']((?:\.\./|/)*games/chunks/([^"']+\.js))["']"""
+            r"""<link\s+rel=["']modulepreload["']\s+href=["'](((?:\.\./|/)*)games/chunks/([^"']+\.js))["']"""
+        )
+        css_prefix_re = re.compile(
+            r"""<link\s+rel=["']stylesheet["']\s+href=["']((?:\.\./|/)*)games/footy-ui\.min\.css(?:\?v=[^"']*)?["']"""
         )
         for html_path in sorted(dist_dir.rglob("*.html")):
             html_text = html_path.read_text(encoding="utf-8")
-            if "footy-ui.min.js" not in html_text:
+            matched_entry = None
+            if "footy-ui.min.js" in html_text and "footy-ui.min.js" in entry_static_chunks:
+                matched_entry = "footy-ui.min.js"
+            elif "footy-shell.min.js" in html_text and "footy-shell.min.js" in entry_static_chunks:
+                matched_entry = "footy-shell.min.js"
+            if matched_entry is None:
                 continue
             rel_html = html_path.relative_to(dist_dir).as_posix()
-            found_preloads = sorted(set(m.group(2) for m in preload_re.finditer(html_text)))
+            preload_matches = list(preload_re.finditer(html_text))
+            found_preloads = sorted(set(m.group(3) for m in preload_matches))
             for chunk_name in found_preloads:
                 if not (dist_dir / "games" / "chunks" / chunk_name).is_file():
                     errors.append(
                         f"Missing modulepreload chunk referenced by {rel_html}: games/chunks/{chunk_name}"
                     )
-            missing_static = [c for c in static_chunks if c not in found_preloads]
+            expected_static = entry_static_chunks[matched_entry]
+            missing_static = [c for c in expected_static if c not in found_preloads]
             if missing_static:
                 errors.append(
-                    f"{rel_html} missing modulepreload for static footy-ui.min.js chunk(s): {', '.join(missing_static)}"
+                    f"{rel_html} missing modulepreload for static {matched_entry} chunk(s): {', '.join(missing_static)}"
                 )
+            css_match = css_prefix_re.search(html_text)
+            if css_match:
+                expected_prefix = css_match.group(1)
+                for m in preload_matches:
+                    actual_prefix = m.group(2)
+                    if actual_prefix != expected_prefix:
+                        errors.append(
+                            f"{rel_html} modulepreload href {m.group(1)!r} uses prefix {actual_prefix!r}, expected {expected_prefix!r}"
+                        )
 
     # 11. Verify every staged HTML file includes manifest, theme-color, and apple-touch-icon.
     pwa_errors, html_pwa_checked = _verify_staged_html_pwa_metadata(dist_dir)

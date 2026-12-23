@@ -2104,8 +2104,14 @@ def render_head(
     manifest_href = (
         f"{asset_prefix}es/manifest.json" if lang == "es" else f"{asset_prefix}manifest.json"
     )
+    from fetch_daily import get_static_footy_shell_chunks
+
     extra_css_links = "".join(
         f'\n    <link rel="stylesheet" href="{href}"/>' for href in extra_stylesheets
+    )
+    shell_preload_links = "".join(
+        f'\n    <link rel="modulepreload" href="{asset_prefix}games/chunks/{chunk}"/>'
+        for chunk in get_static_footy_shell_chunks(_ROOT_DIR)
     )
     return f"""<!DOCTYPE html>
 <html class="dark" lang="{lang}">
@@ -2159,7 +2165,7 @@ def render_head(
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
     <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
-    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>
+    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>{shell_preload_links}
     <link rel="stylesheet" href="{asset_prefix}games/footy-ui-deferred.min.css?v={ASSET_VERSION}" media="print" onload="this.media='all'"/>
     <noscript>
         <link rel="stylesheet" href="{asset_prefix}games/footy-ui-deferred.min.css?v={ASSET_VERSION}"/>

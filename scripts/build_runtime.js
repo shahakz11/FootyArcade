@@ -1421,7 +1421,8 @@ function isOfflineEssentialChunkName(chunkName) {
   return OFFLINE_ESSENTIAL_CHUNK_PREFIXES.some((prefix) => chunkName.startsWith(`${prefix}-`));
 }
 
-function extractStaticFootyUiChunks(outputsOrRoot = ROOT, options = {}) {
+function extractStaticEntryChunks(outputsOrRoot = ROOT, options = {}) {
+  const entryRelPath = (options && options.entryRelPath) || 'games/footy-ui.min.js';
   const includeOfflineEssential = Boolean(options && options.includeOfflineEssential);
   const byRel = new Map();
   if (Array.isArray(outputsOrRoot)) {
@@ -1440,9 +1441,9 @@ function extractStaticFootyUiChunks(outputsOrRoot = ROOT, options = {}) {
     return null;
   };
 
-  const entryContent = readRel('games/footy-ui.min.js');
+  const entryContent = readRel(entryRelPath);
   if (typeof entryContent !== 'string') {
-    throw new Error('Could not read games/footy-ui.min.js to extract static ESM chunks');
+    throw new Error(`Could not read ${entryRelPath} to extract static ESM chunks`);
   }
 
   const visited = new Set();
@@ -1483,6 +1484,20 @@ function extractStaticFootyUiChunks(outputsOrRoot = ROOT, options = {}) {
   }
 
   return Array.from(visited).sort();
+}
+
+function extractStaticFootyUiChunks(outputsOrRoot = ROOT, options = {}) {
+  return extractStaticEntryChunks(outputsOrRoot, {
+    ...options,
+    entryRelPath: 'games/footy-ui.min.js',
+  });
+}
+
+function extractStaticFootyShellChunks(outputsOrRoot = ROOT, options = {}) {
+  return extractStaticEntryChunks(outputsOrRoot, {
+    ...options,
+    entryRelPath: 'games/footy-shell.min.js',
+  });
 }
 
 function extractPrecacheFootyUiChunks(outputsOrRoot = ROOT) {
@@ -1569,6 +1584,27 @@ function collectGameHtmlFiles(rootDir = ROOT) {
     }
   }
   return files;
+}
+
+const RUNTIME_HTML_EXCLUDED_DIRS = new Set(['.git', 'node_modules', 'dist', 'video_engine']);
+
+function collectRuntimeHtmlFiles(rootDir = ROOT) {
+  const files = [];
+  const walk = (absDir, relDir) => {
+    if (!fs.existsSync(absDir)) return;
+    for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (RUNTIME_HTML_EXCLUDED_DIRS.has(entry.name)) continue;
+        const nextRel = relDir ? `${relDir}/${entry.name}` : entry.name;
+        walk(path.join(absDir, entry.name), nextRel);
+      } else if (entry.isFile() && entry.name.endsWith('.html')) {
+        if (entry.name === 'offline.html') continue;
+        files.push(relDir ? `${relDir}/${entry.name}` : entry.name);
+      }
+    }
+  };
+  walk(rootDir, '');
+  return files.sort();
 }
 const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-ui.min.js',
@@ -1765,7 +1801,8 @@ async function main() {
     }
   }
 
-  const staticChunks = extractStaticFootyUiChunks(outputs);
+  const staticUiChunks = extractStaticFootyUiChunks(outputs);
+  const staticShellChunks = extractStaticFootyShellChunks(outputs);
   const precacheChunks = extractPrecacheFootyUiChunks(outputs);
   const swPath = path.join(ROOT, 'sw.js');
   if (fs.existsSync(swPath)) {
@@ -1785,14 +1822,23 @@ async function main() {
     }
   }
 
-  const gameHtmlFiles = collectGameHtmlFiles(ROOT);
+  const runtimeHtmlFiles = collectRuntimeHtmlFiles(ROOT);
+  let htmlCheckedCount = 0;
   let htmlUpdatedCount = 0;
   let htmlStaleCount = 0;
-  for (const relHtml of gameHtmlFiles) {
+  for (const relHtml of runtimeHtmlFiles) {
     const absHtml = path.join(ROOT, relHtml);
     const existingHtml = fs.readFileSync(absHtml, 'utf8');
-    if (!existingHtml.includes('footy-ui.min.js')) continue;
-    const syncedHtml = syncModulePreloadsInHtml(existingHtml, staticChunks);
+    const targetChunks = existingHtml.includes('footy-ui.min.js')
+      ? staticUiChunks
+      : existingHtml.includes('footy-shell.min.js')
+        ? staticShellChunks
+        : null;
+    if (!targetChunks) {
+      continue;
+    }
+    htmlCheckedCount += 1;
+    const syncedHtml = syncModulePreloadsInHtml(existingHtml, targetChunks);
     if (checkOnly) {
       if (existingHtml !== syncedHtml) {
         stale.push(relHtml);
@@ -1803,13 +1849,14 @@ async function main() {
       htmlUpdatedCount += 1;
     }
   }
+  const allStaticChunks = Array.from(new Set([...staticUiChunks, ...staticShellChunks])).sort();
   if (checkOnly) {
     console.log(
-      `  [check] modulepreload HTML pages (${gameHtmlFiles.length} checked, ${staticChunks.join(', ')})  ${htmlStaleCount === 0 ? 'OK' : `${htmlStaleCount} STALE`}`
+      `  [check] modulepreload HTML pages (${htmlCheckedCount} checked, ${allStaticChunks.join(', ')})  ${htmlStaleCount === 0 ? 'OK' : `${htmlStaleCount} STALE`}`
     );
   } else {
     console.log(
-      `  [synced] modulepreload HTML pages (${htmlUpdatedCount}/${gameHtmlFiles.length} updated, ${staticChunks.join(', ')})`
+      `  [synced] modulepreload HTML pages (${htmlUpdatedCount}/${htmlCheckedCount} updated, ${allStaticChunks.join(', ')})`
     );
   }
 
@@ -1877,11 +1924,14 @@ module.exports = {
   RUNTIME_CACHE_MANIFEST_REL,
   RUNTIME_CACHE_TRACKED_BUNDLES,
   OFFLINE_ESSENTIAL_CHUNK_PREFIXES,
+  extractStaticEntryChunks,
   extractStaticFootyUiChunks,
+  extractStaticFootyShellChunks,
   extractPrecacheFootyUiChunks,
   syncModulePreloadsInHtml,
   syncStaticChunksInSwSource,
   collectGameHtmlFiles,
+  collectRuntimeHtmlFiles,
   readAssetVersionFromFetchDaily,
   computeRuntimeCacheManifest,
   validateRuntimeCacheManifest,
