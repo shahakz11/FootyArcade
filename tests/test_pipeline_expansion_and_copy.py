@@ -653,7 +653,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             ROOT_DIR, ".github", "actions", "sync-automation-pr", "action.yml"
         )
         self.assertTrue(os.path.exists(action_path), "sync-automation-pr action.yml must exist")
-        with open(action_path, "r", encoding="utf-8") as f:
+        with open(action_path, encoding="utf-8") as f:
             action_content = f.read()
         for token in (
             "git ls-remote",

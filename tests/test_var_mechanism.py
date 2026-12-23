@@ -580,7 +580,7 @@ class TestVarMechanism(unittest.TestCase):
             REPO_ROOT, ".github", "actions", "sync-automation-pr", "action.yml"
         )
         self.assertTrue(os.path.exists(action_path), "sync-automation-pr action.yml must exist")
-        with open(action_path, "r", encoding="utf-8") as f:
+        with open(action_path, encoding="utf-8") as f:
             action_content = f.read()
         self.assertIn("gh pr create", action_content)
         self.assertIn("git fetch", action_content)
