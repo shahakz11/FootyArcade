@@ -8,6 +8,7 @@ Generates, audits, and maintains a deterministic 365-day puzzle schedule ledger
 puzzle-ID and entity repeat freeze constraints and derby alternation.
 
 Usage:
+  python3 scripts/contextual_puzzle_scheduler.py --generate --min-forward-days 365
   python3 scripts/contextual_puzzle_scheduler.py --generate --days 365 --freeze-before 2026-12-19
   python3 scripts/contextual_puzzle_scheduler.py --audit-freeze
   python3 scripts/contextual_puzzle_scheduler.py --show-date 2026-10-26
@@ -31,6 +32,7 @@ GAMES_JSON_FILE = os.path.join(BASE_DIR, "games.json")
 
 TOTAL_PUZZLES = 180  # fallback only when cycleDays is omitted in games.json
 FREEZE_DAYS = 100
+DEFAULT_MIN_FORWARD_DAYS = 365
 
 # Base Launch Date: 2026-07-27 (Playmaker Day 1)
 DEFAULT_START_DATE = datetime.date(2026, 7, 27)
@@ -998,12 +1000,45 @@ def _deterministic_historical_puzzle(game_id, c_date, launch_date, cycle_days):
     return (diff % cycle_days) + 1
 
 
+def resolve_total_days(
+    start_date=DEFAULT_START_DATE,
+    total_days=365,
+    freeze_before=None,
+    min_forward_days=None,
+):
+    """Compute effective schedule length in days from start_date.
+
+    When `min_forward_days` is provided, guarantees the ledger extends at least
+    `min_forward_days` calendar days beyond `freeze_before` (so `total_days` grows
+    automatically past 365 while keeping `start_date` anchored at `2026-07-27`).
+    When `min_forward_days` is None, returns `total_days` verbatim for backward
+    compatibility with fixed-length callers and unit tests.
+    """
+    start_d = _parse_date(start_date)
+    base_days = int(total_days) if total_days is not None else 365
+    if base_days <= 0:
+        raise ValueError(f"total_days must be positive, got {base_days}")
+
+    if min_forward_days is None:
+        return base_days
+
+    min_fwd = int(min_forward_days)
+    if min_fwd < 0:
+        raise ValueError(f"min_forward_days must be non-negative, got {min_fwd}")
+
+    freeze_d = _parse_date(freeze_before) if freeze_before is not None else _utc_today()
+    end_date = freeze_d + datetime.timedelta(days=min_fwd)
+    required_days = (end_date - start_d).days + 1
+    return max(base_days, required_days)
+
+
 def build_schedule_ledger(
     start_date=DEFAULT_START_DATE,
     total_days=365,
     freeze_before=None,
     existing_ledger=None,
     games_json_path=None,
+    min_forward_days=None,
 ):
     """
     Generates a deterministic schedule ledger for all active modes in games.json enforcing:
@@ -1018,6 +1053,12 @@ def build_schedule_ledger(
     """
     start_date = _parse_date(start_date)
     freeze_before_date = _parse_date(freeze_before) if freeze_before is not None else _utc_today()
+    total_days = resolve_total_days(
+        start_date=start_date,
+        total_days=total_days,
+        freeze_before=freeze_before_date,
+        min_forward_days=min_forward_days,
+    )
 
     active_games = load_active_games(games_json_path)
     game_ids = [g["id"] for g in active_games]
@@ -2098,7 +2139,19 @@ def main():
     parser = argparse.ArgumentParser(description="Contextual Puzzle Scheduler Engine")
     parser.add_argument("--generate", action="store_true", help="Generate full schedule ledger")
     parser.add_argument(
-        "--days", type=int, default=365, help="Number of days to schedule (default: 365)"
+        "--days",
+        type=int,
+        default=None,
+        help="Fixed total number of days to schedule from start date (overrides default rolling buffer when --min-forward-days is omitted)",
+    )
+    parser.add_argument(
+        "--min-forward-days",
+        type=int,
+        default=None,
+        help=(
+            f"Maintain at least N scheduled days beyond --freeze-before "
+            f"(default: {DEFAULT_MIN_FORWARD_DAYS} when --days is omitted)"
+        ),
     )
     parser.add_argument(
         "--freeze-before",
@@ -2144,11 +2197,38 @@ def main():
 
     if args.generate:
         effective_freeze = freeze_before or _utc_today()
-        print(
-            f"\n🚀 Generating contextual puzzle schedule ledger for {args.days} days "
-            f"(freeze-before: {effective_freeze.isoformat()})..."
+        if args.min_forward_days is not None:
+            effective_min_forward = args.min_forward_days
+            base_days = args.days if args.days is not None else 365
+        elif args.days is not None:
+            effective_min_forward = None
+            base_days = args.days
+        else:
+            effective_min_forward = DEFAULT_MIN_FORWARD_DAYS
+            base_days = 365
+
+        effective_total_days = resolve_total_days(
+            start_date=DEFAULT_START_DATE,
+            total_days=base_days,
+            freeze_before=effective_freeze,
+            min_forward_days=effective_min_forward,
         )
-        ledger = build_schedule_ledger(total_days=args.days, freeze_before=effective_freeze)
+        end_date = DEFAULT_START_DATE + datetime.timedelta(days=effective_total_days - 1)
+        fwd_note = (
+            f", min-forward-days: {effective_min_forward}"
+            if effective_min_forward is not None
+            else ""
+        )
+        print(
+            f"\n🚀 Generating contextual puzzle schedule ledger for {effective_total_days} days "
+            f"({DEFAULT_START_DATE.isoformat()} to {end_date.isoformat()}, "
+            f"freeze-before: {effective_freeze.isoformat()}{fwd_note})..."
+        )
+        ledger = build_schedule_ledger(
+            total_days=base_days,
+            freeze_before=effective_freeze,
+            min_forward_days=effective_min_forward,
+        )
         save_ledger(ledger)
         valid, _ = audit_schedule_freeze(ledger, entity_freeze_after=effective_freeze)
         sys.exit(0 if valid else 1)
