@@ -34,6 +34,17 @@ class _FakeResponse:
         return False
 
 
+def _make_actions_api_urlopen(runs, jobs_by_run_id):
+    def _fake_urlopen(req, timeout=15):
+        url = req.full_url
+        if "/actions/runs/" in url and "/jobs" in url:
+            run_id = int(url.split("/actions/runs/", 1)[1].split("/jobs", 1)[0])
+            return _FakeResponse(200, json.dumps({"jobs": jobs_by_run_id.get(run_id, [])}))
+        return _FakeResponse(200, json.dumps({"workflow_runs": runs}))
+
+    return _fake_urlopen
+
+
 class TestDeployGasScript(unittest.TestCase):
     def test_build_clasp_cmd_prefers_local_bin(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -397,16 +408,12 @@ class TestDetectGasChanges(unittest.TestCase):
     def test_single_push_with_backend_change_triggers_deploy(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
-            api_payload = json.dumps(
-                {
-                    "workflow_runs": [
-                        {"id": 100, "conclusion": "success", "head_sha": sha_initial},
-                    ]
-                }
-            )
             with mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
-                return_value=_FakeResponse(200, api_payload),
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 100, "conclusion": "success", "head_sha": sha_initial}],
+                    {100: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}]},
+                ),
             ):
                 should_deploy, changed, source = deploy_gas.detect_gas_changes(
                     event_name="push",
@@ -422,16 +429,47 @@ class TestDetectGasChanges(unittest.TestCase):
             self.assertEqual(source, "last_successful_deploy")
 
             # Frontend-only push when last successful deploy is sha_backend stays false
-            api_payload_after = json.dumps(
-                {
-                    "workflow_runs": [
-                        {"id": 101, "conclusion": "success", "head_sha": sha_backend},
-                    ]
-                }
-            )
             with mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
-                return_value=_FakeResponse(200, api_payload_after),
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 101, "conclusion": "success", "head_sha": sha_backend}],
+                    {101: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}]},
+                ),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_backend,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "last_successful_deploy")
+
+    def test_mixed_run_backend_success_with_outreach_failure_advances_backend_watermark(self):
+        """A failed overall run where backend succeeded still advances the backend watermark."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
+            runs = [
+                {"id": 152, "conclusion": "failure", "head_sha": sha_backend},
+                {"id": 151, "conclusion": "success", "head_sha": sha_initial},
+            ]
+            jobs_by_run = {
+                152: [
+                    {"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"},
+                    {"name": "Deploy Google Apps Script Outreach", "conclusion": "failure"},
+                ],
+                151: [
+                    {"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"},
+                    {"name": "Deploy Google Apps Script Outreach", "conclusion": "success"},
+                ],
+            }
+            with mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
             ):
                 should_deploy, changed, source = deploy_gas.detect_gas_changes(
                     event_name="push",
@@ -452,17 +490,17 @@ class TestDetectGasChanges(unittest.TestCase):
             sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
             # Last successful deploy was sha_initial; sha_backend was cancelled in queue.
             # Current push is sha_frontend with before_sha=sha_backend (frontend-only single diff).
-            api_payload = json.dumps(
-                {
-                    "workflow_runs": [
-                        {"id": 202, "conclusion": "cancelled", "head_sha": sha_backend},
-                        {"id": 201, "conclusion": "success", "head_sha": sha_initial},
-                    ]
-                }
-            )
+            runs = [
+                {"id": 202, "conclusion": "cancelled", "head_sha": sha_backend},
+                {"id": 201, "conclusion": "success", "head_sha": sha_initial},
+            ]
+            jobs_by_run = {
+                202: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "cancelled"}],
+                201: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}],
+            }
             with mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
-                return_value=_FakeResponse(200, api_payload),
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
             ):
                 should_deploy, changed, source = deploy_gas.detect_gas_changes(
                     event_name="push",
@@ -496,18 +534,14 @@ class TestDetectGasChanges(unittest.TestCase):
             self.assertFalse(deploy_gas.is_commit_reachable(sha_initial, repo_dir=shallow_dir))
             self.assertFalse(deploy_gas.is_commit_reachable(sha_backend, repo_dir=shallow_dir))
 
-            api_payload = json.dumps(
-                {
-                    "workflow_runs": [
-                        {"id": 301, "conclusion": "success", "head_sha": sha_initial},
-                    ]
-                }
-            )
             buf = io.StringIO()
             with (
                 mock.patch(
                     "scripts.deploy_gas.urllib.request.urlopen",
-                    return_value=_FakeResponse(200, api_payload),
+                    side_effect=_make_actions_api_urlopen(
+                        [{"id": 301, "conclusion": "success", "head_sha": sha_initial}],
+                        {301: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}]},
+                    ),
                 ),
                 redirect_stdout(buf),
             ):
@@ -580,16 +614,12 @@ class TestDetectGasChanges(unittest.TestCase):
             sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
 
             # Pending backend change since last successful deploy sha_initial
-            api_payload_pending = json.dumps(
-                {
-                    "workflow_runs": [
-                        {"id": 601, "conclusion": "success", "head_sha": sha_initial},
-                    ]
-                }
-            )
             with mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
-                return_value=_FakeResponse(200, api_payload_pending),
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 601, "conclusion": "success", "head_sha": sha_initial}],
+                    {601: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}]},
+                ),
             ):
                 should_deploy, changed, source = deploy_gas.detect_gas_changes(
                     event_name="schedule",
@@ -605,16 +635,12 @@ class TestDetectGasChanges(unittest.TestCase):
             self.assertEqual(source, "last_successful_deploy")
 
             # No backend change since last successful deploy sha_backend
-            api_payload_clean = json.dumps(
-                {
-                    "workflow_runs": [
-                        {"id": 602, "conclusion": "success", "head_sha": sha_backend},
-                    ]
-                }
-            )
             with mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
-                return_value=_FakeResponse(200, api_payload_clean),
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 602, "conclusion": "success", "head_sha": sha_backend}],
+                    {602: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}]},
+                ),
             ):
                 should_deploy, changed, source = deploy_gas.detect_gas_changes(
                     event_name="schedule",

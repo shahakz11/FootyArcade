@@ -57,6 +57,7 @@ DEPLOYMENT_ID = "AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0
 WEB_APP_URL = f"https://script.google.com/macros/s/{DEPLOYMENT_ID}/exec"
 
 GAS_WATCHED_PATHS = ("google-apps-script.js", "gas/", "scripts/deploy_gas.py")
+DEPLOY_JOB_NAME = "Deploy Google Apps Script Backend"
 USER_AGENT = "PlaymakerDeployDetector/1.0"
 
 
@@ -69,8 +70,9 @@ def fetch_last_successful_deploy_sha(
     api_url: str = "https://api.github.com",
     timeout: int = 15,
     user_agent: str = USER_AGENT,
+    job_name: str = DEPLOY_JOB_NAME,
 ) -> str | None:
-    """Query GitHub Actions API for the most recent successful push run of deploy.yml."""
+    """Query GitHub Actions API for the most recent successful backend deploy commit."""
     return _fetch_last_successful_deploy_sha(
         repo=repo,
         token=token,
@@ -80,6 +82,7 @@ def fetch_last_successful_deploy_sha(
         api_url=api_url,
         timeout=timeout,
         user_agent=user_agent,
+        job_name=job_name,
     )
 
 
@@ -93,6 +96,7 @@ def detect_gas_changes(
     branch: str = "main",
     current_run_id: str = "",
     repo_dir: str = ROOT_DIR,
+    job_name: str = DEPLOY_JOB_NAME,
 ) -> tuple[bool, list[str], str]:
     """Determine whether Apps Script deployment should run for the given CI event."""
     return _detect_target_changes(
@@ -107,6 +111,7 @@ def detect_gas_changes(
         current_run_id=current_run_id,
         repo_dir=repo_dir,
         user_agent=USER_AGENT,
+        job_name=job_name,
     )
 
 
@@ -119,6 +124,7 @@ def run_detect_changes_cli(repo_dir: str = ROOT_DIR) -> int:
         target_label="Apps Script backend",
         user_agent=USER_AGENT,
         repo_dir=repo_dir,
+        job_name=DEPLOY_JOB_NAME,
     )
 
 
