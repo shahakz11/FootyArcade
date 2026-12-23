@@ -1807,12 +1807,15 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "top_scorers": ("· Daily Football Top Scorers Quiz", "· Quiz de Goleadores de Fútbol"),
         "club_connect": ("· Daily Football Club Quiz", "· Clubes de Fútbol"),
         "player_chain": ("· Daily Football Career Trivia", "· Trivia de Fútbol"),
-        "played_with": ("· Daily Football Teammates Quiz", "· Quiz de Compañeros de Fútbol"),
+        "played_with": ("· Daily Guess the Player Quiz", "· Quiz Diario Adivina el Jugador"),
         "passport_fc": ("· Daily Football Nationality Quiz", "· Nacionalidades de Fútbol"),
         "this_and_that": ("· Daily Football Trivia Grid", "· Trivia Cruzada de Fútbol"),
         "anyone_but": ("· Daily Inverse Football Trivia", "· Trivia Inversa de Fútbol"),
         "linem_up": ("· Missing XI Football Quiz", "· Quiz de Alineaciones de Fútbol"),
-        "teammates": ("· Daily Football Teammates Quiz", "· Quiz de Compañeros de Fútbol"),
+        "teammates": (
+            "· Daily Football Teammates Photo Quiz",
+            "· Quiz Diario de Retratos de Compañeros",
+        ),
         "more_or_less": ("· Football Higher or Lower Quiz", "· Quiz de Fútbol Mayor o Menor"),
     }
     if game_id in game_h1_modifiers:
