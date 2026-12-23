@@ -32,12 +32,12 @@ concurrency:
 jobs:
   ci_gate:
     name: CI Gate (Tests & Builds)
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci.yml
 
   lint_gate:
     name: Lint Gate (Format & Typecheck)
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/lint.yml
 
   detect_changes:
@@ -113,10 +113,7 @@ jobs:
     if: >-
       !cancelled() &&
       github.event_name != 'pull_request' &&
-      (
-        (needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success') ||
-        (github.event_name == 'schedule' && needs.ci_gate.result == 'skipped' && needs.lint_gate.result == 'skipped')
-      ) &&
+      needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success' &&
       needs.detect_changes.result == 'success' &&
       needs.detect_changes.outputs.deploy_gas == 'true' &&
       needs.compile_and_stage.result == 'success' &&
@@ -164,10 +161,7 @@ jobs:
       !cancelled() &&
       github.event_name != 'pull_request' && needs.detect_changes.outputs.deploy_gas_outreach == 'true' &&
       needs.detect_changes.result == 'success' &&
-      (
-        (needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success') ||
-        (github.event_name == 'schedule' && needs.ci_gate.result == 'skipped' && needs.lint_gate.result == 'skipped')
-      ) &&
+      needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success' &&
       needs.compile_and_stage.result == 'success' &&
       needs.attest_site.result == 'success' &&
       needs.verify_daily_puzzles.result == 'success' &&
@@ -370,10 +364,7 @@ jobs:
     if: >-
       !cancelled() &&
       github.event_name != 'pull_request' &&
-      (
-        (needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success') ||
-        (github.event_name == 'schedule' && needs.ci_gate.result == 'skipped' && needs.lint_gate.result == 'skipped')
-      ) &&
+      needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success' &&
       needs.compile_and_stage.result == 'success' &&
       needs.attest_site.result == 'success' &&
       needs.verify_daily_puzzles.result == 'success' &&
