@@ -935,6 +935,64 @@ async function runTests() {
     assert.strictEqual(dlFilename, 'playmaker-2p-this_and_that-51.png');
   }
 
+  // 14. Pass & Play 1080x1080 PNG scorecard tie-breaker subtitle and cumulative series pill (EN & ES)
+  {
+    const { factory } = createMockCanvasFactory();
+    const canvasEnTie = scorecardMod.renderPassAndPlayScorecardCanvas(
+      {
+        gameId: 'this_and_that',
+        gameName: 'This & That',
+        puzzleNum: 51,
+        puzzleLabel: 'Daily Puzzle #51',
+        p1: { name: 'Alex', score: 3, lives: 4, maxLives: 5 },
+        p2: { name: 'Sam', score: 3, lives: 2, maxLives: 5 },
+        winnerIndex: 0,
+        isDraw: false,
+        tiebreaker: 'lives',
+        series: { p1Wins: 2, p2Wins: 1, draws: 1 },
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'default' },
+      },
+      factory
+    );
+    assert.strictEqual(canvasEnTie.width, 1080);
+    assert.strictEqual(canvasEnTie.height, 1080);
+    assert.ok(
+      canvasEnTie._texts.includes('TIE-BREAKER: MORE LIVES LEFT'),
+      'EN scorecard must render tie-breaker subtitle'
+    );
+    assert.ok(
+      canvasEnTie._texts.includes('SERIES: ALEX 2 – 1 SAM · 1D'),
+      'EN scorecard must render cumulative series pill'
+    );
+
+    const canvasEsTie = scorecardMod.renderPassAndPlayScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 88,
+        puzzleLabel: 'Reto Diario #88',
+        p1: { name: 'Lucía', score: 4, lives: 3, maxLives: 5 },
+        p2: { name: 'Mateo', score: 4, lives: 3, maxLives: 5 },
+        winnerIndex: 1,
+        isDraw: false,
+        tiebreaker: 'hints',
+        series: { p1Wins: 1, p2Wins: 2, draws: 0 },
+        lang: 'es',
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      factory
+    );
+    assert.ok(
+      canvasEsTie._texts.includes('DESEMPATE: MENOS PISTAS USADAS'),
+      'ES scorecard must render hints tie-breaker subtitle'
+    );
+    assert.ok(
+      canvasEsTie._texts.includes('SERIE: LUCÍA 1 – 2 MATEO'),
+      'ES scorecard must render cumulative series pill'
+    );
+  }
+
   console.log('✓ All scorecard image generator tests passed!');
 }
 
