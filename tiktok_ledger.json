@@ -218,5 +218,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-24_this_and_that": {
+    "game_id": "this_and_that",
+    "date": "2026-12-24",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7722638967539124231",
+    "target_name": "Played for Galatasaray & Represented Argentina internationally",
+    "posted_at": "2026-12-23T23:03:45.035723+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
