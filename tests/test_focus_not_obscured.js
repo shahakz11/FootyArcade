@@ -331,9 +331,18 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
     'Banner must reference #fa-consent-title'
   );
   assert.strictEqual(banner.parentNode, h.body, 'Banner must be appended to document.body');
-  assert.strictEqual(h.body.children[0], h.header, '<header> should remain first child of body');
+  assert.strictEqual(
+    h.body.children[0].className,
+    'fa-skip-link',
+    'Focus-only skip link should be prepended as first child of body'
+  );
   assert.strictEqual(
     h.body.children[1],
+    h.header,
+    '<header> should remain immediately after the focus-only skip link'
+  );
+  assert.strictEqual(
+    h.body.children[2],
     h.main,
     '<main> should remain immediately after <header> (zero CLS)'
   );

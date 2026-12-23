@@ -381,6 +381,15 @@ footer {
     color: CanvasText;
     forced-color-adjust: auto;
   }
+
+  .fa-skip-link:focus-visible {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
 }
 
 /* ── Shared Leaderboard Table Reflow (WCAG 2.2 SC 1.4.10 / C32) ── */
@@ -542,6 +551,64 @@ footer {
     letter-spacing: 0.03em;
     overflow-wrap: anywhere;
   }
+}
+
+/* ── Focus-Only Skip Link & Main Landmark (WCAG 2.2 SC 2.4.1 / C6) ── */
+.fa-skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.75rem;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  z-index: 100002;
+}
+
+.fa-skip-link:focus-visible {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: nowrap;
+  background: #39ff14;
+  color: #000000;
+  font-family:
+    'Space Grotesk',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border: 2px solid #0b0d0e;
+  border-radius: 9999px;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 14px rgba(57, 255, 20, 0.65),
+    0 4px 16px rgba(0, 0, 0, 0.75);
+}
+
+:root[data-theme='light'] .fa-skip-link:focus-visible {
+  outline-color: #0f172a;
+}
+
+#main-content {
+  scroll-margin-top: 5rem;
 }
 
 /* ── Reduced Motion Preferences (WCAG 2.2 SC 2.2.2 & SC 2.3.3 / C39) ── */
