@@ -414,14 +414,14 @@ class LineUpVideoExtractor:
         if self._games_cache is None:
             if not os.path.exists(self.games_path):
                 raise FileNotFoundError(f"Line'm Up games file not found: {self.games_path}")
-            with open(self.games_path, "r", encoding="utf-8") as f:
+            with open(self.games_path, encoding="utf-8") as f:
                 self._games_cache = json.load(f)
         return self._games_cache
 
     def _load_stats(self) -> dict[str, Any]:
         if self._stats_cache is None:
             if os.path.exists(self.stats_path):
-                with open(self.stats_path, "r", encoding="utf-8") as f:
+                with open(self.stats_path, encoding="utf-8") as f:
                     data = json.load(f)
                     self._stats_cache = data.get("profiles", {})
             else:

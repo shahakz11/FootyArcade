@@ -212,7 +212,7 @@ def build_homepage_faqs(games, lang="en"):
 
 
 def load_games_registry(games_json_path):
-    with open(games_json_path, "r", encoding="utf-8") as f:
+    with open(games_json_path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -1403,7 +1403,7 @@ def load_seo_metadata(root_dir=None, path=None, strict=False):
     if not os.path.exists(seo_path):
         if not strict:
             return {}
-    with open(seo_path, "r", encoding="utf-8") as f:
+    with open(seo_path, encoding="utf-8") as f:
         data = json.load(f)
     if use_default_cache:
         _CACHED_SEO_METADATA = data
@@ -2271,7 +2271,7 @@ def _sync_mode_count_copy(content, mode_count, lang="en"):
 
 
 def sync_homepage(games, file_path, lang="en", build_date=None):
-    with open(file_path, "r", encoding="utf-8") as f:
+    with open(file_path, encoding="utf-8") as f:
         content = f.read()
 
     mode_count = len(get_live_games(games))
@@ -2581,7 +2581,7 @@ def _sync_org_description_in_jsonld(
 
 def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=None):
     """Updates the marked footer mode/hub/guide links and canonical JSON-LD in an EN or ES trust page."""
-    with open(file_path, "r", encoding="utf-8") as f:
+    with open(file_path, encoding="utf-8") as f:
         content = f.read()
 
     base_dir = root_dir or _ROOT_DIR
@@ -2632,7 +2632,7 @@ def sync_game_template(
     game_cfg, template_path, games=None, seo_metadata=None, date_modified=None, root_dir=None
 ):
     """Syncs GEO:ARTICLE and GEO:HOWTO_FAQ blocks inside templates/*_template.html from games.json and seo_metadata.json while keeping GEO:JSONLD markers empty."""
-    with open(template_path, "r", encoding="utf-8") as f:
+    with open(template_path, encoding="utf-8") as f:
         content = f.read()
 
     base_dir = root_dir or _ROOT_DIR

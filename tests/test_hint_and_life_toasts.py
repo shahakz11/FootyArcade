@@ -18,7 +18,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
 
     def test_css_toast_info_styling(self):
         """Verify .fa-toast-info is styled with radiant amber arcade glow in footy-ui.css"""
-        with open(self.css_path, "r", encoding="utf-8") as f:
+        with open(self.css_path, encoding="utf-8") as f:
             css = f.read()
 
         self.assertIn(".fa-toast-info", css)
@@ -27,7 +27,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
 
     def test_i18n_toast_dictionary_keys(self):
         """Verify toast_life_added and toast_hint_revealed exist for both EN and ES in footy-i18n.js"""
-        with open(self.i18n_path, "r", encoding="utf-8") as f:
+        with open(self.i18n_path, encoding="utf-8") as f:
             i18n = f.read()
 
         # English
@@ -40,7 +40,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
 
     def test_footy_lives_add_triggers_toast(self):
         """Verify FootyLives.prototype.add in footy-ui.js triggers a toast when lives are added"""
-        with open(self.js_path, "r", encoding="utf-8") as f:
+        with open(self.js_path, encoding="utf-8") as f:
             js = f.read()
 
         self.assertIn("this.add = (n = 1, reason = 'bonus', opts = {}) =>", js)
@@ -49,7 +49,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
 
     def _assert_top10_engine_hint_toast(self):
         engine_path = os.path.join(self.base_dir, "games", "footy-top10-engine.js")
-        with open(engine_path, "r", encoding="utf-8") as f:
+        with open(engine_path, encoding="utf-8") as f:
             engine = f.read()
 
         self.assertIn("function revealHint(index, silent = false)", engine)
@@ -63,10 +63,10 @@ class TestHintAndLifeToasts(unittest.TestCase):
         """Verify top_transfers uses footy-top10-engine.min.js whose revealHint supports silent mode and dispatches FootyUI.toast"""
         self._assert_top10_engine_hint_toast()
         template_path = os.path.join(self.templates_dir, "top_transfers_template.html")
-        with open(template_path, "r", encoding="utf-8") as f:
+        with open(template_path, encoding="utf-8") as f:
             tpl = f.read()
         with open(
-            os.path.join(self.base_dir, "src", "engines", "top_transfers.js"), "r", encoding="utf-8"
+            os.path.join(self.base_dir, "src", "engines", "top_transfers.js"), encoding="utf-8"
         ) as f:
             content = f.read()
 
@@ -80,10 +80,10 @@ class TestHintAndLifeToasts(unittest.TestCase):
         """Verify top_scorers uses footy-top10-engine.min.js whose revealHint supports silent mode and dispatches FootyUI.toast"""
         self._assert_top10_engine_hint_toast()
         template_path = os.path.join(self.templates_dir, "top_scorers_template.html")
-        with open(template_path, "r", encoding="utf-8") as f:
+        with open(template_path, encoding="utf-8") as f:
             tpl = f.read()
         with open(
-            os.path.join(self.base_dir, "src", "engines", "top_scorers.js"), "r", encoding="utf-8"
+            os.path.join(self.base_dir, "src", "engines", "top_scorers.js"), encoding="utf-8"
         ) as f:
             content = f.read()
 
@@ -96,7 +96,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
     def test_club_connect_hint_toast(self):
         """Verify revealCardHint in src/engines/club_connect.js dispatches FootyUI.toast with hint_revealed and guards trackHint"""
         with open(
-            os.path.join(self.base_dir, "src", "engines", "club_connect.js"), "r", encoding="utf-8"
+            os.path.join(self.base_dir, "src", "engines", "club_connect.js"), encoding="utf-8"
         ) as f:
             content = f.read()
 
@@ -109,7 +109,6 @@ class TestHintAndLifeToasts(unittest.TestCase):
         """Verify reveal-btn in src/engines/transfer_destination.js dispatches FootyUI.toast with hint_revealed"""
         with open(
             os.path.join(self.base_dir, "src", "engines", "transfer_destination.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             content = f.read()
@@ -120,7 +119,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
     def test_player_chain_hint_toast(self):
         """Verify hint-nat-btn and hint-pos-btn in src/engines/player_chain.js dispatch FootyUI.toast"""
         with open(
-            os.path.join(self.base_dir, "src", "engines", "player_chain.js"), "r", encoding="utf-8"
+            os.path.join(self.base_dir, "src", "engines", "player_chain.js"), encoding="utf-8"
         ) as f:
             content = f.read()
 
@@ -131,7 +130,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
     def test_passport_fc_hint_toast(self):
         """Verify revealActiveHint in src/engines/passport_fc.js dispatches localized FootyUI.toast with hint_revealed"""
         with open(
-            os.path.join(self.base_dir, "src", "engines", "passport_fc.js"), "r", encoding="utf-8"
+            os.path.join(self.base_dir, "src", "engines", "passport_fc.js"), encoding="utf-8"
         ) as f:
             content = f.read()
 

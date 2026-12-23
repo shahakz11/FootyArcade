@@ -23,13 +23,13 @@ class TestThisAndThatDataset(unittest.TestCase):
         cls.csv_path = os.path.join(PROJECT_ROOT, "daily_this_and_that_games.csv")
         cls.all_players_path = os.path.join(PROJECT_ROOT, "all_players.json")
 
-        with open(cls.all_players_path, "r", encoding="utf-8") as f:
+        with open(cls.all_players_path, encoding="utf-8") as f:
             players_data = json.load(f)
         cls.whitelist = set(p["Name"] for p in players_data)
 
         cls.rows = []
         if os.path.exists(cls.csv_path):
-            with open(cls.csv_path, "r", encoding="utf-8") as f:
+            with open(cls.csv_path, encoding="utf-8") as f:
                 cls.rows = list(csv.DictReader(f))
 
     def test_file_exists_and_populated(self):
@@ -41,7 +41,7 @@ class TestThisAndThatDataset(unittest.TestCase):
 
     def test_continuous_cycle_days(self):
         """Verify continuous daily puzzles matching this_and_that cycleDays in games.json."""
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             cycle_days = next(
                 int(g["cycleDays"]) for g in json.load(f) if g["id"] == "this_and_that"
             )
@@ -237,7 +237,7 @@ class TestThisAndThatDataset(unittest.TestCase):
             ):
                 tat.refresh_existing_metadata(csv_path=tmp_path)
 
-            with open(tmp_path, "r", encoding="utf-8") as f:
+            with open(tmp_path, encoding="utf-8") as f:
                 rows = list(csv.DictReader(f))
             refreshed = json.loads(rows[0]["answer_details"])
 

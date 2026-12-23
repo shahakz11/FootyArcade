@@ -766,7 +766,7 @@ class TestStaticConsolidationAndImports(unittest.TestCase):
     def test_zero_direct_unicodedata_normalize_or_duplicate_tables_in_14_scripts(self):
         for rel_path in ACTIVE_14_SCRIPTS:
             abs_path = os.path.join(PROJECT_ROOT, rel_path)
-            with open(abs_path, "r", encoding="utf-8") as f:
+            with open(abs_path, encoding="utf-8") as f:
                 src = f.read()
             self.assertNotIn(
                 "unicodedata.normalize", src, f"{rel_path} still calls unicodedata.normalize"

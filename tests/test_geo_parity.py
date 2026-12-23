@@ -73,7 +73,7 @@ def _strip_tags(fragment):
 class TestGeoParity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
             cls.games = json.load(f)
         cls.live_games = [g for g in cls.games if g.get("status") != "coming_soon"]
 
@@ -129,7 +129,7 @@ class TestGeoParity(unittest.TestCase):
     def test_llms_txt_completeness_and_parity(self):
         llms_path = os.path.join(ROOT_DIR, "llms.txt")
         self.assertTrue(os.path.exists(llms_path), "llms.txt must exist")
-        with open(llms_path, "r", encoding="utf-8") as f:
+        with open(llms_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn(f"{SITE_URL}/", content)
@@ -168,7 +168,7 @@ class TestGeoParity(unittest.TestCase):
     def test_llms_full_txt_completeness_and_parity(self):
         llms_full_path = os.path.join(ROOT_DIR, "llms-full.txt")
         self.assertTrue(os.path.exists(llms_full_path), "llms-full.txt must exist")
-        with open(llms_full_path, "r", encoding="utf-8") as f:
+        with open(llms_full_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn(f"{SITE_URL}/llms-full.txt", content)
@@ -223,7 +223,7 @@ class TestGeoParity(unittest.TestCase):
             (os.path.join(ROOT_DIR, "es", "index.html"), "es"),
         ]
         for path, lang in pages:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 content = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
 
@@ -329,7 +329,7 @@ class TestGeoParity(unittest.TestCase):
             for lang, rel in [("en", f"games/{gid}.html"), ("es", f"es/games/{gid}.html")]:
                 fpath = os.path.join(ROOT_DIR, rel)
                 self.assertTrue(os.path.exists(fpath), f"Missing compiled page: {rel}")
-                with open(fpath, "r", encoding="utf-8") as f:
+                with open(fpath, encoding="utf-8") as f:
                     content = f.read()
 
                 ld_blocks = _extract_jsonld(content)
@@ -567,7 +567,7 @@ class TestGeoParity(unittest.TestCase):
             rel = f"templates/{gid}_template.html"
             fpath = os.path.join(ROOT_DIR, rel)
             self.assertTrue(os.path.exists(fpath), f"Missing template: {rel}")
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
 
             art_end = content.find("<!-- GEO:ARTICLE_END -->")
@@ -587,7 +587,7 @@ class TestGeoParity(unittest.TestCase):
 
     def test_games_json_and_seo_metadata_howto_faq_zero_drift(self):
         seo_path = os.path.join(ROOT_DIR, "data", "seo_metadata.json")
-        with open(seo_path, "r", encoding="utf-8") as f:
+        with open(seo_path, encoding="utf-8") as f:
             seo_meta = json.load(f)
 
         for g in self.live_games:
@@ -614,7 +614,7 @@ class TestGeoParity(unittest.TestCase):
             gid = g["id"]
             for lang, rel in [("en", f"games/{gid}.html"), ("es", f"es/games/{gid}.html")]:
                 fpath = os.path.join(ROOT_DIR, rel)
-                with open(fpath, "r", encoding="utf-8") as f:
+                with open(fpath, encoding="utf-8") as f:
                     content = f.read()
 
                 art_match = re.search(r"<article\b[\s\S]*?</article>", content, flags=re.IGNORECASE)
@@ -686,7 +686,7 @@ class TestGeoParity(unittest.TestCase):
 
         has_under_1m = False
         has_loan = False
-        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(csv_path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 fee_raw = (row.get("transfer_fee") or "").strip()
                 try:
@@ -707,7 +707,7 @@ class TestGeoParity(unittest.TestCase):
             "Expected daily_destination_games.csv to exclude loan rows",
         )
 
-        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), encoding="utf-8") as f:
             seo_meta = json.load(f)
 
         td_game = next(g for g in self.live_games if g["id"] == "transfer_destination")
@@ -724,15 +724,15 @@ class TestGeoParity(unittest.TestCase):
             "games/transfer_destination.html",
             "es/games/transfer_destination.html",
         ]:
-            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                 td_surfaces.append((rel, f.read()))
 
         shared_surfaces = []
         for rel in ["index.html", "es/index.html", "llms.txt"]:
-            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                 shared_surfaces.append((rel, f.read()))
         for path in self._get_content_hub_files():
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 shared_surfaces.append((os.path.relpath(path, ROOT_DIR), f.read()))
 
         forbidden_fee_phrases = [
@@ -764,7 +764,7 @@ class TestGeoParity(unittest.TestCase):
 
         # Positive checks: compiled EN and ES pages must mention free transfers and loans
         with open(
-            os.path.join(ROOT_DIR, "games", "transfer_destination.html"), "r", encoding="utf-8"
+            os.path.join(ROOT_DIR, "games", "transfer_destination.html"), encoding="utf-8"
         ) as f:
             en_td = f.read().lower()
         self.assertIn("free transfers", en_td)
@@ -772,7 +772,6 @@ class TestGeoParity(unittest.TestCase):
 
         with open(
             os.path.join(ROOT_DIR, "es", "games", "transfer_destination.html"),
-            "r",
             encoding="utf-8",
         ) as f:
             es_td = f.read().lower()
@@ -789,7 +788,7 @@ class TestGeoParity(unittest.TestCase):
         )
         club_era_pattern = re.compile(r"^.+\s+\(2012[–-]2026\)$")
         targets = set()
-        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(csv_path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 target = (row.get("selected_target") or "").strip()
                 if target:
@@ -804,7 +803,7 @@ class TestGeoParity(unittest.TestCase):
             "Expected daily_scorers_games.csv to contain exclusively seasonal league/UEFA or post-2012 club-era targets",
         )
 
-        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), encoding="utf-8") as f:
             seo_meta = json.load(f)
 
         ts_game = next(g for g in self.live_games if g["id"] == "top_scorers")
@@ -820,15 +819,15 @@ class TestGeoParity(unittest.TestCase):
             "games/top_scorers.html",
             "es/games/top_scorers.html",
         ]:
-            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                 ts_surfaces.append((rel, f.read()))
 
         shared_surfaces = []
         for rel in ["games/footy-lobby.js", "index.html", "es/index.html", "llms.txt"]:
-            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                 shared_surfaces.append((rel, f.read()))
         for path in self._get_content_hub_files():
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 shared_surfaces.append((os.path.relpath(path, ROOT_DIR), f.read()))
 
         forbidden_global_scorer_phrases = [
@@ -895,7 +894,7 @@ class TestGeoParity(unittest.TestCase):
 
             # English canonical page
             en_path = os.path.join(ROOT_DIR, "games", f"{gid}.html")
-            with open(en_path, "r", encoding="utf-8") as f:
+            with open(en_path, encoding="utf-8") as f:
                 en_html = f.read()
 
             en_title_m = re.search(
@@ -937,7 +936,7 @@ class TestGeoParity(unittest.TestCase):
 
             # Spanish canonical page
             es_path = os.path.join(ROOT_DIR, "es", "games", f"{gid}.html")
-            with open(es_path, "r", encoding="utf-8") as f:
+            with open(es_path, encoding="utf-8") as f:
                 es_html = f.read()
 
             es_title_m = re.search(
@@ -1007,7 +1006,7 @@ class TestGeoParity(unittest.TestCase):
                 ("es", f"es/games/{gid}.html"),
             ]
             for lang, rel in targets:
-                with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                     html = f.read()
                 if rel.startswith("templates/"):
                     import fetch_daily
@@ -1110,7 +1109,7 @@ class TestGeoParity(unittest.TestCase):
                 "o la estrella excluida resta una vida",
             ),
         ):
-            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                 content = f.read()
             self.assertIn(required_phrase, content, f"{rel} missing '{required_phrase}'")
             self.assertNotIn(
@@ -1128,7 +1127,7 @@ class TestGeoParity(unittest.TestCase):
                 f"games/{gid}.html",
                 f"es/games/{gid}.html",
             ):
-                with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                     raw = f.read()
                 vis = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", " ", raw, flags=re.IGNORECASE)
                 vis = re.sub(r"<style\b[^>]*>[\s\S]*?</style>", " ", vis, flags=re.IGNORECASE)
@@ -1142,7 +1141,7 @@ class TestGeoParity(unittest.TestCase):
                     )
 
         # Verify firebase.json clean support route 301 redirects (not HTTP 200 rewrites)
-        with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "firebase.json"), encoding="utf-8") as f:
             fb = json.load(f)
         rewrites = fb.get("hosting", {}).get("rewrites", [])
         rewrite_sources = {r.get("source") for r in rewrites}
@@ -1194,7 +1193,7 @@ class TestGeoParity(unittest.TestCase):
             if not rel or rel.endswith("/"):
                 rel = f"{rel}index.html"
             fpath = os.path.join(ROOT_DIR, rel)
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 html = f.read()
 
             if live_count != 10:
@@ -1221,7 +1220,7 @@ class TestGeoParity(unittest.TestCase):
                     f"Spanish page {rel} must use 'Once Inicial' instead of 'Lin'em Up'",
                 )
 
-        with open(os.path.join(ROOT_DIR, "llms.txt"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8") as f:
             llms_txt = f.read()
         if live_count != 10:
             m = stale_mode_re.search(llms_txt)
@@ -1238,7 +1237,7 @@ class TestGeoParity(unittest.TestCase):
             "es/privacy.html",
             "es/terms.html",
         ):
-            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                 html = f.read()
             org_descs = []
             for raw in _extract_jsonld(html):
@@ -1275,7 +1274,7 @@ class TestGeoParity(unittest.TestCase):
             if not g.get("launchDate") or date.fromisoformat(str(g["launchDate"])) <= yesterday_utc
         )
         for rel in ("answers/index.html", "es/respuestas/index.html"):
-            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                 html = f.read()
             blocks = [json.loads(raw) for raw in _extract_jsonld(html)]
             nodes = []
@@ -1300,7 +1299,7 @@ class TestGeoParity(unittest.TestCase):
     def test_more_or_less_intent_copy_and_terms_12_mode_parity(self):
         """Verify More or Less Higher or Lower / Mayor o Menor copy and 12-mode Terms pages."""
         mol = next(g for g in self.live_games if g["id"] == "more_or_less")
-        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), encoding="utf-8") as f:
             seo_meta = json.load(f)
 
         self.assertEqual(
@@ -1314,16 +1313,16 @@ class TestGeoParity(unittest.TestCase):
         self.assertIn("mayor o menor", mol["description_es"].lower())
         self.assertIn("mayor o menor", mol["geoSummary_es"].lower())
 
-        with open(os.path.join(ROOT_DIR, "index.html"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "index.html"), encoding="utf-8") as f:
             en_home = f.read()
-        with open(os.path.join(ROOT_DIR, "es", "index.html"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "es", "index.html"), encoding="utf-8") as f:
             es_home = f.read()
         self.assertIn("higher or lower", en_home.lower())
         self.assertIn("mayor o menor", es_home.lower())
 
-        with open(os.path.join(ROOT_DIR, "terms.html"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "terms.html"), encoding="utf-8") as f:
             en_terms = f.read()
-        with open(os.path.join(ROOT_DIR, "es", "terms.html"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "es", "terms.html"), encoding="utf-8") as f:
             es_terms = f.read()
         self.assertIn("all 12 live game modes", en_terms)
         self.assertNotIn("all 11 live game modes", en_terms)
@@ -1415,7 +1414,7 @@ class TestGeoParity(unittest.TestCase):
                 rel = f"{rel}index.html"
             fpath = os.path.join(ROOT_DIR, rel)
             self.assertTrue(os.path.exists(fpath), f"Missing sitemap page: {rel}")
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 html = f.read()
 
             ld_blocks = _extract_jsonld(html)
@@ -1651,9 +1650,9 @@ class TestGeoParity(unittest.TestCase):
         )
 
         # about.html and es/about.html must separate daily cadence, editorial review, and Transfermarkt cutoff
-        with open(os.path.join(ROOT_DIR, "about.html"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "about.html"), encoding="utf-8") as f:
             about_en = f.read()
-        with open(os.path.join(ROOT_DIR, "es", "about.html"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "es", "about.html"), encoding="utf-8") as f:
             about_es = f.read()
 
         self.assertNotIn("Updated December 2026", about_en)
@@ -1670,7 +1669,7 @@ class TestGeoParity(unittest.TestCase):
 
         # llms.txt and llms-full.txt must reflect both daily 00:00 UTC cadence and verified cutoffs
         for fname in ("llms.txt", "llms-full.txt"):
-            with open(os.path.join(ROOT_DIR, fname), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, fname), encoding="utf-8") as f:
                 txt = f.read()
             self.assertIn("00:00 UTC", txt, f"{fname} missing 00:00 UTC daily cadence")
             self.assertIn("June 2026", txt, f"{fname} missing June 2026 cutoff")
@@ -1689,7 +1688,7 @@ class TestGeoParity(unittest.TestCase):
             rel = loc.replace(SITE_URL, "", 1).lstrip("/")
             if not rel or rel.endswith("/"):
                 rel = f"{rel}index.html"
-            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                 html_text = f.read()
             ld_blocks = _extract_jsonld(html_text)
             org_node = None
@@ -1715,7 +1714,7 @@ class TestGeoParity(unittest.TestCase):
             rel = f"templates/{gid}_template.html"
             fpath = os.path.join(ROOT_DIR, rel)
             self.assertTrue(os.path.exists(fpath), f"Missing template: {rel}")
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
 
             start_marker = "<!-- GEO:JSONLD_START -->"
@@ -1766,7 +1765,7 @@ class TestGeoParity(unittest.TestCase):
             build_geo_surfaces.sync_game_template(
                 game_cfg, valid_tpl, games=self.games, root_dir=ROOT_DIR
             )
-            with open(valid_tpl, "r", encoding="utf-8") as f:
+            with open(valid_tpl, encoding="utf-8") as f:
                 synced = f.read()
             self.assertIn("<!-- GEO:JSONLD_START -->\n<!-- GEO:JSONLD_END -->", synced)
             self.assertEqual(len(_extract_jsonld(synced)), 0)
@@ -1798,9 +1797,9 @@ class TestGeoParity(unittest.TestCase):
         ]
         self.assertEqual(len(sitemap_urls), 160)
 
-        with open(os.path.join(ROOT_DIR, "llms.txt"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8") as f:
             llms_txt = f.read()
-        with open(os.path.join(ROOT_DIR, "llms-full.txt"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "llms-full.txt"), encoding="utf-8") as f:
             llms_full_txt = f.read()
 
         url_re = re.compile(r"https://playmaker\.best[^\s|)>]*")
@@ -1878,7 +1877,7 @@ class TestGeoParity(unittest.TestCase):
             }
             for rel_path in (spec["en_path"], spec["es_path"]):
                 full_path = os.path.join(ROOT_DIR, rel_path.lstrip("/"), "index.html")
-                with open(full_path, "r", encoding="utf-8") as f:
+                with open(full_path, encoding="utf-8") as f:
                     html_text = f.read()
                 m = re.search(
                     r'<script\s+type="application/ld\+json">(.*?)</script>',
@@ -1906,7 +1905,7 @@ class TestGeoParity(unittest.TestCase):
             ("about.html", "en", "June 2026", "September 2025"),
             ("es/about.html", "es", "junio de 2026", "septiembre de 2025"),
         ):
-            with open(os.path.join(ROOT_DIR, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as f:
                 html_text = f.read()
             blocks = _extract_jsonld(html_text)
             self.assertGreaterEqual(len(blocks), 1, f"{rel_path} missing JSON-LD")
@@ -1943,7 +1942,7 @@ class TestGeoParity(unittest.TestCase):
             ("index.html", "en", "trivia"),
             ("es/index.html", "es", "fútbol"),
         ):
-            with open(os.path.join(ROOT_DIR, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as f:
                 html_text = f.read()
             blocks = _extract_jsonld(html_text)
             self.assertGreaterEqual(len(blocks), 1, f"{rel_path} missing JSON-LD")
@@ -1982,7 +1981,7 @@ class TestGeoParity(unittest.TestCase):
             ("es/about.html", "es"),
             ("es/ligas/premier-league/index.html", "es"),
         ):
-            with open(os.path.join(ROOT_DIR, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as f:
                 html_text = f.read()
             footer_match = re.search(r"<footer[\s\S]*?</footer>", html_text, flags=re.IGNORECASE)
             self.assertIsNotNone(footer_match, f"{rel_path} missing <footer>")

@@ -324,7 +324,7 @@ def load_freshness_config(root_dir=None):
         return _CACHED_FRESHNESS_CONFIG
     cfg_path = os.path.join(base_dir, FRESHNESS_CONFIG_REL_PATH)
     if os.path.exists(cfg_path):
-        with open(cfg_path, "r", encoding="utf-8") as f:
+        with open(cfg_path, encoding="utf-8") as f:
             data = json.load(f)
     else:
         data = _DEFAULT_FRESHNESS_CONFIG
@@ -406,7 +406,7 @@ def load_lastmod_manifest(root_dir=None):
     base_dir = root_dir or ROOT_DIR
     manifest_path = os.path.join(base_dir, LASTMOD_MANIFEST_REL_PATH)
     if os.path.exists(manifest_path):
-        with open(manifest_path, "r", encoding="utf-8") as f:
+        with open(manifest_path, encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, dict) and isinstance(data.get("routes"), dict):
             return data
@@ -424,7 +424,7 @@ def save_lastmod_manifest(manifest, root_dir=None):
     }
     serialized = json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"
     if os.path.exists(manifest_path):
-        with open(manifest_path, "r", encoding="utf-8") as f:
+        with open(manifest_path, encoding="utf-8") as f:
             if f.read() == serialized:
                 return manifest_path
     with open(manifest_path, "w", encoding="utf-8") as f:
@@ -469,7 +469,7 @@ def resolve_manifest_lastmod(
     if html_content is None:
         abs_path = os.path.join(base_dir, *route_key.split("/"))
         if os.path.exists(abs_path):
-            with open(abs_path, "r", encoding="utf-8") as f:
+            with open(abs_path, encoding="utf-8") as f:
                 html_content = f.read()
         else:
             return get_manifest_lastmod(route_key, root_dir=base_dir, fallback_date=build_date)
@@ -497,7 +497,7 @@ def _load_default_games():
     if _CACHED_GAMES is None:
         games_path = os.path.join(ROOT_DIR, "games.json")
         if os.path.exists(games_path):
-            with open(games_path, "r", encoding="utf-8") as f:
+            with open(games_path, encoding="utf-8") as f:
                 _CACHED_GAMES = json.load(f)
         else:
             _CACHED_GAMES = []

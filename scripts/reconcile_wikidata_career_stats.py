@@ -150,7 +150,7 @@ def reconcile_zero_cap_players(
     historical_careers.json, and writes data/wikidata_career_backfill.json.
     """
     summary_path = os.path.join(REPO_ROOT, "data", "player_career_stats_summary.json")
-    with open(summary_path, "r", encoding="utf-8") as f:
+    with open(summary_path, encoding="utf-8") as f:
         summary = json.load(f)
     profiles = summary.get("profiles", {})
 
@@ -158,7 +158,7 @@ def reconcile_zero_cap_players(
     hist_qid_by_pid: dict[int, str] = {}
     hist_path = os.path.join(REPO_ROOT, "historical_careers.json")
     if os.path.exists(hist_path):
-        with open(hist_path, "r", encoding="utf-8") as f:
+        with open(hist_path, encoding="utf-8") as f:
             hist_data = json.load(f)
         if isinstance(hist_data, dict):
             for entry in hist_data.values():
@@ -172,7 +172,7 @@ def reconcile_zero_cap_players(
     all_players_nat: dict[int, str] = {}
     ap_path = os.path.join(REPO_ROOT, "all_players.json")
     if os.path.exists(ap_path):
-        with open(ap_path, "r", encoding="utf-8") as f:
+        with open(ap_path, encoding="utf-8") as f:
             for p in json.load(f):
                 if isinstance(p, dict) and p.get("player_id") is not None:
                     try:

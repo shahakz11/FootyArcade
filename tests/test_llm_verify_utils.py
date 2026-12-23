@@ -220,7 +220,7 @@ class TestLlmVerifyUtils(unittest.TestCase):
             )
         )
 
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             updated = list(csv.DictReader(f))
 
         t1 = json.loads(updated[0]["answers"])
@@ -302,7 +302,7 @@ class TestLlmVerifyUtils(unittest.TestCase):
                 [(1, 1, ["Fideo", "Ederson"])], csv_path=ab_csv, catalog=mock_catalog
             )
         )
-        with open(ab_csv, "r", encoding="utf-8") as f:
+        with open(ab_csv, encoding="utf-8") as f:
             ab_row = next(csv.DictReader(f))
         self.assertEqual(json.loads(ab_row["answers"]), ["Ederson", "Ángel Di María"])
         self.assertEqual(json.loads(ab_row["answer_player_ids"]), [238223, 45320])
@@ -345,7 +345,7 @@ class TestLlmVerifyUtils(unittest.TestCase):
         )
         self.assertTrue(updated)
         self.assertEqual(added_by_day[1], ["Joe Cole"])
-        with open(tat_csv, "r", encoding="utf-8") as f:
+        with open(tat_csv, encoding="utf-8") as f:
             tat_row = next(csv.DictReader(f))
         self.assertEqual(json.loads(tat_row["answer_names"]), ["Frank Lampard", "Joe Cole"])
         self.assertEqual(json.loads(tat_row["valid_player_ids"]), [3163, 3876])
@@ -377,7 +377,7 @@ class TestLlmVerifyUtils(unittest.TestCase):
             catalog=mock_catalog,
         )
         self.assertTrue(pc_updated)
-        with open(pc_csv, "r", encoding="utf-8") as f:
+        with open(pc_csv, encoding="utf-8") as f:
             pc_row = next(csv.DictReader(f))
         self.assertEqual(json.loads(pc_row["valid_players"]), ["Frank Lampard", "Ángel Di María"])
         self.assertEqual(json.loads(pc_row["valid_player_ids"]), [3163, 45320])

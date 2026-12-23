@@ -78,7 +78,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
     def setUpClass(cls):
         css_parts = []
         for path in (FOOTY_UI_CSS, FOOTY_UI_DEFERRED_CSS):
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 css_parts.append(f.read())
         cls.css = "\n".join(css_parts)
 
@@ -397,7 +397,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
 
         # 1. Static CSS checks
         for rel_path, _route in offline_files:
-            with open(os.path.join(PROJECT_ROOT, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as f:
                 html = f.read()
 
             style_match = re.search(r"<style>([\s\S]*?)</style>", html)

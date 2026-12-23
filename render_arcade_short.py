@@ -597,7 +597,7 @@ def load_game_payload(game_id, day_offset=0):
             f"Compiled game file {html_file} not found. Run fetch_daily.py first."
         )
 
-    with open(html_file, "r", encoding="utf-8") as f:
+    with open(html_file, encoding="utf-8") as f:
         html = f.read()
 
     if game_id == "top_transfers":
