@@ -271,27 +271,31 @@ if (hasRuntimeBuildDeps()) {
     `scripts/build_runtime.js --check failed:\n${check.stdout}\n${check.stderr}`
   );
 
-  // Verify build-time supportsVar injection fails fast on missing game ID or non-boolean value
-  const { injectSupportsVarIntoRegistrySource } = require('../scripts/build_runtime.js');
+  // Verify build-time registry metadata injection fails fast on missing game ID or non-boolean supportsVar
+  const { injectRegistryMetadataIntoSource } = require('../scripts/build_runtime.js');
   const rawRegistrySrc = fs.readFileSync(
     path.join(ROOT, 'src', 'footy-ui', 'js', 'registry.js'),
     'utf8'
   );
   assert.throws(
-    () => injectSupportsVarIntoRegistrySource(rawRegistrySrc, new Map()),
+    () => injectRegistryMetadataIntoSource(rawRegistrySrc, new Map()),
     /missing from games\.json/i,
-    'injectSupportsVarIntoRegistrySource must fail when a GAMES_REGISTRY game ID is missing from games.json'
+    'injectRegistryMetadataIntoSource must fail when a GAMES_REGISTRY game ID is missing from games.json'
   );
   const badTypeMap = new Map(
     JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8')).map((g) => [
       g.id,
-      g.id === 'top_transfers' ? 'yes' : g.supportsVar,
+      {
+        supportsVar: g.id === 'top_transfers' ? 'yes' : g.supportsVar,
+        initialLives: g.initialLives,
+        lowerIsBetter: g.lowerIsBetter,
+      },
     ])
   );
   assert.throws(
-    () => injectSupportsVarIntoRegistrySource(rawRegistrySrc, badTypeMap),
+    () => injectRegistryMetadataIntoSource(rawRegistrySrc, badTypeMap),
     /boolean supportsVar/i,
-    'injectSupportsVarIntoRegistrySource must fail when supportsVar is not a boolean'
+    'injectRegistryMetadataIntoSource must fail when supportsVar is not a boolean'
   );
 } else {
   console.log(
