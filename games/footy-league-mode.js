@@ -1386,6 +1386,42 @@
                   : fetchJson(resolveLeaguePoolUrl(poolId, poolHash));
 
               return loadPool.then((poolData) => {
+                const isCompactPool =
+                  poolData &&
+                  typeof poolData === 'object' &&
+                  !Array.isArray(poolData) &&
+                  (Array.isArray(poolData.valid_id_deltas) ||
+                    Array.isArray(poolData.valid_custom_ids) ||
+                    Array.isArray(poolData.valid_names_no_id));
+                if (isCompactPool) {
+                  if (Array.isArray(poolData.valid_id_deltas)) {
+                    step0.valid_id_deltas = poolData.valid_id_deltas;
+                  }
+                  if (Array.isArray(poolData.valid_custom_ids)) {
+                    step0.valid_custom_ids = poolData.valid_custom_ids;
+                  }
+                  if (Array.isArray(poolData.valid_names_no_id)) {
+                    step0.valid_names_no_id = poolData.valid_names_no_id;
+                  }
+                  if (typeof poolData.valid_players_count === 'number') {
+                    step0.valid_players_count = poolData.valid_players_count;
+                  }
+                  if (poolData.valid_names_pool) {
+                    step0.valid_names_pool = poolData.valid_names_pool;
+                  }
+                  if (typeof poolData.rarity_weights === 'string') {
+                    step0.rarity_weights = poolData.rarity_weights;
+                  }
+                  if (
+                    poolData.rarity_benchmarks &&
+                    typeof poolData.rarity_benchmarks === 'object'
+                  ) {
+                    step0.rarity_benchmarks = poolData.rarity_benchmarks;
+                  }
+                  delete step0.valid_players_pool;
+                  return { manifest, idx, total, entry };
+                }
+
                 const validPlayers = Array.isArray(poolData)
                   ? poolData
                   : poolData && Array.isArray(poolData.valid_players)

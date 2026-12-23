@@ -204,4 +204,57 @@ test('Object entries in valid_players still match via byId and FootyUI.isPlayerM
   assert.strictEqual(isPlayerInStep({ Name: 'Alessandro Nesta', player_id: '4171' }, step), false);
 });
 
+test('Compact delta-encoded step decodes numeric IDs, custom IDs, and homonyms with zero normalizeStr calls', () => {
+  let normalizeCalls = 0;
+  const spyFootyUI = {
+    normalizeStr(val) {
+      normalizeCalls++;
+      return realFootyUI.normalizeStr(val);
+    },
+    isPlayerMatch: realFootyUI.isPlayerMatch,
+  };
+  const { getStepValidIndex, isPlayerInStep } = loadStepHelpers(spyFootyUI);
+
+  // Encoded numeric IDs: 3366, 3455 (+89), 4153 (+698), 5817 (+1664)
+  const step = {
+    valid_id_deltas: [3366, 89, 698, 1664],
+    valid_custom_ids: ['custom:player:diego-maradona'],
+    valid_players_count: 5,
+    valid_names_pool: { id: 'pc_names_abc123def456', v: 'abc123def456' },
+  };
+
+  assert.strictEqual(isPlayerInStep({ Name: 'Kaká', player_id: 3366 }, step), true);
+  assert.strictEqual(isPlayerInStep({ Name: 'Zlatan Ibrahimović', player_id: '3455' }, step), true);
+  assert.strictEqual(isPlayerInStep({ Name: 'Andrea Pirlo', player_id: '5817' }, step), true);
+  assert.strictEqual(
+    isPlayerInStep({ Name: 'Diego Maradona', player_id: 'custom:player:diego-maradona' }, step),
+    true
+  );
+  // Homonym with same display name but different player_id must NOT match
+  assert.strictEqual(
+    isPlayerInStep({ Name: 'Zlatan Ibrahimović', player_id: '999999' }, step),
+    false
+  );
+  assert.strictEqual(normalizeCalls, 0, 'Compact ID-only step must never call normalizeStr');
+  const idx = getStepValidIndex(step);
+  assert.strictEqual(idx.idToWeightIdx.get('3366'), 0);
+  assert.strictEqual(idx.idToWeightIdx.get('5817'), 3);
+  assert.strictEqual(idx.idToWeightIdx.get('custom:player:diego-maradona'), 4);
+});
+
+test('Compact step with valid_names_no_id matches ID-less fallback entries lazily', () => {
+  const { isPlayerInStep } = loadStepHelpers(realFootyUI);
+  const step = {
+    valid_id_deltas: [100, 50],
+    valid_names_no_id: ['Pelé'],
+    valid_players_count: 3,
+  };
+
+  assert.strictEqual(isPlayerInStep({ Name: 'Player A', player_id: '100' }, step), true);
+  assert.strictEqual(isPlayerInStep({ Name: 'Player B', player_id: '150' }, step), true);
+  assert.strictEqual(isPlayerInStep({ Name: 'Pele', player_id: '77777' }, step), true);
+  assert.strictEqual(isPlayerInStep('Pele', step), true);
+  assert.strictEqual(isPlayerInStep({ Name: 'Unknown', player_id: '101' }, step), false);
+});
+
 console.log(`\nAll ${passed} player_chain lazy index tests passed!`);

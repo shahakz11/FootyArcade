@@ -46,26 +46,63 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
         qualifier_set = set(build_league_packs.WORLD_CUP_QUALIFIER_NATIONS)
         pools_dir = PACKS_ROOT / "_pools"
+        name_pools_dir = REPO_ROOT / "games" / "pools"
         self.assertTrue(pools_dir.is_dir(), "Missing shared _pools/ directory")
-        pool_cache: dict[str, list[str]] = {}
+        self.assertTrue(name_pools_dir.is_dir(), "Missing shared games/pools/ directory")
+        pool_cache: dict[str, int] = {}
+        total_pc_pool_raw = 0
+        total_pc_pool_gz = 0
+        max_pc_pool_raw = 0
+        max_pc_pool_gz = 0
         for pool_file in sorted(pools_dir.glob("*.json")):
-            payload = json.loads(pool_file.read_text(encoding="utf-8"))
-            if isinstance(payload, list):
-                arr = payload
-            else:
-                self.assertIsInstance(payload, dict, f"Malformed pool file: {pool_file}")
-                arr = payload.get("valid_players")
-                self.assertIsInstance(arr, list, f"Missing valid_players in pool: {pool_file}")
-                if "valid_player_ids" in payload:
-                    self.assertIsInstance(
-                        payload["valid_player_ids"],
-                        list,
-                        f"Malformed valid_player_ids in pool: {pool_file}",
-                    )
-                    self.assertEqual(len(payload["valid_player_ids"]), len(arr))
-            self.assertGreater(len(arr), 0, f"Empty pool file: {pool_file}")
-            pool_cache[pool_file.stem] = arr
+            raw_bytes = pool_file.read_bytes()
+            gz_bytes = len(gzip.compress(raw_bytes, compresslevel=9))
+            total_pc_pool_raw += len(raw_bytes)
+            total_pc_pool_gz += gz_bytes
+            max_pc_pool_raw = max(max_pc_pool_raw, len(raw_bytes))
+            max_pc_pool_gz = max(max_pc_pool_gz, gz_bytes)
+            payload = json.loads(raw_bytes.decode("utf-8"))
+            self.assertIsInstance(payload, dict, f"Expected compact pool dict: {pool_file}")
+            deltas = payload.get("valid_id_deltas")
+            custom_ids = payload.get("valid_custom_ids", [])
+            no_id_names = payload.get("valid_names_no_id", [])
+            self.assertIsInstance(deltas, list, f"Missing valid_id_deltas in pool: {pool_file}")
+            self.assertIsInstance(custom_ids, list)
+            self.assertIsInstance(no_id_names, list)
+            total_ids = len(deltas) + len(custom_ids) + len(no_id_names)
+            self.assertGreater(total_ids, 0, f"Empty compact pool file: {pool_file}")
+            self.assertNotIn("valid_players", payload)
+            self.assertNotIn("valid_player_ids", payload)
+            self.assertGreater(payload.get("valid_players_count", 0), 0)
+            names_ref = payload.get("valid_names_pool")
+            self.assertIsInstance(names_ref, dict, f"Missing valid_names_pool in {pool_file}")
+            names_pool_path = name_pools_dir / f"{names_ref['id']}.json"
+            self.assertTrue(
+                names_pool_path.is_file(),
+                f"Missing lazy name pool {names_pool_path} referenced by {pool_file}",
+            )
+            pool_cache[pool_file.stem] = total_ids
         self.assertGreater(len(pool_cache), 0)
+        self.assertLess(
+            total_pc_pool_raw,
+            260 * 1024,
+            f"Compact _pools/pc_*.json raw total ({total_pc_pool_raw / 1024:.1f} KB) must stay under 260 KB",
+        )
+        self.assertLess(
+            total_pc_pool_gz,
+            120 * 1024,
+            f"Compact _pools/pc_*.json gz total ({total_pc_pool_gz / 1024:.1f} KB) must stay under 120 KB",
+        )
+        self.assertLess(
+            max_pc_pool_raw,
+            25 * 1024,
+            f"Largest compact pool ({max_pc_pool_raw / 1024:.1f} KB raw) must stay under 25 KB",
+        )
+        self.assertLess(
+            max_pc_pool_gz,
+            10 * 1024,
+            f"Largest compact pool ({max_pc_pool_gz / 1024:.1f} KB gz) must stay under 10 KB",
+        )
 
         pack_count = 0
         for cfg in configs:
@@ -381,7 +418,58 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             header_map.get("/games/league-packs/_pools/*.json", {}).get("Cache-Control"),
             "public, max-age=31536000, immutable",
         )
+        self.assertEqual(
+            header_map.get("/games/pools/*.json", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
         self.assertNotIn("/games/league-packs/**", header_map)
+
+    def test_daily_player_chain_compact_inline_payload_ceiling_and_round_trip(self):
+        import fetch_daily
+
+        # Puzzle 101 has a large nationality opening step (~4,926 players)
+        raw_game, _ = fetch_daily.load_player_chain(101)
+        self.assertIsNotNone(raw_game)
+        step0_raw = raw_game["steps"][0]
+        self.assertGreaterEqual(len(step0_raw["valid_players"]), 500)
+
+        compacted = fetch_daily.compact_player_chain_game_data(raw_game, write_pools=False)
+        step0_compact = compacted["steps"][0]
+        self.assertNotIn("valid_players", step0_compact)
+        self.assertNotIn("valid_player_ids", step0_compact)
+        self.assertIn("valid_id_deltas", step0_compact)
+        self.assertIn("valid_names_pool", step0_compact)
+        self.assertIn("rarity_benchmarks", step0_compact)
+
+        # Decode deltas + custom IDs and verify exact ID set equivalence
+        decoded_ids: set[str] = set()
+        acc = 0
+        for d in step0_compact["valid_id_deltas"]:
+            acc += d
+            decoded_ids.add(str(acc))
+        for cid in step0_compact.get("valid_custom_ids", []):
+            decoded_ids.add(str(cid))
+        expected_ids = {
+            str(fetch_daily.normalize_entity_id(pid))
+            for pid in step0_raw["valid_player_ids"]
+            if fetch_daily.normalize_entity_id(pid) is not None
+        }
+        self.assertEqual(decoded_ids, expected_ids)
+
+        compact_bytes = json.dumps(compacted, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        compact_gz = len(gzip.compress(compact_bytes, compresslevel=9))
+        self.assertLess(
+            len(compact_bytes),
+            25 * 1024,
+            f"Compacted daily inline JSON ({len(compact_bytes) / 1024:.1f} KB) must stay under 25 KB",
+        )
+        self.assertLess(
+            compact_gz,
+            10 * 1024,
+            f"Compacted daily inline JSON gz ({compact_gz / 1024:.1f} KB) must stay under 10 KB",
+        )
 
     def test_all_14_league_hubs_link_challenge_cards_and_iconic_matches_with_league_params(self):
         for cfg in build_content_hubs.LEAGUE_CONFIGS:

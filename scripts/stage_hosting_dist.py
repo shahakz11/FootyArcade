@@ -475,16 +475,39 @@ def _verify_league_packs_dir(
             elif isinstance(pool_payload, dict):
                 vp = pool_payload.get("valid_players")
                 vp_ids = pool_payload.get("valid_player_ids")
-                valid_pool = (
+                deltas = pool_payload.get("valid_id_deltas")
+                custom_ids = pool_payload.get("valid_custom_ids")
+                no_id_names = pool_payload.get("valid_names_no_id")
+                is_legacy_pool = (
                     isinstance(vp, list)
                     and len(vp) > 0
                     and (vp_ids is None or isinstance(vp_ids, list))
                 )
+                is_compact_pool = (
+                    isinstance(deltas, list)
+                    and (custom_ids is None or isinstance(custom_ids, list))
+                    and (no_id_names is None or isinstance(no_id_names, list))
+                    and (
+                        len(deltas)
+                        + (len(custom_ids) if isinstance(custom_ids, list) else 0)
+                        + (len(no_id_names) if isinstance(no_id_names, list) else 0)
+                    )
+                    > 0
+                )
+                valid_pool = is_legacy_pool or is_compact_pool
+                if is_compact_pool:
+                    names_ref = pool_payload.get("valid_names_pool")
+                    if isinstance(names_ref, dict) and names_ref.get("id"):
+                        names_pool_path = dist_dir / "games" / "pools" / f"{names_ref['id']}.json"
+                        if not names_pool_path.is_file():
+                            errors.append(
+                                f"Missing lazy name pool 'games/pools/{names_ref['id']}.json' referenced by {rel}"
+                            )
             else:
                 valid_pool = False
             if not valid_pool:
                 errors.append(
-                    f"Empty or malformed league pool (expected non-empty array or valid_players object) in {rel}"
+                    f"Empty or malformed league pool (expected non-empty array, valid_players object, or compact delta-ID object) in {rel}"
                 )
                 continue
             available_pools.add(pool_file.stem)

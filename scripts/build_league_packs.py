@@ -2104,8 +2104,9 @@ def _serialize_compact_json(obj: object) -> bytes:
 def _externalize_player_chain_puzzles(
     puzzles: list[dict],
     pools_by_id: dict[str, tuple[str, bytes]],
+    name_pools_by_id: dict[str, tuple[str, bytes]] | None = None,
 ) -> tuple[list[dict], dict[str, str], list[str | None]]:
-    """Replace step-0 valid_players with shared _pools/ references without mutating input dicts."""
+    """Replace step-0 valid_players with shared compact _pools/ references without mutating input dicts."""
     transformed: list[dict] = []
     used_pools: dict[str, str] = {}
     puzzle_pools: list[str | None] = []
@@ -2116,8 +2117,20 @@ def _externalize_player_chain_puzzles(
         if isinstance(steps, list) and steps and isinstance(steps[0].get("valid_players"), list):
             step0_vp = steps[0]["valid_players"]
             step0_vp_ids = steps[0].get("valid_player_ids")
-            if isinstance(step0_vp_ids, list):
-                pool_payload: object = {
+            if isinstance(step0_vp_ids, list) and len(step0_vp_ids) == len(step0_vp):
+                compact_fields, name_pool_id, name_pool_hash, name_pool_bytes = (
+                    fetch_daily.build_compact_player_chain_step(
+                        step0_vp,
+                        step0_vp_ids,
+                        rarity_weights=steps[0].get("rarity_weights"),
+                        rarity_buckets=data.get("rarity_buckets"),
+                    )
+                )
+                if name_pools_by_id is not None and name_pool_id not in name_pools_by_id:
+                    name_pools_by_id[name_pool_id] = (name_pool_hash, name_pool_bytes)
+                pool_payload: object = compact_fields
+            elif isinstance(step0_vp_ids, list):
+                pool_payload = {
                     "valid_players": step0_vp,
                     "valid_player_ids": step0_vp_ids,
                 }
@@ -2132,7 +2145,9 @@ def _externalize_player_chain_puzzles(
             puzzle_pools.append(pool_id)
 
             new_step0 = {
-                k: v for k, v in steps[0].items() if k not in ("valid_players", "valid_player_ids")
+                k: v
+                for k, v in steps[0].items()
+                if k not in ("valid_players", "valid_player_ids", "rarity_weights")
             }
             new_step0["valid_players_pool"] = {"id": pool_id, "v": pool_hash}
             new_steps = [new_step0, *steps[1:]]
@@ -2146,7 +2161,11 @@ def _externalize_player_chain_puzzles(
     return transformed, used_pools, puzzle_pools
 
 
-def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
+def build_all_league_pack_files(
+    root_dir: str = _ROOT_DIR,
+    *,
+    name_pools_out: dict[str, tuple[str, bytes]] | None = None,
+) -> dict[str, bytes]:
     """Build all 83 deterministic windowed league pack files and shared pools in memory.
 
     Returns a mapping of POSIX relative paths under ``games/league-packs/`` (e.g.
@@ -2190,6 +2209,7 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
 
     files: dict[str, bytes] = {}
     pools_by_id: dict[str, tuple[str, bytes]] = {}
+    name_pools_by_id: dict[str, tuple[str, bytes]] = {}
 
     for cfg in league_configs:
         slug = cfg["slug"]
@@ -2233,7 +2253,7 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
             puzzle_pools: list[str | None] = []
             if game_id == "player_chain":
                 puzzles, used_pools, puzzle_pools = _externalize_player_chain_puzzles(
-                    raw_puzzles, pools_by_id
+                    raw_puzzles, pools_by_id, name_pools_by_id=name_pools_by_id
                 )
             else:
                 puzzles = raw_puzzles
@@ -2274,12 +2294,16 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
         _, pool_bytes = pools_by_id[pool_id]
         files[f"_pools/{pool_id}.json"] = pool_bytes
 
+    if name_pools_out is not None:
+        name_pools_out.update(name_pools_by_id)
+
     return files
 
 
 def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
     """Generate all 81 deterministic windowed league packs and shared pools under games/league-packs/."""
-    files = build_all_league_pack_files(root_dir=root_dir)
+    name_pools: dict[str, tuple[str, bytes]] = {}
+    files = build_all_league_pack_files(root_dir=root_dir, name_pools_out=name_pools)
     out_root = os.path.join(root_dir, "games", "league-packs")
     os.makedirs(out_root, exist_ok=True)
 
@@ -2308,6 +2332,11 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
         with open(out_path, "wb") as f:
             f.write(files[rel_path])
         written.append(out_path)
+
+    shared_name_pools_dir = os.path.join(root_dir, "games", "pools")
+    for name_pool_id in sorted(name_pools.keys()):
+        _, name_pool_bytes = name_pools[name_pool_id]
+        fetch_daily._write_lazy_name_pool(shared_name_pools_dir, name_pool_id, name_pool_bytes)
 
     return written
 

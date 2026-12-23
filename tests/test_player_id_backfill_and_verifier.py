@@ -88,10 +88,20 @@ class TestDailyCsvAndLoaderPlayerIds(unittest.TestCase):
             with open(os.path.join(packs_root, "_pools", f"{pool_id}.json"), encoding="utf-8") as f:
                 pool_payload = json.load(f)
             self.assertIsInstance(pool_payload, dict)
-            self.assertEqual(
-                len(pool_payload["valid_players"]),
-                len(pool_payload["valid_player_ids"]),
-            )
+            if "valid_id_deltas" in pool_payload:
+                total_ids = (
+                    len(pool_payload["valid_id_deltas"])
+                    + len(pool_payload.get("valid_custom_ids", []))
+                    + len(pool_payload.get("valid_names_no_id", []))
+                )
+                self.assertGreater(total_ids, 0)
+                self.assertGreater(pool_payload.get("valid_players_count", 0), 0)
+                self.assertIn("valid_names_pool", pool_payload)
+            else:
+                self.assertEqual(
+                    len(pool_payload["valid_players"]),
+                    len(pool_payload["valid_player_ids"]),
+                )
         else:
             self.assertEqual(
                 len(step0["valid_players"]),
