@@ -61,6 +61,7 @@
       img_wait: 'CREATING...',
       img_ok: 'PNG saved!',
       img_err: 'PNG error.',
+      load_err: 'Could not load. Check your connection.',
       copied_toast: 'Result copied to clipboard! 📋',
       copy_failed_toast: 'Could not copy automatically. Copy your result below.',
       manual_copy_prompt: 'Copy your result manually:',
@@ -139,7 +140,6 @@
       toast_invalid_selection: 'Please select an option from the dropdown list.',
       toast_life_added: '+1 Life! ❤️',
       toast_hint_revealed: 'Hint revealed! 💡',
-      toast_load_error: 'Could not load. Check your connection.',
 
       // Top-10 Shared Engine & Mode Labels
       puzzle_badge_current: 'PUZZLE #{num}',
@@ -663,6 +663,7 @@
       img_wait: 'CREANDO...',
       img_ok: '¡PNG listo!',
       img_err: 'Error PNG.',
+      load_err: 'No se pudo cargar. Comprueba tu conexión.',
       copied_toast: '¡Resultado copiado al portapapeles! 📋',
       copy_failed_toast: 'No se pudo copiar automáticamente. Copia tu resultado abajo.',
       manual_copy_prompt: 'Copia tu resultado manualmente:',
@@ -740,7 +741,6 @@
       toast_invalid_selection: 'Por favor selecciona una opción de la lista desplegable.',
       toast_life_added: '¡+1 Vida! ❤️',
       toast_hint_revealed: '¡Pista revelada! 💡',
-      toast_load_error: 'No se pudo cargar. Comprueba tu conexión.',
 
       // Top-10 Shared Engine & Mode Labels
       puzzle_badge_current: 'PUZZLE #{num}',

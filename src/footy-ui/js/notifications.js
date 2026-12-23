@@ -1,20 +1,26 @@
 // Theme-aware toast notifications
-import { $id, $el, _tKey, isSpanishLocale } from './core.js';
+import { $id, $el, _tKey } from './core.js';
 import { FootyAnnouncer } from './accessibility.js';
 
-export function toast(msg, type = 'info', opts) {
-  let c = $id('fa-toast-container');
-  if (!c) {
-    c = $el('div');
-    c.id = 'fa-toast-container';
-    document.body.appendChild(c);
+export function toast(msg, type = 'info', opts = {}) {
+  let container = $id('fa-toast-container');
+  if (!container) {
+    container = $el('div');
+    container.id = 'fa-toast-container';
+    document.body.appendChild(container);
   }
+
   const item = $el('div');
   item.className = `fa-toast-item fa-toast-${type}`;
   item.textContent = msg;
-  c.appendChild(item);
-  if (!opts?.silentAnnounce)
+
+  container.appendChild(item);
+
+  if (!opts || !opts.silentAnnounce) {
     FootyAnnouncer.announce(msg, type === 'error' ? 'assertive' : 'polite');
+  }
+
+  // Auto remove after animation finishes
   setTimeout(() => {
     item.style.opacity = '0';
     setTimeout(() => item.remove(), 300);
@@ -22,21 +28,11 @@ export function toast(msg, type = 'info', opts) {
 }
 
 export function notifyLoadError() {
-  toast(
-    _tKey(
-      'toast_load_error',
-      isSpanishLocale()
-        ? 'No se pudo cargar. Comprueba tu conexión.'
-        : 'Could not load. Check your connection.'
-    ),
-    'error'
-  );
+  toast(_tKey('load_err', 'Offline.'), 'error');
 }
 
-export const _runLazy = (load, fn, silent) => load().then(fn, silent ? () => {} : notifyLoadError);
-
-export const _bindLazy = (target, pairs) => {
-  for (const [load, names] of pairs)
-    for (const name of names.split(','))
-      target[name] = (...args) => _runLazy(load, (m) => m[name](...args));
-};
+export function _bindLazy(target, load, names) {
+  for (const name of names.split(',')) {
+    target[name] = (...args) => load().then((m) => m[name](...args), notifyLoadError);
+  }
+}

@@ -42,6 +42,7 @@ from scripts.render_helpers import (
     open_rawvideo_ffmpeg_pipe,
     render_caption_overlay,
 )
+from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_uploader_utils import get_operational_date
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -175,9 +176,9 @@ async def record_short_video(
             import pandas as pd
 
             df = pd.read_csv("daily_this_and_that_games.csv")
-            launch_date = datetime.date(2026, 11, 2)
             today = get_operational_date() + datetime.timedelta(days=day_offset)
-            game_day = max(1, (today - launch_date).days + 1)
+            _, content_id = resolve_game_puzzle_ids("this_and_that", target_date=today)
+            game_day = content_id if content_id is not None else 1
             row = (
                 df[df["game_day"] == game_day].iloc[0]
                 if len(df[df["game_day"] == game_day]) > 0

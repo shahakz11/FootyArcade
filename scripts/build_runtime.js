@@ -37,7 +37,6 @@ const FOOTY_UI_JS_MODULES = [
   'challenge.js',
   'scorecard-image.js',
   'share.js',
-  'giphy.js',
   'var.js',
   'modal.js',
   'index.js',

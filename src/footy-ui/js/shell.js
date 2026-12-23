@@ -28,13 +28,12 @@ import {
   getDisplayPrefs,
   setDisplayPrefs,
   applyDisplayPrefs,
-  registerServiceWorker,
   remapEmojiGrid,
 } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum } from './registry.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
-import { toast, notifyLoadError, _runLazy, _bindLazy } from './notifications.js';
+import { toast, notifyLoadError, _bindLazy } from './notifications.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
 import {
@@ -61,11 +60,13 @@ const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 
 const mountSettingsTrigger = () =>
-  _mountSettingsTrigger((b) => _runLazy(loadSettings, (m) => m.openSettingsModal(b)));
+  _mountSettingsTrigger((b) => loadSettings().then((m) => m.openSettingsModal(b), notifyLoadError));
 
 const mountLobbyStatsTrigger = () => {
   if (getActiveGameMetadata()?.gameId === 'lobby') {
-    _mountStatsTrigger('lobby', (b) => _runLazy(loadStats, (m) => m.openStatsModal('lobby', b)));
+    _mountStatsTrigger('lobby', (b) =>
+      loadStats().then((m) => m.openStatsModal('lobby', b), notifyLoadError)
+    );
   }
 };
 
@@ -84,11 +85,11 @@ function initFootyShellRuntime(global) {
       if (!el) return;
       if (el.id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats') {
         e.preventDefault?.();
-        _runLazy(loadStats, (m) => m.openStatsModal('lobby', el));
+        loadStats().then((m) => m.openStatsModal('lobby', el), notifyLoadError);
         return;
       }
       if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
-      _runLazy(loadFeedback, (m) => m.openFeedback(el));
+      loadFeedback().then((m) => m.openFeedback(el), notifyLoadError);
     });
   }
 
@@ -129,7 +130,7 @@ function initFootyShellRuntime(global) {
     FootyConsent,
   });
 
-  _bindLazy(global.FootyUI, [
+  for (const [load, names] of [
     [
       loadFeedback,
       'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
@@ -137,7 +138,9 @@ function initFootyShellRuntime(global) {
     [loadStats, 'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData'],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
-  ]);
+  ]) {
+    _bindLazy(global.FootyUI, load, names);
+  }
 
   global.FootyConsent = FootyConsent;
 
@@ -149,14 +152,24 @@ function initFootyShellRuntime(global) {
       !FootyConsent.getConsent() &&
       /utm_medium=outreach_email/i.test(global.location?.search || '')
     ) {
-      _runLazy(loadFeedback, (m) => m.trackOutreachReferralLanding(), 1);
+      loadFeedback()
+        .then((m) => m.trackOutreachReferralLanding())
+        .catch(() => {});
     }
     mountFeedbackTrigger();
     if ($id('contact-form') || $id('report-bug-form')) {
-      _runLazy(loadFeedback, (m) => m.initSupportForms(), 1);
+      loadFeedback()
+        .then((m) => m.initSupportForms())
+        .catch(() => {});
     }
-    registerServiceWorker();
-    _runLazy(loadPwa, (m) => m.initPWAInstall(true), 1);
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const regSW = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
+      if (document.readyState === 'complete') regSW();
+      else window.addEventListener('load', regSW, { once: true });
+    }
+    loadPwa()
+      .then((m) => m.initPWAInstall(true))
+      .catch(() => {});
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
     mountLobbyStatsTrigger();

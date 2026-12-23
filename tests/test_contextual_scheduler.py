@@ -16,7 +16,7 @@ import sys
 import json
 import tempfile
 import unittest
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
@@ -25,13 +25,16 @@ if BASE_DIR not in sys.path:
 import fetch_daily
 from scripts.sync_fixtures_calendar import validate_fixtures, load_fixtures
 from scripts.contextual_puzzle_scheduler import (
+    DEFAULT_START_DATE,
     LEDGER_FILE,
     audit_schedule_freeze,
     build_schedule_ledger,
     canonicalize_club_name,
     canonicalize_competition_name,
     load_active_games,
+    load_fixtures_map,
     load_puzzle_metadata,
+    resolve_total_days,
 )
 from scripts.schedule_resolver import LEDGER_CUTOVER_DATE, resolve_puzzle_ids
 from scripts import build_trivia_and_answers, verify_daily_puzzles
@@ -76,8 +79,32 @@ class TestContextualScheduler(unittest.TestCase):
         )
 
     def test_schedule_ledger_completeness(self):
-        """Validates that ledger covers 365 days with all active games.json modes assigned valid puzzle numbers."""
-        self.assertEqual(len(self.ledger), 365, "Schedule ledger must contain exactly 365 days")
+        """Validates that ledger covers >= 365 contiguous days with >= 180d forward horizon and all active modes."""
+        self.assertGreaterEqual(
+            len(self.ledger), 365, "Schedule ledger must contain at least 365 days"
+        )
+        sorted_dates = sorted(self.ledger.keys())
+        min_date = date.fromisoformat(sorted_dates[0])
+        max_date = date.fromisoformat(sorted_dates[-1])
+        self.assertEqual(
+            min_date,
+            DEFAULT_START_DATE,
+            f"Schedule ledger must start on {DEFAULT_START_DATE.isoformat()}, got {min_date.isoformat()}",
+        )
+        self.assertEqual(
+            (max_date - min_date).days + 1,
+            len(sorted_dates),
+            "Schedule ledger must contain contiguous daily entries with no date gaps",
+        )
+        utc_today = datetime.now(UTC).date()
+        forward_days = (max_date - utc_today).days
+        self.assertGreaterEqual(
+            forward_days,
+            180,
+            f"Schedule ledger forward horizon ({max_date.isoformat()}) is only {forward_days} days "
+            f"ahead of UTC today ({utc_today.isoformat()}); expected >= 180 days. "
+            "Run: python3 scripts/contextual_puzzle_scheduler.py --generate --min-forward-days 365",
+        )
         with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
             raw_games = json.load(f)
         expected_games = [g for g in raw_games if g.get("id") and g.get("status") != "coming_soon"]
@@ -100,10 +127,143 @@ class TestContextualScheduler(unittest.TestCase):
                 )
 
     def test_100_day_freeze_constraint(self):
-        """Audits all 365 days and asserts zero puzzle-ID and entity freeze violations across all active games."""
+        """Audits the full schedule ledger and asserts zero puzzle-ID and entity freeze violations."""
         valid, issues = audit_schedule_freeze(self.ledger)
         self.assertTrue(valid, f"Schedule ledger violated freeze constraints: {issues}")
-        self.assertEqual(len(issues), 0, "There must be 0 freeze issues across 365 days")
+        self.assertEqual(
+            len(issues), 0, f"There must be 0 freeze issues across all {len(self.ledger)} days"
+        )
+
+    def test_video_engine_ledger_single_source_parity(self):
+        """Guards that video_engine/public/data links to data/ or matches puzzle_schedule_ledger.json byte-for-byte."""
+        root_data_dir = os.path.join(BASE_DIR, "data")
+        video_data_dir = os.path.join(BASE_DIR, "video_engine", "public", "data")
+        video_ledger_path = os.path.join(video_data_dir, "puzzle_schedule_ledger.json")
+
+        self.assertTrue(
+            os.path.exists(video_ledger_path),
+            f"Missing video engine schedule ledger at {video_ledger_path}",
+        )
+        if os.path.islink(video_data_dir):
+            self.assertEqual(
+                os.path.realpath(video_data_dir),
+                os.path.realpath(root_data_dir),
+                "video_engine/public/data symlink must resolve to root data/",
+            )
+            self.assertEqual(
+                os.path.realpath(video_ledger_path),
+                os.path.realpath(LEDGER_FILE),
+                "video_engine/public/data/puzzle_schedule_ledger.json must resolve to data/puzzle_schedule_ledger.json",
+            )
+        else:
+            with open(LEDGER_FILE, "rb") as f_root, open(video_ledger_path, "rb") as f_video:
+                self.assertEqual(
+                    f_video.read(),
+                    f_root.read(),
+                    "Dereferenced video_engine/public/data/puzzle_schedule_ledger.json drifted from "
+                    "data/puzzle_schedule_ledger.json; restore the ../../data symlink or resync.",
+                )
+
+    def test_rolling_forward_horizon_and_days_backward_compat(self):
+        """Verifies min_forward_days extends beyond 365 days while fixed total_days remains backward compatible."""
+        freeze_date = date(2026, 12, 23)
+        expected_total = resolve_total_days(
+            start_date=DEFAULT_START_DATE,
+            total_days=365,
+            freeze_before=freeze_date,
+            min_forward_days=365,
+        )
+        self.assertGreater(expected_total, 365)
+        self.assertEqual(
+            DEFAULT_START_DATE + timedelta(days=expected_total - 1),
+            freeze_date + timedelta(days=365),
+        )
+        # Backward compatibility when min_forward_days is omitted
+        self.assertEqual(
+            resolve_total_days(
+                start_date=DEFAULT_START_DATE,
+                total_days=365,
+                freeze_before=freeze_date,
+                min_forward_days=None,
+            ),
+            365,
+        )
+
+        extended = build_schedule_ledger(
+            start_date=DEFAULT_START_DATE,
+            total_days=365,
+            freeze_before=freeze_date,
+            existing_ledger=self.ledger,
+            min_forward_days=365,
+        )
+        self.assertEqual(len(extended), expected_total)
+        # Historical dates on or before freeze_date must be preserved verbatim
+        for d_str, entry in self.ledger.items():
+            if d_str <= freeze_date.isoformat():
+                self.assertEqual(
+                    extended[d_str],
+                    entry,
+                    f"Historical ledger entry drifted on {d_str} (<= freeze_before)",
+                )
+        # Post-2027-07-26 window must be present and pass freeze audits with zero violations
+        for post_horizon_date in (
+            "2027-07-27",
+            "2027-08-05",
+            (freeze_date + timedelta(days=365)).isoformat(),
+        ):
+            self.assertIn(post_horizon_date, extended)
+        valid, issues = audit_schedule_freeze(extended, entity_freeze_after=freeze_date)
+        self.assertTrue(valid, f"Extended rolling ledger violated freeze constraints: {issues}")
+
+    def test_committed_ledger_future_drift_guard(self):
+        """Detects when committed future ledger dates drift from current CSV puzzle pools or fail freeze audits."""
+        valid, issues = audit_schedule_freeze(self.ledger)
+        self.assertTrue(valid, f"Committed ledger failed freeze audit: {issues}")
+
+        sorted_dates = sorted(self.ledger.keys())
+        utc_today_str = datetime.now(UTC).date().isoformat()
+        fixtures_map = load_fixtures_map()
+        # Anchor on the first non-matchday date >= utc_today so rotation cursors match
+        # regardless of whether the ledger was generated on a matchday or non-matchday.
+        anchor_date = next(
+            (
+                d
+                for d in sorted_dates
+                if d >= utc_today_str
+                and not self.ledger[d].get("matchday_context")
+                and not fixtures_map.get(d)
+            ),
+            utc_today_str,
+        )
+
+        regenerated = build_schedule_ledger(
+            start_date=sorted_dates[0],
+            total_days=len(sorted_dates),
+            freeze_before=anchor_date,
+            existing_ledger=self.ledger,
+        )
+
+        drifted = []
+        for d_str in sorted_dates:
+            if d_str <= anchor_date:
+                continue
+            if self.ledger[d_str] != regenerated[d_str]:
+                diff_games = [
+                    g
+                    for g in regenerated[d_str].get("puzzles", {})
+                    if self.ledger[d_str].get("puzzles", {}).get(g)
+                    != regenerated[d_str]["puzzles"][g]
+                ]
+                drifted.append((d_str, diff_games))
+
+        self.assertEqual(
+            drifted,
+            [],
+            f"Detected {len(drifted)} drifted future ledger date(s) after {anchor_date} "
+            f"(first 5: {drifted[:5]}). CSV puzzle pools or fixtures changed without regenerating "
+            "data/puzzle_schedule_ledger.json. Run: "
+            "python3 scripts/contextual_puzzle_scheduler.py --generate --min-forward-days 365",
+        )
 
     def test_entity_freeze_invariants_and_detection(self):
         """Verifies full 365-day entity freeze on a fresh build and confirms audit catches club/nationality repeats."""
@@ -1610,6 +1770,261 @@ class TestContextualScheduler(unittest.TestCase):
             club_days,
             f"Expected 100% transfer_destination club alignment on future matchdays, got {td_any_aligned}/{club_days}",
         )
+
+    def test_top_transfers_retains_chosen_club_after_club_connect_fallback(self):
+        """When club_connect falls back to alt_club, top_transfers must still try chosen_club before rotation."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        bvb_cc = meta["transfer_club_puzzles"]["borussia dortmund"][0]
+        bayern_tt = next(p for p in meta["transfer_club_puzzles"]["bayern munich"] if p % 2 == 1)
+
+        # Freeze Borussia Dortmund in club_connect and Bayern Munich in top_transfers on 2026-07-27.
+        # On 2026-07-29 (Der Klassiker, home=Borussia Dortmund, away=Bayern Munich):
+        # - club_connect cannot use Borussia Dortmund, so it falls back to Bayern Munich (alt_club).
+        # - top_transfers cannot use Bayern Munich, so it MUST still try Borussia Dortmund (chosen_club).
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {"club_connect": bvb_cc, "top_transfers": bayern_tt},
+                "matchday_context": None,
+            }
+        }
+        fixtures = {
+            "2026-07-29": [
+                {
+                    "date": "2026-07-29",
+                    "clash_name": "Der Klassiker",
+                    "competition": "Bundesliga",
+                    "home_club": "Borussia Dortmund",
+                    "away_club": "Bayern Munich",
+                    "hook": "⚔️ DER KLASSIKER SPECIAL!",
+                    "hashtags": ["#DerKlassiker"],
+                }
+            ]
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=4,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        cc_p = out["2026-07-29"]["puzzles"]["club_connect"]
+        tt_p = out["2026-07-29"]["puzzles"]["top_transfers"]
+        self.assertEqual(meta["puzzle_to_transfer_club"].get(cc_p), "bayern munich")
+        self.assertEqual(tt_p % 2, 1)
+        self.assertEqual(meta["puzzle_to_transfer_club"].get(tt_p), "borussia dortmund")
+
+        # Live committed ledger verification on 2027-03-06 (Der Klassiker)
+        klassiker = self.ledger["2027-03-06"]["puzzles"]
+        tt_live = klassiker["top_transfers"]
+        self.assertEqual(tt_live % 2, 1)
+        self.assertIn(
+            meta["puzzle_to_transfer_club"].get(tt_live),
+            {"borussia dortmund", "bayern munich"},
+            f"Expected eligible Klassiker club in top_transfers on 2027-03-06, got #{tt_live}",
+        )
+
+    def test_top_transfers_nationality_valid_entities_populated_from_transfer_nat_puzzles(self):
+        """bucket_valid_entities['top_transfers_nationality'] must load all 51 nationalities from transfer_nat_puzzles."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        valid_entities = cps._build_bucket_valid_entities(meta)
+        expected_nats = {
+            n for n, pids in meta["transfer_nat_puzzles"].items() if any(p % 2 == 0 for p in pids)
+        }
+        self.assertEqual(len(expected_nats), 51)
+        self.assertEqual(valid_entities["top_transfers_nationality"], expected_nats)
+
+    def test_player_chain_anyone_but_this_and_that_alignment_and_lookahead(self):
+        """player_chain, anyone_but, and this_and_that prioritize derby pairs, reserve upcoming puzzles, and fall back to single clubs."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+
+        # Find a derby pair with puzzles in all three modes (e.g., Bayern Munich vs Borussia Dortmund or Barcelona vs Real Madrid)
+        ab_pair = ("bayern munich", "borussia dortmund")
+        self.assertGreater(len(meta["anyone_but_pair_puzzles"].get(ab_pair, [])), 0)
+        ab_target = meta["anyone_but_pair_puzzles"][ab_pair][0]
+
+        pc_pair = ("barcelona", "real madrid")
+        self.assertGreater(len(meta["player_chain_pair_puzzles"].get(pc_pair, [])), 0)
+        pc_target = meta["player_chain_pair_puzzles"][pc_pair][0]
+
+        tat_pair = next(
+            (pk for pk, pids in sorted(meta["this_and_that_pair_puzzles"].items()) if pids),
+            None,
+        )
+        self.assertIsNotNone(tat_pair)
+        tat_target = meta["this_and_that_pair_puzzles"][tat_pair][0]
+
+        # Seed cursors directly before each target derby-pair puzzle so non-matchday rotation
+        # would burn them without lookahead reservation.
+        def _prev_id(pnum):
+            return 360 if pnum <= 1 else pnum - 1
+
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {
+                    "player_chain": _prev_id(pc_target),
+                    "anyone_but": _prev_id(ab_target),
+                    "this_and_that": _prev_id(tat_target),
+                },
+                "matchday_context": None,
+            }
+        }
+        fixtures = {
+            "2026-08-04": [
+                {
+                    "date": "2026-08-04",
+                    "clash_name": "Der Klassiker",
+                    "competition": "Bundesliga",
+                    "home_club": "Borussia Dortmund",
+                    "away_club": "Bayern Munich",
+                    "hook": "⚔️ DER KLASSIKER SPECIAL!",
+                    "hashtags": ["#DerKlassiker"],
+                }
+            ],
+            "2026-08-05": [
+                {
+                    "date": "2026-08-05",
+                    "clash_name": "El Clásico",
+                    "competition": "La Liga",
+                    "home_club": "Barcelona",
+                    "away_club": "Real Madrid",
+                    "hook": "⚔️ EL CLÁSICO SPECIAL!",
+                    "hashtags": ["#ElClasico"],
+                }
+            ],
+            "2026-08-06": [
+                {
+                    "date": "2026-08-06",
+                    "clash_name": f"{tat_pair[0].title()} vs {tat_pair[1].title()}",
+                    "competition": "UEFA Champions League",
+                    "home_club": tat_pair[0].title(),
+                    "away_club": tat_pair[1].title(),
+                    "hook": "⚔️ UCL SHOWDOWN!",
+                    "hashtags": ["#UCL"],
+                }
+            ],
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=12,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        # Non-matchdays 2026-07-28 .. 2026-08-03 must NOT burn the upcoming derby-pair puzzles
+        for d_str in sorted(out.keys()):
+            if "2026-07-28" <= d_str <= "2026-08-03":
+                self.assertNotEqual(
+                    out[d_str]["puzzles"]["anyone_but"],
+                    ab_target,
+                    f"anyone_but burned upcoming Der Klassiker pair #{ab_target} on {d_str}",
+                )
+                self.assertNotEqual(
+                    out[d_str]["puzzles"]["player_chain"],
+                    pc_target,
+                    f"player_chain burned upcoming El Clásico pair #{pc_target} on {d_str}",
+                )
+                self.assertNotEqual(
+                    out[d_str]["puzzles"]["this_and_that"],
+                    tat_target,
+                    f"this_and_that burned upcoming derby pair #{tat_target} on {d_str}",
+                )
+
+        # 2026-08-04 Der Klassiker -> anyone_but picks an exact shared-club derby pair
+        ab_md = out["2026-08-04"]["puzzles"]["anyone_but"]
+        self.assertIn(
+            ab_pair,
+            meta["puzzle_to_anyone_but_pairs"].get(ab_md, frozenset()),
+            f"Expected exact Der Klassiker pair for anyone_but #{ab_md}",
+        )
+
+        # 2026-08-05 El Clásico -> player_chain picks a dual-club puzzle covering both clubs
+        pc_md = out["2026-08-05"]["puzzles"]["player_chain"]
+        self.assertTrue(
+            set(pc_pair).issubset(meta["puzzle_to_player_chain_clubs"].get(pc_md, frozenset())),
+            f"Expected El Clásico dual-club player_chain #{pc_md}",
+        )
+
+        # 2026-08-06 -> this_and_that picks a dual-club puzzle covering both clubs
+        tat_md = out["2026-08-06"]["puzzles"]["this_and_that"]
+        self.assertTrue(
+            set(tat_pair).issubset(meta["puzzle_to_this_and_that_clubs"].get(tat_md, frozenset())),
+            f"Expected dual-club this_and_that #{tat_md} for {tat_pair}",
+        )
+
+        valid, issues = audit_schedule_freeze(out, entity_freeze_after="2026-07-27")
+        self.assertTrue(valid, f"Club mode alignment schedule violated freeze: {issues}")
+
+    def test_upcoming_ledger_player_chain_anyone_but_this_and_that_alignment(self):
+        """Regenerated ledger must align player_chain, anyone_but, and this_and_that across upcoming club matchdays."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        club_days = 0
+        pc_aligned = 0
+        pc_pair_aligned = 0
+        ab_aligned = 0
+        ab_exact_pair_aligned = 0
+        tat_aligned = 0
+        tat_pair_aligned = 0
+
+        for d_str, entry in sorted(self.ledger.items()):
+            if d_str < "2026-12-22":
+                continue
+            ctx = entry.get("matchday_context")
+            if not ctx:
+                continue
+            comp = canonicalize_competition_name(ctx.get("competition", ""))
+            if comp in cps.INTERNATIONAL_COMPETITIONS:
+                continue
+            club_days += 1
+            h = canonicalize_club_name(ctx.get("home_club", ""))
+            a = canonicalize_club_name(ctx.get("away_club", ""))
+            clubs = {h, a}
+            pair = tuple(sorted([h, a]))
+            puzzles = entry["puzzles"]
+
+            pc_clubs = meta["puzzle_to_player_chain_clubs"].get(
+                puzzles["player_chain"], frozenset()
+            )
+            if clubs & pc_clubs:
+                pc_aligned += 1
+            if h in pc_clubs and a in pc_clubs:
+                pc_pair_aligned += 1
+
+            ab_clubs = meta["puzzle_to_anyone_but_clubs"].get(puzzles["anyone_but"], frozenset())
+            ab_pairs = meta["puzzle_to_anyone_but_pairs"].get(puzzles["anyone_but"], frozenset())
+            if clubs & ab_clubs:
+                ab_aligned += 1
+            if pair in ab_pairs:
+                ab_exact_pair_aligned += 1
+
+            tat_clubs = meta["puzzle_to_this_and_that_clubs"].get(
+                puzzles["this_and_that"], frozenset()
+            )
+            if clubs & tat_clubs:
+                tat_aligned += 1
+            if h in tat_clubs and a in tat_clubs:
+                tat_pair_aligned += 1
+
+        self.assertEqual(club_days, 55)
+        self.assertGreaterEqual(pc_aligned / club_days, 0.90)
+        self.assertGreater(pc_pair_aligned, 0)
+        self.assertGreaterEqual(ab_aligned / club_days, 0.90)
+        self.assertGreater(ab_exact_pair_aligned, 0)
+        self.assertGreaterEqual(tat_aligned / club_days, 0.80)
+        self.assertGreater(tat_pair_aligned, 0)
 
 
 if __name__ == "__main__":

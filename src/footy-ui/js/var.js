@@ -5,6 +5,7 @@ import {
   isSpanishLocale,
   uiT,
   _tKey,
+  fetchGiphyGif,
   faIconSvg,
   ICON_CHECK_CIRCLE,
   ICON_CANCEL,
@@ -12,7 +13,6 @@ import {
   ICON_FLAG,
   ICON_ROTATE_RIGHT,
 } from './core.js';
-import { fetchGiphyGif } from './giphy.js';
 import { normalizeStr } from './normalization.js';
 import { isVarSupportedGame } from './registry.js';
 import { runtimeState, varState, activeWrongGuessesInstances } from './state.js';

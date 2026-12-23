@@ -358,13 +358,12 @@
         : `${path.includes('/es/games/') ? '../../games/' : '../games/'}footy-pass-and-play.min.js`;
       pnpPromise = new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = url;
-        const fail = (e) => {
+        const fail = (err) => {
           pnpPromise = null;
-          if (s.remove) s.remove();
-          else s.parentNode?.removeChild?.(s);
-          rej(e);
+          s.remove?.();
+          rej(err || new Error('Pass & Play load failed'));
         };
+        s.src = url;
         s.onload = () => (getPnp() ? res(getPnp()) : fail());
         s.onerror = fail;
         target.appendChild(s);
