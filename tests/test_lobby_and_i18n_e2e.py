@@ -326,10 +326,14 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             "top_transfers",
             "top_scorers",
             "more_or_less",
+            "linem_up",
+            "teammates",
+            "player_chain",
+            "transfer_destination",
         }
         cases = (
-            ("en", "/index.html", "Showing 6 of 12", "Showing 12 of 12"),
-            ("es", "/es/index.html", "Mostrando 6 de 12", "Mostrando 12 de 12"),
+            ("en", "/index.html", "Showing 10 of 12", "Showing 12 of 12"),
+            ("es", "/es/index.html", "Mostrando 10 de 12", "Mostrando 12 de 12"),
         )
         for lang, route, expected_2p_showing, expected_all_showing in cases:
             with self.subTest(lang=lang, route=route):
@@ -345,7 +349,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     f"{route} 2-Player filter chip (.fa-filter-chip-2p) should be visible",
                 )
 
-                # Verify [data-pnp-badge="true"] is present on exactly the 6 Pass & Play games
+                # Verify [data-pnp-badge="true"] is present on exactly the 10 Pass & Play games
                 badged_ids = set(
                     page.evaluate(
                         """() => Array.from(document.querySelectorAll('#games-grid a[data-game-id]'))
@@ -361,7 +365,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 # Activate 2-Player filter chip
                 chip_2p.click()
-                self._wait_for_lobby_cards(page, 6)
+                self._wait_for_lobby_cards(page, 10)
                 self.assertEqual(
                     chip_2p.get_attribute("aria-pressed"),
                     "true",
@@ -383,7 +387,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertEqual(
                     {c["id"] for c in visible_2p_cards},
                     expected_pnp_ids,
-                    f"{route} two_player filter should show only the 6 supported games",
+                    f"{route} two_player filter should show only the 10 supported games",
                 )
                 for card in visible_2p_cards:
                     self.assertTrue(
