@@ -455,8 +455,14 @@ test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, floating
   assert.ok(icsEn.includes('BEGIN:VCALENDAR\r\n'));
   assert.ok(icsEn.includes('VERSION:2.0\r\n'));
   assert.ok(icsEn.includes('BEGIN:VEVENT\r\n'));
-  assert.ok(icsEn.includes('DTSTART:20261222T093000\r\n'), 'DTSTART must be floating local time');
-  assert.ok(icsEn.includes('DTEND:20261222T094500\r\n'), 'DTEND must be 15 minutes after DTSTART');
+  assert.ok(
+    icsEn.includes('DTSTART:20261223T093000\r\n'),
+    'DTSTART must roll past reminder times forward to tomorrow in floating local time'
+  );
+  assert.ok(
+    icsEn.includes('DTEND:20261223T094500\r\n'),
+    'DTEND must be 15 minutes after rolled-over DTSTART'
+  );
   assert.ok(/DTSTAMP:\d{8}T\d{6}Z\r\n/.test(icsEn), 'DTSTAMP must be UTC with Z suffix');
   assert.ok(icsEn.includes('RRULE:FREQ=DAILY\r\n'));
   assert.ok(
@@ -558,7 +564,7 @@ test('constructs prefilled Google Calendar deep-link URLs in EN and ES', () => {
   const enUrl = new URL(h.FootyUI.buildGoogleCalendarUrl({ time: '09:00', isEs: false, now }));
   assert.strictEqual(enUrl.origin + enUrl.pathname, 'https://calendar.google.com/calendar/render');
   assert.strictEqual(enUrl.searchParams.get('action'), 'TEMPLATE');
-  assert.strictEqual(enUrl.searchParams.get('dates'), '20261222T090000/20261222T091500');
+  assert.strictEqual(enUrl.searchParams.get('dates'), '20261223T090000/20261223T091500');
   assert.strictEqual(enUrl.searchParams.get('recur'), 'RRULE:FREQ=DAILY');
   assert.strictEqual(enUrl.searchParams.get('text'), 'Playmaker Daily Football Trivia');
   assert.ok(
@@ -597,6 +603,82 @@ test('constructs prefilled Google Calendar deep-link URLs in EN and ES', () => {
     !customGcal.searchParams.get('details').includes('utm_source=calendar_reminder'),
     'Explicit opts.url override must not be overwritten with default UTM URL'
   );
+});
+
+test('rolls past or exact-minute reminder times to tomorrow while keeping future times today across late-night and year-end boundaries', () => {
+  const h = createHarness('/games/top_transfers.html');
+
+  // 1. Future time today stays on today's date
+  const midday = new Date(2026, 11, 22, 12, 0, 0);
+  const futureIcs = h.FootyUI.buildDailyReminderIcs({ time: '15:30', isEs: false, now: midday });
+  assert.ok(
+    futureIcs.includes('DTSTART:20261222T153000\r\n'),
+    'Future time today must keep today as DTSTART'
+  );
+  assert.ok(
+    futureIcs.includes('DTEND:20261222T154500\r\n'),
+    'Future time today must keep today as DTEND'
+  );
+  const futureGcal = new URL(
+    h.FootyUI.buildGoogleCalendarUrl({ time: '15:30', isEs: false, now: midday })
+  );
+  assert.strictEqual(futureGcal.searchParams.get('dates'), '20261222T153000/20261222T154500');
+
+  // 2. Exact-minute equality (start === base) rolls forward to tomorrow
+  const exactNow = new Date(2026, 11, 22, 9, 0, 0, 0);
+  const exactIcs = h.FootyUI.buildDailyReminderIcs({ time: '09:00', isEs: false, now: exactNow });
+  assert.ok(
+    exactIcs.includes('DTSTART:20261223T090000\r\n'),
+    'Exact-minute equality must roll DTSTART to tomorrow'
+  );
+  assert.ok(
+    exactIcs.includes('DTEND:20261223T091500\r\n'),
+    'Exact-minute equality must roll DTEND to tomorrow'
+  );
+  const exactGcal = new URL(
+    h.FootyUI.buildGoogleCalendarUrl({ time: '09:00', isEs: false, now: exactNow })
+  );
+  assert.strictEqual(exactGcal.searchParams.get('dates'), '20261223T090000/20261223T091500');
+
+  // 3. Late-night past time (23:50 when now is 23:55) rolls start to tomorrow and end past midnight
+  const lateNightNow = new Date(2026, 11, 22, 23, 55, 0);
+  const lateNightIcs = h.FootyUI.buildDailyReminderIcs({
+    time: '23:50',
+    isEs: false,
+    now: lateNightNow,
+  });
+  assert.ok(
+    lateNightIcs.includes('DTSTART:20261223T235000\r\n'),
+    'Past 23:50 must roll DTSTART to tomorrow 23:50'
+  );
+  assert.ok(
+    lateNightIcs.includes('DTEND:20261224T000500\r\n'),
+    'Past 23:50 must roll DTEND cleanly past midnight into the following day'
+  );
+  const lateNightGcal = new URL(
+    h.FootyUI.buildGoogleCalendarUrl({ time: '23:50', isEs: false, now: lateNightNow })
+  );
+  assert.strictEqual(lateNightGcal.searchParams.get('dates'), '20261223T235000/20261224T000500');
+
+  // 4. Year-end rollover (Dec 31 -> Jan 1 of next year)
+  const yearEndNow = new Date(2026, 11, 31, 18, 0, 0);
+  const yearEndIcs = h.FootyUI.buildDailyReminderIcs({
+    time: '09:00',
+    isEs: false,
+    now: yearEndNow,
+  });
+  assert.ok(
+    yearEndIcs.includes('DTSTART:20270101T090000\r\n'),
+    'Dec 31 past reminder must roll DTSTART to Jan 1 next year'
+  );
+  assert.ok(
+    yearEndIcs.includes('DTEND:20270101T091500\r\n'),
+    'Dec 31 past reminder must roll DTEND to Jan 1 next year'
+  );
+  const yearEndGcal = new URL(
+    h.FootyUI.buildGoogleCalendarUrl({ time: '09:00', isEs: false, now: yearEndNow })
+  );
+  assert.strictEqual(yearEndGcal.searchParams.get('dates'), '20270101T090000/20270101T091500');
 });
 
 test('persists reminder preferences in localStorage and falls back safely on invalid or throwing storage', () => {
