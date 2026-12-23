@@ -14,6 +14,7 @@ import {
 import { FootyDialog, moveFocusSafely, preserveFocusOnRemoval } from './accessibility.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';
+import { consumeBufferedInstallPrompt } from './pwa-prompt-buffer.js';
 
 // ────────────────────────────────────────────────────────
 // PWA Service Worker & Install Prompt System
@@ -293,6 +294,14 @@ export function initPWAInstall(skipSwReg) {
     buf.onPrompt = null;
     buf.onInstalled = null;
     delete window.__faPwaBuffer;
+  }
+
+  // Detach and drain module-level shell/index prompt buffer if present
+  if (typeof consumeBufferedInstallPrompt === 'function') {
+    const modPrompt = consumeBufferedInstallPrompt();
+    if (!bufferedInstalled && !bufferedPrompt && modPrompt) {
+      bufferedPrompt = modPrompt;
+    }
   }
 
   if (!listenersBound) {

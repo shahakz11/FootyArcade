@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, urljoin, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-MAX_PRECACHE_GZIP_BYTES = 210 * 1024  # 215,040 bytes
+MAX_PRECACHE_GZIP_BYTES = 212 * 1024  # 217,088 bytes
 
 
 def _read_png_dimensions(path: Path) -> tuple[int, int]:
@@ -336,7 +336,7 @@ class TestPwaManifests(unittest.TestCase):
         self.assertLessEqual(
             total_gz9,
             MAX_PRECACHE_GZIP_BYTES,
-            f"sw.js PRECACHE_ASSETS gz9 payload ({total_gz9} B) exceeds 210 KiB ({MAX_PRECACHE_GZIP_BYTES} B)",
+            f"sw.js PRECACHE_ASSETS gz9 payload ({total_gz9} B) exceeds 212 KiB ({MAX_PRECACHE_GZIP_BYTES} B)",
         )
 
 

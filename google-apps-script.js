@@ -632,13 +632,20 @@ function isInternalReferrer_(referrer) {
 }
 
 const EVENT_TIMESTAMP_MAX_SKEW_MS = 24 * 60 * 60 * 1000;
+const OFFLINE_EVENT_TIMESTAMP_MAX_PAST_SKEW_MS = 7 * 24 * 60 * 60 * 1000;
+const OFFLINE_TELEMETRY_EVENT_NAMES = {
+  offline_fallback_shown: true,
+  offline_retry_click: true,
+  offline_cached_game_click: true,
+};
 const ISO_UTC_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 
 /**
- * Validates a client-supplied ISO-8601 UTC timestamp against a +/- 24 hour skew window.
+ * Validates a client-supplied ISO-8601 UTC timestamp against a +/- 24 hour skew window
+ * (or up to 7 days in the past / 24 hours in the future for allowlisted offline telemetry events).
  * Falls back to server ISO timestamp when missing, malformed, rolled-over, or out of window.
  */
-function resolveEventTimestamp(rawTimestamp, nowDate) {
+function resolveEventTimestamp(rawTimestamp, nowDate, eventName) {
   const now = nowDate instanceof Date ? nowDate : new Date();
   const fallback = now.toISOString();
   if (typeof rawTimestamp !== 'string' || !ISO_UTC_TIMESTAMP_RE.test(rawTimestamp)) {
@@ -652,7 +659,14 @@ function resolveEventTimestamp(rawTimestamp, nowDate) {
   if (parsed.toISOString().slice(0, 19) !== rawTimestamp.slice(0, 19)) {
     return fallback;
   }
-  if (Math.abs(parsedMs - now.getTime()) > EVENT_TIMESTAMP_MAX_SKEW_MS) {
+  const diffMs = parsedMs - now.getTime();
+  const isOfflineEvent =
+    typeof eventName === 'string' &&
+    Object.prototype.hasOwnProperty.call(OFFLINE_TELEMETRY_EVENT_NAMES, eventName);
+  const maxPastMs = isOfflineEvent
+    ? OFFLINE_EVENT_TIMESTAMP_MAX_PAST_SKEW_MS
+    : EVENT_TIMESTAMP_MAX_SKEW_MS;
+  if (diffMs > EVENT_TIMESTAMP_MAX_SKEW_MS || diffMs < -maxPastMs) {
     return fallback;
   }
   return parsed.toISOString();
@@ -1907,7 +1921,7 @@ function handleAnalyticsBatch_(payload) {
     if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
       try {
         const fastRows = validEvents.map((item) => {
-          const eventTimestamp = resolveEventTimestamp(item.timestamp, now);
+          const eventTimestamp = resolveEventTimestamp(item.timestamp, now, item.eventName);
           return sanitizeRow(buildEventsRow(cachedHeaders, item, eventTimestamp));
         });
         Sheets.Spreadsheets.Values.append(
@@ -1949,7 +1963,7 @@ function handleAnalyticsBatch_(payload) {
     }
     const eventHeaders = ensureEventsHeaders(sheet);
     const rows = validEvents.map((item) => {
-      const eventTimestamp = resolveEventTimestamp(item.timestamp, now);
+      const eventTimestamp = resolveEventTimestamp(item.timestamp, now, item.eventName);
       return sanitizeRow(buildEventsRow(eventHeaders, item, eventTimestamp));
     });
     const startRow = sheet.getLastRow() + 1;
@@ -2097,7 +2111,7 @@ function doPost(e) {
               : buildEventsRow(
                   cachedHeaders,
                   payload,
-                  resolveEventTimestamp(payload.timestamp, now)
+                  resolveEventTimestamp(payload.timestamp, now, payload.eventName)
                 );
           Sheets.Spreadsheets.Values.append(
             { values: [sanitizeRow(fastRow)] },
@@ -2130,7 +2144,7 @@ function doPost(e) {
         sheet = doc.insertSheet(sheetName);
       }
       const eventHeaders = ensureEventsHeaders(sheet);
-      const eventTimestamp = resolveEventTimestamp(payload.timestamp, now);
+      const eventTimestamp = resolveEventTimestamp(payload.timestamp, now, payload.eventName);
       const eventRow = buildEventsRow(eventHeaders, payload, eventTimestamp);
       sheet.appendRow(sanitizeRow(eventRow));
     }
