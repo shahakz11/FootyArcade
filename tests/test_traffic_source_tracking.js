@@ -953,6 +953,17 @@ async function runShareAttributionTests() {
     'P2 Score',
     'Reason',
     'Round Number',
+    'Solve Time Sec',
+    'Challenger Solve Time Sec',
+    'Is Replay',
+    'Tie Breaker',
+    'Challenger Rarity',
+    'Outcome Reason',
+    'Platform',
+    'Install Method',
+    'Cached Game Count',
+    'Challenge ID',
+    'Entry Source',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share

@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=29"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=29"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-NJ3UISS2.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-UP5QNLIC.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=29" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=30"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=30"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-I2N62436.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-WO7Z7WTX.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=30" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=29"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=30"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -85,171 +85,7 @@
         }
     </style>
 <!-- GEO:JSONLD_START -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "@id": "https://playmaker.best/#organization",
-          "name": "Playmaker",
-          "url": "https://playmaker.best/",
-          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026 (septiembre de 2025 para Más o Menos).",
-          "logo": {
-            "@type": "ImageObject",
-            "url": "https://playmaker.best/assets/logo.png",
-            "width": 512,
-            "height": 512
-          },
-          "contactPoint": {
-            "@type": "ContactPoint",
-            "contactType": "customer support",
-            "url": "https://playmaker.best/contact.html",
-            "availableLanguage": [
-              "English",
-              "Spanish"
-            ]
-          },
-          "sameAs": [
-            "https://www.instagram.com/playmaker.best1",
-            "https://www.tiktok.com/@playmaker.best",
-            "https://www.youtube.com/@best.playmaker",
-            "https://github.com/shahakz11/FootyArcade"
-          ]
-        },
-        {
-          "@type": "WebSite",
-          "@id": "https://playmaker.best/#website",
-          "name": "Playmaker",
-          "url": "https://playmaker.best/es/",
-          "inLanguage": "es",
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          }
-        },
-        {
-          "@type": "VideoGame",
-          "name": "Quiz Cuadrícula de Fútbol - Esto y Aquello",
-          "description": "Juega gratis a nuestra Cuadrícula de Fútbol diaria. Nombra a todos los futbolistas que cumplen ambas condiciones con datos de Transfermarkt.",
-          "inLanguage": "es",
-          "url": "https://playmaker.best/es/games/this_and_that.html",
-          "image": "https://playmaker.best/assets/social_share.png",
-          "datePublished": "2026-11-02",
-          "dateModified": "2026-12-23",
-          "genre": [
-            "Trivia",
-            "Deportes"
-          ],
-          "gamePlatform": "Web",
-          "operatingSystem": "Web",
-          "playMode": [
-            "SinglePlayer",
-            "MultiPlayer"
-          ],
-          "numberOfPlayers": {
-            "@type": "QuantitativeValue",
-            "minValue": 1,
-            "maxValue": 2
-          },
-          "applicationCategory": "GameApplication",
-          "isAccessibleForFree": true,
-          "isPartOf": {
-            "@id": "https://playmaker.best/#website"
-          },
-          "author": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          }
-        },
-        {
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {
-              "@type": "ListItem",
-              "position": 1,
-              "name": "Inicio",
-              "item": "https://playmaker.best/es/"
-            },
-            {
-              "@type": "ListItem",
-              "position": 2,
-              "name": "Esto y Aquello",
-              "item": "https://playmaker.best/es/games/this_and_that.html"
-            }
-          ]
-        },
-        {
-          "@type": "HowTo",
-          "name": "Cómo jugar a Esto y Aquello (Cuadrícula de Fútbol)",
-          "description": "Instrucciones paso a paso para jugar a Esto y Aquello, la Cuadrícula de Fútbol diaria de Playmaker.",
-          "step": [
-            {
-              "@type": "HowToStep",
-              "position": 1,
-              "name": "Lee ambas condiciones",
-              "text": "Revisa los dos criterios de la parte superior, como pasos por dos clubes, combinaciones de club y país, ligas o grandes títulos."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 2,
-              "name": "Encuentra a cada jugador válido",
-              "text": "Busca y envía futbolistas que cumplan ambas afirmaciones a la vez antes de agotar tus 5 vidas."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 3,
-              "name": "Completa todo el tablero",
-              "text": "Utiliza las pistas si lo necesitas para descubrir a los jugadores restantes y proteger tu racha diaria."
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "¿Qué es Esto y Aquello?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos condiciones de carrera a la vez."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "¿Cuántas vidas tengo en Esto y Aquello?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Dispones de 5 vidas en Esto y Aquello. Los fallos restan 1 vida mientras los aciertos completan el panel."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "¿Con qué base de datos se verifica Esto y Aquello?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "¿Se puede jugar Esto y Aquello en modo Pasar y Jugar para 2 jugadores?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Sí. Pulsa Pasar y Jugar en Esto y Aquello para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://playmaker.best/#organization","name":"Playmaker","url":"https://playmaker.best/","description":"Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026 (septiembre de 2025 para Más o Menos).","logo":{"@type":"ImageObject","url":"https://playmaker.best/assets/logo.png","width":512,"height":512},"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://playmaker.best/contact.html","availableLanguage":["English","Spanish"]},"sameAs":["https://www.instagram.com/playmaker.best1","https://www.tiktok.com/@playmaker.best","https://www.youtube.com/@best.playmaker","https://github.com/shahakz11/FootyArcade"]},{"@type":"WebSite","@id":"https://playmaker.best/#website","name":"Playmaker","url":"https://playmaker.best/es/","inLanguage":"es","publisher":{"@id":"https://playmaker.best/#organization"}},{"@type":"VideoGame","name":"Quiz Cuadrícula de Fútbol - Esto y Aquello","description":"Juega gratis a nuestra Cuadrícula de Fútbol diaria. Nombra a todos los futbolistas que cumplen ambas condiciones con datos de Transfermarkt.","inLanguage":"es","url":"https://playmaker.best/es/games/this_and_that.html","image":"https://playmaker.best/assets/social_share.png","datePublished":"2026-11-02","dateModified":"2026-12-23","genre":["Trivia","Deportes"],"gamePlatform":"Web","operatingSystem":"Web","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"applicationCategory":"GameApplication","isAccessibleForFree":true,"isPartOf":{"@id":"https://playmaker.best/#website"},"author":{"@id":"https://playmaker.best/#organization"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://playmaker.best/es/"},{"@type":"ListItem","position":2,"name":"Esto y Aquello","item":"https://playmaker.best/es/games/this_and_that.html"}]},{"@type":"HowTo","name":"Cómo jugar a Esto y Aquello (Cuadrícula de Fútbol)","description":"Instrucciones paso a paso para jugar a Esto y Aquello, la Cuadrícula de Fútbol diaria de Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Lee ambas condiciones","text":"Revisa los dos criterios de la parte superior, como pasos por dos clubes, combinaciones de club y país, ligas o grandes títulos."},{"@type":"HowToStep","position":2,"name":"Encuentra a cada jugador válido","text":"Busca y envía futbolistas que cumplan ambas afirmaciones a la vez antes de agotar tus 5 vidas."},{"@type":"HowToStep","position":3,"name":"Completa todo el tablero","text":"Utiliza las pistas si lo necesitas para descubrir a los jugadores restantes y proteger tu racha diaria."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Qué es Esto y Aquello?","acceptedAnswer":{"@type":"Answer","text":"Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos condiciones de carrera a la vez."}},{"@type":"Question","name":"¿Cuántas vidas tengo en Esto y Aquello?","acceptedAnswer":{"@type":"Answer","text":"Dispones de 5 vidas en Esto y Aquello. Los fallos restan 1 vida mientras los aciertos completan el panel."}},{"@type":"Question","name":"¿Con qué base de datos se verifica Esto y Aquello?","acceptedAnswer":{"@type":"Answer","text":"Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."}},{"@type":"Question","name":"¿Se puede jugar Esto y Aquello en modo Pasar y Jugar para 2 jugadores?","acceptedAnswer":{"@type":"Answer","text":"Sí. Pulsa Pasar y Jugar en Esto y Aquello para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24 antialiased selection:bg-accent selection:text-black">
@@ -426,132 +262,132 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
 
 <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
 <!-- GEO:ARTICLE_START -->
-            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
-                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    ¿Qué es Esto y Aquello?
-                </h2>
-                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios a la vez. Los tableros incluyen pasos por dos clubes, club y nacionalidad, MLS, Liga Pro Saudí y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Completa cada casilla antes de perder 5 vidas. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Nuevos retos diarios a las 00:00 UTC con 7 días de archivo.
-                </p>
-                <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
-                    <p><strong>Cobertura de la Base de Datos:</strong> Etapas en clubes sénior, nacionalidades y plantillas de MLS/Liga Pro Saudí de Transfermarkt (1990–junio de 2026), más Champions League y Mundial (1990–2026) y Balón de Oro (1956–2026) de Wikidata.</p>
-                    <p><strong>Verificación VAR:</strong> Los jugadores pueden enviar cualquier respuesta disputada al motor automatizado del VAR para apelar registros reales de fichajes y partidos.</p>
-                </div>
-            </article>
+<article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+<h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
+¿Qué es Esto y Aquello?
+</h2>
+<p class="font-body text-on-surface-variant text-sm leading-relaxed">
+Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios a la vez. Los tableros incluyen pasos por dos clubes, club y nacionalidad, MLS, Liga Pro Saudí y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Completa cada casilla antes de perder 5 vidas. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Nuevos retos diarios a las 00:00 UTC con 7 días de archivo.
+</p>
+<div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
+<p><strong>Cobertura de la Base de Datos:</strong> Etapas en clubes sénior, nacionalidades y plantillas de MLS/Liga Pro Saudí de Transfermarkt (1990–junio de 2026), más Champions League y Mundial (1990–2026) y Balón de Oro (1956–2026) de Wikidata.</p>
+<p><strong>Verificación VAR:</strong> Los jugadores pueden enviar cualquier respuesta disputada al motor automatizado del VAR para apelar registros reales de fichajes y partidos.</p>
+</div>
+</article>
 <!-- GEO:ARTICLE_END -->
 <!-- GEO:HOWTO_FAQ_START -->
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
-                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    Datos Clave de Esto y Aquello
-                </h2>
-                <div class="overflow-x-auto">
-                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
-                        <tbody class="divide-y divide-white/5">
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Formato</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Tablero de doble intersección con pistas de club y posición</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Vidas</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Vidas</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Fuente de Datos</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt y Wikidata (actualizado a junio de 2026)</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Reinicio Diario</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Archivo de 7 Días</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Últimos 7 días jugables</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
-                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    Cómo jugar a Esto y Aquello (Cuadrícula de Fútbol)
-                </h2>
-                <ol class="space-y-4">
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Lee ambas condiciones</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Revisa los dos criterios de la parte superior, como pasos por dos clubes, combinaciones de club y país, ligas o grandes títulos.</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Encuentra a cada jugador válido</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Busca y envía futbolistas que cumplan ambas afirmaciones a la vez antes de agotar tus 5 vidas.</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Completa todo el tablero</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Utiliza las pistas si lo necesitas para descubrir a los jugadores restantes y proteger tu racha diaria.</p>
-                        </div>
-                    </li>
-                </ol>
-            </section>
-            <section class="space-y-4" aria-labelledby="faq-heading">
-                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PREGUNTAS FRECUENTES</h2>
-                <div class="space-y-3">
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>¿Qué es Esto y Aquello?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos condiciones de carrera a la vez.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>¿Cuántas vidas tengo en Esto y Aquello?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Dispones de 5 vidas en Esto y Aquello. Los fallos restan 1 vida mientras los aciertos completan el panel.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>¿Con qué base de datos se verifica Esto y Aquello?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>¿Se puede jugar Esto y Aquello en modo Pasar y Jugar para 2 jugadores?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Sí. Pulsa Pasar y Jugar en Esto y Aquello para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo.</p>
-                        </div>
-                    </details>
-                </div>
-            </section>
-            <section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
-                <div class="space-y-1.5">
-                    <h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                        Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
-                    </h2>
-                    <p class="font-body text-sm text-on-surface-variant leading-relaxed">Domina la cuadrícula de fútbol de doble criterio con 5 vidas, cruces de clubes y selecciones, pistas de posición y Revisar VAR.</p>
-                </div>
-                <a href="/es/guias/estrategia-esto-y-aquello/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
-                    <span>Leer Guía Completa de Esto y Aquello</span>
-                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-                </a>
-            </section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+<h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Datos Clave de Esto y Aquello
+</h2>
+<div class="overflow-x-auto">
+<table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+<tbody class="divide-y divide-white/5">
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Formato</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Tablero de doble intersección con pistas de club y posición</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Vidas</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">5 Vidas</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Fuente de Datos</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt y Wikidata (actualizado a junio de 2026)</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Reinicio Diario</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Archivo de 7 Días</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Últimos 7 días jugables</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+<h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Cómo jugar a Esto y Aquello (Cuadrícula de Fútbol)
+</h2>
+<ol class="space-y-4">
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Lee ambas condiciones</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Revisa los dos criterios de la parte superior, como pasos por dos clubes, combinaciones de club y país, ligas o grandes títulos.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Encuentra a cada jugador válido</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Busca y envía futbolistas que cumplan ambas afirmaciones a la vez antes de agotar tus 5 vidas.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Completa todo el tablero</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Utiliza las pistas si lo necesitas para descubrir a los jugadores restantes y proteger tu racha diaria.</p>
+</div>
+</li>
+</ol>
+</section>
+<section class="space-y-4" aria-labelledby="faq-heading">
+<h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PREGUNTAS FRECUENTES</h2>
+<div class="space-y-3">
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>¿Qué es Esto y Aquello?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos condiciones de carrera a la vez.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>¿Cuántas vidas tengo en Esto y Aquello?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Dispones de 5 vidas en Esto y Aquello. Los fallos restan 1 vida mientras los aciertos completan el panel.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>¿Con qué base de datos se verifica Esto y Aquello?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>¿Se puede jugar Esto y Aquello en modo Pasar y Jugar para 2 jugadores?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Sí. Pulsa Pasar y Jugar en Esto y Aquello para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo.</p>
+</div>
+</details>
+</div>
+</section>
+<section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
+<div class="space-y-1.5">
+<h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Domina la cuadrícula de fútbol de doble criterio con 5 vidas, cruces de clubes y selecciones, pistas de posición y Revisar VAR.</p>
+</div>
+<a href="/es/guias/estrategia-esto-y-aquello/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
+<span>Leer Guía Completa de Esto y Aquello</span>
+<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+</a>
+</section>
 <!-- GEO:HOWTO_FAQ_END -->
 
 <div id="fa-game-suggestions" data-current-game="this_and_that">
@@ -726,87 +562,87 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
 <a href="../" class="hover:underline hover:text-accent transition-colors">Todos los Juegos</a>
 </div>
 <!-- GEO:GAME_FOOTER_LINKS_START -->
-        <div class="fa-footer-links mt-2">
-            <a href="top_transfers.html" class="hover:underline hover:text-accent transition-colors">Top Fichajes</a>
-            <span aria-hidden="true">·</span>
-            <a href="transfer_destination.html" class="hover:underline hover:text-accent transition-colors">Destino de Fichaje</a>
-            <span aria-hidden="true">·</span>
-            <a href="top_scorers.html" class="hover:underline hover:text-accent transition-colors">Máximos Goleadores</a>
-            <span aria-hidden="true">·</span>
-            <a href="club_connect.html" class="hover:underline hover:text-accent transition-colors">Conexión de Clubes</a>
-            <span aria-hidden="true">·</span>
-            <a href="player_chain.html" class="hover:underline hover:text-accent transition-colors">Cadena de Jugadores</a>
-            <span aria-hidden="true">·</span>
-            <a href="played_with.html" class="hover:underline hover:text-accent transition-colors">Jugó Con</a>
-            <span aria-hidden="true">·</span>
-            <a href="passport_fc.html" class="hover:underline hover:text-accent transition-colors">Pasaporte FC</a>
-            <span aria-hidden="true">·</span>
-            <a href="anyone_but.html" class="hover:underline hover:text-accent transition-colors">Cualquiera Menos</a>
-            <span aria-hidden="true">·</span>
-            <a href="linem_up.html" class="hover:underline hover:text-accent transition-colors">Once Inicial</a>
-            <span aria-hidden="true">·</span>
-            <a href="teammates.html" class="hover:underline hover:text-accent transition-colors">Compañeros</a>
-            <span aria-hidden="true">·</span>
-            <a href="more_or_less.html" class="hover:underline hover:text-accent transition-colors">Más o Menos</a>
-        </div>
-        <div class="fa-footer-links mt-2">
-            <a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a>
-        </div>
-        <div class="fa-footer-links mt-2">
-            <a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-mas-o-menos/" class="hover:underline hover:text-accent transition-colors">Estrategia Más o Menos</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-destino-de-fichaje/" class="hover:underline hover:text-accent transition-colors">Estrategia Destino de Fichaje</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-once-inicial/" class="hover:underline hover:text-accent transition-colors">Estrategia Once Inicial</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-top-fichajes/" class="hover:underline hover:text-accent transition-colors">Estrategia Top Fichajes</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-conexion-de-clubes/" class="hover:underline hover:text-accent transition-colors">Estrategia Conexión de Clubes</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-cadena-de-jugadores/" class="hover:underline hover:text-accent transition-colors">Estrategia Cadena de Jugadores</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-companeros/" class="hover:underline hover:text-accent transition-colors">Estrategia Compañeros</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-maximos-goleadores/" class="hover:underline hover:text-accent transition-colors">Estrategia Máximos Goleadores</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-esto-y-aquello/" class="hover:underline hover:text-accent transition-colors">Estrategia Esto y Aquello</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-jugo-con/" class="hover:underline hover:text-accent transition-colors">Estrategia Jugó Con</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-pasaporte-fc/" class="hover:underline hover:text-accent transition-colors">Estrategia Pasaporte FC</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/estrategia-cualquiera-menos/" class="hover:underline hover:text-accent transition-colors">Estrategia Cualquiera Menos</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/alternativas-trivia-futbol-diaria/" class="hover:underline hover:text-accent transition-colors">Alternativas de Trivia Diaria</a>
-            <span aria-hidden="true">·</span>
-            <a href="/es/guias/trivia-futbol-2-jugadores/" class="hover:underline hover:text-accent transition-colors">Trivia para 2 Jugadores</a>
-        </div>
+<div class="fa-footer-links mt-2">
+<a href="top_transfers.html" class="hover:underline hover:text-accent transition-colors">Top Fichajes</a>
+<span aria-hidden="true">·</span>
+<a href="transfer_destination.html" class="hover:underline hover:text-accent transition-colors">Destino de Fichaje</a>
+<span aria-hidden="true">·</span>
+<a href="top_scorers.html" class="hover:underline hover:text-accent transition-colors">Máximos Goleadores</a>
+<span aria-hidden="true">·</span>
+<a href="club_connect.html" class="hover:underline hover:text-accent transition-colors">Conexión de Clubes</a>
+<span aria-hidden="true">·</span>
+<a href="player_chain.html" class="hover:underline hover:text-accent transition-colors">Cadena de Jugadores</a>
+<span aria-hidden="true">·</span>
+<a href="played_with.html" class="hover:underline hover:text-accent transition-colors">Jugó Con</a>
+<span aria-hidden="true">·</span>
+<a href="passport_fc.html" class="hover:underline hover:text-accent transition-colors">Pasaporte FC</a>
+<span aria-hidden="true">·</span>
+<a href="anyone_but.html" class="hover:underline hover:text-accent transition-colors">Cualquiera Menos</a>
+<span aria-hidden="true">·</span>
+<a href="linem_up.html" class="hover:underline hover:text-accent transition-colors">Once Inicial</a>
+<span aria-hidden="true">·</span>
+<a href="teammates.html" class="hover:underline hover:text-accent transition-colors">Compañeros</a>
+<span aria-hidden="true">·</span>
+<a href="more_or_less.html" class="hover:underline hover:text-accent transition-colors">Más o Menos</a>
+</div>
+<div class="fa-footer-links mt-2">
+<a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a>
+<span aria-hidden="true">·</span>
+<a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a>
+</div>
+<div class="fa-footer-links mt-2">
+<a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-mas-o-menos/" class="hover:underline hover:text-accent transition-colors">Estrategia Más o Menos</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-destino-de-fichaje/" class="hover:underline hover:text-accent transition-colors">Estrategia Destino de Fichaje</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-once-inicial/" class="hover:underline hover:text-accent transition-colors">Estrategia Once Inicial</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-top-fichajes/" class="hover:underline hover:text-accent transition-colors">Estrategia Top Fichajes</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-conexion-de-clubes/" class="hover:underline hover:text-accent transition-colors">Estrategia Conexión de Clubes</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-cadena-de-jugadores/" class="hover:underline hover:text-accent transition-colors">Estrategia Cadena de Jugadores</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-companeros/" class="hover:underline hover:text-accent transition-colors">Estrategia Compañeros</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-maximos-goleadores/" class="hover:underline hover:text-accent transition-colors">Estrategia Máximos Goleadores</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-esto-y-aquello/" class="hover:underline hover:text-accent transition-colors">Estrategia Esto y Aquello</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-jugo-con/" class="hover:underline hover:text-accent transition-colors">Estrategia Jugó Con</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-pasaporte-fc/" class="hover:underline hover:text-accent transition-colors">Estrategia Pasaporte FC</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-cualquiera-menos/" class="hover:underline hover:text-accent transition-colors">Estrategia Cualquiera Menos</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/alternativas-trivia-futbol-diaria/" class="hover:underline hover:text-accent transition-colors">Alternativas de Trivia Diaria</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/trivia-futbol-2-jugadores/" class="hover:underline hover:text-accent transition-colors">Trivia para 2 Jugadores</a>
+</div>
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
@@ -887,9 +723,9 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=29"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=29"></script>
-<script defer src="../../games/footy-permalink.min.js?v=29"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=30"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=30"></script>
+<script defer src="../../games/footy-permalink.min.js?v=30"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_club", "statement_a": "Played for Bayern Munich", "statement_b": "Played for RB Leipzig", "statement_a_es": "Jugó en el Bayern Munich", "statement_b_es": "Jugó en el RB Leipzig", "total_answers": 4, "answer_names": ["Joshua Kimmich", "Dayot Upamecano", "Marcel Sabitzer", "Konrad Laimer"], "answer_details": [{"name": "Joshua Kimmich", "nationality": "Germany", "position": "Midfield", "market_value": 90000000, "detail_a": "Played for Bayern Munich", "detail_b": "Played for RB Leipzig", "detail_a_es": "Jugó en el Bayern Munich", "detail_b_es": "Jugó en el RB Leipzig", "player_id": 161056}, {"name": "Dayot Upamecano", "nationality": "France", "position": "Defender", "market_value": 70000000, "detail_a": "Played for Bayern Munich", "detail_b": "Played for RB Leipzig", "detail_a_es": "Jugó en el Bayern Munich", "detail_b_es": "Jugó en el RB Leipzig", "player_id": 344695}, {"name": "Marcel Sabitzer", "nationality": "Austria", "position": "Midfield", "market_value": 42000000, "detail_a": "Played for Bayern Munich", "detail_b": "Played for RB Leipzig", "detail_a_es": "Jugó en el Bayern Munich", "detail_b_es": "Jugó en el RB Leipzig", "player_id": 106987}, {"name": "Konrad Laimer", "nationality": "Austria", "position": "Defender", "market_value": 32000000, "detail_a": "Played for Bayern Munich", "detail_b": "Played for RB Leipzig", "detail_a_es": "Jugó en el Bayern Munich", "detail_b_es": "Jugó en el RB Leipzig", "player_id": 223967}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "9887", "valid_player_ids": [161056, 344695, 106987, 223967]};
@@ -902,7 +738,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=29"></script>
-<script defer src="../../games/engines/this_and_that.min.js?v=29"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=30"></script>
+<script defer src="../../games/engines/this_and_that.min.js?v=30"></script>
 </body>
 </html>
