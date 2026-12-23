@@ -816,6 +816,193 @@ function _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum) {
   };
 }
 
+function _resolveGameDisplayNameForImage(resolvedGameId, explicitName, lang) {
+  if (explicitName) return explicitName;
+  const regEntry = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
+  if (regEntry) {
+    return _tKey(regEntry.nameKey, regEntry.defaultName, regEntry.defaultName, lang);
+  }
+  return lang === 'es' ? 'Trivia de Fútbol' : 'Daily Football Quiz';
+}
+
+function _resolveActiveLeagueNameForImage(resolvedGameId, explicitLeagueName) {
+  if (explicitLeagueName) return String(explicitLeagueName).trim();
+  const rawActiveLeague = typeof window !== 'undefined' ? window.FootyLeagueMode?.active : null;
+  const resolvedPath = typeof window !== 'undefined' ? window.location?.pathname || '' : '';
+  const isArchiveRoute = /_(?:p|d)\d+\.html$/i.test(resolvedPath);
+  if (
+    rawActiveLeague?.slug &&
+    rawActiveLeague?.leagueName &&
+    !isArchiveRoute &&
+    (!rawActiveLeague.gameId || !resolvedGameId || rawActiveLeague.gameId === resolvedGameId)
+  ) {
+    return String(rawActiveLeague.leagueName).trim();
+  }
+  return '';
+}
+
+function _resolveH2HScorecardPayload(opts, meta, resolvedGameId, resolvedPuzzleNum, lang) {
+  const challengeApi = typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null;
+  const explicit = opts.h2h && typeof opts.h2h === 'object' ? opts.h2h : null;
+  const isEs = lang === 'es';
+
+  let comparison = explicit?.comparison || (explicit && explicit.verdict ? explicit : null);
+  if (!comparison && challengeApi && opts.score !== undefined) {
+    try {
+      const activeChallenge = challengeApi.getActiveChallenge?.(
+        resolvedGameId,
+        resolvedPuzzleNum,
+        meta?.leagueSlug
+      );
+      if (activeChallenge) {
+        const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+        comparison = challengeApi.compareChallengeResults?.(
+          {
+            gameId: resolvedGameId,
+            score: opts.score,
+            maxScore: opts.maxScore,
+            lives: opts.lives,
+            won: Boolean(opts.won),
+            outcome,
+            rarityScore: opts.rarityScore,
+            solveTimeSec: opts.solveTimeSec,
+          },
+          activeChallenge
+        );
+      }
+    } catch (_) {}
+  }
+
+  if (!comparison && !explicit) return null;
+
+  const gameName = _resolveGameDisplayNameForImage(
+    resolvedGameId,
+    explicit?.gameName || opts.gameName,
+    lang
+  );
+  const leagueName = _resolveActiveLeagueNameForImage(
+    resolvedGameId,
+    explicit?.leagueName || opts.leagueName
+  );
+  const formatSideStats = (score, maxScore, lives, outcome) => {
+    if (challengeApi?.formatChallengeStats) {
+      return challengeApi.formatChallengeStats({
+        gameId: comparison?.gameId || resolvedGameId,
+        score,
+        maxScore,
+        lives,
+        outcome,
+        lang,
+      });
+    }
+    const maxVal =
+      Number.isFinite(Number(maxScore)) && Number(maxScore) > 0 ? Number(maxScore) : 10;
+    return {
+      scoreText: `${Number(score) || 0}/${maxVal}`,
+      showLives: lives != null && Number.isFinite(Number(lives)),
+    };
+  };
+
+  if (explicit?.you && explicit?.challenger) {
+    return {
+      gameId: resolvedGameId,
+      gameName,
+      puzzleNum: resolvedPuzzleNum,
+      puzzleLabel: explicit.puzzleLabel || '',
+      leagueName,
+      verdict: explicit.verdict || 'tie',
+      tieBreaker: explicit.tieBreaker || '',
+      you: explicit.you,
+      challenger: explicit.challenger,
+      lang,
+      displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+    };
+  }
+
+  const maxScore = comparison.maxScore ?? opts.maxScore ?? 10;
+  const youFmt = formatSideStats(
+    comparison.playerScore,
+    maxScore,
+    comparison.playerLives,
+    comparison.playerOutcome
+  );
+  const chFmt = formatSideStats(
+    comparison.challengerScore,
+    maxScore,
+    comparison.challengerLives,
+    comparison.challengerOutcome
+  );
+  const myName =
+    explicit?.playerName || comparison.playerName || getChallengeName() || (isEs ? 'Tú' : 'You');
+
+  return {
+    gameId: resolvedGameId,
+    gameName,
+    puzzleNum: resolvedPuzzleNum,
+    puzzleLabel: explicit?.puzzleLabel || '',
+    leagueName,
+    verdict: comparison.verdict || 'tie',
+    tieBreaker: comparison.tieBreaker || '',
+    you: {
+      name: myName,
+      score: comparison.playerScore,
+      maxScore,
+      scoreText: youFmt.scoreText,
+      lives: comparison.playerLives,
+      showLives: youFmt.showLives,
+      outcome: comparison.playerOutcome,
+      rarityScore: comparison.playerRarity,
+      solveTimeSec: comparison.playerTimeSec,
+    },
+    challenger: {
+      name: comparison.challengerName || '',
+      score: comparison.challengerScore,
+      maxScore,
+      scoreText: chFmt.scoreText,
+      lives: comparison.challengerLives,
+      showLives: chFmt.showLives,
+      outcome: comparison.challengerOutcome,
+      rarityScore: comparison.challengerRarity,
+      solveTimeSec: comparison.challengerTimeSec,
+    },
+    lang,
+    displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+  };
+}
+
+function _buildH2HShareText(h2h, shareUrl, isEs) {
+  const numSuffix = h2h.puzzleNum ? ` #${h2h.puzzleNum}` : '';
+  const chName = h2h.challenger?.name || (isEs ? 'Amigo' : 'Friend');
+  const verdictLine =
+    h2h.verdict === 'tie'
+      ? isEs
+        ? '¡Empate!'
+        : "It's a tie!"
+      : h2h.verdict === 'win'
+        ? h2h.challenger?.name
+          ? isEs
+            ? `¡Superaste a ${chName}!`
+            : `You beat ${chName}!`
+          : isEs
+            ? '¡Ganaste el reto!'
+            : 'You won the challenge!'
+        : h2h.challenger?.name
+          ? isEs
+            ? `¡Gana ${chName}!`
+            : `${chName} wins!`
+          : isEs
+            ? '¡Te superaron!'
+            : 'Challenger wins!';
+  const youName = h2h.you?.name || (isEs ? 'Tú' : 'You');
+  const header = isEs
+    ? `⚽ Playmaker Duelo · ${h2h.gameName}${numSuffix}`
+    : `⚽ Playmaker H2H · ${h2h.gameName}${numSuffix}`;
+  const scoreLine = `${youName}: ${h2h.you?.scoreText || ''} vs ${chName}: ${h2h.challenger?.scoreText || ''}`;
+  return [header, verdictLine, scoreLine, shareUrl ? `🔗 ${shareUrl}` : '']
+    .filter(Boolean)
+    .join('\n');
+}
+
 /**
  * Lazily loads the Canvas 2D PNG generator, renders a 1080x1080 scorecard PNG,
  * and shares it via navigator.share({ files }) or falls back to a PNG download.
@@ -828,16 +1015,22 @@ export async function shareImage(opts) {
   const shareSource = opts.source || opts.shareSource || 'image';
   const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
   const isEs = isSpanishLocale();
+  const lang = isEs ? 'es' : 'en';
   const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
   const suffix =
     Number.isInteger(Number(resolvedPuzzleNum)) && Number(resolvedPuzzleNum) > 0
       ? `-${resolvedPuzzleNum}`
       : `-${new Date().toISOString().slice(0, 10)}`;
+  const h2hPayload =
+    !opts.passAndPlay && opts.h2h !== false
+      ? _resolveH2HScorecardPayload(opts, meta, resolvedGameId, resolvedPuzzleNum, lang)
+      : null;
   const filename = opts.passAndPlay
     ? `playmaker-2p-${safeId}${suffix}.png`
-    : `playmaker-${safeId}${suffix}.png`;
+    : h2hPayload
+      ? `playmaker-h2h-${safeId}${suffix}.png`
+      : `playmaker-${safeId}${suffix}.png`;
 
-  const lang = isEs ? 'es' : 'en';
   const track = (m, extra) => _trackShareEvent(m, 'image', shareUrl, resolvedGameId, opts, extra);
   const errToast = () =>
     toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, lang), 'error');
@@ -847,10 +1040,10 @@ export async function shareImage(opts) {
       typeof opts.loadRenderer === 'function'
         ? await opts.loadRenderer()
         : await _loadScorecardImage();
-    const mkOpts = (title) => ({
+    const mkOpts = (title, customText) => ({
       filename,
       title,
-      text: buildShareText(opts, shareSource),
+      text: customText || buildShareText(opts, shareSource),
       canvasFactory: opts.canvasFactory,
       navigatorObj: opts.navigatorObj,
       FileCtor: opts.FileCtor,
@@ -859,14 +1052,7 @@ export async function shareImage(opts) {
     const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
     let result;
     if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
-      const regEntry = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
-      const gameName =
-        opts.gameName ||
-        (regEntry
-          ? _tKey(regEntry.nameKey, regEntry.defaultName, regEntry.defaultName, lang)
-          : isEs
-            ? 'Trivia de Fútbol'
-            : 'Daily Football Quiz');
+      const gameName = _resolveGameDisplayNameForImage(resolvedGameId, opts.gameName, lang);
       const pnp = opts.passAndPlay;
       result = await renderer.renderAndSharePassAndPlayScorecard(
         {
@@ -884,6 +1070,14 @@ export async function shareImage(opts) {
           displayPrefs: opts.displayPrefs || getDisplayPrefs(),
         },
         mkOpts(`Playmaker 2P · ${gameName}${numSuffix}`)
+      );
+    } else if (h2hPayload) {
+      result = await renderer.renderAndShareH2HScorecard(
+        h2hPayload,
+        mkOpts(
+          `Playmaker H2H · ${h2hPayload.gameName}${numSuffix}`,
+          _buildH2HShareText(h2hPayload, shareUrl, isEs)
+        )
       );
     } else {
       const data = _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum);
@@ -910,6 +1104,175 @@ export async function shareImage(opts) {
         .slice(0, 48) || 'unknown_error';
     errToast();
     track('image_error', { outcome_reason });
+    return { method: 'error', error: err };
+  }
+}
+
+/**
+ * Lazily loads scorecard-image.js, renders a 1080x1080 Open Challenge leaderboard PNG,
+ * exports it via Web Share or PNG download, and tracks `open_challenge_shared`.
+ */
+export async function shareOpenChallengeImage(opts = {}) {
+  const challengeApi = typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null;
+  const meta = getActiveGameMetadata();
+  const challenge = opts.challenge || runtimeState.activeOpenChallenge || {};
+  const resolvedGameId = opts.gameId || challenge.gameId || meta.gameId || 'playmaker';
+  const resolvedPuzzleNum = opts.puzzleNum ?? challenge.puzzleNum ?? meta.puzzleNum;
+  const shareSurface = opts.shareSurface || 'oc_dashboard';
+  const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
+  const lang = isEs ? 'es' : 'en';
+  const gameName = _resolveGameDisplayNameForImage(resolvedGameId, opts.gameName, lang);
+  const leagueName = _resolveActiveLeagueNameForImage(
+    resolvedGameId,
+    opts.leagueName || challenge.leagueName
+  );
+  const shareUrl =
+    opts.shareUrl ||
+    challengeApi?.buildOpenChallengeUrl?.(challenge.id, challenge) ||
+    _buildShareUrlForOpts(
+      { gameId: resolvedGameId, puzzleNum: resolvedPuzzleNum },
+      'image',
+      resolvedGameId,
+      resolvedPuzzleNum
+    );
+
+  const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
+  const suffix =
+    Number.isInteger(Number(resolvedPuzzleNum)) && Number(resolvedPuzzleNum) > 0
+      ? `-${resolvedPuzzleNum}`
+      : `-${new Date().toISOString().slice(0, 10)}`;
+  const filename = `playmaker-oc-${safeId}${suffix}.png`;
+
+  const trackOc = (method, extra = {}) => {
+    const chId = challenge.id || '';
+    trackEvent('open_challenge_shared', {
+      gameId: resolvedGameId,
+      puzzleNum: resolvedPuzzleNum,
+      challenge_id: chId,
+      method,
+      share_channel: 'image',
+      share_surface: shareSurface,
+      shareUrl,
+      extraDetails: `challenge_id: ${chId} | share_channel: image | share_surface: ${shareSurface}`,
+      ...extra,
+    });
+  };
+  const errToast = () =>
+    toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, lang), 'error');
+
+  try {
+    const renderer =
+      typeof opts.loadRenderer === 'function'
+        ? await opts.loadRenderer()
+        : await _loadScorecardImage();
+
+    const rawEntries = Array.isArray(opts.ranked)
+      ? opts.ranked
+      : challengeApi?.rankOpenChallengeEntries
+        ? challengeApi.rankOpenChallengeEntries(challenge.entries || [], resolvedGameId)
+        : Array.isArray(challenge.entries)
+          ? challenge.entries.map((e, i) => ({ ...e, rank: e.rank || i + 1 }))
+          : [];
+
+    const myPid = opts.myParticipantId || challengeApi?.getOpenChallengeParticipantId?.() || '';
+    const creatorPid = challenge.creatorParticipantId || '';
+
+    const mappedRows = rawEntries.map((row, idx) => {
+      const rank =
+        Number.isInteger(Number(row.rank)) && Number(row.rank) > 0 ? Number(row.rank) : idx + 1;
+      const fmt = challengeApi?.formatChallengeStats
+        ? challengeApi.formatChallengeStats({
+            gameId: resolvedGameId,
+            score: Number(row.score) || 0,
+            maxScore: Number(row.maxScore) || 10,
+            lives: Number(row.lives) || 0,
+            outcome: row.outcome,
+            lang,
+          })
+        : null;
+      return {
+        rank,
+        playerName: row.playerName || row.name || '',
+        score: Number(row.score) || 0,
+        maxScore: Number(row.maxScore) || 10,
+        scoreText:
+          row.scoreText ||
+          fmt?.scoreText ||
+          `${Number(row.score) || 0}/${Number(row.maxScore) || 10}`,
+        outcome: row.outcome || (row.won ? 'win' : 'loss'),
+        solveTimeSec: Number(row.solveTimeSec) || 0,
+        isCurrentPlayer:
+          typeof row.isCurrentPlayer === 'boolean'
+            ? row.isCurrentPlayer
+            : Boolean(myPid && row.participantId === myPid),
+        isHost:
+          typeof row.isHost === 'boolean'
+            ? row.isHost
+            : Boolean(creatorPid && row.participantId === creatorPid),
+      };
+    });
+
+    const totalPlayers = mappedRows.length;
+    const winCount = mappedRows.filter((r) => r.outcome === 'win').length;
+    const solvedPct = totalPlayers > 0 ? Math.round((winCount / totalPlayers) * 100) : 0;
+    const timed = mappedRows
+      .map((r) => Number(r.solveTimeSec))
+      .filter((t) => Number.isFinite(t) && t > 0);
+    const bestTimeSec = timed.length ? Math.min(...timed) : 0;
+    const currentPlayerRow = mappedRows.find((r) => r.isCurrentPlayer && r.rank > 5) || null;
+
+    const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
+    const shareText = isEs
+      ? `🏆 Reto Abierto de Playmaker · ${gameName}${numSuffix}\n¡Únete y mira tu puesto en la tabla!\n🔗 ${shareUrl}`
+      : `🏆 Playmaker Open Challenge · ${gameName}${numSuffix}\nJoin and see where you rank!\n🔗 ${shareUrl}`;
+
+    const result = await renderer.renderAndShareOpenChallengeScorecard(
+      {
+        gameId: resolvedGameId,
+        gameName,
+        puzzleNum: resolvedPuzzleNum,
+        puzzleLabel: opts.puzzleLabel || '',
+        leagueName,
+        creatorName: challenge.creatorName || '',
+        challengeId: challenge.id || '',
+        totalPlayers,
+        solvedPct,
+        bestTimeSec,
+        entries: mappedRows.slice(0, 5),
+        currentPlayerRow,
+        lang,
+        displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+      },
+      {
+        filename,
+        title: isEs
+          ? `Playmaker Reto Abierto · ${gameName}${numSuffix}`
+          : `Playmaker Open Challenge · ${gameName}${numSuffix}`,
+        text: shareText,
+        canvasFactory: opts.canvasFactory,
+        navigatorObj: opts.navigatorObj,
+        FileCtor: opts.FileCtor,
+        downloadImpl: opts.downloadImpl,
+      }
+    );
+
+    if (result.method === 'web_share_image' || result.method === 'cancelled') {
+      trackOc(result.method === 'cancelled' ? 'native_share_cancelled' : result.method);
+    } else if (result.downloaded === false) {
+      errToast();
+      trackOc('image_download_failed', { outcome_reason: 'download_unavailable' });
+    } else {
+      toast(_tKey('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', {}, lang), 'success');
+      trackOc('image_download');
+    }
+    return result;
+  } catch (err) {
+    const outcome_reason =
+      String(err?.name || 'unknown_error')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 48) || 'unknown_error';
+    errToast();
+    trackOc('image_error', { outcome_reason });
     return { method: 'error', error: err };
   }
 }

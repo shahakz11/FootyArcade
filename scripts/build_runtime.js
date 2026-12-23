@@ -238,6 +238,7 @@ function buildFootyUiCompatEntry() {
     share,
     shareWhatsApp,
     shareImage,
+    shareOpenChallengeImage,
     buildShareText,
     buildShareUrl,
     getUrlSource,

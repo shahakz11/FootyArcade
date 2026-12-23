@@ -399,7 +399,10 @@ function initFootyUIRuntime(global) {
   });
 
   for (const [load, names] of [
-    [loadShare, 'share,shareWhatsApp,shareImage,buildShareText,buildShareUrl'],
+    [
+      loadShare,
+      'share,shareWhatsApp,shareImage,shareOpenChallengeImage,buildShareText,buildShareUrl',
+    ],
     [loadVar, 'showFeedback,startVarReview'],
     [
       loadFeedback,
