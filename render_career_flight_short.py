@@ -70,6 +70,7 @@ from scripts.video_copy_i18n import (
 )
 from audio_sfx import (
     SAMPLE_RATE,
+    apply_linear_fade_out,
     generate_whoosh_sound,
     generate_car_drive_sound,
     generate_correct_sound,
@@ -834,7 +835,13 @@ def build_video_timeline(puzzle_data):
 # ─────────────────────────────────────────────────────────────
 # Audio Track Generator
 # ─────────────────────────────────────────────────────────────
-def synthesize_career_audio(timeline, output_wav_path, music_bed_path=None, music_bed_gain=0.32):
+def synthesize_career_audio(
+    timeline,
+    output_wav_path,
+    music_bed_path=None,
+    music_bed_gain=0.32,
+    fade_out_sec: float = 1.5,
+):
     """Builds energetic sports audio track with jet whooshes, engine zooms, arrival chimes, and curated or procedural bed."""
     total_samples = int(SAMPLE_RATE * timeline["total_duration"])
     audio = np.zeros(total_samples, dtype=np.float32)
@@ -882,6 +889,13 @@ def synthesize_career_audio(timeline, output_wav_path, music_bed_path=None, musi
     max_val = np.max(np.abs(audio))
     if max_val > 0.01:
         audio = (audio / max_val) * 0.92
+
+    audio = apply_linear_fade_out(
+        audio,
+        timeline["total_duration"],
+        fade_out_sec=fade_out_sec,
+        sample_rate=SAMPLE_RATE,
+    )
 
     audio_int16 = (audio * 32767).astype(np.int16)
     import scipy.io.wavfile as wavfile

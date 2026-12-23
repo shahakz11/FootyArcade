@@ -360,11 +360,24 @@ class TestGetNMinus2Date(unittest.TestCase):
 
 
 class TestFfmpegCommandBuilders(unittest.TestCase):
-    def test_render_ugc_short_guards_loop_audio_for_bed_fallback(self):
+    def test_render_ugc_short_uses_build_audio_track_with_loop_audio_false(self):
         ugc_path = os.path.join(BASE_DIR, "render_ugc_short.py")
         with open(ugc_path, encoding="utf-8") as f:
             source = f.read()
         tree = ast.parse(source, filename="render_ugc_short.py")
+
+        audio_calls = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "build_audio_track"
+        ]
+        self.assertGreaterEqual(
+            len(audio_calls),
+            1,
+            "render_ugc_short.py must call build_audio_track()",
+        )
 
         pipe_calls = [
             node
@@ -382,13 +395,12 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
             loop_kw = next((kw for kw in call.keywords if kw.arg == "loop_audio"), None)
             self.assertIsNotNone(
                 loop_kw,
-                "render_ugc_short.py must explicitly pass loop_audio to build_rawvideo_pipe_cmd()",
+                "render_ugc_short.py must explicitly pass loop_audio=False to build_rawvideo_pipe_cmd()",
             )
-            self.assertFalse(
-                isinstance(loop_kw.value, ast.Constant) and loop_kw.value.value is True,
-                "render_ugc_short.py must guard loop_audio rather than hardcoding loop_audio=True",
+            self.assertTrue(
+                isinstance(loop_kw.value, ast.Constant) and loop_kw.value.value is False,
+                "render_ugc_short.py must pass loop_audio=False when piping master WAV from build_audio_track()",
             )
-        self.assertIn("loop_audio=bool(bed_audio)", source)
 
     def test_build_rawvideo_pipe_cmd_with_audio(self):
         cmd = rh.build_rawvideo_pipe_cmd(
@@ -448,6 +460,74 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
         self.assertNotIn("-af", cmd)
         self.assertNotIn(rh.DEFAULT_LOUDNORM_FILTER, cmd)
         self.assertIn("-c:a", cmd)
+
+    def test_build_rawvideo_pipe_cmd_afade_only_when_requested(self):
+        # Default omits afade
+        cmd_default = rh.build_rawvideo_pipe_cmd(
+            "out.mp4",
+            audio_input="audio.wav",
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertEqual(cmd_default[cmd_default.index("-af") + 1], rh.DEFAULT_LOUDNORM_FILTER)
+
+        # Both fade_out_sec and audio_duration_sec positive -> prepend afade before loudnorm
+        cmd_fade = rh.build_rawvideo_pipe_cmd(
+            "out.mp4",
+            audio_input="audio.wav",
+            fade_out_sec=1.5,
+            audio_duration_sec=10.0,
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertEqual(
+            cmd_fade[cmd_fade.index("-af") + 1],
+            f"afade=t=out:st=8.500:d=1.500,{rh.DEFAULT_LOUDNORM_FILTER}",
+        )
+
+        # Short clip clamps fade_out_sec to audio_duration_sec
+        cmd_clamped = rh.build_rawvideo_pipe_cmd(
+            "out.mp4",
+            audio_input="audio.wav",
+            fade_out_sec=1.5,
+            audio_duration_sec=1.0,
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertEqual(
+            cmd_clamped[cmd_clamped.index("-af") + 1],
+            f"afade=t=out:st=0.000:d=1.000,{rh.DEFAULT_LOUDNORM_FILTER}",
+        )
+
+        # loudnorm=False with positive fade emits only afade
+        cmd_fade_only = rh.build_rawvideo_pipe_cmd(
+            "out.mp4",
+            audio_input="audio.wav",
+            loudnorm=False,
+            fade_out_sec=1.5,
+            audio_duration_sec=10.0,
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertEqual(
+            cmd_fade_only[cmd_fade_only.index("-af") + 1], "afade=t=out:st=8.500:d=1.500"
+        )
+
+        # fade_out_sec <= 0 skips afade
+        cmd_zero = rh.build_rawvideo_pipe_cmd(
+            "out.mp4",
+            audio_input="audio.wav",
+            fade_out_sec=0.0,
+            audio_duration_sec=10.0,
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertEqual(cmd_zero[cmd_zero.index("-af") + 1], rh.DEFAULT_LOUDNORM_FILTER)
+
+        # No audio_input skips -af completely even when fade params are given
+        cmd_no_audio = rh.build_rawvideo_pipe_cmd(
+            "out.mp4",
+            audio_input=None,
+            fade_out_sec=1.5,
+            audio_duration_sec=10.0,
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertNotIn("-af", cmd_no_audio)
 
     def test_build_rawvideo_pipe_cmd_defaults_to_faststart_true(self):
         cmd = rh.build_rawvideo_pipe_cmd(
@@ -731,7 +811,9 @@ class TestSharedCaptionAndUgcBedAudioHelpers(unittest.TestCase):
             fake_cap.read.return_value = (True, np.zeros((100, 100, 3), dtype=np.uint8))
 
             captured_loop_flags = []
+            captured_audio_inputs = []
             captured_writes = []
+            captured_build_audio_calls = []
 
             @contextmanager
             def _fake_pipe(cmd):
@@ -741,11 +823,19 @@ class TestSharedCaptionAndUgcBedAudioHelpers(unittest.TestCase):
 
             def _capture_build_cmd(*args, **kwargs):
                 captured_loop_flags.append(kwargs.get("loop_audio"))
+                captured_audio_inputs.append(kwargs.get("audio_input"))
                 return ["ffmpeg", "out.mp4"]
 
-            # 1) With bed audio -> loop_audio=True and base total_frames
+            def _capture_build_audio(events, total_dur, out_wav, **kwargs):
+                captured_build_audio_calls.append((events, total_dur, out_wav, kwargs))
+                with open(out_wav, "wb") as fh:
+                    fh.write(b"RIFFmaster")
+                return out_wav
+
+            # 1) With bed audio -> calls build_audio_track with bed_file and loop_audio=False
             with (
                 patch.object(rugc.cv2, "VideoCapture", return_value=fake_cap),
+                patch.object(rugc, "build_audio_track", side_effect=_capture_build_audio),
                 patch.object(rugc, "build_rawvideo_pipe_cmd", side_effect=_capture_build_cmd),
                 patch.object(rugc, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
             ):
@@ -759,16 +849,30 @@ class TestSharedCaptionAndUgcBedAudioHelpers(unittest.TestCase):
                     lang="en",
                 )
 
-            self.assertEqual(captured_loop_flags, [True])
+            self.assertEqual(captured_loop_flags, [False])
             self.assertEqual(captured_writes, [70])
+            self.assertEqual(len(captured_build_audio_calls), 1)
+            events_1, dur_1, master_1, kw_1 = captured_build_audio_calls[0]
+            self.assertEqual(dur_1, 7.0)
+            self.assertEqual(kw_1.get("music_bed_path"), bed_file)
+            self.assertEqual(captured_audio_inputs, [master_1])
+            cue_names = [ev[0] for ev in events_1]
+            self.assertIn("whoosh", cue_names)
+            self.assertIn("sub_drop", cue_names)
+            self.assertIn("tick_3", cue_names)
+            self.assertIn("tick_2", cue_names)
+            self.assertIn("tick_1", cue_names)
 
-            # 2) Without bed audio -> loop_audio=False and base total_frames
+            # 2) Without bed audio -> calls build_audio_track with music_bed_path=None and loop_audio=False
             captured_loop_flags.clear()
+            captured_audio_inputs.clear()
             captured_writes.clear()
+            captured_build_audio_calls.clear()
 
             with (
                 patch.object(rugc.cv2, "VideoCapture", return_value=fake_cap),
                 patch.object(rugc, "select_audio_track", return_value=None),
+                patch.object(rugc, "build_audio_track", side_effect=_capture_build_audio),
                 patch.object(rugc, "build_rawvideo_pipe_cmd", side_effect=_capture_build_cmd),
                 patch.object(rugc, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
             ):
@@ -784,6 +888,10 @@ class TestSharedCaptionAndUgcBedAudioHelpers(unittest.TestCase):
 
             self.assertEqual(captured_loop_flags, [False])
             self.assertEqual(captured_writes, [70])
+            self.assertEqual(len(captured_build_audio_calls), 1)
+            _, _, master_2, kw_2 = captured_build_audio_calls[0]
+            self.assertIsNone(kw_2.get("music_bed_path"))
+            self.assertEqual(captured_audio_inputs, [master_2])
 
 
 class TestFitTextToBox(unittest.TestCase):
@@ -1014,6 +1122,186 @@ class TestCuratedMusicBedIntegration(unittest.TestCase):
             self.assertEqual(sr_c, rcfs.SAMPLE_RATE)
             self.assertFalse(np.array_equal(d_c, d_f))
             self.assertTrue(np.array_equal(d_f, d_m))
+
+    def test_build_audio_track_applies_linear_fade_out_and_zeros_padding(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import audio_sfx
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Constant 1.0 tone WAV so fade ramp shape is exact
+            tone_wav = os.path.join(tmpdir, "tone.wav")
+            tone = np.full(audio_sfx.SAMPLE_RATE * 5, 16000, dtype=np.int16)
+            wavfile.write(tone_wav, audio_sfx.SAMPLE_RATE, tone)
+
+            # 1) Default 1.5s fade-out on 4.0s clip
+            out_wav = os.path.join(tmpdir, "faded.wav")
+            audio_sfx.build_audio_track([], 4.0, out_wav, music_bed_path=tone_wav)
+            sr, data = wavfile.read(out_wav)
+            content_end = int(round(4.0 * sr))
+            self.assertEqual(data[content_end - 1], 0)
+            self.assertTrue(np.all(data[content_end:] == 0))
+            # Pre-fade (2.0s) > mid-fade (3.25s) > near-end (3.95s)
+            pre_val = abs(int(data[int(2.0 * sr)]))
+            mid_val = abs(int(data[int(3.25 * sr)]))
+            end_val = abs(int(data[int(3.95 * sr)]))
+            self.assertGreater(pre_val, mid_val)
+            self.assertGreater(mid_val, end_val)
+            self.assertAlmostEqual(mid_val / pre_val, 0.5, delta=0.02)
+
+            # 2) Short clip (< 1.5s) clamps fade_out_sec to total_duration
+            short_wav = os.path.join(tmpdir, "short.wav")
+            audio_sfx.build_audio_track(
+                [], 0.8, short_wav, music_bed_path=tone_wav, fade_out_sec=1.5
+            )
+            sr_s, data_s = wavfile.read(short_wav)
+            short_end = int(round(0.8 * sr_s))
+            self.assertEqual(data_s[short_end - 1], 0)
+            self.assertTrue(np.all(data_s[short_end:] == 0))
+            self.assertGreater(abs(int(data_s[0])), abs(int(data_s[short_end // 2])))
+
+            # 3) fade_out_sec=0 disables fade-out
+            nofade_wav = os.path.join(tmpdir, "nofade.wav")
+            audio_sfx.build_audio_track(
+                [], 2.0, nofade_wav, music_bed_path=tone_wav, fade_out_sec=0.0
+            )
+            sr_n, data_n = wavfile.read(nofade_wav)
+            self.assertGreater(abs(int(data_n[int(2.0 * sr_n) - 1])), 1000)
+
+    def test_mux_audio_to_video_chains_afade_before_loudnorm(self):
+        import audio_sfx
+
+        captured = []
+
+        def _fake_run(cmd, **kwargs):
+            captured.append(cmd)
+            with open(cmd[-1], "wb") as fh:
+                fh.write(b"mp4")
+            return MagicMock(returncode=0, stderr=b"")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            vid = os.path.join(tmpdir, "in.mp4")
+            wav = os.path.join(tmpdir, "in.wav")
+            out = os.path.join(tmpdir, "out.mp4")
+            open(vid, "wb").close()
+            open(wav, "wb").close()
+
+            with patch("audio_sfx.subprocess.run", side_effect=_fake_run):
+                audio_sfx.mux_audio_to_video(
+                    vid, wav, out, loudnorm=True, fade_out_sec=1.5, duration_sec=8.0
+                )
+            cmd = captured[-1]
+            self.assertEqual(
+                cmd[cmd.index("-af") + 1],
+                f"afade=t=out:st=6.500:d=1.500,{rh.DEFAULT_LOUDNORM_FILTER}",
+            )
+
+            # Without fade params -> unchanged default
+            open(vid, "wb").close()
+            with patch("audio_sfx.subprocess.run", side_effect=_fake_run):
+                audio_sfx.mux_audio_to_video(vid, wav, out, loudnorm=True)
+            cmd_default = captured[-1]
+            self.assertEqual(cmd_default[cmd_default.index("-af") + 1], rh.DEFAULT_LOUDNORM_FILTER)
+
+    def test_synthesize_career_audio_applies_end_fade_out(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import render_career_flight_short as rcfs
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tone_wav = os.path.join(tmpdir, "tone.wav")
+            tone = np.full(rcfs.SAMPLE_RATE * 4, 16000, dtype=np.int16)
+            wavfile.write(tone_wav, rcfs.SAMPLE_RATE, tone)
+
+            timeline = {
+                "total_duration": 3.0,
+                "intro_frames": 30,
+                "leg_duration": 1.0,
+                "legs": [{"travel_method": "flight"}],
+            }
+            out_wav = os.path.join(tmpdir, "career_faded.wav")
+            rcfs.synthesize_career_audio(timeline, out_wav, music_bed_path=tone_wav)
+            sr, data = wavfile.read(out_wav)
+            self.assertEqual(data[-1], 0)
+            tail_rms = float(
+                np.sqrt(np.mean((data[-int(0.05 * sr) :].astype(np.float32) / 32768.0) ** 2))
+            )
+            mid_rms = float(
+                np.sqrt(
+                    np.mean((data[int(1.0 * sr) : int(1.2 * sr)].astype(np.float32) / 32768.0) ** 2)
+                )
+            )
+            self.assertLess(tail_rms, mid_rms * 0.1)
+
+    def test_render_played_with_video_builds_sfx_track_aligned_to_ladder_and_hook(self):
+        from contextlib import contextmanager
+        import numpy as np
+        from PIL import Image
+        import render_played_with_short as rps
+
+        puzzle = rps.load_played_with_puzzle(day=1)
+        captured_audio_calls = []
+        captured_pipe_kwargs = []
+
+        @contextmanager
+        def _fake_pipe(cmd):
+            with open(cmd[-1], "wb") as fh:
+                fh.write(b"MP4")
+            yield MagicMock()
+
+        def _capture_build_audio(events, total_dur, out_wav, **kwargs):
+            captured_audio_calls.append((events, total_dur, out_wav, kwargs))
+            with open(out_wav, "wb") as fh:
+                fh.write(b"RIFFmaster")
+            return out_wav
+
+        def _capture_pipe_cmd(*args, **kwargs):
+            captured_pipe_kwargs.append(kwargs)
+            return ["ffmpeg", args[0]]
+
+        fake_cap = MagicMock()
+        fake_cap.isOpened.return_value = True
+        fake_cap.read.return_value = (True, np.zeros((100, 100, 3), dtype=np.uint8))
+
+        with tempfile.TemporaryDirectory() as td:
+            bg_file = os.path.join(td, "bg.mp4")
+            bed_file = os.path.join(td, "bed.wav")
+            out_mp4 = os.path.join(td, "pw.mp4")
+            open(bg_file, "wb").close()
+            open(bed_file, "wb").close()
+
+            with (
+                patch.object(rps.cv2, "VideoCapture", return_value=fake_cap),
+                patch.object(rps, "build_audio_track", side_effect=_capture_build_audio),
+                patch.object(rps, "build_rawvideo_pipe_cmd", side_effect=_capture_pipe_cmd),
+                patch.object(rps, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
+                patch.object(
+                    rps,
+                    "render_played_with_frame",
+                    return_value=Image.new("RGB", (10, 10)),
+                ),
+            ):
+                rps.render_played_with_video(
+                    puzzle,
+                    out_mp4,
+                    bg_clip=bg_file,
+                    audio_track=bed_file,
+                    duration=7.5,
+                    fps=30,
+                    lang="en",
+                )
+
+        self.assertEqual(len(captured_audio_calls), 1)
+        events, dur, master_wav, kw = captured_audio_calls[0]
+        self.assertEqual(dur, 7.5)
+        self.assertEqual(kw.get("music_bed_path"), bed_file)
+        # 5 ladder step cues + 1 hook sub_drop cue
+        self.assertEqual(len(events), 6)
+        hook_start_sec = int(round(225 * 0.77)) / 30.0
+        self.assertEqual(events[-1][0], "sub_drop")
+        self.assertAlmostEqual(events[-1][1], hook_start_sec, places=3)
+        self.assertEqual(captured_pipe_kwargs[0].get("loop_audio"), False)
+        self.assertEqual(captured_pipe_kwargs[0].get("audio_input"), master_wav)
 
 
 if __name__ == "__main__":

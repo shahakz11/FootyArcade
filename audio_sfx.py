@@ -6,7 +6,7 @@ import numpy as np
 import scipy.io.wavfile as wavfile
 import imageio_ffmpeg
 
-from scripts.render_helpers import DEFAULT_LOUDNORM_FILTER
+from scripts.render_helpers import build_audio_filter_chain
 
 SAMPLE_RATE = 44100
 
@@ -206,12 +206,50 @@ def load_music_bed(music_bed_path, target_samples, *, sample_rate=SAMPLE_RATE):
         return None
 
 
+def apply_linear_fade_out(
+    audio_track,
+    content_duration_sec,
+    fade_out_sec: float = 1.5,
+    *,
+    sample_rate: int = SAMPLE_RATE,
+):
+    """Applies a linear fade-out ending at content_duration_sec and zeroes any trailing padding."""
+    if (
+        fade_out_sec is None
+        or fade_out_sec <= 0
+        or content_duration_sec is None
+        or content_duration_sec <= 0
+        or len(audio_track) == 0
+    ):
+        return audio_track
+
+    total_samples = len(audio_track)
+    content_end = max(0, min(int(round(float(content_duration_sec) * sample_rate)), total_samples))
+    if content_end <= 0:
+        return audio_track
+
+    effective_fade = min(float(fade_out_sec), float(content_duration_sec))
+    fade_samples = min(int(round(effective_fade * sample_rate)), content_end)
+    if fade_samples > 1:
+        fade_start = content_end - fade_samples
+        ramp = np.linspace(1.0, 0.0, fade_samples, dtype=np.float32)
+        audio_track[fade_start:content_end] *= ramp
+    elif fade_samples == 1:
+        audio_track[content_end - 1] = 0.0
+
+    if content_end < total_samples:
+        audio_track[content_end:] = 0.0
+
+    return audio_track
+
+
 def build_audio_track(
     events,
     total_duration,
     output_wav_path,
     music_bed_path=None,
     music_bed_gain=0.25,
+    fade_out_sec: float = 1.5,
 ):
     """
     Builds a composite audio track from timeline SFX events and an optional curated WAV music bed:
@@ -224,6 +262,8 @@ def build_audio_track(
     ]
     music_bed_path: Optional path to curated 44.1 kHz WAV music bed; falls back to
         `generate_background_rhythm_bed` when None, missing, or unreadable.
+    fade_out_sec: Duration in seconds for the linear end fade-out ending at `total_duration`
+        (clamped to `total_duration`, skipped when <= 0). Trailing buffer samples are zeroed.
     """
     total_samples = int(SAMPLE_RATE * (total_duration + 0.5))
     sfx_track = np.zeros(total_samples, dtype=np.float32)
@@ -273,13 +313,27 @@ def build_audio_track(
     if max_val > 0.95:
         audio_track = audio_track / max_val * 0.95
 
+    audio_track = apply_linear_fade_out(
+        audio_track,
+        total_duration,
+        fade_out_sec=fade_out_sec,
+        sample_rate=SAMPLE_RATE,
+    )
+
     # Convert to 16-bit PCM WAV
     audio_pcm = (audio_track * 32767).astype(np.int16)
     wavfile.write(output_wav_path, SAMPLE_RATE, audio_pcm)
     return output_wav_path
 
 
-def mux_audio_to_video(video_path, wav_path, final_output_path, loudnorm=True):
+def mux_audio_to_video(
+    video_path,
+    wav_path,
+    final_output_path,
+    loudnorm=True,
+    fade_out_sec: float | None = None,
+    duration_sec: float | None = None,
+):
     """Muxes the generated WAV audio track into the MP4 video file using FFmpeg."""
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     temp_out = final_output_path + ".tmp.mp4"
@@ -294,8 +348,13 @@ def mux_audio_to_video(video_path, wav_path, final_output_path, loudnorm=True):
         "-c:v",
         "copy",
     ]
-    if loudnorm:
-        cmd.extend(["-af", DEFAULT_LOUDNORM_FILTER])
+    af_chain = build_audio_filter_chain(
+        loudnorm=loudnorm,
+        fade_out_sec=fade_out_sec,
+        audio_duration_sec=duration_sec,
+    )
+    if af_chain:
+        cmd.extend(["-af", af_chain])
     cmd.extend(
         [
             "-c:a",
