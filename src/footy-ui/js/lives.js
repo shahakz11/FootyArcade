@@ -98,11 +98,10 @@ export function FootyLives(cfg, onDeadCb) {
       extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
     });
     if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-      const toastMsg = _tKey(
-        'toast_life_added',
-        isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
+      toast(
+        _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
+        'success'
       );
-      toast(toastMsg, 'success');
     }
   };
   this.lose = (n = 1, opts) => {
@@ -214,15 +213,14 @@ export function createVarLifecycleController(cfg = {}) {
   };
   const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
     if (isOver(isGameOver)) return false;
-    if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) {
+    if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep())
       return false;
-    }
     if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
       return false;
     const out = isFn(onApprove) ? onApprove(res) : true;
     if (out === false) return false;
     clearPendingLoss();
-    return out === undefined ? true : !!out;
+    return out === undefined || !!out;
   };
   const handleRejection = (delayMs = 1000) => {
     if (!isOver() && getLc()?.isDead?.()) schedulePendingLoss(toMs(delayMs, 1000));
@@ -589,28 +587,28 @@ export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum)
       : getActiveGameMetadata().puzzleNum;
   const links = [];
   for (let d = 1; d <= maxDays; d++) {
-    if (resolvedPuzzleNum > 0) {
-      const targetPuzzleNum = resolvedPuzzleNum - d;
-      if (targetPuzzleNum < 1) break;
-      links.push({
-        label: _tKey(
-          'puzzle_pill',
-          `Puzzle #${targetPuzzleNum}`,
-          { num: targetPuzzleNum },
-          isEs ? 'es' : 'en'
-        ),
-        href: `${gameId}_p${targetPuzzleNum}.html`,
-        gameId,
-        daysAgo: d,
-      });
-    } else {
-      links.push({
-        label: d === 1 ? (isEs ? 'Ayer' : 'Yesterday') : isEs ? `Hace ${d} días` : `${d} days ago`,
-        href: `${gameId}_d${d}.html`,
-        gameId,
-        daysAgo: d,
-      });
-    }
+    const isDay = !(resolvedPuzzleNum > 0);
+    const targetPuzzleNum = resolvedPuzzleNum - d;
+    if (!isDay && targetPuzzleNum < 1) break;
+    links.push({
+      label: isDay
+        ? d === 1
+          ? isEs
+            ? 'Ayer'
+            : 'Yesterday'
+          : isEs
+            ? `Hace ${d} días`
+            : `${d} days ago`
+        : _tKey(
+            'puzzle_pill',
+            `Puzzle #${targetPuzzleNum}`,
+            { num: targetPuzzleNum },
+            isEs ? 'es' : 'en'
+          ),
+      href: `${gameId}_${isDay ? 'd' + d : 'p' + targetPuzzleNum}.html`,
+      gameId,
+      daysAgo: d,
+    });
   }
   return links;
 }

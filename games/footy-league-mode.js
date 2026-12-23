@@ -188,6 +188,7 @@
     if (typeof window !== 'undefined') {
       window.FootyUI?.trackEvent?.('page_view', { league_id: '' });
       window.FootyUI?.initChallenge?.();
+      window.FootyUI?.initOpenChallenge?.();
       window.FootyUI?.initHowToPlay?.();
       window.FootyUI?.initGameSuggestions?.();
     }
@@ -1475,6 +1476,9 @@
               }
               if (typeof window.FootyUI?.initChallenge === 'function') {
                 window.FootyUI.initChallenge();
+              }
+              if (typeof window.FootyUI?.initOpenChallenge === 'function') {
+                window.FootyUI.initOpenChallenge();
               }
               if (typeof window.FootyUI?.initHowToPlay === 'function') {
                 window.FootyUI.initHowToPlay();

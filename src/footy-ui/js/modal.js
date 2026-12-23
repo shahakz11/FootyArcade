@@ -943,6 +943,7 @@ export function FootyModal(cfg, facade) {
                 mode: 'dashboard',
                 challenge: runtimeState.activeOpenChallenge || challenge,
                 triggerEl: viewBtn,
+                shareSurface: 'end_modal',
               });
             };
           }
@@ -950,19 +951,29 @@ export function FootyModal(cfg, facade) {
           if (copyBtn) {
             copyBtn.onclick = () => {
               const shareUrl = challengeApi.buildOpenChallengeUrl(challenge.id, challenge);
-              if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                navigator.clipboard.writeText(shareUrl).catch(() => {});
-              }
-              window.FootyUI?.toast?.(
-                uiT('oc_link_copied', isEs ? '¡Enlace del reto copiado!' : 'Challenge link copied!')
-              );
+              Promise.resolve(challengeApi.copyTextToClipboard?.(shareUrl)).then((copied) => {
+                if (copied) {
+                  trackEvent('open_challenge_shared', {
+                    gameId: challenge.gameId || activeGameId,
+                    puzzleNum: challenge.puzzleNum || resolvedPuzzleNum,
+                    challenge_id: challenge.id,
+                    method: 'clipboard',
+                    share_channel: 'copy_link',
+                    share_surface: 'end_modal',
+                    shareUrl,
+                    extraDetails: `challenge_id: ${challenge.id} | share_channel: copy_link | share_surface: end_modal`,
+                  });
+                }
+                window.FootyUI?.toast?.(challengeApi.getOpenChallengeCopyToast?.(copied));
+              });
             };
           }
         };
 
         if (activeOc) {
           drawActiveCard(activeOc);
-          if (opts.score !== undefined) {
+          const alreadySubmitted = Boolean(challengeApi.hasSubmittedOpenChallenge?.(activeOc.id));
+          if (opts.score !== undefined && !(isRestore && alreadySubmitted)) {
             const entryPayload = {
               score: opts.score,
               maxScore: opts.maxScore ?? 10,

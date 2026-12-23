@@ -232,7 +232,12 @@ function mountOpenChallengeTrigger(showLobbyBtn) {
   if (typeof document === 'undefined' || !resolveGameIdLight()) return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
   const onClick = (b) =>
-    _openLazy(loadChallenge, (m) => m.openOpenChallengeModal({ triggerEl: b }));
+    _openLazy(loadChallenge, (m) =>
+      m.openOpenChallengeModal({
+        triggerEl: b,
+        shareSurface: b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn',
+      })
+    );
   for (const [anchor, id, cls, aria] of [
     [
       document.querySelector?.('header') && $id('how-to-play-btn'),

@@ -342,6 +342,7 @@ function createRuntimeEnv({
     docListeners,
     winListeners,
     localStorageStore,
+    sessionStorageStore,
     advanceTimers,
     getActiveTimerCount: (delayMs) => {
       if (delayMs === undefined) return activeTimers.size;
@@ -6996,6 +6997,94 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 28 Passed: Pass & Play centralized mode gate, SFX guard, 7 custom params forwarding, pre-consent drop, and exitToSolo restoration'
+    );
+  }
+
+  // 29. Open Challenge ?oc= dark-social attribution, pre-consent protection, and EXTRA_EVENT_KEYS forwarding
+  {
+    // 29a. Valid ?oc= without UTMs or referrer -> urlSource: open_challenge_link, utmMedium: social_share
+    const ocEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html?oc=oc_ab12cd34',
+      consent: 'granted',
+    });
+    assert.strictEqual(
+      ocEnv.FootyUI.getUrlSource(),
+      'open_challenge_link',
+      'Valid ?oc= must attribute urlSource as open_challenge_link'
+    );
+    assert.strictEqual(
+      ocEnv.sessionStorageStore.fa_utm_medium,
+      'social_share',
+      'Valid ?oc= must attribute utmMedium as social_share'
+    );
+    const pvCall = ocEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'page_view');
+    assert.ok(pvCall, 'page_view must be emitted');
+    assert.strictEqual(pvCall.body.urlSource, 'open_challenge_link');
+    assert.strictEqual(pvCall.body.utmMedium, 'social_share');
+
+    // 29b. Malformed ?oc= does not trigger open_challenge_link attribution
+    const badOcEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html?oc=x!',
+      consent: 'granted',
+    });
+    assert.strictEqual(badOcEnv.FootyUI.getUrlSource(), '');
+
+    // 29c. Denied consent never writes attribution storage for ?oc=
+    const deniedOcEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html?oc=oc_ab12cd34',
+      consent: 'denied',
+    });
+    assert.strictEqual(deniedOcEnv.FootyUI.getUrlSource(), '');
+    assert.strictEqual(deniedOcEnv.sessionStorageStore.fa_url_source, undefined);
+    assert.strictEqual(deniedOcEnv.sessionStorageStore.fa_utm_medium, undefined);
+
+    // 29d. Pre-consent queue (>20 events) never evicts any of the 7 Open Challenge events
+    const preEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html?oc=oc_ab12cd34',
+      consent: null,
+    });
+    const protectedOcEvents = [
+      'open_challenge_created',
+      'open_challenge_opened',
+      'open_challenge_joined',
+      'open_challenge_completed',
+      'open_challenge_leaderboard_viewed',
+      'open_challenge_shared',
+      'challenge_link_invalid',
+    ];
+    for (const evName of protectedOcEvents) {
+      preEnv.FootyUI.trackEvent(evName, {
+        challenge_id: 'oc_ab12cd34',
+        solve_time_sec: 42,
+        rarity_score: 77,
+      });
+    }
+    // Flood with 25 non-protected guess events (>20 total)
+    for (let i = 0; i < 25; i += 1) {
+      preEnv.FootyUI.trackEvent('guess', { guess: `Player ${i}`, isCorrect: false });
+    }
+    preEnv.FootyUI.FootyConsent.setConsent('granted');
+    const flushedNames = preEnv.fetchCalls
+      .filter((c) => c.body && c.body.eventName)
+      .map((c) => c.body.eventName);
+    for (const evName of protectedOcEvents) {
+      assert.ok(
+        flushedNames.includes(evName),
+        `Pre-consent queue must not evict protected event ${evName}`
+      );
+    }
+
+    // 29e. GA4 gtag receives challenge_id and solve_time_sec directly
+    const gtagCompleted = preEnv.gtagCalls.find(
+      (args) => args[0] === 'event' && args[1] === 'open_challenge_completed'
+    );
+    assert.ok(gtagCompleted, 'gtag must receive open_challenge_completed');
+    assert.strictEqual(gtagCompleted[2].challenge_id, 'oc_ab12cd34');
+    assert.strictEqual(gtagCompleted[2].solve_time_sec, 42);
+    assert.strictEqual(gtagCompleted[2].rarity_score, 77);
+
+    console.log(
+      '  ✓ Test 29 Passed: ?oc= dark-social attribution, pre-consent protection for all 7 Open Challenge events, and challenge_id/solve_time_sec GA4 forwarding'
     );
   }
 

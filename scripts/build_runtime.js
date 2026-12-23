@@ -107,7 +107,12 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
-  { src: 'games/footy-pass-and-play.js', out: 'games/footy-pass-and-play.min.js', js: true },
+  {
+    src: 'games/footy-pass-and-play.js',
+    out: 'games/footy-pass-and-play.min.js',
+    js: true,
+    minifyInlineCss: true,
+  },
   { src: 'games/footy-sfx.js', out: 'games/footy-sfx.min.js', js: true },
   {
     src: 'src/footy-ui/js/scorecard-image.js',
@@ -191,6 +196,9 @@ function buildFootyUiCompatEntry() {
     createOpenChallenge,
     fetchOpenChallenge,
     submitOpenChallengeEntry,
+    hasSubmittedOpenChallenge,
+    copyTextToClipboard,
+    getOpenChallengeCopyToast,
     getActiveOpenChallenge,
     renderOpenChallengeBanner,
     openOpenChallengeModal,
@@ -369,7 +377,11 @@ function buildFootyUiCompatEntry() {
       if (ocGameId && ocGameId !== 'lobby') {
         const ocIsEs = isSpanishLocale();
         const ocLabel = _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge');
-        const ocOnClick = (b) => openOpenChallengeModal({ triggerEl: b });
+        const ocOnClick = (b) =>
+          openOpenChallengeModal({
+            triggerEl: b,
+            shareSurface: b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn',
+          });
         for (const [anchor, id, cls, aria] of [
           [
             document.querySelector?.('header') && $id('how-to-play-btn'),
@@ -1709,17 +1721,36 @@ function compactI18nSource(rawSource, locale, glossary) {
   return output;
 }
 
+function minifyInlineStyleTemplates(rawSource) {
+  return rawSource.replace(
+    /(style\.textContent\s*=\s*`)([\s\S]*?)(`;)/g,
+    (_, prefix, css, suffix) => {
+      if (css.includes('${')) return `${prefix}${css}${suffix}`;
+      const minCss = compactMinJsInlineStyles(
+        esbuild.transformSync(css, { loader: 'css', minify: true }).code.trim()
+      );
+      return `${prefix}${minCss}${suffix}`;
+    }
+  );
+}
+
 function buildStandaloneTarget(target, bilingualKeys, glossary) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
   let result;
-  if (target.compactI18n || target.compactFallbackGames || target.compactFallbacks) {
+  if (
+    target.compactI18n ||
+    target.compactFallbackGames ||
+    target.compactFallbacks ||
+    target.minifyInlineCss
+  ) {
     let compacted = fs.readFileSync(entry, 'utf8');
     if (target.compactI18n) compacted = compactI18nSource(compacted, target.compactI18n, glossary);
     if (target.compactFallbackGames) compacted = compactFallbackGamesSource(compacted);
     if (target.compactFallbacks) {
       compacted = compactRedundantI18nFallbacks(compacted, bilingualKeys);
     }
+    if (target.minifyInlineCss) compacted = minifyInlineStyleTemplates(compacted);
     result = esbuild.transformSync(compacted, {
       loader: 'js',
       minify: true,

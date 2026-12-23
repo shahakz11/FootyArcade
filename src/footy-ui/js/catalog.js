@@ -28,11 +28,11 @@ export const FootyCatalog = (function () {
   const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
   const FOOTY_UI_SCRIPT_RE = /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/;
   const FOOTY_UI_PATH_RE = /\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/;
-  const initialScriptSrc =
-    (typeof document !== 'undefined' &&
-      FOOTY_UI_SCRIPT_RE.test(document.currentScript?.src || '') &&
-      document.currentScript.src) ||
-    '';
+  const curScriptSrc = () => {
+    const s = typeof document !== 'undefined' && document.currentScript?.src;
+    return s && FOOTY_UI_SCRIPT_RE.test(s) ? s : '';
+  };
+  const initialScriptSrc = curScriptSrc();
   let resolvedConfig = null;
 
   function getConfig() {
@@ -40,33 +40,36 @@ export const FootyCatalog = (function () {
     let baseUrl = '../games/catalog';
     let version = '';
     try {
-      let scriptSrc = initialScriptSrc;
-      if (!scriptSrc && typeof document !== 'undefined') {
-        const curSrc = document.currentScript?.src || '';
-        if (FOOTY_UI_SCRIPT_RE.test(curSrc)) {
-          scriptSrc = curSrc;
-        } else {
-          const scripts = document.scripts || [];
-          for (let i = scripts.length - 1; i >= 0; i--) {
-            const src = scripts[i].getAttribute?.('src') || scripts[i].src || '';
-            if (FOOTY_UI_SCRIPT_RE.test(src)) {
-              scriptSrc = src;
-              break;
-            }
+      let scriptSrc = initialScriptSrc || curScriptSrc();
+      if (!scriptSrc && typeof document !== 'undefined' && document.scripts?.length) {
+        for (let i = document.scripts.length - 1; i >= 0; i--) {
+          const el = document.scripts[i];
+          const src = el.getAttribute?.('src') || el.src || '';
+          if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
+            scriptSrc = src;
+            break;
           }
         }
       }
-      scriptSrc ||= runtimeState.entryScriptUrl || import.meta.url || '';
+      if (!scriptSrc) {
+        const metaUrl = runtimeState.entryScriptUrl || import.meta.url || '';
+        if (metaUrl) scriptSrc = metaUrl;
+      }
       if (scriptSrc) {
-        const [cleanSrc, qs] = scriptSrc.split('?');
-        const m = qs?.match(/(?:^|&)v=([^&]+)/);
-        if (m) version = decodeURIComponent(m[1]);
+        const qIdx = scriptSrc.indexOf('?');
+        if (qIdx !== -1) {
+          const qs = scriptSrc.slice(qIdx + 1);
+          const m = qs.match(/(?:^|&)v=([^&]+)/);
+          if (m) version = decodeURIComponent(m[1]);
+        }
+        const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
         if (FOOTY_UI_PATH_RE.test(cleanSrc)) {
           baseUrl = cleanSrc.replace(FOOTY_UI_PATH_RE, '/catalog');
         }
       }
-    } catch (_) {}
-    return (resolvedConfig = { baseUrl, version });
+    } catch (e) {}
+    resolvedConfig = { baseUrl, version };
+    return resolvedConfig;
   }
 
   function buildUrl(entityType, fileName) {
@@ -106,15 +109,19 @@ export const FootyCatalog = (function () {
     if (!tok) return null;
     const p2 = tok.slice(0, 2);
     if (!/^[a-z]{2}$/.test(p2)) return '_other';
-    const nextP = (p, len) => {
-      if (tok.length === len) return tokIdx < rawWords.length - 1 ? `${p}_` : p;
-      const c = tok.charAt(len);
-      return p + (/^[a-z]$/.test(c) ? c : '_');
-    };
-    if (!toPrefixSet(manifest?.split2)?.has(p2)) return p2;
-    const p3 = nextP(p2, 2);
-    if (!toPrefixSet(manifest?.split3)?.has(p3)) return p3;
-    return nextP(p3, 3);
+
+    let prefix = p2;
+    for (const [len, splitKey] of [
+      [2, 'split2'],
+      [3, 'split3'],
+    ]) {
+      const splitSet = manifest ? toPrefixSet(manifest[splitKey]) : null;
+      if (!splitSet || !splitSet.has(prefix)) return prefix;
+      if (tok.length === len) return tokIdx < rawWords.length - 1 ? `${prefix}_` : prefix;
+      const ch = tok.charAt(len);
+      prefix += /^[a-z]$/.test(ch) ? ch : '_';
+    }
+    return prefix;
   }
 
   function isSplitPrefix(entityType, query) {
@@ -182,25 +189,19 @@ export const FootyCatalog = (function () {
   const unpackList = (entityType, rows) =>
     Array.isArray(rows) ? rows.map((r) => unpackTuple(entityType, r)) : [];
 
-  const okResult = (items, cached, notFound = false) => ({
-    ok: true,
-    notFound,
-    items,
-    cached,
-  });
-
   async function fetchJson(url) {
     const err = { ok: false, notFound: false, data: [] };
     if (typeof fetch !== 'function') return err;
     try {
       const res = await fetch(url);
       if (res.status === 404) return { ok: true, notFound: true, data: [] };
-      if (!res.ok) return err;
-      return { ok: true, notFound: false, data: await res.json() };
+      return res.ok ? { ok: true, notFound: false, data: await res.json() } : err;
     } catch (_) {
       return err;
     }
   }
+
+  const okResult = (items, cached, notFound = false) => ({ ok: true, notFound, items, cached });
 
   async function loadSeedResult(entityType) {
     const type = normType(entityType);
@@ -213,7 +214,8 @@ export const FootyCatalog = (function () {
       seedCache[type] = items;
       return okResult(items, false, Boolean(res.notFound));
     });
-    return (seedInflight[type] = p);
+    seedInflight[type] = p;
+    return p;
   }
 
   async function loadSeed(entityType) {
@@ -286,7 +288,9 @@ export const FootyCatalog = (function () {
   function getLoadedItems(entityType) {
     const type = normType(entityType);
     const combined = Array.isArray(seedCache[type]) ? [...seedCache[type]] : [];
-    shardCache[type].forEach((items) => combined.push(...items));
+    shardCache[type].forEach((items) => {
+      for (let i = 0; i < items.length; i++) combined.push(items[i]);
+    });
     return combined;
   }
 
@@ -311,8 +315,10 @@ export const FootyCatalog = (function () {
     const type = normType(entityType);
     const prefix = getShardPrefix(rawName, manifestCache[type]);
     return (
-      matchInList(type, prefix && shardCache[type].get(prefix), rawName) ||
-      matchInList(type, seedCache[type], rawName) ||
+      (prefix &&
+        shardCache[type].has(prefix) &&
+        matchInList(type, shardCache[type].get(prefix), rawName)) ||
+      (Array.isArray(seedCache[type]) && matchInList(type, seedCache[type], rawName)) ||
       matchInList(type, getLoadedItems(type), rawName)
     );
   }

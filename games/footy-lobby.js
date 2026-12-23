@@ -407,19 +407,13 @@
   function getLaunchDaysDiff(launchStr, targetDate) {
     const launchUtc = parseUtcDateMs(launchStr);
     if (launchUtc === null) return null;
-    let targetUtc;
-    if (targetDate instanceof Date) {
-      targetUtc = Date.UTC(
-        targetDate.getUTCFullYear(),
-        targetDate.getUTCMonth(),
-        targetDate.getUTCDate()
-      );
-    } else if (typeof targetDate === 'string' && UTC_DATE_RE.test(targetDate)) {
-      targetUtc = parseUtcDateMs(targetDate);
-    } else {
-      const now = new Date();
-      targetUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    }
+    const targetUtc =
+      typeof targetDate === 'string' && UTC_DATE_RE.test(targetDate)
+        ? parseUtcDateMs(targetDate)
+        : (() => {
+            const d = targetDate instanceof Date ? targetDate : new Date();
+            return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+          })();
     return Math.floor((targetUtc - launchUtc) / 86400000);
   }
 
@@ -1522,30 +1516,26 @@
 
       const cardEntries = [];
       const nodesToMount = [];
-
-      liveGames.forEach((game) => {
-        const card = buildGameCard(game, lang, copy);
-        cardEntries.push({
-          card,
-          game,
-          baseHref: game.link,
-          baseCtaText: card._faBaseCtaText,
-          isComingSoon: false,
-          isCompleted: isCompletedStatus(game.todayStatus?.status || 'unplayed'),
+      const mountGroup = (list, isComingSoon) => {
+        list.forEach((game) => {
+          const card = buildGameCard(game, lang, copy);
+          cardEntries.push(
+            isComingSoon
+              ? { card, game, isComingSoon: true, isCompleted: false }
+              : {
+                  card,
+                  game,
+                  baseHref: game.link,
+                  baseCtaText: card._faBaseCtaText,
+                  isComingSoon: false,
+                  isCompleted: isCompletedStatus(game.todayStatus?.status || 'unplayed'),
+                }
+          );
+          nodesToMount.push(card);
         });
-        nodesToMount.push(card);
-      });
-
-      futureGames.forEach((game) => {
-        const card = buildGameCard(game, lang, copy);
-        cardEntries.push({
-          card,
-          game,
-          isComingSoon: true,
-          isCompleted: false,
-        });
-        nodesToMount.push(card);
-      });
+      };
+      mountGroup(liveGames, false);
+      mountGroup(futureGames, true);
 
       let emptyEl = null;
       if (filterEl || nodesToMount.length === 0) {
@@ -1594,10 +1584,7 @@
   function findClickTarget(target, selector, attr) {
     if (!target) return null;
     if (typeof target.closest === 'function') return target.closest(selector);
-    if (typeof target.getAttribute === 'function' && target.getAttribute(attr) !== null) {
-      return target;
-    }
-    return null;
+    return target.getAttribute?.(attr) != null ? target : null;
   }
 
   function loadGames(config) {
@@ -1713,13 +1700,14 @@
         if (!toGame) return;
         const parsedRank = parseInt(card.getAttribute('data-sort-rank'), 10);
         if (typeof FootyUI !== 'undefined') {
-          FootyUI.trackEvent?.('lobby_game_click', {
+          const ev = {
             to_game: toGame,
             card_status: card.getAttribute('data-card-status') || 'unplayed',
             locale: grid._faLobbyLang || lang,
             extraDetails: filterCtx(grid._faF || filterState),
-            ...(Number.isInteger(parsedRank) && parsedRank > 0 ? { sort_rank: parsedRank } : {}),
-          });
+          };
+          if (Number.isInteger(parsedRank) && parsedRank > 0) ev.sort_rank = parsedRank;
+          FootyUI.trackEvent?.('lobby_game_click', ev);
         }
       });
     }
