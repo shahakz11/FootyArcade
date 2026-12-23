@@ -2,8 +2,9 @@
  * FootyPassAndPlay — Standalone lazy-loaded local 2-player Pass & Play controller.
  *
  * Loaded on demand when the user clicks "Pass & Play" or visits ?mode=pass-and-play
- * on any of the 6 turn-friendly modes:
- *   this_and_that, anyone_but, passport_fc, top_transfers, top_scorers, more_or_less
+ * on any of the 10 turn-friendly modes:
+ *   this_and_that, anyone_but, passport_fc, top_transfers, top_scorers, more_or_less,
+ *   linem_up, teammates, player_chain, transfer_destination
  *
  * Holds all match state strictly in memory — never mutates FootyStorage / localStorage.
  */
@@ -24,6 +25,20 @@
     { id: 'top_transfers', file: 'top_transfers.html', en: 'Top Transfers', es: 'Top Fichajes' },
     { id: 'top_scorers', file: 'top_scorers.html', en: 'Top Scorers', es: 'Máximos Goleadores' },
     { id: 'more_or_less', file: 'more_or_less.html', en: 'More or Less', es: 'Más o Menos' },
+    { id: 'linem_up', file: 'linem_up.html', en: "Lin'em Up", es: 'Once Inicial' },
+    { id: 'teammates', file: 'teammates.html', en: 'Teammates', es: 'Compañeros' },
+    {
+      id: 'player_chain',
+      file: 'player_chain.html',
+      en: 'Player Chain',
+      es: 'Cadena de Jugadores',
+    },
+    {
+      id: 'transfer_destination',
+      file: 'transfer_destination.html',
+      en: 'Transfer Destination',
+      es: 'Destino de Fichaje',
+    },
   ];
   const LEAGUE_PACKS = [
     { slug: '', en: 'Current Puzzle', es: 'Reto Actual' },
