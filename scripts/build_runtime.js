@@ -41,7 +41,8 @@ const FOOTY_UI_JS_MODULES = [
   'share.js',
   'var.js',
   'modal.js',
-  'index.js',
+  'runtime-bootstrap.js',
+  'index-compat.js',
 ];
 
 // Ordered non-game shell ES modules under src/footy-ui/js/ assembled into
@@ -63,7 +64,8 @@ const FOOTY_SHELL_JS_MODULES = [
   'stats.js',
   'reminders.js',
   'settings.js',
-  'shell.js',
+  'runtime-bootstrap.js',
+  'shell-compat.js',
 ];
 
 const ENGINE_GAMES = [
@@ -174,271 +176,6 @@ function stripModuleSyntax(source) {
   // Replace ESM-only import.meta.url for compatibility IIFE bundles.
   out = out.replace(/\bimport\.meta\.url\b/g, "''");
   return out.trim();
-}
-
-function buildFootyUiCompatEntry() {
-  return `function initFootyUIRuntime(global) {
-  if (enforceCanonicalDomain()) {
-    return;
-  }
-
-  bindGameStartListeners();
-
-  const _te = (name) => (params) => trackEvent(name, params);
-  const _challengeApi = {
-    getChallengeModeMeta,
-    formatChallengeStats,
-    getActiveChallenge,
-    compareChallengeResults,
-    getChallengeName,
-    setChallengeName,
-    normalizeOpenChallengeId,
-    getOpenChallengeParticipantId,
-    buildOpenChallengeUrl,
-    rankOpenChallengeEntries,
-    createOpenChallenge,
-    fetchOpenChallenge,
-    submitOpenChallengeEntry,
-    hasSubmittedOpenChallenge,
-    getOpenChallengeSyncState,
-    retryPendingOpenChallengeSync,
-    getOpenChallengeSyncCopy,
-    copyTextToClipboard,
-    getOpenChallengeCopyToast,
-    getActiveOpenChallenge,
-    renderOpenChallengeBanner,
-    openOpenChallengeModal,
-    closeOpenChallengeModal,
-    initOpenChallenge,
-  };
-
-  // ────────────────────────────────────────────────────────
-  // Public API
-  // ────────────────────────────────────────────────────────
-  global.FootyUI = Object.assign(global.FootyUI || {}, {
-    FootyAnnouncer,
-    announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
-    announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
-    announceReveal: (details, opts) => FootyAnnouncer.announceReveal(details, opts),
-    FootyCatalog,
-    loadCatalog: (type) => FootyCatalog.loadSeed(type),
-    FootyDialog,
-    moveFocusSafely,
-    preserveFocusOnRemoval,
-    FootyDropdown,
-    formatPlayerBadge,
-    reportCatalogError,
-    FootyLives,
-    FootyModal,
-    FootyStorage,
-    FootyWrongGuesses,
-    buildBackInTimeLinks,
-    initAccentColor,
-    initGameNote,
-    isSpanishLocale,
-    showGuessError,
-    shakeElement,
-    share,
-    shareWhatsApp,
-    shareImage,
-    buildShareText,
-    buildShareUrl,
-    getUrlSource,
-    buildEmojiGrid,
-    remapEmojiGrid,
-    formatFee,
-    formatCompetition,
-    formatMatchDate,
-    todayStr,
-    formatSolveTime,
-    createSolveTimer,
-    toast,
-    notifyLoadError,
-    confirm: confirmModal,
-    showFeedback,
-    openFeedback,
-    getActiveGameMetadata,
-    submitFeedbackPayload,
-    initContactForm,
-    initReportBugForm,
-    initSupportForms,
-    startVarReview,
-    createVarLifecycleController,
-    getVarState: () => varState,
-    trackEvent,
-    trackOutreachReferralLanding,
-    trackGuess: (params) => {
-      if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
-      return trackEvent('guess', params);
-    },
-    trackHint: _te('hint'),
-    trackSkip: _te('skip'),
-    trackGiveUp: _te('give_up'),
-    trackExtraLife: _te('extra_life'),
-    trackVarAppeal: _te('var_appeal'),
-    trackVarDecision: _te('var_decision'),
-    trackGameEnd: _te('game_end'),
-    syncPuzzleOverrides,
-    resolveOverrideSteps,
-    resolveOverridePlayerId,
-    upsertOverridePlayer,
-    getVisitorId,
-    getSessionId,
-    getDisplayMode,
-    replayOfflineTelemetryQueue,
-    flushAnalyticsBatch,
-    normalizeStr,
-    CLUB_ALIASES,
-    canonicalClub,
-    stripClubAffixes,
-    evidenceMentionsClub,
-    isClubMatch,
-    isPlayerMatch,
-    dedupePlayers,
-    initPWAInstall,
-    showIOSInstallSheet,
-    renderPWABanner,
-    initLanguageSwitcher,
-    initHowToPlay,
-    ONBOARDING_REGISTRY,
-    resolveOnboardingGameId,
-    shouldAutoOpenHowToPlay,
-    initStatsModal,
-    openStatsModal,
-    closeStatsModal,
-    computeGameStatsData,
-    computeLobbyStatsData,
-    DISPLAY_PREFS_STORAGE_KEY,
-    getDisplayPrefs,
-    setDisplayPrefs,
-    applyDisplayPrefs,
-    initDisplaySettings,
-    openSettingsModal,
-    closeSettingsModal,
-    CHALLENGE_SCHEMA_VERSION,
-    CHALLENGE_NAME_STORAGE_KEY,
-    getChallengeModeMeta,
-    formatChallengeStats,
-    sanitizeChallengeName,
-    getChallengeName,
-    setChallengeName,
-    encodeChallengePayload,
-    decodeChallengePayload,
-    compareChallengeResults,
-    getActiveChallenge,
-    syncChallengePuzzleNum,
-    dismissChallengeBanner,
-    renderInvalidChallengeBanner,
-    renderChallengeBanner,
-    initChallenge,
-    normalizeOpenChallengeId,
-    getOpenChallengeParticipantId,
-    buildOpenChallengeUrl,
-    rankOpenChallengeEntries,
-    createOpenChallenge,
-    fetchOpenChallenge,
-    submitOpenChallengeEntry,
-    hasSubmittedOpenChallenge,
-    getOpenChallengeSyncState,
-    retryPendingOpenChallengeSync,
-    getOpenChallengeSyncCopy,
-    getActiveOpenChallenge,
-    renderOpenChallengeBanner,
-    openOpenChallengeModal,
-    closeOpenChallengeModal,
-    initOpenChallenge,
-    _challengeApi,
-    _loadChallenge: () => Promise.resolve(_challengeApi),
-    initGameSuggestions,
-    GAMES_REGISTRY,
-    FootyDailyProgress,
-    isNewGame,
-    getGamePuzzleNum,
-    prefersReducedMotion,
-    scrollToElement,
-    renderOutcomeBadge,
-    playSfx,
-    FootyConsent,
-  });
-
-  global.FootyConsent = FootyConsent;
-
-  // DOM Ready Auto-initializations
-  const _bootFootyUI = () => {
-    FootyAnnouncer.init();
-    const activeGameId = getActiveGameMetadata().gameId;
-    const pendingLeague = isPendingLeagueLoad(activeGameId);
-    const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
-    if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
-    initAnalyticsAndConsent();
-    if (FootyConsent.getConsent() === null) {
-      trackOutreachReferralLanding();
-    }
-    if (!isLeagueLoadInFlight(activeGameId) && !hasActiveLeague) trackEvent('page_view');
-    initFeedbackSystem();
-    initSupportForms();
-    initPWAInstall();
-    initLanguageSwitcher();
-    initDelegatedAnalyticsTracking();
-    initHowToPlay();
-    initStatsModal();
-    if (typeof document !== 'undefined') {
-      const ocGameId = getActiveGameMetadata().gameId;
-      if (ocGameId && ocGameId !== 'lobby') {
-        const ocIsEs = isSpanishLocale();
-        const ocLabel = _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge');
-        const ocOnClick = (b) =>
-          openOpenChallengeModal({
-            triggerEl: b,
-            shareSurface: b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn',
-          });
-        for (const [anchor, id, cls, aria] of [
-          [
-            document.querySelector?.('header') && $id('how-to-play-btn'),
-            'fa-open-challenge-btn',
-            'fa-header-oc-btn',
-            _tKey('oc_btn_aria', ocLabel),
-          ],
-          [
-            !pendingLeague && !hasActiveLeague && ($id('pnp-trigger-btn') || $id('give-up-btn')),
-            'fa-oc-lobby-btn',
-          ],
-        ]) {
-          if (!anchor?.parentNode || $id(id)) continue;
-          const b = createHeaderIconBtn(
-            id,
-            cls || id,
-            aria || ocLabel,
-            ocLabel,
-            ICON_EMOJI_EVENTS,
-            ocOnClick
-          );
-          if (!cls) {
-            b.className = 'fa-filter-chip ' + id;
-            b.innerHTML += '<span>' + ocLabel + '</span>';
-          }
-          anchor.parentNode.insertBefore(b, anchor.nextSibling || null);
-        }
-      }
-    }
-    initDisplaySettings();
-    if (!pendingLeague && !hasActiveLeague) {
-      initOpenChallenge();
-      initChallenge();
-      autoInitSuggestions();
-    }
-  };
-  if (
-    document.readyState === 'loading' ||
-    (document.readyState === 'interactive' && document.currentScript?.defer)
-  ) {
-    document.addEventListener('DOMContentLoaded', _bootFootyUI);
-  } else {
-    _bootFootyUI();
-  }
-}
-
-initFootyUIRuntime(window);`;
 }
 
 function compactDiacriticMapSource(rawSource) {
@@ -1089,10 +826,6 @@ async function buildFootyUiJs(bilingualKeys) {
 
   const chunks = [];
   for (const modName of FOOTY_UI_JS_MODULES) {
-    if (modName === 'index.js') {
-      chunks.push(`  // ── Module: src/footy-ui/js/index.js ──\n${buildFootyUiCompatEntry()}`);
-      continue;
-    }
     let raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
     if (modName === 'registry.js') {
       raw = injectRegistryMetadataIntoSource(raw, registryMetaMap);
@@ -1139,6 +872,24 @@ async function buildFootyUiJs(bilingualKeys) {
       {
         name: 'compact-runtime-tables',
         setup(build) {
+          // Inline runtime-bootstrap.js into each ESM entrypoint (footy-ui.min.js and
+          // footy-shell.min.js) instead of emitting a tiny 3rd static chunk + extra
+          // modulepreload HTTP request on every page.
+          build.onResolve({ filter: /^\.\/runtime-bootstrap\.js$/ }, (args) => ({
+            path: `${path.resolve(args.resolveDir, args.path)}?entry=${path.basename(args.importer, '.js')}`,
+            namespace: 'bootstrap-inline',
+          }));
+          build.onLoad({ filter: /.*/, namespace: 'bootstrap-inline' }, (args) => {
+            const realPath = args.path.split('?')[0];
+            return {
+              contents: compactRedundantI18nFallbacks(
+                fs.readFileSync(realPath, 'utf8'),
+                bilingualKeys
+              ),
+              resolveDir: path.dirname(realPath),
+              loader: 'js',
+            };
+          });
           build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
             contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
             loader: 'js',
@@ -1194,93 +945,6 @@ async function buildFootyUiJs(bilingualKeys) {
   return [{ relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent }, ...esmOutputs];
 }
 
-function buildFootyShellCompatEntry() {
-  return `function initFootyShellRuntime(global) {
-  if (enforceCanonicalDomain()) {
-    return;
-  }
-
-  // ────────────────────────────────────────────────────────
-  // Public Shell API
-  // ────────────────────────────────────────────────────────
-  global.FootyUI = Object.assign(global.FootyUI || {}, {
-    FootyAnnouncer,
-    announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
-    FootyDialog,
-    FootyStorage,
-    initAccentColor,
-    isSpanishLocale,
-    getUrlSource,
-    getDisplayMode,
-    replayOfflineTelemetryQueue,
-    remapEmojiGrid,
-    todayStr,
-    toast,
-    notifyLoadError,
-    openFeedback,
-    getActiveGameMetadata,
-    submitFeedbackPayload,
-    initContactForm,
-    initReportBugForm,
-    initSupportForms,
-    flushAnalyticsBatch,
-    trackEvent,
-    trackOutreachReferralLanding,
-    getVisitorId,
-    getSessionId,
-    initPWAInstall,
-    showIOSInstallSheet,
-    renderPWABanner,
-    initLanguageSwitcher,
-    openStatsModal,
-    closeStatsModal,
-    computeGameStatsData,
-    computeLobbyStatsData,
-    DISPLAY_PREFS_STORAGE_KEY,
-    getDisplayPrefs,
-    setDisplayPrefs,
-    applyDisplayPrefs,
-    initDisplaySettings,
-    openSettingsModal,
-    closeSettingsModal,
-    GAMES_REGISTRY,
-    FootyDailyProgress,
-    isNewGame,
-    getGamePuzzleNum,
-    prefersReducedMotion,
-    scrollToElement,
-    FootyConsent,
-  });
-
-  global.FootyConsent = FootyConsent;
-
-  // DOM Ready Shell Auto-initializations
-  const _bootFootyShell = () => {
-    FootyAnnouncer.init();
-    initAnalyticsAndConsent();
-    if (FootyConsent.getConsent() === null) {
-      trackOutreachReferralLanding();
-    }
-    initFeedbackSystem();
-    initSupportForms();
-    initPWAInstall();
-    initLanguageSwitcher();
-    initDelegatedAnalyticsTracking();
-    initStatsModal();
-    initDisplaySettings();
-    autoInitSuggestions();
-    trackEvent('page_view');
-  };
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', _bootFootyShell);
-  } else {
-    _bootFootyShell();
-  }
-}
-
-initFootyShellRuntime(window);`;
-}
-
 async function buildFootyShellJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-shell.js');
@@ -1288,10 +952,6 @@ async function buildFootyShellJs() {
 
   const chunks = [];
   for (const modName of FOOTY_SHELL_JS_MODULES) {
-    if (modName === 'shell.js') {
-      chunks.push(`  // ── Module: src/footy-ui/js/shell.js ──\n${buildFootyShellCompatEntry()}`);
-      continue;
-    }
     let raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
     if (modName === 'registry.js') {
       raw = injectRegistryMetadataIntoSource(raw, registryMetaMap);
