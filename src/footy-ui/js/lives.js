@@ -445,8 +445,21 @@ export function resolveOverridePlayerId(ov, list, opts) {
 
 export function upsertOverridePlayer(pool, ov, defaults) {
   if (!Array.isArray(pool) || !ov?.player_name) return false;
+  const idOf = (v) => {
+    const s = String(v ?? '').trim();
+    return s && s !== '0' ? s : null;
+  };
+  const ovPid = idOf(ov.player_id) ?? idOf(defaults?.player_id);
   const normName = normalizeStr(ov.player_name);
-  if (pool.some((p) => normalizeStr(p?.Name) === normName)) return false;
+  if (
+    pool.some((p) => {
+      const pPid = idOf(p?.player_id);
+      if (ovPid !== null && pPid !== null) return pPid === ovPid;
+      return normalizeStr(p?.Name) === normName;
+    })
+  ) {
+    return false;
+  }
   pool.push({
     player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
     Name: ov.player_name,

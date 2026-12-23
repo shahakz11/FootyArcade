@@ -396,7 +396,7 @@
       manuallyRevealed = new Set();
       revealedHints = new Set();
       initialListLength = getItems().length;
-      wrongGuesses?.restore?.([]);
+      wrongGuesses?.clear?.();
       livesCtrl?.set?.(nextLives ?? INITIAL_LIVES);
       allPlayersPool = (config.buildPoolFallback || defaultBuildPoolFallback)(
         activeGameData,
@@ -934,9 +934,13 @@
         const sortValue = parsed.sortValue;
 
         // Remove existing entry if player is somehow already in list
-        let items = getItems().filter(
-          (item) => FootyUI.normalizeStr(item.player_name) !== FootyUI.normalizeStr(playerName)
-        );
+        const newRecPid = getPlayerId(newRecord);
+        const normNewName = FootyUI.normalizeStr(playerName);
+        let items = getItems().filter((item) => {
+          const itemPid = getPlayerId(item);
+          if (newRecPid !== null && itemPid !== null) return itemPid !== newRecPid;
+          return FootyUI.normalizeStr(item.player_name) !== normNewName;
+        });
         setItems(items);
 
         // Insert in sorted position descending by metric (fee or goals) and trim overflow
@@ -1187,15 +1191,21 @@
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
-        FootyUI.syncPuzzleOverrides(GAME_ID, puzzleId, (overrides) => {
+        const bootPuzzleId = puzzleId;
+        FootyUI.syncPuzzleOverrides(GAME_ID, bootPuzzleId, (overrides) => {
+          if (puzzleId !== bootPuzzleId || isPnpActive() || gameOver) return;
           let changed = false;
           const items = getItems();
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
             if (!playerName) return;
-            const exists = items.some(
-              (item) => FootyUI.normalizeStr(item.player_name) === FootyUI.normalizeStr(playerName)
-            );
+            const ovPid = getPlayerId(ov);
+            const normOvName = FootyUI.normalizeStr(playerName);
+            const exists = items.some((item) => {
+              const itemPid = getPlayerId(item);
+              if (ovPid !== null && itemPid !== null) return itemPid === ovPid;
+              return FootyUI.normalizeStr(item.player_name) === normOvName;
+            });
             if (exists) return;
 
             const parsedOv = config.parseCloudOverride?.(ov, activeGameData, allPlayersPool);

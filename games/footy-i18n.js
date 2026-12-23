@@ -424,6 +424,7 @@
       var_technical_error: 'TECHNICAL ERROR — TOKEN RESTORED',
       var_rate_limit_title: 'VAR ROOM BUSY',
       var_rate_limit_heading: 'RATE LIMIT REACHED — TOKEN RESTORED',
+      var_daily_limit_heading: 'DAILY LIMIT REACHED',
       var_rate_limit_window_reason:
         'Too many VAR appeals right now. Please wait a moment and try again.',
       var_rate_limit_daily_reason: 'Daily VAR review limit reached. Please try again tomorrow.',
@@ -1026,6 +1027,7 @@
       var_technical_error: 'ERROR TÉCNICO — FICHA RESTAURADA',
       var_rate_limit_title: 'SALA VAR OCUPADA',
       var_rate_limit_heading: 'LÍMITE ALCANZADO — FICHA RESTAURADA',
+      var_daily_limit_heading: 'LÍMITE DIARIO ALCANZADO',
       var_rate_limit_window_reason:
         'Demasiadas apelaciones al VAR en este momento. Espera un momento y vuelve a intentarlo.',
       var_rate_limit_daily_reason:

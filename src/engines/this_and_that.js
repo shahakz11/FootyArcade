@@ -481,7 +481,9 @@ FootyUI.bootGamePermalink(
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
-        FootyUI.syncPuzzleOverrides(GAME_ID, puzzleId, (overrides) => {
+        const bootPuzzleId = puzzleId;
+        FootyUI.syncPuzzleOverrides(GAME_ID, bootPuzzleId, (overrides) => {
+          if (puzzleId !== bootPuzzleId || FootyEngineKit.isPassAndPlayActive()) return;
           const grid = document.getElementById('answers-grid');
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
@@ -813,8 +815,8 @@ FootyUI.bootGamePermalink(
       manuallyRevealed = new Set();
       score = 0;
       rebuildPuzzleIndex();
-      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.reset === 'function') {
-        wrongGuessesCtrl.reset();
+      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.clear === 'function') {
+        wrongGuessesCtrl.clear();
       } else {
         const wgSec = document.getElementById('wrong-guesses-section');
         const wgBox = document.getElementById('wrong-guesses-container');
@@ -966,13 +968,18 @@ FootyUI.bootGamePermalink(
         }
 
         let targetIndex;
+        const existingNorm = nVal in validNormMap ? validNormMap[nVal] : null;
+        const existingNormPid = existingNorm ? normPidFn(existingNorm.player_id) : null;
         if (pid !== null && idMap && pid in idMap) {
           targetIndex = idMap[pid].index;
-        } else if (nVal in validNormMap) {
-          targetIndex = validNormMap[nVal].index;
+        } else if (
+          existingNorm &&
+          (pid === null || existingNormPid === null || existingNormPid === pid)
+        ) {
+          targetIndex = existingNorm.index;
           if (pid !== null && idList && normPidFn(idList[targetIndex]) === null) {
             idList[targetIndex] = rawPid;
-            validNormMap[nVal].player_id = rawPid;
+            existingNorm.player_id = rawPid;
             if (idMap) {
               idMap[pid] = {
                 name: validAnswerNames[targetIndex],
@@ -988,13 +995,16 @@ FootyUI.bootGamePermalink(
           if (idList) {
             idList.push(pid !== null ? rawPid : null);
           }
-          validNormMap[nVal] = {
+          const newEntry = {
             name: playerName,
             index: targetIndex,
             player_id: pid !== null ? rawPid : null,
           };
+          if (!existingNorm) {
+            validNormMap[nVal] = newEntry;
+          }
           if (pid !== null && idMap) {
-            idMap[pid] = { name: playerName, index: targetIndex, player_id: rawPid };
+            idMap[pid] = newEntry;
           }
           totalAnswers = validAnswerNames.length;
           document.getElementById('total-count').textContent = totalAnswers;
@@ -1005,11 +1015,14 @@ FootyUI.bootGamePermalink(
 
         const slotKey =
           typeof getAnswerSlotKey === 'function' ? getAnswerSlotKey(targetIndex) : pid || nVal;
+        const isNewGuess = !guessedPlayers.has(slotKey);
         guessedPlayers.add(slotKey);
 
         revealPlayerCard(targetIndex, playerName, true);
-        score++;
-        document.getElementById('found-count').textContent = score;
+        if (isNewGuess) {
+          score++;
+          document.getElementById('found-count').textContent = score;
+        }
 
         const isEs = FootyUI.isSpanishLocale();
         FootyUI.toast(
