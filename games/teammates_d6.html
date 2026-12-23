@@ -56,14 +56,14 @@ content="Play our daily 10-round football teammate portrait quiz. Identify 10 ca
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=26" />
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=26" />
+<link rel="stylesheet" href="../games/tailwind.min.css?v=28" />
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=28" />
 <link rel="modulepreload" href="../games/chunks/chunk-JNYJTT67.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-WRPWGFPA.js"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=26"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=26" media="print" onload="this.media='all'"/>
+<link rel="modulepreload" href="../games/chunks/chunk-UDCGTLOK.js"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=28"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=28" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=26"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=28"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -752,9 +752,9 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=26"></script>
-<script type="module" src="../games/footy-ui.min.js?v=26"></script>
-<script defer src="../games/footy-permalink.min.js?v=26"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=28"></script>
+<script type="module" src="../games/footy-ui.min.js?v=28"></script>
+<script defer src="../games/footy-permalink.min.js?v=28"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 1, "main_player": {"player_id": 502670, "name": "Khvicha Kvaratskhelia", "nationality": "Georgia", "position": "Attack", "peak_value_eur": 140000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/502670-1777411223.jpg?lm=1"}, "teammates": [{"player_id": 487469, "name": "Vitinha", "nationality": "Portugal", "position": "Midfield", "peak_value_eur": 140000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/487469-1749415169.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 72, "flag": "🇵🇹"}, {"player_id": 616341, "name": "Nuno Mendes", "nationality": "Portugal", "position": "Defender", "peak_value_eur": 80000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/616341-1749417164.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 61, "flag": "🇵🇹"}, {"player_id": 350219, "name": "Fabián Ruiz", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/350219-1718958379.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 53, "flag": "🇪🇸"}, {"player_id": 316889, "name": "Hirving Lozano", "nationality": "Mexico", "position": "Attack", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/316889-1771754525.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 36, "flag": "🇲🇽"}, {"player_id": 405885, "name": "Giacomo Raspadori", "nationality": "Italy", "position": "Attack", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/405885-1708552564.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 84, "flag": "🇮🇹"}, {"player_id": 513245, "name": "Jesper Lindstrøm", "nationality": "Denmark", "position": "Attack", "peak_value_eur": 28000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/513245-1663065433.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 26, "flag": "🇩🇰"}, {"player_id": 376514, "name": "Mathías Olivera", "nationality": "Uruguay", "position": "Defender", "peak_value_eur": 20000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/376514-1681910576.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 81, "flag": "🇺🇾"}, {"player_id": 82070, "name": "Diego Demme", "nationality": "Germany", "position": "Midfield", "peak_value_eur": 17000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/82070-1720778481.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 8, "flag": "🇩🇪"}, {"player_id": 59187, "name": "Oleg Shatov", "nationality": "Russia", "position": "Midfield", "peak_value_eur": 14000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/59187-1600613194.png?lm=1", "shared_clubs": ["Rubin Kazan"], "matches_together": 16, "flag": "🇷🇺"}, {"player_id": 662261, "name": "Rafa Marín", "nationality": "Spain", "position": "Defender", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/662261-1725529332.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 1, "flag": "🇪🇸"}]};
@@ -775,7 +775,7 @@ CLOSE
         
     </script>
 
-<script defer src="../games/footy-engine-kit.min.js?v=26"></script>
-<script defer src="../games/engines/teammates.min.js?v=26"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=28"></script>
+<script defer src="../games/engines/teammates.min.js?v=28"></script>
 </body>
 </html>
