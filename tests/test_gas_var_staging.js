@@ -380,6 +380,211 @@ function runTests() {
     console.log('  ✓ mark_review_applied writes Applied Date to column J and prevents replay');
   }
 
+  // 4. Non-anyone_but overrides clear table_number/table_numbers and deduplicate identically
+  {
+    const sheets = {};
+    let callCount = 0;
+    const { sandbox } = loadGasSandbox({
+      geminiKey: 'test-gemini-key',
+      sheets,
+      urlFetchHandler: () => {
+        callCount++;
+        const payload = {
+          accepted: true,
+          reason: 'Verified transfer record.',
+          stat: '€100.0M Transfer',
+          fee_amount: 100000000,
+          year: '2019',
+          from_club: 'Chelsea',
+          to_club: 'Real Madrid',
+        };
+        if (callCount === 1) {
+          payload.table_number = 1;
+          payload.table_numbers = [1];
+        }
+        return {
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }],
+            }),
+        };
+      },
+    });
+
+    // Direct buildOverrideDedupKey_ check
+    const keyWithTable = sandbox.buildOverrideDedupKey_('top_transfers', '10', 'Eden Hazard', {
+      table_number: 1,
+      table_numbers: [1],
+    });
+    const keyWithoutTable = sandbox.buildOverrideDedupKey_(
+      'top_transfers',
+      '10',
+      'Eden Hazard',
+      {}
+    );
+    assert.strictEqual(
+      keyWithTable,
+      keyWithoutTable,
+      'Non-anyone_but buildOverrideDedupKey_ must ignore table_number/table_numbers'
+    );
+    assert.strictEqual(
+      sandbox.buildOverrideDedupKey_('top_transfers', '10', 'Eden Hazard', 'tables:1'),
+      keyWithoutTable,
+      'Non-anyone_but buildOverrideDedupKey_ must ignore tables: scope string'
+    );
+    assert.notStrictEqual(
+      sandbox.buildOverrideDedupKey_('anyone_but', '10', 'Eden Hazard', { table_number: 1 }),
+      sandbox.buildOverrideDedupKey_('anyone_but', '10', 'Eden Hazard', { table_number: 2 }),
+      'anyone_but must retain table-scoped deduplication'
+    );
+
+    // End-to-end handleVarCheck staging: two appeals with different contexts (to bypass ruling cache)
+    // where model 1 echoes table_number: 1 and model 2 omits it -> only 1 Puzzle Overrides row staged
+    const res1 = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'var_check',
+              gameId: 'top_transfers',
+              puzzleNum: 10,
+              theme: 'Real Madrid',
+              guess: 'Eden Hazard',
+              context: 'Club mode. Cutoff: €30M',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(res1.accepted, true);
+    assert.strictEqual(res1.table_number, 0, 'top_transfers response must clear table_number');
+    assert.deepStrictEqual(
+      res1.table_numbers,
+      [],
+      'top_transfers response must clear table_numbers'
+    );
+
+    const res2 = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'var_check',
+              gameId: 'top_transfers',
+              puzzleNum: 10,
+              theme: 'Real Madrid',
+              guess: 'Eden Hazard',
+              context: 'Club mode. Cutoff: €30.0M',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(res2.accepted, true);
+
+    const ovSheet = sheets['Puzzle Overrides'];
+    assert.strictEqual(
+      ovSheet._rows.length,
+      2,
+      'Duplicate top_transfers override must not be written when one model echoes table_number: 1'
+    );
+    assert.strictEqual(ovSheet._rows[1][13], 0, 'Table Number column must be 0 for top_transfers');
+    assert.strictEqual(
+      ovSheet._rows[1][14],
+      '',
+      'Table Numbers column must be empty for top_transfers'
+    );
+    console.log(
+      '  ✓ Non-anyone_but overrides clear table_number/table_numbers and produce one dedup key'
+    );
+  }
+
+  // 5. Mocked HTTP 429 with bare limit: 0 on model 1 does not set key-wide grounding cooldown and lets model 2 run grounded
+  {
+    const sheets = {};
+    const { sandbox, urlFetchCalls } = loadGasSandbox({
+      geminiKey: 'test-gemini-limit0-key',
+      sheets,
+      urlFetchHandler: (url, opts) => {
+        const body = JSON.parse(opts.payload);
+        if (urlFetchCalls.length === 1) {
+          assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
+          return {
+            getResponseCode: () => 429,
+            getContentText: () =>
+              JSON.stringify({
+                error: {
+                  code: 429,
+                  message:
+                    'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-3.5-flash-lite',
+                },
+              }),
+          };
+        }
+        assert(
+          Array.isArray(body.tools) && body.tools[0].googleSearch,
+          'Subsequent model must still run with googleSearch enabled'
+        );
+        return {
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      {
+                        text: JSON.stringify({
+                          accepted: true,
+                          reason: 'Verified via secondary grounded model.',
+                          stat: '€100.0M Transfer',
+                          fee_amount: 100000000,
+                          year: '2019',
+                          from_club: 'Chelsea',
+                          to_club: 'Real Madrid',
+                        }),
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+        };
+      },
+    });
+
+    const out = sandbox.doPost({
+      postData: {
+        contents: JSON.stringify({
+          type: 'var_check',
+          gameId: 'top_transfers',
+          puzzleNum: 11,
+          theme: 'Real Madrid',
+          guess: 'Eden Hazard',
+          context: 'Club mode. Cutoff: €30M',
+        }),
+      },
+    });
+    const parsed = JSON.parse(out.getContent());
+    assert.strictEqual(parsed.accepted, true);
+    assert.strictEqual(parsed.isError, false);
+    assert.strictEqual(
+      urlFetchCalls.length,
+      2,
+      'Expected model 1 (429 limit: 0) then model 2 (200 grounded)'
+    );
+    const keyWideCooldownKey = sandbox.buildVarGroundingCooldownCacheKey_('test-gemini-limit0-key');
+    assert.strictEqual(
+      sandbox.CacheService.getScriptCache().get(keyWideCooldownKey),
+      null,
+      'Per-model limit: 0 429 must not set key-wide var_grounding_unavail_v1_ cache entry'
+    );
+    console.log(
+      '  ✓ Bare limit: 0 429 skips affected model without setting key-wide grounding cooldown'
+    );
+  }
+
   console.log('\n✅ All GAS VAR staging & review tests passed!');
 }
 
