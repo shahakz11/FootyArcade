@@ -10,6 +10,7 @@ Used by:
 """
 
 import contextlib
+from functools import lru_cache
 import hashlib
 import os
 import json
@@ -45,6 +46,9 @@ _PUNCT_SEARCH_RE = re.compile(r"[-._'/()’´]")
 _PUNCT_NON_WORD_RE = re.compile(r"[^\w\s]")
 _PUNCT_NON_ALNUM_RE = re.compile(r"[^a-z0-9\s]")
 _MULTI_SPACE_RE = re.compile(r"\s+")
+_SLUG_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+_PAREN_ALL_SUFFIX_RE = re.compile(r"\(\s*all\s*\)$", re.IGNORECASE)
+_INT_FLOAT_ID_RE = re.compile(r"\d+\.0+")
 _CYRILLIC_RE = re.compile(r"[\u0400-\u04FF]")
 _LATIN_ASCII_RE = re.compile(r"[A-Za-z]")
 _CLUB_PLACEHOLDER_NORMS = frozenset({"unknown", "n a", "none", "tbd"})
@@ -350,6 +354,11 @@ def normalize_text(
     return s.strip()
 
 
+@lru_cache(maxsize=131072)
+def _normalize_search_text_cached(text):
+    return normalize_text(text, replace_ampersand=True)
+
+
 def normalize_search_text(text):
     """
     Normalizes a search query or entity name:
@@ -360,14 +369,31 @@ def normalize_search_text(text):
       - Lowercases and collapses multiple spaces
     e.g. 'Nürnberg' -> 'nurnberg', 'Mönchengladbach' -> 'monchengladbach'
     """
-    return normalize_text(text, replace_ampersand=True)
+    if not text:
+        return ""
+    return _normalize_search_text_cached(text if type(text) is str else str(text))
+
+
+normalize_search_text.cache_info = _normalize_search_text_cached.cache_info
+normalize_search_text.cache_clear = _normalize_search_text_cached.cache_clear
+
+
+@lru_cache(maxsize=65536)
+def _make_entity_slug_cached(text):
+    norm = _normalize_search_text_cached(transliterate_cyrillic_to_latin(text))
+    slug = _SLUG_NON_ALNUM_RE.sub("-", norm).strip("-")
+    return slug or "unknown"
 
 
 def make_entity_slug(text):
     """Creates a deterministic URL/ID-safe ASCII slug from an entity name."""
-    norm = normalize_search_text(transliterate_cyrillic_to_latin(text))
-    slug = re.sub(r"[^a-z0-9]+", "-", norm).strip("-")
-    return slug or "unknown"
+    if not text:
+        return "unknown"
+    return _make_entity_slug_cached(text if type(text) is str else str(text))
+
+
+make_entity_slug.cache_info = _make_entity_slug_cached.cache_info
+make_entity_slug.cache_clear = _make_entity_slug_cached.cache_clear
 
 
 def make_custom_player_id(name, nationality="", position=""):
@@ -406,7 +432,7 @@ def normalize_entity_id(raw_id):
     if s.isdigit():
         iv = int(s)
         return iv if iv > 0 else None
-    if re.fullmatch(r"\d+\.0+", s):
+    if _INT_FLOAT_ID_RE.fullmatch(s):
         iv = int(float(s))
         return iv if iv > 0 else None
     return s
@@ -734,6 +760,63 @@ _LEGAL_CLUB_ALIASES = {
 }
 
 
+_CLUB_BRAZIL_STATE_SUFFIX_RE = re.compile(r"(?:-[A-Z]{2}|\([A-Z]{2}\))$")
+_CLUB_LEGAL_SUFFIX_RE = re.compile(
+    r"\s+(?:s\s+a\s+d|s\s+p\s+a|s\s+a\s+de\s+c\s+v|fussball\s+spielbetriebs)$"
+)
+_CLUB_LEGAL_PREFIX_RE = re.compile(
+    r"^(?:fussball\s+club|fussballclub|associazione\s+calcio|societa\s+sportiva\s+calcio|"
+    r"societa\s+sportiva|unione\s+sportiva|verein\s+fur\s+leibesubungen|"
+    r"verein\s+fur\s+bewegungsspiele|sport\s+club|sportclub|sportverein|"
+    r"turn\s+und\s+sportgemeinschaft)\s+"
+)
+_CLUB_GERMAN_LEGAL_INFIX_RE = re.compile(r"\bverein\s+fur\s+leibesubungen(?:\s+\d{4})?\b")
+_CLUB_GERMAN_FOUNDING_YEAR_RE = re.compile(r"\s+von\s+(?:18|19)\d{2}$")
+_CLUB_TRAILING_LEGAL_PHRASE_RE = re.compile(
+    r"\s+(?:union\s+deportiva|futebol\s+clube|calcio(?:\s+(?:18|19)\d{2})?)$"
+)
+_CLUB_SHORT_PREFIX_RE = re.compile(
+    r"^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+"
+)
+_CLUB_SHORT_SUFFIX_RE = re.compile(r"\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$")
+
+
+@lru_cache(maxsize=65536)
+def _canonicalize_club_key_cached(raw):
+    norm = _normalize_search_text_cached(raw)
+    if not norm:
+        return ""
+    if norm in CLUB_CANONICAL_ALIASES:
+        return CLUB_CANONICAL_ALIASES[norm]
+    if norm in _LEGAL_CLUB_ALIASES:
+        return _LEGAL_CLUB_ALIASES[norm]
+    # Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
+    if _CLUB_BRAZIL_STATE_SUFFIX_RE.search(raw):
+        return norm
+    stripped = norm
+    # Strip trailing legal/corporate entity suffixes (S.A.D., S.p.A., S.A. de C.V., Fußball-Spielbetriebs)
+    stripped = _CLUB_LEGAL_SUFFIX_RE.sub("", stripped).strip()
+    # Strip leading full-word legal club prefixes
+    stripped = _CLUB_LEGAL_PREFIX_RE.sub("", stripped).strip()
+    # Strip internal German legal phrase (e.g. Borussia Verein für Leibesübungen 1900 Mönchengladbach)
+    stripped = _CLUB_GERMAN_LEGAL_INFIX_RE.sub(" ", stripped)
+    stripped = _MULTI_SPACE_RE.sub(" ", stripped).strip()
+    # Strip German founding-year phrase (e.g. 'von 1899', 'von 1910')
+    stripped = _CLUB_GERMAN_FOUNDING_YEAR_RE.sub("", stripped).strip()
+    # Strip trailing legal club phrases (Unión Deportiva, Futebol Clube, Calcio [YYYY])
+    calcio_candidate = _CLUB_TRAILING_LEGAL_PHRASE_RE.sub("", stripped).strip()
+    # Avoid collapsing generic amateur clubs ('Atletico Calcio') or distinct CSV primary names ('Spezia')
+    if calcio_candidate and calcio_candidate not in ("atletico", "spezia"):
+        stripped = calcio_candidate
+    stripped = _CLUB_SHORT_PREFIX_RE.sub("", stripped)
+    stripped = _CLUB_SHORT_SUFFIX_RE.sub("", stripped).strip()
+    if stripped in CLUB_CANONICAL_ALIASES:
+        return CLUB_CANONICAL_ALIASES[stripped]
+    if stripped in _LEGAL_CLUB_ALIASES:
+        return _LEGAL_CLUB_ALIASES[stripped]
+    return stripped or norm
+
+
 def canonicalize_club_key(name):
     """
     Returns a canonical club comparison key for merging obvious club spelling variants
@@ -743,62 +826,14 @@ def canonicalize_club_key(name):
     """
     if not name:
         return ""
-    raw = str(name).strip()
-    norm = normalize_search_text(raw)
-    if not norm:
+    raw = (name if type(name) is str else str(name)).strip()
+    if not raw:
         return ""
-    if norm in CLUB_CANONICAL_ALIASES:
-        return CLUB_CANONICAL_ALIASES[norm]
-    if norm in _LEGAL_CLUB_ALIASES:
-        return _LEGAL_CLUB_ALIASES[norm]
-    # Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
-    if re.search(r"(?:-[A-Z]{2}|\([A-Z]{2}\))$", raw):
-        return norm
-    stripped = norm
-    # Strip trailing legal/corporate entity suffixes (S.A.D., S.p.A., S.A. de C.V., Fußball-Spielbetriebs)
-    stripped = re.sub(
-        r"\s+(?:s\s+a\s+d|s\s+p\s+a|s\s+a\s+de\s+c\s+v|fussball\s+spielbetriebs)$",
-        "",
-        stripped,
-    ).strip()
-    # Strip leading full-word legal club prefixes
-    stripped = re.sub(
-        r"^(?:fussball\s+club|fussballclub|associazione\s+calcio|societa\s+sportiva\s+calcio|"
-        r"societa\s+sportiva|unione\s+sportiva|verein\s+fur\s+leibesubungen|"
-        r"verein\s+fur\s+bewegungsspiele|sport\s+club|sportclub|sportverein|"
-        r"turn\s+und\s+sportgemeinschaft)\s+",
-        "",
-        stripped,
-    ).strip()
-    # Strip internal German legal phrase (e.g. Borussia Verein für Leibesübungen 1900 Mönchengladbach)
-    stripped = re.sub(r"\bverein\s+fur\s+leibesubungen(?:\s+\d{4})?\b", " ", stripped)
-    stripped = re.sub(r"\s+", " ", stripped).strip()
-    # Strip German founding-year phrase (e.g. 'von 1899', 'von 1910')
-    stripped = re.sub(r"\s+von\s+(?:18|19)\d{2}$", "", stripped).strip()
-    # Strip trailing legal club phrases (Unión Deportiva, Futebol Clube, Calcio [YYYY])
-    calcio_candidate = re.sub(
-        r"\s+(?:union\s+deportiva|futebol\s+clube|calcio(?:\s+(?:18|19)\d{2})?)$",
-        "",
-        stripped,
-    ).strip()
-    # Avoid collapsing generic amateur clubs ('Atletico Calcio') or distinct CSV primary names ('Spezia')
-    if calcio_candidate and calcio_candidate not in ("atletico", "spezia"):
-        stripped = calcio_candidate
-    stripped = re.sub(
-        r"^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+",
-        "",
-        stripped,
-    )
-    stripped = re.sub(
-        r"\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$",
-        "",
-        stripped,
-    ).strip()
-    if stripped in CLUB_CANONICAL_ALIASES:
-        return CLUB_CANONICAL_ALIASES[stripped]
-    if stripped in _LEGAL_CLUB_ALIASES:
-        return _LEGAL_CLUB_ALIASES[stripped]
-    return stripped or norm
+    return _canonicalize_club_key_cached(raw)
+
+
+canonicalize_club_key.cache_info = _canonicalize_club_key_cached.cache_info
+canonicalize_club_key.cache_clear = _canonicalize_club_key_cached.cache_clear
 
 
 def get_config_path(root_dir=None, for_writing=False):
@@ -1794,7 +1829,7 @@ def filter_and_canonicalize_players(player_list, config):
             )
             pid_is_num = is_numeric_entity_id(pid)
             mapped_name = alias_map.get(raw_name, raw_name)
-            mapped_is_all = bool(re.search(r"\(\s*all\s*\)$", mapped_name, re.IGNORECASE))
+            mapped_is_all = bool(_PAREN_ALL_SUFFIX_RE.search(mapped_name))
 
             # Preserve real player name, Nationality, and Position when record has a player_id
             # instead of collapsing into empty-metadata '(All)' wildcard duplicates.

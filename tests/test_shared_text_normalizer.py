@@ -825,5 +825,92 @@ class TestStaticConsolidationAndImports(unittest.TestCase):
             )
 
 
+class TestNormalizerMemoizationAndCompiledRegexes(unittest.TestCase):
+    """Verifies bounded LRU memoization, edge-case safety, and club list caching."""
+
+    def test_memoized_normalizers_reuse_bounded_lru_caches(self):
+        import fetch_daily
+        from scripts import alias_utils, build_league_packs
+
+        funcs_and_samples = [
+            (alias_utils.normalize_search_text, "Martin Ødegaard"),
+            (alias_utils.make_entity_slug, "FC Bayern München"),
+            (alias_utils.canonicalize_club_key, "Borussia Mönchengladbach"),
+            (fetch_daily.normalize_catalog_str, "Ronaldo (All)"),
+            (build_league_packs._norm_text, "Atlético Madrid"),
+            (build_league_packs._slugify, "FC Köln"),
+        ]
+        for fn, sample in funcs_and_samples:
+            fn.cache_clear()
+            info_before = fn.cache_info()
+            self.assertIsNotNone(info_before.maxsize, f"{fn.__name__} cache must be bounded")
+            self.assertGreater(info_before.maxsize, 0)
+
+            first = fn(sample)
+            second = fn(sample)
+            self.assertEqual(first, second)
+            info_after = fn.cache_info()
+            self.assertEqual(info_after.misses, 1, f"{fn.__name__} expected 1 miss")
+            self.assertEqual(info_after.hits, 1, f"{fn.__name__} expected 1 hit on repeat")
+
+    def test_memoized_normalizers_parity_corpus_and_edge_cases(self):
+        import fetch_daily
+        from scripts import alias_utils, build_league_packs
+
+        for sample in PARITY_CORPUS:
+            # Repeated calls must return identical results and never raise TypeError
+            for fn in (
+                alias_utils.normalize_search_text,
+                alias_utils.make_entity_slug,
+                alias_utils.canonicalize_club_key,
+                fetch_daily.normalize_catalog_str,
+                build_league_packs._norm_text,
+                build_league_packs._slugify,
+            ):
+                first = fn(sample)
+                second = fn(sample)
+                self.assertEqual(first, second, f"{fn.__name__} unstable on {sample!r}")
+
+        # Falsy and numeric edge cases
+        for falsy in (None, "", 0, [], {}):
+            self.assertEqual(alias_utils.normalize_search_text(falsy), "")
+            self.assertEqual(alias_utils.make_entity_slug(falsy), "unknown")
+            self.assertEqual(alias_utils.canonicalize_club_key(falsy), "")
+            self.assertEqual(fetch_daily.normalize_catalog_str(falsy), "")
+            self.assertEqual(build_league_packs._norm_text(falsy), "")
+            self.assertEqual(build_league_packs._slugify(falsy), "")
+
+        self.assertEqual(alias_utils.normalize_search_text(123), "123")
+        self.assertEqual(alias_utils.make_entity_slug(123), "123")
+        self.assertEqual(alias_utils.canonicalize_club_key(123), "123")
+        self.assertEqual(fetch_daily.normalize_catalog_str(123), "123")
+        self.assertEqual(build_league_packs._norm_text(123), "123")
+        self.assertEqual(build_league_packs._slugify(123), "123")
+
+    def test_club_catalog_index_uses_list_without_json_round_trip(self):
+        import fetch_daily
+
+        fetch_daily.clear_csv_loader_cache()
+        sample_clubs = [
+            {"club_id": 11, "name": "Arsenal", "aliases": ["The Gunners"], "market_value": 100}
+        ]
+        with (
+            patch.object(
+                fetch_daily, "get_processed_all_clubs_list", return_value=sample_clubs
+            ) as mock_list,
+            patch.object(
+                fetch_daily,
+                "get_processed_all_clubs",
+                side_effect=AssertionError("Should not serialize/deserialize all_clubs.json"),
+            ),
+        ):
+            by_norm, by_canon = fetch_daily._get_club_catalog_index()
+            self.assertEqual(mock_list.call_count, 1)
+            self.assertEqual(by_norm["arsenal"]["club_id"], 11)
+            self.assertEqual(by_norm["the gunners"]["club_id"], 11)
+            self.assertEqual(by_canon["arsenal"]["club_id"], 11)
+        fetch_daily.clear_csv_loader_cache()
+
+
 if __name__ == "__main__":
     unittest.main()

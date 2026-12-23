@@ -582,8 +582,19 @@ FootyUI.bootGamePermalink(
       const normVal = FootyUI.normalizeStr(rawVal);
       const selected =
         dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+      // When the user types the exact teammate name without explicitly picking a different
+      // homonym from the dropdown, resolve directly to the target teammate instead of an
+      // arbitrary higher-value homonym from the catalog (e.g. Fred 31005 vs Fred 191614).
+      const directTeammateMatch =
+        !selected && FootyUI.isPlayerMatch(rawVal, teammate)
+          ? {
+              name: teammate.name,
+              player_id: teammate.player_id != null ? teammate.player_id : null,
+            }
+          : null;
       const matchedPlayer =
         selected ||
+        directTeammateMatch ||
         allPlayersList.find((p) => FootyUI.normalizeStr(p.Name) === normVal) ||
         (dropdown && typeof dropdown.resolveMatch === 'function'
           ? await dropdown.resolveMatch(rawVal)
@@ -592,14 +603,7 @@ FootyUI.bootGamePermalink(
           ? dropdown.getTopMatch(rawVal)
           : null);
 
-      let candidateObj = matchedPlayer || null;
-      // Fallback: accept exact teammate name directly when not found in catalog
-      if (!candidateObj && FootyUI.isPlayerMatch(rawVal, teammate)) {
-        candidateObj = {
-          name: teammate.name,
-          player_id: teammate.player_id != null ? teammate.player_id : null,
-        };
-      }
+      const candidateObj = matchedPlayer || null;
 
       const candidateName = candidateObj ? candidateObj.Name || candidateObj.name || '' : null;
 

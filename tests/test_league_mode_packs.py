@@ -860,6 +860,45 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 expected_club,
             )
 
+    def test_build_league_club_matchers_precomputes_alias_reverse_index_once(self):
+        from unittest import mock
+
+        from scripts import build_content_hubs
+
+        alias_map = {
+            "the gunners": "Arsenal",
+            "arsenal fc": "Arsenal",
+            "spurs": "Tottenham Hotspur",
+            "barca": "FC Barcelona",
+            "atleti": "Atlético Madrid",
+        }
+        with mock.patch.object(
+            build_league_packs,
+            "_build_alias_reverse_index",
+            wraps=build_league_packs._build_alias_reverse_index,
+        ) as mock_rev_idx:
+            matchers = build_league_packs._build_league_club_matchers(
+                str(REPO_ROOT), build_content_hubs.LEAGUE_CONFIGS, alias_map
+            )
+
+        self.assertEqual(
+            mock_rev_idx.call_count,
+            1,
+            f"Expected single _build_alias_reverse_index call, got {mock_rev_idx.call_count}",
+        )
+        self.assertIn("the gunners", matchers["premier-league"])
+        self.assertIn("barca", matchers["la-liga"])
+
+        # Backward compatibility: calling _build_club_matcher without alias_reverse_index matches exactly
+        rev_idx = build_league_packs._build_alias_reverse_index(alias_map)
+        without_idx = build_league_packs._build_club_matcher(
+            ["Arsenal", "Tottenham Hotspur"], alias_map
+        )
+        with_idx = build_league_packs._build_club_matcher(
+            ["Arsenal", "Tottenham Hotspur"], alias_map, alias_reverse_index=rev_idx
+        )
+        self.assertEqual(without_idx, with_idx)
+
     def test_world_cup_linem_up_dataset_and_pack_valuations_and_crests(self):
         expected_flags = {
             "Argentina": "assets/badges/flag_argentina.png",

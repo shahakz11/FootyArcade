@@ -1254,7 +1254,24 @@ class TestSpanishLocalization(unittest.TestCase):
                 self.assertEqual(
                     len(ld["howto_steps"]), 3, f"{gid}.{lang} must define 3 HowTo steps"
                 )
-                self.assertEqual(len(ld["faqs"]), 3, f"{gid}.{lang} must define 3 FAQ entries")
+                expected_faq_count = (
+                    4
+                    if gid
+                    in {
+                        "top_transfers",
+                        "top_scorers",
+                        "passport_fc",
+                        "this_and_that",
+                        "anyone_but",
+                        "more_or_less",
+                    }
+                    else 3
+                )
+                self.assertEqual(
+                    len(ld["faqs"]),
+                    expected_faq_count,
+                    f"{gid}.{lang} must define {expected_faq_count} FAQ entries",
+                )
 
     def test_bilingual_head_metadata_and_jsonld_all_games_and_archives(self):
         """Verify all 10 EN and 10 ES game pages plus 7-day archives match data/seo_metadata.json with zero ES English bleed."""
@@ -1441,10 +1458,11 @@ class TestSpanishLocalization(unittest.TestCase):
                         3,
                         f"{rel_path} HowTo must have 3 steps",
                     )
+                    expected_faq_count = len(expected["jsonld"]["faqs"])
                     self.assertEqual(
                         len(by_type["FAQPage"].get("mainEntity", [])),
-                        3,
-                        f"{rel_path} FAQPage must have 3 FAQs",
+                        expected_faq_count,
+                        f"{rel_path} FAQPage must have {expected_faq_count} FAQs",
                     )
 
                     if lang == "es":
