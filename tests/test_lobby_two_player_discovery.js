@@ -16,11 +16,15 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const EXPECTED_PNP_IDS = [
   'anyone_but',
+  'linem_up',
   'more_or_less',
   'passport_fc',
+  'player_chain',
+  'teammates',
   'this_and_that',
   'top_scorers',
   'top_transfers',
+  'transfer_destination',
 ].sort();
 
 function createMockElement(tagName) {
@@ -250,7 +254,7 @@ function runTests() {
     assert.deepStrictEqual(
       pnpGames,
       EXPECTED_PNP_IDS,
-      'games.json must set supportsPassAndPlay: true on exactly the 6 Pass & Play games'
+      'games.json must set supportsPassAndPlay: true on exactly the 10 Pass & Play games'
     );
   }
 
@@ -264,7 +268,7 @@ function runTests() {
     assert.deepStrictEqual(
       fbPnp,
       EXPECTED_PNP_IDS,
-      `FALLBACK_GAMES (${minified ? 'min' : 'src'}) must set supportsPassAndPlay: true on exactly the 6 Pass & Play games`
+      `FALLBACK_GAMES (${minified ? 'min' : 'src'}) must set supportsPassAndPlay: true on exactly the 10 Pass & Play games`
     );
     assert.ok(
       lobby.CATEGORIES.includes('two_player'),
@@ -303,7 +307,7 @@ function runTests() {
     const cards = grid.children.filter((c) => c.getAttribute('data-game-id'));
     assert.strictEqual(cards.length, 12, `${lang}: should render 12 game cards`);
 
-    // Exactly 6 cards carry 2P badge, and completed + NEW cards keep their existing badges
+    // Exactly 10 cards carry 2P badge, and completed + NEW cards keep their existing badges
     const badgedIds = cards
       .filter((c) => c.innerHTML.includes('data-pnp-badge="true"') && c.innerHTML.includes('>2P<'))
       .map((c) => c.getAttribute('data-game-id'))
@@ -311,7 +315,7 @@ function runTests() {
     assert.deepStrictEqual(
       badgedIds,
       EXPECTED_PNP_IDS,
-      `${lang}: exactly the 6 qualifying cards must show the 2P badge`
+      `${lang}: exactly the 10 qualifying cards must show the 2P badge`
     );
 
     const topTransfersCard = cards.find((c) => c.getAttribute('data-game-id') === 'top_transfers');
@@ -347,10 +351,10 @@ function runTests() {
     // Click 2-Player filter pill
     filterEl.dispatchClick(twoPlayerBtn);
     const visible2p = cards.filter((c) => !c.hidden);
-    assert.strictEqual(visible2p.length, 6, `${lang}: 2-Player filter must show exactly 6 cards`);
+    assert.strictEqual(visible2p.length, 10, `${lang}: 2-Player filter must show exactly 10 cards`);
     assert.strictEqual(
       filterEl._faFilterNodes.countEl.textContent,
-      lang === 'es' ? 'Mostrando 6 de 12' : 'Showing 6 of 12'
+      lang === 'es' ? 'Mostrando 10 de 12' : 'Showing 10 of 12'
     );
     visible2p.forEach((c) => {
       assert.ok(
@@ -363,17 +367,17 @@ function runTests() {
       );
     });
 
-    // Compose with "Unplayed only" toggle (top_transfers is completed -> 5 visible)
+    // Compose with "Unplayed only" toggle (top_transfers is completed -> 9 visible)
     filterEl.dispatchClick(filterEl._faFilterNodes.toggleBtn);
     const visible2pUnplayed = cards.filter((c) => !c.hidden);
     assert.strictEqual(
       visible2pUnplayed.length,
-      5,
-      `${lang}: 2-Player + Unplayed only must hide completed top_transfers (5 visible)`
+      9,
+      `${lang}: 2-Player + Unplayed only must hide completed top_transfers (9 visible)`
     );
     assert.strictEqual(
       filterEl._faFilterNodes.countEl.textContent,
-      lang === 'es' ? 'Mostrando 5 de 12' : 'Showing 5 of 12'
+      lang === 'es' ? 'Mostrando 9 de 12' : 'Showing 9 of 12'
     );
 
     // Toggle Unplayed off and switch back to All -> solo hrefs and solo CTA restored
