@@ -296,14 +296,15 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
     static revokeObjectURL() {}
   };
 
+  const gtagCalls = [];
   const windowObj = {
     document,
     location: {
       pathname,
       hostname: 'playmaker.best',
       origin: 'https://playmaker.best',
-      href: `https://playmaker.best${pathname}`,
-      search: '',
+      href: `https://playmaker.best${pathname}${opts.search || ''}`,
+      search: opts.search || '',
       hash: '',
     },
     localStorage,
@@ -312,6 +313,9 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
     removeEventListener: () => {},
     dispatchEvent: () => {},
     matchMedia: () => ({ matches: false }),
+    gtag: (_cmd, eventName, params) => {
+      gtagCalls.push({ eventName, params });
+    },
     open: (url, target, features) => {
       openedUrls.push({ url, target, features });
       return null;
@@ -380,6 +384,7 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
         REMINDER_PREFS_STORAGE_KEY,
         getReminderPrefs,
         setReminderPrefs,
+        getReminderSiteUrl,
         buildDailyReminderIcs,
         buildGoogleCalendarUrl,
         downloadDailyReminderIcs,
@@ -417,6 +422,7 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
     createdBlobs,
     createdAnchors,
     openedUrls,
+    gtagCalls,
     fireDOMContentLoaded,
     flushAnalyticsEvents,
     FootyUI: Object.assign({}, windowObj.FootyUI, remindersApi),
@@ -443,6 +449,9 @@ test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, floating
     false,
     '.ics must use CRLF line endings exclusively (no bare LF)'
   );
+  const unfoldedEn = icsEn.replace(/\r\n /g, '');
+  const expectedIcsEnUrl =
+    'https://playmaker.best/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder&utm_content=ics';
   assert.ok(icsEn.includes('BEGIN:VCALENDAR\r\n'));
   assert.ok(icsEn.includes('VERSION:2.0\r\n'));
   assert.ok(icsEn.includes('BEGIN:VEVENT\r\n'));
@@ -450,7 +459,17 @@ test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, floating
   assert.ok(icsEn.includes('DTEND:20261222T094500\r\n'), 'DTEND must be 15 minutes after DTSTART');
   assert.ok(/DTSTAMP:\d{8}T\d{6}Z\r\n/.test(icsEn), 'DTSTAMP must be UTC with Z suffix');
   assert.ok(icsEn.includes('RRULE:FREQ=DAILY\r\n'));
-  assert.ok(icsEn.includes('URL:https://playmaker.best/\r\n'));
+  assert.ok(
+    unfoldedEn.includes(`URL:${expectedIcsEnUrl}\r\n`),
+    `Expected UTM-tagged EN URL in unfolded .ics, got:\n${unfoldedEn}`
+  );
+  assert.ok(unfoldedEn.includes(expectedIcsEnUrl), 'DESCRIPTION must embed UTM-tagged EN URL');
+  for (const line of icsEn.split('\r\n').filter(Boolean)) {
+    assert.ok(
+      Buffer.byteLength(line, 'utf8') <= 75,
+      `Expected every folded EN .ics line <= 75 UTF-8 octets, got ${Buffer.byteLength(line, 'utf8')}: "${line}"`
+    );
+  }
   assert.ok(icsEn.includes('BEGIN:VALARM\r\n'));
   assert.ok(icsEn.includes('ACTION:DISPLAY\r\n'));
   assert.ok(icsEn.includes('TRIGGER:PT0M\r\n'));
@@ -458,12 +477,44 @@ test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, floating
   assert.ok(icsEn.includes('END:VEVENT\r\n'));
   assert.ok(icsEn.includes('END:VCALENDAR\r\n'));
 
-  // Spanish locale uses /es/ URL and Spanish title
+  // Spanish locale uses /es/ UTM-tagged URL and Spanish title
   const icsEs = h.FootyUI.buildDailyReminderIcs({ time: '23:50', isEs: true, now });
+  const unfoldedEs = icsEs.replace(/\r\n /g, '');
+  const expectedIcsEsUrl =
+    'https://playmaker.best/es/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder&utm_content=ics';
   assert.ok(icsEs.includes('DTSTART:20261222T235000\r\n'));
   assert.ok(icsEs.includes('DTEND:20261223T000500\r\n'), 'DTEND must roll over midnight cleanly');
-  assert.ok(icsEs.includes('URL:https://playmaker.best/es/\r\n'));
+  assert.ok(
+    unfoldedEs.includes(`URL:${expectedIcsEsUrl}\r\n`),
+    `Expected UTM-tagged ES URL in unfolded .ics, got:\n${unfoldedEs}`
+  );
+  for (const line of icsEs.split('\r\n').filter(Boolean)) {
+    assert.ok(
+      Buffer.byteLength(line, 'utf8') <= 75,
+      `Expected every folded ES .ics line <= 75 UTF-8 octets, got ${Buffer.byteLength(line, 'utf8')}: "${line}"`
+    );
+  }
   assert.ok(icsEs.includes('SUMMARY:Playmaker Trivia Diario de Fútbol\r\n'));
+
+  // Backward compatibility for single-argument getReminderSiteUrl(isEs) and explicit opts.url override
+  assert.strictEqual(
+    h.FootyUI.getReminderSiteUrl(false),
+    'https://playmaker.best/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder'
+  );
+  assert.strictEqual(
+    h.FootyUI.getReminderSiteUrl(true),
+    'https://playmaker.best/es/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder'
+  );
+  const customIcs = h.FootyUI.buildDailyReminderIcs({
+    time: '09:00',
+    isEs: false,
+    now,
+    url: 'https://playmaker.best/custom',
+  });
+  assert.ok(
+    customIcs.replace(/\r\n /g, '').includes('URL:https://playmaker.best/custom\r\n'),
+    'Explicit opts.url override must be preserved in .ics'
+  );
 });
 
 test('escapes RFC 5545 special characters and folds lines at <= 75 UTF-8 octets', () => {
@@ -510,13 +561,42 @@ test('constructs prefilled Google Calendar deep-link URLs in EN and ES', () => {
   assert.strictEqual(enUrl.searchParams.get('dates'), '20261222T090000/20261222T091500');
   assert.strictEqual(enUrl.searchParams.get('recur'), 'RRULE:FREQ=DAILY');
   assert.strictEqual(enUrl.searchParams.get('text'), 'Playmaker Daily Football Trivia');
-  assert.ok(enUrl.searchParams.get('details').includes('https://playmaker.best/'));
+  assert.ok(
+    enUrl.searchParams
+      .get('details')
+      .includes(
+        'https://playmaker.best/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder&utm_content=gcal'
+      )
+  );
 
   const esUrl = new URL(h.FootyUI.buildGoogleCalendarUrl({ time: '20:45', isEs: true, now }));
   assert.strictEqual(esUrl.searchParams.get('dates'), '20261222T204500/20261222T210000');
   assert.strictEqual(esUrl.searchParams.get('recur'), 'RRULE:FREQ=DAILY');
   assert.strictEqual(esUrl.searchParams.get('text'), 'Playmaker Trivia Diario de Fútbol');
-  assert.ok(esUrl.searchParams.get('details').includes('https://playmaker.best/es/'));
+  assert.ok(
+    esUrl.searchParams
+      .get('details')
+      .includes(
+        'https://playmaker.best/es/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder&utm_content=gcal'
+      )
+  );
+
+  const customGcal = new URL(
+    h.FootyUI.buildGoogleCalendarUrl({
+      time: '09:00',
+      isEs: false,
+      now,
+      url: 'https://playmaker.best/custom',
+    })
+  );
+  assert.ok(
+    customGcal.searchParams.get('details').includes('https://playmaker.best/custom'),
+    'Explicit opts.url override must be preserved in Google Calendar URL'
+  );
+  assert.ok(
+    !customGcal.searchParams.get('details').includes('utm_source=calendar_reminder'),
+    'Explicit opts.url override must not be overwritten with default UTM URL'
+  );
 });
 
 test('persists reminder preferences in localStorage and falls back safely on invalid or throwing storage', () => {
@@ -584,10 +664,76 @@ test('renders DAILY REMINDERS in #fa-settings-modal, handles downloads, Google C
   const events = h.flushAnalyticsEvents();
   const icsEv = events.find((e) => e.eventName === 'daily_reminder_ics_download');
   const gcalEv = events.find((e) => e.eventName === 'daily_reminder_gcal_click');
+  const timeChangeEvs = events.filter((e) => e.eventName === 'daily_reminder_time_change');
   assert.ok(icsEv, 'Should track daily_reminder_ics_download');
   assert.strictEqual(icsEv.value, '19:15');
   assert.ok(gcalEv, 'Should track daily_reminder_gcal_click');
   assert.strictEqual(gcalEv.value, '19:15');
+  assert.strictEqual(timeChangeEvs.length, 1, 'Should emit one daily_reminder_time_change');
+  assert.strictEqual(timeChangeEvs[0].value, '19:15');
+});
+
+test('tracks entry_source for header vs result modal CTA, reminder_cta_click, and ignores raw input keystrokes for time change', () => {
+  const h = createHarness('/games/top_transfers.html', {
+    grantConsent: true,
+    search: '?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder',
+  });
+  h.fireDOMContentLoaded();
+
+  // 1. Clicking header #fa-settings-btn emits settings_modal_open with entry_source='header_settings_btn'
+  const headerBtn = h.document.getElementById('fa-settings-btn');
+  assert.ok(headerBtn, 'Header settings button must be mounted');
+  headerBtn.click();
+
+  // Raw input events must not emit daily_reminder_time_change
+  const timeInput = h.document.getElementById('fa-reminder-time-input');
+  timeInput.value = '17:30';
+  timeInput.dispatchEvent({ type: 'input', target: timeInput });
+  timeInput.value = '18:45';
+  timeInput.dispatchEvent({ type: 'input', target: timeInput });
+
+  // Firing change after input emits exactly one daily_reminder_time_change with normalized HH:MM
+  timeInput.dispatchEvent({ type: 'change', target: timeInput });
+  // Repeated change with unchanged value must not emit a duplicate
+  timeInput.dispatchEvent({ type: 'change', target: timeInput });
+
+  // 2. Clicking #fa-modal-reminder-btn in post-game modal emits reminder_cta_click then settings_modal_open
+  const postModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
+  postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
+  const reminderBtn = h.document.getElementById('fa-modal-reminder-btn');
+  assert.ok(reminderBtn, 'Post-game reminder CTA must be rendered');
+  reminderBtn.click();
+
+  const events = h.flushAnalyticsEvents();
+  const settingsOpens = events.filter((e) => e.eventName === 'settings_modal_open');
+  assert.strictEqual(settingsOpens.length, 2, 'Expected two settings_modal_open events');
+  assert.strictEqual(settingsOpens[0].entry_source, 'header_settings_btn');
+  assert.strictEqual(
+    settingsOpens[0].source,
+    'calendar_reminder',
+    'entry_source must not overwrite payload.source (urlSource)'
+  );
+  assert.strictEqual(settingsOpens[1].entry_source, 'result_modal_reminder_cta');
+
+  const ctaIdx = events.findIndex((e) => e.eventName === 'reminder_cta_click');
+  const modalOpenIdx = events.findIndex(
+    (e) => e.eventName === 'settings_modal_open' && e.entry_source === 'result_modal_reminder_cta'
+  );
+  assert.ok(ctaIdx >= 0, 'Must emit reminder_cta_click');
+  assert.ok(ctaIdx < modalOpenIdx, 'reminder_cta_click must fire before settings_modal_open');
+  assert.strictEqual(events[ctaIdx].from_game, 'top_transfers');
+  assert.strictEqual(typeof events[ctaIdx].daily_completed, 'number');
+  assert.strictEqual(events[ctaIdx].locale, 'en');
+
+  const timeChanges = events.filter((e) => e.eventName === 'daily_reminder_time_change');
+  assert.strictEqual(timeChanges.length, 1, 'Only committed change must emit time_change');
+  assert.strictEqual(timeChanges[0].value, '18:45');
+
+  // Verify GA4 gtag also received entry_source
+  const gtagSettingsOpens = h.gtagCalls.filter((c) => c.eventName === 'settings_modal_open');
+  assert.strictEqual(gtagSettingsOpens.length, 2);
+  assert.strictEqual(gtagSettingsOpens[0].params.entry_source, 'header_settings_btn');
+  assert.strictEqual(gtagSettingsOpens[1].params.entry_source, 'result_modal_reminder_cta');
 });
 
 test('renders Spanish DAILY REMINDERS in #fa-settings-modal and compact trigger in post-game modal', () => {
