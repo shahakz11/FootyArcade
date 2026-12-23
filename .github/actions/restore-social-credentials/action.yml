@@ -3,7 +3,7 @@ description: Restore YouTube, Instagram, and optional TikTok credentials into pr
 
 inputs:
   platform:
-    description: Platform to validate and restore credentials for (all, youtube, or instagram).
+    description: Platform to validate and restore credentials for (all, youtube, instagram, or tiktok).
     required: false
     default: 'all'
   enable-tiktok:
@@ -26,6 +26,10 @@ inputs:
     description: Contents of the TIKTOK_CONFIG secret.
     required: false
     default: ''
+  tiktok-business-config:
+    description: Contents of the TIKTOK_BUSINESS_CONFIG secret (TikTok Business API credentials for comment auto-replies).
+    required: false
+    default: ''
   secrets-write-token:
     description: Contents of the SECRETS_WRITE_TOKEN secret required when TIKTOK_CONFIG is set.
     required: false
@@ -43,12 +47,13 @@ runs:
         YOUTUBE_TOKEN_BASE64: ${{ inputs.youtube-token-base64 }}
         INSTAGRAM_CONFIG: ${{ inputs.instagram-config }}
         TIKTOK_CONFIG: ${{ inputs.tiktok-config }}
+        TIKTOK_BUSINESS_CONFIG: ${{ inputs.tiktok-business-config }}
         SECRETS_WRITE_TOKEN: ${{ inputs.secrets-write-token }}
       run: |
         umask 077
         mkdir -p private
-        if [[ ! "$INPUT_PLATFORM" =~ ^(all|youtube|instagram)$ ]]; then
-          echo "❌ Error: Invalid platform '$INPUT_PLATFORM' (expected all, youtube, or instagram)." >&2
+        if [[ ! "$INPUT_PLATFORM" =~ ^(all|youtube|instagram|tiktok)$ ]]; then
+          echo "❌ Error: Invalid platform '$INPUT_PLATFORM' (expected all, youtube, instagram, or tiktok)." >&2
           exit 1
         fi
 
@@ -72,6 +77,17 @@ runs:
         elif [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "instagram" ]; then
           echo "❌ Error: INSTAGRAM_CONFIG secret is missing for platform '$INPUT_PLATFORM'!" >&2
           exit 1
+        fi
+
+        if [ -n "$TIKTOK_BUSINESS_CONFIG" ]; then
+          printf '%s' "$TIKTOK_BUSINESS_CONFIG" > private/tiktok_business_config.json
+          chmod 600 private/tiktok_business_config.json
+          echo "✅ Restored TikTok Business API credentials."
+        elif [ "$INPUT_PLATFORM" = "tiktok" ]; then
+          echo "❌ Error: TIKTOK_BUSINESS_CONFIG secret is missing for platform '$INPUT_PLATFORM'!" >&2
+          exit 1
+        elif [ "$INPUT_PLATFORM" = "all" ]; then
+          echo "⏭️ TIKTOK_BUSINESS_CONFIG secret is not configured; TikTok comment auto-replies will be skipped."
         fi
 
         if [ "$ENABLE_TIKTOK" = "true" ]; then
