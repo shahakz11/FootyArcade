@@ -634,7 +634,7 @@ export function initReportBugForm() {
         isBackInTime,
         guess: String(guessEl?.value || '').trim(),
       });
-      if (res?.skipped) {
+      if (res?.skipped || res?.simulated) {
         showStatus(previewNotice, true);
       } else {
         showStatus(successMsg, true);

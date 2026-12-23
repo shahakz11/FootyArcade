@@ -1108,6 +1108,98 @@ async function runTests() {
     }
   }
 
+  // 6. Setup open and exit-to-solo analytics events (mid_match and post_match, zero PII player names)
+  {
+    const env = createTestEnv({
+      leagueModeActive: { slug: 'champions-league', index: 0, total: 10 },
+    });
+    const { pnp, trackedEvents } = env;
+    const adapter = {
+      gameId: 'this_and_that',
+      initialLives: 5,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 42,
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+
+    // 6a. openSetup emits pass_and_play_setup_open with game_id and league_pack
+    pnp.openSetup(adapter);
+    const setupOpenEv = trackedEvents.find((e) => e.name === 'pass_and_play_setup_open');
+    assert.ok(setupOpenEv, 'openSetup must emit pass_and_play_setup_open');
+    assert.deepStrictEqual(
+      { ...setupOpenEv.params },
+      {
+        game_id: 'this_and_that',
+        league_pack: 'champions-league',
+      }
+    );
+
+    // Calling exitToSolo before any match starts must NOT emit pass_and_play_exit
+    pnp.exitToSolo();
+    assert.strictEqual(
+      trackedEvents.filter((e) => e.name === 'pass_and_play_exit').length,
+      0,
+      'exitToSolo without an active matchState must not emit pass_and_play_exit'
+    );
+
+    // 6b. Active mid-match exit emits pass_and_play_exit with reason: 'mid_match' before clearing matchState
+    pnp.startMatch(adapter, {
+      p1Name: 'Secret Alice',
+      p2Name: 'Secret Bob',
+      livesPerPlayer: 5,
+      packSlug: 'premier-league',
+    });
+    pnp.onGuessResult({ isCorrect: true, slotId: 's1' });
+    pnp.exitToSolo();
+
+    const midExitEv = trackedEvents.find((e) => e.name === 'pass_and_play_exit');
+    assert.ok(midExitEv, 'exitToSolo during an active match must emit pass_and_play_exit');
+    assert.deepStrictEqual(
+      { ...midExitEv.params },
+      {
+        game_id: 'this_and_that',
+        league_pack: 'premier-league',
+        round_number: 1,
+        p1_score: 1,
+        p2_score: 0,
+        reason: 'mid_match',
+      }
+    );
+    assert.strictEqual(pnp.isActive(), false, 'matchState must be cleared after exitToSolo');
+    assert.ok(
+      !JSON.stringify(midExitEv.params).includes('Secret Alice') &&
+        !JSON.stringify(midExitEv.params).includes('Secret Bob'),
+      'pass_and_play_exit must never include player display names (PII)'
+    );
+
+    // 6c. Post-match exit emits pass_and_play_exit with reason: 'post_match'
+    trackedEvents.length = 0;
+    pnp.startMatch(adapter, {
+      p1Name: 'Secret Alice',
+      p2Name: 'Secret Bob',
+      livesPerPlayer: 3,
+    });
+    pnp.onGuessResult({ isCorrect: true, slotId: 's1' });
+    pnp.onMatchEnd({ reason: 'board_complete' });
+    pnp.exitToSolo();
+
+    const postExitEv = trackedEvents.find((e) => e.name === 'pass_and_play_exit');
+    assert.ok(postExitEv, 'exitToSolo after match end must emit pass_and_play_exit');
+    assert.deepStrictEqual(
+      { ...postExitEv.params },
+      {
+        game_id: 'this_and_that',
+        league_pack: 'champions-league',
+        round_number: 1,
+        p1_score: 1,
+        p2_score: 0,
+        reason: 'post_match',
+      }
+    );
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 
