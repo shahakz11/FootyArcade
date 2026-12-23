@@ -254,7 +254,7 @@ function buildFootyUiCompatEntry() {
     trackEvent,
     trackOutreachReferralLanding,
     trackGuess: (params) => {
-      if (params?.isCorrect && !params?.isDuplicate) playSfx('correct');
+      if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
       return trackEvent('guess', params);
     },
     trackHint: _te('hint'),

@@ -97,6 +97,12 @@ export interface OutroCTA {
   badgeLabel?: string;
 }
 
+export interface CaptionCue {
+  start: number;
+  end: number;
+  text: string;
+}
+
 export type LineUpVideoPayload = {
   video_id?: string;
   videoId?: string;
@@ -124,6 +130,11 @@ export type LineUpVideoPayload = {
   rounds: Round[];
   outro_cta?: OutroCTA;
   outroCta?: OutroCTA;
+  music_track?: string;
+  musicTrack?: string;
+  narration_audio?: string;
+  narrationAudio?: string;
+  captions?: CaptionCue[];
 };
 
 // ----------------- Normalized Accessors -----------------
@@ -208,14 +219,50 @@ export function getRoundIndex(r: Round): number {
   return r.roundIndex ?? r.round_index ?? 1;
 }
 
-const ROUND_LABEL_ES_MAP: Record<string, string> = {
+export const DEFAULT_MUSIC_TRACK = 'assets/audio/brazilian_phonk_drift.wav';
+
+export function getMusicTrack(payload: LineUpVideoPayload): string {
+  const raw = (payload.musicTrack || payload.music_track || '').trim().replace(/^\/+/, '');
+  return raw || DEFAULT_MUSIC_TRACK;
+}
+
+export function getNarrationAudio(payload: LineUpVideoPayload): string | undefined {
+  const raw = (payload.narrationAudio || payload.narration_audio || '').trim().replace(/^\/+/, '');
+  return raw || undefined;
+}
+
+export function getCaptions(payload: LineUpVideoPayload): CaptionCue[] {
+  if (!Array.isArray(payload.captions)) {
+    return [];
+  }
+  return payload.captions.filter(
+    (c): c is CaptionCue =>
+      Boolean(c) &&
+      typeof c.start === 'number' &&
+      typeof c.end === 'number' &&
+      typeof c.text === 'string' &&
+      c.end > c.start &&
+      c.text.trim().length > 0
+  );
+}
+
+export const ROUND_LABEL_ES_MAP: Record<string, string> = {
   'GOALKEEPER BATTLE': 'DUELO DE PORTEROS',
-  'FULL-BACK SHOWDOWN': 'DUELO DE LATERALES',
+  'CENTRE-BACK CLASH': 'CHOQUE DE CENTRALES',
   'CENTRE-BACK TITAN CLASH': 'CHOQUE DE CENTRALES',
+  'RIGHT-BACK SHOWDOWN': 'DUELO DE LATERALES DERECHOS',
+  'LEFT-BACK SHOWDOWN': 'DUELO DE LATERALES IZQUIERDOS',
+  'FULL-BACK SHOWDOWN': 'DUELO DE LATERALES',
+  'DEFENSIVE ROCK': 'MURO DEFENSIVO',
   'DEFENSIVE WALL BATTLE': 'DUELO DEFENSIVO',
-  'MIDFIELD ENGINE BATTLE': 'DUELO EN EL MEDIOCAMPO',
-  'PLAYMAKER DUEL': 'DUELO DE ENGANCHES',
+  'DEFENSIVE MIDFIELD ANCHOR': 'DUELO DE PIVOTES',
+  'ATTACKING MIDFIELD CREATOR': 'DUELO DE MEDIAPUNTAS',
+  'MIDFIELD MAESTRO': 'DUELO DE MEDIOCAMPISTAS',
   'MIDFIELD MAESTRO DUEL': 'DUELO DE MEDIOCAMPISTAS',
+  'MIDFIELD ENGINE': 'MOTOR DEL MEDIOCAMPO',
+  'MIDFIELD ENGINE BATTLE': 'DUELO EN EL MEDIOCAMPO',
+  'MIDFIELD BATTLE': 'DUELO EN EL MEDIOCAMPO',
+  'PLAYMAKER DUEL': 'DUELO DE ENGANCHES',
   'WING WIZARD SHOWDOWN': 'DUELO DE EXTREMOS',
   'STRIKE FORCE CLASH': 'CHOQUE DE DELANTEROS',
   'CLASH OF TITANS': 'CHOQUE DE TITANES',
@@ -224,15 +271,75 @@ const ROUND_LABEL_ES_MAP: Record<string, string> = {
   '1-ON-1 BATTLE': 'DUELO 1 CONTRA 1',
 };
 
+export const POSITION_ES_MAP: Record<string, string> = {
+  goalkeeper: 'Portero',
+  'right-back': 'Lateral Derecho',
+  'right wing-back': 'Carrilero Derecho',
+  'centre-back': 'Defensa Central',
+  'center-back': 'Defensa Central',
+  'left-back': 'Lateral Izquierdo',
+  'left wing-back': 'Carrilero Izquierdo',
+  defender: 'Defensa',
+  sweeper: 'Líbero',
+  'defensive midfield': 'Pivote',
+  'central midfield': 'Mediocentro',
+  'right midfield': 'Interior Derecho',
+  'left midfield': 'Interior Izquierdo',
+  'attacking midfield': 'Mediapunta',
+  midfield: 'Mediocampista',
+  'right winger': 'Extremo Derecho',
+  'left winger': 'Extremo Izquierdo',
+  'second striker': 'Segundo Delantero',
+  'centre-forward': 'Delantero Centro',
+  'center-forward': 'Delantero Centro',
+  attack: 'Delantero',
+  player: 'Jugador',
+};
+
+export function getPlayerPosition(p: PlayerCard, lang?: string): string {
+  const isEs = normalizeLang(lang) === 'es';
+  const raw = (p.position || '').trim();
+  if (!raw) {
+    return isEs ? 'Jugador' : 'Player';
+  }
+  if (!isEs) {
+    return raw;
+  }
+  return POSITION_ES_MAP[raw.toLowerCase()] || raw;
+}
+
+export function formatPlayerAge(age?: number, lang?: string): string {
+  if (typeof age !== 'number' || !Number.isFinite(age) || age <= 0) {
+    return '';
+  }
+  return normalizeLang(lang) === 'es' ? `${age} años` : `${age}y`;
+}
+
 export function getRoundLabel(r: Round, lang?: string): string {
   const raw = r.roundLabel || r.round_label || '1-ON-1 BATTLE';
   if (normalizeLang(lang) !== 'es') {
     return raw;
   }
-  const suffixMatch = raw.match(/(\s*•\s*HIDDEN PUZZLE STARTER)$/i);
-  const base = suffixMatch ? raw.slice(0, suffixMatch.index).trim() : raw.trim();
-  const translatedBase = ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
-  return suffixMatch ? `${translatedBase} • TITULAR OCULTO` : translatedBase;
+  const hiddenDotMatch = raw.match(/(\s*•\s*HIDDEN PUZZLE STARTER)$/i);
+  if (hiddenDotMatch) {
+    const base = raw.slice(0, hiddenDotMatch.index).trim();
+    const translatedBase = ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
+    return `${translatedBase} • TITULAR OCULTO`;
+  }
+  const missingParenMatch = raw.match(/(\s*\(MISSING\))$/i);
+  if (missingParenMatch) {
+    const base = raw.slice(0, missingParenMatch.index).trim();
+    const translatedBase = ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
+    return `${translatedBase} (OCULTO)`;
+  }
+  const ocultoParenMatch = raw.match(/(\s*\(OCULTO\))$/i);
+  if (ocultoParenMatch) {
+    const base = raw.slice(0, ocultoParenMatch.index).trim();
+    const translatedBase = ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
+    return `${translatedBase} (OCULTO)`;
+  }
+  const base = raw.trim();
+  return ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
 }
 
 export function getRoundTimings(r: Round, fallbackStart = 0) {
@@ -250,8 +357,9 @@ export function getPlayerRight(r: Round): PlayerCard {
   return r.playerRight || r.player_right || { name: 'Player Right' };
 }
 
-export function getPlayerName(p: PlayerCard): string {
-  return p.playerName || p.name || 'Unknown Player';
+export function getPlayerName(p: PlayerCard, lang?: string): string {
+  const fallback = normalizeLang(lang) === 'es' ? 'Jugador desconocido' : 'Unknown Player';
+  return p.playerName || p.name || fallback;
 }
 
 export function getPlayerFormattedValue(p: PlayerCard): string {

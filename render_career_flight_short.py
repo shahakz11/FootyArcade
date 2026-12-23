@@ -57,6 +57,8 @@ from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     draw_caption_overlay,
+    draw_fitted_text,
+    fit_text_to_box,
     get_active_caption_text,
     get_font,
     get_n_minus_2_date,
@@ -86,6 +88,101 @@ EARTH_TEX_PATH = os.path.join(BASE_DIR, "assets", "map", "earth_day_2048.jpg")
 AIRPLANE_PATH = os.path.join(BASE_DIR, "assets", "map", "airplane.png")
 CAR_PATH = os.path.join(BASE_DIR, "assets", "map", "car.png")
 DESTINATION_CSV = os.path.join(BASE_DIR, "daily_destination_games.csv")
+
+# HUD geometry constants shared by render_flight_frame and fit_career_flight_hud_text
+HUD_HEADER_CENTER_X = 430
+HUD_HEADER_CENTER_Y = SAFE_TOP + 50
+HUD_ODO_X0 = WIDTH - 248  # 832
+HUD_PORTRAIT_SIZE = 200
+HUD_PORTRAIT_X0 = SAFE_RIGHT - HUD_PORTRAIT_SIZE - 20  # 700 (x1 = 900 <= 920)
+HUD_PORTRAIT_Y0 = SAFE_BOTTOM - HUD_PORTRAIT_SIZE - 70  # 1250 (y1 = 1450 <= 1520)
+HUD_BADGE_BOX = (
+    HUD_PORTRAIT_X0 - 20,
+    HUD_PORTRAIT_Y0 + HUD_PORTRAIT_SIZE + 12,
+    SAFE_RIGHT - 4,
+    SAFE_BOTTOM - 12,
+)  # (680, 1462, 916, 1508)
+
+
+def fit_career_flight_hud_text(
+    surface: str,
+    text: str,
+    *,
+    lang: str = "en",
+    render_cache: dict | None = None,
+    base_dir: str | None = None,
+) -> dict:
+    """Fits a Career Flight HUD text surface to its container and caches results in render_cache."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    cache_key = (surface, text, norm_lang)
+    text_cache = None
+    if render_cache is not None and base_dir is None:
+        text_cache = render_cache.setdefault("fitted_text", {})
+        cached = text_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+    if surface == "header":
+        fitted = fit_text_to_box(
+            text,
+            max_width=760,
+            max_size=44 if norm_lang == "es" else 46,
+            min_size=24,
+            step=2,
+            max_lines=1,
+            role="headline",
+            base_dir=base_dir,
+            center_x=HUD_HEADER_CENTER_X,
+            center_y=HUD_HEADER_CENTER_Y,
+            enforce_right_rail=True,
+        )
+    elif surface == "club_title":
+        fitted = fit_text_to_box(
+            text,
+            max_width=750,
+            max_size=40,
+            min_size=22,
+            step=2,
+            max_lines=1,
+            role="headline",
+            base_dir=base_dir,
+        )
+    elif surface == "fee_pill":
+        fitted = fit_text_to_box(
+            text,
+            max_width=300,
+            max_height=34,
+            max_size=18,
+            min_size=12,
+            step=1,
+            max_lines=1,
+            role="ui",
+            base_dir=base_dir,
+        )
+    elif surface == "portrait_badge":
+        badge_cx = (HUD_BADGE_BOX[0] + HUD_BADGE_BOX[2]) // 2
+        badge_cy = (HUD_BADGE_BOX[1] + HUD_BADGE_BOX[3]) // 2
+        fitted = fit_text_to_box(
+            text,
+            max_width=216,
+            max_height=38,
+            max_size=20,
+            min_size=11,
+            step=1,
+            max_lines=2,
+            line_spacing=2,
+            role="ui",
+            base_dir=base_dir,
+            center_x=badge_cx,
+            center_y=badge_cy,
+            enforce_right_rail=True,
+        )
+    else:
+        raise ValueError(f"Unknown Career Flight HUD text surface: {surface!r}")
+
+    if text_cache is not None:
+        text_cache[cache_key] = fitted
+    return fitted
 
 
 # ─────────────────────────────────────────────────────────────
@@ -1075,13 +1172,16 @@ def render_flight_frame(
         if norm_lang == "es"
         else f"{player_name.upper()}'S CAREER"
     )
-    # Title centered in available left-to-right area
-    draw.text(
-        (430, header_y0 + 50),
-        header_title,
-        fill=rgba(TEXT_CRISP_RGB, 255),
-        font=get_font(44 if norm_lang == "es" else 46, True, role="headline"),
-        anchor="mm",
+    # Title centered in available left-to-right area (clearing odo_x0 = 832)
+    header_fitted = fit_career_flight_hud_text(
+        "header", header_title, lang=norm_lang, render_cache=render_cache
+    )
+    draw_fitted_text(
+        draw,
+        header_fitted,
+        (HUD_HEADER_CENTER_X, header_y0 + 50),
+        fill_color=rgba(TEXT_CRISP_RGB, 255),
+        with_outline_and_shadow=False,
     )
 
     # Subtitle Pill with Nationality Flag
@@ -1207,13 +1307,17 @@ def render_flight_frame(
         badge = get_club_badge(disp_club, (112, 112))
         frame.alpha_composite(badge, (badge_cx - 56, badge_cy - 56))
 
-        # Club Title
-        draw.text(
-            (card_x + 185, card_y + 38),
-            disp_club.upper(),
-            fill=rgba(TEXT_CRISP_RGB, 255),
-            font=get_font(40, True, role="headline"),
+        # Club Title (left-aligned, fitted inside destination card)
+        club_fitted = fit_career_flight_hud_text(
+            "club_title", disp_club.upper(), lang=norm_lang, render_cache=render_cache
         )
+        if club_fitted["lines"]:
+            draw.text(
+                (card_x + 185, card_y + 38),
+                club_fitted["lines"][0],
+                fill=rgba(TEXT_CRISP_RGB, 255),
+                font=club_fitted["font"],
+            )
 
         # City & Country
         city_line = (
@@ -1237,12 +1341,16 @@ def render_flight_frame(
             radius=10,
             fill=rgba(PITCH_NEON_RGB, 235),
         )
-        draw.text(
+        fee_pill_text = f"{disp_tag} • {disp_fee}"
+        fee_fitted = fit_career_flight_hud_text(
+            "fee_pill", fee_pill_text, lang=norm_lang, render_cache=render_cache
+        )
+        draw_fitted_text(
+            draw,
+            fee_fitted,
             (card_x + 345, card_y + 161),
-            f"{disp_tag} • {disp_fee}",
-            fill=rgba(PITCH_BLACK_RGB, 255),
-            font=get_font(18, True, role="ui"),
-            anchor="mm",
+            fill_color=rgba(PITCH_BLACK_RGB, 255),
+            with_outline_and_shadow=False,
         )
 
         # Right pill (Distance)
@@ -1394,12 +1502,16 @@ def render_flight_frame(
             outline=rgba(PITCH_NEON_RGB, 210),
             width=2,
         )
-        draw.text(
+        badge_text = f"{player_name.upper()} [{puzzle_data.get('nationality', '')[:3].upper()}]"
+        badge_fitted = fit_career_flight_hud_text(
+            "portrait_badge", badge_text, lang=norm_lang, render_cache=render_cache
+        )
+        draw_fitted_text(
+            draw,
+            badge_fitted,
             ((badge_box[0] + badge_box[2]) // 2, (badge_box[1] + badge_box[3]) // 2),
-            f"{player_name.upper()} [{puzzle_data.get('nationality', '')[:3].upper()}]",
-            fill=rgba(TEXT_CRISP_RGB, 255),
-            font=get_font(20, True, role="ui"),
-            anchor="mm",
+            fill_color=rgba(TEXT_CRISP_RGB, 255),
+            with_outline_and_shadow=False,
         )
 
     # 9. Brand Watermark & Link (Bottom Left, strictly above caption safe zone & y <= 1520)

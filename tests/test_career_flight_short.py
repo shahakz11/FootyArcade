@@ -564,6 +564,198 @@ class TestCareerFlightShort(unittest.TestCase):
             self.assertEqual(name_with_date, expected_puzzle["player_name"])
             self.assertEqual(name_without_date, name_with_date)
 
+    def test_all_360_puzzles_hud_text_fits_safe_bounds(self):
+        """
+        Regression gate across all 360 players and 311 clubs in daily_destination_games.csv:
+        verifies portrait badge, top header (EN/ES + Arial-Bold fallback), destination club title,
+        and transfer fee pill fit inside their containers and 1080x1920 social safe zones.
+        """
+        import shutil
+        import tempfile
+        import pandas as pd
+        from render_career_flight_short import (
+            HUD_BADGE_BOX,
+            HUD_ODO_X0,
+            fit_career_flight_hud_text,
+        )
+        from scripts.brand_tokens import SAFE_LEFT, SAFE_RIGHT, is_rect_in_safe_zone
+
+        csv_path = os.path.join(BASE_DIR, "daily_destination_games.csv")
+        self.assertTrue(os.path.exists(csv_path), "daily_destination_games.csv must exist")
+        df = pd.read_csv(csv_path)
+
+        players = df.groupby("game_day", sort=True).first().reset_index()
+        self.assertGreaterEqual(len(players), 360)
+
+        all_clubs = sorted(
+            set(df["from_club_name"].dropna().unique()).union(
+                set(df["to_club_name"].dropna().unique())
+            )
+        )
+        self.assertGreaterEqual(len(all_clubs), 300)
+
+        bx0, by0, bx1, by1 = HUD_BADGE_BOX
+        render_cache = {}
+
+        # 1. Portrait badges & EN/ES headers with bundled OFL fonts
+        for _, row in players.iterrows():
+            player_name = str(row["player_name"]).strip()
+            nat = str(row.get("country_of_citizenship") or "").strip()
+            badge_text = f"{player_name.upper()} [{nat[:3].upper()}]"
+
+            badge_fit = fit_career_flight_hud_text(
+                "portrait_badge", badge_text, lang="en", render_cache=render_cache
+            )
+            self.assertIsNotNone(badge_fit["bbox"])
+            x0, y0, x1, y1 = badge_fit["bbox"]
+            self.assertTrue(
+                badge_fit["in_safe_zone"],
+                f"Portrait badge out of safe zone for {player_name}: {badge_fit}",
+            )
+            self.assertTrue(
+                is_rect_in_safe_zone(x0, y0, x1, y1, enforce_right_rail=True),
+                f"Portrait badge failed is_rect_in_safe_zone for {player_name}: bbox={badge_fit['bbox']}",
+            )
+            self.assertLessEqual(
+                x1, SAFE_RIGHT, f"Portrait badge exceeds SAFE_RIGHT: {player_name}"
+            )
+            self.assertGreaterEqual(x0, bx0, f"Portrait badge spills left of pill: {player_name}")
+            self.assertLessEqual(x1, bx1, f"Portrait badge spills right of pill: {player_name}")
+            self.assertGreaterEqual(y0, by0, f"Portrait badge spills above pill: {player_name}")
+            self.assertLessEqual(y1, by1, f"Portrait badge spills below pill: {player_name}")
+            self.assertLessEqual(badge_fit["width"], 216)
+            self.assertLessEqual(badge_fit["height"], 38)
+
+            for lang in ("en", "es"):
+                header_title = (
+                    f"CARRERA DE {player_name.upper()}"
+                    if lang == "es"
+                    else f"{player_name.upper()}'S CAREER"
+                )
+                header_fit = fit_career_flight_hud_text(
+                    "header", header_title, lang=lang, render_cache=render_cache
+                )
+                hx0, hy0, hx1, hy1 = header_fit["bbox"]
+                self.assertTrue(
+                    header_fit["in_safe_zone"] and is_rect_in_safe_zone(hx0, hy0, hx1, hy1),
+                    f"Header out of safe zone for {player_name} ({lang}): {header_fit['bbox']}",
+                )
+                self.assertGreaterEqual(hx0, SAFE_LEFT)
+                self.assertLess(
+                    hx1,
+                    HUD_ODO_X0,
+                    f"Header collides with odometer ({HUD_ODO_X0}) for {player_name} ({lang}): x1={hx1}",
+                )
+                self.assertEqual(len(header_fit["lines"]), 1)
+
+        # 2. Header fallback under Arial-Bold.ttf when bundled OFL fonts are absent
+        arial_src = os.path.join(BASE_DIR, "assets", "fonts", "Arial-Bold.ttf")
+        self.assertTrue(os.path.exists(arial_src), "Bundled Arial-Bold.ttf must exist")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_fonts = os.path.join(tmpdir, "assets", "fonts")
+            os.makedirs(tmp_fonts, exist_ok=True)
+            shutil.copy2(arial_src, os.path.join(tmp_fonts, "Arial-Bold.ttf"))
+            for _, row in players.iterrows():
+                player_name = str(row["player_name"]).strip()
+                for lang in ("en", "es"):
+                    header_title = (
+                        f"CARRERA DE {player_name.upper()}"
+                        if lang == "es"
+                        else f"{player_name.upper()}'S CAREER"
+                    )
+                    header_fit = fit_career_flight_hud_text(
+                        "header", header_title, lang=lang, base_dir=tmpdir
+                    )
+                    hx0, hy0, hx1, hy1 = header_fit["bbox"]
+                    self.assertTrue(
+                        header_fit["in_safe_zone"] and is_rect_in_safe_zone(hx0, hy0, hx1, hy1),
+                        f"Arial-Bold header out of safe zone for {player_name} ({lang})",
+                    )
+                    self.assertLess(
+                        hx1,
+                        HUD_ODO_X0,
+                        f"Arial-Bold header collides with odometer for {player_name} ({lang}): x1={hx1}",
+                    )
+                    self.assertNotIn(
+                        "…",
+                        header_fit["lines"][0],
+                        f"Arial-Bold header truncated with ellipsis for {player_name} ({lang})",
+                    )
+
+        # 3. Destination club titles across all clubs
+        for club in all_clubs:
+            club_fit = fit_career_flight_hud_text(
+                "club_title", club.upper(), lang="en", render_cache=render_cache
+            )
+            self.assertEqual(len(club_fit["lines"]), 1)
+            self.assertLessEqual(
+                club_fit["width"], 750, f"Club title overflows destination card: {club}"
+            )
+
+        # 4. Transfer fee pills (intro + every transfer row in EN and ES)
+        fee_labels = {
+            "ORIGIN / EARLY CAREER • DEPARTURE",
+            "ORIGEN / INICIOS • SALIDA",
+        }
+        for _, row in df.iterrows():
+            season = (
+                "" if pd.isna(row.get("transfer_season")) else str(row["transfer_season"]).strip()
+            )
+            fee_val = 0.0 if pd.isna(row.get("transfer_fee")) else float(row["transfer_fee"])
+            for lang in ("en", "es"):
+                if lang == "es":
+                    tag = f"TEMP. {season}" if season else "FICHAJE"
+                else:
+                    tag = f"SEASON {season}" if season else "TRANSFER"
+                fee_labels.add(f"{tag} • {format_fee_label(fee_val, lang=lang)}")
+
+        for label in sorted(fee_labels):
+            fee_fit = fit_career_flight_hud_text(
+                "fee_pill", label, lang="en", render_cache=render_cache
+            )
+            self.assertEqual(len(fee_fit["lines"]), 1)
+            self.assertLessEqual(fee_fit["width"], 300, f"Fee pill overflows 300px: {label}")
+            self.assertLessEqual(fee_fit["height"], 34, f"Fee pill overflows 34px height: {label}")
+
+        # 5. Short/standard inputs preserve baseline font sizes and hit render_cache
+        self.assertEqual(
+            fit_career_flight_hud_text("portrait_badge", "DANILO [BRA]", render_cache=render_cache)[
+                "font_size"
+            ],
+            20,
+        )
+        self.assertEqual(
+            fit_career_flight_hud_text(
+                "header", "DANILO'S CAREER", lang="en", render_cache=render_cache
+            )["font_size"],
+            46,
+        )
+        self.assertEqual(
+            fit_career_flight_hud_text(
+                "header", "CARRERA DE DANILO", lang="es", render_cache=render_cache
+            )["font_size"],
+            44,
+        )
+        self.assertEqual(
+            fit_career_flight_hud_text("club_title", "REAL MADRID", render_cache=render_cache)[
+                "font_size"
+            ],
+            40,
+        )
+        self.assertEqual(
+            fit_career_flight_hud_text(
+                "fee_pill", "SEASON 15/16 • €31.5M FEE", render_cache=render_cache
+            )["font_size"],
+            18,
+        )
+        cached_first = fit_career_flight_hud_text(
+            "portrait_badge", "DANILO [BRA]", render_cache=render_cache
+        )
+        cached_second = fit_career_flight_hud_text(
+            "portrait_badge", "DANILO [BRA]", render_cache=render_cache
+        )
+        self.assertIs(cached_first, cached_second)
+
 
 if __name__ == "__main__":
     unittest.main()
