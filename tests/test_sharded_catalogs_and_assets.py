@@ -984,8 +984,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
         self.assertEqual(
             len(league_mode_pages),
-            24,
-            f"Expected 24 curated playable League x Mode pages, found {len(league_mode_pages)}",
+            54,
+            f"Expected 54 curated playable League x Mode pages, found {len(league_mode_pages)}",
         )
         deployed_pages = (
             non_game_pages
@@ -1097,13 +1097,14 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                     f"{rel} has oversized inline script ({len(body.encode('utf-8'))} bytes)",
                 )
 
-        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) to accommodate the compact
-        # synchronous <head> PWA event buffer shim inlined via games/footy-consent-init.min.js.
+        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) for the synchronous <head> PWA event
+        # buffer shim inlined via games/footy-consent-init.min.js, and to 15.75 KB (+0.10 KB)
+        # for the expanded 54-route promoted league links in active EN/ES game pages.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            15.65,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.65 KB budget",
+            15.75,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.75 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
