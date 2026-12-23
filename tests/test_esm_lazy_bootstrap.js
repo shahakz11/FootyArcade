@@ -371,6 +371,7 @@ function createDomEnv({ url, consent = 'granted', htpSeen = true }) {
   };
 
   const gtagCalls = [];
+  const winListeners = {};
   const win = {
     document: doc,
     localStorage: storage,
@@ -385,8 +386,13 @@ function createDomEnv({ url, consent = 'granted', htpSeen = true }) {
     },
     navigator: { language: 'en-US', userAgent: 'node-test' },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type, fn, opts) {
+      (winListeners[type] = winListeners[type] || []).push({ fn, opts });
+    },
+    removeEventListener(type, fn) {
+      if (!winListeners[type]) return;
+      winListeners[type] = winListeners[type].filter((entry) => entry.fn !== fn);
+    },
     requestAnimationFrame: (cb) => setTimeout(cb, 0),
     fetch: fetchMock,
     gtag: (...args) => gtagCalls.push(args),
@@ -398,6 +404,15 @@ function createDomEnv({ url, consent = 'granted', htpSeen = true }) {
   win.self = win;
   win.globalThis = win;
 
+  const dispatchWindowEvent = (type, evt = {}) => {
+    for (const entry of [...(winListeners[type] || [])]) {
+      entry.fn(evt);
+      if (entry.opts?.once) {
+        win.removeEventListener(type, entry.fn);
+      }
+    }
+  };
+
   const fireDomReady = () => {
     doc.readyState = 'complete';
     for (const fn of [...(docListeners.DOMContentLoaded || [])]) {
@@ -407,6 +422,7 @@ function createDomEnv({ url, consent = 'granted', htpSeen = true }) {
 
   return {
     win,
+    winListeners,
     doc,
     body,
     header,
@@ -418,6 +434,7 @@ function createDomEnv({ url, consent = 'granted', htpSeen = true }) {
     trackedEvents,
     gtagCalls,
     dispatchClick,
+    dispatchWindowEvent,
     fireDomReady,
     getSyntheticHtpClickCount: () => syntheticHtpClickCount,
   };
@@ -784,6 +801,80 @@ async function runScenario(name) {
     return;
   }
 
+  if (
+    name === 'shell-buffers-early-beforeinstallprompt' ||
+    name === 'ui-buffers-early-beforeinstallprompt'
+  ) {
+    const isShell = name === 'shell-buffers-early-beforeinstallprompt';
+    const env = createDomEnv({
+      url: isShell ? 'https://playmaker.best/' : 'https://playmaker.best/games/top_scorers.html',
+      consent: 'granted',
+    });
+    attachGlobals(env);
+    const entryFile = isShell ? 'footy-shell.min.js' : 'footy-ui.min.js';
+    await import(pathToFileURL(path.join(ROOT, 'games', entryFile)).href);
+
+    // Module evaluation must synchronously register a beforeinstallprompt buffer listener
+    assert.strictEqual(
+      (env.winListeners.beforeinstallprompt || []).length,
+      1,
+      `${entryFile} must register 1 synchronous beforeinstallprompt buffer listener at module evaluation`
+    );
+
+    let prevented = 0;
+    let promptCalls = 0;
+    env.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {
+        prevented += 1;
+      },
+      prompt() {
+        promptCalls += 1;
+      },
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    assert.strictEqual(
+      prevented,
+      1,
+      `${entryFile} buffer must call preventDefault() synchronously`
+    );
+    assert.strictEqual(
+      env.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'Banner must not render before lazy pwa.js resolves'
+    );
+
+    // Fire DOMContentLoaded and let lazy import('./pwa.js') -> initPWAInstall(true) resolve
+    env.fireDomReady();
+    await flushMicrotasks();
+
+    assert.ok(
+      env.doc.getElementById('fa-pwa-banner-wrap'),
+      `${entryFile}: buffered beforeinstallprompt must render #fa-pwa-banner-wrap after initPWAInstall(true)`
+    );
+    assert.strictEqual(
+      (env.winListeners.beforeinstallprompt || []).length,
+      1,
+      `${entryFile}: must have exactly 1 beforeinstallprompt listener after pwa.js handoff (no duplicates)`
+    );
+
+    // Dispatching a second live beforeinstallprompt must not fire duplicate handlers
+    let postPrevented = 0;
+    env.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {
+        postPrevented += 1;
+      },
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    assert.strictEqual(
+      postPrevented,
+      1,
+      `${entryFile}: live beforeinstallprompt after handoff must fire once`
+    );
+    assert.strictEqual(promptCalls, 0);
+    return;
+  }
+
   throw new Error(`Unknown scenario: ${name}`);
 }
 
@@ -803,6 +894,8 @@ if (scenarioIdx !== -1) {
     'early-consent-before-league-script-loads-hydration',
     'early-consent-before-league-script-loads-fallback',
     'shell-eager-feedback-bindings',
+    'shell-buffers-early-beforeinstallprompt',
+    'ui-buffers-early-beforeinstallprompt',
   ];
   for (const s of scenarios) {
     const res = spawnSync(process.execPath, [__filename, '--scenario', s], {
