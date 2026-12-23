@@ -2652,6 +2652,213 @@ async function runTests() {
     }
   }
 
+  // 15. ARIA roles, toggle group states, focus-safe in-place HUD updates, focus-visible rings, and triggerEl forwarding
+  {
+    const env = createTestEnv();
+    const { pnp, document, window: win } = env;
+
+    const triggerBtn = createFakeElement('button');
+    triggerBtn.id = 'pnp-trigger-btn';
+    document.body.appendChild(triggerBtn);
+    document.activeElement = document.body;
+
+    const openedCalls = [];
+    win.FootyUI.FootyDialog = {
+      open(el, opts = {}) {
+        openedCalls.push({ id: el.id, opts });
+      },
+      close() {
+        return true;
+      },
+      isOpen() {
+        return false;
+      },
+    };
+
+    const adapter = {
+      gameId: 'this_and_that',
+      initialLives: 5,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 21,
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+
+    // 15a. Setup modal ARIA group/label/pressed + explicit triggerEl fallback to #pnp-trigger-btn
+    pnp.openSetup(adapter);
+    const setupModal = document.getElementById('fa-pnp-setup-modal');
+    assert.ok(setupModal, 'Setup modal must be mounted');
+    assert.strictEqual(
+      openedCalls[0].opts.triggerEl,
+      triggerBtn,
+      'openSetup must forward #pnp-trigger-btn as fallback triggerEl when activeElement is body'
+    );
+    assert.ok(
+      setupModal.innerHTML.includes('id="fa-pnp-lives-label"') &&
+        setupModal.innerHTML.includes(
+          'id="fa-pnp-lives-group" role="group" aria-labelledby="fa-pnp-lives-label"'
+        ),
+      '#fa-pnp-lives-group must expose role="group" and aria-labelledby="fa-pnp-lives-label"'
+    );
+    assert.ok(
+      setupModal.innerHTML.includes('data-lives="5" aria-pressed="true"') &&
+        setupModal.innerHTML.includes('data-lives="3" aria-pressed="false"') &&
+        setupModal.innerHTML.includes('data-lives="7" aria-pressed="false"'),
+      '.fa-pnp-life-opt buttons must expose initial aria-pressed states'
+    );
+    assert.ok(
+      setupModal.innerHTML.includes('id="fa-pnp-timer-label"') &&
+        setupModal.innerHTML.includes(
+          'id="fa-pnp-timer-group" role="group" aria-labelledby="fa-pnp-timer-label"'
+        ) &&
+        setupModal.innerHTML.includes('data-shot-clock="0" aria-pressed="true"'),
+      '#fa-pnp-timer-group must expose role="group", aria-labelledby, and aria-pressed'
+    );
+
+    // 15b. No outline: none and shared two-color :focus-visible ring in injected CSS
+    const styleEl = document.getElementById('fa-pnp-styles');
+    const css = styleEl.textContent;
+    assert.ok(
+      !/outline\s*:\s*none/i.test(css),
+      'Injected CSS must never suppress outlines with outline: none'
+    );
+    assert.ok(
+      css.includes('.fa-pnp-input:focus-visible, .fa-pnp-select:focus-visible') &&
+        css.includes('var(--fa-focus-ring-inner'),
+      'Inputs, selects, and controls must apply the shared two-color :focus-visible ring'
+    );
+
+    // 15c. Live aria-pressed toggling when clicking a lives option button
+    const livesGroupEl = createFakeElement('div');
+    livesGroupEl.id = 'fa-pnp-lives-group';
+    const life3 = createFakeElement('button');
+    life3.setAttribute('data-lives', '3');
+    life3.setAttribute('aria-pressed', 'false');
+    life3.closest = (sel) => (sel === '[data-lives]' ? life3 : null);
+    const life5 = createFakeElement('button');
+    life5.setAttribute('data-lives', '5');
+    life5.setAttribute('aria-pressed', 'true');
+    life5.classList.add('is-selected');
+    life5.closest = (sel) => (sel === '[data-lives]' ? life5 : null);
+    livesGroupEl.querySelectorAll = (sel) => (sel === '[data-lives]' ? [life3, life5] : []);
+
+    const origGetById = document.getElementById;
+    document.getElementById = (id) =>
+      id === 'fa-pnp-lives-group' ? livesGroupEl : origGetById(id);
+    pnp.openSetup(adapter);
+    (livesGroupEl.listeners.click || []).forEach((fn) => fn({ target: life3 }));
+    assert.strictEqual(
+      life3.getAttribute('aria-pressed'),
+      'true',
+      'Selected life option must set aria-pressed="true"'
+    );
+    assert.strictEqual(
+      life5.getAttribute('aria-pressed'),
+      'false',
+      'Previous life option must set aria-pressed="false"'
+    );
+    document.getElementById = origGetById;
+
+    // 15d. HUD ARIA: role="img" on .fa-pnp-hearts, no aria-label on .fa-pnp-hint-pill, .fa-sr-only + aria-hidden, no role="status" on .fa-pnp-board
+    pnp.startMatch(adapter, { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 3 });
+    const hud = document.getElementById('fa-pnp-hud');
+    assert.ok(hud, 'HUD must mount');
+    assert.ok(
+      hud.innerHTML.includes(
+        '<div class="fa-pnp-hearts" role="img" aria-label="3 lives remaining">'
+      ),
+      '.fa-pnp-hearts must include role="img" alongside aria-label'
+    );
+    assert.ok(
+      !/class="fa-pnp-hint-pill[^"]*"[^>]*aria-label=/i.test(hud.innerHTML),
+      '.fa-pnp-hint-pill generic span must not have aria-label'
+    );
+    assert.ok(
+      hud.innerHTML.includes('<span aria-hidden="true">💡 1/1</span>') &&
+        hud.innerHTML.includes(
+          '<span class="fa-sr-only fa-pnp-sr-only">1 hint remaining this round</span>'
+        ),
+      '.fa-pnp-hint-pill must pair aria-hidden counter with .fa-sr-only accessible text'
+    );
+    assert.ok(
+      hud.innerHTML.includes('<div class="fa-pnp-board">') &&
+        !/class="fa-pnp-board"[^>]*role="status"/i.test(hud.innerHTML),
+      '.fa-pnp-board must not have role="status"'
+    );
+
+    // 15e. In-place renderHud() preserves #fa-pnp-end-btn and #fa-pnp-exit-btn DOM nodes and keyboard focus across onTurnAdvance()
+    const mountChildren = {};
+    const ids = [
+      'fa-pnp-pack-label',
+      'fa-pnp-series-slot',
+      'fa-pnp-end-btn',
+      'fa-pnp-exit-btn',
+      'fa-pnp-tile-0',
+      'fa-pnp-tile-1',
+      'fa-pnp-turn-0',
+      'fa-pnp-turn-1',
+      'fa-pnp-timer-slot-0',
+      'fa-pnp-timer-slot-1',
+      'fa-pnp-score-0',
+      'fa-pnp-score-1',
+      'fa-pnp-name-0',
+      'fa-pnp-name-1',
+      'fa-pnp-hint-slot-0',
+      'fa-pnp-hint-slot-1',
+      'fa-pnp-hearts-slot-0',
+      'fa-pnp-hearts-slot-1',
+    ];
+    ids.forEach((id) => {
+      const node = createFakeElement(id.includes('btn') ? 'button' : 'span');
+      node.id = id;
+      mountChildren[id] = node;
+      hud.appendChild(node);
+    });
+    hud._faMounted = true;
+    const origHudInnerHtml = hud.innerHTML;
+    document.activeElement = mountChildren['fa-pnp-end-btn'];
+
+    const announcesBefore = env.announces.length;
+    pnp.onTurnAdvance();
+    assert.strictEqual(
+      hud.innerHTML,
+      origHudInnerHtml,
+      'In-place renderHud() must not rewrite hud.innerHTML after initial mount'
+    );
+    assert.strictEqual(
+      document.activeElement,
+      mountChildren['fa-pnp-end-btn'],
+      'Keyboard focus on #fa-pnp-end-btn must stay intact across onTurnAdvance()'
+    );
+    assert.strictEqual(
+      mountChildren['fa-pnp-tile-1'].getAttribute('data-pnp-active'),
+      'true',
+      'In-place update must activate Player 2 tile'
+    );
+    assert.strictEqual(
+      mountChildren['fa-pnp-turn-1'].textContent,
+      "SAM'S TURN",
+      'In-place update must update active turn pill text'
+    );
+    assert.strictEqual(
+      env.announces.length,
+      announcesBefore + 1,
+      'onTurnAdvance() must emit exactly one polite announcement via FootyUI.announce()'
+    );
+
+    // 15f. Result modal forwards triggerEl (active #fa-pnp-end-btn) to FootyDialog.open()
+    pnp.onMatchEnd({ reason: 'manual_end' });
+    const resultOpenCall = openedCalls[openedCalls.length - 1];
+    assert.strictEqual(resultOpenCall.id, 'fa-pnp-result-modal');
+    assert.strictEqual(
+      resultOpenCall.opts.triggerEl,
+      mountChildren['fa-pnp-end-btn'],
+      'renderResultModal must forward triggerEl to FootyDialog.open()'
+    );
+    pnp.exitToSolo();
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 
