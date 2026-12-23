@@ -784,4 +784,171 @@ test('keeps computeLobbyStatsData daily-only even when a custom scope resolver i
   }
 });
 
+test('renders Best Time and Avg Time in lobby detail matching in-game modal in English with -- fallback', () => {
+  const h = createHarness('/index.html');
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 3,
+      won: 3,
+      streak: 3,
+      bestStreak: 3,
+      lastPlayedDate: today,
+      lastPuzzleNum: 150,
+      history: {
+        150: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today, solveTimeSec: 42 },
+        149: {
+          won: true,
+          outcome: 'win',
+          score: 10,
+          maxScore: 10,
+          date: yesterday,
+          solveTimeSec: 94,
+        },
+        148: {
+          won: true,
+          outcome: 'partial',
+          score: 8,
+          maxScore: 10,
+          date: '2026-12-15',
+          solveTimeSec: 68,
+        },
+      },
+    })
+  );
+  h.localStorage.setItem(
+    'footy_v2_player_chain',
+    JSON.stringify({
+      played: 1,
+      won: 0,
+      streak: 0,
+      bestStreak: 0,
+      lastPlayedDate: today,
+      lastPuzzleNum: 40,
+      history: {
+        40: { won: false, outcome: 'loss', score: 0, maxScore: 10, date: today },
+      },
+    })
+  );
+
+  // Compare in-game stats modal speed row against lobby detail speed row
+  h.FootyUI.openStatsModal('top_transfers');
+  const gameModal = h.document.getElementById('stats-modal');
+  assert.ok(
+    gameModal.innerHTML.includes('id="stats-val-besttime"') &&
+      gameModal.innerHTML.includes('>0:42<'),
+    'in-game stats modal should format Best Time as 0:42'
+  );
+  assert.ok(
+    gameModal.innerHTML.includes('id="stats-val-avgtime"') &&
+      gameModal.innerHTML.includes('>1:08<'),
+    'in-game stats modal should format Avg Time as 1:08'
+  );
+  h.FootyUI.closeStatsModal();
+
+  h.FootyUI.openStatsModal('lobby');
+  const lobbyModal = h.document.getElementById('stats-modal');
+  const html = lobbyModal.innerHTML;
+  assert.ok(
+    html.includes('id="stats-lobby-speed-row"'),
+    'lobby detail should render shared speed row'
+  );
+  assert.ok(
+    html.includes('id="stats-lobby-val-besttime"') && html.includes('>0:42<'),
+    'lobby detail should display Best Time matching in-game modal'
+  );
+  assert.ok(
+    html.includes('id="stats-lobby-val-avgtime"') && html.includes('>1:08<'),
+    'lobby detail should display Avg Time matching in-game modal'
+  );
+  assert.ok(html.includes('Best Time'), 'lobby detail should render English Best Time label');
+  assert.ok(html.includes('Avg Time'), 'lobby detail should render English Avg Time label');
+  assert.ok(
+    html.indexOf('fa-lobby-mini-grid') < html.indexOf('stats-lobby-speed-row') &&
+      html.indexOf('stats-lobby-speed-row') < html.indexOf('fa-lobby-detail-dist'),
+    'lobby speed row must render between .fa-lobby-mini-grid and .fa-lobby-detail-dist'
+  );
+  assert.ok(
+    html.includes('<div class="fa-lobby-detail-nav">') &&
+      !html.includes('fa-lobby-detail-nav has-play-action') &&
+      html.includes('id="stats-lobby-back-btn"'),
+    'completed game detail nav should omit has-play-action while keeping #stats-lobby-back-btn in DOM'
+  );
+
+  // Untimed completed game falls back to --
+  lobbyModal._faLobbySelectGame('player_chain');
+  const detailEl = lobbyModal.querySelector('#stats-lobby-detail');
+  assert.ok(
+    detailEl.innerHTML.includes(
+      'id="stats-lobby-val-besttime" class="font-headline fa-stats-speed-val is-accent">--<'
+    ) &&
+      detailEl.innerHTML.includes(
+        'id="stats-lobby-val-avgtime" class="font-headline fa-stats-speed-val">--<'
+      ),
+    'lobby detail should fall back to -- when no timed wins exist'
+  );
+
+  // Unplayed game marks detail nav with has-play-action
+  lobbyModal._faLobbySelectGame('top_scorers');
+  assert.ok(
+    detailEl.innerHTML.includes('class="fa-lobby-detail-nav has-play-action"'),
+    'unplayed game detail nav should include has-play-action'
+  );
+  h.FootyUI.closeStatsModal();
+});
+
+test('renders localized Mejor Tiempo and Tiempo Medio in Spanish lobby detail modal', () => {
+  const h = createHarness('/es/');
+  const today = new Date().toISOString().slice(0, 10);
+
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 2,
+      won: 2,
+      streak: 2,
+      bestStreak: 2,
+      lastPlayedDate: today,
+      lastPuzzleNum: 150,
+      history: {
+        150: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today, solveTimeSec: 42 },
+        149: {
+          won: true,
+          outcome: 'win',
+          score: 10,
+          maxScore: 10,
+          date: '2026-12-16',
+          solveTimeSec: 94,
+        },
+      },
+    })
+  );
+
+  h.FootyUI.openStatsModal('lobby');
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(
+    modal.innerHTML.includes('Mejor Tiempo'),
+    'Spanish lobby detail should render Mejor Tiempo'
+  );
+  assert.ok(
+    modal.innerHTML.includes('Tiempo Medio'),
+    'Spanish lobby detail should render Tiempo Medio'
+  );
+  assert.ok(modal.innerHTML.includes('>0:42<'), 'Spanish lobby detail should format Best Time');
+  assert.ok(modal.innerHTML.includes('>1:08<'), 'Spanish lobby detail should format Avg Time');
+
+  modal._faLobbySelectGame('club_connect');
+  const detailEl = modal.querySelector('#stats-lobby-detail');
+  assert.ok(
+    detailEl.innerHTML.includes('Mejor Tiempo') &&
+      detailEl.innerHTML.includes('Tiempo Medio') &&
+      detailEl.innerHTML.includes('>--<'),
+    'Spanish lobby detail should render -- fallback when game has no timed wins'
+  );
+  h.FootyUI.closeStatsModal();
+});
+
 console.log(`\nAll ${passed} tests passed!`);

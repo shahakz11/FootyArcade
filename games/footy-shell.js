@@ -5109,6 +5109,25 @@
       .join('')}</div>`;
   }
 
+  function renderSpeedRowHtml(data, isEs, idPrefix = 'stats') {
+    const bestTimeLabel = statsT('stats_best_time', isEs ? 'Mejor Tiempo' : 'Best Time');
+    const avgTimeLabel = statsT('stats_avg_time', isEs ? 'Tiempo Medio' : 'Avg Time');
+    const bestTimeText = data.bestTimeSec ? formatSolveTime(data.bestTimeSec) : '--';
+    const avgTimeText = data.avgTimeSec ? formatSolveTime(data.avgTimeSec) : '--';
+    const stopwatchIcon = statsSvg(
+      16,
+      2.2,
+      'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16m0 4v4l2.5 1.5M9.5 3h5M12 3v2'
+    );
+    const extraCls = idPrefix === 'stats-lobby' ? ' fa-lobby-speed-row' : '';
+    return (
+      `<div class="fa-stats-speed-row${extraCls}" id="${idPrefix}-speed-row" role="group" aria-label="${escapeStatsHtml(bestTimeLabel)} / ${escapeStatsHtml(avgTimeLabel)}">` +
+      `<div class="fa-stats-speed-col"><div class="fa-stats-speed-val-wrap"><span class="fa-stats-speed-icon">${stopwatchIcon}</span><span id="${idPrefix}-val-besttime" class="font-headline fa-stats-speed-val is-accent">${escapeStatsHtml(bestTimeText)}</span></div><span class="fa-stats-metric-label">${escapeStatsHtml(bestTimeLabel)}</span></div>` +
+      `<div class="fa-stats-speed-col"><span id="${idPrefix}-val-avgtime" class="font-headline fa-stats-speed-val">${escapeStatsHtml(avgTimeText)}</span><span class="fa-stats-metric-label">${escapeStatsHtml(avgTimeLabel)}</span></div>` +
+      `</div>`
+    );
+  }
+
   function getLobbyStatusMeta(status, isEs) {
     if (status === 'won') {
       return {
@@ -5203,10 +5222,13 @@
       game.status === 'unplayed' || game.status === 'in_progress'
         ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn" data-lobby-cta-game="${escapeStatsHtml(game.id)}" data-lobby-cta-surface="detail">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
         : '';
+    const detailNavCls = playActionHtml
+      ? 'fa-lobby-detail-nav has-play-action'
+      : 'fa-lobby-detail-nav';
 
     return (
       `<div class="fa-lobby-detail-inner" data-detail-game="${escapeStatsHtml(game.id)}">` +
-      `<div class="fa-lobby-detail-nav">` +
+      `<div class="${detailNavCls}">` +
       `<button id="stats-lobby-back-btn" type="button" class="fa-lobby-back-btn">${statsSvg(15, 2.2, ICON_ARROW_BACK)}<span>${escapeStatsHtml(backLabel)}</span></button>` +
       playActionHtml +
       `</div>` +
@@ -5222,6 +5244,7 @@
       `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val is-streak">${d.streak}</span><span class="fa-lobby-mini-label">${escapeStatsHtml(streakLabel)}</span></div>` +
       `<div class="fa-lobby-mini-card"><span class="font-headline fa-lobby-mini-val is-accent">${d.bestStreak}</span><span class="fa-lobby-mini-label">${escapeStatsHtml(bestShortLabel)}</span></div>` +
       `</div>` +
+      renderSpeedRowHtml(d, isEs, 'stats-lobby') +
       `<div class="fa-lobby-detail-dist">` +
       `<h4 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h4>` +
       renderDistributionBarsHtml(d, emptyStateText, 'stats-lobby') +
@@ -5475,20 +5498,7 @@
       )
       .join('');
 
-    const bestTimeLabel = statsT('stats_best_time', isEs ? 'Mejor Tiempo' : 'Best Time');
-    const avgTimeLabel = statsT('stats_avg_time', isEs ? 'Tiempo Medio' : 'Avg Time');
-    const bestTimeText = data.bestTimeSec ? formatSolveTime(data.bestTimeSec) : '--';
-    const avgTimeText = data.avgTimeSec ? formatSolveTime(data.avgTimeSec) : '--';
-    const stopwatchIcon = statsSvg(
-      16,
-      2.2,
-      'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16m0 4v4l2.5 1.5M9.5 3h5M12 3v2'
-    );
-    const speedRowHtml =
-      `<div class="fa-stats-speed-row" id="stats-speed-row" role="group" aria-label="${escapeStatsHtml(bestTimeLabel)} / ${escapeStatsHtml(avgTimeLabel)}">` +
-      `<div class="fa-stats-speed-col"><div class="fa-stats-speed-val-wrap"><span class="fa-stats-speed-icon">${stopwatchIcon}</span><span id="stats-val-besttime" class="font-headline fa-stats-speed-val is-accent">${escapeStatsHtml(bestTimeText)}</span></div><span class="fa-stats-metric-label">${escapeStatsHtml(bestTimeLabel)}</span></div>` +
-      `<div class="fa-stats-speed-col"><span id="stats-val-avgtime" class="font-headline fa-stats-speed-val">${escapeStatsHtml(avgTimeText)}</span><span class="fa-stats-metric-label">${escapeStatsHtml(avgTimeLabel)}</span></div>` +
-      `</div>`;
+    const speedRowHtml = renderSpeedRowHtml(data, isEs, 'stats');
 
     modal.innerHTML =
       `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
