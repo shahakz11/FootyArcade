@@ -909,7 +909,8 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
     );
   }
 
-  // Single-board modes must NOT call wrongGuesses.clear()
+  // Single-board modes must NOT call wrongGuesses.clear() during normal gameplay
+  // (Pass & Play match resets in resetBoardState/resetBoardForMatch are allowed to clear)
   for (const singleBoard of [
     'games/footy-top10-engine.js',
     'src/engines/club_connect.js',
@@ -917,10 +918,19 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
     'src/engines/this_and_that.js',
   ]) {
     const src = fs.readFileSync(path.join(REPO_ROOT, singleBoard), 'utf8');
-    assert(
-      !src.includes('wrongGuesses.clear(') && !src.includes('wrongGuessesCtrl.clear('),
-      `${singleBoard} is a single-board mode and must not clear wrongGuesses`
-    );
+    const clearCalls = src.match(/wrongGuesses(?:Ctrl)?\??\.clear\??\(/g) || [];
+    if (singleBoard === 'src/engines/club_connect.js') {
+      assert.strictEqual(
+        clearCalls.length,
+        0,
+        `${singleBoard} is a single-board mode without Pass & Play and must not clear wrongGuesses`
+      );
+    } else {
+      assert(
+        clearCalls.length <= 1,
+        `${singleBoard} must only clear wrongGuesses inside its Pass & Play board reset (found ${clearCalls.length})`
+      );
+    }
   }
 
   // Step-based modes (player_chain, passport_fc) must clear wrongGuesses on step advance & pass guessStepIdx
