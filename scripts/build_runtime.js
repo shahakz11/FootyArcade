@@ -200,6 +200,9 @@ function buildFootyUiCompatEntry() {
     fetchOpenChallenge,
     submitOpenChallengeEntry,
     hasSubmittedOpenChallenge,
+    getOpenChallengeSyncState,
+    retryPendingOpenChallengeSync,
+    getOpenChallengeSyncCopy,
     copyTextToClipboard,
     getOpenChallengeCopyToast,
     getActiveOpenChallenge,
@@ -336,6 +339,10 @@ function buildFootyUiCompatEntry() {
     createOpenChallenge,
     fetchOpenChallenge,
     submitOpenChallengeEntry,
+    hasSubmittedOpenChallenge,
+    getOpenChallengeSyncState,
+    retryPendingOpenChallengeSync,
+    getOpenChallengeSyncCopy,
     getActiveOpenChallenge,
     renderOpenChallengeBanner,
     openOpenChallengeModal,
@@ -417,8 +424,8 @@ function buildFootyUiCompatEntry() {
     }
     initDisplaySettings();
     if (!pendingLeague && !hasActiveLeague) {
-      initChallenge();
       initOpenChallenge();
+      initChallenge();
       autoInitSuggestions();
     }
   };
@@ -836,15 +843,6 @@ function loadGamesRegistryMetadataMap() {
   return map;
 }
 
-function loadGamesSupportsVarMap() {
-  const metaMap = loadGamesRegistryMetadataMap();
-  const map = new Map();
-  for (const [id, meta] of metaMap.entries()) {
-    map.set(id, meta.supportsVar);
-  }
-  return map;
-}
-
 function injectRegistryMetadataIntoSource(rawSource, metaMap) {
   const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
   if (!match) {
@@ -881,33 +879,6 @@ function injectRegistryMetadataIntoSource(rawSource, metaMap) {
       );
     }
     return { ...g, supportsVar, initialLives, lowerIsBetter };
-  });
-  const replacement = `export const GAMES_REGISTRY = ${JSON.stringify(enriched, null, 2)};`;
-  return rawSource.replace(match[0], replacement);
-}
-
-function injectSupportsVarIntoRegistrySource(rawSource, supportsVarMap) {
-  const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
-  if (!match) {
-    throw new Error('Could not locate GAMES_REGISTRY array in src/footy-ui/js/registry.js');
-  }
-  const vm = require('vm');
-  const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
-  const list = vm.runInNewContext(`(${arrExpr})`);
-  if (!Array.isArray(list) || !list.length) {
-    throw new Error('GAMES_REGISTRY must be a non-empty array');
-  }
-  const enriched = list.map((g) => {
-    if (!supportsVarMap.has(g.id)) {
-      throw new Error(`GAMES_REGISTRY game ID '${g.id}' is missing from games.json`);
-    }
-    const sv = supportsVarMap.get(g.id);
-    if (typeof sv !== 'boolean') {
-      throw new Error(
-        `games.json entry '${g.id}' must define a boolean supportsVar value (got ${typeof sv})`
-      );
-    }
-    return { ...g, supportsVar: sv };
   });
   const replacement = `export const GAMES_REGISTRY = ${JSON.stringify(enriched, null, 2)};`;
   return rawSource.replace(match[0], replacement);
@@ -2240,8 +2211,6 @@ module.exports = {
   syncTaxonomiesInGasSource,
   loadGamesRegistryMetadataMap,
   injectRegistryMetadataIntoSource,
-  loadGamesSupportsVarMap,
-  injectSupportsVarIntoRegistrySource,
   compactRegistrySource,
   loadEsGlossary,
   buildEsGlossaryMapsSource,

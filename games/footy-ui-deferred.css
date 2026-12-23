@@ -4259,6 +4259,107 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.35);
   color: var(--fa-text-strong);
 }
+#fa-modal-open-challenge.is-pending-sync {
+  background: rgba(var(--fa-partial-rgb), 0.1);
+  border-color: rgba(var(--fa-partial-rgb), 0.48);
+}
+#fa-modal-open-challenge.is-sync-error {
+  background: var(--fa-badge-missed-bg);
+  border-color: var(--fa-badge-missed-border);
+}
+.fa-modal-oc-badge.is-pending {
+  color: var(--fa-partial-text);
+}
+.fa-modal-oc-sync-notice,
+.fa-oc-sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.625rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+.fa-modal-oc-sync-notice {
+  margin-bottom: 0.55rem;
+}
+.fa-modal-oc-sync-notice.is-pending,
+.fa-oc-sync-banner.is-pending {
+  background: rgba(var(--fa-partial-rgb), 0.12);
+  border: 1px solid rgba(var(--fa-partial-rgb), 0.45);
+  color: var(--fa-text-strong);
+}
+.fa-modal-oc-sync-notice.is-error,
+.fa-oc-sync-banner.is-error {
+  background: var(--fa-badge-missed-bg);
+  border: 1px solid var(--fa-badge-missed-border);
+  color: var(--fa-badge-missed-text);
+}
+.fa-oc-sync-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+.fa-oc-sync-banner.is-error .fa-oc-sync-copy {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+}
+.fa-oc-sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fa-partial-text);
+}
+.fa-modal-oc-sync-text {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fa-oc-sync-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fa-oc-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(var(--fa-partial-rgb), 0.65);
+  background: rgba(var(--fa-partial-rgb), 0.22);
+  color: var(--fa-text-strong);
+  font-family:
+    "Barlow Condensed",
+    "Space Grotesk",
+    system-ui,
+    sans-serif;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fa-oc-retry-btn:hover {
+  background: rgba(var(--fa-partial-rgb), 0.32);
+}
+.fa-oc-retry-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
 @media (max-width: 520px), (pointer: coarse) {
   #fa-challenge-banner.fa-challenge-banner--open {
     flex-wrap: wrap;
