@@ -1,6 +1,129 @@
 // On-demand sharded player & club catalog loader
-import { normalizeStr, canonicalizeCountry, isClubMatch, isPlayerMatch } from './normalization.js';
+import {
+  normalizeStr,
+  canonicalizeCountry,
+  canonicalClub,
+  isClubMatch,
+  isPlayerMatch,
+} from './normalization.js';
 import { runtimeState } from './state.js';
+
+const exactListCache = { players: new WeakMap(), clubs: new WeakMap() };
+
+function defaultPrimaryLabel(item, isClub) {
+  if (item && typeof item === 'object') {
+    return (
+      (isClub
+        ? item.name || item.Name || item.club_name
+        : item.Name || item.name || item.player_name) || ''
+    );
+  }
+  return String(item || '');
+}
+
+export function createExactIndex(isClub) {
+  return {
+    len: 0,
+    count: 0,
+    primary: new Map(),
+    alias: new Map(),
+    canon: isClub ? new Map() : null,
+    aliasOrd: isClub ? new Map() : null,
+    canonOrd: isClub ? new Map() : null,
+  };
+}
+
+export function addItemsToExactIndex(idx, items, isClub, labelFn) {
+  if (!idx || !Array.isArray(items)) return idx;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const ord = idx.count++;
+    if (!item) continue;
+    const isObj = typeof item === 'object';
+    const primaryRaw = labelFn ? labelFn(item) : defaultPrimaryLabel(item, isClub);
+    const normPrimary = normalizeStr(primaryRaw);
+    if (normPrimary && !idx.primary.has(normPrimary)) {
+      idx.primary.set(normPrimary, item);
+    }
+
+    const strG = isObj
+      ? (isClub ? item.name || item.Name : item.Name || item.name || item.player_name) || ''
+      : String(item);
+    if (!strG) continue;
+
+    const normG = normalizeStr(strG);
+    if (normG && !idx.alias.has(normG)) {
+      idx.alias.set(normG, item);
+      if (isClub) idx.aliasOrd.set(normG, ord);
+    }
+    if (isClub) {
+      const canonG = canonicalClub(strG);
+      if (canonG && !idx.canon.has(canonG)) {
+        idx.canon.set(canonG, item);
+        idx.canonOrd.set(canonG, ord);
+      }
+    }
+
+    const aliases =
+      isObj && Array.isArray(item.Aliases || item.aliases) ? item.Aliases || item.aliases : null;
+    if (aliases) {
+      for (let j = 0; j < aliases.length; j++) {
+        const a = aliases[j];
+        const normA = normalizeStr(a);
+        if (!normA) continue;
+        if (!idx.alias.has(normA)) {
+          idx.alias.set(normA, item);
+          if (isClub) idx.aliasOrd.set(normA, ord);
+        }
+        if (isClub) {
+          const canonA = canonicalClub(a);
+          if (canonA && !idx.canon.has(canonA)) {
+            idx.canon.set(canonA, item);
+            idx.canonOrd.set(canonA, ord);
+          }
+        }
+      }
+    }
+  }
+  idx.len = idx.count;
+  return idx;
+}
+
+export function lookupExactIndex(idx, isClub, rawName, normTarget) {
+  if (!idx || !normTarget) return null;
+  const primaryHit = idx.primary.get(normTarget);
+  if (primaryHit) return primaryHit;
+  const aliasHit = idx.alias.get(normTarget) || null;
+  if (!isClub) return aliasHit;
+  const canonTarget = canonicalClub(rawName);
+  const canonHit = canonTarget ? idx.canon.get(canonTarget) || null : null;
+  if (!aliasHit) return canonHit;
+  if (!canonHit || aliasHit === canonHit) return aliasHit;
+  return idx.aliasOrd.get(normTarget) <= idx.canonOrd.get(canonTarget) ? aliasHit : canonHit;
+}
+
+export function matchExactInList(entityType, list, rawName) {
+  if (!Array.isArray(list) || !list.length || !rawName) return null;
+  const normTarget = normalizeStr(rawName);
+  if (!normTarget) return null;
+  const type = entityType === 'clubs' ? 'clubs' : 'players';
+  const isClub = type === 'clubs';
+  if (typeof rawName !== 'string') {
+    const matchFn = isClub ? isClubMatch : isPlayerMatch;
+    return (
+      list.find((it) => it && normalizeStr(defaultPrimaryLabel(it, isClub)) === normTarget) ||
+      list.find((it) => it && matchFn(it, rawName)) ||
+      null
+    );
+  }
+  const cache = exactListCache[type];
+  let idx = cache.get(list);
+  if (!idx || idx.len !== list.length) {
+    idx = addItemsToExactIndex(createExactIndex(isClub), list, isClub);
+    cache.set(list, idx);
+  }
+  return lookupExactIndex(idx, isClub, rawName, normTarget);
+}
 
 // ────────────────────────────────────────────────────────
 // 0.5. FootyCatalog — Prefix-sharded async catalog client
@@ -10,6 +133,8 @@ export const FootyCatalog = (function () {
   const inflight = { players: new Map(), clubs: new Map() };
   const seedCache = { players: null, clubs: null };
   const seedInflight = { players: null, clubs: null };
+  const loadedItemsCache = { players: null, clubs: null };
+  const loadedExactIndex = { players: null, clubs: null };
   const EMBEDDED_PLAYERS_MANIFEST = __FOOTY_PLAYERS_MANIFEST__;
   function createManifest(data) {
     const obj = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
@@ -212,6 +337,13 @@ export const FootyCatalog = (function () {
       if (!res.ok) return failResult();
       const items = unpackList(type, res.data);
       seedCache[type] = items;
+      loadedItemsCache[type] = null;
+      if (shardCache[type].size === 0) {
+        if (!loadedExactIndex[type]) loadedExactIndex[type] = createExactIndex(type === 'clubs');
+        addItemsToExactIndex(loadedExactIndex[type], items, type === 'clubs');
+      } else {
+        loadedExactIndex[type] = null;
+      }
       return okResult(items, false, Boolean(res.notFound));
     });
     seedInflight[type] = p;
@@ -233,6 +365,13 @@ export const FootyCatalog = (function () {
       if (!res.ok) return failResult();
       const items = unpackList(type, res.data);
       shardCache[type].set(prefix, items);
+      loadedItemsCache[type] = null;
+      if (!loadedExactIndex[type] && seedCache[type] === null && shardCache[type].size === 1) {
+        loadedExactIndex[type] = createExactIndex(type === 'clubs');
+      }
+      if (loadedExactIndex[type]) {
+        addItemsToExactIndex(loadedExactIndex[type], items, type === 'clubs');
+      }
       return okResult(items, false, Boolean(res.notFound));
     });
     inflight[type].set(prefix, p);
@@ -285,42 +424,59 @@ export const FootyCatalog = (function () {
     return prefix ? (shardCache[type].get(prefix) ?? null) : seedCache[type];
   }
 
+  function getLoadedExactIndex(type) {
+    if (loadedExactIndex[type]) return loadedExactIndex[type];
+    const isClub = type === 'clubs';
+    const idx = createExactIndex(isClub);
+    if (Array.isArray(seedCache[type])) {
+      addItemsToExactIndex(idx, seedCache[type], isClub);
+    }
+    shardCache[type].forEach((items) => {
+      addItemsToExactIndex(idx, items, isClub);
+    });
+    loadedExactIndex[type] = idx;
+    return idx;
+  }
+
   function getLoadedItems(entityType) {
     const type = normType(entityType);
+    if (loadedItemsCache[type] !== null) return loadedItemsCache[type];
     const combined = Array.isArray(seedCache[type]) ? [...seedCache[type]] : [];
     shardCache[type].forEach((items) => {
       for (let i = 0; i < items.length; i++) combined.push(items[i]);
     });
+    loadedItemsCache[type] = combined;
     return combined;
   }
 
   function matchInList(entityType, list, rawName) {
-    if (!Array.isArray(list) || !rawName) return null;
-    const normTarget = normalizeStr(rawName);
-    if (!normTarget) return null;
-    const matchFn = entityType === 'clubs' ? isClubMatch : isPlayerMatch;
-    return (
-      list.find(
-        (it) =>
-          it &&
-          normalizeStr(typeof it === 'object' ? it.Name || it.name || '' : String(it)) ===
-            normTarget
-      ) ||
-      list.find((it) => it && matchFn(it, rawName)) ||
-      null
-    );
+    const type = normType(entityType);
+    if (loadedItemsCache[type] && list === loadedItemsCache[type] && typeof rawName === 'string') {
+      const normTarget = normalizeStr(rawName);
+      return normTarget
+        ? lookupExactIndex(getLoadedExactIndex(type), type === 'clubs', rawName, normTarget)
+        : null;
+    }
+    return matchExactInList(type, list, rawName);
   }
 
   function findCached(entityType, rawName) {
+    if (!rawName) return null;
+    const normTarget = normalizeStr(rawName);
+    if (!normTarget) return null;
     const type = normType(entityType);
     const prefix = getShardPrefix(rawName, manifestCache[type]);
-    return (
-      (prefix &&
-        shardCache[type].has(prefix) &&
-        matchInList(type, shardCache[type].get(prefix), rawName)) ||
-      (Array.isArray(seedCache[type]) && matchInList(type, seedCache[type], rawName)) ||
-      matchInList(type, getLoadedItems(type), rawName)
-    );
+    const shardHit =
+      prefix && shardCache[type].has(prefix)
+        ? matchExactInList(type, shardCache[type].get(prefix), rawName)
+        : null;
+    if (shardHit) return shardHit;
+    const seedHit = Array.isArray(seedCache[type])
+      ? matchExactInList(type, seedCache[type], rawName)
+      : null;
+    if (seedHit) return seedHit;
+    if (typeof rawName !== 'string') return matchExactInList(type, getLoadedItems(type), rawName);
+    return lookupExactIndex(getLoadedExactIndex(type), type === 'clubs', rawName, normTarget);
   }
 
   async function resolveMatch(entityType, rawQuery, localItems) {
@@ -346,6 +502,8 @@ export const FootyCatalog = (function () {
       shardCache[k].clear();
       inflight[k].clear();
       seedCache[k] = seedInflight[k] = manifestCache[k] = manifestInflight[k] = null;
+      loadedItemsCache[k] = null;
+      loadedExactIndex[k] = null;
     }
   }
 

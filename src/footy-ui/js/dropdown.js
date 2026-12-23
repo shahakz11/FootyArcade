@@ -17,7 +17,13 @@ import {
   isClubMatch,
   isPlayerMatch,
 } from './normalization.js';
-import { FootyCatalog } from './catalog.js';
+import {
+  FootyCatalog,
+  createExactIndex,
+  addItemsToExactIndex,
+  lookupExactIndex,
+  matchExactInList,
+} from './catalog.js';
 
 const getNat = (p) =>
   (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
@@ -518,6 +524,7 @@ export function FootyDropdown(cfg) {
   const INDEX_CHUNK_SIZE = 2000;
   const SYNC_INDEX_THRESHOLD = 500;
   const poolIndexCache = new WeakMap();
+  const exactIndexCache = new WeakMap();
   let localPoolIndex = null;
   let activeRenderPools = null;
   let activeRenderQuery = '';
@@ -1530,10 +1537,21 @@ export function FootyDropdown(cfg) {
 
     const local = Array.isArray(cfg.data) ? cfg.data : [];
     const normQ = normalizeStr(q);
-    const findExact = (arr) =>
-      arr.find((it) => it && normalizeStr(getItemLabel(it)) === normQ) ||
-      arr.find((it) => it && matchFn(it, q)) ||
-      null;
+    const exactEntityType = catalogType === 'clubs' ? 'clubs' : 'players';
+    const isClubExact = exactEntityType === 'clubs';
+    const hasCustomLabelFn = typeof cfg.labelFn === 'function';
+    const findExact = (arr) => {
+      if (!Array.isArray(arr) || !arr.length || !normQ) return null;
+      if (!hasCustomLabelFn) {
+        return matchExactInList(exactEntityType, arr, q);
+      }
+      let idx = exactIndexCache.get(arr);
+      if (!idx || idx.len !== arr.length) {
+        idx = addItemsToExactIndex(createExactIndex(isClubExact), arr, isClubExact, getItemLabel);
+        exactIndexCache.set(arr, idx);
+      }
+      return lookupExactIndex(idx, isClubExact, q, normQ);
+    };
 
     const localExact = findExact(local);
     if (localExact) {
@@ -1554,7 +1572,10 @@ export function FootyDropdown(cfg) {
         remoteSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
       }
       if (Array.isArray(remoteSource) && remoteSource.length) {
-        const remoteExact = findExact(remoteSource);
+        const remoteExact =
+          !hasCustomLabelFn && lastFetchError
+            ? FootyCatalog.findCached(catalogType, q)
+            : findExact(remoteSource);
         if (remoteExact) return remoteExact;
       }
     } else {
