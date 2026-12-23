@@ -3,8 +3,8 @@
 Playmaker "This & That" 3D Animated Video Generator (Production V5).
 - Loads bundled Pitch Neon OFL fonts (Anton, Space Grotesk, Archivo Narrow) via <base href>
 - Single-pass rawvideo (rgb24) FFmpeg pipe with CRF 18, yuv420p, +faststart, AAC 192k, loudnorm
-- Bilingual EN/ES UI copy, narration TTS with dynamic ducking, and burned-in safe-zone captions
-- 1080x1920 vertical social safe-zone compliant header, caption pill, and footer CTA
+- Bilingual EN/ES UI copy with background music and procedural SFX
+- 1080x1920 vertical social safe-zone compliant header and footer CTA
 - 3 pairs drop in (1.2s, 2.6s, 4.0s) with whoosh SFX and tension ticking countdown
 """
 
@@ -32,29 +32,12 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
 from audio_sfx import build_audio_track
-from narration_tts import (
-    DEFAULT_MIN_CUE_GAP_SEC,
-    generate_narration_audio_track_from_cues,
-    get_game_voice_script,
-    pre_synthesize_voice_script,
-    schedule_cue_placements,
-)
 from scripts.alias_utils import normalize_text
 from scripts.audio_manager import select_audio_track
-from scripts.brand_tokens import (
-    FRAME_HEIGHT,
-    FRAME_WIDTH,
-    SAFE_BOTTOM,
-    SAFE_LEFT,
-    SAFE_RIGHT,
-    SAFE_TOP,
-)
+from scripts.brand_tokens import FRAME_HEIGHT, FRAME_WIDTH
 from scripts.render_helpers import (
-    DEFAULT_CAPTION_SAFE_X,
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
-    draw_caption_overlay,
-    get_active_caption_text,
     open_rawvideo_ffmpeg_pipe,
 )
 
@@ -63,12 +46,6 @@ HEIGHT = FRAME_HEIGHT
 FPS = 30
 DURATION_SEC = 9.0
 TOTAL_FRAMES = int(DURATION_SEC * FPS)
-OUTRO_TAIL_BUFFER_SEC = 0.6
-
-# Positioned cleanly above .broadcast-footer (y ~ 1384..1500) and strictly inside SAFE_TOP..SAFE_BOTTOM
-CAPTION_SAFE_Y: tuple[int, int] = (1220, 1368)
-assert SAFE_TOP <= CAPTION_SAFE_Y[0] < CAPTION_SAFE_Y[1] <= SAFE_BOTTOM
-assert SAFE_LEFT <= DEFAULT_CAPTION_SAFE_X[0] < DEFAULT_CAPTION_SAFE_X[1] <= SAFE_RIGHT
 
 EXPECTED_BRAND_FONT_FACES: tuple[tuple[str, str], ...] = (
     ("Anton", "400"),
@@ -628,54 +605,11 @@ async def verify_brand_fonts_loaded(page) -> list[dict]:
     return fonts_status
 
 
-def build_this_and_that_timeline(
-    cues: dict | None,
-    min_gap_sec: float = DEFAULT_MIN_CUE_GAP_SEC,
-    tail_buffer_sec: float = OUTRO_TAIL_BUFFER_SEC,
-) -> tuple[list[tuple[str, float]], list[tuple[str, float]], list[dict], float]:
+def build_this_and_that_timeline() -> tuple[list[tuple[str, float]], float]:
     """
-    Schedules voice cues without overlap and dynamically extends total_duration so the
-    outro cue finishes cleanly before video end.
-    Returns (cue_timeline, sfx_timeline, resolved_schedule, total_duration).
+    Returns the SFX timeline and total duration for a This & That short.
     """
-    cues_map = cues or {}
-    requested_cues = []
-
-    def _add_cue(key: str, requested_start: float) -> None:
-        info = cues_map.get(key)
-        if not info:
-            return
-        dur = float(info.get("duration", 0.0))
-        if dur <= 0:
-            dur = 2.0
-        requested_cues.append(
-            {
-                "key": key,
-                "text": info.get("text", ""),
-                "wav_path": info.get("wav_path"),
-                "requested_start": float(requested_start),
-                "duration": dur,
-            }
-        )
-
-    _add_cue("intro", 0.2)
-    _add_cue("clue_1", 1.3)
-    _add_cue("clue_2", 2.8)
-    _add_cue("cliffhanger", 4.8)
-    _add_cue("outro", 7.4)
-
-    resolved_schedule = schedule_cue_placements(requested_cues, min_gap_sec=min_gap_sec)
-    max_cue_end = max((entry["end"] for entry in resolved_schedule), default=0.0)
-    tail_buf = max(0.2, float(tail_buffer_sec))
-    total_duration = max(
-        DURATION_SEC,
-        math.ceil((max_cue_end + tail_buf) * 10.0) / 10.0,
-    )
-    cue_timeline = [
-        (entry["wav_path"], entry["start"]) for entry in resolved_schedule if entry.get("wav_path")
-    ]
-    sfx_timeline = list(DEFAULT_SOUND_EVENTS)
-    return cue_timeline, sfx_timeline, resolved_schedule, total_duration
+    return list(DEFAULT_SOUND_EVENTS), DURATION_SEC
 
 
 def _decode_png_to_rgba(png_bytes: bytes) -> Image.Image:
@@ -770,37 +704,9 @@ async def render_video(
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
 
-    connector_word = "y" if norm_lang == "es" else "and"
-    voice_script = get_game_voice_script(
-        "this_and_that",
-        target_name=f"{stmt_a} {connector_word} {stmt_b}",
-        extra_data={"statement_a": stmt_a, "statement_b": stmt_b},
-        lang=norm_lang,
-    )
-
     with tempfile.TemporaryDirectory(prefix="this_and_that_render_") as temp_dir:
-        print("🎙️ Pre-synthesizing voice cues...")
-        try:
-            cues = await pre_synthesize_voice_script(voice_script, temp_dir, lang=norm_lang)
-        except Exception as exc:
-            print(f"⚠️ Voiceover TTS unavailable ({exc}); continuing with SFX-only render.")
-            cues = {}
-
-        cue_timeline, sfx_timeline, resolved_schedule, total_duration = (
-            build_this_and_that_timeline(cues)
-        )
+        sfx_timeline, total_duration = build_this_and_that_timeline()
         total_frames = int(math.ceil(total_duration * FPS))
-
-        voice_wav = None
-        if cue_timeline:
-            voice_wav_path = os.path.join(temp_dir, "master_voice.wav")
-            try:
-                voice_wav = generate_narration_audio_track_from_cues(
-                    cue_timeline, total_duration, voice_wav_path
-                )
-            except Exception as exc:
-                print(f"⚠️ Failed to assemble narration WAV ({exc}); falling back to SFX-only.")
-                voice_wav = None
 
         music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
         if music_bed is None:
@@ -812,7 +718,6 @@ async def render_video(
             sfx_timeline,
             total_duration,
             master_audio_wav,
-            voice_wav_path=voice_wav,
             music_bed_path=music_bed,
         )
 
@@ -875,12 +780,10 @@ async def render_video(
                 prev_state = None
                 last_base_frame: Image.Image | None = None
                 screenshots_taken = 0
-                caption_cache: dict = {}
                 frame_bytes_cache: dict[tuple, bytes] = {}
 
                 with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
                     for f_idx in range(total_frames):
-                        t_sec = f_idx / FPS
                         state = compute_frame_visual_state(f_idx, prepared_players, fps=FPS)
                         if state != prev_state or last_base_frame is None:
                             await page.evaluate(f"window.setFrameState({f_idx})")
@@ -889,23 +792,10 @@ async def render_video(
                             prev_state = state
                             screenshots_taken += 1
 
-                        active_caption = get_active_caption_text(resolved_schedule, t_sec)
-                        cache_key = (state, active_caption)
-                        frame_bytes = frame_bytes_cache.get(cache_key)
+                        frame_bytes = frame_bytes_cache.get(state)
                         if frame_bytes is None:
-                            if active_caption:
-                                composed = draw_caption_overlay(
-                                    last_base_frame.copy(),
-                                    active_caption,
-                                    cache=caption_cache,
-                                    safe_x=DEFAULT_CAPTION_SAFE_X,
-                                    safe_y=CAPTION_SAFE_Y,
-                                    base_dir=BASE_DIR,
-                                )
-                                frame_bytes = composed.convert("RGB").tobytes()
-                            else:
-                                frame_bytes = last_base_frame.convert("RGB").tobytes()
-                            frame_bytes_cache[cache_key] = frame_bytes
+                            frame_bytes = last_base_frame.convert("RGB").tobytes()
+                            frame_bytes_cache[state] = frame_bytes
 
                         pipe_stdin.write(frame_bytes)
 
