@@ -29,7 +29,7 @@ Allow: /answers/*/$
 Allow: /es/respuestas/$
 Allow: /es/respuestas/*/$
 
-# Block parameterized challenge, league, day, and UTM share URL variants to preserve crawl budget
+# Block parameterized challenge, league, day, share, and UTM URL variants to preserve crawl budget
 Disallow: /*?c=
 Disallow: /*&c=
 Disallow: /*?challenge=
@@ -40,6 +40,12 @@ Disallow: /*?d=
 Disallow: /*&d=
 Disallow: /*?utm_
 Disallow: /*&utm_
+Disallow: /*?oc=
+Disallow: /*&oc=
+Disallow: /*?mode=
+Disallow: /*&mode=
+Disallow: /*?p=
+Disallow: /*&p=
 
 # Block internal build artifacts and non-public directories from crawling
 Disallow: /templates/
@@ -87,6 +93,12 @@ Disallow: /*?d=
 Disallow: /*&d=
 Disallow: /*?utm_
 Disallow: /*&utm_
+Disallow: /*?oc=
+Disallow: /*&oc=
+Disallow: /*?mode=
+Disallow: /*&mode=
+Disallow: /*?p=
+Disallow: /*&p=
 Disallow: /templates/
 Disallow: /data/
 Disallow: /reports/

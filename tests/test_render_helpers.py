@@ -777,7 +777,13 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
                 out_path = cmd[-1]
                 with open(out_path, "wb") as fh:
                     fh.write(b"RIFFmixed")
-                self.assertIn("amix=inputs=2", " ".join(cmd))
+                joined = " ".join(cmd)
+                self.assertIn("asplit=2", joined)
+                self.assertIn("sidechaincompress", joined)
+                self.assertIn("amix=inputs=2", joined)
+                self.assertIn("normalize=0", joined)
+                self.assertIn("dropout_transition=0", joined)
+                self.assertIn("alimiter", joined)
                 return SimpleNamespace(returncode=0)
 
             yielded_audio_path = None
@@ -1115,6 +1121,275 @@ class TestFitTextToBox(unittest.TestCase):
         self.assertGreater(len(xs), 0)
         self.assertGreaterEqual(int(xs.min()), SAFE_LEFT)
         self.assertLessEqual(int(xs.max()), SAFE_RIGHT)
+
+
+class TestSpeechDuckingFilterAndRealFfmpegMix(unittest.TestCase):
+    def test_build_speech_ducking_filter_complex_defaults_and_bed_first(self):
+        fc = rh.build_speech_ducking_filter_complex(
+            voice_input="0:a",
+            bed_input="1:a",
+            voice_volume=1.0,
+            bed_volume=0.22,
+            duration_mode="longest",
+            post_filter="atrim=0:10.00",
+            output_label="a",
+        )
+        self.assertIn("[0:a]volume=1.00,asplit=2[v_mix][v_sc];", fc)
+        self.assertIn("[1:a]volume=0.22[bed_in];", fc)
+        self.assertIn(
+            "[bed_in][v_sc]sidechaincompress="
+            "threshold=0.02:ratio=6:attack=25:release=180:knee=2.82843:detection=rms:makeup=1[bed_ducked];",
+            fc,
+        )
+        self.assertIn(
+            "[v_mix][bed_ducked]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0,"
+            "alimiter=limit=0.95:attack=5:release=50:level=disabled,atrim=0:10.00[a]",
+            fc,
+        )
+
+        fc_bed_first = rh.build_speech_ducking_filter_complex(
+            voice_input="1:a",
+            bed_input="0:a",
+            duration_mode="first",
+            bed_first=True,
+            post_filter=rh.DEFAULT_LOUDNORM_FILTER,
+            output_label="aout",
+        )
+        self.assertIn(
+            "[bed_ducked][v_mix]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,",
+            fc_bed_first,
+        )
+        self.assertIn(rh.DEFAULT_LOUDNORM_FILTER, fc_bed_first)
+        self.assertTrue(fc_bed_first.endswith("[aout]"))
+
+    def test_mix_narration_over_bed_real_ffmpeg_steady_rms_ducking_and_no_clipping(self):
+        import math
+        import shutil
+        import numpy as np
+        from scipy.io import wavfile
+
+        ffmpeg_exe = rh.get_ffmpeg_exe()
+        if not (os.path.exists(ffmpeg_exe) or shutil.which(ffmpeg_exe)):
+            self.skipTest("FFmpeg executable not available")
+
+        sr = 44100
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1) Narration (4.0s continuous 440Hz tone) over shorter bed (2.0s 1000Hz tone, loop_bed=False)
+            t_narr = np.linspace(0.0, 4.0, sr * 4, endpoint=False, dtype=np.float32)
+            narr_sig = 0.35 * np.sin(2.0 * np.pi * 440.0 * t_narr)
+            narr_wav = os.path.join(tmpdir, "narr.wav")
+            wavfile.write(narr_wav, sr, (narr_sig * 32767).astype(np.int16))
+
+            t_bed = np.linspace(0.0, 2.0, sr * 2, endpoint=False, dtype=np.float32)
+            bed_sig = 0.60 * np.sin(2.0 * np.pi * 1000.0 * t_bed)
+            bed_wav = os.path.join(tmpdir, "bed.wav")
+            wavfile.write(bed_wav, sr, (bed_sig * 32767).astype(np.int16))
+
+            mixed_wav = os.path.join(tmpdir, "mixed.wav")
+            out = rh.mix_narration_over_bed(
+                narr_wav,
+                bed_wav,
+                mixed_wav,
+                duration=4.0,
+                bed_volume=0.30,
+                voice_volume=1.0,
+                loop_bed=False,
+                ffmpeg_exe=ffmpeg_exe,
+            )
+            self.assertEqual(out, mixed_wav)
+            out_sr, out_pcm = wavfile.read(mixed_wav)
+            self.assertEqual(out_sr, sr)
+            mono = (
+                np.mean(out_pcm.astype(np.float32), axis=1) / 32768.0
+                if out_pcm.ndim > 1
+                else out_pcm.astype(np.float32) / 32768.0
+            )
+
+            # Zero hard clipping above 0 dBFS (alimiter caps <= 0.95)
+            peak = float(np.max(np.abs(mono)))
+            self.assertLessEqual(peak, 0.98)
+
+            # Compare RMS during bed+speech (0.5s..1.5s) vs narration-only after bed ends (2.5s..3.5s)
+            seg_both = mono[int(0.5 * sr) : int(1.5 * sr)]
+            seg_after = mono[int(2.5 * sr) : int(3.5 * sr)]
+            rms_both = float(np.sqrt(np.mean(seg_both**2)))
+            rms_after = float(np.sqrt(np.mean(seg_after**2)))
+            db_diff = abs(20.0 * math.log10(max(rms_both, 1e-9) / max(rms_after, 1e-9)))
+            self.assertLessEqual(
+                db_diff,
+                0.5,
+                f"Narration RMS jumped by {db_diff:.2f} dB when bed ended (expected <= 0.5 dB)",
+            )
+
+            # 2) Loud speech + loud bed peak headroom check (alimiter prevents hard clipping)
+            hot_narr_wav = os.path.join(tmpdir, "hot_narr.wav")
+            hot_bed_wav = os.path.join(tmpdir, "hot_bed.wav")
+            hot_mixed_wav = os.path.join(tmpdir, "hot_mixed.wav")
+            t_short = np.linspace(0.0, 1.5, int(sr * 1.5), endpoint=False, dtype=np.float32)
+            wavfile.write(
+                hot_narr_wav,
+                sr,
+                (0.85 * np.sin(2.0 * np.pi * 440.0 * t_short) * 32767).astype(np.int16),
+            )
+            wavfile.write(
+                hot_bed_wav,
+                sr,
+                (0.85 * np.sin(2.0 * np.pi * 440.0 * t_short) * 32767).astype(np.int16),
+            )
+            rh.mix_narration_over_bed(
+                hot_narr_wav,
+                hot_bed_wav,
+                hot_mixed_wav,
+                duration=1.5,
+                bed_volume=0.80,
+                voice_volume=1.0,
+                loop_bed=False,
+                ffmpeg_exe=ffmpeg_exe,
+            )
+            _, hot_pcm = wavfile.read(hot_mixed_wav)
+            hot_peak = float(np.max(np.abs(hot_pcm.astype(np.float32) / 32768.0)))
+            self.assertLessEqual(hot_peak, 0.98)
+
+
+class TestCuratedMusicBedIntegration(unittest.TestCase):
+    def test_build_audio_track_loads_curated_wav_loops_trims_and_preserves_44k(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import audio_sfx
+
+        curated_wav = os.path.join(BASE_DIR, "assets", "audio", "track_pulse_phonk.wav")
+        self.assertTrue(os.path.exists(curated_wav))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1) Longer duration (10.0s) requires looping the 7.5s curated bed
+            looped_out = os.path.join(tmpdir, "looped.wav")
+            audio_sfx.build_audio_track(
+                [("whoosh", 0.5)],
+                10.0,
+                looped_out,
+                music_bed_path=curated_wav,
+            )
+            sr_loop, data_loop = wavfile.read(looped_out)
+            self.assertEqual(sr_loop, audio_sfx.SAMPLE_RATE)
+            self.assertEqual(data_loop.ndim, 1)
+            self.assertEqual(len(data_loop), int(audio_sfx.SAMPLE_RATE * 10.5))
+            # Tail beyond 7.5s must still contain looped audio energy
+            tail_rms = float(
+                np.sqrt(
+                    np.mean((data_loop[int(8.0 * sr_loop) :].astype(np.float32) / 32768.0) ** 2)
+                )
+            )
+            self.assertGreater(tail_rms, 0.005)
+
+            # 2) Shorter duration (2.0s) trims cleanly and differs from procedural fallback
+            trimmed_out = os.path.join(tmpdir, "trimmed.wav")
+            proc_out = os.path.join(tmpdir, "proc.wav")
+            audio_sfx.build_audio_track([], 2.0, trimmed_out, music_bed_path=curated_wav)
+            audio_sfx.build_audio_track([], 2.0, proc_out, music_bed_path=None)
+            sr_trim, data_trim = wavfile.read(trimmed_out)
+            _, data_proc = wavfile.read(proc_out)
+            self.assertEqual(sr_trim, audio_sfx.SAMPLE_RATE)
+            self.assertEqual(len(data_trim), len(data_proc))
+            self.assertFalse(np.array_equal(data_trim, data_proc))
+
+    def test_build_audio_track_resamples_and_downmixes_stereo_bed(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import audio_sfx
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            stereo_22k = os.path.join(tmpdir, "stereo_22k.wav")
+            sr_in = 22050
+            t = np.linspace(0.0, 1.0, sr_in, endpoint=False, dtype=np.float32)
+            left = 0.5 * np.sin(2.0 * np.pi * 440.0 * t)
+            right = 0.5 * np.sin(2.0 * np.pi * 660.0 * t)
+            stereo = np.stack([left, right], axis=1)
+            wavfile.write(stereo_22k, sr_in, (stereo * 32767).astype(np.int16))
+
+            out_wav = os.path.join(tmpdir, "out.wav")
+            audio_sfx.build_audio_track([], 2.0, out_wav, music_bed_path=stereo_22k)
+            sr_out, data_out = wavfile.read(out_wav)
+            self.assertEqual(sr_out, audio_sfx.SAMPLE_RATE)
+            self.assertEqual(data_out.ndim, 1)
+            self.assertEqual(len(data_out), int(audio_sfx.SAMPLE_RATE * 2.5))
+            rms = float(np.sqrt(np.mean((data_out.astype(np.float32) / 32768.0) ** 2)))
+            self.assertGreater(rms, 0.02)
+
+    def test_build_audio_track_falls_back_when_bed_missing_or_corrupt(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import audio_sfx
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_out = os.path.join(tmpdir, "base.wav")
+            missing_out = os.path.join(tmpdir, "missing.wav")
+            corrupt_bed = os.path.join(tmpdir, "corrupt.wav")
+            corrupt_out = os.path.join(tmpdir, "corrupt_out.wav")
+
+            with open(corrupt_bed, "wb") as fh:
+                fh.write(b"NOT_A_WAV_FILE" * 100)
+
+            with patch.object(
+                audio_sfx,
+                "generate_background_rhythm_bed",
+                wraps=audio_sfx.generate_background_rhythm_bed,
+            ) as spy_rhythm:
+                np.random.seed(42)
+                audio_sfx.build_audio_track([], 1.5, base_out, music_bed_path=None)
+                np.random.seed(42)
+                audio_sfx.build_audio_track(
+                    [], 1.5, missing_out, music_bed_path=os.path.join(tmpdir, "does_not_exist.wav")
+                )
+                np.random.seed(42)
+                audio_sfx.build_audio_track([], 1.5, corrupt_out, music_bed_path=corrupt_bed)
+                self.assertEqual(spy_rhythm.call_count, 3)
+
+            _, d_base = wavfile.read(base_out)
+            _, d_missing = wavfile.read(missing_out)
+            _, d_corrupt = wavfile.read(corrupt_out)
+            self.assertTrue(np.array_equal(d_base, d_missing))
+            self.assertTrue(np.array_equal(d_base, d_corrupt))
+
+    def test_synthesize_career_audio_uses_curated_bed_and_falls_back(self):
+        import numpy as np
+        from scipy.io import wavfile
+        import render_career_flight_short as rcfs
+
+        curated_wav = os.path.join(BASE_DIR, "assets", "audio", "stadium_hype_anthem.wav")
+        timeline = {
+            "total_duration": 3.0,
+            "intro_frames": 30,
+            "leg_duration": 1.0,
+            "legs": [{"travel_method": "flight"}],
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            curated_out = os.path.join(tmpdir, "curated.wav")
+            fallback_out = os.path.join(tmpdir, "fallback.wav")
+            missing_out = os.path.join(tmpdir, "missing.wav")
+
+            with patch.object(
+                rcfs,
+                "generate_background_rhythm_bed",
+                wraps=rcfs.generate_background_rhythm_bed,
+            ) as spy_rhythm:
+                np.random.seed(42)
+                rcfs.synthesize_career_audio(timeline, curated_out, music_bed_path=curated_wav)
+                self.assertEqual(spy_rhythm.call_count, 0)
+
+                np.random.seed(42)
+                rcfs.synthesize_career_audio(timeline, fallback_out, music_bed_path=None)
+                np.random.seed(42)
+                rcfs.synthesize_career_audio(
+                    timeline, missing_out, music_bed_path=os.path.join(tmpdir, "nope.wav")
+                )
+                self.assertEqual(spy_rhythm.call_count, 2)
+
+            sr_c, d_c = wavfile.read(curated_out)
+            _, d_f = wavfile.read(fallback_out)
+            _, d_m = wavfile.read(missing_out)
+            self.assertEqual(sr_c, rcfs.SAMPLE_RATE)
+            self.assertFalse(np.array_equal(d_c, d_f))
+            self.assertTrue(np.array_equal(d_f, d_m))
 
 
 if __name__ == "__main__":

@@ -860,6 +860,160 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 expected_club,
             )
 
+    def test_world_cup_linem_up_dataset_and_pack_valuations_and_crests(self):
+        expected_flags = {
+            "Argentina": "assets/badges/flag_argentina.png",
+            "Brazil": "assets/badges/flag_brazil.png",
+            "Croatia": "assets/badges/flag_croatia.png",
+            "France": "assets/badges/flag_france.png",
+            "Germany": "assets/badges/flag_germany.png",
+            "Italy": "assets/badges/flag_italy.png",
+            "Netherlands": "assets/badges/flag_netherlands.png",
+            "Spain": "assets/badges/flag_spain.png",
+        }
+        for nation, rel_flag in expected_flags.items():
+            self.assertTrue(
+                (REPO_ROOT / rel_flag).is_file(),
+                f"Missing national-team flag badge for {nation}: {rel_flag}",
+            )
+
+        profiles = json.loads(
+            (REPO_ROOT / "data" / "player_career_stats_summary.json").read_text(encoding="utf-8")
+        )["profiles"]
+        raw_matches = json.loads(
+            (REPO_ROOT / "data" / "world_cup_linem_up.json").read_text(encoding="utf-8")
+        )
+        _, pack_puzzles = self._load_pack_puzzles("world-cup", "linem_up")
+        pack_matches = [entry["data"] for entry in pack_puzzles]
+
+        for label, matches in (
+            ("data/world_cup_linem_up.json", raw_matches),
+            ("world-cup/linem_up/c0.json", pack_matches),
+        ):
+            self.assertEqual(len(matches), 8, f"{label} expected 8 World Cup matches")
+            for match in matches:
+                for crest_key in ("home_club_crest", "away_club_crest"):
+                    crest = str(match.get(crest_key) or "")
+                    self.assertNotIn(
+                        "mystery_origin.png", crest, f"{label}: placeholder {crest_key}"
+                    )
+                    self.assertTrue(
+                        (REPO_ROOT / crest).is_file(),
+                        f"{label}: missing crest asset {crest}",
+                    )
+                for side in ("home_lineup", "away_lineup"):
+                    for slot in match.get(side, []):
+                        mv = slot.get("market_value")
+                        if mv is None:
+                            continue
+                        self.assertGreater(mv, 0, f"{label}: non-positive market_value on {slot}")
+                        prof = profiles.get(str(slot.get("player_id")))
+                        peak = prof.get("peak_market_value") if isinstance(prof, dict) else None
+                        if peak:
+                            self.assertLessEqual(
+                                mv,
+                                peak,
+                                f"{label}: {slot.get('player_name')} mv={mv} > peak={peak}",
+                            )
+                        else:
+                            self.assertLess(
+                                mv,
+                                80_000_000,
+                                f"{label}: unprofiled synthetic tier mv={mv} on {slot.get('player_name')}",
+                            )
+
+    def test_verifier_flags_world_cup_linem_up_valuation_and_crest_faults(self):
+        import tempfile
+
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        bad_match = {
+            "clash_name": "Argentina vs France",
+            "date": "2022-12-18",
+            "home_club_name": "Argentina",
+            "away_club_name": "France",
+            "home_club_crest": "assets/badges/mystery_origin.png",
+            "away_club_crest": "assets/badges/does_not_exist_flag.png",
+            "home_lineup": [
+                {
+                    "player_id": 12282,
+                    "player_name": "Daley Blind",
+                    "autocomplete_name": "Daley Blind",
+                    "market_value": 80_000_000.0,  # inflated above peak_market_value (25M)
+                },
+                {
+                    "player_id": "custom:player:zinedine-zidane-france-midfield",
+                    "player_name": "Zinedine Zidane",
+                    "autocomplete_name": "Zinedine Zidane",
+                    "market_value": 170_000_000.0,  # unprofiled synthetic >= 80M
+                },
+            ],
+            "away_lineup": [
+                {
+                    "player_id": 5757,
+                    "player_name": "Gianluca Zambrotta",
+                    "autocomplete_name": "Gianluca Zambrotta",
+                    "market_value": 0.0,  # zero valuation
+                },
+                {
+                    "player_id": "custom:player:nonexistent-wc-linemup-9999",
+                    "player_name": "Ghost Player",
+                    "autocomplete_name": "Ghost Player",
+                    "market_value": None,
+                },
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            import shutil
+
+            tmp_path = Path(tmpdir)
+            (tmp_path / "data").mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(
+                REPO_ROOT / "data" / "nationality_taxonomy.json",
+                tmp_path / "data" / "nationality_taxonomy.json",
+            )
+            (tmp_path / "data" / "world_cup_linem_up.json").write_text(
+                json.dumps([bad_match]), encoding="utf-8"
+            )
+            pack_dir = tmp_path / "games" / "league-packs" / "world-cup" / "linem_up"
+            pack_dir.mkdir(parents=True, exist_ok=True)
+            (pack_dir / "c0.json").write_text(
+                json.dumps({"puzzles": [{"puzzle_num": 1, "data": bad_match}]}),
+                encoding="utf-8",
+            )
+
+            v_raw = PuzzleVerifier(strict_league_data=False)
+            v_raw.audit_supporting_datasets(root_dir=tmpdir)
+            raw_msgs = [i["message"] for i in v_raw.issues if i["game_id"] == "world_cup_linem_up"]
+            self.assertTrue(any("placeholder crest" in m for m in raw_msgs), raw_msgs)
+            self.assertTrue(any("does not exist" in m for m in raw_msgs), raw_msgs)
+            self.assertTrue(
+                any("exceeds verified peak_market_value" in m for m in raw_msgs), raw_msgs
+            )
+            self.assertTrue(
+                any("unprofiled synthetic legend-tier" in m for m in raw_msgs), raw_msgs
+            )
+            self.assertTrue(any("non-positive market_value=0.0" in m for m in raw_msgs), raw_msgs)
+            self.assertTrue(
+                any("missing from all_players.json catalog" in m for m in raw_msgs), raw_msgs
+            )
+
+            v_pack = PuzzleVerifier(strict_league_data=False)
+            v_pack.audit_league_packs(root_dir=tmpdir)
+            pack_msgs = [i["message"] for i in v_pack.issues if i["game_id"] == "league_packs"]
+            self.assertTrue(any("placeholder crest" in m for m in pack_msgs), pack_msgs)
+            self.assertTrue(
+                any("exceeds verified peak_market_value" in m for m in pack_msgs), pack_msgs
+            )
+            self.assertTrue(
+                any("unprofiled synthetic legend-tier" in m for m in pack_msgs), pack_msgs
+            )
+            self.assertTrue(any("non-positive market_value=0.0" in m for m in pack_msgs), pack_msgs)
+            self.assertTrue(
+                any("missing from all_players.json catalog" in m for m in pack_msgs), pack_msgs
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

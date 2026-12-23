@@ -553,6 +553,14 @@
         "nationality": "Chile"
       },
       {
+        "player_id": "custom:player:luis-hernandez-mexico-attack",
+        "player_name": "Luis Hernández",
+        "club_name": "Necaxa",
+        "goals": 4,
+        "appearances": 4,
+        "nationality": "Mexico"
+      },
+      {
         "player_id": 3372,
         "player_name": "Rivaldo",
         "club_name": "Barcelona",
@@ -583,14 +591,6 @@
         "goals": 3,
         "appearances": 5,
         "nationality": "Germany"
-      },
-      {
-        "player_id": 3207,
-        "player_name": "Thierry Henry",
-        "club_name": "AS Monaco",
-        "goals": 3,
-        "appearances": 6,
-        "nationality": "France"
       }
     ]
   }

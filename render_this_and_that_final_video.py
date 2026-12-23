@@ -40,6 +40,7 @@ from narration_tts import (
     schedule_cue_placements,
 )
 from scripts.alias_utils import normalize_text
+from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import (
     FRAME_HEIGHT,
     FRAME_WIDTH,
@@ -702,7 +703,12 @@ def _localized_statement(puzzle, en_col: str, es_col: str, norm_lang: str) -> st
     return en_val
 
 
-async def render_video(game_day: int = 2, output_mp4: str | None = None, lang: str = "en") -> str:
+async def render_video(
+    game_day: int = 2,
+    output_mp4: str | None = None,
+    lang: str = "en",
+    audio_path: str | None = None,
+) -> str:
     norm_lang = normalize_lang(lang)
     df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
     puzzle = select_puzzle_row(df, game_day)
@@ -796,9 +802,19 @@ async def render_video(game_day: int = 2, output_mp4: str | None = None, lang: s
                 print(f"⚠️ Failed to assemble narration WAV ({exc}); falling back to SFX-only.")
                 voice_wav = None
 
+        music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
+        if music_bed is None:
+            music_bed = select_audio_track(game_id="this_and_that")
+
         master_audio_wav = os.path.join(temp_dir, "master_audio.wav")
         print(f"🔊 Synthesizing audio track ({total_duration:.1f}s)...")
-        build_audio_track(sfx_timeline, total_duration, master_audio_wav, voice_wav_path=voice_wav)
+        build_audio_track(
+            sfx_timeline,
+            total_duration,
+            master_audio_wav,
+            voice_wav_path=voice_wav,
+            music_bed_path=music_bed,
+        )
 
         with open(os.path.join(BASE_DIR, "tight_header_stadium.html"), encoding="utf-8") as f:
             template_html = f.read()
@@ -915,6 +931,11 @@ if __name__ == "__main__":
     parser.add_argument("--day", type=int, default=2)
     parser.add_argument("--output", type=str, default="test_animated_this_and_that_tight.mp4")
     parser.add_argument("--lang", type=str, choices=["en", "es"], default="en")
+    parser.add_argument("--audio", type=str, default=None, help="Path to custom music WAV bed")
     args = parser.parse_args()
 
-    asyncio.run(render_video(game_day=args.day, output_mp4=args.output, lang=args.lang))
+    asyncio.run(
+        render_video(
+            game_day=args.day, output_mp4=args.output, lang=args.lang, audio_path=args.audio
+        )
+    )

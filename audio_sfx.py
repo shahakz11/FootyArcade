@@ -226,9 +226,71 @@ def apply_dynamic_ducking(
     return sfx * gain_curve + voice_aligned
 
 
-def build_audio_track(events, total_duration, output_wav_path, voice_wav_path=None):
+def load_music_bed(music_bed_path, target_samples, *, sample_rate=SAMPLE_RATE):
     """
-    Builds a composite audio track from timeline events and an optional voice narration track:
+    Loads a curated WAV music bed, converts to mono float32 in [-1.0, 1.0],
+    resamples cleanly to `sample_rate` (44.1 kHz) when needed, and loops or trims
+    to exact `target_samples`. Returns None when `music_bed_path` is missing or unreadable.
+    """
+    target_n = int(target_samples)
+    if target_n <= 0:
+        return np.zeros(0, dtype=np.float32)
+    if not music_bed_path or not os.path.exists(music_bed_path):
+        return None
+
+    try:
+        src_sr, raw_data = wavfile.read(music_bed_path)
+        if src_sr <= 0 or raw_data is None or len(raw_data) == 0:
+            return None
+
+        if raw_data.dtype == np.int16:
+            bed = raw_data.astype(np.float32) / 32768.0
+        elif raw_data.dtype == np.int32:
+            bed = raw_data.astype(np.float32) / 2147483648.0
+        elif raw_data.dtype == np.uint8:
+            bed = (raw_data.astype(np.float32) - 128.0) / 128.0
+        else:
+            bed = raw_data.astype(np.float32)
+
+        if bed.ndim > 1:
+            bed = np.mean(bed, axis=1).astype(np.float32)
+
+        if len(bed) == 0:
+            return None
+
+        if int(src_sr) != int(sample_rate):
+            from scipy.signal import resample_poly
+
+            gcd = math.gcd(int(sample_rate), int(src_sr))
+            up = int(sample_rate) // gcd
+            down = int(src_sr) // gcd
+            bed = resample_poly(bed, up, down).astype(np.float32)
+            if len(bed) == 0:
+                return None
+
+        if len(bed) < target_n:
+            reps = int(math.ceil(target_n / float(len(bed))))
+            bed = np.tile(bed, reps)[:target_n]
+        else:
+            bed = bed[:target_n]
+
+        return np.ascontiguousarray(bed, dtype=np.float32)
+    except Exception as e:
+        print(f"⚠️ Warning: Could not load curated music bed ({e}). Using procedural rhythm bed.")
+        return None
+
+
+def build_audio_track(
+    events,
+    total_duration,
+    output_wav_path,
+    voice_wav_path=None,
+    music_bed_path=None,
+    music_bed_gain=0.25,
+):
+    """
+    Builds a composite audio track from timeline events, an optional curated WAV music bed,
+    and an optional voice narration track:
     events = [
         ('tick_3', timestamp_sec),
         ('tick_2', timestamp_sec),
@@ -237,6 +299,8 @@ def build_audio_track(events, total_duration, output_wav_path, voice_wav_path=No
         ('wrong', timestamp_sec)
     ]
     voice_wav_path: Optional path to synthesized voiceover WAV track.
+    music_bed_path: Optional path to curated 44.1 kHz WAV music bed; falls back to
+        `generate_background_rhythm_bed` when None, missing, or unreadable.
     """
     total_samples = int(SAMPLE_RATE * (total_duration + 0.5))
     sfx_track = np.zeros(total_samples, dtype=np.float32)
@@ -248,8 +312,12 @@ def build_audio_track(events, total_duration, output_wav_path, voice_wav_path=No
     whoosh_sound = generate_whoosh_sound()
     sub_drop_sound = generate_sub_drop_sound()
 
-    # Layer in background rhythm bed
-    sfx_track += generate_background_rhythm_bed(total_duration + 0.5) * 0.35
+    # Layer in curated WAV music bed (or fall back to procedural rhythm bed)
+    curated_bed = load_music_bed(music_bed_path, total_samples, sample_rate=SAMPLE_RATE)
+    if curated_bed is not None:
+        sfx_track += curated_bed * float(music_bed_gain)
+    else:
+        sfx_track += generate_background_rhythm_bed(total_duration + 0.5) * 0.35
 
     for ev_type, time_sec in events:
         start_idx = int(time_sec * SAMPLE_RATE)

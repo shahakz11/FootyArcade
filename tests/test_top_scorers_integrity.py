@@ -671,6 +671,169 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
         self.assertEqual(day_344["name"], "Lokomotiv Moscow (2012–2026)")
         self.assertTrue(all(sc["club_name"] == "Lokomotiv Moscow" for sc in day_344["scorers"]))
 
+    def test_world_cup_1998_top_scorers_includes_luis_hernandez_and_catalog_parity(self):
+        import json
+
+        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+            all_players = json.load(f)
+        by_id = {str(p.get("player_id")): p for p in all_players}
+
+        striker_id = "custom:player:luis-hernandez-mexico-attack"
+        self.assertIn(striker_id, by_id)
+        self.assertEqual(by_id[striker_id]["Name"], "Luis Hernández")
+        self.assertEqual(by_id[striker_id]["Nationality"], "Mexico")
+        self.assertEqual(by_id[striker_id]["Position"], "Attack")
+        # Defenders 62945 (Spain) and 53323 (Mexico) must remain distinct
+        self.assertEqual(by_id["62945"]["Nationality"], "Spain")
+        self.assertEqual(by_id["62945"]["Position"], "Defender")
+        self.assertEqual(by_id["53323"]["Nationality"], "Mexico")
+        self.assertEqual(by_id["53323"]["Position"], "Defender")
+
+        # Verify Luis Hernández is exported in player catalog shards distinct from defenders
+        lui_shard_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "lui.json")
+        with open(lui_shard_path, "r", encoding="utf-8") as f:
+            lui_shard = json.load(f)
+        self.assertTrue(
+            any(
+                isinstance(t, list)
+                and len(t) >= 4
+                and t[0] == "Luis Hernández"
+                and t[1] == "Mexico"
+                and t[2] == "Attack"
+                for t in lui_shard
+            ),
+            "Luis Hernández (Mexico, Attack) missing from games/catalog/players/lui.json",
+        )
+        self.assertTrue(
+            any(isinstance(t, list) and len(t) >= 5 and t[4] == 62945 for t in lui_shard),
+            "Spain defender 62945 missing from games/catalog/players/lui.json",
+        )
+        self.assertTrue(
+            any(isinstance(t, list) and len(t) >= 5 and t[4] == 53323 for t in lui_shard),
+            "Mexico defender 53323 missing from games/catalog/players/lui.json",
+        )
+
+        # Verify raw data/world_cup_top_scorers.json and compiled pack c0.json
+        with open(
+            os.path.join(ROOT_DIR, "data", "world_cup_top_scorers.json"), "r", encoding="utf-8"
+        ) as f:
+            raw_wc = json.load(f)
+        with open(
+            os.path.join(ROOT_DIR, "games", "league-packs", "world-cup", "top_scorers", "c0.json"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            pack_wc = [p["data"] for p in json.load(f)["puzzles"]]
+
+        for label, entries in (
+            ("data/world_cup_top_scorers.json", raw_wc),
+            ("world-cup/top_scorers/c0.json", pack_wc),
+        ):
+            wc98 = next(
+                (
+                    e
+                    for e in entries
+                    if (e.get("selected_target") or e.get("name")) == "FIFA World Cup 1998"
+                ),
+                None,
+            )
+            self.assertIsNotNone(wc98, f"{label}: missing FIFA World Cup 1998")
+            scorers = wc98["scorers"]
+            self.assertEqual(len(scorers), 10, f"{label}: expected 10 scorers in 1998")
+            goals = [s["goals"] for s in scorers]
+            self.assertEqual(
+                goals,
+                sorted(goals, reverse=True),
+                f"{label}: 1998 scorers must be sorted descending by goals",
+            )
+            hernandez = next((s for s in scorers if s.get("player_id") == striker_id), None)
+            self.assertIsNotNone(hernandez, f"{label}: Luis Hernández missing from 1998 scorers")
+            self.assertEqual(hernandez["goals"], 4)
+            self.assertEqual(hernandez["appearances"], 4)
+            self.assertEqual(hernandez["nationality"], "Mexico")
+            self.assertFalse(
+                any(s.get("player_id") == 3207 for s in scorers),
+                f"{label}: 3-goal Thierry Henry should be replaced by 4-goal Luis Hernández",
+            )
+
+    def test_verifier_flags_world_cup_top_scorers_missing_catalog_id_and_goal_order(self):
+        import json
+        import tempfile
+
+        bad_tournament = {
+            "selected_target": "FIFA World Cup 1998",
+            "scorers": [
+                {
+                    "player_id": "custom:player:nonexistent-wc-scorer-9999",
+                    "player_name": "Ghost Scorer",
+                    "club_name": "Necaxa",
+                    "goals": 3,
+                    "appearances": 4,
+                    "nationality": "Mexico",
+                },
+                {
+                    "player_id": 1407,
+                    "player_name": "Davor Suker",
+                    "club_name": "Real Madrid",
+                    "goals": 6,
+                    "appearances": 7,
+                    "nationality": "Croatia",
+                },
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            import shutil
+
+            data_dir = os.path.join(tmpdir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+            shutil.copyfile(
+                os.path.join(ROOT_DIR, "data", "nationality_taxonomy.json"),
+                os.path.join(data_dir, "nationality_taxonomy.json"),
+            )
+            with open(
+                os.path.join(data_dir, "world_cup_top_scorers.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump([bad_tournament], f)
+
+            pack_dir = os.path.join(tmpdir, "games", "league-packs", "world-cup", "top_scorers")
+            os.makedirs(pack_dir, exist_ok=True)
+            with open(os.path.join(pack_dir, "c0.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "puzzles": [
+                            {
+                                "puzzle_num": 1,
+                                "data": {
+                                    "name": "FIFA World Cup 1998",
+                                    "scorers": bad_tournament["scorers"],
+                                },
+                            }
+                        ]
+                    },
+                    f,
+                )
+
+            v_raw = PuzzleVerifier(strict_league_data=False)
+            v_raw.audit_supporting_datasets(root_dir=tmpdir)
+            raw_msgs = [
+                i["message"] for i in v_raw.issues if i["game_id"] == "world_cup_top_scorers"
+            ]
+            self.assertTrue(
+                any("missing from all_players.json catalog" in m for m in raw_msgs), raw_msgs
+            )
+            self.assertTrue(any("not sorted descending by goals" in m for m in raw_msgs), raw_msgs)
+
+            v_pack = PuzzleVerifier(strict_league_data=False)
+            v_pack.audit_league_packs(root_dir=tmpdir)
+            pack_msgs = [i["message"] for i in v_pack.issues if i["game_id"] == "league_packs"]
+            self.assertTrue(
+                any("missing from all_players.json catalog" in m for m in pack_msgs), pack_msgs
+            )
+            self.assertTrue(
+                any("not sorted descending by goals" in m for m in pack_msgs), pack_msgs
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

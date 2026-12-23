@@ -182,6 +182,38 @@ class TestAudioManagerFiltering(unittest.TestCase):
                 {"music_one.wav", "music_two.wav"},
             )
 
+    def test_all_seven_python_renderers_import_and_call_select_audio_track(self):
+        import ast
+
+        renderers = [
+            "render_ugc_short.py",
+            "render_played_with_short.py",
+            "render_teammates_short.py",
+            "render_arcade_short.py",
+            "render_career_flight_short.py",
+            "record_real_ui_short.py",
+            "render_this_and_that_final_video.py",
+        ]
+        for rel_path in renderers:
+            full_path = os.path.join(BASE_DIR, rel_path)
+            with open(full_path, "r", encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), filename=rel_path)
+
+            imported = any(
+                isinstance(node, ast.ImportFrom)
+                and node.module == "scripts.audio_manager"
+                and any(alias.name == "select_audio_track" for alias in node.names)
+                for node in ast.walk(tree)
+            )
+            called = any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "select_audio_track"
+                for node in ast.walk(tree)
+            )
+            self.assertTrue(imported, f"{rel_path} must import select_audio_track")
+            self.assertTrue(called, f"{rel_path} must call select_audio_track")
+
 
 if __name__ == "__main__":
     unittest.main()
