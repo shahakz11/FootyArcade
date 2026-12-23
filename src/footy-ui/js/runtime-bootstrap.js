@@ -37,29 +37,6 @@ import {
 } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 
-export function shouldTrackOutreachReferral(global) {
-  return (
-    !FootyConsent.getConsent() && /utm_medium=outreach_email/i.test(global?.location?.search || '')
-  );
-}
-
-export function registerServiceWorker() {
-  const sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
-  if (!sw) return;
-  const regSW = () => sw.register('/sw.js').catch(() => {});
-  if (document.readyState === 'complete') regSW();
-  else window.addEventListener('load', regSW, { once: true });
-}
-
-export function scheduleDomReady(fn, deferInteractive) {
-  const rs = document.readyState;
-  if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
-    document.addEventListener('DOMContentLoaded', fn);
-  } else {
-    fn();
-  }
-}
-
 /**
  * Shared runtime bootstrap for ESM and compatibility entrypoints.
  * @param {Window} global
@@ -134,18 +111,34 @@ export function bootstrapFootyRuntime(
 
   global.FootyConsent = FootyConsent;
 
-  scheduleDomReady(() => {
+  const boot = () => {
     FootyAnnouncer.init();
     const daily = onPreBoot?.();
     initAnalyticsAndConsent();
-    if (shouldTrackOutreachReferral(global)) onOutreach?.();
+    if (
+      !FootyConsent.getConsent() &&
+      /utm_medium=outreach_email/i.test(global?.location?.search || '')
+    ) {
+      onOutreach?.();
+    }
     if (daily) trackEvent('page_view');
     (onFeedback || mountFeedbackTrigger)();
     if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
-    registerServiceWorker();
+    const sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
+    if (sw) {
+      const regSW = () => sw.register('/sw.js').catch(() => {});
+      if (document.readyState === 'complete') regSW();
+      else window.addEventListener('load', regSW, { once: true });
+    }
     onPwaInstall?.();
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
     onAfterBoot?.(daily);
-  }, deferInteractive);
+  };
+  const rs = document.readyState;
+  if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
 }

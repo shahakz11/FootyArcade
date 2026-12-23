@@ -196,16 +196,13 @@ function shouldAutoOpenHowToPlayLight(id) {
 function hasSignal(searchRe, hashRe, prefix) {
   try {
     const { hash = '', search = '' } = window.location || {};
-    if (searchRe.test(search) || hashRe.test(hash)) return true;
-    for (let i = 0; i < sessionStorage.length; i++) {
+    if (searchRe.test(search) || hashRe?.test(hash)) return true;
+    for (let i = 0; prefix && i < sessionStorage.length; i++) {
       if (String(sessionStorage.key(i) || '').startsWith(prefix)) return true;
     }
   } catch (_) {}
   return false;
 }
-
-const hasPendingOpenChallengeSignal = () =>
-  hasSignal(/[?&](?:oc=|mode=open-challenge)/, /[#&]oc=/, 'fa_oc_scope_');
 
 function mountOpenChallengeTrigger(showLobbyBtn) {
   if (typeof document === 'undefined' || !resolveGameIdLight()) return;
@@ -238,13 +235,6 @@ function mountOpenChallengeTrigger(showLobbyBtn) {
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _openLazy(loadSettings, (m) => m.openSettingsModal(b)));
-
-function mountStatsTrigger() {
-  const gameId = getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : resolveGameIdLight();
-  if (gameId) {
-    _mountStatsTrigger(gameId, (b) => _openLazy(loadStats, (m) => m.openStatsModal(gameId, b)));
-  }
-}
 
 const _te = (name) => (params) => trackEvent(name, params);
 
@@ -339,16 +329,17 @@ bootstrapFootyRuntime(
           '#fa-feedback-btn,[data-action="open-feedback"],#how-to-play-btn,#lobby-stats-btn,[data-action="open-lobby-stats"]'
         );
         if (!el) return;
-        if (el.id === 'how-to-play-btn') {
+        const id = el.id;
+        if (id === 'how-to-play-btn') {
           _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
         } else if (
-          el.id === 'lobby-stats-btn' ||
+          id === 'lobby-stats-btn' ||
           el.getAttribute?.('data-action') === 'open-lobby-stats'
         ) {
           e.preventDefault?.();
           _openLazy(loadStats, (m) => m.openStatsModal('lobby', el));
         } else {
-          if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
+          if (id !== 'fa-feedback-btn') e.preventDefault?.();
           _openLazy(loadFeedback, (m) => m.openFeedback(el));
         }
       });
@@ -375,17 +366,30 @@ bootstrapFootyRuntime(
     if (
       htpModal &&
       !htpModal.dataset?.htp &&
-      !hasPendingOpenChallengeSignal() &&
+      !hasSignal(
+        /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+        /[#&]oc=/,
+        'fa_oc_scope_'
+      ) &&
       shouldAutoOpenHowToPlayLight(resolveGameIdLight())
     ) {
       _runLazy(loadOnboarding, (m) => m.initHowToPlay());
     }
-    mountStatsTrigger();
+    const statsGameId =
+      getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : resolveGameIdLight();
+    if (statsGameId) {
+      _mountStatsTrigger(statsGameId, (b) =>
+        _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b))
+      );
+    }
     mountOpenChallengeTrigger(daily);
     mountSettingsTrigger();
     scheduleModalPrefetch();
     if (daily) {
-      if (hasPendingOpenChallengeSignal() || hasSignal(/[?#&]c=/, /[#&]c=/, 'fa_challenge_')) {
+      if (
+        hasSignal(/[?&](?:oc=|mode=open-challenge)/, /[#&]oc=/, 'fa_oc_scope_') ||
+        hasSignal(/[?#&]c=/, /[#&]c=/, 'fa_challenge_')
+      ) {
         _runLazy(loadChallenge, (m) => {
           m.initChallenge();
           m.initOpenChallenge();

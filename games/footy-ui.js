@@ -8319,9 +8319,18 @@
       if (e.target === htpModal) closeModal('backdrop');
     });
 
+    const isPassAndPlayLaunch = () => {
+      try {
+        return /[?&]mode=pass-and-play(?:&|$)/.test(window.location?.search || '');
+      } catch (_) {
+        return false;
+      }
+    };
     const canAuto = () =>
       !interacted &&
       !isPendingLeagueLoad(gameId) &&
+      !isPassAndPlayLaunch() &&
+      !FootyDialog.isOpen() &&
       htpModal.classList.contains('hidden') &&
       shouldAutoOpenHowToPlay(gameId);
     const scheduleAutoOpen = () => {
@@ -16264,30 +16273,6 @@
   // Keep this module free of gameplay-only imports so games/footy-shell.min.js
   // and games/footy-ui.min.js share the exact same static core chunks.
 
-  function shouldTrackOutreachReferral(global) {
-    return (
-      !FootyConsent.getConsent() &&
-      /utm_medium=outreach_email/i.test(global?.location?.search || '')
-    );
-  }
-
-  function registerServiceWorker() {
-    const sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
-    if (!sw) return;
-    const regSW = () => sw.register('/sw.js').catch(() => {});
-    if (document.readyState === 'complete') regSW();
-    else window.addEventListener('load', regSW, { once: true });
-  }
-
-  function scheduleDomReady(fn, deferInteractive) {
-    const rs = document.readyState;
-    if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
-      document.addEventListener('DOMContentLoaded', fn);
-    } else {
-      fn();
-    }
-  }
-
   /**
    * Shared runtime bootstrap for ESM and compatibility entrypoints.
    * @param {Window} global
@@ -16362,20 +16347,36 @@
 
     global.FootyConsent = FootyConsent;
 
-    scheduleDomReady(() => {
+    const boot = () => {
       FootyAnnouncer.init();
       const daily = onPreBoot?.();
       initAnalyticsAndConsent();
-      if (shouldTrackOutreachReferral(global)) onOutreach?.();
+      if (
+        !FootyConsent.getConsent() &&
+        /utm_medium=outreach_email/i.test(global?.location?.search || '')
+      ) {
+        onOutreach?.();
+      }
       if (daily) trackEvent('page_view');
       (onFeedback || mountFeedbackTrigger)();
       if ($id('contact-form') || $id('report-bug-form')) onSupportForms?.();
-      registerServiceWorker();
+      const sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
+      if (sw) {
+        const regSW = () => sw.register('/sw.js').catch(() => {});
+        if (document.readyState === 'complete') regSW();
+        else window.addEventListener('load', regSW, { once: true });
+      }
       onPwaInstall?.();
       initLanguageSwitcher();
       initDelegatedAnalyticsTracking();
       onAfterBoot?.(daily);
-    }, deferInteractive);
+    };
+    const rs = document.readyState;
+    if (rs === 'loading' || (deferInteractive && rs === 'interactive')) {
+      document.addEventListener('DOMContentLoaded', boot);
+    } else {
+      boot();
+    }
   }
 
   // ── Module: src/footy-ui/js/index-compat.js ──

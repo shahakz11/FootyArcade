@@ -5,13 +5,11 @@ import {
   Round,
   formatOutroCtaLabel,
   getAwayClub,
-  getCaptions,
   getDecisionCriterion,
   getDecisionMargin,
   getDecisionSide,
   getHomeClub,
   getMusicTrack,
-  getNarrationAudio,
   getOutroCta,
   getPlayerLeft,
   getPlayerRight,
@@ -38,11 +36,6 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const awayClub = getAwayClub(props);
   const outroCta = getOutroCta(props);
   const musicTrack = getMusicTrack(props);
-  const narrationAudio = getNarrationAudio(props);
-  const captions = getCaptions(props);
-  const activeCaption = captions.find(
-    (cue) => currentTimeSec >= cue.start && currentTimeSec < cue.end
-  );
   const rounds = props.rounds || [];
   const firstRoundStartSec = rounds.length > 0 ? getRoundTimings(rounds[0], 2.0).startSec : 2.0;
   const lastRoundEndSec =
@@ -402,53 +395,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
         }
       />
 
-      {/* Layer 4.5: Safe-Zone Captions Overlay (Z: 45) */}
-      {activeCaption && (
-        <div
-          style={{
-            position: 'absolute',
-            left: SAFE_ZONE.SAFE_LEFT + 12,
-            width: SAFE_ZONE.SAFE_RIGHT - SAFE_ZONE.SAFE_LEFT - 24,
-            bottom: SAFE_ZONE.FRAME_HEIGHT - SAFE_ZONE.SAFE_BOTTOM + 16,
-            zIndex: 45,
-            display: 'flex',
-            justifyContent: 'center',
-            pointerEvents: 'none',
-            boxSizing: 'border-box',
-          }}
-        >
-          <div
-            style={{
-              maxWidth: '100%',
-              background: 'rgba(14, 14, 14, 0.88)',
-              border: '2px solid rgba(57, 255, 20, 0.55)',
-              borderRadius: 20,
-              padding: '14px 26px',
-              color: BRAND_COLORS.TEXT_CRISP,
-              fontFamily: BRAND_FONTS.UI,
-              fontSize: 34,
-              fontWeight: 700,
-              lineHeight: 1.2,
-              textAlign: 'center',
-              letterSpacing: '0.02em',
-              textShadow: '0 2px 10px rgba(0, 0, 0, 0.9)',
-              boxShadow: '0 10px 30px rgba(0, 0, 0, 0.65)',
-              overflowWrap: 'break-word',
-              boxSizing: 'border-box',
-            }}
-          >
-            {activeCaption.text}
-          </div>
-        </div>
-      )}
-
       {/* Layer 5: Unified Audio Mix (Z: 50) */}
-      <AudioMixer
-        rounds={rounds}
-        totalDurationFrames={durationInFrames}
-        musicTrack={musicTrack}
-        narrationAudio={narrationAudio}
-      />
+      <AudioMixer rounds={rounds} totalDurationFrames={durationInFrames} musicTrack={musicTrack} />
     </AbsoluteFill>
   );
 };

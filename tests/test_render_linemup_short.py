@@ -6,7 +6,6 @@ Hermetic unit and integration test suite for Milestone 4:
 CLI Video Render Pipeline (scripts/render_linemup_short.py).
 """
 
-from contextlib import contextmanager
 import json
 import subprocess
 import sys
@@ -448,18 +447,6 @@ class TestDryRunExecution(unittest.TestCase):
         self.assertIn("Dry-run validation SUCCESSFUL", res.stdout)
 
 
-@contextmanager
-def _hermetic_narration_preparer(cues, duration, **kwargs):
-    del duration, kwargs
-    with tempfile.TemporaryDirectory() as td:
-        wav = Path(td) / "vo.wav"
-        wav.write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
-        schedule = [
-            {"start": round(ts, 2), "end": round(ts + 0.8, 2), "text": text} for text, ts in cues
-        ]
-        yield str(wav), schedule
-
-
 def _hermetic_postprocess_runner(cmd):
     Path(cmd[-1]).write_bytes(b"loudnorm_mp4_bytes" * 20)
     return 0
@@ -479,11 +466,6 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                 props_arg = next(a for a in cmd if a.startswith("--props="))
                 props_path = Path(props_arg.split("=", 1)[1])
                 captured_props.update(json.loads(props_path.read_text(encoding="utf-8")))
-                # Verify staged narration WAV exists under video_engine/public/ during render
-                staged_wav = Path(cwd) / "public" / captured_props["narrationAudio"]
-                self.assertTrue(
-                    staged_wav.exists(), "Staged narration WAV must exist during render"
-                )
                 # Simulate successful MP4 generation
                 out_file.write_bytes(b"dummy_mp4_bytes" * 500)
                 return 0, "Render completed 100%", "", 4.2
@@ -497,27 +479,25 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                     output=str(out_file),
                     overwrite=True,
                     render_runner=mock_runner,
-                    narration_preparer=_hermetic_narration_preparer,
                     postprocess_runner=_hermetic_postprocess_runner,
                 )
             self.assertEqual(code, 0)
             self.assertTrue(out_file.exists())
             self.assertGreater(out_file.stat().st_size, 0)
             self.assertEqual(captured_props["musicTrack"], "assets/audio/modern_trap_pulse.wav")
-            self.assertTrue(captured_props["captions"])
-            # Staged WAV must be cleaned up in finally block
-            leftover = WORKSPACE_ROOT / "video_engine" / "public" / captured_props["narrationAudio"]
-            self.assertFalse(leftover.exists(), "Staged narration WAV must be removed after render")
+            self.assertNotIn("narrationAudio", captured_props)
+            self.assertNotIn("narration_audio", captured_props)
 
     def test_render_remotion_failure(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             out_file = Path(tmpdir) / "output.mp4"
-            staged_names = []
+            captured_props = {}
 
             def mock_runner(cmd, cwd, env, timeout):
                 props_arg = next(a for a in cmd if a.startswith("--props="))
-                props = json.loads(Path(props_arg.split("=", 1)[1]).read_text(encoding="utf-8"))
-                staged_names.append(props["narrationAudio"])
+                captured_props.update(
+                    json.loads(Path(props_arg.split("=", 1)[1]).read_text(encoding="utf-8"))
+                )
                 return 1, "Failed bundling", "Remotion crash details", 1.0
 
             code = render_linemup_short(
@@ -525,37 +505,10 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                 output=str(out_file),
                 overwrite=True,
                 render_runner=mock_runner,
-                narration_preparer=_hermetic_narration_preparer,
                 postprocess_runner=_hermetic_postprocess_runner,
             )
             self.assertEqual(code, 1)
-            self.assertEqual(len(staged_names), 1)
-            self.assertFalse(
-                (WORKSPACE_ROOT / "video_engine" / "public" / staged_names[0]).exists(),
-                "Staged narration WAV must be cleaned up even on Remotion failure",
-            )
-
-    def test_render_fails_fast_when_tts_fails(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            out_file = Path(tmpdir) / "output.mp4"
-            diag = {}
-
-            @contextmanager
-            def _failing_tts(cues, duration, **kwargs):
-                del cues, duration, kwargs
-                yield None, []
-
-            code = render_linemup_short(
-                day=1,
-                output=str(out_file),
-                overwrite=True,
-                diagnostics=diag,
-                narration_preparer=_failing_tts,
-                postprocess_runner=_hermetic_postprocess_runner,
-            )
-            self.assertNotEqual(code, 0)
-            self.assertEqual(diag["status"], "failed")
-            self.assertIn("Narration TTS synthesis failed", diag["failure_reason"])
+            self.assertNotIn("narrationAudio", captured_props)
 
     def test_render_fails_fast_when_ffmpeg_postprocess_fails(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -576,7 +529,6 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                 overwrite=True,
                 diagnostics=diag,
                 render_runner=mock_runner,
-                narration_preparer=_hermetic_narration_preparer,
                 postprocess_runner=failing_ffmpeg,
             )
             self.assertNotEqual(code, 0)
@@ -595,7 +547,6 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                 output=str(out_file),
                 overwrite=True,
                 render_runner=mock_runner,
-                narration_preparer=_hermetic_narration_preparer,
                 postprocess_runner=_hermetic_postprocess_runner,
             )
             self.assertEqual(code, 1)
@@ -617,7 +568,6 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                 output=str(out_file),
                 overwrite=False,
                 render_runner=mock_runner,
-                narration_preparer=_hermetic_narration_preparer,
                 postprocess_runner=_hermetic_postprocess_runner,
             )
             self.assertEqual(code, 1)
@@ -643,7 +593,6 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                 output=str(out_file),
                 overwrite=True,
                 render_runner=mock_runner,
-                narration_preparer=_hermetic_narration_preparer,
                 postprocess_runner=copy_post_runner,
             )
             self.assertEqual(code, 0)
@@ -663,7 +612,6 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                 output=str(out_file),
                 overwrite=True,
                 render_runner=mock_runner,
-                narration_preparer=_hermetic_narration_preparer,
                 postprocess_runner=_hermetic_postprocess_runner,
             )
             self.assertEqual(code, 1)
@@ -700,7 +648,6 @@ class TestTimeoutCleanupAndFailureDiagnostics(unittest.TestCase):
                     log_path=log_file,
                     diagnostics=diag,
                     render_runner=mock_runner,
-                    narration_preparer=_hermetic_narration_preparer,
                     postprocess_runner=_hermetic_postprocess_runner,
                 )
 
@@ -735,7 +682,6 @@ class TestTimeoutCleanupAndFailureDiagnostics(unittest.TestCase):
                     overwrite=True,
                     diagnostics=diag,
                     render_runner=mock_runner,
-                    narration_preparer=_hermetic_narration_preparer,
                     postprocess_runner=_hermetic_postprocess_runner,
                 )
 
@@ -799,89 +745,7 @@ class TestTimeoutCleanupAndFailureDiagnostics(unittest.TestCase):
 
 
 class TestLineMUpPostprocessPass(unittest.TestCase):
-    """Verifies split reveal-synced cues, audio-only FFmpeg loudnorm, atomic replace, and cleanup."""
-
-    def test_build_linemup_narration_cues_bilingual_and_reveal_synced(self):
-        import numpy as np
-        from scipy.io import wavfile
-        import narration_tts
-        from scripts.render_linemup_short import build_linemup_narration_cues
-
-        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
-        payload = json.loads(real_day_1.read_text(encoding="utf-8"))
-        duration_sec = float(payload["duration_sec"])
-        rounds = payload["rounds"]
-
-        for lang in ("en", "es"):
-            cues = build_linemup_narration_cues(payload, lang=lang)
-            # 1 intro + 8 * 2 split round cues + 1 CTA = 18 cues
-            self.assertEqual(len(cues), 1 + len(rounds) * 2 + 1)
-
-            if lang == "en":
-                self.assertIn("combined xi", cues[0][0].lower())
-                self.assertIn("comments", cues[-1][0].lower())
-            else:
-                self.assertIn("once", cues[0][0].lower())
-                self.assertIn("comentarios", cues[-1][0].lower())
-
-            # Verify every round has a matchup prompt before decision_sec and winner cue >= decision_sec
-            for idx, rnd in enumerate(rounds):
-                prompt_text, prompt_ts = cues[1 + idx * 2]
-                winner_text, winner_ts = cues[1 + idx * 2 + 1]
-                self.assertIn(rnd["player_left"]["name"], prompt_text)
-                self.assertIn(rnd["player_right"]["name"], prompt_text)
-                self.assertLess(prompt_ts, rnd["decision_sec"])
-                self.assertGreaterEqual(winner_ts, rnd["decision_sec"])
-                self.assertIn(rnd["decision"]["winning_player_name"], winner_text)
-
-            # Simulate TTS scheduling via narration_tts with realistic +24% speech durations
-            with tempfile.TemporaryDirectory() as tmpdir:
-                placements = []
-                for i, (text, ts) in enumerate(cues):
-                    # Approximate +24% Edge-TTS duration (~19 chars/sec, min 0.45s)
-                    est_dur = max(0.45, min(1.8, len(text) / 19.0))
-                    samples = int(round(est_dur * narration_tts.SAMPLE_RATE))
-                    wav_path = Path(tmpdir) / f"clip_{i}.wav"
-                    wavfile.write(
-                        str(wav_path),
-                        narration_tts.SAMPLE_RATE,
-                        np.zeros(samples, dtype=np.int16),
-                    )
-                    placements.append((str(wav_path), ts))
-
-                out_wav = Path(tmpdir) / f"master_{lang}.wav"
-                _, timeline = narration_tts.generate_narration_audio_track_from_cues(
-                    placements,
-                    duration_sec,
-                    str(out_wav),
-                    min_gap_sec=narration_tts.DEFAULT_MIN_CUE_GAP_SEC,
-                    return_timeline=True,
-                )
-                self.assertEqual(len(timeline), len(cues))
-
-                # Zero cue overlaps
-                for prev, curr in zip(timeline, timeline[1:]):
-                    self.assertGreaterEqual(
-                        curr["start"],
-                        prev["end"],
-                        f"[{lang}] Cue overlap detected: {prev} vs {curr}",
-                    )
-
-                # Every round's winner cue starts at or after decision_sec
-                for idx, rnd in enumerate(rounds):
-                    winner_entry = timeline[1 + idx * 2 + 1]
-                    self.assertGreaterEqual(
-                        winner_entry["start"],
-                        rnd["decision_sec"],
-                        f"[{lang}] Round {idx + 1} winner cue started before decision_sec",
-                    )
-
-                # Final CTA ends before duration_sec
-                self.assertLessEqual(
-                    timeline[-1]["end"],
-                    duration_sec,
-                    f"[{lang}] Final CTA clipped past duration_sec ({timeline[-1]['end']} > {duration_sec})",
-                )
+    """Verifies audio-only FFmpeg loudnorm, atomic replace, and cleanup without narration."""
 
     def test_build_linemup_postprocess_cmd_audio_only_loudnorm_stream_copy(self):
         from scripts.render_linemup_short import build_linemup_postprocess_cmd
@@ -894,29 +758,7 @@ class TestLineMUpPostprocessPass(unittest.TestCase):
         self.assertNotIn("-vf", cmd)
         self.assertNotIn("libx264", joined)
         self.assertNotIn("ass=", joined)
-
-    def test_build_linemup_postprocess_cmd_with_narration_uses_sidechain_ducking(self):
-        from scripts.render_linemup_short import build_linemup_postprocess_cmd
-
-        cmd = build_linemup_postprocess_cmd(
-            "/tmp/in.mp4",
-            "/tmp/out.mp4",
-            narration_wav="/tmp/vo.wav",
-            bed_volume=0.25,
-            voice_volume=1.0,
-        )
-        self.assertIn("-filter_complex", cmd)
-        fc = cmd[cmd.index("-filter_complex") + 1]
-        self.assertIn("asplit=2", fc)
-        self.assertIn("sidechaincompress", fc)
-        self.assertIn("attack=25", fc)
-        self.assertIn("release=180", fc)
-        self.assertIn("amix=inputs=2:duration=first:dropout_transition=0:normalize=0", fc)
-        self.assertIn("alimiter", fc)
-        self.assertIn("loudnorm=I=-14:TP=-1.5:LRA=11", fc)
-        self.assertIn("-c:v", cmd)
-        self.assertEqual(cmd[cmd.index("-c:v") + 1], "copy")
-        self.assertIn("-shortest", cmd)
+        self.assertNotIn("sidechaincompress", joined)
 
     def test_postprocess_linemup_video_replaces_atomically_and_cleans_temp_files(self):
         import scripts.render_linemup_short as rls
