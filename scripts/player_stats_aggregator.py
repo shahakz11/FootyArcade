@@ -57,7 +57,8 @@ MIN_ROW_PLAUSIBLE_MINS_PER_APP = 15.0
 MAX_ROW_PLAUSIBLE_MINS_PER_APP = 105.0
 MIN_PLAUSIBLE_MINS_PER_GA = 50.0
 
-STATS_AS_OF_DATE = "2025-09-30"
+PERF_AS_OF_DATE = "2025-09-30"
+STATS_AS_OF_DATE = "2026-06-30"
 MAX_WORLD_CUP_GOALS = 16
 
 YOUTH_TEAM_NAME_RE = re.compile(
@@ -152,6 +153,7 @@ class PlayerStatsAggregator:
         self._players_df: pd.DataFrame | None = None
         self._club_stats_map: dict[int, dict] = {}
         self._dc_appearances_map: dict[int, dict] = {}
+        self._dc_post_perf_map: dict[int, dict] = {}
         self._senior_nat_map: dict[int, dict] = {}
         self._nat_perf_seen_ids: set[int] = set()
         self._intl_goals_df: pd.DataFrame | None = None
@@ -160,6 +162,7 @@ class PlayerStatsAggregator:
         self._name_to_ids: dict[str, list[int]] = defaultdict(list)
         self._cached_profiles: dict[int, dict] = {}
         self._all_players_nat_map: dict[int, str] = {}
+        self._all_players_name_map: dict[int, str] = {}
         self._wikidata_backfill_map: dict[int, dict] = {}
         self._as_of_date: str = STATS_AS_OF_DATE
 
@@ -224,6 +227,7 @@ class PlayerStatsAggregator:
             self._players_df = None
             self._club_stats_map = {}
             self._dc_appearances_map = {}
+            self._dc_post_perf_map = {}
             self._senior_nat_map = {}
             self._nat_perf_seen_ids = set()
             self._intl_goals_df = None
@@ -232,6 +236,7 @@ class PlayerStatsAggregator:
             self._name_to_ids = defaultdict(list)
             self._cached_profiles = {}
             self._all_players_nat_map = {}
+            self._all_players_name_map = {}
             self._wikidata_backfill_map = {}
             self._as_of_date = STATS_AS_OF_DATE
 
@@ -269,16 +274,18 @@ class PlayerStatsAggregator:
                         if not isinstance(entry, dict):
                             continue
                         raw_pid = entry.get("player_id")
+                        is_numeric_pid = isinstance(raw_pid, int) or (
+                            isinstance(raw_pid, str) and raw_pid.isdigit()
+                        )
+                        if not is_numeric_pid:
+                            continue
+                        pid_int = int(raw_pid)
+                        raw_name = _sanitize_display_name(entry.get("Name"))
+                        if raw_name:
+                            self._all_players_name_map[pid_int] = raw_name
                         raw_nat = str(entry.get("Nationality") or "").strip()
-                        if (
-                            raw_nat
-                            and raw_nat.lower() not in ("unknown", "nan", "none")
-                            and (
-                                isinstance(raw_pid, int)
-                                or (isinstance(raw_pid, str) and raw_pid.isdigit())
-                            )
-                        ):
-                            self._all_players_nat_map[int(raw_pid)] = normalize_nationality(raw_nat)
+                        if raw_nat and raw_nat.lower() not in ("unknown", "nan", "none"):
+                            self._all_players_nat_map[pid_int] = normalize_nationality(raw_nat)
             except Exception:
                 pass
 
@@ -458,8 +465,11 @@ class PlayerStatsAggregator:
             app_avail_cols = list(pd.read_csv(paths["appearances_csv"], nrows=0).columns)
             app_usecols = ["player_id", "minutes_played", "goals", "assists"]
             has_club_id = "player_club_id" in app_avail_cols
+            has_date = "date" in app_avail_cols
             if has_club_id:
                 app_usecols.append("player_club_id")
+            if has_date:
+                app_usecols.append("date")
 
             df_app = pd.read_csv(
                 paths["appearances_csv"],
@@ -473,9 +483,13 @@ class PlayerStatsAggregator:
             df_app["goals"] = pd.to_numeric(df_app["goals"], errors="coerce").fillna(0)
             df_app["assists"] = pd.to_numeric(df_app["assists"], errors="coerce").fillna(0)
             df_app = df_app[df_app["player_id"].notna() & (df_app["minutes_played"] > 0)]
+            if has_date:
+                df_app["date"] = df_app["date"].astype(str).str.strip()
+                df_app = df_app[df_app["date"] <= STATS_AS_OF_DATE]
 
             dc_clubs_by_pid: dict[int, list[str]] = defaultdict(list)
             dc_club_counts: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+            post_clubs_by_pid: dict[int, list[str]] = defaultdict(list)
             if has_club_id and club_id_to_name:
                 df_app["player_club_id"] = pd.to_numeric(df_app["player_club_id"], errors="coerce")
                 # Exclude youth, reserve, and B-team club appearances before aggregating
@@ -487,8 +501,10 @@ class PlayerStatsAggregator:
                 if youth_club_ids:
                     df_app = df_app[~df_app["player_club_id"].isin(youth_club_ids)]
                 seen_pairs: set[tuple[int, str]] = set()
-                for pid_val, cid_val in zip(
-                    df_app["player_id"], df_app["player_club_id"], strict=False
+                seen_post_pairs: set[tuple[int, str]] = set()
+                date_iter = df_app["date"] if has_date else [None] * len(df_app)
+                for pid_val, cid_val, d_val in zip(
+                    df_app["player_id"], df_app["player_club_id"], date_iter, strict=False
                 ):
                     if pd.notna(cid_val):
                         raw_cname = club_id_to_name.get(int(cid_val))
@@ -502,6 +518,14 @@ class PlayerStatsAggregator:
                             if pair not in seen_pairs:
                                 seen_pairs.add(pair)
                                 dc_clubs_by_pid[pid_int].append(cname)
+                            if (
+                                has_date
+                                and d_val
+                                and d_val > PERF_AS_OF_DATE
+                                and pair not in seen_post_pairs
+                            ):
+                                seen_post_pairs.add(pair)
+                                post_clubs_by_pid[pid_int].append(cname)
 
             dc_grouped = df_app.groupby("player_id").agg(
                 appearances=("minutes_played", "count"),
@@ -529,6 +553,28 @@ class PlayerStatsAggregator:
                     "primary_club": primary_club,
                     "clubs": clubs_list,
                 }
+
+            if has_date:
+                df_post = df_app[df_app["date"] > PERF_AS_OF_DATE]
+                if not df_post.empty:
+                    post_grouped = df_post.groupby("player_id").agg(
+                        appearances=("minutes_played", "count"),
+                        minutes_played=("minutes_played", "sum"),
+                        goals=("goals", "sum"),
+                        assists=("assists", "sum"),
+                    )
+                    for row in post_grouped.itertuples():
+                        p_id = int(row.Index)
+                        p_goals = int(row.goals)
+                        p_assists = int(row.assists)
+                        self._dc_post_perf_map[p_id] = {
+                            "appearances": int(row.appearances),
+                            "minutes_played": float(row.minutes_played),
+                            "goals": p_goals,
+                            "assists": p_assists,
+                            "ga": p_goals + p_assists,
+                            "clubs": post_clubs_by_pid.get(p_id, []),
+                        }
 
         # 3b. Load Senior Club Career Performances (player_performances.csv, excluding youth/reserve/B-teams)
         if paths["player_performances_csv"] and os.path.exists(paths["player_performances_csv"]):
@@ -592,19 +638,44 @@ class PlayerStatsAggregator:
                 total_goals = int(row.goals)
                 total_assists = int(row.assists)
                 raw_minutes = float(row.minutes_played)
-                unique_clubs = perf_clubs_by_pid.get(pid_int, [])
+                unique_clubs = list(perf_clubs_by_pid.get(pid_int, []))
                 primary_club = perf_primary_club_by_pid.get(
                     pid_int, unique_clubs[0] if unique_clubs else ""
                 )
 
+                dc_stats = self._dc_appearances_map.get(pid_int)
+                post_stats = self._dc_post_perf_map.get(pid_int)
+                post_apps = post_stats["appearances"] if post_stats else 0
+                post_goals = post_stats["goals"] if post_stats else 0
+                post_assists = post_stats["assists"] if post_stats else 0
+                post_mins = post_stats["minutes_played"] if post_stats else 0.0
+
+                reconciled_apps = max(
+                    total_apps + post_apps,
+                    dc_stats["appearances"] if dc_stats else 0,
+                )
+                reconciled_goals = max(
+                    total_goals + post_goals,
+                    dc_stats["goals"] if dc_stats else 0,
+                )
+                reconciled_assists = max(
+                    total_assists + post_assists,
+                    dc_stats["assists"] if dc_stats else 0,
+                )
+                if post_stats and post_stats.get("clubs"):
+                    for post_club in post_stats["clubs"]:
+                        if post_club and post_club not in unique_clubs:
+                            unique_clubs.append(post_club)
+                if not primary_club and dc_stats and dc_stats.get("primary_club"):
+                    primary_club = dc_stats["primary_club"]
+
                 verified_minutes: float | None = None
                 dc_window: dict | None = None
 
-                if _is_plausible_club_minutes(raw_minutes, total_apps):
-                    verified_minutes = raw_minutes
-                else:
-                    dc_stats = self._dc_appearances_map.get(pid_int)
-                    if dc_stats and total_apps > 0:
+                if reconciled_apps == total_apps:
+                    if _is_plausible_club_minutes(raw_minutes, total_apps):
+                        verified_minutes = raw_minutes
+                    elif dc_stats and total_apps > 0:
                         coverage = dc_stats["appearances"] / total_apps
                         if coverage >= MIN_DC_COVERAGE_RATIO and _is_plausible_club_minutes(
                             dc_stats["minutes_played"], total_apps
@@ -616,17 +687,40 @@ class PlayerStatsAggregator:
                                 "minutes_played": dc_stats["minutes_played"],
                                 "ga": dc_stats["ga"],
                             }
-                    if verified_minutes is None and (
-                        not dc_window
-                        or dc_window["minutes_played"] < MIN_PARTIAL_WINDOW_MINUTES
-                        or dc_window["ga"] <= 0
+                else:
+                    if (
+                        post_apps > 0
+                        and post_mins > 0
+                        and reconciled_apps == total_apps + post_apps
+                        and _is_plausible_club_minutes(raw_minutes, total_apps)
+                        and _is_plausible_club_minutes(raw_minutes + post_mins, reconciled_apps)
                     ):
-                        pids_needing_perf_window.add(pid_int)
+                        verified_minutes = raw_minutes + post_mins
+                    elif (
+                        dc_stats
+                        and reconciled_apps > 0
+                        and (dc_stats["appearances"] / reconciled_apps) >= MIN_DC_COVERAGE_RATIO
+                        and _is_plausible_club_minutes(dc_stats["minutes_played"], reconciled_apps)
+                    ):
+                        verified_minutes = dc_stats["minutes_played"]
+                    elif dc_stats:
+                        dc_window = {
+                            "appearances": dc_stats["appearances"],
+                            "minutes_played": dc_stats["minutes_played"],
+                            "ga": dc_stats["ga"],
+                        }
+
+                if verified_minutes is None and (
+                    not dc_window
+                    or dc_window["minutes_played"] < MIN_PARTIAL_WINDOW_MINUTES
+                    or dc_window["ga"] <= 0
+                ):
+                    pids_needing_perf_window.add(pid_int)
 
                 self._club_stats_map[pid_int] = {
-                    "appearances": total_apps,
-                    "goals": total_goals,
-                    "assists": total_assists,
+                    "appearances": reconciled_apps,
+                    "goals": reconciled_goals,
+                    "assists": reconciled_assists,
                     "minutes_played": verified_minutes,
                     "dc_window": dc_window,
                     "perf_window": None,
@@ -735,7 +829,9 @@ class PlayerStatsAggregator:
             return self._cached_profiles[p_id]
 
         p_row = self._players_df[self._players_df["player_id"] == p_id].iloc[0]
-        canonical_name = _sanitize_display_name(p_row["name"])
+        canonical_name = self._all_players_name_map.get(p_id) or _sanitize_display_name(
+            p_row["name"]
+        )
         raw_nationality = (
             str(p_row["country_of_citizenship"]).strip()
             if pd.notna(p_row["country_of_citizenship"])
@@ -971,3 +1067,244 @@ class PlayerStatsAggregator:
 
         self._cached_profiles[p_id] = profile
         return profile
+
+
+def reconcile_summary_with_appearances(
+    summary_path: str,
+    appearances_csv_path: str,
+    *,
+    clubs_csv_path: str | None = None,
+    all_clubs_json_path: str | None = None,
+    all_players_json_path: str | None = None,
+    output_path: str | None = None,
+    perf_as_of_date: str = PERF_AS_OF_DATE,
+    target_as_of_date: str = STATS_AS_OF_DATE,
+) -> dict:
+    """
+    Reconciles an existing player_career_stats_summary.json snapshot against
+    pinned Kaggle v679 davidcariboo/player-scores appearances.csv and canonical
+    all_players.json display names (strictly joined by numeric player_id).
+    """
+    import csv as _csv
+
+    with open(summary_path, encoding="utf-8") as f:
+        payload = json.load(f)
+    profiles: dict[str, dict] = payload.get("profiles") or {}
+
+    # 1. Load canonical display names from all_players.json by numeric player_id
+    canonical_names: dict[str, str] = {}
+    if all_players_json_path and os.path.exists(all_players_json_path):
+        with open(all_players_json_path, encoding="utf-8") as f:
+            for entry in json.load(f):
+                if not isinstance(entry, dict):
+                    continue
+                raw_pid = entry.get("player_id")
+                if isinstance(raw_pid, int) or (isinstance(raw_pid, str) and raw_pid.isdigit()):
+                    cname = _sanitize_display_name(entry.get("Name"))
+                    if cname:
+                        canonical_names[str(int(raw_pid))] = cname
+
+    # 2. Load club_id -> name lookup to preserve youth/reserve/B-team exclusion filters
+    club_id_to_name: dict[int, str] = {}
+    if clubs_csv_path and os.path.exists(clubs_csv_path):
+        with open(clubs_csv_path, encoding="utf-8", newline="") as f:
+            for row in _csv.DictReader(f):
+                raw_cid = str(row.get("club_id") or "").strip()
+                cname = str(row.get("name") or "").strip()
+                if raw_cid.isdigit() and cname:
+                    club_id_to_name[int(raw_cid)] = cname
+    if all_clubs_json_path and os.path.exists(all_clubs_json_path):
+        with open(all_clubs_json_path, encoding="utf-8") as f:
+            for entry in json.load(f):
+                if not isinstance(entry, dict):
+                    continue
+                raw_cid = entry.get("club_id")
+                cname = str(entry.get("name") or "").strip()
+                if (
+                    cname
+                    and (
+                        isinstance(raw_cid, int) or (isinstance(raw_cid, str) and raw_cid.isdigit())
+                    )
+                    and int(raw_cid) not in club_id_to_name
+                ):
+                    club_id_to_name[int(raw_cid)] = cname
+
+    youth_club_ids = {
+        cid for cid, cname in club_id_to_name.items() if _is_youth_or_reserve_club_name(cname)
+    }
+
+    # 3. Aggregate senior appearances from appearances.csv (full <= target and post-perf window)
+    dc_all: dict[str, list[float]] = {}
+    dc_post: dict[str, list[float]] = {}
+    post_clubs: dict[str, list[str]] = defaultdict(list)
+
+    with open(appearances_csv_path, encoding="utf-8", newline="") as f:
+        for row in _csv.DictReader(f):
+            pid_s = str(row.get("player_id") or "").strip()
+            if not pid_s or pid_s not in profiles:
+                continue
+            try:
+                mins = float(row.get("minutes_played") or 0)
+            except (TypeError, ValueError):
+                mins = 0.0
+            if mins <= 0:
+                continue
+            raw_cid = str(row.get("player_club_id") or "").strip()
+            cid_int = int(raw_cid) if raw_cid.isdigit() else None
+            if cid_int is not None and cid_int in youth_club_ids:
+                continue
+            row_date = str(row.get("date") or "").strip()
+            if row_date and row_date > target_as_of_date:
+                continue
+            try:
+                goals = int(float(row.get("goals") or 0))
+            except (TypeError, ValueError):
+                goals = 0
+            try:
+                assists = int(float(row.get("assists") or 0))
+            except (TypeError, ValueError):
+                assists = 0
+
+            rec_all = dc_all.get(pid_s)
+            if rec_all is None:
+                rec_all = [0, 0, 0, 0.0]
+                dc_all[pid_s] = rec_all
+            rec_all[0] += 1
+            rec_all[1] += goals
+            rec_all[2] += assists
+            rec_all[3] += mins
+
+            if row_date and row_date > perf_as_of_date:
+                rec_post = dc_post.get(pid_s)
+                if rec_post is None:
+                    rec_post = [0, 0, 0, 0.0]
+                    dc_post[pid_s] = rec_post
+                rec_post[0] += 1
+                rec_post[1] += goals
+                rec_post[2] += assists
+                rec_post[3] += mins
+                if cid_int is not None and cid_int in club_id_to_name:
+                    raw_cname = club_id_to_name[cid_int]
+                    if raw_cname and not _is_youth_or_reserve_club_name(raw_cname):
+                        cleaned = _clean_club_name(raw_cname) or raw_cname.strip()
+                        if cleaned and cleaned not in post_clubs[pid_s]:
+                            post_clubs[pid_s].append(cleaned)
+
+    # 4. Reconcile each profile and recompute overall totals
+    for pid_s, prof in profiles.items():
+        if pid_s in canonical_names:
+            prof["name"] = canonical_names[pid_s]
+
+        club = prof.get("club") or {}
+        intl = prof.get("international") or {}
+        overall = prof.get("overall") or {}
+
+        cur_apps = int(club.get("appearances") or 0)
+        cur_goals = int(club.get("goals") or 0)
+        cur_assists = int(club.get("assists") or 0)
+        cur_mins = club.get("minutes_played")
+
+        rec_all = dc_all.get(pid_s)
+        rec_post = dc_post.get(pid_s)
+
+        all_apps = int(rec_all[0]) if rec_all else 0
+        all_goals = int(rec_all[1]) if rec_all else 0
+        all_assists = int(rec_all[2]) if rec_all else 0
+        all_mins = float(rec_all[3]) if rec_all else 0.0
+
+        post_apps = int(rec_post[0]) if rec_post else 0
+        post_goals = int(rec_post[1]) if rec_post else 0
+        post_assists = int(rec_post[2]) if rec_post else 0
+        post_mins = float(rec_post[3]) if rec_post else 0.0
+
+        # Profiles that fell back to v679 appearances.csv already equal full dc_all totals
+        already_from_dc_all = rec_all is not None and (cur_apps, cur_goals, cur_assists) == (
+            all_apps,
+            all_goals,
+            all_assists,
+        )
+        if already_from_dc_all:
+            new_apps, new_goals, new_assists = cur_apps, cur_goals, cur_assists
+            new_mins = cur_mins
+        else:
+            new_apps = max(cur_apps + post_apps, all_apps)
+            new_goals = max(cur_goals + post_goals, all_goals)
+            new_assists = max(cur_assists + post_assists, all_assists)
+
+            if new_apps == cur_apps:
+                new_mins = cur_mins
+            elif (
+                cur_mins is not None
+                and post_apps > 0
+                and post_mins > 0
+                and new_apps == cur_apps + post_apps
+                and _is_plausible_club_minutes(float(cur_mins) + post_mins, new_apps)
+            ):
+                new_mins = float(cur_mins) + post_mins
+            elif (
+                all_apps > 0
+                and new_apps > 0
+                and (all_apps / new_apps) >= MIN_DC_COVERAGE_RATIO
+                and _is_plausible_club_minutes(all_mins, new_apps)
+            ):
+                new_mins = all_mins
+            else:
+                new_mins = None
+
+            clubs_list = list(club.get("clubs") or [])
+            for cname in post_clubs.get(pid_s, []):
+                if cname and cname not in clubs_list:
+                    clubs_list.append(cname)
+            club["clubs"] = clubs_list
+            club["distinct_clubs_count"] = len(clubs_list)
+
+        club["appearances"] = new_apps
+        club["goals"] = new_goals
+        club["assists"] = new_assists
+        club["minutes_played"] = new_mins
+
+        club_ga = new_goals + new_assists
+        if club_ga <= 0:
+            mins_per_ga = None
+        elif new_mins is not None and new_mins > 0:
+            candidate_mpg = round(float(new_mins) / club_ga, 1)
+            mins_per_ga = candidate_mpg if candidate_mpg >= MIN_PLAUSIBLE_MINS_PER_GA else None
+        elif (
+            rec_all is not None
+            and all_mins >= MIN_PARTIAL_WINDOW_MINUTES
+            and (all_goals + all_assists) > 0
+        ):
+            candidate_mpg = round(all_mins / (all_goals + all_assists), 1)
+            mins_per_ga = candidate_mpg if candidate_mpg >= MIN_PLAUSIBLE_MINS_PER_GA else None
+        else:
+            mins_per_ga = club.get("mins_per_ga") if new_apps == cur_apps else None
+            if mins_per_ga is not None and float(mins_per_ga) < MIN_PLAUSIBLE_MINS_PER_GA:
+                mins_per_ga = None
+
+        club["mins_per_ga"] = mins_per_ga
+
+        intl_caps = int(intl.get("caps") or 0)
+        intl_goals = int(intl.get("goals") or 0)
+        tot_apps = new_apps + intl_caps
+        tot_goals = new_goals + intl_goals
+        tot_assists = new_assists
+        tot_ga = tot_goals + tot_assists
+        goals_per_game = round(tot_goals / tot_apps, 2) if tot_apps > 0 else 0.0
+
+        overall["total_appearances"] = tot_apps
+        overall["total_goals"] = tot_goals
+        overall["total_assists"] = tot_assists
+        overall["assists_scope"] = "club_only"
+        overall["total_ga"] = tot_ga
+        overall["goals_per_game"] = goals_per_game
+        overall["mins_per_ga"] = mins_per_ga
+
+    payload["as_of_date"] = target_as_of_date
+    payload["count"] = len(profiles)
+
+    dest = output_path or summary_path
+    with open(dest, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+    return payload
