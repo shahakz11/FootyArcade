@@ -495,6 +495,17 @@ test('FootyEngineKit.createSolveTimer starts on first gameplay action, pauses on
   h.advanceMs(7_000);
   assert.strictEqual(timer.getElapsedSec(), 22);
 
+  // Opening fa-open-challenge-modal also pauses timer, and closing it resumes timer
+  const ocModal = createEl('DIV', 'fa-open-challenge-modal');
+  ocModal.classList.add('hidden');
+  document.body.appendChild(ocModal);
+  sandbox.FootyUI.FootyDialog.open(ocModal);
+  h.advanceMs(20_000);
+  assert.strictEqual(timer.getElapsedSec(), 22);
+  sandbox.FootyUI.FootyDialog.close(ocModal);
+  h.advanceMs(3_000);
+  assert.strictEqual(timer.getElapsedSec(), 25);
+
   // Cap at maxSec (120)
   h.advanceMs(500_000);
   assert.strictEqual(timer.getElapsedSec(), 120);
