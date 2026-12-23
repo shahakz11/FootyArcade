@@ -6614,6 +6614,141 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             f"Expected resolvable mystery_origin.png error in audit_linem_up, got: {lu_errors}",
         )
 
+    def test_audit_master_entities_rejects_unverified_ballon_dor_and_coverage_mismatch(self):
+        """audit_master_entities rejects false Ballon d'Or entries (e.g. Harry Kane) and coverage window drift."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            hr_path = os.path.join(tmpdir, "honours_registry.json")
+            synthetic_registry = {
+                "schema_version": 1,
+                "coverage_window": "1990–2026 (plus historic Ballon d'Or legends 1956–2025)",
+                "honours": [
+                    {
+                        "id": "ballon_dor",
+                        "coverage": "1956–2026 Ballon d'Or winners (historic legends through 2026)",
+                        "coverage_es": "Ganadores del Balón de Oro 1956–2026 (leyendas históricas hasta 2026)",
+                        "players": ["Lionel Messi", "Harry Kane"],
+                        "entries": [
+                            {
+                                "canonical_name": "Lionel Messi",
+                                "player_id": 28003,
+                                "wikidata_qid": "Q615",
+                                "match_method": "p2446_transfermarkt_id",
+                            },
+                            {
+                                "canonical_name": "Harry Kane",
+                                "player_id": 132098,
+                                "wikidata_qid": "Q969725",
+                                "match_method": "p2446_transfermarkt_id",
+                            },
+                        ],
+                    }
+                ],
+            }
+            with open(hr_path, "w", encoding="utf-8") as f:
+                json.dump(synthetic_registry, f)
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.all_players = [
+                {
+                    "player_id": 28003,
+                    "Name": "Lionel Messi",
+                    "Nationality": "Argentina",
+                    "Position": "Attack",
+                    "MarketValue": 180000000,
+                },
+                {
+                    "player_id": 132098,
+                    "Name": "Harry Kane",
+                    "Nationality": "England",
+                    "Position": "Attack",
+                    "MarketValue": 150000000,
+                },
+            ]
+            verifier.all_clubs = []
+            verifier._honours_registry_path = hr_path
+            verifier.audit_master_entities()
+
+            errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("Harry Kane" in msg and "unverified Ballon d'Or" in msg for msg in errors),
+                f"Expected unverified Ballon d'Or error for Harry Kane, got: {errors}",
+            )
+            self.assertTrue(
+                any("coverage window mismatch" in msg for msg in errors),
+                f"Expected coverage window mismatch error, got: {errors}",
+            )
+
+    def test_audit_supporting_datasets_catches_historical_careers_nationality_contradiction(self):
+        """audit_supporting_datasets fails when historical_careers.json and all_players.json disagree on nationality."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+            os.symlink(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(tmpdir, "data", "nationality_taxonomy.json"),
+            )
+            hc_path = os.path.join(tmpdir, "historical_careers.json")
+            with open(hc_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "Neven Subotic": {
+                            "nationality": "Serbia",
+                            "position": "Defender",
+                            "clubs": ["Borussia Dortmund"],
+                            "player_id": 40995,
+                        }
+                    },
+                    f,
+                )
+
+            # 1. Contradiction: all_players.json says Germany while historical_careers.json says Serbia
+            verifier_bad = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier_bad.all_players = [
+                {
+                    "player_id": 40995,
+                    "Name": "Neven Subotic",
+                    "Nationality": "Germany",
+                    "Position": "Defender",
+                    "MarketValue": 80000000,
+                }
+            ]
+            verifier_bad.player_set = {"neven subotic"}
+            verifier_bad.audit_supporting_datasets(root_dir=tmpdir)
+            bad_errors = [
+                i["message"]
+                for i in verifier_bad.issues
+                if i["severity"] == "ERROR" and i["game_id"] == "historical_careers"
+            ]
+            self.assertTrue(
+                any(
+                    "40995" in msg
+                    and "Nationality contradiction" in msg
+                    and "'Serbia'" in msg
+                    and "'Germany'" in msg
+                    for msg in bad_errors
+                ),
+                f"Expected nationality contradiction error for Neven Subotic (40995), got: {bad_errors}",
+            )
+
+            # 2. Parity: both files agree on Serbia -> 0 historical_careers errors
+            verifier_ok = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier_ok.all_players = [
+                {
+                    "player_id": 40995,
+                    "Name": "Neven Subotic",
+                    "Nationality": "Serbia",
+                    "Position": "Defender",
+                    "MarketValue": 80000000,
+                }
+            ]
+            verifier_ok.player_set = {"neven subotic"}
+            verifier_ok.audit_supporting_datasets(root_dir=tmpdir)
+            ok_errors = [
+                i["message"]
+                for i in verifier_ok.issues
+                if i["severity"] == "ERROR" and i["game_id"] == "historical_careers"
+            ]
+            self.assertEqual(ok_errors, [])
+
 
 if __name__ == "__main__":
     unittest.main()

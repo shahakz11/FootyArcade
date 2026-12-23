@@ -86,6 +86,61 @@ from types import MappingProxyType
 _NON_LATIN_CLUB_LABEL_RE = re.compile(r"[\u0400-\u04FF\u0370-\u03FF\u0600-\u06FF\u4E00-\u9FFF]")
 _UNNORMALIZED_FUSSBALLCLUB_RE = re.compile(r"\bfu(?:ß|ss)ballclub\b", re.IGNORECASE)
 _CACHED_BADGE_FILENAMES: frozenset[str] | None = None
+_BALLON_DOR_RANGE_RE = re.compile(r"(1956)[–-](\d{4})")
+
+# Canonical set of all 47 distinct Ballon d'Or / FIFA Ballon d'Or winner Wikidata QIDs (1956–2025).
+# Used by audit_master_entities() to block Wikidata vandalism or sub-award leakage into ballon_dor.
+VERIFIED_BALLON_DOR_WINNER_QIDS = frozenset(
+    {
+        "Q216140",  # 1956 Stanley Matthews
+        "Q164546",  # 1957, 1959 Alfredo Di Stéfano
+        "Q123118",  # 1958 Raymond Kopa
+        "Q270367",  # 1960 Luis Suárez Miramontes
+        "Q220700",  # 1961 Omar Sívori
+        "Q223158",  # 1962 Josef Masopust
+        "Q167828",  # 1963 Lev Yashin
+        "Q233565",  # 1964 Denis Law
+        "Q162043",  # 1965 Eusébio
+        "Q171583",  # 1966 Bobby Charlton
+        "Q201534",  # 1967 Flórián Albert
+        "Q164521",  # 1968 George Best
+        "Q230046",  # 1969 Gianni Rivera
+        "Q43744",  # 1970 Gerd Müller
+        "Q17163",  # 1971, 1973, 1974 Johan Cruyff
+        "Q4457",  # 1972, 1976 Franz Beckenbauer
+        "Q186691",  # 1975 Oleg Blokhin
+        "Q153463",  # 1977 Allan Simonsen
+        "Q152832",  # 1978, 1979 Kevin Keegan
+        "Q152871",  # 1980, 1981 Karl-Heinz Rummenigge
+        "Q178628",  # 1982 Paolo Rossi
+        "Q4261",  # 1983, 1984, 1985 Michel Platini
+        "Q311410",  # 1986 Igor Belanov
+        "Q173972",  # 1987 Ruud Gullit
+        "Q483629",  # 1988, 1989, 1992 Marco van Basten
+        "Q36386",  # 1990 Lothar Matthäus
+        "Q13494",  # 1991 Jean-Pierre Papin
+        "Q67964",  # 1993 Roberto Baggio
+        "Q187125",  # 1994 Hristo Stoichkov
+        "Q173139",  # 1995 George Weah
+        "Q57183",  # 1996 Matthias Sammer
+        "Q529207",  # 1997, 2002 Ronaldo
+        "Q1835",  # 1998 Zinedine Zidane
+        "Q483577",  # 1999 Rivaldo
+        "Q483145",  # 2000 Luís Figo
+        "Q128829",  # 2001 Michael Owen
+        "Q171295",  # 2003 Pavel Nedvěd
+        "Q41244",  # 2004 Andriy Shevchenko
+        "Q39444",  # 2005 Ronaldinho
+        "Q102027",  # 2006 Fabio Cannavaro
+        "Q531814",  # 2007 Kaká
+        "Q11571",  # 2008, 2013, 2014, 2016, 2017 Cristiano Ronaldo
+        "Q615",  # 2009–2012, 2015, 2019, 2021, 2023 Lionel Messi
+        "Q483837",  # 2018 Luka Modrić
+        "Q1912",  # 2022 Karim Benzema
+        "Q20994118",  # 2024 Rodri
+        "Q20851003",  # 2025 Ousmane Dembélé
+    }
+)
 
 
 def _find_unnormalized_club_label_issue(label: str) -> str | None:
@@ -2485,17 +2540,101 @@ class PuzzleVerifier:
                                 lname,
                             )
 
-        # 1e. Tier-1 Honours registry Wikidata P2446 consistency audit
-        honours_path = os.path.join(PROJECT_ROOT, "data", "honours_registry.json")
+        # 1e. Tier-1 Honours registry Wikidata P2446 consistency & Ballon d'Or verification audit
+        honours_path = getattr(self, "_honours_registry_path", None) or os.path.join(
+            PROJECT_ROOT, "data", "honours_registry.json"
+        )
         if os.path.exists(honours_path):
             try:
                 hr_payload = load_json_cached(honours_path)
+                payload_cov_window = str(hr_payload.get("coverage_window") or "")
+                payload_bd_match = _BALLON_DOR_RANGE_RE.search(payload_cov_window)
+                payload_bd_range = (
+                    f"{payload_bd_match.group(1)}–{payload_bd_match.group(2)}"
+                    if payload_bd_match
+                    else None
+                )
                 for h_obj in hr_payload.get("honours", []):
                     hid = h_obj.get("id", "unknown")
-                    for entry in h_obj.get("entries", []):
+                    entries = h_obj.get("entries", [])
+                    players_list = h_obj.get("players", [])
+                    if hid == "ballon_dor":
+                        cov_en = str(h_obj.get("coverage") or "")
+                        cov_es = str(h_obj.get("coverage_es") or "")
+                        en_m = _BALLON_DOR_RANGE_RE.search(cov_en)
+                        es_m = _BALLON_DOR_RANGE_RE.search(cov_es)
+                        en_range = f"{en_m.group(1)}–{en_m.group(2)}" if en_m else None
+                        es_range = f"{es_m.group(1)}–{es_m.group(2)}" if es_m else None
+                        if not payload_bd_range or not en_range or not es_range:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"data/honours_registry.json (ballon_dor): missing 1956–YYYY coverage window "
+                                f"(coverage_window={payload_cov_window!r}, coverage={cov_en!r}, coverage_es={cov_es!r})",
+                                "player",
+                                "honours_registry.json",
+                            )
+                        elif len({payload_bd_range, en_range, es_range}) > 1:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"data/honours_registry.json (ballon_dor): coverage window mismatch "
+                                f"(coverage_window={payload_bd_range!r}, coverage={en_range!r}, coverage_es={es_range!r})",
+                                "player",
+                                "honours_registry.json",
+                            )
+                        else:
+                            from scripts.sync_honours_registry import HONOUR_DEFINITIONS
+
+                            bd_def = next(
+                                (d for d in HONOUR_DEFINITIONS if d.get("id") == "ballon_dor"),
+                                None,
+                            )
+                            expected_max = bd_def.get("max_year") if bd_def else None
+                            if expected_max is not None and en_range != f"1956–{expected_max}":
+                                self.log_issue(
+                                    "master_entities",
+                                    0,
+                                    "ERROR",
+                                    f"data/honours_registry.json (ballon_dor): coverage window {en_range!r} "
+                                    f"disagrees with HONOUR_DEFINITIONS max_year={expected_max}",
+                                    "player",
+                                    "honours_registry.json",
+                                )
+                        entry_names = {
+                            str(e.get("canonical_name") or "").strip()
+                            for e in entries
+                            if isinstance(e, dict)
+                        }
+                        for pname in players_list:
+                            if str(pname).strip() not in entry_names:
+                                self.log_issue(
+                                    "master_entities",
+                                    0,
+                                    "ERROR",
+                                    f"data/honours_registry.json (ballon_dor): player '{pname}' "
+                                    f"listed in 'players' without a verified entry in 'entries'",
+                                    "player",
+                                    str(pname),
+                                )
+                    for entry in entries:
                         epid = entry.get("player_id")
                         method = entry.get("match_method", "")
                         cname = entry.get("canonical_name", "")
+                        if hid == "ballon_dor":
+                            wd_qid = str(entry.get("wikidata_qid") or "").strip()
+                            if wd_qid not in VERIFIED_BALLON_DOR_WINNER_QIDS:
+                                self.log_issue(
+                                    "master_entities",
+                                    0,
+                                    "ERROR",
+                                    f"data/honours_registry.json (ballon_dor): unverified Ballon d'Or entry "
+                                    f"'{cname}' (player_id={epid}, wikidata_qid={wd_qid!r}) is not a verified winner",
+                                    "player",
+                                    cname,
+                                )
                         if is_numeric_entity_id(epid) and method != "p2446_transfermarkt_id":
                             self.log_issue(
                                 "master_entities",
@@ -5684,6 +5823,14 @@ class PuzzleVerifier:
                     )
                 else:
                     resolver = self._get_player_resolver()
+                    ap_nat_by_id = {}
+                    for _ap in self.all_players:
+                        if isinstance(_ap, dict) and _ap.get("player_id") is not None:
+                            _ap_nat = canonicalize_country(
+                                str(_ap.get("Nationality") or "").strip()
+                            )
+                            if _ap_nat:
+                                ap_nat_by_id[str(_ap["player_id"]).strip()] = _ap_nat
                     for pname, rec in hc.items():
                         label = f"historical_careers.json['{pname}']"
                         if not isinstance(rec, dict):
@@ -5711,6 +5858,18 @@ class PuzzleVerifier:
                                     "ERROR",
                                     f"{label}: key name '{pname}' does not match canonical "
                                     f"all_players.json Name '{canon_hc}' for player_id={hc_pid}",
+                                )
+                            hc_nat_canon = canonicalize_country(
+                                str(rec.get("nationality") or "").strip()
+                            )
+                            ap_nat_canon = ap_nat_by_id.get(str(hc_pid).strip(), "")
+                            if hc_nat_canon and ap_nat_canon and hc_nat_canon != ap_nat_canon:
+                                self.log_issue(
+                                    "historical_careers",
+                                    0,
+                                    "ERROR",
+                                    f"{label} (player_id={hc_pid}): Nationality contradiction "
+                                    f"'{hc_nat_canon}' vs all_players.json '{ap_nat_canon}'",
                                 )
                         _check_nat(
                             "historical_careers",

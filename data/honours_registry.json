@@ -3,7 +3,7 @@
   "source": "Wikidata Query Service (SPARQL)",
   "license": "CC0 1.0 Universal",
   "coverage_window": "1990–2026 (plus historic Ballon d'Or legends 1956–2025)",
-  "synced_at": "2026-12-19T10:33:30Z",
+  "synced_at": "2026-12-23T17:38:51Z",
   "honours": [
     {
       "id": "ucl_winner",
@@ -245,6 +245,7 @@
         "Johan Cruyff",
         "John Arne Riise",
         "John O'Shea",
+        "John Obi Mikel",
         "John Robertson",
         "John Stones",
         "John Terry",
@@ -350,7 +351,6 @@
         "Michel Platini",
         "Michelangelo Rampulla",
         "Mikaël Silvestre",
-        "John Obi Mikel",
         "Milan Baros",
         "Mohamed Salah",
         "Munir El Haddadi",
@@ -1156,7 +1156,7 @@
           "canonical_name": "Carlos Tevez",
           "player_id": 4276,
           "wikidata_qid": "Q50600",
-          "wikidata_label": "Carlos Pene",
+          "wikidata_label": "Carlos Tevez",
           "nationality": "Argentina",
           "birth_year": 1984,
           "match_method": "p2446_transfermarkt_id"
@@ -2611,6 +2611,15 @@
           "match_method": "normalized_name_nationality"
         },
         {
+          "canonical_name": "John Obi Mikel",
+          "player_id": 30739,
+          "wikidata_qid": "Q166984",
+          "wikidata_label": "Mikel John Obi",
+          "nationality": "Nigeria",
+          "birth_year": 1987,
+          "match_method": "p2446_transfermarkt_id"
+        },
+        {
           "canonical_name": "John Robertson",
           "player_id": "custom:player:john-robertson-scotland-attack",
           "wikidata_qid": "Q579743",
@@ -3325,7 +3334,7 @@
           "canonical_name": "Mario Gómez",
           "player_id": 6288,
           "wikidata_qid": "Q45766",
-          "wikidata_label": "Mario Gómez",
+          "wikidata_label": "Mario Gomez",
           "nationality": "Germany",
           "birth_year": 1985,
           "match_method": "p2446_transfermarkt_id"
@@ -3553,15 +3562,6 @@
           "wikidata_label": "Mikaël Silvestre",
           "nationality": "France",
           "birth_year": 1977,
-          "match_method": "p2446_transfermarkt_id"
-        },
-        {
-          "canonical_name": "John Obi Mikel",
-          "player_id": 30739,
-          "wikidata_qid": "Q166984",
-          "wikidata_label": "Mikel John Obi",
-          "nationality": "Nigeria",
-          "birth_year": 1987,
           "match_method": "p2446_transfermarkt_id"
         },
         {
@@ -7235,10 +7235,10 @@
       "id": "ballon_dor",
       "en": "Won the Ballon d'Or",
       "es": "Ganó el Balón de Oro",
-      "coverage": "1956–2026 Ballon d'Or winners (historic legends through 2026)",
-      "coverage_es": "Ganadores del Balón de Oro 1956–2026 (leyendas históricas hasta 2026)",
+      "coverage": "1956–2025 Ballon d'Or winners (historic legends through 2025)",
+      "coverage_es": "Ganadores del Balón de Oro 1956–2025 (leyendas históricas hasta 2025)",
       "source_query": "wd:Q166177/wd:Q2291862 p:P1346",
-      "total_resolved": 35,
+      "total_resolved": 34,
       "players": [
         "Alfredo Di Stéfano",
         "Andriy Shevchenko",
@@ -7250,7 +7250,6 @@
         "George Best",
         "George Weah",
         "Gerd Müller",
-        "Harry Kane",
         "Hristo Stoichkov",
         "Jean-Pierre Papin",
         "Johan Cruyff",
@@ -7366,15 +7365,6 @@
           "nationality": "Germany",
           "birth_year": 1945,
           "match_method": "normalized_name_nationality"
-        },
-        {
-          "canonical_name": "Harry Kane",
-          "player_id": 132098,
-          "wikidata_qid": "Q969725",
-          "wikidata_label": "Harry Kane",
-          "nationality": "England",
-          "birth_year": 1993,
-          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Hristo Stoichkov",
