@@ -295,7 +295,7 @@ const DEFAULT_DISPLAY_PREFS = Object.freeze({
 
 let _memoryDisplayPrefs = null;
 
-export const _normalizePrefs = (r) => ({
+const _normalizePrefs = (r) => ({
   theme: r?.theme === 'light' ? 'light' : 'dark',
   contrast: r?.contrast === 'high' ? 'high' : 'default',
   sound: r?.sound === 'off' ? 'off' : 'on',
@@ -327,7 +327,7 @@ export function applyDisplayPrefs(prefs) {
   return n;
 }
 
-export function _syncSettingsSwitchStates(prefs) {
+function _syncSettingsSwitchStates(prefs) {
   const c = _normalizePrefs(prefs);
   [
     ['dark-theme', c.theme === 'dark'],
