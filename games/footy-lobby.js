@@ -551,7 +551,16 @@
       null,
       l
     );
-  const trackScShare = (method, shareChannel, share_surface, shareUrl, snapshot, streak, locale) =>
+  const trackScShare = (
+    method,
+    shareChannel,
+    share_surface,
+    shareUrl,
+    snapshot,
+    streak,
+    locale,
+    extra
+  ) =>
     ui()?.trackEvent?.('daily_scorecard_share', {
       method,
       shareChannel,
@@ -560,6 +569,7 @@
       daily_completed: snapshot.completed,
       streak,
       locale,
+      ...extra,
     });
 
   function buildDailyScorecardText(opts) {
@@ -570,7 +580,9 @@
     const title = scTitle(lang);
     const completedLine = tr(
       'daily_scorecard_completed',
-      `${snapshot.completed}/${snapshot.total} ${isEs ? 'Completados' : 'Completed'}`,
+      isEs
+        ? `${snapshot.completed}/${snapshot.total} Completados`
+        : `${snapshot.completed}/${snapshot.total} Completed`,
       { completed: snapshot.completed, total: snapshot.total },
       lang
     );
@@ -719,7 +731,7 @@
     const isEs = lang === 'es';
     const dateStr = getUtcTodayStr(cfg.dateStr);
     const shareUrl = buildDailyScorecardUrl(lang, 'image');
-    const trackShare = (method) =>
+    const trackShare = (method, extra) =>
       trackScShare(
         method,
         'image',
@@ -727,8 +739,12 @@
         shareUrl,
         snapshot,
         arcadeStreak,
-        lang
+        lang,
+        extra
       );
+
+    const errToast = () =>
+      ui()?.toast?.(tr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang), 'error');
 
     try {
       const renderer = await loadScorecardImageModule(cfg.loadRenderer);
@@ -762,13 +778,21 @@
 
       if (result.method === 'web_share_image' || result.method === 'cancelled') {
         trackShare(result.method === 'cancelled' ? 'native_share_cancelled' : result.method);
+      } else if (result.downloaded === false) {
+        errToast();
+        trackShare('image_download_failed', { outcome_reason: 'download_unavailable' });
       } else {
         ui()?.toast?.(tr('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', null, lang), 'success');
         trackShare('image_download');
       }
       return result;
     } catch (err) {
-      ui()?.toast?.(tr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang), 'error');
+      const outcome_reason =
+        String(err?.name || 'unknown_error')
+          .replace(/[^a-zA-Z0-9_-]/g, '_')
+          .slice(0, 48) || 'unknown_error';
+      errToast();
+      trackShare('image_error', { outcome_reason });
       return { method: 'error', error: err };
     }
   }
@@ -851,7 +875,7 @@
       const nextGame = snapshot.nextGame;
       const playNextText = tr(
         'play_next_game',
-        `${isEs ? 'SIGUIENTE' : 'PLAY NEXT'}: ${nextGame.title}`,
+        isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`,
         { game: nextGame.title },
         lang
       );
@@ -908,7 +932,11 @@
         shareImageBtnEl.innerHTML = `${downloadSvg}<span>${genLabel}</span>`;
         Promise.resolve(shareDailyScorecardImage({ snapshot, arcadeStreak, lang }))
           .then((res) => {
-            if (res && (res.method === 'image_download' || res.method === 'web_share_image')) {
+            if (
+              res &&
+              (res.method === 'web_share_image' ||
+                (res.method === 'image_download' && res.downloaded !== false))
+            ) {
               shareImageBtnEl.innerHTML = `${downloadSvg}<span>${savedBtnLabel}</span>`;
               setTimeout(restore, 1400);
             } else {

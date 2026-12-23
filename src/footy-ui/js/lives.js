@@ -1,6 +1,6 @@
 // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
 import { $id, $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey, playSfx } from './core.js';
-import { normalizeStr } from './normalization.js';
+import { isPlayerMatch, normalizeStr } from './normalization.js';
 import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
@@ -451,23 +451,15 @@ export function resolveOverridePlayerId(ov, list, opts) {
 
 export function upsertOverridePlayer(pool, ov, defaults) {
   if (!Array.isArray(pool) || !ov?.player_name) return false;
-  const ovPid = normOverridePid(ov.player_id) ?? normOverridePid(defaults?.player_id);
-  const normName = normalizeStr(ov.player_name);
-  if (
-    pool.some((p) => {
-      const pPid = normOverridePid(p?.player_id);
-      return ovPid && pPid ? pPid === ovPid : normalizeStr(p?.Name) === normName;
-    })
-  ) {
-    return false;
-  }
-  pool.push({
+  const entry = {
     player_id: (ov.player_id ?? '') !== '' ? ov.player_id : null,
     Name: ov.player_name,
     Nationality: ov.nationality || '',
     Position: 'Player',
     ...defaults,
-  });
+  };
+  if (pool.some((p) => isPlayerMatch(entry, p))) return false;
+  pool.push(entry);
   return true;
 }
 
