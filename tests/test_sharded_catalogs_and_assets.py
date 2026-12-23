@@ -984,8 +984,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
         self.assertEqual(
             len(league_mode_pages),
-            24,
-            f"Expected 24 curated playable League x Mode pages, found {len(league_mode_pages)}",
+            54,
+            f"Expected 54 curated playable League x Mode pages, found {len(league_mode_pages)}",
         )
         deployed_pages = (
             non_game_pages
@@ -1101,7 +1101,7 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # PWA event buffer shim inlined via games/footy-consent-init.min.js, to 15.75 KB
         # (+0.10 KB) after PR #592 added 4 strategy guide links to GEO:GAME_FOOTER_LINKS,
         # and to 16.0 KB (+0.25 KB) for PR #593 Pass & Play VideoGame playMode/numberOfPlayers
-        # JSON-LD, 4th FAQ, and 2-player guide footer link.
+        # JSON-LD, 4th FAQ, 2-player guide footer link, and PR #595 54-route promoted league links.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,

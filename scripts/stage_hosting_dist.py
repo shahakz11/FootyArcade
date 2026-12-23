@@ -868,6 +868,65 @@ def _verify_answers_hubs(dist_dir: Path) -> list[str]:
     return errors
 
 
+def _verify_curated_league_mode_pages(dist_dir: Path) -> list[str]:
+    """Verify all curated League x Mode canonical pages exist with metadata and bilingual parity."""
+    if not (dist_dir / "leagues" / "premier-league" / "club-connect").is_dir():
+        return []
+
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES, SITE_URL
+
+    errors: list[str] = []
+    sitemap_path = dist_dir / "sitemap.xml"
+    sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
+    llms_path = dist_dir / "llms.txt"
+    llms_text = llms_path.read_text(encoding="utf-8") if llms_path.is_file() else ""
+
+    for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
+        en_url = f"{SITE_URL}{en_path}"
+        es_url = f"{SITE_URL}{es_path}"
+        for rel_path, expected_canon in ((en_path, en_url), (es_path, es_url)):
+            page_file = dist_dir / rel_path.lstrip("/") / "index.html"
+            if not page_file.is_file():
+                errors.append(
+                    f"Missing curated League x Mode page in dist/: {rel_path.lstrip('/')}index.html"
+                )
+                continue
+            try:
+                html_text = page_file.read_text(encoding="utf-8")
+            except OSError as exc:
+                errors.append(f"Unable to read curated League x Mode page {rel_path}: {exc}")
+                continue
+
+            if f'<link rel="canonical" href="{expected_canon}"' not in html_text:
+                errors.append(
+                    f"Curated League x Mode page missing self-canonical {expected_canon}: {rel_path}"
+                )
+            for hreflang, target_url in (
+                ("en", en_url),
+                ("es", es_url),
+                ("x-default", en_url),
+            ):
+                if (
+                    f'<link rel="alternate" hreflang="{hreflang}" href="{target_url}"'
+                    not in html_text
+                ):
+                    errors.append(
+                        f"Curated League x Mode page missing hreflang={hreflang} -> {target_url}: {rel_path}"
+                    )
+            if sitemap_text and f"<loc>{expected_canon}</loc>" not in sitemap_text:
+                errors.append(
+                    f"Curated League x Mode URL missing from dist/sitemap.xml: {expected_canon}"
+                )
+            if llms_text and expected_canon not in llms_text:
+                errors.append(
+                    f"Curated League x Mode URL missing from dist/llms.txt: {expected_canon}"
+                )
+
+    return errors
+
+
 def verify_staged_dist(
     dist_dir: Path,
     allowed_root_files: Iterable[str] = ALLOWED_ROOT_FILES,
@@ -1067,6 +1126,9 @@ def verify_staged_dist(
 
     # 12. Verify answers hubs have zero broken internal links and zero live PUZZLE_NUMBER spoilers.
     errors.extend(_verify_answers_hubs(dist_dir))
+
+    # 13. Verify all curated League x Mode canonical pages exist with canonical + hreflang parity.
+    errors.extend(_verify_curated_league_mode_pages(dist_dir))
 
     return errors, {
         "files": total_files,

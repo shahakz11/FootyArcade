@@ -6149,17 +6149,25 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         lmeta = build_league_mode_pages.LEAGUE_META[league_slug]
         lname = lmeta["name_es"] if is_es else lmeta["name_en"]
         hub_href = lmeta["hub_es"] if is_es else lmeta["hub_en"]
+        promoted_for_league = [
+            m
+            for m in build_league_mode_pages.PROMOTED_MODES
+            if (league_slug, m["game_id"]) in build_league_mode_pages.PROMOTED_ROUTE_MAP
+        ]
+        mode_count_badge = (
+            f"{len(promoted_for_league)} MODOS" if is_es else f"{len(promoted_for_league)} MODES"
+        )
         mode_links_html = "\n".join(
             f'                    <a href="{build_league_mode_pages.PROMOTED_ROUTE_MAP[(league_slug, m["game_id"])]["es_path" if is_es else "en_path"]}" class="inline-flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">'
             f"<span>{esc(m['name_es'] if is_es else m['name_en'])}</span>"
             f'<span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>'
-            for m in build_league_mode_pages.PROMOTED_MODES
+            for m in promoted_for_league
         )
         league_mode_cards.append(
             f"""            <div class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
                 <div class="flex items-center justify-between gap-2">
                     <a href="{hub_href}" class="font-headline text-xl italic uppercase text-accent hover:underline">{esc(lname)}</a>
-                    <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">{"4 MODOS" if is_es else "4 MODES"}</span>
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">{mode_count_badge}</span>
                 </div>
                 <div class="grid grid-cols-1 gap-2">
 {mode_links_html}

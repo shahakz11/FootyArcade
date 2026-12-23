@@ -129,7 +129,7 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
 
 NON_DAILY_MANIFEST_ROUTE_SET: frozenset[str] = frozenset(NON_DAILY_MANIFEST_ROUTES)
 
-# Shared registry of all 12 curated playable League x Mode EN/ES pairs (24 canonical URLs)
+# Shared registry of all 27 curated playable League x Mode EN/ES pairs (54 canonical URLs)
 CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
     (
         "Premier League Club Connect / Conexión de Clubes",
@@ -190,6 +190,81 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
         "Champions League Lin'em Up / Once Inicial",
         "/leagues/champions-league/linem-up/",
         "/es/ligas/champions-league/once-inicial/",
+    ),
+    (
+        "World Cup Top Transfers / Top Fichajes del Mundial",
+        "/leagues/world-cup/top-transfers/",
+        "/es/ligas/world-cup/top-fichajes/",
+    ),
+    (
+        "World Cup Top Scorers / Máximos Goleadores del Mundial",
+        "/leagues/world-cup/top-scorers/",
+        "/es/ligas/world-cup/maximos-goleadores/",
+    ),
+    (
+        "World Cup Lin'em Up / Once Inicial del Mundial",
+        "/leagues/world-cup/linem-up/",
+        "/es/ligas/world-cup/once-inicial/",
+    ),
+    (
+        "Serie A Club Connect / Conexión de Clubes",
+        "/leagues/serie-a/club-connect/",
+        "/es/ligas/serie-a/conexion-de-clubes/",
+    ),
+    (
+        "Serie A Top Transfers / Top Fichajes",
+        "/leagues/serie-a/top-transfers/",
+        "/es/ligas/serie-a/top-fichajes/",
+    ),
+    (
+        "Serie A Top Scorers / Máximos Goleadores",
+        "/leagues/serie-a/top-scorers/",
+        "/es/ligas/serie-a/maximos-goleadores/",
+    ),
+    (
+        "Serie A Lin'em Up / Once Inicial",
+        "/leagues/serie-a/linem-up/",
+        "/es/ligas/serie-a/once-inicial/",
+    ),
+    (
+        "Bundesliga Club Connect / Conexión de Clubes",
+        "/leagues/bundesliga/club-connect/",
+        "/es/ligas/bundesliga/conexion-de-clubes/",
+    ),
+    (
+        "Bundesliga Top Transfers / Top Fichajes",
+        "/leagues/bundesliga/top-transfers/",
+        "/es/ligas/bundesliga/top-fichajes/",
+    ),
+    (
+        "Bundesliga Top Scorers / Máximos Goleadores",
+        "/leagues/bundesliga/top-scorers/",
+        "/es/ligas/bundesliga/maximos-goleadores/",
+    ),
+    (
+        "Bundesliga Lin'em Up / Once Inicial",
+        "/leagues/bundesliga/linem-up/",
+        "/es/ligas/bundesliga/once-inicial/",
+    ),
+    (
+        "Ligue 1 Club Connect / Conexión de Clubes",
+        "/leagues/ligue-1/club-connect/",
+        "/es/ligas/ligue-1/conexion-de-clubes/",
+    ),
+    (
+        "Ligue 1 Top Transfers / Top Fichajes",
+        "/leagues/ligue-1/top-transfers/",
+        "/es/ligas/ligue-1/top-fichajes/",
+    ),
+    (
+        "Ligue 1 Top Scorers / Máximos Goleadores",
+        "/leagues/ligue-1/top-scorers/",
+        "/es/ligas/ligue-1/maximos-goleadores/",
+    ),
+    (
+        "Ligue 1 Lin'em Up / Once Inicial",
+        "/leagues/ligue-1/linem-up/",
+        "/es/ligas/ligue-1/once-inicial/",
     ),
 )
 

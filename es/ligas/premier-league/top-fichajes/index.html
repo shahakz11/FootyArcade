@@ -189,7 +189,7 @@
           "@type": "HowToStep",
           "position": 2,
           "name": "Nombra fichajes récord",
-          "text": "Escribe y selecciona futbolistas del buscador para desbloquear traspasos récord antes de agotar tus 5 vidas."
+          "text": "Escribe y selecciona futbolistas del buscador para desbloquear traspasos récord antes de agotar tus 5 vidas. (Premier League: 5 Vidas)."
         },
         {
           "@type": "HowToStep",
@@ -205,34 +205,34 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "¿Cuántos puzzles incluye Top Fichajes de la Premier League?",
+          "name": "¿Cuántos clubes ingleses tienen tablero en Top Fichajes de la Premier League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Esta página dedicada de Top Fichajes de la Premier League incluye 32 tableros de traspasos verificados de Transfermarkt (actualizados a junio de 2026), todos jugables al instante en el navegador con 5 Vidas y sin crear cuenta."
+            "text": "Dispones de 32 historiales ingleses —incluidos Liverpool, Chelsea, Manchester City y Wolves— con los 10 fichajes definitivos más caros de cada club en euros (€)."
           }
         },
         {
           "@type": "Question",
-          "name": "¿Cuentan las cesiones en Top Fichajes de la Premier League?",
+          "name": "¿Qué fichaje encabeza la referencia de la Premier League en Playmaker?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. Top Fichajes de la Premier League solo incluye traspasos permanentes verificados en euros (€) en Transfermarkt (actualizado a junio de 2026); por ejemplo, Alexander Isak lidera nuestra referencia con €145M (Liverpool, 2025)."
+            "text": "Alexander Isak lidera los registros ingleses con €145M (Liverpool, 2025), acompañado por récords como Enzo Fernández (€121M, Chelsea)."
           }
         },
         {
           "@type": "Question",
-          "name": "¿Mi progreso en Top Fichajes de la Premier League afecta mi racha diaria global?",
+          "name": "¿Por qué los precios ingleses aparecen en euros y sin cesiones?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No. Tu progreso en los paquetes de la Premier League se guarda de forma aislada en el navegador (localStorage) para que puedas jugar toda la colección sin alterar tu racha diaria global en el modo principal."
+            "text": "Transfermarkt unifica cada compra en euros (€) según el tipo de cambio histórico y excluye préstamos temporales para comparar clubes con el mismo criterio."
           }
         },
         {
           "@type": "Question",
-          "name": "¿Cómo puedo cambiar entre los puzzles de Top Fichajes de la Premier League?",
+          "name": "¿Cómo ordenar fichajes muy parejos entre €55M y €75M en Chelsea o City?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Usa los botones Anterior y Siguiente junto al contador del tablero para recorrer los 32 tableros de traspasos, o vuelve al hub de Premier League para probar otros modos de trivia de fútbol."
+            "text": "Asegura primero los récords por encima de €90M y utiliza el año de llegada y el club vendedor para distinguir defensas, arqueros y extremos sin agotar tus 5 Vidas."
           }
         }
       ]
@@ -389,21 +389,111 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
             </nav>
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    Premier League Top Fichajes: Estadísticas y Estrategia Verificadas
+                    Premier League Top Fichajes: Archivo y Estrategia
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Este reto dedicado de <strong>Top Fichajes de la Premier League</strong> reúne <strong>32 tableros de traspasos</strong> verificados con registros de Transfermarkt actualizados a junio de 2026. Como referencia del archivo de la competición, <strong>Erling Haaland</strong> sostiene el récord de una campaña con <strong>36 goles</strong> (Manchester City, 2022/23), <strong>Erling Haaland</strong> encabezó 2025/26 con <strong>27 tantos</strong>, <strong>Alexander Isak</strong> marca la referencia de fichajes rastreados con <strong>€145M</strong> (Liverpool, 2025) y Once Inicial archiva <strong>96 partidos clásicos</strong> como Manchester City vs Arsenal FC (2–1, 2026).
+                    El archivo inglés de <strong>Top Fichajes</strong> reúne <strong>32 tableros de traspasos</strong> de Transfermarkt (junio 2026). En la Premier League, <strong>Erling Haaland</strong> firma el tope de <strong>36 goles</strong> (Manchester City, 2022/23), <strong>Alexander Isak</strong> marca €145M (Liverpool, 2025) y el catálogo suma <strong>96 clásicos</strong> como Manchester City vs Arsenal FC (2–1, 2026).
                 </p>
+                <div class="space-y-2.5 pt-1">
+                    <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
+                        Fichajes Récord Verificados por Club de la Premier League
+                    </h3>
+                    <div class="overflow-x-auto rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+                        <table aria-labelledby="transfermarkt-records-heading" class="w-full text-left text-xs font-mono text-on-surface-variant">
+                            <thead class="border-b border-white/10">
+                                <tr>
+                                <th scope="col" class="py-2 pr-3 font-bold text-on-background whitespace-nowrap">Club</th>
+                                <th scope="col" class="py-2 pr-3 font-bold text-on-background whitespace-nowrap">Fichaje Récord</th>
+                                <th scope="col" class="py-2 pr-3 font-bold text-on-background whitespace-nowrap">Procedencia</th>
+                                <th scope="col" class="py-2 pr-3 font-bold text-on-background whitespace-nowrap">Coste (€)</th>
+                                <th scope="col" class="py-2 pr-3 font-bold text-on-background whitespace-nowrap">Año</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Liverpool</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alexander Isak</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Newcastle United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€145M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2025</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Chelsea</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Enzo Fernández</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Benfica</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€121M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2023</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Manchester City</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jack Grealish</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Aston Villa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€117.5M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2021</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Arsenal</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Declan Rice</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">West Ham United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€116.6M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2023</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Manchester United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paul Pogba</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€105M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2016</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Newcastle United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alexander Isak</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Real Sociedad</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€77.5M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2022</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Tottenham</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Xavi Simons</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Leipzig</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€65M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2025</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Aston Villa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Amadou Onana</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Everton</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€59.4M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2024</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">West Ham United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Sébastien Haller</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Eintracht Frankfurt</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€50M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2019</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wolves</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Matheus Cunha</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Atletico Madrid</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€50M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2023</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
-                    Cómo ganar en Top Fichajes de la Premier League
+                    Claves tácticas · Premier League Top Fichajes
                 </h3>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
                     En Top Fichajes de la Premier League todos los traspasos se muestran en euros (€) verificados de Transfermarkt y se excluyen las cesiones. Empieza por los fichajes récord de Liverpool, Chelsea, Manchester City, Arsenal y Manchester United, y usa la pista de año para ordenar compras muy juntas entre €50M y €75M, incluidos porteros y arqueros récord.
                 </p>
                 <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
-                    <p><strong>Cobertura verificada:</strong> 32 tableros de traspasos de Premier League respaldados por Transfermarkt, actualizados a junio de 2026. Progreso guardado por separado en tu navegador.</p>
-                    <p><a href="/es/ligas/premier-league/" class="text-accent hover:underline font-bold">Hub de Premier League</a> <span aria-hidden="true">·</span> <a href="/es/games/top_transfers.html" class="text-accent hover:underline font-bold">Modo Diario Global (Top Fichajes)</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/" class="text-accent hover:underline font-bold">Guía de Estrategia de Top Fichajes</a></p>
-                    <p><strong>Más modos de la Premier League:</strong> <a href="/es/ligas/premier-league/conexion-de-clubes/" class="text-accent hover:underline font-bold">Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/maximos-goleadores/" class="text-accent hover:underline font-bold">Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/once-inicial/" class="text-accent hover:underline font-bold">Once Inicial</a></p>
+                    <p><strong>Cobertura verificada:</strong> 32 tableros de traspasos de la Premier League (Transfermarkt, junio de 2026).</p>
+                    <p><a href="/es/ligas/premier-league/" class="text-accent hover:underline font-bold">Hub de la Premier League</a> <span aria-hidden="true">·</span> <a href="/es/games/top_transfers.html" class="text-accent hover:underline font-bold">Modo Diario (Top Fichajes)</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/" class="text-accent hover:underline font-bold">Guía de Top Fichajes</a></p>
+                    <p><strong>Otros modos de la Premier League:</strong> <a href="/es/ligas/premier-league/conexion-de-clubes/" class="text-accent hover:underline font-bold">Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/maximos-goleadores/" class="text-accent hover:underline font-bold">Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/once-inicial/" class="text-accent hover:underline font-bold">Once Inicial</a></p>
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
@@ -417,7 +507,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                         <tbody class="divide-y divide-white/5">
                             <tr>
                                 <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Competición</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Premier League</td>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Premier League (2012/13–2025/26)</td>
                             </tr>
                             <tr>
                                 <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Paquete Jugable</th>
@@ -428,12 +518,8 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2.5 pl-4 text-on-surface-variant">5 Vidas</td>
                             </tr>
                             <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Fuente de Datos</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (actualizado a junio de 2026)</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Acceso</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">100% gratis en navegador · sin registro · racha aislada</td>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Fuente</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (junio de 2026)</td>
                             </tr>
                         </tbody>
                     </table>
@@ -455,7 +541,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
                         <div class="min-w-0">
                             <h3 class="font-title text-sm font-bold text-on-background">Nombra fichajes récord</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Escribe y selecciona futbolistas del buscador para desbloquear traspasos récord antes de agotar tus 5 vidas.</p>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Escribe y selecciona futbolistas del buscador para desbloquear traspasos récord antes de agotar tus 5 vidas. (Premier League: 5 Vidas).</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
@@ -474,31 +560,31 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                 <div class="space-y-2.5">
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
-                            <span>¿Cuántos puzzles incluye Top Fichajes de la Premier League?</span>
+                            <span>¿Cuántos clubes ingleses tienen tablero en Top Fichajes de la Premier League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Esta página dedicada de Top Fichajes de la Premier League incluye 32 tableros de traspasos verificados de Transfermarkt (actualizados a junio de 2026), todos jugables al instante en el navegador con 5 Vidas y sin crear cuenta.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Dispones de 32 historiales ingleses —incluidos Liverpool, Chelsea, Manchester City y Wolves— con los 10 fichajes definitivos más caros de cada club en euros (€).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
-                            <span>¿Cuentan las cesiones en Top Fichajes de la Premier League?</span>
+                            <span>¿Qué fichaje encabeza la referencia de la Premier League en Playmaker?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">No. Top Fichajes de la Premier League solo incluye traspasos permanentes verificados en euros (€) en Transfermarkt (actualizado a junio de 2026); por ejemplo, Alexander Isak lidera nuestra referencia con €145M (Liverpool, 2025).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Alexander Isak lidera los registros ingleses con €145M (Liverpool, 2025), acompañado por récords como Enzo Fernández (€121M, Chelsea).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
-                            <span>¿Mi progreso en Top Fichajes de la Premier League afecta mi racha diaria global?</span>
+                            <span>¿Por qué los precios ingleses aparecen en euros y sin cesiones?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">No. Tu progreso en los paquetes de la Premier League se guarda de forma aislada en el navegador (localStorage) para que puedas jugar toda la colección sin alterar tu racha diaria global en el modo principal.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Transfermarkt unifica cada compra en euros (€) según el tipo de cambio histórico y excluye préstamos temporales para comparar clubes con el mismo criterio.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
-                            <span>¿Cómo puedo cambiar entre los puzzles de Top Fichajes de la Premier League?</span>
+                            <span>¿Cómo ordenar fichajes muy parejos entre €55M y €75M en Chelsea o City?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Usa los botones Anterior y Siguiente junto al contador del tablero para recorrer los 32 tableros de traspasos, o vuelve al hub de Premier League para probar otros modos de trivia de fútbol.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Asegura primero los récords por encima de €90M y utiliza el año de llegada y el club vendedor para distinguir defensas, arqueros y extremos sin agotar tus 5 Vidas.</p>
                     </details>
                 </div>
             </section>
