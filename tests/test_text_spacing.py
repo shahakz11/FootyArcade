@@ -41,7 +41,8 @@ CHECK_CLIPPING_JS = """
         if (
             el.classList.contains('sr-only') ||
             el.classList.contains('fa-sr-only') ||
-            el.closest('.sr-only, .fa-sr-only')
+            el.closest('.sr-only, .fa-sr-only') ||
+            (el.classList.contains('fa-skip-link') && !el.matches(':focus-visible'))
         ) {
             continue;
         }

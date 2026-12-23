@@ -20,7 +20,7 @@ import {
   remapEmojiGrid,
 } from './core.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum } from './registry.js';
-import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { FootyAnnouncer, FootyDialog, initBypassAndLandmarks } from './accessibility.js';
 import { toast, notifyLoadError, _bindLazy } from './notifications.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
@@ -74,6 +74,7 @@ export function bootstrapFootyRuntime(
       FootyAnnouncer,
       announce: (...a) => FootyAnnouncer.announce(...a),
       FootyDialog,
+      initBypassAndLandmarks,
       FootyStorage,
       initAccentColor,
       isSpanishLocale,
@@ -112,6 +113,7 @@ export function bootstrapFootyRuntime(
   global.FootyConsent = FootyConsent;
 
   const boot = () => {
+    initBypassAndLandmarks();
     FootyAnnouncer.init();
     const daily = onPreBoot?.();
     initAnalyticsAndConsent();
