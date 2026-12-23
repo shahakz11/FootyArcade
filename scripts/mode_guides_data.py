@@ -3865,7 +3865,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "paragraphs": [
                     "Starting a local 2-player match takes less than ten seconds and requires zero account creation or room codes. Open any of the 6 supported modes—Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, or More or Less—and tap the Pass & Play button in the top header (or open the page with ?mode=pass-and-play).",
                     "In the setup modal, enter custom player names (up to 16 characters each), choose your starting lives budget (3, 5, or 7 lives per player), and pick either the Current Puzzle or one of 7 themed League Packs (Champions League, Premier League, La Liga, Serie A, Bundesliga, Ligue 1, or World Cup). Player 1 and Player 2 are color-coded on the board so every claimed slot clearly shows who scored it.",
-                    "All Pass & Play match state lives strictly in browser memory and never overwrites your solo daily streak or localStorage history. Each player receives 1 hint per round, and if a disputed transfer, appearance, or spelling alias appears on VAR-enabled modes, Check VAR audits the claim against verified Transfermarkt records through June 2026 (September 2025 for More or Less).",
+                    "All Pass & Play match state lives strictly in browser memory and never overwrites your solo daily streak or localStorage history. Each player receives 1 hint per round, and if a disputed transfer, appearance, or spelling alias appears on VAR-enabled modes, Check VAR audits the claim against verified Transfermarkt records through June 2026.",
                 ],
                 "tip": "Want an instant pub or half-time decider? Set Pass & Play to 3 lives on Top Transfers or Anyone But with the Champions League Pack.",
             },
@@ -3887,7 +3887,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "paragraphs": [
                     "Keeping a daily trivia rivalry alive is easier when nobody forgets the 00:00 UTC rollover. Playmaker includes a client-side daily reminder tool that exports a recurring RFC 5545 .ics calendar file (playmaker-daily-reminder.ics) or opens a prefilled Google Calendar deep link at your chosen local time—with zero push notification spam or email collection.",
                     "At the end of a solo run, Open Challenge, or 2-Player Pass & Play match, Playmaker generates both spoiler-free Wordle-style emoji grids and crisp Canvas 2D PNG scorecards. Download or share the PNG scorecard directly to social media or group chats to show off a clean sweep, a clutch Unicorn stamp in Passport FC, or a decisive Pass & Play win.",
-                    "Every stat and answer across both English (/) and Spanish (/es/) versions is backed by verified Transfermarkt records through June 2026 (September 2025 for More or Less) plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up, ensuring fair debates no matter which language your opponent plays in.",
+                    "Every stat and answer across both English (/) and Spanish (/es/) versions is backed by verified Transfermarkt records through June 2026 plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up, ensuring fair debates no matter which language your opponent plays in.",
                 ],
                 "tip": "Use the header EN | ES switcher to let bilingual friends play the exact same puzzle in English or Spanish while keeping identical verified answers.",
             },
@@ -3990,7 +3990,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
             (
                 "Más o Menos (/es/games/more_or_less.html)",
                 "Alterna predicciones de mayor o menor en una cadena de 10 rondas con 8 métricas de Transfermarkt.",
-                "5 vidas solo (3/5/7 en P&P) · Sep. 2025",
+                "5 vidas solo (3/5/7 en P&P) · Junio 2026",
                 "Compara el techo de cada métrica: partidos y minutos crecen de forma muy distinta a goles o títulos.",
             ),
         ],
@@ -4002,7 +4002,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "paragraphs": [
                     "Iniciar una partida local para 2 jugadores toma menos de diez segundos y no requiere cuentas ni códigos de sala. Abre cualquiera de los 6 modos compatibles —Top Fichajes, Máximos Goleadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos o Más o Menos— y pulsa el botón Pasar y Jugar en la cabecera superior (o entra con ?mode=pass-and-play).",
                     "En la ventana de configuración, escribe los nombres de ambos jugadores (hasta 16 caracteres), elige el número de vidas por jugador (3, 5 o 7) y selecciona el Reto Actual o uno de los 7 Packs de Ligas (Champions League, Premier League, La Liga, Serie A, Bundesliga, Ligue 1 o Mundial). El Jugador 1 y el Jugador 2 tienen colores propios en el tablero para identificar cada acierto al instante.",
-                    "Todo el estado de Pasar y Jugar se mantiene estrictamente en la memoria del navegador y nunca sobrescribe tu racha diaria individual ni tu historial en localStorage. Cada jugador cuenta con 1 pista por ronda y, en los modos con VAR activo, Revisar VAR audita en vivo cualquier respuesta discutida frente a los registros verificados de Transfermarkt hasta junio de 2026 (septiembre de 2025 en Más o Menos).",
+                    "Todo el estado de Pasar y Jugar se mantiene estrictamente en la memoria del navegador y nunca sobrescribe tu racha diaria individual ni tu historial en localStorage. Cada jugador cuenta con 1 pista por ronda y, en los modos con VAR activo, Revisar VAR audita en vivo cualquier respuesta discutida frente a los registros verificados de Transfermarkt hasta junio de 2026.",
                 ],
                 "tip": "¿Quieres un desempate rápido en el entretiempo? Configura Pasar y Jugar a 3 vidas en Top Fichajes o Cualquiera Menos con el Pack Champions League.",
             },
@@ -4024,7 +4024,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "paragraphs": [
                     "Mantener viva una rivalidad diaria es mucho más fácil cuando nadie olvida el reinicio de las 00:00 UTC. Playmaker incluye una herramienta local de recordatorios diarios que descarga un archivo recurrente RFC 5545 .ics (playmaker-daily-reminder.ics) o abre un enlace directo a Google Calendar a tu hora preferida, sin correos ni notificaciones invasivas.",
                     "Al finalizar una partida individual, un Desafío Abierto o un duelo de Pasar y Jugar para 2 jugadores, Playmaker genera tanto cuadrículas de emojis sin spoilers como nítidas tarjetas de puntuación PNG renderizadas en Canvas 2D. Descarga o comparte la tarjeta PNG en redes o chats para presumir un pleno, un sello de El Unicornio en Pasaporte FC o una victoria ajustada.",
-                    "Cada estadística en español (/es/) e inglés (/) se respalda en registros verificados de Transfermarkt hasta junio de 2026 (septiembre de 2025 para Más o Menos) y actas oficiales de la UEFA, la FIFA y ligas domésticas en Once Inicial, garantizando debates justos en ambos idiomas.",
+                    "Cada estadística en español (/es/) e inglés (/) se respalda en registros verificados de Transfermarkt hasta junio de 2026 y actas oficiales de la UEFA, la FIFA y ligas domésticas en Once Inicial, garantizando debates justos en ambos idiomas.",
                 ],
                 "tip": "Usa el selector ES | EN en la cabecera para que amigos bilingües jueguen exactamente el mismo reto en español o inglés con respuestas idénticas.",
             },

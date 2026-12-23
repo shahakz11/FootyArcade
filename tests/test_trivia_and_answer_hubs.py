@@ -909,10 +909,10 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
     def test_trivia_and_answers_hubs_emit_localized_dataset_jsonld(self):
         """Verify trivia and answers EN/ES hubs emit valid schema.org/Dataset JSON-LD linked to #organization."""
         targets = (
-            ("trivia/index.html", "en", "June 2026", "September 2025"),
-            ("es/trivia/index.html", "es", "junio de 2026", "septiembre de 2025"),
-            ("answers/index.html", "en", "June 2026", "September 2025"),
-            ("es/respuestas/index.html", "es", "junio de 2026", "septiembre de 2025"),
+            ("trivia/index.html", "en", "June 2026", "June 2026"),
+            ("es/trivia/index.html", "es", "junio de 2026", "junio de 2026"),
+            ("answers/index.html", "en", "June 2026", "June 2026"),
+            ("es/respuestas/index.html", "es", "junio de 2026", "junio de 2026"),
         )
         for rel_path, expected_lang, expected_cutoff, expected_mol in targets:
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
@@ -934,7 +934,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             self.assertEqual(ds.get("temporalCoverage"), "1990/2026-06")
             self.assertIn(expected_cutoff, ds.get("description", ""))
             self.assertIn(expected_mol, ds.get("description", ""))
-            self.assertIn("2025-09", ds.get("description", ""))
+            self.assertIn("2026-06", ds.get("description", ""))
             self.assertRegex(ds.get("dateModified", ""), r"^\d{4}-\d{2}-\d{2}$")
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 

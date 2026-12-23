@@ -5660,6 +5660,94 @@ class PuzzleVerifier:
                                             f"{label} ({prof.get('name', '')}): overall.total_ga ({tot_ga}) != overall.total_goals + overall.total_assists ({tot_goals + tot_assists})",
                                         )
 
+                        # Canonical display-name parity against all_players.json strictly by numeric player_id
+                        ap_path = os.path.join(root_dir, "all_players.json")
+                        if os.path.exists(ap_path):
+                            try:
+                                ap_rows = load_json_cached(ap_path)
+                            except Exception:
+                                ap_rows = None
+                            if isinstance(ap_rows, list):
+                                ap_name_by_pid = {}
+                                for ap_entry in ap_rows:
+                                    if not isinstance(ap_entry, dict):
+                                        continue
+                                    ap_pid = ap_entry.get("player_id")
+                                    if isinstance(ap_pid, int) or (
+                                        isinstance(ap_pid, str) and ap_pid.isdigit()
+                                    ):
+                                        ap_nm = str(ap_entry.get("Name") or "").strip()
+                                        if ap_nm:
+                                            ap_name_by_pid[str(int(ap_pid))] = ap_nm
+                                for key, prof in profiles.items():
+                                    if not isinstance(prof, dict):
+                                        continue
+                                    pid_s = str(prof.get("player_id") or key).strip()
+                                    expected_nm = ap_name_by_pid.get(pid_s)
+                                    actual_nm = str(prof.get("name") or "").strip()
+                                    if expected_nm and actual_nm != expected_nm:
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"data/player_career_stats_summary.json[{key}]: display name "
+                                            f"'{actual_nm}' drifts from canonical all_players.json Name '{expected_nm}'",
+                                        )
+
+                        # Cross-mode monotonicity: daily_scorers_games.csv rows must not exceed career club totals
+                        scorers_csv_path = os.path.join(root_dir, "daily_scorers_games.csv")
+                        if os.path.exists(scorers_csv_path):
+                            try:
+                                with open(
+                                    scorers_csv_path, "r", encoding="utf-8", newline=""
+                                ) as sf:
+                                    for row_num, srow in enumerate(csv.DictReader(sf), start=2):
+                                        spid = str(srow.get("player_id") or "").strip()
+                                        if not spid or spid not in profiles:
+                                            continue
+                                        sprof = profiles[spid]
+                                        if not isinstance(sprof, dict):
+                                            continue
+                                        sclub = sprof.get("club")
+                                        if not isinstance(sclub, dict):
+                                            continue
+                                        try:
+                                            row_goals = int(srow.get("goals") or 0)
+                                        except (TypeError, ValueError):
+                                            row_goals = 0
+                                        try:
+                                            row_apps = int(srow.get("appearances") or 0)
+                                        except (TypeError, ValueError):
+                                            row_apps = 0
+                                        club_goals_val = int(sclub.get("goals") or 0)
+                                        club_apps_val = int(sclub.get("appearances") or 0)
+                                        target_lbl = str(srow.get("selected_target") or "").strip()
+                                        if row_goals > club_goals_val:
+                                            self.log_issue(
+                                                "player_career_stats_summary",
+                                                0,
+                                                "ERROR",
+                                                f"Cross-mode goal inversion at daily_scorers_games.csv:{row_num} "
+                                                f"(player_id={spid}, {sprof.get('name', '')}, {target_lbl}): "
+                                                f"Top Scorers goals ({row_goals}) > career club.goals ({club_goals_val})",
+                                            )
+                                        if row_apps > club_apps_val:
+                                            self.log_issue(
+                                                "player_career_stats_summary",
+                                                0,
+                                                "ERROR",
+                                                f"Cross-mode appearance inversion at daily_scorers_games.csv:{row_num} "
+                                                f"(player_id={spid}, {sprof.get('name', '')}, {target_lbl}): "
+                                                f"Top Scorers appearances ({row_apps}) > career club.appearances ({club_apps_val})",
+                                            )
+                            except Exception as exc:
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"Failed cross-mode monotonicity check against daily_scorers_games.csv ({exc})",
+                                )
+
         # 2. Audit historical_careers.json
         hc_path = os.path.join(root_dir, "historical_careers.json")
         if os.path.exists(hc_path):
@@ -6422,8 +6510,8 @@ class PuzzleVerifier:
             STAT_META_BY_KEY,
             _normalize_name_key,
             generate_more_or_less_puzzle,
+            get_homonym_name_keys,
             is_valid_portrait_url,
-            load_eligible_profiles,
         )
 
         stats_path = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
@@ -6439,12 +6527,7 @@ class PuzzleVerifier:
         if not hasattr(self, "_mol_stats_profiles"):
             self._mol_stats_profiles = load_json_cached(stats_path).get("profiles") or {}
         if not hasattr(self, "_mol_homonym_names"):
-            pool = load_eligible_profiles(stats_path)
-            name_counts = {}
-            for item in pool:
-                nk = _normalize_name_key(item.get("name", ""))
-                name_counts[nk] = name_counts.get(nk, 0) + 1
-            self._mol_homonym_names = {nk for nk, cnt in name_counts.items() if cnt > 1}
+            self._mol_homonym_names = get_homonym_name_keys(stats_path)
 
         puzzle = generate_more_or_less_puzzle(puzzle_num, stats_path=stats_path)
         chain = puzzle.get("chain") or []

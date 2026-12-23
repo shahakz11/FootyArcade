@@ -306,9 +306,9 @@ _DEFAULT_FRESHNESS_CONFIG = {
         },
         "mode_overrides": {
             "more_or_less": {
-                "iso_date": "2025-09",
-                "en": "September 2025",
-                "es": "septiembre de 2025",
+                "iso_date": "2026-06",
+                "en": "June 2026",
+                "es": "junio de 2026",
             }
         },
     },
@@ -644,7 +644,7 @@ def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=Non
     mol_cfg = cutoff_cfg.get("mode_overrides", {}).get("more_or_less", {})
 
     default_iso = default_cfg.get("iso_date", "2026-06")
-    mol_iso = mol_cfg.get("iso_date", "2025-09")
+    mol_iso = mol_cfg.get("iso_date", "2026-06")
     default_label = get_dataset_cutoff(lang=lang, root_dir=root_dir)
     mol_label = get_dataset_cutoff(lang=lang, game_id="more_or_less", root_dir=root_dir)
 

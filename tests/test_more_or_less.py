@@ -115,19 +115,25 @@ class TestMoreOrLessGenerator(unittest.TestCase):
 
     def test_all_365_days_have_no_total_assists_and_disambiguate_all_homonyms(self):
         import unicodedata
-        from collections import Counter
 
         stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
         with open(stats_path, "r", encoding="utf-8") as f:
             summary_payload = json.load(f)
 
-        self.assertEqual(summary_payload.get("as_of_date"), "2025-09-30")
+        self.assertEqual(summary_payload.get("as_of_date"), "2026-06-30")
         self.assertNotIn("overall.total_assists", mol.COMPARABLE_STAT_KEYS)
 
         pool = mol.load_eligible_profiles(stats_path)
-        name_counts = Counter(mol._normalize_name_key(p["name"]) for p in pool)
-        homonym_keys = {k for k, v in name_counts.items() if v > 1}
-        self.assertGreaterEqual(len(homonym_keys), 4, "Expected at least 4 homonym pairs in pool")
+        homonym_keys = mol.get_homonym_name_keys(stats_path)
+        self.assertGreaterEqual(
+            len(homonym_keys), 20, "Expected full-catalog homonym keys across summary + all_players"
+        )
+        for expected_name in ("Otávio", "Danilo", "Rodri", "Fernando"):
+            self.assertIn(
+                mol._normalize_name_key(expected_name),
+                homonym_keys,
+                f"Expected homonym key for {expected_name}",
+            )
 
         for p in pool:
             if mol._normalize_name_key(p["name"]) in homonym_keys:
@@ -154,8 +160,42 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
             games = json.load(f)
         mol_cfg = next(g for g in games if g["id"] == "more_or_less")
-        self.assertEqual(mol_cfg["freshnessDate"], "September 2025")
-        self.assertEqual(mol_cfg["freshnessDate_es"], "septiembre de 2025")
+        self.assertEqual(mol_cfg["freshnessDate"], "June 2026")
+        self.assertEqual(mol_cfg["freshnessDate_es"], "junio de 2026")
+
+    def test_more_or_less_has_zero_cross_mode_inversions_against_top_scorers(self):
+        import csv
+
+        stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
+        scorers_csv = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
+        with open(stats_path, "r", encoding="utf-8") as f:
+            profiles = json.load(f)["profiles"]
+
+        inversions = []
+        with open(scorers_csv, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                pid = str(row.get("player_id") or "").strip()
+                if pid not in profiles:
+                    continue
+                club = profiles[pid].get("club", {})
+                ts_goals = int(row.get("goals") or 0)
+                ts_apps = int(row.get("appearances") or 0)
+                if ts_goals > int(club.get("goals") or 0):
+                    inversions.append(
+                        (pid, row.get("player_name"), "goals", ts_goals, club.get("goals"))
+                    )
+                if ts_apps > int(club.get("appearances") or 0):
+                    inversions.append(
+                        (
+                            pid,
+                            row.get("player_name"),
+                            "appearances",
+                            ts_apps,
+                            club.get("appearances"),
+                        )
+                    )
+
+        self.assertEqual(inversions, [], f"Cross-mode inversions found: {inversions[:10]}")
 
     def test_is_valid_portrait_url_accepts_verified_and_rejects_placeholders(self):
         valid_urls = [
@@ -247,7 +287,7 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         import tempfile
 
         fixture = {
-            "as_of_date": "2025-09-30",
+            "as_of_date": "2026-06-30",
             "count": 3,
             "profiles": {
                 "1": {

@@ -22,7 +22,7 @@ PINNED_PLAYER_SCORES_VERSION = "679"
 
 # Club name cleaning patterns
 CLUB_PREFIX_PATTERN = re.compile(
-    r"^(1\.\s*FC|1\.\s*FSV|1\.\s*|Fußballclub|Fussballclub|Футбольный\s+клуб|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club(?!\s+(?:de|du)\b))\s+",
+    r"^(1\.\s*FC|1\.\s*FSV|1\.\s*Fußballclub|1\.\s*Fussballclub|1\.\s*|Fußballclub|Fussballclub|Футбольный\s+клуб|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club(?!\s+(?:de|du)\b))\s+",
     re.I,
 )
 CLUB_SUFFIX_PATTERN = re.compile(
@@ -76,6 +76,8 @@ CLUB_ALIASES = {
     "Fussballclub Red Bull Salzburg": "Red Bull Salzburg",
     "Red Bull Salzburg": "Red Bull Salzburg",
     "RB Salzburg": "Red Bull Salzburg",
+    "1. Fußballclub Heidenheim 1846": "Heidenheim",
+    "Fußballclub Heidenheim 1846": "Heidenheim",
 }
 
 

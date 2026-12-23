@@ -12,13 +12,14 @@ import os
 import random
 import re
 import unicodedata
-from collections import Counter
+from collections import defaultdict
 from typing import Any
 
 from scripts.player_catalog_cache import load_json_cached
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_STATS_PATH = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
+DEFAULT_ALL_PLAYERS_PATH = os.path.join(ROOT_DIR, "all_players.json")
 
 DEFAULT_CHAIN_ROUNDS = 10  # 10 comparisons => 11 nodes in the sliding chain
 MIN_STAR_PEAK_VALUE = 25_000_000
@@ -59,7 +60,8 @@ STAT_META_BY_KEY: dict[str, tuple[str, str, str, str]] = {
     for key, section, field, label_en, label_es in COMPARABLE_STATS
 }
 
-_CACHED_PROFILES: dict[str, list[dict[str, Any]]] = {}
+_CACHED_PROFILES: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+_CACHED_ALL_PLAYERS_PIDS_BY_NAME: dict[tuple[str, int, int], dict[str, set[str]]] = {}
 
 # Verified Transfermarkt player portrait URL pattern (rejects empty strings,
 # default.jpg silhouettes, placeholders, and broken external thumbnails).
@@ -106,11 +108,91 @@ def _normalize_name_key(name: str) -> str:
     return " ".join(ascii_only.lower().split())
 
 
-def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[str, Any]]:
+def _load_all_players_pids_by_name(
+    all_players_path: str | None = DEFAULT_ALL_PLAYERS_PATH,
+) -> dict[str, set[str]]:
+    """Returns cached mapping of normalized name -> set of distinct numeric player_id strings."""
+    if not all_players_path or not os.path.exists(all_players_path):
+        return {}
+    resolved = os.path.abspath(all_players_path)
+    st = os.stat(resolved)
+    cache_key = (resolved, st.st_mtime_ns, st.st_size)
+    if cache_key in _CACHED_ALL_PLAYERS_PIDS_BY_NAME:
+        return _CACHED_ALL_PLAYERS_PIDS_BY_NAME[cache_key]
+
+    rows = load_json_cached(resolved)
+    pids_by_norm: dict[str, set[str]] = defaultdict(set)
+    if isinstance(rows, list):
+        for entry in rows:
+            if not isinstance(entry, dict):
+                continue
+            raw_pid = entry.get("player_id")
+            if raw_pid is None or isinstance(raw_pid, bool):
+                continue
+            pid_str = str(raw_pid).strip()
+            if not pid_str:
+                continue
+            nk = _normalize_name_key(entry.get("Name") or entry.get("name") or "")
+            if nk:
+                pids_by_norm[nk].add(pid_str)
+
+    stale_keys = [k for k in _CACHED_ALL_PLAYERS_PIDS_BY_NAME if k[0] == resolved]
+    for k in stale_keys:
+        del _CACHED_ALL_PLAYERS_PIDS_BY_NAME[k]
+    _CACHED_ALL_PLAYERS_PIDS_BY_NAME[cache_key] = pids_by_norm
+    return pids_by_norm
+
+
+def get_homonym_name_keys(
+    stats_path: str = DEFAULT_STATS_PATH,
+    all_players_path: str | None = DEFAULT_ALL_PLAYERS_PATH,
+) -> frozenset[str]:
+    """
+    Returns normalized names shared by more than one distinct player_id across
+    all profiles in ``stats_path`` plus ``all_players.json``.
+    """
+    resolved = os.path.abspath(stats_path)
+    payload = load_json_cached(resolved)
+    profiles_map = payload.get("profiles") or {}
+
+    pids_by_norm: dict[str, set[str]] = defaultdict(set)
+    for pid_key, profile in profiles_map.items():
+        if not isinstance(profile, dict):
+            continue
+        name = str(profile.get("name") or "").strip()
+        if not name:
+            continue
+        pid = profile.get("player_id")
+        pid_str = str(pid if pid is not None else pid_key).strip()
+        nk = _normalize_name_key(name)
+        if nk and pid_str:
+            pids_by_norm[nk].add(pid_str)
+
+    if all_players_path and os.path.exists(all_players_path):
+        ap_map = _load_all_players_pids_by_name(all_players_path)
+        for nk, pids in pids_by_norm.items():
+            if nk in ap_map:
+                pids.update(ap_map[nk])
+
+    return frozenset(nk for nk, pids in pids_by_norm.items() if len(pids) > 1)
+
+
+def load_eligible_profiles(
+    stats_path: str = DEFAULT_STATS_PATH,
+    all_players_path: str | None = DEFAULT_ALL_PLAYERS_PATH,
+) -> list[dict[str, Any]]:
     """Loads and caches sorted eligible player profiles from player_career_stats_summary.json."""
     resolved = os.path.abspath(stats_path)
     st = os.stat(resolved)
-    cache_key = (resolved, st.st_mtime_ns, st.st_size)
+    ap_resolved = (
+        os.path.abspath(all_players_path)
+        if all_players_path and os.path.exists(all_players_path)
+        else ""
+    )
+    ap_sig = (
+        (os.stat(ap_resolved).st_mtime_ns, os.stat(ap_resolved).st_size) if ap_resolved else (0, 0)
+    )
+    cache_key = (resolved, st.st_mtime_ns, st.st_size, ap_resolved, ap_sig)
     if cache_key in _CACHED_PROFILES:
         return _CACHED_PROFILES[cache_key]
 
@@ -119,6 +201,7 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
     profiles_map = payload.get("profiles") or {}
     stars: list[dict[str, Any]] = []
     fallback: list[dict[str, Any]] = []
+    all_summary_pids_by_norm: dict[str, set[str]] = defaultdict(set)
 
     for pid_key, profile in profiles_map.items():
         if not isinstance(profile, dict):
@@ -132,6 +215,10 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
                 pid = int(pid_key)
             except (TypeError, ValueError):
                 pid = pid_key
+
+        nk_all = _normalize_name_key(name)
+        if nk_all:
+            all_summary_pids_by_norm[nk_all].add(str(pid))
 
         stats: dict[str, int] = {}
         for stat_key in COMPARABLE_STAT_KEYS:
@@ -171,10 +258,17 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
 
     pool = stars if len(stars) >= 50 else fallback
     pool.sort(key=lambda item: (str(item["player_id"]), item["name"]))
-    # Compute disambiguating hints for any normalized name appearing more than once in the pool
-    name_counts = Counter(_normalize_name_key(item["name"]) for item in pool)
+    # Compute disambiguating hints for any normalized name shared across all summary profiles
+    # or colliding with another distinct player_id in all_players.json
+    ap_pids_by_norm = _load_all_players_pids_by_name(ap_resolved) if ap_resolved else {}
+    homonym_keys: set[str] = set()
+    for nk, pids in all_summary_pids_by_norm.items():
+        combined = pids | ap_pids_by_norm.get(nk, set())
+        if len(combined) > 1:
+            homonym_keys.add(nk)
+
     for item in pool:
-        if name_counts[_normalize_name_key(item["name"])] > 1:
+        if _normalize_name_key(item["name"]) in homonym_keys:
             hint = item.get("primary_club") or (
                 f"b. {item['birth_year']}" if item.get("birth_year") else ""
             )
