@@ -1097,9 +1097,10 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                     f"{rel} has oversized inline script ({len(body.encode('utf-8'))} bytes)",
                 )
 
-        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) for the inline <head> PWA event
-        # buffer shim, then to 15.75 KB (+0.10 KB) after PR #592 added 4 strategy guide
-        # links to GEO:GAME_FOOTER_LINKS across compiled game pages.
+        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) for the compact synchronous <head>
+        # PWA event buffer shim inlined via games/footy-consent-init.min.js, and to 15.75 KB
+        # (+0.10 KB) after PR #592 added 4 strategy guide links to GEO:GAME_FOOTER_LINKS
+        # (+0.061 KB avg gz6 on main, from 15.605 KB to 15.667 KB).
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
@@ -2046,6 +2047,85 @@ vm.createContext(sandbox);
         self.assertTrue(
             _validate_bump(manifest, bumped_manifest),
             "Guardrail must allow chunk rotation when ASSET_VERSION is incremented",
+        )
+
+    def test_share_chunk_excludes_challenge_ui_and_stays_within_budget(self):
+        """Verify games/chunks/share-*.js plus non-core static imports stay <= 24 KB raw and exclude challenge UI."""
+        codec_path = os.path.join(ROOT_DIR, "src", "footy-ui", "js", "challenge-codec.js")
+        share_src_path = os.path.join(ROOT_DIR, "src", "footy-ui", "js", "share.js")
+        self.assertTrue(os.path.isfile(codec_path), "Missing src/footy-ui/js/challenge-codec.js")
+
+        with open(codec_path, "r", encoding="utf-8") as f:
+            codec_src = f.read()
+        self.assertIsNone(
+            re.search(r"""(?:^|\n)\s*import\b[^;]*from\s+['"]\./""", codec_src),
+            "src/footy-ui/js/challenge-codec.js must not import other src/footy-ui/js/ modules",
+        )
+
+        with open(share_src_path, "r", encoding="utf-8") as f:
+            share_src = f.read()
+        self.assertIsNone(
+            re.search(r"""from\s+['"]\./challenge\.js['"]""", share_src),
+            "src/footy-ui/js/share.js must not import from ./challenge.js",
+        )
+
+        entry_path = os.path.join(ROOT_DIR, "games", "footy-ui.min.js")
+        with open(entry_path, "r", encoding="utf-8") as f:
+            entry_text = f.read()
+
+        core_chunks = set(re.findall(r'from"\./chunks/([^"]+\.js)"', entry_text))
+        share_chunks = sorted(
+            c
+            for c in set(re.findall(r'import\("\./chunks/([^"]+\.js)"\)', entry_text))
+            if c.startswith("share-")
+        )
+        self.assertEqual(
+            len(share_chunks),
+            1,
+            f"Expected exactly one dynamic share chunk in games/footy-ui.min.js; got {share_chunks}",
+        )
+
+        # Collect share-*.js and all non-core transitive static imports
+        visited = set()
+        queue = [share_chunks[0]]
+        while queue:
+            cur = queue.pop(0)
+            if cur in visited or cur in core_chunks:
+                continue
+            visited.add(cur)
+            chunk_path = os.path.join(ROOT_DIR, "games", "chunks", cur)
+            self.assertTrue(os.path.isfile(chunk_path), f"Missing share graph chunk {cur}")
+            with open(chunk_path, "r", encoding="utf-8") as f:
+                chunk_text = f.read()
+            for dep in re.findall(r'from"\./([^"]+\.js)"', chunk_text):
+                if dep not in core_chunks and dep not in visited:
+                    queue.append(dep)
+
+        total_raw = 0
+        forbidden_challenge_ui_tokens = (
+            "openOpenChallengeModal",
+            "fa-oc-modal",
+            "createOpenChallenge",
+            "renderOpenChallengeBanner",
+            "fa-challenge-banner",
+        )
+        for chunk_name in sorted(visited):
+            chunk_path = os.path.join(ROOT_DIR, "games", "chunks", chunk_name)
+            with open(chunk_path, "rb") as f:
+                cbytes = f.read()
+            total_raw += len(cbytes)
+            ctext = cbytes.decode("utf-8")
+            for token in forbidden_challenge_ui_tokens:
+                self.assertNotIn(
+                    token,
+                    ctext,
+                    f"Share chunk graph file {chunk_name} must not bundle challenge UI symbol {token!r}",
+                )
+
+        self.assertLessEqual(
+            total_raw,
+            24000,
+            f"Share chunk graph ({sorted(visited)}) raw size {total_raw} B must stay <= 24000 B",
         )
 
 

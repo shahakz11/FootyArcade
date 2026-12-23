@@ -1128,7 +1128,7 @@
       'flex items-center flex-wrap justify-between gap-3 rounded-xl px-3.5 py-2.5'
     );
     ocCalloutEl.id = 'fa-lobby-oc-callout';
-    ocCalloutEl.innerHTML = `<div class="flex items-center flex-wrap gap-2"><span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold uppercase">${OC_ICON}<b></b></span><span class="text-xs"></span></div><button type="button" class="fa-filter-chip fa-filter-chip-oc" data-oc-callout-toggle="true"></button>`;
+    ocCalloutEl.innerHTML = `<div class="flex items-center flex-wrap gap-2"><span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold uppercase">${OC_ICON}<b></b></span><span class="text-xs fa-wrap-card-copy"></span></div><button type="button" class="fa-filter-chip fa-filter-chip-oc" data-oc-callout-toggle="true"></button>`;
     const ocBadgeLabel = ocCalloutEl.querySelector?.('b') || null;
     const ocDescEl = ocCalloutEl.querySelector?.('div>span:last-child') || null;
     const ocActionBtn = ocCalloutEl.querySelector?.('button') || null;
