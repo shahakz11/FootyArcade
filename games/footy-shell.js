@@ -1531,14 +1531,14 @@
   let storageScopeResolver = null;
   const cache = new Map();
   const cloneMain = (d) => ({ ...d, history: { ...d.history } });
-  const makeEntry = (r, d) => ({ r, d, td: null, tr: null });
   const readCached = (key, parse) => {
     try {
       const r = localStorage.getItem(key);
       if (r) {
         const c = cache.get(key);
         if (c?.r === r) return c;
-        const e = makeEntry(r, parse ? parse(JSON.parse(r)) : JSON.parse(r));
+        const d = JSON.parse(r);
+        const e = { r, d: parse ? parse(d) : d };
         cache.set(key, e);
         return e;
       }
@@ -1547,7 +1547,7 @@
     return null;
   };
   const isPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
-  const isArchiveKey = (k) => typeof k === 'string' && k.startsWith('bit_');
+  const isArchiveKey = (k) => k.startsWith('bit_');
   const getHistKey = (n, bit) => (bit ? `bit_${n}` : String(n));
   const parseUtcDate = (s) => {
     const m = typeof s === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -1573,7 +1573,7 @@
       const s = data ? JSON.stringify(data) : null;
       if (s) {
         localStorage.setItem(key, s);
-        cache.set(key, makeEntry(s, cachedData));
+        cache.set(key, { r: s, d: cachedData });
       } else {
         localStorage.removeItem(key);
       }
@@ -1599,24 +1599,21 @@
    */
   function FootyStorage(gameId, opts) {
     const isDailyOnly = Boolean(opts?.dailyOnly);
-    const activeLeague =
-      !isDailyOnly && typeof window !== 'undefined' && window.FootyLeagueMode?.active;
+    const lm = !isDailyOnly && typeof window !== 'undefined' ? window.FootyLeagueMode : null;
+    const activeLeague = lm?.active;
     const slug = activeLeague?.slug;
     const scopedGameId =
       (!isDailyOnly && storageScopeResolver?.(gameId)) ||
-      (slug &&
-      (activeLeague.gameId === gameId ||
-        window.FootyLeagueMode?.LEAGUE_MODES?.[slug]?.includes(gameId))
+      (slug && (activeLeague.gameId === gameId || lm.LEAGUE_MODES?.[slug]?.includes(gameId))
         ? (activeLeague.gameId === gameId && activeLeague.storageGameId) ||
           `${gameId}_league_${slug}`
         : gameId);
     const isLeagueScoped = Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
-    const isPersistentPack =
-      opts && 'persistentPack' in opts ? Boolean(opts.persistentPack) : isLeagueScoped;
+    const isPersistentPack = Boolean(opts?.persistentPack ?? isLeagueScoped);
     const KEY = `footy_v2_${scopedGameId}`;
     const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
     const IP_BIT_KEY = `${INPROGRESS_KEY}_bit`;
-    const loadRef = () => readCached(KEY, normalizeMain) || makeEntry(null, normalizeMain());
+    const loadRef = () => readCached(KEY, normalizeMain) || { d: normalizeMain() };
     const load = () => cloneMain(loadRef().d);
     const save = (data) => writeCached(KEY, data, cloneMain(data));
     const loadInProgressData = () => readCached(INPROGRESS_KEY)?.d ?? null;
@@ -1730,42 +1727,29 @@
     let lastMapWriteTs = 0;
 
     function loadInProgressMap(archiveMode) {
-      try {
-        const p = archiveMode
-          ? JSON.parse(localStorage.getItem(IP_BIT_KEY) || 'null')
-          : loadInProgressData();
-        if (!isPlainObj(p)) return {};
-        if (!archiveMode && p.puzzleNum != null && p.state) {
-          return {
-            [String(p.puzzleNum)]: {
-              puzzleNum: Number(p.puzzleNum),
-              date: p.date || todayStr(),
-              updatedAt: Date.parse(p.date) || 0,
-              state: p.state,
-            },
-          };
-        }
-        return { ...p };
-      } catch (_) {
-        return {};
+      const p = readCached(archiveMode ? IP_BIT_KEY : INPROGRESS_KEY)?.d;
+      if (!isPlainObj(p)) return {};
+      if (!archiveMode && p.puzzleNum != null && p.state) {
+        return {
+          [String(p.puzzleNum)]: {
+            puzzleNum: Number(p.puzzleNum),
+            date: p.date || todayStr(),
+            updatedAt: Date.parse(p.date) || 0,
+            state: p.state,
+          },
+        };
       }
+      return { ...p };
     }
 
     function saveInProgressMap(map, archiveMode) {
       const nonEmpty = map && Object.keys(map).length ? map : null;
-      if (!archiveMode) return writeRawInProgress(nonEmpty);
-      try {
-        if (nonEmpty) localStorage.setItem(IP_BIT_KEY, JSON.stringify(nonEmpty));
-        else localStorage.removeItem(IP_BIT_KEY);
-      } catch (_) {}
+      writeCached(archiveMode ? IP_BIT_KEY : INPROGRESS_KEY, nonEmpty, nonEmpty);
     }
 
     function pruneInProgressMap(map, archiveMode) {
       const today = todayStr();
-      const ts = (e) =>
-        typeof e.updatedAt === 'number' && !Number.isNaN(e.updatedAt)
-          ? e.updatedAt
-          : Date.parse(e.date) || 0;
+      const ts = (e) => (Number.isFinite(e.updatedAt) ? e.updatedAt : Date.parse(e.date) || 0);
       return Object.fromEntries(
         Object.entries(map || {})
           .filter(([, e]) => {
@@ -1900,15 +1884,14 @@
         const dayDiff = utcDayDiff(d.lastPlayedDate, today);
         const isConsecutiveDay = dayDiff === 1 || (isPersistentPack && dayDiff === 0);
         d.played++;
-        if (won) {
-          d.won++;
-          d.streak = isConsecutiveDay ? d.streak + 1 : 1;
-        } else if (isPartial) {
-          // Partial success preserves streak only on consecutive UTC days
-          d.streak = isConsecutiveDay ? d.streak : 0;
-        } else {
-          d.streak = 0;
-        }
+        if (won) d.won++;
+        d.streak = won
+          ? isConsecutiveDay
+            ? d.streak + 1
+            : 1
+          : isPartial && isConsecutiveDay
+            ? d.streak
+            : 0;
         d.bestStreak = Math.max(d.bestStreak, d.streak);
         d.lastPlayedDate = today;
         d.lastPuzzleNum = puzzleNum;
