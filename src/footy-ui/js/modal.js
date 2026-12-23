@@ -964,13 +964,7 @@ export function FootyModal(cfg, facade) {
                     extraDetails: `challenge_id: ${challenge.id} | share_channel: copy_link | share_surface: end_modal`,
                   });
                 }
-                window.FootyUI?.toast?.(
-                  challengeApi.getOpenChallengeCopyToast
-                    ? challengeApi.getOpenChallengeCopyToast(copied)
-                    : copied
-                      ? uiT('oc_link_copied', 'Challenge link copied!')
-                      : uiT('oc_copy_failed', 'Could not copy link automatically.')
-                );
+                window.FootyUI?.toast?.(challengeApi.getOpenChallengeCopyToast?.(copied));
               });
             };
           }
@@ -978,12 +972,7 @@ export function FootyModal(cfg, facade) {
 
         if (activeOc) {
           drawActiveCard(activeOc);
-          const myPid = challengeApi.getOpenChallengeParticipantId();
-          const alreadySubmitted = Boolean(
-            (Array.isArray(activeOc.entries) &&
-              activeOc.entries.some((e) => e.participantId === myPid)) ||
-            challengeApi.hasSubmittedOpenChallenge?.(activeOc.id)
-          );
+          const alreadySubmitted = Boolean(challengeApi.hasSubmittedOpenChallenge?.(activeOc.id));
           if (opts.score !== undefined && !(isRestore && alreadySubmitted)) {
             const entryPayload = {
               score: opts.score,

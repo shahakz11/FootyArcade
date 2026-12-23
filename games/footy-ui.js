@@ -776,7 +776,7 @@
       'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;arsenal|arsenal fc;' +
       'as monaco|association sportive de monaco|monaco;as roma|roma;aston villa;' +
       'atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-      'atletico madrid|atleti|atletico|atletico de madrid;' +
+      'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
       'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
       'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
       'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -787,12 +787,14 @@
       'brighton and hove albion|brighton|brighton hove albion;cardiff city|cardiff;' +
       'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
       'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|club brugge kv;' +
+      'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
       'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
       'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
       'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
       'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
-      'feyenoord rotterdam|feyenoord;fulham|fulham fc;galatasaray|galatasaray sk;' +
-      'hacken|bk hacken;hull city|hull;inter miami|inter miami cf;' +
+      'feyenoord rotterdam|feyenoord;fulham|fulham fc;' +
+      'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
+      'galatasaray|galatasaray sk;hacken|bk hacken;hull city|hull;inter miami|inter miami cf;' +
       'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
       'ipswich town|ipswich;juventus|juve|juve e|juventus fc;lask|lask linz;leeds united|leeds;' +
       'leicester city|leicester|leicester sa;lens|racing club de lens;' +
@@ -805,20 +807,23 @@
       'nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
       'paris saint germain|paris sg|psg;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
+      'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg;' +
       'racing|real racing club de santander;rb leipzig|leipzig|rasenballsport leipzig;' +
       'real betis|betis|real betis balompie|real betis balompie s a d;' +
       'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
       'red bull salzburg|rb salzburg|salzburg;sabah|sabah fk;' +
       'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
-      'sevilla|sevilla fc|sevilla s a d;sl benfica|benfica;' +
-      'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
-      'ssc napoli|napoli;stade rennais|rennes|stade rennais fc;swansea city|swansea;' +
+      'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
+      'sl benfica|benfica;sporting cp|sporting|sporting lisbon;' +
+      'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+      'stade rennais|rennes|stade rennais fc;swansea city|swansea;' +
       'tottenham hotspur|spurs|tottenham;' +
       'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
       'u catolica|universidad catolica;valencia|valencia cf|valencia s a d;' +
       'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;viking fotballklubb|viking fk;' +
-      'villarreal|villarreal cf;west ham united|west ham;' +
-      'wolverhampton wanderers|wolverhampton|wolves',
+      'villarreal|villarreal cf;' +
+      'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
+      'west ham united|west ham;wolverhampton wanderers|wolverhampton|wolves',
     true
   );
   // END GENERATED: CLUB_ALIASES
@@ -853,14 +858,29 @@
   }
 
   function evidenceMentionsClub(evidenceText, requiredClub) {
-    const e = normalizeStr(evidenceText);
-    const c = normalizeStr(requiredClub);
+    const e = normalizeStr(evidenceText)
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const c = normalizeStr(requiredClub)
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!e || !c) return false;
     const target = canonicalClub(requiredClub);
     let pad = ` ${e} `;
+    const abbrevMatch = !CLUB_ALIASES[c]
+      ? c.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/)
+      : null;
+    const abbrevPrefix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[1] : '';
+    const abbrevSuffix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[2] : '';
     const keys = Object.keys(CLUB_ALIASES);
     const comp = keys.filter(
-      (k) => k.includes(' ') && CLUB_ALIASES[k] !== target && pad.includes(` ${k} `)
+      (k) =>
+        k.includes(' ') &&
+        CLUB_ALIASES[k] !== target &&
+        !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
+        pad.includes(` ${k} `)
     );
     comp.sort((a, b) => b.length - a.length);
     for (const k of comp) pad = pad.split(` ${k} `).join(' ');
@@ -881,8 +901,7 @@
       }
     }
     if (cands.some((k) => pad.includes(` ${k} `))) return true;
-    const m = c.match(/^(?:[a-z]|atl|vit|indep|ph)\s+([a-z]{5,}(?:\s+[a-z]{2,})?)$/);
-    return Boolean(m && pad.includes(` ${m[1]}`));
+    return Boolean(abbrevSuffix && pad.includes(` ${abbrevSuffix}`));
   }
 
   const _extractId = (obj, key) => {
@@ -6115,6 +6134,23 @@
     'extra_life',
     'game_end',
   ]);
+  const SOLO_GAMEPLAY_EVENTS = new Set([
+    'game_start',
+    'guess',
+    'hint',
+    'skip',
+    'give_up',
+    'extra_life',
+    'game_end',
+  ]);
+
+  function isPassAndPlayActive() {
+    try {
+      return Boolean(typeof window !== 'undefined' && window.FootyPassAndPlay?.isActive?.());
+    } catch (_) {
+      return false;
+    }
+  }
   const NAVIGATION_EVENTS = new Set(
     'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
       ','
@@ -6417,6 +6453,9 @@
   }
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+    if (SOLO_GAMEPLAY_EVENTS.has(eventName) && isPassAndPlayActive()) {
+      return;
+    }
     const cloneParams = () => (params && typeof params === 'object' ? { ...params } : {});
     if (heldEvents) {
       heldEvents.push([eventName, cloneParams(), queuedTimestamp]);
@@ -6546,7 +6585,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -6602,6 +6641,7 @@
 
   // Auto game start detection
   function detectGameStart(e) {
+    if (isPassAndPlayActive()) return;
     if (runtimeState.hasTrackedGameStart) {
       detachGameStartListeners();
       return;
@@ -10941,6 +10981,21 @@
     });
   }
 
+  async function _ocPost(body) {
+    const apiUrl = _getOpenChallengeApiUrl();
+    if (typeof fetch !== 'function' || !apiUrl || apiUrl.includes('XXXX')) return null;
+    try {
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body),
+      });
+      return res?.ok ? await res.json() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function createOpenChallenge(opts = {}) {
     const creatorName = sanitizeChallengeName(opts.creatorName || opts.name || getChallengeName());
     if (!creatorName) {
@@ -10958,7 +11013,6 @@
       ? _normalizeEntryPayload(opts.initialEntry, creatorName, participantId)
       : null;
 
-    const apiUrl = _getOpenChallengeApiUrl();
     const requestBody = {
       type: 'create_open_challenge',
       creatorName,
@@ -10973,20 +11027,9 @@
 
     let challenge = null;
     let localFallback = false;
-    if (typeof fetch === 'function' && apiUrl && !apiUrl.includes('XXXX')) {
-      try {
-        const res = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(requestBody),
-        });
-        if (res?.ok) {
-          const data = await res.json();
-          if (data?.status === 'success' && data.challenge?.id) {
-            challenge = data.challenge;
-          }
-        }
-      } catch (_) {}
+    const data = await _ocPost(requestBody);
+    if (data?.status === 'success' && data.challenge?.id) {
+      challenge = data.challenge;
     }
 
     if (!challenge) {
@@ -11068,16 +11111,21 @@
     return { status: 'not_found', message: 'Challenge not found' };
   }
 
+  function _getCachedOc(id) {
+    return (
+      (runtimeState.activeOpenChallenge?.id === id ? runtimeState.activeOpenChallenge : null) ||
+      _readOpenChallengeCache()[id] ||
+      null
+    );
+  }
+
   function hasSubmittedOpenChallenge(challengeId) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return false;
     const joined = _readJoinedOpenChallenge(id);
     const participantId = joined?.participantId || getOpenChallengeParticipantId();
     if (joined?.submitted) return true;
-    const cached =
-      (runtimeState.activeOpenChallenge?.id === id ? runtimeState.activeOpenChallenge : null) ||
-      _readOpenChallengeCache()[id] ||
-      null;
+    const cached = _getCachedOc(id);
     return Boolean(
       Array.isArray(cached?.entries) &&
       cached.entries.some((e) => e.participantId === participantId)
@@ -11090,10 +11138,7 @@
 
     const joined = _readJoinedOpenChallenge(id);
     const participantId = joined?.participantId || getOpenChallengeParticipantId();
-    const cachedBefore =
-      (runtimeState.activeOpenChallenge?.id === id ? runtimeState.activeOpenChallenge : null) ||
-      _readOpenChallengeCache()[id] ||
-      null;
+    const cachedBefore = _getCachedOc(id);
     const existingCachedEntry = Array.isArray(cachedBefore?.entries)
       ? cachedBefore.entries.find((e) => e.participantId === participantId) || null
       : null;
@@ -11115,28 +11160,16 @@
     const entry = _normalizeEntryPayload(rawEntry, playerName, participantId);
     if (!entry) return { status: 'error', message: 'Invalid score payload' };
 
-    const apiUrl = _getOpenChallengeApiUrl();
     let challenge = null;
     let duplicate = false;
-    if (typeof fetch === 'function' && apiUrl && !apiUrl.includes('XXXX')) {
-      try {
-        const res = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(
-            Object.assign({ type: 'submit_open_challenge_entry', challengeId: id }, entry)
-          ),
-        });
-        if (res?.ok) {
-          const data = await res.json();
-          if (data?.status === 'success' && data.challenge?.id) {
-            challenge = data.challenge;
-            duplicate = Boolean(data.duplicate);
-          } else if (data?.status === 'not_found') {
-            return { status: 'not_found', message: data.message || 'Challenge not found' };
-          }
-        }
-      } catch (_) {}
+    const data = await _ocPost(
+      Object.assign({ type: 'submit_open_challenge_entry', challengeId: id }, entry)
+    );
+    if (data?.status === 'success' && data.challenge?.id) {
+      challenge = data.challenge;
+      duplicate = Boolean(data.duplicate);
+    } else if (data?.status === 'not_found') {
+      return { status: 'not_found', message: data.message || 'Challenge not found' };
     }
 
     if (!challenge) {
@@ -11324,7 +11357,8 @@
     FootyDialog.close(modal);
   }
 
-  function _renderOpenChallengeHeader(title, subtitle, closeAria) {
+  function _renderOpenChallengeHeader(title, subtitle) {
+    const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
     return (
       `<div class="fa-oc-header">` +
       `<div class="fa-oc-header-copy">` +
@@ -11336,47 +11370,62 @@
     );
   }
 
-  function _resolvePuzzleSubtitle(gameId, puzzleNum, creatorName, isEs) {
+  function _resolvePuzzleSubtitle(gameId, puzzleNum, creatorName) {
     const gameName = getGameDisplayName ? getGameDisplayName(gameId) : gameId || 'Playmaker';
     const base = puzzleNum > 0 ? `${gameName} #${puzzleNum}` : gameName;
     if (!creatorName) return base;
-    const createdBy = _tKey(
-      'oc_created_by',
-      isEs ? `Creado por ${creatorName}` : `Created by ${creatorName}`,
-      { name: creatorName },
-      isEs ? 'es' : 'en'
-    );
-    return `${base} · ${createdBy}`;
+    return `${base} · ${_ocT('oc_created_by', `Created by ${creatorName}`, `Creado por ${creatorName}`, { name: creatorName })}`;
   }
 
-  function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry }) {
-    const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
-    const title = _ocT('oc_create_heading', 'Create Open Challenge', 'Crear Reto Abierto');
-    const sub = _resolvePuzzleSubtitle(gameId, puzzleNum, '', isEs);
-    const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
-    const desc = _ocT(
-      'oc_create_sub',
-      'Share one link so any number of friends can play this exact puzzle and compare rankings live.',
-      'Comparte un enlace para que cualquier número de amigos jueguen este mismo reto y comparen su clasificación en vivo.'
-    );
+  function _readValidatedOcName(input, errEl) {
+    const cleaned = sanitizeChallengeName(input?.value || '');
+    if (!cleaned) {
+      if (errEl) {
+        errEl.textContent = _ocT(
+          'oc_name_required',
+          'Please enter your name to continue.',
+          'Escribe tu nombre para continuar.'
+        );
+        errEl.classList?.remove('hidden');
+      }
+      input?.focus?.();
+      return '';
+    }
+    errEl?.classList?.add('hidden');
+    return cleaned;
+  }
+
+  function _renderOcNameFields(inputId) {
     const nameLabel = _ocT('oc_name_label', 'Your display name', 'Tu nombre');
     const namePh = _ocT(
       'oc_name_placeholder',
       'Enter your name (max 16)',
       'Escribe tu nombre (máx. 16)'
     );
+    return (
+      `<label for="${inputId}" class="fa-oc-label">${escapeStatsHtml(nameLabel)}</label>` +
+      `<input id="${inputId}" class="fa-oc-input" type="text" maxlength="16" autocomplete="nickname" value="${escapeStatsHtml(getChallengeName())}" placeholder="${escapeStatsHtml(namePh)}" required />` +
+      `<p id="fa-oc-form-error" class="fa-oc-error hidden" role="alert"></p>`
+    );
+  }
+
+  function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry }) {
+    const lang = isSpanishLocale() ? 'es' : 'en';
+    const title = _ocT('oc_create_heading', 'Create Open Challenge', 'Crear Reto Abierto');
+    const sub = _resolvePuzzleSubtitle(gameId, puzzleNum, '');
+    const desc = _ocT(
+      'oc_create_sub',
+      'Share one link so any number of friends can play this exact puzzle and compare rankings live.',
+      'Comparte un enlace para que cualquier número de amigos jueguen este mismo reto y comparen su clasificación en vivo.'
+    );
     const cta = _ocT('oc_create_cta', 'Create & Copy Link', 'Crear y Copiar Enlace');
-    const savedName = getChallengeName();
 
     card.innerHTML =
-      _renderOpenChallengeHeader(title, sub, closeAria) +
+      _renderOpenChallengeHeader(title, sub) +
       `<div class="fa-oc-body">` +
       `<p class="fa-oc-desc">${escapeStatsHtml(desc)}</p>` +
       `<form id="fa-oc-create-form" class="fa-oc-form" novalidate>` +
-      `<label for="fa-oc-name-input" class="fa-oc-label">${escapeStatsHtml(nameLabel)}</label>` +
-      `<input id="fa-oc-name-input" class="fa-oc-input" type="text" maxlength="16" autocomplete="nickname" value="${escapeStatsHtml(savedName)}" placeholder="${escapeStatsHtml(namePh)}" required />` +
-      `<p id="fa-oc-form-error" class="fa-oc-error hidden" role="alert"></p>` +
+      _renderOcNameFields('fa-oc-name-input') +
       `<button id="fa-oc-submit-create-btn" type="submit" class="fa-oc-primary-btn">${faIconSvg(ICON_EMOJI_EVENTS, 17)}<span>${escapeStatsHtml(cta)}</span></button>` +
       `</form>` +
       `</div>`;
@@ -11392,20 +11441,8 @@
     if (form) {
       form.onsubmit = async (e) => {
         e?.preventDefault?.();
-        const cleaned = sanitizeChallengeName(input?.value || '');
-        if (!cleaned) {
-          if (errEl) {
-            errEl.textContent = _ocT(
-              'oc_name_required',
-              'Please enter your name to continue.',
-              'Escribe tu nombre para continuar.'
-            );
-            errEl.classList?.remove('hidden');
-          }
-          input?.focus?.();
-          return;
-        }
-        errEl?.classList?.add('hidden');
+        const cleaned = _readValidatedOcName(input, errEl);
+        if (!cleaned) return;
         if (submitBtn) {
           submitBtn.disabled = true;
           submitBtn.innerHTML = `<span>${escapeStatsHtml(_ocT('oc_creating', 'Creating...', 'Creando...'))}</span>`;
@@ -11449,10 +11486,8 @@
     const sub = _resolvePuzzleSubtitle(
       challenge.gameId,
       challenge.puzzleNum,
-      challenge.creatorName,
-      isEs
+      challenge.creatorName
     );
-    const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
     const safeCreator = escapeStatsHtml(challenge.creatorName || (isEs ? 'Un amigo' : 'A friend'));
     const invitedCopy = _ocT(
       'oc_join_invited_by',
@@ -11476,25 +11511,16 @@
               `${count} jugadores terminaron`,
               { count }
             );
-    const nameLabel = _ocT('oc_name_label', 'Your display name', 'Tu nombre');
-    const namePh = _ocT(
-      'oc_name_placeholder',
-      'Enter your name (max 16)',
-      'Escribe tu nombre (máx. 16)'
-    );
     const joinCta = _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar');
     const boardCta = _ocT('oc_view_board', 'View Leaderboard', 'Ver Clasificación');
-    const savedName = getChallengeName();
 
     card.innerHTML =
-      _renderOpenChallengeHeader(title, sub, closeAria) +
+      _renderOpenChallengeHeader(title, sub) +
       `<div class="fa-oc-body">` +
       `<div class="fa-oc-invite-pill">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${invitedCopy}</span></div>` +
       `<p class="fa-oc-count-meta">${escapeStatsHtml(countBadge)}</p>` +
       `<form id="fa-oc-join-form" class="fa-oc-form" novalidate>` +
-      `<label for="fa-oc-join-name-input" class="fa-oc-label">${escapeStatsHtml(nameLabel)}</label>` +
-      `<input id="fa-oc-join-name-input" class="fa-oc-input" type="text" maxlength="16" autocomplete="nickname" value="${escapeStatsHtml(savedName)}" placeholder="${escapeStatsHtml(namePh)}" required />` +
-      `<p id="fa-oc-form-error" class="fa-oc-error hidden" role="alert"></p>` +
+      _renderOcNameFields('fa-oc-join-name-input') +
       `<button id="fa-oc-join-submit-btn" type="submit" class="fa-oc-primary-btn">${escapeStatsHtml(joinCta)}</button>` +
       `<button id="fa-oc-peek-board-btn" type="button" class="fa-oc-secondary-btn">${faIconSvg(ICON_LEADERBOARD, 16)}<span>${escapeStatsHtml(boardCta)}</span></button>` +
       `</form>` +
@@ -11516,20 +11542,8 @@
     if (form) {
       form.onsubmit = async (e) => {
         e?.preventDefault?.();
-        const cleaned = sanitizeChallengeName(input?.value || '');
-        if (!cleaned) {
-          if (errEl) {
-            errEl.textContent = _ocT(
-              'oc_name_required',
-              'Please enter your name to continue.',
-              'Escribe tu nombre para continuar.'
-            );
-            errEl.classList?.remove('hidden');
-          }
-          input?.focus?.();
-          return;
-        }
-        errEl?.classList?.add('hidden');
+        const cleaned = _readValidatedOcName(input, errEl);
+        if (!cleaned) return;
         setChallengeName(cleaned);
         const participantId = getOpenChallengeParticipantId();
         _writeJoinedOpenChallenge(challenge.id, {
@@ -11593,16 +11607,12 @@
       share_surface: shareSurface,
       extraDetails: `challenge_id: ${challenge.id} | share_surface: ${shareSurface} | is_refresh: ${isRefresh}`,
     });
-    const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
     const title = _ocT('oc_title', 'Open Challenge', 'Reto Abierto');
     const sub = _resolvePuzzleSubtitle(
       challenge.gameId,
       challenge.puzzleNum,
-      challenge.creatorName,
-      isEs
+      challenge.creatorName
     );
-    const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
     const shareUrl = buildOpenChallengeUrl(challenge.id, challenge);
     const mode = getChallengeModeMeta(challenge.gameId);
     const ranked = rankOpenChallengeEntries(challenge.entries || [], challenge.gameId);
@@ -11667,7 +11677,7 @@
             maxScore: Number.isFinite(Number(row.maxScore)) ? Number(row.maxScore) : 0,
             lives: Number.isFinite(Number(row.lives)) ? Number(row.lives) : 0,
             outcome: row.outcome,
-            lang,
+            lang: isSpanishLocale() ? 'es' : 'en',
           });
           const medal =
             row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `#${row.rank}`;
@@ -11731,7 +11741,7 @@
       : '';
 
     card.innerHTML =
-      _renderOpenChallengeHeader(title, sub, closeAria) +
+      _renderOpenChallengeHeader(title, sub) +
       `<div class="fa-oc-body">` +
       returningBanner +
       `<div class="fa-oc-share-bar">` +
@@ -11766,13 +11776,11 @@
         const gameName = getGameDisplayName
           ? getGameDisplayName(challenge.gameId)
           : challenge.gameId;
-        const msg = _tKey(
+        const msg = _ocT(
           'oc_share_wa_text',
-          isEs
-            ? `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameName} #${challenge.puzzleNum})! Juega el mismo reto y mira tu puesto: ${shareUrl}`
-            : `⚽ Join my Playmaker Open Challenge (${gameName} #${challenge.puzzleNum})! Play the exact same puzzle and see where you rank: ${shareUrl}`,
-          { game: gameName, num: challenge.puzzleNum, url: shareUrl },
-          lang
+          `⚽ Join my Playmaker Open Challenge (${gameName} #${challenge.puzzleNum})! Play the exact same puzzle and see where you rank: ${shareUrl}`,
+          `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameName} #${challenge.puzzleNum})! Juega el mismo reto y mira tu puesto: ${shareUrl}`,
+          { game: gameName, num: challenge.puzzleNum, url: shareUrl }
         );
         window.open?.(
           `https://wa.me/?text=${encodeURIComponent(msg)}`,
@@ -11786,7 +11794,7 @@
     if (refreshBtn) {
       refreshBtn.onclick = async () => {
         refreshBtn.disabled = true;
-        refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(_tKey('oc_refreshing', isEs ? 'Actualizando...' : 'Refreshing...', {}, lang))}</span>`;
+        refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(_ocT('oc_refreshing', 'Refreshing...', 'Actualizando...'))}</span>`;
         const res = await fetchOpenChallenge(challenge.id);
         if (res?.status === 'success' && res.challenge) {
           runtimeState.activeOpenChallenge = res.challenge;
@@ -11795,7 +11803,7 @@
             shareSurface: 'oc_dashboard_refresh',
             isRefresh: true,
           });
-          toast(_tKey('oc_updated_now', isEs ? 'Actualizado ahora' : 'Updated just now', {}, lang));
+          toast(_ocT('oc_updated_now', 'Updated just now', 'Actualizado ahora'));
         } else {
           refreshBtn.disabled = false;
           refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span>`;
@@ -11890,17 +11898,13 @@
           challenge_id: id,
           extraDetails: `challenge_id: ${id} | reason: not_found | link_type: open_challenge`,
         });
-        const isEs = isSpanishLocale();
         const banner = renderInvalidChallengeBanner();
         const textEl = banner?.querySelector?.('.fa-challenge-banner-text');
         if (textEl) {
-          textEl.textContent = _tKey(
+          textEl.textContent = _ocT(
             'oc_not_found',
-            isEs
-              ? 'Este enlace de Reto Abierto no existe o caducó — ¡juega en solitario!'
-              : 'This Open Challenge link was not found or has expired — play solo instead!',
-            {},
-            isEs ? 'es' : 'en'
+            'This Open Challenge link was not found or has expired — play solo instead!',
+            'Este enlace de Reto Abierto no existe o caducó — ¡juega en solitario!'
           );
         }
         return null;
@@ -15709,13 +15713,7 @@
                       extraDetails: `challenge_id: ${challenge.id} | share_channel: copy_link | share_surface: end_modal`,
                     });
                   }
-                  window.FootyUI?.toast?.(
-                    challengeApi.getOpenChallengeCopyToast
-                      ? challengeApi.getOpenChallengeCopyToast(copied)
-                      : copied
-                        ? uiT('oc_link_copied', 'Challenge link copied!')
-                        : uiT('oc_copy_failed', 'Could not copy link automatically.')
-                  );
+                  window.FootyUI?.toast?.(challengeApi.getOpenChallengeCopyToast?.(copied));
                 });
               };
             }
@@ -15723,12 +15721,7 @@
 
           if (activeOc) {
             drawActiveCard(activeOc);
-            const myPid = challengeApi.getOpenChallengeParticipantId();
-            const alreadySubmitted = Boolean(
-              (Array.isArray(activeOc.entries) &&
-                activeOc.entries.some((e) => e.participantId === myPid)) ||
-              challengeApi.hasSubmittedOpenChallenge?.(activeOc.id)
-            );
+            const alreadySubmitted = Boolean(challengeApi.hasSubmittedOpenChallenge?.(activeOc.id));
             if (opts.score !== undefined && !(isRestore && alreadySubmitted)) {
               const entryPayload = {
                 score: opts.score,
@@ -16325,7 +16318,7 @@
       trackEvent,
       trackOutreachReferralLanding,
       trackGuess: (params) => {
-        if (params?.isCorrect && !params?.isDuplicate) playSfx('correct');
+        if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
         return trackEvent('guess', params);
       },
       trackHint: _te('hint'),

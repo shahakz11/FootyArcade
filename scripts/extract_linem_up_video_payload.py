@@ -760,18 +760,46 @@ class LineUpVideoExtractor:
         pairs_with_metric.sort(key=lambda x: (x[0], x[1]))
         return [(h, a) for _, _, h, a in pairs_with_metric]
 
-    def _determine_round_label(self, h: dict[str, Any], a: dict[str, Any]) -> tuple[str, str]:
-        """Generates round label and overall position zone (GK, DEF, MID, FWD)."""
+    ROUND_LABEL_ES_MAP: dict[str, str] = {
+        "GOALKEEPER BATTLE": "DUELO DE PORTEROS",
+        "CENTRE-BACK CLASH": "CHOQUE DE CENTRALES",
+        "RIGHT-BACK SHOWDOWN": "DUELO DE LATERALES DERECHOS",
+        "LEFT-BACK SHOWDOWN": "DUELO DE LATERALES IZQUIERDOS",
+        "FULL-BACK SHOWDOWN": "DUELO DE LATERALES",
+        "DEFENSIVE ROCK": "MURO DEFENSIVO",
+        "DEFENSIVE MIDFIELD ANCHOR": "DUELO DE PIVOTES",
+        "ATTACKING MIDFIELD CREATOR": "DUELO DE MEDIAPUNTAS",
+        "MIDFIELD MAESTRO": "DUELO DE MEDIOCAMPISTAS",
+        "MIDFIELD ENGINE": "MOTOR DEL MEDIOCAMPO",
+        "MIDFIELD BATTLE": "DUELO EN EL MEDIOCAMPO",
+        "WING WIZARD SHOWDOWN": "DUELO DE EXTREMOS",
+        "STRIKE FORCE CLASH": "CHOQUE DE DELANTEROS",
+        "CLASH OF TITANS": "CHOQUE DE TITANES",
+        "FLANK BATTLE": "DUELO POR LA BANDA",
+        "TACTICAL SHOWDOWN": "DUELO TÁCTICO",
+    }
+
+    def _determine_round_label(
+        self, h: dict[str, Any], a: dict[str, Any], lang: str = "en"
+    ) -> tuple[str, str]:
+        """Generates localized round label and overall position zone (GK, DEF, MID, FWD)."""
+        is_es = str(lang or "").strip().lower() == "es"
         h_pos = h["position"]
         a_pos = a["position"]
         h_zone = h["zone"]
         a_zone = a["zone"]
 
         is_puzzle = h["is_hidden_starter"] or a["is_hidden_starter"]
-        puzzle_tag = " (MISSING)" if is_puzzle else ""
+        puzzle_tag = (" (OCULTO)" if is_es else " (MISSING)") if is_puzzle else ""
+
+        def _localize(base_label: str) -> str:
+            translated = (
+                self.ROUND_LABEL_ES_MAP.get(base_label, base_label) if is_es else base_label
+            )
+            return f"{translated}{puzzle_tag}"
 
         if h_zone == "GK" and a_zone == "GK":
-            return f"GOALKEEPER BATTLE{puzzle_tag}", "GK"
+            return _localize("GOALKEEPER BATTLE"), "GK"
 
         if h_zone == "DEF" and a_zone == "DEF":
             if h_pos == "Centre-Back" and a_pos == "Centre-Back":
@@ -784,7 +812,7 @@ class LineUpVideoExtractor:
                 label = "FULL-BACK SHOWDOWN"
             else:
                 label = "DEFENSIVE ROCK"
-            return f"{label}{puzzle_tag}", "DEF"
+            return _localize(label), "DEF"
 
         if h_zone == "MID" and a_zone == "MID":
             if h_pos == "Defensive Midfield" and a_pos == "Defensive Midfield":
@@ -797,7 +825,7 @@ class LineUpVideoExtractor:
                 label = "MIDFIELD ENGINE"
             else:
                 label = "MIDFIELD BATTLE"
-            return f"{label}{puzzle_tag}", "MID"
+            return _localize(label), "MID"
 
         if h_zone == "FWD" and a_zone == "FWD":
             if "Winger" in h_pos or "Winger" in a_pos:
@@ -808,24 +836,25 @@ class LineUpVideoExtractor:
                 label = "STRIKE FORCE CLASH"
             else:
                 label = "CLASH OF TITANS"
-            return f"{label}{puzzle_tag}", "FWD"
+            return _localize(label), "FWD"
 
         # Cross-zone pairings (e.g. Winger vs Wide Midfielder)
         if ("Winger" in h_pos or "Winger" in a_pos) and (
             "Midfield" in h_pos or "Midfield" in a_pos
         ):
-            return f"FLANK BATTLE{puzzle_tag}", "FWD"
+            return _localize("FLANK BATTLE"), "FWD"
 
         primary_zone = h_zone if h_zone != "GK" else a_zone
-        return f"TACTICAL SHOWDOWN{puzzle_tag}", primary_zone
+        return _localize("TACTICAL SHOWDOWN"), primary_zone
 
     def _calculate_decision(
-        self, player_left: dict[str, Any], player_right: dict[str, Any]
+        self, player_left: dict[str, Any], player_right: dict[str, Any], lang: str = "en"
     ) -> dict[str, Any]:
         """
         Determines round winner based on peak market value, or career G+A if tied.
-        Returns decision dictionary with winning side, criterion, and stat margin.
+        Returns decision dictionary with winning side, localized criterion, and stat margin.
         """
+        is_es = str(lang or "").strip().lower() == "es"
         left_val = float(
             player_left.get("peak_market_value") or player_left.get("market_value_eur") or 0.0
         )
@@ -837,14 +866,22 @@ class LineUpVideoExtractor:
             selected_side = "left"
             winner = player_left
             diff = left_val - right_val
-            margin_str = f"+{format_currency_eur(diff)} peak value"
-            criterion = "Career Peak Market Value"
+            margin_str = (
+                f"+{format_currency_eur(diff)} valor máximo"
+                if is_es
+                else f"+{format_currency_eur(diff)} peak value"
+            )
+            criterion = "Valor Máximo de Mercado" if is_es else "Career Peak Market Value"
         elif right_val > left_val:
             selected_side = "right"
             winner = player_right
             diff = right_val - left_val
-            margin_str = f"+{format_currency_eur(diff)} peak value"
-            criterion = "Career Peak Market Value"
+            margin_str = (
+                f"+{format_currency_eur(diff)} valor máximo"
+                if is_es
+                else f"+{format_currency_eur(diff)} peak value"
+            )
+            criterion = "Valor Máximo de Mercado" if is_es else "Career Peak Market Value"
         else:
             # Tied on peak market value: compare career total goals + assists
             left_ga = player_left.get("career_goals", 0) + player_left.get("career_assists", 0)
@@ -854,14 +891,14 @@ class LineUpVideoExtractor:
                 selected_side = "left"
                 winner = player_left
                 diff = left_ga - right_ga
-                margin_str = f"+{diff} career G+A"
-                criterion = "Career Goals + Assists"
+                margin_str = f"+{diff} G+A en carrera" if is_es else f"+{diff} career G+A"
+                criterion = "Goles + Asistencias" if is_es else "Career Goals + Assists"
             elif right_ga > left_ga:
                 selected_side = "right"
                 winner = player_right
                 diff = right_ga - left_ga
-                margin_str = f"+{diff} career G+A"
-                criterion = "Career Goals + Assists"
+                margin_str = f"+{diff} G+A en carrera" if is_es else f"+{diff} career G+A"
+                criterion = "Goles + Asistencias" if is_es else "Career Goals + Assists"
             else:
                 # Still tied: compare career appearances or default to home player
                 left_apps = player_left.get("career_apps", 0)
@@ -870,13 +907,13 @@ class LineUpVideoExtractor:
                     selected_side = "right"
                     winner = player_right
                     diff = right_apps - left_apps
-                    margin_str = f"+{diff} career apps"
-                    criterion = "Career Appearances"
+                    margin_str = f"+{diff} partidos" if is_es else f"+{diff} career apps"
+                    criterion = "Partidos Jugados" if is_es else "Career Appearances"
                 else:
                     selected_side = "left"
                     winner = player_left
-                    margin_str = "Equal career stats"
-                    criterion = "Home Ground Advantage"
+                    margin_str = "Estadísticas empatadas" if is_es else "Equal career stats"
+                    criterion = "Ventaja de Local" if is_es else "Home Ground Advantage"
 
         return {
             "selected_side": selected_side,
@@ -953,8 +990,10 @@ class LineUpVideoExtractor:
             decision_sec = round(start_sec + decision_offset, 2)
             end_sec = round(start_sec + round_duration, 2)
 
-            round_label, position_zone = self._determine_round_label(p_left, p_right)
-            decision = self._calculate_decision(p_left, p_right)
+            round_label, position_zone = self._determine_round_label(
+                p_left, p_right, lang=norm_lang
+            )
+            decision = self._calculate_decision(p_left, p_right, lang=norm_lang)
 
             # Assign avatarClip matching winning side
             # Left wins -> avatar_point_left.mp4, Right wins -> avatar_point_right.mp4
@@ -989,7 +1028,7 @@ class LineUpVideoExtractor:
             rounds_list.append(round_obj)
 
         outro_start = rounds_list[-1]["end_sec"]
-        outro_duration = 3.0
+        outro_duration = 3.4
         total_duration = round(outro_start + outro_duration, 2)
 
         # Club info objects
