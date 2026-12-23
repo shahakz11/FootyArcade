@@ -213,6 +213,8 @@ Notes:
    python3 scripts/run_unittest.py --fail-on-skip \
      tests/test_all_arcade_modes_e2e.py \
      tests/test_challenge_links_e2e.py \
+     tests/test_open_challenge_e2e.py \
+     tests/test_interactive_ui_flows_e2e.py \
      tests/test_played_with_e2e.py \
      tests/test_teammates_e2e.py \
      tests/test_passport_fc_initial_load.py \

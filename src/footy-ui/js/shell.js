@@ -13,6 +13,7 @@
 
 import {
   $id,
+  _once,
   enforceCanonicalDomain,
   isSpanishLocale,
   mountStatsTrigger as _mountStatsTrigger,
@@ -32,7 +33,7 @@ import {
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum } from './registry.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
-import { toast } from './notifications.js';
+import { toast, notifyLoadError, _bindLazy } from './notifications.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
 import {
@@ -53,21 +54,19 @@ if (import.meta.url) {
 }
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
-const _once = (fn) => {
-  let p;
-  return () => (p ??= fn());
-};
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 
 const mountSettingsTrigger = () =>
-  _mountSettingsTrigger((b) => loadSettings().then((m) => m.openSettingsModal(b)));
+  _mountSettingsTrigger((b) => loadSettings().then((m) => m.openSettingsModal(b), notifyLoadError));
 
 const mountLobbyStatsTrigger = () => {
   if (getActiveGameMetadata()?.gameId === 'lobby') {
-    _mountStatsTrigger('lobby', (b) => loadStats().then((m) => m.openStatsModal('lobby', b)));
+    _mountStatsTrigger('lobby', (b) =>
+      loadStats().then((m) => m.openStatsModal('lobby', b), notifyLoadError)
+    );
   }
 };
 
@@ -86,19 +85,13 @@ function initFootyShellRuntime(global) {
       if (!el) return;
       if (el.id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats') {
         e.preventDefault?.();
-        loadStats().then((m) => m.openStatsModal('lobby', el));
+        loadStats().then((m) => m.openStatsModal('lobby', el), notifyLoadError);
         return;
       }
       if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
-      loadFeedback().then((m) => m.openFeedback(el));
+      loadFeedback().then((m) => m.openFeedback(el), notifyLoadError);
     });
   }
-
-  const _bindLazy = (target, load, names) => {
-    for (const name of names.split(',')) {
-      target[name] = (...args) => load().then((m) => m[name](...args));
-    }
-  };
 
   // ────────────────────────────────────────────────────────
   // Public Shell API
@@ -116,6 +109,7 @@ function initFootyShellRuntime(global) {
     remapEmojiGrid,
     todayStr,
     toast,
+    notifyLoadError,
     getActiveGameMetadata,
     flushAnalyticsBatch,
     trackEvent,
@@ -158,18 +152,24 @@ function initFootyShellRuntime(global) {
       !FootyConsent.getConsent() &&
       /utm_medium=outreach_email/i.test(global.location?.search || '')
     ) {
-      global.FootyUI.trackOutreachReferralLanding();
+      loadFeedback()
+        .then((m) => m.trackOutreachReferralLanding())
+        .catch(() => {});
     }
     mountFeedbackTrigger();
     if ($id('contact-form') || $id('report-bug-form')) {
-      loadFeedback().then((m) => m.initSupportForms());
+      loadFeedback()
+        .then((m) => m.initSupportForms())
+        .catch(() => {});
     }
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       const regSW = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
       if (document.readyState === 'complete') regSW();
       else window.addEventListener('load', regSW, { once: true });
     }
-    loadPwa().then((m) => m.initPWAInstall(true));
+    loadPwa()
+      .then((m) => m.initPWAInstall(true))
+      .catch(() => {});
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
     mountLobbyStatsTrigger();

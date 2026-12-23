@@ -1,5 +1,5 @@
 // Theme-aware toast notifications
-import { $id, $el } from './core.js';
+import { $id, $el, _tKey } from './core.js';
 import { FootyAnnouncer } from './accessibility.js';
 
 export function toast(msg, type = 'info', opts = {}) {
@@ -25,4 +25,14 @@ export function toast(msg, type = 'info', opts = {}) {
     item.style.opacity = '0';
     setTimeout(() => item.remove(), 300);
   }, 2200);
+}
+
+export function notifyLoadError() {
+  toast(_tKey('load_err', 'Offline.'), 'error');
+}
+
+export function _bindLazy(target, load, names) {
+  for (const name of names.split(',')) {
+    target[name] = (...args) => load().then((m) => m[name](...args), notifyLoadError);
+  }
 }
