@@ -128,6 +128,16 @@ export function openSettingsModal(triggerEl) {
   const icsBtn = modal.querySelector('#fa-reminder-ics-btn');
   const gcalBtn = modal.querySelector('#fa-reminder-gcal-btn');
 
+  const triggerId = triggerEl?.id || '';
+  const entry_source =
+    {
+      'fa-modal-reminder-btn': 'result_modal_reminder_cta',
+      'fa-settings-btn': 'header_settings_btn',
+    }[triggerId] ||
+    triggerId ||
+    'programmatic';
+  let lastCommittedTime = reminderPrefs.time;
+
   const syncReminderTime = (announce) => {
     const nextTime = normalizeReminderTime(timeInput?.value);
     if (timeInput && timeInput.value !== nextTime) timeInput.value = nextTime;
@@ -138,6 +148,10 @@ export function openSettingsModal(triggerEl) {
         isEs ? `Hora fijada a las ${nextTime}.` : `Reminder time set to ${nextTime}.`,
         'polite'
       );
+      if (nextTime !== lastCommittedTime) {
+        lastCommittedTime = nextTime;
+        trackEvent('daily_reminder_time_change', { value: nextTime });
+      }
     }
     return nextTime;
   };
@@ -159,8 +173,7 @@ export function openSettingsModal(triggerEl) {
     modal.querySelector(id)?.addEventListener('click', () => {
       const next = getDisplayPrefs()[key] === onVal ? offVal : onVal;
       setDisplayPrefs({ [key]: next });
-      const msg = next === onVal ? onMsg : offMsg;
-      FootyAnnouncer.announce(_tKey(msg[0], isEs ? msg[2] : msg[1]), 'polite');
+      FootyAnnouncer.announce(next === onVal ? onMsg() : offMsg(), 'polite');
       trackEvent('display_setting_toggle', { setting: key, value: next });
     });
   };
@@ -169,32 +182,40 @@ export function openSettingsModal(triggerEl) {
     'theme',
     'dark',
     'light',
-    ['settings_dark_theme_on_announce', 'Dark theme enabled.', 'Tema oscuro activado.'],
-    ['settings_dark_theme_off_announce', 'Light mode enabled.', 'Modo claro activado.']
+    () =>
+      _tKey(
+        'settings_dark_theme_on_announce',
+        isEs ? 'Tema oscuro activado.' : 'Dark theme enabled.'
+      ),
+    () =>
+      _tKey(
+        'settings_dark_theme_off_announce',
+        isEs ? 'Modo claro activado.' : 'Light mode enabled.'
+      )
   );
   bindToggle(
     '#fa-toggle-high-contrast',
     'contrast',
     'high',
     'default',
-    [
-      'settings_high_contrast_on_announce',
-      'High contrast mode enabled.',
-      'Modo de alto contraste activado.',
-    ],
-    [
-      'settings_high_contrast_off_announce',
-      'High contrast mode disabled.',
-      'Modo de alto contraste desactivado.',
-    ]
+    () =>
+      _tKey(
+        'settings_high_contrast_on_announce',
+        isEs ? 'Modo de alto contraste activado.' : 'High contrast mode enabled.'
+      ),
+    () =>
+      _tKey(
+        'settings_high_contrast_off_announce',
+        isEs ? 'Modo de alto contraste desactivado.' : 'High contrast mode disabled.'
+      )
   );
   bindToggle(
     '#fa-toggle-sound-effects',
     'sound',
     'on',
     'off',
-    ['sfx_on', 'Sound on.', 'Sonido activado.'],
-    ['sfx_off', 'Sound off.', 'Sonido desactivado.']
+    () => _tKey('sfx_on', isEs ? 'Sonido activado.' : 'Sound on.'),
+    () => _tKey('sfx_off', isEs ? 'Sonido desactivado.' : 'Sound off.')
   );
 
   modal.classList.remove('hidden');
@@ -203,7 +224,7 @@ export function openSettingsModal(triggerEl) {
     labelledBy: 'fa-settings-modal-title',
     onRequestClose: closeSettingsModal,
   });
-  trackEvent('settings_modal_open');
+  trackEvent('settings_modal_open', { entry_source });
 }
 
 function _createSettingsButton() {
