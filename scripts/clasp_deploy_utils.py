@@ -166,7 +166,7 @@ def detect_target_changes(
     if event_name == "workflow_dispatch":
         return dispatch_flag.strip().lower() == "true", [], "workflow_dispatch"
 
-    if event_name == "push":
+    if event_name in ("push", "schedule"):
         base_sha, source = resolve_push_base_sha(
             current_sha=current_sha,
             before_sha=before_sha,
