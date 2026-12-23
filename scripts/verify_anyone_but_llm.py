@@ -26,12 +26,13 @@ os.chdir(PROJECT_ROOT)
 from fetch_daily import load_anyone_but
 from scripts.llm_verify_utils import (
     ProviderRateLimiter,
+    _normalize_pool_key,
     _resolve_catalog_entry,
     build_player_catalog_lookup,
     call_gemini as _call_gemini,
+    expand_player_aliases,
     get_gemini_api_key,
     load_all_players_catalog as _load_all_players_catalog,
-    normalize_name,
     parse_json_response as _parse_json_response,
     update_anyone_but_csv_pool,
 )
@@ -71,26 +72,7 @@ def _build_catalog_lookup(catalog):
 
 def _expand_player_norms(name, catalog_lookup):
     """Returns normalized name plus canonical Name and all Aliases if present in catalog_lookup."""
-    norms = set()
-    n = normalize_name(name)
-    if not n:
-        return norms
-    norms.add(n)
-    entry = _resolve_catalog_entry(name, catalog_lookup)
-    if isinstance(entry, dict):
-        if entry.get("Name"):
-            cn = normalize_name(entry["Name"])
-            if cn:
-                norms.add(cn)
-        for al in entry.get("Aliases") or entry.get("aliases") or []:
-            na = normalize_name(al)
-            if na:
-                norms.add(na)
-    elif isinstance(entry, str):
-        ce = normalize_name(entry)
-        if ce:
-            norms.add(ce)
-    return norms
+    return expand_player_aliases([name], catalog_lookup)
 
 
 def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=None, catalog=None):
@@ -135,9 +117,7 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
     catalog_lookup = _build_catalog_lookup(catalog)
 
     # Compare with existing (including aliases of existing answers and excluded_star)
-    existing_norm = set()
-    for a in existing_answers:
-        existing_norm.update(_expand_player_norms(a, catalog_lookup))
+    existing_norm = expand_player_aliases(existing_answers, catalog_lookup)
     excluded_norms = _expand_player_norms(excluded_star, catalog_lookup)
 
     # Programmatic cutoff check for peak market value
@@ -149,7 +129,7 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
     for cand in qualifying:
         if not cand or not isinstance(cand, str):
             continue
-        cnorm = normalize_name(cand)
+        cnorm = _normalize_pool_key(cand)
         if not cnorm or cnorm in excluded_norms or cnorm in existing_norm:
             continue
 
@@ -167,7 +147,7 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
             canonical_name = cand
 
         canonical_name = re.sub(r"\s*\(All\)$", "", canonical_name).strip()
-        norm_canonical = normalize_name(canonical_name)
+        norm_canonical = _normalize_pool_key(canonical_name)
         if (
             not norm_canonical
             or norm_canonical in excluded_norms
@@ -209,9 +189,9 @@ def verify_puzzle(
     catalog=None,
     csv_path="daily_anyone_but_games.csv",
 ):
-    game_data, _ = load_anyone_but(puzzle_num)
+    game_data, _ = load_anyone_but(puzzle_num, csv_path=csv_path)
     if not game_data:
-        print(f"❌ Puzzle #{puzzle_num} not found in daily_anyone_but_games.csv")
+        print(f"❌ Puzzle #{puzzle_num} not found in {csv_path}")
         return False
 
     excluded = game_data.get("excluded_player", "Unknown")

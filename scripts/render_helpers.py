@@ -51,6 +51,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"
 DEFAULT_CAPTION_SAFE_X: tuple[int, int] = (SAFE_LEFT + 12, SAFE_RIGHT - 10)
 DEFAULT_CAPTION_SAFE_Y: tuple[int, int] = (SAFE_BOTTOM - 140, SAFE_BOTTOM - 10)
+DEFAULT_NARRATION_TAIL_PAD_SEC: float = 0.4
 
 
 def get_ffmpeg_exe() -> str:
@@ -922,6 +923,41 @@ def _resolve_caption_schedule_from_timeline(
     return schedule
 
 
+def compute_effective_duration(
+    base_duration: float,
+    timeline: Sequence[dict[str, Any]] | None,
+    *,
+    tail_pad_sec: float = DEFAULT_NARRATION_TAIL_PAD_SEC,
+    max_duration: float | None = None,
+) -> float:
+    """
+    Computes the effective render duration from a synthesized narration timeline or caption schedule.
+    Extends `base_duration` to `max(base_duration, final_cue_end + tail_pad_sec)` capped at
+    `max_duration` when provided, or returns `base_duration` unchanged when the timeline is empty.
+    """
+    base = float(base_duration)
+    if not timeline:
+        return base
+
+    final_end = 0.0
+    for entry in timeline:
+        try:
+            end_val = float(entry["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if end_val > final_end:
+            final_end = end_val
+
+    if final_end <= 0.0:
+        return base
+
+    extended = max(base, final_end + max(0.0, float(tail_pad_sec)))
+    if max_duration is not None:
+        ceiling = max(base, float(max_duration))
+        extended = min(extended, ceiling)
+    return extended
+
+
 @contextmanager
 def prepare_narrated_audio_and_captions(
     cues: Sequence[tuple[str, float]],
@@ -934,12 +970,18 @@ def prepare_narrated_audio_and_captions(
     voice_volume: float = 1.0,
     loop_bed: bool = True,
     min_gap_sec: float = 0.15,
+    tail_pad_sec: float = DEFAULT_NARRATION_TAIL_PAD_SEC,
+    max_duration: float | None = None,
     ffmpeg_exe: str | None = None,
 ) -> Iterator[tuple[str | None, list[dict[str, Any]]]]:
     """
     Synthesizes bilingual Edge-TTS narration cues via narration_tts.generate_narration_audio_track,
     ducks `bed_audio_path` under speech with FFmpeg `amix`, and guarantees cleanup of all temporary
     WAV files inside a `tempfile.TemporaryDirectory`.
+
+    When `resolved_timeline` extends beyond `duration`, automatically extends the mixed-audio
+    duration to `max(duration, final_cue_end + tail_pad_sec)` (capped at `max_duration` if given)
+    before calling `mix_narration_over_bed`.
 
     Yields `(resolved_audio_path, caption_schedule)` where `caption_schedule` is a list of
     `{"start": float, "end": float, "text": str}` entries. Degrades gracefully to
@@ -994,11 +1036,17 @@ def prepare_narrated_audio_and_captions(
             caption_schedule = _resolve_caption_schedule_from_timeline(
                 resolved_timeline, valid_cues
             )
+            effective_duration = compute_effective_duration(
+                duration,
+                caption_schedule or resolved_timeline,
+                tail_pad_sec=tail_pad_sec,
+                max_duration=max_duration,
+            )
             final_audio = mix_narration_over_bed(
                 generated_wav,
                 resolved_bed,
                 mixed_wav,
-                duration,
+                effective_duration,
                 bed_volume=bed_volume,
                 voice_volume=voice_volume,
                 loop_bed=loop_bed,

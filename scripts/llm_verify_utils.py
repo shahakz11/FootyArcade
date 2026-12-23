@@ -303,7 +303,11 @@ def call_gemini(
                         parts = content.get("parts") if isinstance(content, dict) else None
                         parts = parts if isinstance(parts, list) else []
                         txt = "".join(
-                            p.get("text", "") for p in parts if isinstance(p, dict) and "text" in p
+                            p.get("text", "")
+                            for p in parts
+                            if isinstance(p, dict)
+                            and p.get("thought") is not True
+                            and isinstance(p.get("text"), str)
                         )
                         parsed = parse_json_response(txt, allow_list=allow_list)
                         model_label = f"{model}{model_used_suffix}"

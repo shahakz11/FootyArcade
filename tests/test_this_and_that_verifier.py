@@ -532,6 +532,69 @@ class TestThisAndThatVerifier(unittest.TestCase):
 
         self.assertIsNotNone(mock_call.call_args.kwargs.get("rate_limiter"))
 
+    @patch("scripts.verify_this_and_that_llm.call_gemini")
+    def test_verify_puzzle_matches_nordic_polish_and_expands_catalog_aliases(self, mock_gemini):
+        import shutil
+        from scripts.verify_this_and_that_llm import verify_puzzle
+
+        tmpdir = tempfile.mkdtemp(prefix="test_tat_nordic_alias_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        custom_csv = os.path.join(tmpdir, "custom_this_and_that.csv")
+        fieldnames = [
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "total_answers",
+            "answer_names",
+            "valid_player_ids",
+            "answer_details",
+        ]
+        with open(custom_csv, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerow(
+                {
+                    "game_day": "77",
+                    "category": "club_club",
+                    "statement_a": "Played in the Premier League",
+                    "statement_b": "Played in Europe",
+                    "total_answers": "4",
+                    "answer_names": json.dumps(
+                        [
+                            "Martin Ødegaard",
+                            "Łukasz Fabiański",
+                            "Þórður Guðjónsson",
+                            "Sergio Agüero",
+                        ]
+                    ),
+                    "valid_player_ids": json.dumps([316264, 29692, 900001, 26399]),
+                    "answer_details": json.dumps([]),
+                }
+            )
+
+        mock_catalog = [
+            {"Name": "Martin Ødegaard", "Aliases": [], "player_id": 316264},
+            {"Name": "Łukasz Fabiański", "Aliases": [], "player_id": 29692},
+            {"Name": "Þórður Guðjónsson", "Aliases": [], "player_id": 900001},
+            {"Name": "Sergio Agüero", "Aliases": ["Kun Agüero"], "player_id": 26399},
+            {"Name": "Bukayo Saka", "Aliases": [], "player_id": 433177},
+        ]
+        mock_gemini.return_value = {
+            "qualifying_players": [
+                "Martin Odegaard",
+                "Lukasz Fabianski",
+                "Thordur Gudjonsson",
+                "Kun Aguero",
+                "Bukayo Saka",
+            ],
+            "model_used": "gemini-2.5-flash",
+        }
+
+        status, missing, _ = verify_puzzle(77, csv_path=custom_csv, catalog=mock_catalog)
+        self.assertEqual(status, "ok")
+        self.assertEqual(missing, ["Bukayo Saka"])
+
 
 if __name__ == "__main__":
     unittest.main()
