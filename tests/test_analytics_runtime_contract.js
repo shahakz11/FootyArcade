@@ -1140,6 +1140,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Install Method',
     'Cached Game Count',
     'Challenge ID',
+    'Entry Source',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 

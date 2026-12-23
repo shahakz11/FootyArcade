@@ -963,6 +963,7 @@ async function runShareAttributionTests() {
     'Install Method',
     'Cached Game Count',
     'Challenge ID',
+    'Entry Source',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share

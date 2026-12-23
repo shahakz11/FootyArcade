@@ -920,6 +920,13 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.challengeId
           : '';
     }
+    if (h === 'entry source' || h === 'entry_source') {
+      return payload.entry_source !== undefined && payload.entry_source !== null
+        ? payload.entry_source
+        : payload.entrySource !== undefined && payload.entrySource !== null
+          ? payload.entrySource
+          : '';
+    }
     if (h.includes('detail') || h.includes('extra')) return payload.extraDetails || '';
     if (h.includes('utm medium') || h === 'utm_medium' || h === 'medium') {
       return payload.utmMedium || payload.utm_medium || '';
@@ -1133,6 +1140,7 @@ function ensureEventsHeaders(sheet) {
       'Install Method',
       'Cached Game Count',
       'Challenge ID',
+      'Entry Source',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1161,7 +1169,7 @@ function ensureEventsHeaders(sheet) {
       {
         name: 'URL Source',
         includes: ['source', 'traffic', 'referrer'],
-        excludeExact: ['source locale', 'source_locale'],
+        excludeExact: ['source locale', 'source_locale', 'entry source', 'entry_source'],
       },
       { name: 'Consent Status', exact: ['consent status', 'consent_status'] },
       { name: 'From Game', exact: ['from game', 'from_game'] },
@@ -1213,6 +1221,7 @@ function ensureEventsHeaders(sheet) {
       { name: 'Install Method', exact: ['install method', 'install_method'] },
       { name: 'Cached Game Count', exact: ['cached game count', 'cached_game_count'] },
       { name: 'Challenge ID', exact: ['challenge id', 'challenge_id'] },
+      { name: 'Entry Source', exact: ['entry source', 'entry_source'] },
     ],
   });
 }
