@@ -26,6 +26,7 @@ import os
 import sys
 import re
 import json
+import hashlib
 import csv
 import math
 import html as html_lib
@@ -119,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "34"
+ASSET_VERSION = "35"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 2000
 
@@ -3328,6 +3329,221 @@ def encode_rarity_weights(player_names, pool_size=None, mv_map=None):
     )
 
 
+COMPACT_PLAYER_CHAIN_MIN_PLAYERS = 500
+PLAYER_CHAIN_NAME_POOLS_DIR = os.path.join("games", "pools")
+
+
+def _compute_slot_rarity_benchmarks(valid_players, rarity_weights, rarity_buckets=None):
+    """Compute mostPopular and rarestPossible benchmarks matching FootyEngineKit.getSlotRarityBenchmarks."""
+    if not valid_players or not isinstance(rarity_weights, str) or not rarity_weights:
+        return None
+    buckets = rarity_buckets if rarity_buckets else RARITY_BUCKETS
+    limit = min(len(valid_players), len(rarity_weights))
+    most_popular = None
+    rarest_possible = None
+    for idx in range(limit):
+        raw_entry = valid_players[idx]
+        name = (
+            raw_entry.get("Name") or raw_entry.get("name") or raw_entry.get("player_name") or ""
+            if isinstance(raw_entry, dict)
+            else str(raw_entry or "")
+        ).strip()
+        if not name:
+            continue
+        digit = ord(rarity_weights[idx]) - 48
+        weight = (
+            buckets[digit]
+            if 0 <= digit < len(buckets)
+            else RARITY_BUCKETS[NEUTRAL_RARITY_BUCKET_IDX]
+        )
+        weight = max(1, min(99, int(round(weight))))
+        if most_popular is None or weight > most_popular["weight"]:
+            most_popular = {"name": name, "weight": weight}
+        if rarest_possible is None or weight < rarest_possible["weight"]:
+            rarest_possible = {"name": name, "weight": weight}
+    if most_popular is None or rarest_possible is None:
+        return None
+    return {"mostPopular": most_popular, "rarestPossible": rarest_possible}
+
+
+def build_compact_player_chain_step(
+    valid_players,
+    valid_player_ids,
+    *,
+    rarity_weights=None,
+    rarity_buckets=None,
+):
+    """Encode aligned (valid_players, valid_player_ids) into delta-ID validation fields + lazy name pool.
+
+    Returns ``(compact_fields, pool_id, pool_hash, name_pool_bytes)``.
+    """
+    has_weights = isinstance(rarity_weights, str) and len(rarity_weights) == len(valid_players)
+    neutral_char = str(NEUTRAL_RARITY_BUCKET_IDX)
+
+    numeric_entries = []
+    custom_entries = []
+    no_id_entries = []
+    seen_num_ids = set()
+    seen_custom_ids = set()
+    seen_no_id_names = set()
+
+    # Deduplicated display names for the lazy end-game drawer
+    deduped_names = []
+    deduped_weight_chars = []
+    seen_display_norms = set()
+
+    for idx, raw_name in enumerate(valid_players):
+        name = str(raw_name or "").strip()
+        if not name:
+            continue
+        w_char = rarity_weights[idx] if has_weights else neutral_char
+        raw_pid = valid_player_ids[idx] if idx < len(valid_player_ids) else None
+        pid = normalize_entity_id(raw_pid)
+
+        if pid is not None:
+            pid_str = str(pid).strip()
+            if pid_str.isdigit():
+                num_id = int(pid_str)
+                if num_id not in seen_num_ids:
+                    seen_num_ids.add(num_id)
+                    numeric_entries.append((num_id, name, w_char))
+            elif pid_str:
+                if pid_str not in seen_custom_ids:
+                    seen_custom_ids.add(pid_str)
+                    custom_entries.append((pid_str, name, w_char))
+        else:
+            norm_no_id = normalize_player_name(name) or name.lower()
+            if norm_no_id not in seen_no_id_names:
+                seen_no_id_names.add(norm_no_id)
+                no_id_entries.append((name, w_char))
+
+        norm_disp = normalize_player_name(name) or name.lower()
+        if norm_disp not in seen_display_norms:
+            seen_display_norms.add(norm_disp)
+            deduped_names.append(name)
+            if has_weights:
+                deduped_weight_chars.append(w_char)
+
+    numeric_entries.sort(key=lambda item: item[0])
+    custom_entries.sort(key=lambda item: item[0])
+    no_id_entries.sort(key=lambda item: item[0])
+
+    valid_id_deltas = []
+    prev_id = 0
+    for num_id, _, _ in numeric_entries:
+        valid_id_deltas.append(num_id - prev_id)
+        prev_id = num_id
+
+    if has_weights:
+        name_pool_payload = {
+            "names": deduped_names,
+            "rarity_weights": "".join(deduped_weight_chars),
+        }
+    else:
+        name_pool_payload = deduped_names
+
+    name_pool_bytes = json.dumps(
+        name_pool_payload, ensure_ascii=False, separators=(",", ":")
+    ).encode("utf-8")
+    pool_hash = hashlib.sha256(name_pool_bytes).hexdigest()[:12]
+    pool_id = f"pc_names_{pool_hash}"
+
+    compact_fields = {
+        "valid_id_deltas": valid_id_deltas,
+        "valid_players_count": len(deduped_names),
+        "valid_names_pool": {"id": pool_id, "v": pool_hash},
+    }
+    if custom_entries:
+        compact_fields["valid_custom_ids"] = [item[0] for item in custom_entries]
+    if no_id_entries:
+        compact_fields["valid_names_no_id"] = [item[0] for item in no_id_entries]
+
+    if has_weights:
+        compact_fields["rarity_weights"] = (
+            "".join(item[2] for item in numeric_entries)
+            + "".join(item[2] for item in custom_entries)
+            + "".join(item[1] for item in no_id_entries)
+        )
+        benchmarks = _compute_slot_rarity_benchmarks(
+            valid_players, rarity_weights, rarity_buckets=rarity_buckets
+        )
+        if benchmarks:
+            compact_fields["rarity_benchmarks"] = benchmarks
+
+    return compact_fields, pool_id, pool_hash, name_pool_bytes
+
+
+def _write_lazy_name_pool(pools_dir, pool_id, pool_bytes):
+    """Write an immutable content-hashed display-name pool file if missing or changed."""
+    if not pools_dir:
+        return
+    os.makedirs(pools_dir, exist_ok=True)
+    out_path = os.path.join(pools_dir, f"{pool_id}.json")
+    if os.path.isfile(out_path):
+        try:
+            with open(out_path, "rb") as existing:
+                if existing.read() == pool_bytes:
+                    return
+        except OSError:
+            pass
+    with open(out_path, "wb") as f:
+        f.write(pool_bytes)
+
+
+def compact_player_chain_game_data(
+    game_data,
+    *,
+    min_players=COMPACT_PLAYER_CHAIN_MIN_PLAYERS,
+    pools_dir=PLAYER_CHAIN_NAME_POOLS_DIR,
+    write_pools=True,
+):
+    """Return a copy of player_chain game_data with large steps compacted to delta-encoded IDs."""
+    if not isinstance(game_data, dict):
+        return game_data
+    steps = game_data.get("steps")
+    if not isinstance(steps, list) or not steps:
+        return game_data
+
+    rarity_buckets = game_data.get("rarity_buckets") or RARITY_BUCKETS
+    new_steps = []
+    changed = False
+
+    for step in steps:
+        if not isinstance(step, dict):
+            new_steps.append(step)
+            continue
+        vp = step.get("valid_players")
+        vids = step.get("valid_player_ids")
+        if (
+            isinstance(vp, list)
+            and len(vp) >= min_players
+            and isinstance(vids, list)
+            and len(vids) == len(vp)
+        ):
+            compact_fields, pool_id, _, pool_bytes = build_compact_player_chain_step(
+                vp,
+                vids,
+                rarity_weights=step.get("rarity_weights"),
+                rarity_buckets=rarity_buckets,
+            )
+            if write_pools and pools_dir:
+                _write_lazy_name_pool(pools_dir, pool_id, pool_bytes)
+            new_step = {
+                k: v
+                for k, v in step.items()
+                if k not in ("valid_players", "valid_player_ids", "rarity_weights")
+            }
+            new_step.update(compact_fields)
+            new_steps.append(new_step)
+            changed = True
+        else:
+            new_steps.append(step)
+
+    if not changed:
+        return game_data
+    return {**game_data, "steps": new_steps}
+
+
 def load_player_chain(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the player_chain game."""
     csv_path = "daily_player_chain_games.csv"
@@ -4396,7 +4612,13 @@ def compile_game(
     safe_note = _escape_inline_script_json(game_note.replace("\\", "\\\\").replace('"', '\\"'))
     extra_lines.append(f'        const GAME_NOTE = "{safe_note}";')
 
-    safe_game_data_json = _escape_inline_script_json(json.dumps(game_data, ensure_ascii=False))
+    if game_id == "player_chain" and isinstance(game_data, dict):
+        serialized_game_data = compact_player_chain_game_data(game_data)
+        safe_game_data_json = _escape_inline_script_json(
+            json.dumps(serialized_game_data, ensure_ascii=False, separators=(",", ":"))
+        )
+    else:
+        safe_game_data_json = _escape_inline_script_json(json.dumps(game_data, ensure_ascii=False))
     resolved_games = all_games if all_games is not None else load_all_games()
     seo_meta = load_seo_metadata()
 
@@ -4585,6 +4807,8 @@ def export_published_puzzle_archive(
         game_data, _ = loader(resolved_content_id)
         if game_data is None:
             continue
+        if game_id == "player_chain" and isinstance(game_data, dict):
+            game_data = compact_player_chain_game_data(game_data)
         payload = {
             "puzzleNum": pnum,
             "puzzleId": resolved_content_id,

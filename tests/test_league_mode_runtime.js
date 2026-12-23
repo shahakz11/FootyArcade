@@ -1717,6 +1717,76 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.strictEqual(started.gameData.steps[0].valid_players_pool, undefined);
   }
 
+  // 12b. player_chain hydrates compact delta-encoded ID pool without requiring valid_players array
+  {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'player_chain',
+      pools: { pc_compact123456: 'compact123456' },
+      puzzle_pools: ['pc_compact123456'],
+      puzzles: [
+        {
+          id: 'kdb-compact-1',
+          puzzle_num: 1,
+          data: {
+            target_player: 'Kevin De Bruyne',
+            total_steps: 2,
+            steps: [
+              {
+                step_number: 1,
+                club: 'Belgium',
+                valid_players_pool: { id: 'pc_compact123456', v: 'compact123456' },
+              },
+              {
+                step_number: 2,
+                club: 'Manchester City',
+                valid_players: ['Kevin De Bruyne'],
+                valid_player_ids: ['88755'],
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const responder = makeChunkedPackResponder(mockPack, {
+      pools: {
+        pc_compact123456: {
+          valid_id_deltas: [101, 101, 101],
+          valid_custom_ids: ['custom:player:legend'],
+          valid_players_count: 4,
+          valid_names_pool: { id: 'pc_names_aabbccddeeff', v: 'aabbccddeeff' },
+        },
+      },
+    });
+    const { sandbox } = createSandbox({
+      pathname: '/games/player_chain.html',
+      search: '?league=premier-league',
+      lang: 'en',
+      fetchImpl: responder,
+    });
+    let started = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'player_chain', embeddedData: {}, embeddedPuzzleNum: 1 },
+      (ctx) => {
+        started = ctx;
+      }
+    );
+    const hydratedStep0 = started.gameData.steps[0];
+    assert.deepStrictEqual(hydratedStep0.valid_id_deltas, [101, 101, 101]);
+    assert.deepStrictEqual(hydratedStep0.valid_custom_ids, ['custom:player:legend']);
+    assert.strictEqual(hydratedStep0.valid_players_count, 4);
+    assert.deepStrictEqual(hydratedStep0.valid_names_pool, {
+      id: 'pc_names_aabbccddeeff',
+      v: 'aabbccddeeff',
+    });
+    assert.strictEqual(hydratedStep0.valid_players, undefined);
+    assert.strictEqual(hydratedStep0.valid_players_pool, undefined);
+  }
+
   // 13. sw.js caching regression: SWR for index.json, immutable Cache-First for ?v= chunks/pools, background revalidation for unversioned league packs
   {
     const cachesByName = new Map();

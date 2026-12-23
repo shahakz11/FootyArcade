@@ -9,7 +9,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v34';
+const CACHE_NAME = 'playmaker-v35';
 const PRECACHE_ASSETS = [
   './games.json',
   './offline.html',
@@ -17,12 +17,12 @@ const PRECACHE_ASSETS = [
   './manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=34',
-  './games/footy-ui.min.css?v=34',
-  './games/footy-ui-deferred.min.css?v=34',
-  './games/fonts/material-symbols-outlined.woff2?v=34',
-  './games/footy-shell.min.js?v=34',
-  './games/footy-ui.min.js?v=34',
+  './games/tailwind.min.css?v=35',
+  './games/footy-ui.min.css?v=35',
+  './games/footy-ui-deferred.min.css?v=35',
+  './games/fonts/material-symbols-outlined.woff2?v=35',
+  './games/footy-shell.min.js?v=35',
+  './games/footy-ui.min.js?v=35',
   './games/chunks/chunk-77MZINYL.js',
   './games/chunks/chunk-BHQTPOFK.js',
   './games/chunks/chunk-OS7GAGEE.js',
@@ -31,8 +31,8 @@ const PRECACHE_ASSETS = [
   './games/chunks/settings-WFOVM7FB.js',
   './games/chunks/share-WWWEM2QA.js',
   './games/chunks/stats-MXPWSDIU.js',
-  './games/footy-lobby.min.js?v=34',
-  './games/footy-pass-and-play.min.js?v=34',
+  './games/footy-lobby.min.js?v=35',
+  './games/footy-pass-and-play.min.js?v=35',
   './games/footy-sfx.min.js',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
@@ -191,7 +191,9 @@ self.addEventListener('fetch', (event) => {
   // /games/league-packs/ manifests (index.json) use Stale-While-Revalidate, while chunks/pools
   // skip background revalidation only when versioned (?v=...).
   const isCatalogShard =
-    (url.pathname.includes('/games/catalog/') || url.pathname.includes('/games/puzzles/')) &&
+    (url.pathname.includes('/games/catalog/') ||
+      url.pathname.includes('/games/puzzles/') ||
+      url.pathname.includes('/games/pools/')) &&
     url.pathname.endsWith('.json');
   const isImmutableChunk = url.pathname.includes('/games/chunks/') && url.pathname.endsWith('.js');
   const isLeaguePackJson =

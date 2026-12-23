@@ -138,6 +138,8 @@ function bootPlayerChain({
   allPlayers = [],
   alreadyPlayed = null,
   savedSession = null,
+  fetchImpl = null,
+  varOverrides = null,
 }) {
   const elements = {};
   const getEl = (id) => {
@@ -207,6 +209,7 @@ function bootPlayerChain({
     },
     ALL_PLAYERS: allPlayers,
     DAILY_CHAIN_GAME: gameData,
+    fetch: fetchImpl || undefined,
     PUZZLE_NUMBER: gameData.puzzle_num || 1,
     PUZZLE_ID: gameData.puzzle_id || gameData.puzzle_num || 1,
     IS_BACK_IN_TIME: false,
@@ -325,7 +328,11 @@ function bootPlayerChain({
   FootyUI.trackGiveUp = () => {};
   FootyUI.initGameNote = () => {};
   FootyUI.buildBackInTimeLinks = () => [];
-  FootyUI.syncPuzzleOverrides = () => {};
+  FootyUI.syncPuzzleOverrides = (_gid, _pid, cb) => {
+    if (Array.isArray(varOverrides) && varOverrides.length > 0 && typeof cb === 'function') {
+      cb(varOverrides);
+    }
+  };
 
   vm.runInContext(playerChainCode, sandbox);
 
@@ -699,6 +706,127 @@ async function runTests() {
   assert.strictEqual(wSpans[1].children[0].textContent, '10');
   assert.strictEqual(wSpans[9].children[0].textContent, '95');
   console.log('✓ renderNextPage O(1) indexed rarity lookup verified');
+
+  // ── Test 7: Compact delta-ID step — 0 upfront name fetches, precomputed benchmarks, lazy fetch + cache + offline retry + VAR override ──
+  console.log(
+    'Test 7: Compact delta-ID step lazy name pool fetch, caching, rarity, offline fallback, and VAR override'
+  );
+  const lazyPoolNames = Array.from({ length: 120 }, (_, i) => `Lazy Player ${i + 1}`);
+  const lazyPoolWeights = Array.from({ length: 120 }, (_, i) => String(i % 10)).join('');
+  let fetchCount = 0;
+  let shouldFailFetch = true;
+  const compactGame = {
+    puzzle_num: 204,
+    target_player: 'Lazy Player 1',
+    target_player_id: 100,
+    target_nationality: 'Spain',
+    target_position: 'Midfielder',
+    total_steps: 2,
+    rarity_buckets: buckets,
+    steps: [
+      {
+        step_number: 1,
+        club: 'Spain',
+        active_clubs: ['Spain'],
+        valid_id_deltas: [100, 50, 50], // IDs: 100, 150, 200
+        valid_players_count: 120,
+        valid_names_pool: { id: 'pc_names_feedface1234', v: 'feedface1234' },
+        rarity_weights: '195', // ID 100 -> bucket 1 (10), ID 150 -> bucket 9 (95), ID 200 -> bucket 5 (50)
+        rarity_benchmarks: {
+          mostPopular: { name: 'Lazy Player 2', weight: 95 },
+          rarestPossible: { name: 'Lazy Player 1', weight: 10 },
+        },
+      },
+      {
+        step_number: 2,
+        club: 'Real Madrid',
+        active_clubs: ['Spain', 'Real Madrid'],
+        valid_players: ['Lazy Player 1'],
+        valid_player_ids: ['100'],
+        rarity_weights: '1',
+      },
+    ],
+  };
+
+  const compactSession = bootPlayerChain({
+    gameData: compactGame,
+    allPlayers: [
+      { Name: 'Lazy Player 2', player_id: 150 },
+      { Name: 'VAR Hero', player_id: 9999 },
+    ],
+    varOverrides: [{ step_number: 1, player_name: 'VAR Hero', player_id: 9999 }],
+    fetchImpl: async (url) => {
+      fetchCount++;
+      assert(
+        String(url).includes('games/pools/pc_names_feedface1234.json?v=feedface1234'),
+        `Unexpected lazy pool URL: ${url}`
+      );
+      if (shouldFailFetch) {
+        return { ok: false, status: 503 };
+      }
+      return {
+        ok: true,
+        json: async () => ({ names: lazyPoolNames, rarity_weights: lazyPoolWeights }),
+      };
+    },
+  });
+
+  // Zero fetches during boot & gameplay (including VAR-overridden ID on compacted step)
+  assert.strictEqual(fetchCount, 0, 'Must not fetch lazy name pool during initial boot');
+  await compactSession.submit('VAR Hero', { Name: 'VAR Hero', player_id: 9999 });
+  assert.strictEqual(fetchCount, 0, 'Must not fetch lazy name pool during active gameplay');
+
+  compactSession.giveUp();
+  assert.strictEqual(fetchCount, 0, 'Must not fetch lazy name pool while <details> is closed');
+
+  const cPanels = compactSession.getStepPanels();
+  assert.strictEqual(
+    cPanels[0].summary.children[0].textContent,
+    'Show all 121 valid footballers',
+    'Summary count must reflect valid_players_count + VAR override without fetching names'
+  );
+
+  // First toggle fails offline -> graceful fallback message, retries on reopen
+  cPanels[0].details.open = true;
+  await cPanels[0].details._dispatch('toggle');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(fetchCount, 1);
+  assert(
+    cPanels[0].content.children.some(
+      (c) => c.tagName === 'P' && c.textContent.includes('Could not load')
+    ),
+    'Offline failure must display graceful fallback message'
+  );
+
+  // Close and reopen when online -> fetches once, renders 100 badges + Show more (21 remaining)
+  shouldFailFetch = false;
+  cPanels[0].details.open = false;
+  await cPanels[0].details._dispatch('toggle');
+  cPanels[0].details.open = true;
+  await cPanels[0].details._dispatch('toggle');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(fetchCount, 2, 'Reopening after error should retry fetch once');
+
+  const cSpans = cPanels[0].content.children.filter((c) => c.tagName === 'SPAN');
+  const cBtn = cPanels[0].content.children.find((c) => c.tagName === 'BUTTON');
+  assert.strictEqual(cSpans.length, 100, 'First page of lazy pool must render 100 badges');
+  assert.strictEqual(
+    cSpans[0].children[0].textContent,
+    '5',
+    'Lazy pool pill must show rarity weight'
+  );
+  assert(cBtn && cBtn.textContent === 'Show more (21 remaining)', 'Must paginate 121 total names');
+
+  // Close and reopen again -> cached, 0 extra fetches
+  cPanels[0].details.open = false;
+  await cPanels[0].details._dispatch('toggle');
+  cPanels[0].details.open = true;
+  await cPanels[0].details._dispatch('toggle');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(fetchCount, 2, 'Cached lazy pool must not re-fetch on reopen');
+  console.log(
+    '✓ Compact delta-ID lazy name pool fetch, caching, offline fallback, and VAR override verified'
+  );
 
   console.log('\n✅ ALL PLAYER CHAIN END-GAME SUMMARY TESTS PASSED!');
 }
