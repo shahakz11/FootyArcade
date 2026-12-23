@@ -185,5 +185,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-23_career_flight": {
+    "game_id": "career_flight",
+    "date": "2026-12-23",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7722391593847883782",
+    "target_name": "Santiago Gimenez",
+    "posted_at": "2026-12-23T07:04:34.000278+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
