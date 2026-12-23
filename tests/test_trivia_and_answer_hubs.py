@@ -1195,8 +1195,14 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                     f"{rel_path} leaked untranslated English copy matching {pat!r}",
                 )
 
-            # Allow known proper-noun stadium names like "Stade de France"
+            # Allow known proper-noun stadium/club names like "Stade de France" or
+            # Ligue 1 club "Monaco" in Teammates shared-club bullets ("— Monaco (N partidos juntos)")
             vis_no_proper_nouns = vis.replace("Stade de France", "")
+            vis_no_proper_nouns = re.sub(
+                r"— Monaco \(\d+ partidos juntos\)",
+                "",
+                vis_no_proper_nouns,
+            )
             m = nat_context_re.search(vis_no_proper_nouns)
             self.assertIsNone(
                 m,

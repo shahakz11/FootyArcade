@@ -868,6 +868,10 @@
       .fa-pnp-link-btn:focus-visible {
         outline: 2px solid var(--fa-pnp-focus-ring);
         outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--fa-focus-ring-inner, #0b0d0e);
+      }
+      .fa-pnp-slot {
+        display: contents;
       }
       .fa-pnp-board {
         display: grid;
@@ -1127,11 +1131,14 @@
         font-size: 0.92rem;
         font-weight: 600;
         color: var(--fa-pnp-text-strong);
-        outline: none;
       }
       .fa-pnp-input:focus, .fa-pnp-select:focus {
         border-color: var(--fa-pnp-input-focus-border);
-        box-shadow: 0 0 0 2px var(--fa-pnp-input-focus-ring);
+      }
+      .fa-pnp-input:focus-visible, .fa-pnp-select:focus-visible {
+        outline: 2px solid var(--fa-pnp-focus-ring);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--fa-focus-ring-inner, #0b0d0e);
       }
       .fa-pnp-lives-group {
         display: grid;
@@ -1206,6 +1213,7 @@
       .fa-pnp-btn-go:focus-visible {
         outline: 2px solid var(--fa-pnp-focus-ring);
         outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--fa-focus-ring-inner, #0b0d0e);
       }
       .fa-pnp-life-opt {
         border-radius: 0.7rem;
@@ -1264,6 +1272,7 @@
       .fa-pnp-life-opt:focus-visible {
         outline: 2px solid var(--fa-pnp-focus-ring);
         outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--fa-focus-ring-inner, #0b0d0e);
       }
       .fa-pnp-share-grid {
         display: grid;
@@ -1423,7 +1432,7 @@
           font-size: 0.92rem;
           line-height: 1.2;
         }
-        .fa-pnp-tile-stats {
+        .fa-pnp-tile-bottom .fa-pnp-tile-stats {
           width: 100%;
           justify-content: space-between;
           gap: 0.25rem;
@@ -1442,6 +1451,26 @@
         background: rgba(220, 38, 38, 0.14);
         border-color: #dc2626;
         color: #991b1b;
+      }
+      html[data-contrast="high"] .fa-pnp-timer-pill {
+        background: #0c1b29;
+        border-color: var(--fa-error-hex, #38bdf8);
+        color: var(--fa-negative-text, #bae6fd);
+      }
+      html[data-contrast="high"] .fa-pnp-timer-pill.is-urgent {
+        background: #24160e;
+        border-color: var(--fa-correct-hex, #f5793a);
+        color: var(--fa-positive-text, #ffcfb3);
+      }
+      html[data-theme="light"][data-contrast="high"] .fa-pnp-timer-pill {
+        background: #e0f2fe;
+        border-color: #075985;
+        color: #0c4a6e;
+      }
+      html[data-theme="light"][data-contrast="high"] .fa-pnp-timer-pill.is-urgent {
+        background: #ffedd5;
+        border-color: #8c2d0b;
+        color: #7c2d12;
       }
       @media (prefers-reduced-motion: reduce) {
         html[data-theme="light"] .fa-pnp-timer-pill.is-urgent {
@@ -1738,7 +1767,7 @@
     const rem = Math.max(0, max - used);
     const aria = rem > 0 ? t('hintAriaAvail', { n: rem }) : t('hintAriaUsed');
     const cls = rem > 0 ? 'fa-pnp-hint-pill' : 'fa-pnp-hint-pill is-used';
-    return `<span class="${cls}" id="fa-pnp-hint-${idx}" data-pnp-hints-remaining="${rem}" title="${escapeHtml(aria)}" aria-label="${escapeHtml(aria)}">${escapeHtml(t('hintBadge', { rem, max }))}</span>`;
+    return `<span class="${cls}" id="fa-pnp-hint-${idx}" data-pnp-hints-remaining="${rem}" title="${escapeHtml(aria)}"><span aria-hidden="true">${escapeHtml(t('hintBadge', { rem, max }))}</span><span class="fa-sr-only fa-pnp-sr-only">${escapeHtml(aria)}</span></span>`;
   }
 
   function buildHeartsHtml(lives, maxLives) {
@@ -1748,7 +1777,7 @@
       const lost = i >= lives ? ' fa-pnp-heart-lost' : '';
       items.push(`<span class="fa-pnp-heart${lost}" aria-hidden="true">♥</span>`);
     }
-    return `<div class="fa-pnp-hearts" aria-label="${escapeHtml(t('heartsAria', { n: lives }))}">${items.join('')}</div>`;
+    return `<div class="fa-pnp-hearts" role="img" aria-label="${escapeHtml(t('heartsAria', { n: lives }))}">${items.join('')}</div>`;
   }
 
   function getTurnPillText(player, isTurn) {
@@ -1824,14 +1853,14 @@
       return parts.join(' ');
     };
 
-    hud.innerHTML = `
+    const buildHudHtml = () => `
       <div class="fa-pnp-meta-bar">
         <div class="fa-pnp-meta-left">
           <span class="fa-pnp-pack-pill" id="fa-pnp-pack-badge">
             <span class="fa-pnp-live-dot" aria-hidden="true"></span>
-            <span>${escapeHtml(packLabel)}</span>
+            <span id="fa-pnp-pack-label">${escapeHtml(packLabel)}</span>
           </span>
-          ${buildSeriesBadgeHtml()}
+          <span class="fa-pnp-slot" id="fa-pnp-series-slot">${buildSeriesBadgeHtml()}</span>
         </div>
         <div class="fa-pnp-meta-actions">
           <button type="button" id="fa-pnp-end-btn" class="fa-pnp-link-btn">${escapeHtml(t('endMatch'))}</button>
@@ -1839,20 +1868,20 @@
         </div>
       </div>
       <span id="fa-pnp-timer-sr" class="fa-pnp-sr-only" aria-live="polite" aria-atomic="true"></span>
-      <div class="fa-pnp-board" role="status">
+      <div class="fa-pnp-board">
         <div class="${tileClass(0, p1Active, p1)}" id="fa-pnp-tile-0" data-pnp-active="${p1Active ? 'true' : 'false'}">
           <div class="fa-pnp-tile-top">
             <span class="fa-pnp-turn-pill" id="fa-pnp-turn-0">${escapeHtml(getTurnPillText(p1, p1Active))}</span>
             <div class="fa-pnp-tile-stats">
-              ${buildTimerBadgeHtml(p1Active)}
+              <span class="fa-pnp-slot" id="fa-pnp-timer-slot-0">${buildTimerBadgeHtml(p1Active)}</span>
               <span class="fa-pnp-score" id="fa-pnp-score-0">${p1.score}</span>
             </div>
           </div>
           <div class="fa-pnp-tile-bottom">
-            <span class="fa-pnp-name">${escapeHtml(p1.name)}</span>
+            <span class="fa-pnp-name" id="fa-pnp-name-0">${escapeHtml(p1.name)}</span>
             <div class="fa-pnp-tile-stats">
-              ${buildHintPillHtml(p1, 0)}
-              ${buildHeartsHtml(p1.lives, p1.maxLives)}
+              <span class="fa-pnp-slot" id="fa-pnp-hint-slot-0">${buildHintPillHtml(p1, 0)}</span>
+              <span class="fa-pnp-slot" id="fa-pnp-hearts-slot-0">${buildHeartsHtml(p1.lives, p1.maxLives)}</span>
             </div>
           </div>
         </div>
@@ -1860,25 +1889,62 @@
           <div class="fa-pnp-tile-top">
             <span class="fa-pnp-turn-pill" id="fa-pnp-turn-1">${escapeHtml(getTurnPillText(p2, p2Active))}</span>
             <div class="fa-pnp-tile-stats">
-              ${buildTimerBadgeHtml(p2Active)}
+              <span class="fa-pnp-slot" id="fa-pnp-timer-slot-1">${buildTimerBadgeHtml(p2Active)}</span>
               <span class="fa-pnp-score" id="fa-pnp-score-1">${p2.score}</span>
             </div>
           </div>
           <div class="fa-pnp-tile-bottom">
-            <span class="fa-pnp-name">${escapeHtml(p2.name)}</span>
+            <span class="fa-pnp-name" id="fa-pnp-name-1">${escapeHtml(p2.name)}</span>
             <div class="fa-pnp-tile-stats">
-              ${buildHintPillHtml(p2, 1)}
-              ${buildHeartsHtml(p2.lives, p2.maxLives)}
+              <span class="fa-pnp-slot" id="fa-pnp-hint-slot-1">${buildHintPillHtml(p2, 1)}</span>
+              <span class="fa-pnp-slot" id="fa-pnp-hearts-slot-1">${buildHeartsHtml(p2.lives, p2.maxLives)}</span>
             </div>
           </div>
         </div>
       </div>
     `;
 
-    document.getElementById('fa-pnp-exit-btn')?.addEventListener('click', () => exitToSolo());
-    document.getElementById('fa-pnp-end-btn')?.addEventListener('click', () => {
-      if (matchState && !matchState.ended) onMatchEnd({ reason: 'manual_end' });
-    });
+    const existingPackLabel = hud._faMounted ? hud.querySelector?.('#fa-pnp-pack-label') : null;
+    if (existingPackLabel) {
+      existingPackLabel.textContent = packLabel;
+      const seriesSlot = hud.querySelector?.('#fa-pnp-series-slot');
+      if (seriesSlot) seriesSlot.innerHTML = buildSeriesBadgeHtml();
+
+      const players = [
+        { idx: 0, player: p1, active: p1Active },
+        { idx: 1, player: p2, active: p2Active },
+      ];
+      players.forEach(({ idx, player, active }) => {
+        const tile = hud.querySelector?.(`#fa-pnp-tile-${idx}`);
+        if (tile) {
+          tile.className = tileClass(idx, active, player);
+          tile.setAttribute('data-pnp-active', active ? 'true' : 'false');
+        }
+        const turnEl = hud.querySelector?.(`#fa-pnp-turn-${idx}`);
+        if (turnEl) turnEl.textContent = getTurnPillText(player, active);
+        const timerSlot = hud.querySelector?.(`#fa-pnp-timer-slot-${idx}`);
+        if (timerSlot) timerSlot.innerHTML = buildTimerBadgeHtml(active);
+        const scoreEl = hud.querySelector?.(`#fa-pnp-score-${idx}`);
+        if (scoreEl) scoreEl.textContent = String(player.score);
+        const nameEl = hud.querySelector?.(`#fa-pnp-name-${idx}`);
+        if (nameEl) nameEl.textContent = player.name;
+        const hintSlot = hud.querySelector?.(`#fa-pnp-hint-slot-${idx}`);
+        if (hintSlot) hintSlot.innerHTML = buildHintPillHtml(player, idx);
+        const heartsSlot = hud.querySelector?.(`#fa-pnp-hearts-slot-${idx}`);
+        if (heartsSlot) heartsSlot.innerHTML = buildHeartsHtml(player.lives, player.maxLives);
+      });
+    } else {
+      hud.innerHTML = buildHudHtml();
+      hud._faMounted = Boolean(hud.querySelector?.('#fa-pnp-pack-label'));
+      const exitBtn =
+        hud.querySelector?.('#fa-pnp-exit-btn') || document.getElementById('fa-pnp-exit-btn');
+      const endBtn =
+        hud.querySelector?.('#fa-pnp-end-btn') || document.getElementById('fa-pnp-end-btn');
+      exitBtn?.addEventListener('click', () => exitToSolo());
+      endBtn?.addEventListener('click', () => {
+        if (matchState && !matchState.ended) onMatchEnd({ reason: 'manual_end' });
+      });
+    }
     if (document.body?.dataset) {
       if (supportsHints() && !matchState.ended) {
         document.body.dataset.pnpCanHint = canUseHint() ? 'true' : 'false';
@@ -2059,6 +2125,12 @@
   function openSetup(adapter) {
     if (adapter) activeAdapter = adapter;
     if (!activeAdapter || typeof document === 'undefined') return;
+    const triggerEl =
+      (document.activeElement && document.activeElement !== document.body
+        ? document.activeElement
+        : null) ||
+      document.getElementById('pnp-trigger-btn') ||
+      null;
     injectStyles();
     closeSetupModal();
     closeResultModal();
@@ -2100,12 +2172,12 @@
 
     const lifeButtonsHtml = DEFAULT_LIVES_OPTIONS.map(
       (n) =>
-        `<button type="button" class="fa-pnp-life-opt${n === selectedLives ? ' is-selected' : ''}" data-lives="${n}">${n} ♥</button>`
+        `<button type="button" class="fa-pnp-life-opt${n === selectedLives ? ' is-selected' : ''}" data-lives="${n}" aria-pressed="${n === selectedLives ? 'true' : 'false'}">${n} ♥</button>`
     ).join('');
 
     const shotClockButtonsHtml = SHOT_CLOCK_OPTIONS.map((sec) => {
       const lbl = sec === 0 ? t('shotClockOff') : t('shotClockSec', { n: sec });
-      return `<button type="button" class="fa-pnp-life-opt${sec === selectedShotClock ? ' is-selected' : ''}" data-shot-clock="${sec}">${escapeHtml(lbl)}</button>`;
+      return `<button type="button" class="fa-pnp-life-opt${sec === selectedShotClock ? ' is-selected' : ''}" data-shot-clock="${sec}" aria-pressed="${sec === selectedShotClock ? 'true' : 'false'}">${escapeHtml(lbl)}</button>`;
     }).join('');
 
     backdrop.innerHTML = `
@@ -2125,12 +2197,12 @@
             <input id="fa-pnp-p2-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP2Name)}" autocomplete="off" />
           </div>
           <div class="fa-pnp-field">
-            <span class="fa-pnp-label">${escapeHtml(t('livesLabel'))}</span>
-            <div class="fa-pnp-lives-group" id="fa-pnp-lives-group">${lifeButtonsHtml}</div>
+            <span id="fa-pnp-lives-label" class="fa-pnp-label">${escapeHtml(t('livesLabel'))}</span>
+            <div class="fa-pnp-lives-group" id="fa-pnp-lives-group" role="group" aria-labelledby="fa-pnp-lives-label">${lifeButtonsHtml}</div>
           </div>
           <div class="fa-pnp-field">
-            <span class="fa-pnp-label">${escapeHtml(t('shotClockLabel'))}</span>
-            <div class="fa-pnp-timer-group" id="fa-pnp-timer-group">${shotClockButtonsHtml}</div>
+            <span id="fa-pnp-timer-label" class="fa-pnp-label">${escapeHtml(t('shotClockLabel'))}</span>
+            <div class="fa-pnp-timer-group" id="fa-pnp-timer-group" role="group" aria-labelledby="fa-pnp-timer-label">${shotClockButtonsHtml}</div>
           </div>
           <div class="fa-pnp-field">
             <label class="fa-pnp-label" for="fa-pnp-pack-select">${escapeHtml(t('packLabel'))}</label>
@@ -2166,7 +2238,9 @@
       if (!Number.isFinite(val)) return;
       selectedLives = val;
       livesGroup.querySelectorAll('[data-lives]').forEach((el) => {
-        el.classList.toggle('is-selected', el === btn);
+        const isSel = el === btn;
+        el.classList.toggle('is-selected', isSel);
+        el.setAttribute('aria-pressed', isSel ? 'true' : 'false');
       });
     });
 
@@ -2177,7 +2251,9 @@
       if (!SHOT_CLOCK_OPTIONS.includes(val)) return;
       selectedShotClock = val;
       timerGroup.querySelectorAll('[data-shot-clock]').forEach((el) => {
-        el.classList.toggle('is-selected', el === btn);
+        const isSel = el === btn;
+        el.classList.toggle('is-selected', isSel);
+        el.setAttribute('aria-pressed', isSel ? 'true' : 'false');
       });
     });
 
@@ -2231,6 +2307,7 @@
     if (dialog) {
       dialog.open(backdrop, {
         initialFocus: p1Input,
+        triggerEl,
         onRequestClose: closeSetupModal,
       });
     } else {
@@ -2589,6 +2666,13 @@
 
   function renderResultModal({ winnerIndex, winner, isDraw, tiebreaker, p1, p2 }) {
     if (typeof document === 'undefined') return;
+    const triggerEl =
+      (document.activeElement && document.activeElement !== document.body
+        ? document.activeElement
+        : null) ||
+      document.getElementById('fa-pnp-end-btn') ||
+      document.getElementById('pnp-trigger-btn') ||
+      null;
     closeResultModal();
 
     const backdrop = document.createElement('div');
@@ -2751,6 +2835,7 @@
     if (dialog) {
       dialog.open(backdrop, {
         initialFocus: rematchBtn,
+        triggerEl,
         onRequestClose: closeResultModal,
       });
     } else {
