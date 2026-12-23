@@ -666,10 +666,10 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         self.assertEqual(len(captured_cmds), 2)
         for cmd in captured_cmds:
             self.assertIn("loudnorm=I=-14:TP=-1.5:LRA=11", cmd)
-            self.assertIn("-stream_loop", cmd)
+            self.assertNotIn("-stream_loop", cmd)
 
-    def test_duration_guard_accepts_up_to_14s_and_keeps_7_5s_looped_bed(self):
-        """Duration guard allows [7.0, 14.0] and renders 7.5s with looped background music bed."""
+    def test_duration_guard_accepts_up_to_14s_and_mixes_7_5s_audio_track(self):
+        """Duration guard allows [7.0, 14.0] and renders 7.5s with mixed master WAV audio."""
         if rps is None:
             self.skipTest("render_played_with_short not available")
         import tempfile
@@ -728,7 +728,7 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
                 )
 
         self.assertEqual(captured_frame_counts, [75])
-        self.assertIn("-stream_loop", captured_cmds[0])
+        self.assertNotIn("-stream_loop", captured_cmds[0])
 
 
 if __name__ == "__main__":
