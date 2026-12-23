@@ -27,6 +27,7 @@ except ImportError:
 
 try:
     from scripts.social_uploader_utils import (
+        get_operational_date,
         load_json_config,
         load_json_file,
         log_uploader_message,
@@ -34,6 +35,7 @@ try:
     )
 except ImportError:
     from social_uploader_utils import (
+        get_operational_date,
         load_json_config,
         load_json_file,
         log_uploader_message,
@@ -780,7 +782,7 @@ def main():
                 poll_status=not args.no_poll,
                 lang=args.lang,
             )
-            today_str = datetime.date.today().strftime("%Y-%m-%d")
+            today_str = get_operational_date().strftime("%Y-%m-%d")
             mark_as_posted(
                 args.game,
                 today_str,
