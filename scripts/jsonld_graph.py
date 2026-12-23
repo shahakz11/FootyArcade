@@ -3,13 +3,19 @@
 scripts/jsonld_graph.py — Shared Canonical JSON-LD Entity Graph Builder
 =======================================================================
 Single source of truth for Playmaker's canonical Schema.org JSON-LD nodes
-across all 62 bilingual English and Spanish pages:
-  - Organization (@id: https://playmaker.best/#organization)
-  - WebSite      (@id: https://playmaker.best/#website)
+across all bilingual English and Spanish pages:
+  - Organization   (@id: https://playmaker.best/#organization)
+  - WebSite        (@id: https://playmaker.best/#website)
   - BreadcrumbList (with optional @id)
+  - Dataset        (@id: https://playmaker.best/#dataset)
+  - CollectionPage (with @id, mainEntity, and breadcrumb references)
+  - ItemList       (with optional @id and 1-based ListItem entries)
+  - Article        (with canonical author/publisher/isPartOf references)
+  - FAQPage        (accepting (question, answer) tuples or dict mappings)
   - Synchronized datePublished / dateModified helpers matching sitemap.xml
 """
 
+from collections.abc import Mapping
 import hashlib
 import json
 import os
@@ -698,4 +704,97 @@ def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=Non
         "temporalCoverage": temporal_coverage,
         "dateModified": resolve_date_modified(date_modified),
         "variableMeasured": variables,
+    }
+
+
+def build_collection_page_node(
+    canonical_url,
+    name,
+    description,
+    lang,
+    date_modified,
+    itemlist_id,
+    breadcrumb_id,
+    date_published=DATE_PUBLISHED,
+):
+    """Returns a CollectionPage JSON-LD node with exact canonical key ordering."""
+    return {
+        "@type": "CollectionPage",
+        "@id": canonical_url,
+        "name": name,
+        "description": description,
+        "url": canonical_url,
+        "inLanguage": lang,
+        "datePublished": date_published,
+        "dateModified": date_modified,
+        "isPartOf": {"@id": WEBSITE_ID},
+        "publisher": {"@id": ORG_ID},
+        "mainEntity": {"@id": itemlist_id},
+        "breadcrumb": {"@id": breadcrumb_id},
+    }
+
+
+def build_item_list_node(name, items, node_id=None):
+    """Returns an ItemList JSON-LD node from a sequence of (name, url) pairs."""
+    item_pairs = list(items)
+    node = {"@type": "ItemList"}
+    if node_id:
+        node["@id"] = node_id
+    node["name"] = name
+    node["numberOfItems"] = len(item_pairs)
+    node["itemListElement"] = [
+        {
+            "@type": "ListItem",
+            "position": idx,
+            "name": item_name,
+            "url": item_url,
+        }
+        for idx, (item_name, item_url) in enumerate(item_pairs, start=1)
+    ]
+    return node
+
+
+def build_article_node(
+    canonical_url,
+    headline,
+    description,
+    lang,
+    date_modified,
+    date_published=DATE_PUBLISHED,
+    image=SOCIAL_SHARE_URL,
+):
+    """Returns an Article JSON-LD node with exact canonical key ordering."""
+    return {
+        "@type": "Article",
+        "headline": headline,
+        "description": description,
+        "url": canonical_url,
+        "inLanguage": lang,
+        "datePublished": date_published,
+        "dateModified": date_modified,
+        "image": image,
+        "isPartOf": {"@id": WEBSITE_ID},
+        "author": {"@id": ORG_ID},
+        "publisher": {"@id": ORG_ID},
+    }
+
+
+def build_faq_node(faqs):
+    """Returns an FAQPage JSON-LD node from (question, answer) tuples or {'question', 'answer'} mappings."""
+    entities = []
+    for faq in faqs:
+        if isinstance(faq, Mapping):
+            question, answer = faq["question"], faq["answer"]
+        else:
+            question, answer = faq
+        entities.append(
+            {
+                "@type": "Question",
+                "name": question,
+                "acceptedAnswer": {"@type": "Answer", "text": answer},
+            }
+        )
+    return {
+        "@type": "FAQPage",
+        "mainEntity": entities,
     }

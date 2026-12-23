@@ -34,10 +34,11 @@ from scripts.i18n_es import (
     translate_position_es,
 )
 from scripts.jsonld_graph import (
-    ORG_ID,
-    WEBSITE_ID,
     build_breadcrumb_node,
+    build_collection_page_node,
     build_dataset_node,
+    build_faq_node,
+    build_item_list_node,
     build_organization_node,
     build_website_node,
 )
@@ -1537,7 +1538,6 @@ def build_yesterday_answers_data(
 def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modified=None):
     esc = hubs_mod.esc
     SITE_URL = hubs_mod.SITE_URL
-    DATE_PUBLISHED = hubs_mod.DATE_PUBLISHED
     resolved_date_modified = hubs_mod.resolve_date_modified(date_modified)
 
     is_es = lang == "es"
@@ -1684,37 +1684,28 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
             build_organization_node(games=live_games, lang=lang),
             build_website_node(lang=lang),
             build_dataset_node(lang=lang, date_modified=resolved_date_modified),
-            {
-                "@type": "CollectionPage",
-                "@id": canonical_url,
-                "name": title.replace(" | Playmaker", ""),
-                "description": description,
-                "url": canonical_url,
-                "inLanguage": lang,
-                "datePublished": DATE_PUBLISHED,
-                "dateModified": resolved_date_modified,
-                "isPartOf": {"@id": WEBSITE_ID},
-                "publisher": {"@id": ORG_ID},
-                "mainEntity": {"@id": itemlist_id},
-                "breadcrumb": {"@id": breadcrumb_id},
-            },
-            {
-                "@type": "ItemList",
-                "@id": itemlist_id,
-                "name": "Modos de Juego Relacionados"
+            build_collection_page_node(
+                canonical_url=canonical_url,
+                name=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=resolved_date_modified,
+                itemlist_id=itemlist_id,
+                breadcrumb_id=breadcrumb_id,
+            ),
+            build_item_list_node(
+                name="Modos de Juego Relacionados"
                 if is_es
                 else "Matching Daily Football Trivia Modes",
-                "numberOfItems": len(live_games),
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": idx,
-                        "name": g["name_es"] if is_es else g["name"],
-                        "url": f"{SITE_URL}{game_prefix}{g['id']}.html",
-                    }
-                    for idx, g in enumerate(live_games, start=1)
+                items=[
+                    (
+                        g["name_es"] if is_es else g["name"],
+                        f"{SITE_URL}{game_prefix}{g['id']}.html",
+                    )
+                    for g in live_games
                 ],
-            },
+                node_id=itemlist_id,
+            ),
             build_breadcrumb_node(
                 [
                     ("Inicio" if is_es else "Home", home_url),
@@ -1722,17 +1713,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
                 ],
                 node_id=breadcrumb_id,
             ),
-            {
-                "@type": "FAQPage",
-                "mainEntity": [
-                    {
-                        "@type": "Question",
-                        "name": q,
-                        "acceptedAnswer": {"@type": "Answer", "text": a},
-                    }
-                    for q, a in faqs
-                ],
-            },
+            build_faq_node(faqs),
         ],
     }
 
@@ -1924,7 +1905,6 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
 def render_answers_hub(hubs_mod, answers_data, lang="en"):
     esc = hubs_mod.esc
     SITE_URL = hubs_mod.SITE_URL
-    DATE_PUBLISHED = hubs_mod.DATE_PUBLISHED
 
     is_es = lang == "es"
     asset_prefix = "../../" if is_es else "../"
@@ -2087,37 +2067,28 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             build_organization_node(lang=lang),
             build_website_node(lang=lang),
             build_dataset_node(lang=lang, date_modified=today_str),
-            {
-                "@type": "CollectionPage",
-                "@id": canonical_url,
-                "name": title.replace(" | Playmaker", ""),
-                "description": description,
-                "url": canonical_url,
-                "inLanguage": lang,
-                "datePublished": DATE_PUBLISHED,
-                "dateModified": today_str,
-                "isPartOf": {"@id": WEBSITE_ID},
-                "publisher": {"@id": ORG_ID},
-                "mainEntity": {"@id": itemlist_id},
-                "breadcrumb": {"@id": breadcrumb_id},
-            },
-            {
-                "@type": "ItemList",
-                "@id": itemlist_id,
-                "name": f"Respuestas de Playmaker ({yest_str})"
+            build_collection_page_node(
+                canonical_url=canonical_url,
+                name=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=today_str,
+                itemlist_id=itemlist_id,
+                breadcrumb_id=breadcrumb_id,
+            ),
+            build_item_list_node(
+                name=f"Respuestas de Playmaker ({yest_str})"
                 if is_es
                 else f"Playmaker Yesterday's Answers ({yest_str})",
-                "numberOfItems": len(cards),
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": idx,
-                        "name": f"{c['name_es'] if is_es else c['name_en']} #{c['puzzle_num']} ({c['date_str']})",
-                        "url": f"{SITE_URL}{game_prefix}{c['id']}.html",
-                    }
-                    for idx, c in enumerate(cards, start=1)
+                items=[
+                    (
+                        f"{c['name_es'] if is_es else c['name_en']} #{c['puzzle_num']} ({c['date_str']})",
+                        f"{SITE_URL}{game_prefix}{c['id']}.html",
+                    )
+                    for c in cards
                 ],
-            },
+                node_id=itemlist_id,
+            ),
             build_breadcrumb_node(
                 [
                     ("Inicio" if is_es else "Home", home_url),
@@ -2125,17 +2096,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                 ],
                 node_id=breadcrumb_id,
             ),
-            {
-                "@type": "FAQPage",
-                "mainEntity": [
-                    {
-                        "@type": "Question",
-                        "name": q,
-                        "acceptedAnswer": {"@type": "Answer", "text": a},
-                    }
-                    for q, a in faqs
-                ],
-            },
+            build_faq_node(faqs),
         ],
     }
 
@@ -2394,37 +2355,29 @@ def render_dated_answers_archive_page(
         "@graph": [
             build_organization_node(lang=lang),
             build_website_node(lang=lang),
-            {
-                "@type": "CollectionPage",
-                "@id": canonical_url,
-                "name": title.split(" | ")[0],
-                "description": description,
-                "url": canonical_url,
-                "inLanguage": lang,
-                "datePublished": d_str,
-                "dateModified": d_str,
-                "isPartOf": {"@id": WEBSITE_ID},
-                "publisher": {"@id": ORG_ID},
-                "mainEntity": {"@id": itemlist_id},
-                "breadcrumb": {"@id": breadcrumb_id},
-            },
-            {
-                "@type": "ItemList",
-                "@id": itemlist_id,
-                "name": f"Respuestas de Playmaker ({d_str} UTC)"
+            build_collection_page_node(
+                canonical_url=canonical_url,
+                name=title.split(" | ")[0],
+                description=description,
+                lang=lang,
+                date_modified=d_str,
+                itemlist_id=itemlist_id,
+                breadcrumb_id=breadcrumb_id,
+                date_published=d_str,
+            ),
+            build_item_list_node(
+                name=f"Respuestas de Playmaker ({d_str} UTC)"
                 if is_es
                 else f"Playmaker Answers ({d_str} UTC)",
-                "numberOfItems": len(entries),
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": idx,
-                        "name": f"{e['name_es'] if is_es else e['name_en']} #{e['puzzle_num']} ({d_str})",
-                        "url": f"{SITE_URL}{game_prefix}{e['id']}.html",
-                    }
-                    for idx, e in enumerate(entries, start=1)
+                items=[
+                    (
+                        f"{e['name_es'] if is_es else e['name_en']} #{e['puzzle_num']} ({d_str})",
+                        f"{SITE_URL}{game_prefix}{e['id']}.html",
+                    )
+                    for e in entries
                 ],
-            },
+                node_id=itemlist_id,
+            ),
             build_breadcrumb_node(
                 [
                     ("Inicio" if is_es else "Home", home_url),
