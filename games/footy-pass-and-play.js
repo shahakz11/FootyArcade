@@ -12,7 +12,19 @@
 
   const MAX_NAME_LEN = 16;
   const DEFAULT_LIVES_OPTIONS = [3, 5, 7];
+  const SHOT_CLOCK_OPTIONS = [0, 15, 30, 45];
+  const SHOT_CLOCK_URGENT_SEC = 5;
+  const SHOT_CLOCK_ANNOUNCE_THRESHOLDS = [10, 5];
+  const SESSION_STORAGE_KEY = 'fa_pnp_session_prefs_v1';
   const HINTS_PER_PLAYER_PER_ROUND = 1;
+  const SUPPORTED_GAMES = [
+    { id: 'this_and_that', file: 'this_and_that.html', en: 'This & That', es: 'Esto y Aquello' },
+    { id: 'anyone_but', file: 'anyone_but.html', en: 'Anyone But', es: 'Cualquiera Menos' },
+    { id: 'passport_fc', file: 'passport_fc.html', en: 'Passport FC', es: 'Pasaporte FC' },
+    { id: 'top_transfers', file: 'top_transfers.html', en: 'Top Transfers', es: 'Top Fichajes' },
+    { id: 'top_scorers', file: 'top_scorers.html', en: 'Top Scorers', es: 'Máximos Goleadores' },
+    { id: 'more_or_less', file: 'more_or_less.html', en: 'More or Less', es: 'Más o Menos' },
+  ];
   const LEAGUE_PACKS = [
     { slug: '', en: 'Current Puzzle', es: 'Reto Actual' },
     { slug: 'champions-league', en: 'Champions League Pack', es: 'Pack Champions League' },
@@ -56,6 +68,11 @@
       p1Default: 'Player 1',
       p2Default: 'Player 2',
       livesLabel: 'Lives Per Player',
+      shotClockLabel: 'Turn Shot Clock (Optional)',
+      shotClockOff: 'Off',
+      shotClockSec: '{n}s',
+      timerAria: '{n} seconds remaining',
+      timeoutToast: "Time's up for {name}! -1 life.",
       packLabel: 'Puzzle Source (Optional League Pack)',
       startBtn: 'START MATCH',
       cancelBtn: 'Cancel',
@@ -74,6 +91,16 @@
       matchOverSub: 'Pass & Play Match Complete',
       scoreLabel: 'Score',
       livesLeftLabel: 'Lives Left',
+      tiebreakerLives: 'Tie-Breaker: More Lives Left',
+      tiebreakerHints: 'Tie-Breaker: Fewer Hints Used',
+      seriesBadge: 'Series {p1}-{p2}',
+      seriesBadgeDraws: 'Series {p1}-{p2} ({d}D)',
+      seriesModal: 'Series (Round {r}): {p1Name} {p1} – {p2} {p2Name}',
+      seriesModalDraws: 'Series (Round {r}): {p1Name} {p1} – {p2} {p2Name} · {d}D',
+      switchPackLabel: 'Next Rematch Pack',
+      switchGameLabel: 'Play Another 2P Game',
+      switchGameBtn: 'Play',
+      dailyToPackToast: 'Daily match complete — continuing with {pack}!',
       rematchBtn: 'Rematch (Next Puzzle)',
       backToSoloBtn: 'Back to Solo',
       shareResultBtn: 'Share Result',
@@ -101,6 +128,11 @@
       p1Default: 'Jugador 1',
       p2Default: 'Jugador 2',
       livesLabel: 'Vidas por Jugador',
+      shotClockLabel: 'Reloj de Turno (Opcional)',
+      shotClockOff: 'Sin reloj',
+      shotClockSec: '{n}s',
+      timerAria: '{n} segundos restantes',
+      timeoutToast: '¡Se acabó el tiempo para {name}! -1 vida.',
       packLabel: 'Fuente de Retos (Pack de Liga Opcional)',
       startBtn: 'EMPEZAR DUELO',
       cancelBtn: 'Cancelar',
@@ -119,6 +151,16 @@
       matchOverSub: 'Duelo Pasar y Jugar Finalizado',
       scoreLabel: 'Puntos',
       livesLeftLabel: 'Vidas',
+      tiebreakerLives: 'Desempate: Más Vidas Restantes',
+      tiebreakerHints: 'Desempate: Menos Pistas Usadas',
+      seriesBadge: 'Serie {p1}-{p2}',
+      seriesBadgeDraws: 'Serie {p1}-{p2} ({d}E)',
+      seriesModal: 'Serie (Ronda {r}): {p1Name} {p1} – {p2} {p2Name}',
+      seriesModalDraws: 'Serie (Ronda {r}): {p1Name} {p1} – {p2} {p2Name} · {d}E',
+      switchPackLabel: 'Pack de Siguiente Revancha',
+      switchGameLabel: 'Jugar Otro Modo 2J',
+      switchGameBtn: 'Jugar',
+      dailyToPackToast: 'Reto diario completado — ¡continuamos con {pack}!',
       rematchBtn: 'Revancha (Siguiente Reto)',
       backToSoloBtn: 'Volver a Solo',
       shareResultBtn: 'Compartir Resultado',
@@ -205,6 +247,59 @@
     if (path.includes('/leagues/')) return '../../../games/';
     if (path.includes('/es/games/')) return '../../games/';
     return '../games/';
+  }
+
+  function resolveGamePageUrl(gameId, packSlug) {
+    const game = SUPPORTED_GAMES.find((g) => g.id === gameId);
+    if (!game) return '';
+    const gamesBase = resolveGamesBase();
+    const rootBase = gamesBase.replace(/games\/$/, '');
+    const pageBase = isEs() ? `${rootBase}es/games/${game.file}` : `${gamesBase}${game.file}`;
+    const params = ['mode=pass-and-play'];
+    if (packSlug) params.push(`league=${encodeURIComponent(packSlug)}`);
+    return `${pageBase}?${params.join('&')}`;
+  }
+
+  function readSessionPrefs() {
+    try {
+      if (!global.sessionStorage || typeof global.sessionStorage.getItem !== 'function') {
+        return null;
+      }
+      const raw = global.sessionStorage.getItem(SESSION_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveSessionPrefs(prefs) {
+    try {
+      if (!global.sessionStorage || typeof global.sessionStorage.setItem !== 'function') return;
+      const existing = readSessionPrefs() || {};
+      const next = {
+        p1Name: sanitizePlayerName(prefs?.p1Name ?? existing.p1Name, ''),
+        p2Name: sanitizePlayerName(prefs?.p2Name ?? existing.p2Name, ''),
+        livesPerPlayer: DEFAULT_LIVES_OPTIONS.includes(Number(prefs?.livesPerPlayer))
+          ? Number(prefs.livesPerPlayer)
+          : DEFAULT_LIVES_OPTIONS.includes(Number(existing.livesPerPlayer))
+            ? Number(existing.livesPerPlayer)
+            : 5,
+        shotClockSeconds: SHOT_CLOCK_OPTIONS.includes(Number(prefs?.shotClockSeconds))
+          ? Number(prefs.shotClockSeconds)
+          : SHOT_CLOCK_OPTIONS.includes(Number(existing.shotClockSeconds))
+            ? Number(existing.shotClockSeconds)
+            : 0,
+        packSlug:
+          typeof prefs?.packSlug === 'string'
+            ? prefs.packSlug
+            : typeof existing.packSlug === 'string'
+              ? existing.packSlug
+              : '',
+      };
+      global.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
+    } catch (_) {}
   }
 
   function unwrapPuzzlePayload(payload) {
@@ -655,6 +750,70 @@
         font-weight: 700;
         color: var(--fa-pnp-pack-text);
       }
+      .fa-pnp-meta-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        flex-wrap: wrap;
+      }
+      .fa-pnp-series-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.28rem 0.65rem;
+        border-radius: 9999px;
+        background: var(--fa-pnp-p2-pill-bg);
+        border: 1px solid var(--fa-pnp-p2-border);
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.7rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--fa-pnp-p2-pill-text);
+      }
+      .fa-pnp-timer-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        padding: 0.12rem 0.45rem;
+        border-radius: 9999px;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.68rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        background: rgba(56, 189, 248, 0.16);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        color: #7dd3fc;
+        white-space: nowrap;
+      }
+      .fa-pnp-timer-pill.is-urgent {
+        background: rgba(239, 68, 68, 0.22);
+        border-color: #ef4444;
+        color: #fca5a5;
+        animation: fa-pnp-timer-pulse 0.85s ease-in-out infinite;
+      }
+      @keyframes fa-pnp-timer-pulse {
+        0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+        50% { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(239, 68, 68, 0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fa-pnp-timer-pill.is-urgent {
+          animation: none;
+          border-width: 2px;
+          background: rgba(239, 68, 68, 0.3);
+          color: #ffffff;
+        }
+      }
+      .fa-pnp-sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
       .fa-pnp-live-dot {
         width: 0.48rem;
         height: 0.48rem;
@@ -882,15 +1041,17 @@
       .fa-pnp-dialog {
         width: 100%;
         max-width: 26rem;
+        max-height: 94vh;
+        overflow-y: auto;
         border-radius: 1.25rem;
         background: var(--fa-pnp-dialog-bg);
         border: 1px solid var(--fa-pnp-dialog-border);
         box-shadow: var(--fa-pnp-dialog-shadow);
-        padding: 1.35rem;
+        padding: 1.25rem;
         color: var(--fa-pnp-text-primary);
         display: flex;
         flex-direction: column;
-        gap: 1rem;
+        gap: 0.72rem;
       }
       .fa-pnp-dialog-header {
         text-align: center;
@@ -961,6 +1122,75 @@
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.5rem;
+      }
+      .fa-pnp-timer-group {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.45rem;
+      }
+      .fa-pnp-tiebreaker-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        align-self: center;
+        padding: 0.22rem 0.65rem;
+        border-radius: 9999px;
+        background: var(--fa-pnp-hint-bg);
+        border: 1px solid var(--fa-pnp-hint-border);
+        color: var(--fa-pnp-hint-text);
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+      }
+      .fa-pnp-series-bar {
+        text-align: center;
+        padding: 0.4rem 0.7rem;
+        border-radius: 0.7rem;
+        background: var(--fa-pnp-control-bg);
+        border: 1px solid var(--fa-pnp-border);
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--fa-pnp-text-primary);
+      }
+      .fa-pnp-switcher-box {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+        padding: 0.75rem;
+        border-radius: 0.85rem;
+        background: var(--fa-pnp-control-bg);
+        border: 1px solid var(--fa-pnp-border);
+      }
+      .fa-pnp-switcher-row {
+        display: flex;
+        gap: 0.45rem;
+        align-items: center;
+      }
+      .fa-pnp-switcher-row .fa-pnp-select {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 0.5rem 0.7rem;
+        font-size: 0.82rem;
+      }
+      .fa-pnp-btn-go {
+        flex: 0 0 auto;
+        border-radius: 0.75rem;
+        background: var(--fa-pnp-p2-pill-bg);
+        border: 1px solid var(--fa-pnp-p2-border);
+        color: var(--fa-pnp-p2-pill-text);
+        padding: 0.52rem 0.85rem;
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .fa-pnp-btn-go:hover { filter: brightness(1.08); }
+      .fa-pnp-btn-go:focus-visible {
+        outline: 2px solid var(--fa-pnp-focus-ring);
+        outline-offset: 2px;
       }
       .fa-pnp-life-opt {
         border-radius: 0.7rem;
@@ -1114,7 +1344,7 @@
         text-align: center;
         display: flex;
         flex-direction: column;
-        gap: 0.3rem;
+        gap: 0.2rem;
       }
       .fa-pnp-res-card.is-winner-p1 {
         border-color: var(--fa-pnp-p1-border-strong);
@@ -1188,6 +1418,22 @@
           gap: 0.06rem;
         }
       }
+      html[data-theme="light"] .fa-pnp-timer-pill {
+        background: rgba(2, 132, 199, 0.12);
+        border-color: rgba(2, 132, 199, 0.45);
+        color: #0369a1;
+      }
+      html[data-theme="light"] .fa-pnp-timer-pill.is-urgent {
+        background: rgba(220, 38, 38, 0.14);
+        border-color: #dc2626;
+        color: #991b1b;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html[data-theme="light"] .fa-pnp-timer-pill.is-urgent {
+          background: rgba(220, 38, 38, 0.2);
+          color: #7f1d1d;
+        }
+      }
     `;
     (document.head || document.documentElement).appendChild(style);
   }
@@ -1198,6 +1444,115 @@
   let packCache = Object.create(null); // slug:gameId -> { manifest, chunks: {} }
   let originalPromptText = null;
   let hiddenSoloNodes = [];
+  let shotClockInterval = null;
+  let visibilityHandler = null;
+
+  function isAnyModalOpen() {
+    if (typeof document === 'undefined') return false;
+    const modalIds = [
+      'fa-pnp-setup-modal',
+      'fa-pnp-result-modal',
+      'how-to-play-modal',
+      'result-modal',
+      'fa-confirm-modal',
+    ];
+    for (const id of modalIds) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      const isHidden = Boolean(el.classList?.contains?.('hidden')) || el.style?.display === 'none';
+      if (!isHidden) return true;
+    }
+    return false;
+  }
+
+  function isTimerPaused() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return true;
+    return isAnyModalOpen();
+  }
+
+  function clearTurnTimer(detachVisibility) {
+    if (shotClockInterval !== null && typeof clearInterval === 'function') {
+      clearInterval(shotClockInterval);
+    }
+    shotClockInterval = null;
+    if (detachVisibility && visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener?.('visibilitychange', visibilityHandler);
+      visibilityHandler = null;
+    }
+  }
+
+  function updateTimerBadge() {
+    if (!matchState || typeof document === 'undefined') return;
+    const sec = Math.max(0, Number(matchState.turnTimeRemaining) || 0);
+    const badge = document.getElementById('fa-pnp-timer-badge');
+    if (!badge) return;
+    badge.textContent = `⏱ ${sec}s`;
+    badge.setAttribute('data-seconds', String(sec));
+    badge.classList?.toggle?.('is-urgent', sec <= SHOT_CLOCK_URGENT_SEC);
+  }
+
+  function announceTimerThreshold(sec) {
+    const msg = t('timerAria', { n: sec });
+    if (typeof document !== 'undefined') {
+      const sr = document.getElementById('fa-pnp-timer-sr');
+      if (sr) sr.textContent = msg;
+    }
+    if (global.FootyUI?.announce) {
+      global.FootyUI.announce(msg);
+    }
+  }
+
+  function onTurnTimeout() {
+    clearTurnTimer(false);
+    if (!isActive() || matchState.ended) return;
+    const activePlayer = matchState.players[matchState.activeIndex];
+    if (!activePlayer) return;
+    activePlayer.lives = Math.max(0, activePlayer.lives - 1);
+    global.FootyUI?.playSfx?.('wrong');
+    if (global.FootyUI?.toast) {
+      global.FootyUI.toast(t('timeoutToast', { name: activePlayer.name }), 'info');
+    }
+    const bothOut = matchState.players.every((p) => p.lives <= 0);
+    if (bothOut) {
+      onMatchEnd({ reason: 'timeout' });
+    } else {
+      onTurnAdvance();
+    }
+  }
+
+  function onTimerTick() {
+    if (!isActive() || matchState.ended || !(matchState.shotClockSeconds > 0)) {
+      clearTurnTimer(true);
+      return;
+    }
+    if (isTimerPaused()) return;
+    matchState.turnTimeRemaining = Math.max(0, (Number(matchState.turnTimeRemaining) || 0) - 1);
+    updateTimerBadge();
+    if (SHOT_CLOCK_ANNOUNCE_THRESHOLDS.includes(matchState.turnTimeRemaining)) {
+      announceTimerThreshold(matchState.turnTimeRemaining);
+    }
+    if (matchState.turnTimeRemaining <= 0) {
+      onTurnTimeout();
+    }
+  }
+
+  function startTurnTimer() {
+    clearTurnTimer(false);
+    if (!isActive() || matchState.ended || !(matchState.shotClockSeconds > 0)) return;
+    matchState.turnTimeRemaining = matchState.shotClockSeconds;
+    updateTimerBadge();
+    if (!visibilityHandler && typeof document !== 'undefined') {
+      visibilityHandler = () => {
+        if (matchState && matchState.active && !matchState.ended) {
+          updateTimerBadge();
+        }
+      };
+      document.addEventListener?.('visibilitychange', visibilityHandler);
+    }
+    if (typeof setInterval === 'function') {
+      shotClockInterval = setInterval(onTimerTick, 1000);
+    }
+  }
 
   function isActive() {
     return Boolean(matchState && matchState.active);
@@ -1389,6 +1744,38 @@
       : `${player.name.toUpperCase()}${t('turnSuffix')}`;
   }
 
+  function buildTimerBadgeHtml(isActiveTile) {
+    if (!isActiveTile || !matchState || matchState.ended || !(matchState.shotClockSeconds > 0)) {
+      return '';
+    }
+    const sec = Math.max(
+      0,
+      Number.isFinite(matchState.turnTimeRemaining)
+        ? matchState.turnTimeRemaining
+        : matchState.shotClockSeconds
+    );
+    const urgentCls = sec <= SHOT_CLOCK_URGENT_SEC ? ' is-urgent' : '';
+    return `<span class="fa-pnp-timer-pill${urgentCls}" id="fa-pnp-timer-badge" data-seconds="${sec}" aria-live="off" aria-hidden="true">⏱ ${sec}s</span>`;
+  }
+
+  function buildSeriesBadgeHtml() {
+    if (!matchState || !matchState.series) return '';
+    const { p1Wins, p2Wins, draws } = matchState.series;
+    const total = p1Wins + p2Wins + draws;
+    if (total === 0 && matchState.roundNumber <= 1) return '';
+    const label =
+      draws > 0
+        ? t('seriesBadgeDraws', { p1: p1Wins, p2: p2Wins, d: draws })
+        : t('seriesBadge', { p1: p1Wins, p2: p2Wins });
+    return `<span class="fa-pnp-series-pill" id="fa-pnp-series-badge">${escapeHtml(label)}</span>`;
+  }
+
+  function formatTiebreakerLabel(tiebreaker) {
+    if (tiebreaker === 'lives') return t('tiebreakerLives');
+    if (tiebreaker === 'hints') return t('tiebreakerHints');
+    return '';
+  }
+
   function renderHud() {
     if (!matchState || typeof document === 'undefined') return;
     let hud = document.getElementById('fa-pnp-hud');
@@ -1424,20 +1811,27 @@
 
     hud.innerHTML = `
       <div class="fa-pnp-meta-bar">
-        <span class="fa-pnp-pack-pill" id="fa-pnp-pack-badge">
-          <span class="fa-pnp-live-dot" aria-hidden="true"></span>
-          <span>${escapeHtml(packLabel)}</span>
-        </span>
+        <div class="fa-pnp-meta-left">
+          <span class="fa-pnp-pack-pill" id="fa-pnp-pack-badge">
+            <span class="fa-pnp-live-dot" aria-hidden="true"></span>
+            <span>${escapeHtml(packLabel)}</span>
+          </span>
+          ${buildSeriesBadgeHtml()}
+        </div>
         <div class="fa-pnp-meta-actions">
           <button type="button" id="fa-pnp-end-btn" class="fa-pnp-link-btn">${escapeHtml(t('endMatch'))}</button>
           <button type="button" id="fa-pnp-exit-btn" class="fa-pnp-link-btn">${escapeHtml(t('soloExit'))}</button>
         </div>
       </div>
-      <div class="fa-pnp-board" role="status" aria-live="polite">
+      <span id="fa-pnp-timer-sr" class="fa-pnp-sr-only" aria-live="polite" aria-atomic="true"></span>
+      <div class="fa-pnp-board" role="status">
         <div class="${tileClass(0, p1Active, p1)}" id="fa-pnp-tile-0" data-pnp-active="${p1Active ? 'true' : 'false'}">
           <div class="fa-pnp-tile-top">
             <span class="fa-pnp-turn-pill" id="fa-pnp-turn-0">${escapeHtml(getTurnPillText(p1, p1Active))}</span>
-            <span class="fa-pnp-score" id="fa-pnp-score-0">${p1.score}</span>
+            <div class="fa-pnp-tile-stats">
+              ${buildTimerBadgeHtml(p1Active)}
+              <span class="fa-pnp-score" id="fa-pnp-score-0">${p1.score}</span>
+            </div>
           </div>
           <div class="fa-pnp-tile-bottom">
             <span class="fa-pnp-name">${escapeHtml(p1.name)}</span>
@@ -1450,7 +1844,10 @@
         <div class="${tileClass(1, p2Active, p2)}" id="fa-pnp-tile-1" data-pnp-active="${p2Active ? 'true' : 'false'}">
           <div class="fa-pnp-tile-top">
             <span class="fa-pnp-turn-pill" id="fa-pnp-turn-1">${escapeHtml(getTurnPillText(p2, p2Active))}</span>
-            <span class="fa-pnp-score" id="fa-pnp-score-1">${p2.score}</span>
+            <div class="fa-pnp-tile-stats">
+              ${buildTimerBadgeHtml(p2Active)}
+              <span class="fa-pnp-score" id="fa-pnp-score-1">${p2.score}</span>
+            </div>
           </div>
           <div class="fa-pnp-tile-bottom">
             <span class="fa-pnp-name">${escapeHtml(p2.name)}</span>
@@ -1579,6 +1976,9 @@
         }
       }
       played.clear();
+      if (global.FootyUI?.toast) {
+        global.FootyUI.toast(t('noMorePuzzles'), 'info');
+      }
       const wrapKey = `league:${matchState.packSlug}:${startIdx % total}`;
       played.add(wrapKey);
       return loadLeaguePackPuzzle(matchState.packSlug, gameId, startIdx % total);
@@ -1594,6 +1994,12 @@
       matchState.packIndex = loaded.meta.packIndex;
       matchState.packCount = loaded.meta.packCount;
       played.add(`league:${fallbackSlug}:${loaded.meta.packIndex}`);
+      if (global.FootyUI?.toast) {
+        global.FootyUI.toast(
+          t('dailyToPackToast', { pack: formatPackName(fallbackSlug, fallbackSlug) }),
+          'info'
+        );
+      }
       return loaded;
     } catch (_) {
       return null;
@@ -1608,10 +2014,20 @@
     closeSetupModal();
     closeResultModal();
 
-    const defaultLives = DEFAULT_LIVES_OPTIONS.includes(activeAdapter.initialLives)
-      ? activeAdapter.initialLives
-      : 5;
+    const savedPrefs = readSessionPrefs();
+    const defaultLives =
+      savedPrefs && DEFAULT_LIVES_OPTIONS.includes(Number(savedPrefs.livesPerPlayer))
+        ? Number(savedPrefs.livesPerPlayer)
+        : DEFAULT_LIVES_OPTIONS.includes(activeAdapter.initialLives)
+          ? activeAdapter.initialLives
+          : 5;
     let selectedLives = defaultLives;
+    let selectedShotClock =
+      savedPrefs && SHOT_CLOCK_OPTIONS.includes(Number(savedPrefs.shotClockSeconds))
+        ? Number(savedPrefs.shotClockSeconds)
+        : 0;
+    const defaultP1Name = sanitizePlayerName(savedPrefs?.p1Name, t('p1Default'));
+    const defaultP2Name = sanitizePlayerName(savedPrefs?.p2Name, t('p2Default'));
 
     const backdrop = document.createElement('div');
     backdrop.id = 'fa-pnp-setup-modal';
@@ -1624,7 +2040,9 @@
     const defaultPackSlug =
       activeLeague && LEAGUE_PACKS.some((p) => p.slug === activeLeague.slug)
         ? activeLeague.slug
-        : '';
+        : savedPrefs && LEAGUE_PACKS.some((p) => p.slug === savedPrefs.packSlug)
+          ? savedPrefs.packSlug
+          : '';
 
     const packOptionsHtml = LEAGUE_PACKS.map(
       (p) =>
@@ -1636,6 +2054,11 @@
         `<button type="button" class="fa-pnp-life-opt${n === selectedLives ? ' is-selected' : ''}" data-lives="${n}">${n} ♥</button>`
     ).join('');
 
+    const shotClockButtonsHtml = SHOT_CLOCK_OPTIONS.map((sec) => {
+      const lbl = sec === 0 ? t('shotClockOff') : t('shotClockSec', { n: sec });
+      return `<button type="button" class="fa-pnp-life-opt${sec === selectedShotClock ? ' is-selected' : ''}" data-shot-clock="${sec}">${escapeHtml(lbl)}</button>`;
+    }).join('');
+
     backdrop.innerHTML = `
       <div class="fa-pnp-dialog">
         <div class="fa-pnp-dialog-header">
@@ -1646,15 +2069,19 @@
         <form id="fa-pnp-setup-form" class="fa-pnp-setup-form">
           <div class="fa-pnp-field">
             <label class="fa-pnp-label" for="fa-pnp-p1-input">${escapeHtml(t('p1Label'))}</label>
-            <input id="fa-pnp-p1-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(t('p1Default'))}" autocomplete="off" />
+            <input id="fa-pnp-p1-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP1Name)}" autocomplete="off" />
           </div>
           <div class="fa-pnp-field">
             <label class="fa-pnp-label" for="fa-pnp-p2-input">${escapeHtml(t('p2Label'))}</label>
-            <input id="fa-pnp-p2-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(t('p2Default'))}" autocomplete="off" />
+            <input id="fa-pnp-p2-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP2Name)}" autocomplete="off" />
           </div>
           <div class="fa-pnp-field">
             <span class="fa-pnp-label">${escapeHtml(t('livesLabel'))}</span>
             <div class="fa-pnp-lives-group" id="fa-pnp-lives-group">${lifeButtonsHtml}</div>
+          </div>
+          <div class="fa-pnp-field">
+            <span class="fa-pnp-label">${escapeHtml(t('shotClockLabel'))}</span>
+            <div class="fa-pnp-timer-group" id="fa-pnp-timer-group">${shotClockButtonsHtml}</div>
           </div>
           <div class="fa-pnp-field">
             <label class="fa-pnp-label" for="fa-pnp-pack-select">${escapeHtml(t('packLabel'))}</label>
@@ -1681,6 +2108,7 @@
     if (packSelect && defaultPackSlug) packSelect.value = defaultPackSlug;
     const startBtn = document.getElementById('fa-pnp-start-btn');
     const livesGroup = document.getElementById('fa-pnp-lives-group');
+    const timerGroup = document.getElementById('fa-pnp-timer-group');
 
     livesGroup?.addEventListener('click', (e) => {
       const btn = e.target?.closest?.('[data-lives]');
@@ -1689,6 +2117,17 @@
       if (!Number.isFinite(val)) return;
       selectedLives = val;
       livesGroup.querySelectorAll('[data-lives]').forEach((el) => {
+        el.classList.toggle('is-selected', el === btn);
+      });
+    });
+
+    timerGroup?.addEventListener('click', (e) => {
+      const btn = e.target?.closest?.('[data-shot-clock]');
+      if (!btn) return;
+      const val = parseInt(btn.getAttribute('data-shot-clock'), 10);
+      if (!SHOT_CLOCK_OPTIONS.includes(val)) return;
+      selectedShotClock = val;
+      timerGroup.querySelectorAll('[data-shot-clock]').forEach((el) => {
         el.classList.toggle('is-selected', el === btn);
       });
     });
@@ -1713,6 +2152,14 @@
       const packSlug = (packSelect?.value || '').trim();
       if (startBtn) startBtn.disabled = true;
 
+      saveSessionPrefs({
+        p1Name,
+        p2Name,
+        livesPerPlayer: selectedLives,
+        shotClockSeconds: selectedShotClock,
+        packSlug,
+      });
+
       let loaded = null;
       if (packSlug) {
         const startIdx =
@@ -1734,6 +2181,7 @@
         p1Name,
         p2Name,
         livesPerPlayer: selectedLives,
+        shotClockSeconds: selectedShotClock,
         packSlug: loaded ? packSlug : '',
         loadedPuzzle: loaded,
       });
@@ -1790,6 +2238,19 @@
       playedKeys.add(`archive:${curPuzzleNum}`);
     }
 
+    clearTurnTimer(true);
+    const shotClockSeconds = SHOT_CLOCK_OPTIONS.includes(Number(cfg.shotClockSeconds))
+      ? Number(cfg.shotClockSeconds)
+      : 0;
+
+    saveSessionPrefs({
+      p1Name,
+      p2Name,
+      livesPerPlayer,
+      shotClockSeconds,
+      packSlug: resolvedPackSlug,
+    });
+
     matchState = {
       active: true,
       ended: false,
@@ -1798,6 +2259,9 @@
       startingIndex: 0,
       activeIndex: 0,
       livesPerPlayer,
+      shotClockSeconds,
+      turnTimeRemaining: shotClockSeconds,
+      series: { p1Wins: 0, p2Wins: 0, draws: 0 },
       packSlug: resolvedPackSlug,
       packIndex: resolvedPackIndex,
       packCount: resolvedPackCount,
@@ -1838,6 +2302,7 @@
       });
     }
     renderHud();
+    startTurnTimer();
 
     track('pass_and_play_start', {
       game_id: activeAdapter.gameId,
@@ -1917,6 +2382,7 @@
   }
 
   function onTurnAdvance() {
+    clearTurnTimer(false);
     if (!isActive() || matchState.ended) return null;
     const otherIdx = matchState.activeIndex === 0 ? 1 : 0;
     if (matchState.players[otherIdx].lives > 0) {
@@ -1925,7 +2391,9 @@
       onMatchEnd({ reason: 'out_of_lives' });
       return null;
     }
+    matchState.turnTimeRemaining = matchState.shotClockSeconds || 0;
     renderHud();
+    startTurnTimer();
     const active = getActivePlayer();
     if (active && global.FootyUI?.announce) {
       global.FootyUI.announce(t('turnAnnounce', { name: active.name }));
@@ -1936,15 +2404,34 @@
   function getWinnerInfo() {
     const p1 = matchState.players[0];
     const p2 = matchState.players[1];
-    if (p1.score > p2.score) return { winnerIndex: 0, winner: p1, isDraw: false };
-    if (p2.score > p1.score) return { winnerIndex: 1, winner: p2, isDraw: false };
-    return { winnerIndex: -1, winner: null, isDraw: true };
+    if (p1.score > p2.score) {
+      return { winnerIndex: 0, winner: p1, isDraw: false, tiebreaker: 'none' };
+    }
+    if (p2.score > p1.score) {
+      return { winnerIndex: 1, winner: p2, isDraw: false, tiebreaker: 'none' };
+    }
+    if (p1.lives > p2.lives) {
+      return { winnerIndex: 0, winner: p1, isDraw: false, tiebreaker: 'lives' };
+    }
+    if (p2.lives > p1.lives) {
+      return { winnerIndex: 1, winner: p2, isDraw: false, tiebreaker: 'lives' };
+    }
+    const p1Hints = Number.isFinite(p1.hintsUsed) ? p1.hintsUsed : 0;
+    const p2Hints = Number.isFinite(p2.hintsUsed) ? p2.hintsUsed : 0;
+    if (p1Hints < p2Hints) {
+      return { winnerIndex: 0, winner: p1, isDraw: false, tiebreaker: 'hints' };
+    }
+    if (p2Hints < p1Hints) {
+      return { winnerIndex: 1, winner: p2, isDraw: false, tiebreaker: 'hints' };
+    }
+    return { winnerIndex: -1, winner: null, isDraw: true, tiebreaker: 'none' };
   }
 
   function onMatchEnd(info) {
     if (!matchState) return null;
     if (matchState.ended) return getWinnerInfo();
     matchState.ended = true;
+    clearTurnTimer(true);
     const reason = (info && info.reason) || 'completed';
 
     if (typeof activeAdapter?.revealAllRemaining === 'function') {
@@ -1955,9 +2442,14 @@
       if (gp) gp.style.display = 'none';
     }
 
-    renderHud();
     const winnerInfo = getWinnerInfo();
-    const { winnerIndex, winner, isDraw } = winnerInfo;
+    const { winnerIndex, winner, isDraw, tiebreaker } = winnerInfo;
+    if (!matchState.series) matchState.series = { p1Wins: 0, p2Wins: 0, draws: 0 };
+    if (isDraw) matchState.series.draws += 1;
+    else if (winnerIndex === 0) matchState.series.p1Wins += 1;
+    else if (winnerIndex === 1) matchState.series.p2Wins += 1;
+
+    renderHud();
     const p1 = matchState.players[0];
     const p2 = matchState.players[1];
 
@@ -1970,7 +2462,7 @@
       reason,
     });
 
-    renderResultModal({ winnerIndex, winner, isDraw, p1, p2 });
+    renderResultModal({ winnerIndex, winner, isDraw, tiebreaker, p1, p2 });
     return winnerInfo;
   }
 
@@ -2021,15 +2513,20 @@
           score: p1.score,
           lives: p1.lives,
           maxLives: p1.maxLives,
+          hintsUsed: Number.isFinite(p1.hintsUsed) ? p1.hintsUsed : 0,
         },
         p2: {
           name: sanitizePlayerName(p2.name, t('p2Default')),
           score: p2.score,
           lives: p2.lives,
           maxLives: p2.maxLives,
+          hintsUsed: Number.isFinite(p2.hintsUsed) ? p2.hintsUsed : 0,
         },
         winnerIndex: resolvedWinner.winnerIndex,
         isDraw: resolvedWinner.isDraw,
+        tiebreaker: resolvedWinner.tiebreaker || 'none',
+        series: matchState.series ? { ...matchState.series } : { p1Wins: 0, p2Wins: 0, draws: 0 },
+        roundNumber: matchState.roundNumber || 1,
         livesPerPlayer: matchState.livesPerPlayer,
         puzzleLabel: matchState.puzzleLabel,
         packSlug: matchState.packSlug || '',
@@ -2038,7 +2535,7 @@
     };
   }
 
-  function renderResultModal({ winnerIndex, winner, isDraw, p1, p2 }) {
+  function renderResultModal({ winnerIndex, winner, isDraw, tiebreaker, p1, p2 }) {
     if (typeof document === 'undefined') return;
     closeResultModal();
 
@@ -2051,14 +2548,46 @@
 
     const titleText = isDraw ? t('drawTitle') : t('winsTitle', { name: winner.name.toUpperCase() });
     const titleVariant = isDraw ? 'is-draw' : winnerIndex === 0 ? 'is-p1' : 'is-p2';
+    const tiebreakerText = formatTiebreakerLabel(tiebreaker);
+    const series = matchState.series || { p1Wins: 0, p2Wins: 0, draws: 0 };
+    const seriesText =
+      series.draws > 0
+        ? t('seriesModalDraws', {
+            r: matchState.roundNumber || 1,
+            p1Name: p1.name,
+            p1: series.p1Wins,
+            p2: series.p2Wins,
+            p2Name: p2.name,
+            d: series.draws,
+          })
+        : t('seriesModal', {
+            r: matchState.roundNumber || 1,
+            p1Name: p1.name,
+            p1: series.p1Wins,
+            p2: series.p2Wins,
+            p2Name: p2.name,
+          });
+
+    const currentPackSlug = matchState.packSlug || '';
+    const resultPackOptionsHtml = LEAGUE_PACKS.map(
+      (p) =>
+        `<option value="${p.slug}"${p.slug === currentPackSlug ? ' selected' : ''}>${escapeHtml(isEs() ? p.es : p.en)}</option>`
+    ).join('');
+
+    const otherGames = SUPPORTED_GAMES.filter((g) => g.id !== matchState.gameId);
+    const gameOptionsHtml = (otherGames.length ? otherGames : SUPPORTED_GAMES)
+      .map((g) => `<option value="${g.id}">${escapeHtml(isEs() ? g.es : g.en)}</option>`)
+      .join('');
 
     backdrop.innerHTML = `
       <div class="fa-pnp-dialog">
         <div class="fa-pnp-dialog-header">
           <span class="fa-pnp-result-kicker">${escapeHtml(t('matchOverSub'))}</span>
           <h2 id="fa-pnp-result-title" class="fa-pnp-result-title ${titleVariant}">${escapeHtml(titleText)}</h2>
+          ${tiebreakerText ? `<span id="fa-pnp-tiebreaker-badge" class="fa-pnp-tiebreaker-pill">${escapeHtml(tiebreakerText)}</span>` : ''}
           <span class="fa-pnp-result-sub">${escapeHtml(matchState.puzzleLabel)}</span>
         </div>
+        <div class="fa-pnp-series-bar" id="fa-pnp-result-series">${escapeHtml(seriesText)}</div>
         <div class="fa-pnp-res-grid">
           <div class="fa-pnp-res-card${winnerIndex === 0 ? ' is-winner-p1' : ''}">
             <span class="fa-pnp-res-tag">${escapeHtml(winnerIndex === 0 ? t('winnerTag') : isDraw ? t('drawTag') : 'P1')}</span>
@@ -2078,6 +2607,19 @@
           <button type="button" id="fa-pnp-whatsapp-btn" class="fa-pnp-btn-wa">${escapeHtml(t('whatsappBtn'))}</button>
           <button type="button" id="fa-pnp-save-image-btn" class="fa-pnp-btn-img">${escapeHtml(t('saveImageBtn'))}</button>
         </div>
+        <div class="fa-pnp-switcher-box">
+          <div class="fa-pnp-field">
+            <label class="fa-pnp-label" for="fa-pnp-result-pack-select">${escapeHtml(t('switchPackLabel'))}</label>
+            <select id="fa-pnp-result-pack-select" class="fa-pnp-select">${resultPackOptionsHtml}</select>
+          </div>
+          <div class="fa-pnp-field">
+            <label class="fa-pnp-label" for="fa-pnp-game-select">${escapeHtml(t('switchGameLabel'))}</label>
+            <div class="fa-pnp-switcher-row">
+              <select id="fa-pnp-game-select" class="fa-pnp-select">${gameOptionsHtml}</select>
+              <button type="button" id="fa-pnp-switch-game-btn" class="fa-pnp-btn-go">${escapeHtml(t('switchGameBtn'))}</button>
+            </div>
+          </div>
+        </div>
         <div class="fa-pnp-dialog-actions">
           <button type="button" id="fa-pnp-rematch-btn" class="fa-pnp-btn-primary">${escapeHtml(t('rematchBtn'))}</button>
           <button type="button" id="fa-pnp-back-solo-btn" class="fa-pnp-btn-secondary">${escapeHtml(t('backToSoloBtn'))}</button>
@@ -2087,11 +2629,16 @@
 
     document.body.appendChild(backdrop);
 
-    const shareOpts = buildShareOptions({ winnerIndex, winner, isDraw });
+    const shareOpts = buildShareOptions({ winnerIndex, winner, isDraw, tiebreaker });
     const shareBtn = document.getElementById('fa-pnp-share-btn');
     const waBtn = document.getElementById('fa-pnp-whatsapp-btn');
     const saveImgBtn = document.getElementById('fa-pnp-save-image-btn');
     const rematchBtn = document.getElementById('fa-pnp-rematch-btn');
+    const resultPackSelect = document.getElementById('fa-pnp-result-pack-select');
+    const gameSelect = document.getElementById('fa-pnp-game-select');
+    const switchGameBtn = document.getElementById('fa-pnp-switch-game-btn');
+
+    if (resultPackSelect && currentPackSlug) resultPackSelect.value = currentPackSlug;
 
     shareBtn?.addEventListener('click', () => {
       if (shareOpts && typeof global.FootyUI?.share === 'function') {
@@ -2115,23 +2662,77 @@
         saveImgBtn.textContent = origLabel;
       }
     });
-    rematchBtn?.addEventListener('click', () => rematch(rematchBtn));
+    switchGameBtn?.addEventListener('click', () => {
+      const targetGameId = gameSelect?.value || otherGames[0]?.id;
+      const chosenPack = (resultPackSelect?.value || '').trim();
+      if (!targetGameId) return;
+      saveSessionPrefs({
+        p1Name: p1.name,
+        p2Name: p2.name,
+        livesPerPlayer: matchState.livesPerPlayer,
+        shotClockSeconds: matchState.shotClockSeconds || 0,
+        packSlug: chosenPack,
+      });
+      clearTurnTimer(true);
+      const targetUrl = resolveGamePageUrl(targetGameId, chosenPack);
+      if (targetUrl && global.location) {
+        if (typeof global.location.assign === 'function') {
+          global.location.assign(targetUrl);
+        } else {
+          global.location.href = targetUrl;
+        }
+      }
+    });
+    rematchBtn?.addEventListener('click', () => {
+      const chosenPack =
+        resultPackSelect && typeof resultPackSelect.value === 'string'
+          ? resultPackSelect.value.trim()
+          : undefined;
+      rematch(rematchBtn, chosenPack !== undefined ? { packSlug: chosenPack } : undefined);
+    });
     document.getElementById('fa-pnp-back-solo-btn')?.addEventListener('click', () => exitToSolo());
     rematchBtn?.focus?.();
   }
 
-  async function rematch(btnEl) {
+  async function rematch(btnEl, opts) {
     if (!matchState || !activeAdapter) return;
+    clearTurnTimer(false);
     if (btnEl) {
       btnEl.disabled = true;
       btnEl.textContent = t('loadingNext');
     }
 
-    const next = await loadNextRematchPuzzle();
+    const requestedPack =
+      opts && typeof opts.packSlug === 'string' ? opts.packSlug.trim() : undefined;
+    let next;
+    if (requestedPack && requestedPack !== matchState.packSlug) {
+      try {
+        next = await loadLeaguePackPuzzle(requestedPack, activeAdapter.gameId, 0);
+        matchState.packSlug = requestedPack;
+        matchState.packIndex = next.meta.packIndex;
+        matchState.packCount = next.meta.packCount;
+        matchState.playedKeys.clear();
+        matchState.playedKeys.add(`league:${requestedPack}:${next.meta.packIndex}`);
+        saveSessionPrefs({
+          p1Name: matchState.players[0].name,
+          p2Name: matchState.players[1].name,
+          livesPerPlayer: matchState.livesPerPlayer,
+          shotClockSeconds: matchState.shotClockSeconds || 0,
+          packSlug: requestedPack,
+        });
+      } catch (_) {
+        if (global.FootyUI?.toast) global.FootyUI.toast(t('packLoadErr'), 'info');
+        next = await loadNextRematchPuzzle();
+      }
+    } else {
+      next = await loadNextRematchPuzzle();
+    }
+
     matchState.roundNumber += 1;
     matchState.startingIndex = matchState.startingIndex === 0 ? 1 : 0;
     matchState.activeIndex = matchState.startingIndex;
     matchState.ended = false;
+    matchState.turnTimeRemaining = matchState.shotClockSeconds || 0;
     matchState.slotOwners = Object.create(null);
     matchState.players.forEach((p) => {
       p.score = 0;
@@ -2159,6 +2760,7 @@
     }
 
     renderHud();
+    startTurnTimer();
 
     track('pass_and_play_rematch', {
       game_id: matchState.gameId,
@@ -2169,6 +2771,7 @@
   }
 
   function exitToSolo() {
+    clearTurnTimer(true);
     if (matchState) {
       const p1 = matchState.players?.[0];
       const p2 = matchState.players?.[1];
@@ -2205,14 +2808,19 @@
     isActive,
     getActivePlayer,
     getOwner,
+    getWinnerInfo,
     getState: () =>
       matchState
         ? {
             ...matchState,
+            series: matchState.series
+              ? { ...matchState.series }
+              : { p1Wins: 0, p2Wins: 0, draws: 0 },
             players: matchState.players.map((p) => ({ ...p })),
             slotOwners: { ...matchState.slotOwners },
           }
         : null,
+    isTimerRunning: () => shotClockInterval !== null,
     onGuessResult,
     onReveal,
     onTurnAdvance,
@@ -2225,10 +2833,15 @@
     buildShareOptions,
     sanitizePlayerName,
     resolveGamesBase,
+    resolveGamePageUrl,
+    readSessionPrefs,
+    saveSessionPrefs,
     unwrapPuzzlePayload,
     createOwnerBadgeElement,
     renderOwnerBadgeHtml,
     applySlotOwnerClass,
     LEAGUE_PACKS,
+    SUPPORTED_GAMES,
+    SHOT_CLOCK_OPTIONS,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
