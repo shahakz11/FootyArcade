@@ -607,6 +607,41 @@ function createClientEnv({
       esUrl,
       'https://playmaker.best/es/games/top_transfers_p97.html?oc=oc_ab12cd34'
     );
+
+    const localLeagueEnv = createClientEnv({
+      url: 'http://127.0.0.1:8000/games/club_connect.html?league=premier-league&p=3&c=old1v1',
+      lang: 'en',
+    });
+    const localLeagueUrl = localLeagueEnv.FootyUI.buildOpenChallengeUrl('oc_ab12cd34', {
+      gameId: 'club_connect',
+      leagueSlug: 'premier-league',
+      puzzleNum: 3,
+    });
+    assert.strictEqual(
+      localLeagueUrl,
+      'http://127.0.0.1:8000/games/club_connect.html?league=premier-league&p=3&oc=oc_ab12cd34'
+    );
+
+    const localLeagueFallbackUrl = localLeagueEnv.FootyUI.buildOpenChallengeUrl('oc_ab12cd34');
+    assert.strictEqual(
+      localLeagueFallbackUrl,
+      'http://127.0.0.1:8000/games/club_connect.html?league=premier-league&p=3&oc=oc_ab12cd34'
+    );
+
+    const localEsLeagueEnv = createClientEnv({
+      url: 'http://127.0.0.1:8000/es/games/club_connect.html?league=la-liga&p=2',
+      lang: 'es',
+    });
+    const localEsLeagueUrl = localEsLeagueEnv.FootyUI.buildOpenChallengeUrl('oc_ab12cd34', {
+      gameId: 'club_connect',
+      leagueSlug: 'la-liga',
+      puzzleNum: 2,
+      lang: 'es',
+    });
+    assert.strictEqual(
+      localEsLeagueUrl,
+      'http://127.0.0.1:8000/es/games/club_connect.html?league=la-liga&p=2&oc=oc_ab12cd34'
+    );
   });
 
   await test('Client: rankOpenChallengeEntries enforces deterministic tie-breaking & competition ranks', () => {
