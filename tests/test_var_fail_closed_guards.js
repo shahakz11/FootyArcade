@@ -2114,7 +2114,7 @@ function testCanonicalClubAliasesExhaustive() {
     fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
   );
   const groups = cfg.clubs.groups;
-  assert.strictEqual(groups.length, 66, 'Expected 66 club groups in aliases_config.json');
+  assert.strictEqual(groups.length, 71, 'Expected 71 club groups in aliases_config.json');
 
   let aliasCount = 0;
   for (const g of groups) {
@@ -2142,7 +2142,7 @@ function testCanonicalClubAliasesExhaustive() {
       );
     }
   }
-  assert.strictEqual(aliasCount, 105, 'Expected 105 club aliases in aliases_config.json');
+  assert.strictEqual(aliasCount, 125, 'Expected 125 club aliases in aliases_config.json');
 
   // Homonyms remain strictly distinct
   assert.notStrictEqual(
@@ -2413,6 +2413,165 @@ function testTransferDestinationDottedClubNames() {
   );
 }
 
+function testHardenedFeeParsersGoalIsolationCriteriaAndAliases() {
+  const { sandbox } = loadGasSandbox({});
+
+  // 1. Bare dots & non-finite inputs return 0 instead of NaN; approx. & European decimal commas parse cleanly
+  assert.strictEqual(sandbox.parseNumericFee('€.', ''), 0);
+  assert.strictEqual(sandbox.parseNumericFee('..', ''), 0);
+  assert.strictEqual(sandbox.parseNumericFee(NaN, ''), 0);
+  assert.strictEqual(sandbox.parseNumericFee(Infinity, ''), 0);
+  assert.strictEqual(sandbox.parseNumericFee('approx. €60,5M', ''), 60500000);
+  assert.strictEqual(sandbox.parseNumericFee('approx. €60M', ''), 60000000);
+  assert.strictEqual(sandbox.parseNumericFee(0, 'Signed for approx. €42,5M'), 42500000);
+  assert.strictEqual(sandbox.parseCutoffFeeFromContext('cutoff: €.'), 0);
+  assert.strictEqual(sandbox.parseCutoffFeeFromContext('10th-place cutoff fee is €.'), 0);
+  assert.strictEqual(
+    sandbox.parseCutoffFeeFromContext('10th-place cutoff fee is approx. €23,5M'),
+    23500000
+  );
+
+  // End-to-end top_transfers rejects bare dot fee and bare dot cutoff fail-closed
+  assertRejectedCleanly(
+    'top_transfers bare dot fee_amount',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 98,
+        theme: 'Arsenal',
+        guess: 'Dot Fee Player',
+        context:
+          'Top record signings / incoming transfers TO Arsenal (club mode). 10th-place cutoff fee is €25.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Verified transfer.',
+        stat: '€.',
+        fee_amount: '€.',
+        from_club: 'Chelsea',
+        to_club: 'Arsenal',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'top_transfers bare dot cutoff',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 99,
+        theme: 'Arsenal',
+        guess: 'Dot Cutoff Player',
+        context:
+          'Top record signings / incoming transfers TO Arsenal (club mode). 10th-place cutoff fee is €.',
+      },
+      {
+        accepted: true,
+        reason: 'Verified transfer.',
+        stat: '€50.0M Transfer',
+        fee_amount: 50000000,
+        from_club: 'Chelsea',
+        to_club: 'Arsenal',
+      }
+    )
+  );
+
+  // 2. top_scorers excludes varResult.reason so quoted cutoff numbers cannot satisfy threshold
+  assertRejectedCleanly(
+    'top_scorers goals=0 with quoted cutoff in reason',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 100,
+        theme: 'Premier League 2023/24',
+        guess: 'Quoted Cutoff Player',
+        context: 'Top goalscorers for Premier League 2023/24. 10th-place cutoff is 15 goals.',
+      },
+      {
+        accepted: true,
+        reason: 'The puzzle cutoff is 15 goals, but this player scored fewer.',
+        stat: '',
+        goals: 0,
+      }
+    )
+  );
+
+  // 3. getVarGameCriteria_('transfer_destination') enforces paid permanent senior transfers
+  const tdCriteria = sandbox.getVarGameCriteria_(
+    'transfer_destination',
+    'Kylian Mbappe',
+    'AS Monaco'
+  );
+  assert(
+    /paid permanent senior transfer/i.test(tdCriteria),
+    'transfer_destination criteria must require paid permanent senior transfers'
+  );
+  assert(
+    /loans,\s*loan returns,\s*and free transfers are STRICTLY EXCLUDED/i.test(tdCriteria),
+    'transfer_destination criteria must explicitly reject loans, loan returns, and free transfers'
+  );
+  assert(
+    !/including[^.\n]*free transfers/i.test(tdCriteria),
+    'transfer_destination criteria must no longer allow free transfers/loans'
+  );
+
+  // 4. All 6 Transfermarkt abbreviations match canonical clubs without cross-club collisions
+  const aliasPairs = [
+    ['Dep. La Coruña', 'Deportivo La Coruña', 'Played for Deportivo de La Coruña in 2001.'],
+    ['R. Strasbourg', 'RC Strasbourg', 'Transferred from Racing Club de Strasbourg in 2024.'],
+    ['G. Bordeaux', 'Girondins de Bordeaux', 'Joined FC Girondins de Bordeaux in 2019.'],
+    ['Shakhtar D.', 'Shakhtar Donetsk', 'Signed from FC Shakhtar Donetsk for €70M.'],
+    ['Vit. Guimarães', 'Vitória Guimarães', 'Moved from Vitória de Guimarães in 2023.'],
+    ['Atl. Madrid', 'Atletico Madrid', 'Played for Atlético de Madrid from 2014 to 2019.'],
+  ];
+  for (const [abbrev, fullName, evidence] of aliasPairs) {
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(abbrev, fullName),
+      true,
+      `clubMatchesTheme_ must match "${abbrev}" against "${fullName}"`
+    );
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(fullName, abbrev),
+      true,
+      `clubMatchesTheme_ must match "${fullName}" against "${abbrev}"`
+    );
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(evidence, abbrev),
+      true,
+      `evidenceMentionsClub_ must match "${abbrev}" in "${evidence}"`
+    );
+    assert.strictEqual(
+      evidenceMentionsClub(evidence, abbrev),
+      true,
+      `Client evidenceMentionsClub must match "${abbrev}" in "${evidence}"`
+    );
+  }
+
+  // Cross-club isolation checks
+  assert.strictEqual(sandbox.clubMatchesTheme_('Atl. Madrid', 'Real Madrid'), false);
+  assert.strictEqual(
+    sandbox.evidenceMentionsClub_('Played for Real Madrid from 2014 to 2019.', 'Atl. Madrid'),
+    false
+  );
+  assert.strictEqual(sandbox.clubMatchesTheme_('Dep. La Coruña', 'Deportivo Alavés'), false);
+  assert.strictEqual(sandbox.clubMatchesTheme_('Vit. Guimarães', 'EC Vitória'), false);
+
+  // Unmapped abbreviated club self-masking regression (e.g. "R. Madrid" not in VAR_CLUB_ALIASES_)
+  assert.strictEqual(
+    sandbox.evidenceMentionsClub_('Played for Real Madrid in 2022.', 'R. Madrid'),
+    true,
+    'Unmapped abbreviation "R. Madrid" must not self-mask "Real Madrid"'
+  );
+  assert.strictEqual(
+    sandbox.evidenceMentionsClub_('Played for Atletico Madrid in 2022.', 'R. Madrid'),
+    false,
+    'Unmapped abbreviation "R. Madrid" must still reject "Atletico Madrid"'
+  );
+
+  console.log(
+    '  ✓ Hardened fee parsers, top_scorers reason exclusion, transfer_destination criteria, and Transfermarkt club aliases pass'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -2433,6 +2592,7 @@ function runAll() {
   testEvidenceMentionsClubWordBoundaryAndAliases();
   testCommaFeeParsingReasonIsolationAndFailClosedMode();
   testTransferDestinationDottedClubNames();
+  testHardenedFeeParsersGoalIsolationCriteriaAndAliases();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 
