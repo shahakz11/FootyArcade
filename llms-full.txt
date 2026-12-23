@@ -1,5 +1,5 @@
 # Playmaker — Full Machine-Readable Knowledge Base (llms-full.txt)
-> Playmaker (https://playmaker.best/) is an independent, 100% free, zero-sign-up daily football and soccer trivia arcade featuring 12 browser game modes in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026 (junio de 2026) for 11 modes and September 2025 (septiembre de 2025) for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial).
+> Playmaker (https://playmaker.best/) is an independent, 100% free, zero-sign-up daily football and soccer trivia arcade featuring 12 browser game modes in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026 (junio de 2026) for 11 modes and June 2026 (junio de 2026) for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial).
 
 ## Platform Architecture & Verification Rules
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
@@ -11,7 +11,7 @@
 - **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.
 - **Daily Calendar Reminders & PNG Scorecards:** Built-in recurring RFC 5545 `.ics` file download and Google Calendar deep links remind players of daily resets, while Canvas 2D PNG scorecards and emoji grids support instant social sharing.
 - **Daily Schedule & Archive:** All 12 daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.
-- **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at 00:00 UTC; underlying Transfermarkt dataset snapshot covers records through June 2026 (junio de 2026) for 11 modes and September 2025 (septiembre de 2025) for More or Less / Más o Menos (editorial review: December 2026 / diciembre de 2026).
+- **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at 00:00 UTC; underlying Transfermarkt dataset snapshot covers records through June 2026 (junio de 2026) for 11 modes and June 2026 (junio de 2026) for More or Less / Más o Menos (editorial review: December 2026 / diciembre de 2026).
 - **Transfer Fee Accounting:** Standardized in Euros (€) using Transfermarkt historical records. Top Transfers and Club Connect rank permanent non-loan transfers only (initial loan spells are excluded; permanent buyouts count in the permanent transfer year). Transfer Destination traces careers strictly in reverse chronological order.
 - **Nationality Rules:** Passport FC assigns each player to their primary FIFA nationality recorded on Transfermarkt across 1,440 verified club-nationality rows since 1990. Top Transfers tracks 50 FIFA nationalities including CONMEBOL, Copa América, and CONCACAF records.
 - **VAR Appeal & Issue Reporting:** VAR-enabled modes (Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Passport FC, This & That, and Anyone But) provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes (Played With, Lin'em Up, Teammates, and More or Less) provide an in-game Report Issue button and /report-bug.html (/es/report-bug.html).
@@ -318,8 +318,8 @@
 - **Spanish Counterpart:** https://playmaker.best/es/games/more_or_less.html (Más o Menos)
 - **Lives:** 5 Lives
 - **Format:** 10-round sliding stat comparison chain across distinct players and count metrics with 5 lives
-- **Data Source & Freshness:** Transfermarkt verified career club, international, and overall count statistics (updated to September 2025)
-- **Database Coverage:** Verified senior club appearances, goals, assists, international caps and goals, and career appearances and goals sourced from Transfermarkt & Wikidata CC0, updated to September 2025.
+- **Data Source & Freshness:** Transfermarkt verified career club, international, and overall count statistics (updated to June 2026)
+- **Database Coverage:** Verified senior club appearances, goals, assists, international caps and goals, and career appearances and goals sourced from Transfermarkt & Wikidata CC0, updated to June 2026.
 - **Verification:** Fixed-answer mode (use Report Issue / /report-bug.html)
 - **Dedicated Strategy Guide:** https://playmaker.best/guides/more-or-less-strategy/
 - **Overview:** More or Less is a daily football and soccer stats comparison puzzle by Playmaker. Each puzzle builds a deterministic 10-round sliding chain of football stars from verified Transfermarkt career profiles. Round 1 shows the Anchor player's active stat against a Challenger with a hidden comparable count metric. Predict More or Less before losing 5 lives; every matchup pairs distinct players, distinct stats, and unequal values before the Challenger slides into the Anchor slot. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Resets daily at 00:00 UTC.
@@ -330,7 +330,7 @@
 - **FAQs:**
   - **Q:** What is More or Less? **A:** More or Less is a daily 10-round football and soccer stats comparison puzzle by Playmaker where each round pairs a new star with a new comparable stat in a sliding chain.
   - **Q:** How many lives do I get in More or Less? **A:** You start every daily More or Less puzzle with 5 lives. Correct predictions earn a point, wrong predictions deduct 1 life, and every matchup is guaranteed never to be tied.
-  - **Q:** Which career stats appear in More or Less? **A:** More or Less compares verified senior integer count metrics from Transfermarkt and Wikidata CC0 updated to September 2025: club goals, appearances, and assists, international caps and goals, and overall career appearances and goals.
+  - **Q:** Which career stats appear in More or Less? **A:** More or Less compares verified senior integer count metrics from Transfermarkt and Wikidata CC0 updated to June 2026: club goals, appearances, and assists, international caps and goals, and overall career appearances and goals.
   - **Q:** Can I play More or Less in 2-Player Pass & Play mode? **A:** Yes. Tap Pass & Play in More or Less for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard.
 
 ## Catálogo Completo en Español (12 Modos Activos)
@@ -554,8 +554,8 @@
 - **Versión en Inglés:** https://playmaker.best/games/more_or_less.html (More or Less)
 - **Vidas:** 5 Vidas
 - **Formato:** Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas
-- **Fuente y Actualización:** Transfermarkt: estadísticas verificadas de clubes, selecciones y totales de carrera (actualizado a septiembre de 2025)
-- **Cobertura de Datos:** Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt y Wikidata CC0, actualizados a septiembre de 2025.
+- **Fuente y Actualización:** Transfermarkt: estadísticas verificadas de clubes, selecciones y totales de carrera (actualizado a junio de 2026)
+- **Cobertura de Datos:** Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt y Wikidata CC0, actualizados a junio de 2026.
 - **Verificación:** Modo de respuesta fija (usa Reportar Problema o /es/report-bug.html)
 - **Guía de Estrategia Dedicada:** https://playmaker.best/es/guias/estrategia-mas-o-menos/
 - **Resumen:** Más o Menos es un puzzle diario de estadísticas de Playmaker con una cadena deslizante de 10 rondas basada en perfiles verificados de Transfermarkt. La Ronda 1 muestra la métrica del jugador base frente a un retador con otra estadística oculta. Predice Más o Menos antes de perder 5 vidas; tras cada duelo sin empates, el retador pasa al puesto base. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se reinicia a las 00:00 UTC con 7 días de archivo.
@@ -566,5 +566,5 @@
 - **Preguntas Frecuentes:**
   - **P:** ¿Qué es Más o Menos? **R:** Más o Menos es un puzzle diario de 10 rondas de estadísticas de fútbol de Playmaker donde cada ronda enfrenta a un nuevo jugador con una nueva estadística en una cadena deslizante.
   - **P:** ¿Cuántas vidas tengo en Más o Menos? **R:** Empiezas cada reto diario de Más o Menos con 5 vidas. Cada acierto suma un punto, cada fallo resta 1 vida y ningún duelo termina en empate.
-  - **P:** ¿Qué estadísticas aparecen en Más o Menos? **R:** Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta septiembre de 2025: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera.
+  - **P:** ¿Qué estadísticas aparecen en Más o Menos? **R:** Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta junio de 2026: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera.
   - **P:** ¿Se puede jugar Más o Menos en modo Pasar y Jugar para 2 jugadores? **R:** Sí. Pulsa Pasar y Jugar en Más o Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo.

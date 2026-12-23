@@ -228,6 +228,14 @@ function hasSignal(searchRe, hashRe, prefix) {
 const hasPendingOpenChallengeSignal = () =>
   hasSignal(/[?&](?:oc=|mode=open-challenge)/, /[#&]oc=/, 'fa_oc_scope_');
 
+const hasPendingPassAndPlaySignal = () => {
+  try {
+    return /[?&]mode=pass-and-play(?:&|$)/.test(window.location?.search || '');
+  } catch (_) {
+    return false;
+  }
+};
+
 const hasPendingChallengeSignal = () =>
   hasPendingOpenChallengeSignal() || hasSignal(/[?#&]c=/, /[#&]c=/, 'fa_challenge_');
 
@@ -460,6 +468,7 @@ function initFootyUIRuntime(global) {
       htpModal &&
       !htpModal.dataset?.htp &&
       !hasPendingOpenChallengeSignal() &&
+      !hasPendingPassAndPlaySignal() &&
       shouldAutoOpenHowToPlayLight(resolveGameIdLight())
     ) {
       _runLazy(loadOnboarding, (m) => m.initHowToPlay());
