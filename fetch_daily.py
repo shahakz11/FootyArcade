@@ -32,6 +32,7 @@ import html as html_lib
 import argparse
 import random as rand_mod
 from datetime import datetime, timedelta, UTC
+from functools import lru_cache
 from scripts.alias_utils import (
     build_normalized_club_alias_map,
     load_aliases_config,
@@ -1937,8 +1938,34 @@ def load_schedule_ledger(ledger_path=LEDGER_FILE):
 
 _CACHED_PROCESSED_CLUBS = None
 _CACHED_PROCESSED_CLUBS_SIG = None
+_CACHED_PROCESSED_CLUBS_LIST = None
+_CACHED_PROCESSED_CLUBS_LIST_SIG = None
 _CACHED_PROCESSED_PLAYERS = None
 _CACHED_PROCESSED_PLAYERS_KEY = None
+
+
+def get_processed_all_clubs_list():
+    """Returns the cached canonicalized club list directly (no JSON round-trip)."""
+    global _CACHED_PROCESSED_CLUBS_LIST, _CACHED_PROCESSED_CLUBS_LIST_SIG
+    file_sig = _get_file_signature("all_clubs.json")
+    if _CACHED_PROCESSED_CLUBS_LIST is not None and _CACHED_PROCESSED_CLUBS_LIST_SIG == file_sig:
+        return _CACHED_PROCESSED_CLUBS_LIST
+    if not os.path.exists("all_clubs.json"):
+        print("  WARNING: all_clubs.json not found.")
+        _CACHED_PROCESSED_CLUBS_LIST = []
+        _CACHED_PROCESSED_CLUBS_LIST_SIG = file_sig
+        return _CACHED_PROCESSED_CLUBS_LIST
+    try:
+        raw_clubs = load_json_cached("all_clubs.json")
+        alias_cfg = _get_cached_aliases_config()
+        _CACHED_PROCESSED_CLUBS_LIST = filter_and_canonicalize_clubs(
+            raw_clubs, alias_cfg, as_objects=True
+        )
+    except Exception as e:
+        print(f"  WARNING: Error processing all_clubs.json: {e}")
+        _CACHED_PROCESSED_CLUBS_LIST = []
+    _CACHED_PROCESSED_CLUBS_LIST_SIG = file_sig
+    return _CACHED_PROCESSED_CLUBS_LIST
 
 
 def get_processed_all_clubs():
@@ -1946,19 +1973,8 @@ def get_processed_all_clubs():
     file_sig = _get_file_signature("all_clubs.json")
     if _CACHED_PROCESSED_CLUBS is not None and _CACHED_PROCESSED_CLUBS_SIG == file_sig:
         return _CACHED_PROCESSED_CLUBS
-    if not os.path.exists("all_clubs.json"):
-        print("  WARNING: all_clubs.json not found.")
-        _CACHED_PROCESSED_CLUBS = "[]"
-        _CACHED_PROCESSED_CLUBS_SIG = file_sig
-        return _CACHED_PROCESSED_CLUBS
-    try:
-        raw_clubs = load_json_cached("all_clubs.json")
-        alias_cfg = _get_cached_aliases_config()
-        filtered = filter_and_canonicalize_clubs(raw_clubs, alias_cfg, as_objects=True)
-        _CACHED_PROCESSED_CLUBS = json.dumps(filtered, ensure_ascii=False)
-    except Exception as e:
-        print(f"  WARNING: Error processing all_clubs.json: {e}")
-        _CACHED_PROCESSED_CLUBS = "[]"
+    filtered = get_processed_all_clubs_list()
+    _CACHED_PROCESSED_CLUBS = json.dumps(filtered, ensure_ascii=False)
     _CACHED_PROCESSED_CLUBS_SIG = file_sig
     return _CACHED_PROCESSED_CLUBS
 
@@ -1996,19 +2012,35 @@ def get_processed_all_players():
     return _CACHED_PROCESSED_PLAYERS
 
 
+_TRAILING_PAREN_ALL_RE = re.compile(r"\s*\(\s*all\s*\)$", re.IGNORECASE)
+_TRAILING_WORD_ALL_RE = re.compile(r"\s+all$", re.IGNORECASE)
+_ALPHA2_RE = re.compile(r"[a-z]{2}")
+_ALPHA3_RE = re.compile(r"[a-z]{3}")
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]")
+
+
+@lru_cache(maxsize=131072)
+def _normalize_catalog_str_cached(value):
+    s = normalize_search_text(value)
+    s = _TRAILING_PAREN_ALL_RE.sub("", s)
+    s = _TRAILING_WORD_ALL_RE.sub("", s)
+    return s.strip()
+
+
 def normalize_catalog_str(value):
     """Mirrors FootyUI.normalizeStr in games/footy-ui.js for exact shard/query parity."""
     if not value:
         return ""
-    s = normalize_search_text(value)
-    s = re.sub(r"\s*\(\s*all\s*\)$", "", s, flags=re.IGNORECASE)
-    s = re.sub(r"\s+all$", "", s, flags=re.IGNORECASE)
-    return s.strip()
+    return _normalize_catalog_str_cached(value if type(value) is str else str(value))
+
+
+normalize_catalog_str.cache_info = _normalize_catalog_str_cached.cache_info
+normalize_catalog_str.cache_clear = _normalize_catalog_str_cached.cache_clear
 
 
 def _bucket_prefix(prefix):
     """Maps 2-char [a-z]{2} prefixes directly and buckets numeric/mixed prefixes into _other."""
-    return prefix if re.fullmatch(r"[a-z]{2}", prefix) else "_other"
+    return prefix if _ALPHA2_RE.fullmatch(prefix) else "_other"
 
 
 def _extract_catalog_tokens(texts):
@@ -2019,10 +2051,10 @@ def _extract_catalog_tokens(texts):
         if not norm:
             continue
         for word in norm.split():
-            clean_word = re.sub(r"[^a-z0-9]", "", word)
+            clean_word = _NON_ALNUM_RE.sub("", word)
             if len(clean_word) >= 2:
                 tokens.add(clean_word)
-        collapsed = re.sub(r"[^a-z0-9]", "", norm)
+        collapsed = _NON_ALNUM_RE.sub("", norm)
         if len(collapsed) >= 2:
             tokens.add(collapsed)
     return tokens
@@ -2040,20 +2072,20 @@ def _extract_terminal_short_tokens(texts):
         first_idx = -1
         first_tok = None
         for idx, word in enumerate(raw_words):
-            clean_word = re.sub(r"[^a-z0-9]", "", word)
+            clean_word = _NON_ALNUM_RE.sub("", word)
             if len(clean_word) >= 2:
                 first_idx = idx
                 first_tok = clean_word
                 break
         if first_tok is None:
-            collapsed = re.sub(r"[^a-z0-9]", "", norm)
+            collapsed = _NON_ALNUM_RE.sub("", norm)
             if len(collapsed) >= 2:
                 first_tok = collapsed
                 first_idx = len(raw_words) - 1
         if first_tok is not None and first_idx == len(raw_words) - 1:
-            if len(first_tok) == 2 and re.fullmatch(r"[a-z]{2}", first_tok):
+            if len(first_tok) == 2 and _ALPHA2_RE.fullmatch(first_tok):
                 short2.add(first_tok)
-            elif len(first_tok) == 3 and re.fullmatch(r"[a-z]{3}", first_tok):
+            elif len(first_tok) == 3 and _ALPHA3_RE.fullmatch(first_tok):
                 short3.add(first_tok)
     return short2, short3
 
@@ -2067,20 +2099,20 @@ def resolve_catalog_shard_prefix(query, manifest=None):
     tok = None
     tok_idx = -1
     for idx, word in enumerate(raw_words):
-        clean_word = re.sub(r"[^a-z0-9]", "", word)
+        clean_word = _NON_ALNUM_RE.sub("", word)
         if len(clean_word) >= 2:
             tok = clean_word
             tok_idx = idx
             break
     if tok is None:
-        collapsed = re.sub(r"[^a-z0-9]", "", norm)
+        collapsed = _NON_ALNUM_RE.sub("", norm)
         if len(collapsed) >= 2:
             tok = collapsed
             tok_idx = len(raw_words) - 1
     if tok is None:
         return None
     p2 = tok[:2]
-    if not re.fullmatch(r"[a-z]{2}", p2):
+    if not _ALPHA2_RE.fullmatch(p2):
         return "_other"
     split2 = set(manifest.get("split2") or []) if isinstance(manifest, dict) else set()
     if p2 not in split2:
@@ -2155,7 +2187,7 @@ def _get_club_catalog_index():
     file_sig = _get_file_signature("all_clubs.json")
     if _CACHED_CLUB_INDEX is not None and _CACHED_CLUB_INDEX_SIG == file_sig:
         return _CACHED_CLUB_INDEX
-    clubs = json.loads(get_processed_all_clubs())
+    clubs = get_processed_all_clubs_list()
     by_norm = {}
     by_canon = {}
     for c in clubs:
@@ -2551,7 +2583,7 @@ def export_static_libraries():
         f"({p_bytes:,} bytes total, seed {p_seed_bytes:,} bytes)"
     )
 
-    clubs = json.loads(get_processed_all_clubs())
+    clubs = get_processed_all_clubs_list()
     c_shards, c_bytes, c_seed_bytes = _write_catalog_shards(
         clubs_dir,
         clubs,
@@ -2862,6 +2894,7 @@ def _get_file_signature(path):
 def clear_csv_loader_cache():
     """Clears all cached daily CSV row indexes and derived loader caches."""
     global _CACHED_PROCESSED_CLUBS, _CACHED_PROCESSED_CLUBS_SIG
+    global _CACHED_PROCESSED_CLUBS_LIST, _CACHED_PROCESSED_CLUBS_LIST_SIG
     global _CACHED_CLUB_INDEX, _CACHED_CLUB_INDEX_SIG
     _CSV_ROW_INDEX_CACHE.clear()
     _CLUB_CONNECT_ANSWER_CLUBS_CACHE.clear()
@@ -2869,6 +2902,8 @@ def clear_csv_loader_cache():
     _CLUB_ALIAS_MAP_CACHE.clear()
     _CACHED_PROCESSED_CLUBS = None
     _CACHED_PROCESSED_CLUBS_SIG = None
+    _CACHED_PROCESSED_CLUBS_LIST = None
+    _CACHED_PROCESSED_CLUBS_LIST_SIG = None
     _CACHED_CLUB_INDEX = None
     _CACHED_CLUB_INDEX_SIG = None
 
