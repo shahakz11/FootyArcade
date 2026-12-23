@@ -378,6 +378,48 @@ normalize_search_text.cache_info = _normalize_search_text_cached.cache_info
 normalize_search_text.cache_clear = _normalize_search_text_cached.cache_clear
 
 
+def normalize_verifier_text(text):
+    """
+    Normalizes text for verifier and catalog-pool matching:
+      - Returns "" for empty or non-string inputs
+      - Strips invisible unicode marks
+      - Maps full Icelandic/special Latin characters (`icelandic_full`)
+      - Strips NFD combining marks, lowercases, and preserves punctuation and internal whitespace
+    """
+    if not text or not isinstance(text, str):
+        return ""
+    return normalize_text(
+        text,
+        strip_invisible=True,
+        latin_map="icelandic_full",
+        unicode_form="NFD",
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode="preserve",
+        collapse_whitespace=False,
+    )
+
+
+def normalize_nfd_text(text):
+    """
+    Normalizes text using NFD combining-mark stripping and lowercasing:
+      - Returns "" for non-string inputs
+      - Preserves invisible marks, special Latin letters, punctuation, and internal whitespace
+    """
+    if not isinstance(text, str):
+        return ""
+    return normalize_text(
+        text,
+        strip_invisible=False,
+        latin_map=None,
+        unicode_form="NFD",
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode="preserve",
+        collapse_whitespace=False,
+    )
+
+
 @lru_cache(maxsize=65536)
 def _make_entity_slug_cached(text):
     norm = _normalize_search_text_cached(transliterate_cyrillic_to_latin(text))
