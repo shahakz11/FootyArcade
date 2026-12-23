@@ -4848,7 +4848,7 @@
     setTimeout(() => el.classList.remove('animate-shake'), durationMs);
   }
 
-  const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback)|stats)-modal$/;
+  const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
 
   function createSolveTimer(opts = {}) {
     const asFn = (v) => (typeof v === 'function' ? v : null);
@@ -6430,7 +6430,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -10506,11 +10506,14 @@
       if (!isSameAsStored) {
         const r = decoded.rarityScore;
         const hasR = Number.isFinite(r);
+        const t = decoded.solveTimeSec;
+        const hasT = Number.isFinite(t) && t > 0;
         trackEvent('challenge_link_opened', {
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
           ...(hasR && { challenger_rarity: r }),
-          extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}${hasR ? ` | challenger_rarity: ${r}` : ''}`,
+          ...(hasT && { challenger_solve_time_sec: t }),
+          extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}${hasR ? ` | challenger_rarity: ${r}` : ''}${hasT ? ` | challenger_solve_time_sec: ${t}` : ''}`,
         });
       }
       return record;
@@ -14856,6 +14859,30 @@
         (!activeGameId || !leagueApi.active.gameId || leagueApi.active.gameId === activeGameId)
           ? leagueApi.active
           : null;
+      const resolvedPuzzleNum =
+        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
+      const posSec = (v) => {
+        const n = Number(v);
+        return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+      };
+      let resolvedSolveTimeSec = posSec(
+        opts.solveTimeSec ??
+          (!isRestore
+            ? (host?._solveTimer?.getFinalSec?.() ?? self._solveTimer?.getFinalSec?.())
+            : null)
+      );
+      if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
+        try {
+          const st = new FootyStorage(activeGameId);
+          const stored =
+            (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
+            st.getTodayResult();
+          resolvedSolveTimeSec = posSec(stored?.solveTimeSec);
+        } catch (_) {}
+      }
+      if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
+        opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
+      }
       if (!isRestore && !hasTrackedGameEnd) {
         hasTrackedGameEnd = true;
         playSfx(outcome);
@@ -14925,6 +14952,7 @@
           streak: streakValue,
           daily_completed: dailyCompleted,
           is_returning_player: isReturningPlayer,
+          solve_time_sec: resolvedSolveTimeSec ?? undefined,
           extraDetails: opts.title,
           ...extractRarityEventFields(opts),
         });
@@ -14993,35 +15021,6 @@
       }
       if (msgEl) {
         msgEl.textContent = resolvedMsg;
-      }
-      const resolvedPuzzleNum =
-        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
-      const rawSolveTime =
-        opts.solveTimeSec ??
-        (!isRestore
-          ? (host?._solveTimer?.getFinalSec?.() ?? self._solveTimer?.getFinalSec?.())
-          : null);
-      let resolvedSolveTimeSec =
-        Number.isFinite(Number(rawSolveTime)) && Number(rawSolveTime) > 0
-          ? Math.round(Number(rawSolveTime))
-          : null;
-      if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
-        try {
-          const st = new FootyStorage(activeGameId);
-          const stored =
-            (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
-            st.getTodayResult();
-          if (
-            stored &&
-            Number.isFinite(Number(stored.solveTimeSec)) &&
-            Number(stored.solveTimeSec) > 0
-          ) {
-            resolvedSolveTimeSec = Math.round(Number(stored.solveTimeSec));
-          }
-        } catch (_) {}
-      }
-      if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
-        opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
       }
 
       if (scoreEl) {
@@ -15402,25 +15401,12 @@
               );
               h2hEl.setAttribute?.('role', 'region');
             }
-            const tieNote =
-              comparison.tieBreaker === 'rarity'
-                ? v === 'win'
-                  ? isEs
-                    ? ' (Ganado por Rareza)'
-                    : ' (Won on Rarity)'
-                  : isEs
-                    ? ' (Perdido por Rareza)'
-                    : ' (Lost on Rarity)'
-                : comparison.tieBreaker === 'time'
-                  ? v === 'win'
-                    ? isEs
-                      ? ' (Ganado por Tiempo)'
-                      : ' (Won on Time)'
-                    : isEs
-                      ? ' (Perdido por Tiempo)'
-                      : ' (Lost on Time)'
-                  : '';
+            const tb = comparison.tieBreaker;
             const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
+            const tieNote =
+              tb === 'rarity' || tb === 'time'
+                ? ` (${v === 'win' ? (isEs ? 'Ganado' : 'Won') : isEs ? 'Perdido' : 'Lost'} ${isEs ? 'por' : 'on'} ${tb === 'rarity' ? h2hRarityLabel : isEs ? 'Tiempo' : 'Time'})`
+                : '';
             const h2hCol = (lbl, sc, lv, out, r, tSec) => {
               const fmt = challengeApi.formatChallengeStats({
                 gameId: comparison.gameId || activeGameId,
@@ -15428,14 +15414,14 @@
                 maxScore: comparison.maxScore,
                 lives: lv,
                 outcome: out,
-                lang: isEs ? 'es' : 'en',
+                lang,
               });
               return (
                 `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div>` +
                 `<div class="fa-h2h-score">${escapeStatsHtml(fmt.scoreText)}</div>` +
                 `${fmt.showLives ? `<div class="fa-h2h-lives">${fmt.livesText}</div>` : ''}` +
                 `${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}` +
-                `${Number.isFinite(tSec) && tSec > 0 ? `<div class="fa-h2h-lives">⏱ ${formatSolveTime(tSec)}</div>` : ''}</div>`
+                `${posSec(tSec) ? `<div class="fa-h2h-lives">⏱ ${formatSolveTime(tSec)}</div>` : ''}</div>`
               );
             };
             h2hEl.className = `is-${v}`;
@@ -15471,6 +15457,9 @@
                 challenge_result: comparison.verdict,
                 tie_breaker: comparison.tieBreaker,
                 challenger_rarity: comparison.challengerRarity,
+                solve_time_sec:
+                  posSec(comparison.playerTimeSec) ?? resolvedSolveTimeSec ?? undefined,
+                challenger_solve_time_sec: posSec(comparison.challengerTimeSec) ?? undefined,
                 ...extractRarityEventFields(opts),
               });
             }
