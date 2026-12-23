@@ -30,7 +30,7 @@ class TestPassportFCDisambiguation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.puzzles_by_day = {}
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             reader = csv.DictReader(f)
             for row in reader:
                 day = int(row["game_day"])
@@ -220,7 +220,7 @@ class TestPassportFCDisambiguation(unittest.TestCase):
 
     def test_all_1440_rows_have_aligned_non_empty_catalog_valid_player_ids(self):
         """Every row in daily_passport_fc_games.csv has aligned, non-empty, in-catalog valid_player_ids."""
-        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
             all_players = json.load(f)
         catalog_ids = {
             str(p["player_id"])
@@ -299,7 +299,7 @@ class TestPassportFCDisambiguation(unittest.TestCase):
         self.assertTrue(pack_chunks, "Bundesliga passport_fc pack chunks not found")
         found_leverkusen_brazil = 0
         for chunk_path in pack_chunks:
-            with open(chunk_path, "r", encoding="utf-8") as f:
+            with open(chunk_path, encoding="utf-8") as f:
                 chunk = json.load(f)
             for pz in chunk.get("puzzles", []):
                 data = pz.get("data", pz)
@@ -406,7 +406,7 @@ class TestPassportFCDisambiguation(unittest.TestCase):
                 [(4, 2, ["Lúcio"])], csv_path=tmp_csv, catalog=catalog
             )
             self.assertTrue(updated)
-            with open(tmp_csv, "r", encoding="utf-8") as f:
+            with open(tmp_csv, encoding="utf-8") as f:
                 row = next(csv.DictReader(f))
             self.assertEqual(json.loads(row["valid_players"]), ["Rafinha", "Lúcio"])
             self.assertEqual(json.loads(row["valid_player_ids"]), [33947, 77])
@@ -510,7 +510,7 @@ class TestPlayerIdScopedAliases(unittest.TestCase):
         shard_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
         owners = set()
         for shard_path in sorted(glob.glob(os.path.join(shard_dir, "*.json"))):
-            with open(shard_path, "r", encoding="utf-8") as f:
+            with open(shard_path, encoding="utf-8") as f:
                 data = json.load(f)
             if not isinstance(data, list):
                 continue

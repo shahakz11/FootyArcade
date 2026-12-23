@@ -1926,6 +1926,296 @@ function createClientEnv({
     );
   });
 
+  await test('Client UI: createOpenChallenge fails explicitly on backend error with inline alert & one-tap retry (EN & ES)', async () => {
+    const cases = [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        expectedErr: "Couldn't create your Open Challenge right now",
+        expectedRetry: 'Try Again',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/top_transfers_p97.html',
+        expectedErr: 'No pudimos crear tu Reto Abierto ahora mismo',
+        expectedRetry: 'Reintentar',
+      },
+    ];
+
+    for (const c of cases) {
+      const gas = createGasSandbox();
+      let failBackend = true;
+      const toasts = [];
+      const env = createClientEnv({
+        url: c.url,
+        lang: c.lang,
+        fetchImpl: (url, opts) => {
+          if (failBackend) {
+            return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+          }
+          if (opts && opts.method === 'POST') {
+            const res = gas.post(JSON.parse(opts.body));
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+          }
+          const u = new URL(url);
+          const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        },
+      });
+      const toastContainer = env.document.createElement('div');
+      toastContainer.id = 'fa-toast-container';
+      const origAppendToast = toastContainer.appendChild.bind(toastContainer);
+      toastContainer.appendChild = (item) => {
+        toasts.push({ msg: item.textContent, className: item.className });
+        return origAppendToast(item);
+      };
+      env.document.body.appendChild(toastContainer);
+
+      // Direct createOpenChallenge returns error and writes zero localOnly storage entries
+      const directRes = await env.FootyUI.createOpenChallenge({
+        creatorName: 'Alex',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+      });
+      assert.strictEqual(directRes.status, 'error');
+      assert.ok(directRes.message.includes(c.expectedErr));
+      assert.strictEqual(env.localStorageStore.fa_open_challenges_v1, undefined);
+      assert.strictEqual(env.FootyUI.getActiveOpenChallenge('top_transfers', 97), null);
+      assert.strictEqual(Object.keys(env.sessionStorageStore).length, 0);
+
+      // Modal flow: submit while backend returns 500 -> inline alert, no copy, name preserved, retry enabled
+      env.FootyUI.openOpenChallengeModal({ mode: 'create' });
+      const form = env.document.getElementById('fa-oc-create-form');
+      const nameInput = env.document.getElementById('fa-oc-name-input');
+      const errEl = env.document.getElementById('fa-oc-form-error');
+      const submitBtn = env.document.getElementById('fa-oc-submit-create-btn');
+
+      nameInput.value = 'Alex';
+      await form.onsubmit({ preventDefault() {} });
+
+      assert.ok(!errEl.classList.contains('hidden'), `${c.lang}: inline alert must be visible`);
+      assert.strictEqual(errEl.getAttribute('role'), 'alert');
+      assert.ok(
+        errEl.textContent.includes(c.expectedErr),
+        `${c.lang}: expected localized error message, got: ${errEl.textContent}`
+      );
+      assert.strictEqual(env.clipboardWrites.length, 0, 'Must NOT copy dead link on failure');
+      assert.strictEqual(toasts.length, 0, 'Must NOT show copy success toast on failure');
+      assert.strictEqual(nameInput.value, 'Alex', 'Entered display name must remain intact');
+      assert.strictEqual(submitBtn.disabled, false, 'Submit button must be re-enabled for retry');
+      assert.ok(
+        submitBtn.innerHTML.includes(c.expectedRetry),
+        `${c.lang}: submit button should show retry CTA (${c.expectedRetry})`
+      );
+      assert.strictEqual(env.localStorageStore.fa_open_challenges_v1, undefined);
+
+      // Retry after backend recovers -> creates challenge, copies link, opens dashboard
+      failBackend = false;
+      await form.onsubmit({ preventDefault() {} });
+      assert.strictEqual(env.clipboardWrites.length, 1);
+      assert.match(env.clipboardWrites[0], /\?oc=oc_[a-z0-9]{8}$/);
+      assert.ok(env.document.getElementById('fa-oc-share-url-input'));
+      const cached = JSON.parse(env.localStorageStore.fa_open_challenges_v1 || '{}');
+      const ids = Object.keys(cached);
+      assert.strictEqual(ids.length, 1);
+      assert.ok(!cached[ids[0]].localOnly, 'Created challenge must not be localOnly');
+    }
+  });
+
+  await test('Client UI: fetchOpenChallenge distinguishes networkError/error from not_found and Refresh shows localized failure toast (EN & ES)', async () => {
+    const cases = [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        cachedToast: "Couldn't refresh live rankings. Showing last saved standings.",
+        uncachedToast: "Couldn't refresh live rankings right now. Please try again.",
+        updatedToast: 'Updated just now',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/top_transfers_p97.html',
+        cachedToast:
+          'No se pudo actualizar la clasificación en vivo. Mostrando los últimos resultados guardados.',
+        uncachedToast:
+          'No se pudo actualizar la clasificación en vivo ahora mismo. Inténtalo de nuevo.',
+        updatedToast: 'Actualizado ahora',
+      },
+    ];
+
+    for (const c of cases) {
+      const gas = createGasSandbox();
+      const created = gas.post({
+        type: 'create_open_challenge',
+        creatorName: 'HostAlex',
+        participantId: 'p_host_1',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        initialEntry: {
+          score: 9,
+          maxScore: 10,
+          lives: 4,
+          outcome: 'partial',
+          solveTimeSec: 70,
+        },
+      });
+      const ocId = created.challenge.id;
+
+      let mode = 'ok';
+      const toasts = [];
+      const env = createClientEnv({
+        url: `${c.url}?oc=${ocId}`,
+        lang: c.lang,
+        fetchImpl: (url, opts) => {
+          if (mode === 'offline') return Promise.reject(new Error('offline'));
+          if (mode === '500') {
+            return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+          }
+          if (opts && opts.method === 'POST') {
+            const res = gas.post(JSON.parse(opts.body));
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+          }
+          const u = new URL(url);
+          const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      const toastContainer = env.document.createElement('div');
+      toastContainer.id = 'fa-toast-container';
+      const origAppendToast = toastContainer.appendChild.bind(toastContainer);
+      toastContainer.appendChild = (item) => {
+        toasts.push({ msg: item.textContent, className: item.className });
+        return origAppendToast(item);
+      };
+      env.document.body.appendChild(toastContainer);
+
+      // Open dashboard with cached challenge
+      env.FootyUI.openOpenChallengeModal({ mode: 'dashboard' });
+
+      // 1. Fresh refresh -> toasts "Updated just now"
+      await env.document.getElementById('fa-oc-refresh-btn').onclick();
+      assert.strictEqual(toasts[toasts.length - 1].msg, c.updatedToast);
+
+      // 2. Offline refresh with cached entry -> fetchOpenChallenge sets networkError + fromCache,
+      //    dashboard keeps rows, resets button, toasts cached error instead of "Updated just now"
+      mode = 'offline';
+      const cachedFetch = await env.FootyUI.fetchOpenChallenge(ocId);
+      assert.strictEqual(cachedFetch.status, 'success');
+      assert.strictEqual(cachedFetch.fromCache, true);
+      assert.strictEqual(cachedFetch.networkError, true);
+
+      const refreshBtn = env.document.getElementById('fa-oc-refresh-btn');
+      await refreshBtn.onclick();
+      assert.strictEqual(refreshBtn.disabled, false);
+      assert.strictEqual(toasts[toasts.length - 1].msg, c.cachedToast);
+      assert.ok(toasts[toasts.length - 1].className.includes('fa-toast-error'));
+      assert.ok(
+        env.document.getElementById('fa-oc-card').innerHTML.includes('HostAlex'),
+        'Previously loaded leaderboard rows must stay visible'
+      );
+
+      // 3. Uncached HTTP 500 -> fetchOpenChallenge returns status: 'error' (distinct from 'not_found')
+      delete env.localStorageStore.fa_open_challenges_v1;
+      mode = '500';
+      const errFetch = await env.FootyUI.fetchOpenChallenge(ocId);
+      assert.strictEqual(errFetch.status, 'error');
+      assert.strictEqual(errFetch.networkError, true);
+
+      await refreshBtn.onclick();
+      assert.strictEqual(refreshBtn.disabled, false);
+      assert.strictEqual(toasts[toasts.length - 1].msg, c.uncachedToast);
+      assert.ok(toasts[toasts.length - 1].className.includes('fa-toast-error'));
+
+      // 4. Genuine not_found from backend stays status: 'not_found'
+      mode = 'ok';
+      const nfFetch = await env.FootyUI.fetchOpenChallenge('oc_missing9');
+      assert.strictEqual(nfFetch.status, 'not_found');
+    }
+  });
+
+  await test('Client UI: submitOpenChallengeEntry returns synced: false on POST failure and modal surfaces warning toast', async () => {
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'HostAlex',
+      participantId: 'p_host_1',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    const ocId = created.challenge.id;
+    let failSubmit = false;
+    const toasts = [];
+
+    const env = createClientEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const parsed = JSON.parse(opts.body);
+          if (failSubmit && parsed.type === 'submit_open_challenge_entry') {
+            return Promise.reject(new Error('network down'));
+          }
+          const res = gas.post(parsed);
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    env.FootyUI.toast = (msg, type) => toasts.push({ msg, type });
+
+    env.document.getElementById('fa-oc-join-name-input').value = 'OfflinePlayer';
+    await env.document.getElementById('fa-oc-join-form').onsubmit({ preventDefault() {} });
+
+    failSubmit = true;
+    const directSub = await env.FootyUI.submitOpenChallengeEntry(ocId, {
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+      won: false,
+      isPartial: true,
+    });
+    assert.strictEqual(directSub.status, 'success');
+    assert.strictEqual(directSub.synced, false);
+    assert.strictEqual(directSub.localFallback, true);
+
+    // Reset joined submitted flag to test FootyModal warning toast path
+    const joinedKey = `fa_oc_joined_${ocId}`;
+    const joined = JSON.parse(env.localStorageStore[joinedKey]);
+    joined.submitted = false;
+    env.localStorageStore[joinedKey] = JSON.stringify(joined);
+    const cache = JSON.parse(env.localStorageStore.fa_open_challenges_v1);
+    cache[ocId].entries = [];
+    env.localStorageStore.fa_open_challenges_v1 = JSON.stringify(cache);
+    env.FootyUI.getActiveOpenChallenge('top_transfers', 97).entries = [];
+
+    const modal = new env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      solveTimeSec: 50,
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.ok(
+      toasts.some(
+        (t) => t.msg.includes("couldn't sync to the live leaderboard") && t.type === 'error'
+      ),
+      'End-game modal must surface non-blocking warning toast when score fails to sync'
+    );
+  });
+
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
 })().catch((err) => {
   console.error(err);

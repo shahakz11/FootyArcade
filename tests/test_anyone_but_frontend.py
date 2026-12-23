@@ -24,10 +24,10 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 class TestAnyoneButFrontend(unittest.TestCase):
     def setUp(self):
         self.template_path = os.path.join(PROJECT_ROOT, "templates", "anyone_but_template.html")
-        with open(self.template_path, "r", encoding="utf-8") as f:
+        with open(self.template_path, encoding="utf-8") as f:
             self.template_html = f.read()
         self.engine_path = os.path.join(PROJECT_ROOT, "src", "engines", "anyone_but.js")
-        with open(self.engine_path, "r", encoding="utf-8") as f:
+        with open(self.engine_path, encoding="utf-8") as f:
             self.engine_js = f.read()
 
     def test_template_canonical_resolution_diacritics_aliases_and_dedupe(self):
@@ -57,7 +57,7 @@ class TestAnyoneButFrontend(unittest.TestCase):
         self.assertEqual(len(es_files), 8, f"Expected 8 ES anyone_but pages, found {len(es_files)}")
 
         for path in en_files + es_files:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             self.assertIn(
                 "engines/anyone_but.min.js?v=",
@@ -223,7 +223,7 @@ console.log('PASS');
     def test_fetch_daily_and_compiled_pages_inject_day_offset(self):
         """Verify fetch_daily.py injects DAY_OFFSET and compiled EN/ES Anyone But pages expose matching DAY_OFFSET values."""
         fetch_daily_path = os.path.join(PROJECT_ROOT, "fetch_daily.py")
-        with open(fetch_daily_path, "r", encoding="utf-8") as f:
+        with open(fetch_daily_path, encoding="utf-8") as f:
             fetch_src = f.read()
         self.assertIn("const DAY_OFFSET", fetch_src)
         self.assertIn("{day_offset}", fetch_src)
@@ -241,7 +241,7 @@ console.log('PASS');
             for filename, expected_offset in expected_offsets.items():
                 page_path = os.path.join(folder, filename)
                 self.assertTrue(os.path.exists(page_path), f"Missing compiled page {page_path}")
-                with open(page_path, "r", encoding="utf-8") as f:
+                with open(page_path, encoding="utf-8") as f:
                     html = f.read()
                 self.assertRegex(
                     html,
@@ -365,7 +365,7 @@ console.log('NAV_PASS');
 
         csv_path = os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv")
         puzzles = defaultdict(lambda: {"excluded": "", "tables": []})
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 day = int(row["game_day"])
                 puzzles[day]["excluded"] = row["excluded_player"]
