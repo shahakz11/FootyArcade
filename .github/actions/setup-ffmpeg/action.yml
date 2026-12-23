@@ -11,4 +11,5 @@ runs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
         fi
-        ffmpeg -version | head -n 1
+        ffmpeg_version="$(ffmpeg -version)"
+        printf '%s\n' "${ffmpeg_version%%$'\n'*}"

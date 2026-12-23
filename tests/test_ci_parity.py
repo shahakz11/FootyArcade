@@ -1840,6 +1840,11 @@ jobs:
             r"(?m)^\s*shellcheck\s+",
             "repo-hygiene job must run pinned shellcheck via pre-commit instead of system shellcheck",
         )
+        self.assertIn(
+            "python3 scripts/lint_composite_actions.py",
+            hygiene_block,
+            "lint.yml repo-hygiene job must run python3 scripts/lint_composite_actions.py",
+        )
         self.assertIn("sha256sum -c -", hygiene_block)
         self.assertIn("uses: actions/cache@", hygiene_block)
         self.assertIn("path: ~/.cache/pip", hygiene_block)
@@ -1950,6 +1955,21 @@ jobs:
             pre_commit_text,
             r"entry:\s*bash -n[\s\S]*?files:\s*\\.\(sh\|command\)\$",
             "pre-commit config must include a bash -n hook targeting .sh and .command files",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: lint-composite-actions\n"
+            r"\s+name: [^\n]+\n"
+            r"\s+entry: python3 scripts/lint_composite_actions\.py\n"
+            r"\s+language: system\n"
+            r"\s+files: \^\\\.github/actions/\.\+/action\\\.ya\?ml\$",
+            "pre-commit config must include lint-composite-actions hook targeting .github/actions/*/action.y{ml,aml}",
+        )
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        self.assertIn(
+            "python3 scripts/lint_composite_actions.py",
+            agents_text,
+            "AGENTS.md must document python3 scripts/lint_composite_actions.py in Verification Commands",
         )
         self.assertNotIn(
             "deploy|daily_shorts_reels|auto_reply_comments",

@@ -238,6 +238,60 @@ function getActiveSpreadsheetAndPersistId_() {
 }
 
 /**
+ * Acquires a spreadsheet write lock using LockService.getDocumentLock() first,
+ * falling back to LockService.getScriptLock() only when getDocumentLock is missing
+ * or returns null (mirroring Puzzle Overrides staging). This keeps slow spreadsheet
+ * I/O isolated from short-lived ScriptLock rate limiters (VAR and Giphy).
+ */
+function acquireSheetWriteLock_(timeoutMs) {
+  const waitMs = typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : 10000;
+  let lock = null;
+  let hasLockService = false;
+  if (typeof LockService !== 'undefined' && LockService) {
+    if (typeof LockService.getDocumentLock === 'function') {
+      hasLockService = true;
+      lock = LockService.getDocumentLock();
+    }
+    if (!lock && typeof LockService.getScriptLock === 'function') {
+      hasLockService = true;
+      lock = LockService.getScriptLock();
+    }
+  }
+  if (!hasLockService) {
+    return { lock: null, acquired: true, hasLockService: false };
+  }
+  if (!lock || typeof lock.tryLock !== 'function') {
+    return { lock: null, acquired: false, hasLockService: true };
+  }
+  try {
+    const acquired = Boolean(lock.tryLock(waitMs));
+    return { lock: lock, acquired: acquired, hasLockService: true };
+  } catch (lockErr) {
+    console.warn('Sheet write lock acquisition failed:', lockErr);
+    return { lock: lock, acquired: false, hasLockService: true };
+  }
+}
+
+/**
+ * Safely releases a lock handle acquired via acquireSheetWriteLock_(), swallowing
+ * release errors with a warning so handler responses never fail after a write.
+ */
+function releaseSheetWriteLock_(lockHandle, contextLabel) {
+  if (
+    lockHandle &&
+    lockHandle.acquired &&
+    lockHandle.lock &&
+    typeof lockHandle.lock.releaseLock === 'function'
+  ) {
+    try {
+      lockHandle.lock.releaseLock();
+    } catch (releaseErr) {
+      console.warn((contextLabel || 'Sheet write') + ' lock release failed:', releaseErr);
+    }
+  }
+}
+
+/**
  * Computes UTF-8 byte length of a string without relying on Node-only APIs.
  */
 function getUtf8ByteLength_(str) {
@@ -5859,20 +5913,21 @@ function handleOutreachReferral(payload) {
     .slice(0, 8);
   const locale = rawLocale === 'es' ? 'es' : 'en';
   const routePath = normalizeOutreachPath_(payload.path);
+  const newRow = sanitizeRow([
+    utcDate,
+    utmSource,
+    OUTREACH_UTM_MEDIUM,
+    utmCampaign,
+    utmContent,
+    locale,
+    routePath,
+    1,
+    nowIso,
+  ]);
+  const doc = getActiveSpreadsheetAndPersistId_();
 
-  let lock = null;
-  let lockAcquired = false;
+  const lockHandle = acquireSheetWriteLock_(5000);
   try {
-    if (typeof LockService !== 'undefined' && LockService && LockService.getScriptLock) {
-      lock = LockService.getScriptLock();
-      lockAcquired = lock.tryLock(5000);
-    }
-  } catch (lockErr) {
-    lockAcquired = false;
-  }
-
-  try {
-    const doc = SpreadsheetApp.getActiveSpreadsheet();
     let sheet = doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME);
     if (!sheet) {
       sheet = doc.insertSheet(OUTREACH_REFERRALS_SHEET_NAME);
@@ -5900,34 +5955,17 @@ function handleOutreachReferral(payload) {
           const currentCount = parseInt(row[7], 10) || 0;
           const nextCount = currentCount + 1;
           const rowNumber = i + 2;
-          sheet.getRange(rowNumber, 8).setValue(nextCount);
-          sheet.getRange(rowNumber, 9).setValue(nowIso);
+          sheet.getRange(rowNumber, 8, 1, 2).setValues([[nextCount, nowIso]]);
           return jsonResponse_({ status: 'success', landings: nextCount });
         }
       }
     }
 
-    sheet.appendRow(
-      sanitizeRow([
-        utcDate,
-        utmSource,
-        OUTREACH_UTM_MEDIUM,
-        utmCampaign,
-        utmContent,
-        locale,
-        routePath,
-        1,
-        nowIso,
-      ])
-    );
+    sheet.appendRow(newRow);
 
     return jsonResponse_({ status: 'success', landings: 1 });
   } finally {
-    if (lock && lockAcquired) {
-      try {
-        lock.releaseLock();
-      } catch (releaseErr) {}
-    }
+    releaseSheetWriteLock_(lockHandle, 'Outreach referral');
   }
 }
 
@@ -6336,34 +6374,11 @@ function onOpen() {
 function acquireOpenChallengeDocumentLock_(timeoutMs) {
   const waitMs =
     typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : OPEN_CHALLENGE_LOCK_TIMEOUT_MS;
-  if (
-    typeof LockService === 'undefined' ||
-    !LockService ||
-    typeof LockService.getDocumentLock !== 'function'
-  ) {
-    return { lock: null, acquired: true };
-  }
-  const lock = LockService.getDocumentLock();
-  if (!lock || typeof lock.tryLock !== 'function') {
-    return { lock: null, acquired: true };
-  }
-  const acquired = Boolean(lock.tryLock(waitMs));
-  return { lock: lock, acquired: acquired };
+  return acquireSheetWriteLock_(waitMs);
 }
 
 function releaseOpenChallengeLock_(lockHandle) {
-  if (
-    lockHandle &&
-    lockHandle.acquired &&
-    lockHandle.lock &&
-    typeof lockHandle.lock.releaseLock === 'function'
-  ) {
-    try {
-      lockHandle.lock.releaseLock();
-    } catch (releaseErr) {
-      console.warn('Open Challenge document lock release failed:', releaseErr);
-    }
-  }
+  releaseSheetWriteLock_(lockHandle, 'Open Challenge document');
 }
 
 function getOpenChallengeGameRules_(gameId) {
@@ -6532,8 +6547,8 @@ function getOrCreateOpenChallengeSheet_(doc, sheetName, headers) {
   return sheet;
 }
 
-function appendOpenChallengeRow_(sheetName, headers, rowValues, docRef) {
-  const sanitized = sanitizeRow(rowValues);
+function appendOpenChallengeRow_(sheetName, headers, rowValues, docRef, isPreSanitized) {
+  const sanitized = isPreSanitized ? rowValues : sanitizeRow(rowValues);
   const initCacheKey = getOpenChallengeSheetInitCacheKey_(sheetName);
   if (hasSheetsValuesMethod_('append')) {
     const persistedSpreadsheetId = getPersistedSpreadsheetId_();
@@ -7095,36 +7110,71 @@ function handleCreateOpenChallenge_(payload) {
     }
   }
 
-  const lockHandle = acquireOpenChallengeDocumentLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  const createdAt = new Date().toISOString();
+  let challengeId = generateOpenChallengeId_();
+  let challengeRow = sanitizeRow([
+    challengeId,
+    createdAt,
+    gameId,
+    puzzleNum,
+    leagueSlug,
+    creatorName,
+    creatorParticipantId,
+    puzzleUrl,
+    lang,
+  ]);
+  let initialEntryRow = initialEntry
+    ? sanitizeRow([
+        challengeId,
+        initialEntry.participantId,
+        initialEntry.playerName,
+        initialEntry.score,
+        initialEntry.maxScore,
+        initialEntry.lives,
+        initialEntry.attempts !== null ? initialEntry.attempts : '',
+        initialEntry.outcome,
+        initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
+        initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
+        initialEntry.submittedAt,
+      ])
+    : null;
+
+  const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+  const canUseV4Create = Boolean(
+    persistedSpreadsheetId &&
+    hasSheetsValuesMethod_('batchGet') &&
+    hasSheetsValuesMethod_('append') &&
+    safeCacheGetJson_(SHEET_INIT_CACHE_KEY_OPEN_CHALLENGES) &&
+    (!initialEntry || safeCacheGetJson_(SHEET_INIT_CACHE_KEY_OPEN_CHALLENGE_ENTRIES))
+  );
+  let doc = canUseV4Create ? null : getActiveSpreadsheetAndPersistId_();
+
+  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
     return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
   }
+  let challenge;
   try {
-    const existingLookup = readExistingOpenChallengeIds_(null);
+    const existingLookup = readExistingOpenChallengeIds_(doc);
     const existingIds = existingLookup.existingIds;
-    let doc = existingLookup.doc;
+    doc = existingLookup.doc;
 
-    let challengeId = '';
-    for (let attempt = 0; attempt <= OPEN_CHALLENGE_ID_MAX_RETRIES; attempt++) {
-      const candidate = generateOpenChallengeId_();
-      if (candidate && !existingIds.has(candidate)) {
-        challengeId = candidate;
-        break;
+    if (!challengeId || existingIds.has(challengeId)) {
+      challengeId = '';
+      for (let attempt = 1; attempt <= OPEN_CHALLENGE_ID_MAX_RETRIES; attempt++) {
+        const candidate = generateOpenChallengeId_();
+        if (candidate && !existingIds.has(candidate)) {
+          challengeId = candidate;
+          break;
+        }
       }
-    }
-    if (!challengeId) {
-      return jsonResponse_({
-        status: 'error',
-        message: 'Failed to generate unique challenge ID, please retry',
-      });
-    }
-
-    const createdAt = new Date().toISOString();
-
-    doc = appendOpenChallengeRow_(
-      OPEN_CHALLENGES_SHEET_NAME,
-      OPEN_CHALLENGE_HEADERS,
-      [
+      if (!challengeId) {
+        return jsonResponse_({
+          status: 'error',
+          message: 'Failed to generate unique challenge ID, please retry',
+        });
+      }
+      challengeRow = sanitizeRow([
         challengeId,
         createdAt,
         gameId,
@@ -7134,16 +7184,9 @@ function handleCreateOpenChallenge_(payload) {
         creatorParticipantId,
         puzzleUrl,
         lang,
-      ],
-      doc
-    );
-
-    const entries = [];
-    if (initialEntry) {
-      appendOpenChallengeRow_(
-        OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
-        OPEN_CHALLENGE_ENTRIES_HEADERS,
-        [
+      ]);
+      if (initialEntry) {
+        initialEntryRow = sanitizeRow([
           challengeId,
           initialEntry.participantId,
           initialEntry.playerName,
@@ -7155,13 +7198,31 @@ function handleCreateOpenChallenge_(payload) {
           initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
           initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
           initialEntry.submittedAt,
-        ],
-        doc
+        ]);
+      }
+    }
+
+    doc = appendOpenChallengeRow_(
+      OPEN_CHALLENGES_SHEET_NAME,
+      OPEN_CHALLENGE_HEADERS,
+      challengeRow,
+      doc,
+      true
+    );
+
+    const entries = [];
+    if (initialEntry) {
+      appendOpenChallengeRow_(
+        OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
+        OPEN_CHALLENGE_ENTRIES_HEADERS,
+        initialEntryRow,
+        doc,
+        true
       );
       entries.push(initialEntry);
     }
 
-    const challenge = {
+    challenge = {
       id: challengeId,
       createdAt: createdAt,
       gameId: gameId,
@@ -7173,13 +7234,14 @@ function handleCreateOpenChallenge_(payload) {
       lang: lang,
       entries: entries,
     };
-    const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challengeId;
-    safeCacheRemoveKeys_([cacheKey]);
-    safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
-    return jsonResponse_({ status: 'success', challenge: challenge });
   } finally {
-    releaseOpenChallengeLock_(lockHandle);
+    releaseSheetWriteLock_(lockHandle, 'Open Challenge');
   }
+
+  const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challenge.id;
+  safeCacheRemoveKeys_([cacheKey]);
+  safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
+  return jsonResponse_({ status: 'success', challenge: challenge });
 }
 
 function handleSubmitOpenChallengeEntry_(payload) {
@@ -7203,20 +7265,49 @@ function handleSubmitOpenChallengeEntry_(payload) {
     return buildOpenChallengeRateLimitResponse_(rl);
   }
 
-  const lockHandle = acquireOpenChallengeDocumentLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challengeId;
+  const preParsedEntry = suppliedGameId
+    ? parseOpenChallengeEntryInput_(payload, suppliedGameId)
+    : null;
+  const preSanitizedEntryRow = preParsedEntry
+    ? sanitizeRow([
+        challengeId,
+        preParsedEntry.participantId,
+        preParsedEntry.playerName,
+        preParsedEntry.score,
+        preParsedEntry.maxScore,
+        preParsedEntry.lives,
+        preParsedEntry.attempts !== null ? preParsedEntry.attempts : '',
+        preParsedEntry.outcome,
+        preParsedEntry.solveTimeSec !== null ? preParsedEntry.solveTimeSec : '',
+        preParsedEntry.rarityScore !== null ? preParsedEntry.rarityScore : '',
+        preParsedEntry.submittedAt,
+      ])
+    : null;
+
+  const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+  const canUseV4Submit = Boolean(
+    persistedSpreadsheetId &&
+    hasSheetsValuesMethod_('append') &&
+    safeCacheGetJson_(SHEET_INIT_CACHE_KEY_OPEN_CHALLENGE_ENTRIES) &&
+    (hasSheetsValuesMethod_('batchGet') || safeCacheGetJson_(cacheKey))
+  );
+  let doc = canUseV4Submit ? null : getActiveSpreadsheetAndPersistId_();
+
+  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
     return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
   }
+  let cacheChallenge;
+  let responsePayload;
   try {
-    const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challengeId;
     const cached = safeCacheGetJson_(cacheKey);
     let challenge =
       cached && cached.id === challengeId && Array.isArray(cached.entries) ? cached : null;
-    let doc = null;
 
     if (!challenge) {
-      const readState = { doc: null };
-      challenge = readOpenChallengeFromSheets_(null, challengeId, readState);
+      const readState = { doc: doc };
+      challenge = readOpenChallengeFromSheets_(doc, challengeId, readState);
       doc = readState.doc;
     }
     if (!challenge) {
@@ -7226,7 +7317,10 @@ function handleSubmitOpenChallengeEntry_(payload) {
       return jsonResponse_({ status: 'error', message: 'Game ID mismatch for challenge' });
     }
 
-    const entry = parseOpenChallengeEntryInput_(payload, challenge.gameId);
+    const entry =
+      suppliedGameId && suppliedGameId === challenge.gameId
+        ? preParsedEntry
+        : parseOpenChallengeEntryInput_(payload, challenge.gameId);
     if (!entry) {
       return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
     }
@@ -7236,49 +7330,57 @@ function handleSubmitOpenChallengeEntry_(payload) {
       (e) => e.participantId && e.participantId === entry.participantId
     );
     if (existing) {
-      safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
-      return jsonResponse_({
+      cacheChallenge = challenge;
+      responsePayload = {
         status: 'success',
         duplicate: true,
         entry: existing,
         challenge: challenge,
-      });
-    }
-
-    if (challenge.entries.length >= OPEN_CHALLENGE_MAX_ENTRIES) {
+      };
+    } else if (challenge.entries.length >= OPEN_CHALLENGE_MAX_ENTRIES) {
       return jsonResponse_({ status: 'error', message: 'Challenge participant limit reached' });
+    } else {
+      const entryRow =
+        entry === preParsedEntry && preSanitizedEntryRow
+          ? preSanitizedEntryRow
+          : sanitizeRow([
+              challengeId,
+              entry.participantId,
+              entry.playerName,
+              entry.score,
+              entry.maxScore,
+              entry.lives,
+              entry.attempts !== null ? entry.attempts : '',
+              entry.outcome,
+              entry.solveTimeSec !== null ? entry.solveTimeSec : '',
+              entry.rarityScore !== null ? entry.rarityScore : '',
+              entry.submittedAt,
+            ]);
+      appendOpenChallengeRow_(
+        OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
+        OPEN_CHALLENGE_ENTRIES_HEADERS,
+        entryRow,
+        doc,
+        true
+      );
+
+      challenge.entries.push(entry);
+      cacheChallenge = challenge;
+      responsePayload = {
+        status: 'success',
+        duplicate: false,
+        entry: entry,
+        challenge: challenge,
+      };
     }
-
-    appendOpenChallengeRow_(
-      OPEN_CHALLENGE_ENTRIES_SHEET_NAME,
-      OPEN_CHALLENGE_ENTRIES_HEADERS,
-      [
-        challengeId,
-        entry.participantId,
-        entry.playerName,
-        entry.score,
-        entry.maxScore,
-        entry.lives,
-        entry.attempts !== null ? entry.attempts : '',
-        entry.outcome,
-        entry.solveTimeSec !== null ? entry.solveTimeSec : '',
-        entry.rarityScore !== null ? entry.rarityScore : '',
-        entry.submittedAt,
-      ],
-      doc
-    );
-
-    challenge.entries.push(entry);
-    safeCachePutJson_(cacheKey, challenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
-    return jsonResponse_({
-      status: 'success',
-      duplicate: false,
-      entry: entry,
-      challenge: challenge,
-    });
   } finally {
-    releaseOpenChallengeLock_(lockHandle);
+    releaseSheetWriteLock_(lockHandle, 'Open Challenge');
   }
+
+  if (cacheChallenge) {
+    safeCachePutJson_(cacheKey, cacheChallenge, OPEN_CHALLENGE_CACHE_TTL_SECONDS);
+  }
+  return jsonResponse_(responsePayload);
 }
 
 /**
