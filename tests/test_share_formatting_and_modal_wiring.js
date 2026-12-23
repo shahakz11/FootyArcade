@@ -2066,6 +2066,74 @@ async function runAsyncModalTests() {
   console.log(
     `  ✓ Verified zero duplicate share/close/how-to-play listeners, doShare(), or setupHowToPlayModal() across all ${allTemplates.length} templates`
   );
+
+  // Pass & Play tie-breaker and cumulative series share text (EN & ES)
+  {
+    const { FootyUI: enUI } = loadFootyEnv(
+      createMockWindow({
+        lang: 'en',
+        url: 'https://playmaker.best/games/this_and_that.html?mode=pass-and-play',
+      }).mockWin
+    );
+    const enText = enUI.buildShareText(
+      {
+        gameId: 'this_and_that',
+        puzzleNum: 42,
+        includeChallenge: false,
+        passAndPlay: {
+          p1: { name: 'Alex', score: 3, lives: 4, maxLives: 5 },
+          p2: { name: 'Sam', score: 3, lives: 2, maxLives: 5 },
+          winnerIndex: 0,
+          isDraw: false,
+          tiebreaker: 'lives',
+          series: { p1Wins: 2, p2Wins: 1, draws: 1 },
+          puzzleLabel: 'Daily Puzzle #42',
+        },
+      },
+      'share'
+    );
+    assert.ok(
+      enText.includes('Tie-breaker: More lives left'),
+      'EN share text must include lives tie-breaker label'
+    );
+    assert.ok(
+      enText.includes('Series: Alex 2–1 Sam (1D)'),
+      'EN share text must include cumulative series tally'
+    );
+
+    const { FootyUI: esUI } = loadFootyEnv(
+      createMockWindow({
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/this_and_that.html?mode=pass-and-play',
+      }).mockWin
+    );
+    const esText = esUI.buildShareText(
+      {
+        gameId: 'this_and_that',
+        puzzleNum: 42,
+        includeChallenge: false,
+        passAndPlay: {
+          p1: { name: 'Lucía', score: 3, lives: 3, maxLives: 5 },
+          p2: { name: 'Mateo', score: 3, lives: 3, maxLives: 5 },
+          winnerIndex: 1,
+          isDraw: false,
+          tiebreaker: 'hints',
+          series: { p1Wins: 1, p2Wins: 2, draws: 1 },
+          puzzleLabel: 'Reto Diario #42',
+        },
+      },
+      'share'
+    );
+    assert.ok(
+      esText.includes('Desempate: Menos pistas usadas'),
+      'ES share text must include hints tie-breaker label'
+    );
+    assert.ok(
+      esText.includes('Serie: Lucía 1–2 Mateo (1E)'),
+      'ES share text must include cumulative series tally'
+    );
+    console.log('  ✓ Verified Pass & Play tie-breaker and series share text in EN and ES');
+  }
 }
 
 runAsyncModalTests()
