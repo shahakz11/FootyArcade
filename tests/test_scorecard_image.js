@@ -445,6 +445,7 @@ async function runTests() {
     vm.runInContext(i18nCode, sb);
     vm.runInContext(footyUiCode, sb);
 
+    sb.FootyConsent.setConsent('granted');
     const { factory } = createMockCanvasFactory();
     let dlFile = '';
     const res = await sb.FootyUI.shareImage({
@@ -468,6 +469,81 @@ async function runTests() {
     });
     assert.strictEqual(res.method, 'image_download');
     assert.strictEqual(dlFile, 'playmaker-passport_fc-142.png');
+
+    // Verify failed download (downloadImpl returns false): error toast, skips image_download, emits image_download_failed
+    events.length = 0;
+    const failedDlRes = await sb.FootyUI.shareImage({
+      gameId: 'passport_fc',
+      puzzleNum: 142,
+      won: true,
+      score: 9,
+      maxScore: 9,
+      lives: 3,
+      shareSurface: 'result_modal_image_btn',
+      canvasFactory: factory,
+      navigatorObj: { canShare: () => false },
+      FileCtor: MockFile,
+      downloadImpl: () => false,
+    });
+    assert.strictEqual(failedDlRes.method, 'image_download');
+    assert.strictEqual(failedDlRes.downloaded, false);
+    const toastContainer = elements.get('fa-toast-container');
+    assert.ok(
+      toastContainer &&
+        toastContainer.children.some((c) => String(c.className || '').includes('fa-toast-error')),
+      'shareImage must show error toast when downloadImpl returns false'
+    );
+    assert.ok(
+      !events.some((e) => e.eventName === 'share' && e.params.method === 'image_download'),
+      'shareImage must not emit image_download when downloaded is false'
+    );
+    const failedDlEvent = events.find(
+      (e) => e.eventName === 'share' && e.params.method === 'image_download_failed'
+    );
+    assert.ok(failedDlEvent, 'shareImage must emit image_download_failed when downloaded is false');
+    assert.strictEqual(failedDlEvent.params.outcome_reason, 'download_unavailable');
+
+    // Verify canvas render throw emits image_error with sanitized outcome_reason (err.name only)
+    events.length = 0;
+    const renderErrRes = await sb.FootyUI.shareImage({
+      gameId: 'passport_fc',
+      puzzleNum: 142,
+      won: true,
+      score: 9,
+      maxScore: 9,
+      lives: 3,
+      canvasFactory: () => {
+        throw new TypeError('Sensitive user@example.com stack details');
+      },
+      navigatorObj: { canShare: () => false },
+      FileCtor: MockFile,
+    });
+    assert.strictEqual(renderErrRes.method, 'error');
+    const renderErrEvent = events.find(
+      (e) => e.eventName === 'share' && e.params.method === 'image_error'
+    );
+    assert.ok(renderErrEvent, 'shareImage must emit image_error when canvas rendering throws');
+    assert.strictEqual(renderErrEvent.params.outcome_reason, 'TypeError');
+
+    // Verify module load throw emits image_error with outcome_reason
+    events.length = 0;
+    const loadErrRes = await sb.FootyUI.shareImage({
+      gameId: 'passport_fc',
+      puzzleNum: 142,
+      won: true,
+      score: 9,
+      maxScore: 9,
+      lives: 3,
+      loadRenderer: async () => {
+        throw new RangeError('Chunk load failed');
+      },
+    });
+    assert.strictEqual(loadErrRes.method, 'error');
+    const loadErrEvent = events.find(
+      (e) => e.eventName === 'share' && e.params.method === 'image_error'
+    );
+    assert.ok(loadErrEvent, 'shareImage must emit image_error when module loader throws');
+    assert.strictEqual(loadErrEvent.params.outcome_reason, 'RangeError');
 
     // Verify FootyModal creates #modal-image-btn and wires onclick
     const modalInstance = new sb.FootyUI.FootyModal({});
@@ -583,6 +659,78 @@ async function runTests() {
       ),
       'Lobby image download must track daily_scorecard_share event'
     );
+
+    // Lobby failed download (downloadImpl returns false): error toast, skips image_download, emits image_download_failed
+    tracked.length = 0;
+    toasts.length = 0;
+    const lobbyFailDlRes = await sb.FootyLobby.shareDailyScorecardImage({
+      lang: 'en',
+      dateStr: '2026-12-22',
+      arcadeStreak: 4,
+      loadRenderer: () => scorecardMod,
+      canvasFactory: factory,
+      navigatorObj: { canShare: () => false },
+      FileCtor: MockFile,
+      downloadImpl: () => false,
+    });
+    assert.strictEqual(lobbyFailDlRes.method, 'image_download');
+    assert.strictEqual(lobbyFailDlRes.downloaded, false);
+    assert.ok(
+      toasts.some((t) => t.type === 'error'),
+      'Lobby failed download must show error toast'
+    );
+    assert.ok(
+      !toasts.some((t) => t.type === 'success'),
+      'Lobby failed download must not show success toast'
+    );
+    assert.ok(
+      !tracked.some((e) => e.params.method === 'image_download'),
+      'Lobby failed download must not emit image_download'
+    );
+    const lobbyFailDlEv = tracked.find(
+      (e) => e.name === 'daily_scorecard_share' && e.params.method === 'image_download_failed'
+    );
+    assert.ok(lobbyFailDlEv, 'Lobby failed download must emit image_download_failed');
+    assert.strictEqual(lobbyFailDlEv.params.outcome_reason, 'download_unavailable');
+
+    // Lobby module load throw emits image_error with outcome_reason
+    tracked.length = 0;
+    toasts.length = 0;
+    const lobbyLoadErrRes = await sb.FootyLobby.shareDailyScorecardImage({
+      lang: 'en',
+      dateStr: '2026-12-22',
+      arcadeStreak: 4,
+      loadRenderer: async () => {
+        throw new TypeError('Dynamic import failed');
+      },
+    });
+    assert.strictEqual(lobbyLoadErrRes.method, 'error');
+    assert.ok(
+      toasts.some((t) => t.type === 'error'),
+      'Lobby load error must show error toast'
+    );
+    const lobbyLoadErrEv = tracked.find(
+      (e) => e.name === 'daily_scorecard_share' && e.params.method === 'image_error'
+    );
+    assert.ok(lobbyLoadErrEv, 'Lobby load error must emit image_error');
+    assert.strictEqual(lobbyLoadErrEv.params.outcome_reason, 'TypeError');
+
+    // Lobby canvas render throw emits image_error with outcome_reason
+    tracked.length = 0;
+    toasts.length = 0;
+    const lobbyRenderErrRes = await sb.FootyLobby.shareDailyScorecardImage({
+      lang: 'en',
+      dateStr: '2026-12-22',
+      arcadeStreak: 4,
+      loadRenderer: () => scorecardMod,
+      canvasFactory: () => ({ getContext: () => null }),
+    });
+    assert.strictEqual(lobbyRenderErrRes.method, 'error');
+    const lobbyRenderErrEv = tracked.find(
+      (e) => e.name === 'daily_scorecard_share' && e.params.method === 'image_error'
+    );
+    assert.ok(lobbyRenderErrEv, 'Lobby render error must emit image_error');
+    assert.strictEqual(lobbyRenderErrEv.params.outcome_reason, 'Error');
   }
 
   // 11. Lazy chunk isolation & standalone bundle checks

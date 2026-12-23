@@ -2702,6 +2702,95 @@ class TestSpanishLocalization(unittest.TestCase):
             sorted(glossary["nationalities"].keys()),
         )
 
+    def test_spanish_videogame_jsonld_genres_localized(self):
+        """Verify zero Spanish VideoGame JSON-LD nodes emit English genre terms."""
+        import glob
+
+        forbidden_en_genres = {
+            "football trivia",
+            "soccer quiz",
+            "browser puzzle game",
+            "sports",
+        }
+        es_pages = sorted(
+            glob.glob(os.path.join(self.root_dir, "es", "games", "*.html"))
+            + glob.glob(os.path.join(self.root_dir, "es", "ligas", "*", "*", "index.html"))
+        )
+        es_pages = [p for p in es_pages if not re.search(r"_d[1-7]\.html$", p)]
+        self.assertGreaterEqual(
+            len(es_pages), 24, "Expected at least 12 ES games + 12 ES league-mode pages"
+        )
+
+        checked_vg = 0
+        for abs_path in es_pages:
+            rel_path = os.path.relpath(abs_path, self.root_dir)
+            with open(abs_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            blocks = re.findall(
+                r'<script\s+type="application/ld\+json">([\s\S]*?)</script>',
+                content,
+                flags=re.IGNORECASE,
+            )
+            for raw in blocks:
+                data = json.loads(raw)
+                nodes = data.get("@graph", [data]) if isinstance(data, dict) else []
+                for node in nodes:
+                    if not isinstance(node, dict) or node.get("@type") != "VideoGame":
+                        continue
+                    checked_vg += 1
+                    self.assertEqual(
+                        node.get("inLanguage"),
+                        "es",
+                        f"{rel_path} VideoGame must have inLanguage='es'",
+                    )
+                    genres = node.get("genre", [])
+                    if isinstance(genres, str):
+                        genres = [genres]
+                    self.assertTrue(genres, f"{rel_path} VideoGame missing genre")
+                    for g in genres:
+                        self.assertNotIn(
+                            g.strip().lower(),
+                            forbidden_en_genres,
+                            f"{rel_path} Spanish VideoGame emits English genre '{g}'",
+                        )
+        self.assertGreaterEqual(checked_vg, 24)
+
+    def test_spanish_targeted_pages_have_zero_untranslated_puzzles(self):
+        """Verify zero untranslated English 'puzzles' appear on targeted Spanish pages."""
+        for rel_path in (
+            "es/guias/estrategia-conexion-de-clubes/index.html",
+            "es/guias/estrategia-maximos-goleadores/index.html",
+            "es/report-bug.html",
+        ):
+            abs_path = os.path.join(self.root_dir, *rel_path.split("/"))
+            with open(abs_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            matches = re.findall(r"\bpuzzles\b", content, flags=re.IGNORECASE)
+            self.assertEqual(
+                matches,
+                [],
+                f"{rel_path} still contains untranslated English 'puzzles': {matches}",
+            )
+
+    def test_played_with_and_teammates_have_distinct_h1_subtitles(self):
+        """Verify played_with and teammates use distinct H1 subtitles in both EN and ES."""
+        for lang_prefix in ("games", os.path.join("es", "games")):
+            pw_path = os.path.join(self.root_dir, lang_prefix, "played_with.html")
+            tm_path = os.path.join(self.root_dir, lang_prefix, "teammates.html")
+            with open(pw_path, "r", encoding="utf-8") as f:
+                pw_html = f.read()
+            with open(tm_path, "r", encoding="utf-8") as f:
+                tm_html = f.read()
+            pw_mod = re.search(r'<span\s+class="fa-h1-mod">([^<]+)</span>', pw_html)
+            tm_mod = re.search(r'<span\s+class="fa-h1-mod">([^<]+)</span>', tm_html)
+            self.assertIsNotNone(pw_mod, f"{pw_path} missing .fa-h1-mod")
+            self.assertIsNotNone(tm_mod, f"{tm_path} missing .fa-h1-mod")
+            self.assertNotEqual(
+                pw_mod.group(1).strip(),
+                tm_mod.group(1).strip(),
+                f"played_with and teammates share identical H1 subtitle in {lang_prefix}: {pw_mod.group(1)}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
