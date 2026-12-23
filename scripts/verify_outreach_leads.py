@@ -24,10 +24,12 @@ from __future__ import annotations
 
 import argparse
 import csv
+import html as html_module
 import json
 import pathlib
 import re
 import subprocess
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -160,8 +162,21 @@ CONTACT_PATH_SEGMENTS = frozenset(
     }
 )
 
-HTML_EMAIL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+")
+HTML_EMAIL_LOCAL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+$")
+HTML_EMAIL_DOMAIN_REGEX = re.compile(r"[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+")
 MAILTO_REGEX = re.compile(r"mailto:([^\"'?\s<>]+)", re.IGNORECASE)
+SCRIPT_STYLE_BLOCK_REGEX = re.compile(
+    r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL
+)
+JSON_UNICODE_ESCAPE_REGEX = re.compile(r"\\u([0-9a-fA-F]{4})")
+BLOCKED_EMAIL_DOMAIN_SUFFIXES = (
+    "sentry.io",
+    "wixpress.com",
+    "example.com",
+    "example.org",
+    "example.net",
+    "invalid",
+)
 NON_EMAIL_ASSET_EXTENSIONS = frozenset(
     {
         ".png",
@@ -657,8 +672,20 @@ def is_parked_html(html: str) -> str | None:
     return None
 
 
+def _is_blocked_email_domain(domain: str) -> bool:
+    clean = (domain or "").strip().lower().rstrip(".")
+    return any(
+        clean == suffix or clean.endswith("." + suffix) for suffix in BLOCKED_EMAIL_DOMAIN_SUFFIXES
+    )
+
+
 def fetch_http_status(
-    url: str, timeout: int = 10, max_bytes: int = 32768
+    url: str,
+    timeout: int = 10,
+    max_bytes: int = 32768,
+    *,
+    retries: int = 2,
+    backoff_seconds: float = 0.5,
 ) -> tuple[int | None, str, str, str | None]:
     """Returns (status_code, final_url, body_snippet, error_message)."""
     req = urllib.request.Request(
@@ -668,17 +695,31 @@ def fetch_http_status(
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            status = getattr(resp, "status", None) or resp.getcode()
-            final_url = resp.geturl()
-            body = resp.read(max_bytes).decode("utf-8", errors="ignore")
-            return status, final_url, body, None
-    except urllib.error.HTTPError as exc:
-        final_url = getattr(exc, "url", url) or url
-        return exc.code, final_url, "", f"HTTP {exc.code}"
-    except Exception as exc:
-        return None, url, "", f"{type(exc).__name__}: {exc}"
+    max_attempts = max(1, retries + 1)
+    for attempt in range(max_attempts):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                status = getattr(resp, "status", None) or resp.getcode()
+                final_url = resp.geturl()
+                body = resp.read(max_bytes).decode("utf-8", errors="ignore")
+                return status, final_url, body, None
+        except urllib.error.HTTPError as exc:
+            final_url = getattr(exc, "url", url) or url
+            if 500 <= exc.code < 600 and attempt < max_attempts - 1:
+                time.sleep(backoff_seconds * (2**attempt))
+                continue
+            return exc.code, final_url, "", f"HTTP {exc.code}"
+        except Exception as exc:
+            is_timeout = (
+                isinstance(exc, TimeoutError)
+                or isinstance(getattr(exc, "reason", None), TimeoutError)
+                or "timed out" in str(exc).lower()
+            )
+            if is_timeout and attempt < max_attempts - 1:
+                time.sleep(backoff_seconds * (2**attempt))
+                continue
+            return None, url, "", f"{type(exc).__name__}: {exc}"
+    return None, url, "", "HTTP request failed"
 
 
 def is_contact_redirect_to_homepage(original_url: str, final_url: str) -> bool:
@@ -729,22 +770,35 @@ def extract_emails_from_html(html: str) -> set[str]:
     """Extracts published mailto: and visible email addresses from HTML content."""
     if not html or "@" not in html:
         return set()
+
+    # Strip <script>/<style> blocks, decode JSON \uXXXX escapes, and unescape HTML entities.
+    cleaned_html = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", html)
+    cleaned_html = JSON_UNICODE_ESCAPE_REGEX.sub(lambda m: chr(int(m.group(1), 16)), cleaned_html)
+    cleaned_html = html_module.unescape(cleaned_html)
+    if "@" not in cleaned_html:
+        return set()
+
     candidates: set[str] = set()
-    for raw in MAILTO_REGEX.findall(html):
+    for raw in MAILTO_REGEX.findall(cleaned_html):
         decoded = urllib.parse.unquote(raw).strip()
         for part in decoded.split(","):
             candidates.add(part.strip().rstrip(".,;:!?)").lower())
 
-    # Scan bounded windows around '@' to guarantee O(n) performance on minified HTML/base64 data.
+    # Scan bounded windows centered on each '@' to guarantee O(n) performance without slicing neighbors.
     idx = 0
-    html_len = len(html)
+    html_len = len(cleaned_html)
     while True:
-        at_pos = html.find("@", idx)
+        at_pos = cleaned_html.find("@", idx)
         if at_pos == -1:
             break
-        window = html[max(0, at_pos - 64) : min(html_len, at_pos + 255)]
-        for raw in HTML_EMAIL_REGEX.findall(window):
-            candidates.add(raw.strip().rstrip(".,;:!?)").lower())
+        left_start = max(0, at_pos - 64)
+        local_match = HTML_EMAIL_LOCAL_REGEX.search(cleaned_html[left_start:at_pos])
+        domain_match = HTML_EMAIL_DOMAIN_REGEX.match(
+            cleaned_html[at_pos + 1 : min(html_len, at_pos + 255)]
+        )
+        if local_match and domain_match:
+            raw_email = f"{local_match.group(0)}@{domain_match.group(0)}"
+            candidates.add(raw_email.strip().rstrip(".,;:!?)").lower())
         idx = at_pos + 1
 
     valid: set[str] = set()
@@ -752,6 +806,9 @@ def extract_emails_from_html(html: str) -> set[str]:
         if len(email) > 254 or not EMAIL_REGEX.match(email):
             continue
         if any(email.endswith(ext) for ext in NON_EMAIL_ASSET_EXTENSIONS):
+            continue
+        domain = email.rsplit("@", 1)[1]
+        if _is_blocked_email_domain(domain):
             continue
         valid.add(email)
     return valid
@@ -871,11 +928,7 @@ def run_live_checks(
         elif is_contact_redirect_to_homepage(url, final_url):
             errs.append(f"Fallback /contact URL redirects to bare homepage: {url} -> {final_url}")
         else:
-            if is_bare_homepage_url(url):
-                warns.append(
-                    f"[LIVE FALLBACK HOMEPAGE] Fallback URL is a bare homepage (empty or root path): {url}"
-                )
-            else:
+            if not is_bare_homepage_url(url):
                 published_emails = extract_emails_from_html(body)
                 for label, expected_email in fallback_to_entries[url]:
                     if expected_email and expected_email not in published_emails:
