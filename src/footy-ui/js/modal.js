@@ -1079,7 +1079,11 @@ export function FootyModal(cfg, facade) {
         window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' })
       )
         .then((res) => {
-          if (res && (res.method === 'image_download' || res.method === 'web_share_image')) {
+          if (
+            res &&
+            (res.method === 'web_share_image' ||
+              (res.method === 'image_download' && res.downloaded !== false))
+          ) {
             imageBtn.innerHTML = `${faIconSvg(imageIconPath, 15)} <span>${savedLabel}</span>`;
             setTimeout(() => {
               imageBtn.innerHTML = defaultHtml;
@@ -1321,6 +1325,11 @@ export function FootyModal(cfg, facade) {
 
           const reminderBtn = qId(progressEl, 'fa-modal-reminder-btn');
           reminderBtn?.addEventListener?.('click', () => {
+            trackEvent('reminder_cta_click', {
+              from_game: activeGameId || 'unknown',
+              daily_completed: snapshot.completed,
+              locale: snapshot.locale,
+            });
             window.FootyUI?.openSettingsModal?.(reminderBtn);
           });
 
