@@ -6,25 +6,21 @@ interface AudioMixerProps {
   rounds: Round[];
   totalDurationFrames: number;
   musicTrack?: string;
-  narrationAudio?: string;
 }
 
 export const AudioMixer: React.FC<AudioMixerProps> = ({
   rounds,
   totalDurationFrames,
   musicTrack,
-  narrationAudio,
 }) => {
   const { fps } = useVideoConfig();
 
   const resolvedMusicTrack = (musicTrack || '').trim().replace(/^\/+/, '') || DEFAULT_MUSIC_TRACK;
-  const resolvedNarrationAudio = (narrationAudio || '').trim().replace(/^\/+/, '');
-  const hasNarration = Boolean(resolvedNarrationAudio);
 
-  // Duck background bed under Edge-TTS voiceover; preserve -14dB (0.20) in preview/no-narration mode
-  const musicVolume = hasNarration ? 0.14 : 0.2;
-  const whooshVolume = hasNarration ? 0.55 : 0.8;
-  const impactVolume = hasNarration ? 0.65 : 0.9;
+  // Preserve -14dB (0.20) music bed and punchy SFX levels without voiceover ducking
+  const musicVolume = 0.2;
+  const whooshVolume = 0.8;
+  const impactVolume = 0.9;
 
   const fadeOutFrames = Math.min(Math.round(1.5 * fps), Math.max(1, totalDurationFrames));
   const fadeStartFrame = Math.max(0, totalDurationFrames - fadeOutFrames);
@@ -41,16 +37,13 @@ export const AudioMixer: React.FC<AudioMixerProps> = ({
 
   return (
     <>
-      {/* Background Music Track Bed (rotated via audio_manager, ducked under voiceover) */}
+      {/* Background Music Track Bed (rotated via audio_manager) */}
       <Audio
         loop
         loopVolumeCurveBehavior="extend"
         src={staticFile(resolvedMusicTrack)}
         volume={backgroundVolume}
       />
-
-      {/* Pre-synthesized Edge-TTS Narration Track */}
-      {hasNarration && <Audio src={staticFile(resolvedNarrationAudio)} volume={1} />}
 
       {/* Synchronized Procedural SFX per Round */}
       {rounds.map((round, idx) => {

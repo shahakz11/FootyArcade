@@ -27,7 +27,7 @@ const PRECACHE_ASSETS = [
   './games/chunks/chunk-MTGSRI2O.js',
   './games/chunks/chunk-Z2C7NWZI.js',
   './games/chunks/modal-FAT5EUIS.js',
-  './games/chunks/onboarding-YAGO2BOX.js',
+  './games/chunks/onboarding-5PHAGGDF.js',
   './games/chunks/settings-6E64OLPN.js',
   './games/chunks/share-BBOHTVZY.js',
   './games/chunks/stats-HNZJCCJ3.js',

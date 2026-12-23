@@ -5,10 +5,9 @@ tests/test_this_and_that_renderer.py
 Unit and integration tests for render_this_and_that_final_video.py:
 - <base href> injection and EN/ES HTML localization
 - resolve_criteria_info and format_position_pill in EN and ES
-- Non-overlapping cue scheduling and dynamic duration sizing
+- SFX timeline and fixed base duration without narration
 - Single-pass rawvideo (rgb24) FFmpeg pipe with CRF 18, yuv420p, loudnorm, +faststart
 - Zero JPEG files written to disk
-- Graceful fallback when edge-tts is unavailable
 - scripts/upload_daily_shorts.py forwarding lang=norm_lang to render_video
 """
 
@@ -25,9 +24,7 @@ import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
-import numpy as np
 from PIL import Image
-from scipy.io import wavfile
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
@@ -59,14 +56,6 @@ def _find_top_level_mp4_atoms(path: str) -> list[str]:
                 break
             offset += size
     return atoms
-
-
-def _make_dummy_wav(path: str, duration_sec: float = 0.6, sr: int = 24000) -> str:
-    n = max(1, int(sr * duration_sec))
-    t = np.linspace(0, duration_sec, n, endpoint=False)
-    samples = (np.sin(2 * np.pi * 440.0 * t) * 8000).astype(np.int16)
-    wavfile.write(path, sr, samples)
-    return path
 
 
 class TestThisAndThatLocalizationAndHtml(unittest.TestCase):
@@ -171,31 +160,8 @@ class TestThisAndThatLocalizationAndHtml(unittest.TestCase):
 
 
 class TestThisAndThatTimelineAndDuration(unittest.TestCase):
-    def test_timeline_schedules_non_overlapping_cues_and_extends_duration(self):
-        cues = {
-            "intro": {"text": "Intro line", "wav_path": "/tmp/a.wav", "duration": 2.4},
-            "clue_1": {"text": "Clue 1 line", "wav_path": "/tmp/b.wav", "duration": 2.2},
-            "clue_2": {"text": "Clue 2 line", "wav_path": "/tmp/c.wav", "duration": 2.2},
-            "cliffhanger": {"text": "Cliff line", "wav_path": "/tmp/d.wav", "duration": 2.4},
-            "outro": {"text": "Outro line", "wav_path": "/tmp/e.wav", "duration": 2.6},
-        }
-        cue_timeline, sfx_timeline, resolved, total_dur = tat.build_this_and_that_timeline(cues)
-        self.assertEqual(len(cue_timeline), 5)
-        self.assertEqual(len(resolved), 5)
-        self.assertEqual(sfx_timeline, list(tat.DEFAULT_SOUND_EVENTS))
-
-        # Cues must be strictly non-overlapping
-        for prev, curr in zip(resolved, resolved[1:]):
-            self.assertGreaterEqual(curr["start"], prev["end"])
-
-        # Total duration must dynamically extend past default 9.0s to fit the outro cleanly
-        self.assertGreater(total_dur, tat.DURATION_SEC)
-        self.assertGreaterEqual(total_dur, resolved[-1]["end"] + tat.OUTRO_TAIL_BUFFER_SEC - 0.05)
-
-    def test_timeline_keeps_base_duration_when_cues_empty(self):
-        cue_timeline, sfx_timeline, resolved, total_dur = tat.build_this_and_that_timeline({})
-        self.assertEqual(cue_timeline, [])
-        self.assertEqual(resolved, [])
+    def test_timeline_returns_default_sfx_and_base_duration(self):
+        sfx_timeline, total_dur = tat.build_this_and_that_timeline()
         self.assertEqual(total_dur, tat.DURATION_SEC)
         self.assertEqual(sfx_timeline, list(tat.DEFAULT_SOUND_EVENTS))
 
@@ -252,16 +218,8 @@ class TestThisAndThatSinglePassRender(unittest.TestCase):
                         )
                     return orig_open_pipe(cmd)
 
-                async def fake_pre_synth(script_dict, temp_dir, lang="en", **_kwargs):
-                    cues = {}
-                    for k, text in script_dict.items():
-                        wav_p = _make_dummy_wav(os.path.join(temp_dir, f"cue_{k}.wav"), 0.5)
-                        cues[k] = {"text": text, "wav_path": wav_p, "duration": 0.5}
-                    return cues
-
                 with (
                     patch.object(tat, "async_playwright", return_value=fake_pw_ctx),
-                    patch.object(tat, "pre_synthesize_voice_script", side_effect=fake_pre_synth),
                     patch.object(tat, "build_rawvideo_pipe_cmd", side_effect=spy_build_cmd),
                     patch.object(tat, "open_rawvideo_ffmpeg_pipe", side_effect=spy_open_pipe),
                 ):
@@ -299,26 +257,6 @@ class TestThisAndThatSinglePassRender(unittest.TestCase):
                 self.assertIn("moov", atoms)
                 self.assertIn("mdat", atoms)
                 self.assertLess(atoms.index("moov"), atoms.index("mdat"))
-
-    def test_render_video_graceful_fallback_when_tts_raises(self):
-        with tempfile.TemporaryDirectory() as out_dir:
-            out_mp4 = os.path.join(out_dir, "tat_fallback.mp4")
-            fake_pw_ctx, _ = self._make_fake_playwright()
-
-            with (
-                patch.object(tat, "async_playwright", return_value=fake_pw_ctx),
-                patch.object(
-                    tat,
-                    "pre_synthesize_voice_script",
-                    new=AsyncMock(side_effect=RuntimeError("edge-tts offline")),
-                ),
-            ):
-                result = asyncio.run(tat.render_video(game_day=2, output_mp4=out_mp4, lang="en"))
-
-            self.assertEqual(result, out_mp4)
-            self.assertTrue(os.path.exists(out_mp4))
-            atoms = _find_top_level_mp4_atoms(out_mp4)
-            self.assertLess(atoms.index("moov"), atoms.index("mdat"))
 
 
 class TestUploadDailyShortsPassesLangToThisAndThat(unittest.IsolatedAsyncioTestCase):
