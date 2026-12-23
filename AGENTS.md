@@ -102,14 +102,14 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | `ruff check .` | Python lint check across root, `scripts/`, and `tests/` | `pyproject.toml` (`py313`) |
 | `ruff format --check .` | Python formatting check | `pyproject.toml` |
 | `npm run lint:js` | JavaScript & TypeScript lint check enforcing zero warnings (`--max-warnings=0`) across browser, GAS, Node tests/configs, and `video_engine/` `.ts`/`.tsx` | `eslint.config.mjs` |
-| `npm run format:check` | JavaScript, TypeScript, & CSS source formatting check (including `src/footy-ui/css/*.css`, `src/tailwind.css`, and `video_engine/src/style.css`; excludes generated `games/footy-ui.css` and `*.min.css`) | `.prettierrc.json`, `.prettierignore` |
+| `npm run format:check` | JavaScript, JSX, TypeScript, CSS, & unignored JSON formatting check (including `src/footy-ui/css/*.css`, `src/tailwind.css`, `video_engine/src/style.css`, and unignored JSON manifests/configs; excludes generated `games/footy-ui.css`, `*.min.css`, and `.prettierignore` JSON data/lockfiles) | `.prettierrc.json`, `.prettierignore` |
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
 | `npm run typecheck` | Alias for `npm --prefix video_engine run typecheck` | `video_engine/tsconfig.json` |
 | `actionlint .github/workflows/*.yml` | GitHub Actions workflow syntax & expression check (`repo-hygiene` CI job) | `.github/workflows/*.yml` |
-| `bash -n` & `shellcheck` on tracked `*.command` / `*.sh` | Strict shell syntax and static analysis (`repo-hygiene` CI job; run `for f in $(git ls-files '*.command' '*.sh'); do bash -n "$f"; done && shellcheck $(git ls-files '*.command' '*.sh')`) | `.github/workflows/lint.yml` |
+| `bash -n` & `pre-commit run shellcheck --all-files` | Strict shell syntax and pinned `shellcheck-py` static analysis on tracked `*.command` / `*.sh` (`repo-hygiene` CI job; run `for f in $(git ls-files '*.command' '*.sh'); do bash -n "$f"; done && pre-commit run shellcheck --all-files`) | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
 | `python3 scripts/lint_composite_actions.py` | Local composite action structure, `${{ ... }}` interpolation, `bash -n`, and `shellcheck` check (`repo-hygiene` CI job & `lint-composite-actions` pre-commit hook) | `.github/actions/*/action.yml` |
-| `pre-commit run --all-files` | Runs all pre-commit hooks (six structural hooks enforced in the `repo-hygiene` CI job: `check-yaml`, `check-json`, `check-ast`, `check-merge-conflict`, `trailing-whitespace`, `end-of-file-fixer` covering `.css`, `.sh`, and `.command`; plus `actionlint`, `shellcheck`, `bash-syntax`, `lint-composite-actions`, Ruff, ESLint & Prettier on JS/JSX/TS/TSX/CSS, `tsc --noEmit`) | `.pre-commit-config.yaml` |
+| `pre-commit run --all-files` | Runs all pre-commit hooks (six structural hooks plus pinned `shellcheck` enforced in the `repo-hygiene` CI job: `check-yaml`, `check-json`, `check-ast`, `check-merge-conflict`, `trailing-whitespace`, `end-of-file-fixer` covering `.css`, `.sh`, and `.command`, and `shellcheck`; plus `actionlint`, `bash-syntax`, `lint-composite-actions`, Ruff, ESLint & Prettier on JS/JSX/TS/TSX/CSS/JSON, `tsc --noEmit`) | `.pre-commit-config.yaml` |
 
 Auto-formatting helpers (run before committing when format checks fail):
 
