@@ -162,7 +162,7 @@ class TestTextSpacing(unittest.TestCase):
         # Requirement 2: Lobby card descriptions
         lobby_js = read_file("games/footy-lobby.js")
         self.assertNotIn("line-clamp-3", lobby_js)
-        self.assertGreaterEqual(lobby_js.count("fa-wrap-card-copy"), 1)
+        self.assertGreaterEqual(lobby_js.count("fa-wrap-card-copy"), 2)
 
         # Requirement 3: Line 'Em Up template + engine
         linem_up = read_file("templates/linem_up_template.html") + read_file(

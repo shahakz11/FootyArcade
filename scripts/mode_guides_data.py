@@ -10,12 +10,40 @@ actual codebase rules (updated to June 2026).
 from __future__ import annotations
 
 import copy
+import csv
+import os
 
 from scripts.build_geo_surfaces import (
     format_localized_list,
     get_var_mode_lists,
     is_mode_var_enabled,
 )
+
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_TD_ROW_COUNT_TOKEN = "{TD_ROW_COUNT}"
+
+
+def get_transfer_destination_row_count(root_dir: str | None = None) -> int:
+    """Returns the verified data row count in daily_destination_games.csv."""
+    base_dir = root_dir or _ROOT_DIR
+    csv_path = os.path.join(base_dir, "daily_destination_games.csv")
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.reader(f)
+        next(reader, None)  # skip header
+        return sum(1 for row in reader if any(cell.strip() for cell in row))
+
+
+def _replace_td_row_count(obj, formatted_count: str):
+    if isinstance(obj, str):
+        return obj.replace(_TD_ROW_COUNT_TOKEN, formatted_count)
+    if isinstance(obj, list):
+        return [_replace_td_row_count(item, formatted_count) for item in obj]
+    if isinstance(obj, tuple):
+        return tuple(_replace_td_row_count(item, formatted_count) for item in obj)
+    if isinstance(obj, dict):
+        return {k: _replace_td_row_count(v, formatted_count) for k, v in obj.items()}
+    return obj
+
 
 MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
     "more_or_less_strategy": {
@@ -383,7 +411,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "title": "Always Work Strictly Backward From the Current Club",
                     "paragraphs": [
                         "The #1 mistake newcomers make in Transfer Destination is submitting a player's boyhood academy or their most famous club out of order. Every step on the board asks for the immediately preceding club in reverse chronological order—moving from the most recent qualifying transfer back toward where the player's senior journey began.",
-                        "Take James Maddison from Playmaker's verified 1,028-row Transfer Destination dataset. Starting at Tottenham, you do not jump straight to Coventry; you step back to Leicester City (€46.3M, 2023), then back to Norwich City (€25.0M, 2018), and finally back to Coventry (€2.65M, 2016). Visualizing the career as a reverse ladder prevents wasted lives on valid clubs submitted one rung too early.",
+                        "Take James Maddison from Playmaker's verified {TD_ROW_COUNT}-row Transfer Destination dataset. Starting at Tottenham, you do not jump straight to Coventry; you step back to Leicester City (€46.3M, 2023), then back to Norwich City (€25.0M, 2018), and finally back to Coventry (€2.65M, 2016). Visualizing the career as a reverse ladder prevents wasted lives on valid clubs submitted one rung too early.",
                         "This reverse flow also makes Transfer Destination an ideal companion to Top Transfers. While Top Transfers isolates a single club's or nation's ten largest permanent fees, Transfer Destination forces you to reconstruct the exact selling-club chain that produced those breakout fees.",
                     ],
                     "tip": "Before typing a club, ask yourself: 'Who received the transfer fee shown on this exact row?' That single question keeps your reverse sequence locked in.",
@@ -520,7 +548,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "title": "Retrocede Siempre un Escalón Exacto Desde el Club Actual",
                     "paragraphs": [
                         "El error más habitual en Destino de Fichaje es escribir demasiado pronto el club formador o el club más famoso del futbolista. Cada casilla exige el club inmediatamente anterior en orden cronológico inverso, caminando hacia atrás desde el último traspaso hasta el punto de partida.",
-                        "Observa el ejemplo de James Maddison en nuestro archivo verificado de 1,028 filas: partiendo del Tottenham, no saltas directo al Coventry, sino que retrocedes primero al Leicester City (€46.3M, 2023), luego al Norwich City (€25.0M, 2018) y por último al Coventry (€2.65M, 2016). Visualizar la carrera como una escalera inversa evita perder vidas por desorden.",
+                        "Observa el ejemplo de James Maddison en nuestro archivo verificado de {TD_ROW_COUNT} filas: partiendo del Tottenham, no saltas directo al Coventry, sino que retrocedes primero al Leicester City (€46.3M, 2023), luego al Norwich City (€25.0M, 2018) y por último al Coventry (€2.65M, 2016). Visualizar la carrera como una escalera inversa evita perder vidas por desorden.",
                         "Esta mecánica complementa a la perfección a Top Fichajes: mientras Top Fichajes agrupa los diez traspasos más caros de un club o selección, Destino de Fichaje te reta a reconstruir la cadena exacta de clubes vendedores que prepararon cada gran salto.",
                     ],
                     "tip": "Antes de enviar un club, pregúntate: «¿Qué club cobró exactamente el importe que aparece en esta fila?». Esa pregunta mantiene el orden inverso bajo control.",
@@ -1361,7 +1389,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "badge": "PACKS DE LIGA Y VERIFICACIÓN",
                     "title": "Entrena Escaleras de Fichajes en los Packs de Liga Dedicados",
                     "paragraphs": [
-                        "Conexión de Clubes cuenta con páginas jugables dedicadas en Modo Liga para Premier League (23 puzzles), La Liga (13 puzzles) y Champions League (38 puzzles). Practicar dentro de una sola competición te ayuda a memorizar las escaleras de fichajes y traspasos de clubes como Arsenal, Tottenham, Atlético de Madrid o Sevilla sin mezclar ligas.",
+                        "Conexión de Clubes cuenta con páginas jugables dedicadas en Modo Liga para Premier League (23 retos), La Liga (13 retos) y Champions League (38 retos). Practicar dentro de una sola competición te ayuda a memorizar las escaleras de fichajes y traspasos de clubes como Arsenal, Tottenham, Atlético de Madrid o Sevilla sin mezclar ligas.",
                         "Todos los importes de Conexión de Clubes están estandarizados en euros (€) según Transfermarkt a junio de 2026. No confundas cifras en libras esterlinas (£) de la prensa inglesa con los euros oficiales que aparecen en las pistas de tarjeta.",
                         "Conexión de Clubes integra el botón Revisar VAR para auditar alias de clubes en tiempo real, y guarda el progreso de cada pack de liga por separado sin afectar tu racha diaria.",
                     ],
@@ -1387,7 +1415,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "¿Puedo jugar Conexión de Clubes filtrado por Premier League, La Liga o Champions League?",
-                    "Sí. Playmaker ofrece páginas jugables dedicadas para Premier League (23 puzzles), La Liga (13 puzzles) y Champions League (38 puzzles) con progreso independiente.",
+                    "Sí. Playmaker ofrece páginas jugables dedicadas para Premier League (23 retos), La Liga (13 retos) y Champions League (38 retos) con progreso independiente.",
                 ),
                 (
                     "¿Cuándo se reinicia Conexión de Clubes diario?",
@@ -2145,7 +2173,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "badge": "PACKS DE LIGA Y VERIFICACIÓN VAR",
                     "title": "Entrena Temporadas por Competición y Usa Revisar VAR en Empates de Goles",
                     "paragraphs": [
-                        "Playmaker ofrece páginas jugables dedicadas de Máximos Goleadores en Modo Liga para Premier League (14 puzzles), La Liga (14 puzzles) y Champions League (14 puzzles). Recorrer una misma competición temporada tras temporada te ayuda a fijar la evolución de los planteles desde 2012/13 hasta 2024/25.",
+                        "Playmaker ofrece páginas jugables dedicadas de Máximos Goleadores en Modo Liga para Premier League (14 retos), La Liga (14 retos) y Champions League (14 retos). Recorrer una misma competición temporada tras temporada te ayuda a fijar la evolución de los planteles desde 2012/13 hasta 2024/25.",
                         "Presta atención a los empates en el corte del puesto #10: Transfermarkt desempata por partidos disputados y minutos, por lo que dos atacantes con los mismos goles pueden quedar en la frontera entre #10 y #11. Si envías a un futbolista empatado en goles con el décimo puesto, el motor de Revisar VAR está preparado para auditarlo.",
                         "Máximos Goleadores integra el botón Revisar VAR para comprobar empates de goles y tildes en vivo sin afectar tu racha diaria.",
                     ],
@@ -2171,7 +2199,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 ),
                 (
                     "¿Puedo jugar Máximos Goleadores filtrado por Premier League, La Liga o Champions League?",
-                    "Sí. Playmaker ofrece páginas jugables dedicadas para Premier League (14 puzzles), La Liga (14 puzzles) y Champions League (14 puzzles) con progreso independiente.",
+                    "Sí. Playmaker ofrece páginas jugables dedicadas para Premier League (14 retos), La Liga (14 retos) y Champions League (14 retos) con progreso independiente.",
                 ),
                 (
                     "¿Cuándo se renueva Máximos Goleadores diario?",
@@ -3337,7 +3365,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                 "Career-path & club-chain puzzles",
                 "Transfer Destination & Player Chain",
                 "5 lives · Reverse career / Mystery bridge",
-                "1,028 verified reverse moves + senior club chains since 1990.",
+                "{TD_ROW_COUNT} verified reverse moves + senior club chains since 1990.",
             ),
             (
                 "Missing XI historic lineups",
@@ -3523,7 +3551,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                 "Trayectorias y cadenas de clubes",
                 "Destino de Fichaje y Cadena de Jugadores",
                 "5 vidas · Orden inverso / Puentes",
-                "1,028 traspasos inversos verificados y cadenas sénior desde 1990.",
+                "{TD_ROW_COUNT} traspasos inversos verificados y cadenas sénior desde 1990.",
             ),
             (
                 "Alineaciones históricas (Missing XI)",
@@ -3665,9 +3693,14 @@ def _build_mode_var_faq(mode_name: str, supports_var: bool, lang: str) -> tuple[
     )
 
 
-def get_mode_strategy_spec(route_key: str, games: list[dict], lang: str) -> dict:
-    """Returns a mode strategy guide spec with VAR guidance derived dynamically from games.json."""
+def get_mode_strategy_spec(
+    route_key: str, games: list[dict], lang: str, root_dir: str | None = None
+) -> dict:
+    """Returns a mode strategy guide spec with VAR guidance and CSV counts derived dynamically."""
     spec = copy.deepcopy(MODE_STRATEGY_SPECS[route_key][lang])
+    if route_key == "transfer_destination_strategy":
+        td_count_str = f"{get_transfer_destination_row_count(root_dir=root_dir):,}"
+        spec = _replace_td_row_count(spec, td_count_str)
     game_id = spec.get("game_id")
     if not game_id:
         return spec
@@ -3711,9 +3744,11 @@ def get_mode_strategy_spec(route_key: str, games: list[dict], lang: str) -> dict
     return spec
 
 
-def get_alternatives_guide_spec(games: list[dict], lang: str) -> dict:
-    """Returns the daily alternatives guide spec with VAR-enabled and fixed-answer mode lists derived from games.json."""
+def get_alternatives_guide_spec(games: list[dict], lang: str, root_dir: str | None = None) -> dict:
+    """Returns the daily alternatives guide spec with VAR-enabled lists and CSV counts derived dynamically."""
     spec = copy.deepcopy(ALTERNATIVES_GUIDE_SPEC[lang])
+    td_count_str = f"{get_transfer_destination_row_count(root_dir=root_dir):,}"
+    spec = _replace_td_row_count(spec, td_count_str)
     var_modes, fixed_modes = get_var_mode_lists(games, lang=lang)
     var_list_str = format_localized_list(var_modes, lang=lang)
     fixed_list_str = format_localized_list(fixed_modes, lang=lang)
