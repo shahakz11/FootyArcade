@@ -50,6 +50,10 @@
           {
             "question": "Where does Top Transfers get its transfer fee data?",
             "answer": "All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026."
+          },
+          {
+            "question": "Can I play Top Transfers in 2-Player Pass & Play mode?",
+            "answer": "Yes. Tap Pass & Play in the game header to start a zero-sign-up 2-Player local duel on one device with configurable lives (3, 5, or 7) and optional league packs, or share an Open Challenge link for a live group leaderboard."
           }
         ]
       },
@@ -106,6 +110,10 @@
           {
             "question": "¿De dónde provienen los datos de Top Fichajes?",
             "answer": "Todos los importes y registros oficiales de fichajes sin cesiones provienen de Transfermarkt y están actualizados a junio de 2026."
+          },
+          {
+            "question": "¿Se puede jugar Top Fichajes en modo Pasar y Jugar para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasar y Jugar en la cabecera para iniciar un duelo local para 2 jugadores sin registro en el mismo dispositivo con vidas configurables (3, 5 o 7) y packs de ligas, o comparte un enlace de Desafío Abierto con clasificación en vivo."
           }
         ]
       },
@@ -278,6 +286,10 @@
           {
             "question": "Where are Top Scorers goal totals sourced from?",
             "answer": "All official senior goal tallies and match counts are sourced from Transfermarkt and updated to June 2026."
+          },
+          {
+            "question": "Does Top Scorers support 2-Player Pass & Play?",
+            "answer": "Yes. Top Scorers supports local 2-Player Pass & Play on one device with turn-by-turn scoring, configurable lives, and optional league packs, plus shareable Open Challenge leaderboards for groups."
           }
         ]
       },
@@ -334,6 +346,10 @@
           {
             "question": "¿De dónde provienen las cifras de goles?",
             "answer": "Todos los registros oficiales de goles y partidos sénior provienen de Transfermarkt y están actualizados a junio de 2026."
+          },
+          {
+            "question": "¿Máximos Goleadores incluye Pasar y Jugar para 2 jugadores?",
+            "answer": "Sí. Máximos Goleadores incluye Pasar y Jugar local para 2 jugadores en un dispositivo con turnos, vidas configurables y packs de ligas, además de enlaces de Desafío Abierto para grupos."
           }
         ]
       },
@@ -736,6 +752,10 @@
           {
             "question": "Which players are eligible in Passport FC?",
             "answer": "Eligibility covers official senior appearances and transfers since 1990 plus verified historic club legends sourced from Transfermarkt, updated to June 2026."
+          },
+          {
+            "question": "Can two players play Passport FC together?",
+            "answer": "Yes. Tap Pass & Play in the Passport FC header to alternate turns on one phone or laptop with 2-Player Pass & Play, or share an Open Challenge link to compare scores on a live leaderboard."
           }
         ]
       },
@@ -793,6 +813,10 @@
           {
             "question": "¿Qué jugadores son válidos en Pasaporte FC?",
             "answer": "Se incluyen fichajes y partidos oficiales desde 1990 más leyendas históricas verificadas de Transfermarkt, actualizados a junio de 2026."
+          },
+          {
+            "question": "¿Se puede jugar Pasaporte FC entre 2 jugadores?",
+            "answer": "Sí. Pulsa Pasar y Jugar en la cabecera de Pasaporte FC para alternar turnos en un mismo celular o computadora, o comparte un Desafío Abierto para competir en una clasificación en vivo."
           }
         ]
       },
@@ -851,6 +875,10 @@
           {
             "question": "Where is This & That player data verified?",
             "answer": "All club spells, nationalities, and league rosters are verified against Transfermarkt records updated to June 2026, with UEFA Champions League, FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026) honours synced from Wikidata."
+          },
+          {
+            "question": "Does This & That have a 2-Player Pass & Play mode?",
+            "answer": "Yes. Launch 2-Player Pass & Play from the This & That header to take turns claiming grid slots on one device without sign-up, or share an Open Challenge link for a live group leaderboard."
           }
         ]
       },
@@ -908,6 +936,10 @@
           {
             "question": "¿Con qué base de datos se verifica Esto y Aquello?",
             "answer": "Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."
+          },
+          {
+            "question": "¿Esto y Aquello tiene modo Pasar y Jugar para 2 jugadores?",
+            "answer": "Sí. Activa Pasar y Jugar desde la cabecera de Esto y Aquello para alternar turnos en la cuadrícula en un mismo dispositivo sin registro, o comparte un enlace de Desafío Abierto."
           }
         ]
       },
@@ -966,6 +998,10 @@
           {
             "question": "Where does Anyone But verify player eligibility?",
             "answer": "All appearances, club histories, and milestones are verified using Transfermarkt data from 1990 through June 2026."
+          },
+          {
+            "question": "Can I play Anyone But in 2-Player Pass & Play?",
+            "answer": "Yes. Anyone But supports local 2-Player Pass & Play on one device—each player alternates turns claiming combo rows without naming the excluded star—and also supports shareable Open Challenge leaderboards."
           }
         ]
       },
@@ -1023,6 +1059,10 @@
           {
             "question": "¿Qué fuente verifica las respuestas en Cualquiera Menos?",
             "answer": "Todas las apariciones, clubes e hitos están verificados con datos de Transfermarkt desde 1990 hasta junio de 2026."
+          },
+          {
+            "question": "¿Se puede jugar Cualquiera Menos en Pasar y Jugar para 2 jugadores?",
+            "answer": "Sí. Cualquiera Menos permite Pasar y Jugar local para 2 jugadores en un dispositivo alternando turnos sin nombrar a la estrella excluida, además de compartir clasificaciones en vivo con Desafío Abierto."
           }
         ]
       },
@@ -1312,6 +1352,10 @@
           {
             "question": "Which career stats appear in More or Less?",
             "answer": "More or Less compares verified senior integer count metrics from Transfermarkt and Wikidata CC0 updated to September 2025: club goals, appearances, and assists, international caps and goals, and overall career appearances and goals."
+          },
+          {
+            "question": "Can I play More or Less in 2-Player Pass & Play mode?",
+            "answer": "Yes. Tap Pass & Play in More or Less to play a 2-Player head-to-head stats duel on one device with configurable lives and optional league packs, or share an Open Challenge link for a live leaderboard."
           }
         ]
       },
@@ -1369,6 +1413,10 @@
           {
             "question": "¿Qué estadísticas aparecen en Más o Menos?",
             "answer": "Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta septiembre de 2025: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera."
+          },
+          {
+            "question": "¿Más o Menos tiene modo Pasar y Jugar para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasar y Jugar en Más o Menos para disputar un duelo de estadísticas para 2 jugadores en el mismo dispositivo con vidas configurables y packs de ligas, o crea un Desafío Abierto en vivo."
           }
         ]
       },

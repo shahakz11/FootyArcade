@@ -119,6 +119,15 @@
       "gamePlatform": "Web Browser",
       "applicationCategory": "Game",
       "operatingSystem": "Any",
+      "playMode": [
+        "SinglePlayer",
+        "MultiPlayer"
+      ],
+      "numberOfPlayers": {
+        "@type": "QuantitativeValue",
+        "minValue": 1,
+        "maxValue": 2
+      },
       "isAccessibleForFree": true,
       "offers": {
         "@type": "Offer",
@@ -134,7 +143,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-top_transfers-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-22"
+      "dateModified": "2026-12-23"
     },
     {
       "@type": "BreadcrumbList",
@@ -748,6 +757,8 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <a href="/es/guias/estrategia-maximos-goleadores/" class="hover:underline hover:text-accent transition-colors">Estrategia Máximos Goleadores</a>
 <span aria-hidden="true">·</span>
 <a href="/es/guias/alternativas-trivia-futbol-diaria/" class="hover:underline hover:text-accent transition-colors">Alternativas de Trivia Diaria</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/trivia-futbol-2-jugadores/" class="hover:underline hover:text-accent transition-colors">Trivia para 2 Jugadores</a>
 </div>
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
@@ -820,10 +831,10 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <script defer src="../../../../games/footy-league-mode.min.js?v=26"></script>
 <script defer src="../../../../games/footy-top10-engine.min.js?v=26"></script>
 <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Genoa", "transfers": [{"player_id": 315865, "player_name": "Andrea Pinamonti", "nationality": "Italy", "from_club_name": "Inter", "to_club_name": "Genoa", "transfer_fee": "19500000.0", "transfer_date": "2020-09-01"}, {"player_id": 167859, "player_name": "Stefano Sturaro", "nationality": "Italy", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "16500000.0", "transfer_date": "2019-07-01"}, {"player_id": 554903, "player_name": "Mateo Retegui", "nationality": "Italy", "from_club_name": "Tigre", "to_club_name": "Genoa", "transfer_fee": "15250000.0", "transfer_date": "2023-07-26"}, {"player_id": 394304, "player_name": "Manolo Portanova", "nationality": "Italy", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "12250000.0", "transfer_date": "2021-01-28"}, {"player_id": 340151, "player_name": "Andrea Favilli", "nationality": "Italy", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "12000000.0", "transfer_date": "2019-07-01"}, {"player_id": 44136, "player_name": "Domenico Criscito", "nationality": "Italy", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "11500000.0", "transfer_date": "2008-07-01"}, {"player_id": 490384, "player_name": "Koni De Winter", "nationality": "Belgium", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "11000000.0", "transfer_date": "2024-07-01"}, {"player_id": 130394, "player_name": "Gianluca Lapadula", "nationality": "Peru", "from_club_name": "Milan", "to_club_name": "Genoa", "transfer_fee": "11000000.0", "transfer_date": "2018-08-17"}, {"player_id": 30638, "player_name": "Sergio Floccari", "nationality": "Italy", "from_club_name": "Atalanta BC", "to_club_name": "Genoa", "transfer_fee": "10500000.0", "transfer_date": "2009-07-01"}, {"player_id": 568559, "player_name": "Radu Drăgușin", "nationality": "Romania", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "9700000.0", "transfer_date": "2023-07-01"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Saudi Arabia", "transfers": [{"player_id": 869509, "player_name": "Moteb Al-Harbi", "nationality": "Saudi Arabia", "from_club_name": "Al-Shabab", "to_club_name": "Al-Hilal", "transfer_fee": "28950000.0", "transfer_date": "2024-09-01"}, {"player_id": 901082, "player_name": "Faisal Al-Ghamdi", "nationality": "Saudi Arabia", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Ittihad", "transfer_fee": "11720000.0", "transfer_date": "2023-09-07"}, {"player_id": 901181, "player_name": "Musab Al-Juwayr", "nationality": "Saudi Arabia", "from_club_name": "Al-Hilal", "to_club_name": "Al-Qadsiah", "transfer_fee": "11520000.0", "transfer_date": "2025-08-03"}, {"player_id": 509897, "player_name": "Hassan Tambakti", "nationality": "Saudi Arabia", "from_club_name": "Al-Shabab", "to_club_name": "Al-Hilal", "transfer_fee": "11500000.0", "transfer_date": "2023-08-21"}, {"player_id": 1060901, "player_name": "Ahmed Al-Julaydan", "nationality": "Saudi Arabia", "from_club_name": "Al-Fateh", "to_club_name": "Al-Ittihad", "transfer_fee": "10900000.0", "transfer_date": "2025-08-13"}, {"player_id": 260859, "player_name": "Hassan Kadesh", "nationality": "Saudi Arabia", "from_club_name": "Al-Taawoun", "to_club_name": "Al-Ittihad", "transfer_fee": "9880000.0", "transfer_date": "2023-08-31"}, {"player_id": 631922, "player_name": "Firas Al-Buraikan", "nationality": "Saudi Arabia", "from_club_name": "Al-Fateh", "to_club_name": "Al-Ahli", "transfer_fee": "9830000.0", "transfer_date": "2023-09-03"}, {"player_id": 150788, "player_name": "Yahya Al-Shehri", "nationality": "Saudi Arabia", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Nassr", "transfer_fee": "9800000.0", "transfer_date": "2013-07-01"}, {"player_id": 888634, "player_name": "Saad Al-Nasser", "nationality": "Saudi Arabia", "from_club_name": "Al-Taawoun", "to_club_name": "Al-Nassr", "transfer_fee": "9770000.0", "transfer_date": "2025-08-31"}, {"player_id": 593337, "player_name": "Hamed Al-Ghamdi", "nationality": "Saudi Arabia", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Ittihad", "transfer_fee": "9160000.0", "transfer_date": "2025-07-18"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
-        const PUZZLE_NUMBER    = 149;
-        const PUZZLE_ID        = 137;
+        const PUZZLE_NUMBER    = 150;
+        const PUZZLE_ID        = 138;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

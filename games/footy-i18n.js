@@ -1283,7 +1283,8 @@
     'football-wordle-games;juegos-wordle-futbol\n' +
       'how-to-play;como-jugar\n' +
       'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
-      'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria',
+      'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria\n' +
+      '2-player-football-trivia;trivia-futbol-2-jugadores',
     (e, s) => addRoute(`/guides/${e}/`, `/es/guias/${s}/`)
   );
   _each(

@@ -651,6 +651,14 @@ def _render_jsonld(
     hub_url = f"{SITE_URL}{lmeta['hub_es'] if is_es else lmeta['hub_en']}"
     leaf_label = mname if is_es else f"{lname} {mname}"
 
+    supports_pnp = bool(game_meta.get("supportsPassAndPlay", False))
+    play_mode = ["SinglePlayer", "MultiPlayer"] if supports_pnp else "SinglePlayer"
+    number_of_players = {
+        "@type": "QuantitativeValue",
+        "minValue": 1,
+        "maxValue": 2 if supports_pnp else 1,
+    }
+
     graph = [
         build_organization_node(games=games, lang=lang),
         build_website_node(lang=lang),
@@ -665,6 +673,8 @@ def _render_jsonld(
             "gamePlatform": "Web Browser",
             "applicationCategory": "Game",
             "operatingSystem": "Any",
+            "playMode": play_mode,
+            "numberOfPlayers": number_of_players,
             "isAccessibleForFree": True,
             "offers": {
                 "@type": "Offer",

@@ -133,6 +133,15 @@ def build_homepage_faqs(games, lang="en"):
                     f"de emojis compartibles, seguimiento de rachas, revisión VAR y {mode_count} modos diarios."
                 ),
             },
+            {
+                "question": "¿Se puede jugar en modo multijugador o para 2 jugadores?",
+                "answer": (
+                    "Sí. Playmaker incluye Pasar y Jugar local para 2 jugadores en un mismo dispositivo "
+                    "sin registro en 6 modos (Top Fichajes, Máximos Goleadores, Pasaporte FC, Esto y Aquello, "
+                    "Cualquiera Menos y Más o Menos) y Desafío Abierto con clasificaciones en vivo de hasta "
+                    "200 participantes mediante enlace compartido."
+                ),
+            },
         ]
 
     return [
@@ -189,6 +198,14 @@ def build_homepage_faqs(games, lang="en"):
                 "Playmaker is a free daily football Wordle and soccer trivia arcade with shareable emoji "
                 f"grids, streak tracking, VAR appeals, and {mode_count} daily modes spanning transfers, "
                 "career paths, teammate links, lineups, and goalscorer trivia."
+            ),
+        },
+        {
+            "question": "Can I play Playmaker with 2 players or challenge friends?",
+            "answer": (
+                "Yes. Playmaker includes zero-sign-up 2-Player Pass & Play on one device across 6 modes "
+                "(Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, and More or Less) "
+                "plus shareable Open Challenge live leaderboards supporting up to 200 entries per challenge."
             ),
         },
     ]
@@ -415,6 +432,7 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **Passport FC / Pasaporte FC Strategy Guide (EN / ES):** {SITE_URL}/guides/passport-fc-strategy/ | {SITE_URL}/es/guias/estrategia-pasaporte-fc/",
         f"- **Anyone But / Cualquiera Menos Strategy Guide (EN / ES):** {SITE_URL}/guides/anyone-but-strategy/ | {SITE_URL}/es/guias/estrategia-cualquiera-menos/",
         f"- **Daily Football Trivia Alternatives Guide (EN / ES):** {SITE_URL}/guides/daily-football-trivia-alternatives/ | {SITE_URL}/es/guias/alternativas-trivia-futbol-diaria/",
+        f"- **2-Player Football Trivia & Pass & Play Guide (EN / ES):** {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
         f"- **Curated Playable League x Mode Pages ({len(CURATED_LEAGUE_MODE_ROUTES)} EN / {len(CURATED_LEAGUE_MODE_ROUTES)} ES):** {curated_league_mode_urls}",
         f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
         f"- **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
@@ -475,6 +493,17 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             (
                 "- **Access & Privacy:** 100% free with no sign-up, download, or payments. "
                 "All stats, streaks, and daily progress are stored locally in the browser (localStorage)."
+            ),
+            (
+                "- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play "
+                "(Pasar y Jugar) is built into 6 modes (Top Transfers, Top Scorers, Passport FC, "
+                "This & That, Anyone But, and More or Less) with configurable lives and optional league packs. "
+                "Open Challenge links let groups compete on live leaderboards with up to 200 entries."
+            ),
+            (
+                "- **Daily Reminders & PNG Scorecards:** Players can export recurring RFC 5545 .ics calendar "
+                "reminders or Google Calendar links for daily 00:00 UTC resets, and share Canvas 2D PNG "
+                "scorecards alongside emoji grids."
             ),
             (
                 "- **Reset Time & Archive:** All daily puzzles reset simultaneously at 00:00 UTC "
@@ -899,6 +928,12 @@ LLMS_FULL_GUIDES = [
         "Neutral comparison guide benchmarking Playmaker against playfootball.games, futbol-11.com, unicornergame.lol, dailyfootballgames.com, and topbins.games across active modes, EN/ES parity, zero-sign-up play, and Transfermarkt VAR provenance.",
     ),
     (
+        "2-Player Football Trivia & Pass & Play Guide / Guía de Trivia de Fútbol para 2 Jugadores",
+        "/guides/2-player-football-trivia/",
+        "/es/guias/trivia-futbol-2-jugadores/",
+        "Complete rules and strategy guide for Playmaker's 2-Player Pass & Play local multiplayer across 6 modes (Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, More or Less), Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards.",
+    ),
+    (
         "Football Trivia Bank / Banco de Preguntas de Trivia",
         "/trivia/",
         "/es/trivia/",
@@ -948,6 +983,9 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
         f"- **Sitemap:** {SITE_URL}/sitemap.xml ({total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
+        "- **2-Player Pass & Play (6 Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on Top Transfers (Top Fichajes), Top Scorers (Máximos Goleadores), Passport FC (Pasaporte FC), This & That (Esto y Aquello), Anyone But (Cualquiera Menos), and More or Less (Más o Menos) with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, and optional league packs.",
+        "- **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.",
+        "- **Daily Calendar Reminders & PNG Scorecards:** Built-in recurring RFC 5545 `.ics` file download and Google Calendar deep links remind players of daily resets, while Canvas 2D PNG scorecards and emoji grids support instant social sharing.",
         f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at {cadence} every day, with a playable 7-day back-in-time archive.",
         (
             f"- **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at {cadence}; "
@@ -1110,10 +1148,17 @@ def _build_game_jsonld_graph(
     date_published=None,
     date_modified=None,
     games=None,
+    supports_pass_and_play=False,
 ):
     resolved_lang = "es" if lang == "es" else "en"
     resolved_date_published = date_published or DATE_PUBLISHED
     resolved_date_modified = resolve_date_modified(date_modified)
+    play_mode = ["SinglePlayer", "MultiPlayer"] if supports_pass_and_play else "SinglePlayer"
+    number_of_players = {
+        "@type": "QuantitativeValue",
+        "minValue": 1,
+        "maxValue": 2 if supports_pass_and_play else 1,
+    }
 
     return {
         "@context": "https://schema.org",
@@ -1132,7 +1177,8 @@ def _build_game_jsonld_graph(
                 "genre": genre,
                 "gamePlatform": "Web",
                 "operatingSystem": "Web",
-                "playMode": "SinglePlayer",
+                "playMode": play_mode,
+                "numberOfPlayers": number_of_players,
                 "applicationCategory": "GameApplication",
                 "isAccessibleForFree": True,
                 "isPartOf": {"@id": WEBSITE_ID},
@@ -1211,6 +1257,7 @@ def build_game_jsonld_from_registry(
         date_published=date_published,
         date_modified=date_modified,
         games=all_games,
+        supports_pass_and_play=bool(game_cfg.get("supportsPassAndPlay", False)),
     )
 
 
@@ -1270,6 +1317,7 @@ def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None, seo_m
         date_published=date_published,
         date_modified=date_modified,
         games=games,
+        supports_pass_and_play=bool(game_cfg.get("supportsPassAndPlay", False)),
     )
 
 
@@ -1830,6 +1878,7 @@ FOOTER_HUB_LINKS = {
         ("/guides/teammates-strategy/", "Teammates Strategy"),
         ("/guides/top-scorers-strategy/", "Top Scorers Strategy"),
         ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
+        ("/guides/2-player-football-trivia/", "2-Player Football Trivia"),
     ],
     "es": [
         ("/es/ligas/", "Todas las Ligas"),
@@ -1855,6 +1904,7 @@ FOOTER_HUB_LINKS = {
         ("/es/guias/estrategia-companeros/", "Estrategia Compañeros"),
         ("/es/guias/estrategia-maximos-goleadores/", "Estrategia Máximos Goleadores"),
         ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
+        ("/es/guias/trivia-futbol-2-jugadores/", "Trivia para 2 Jugadores"),
     ],
 }
 
