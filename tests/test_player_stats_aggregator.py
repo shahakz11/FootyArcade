@@ -699,7 +699,7 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
             _is_youth_or_reserve_club_name,
         )
 
-        self.assertEqual(self.payload.get("as_of_date"), "2025-09-30")
+        self.assertEqual(self.payload.get("as_of_date"), "2026-06-30")
 
         for pid, prof in self.profiles.items():
             # 0 invisible Unicode format chars (Cf)
@@ -824,6 +824,119 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
                 self.assertEqual(p902["club"]["primary_club"], "Lokomotiv Moscow")
                 self.assertEqual(p902["club"]["clubs"], ["Lokomotiv Moscow"])
                 self.assertEqual(p902["club"]["distinct_clubs_count"], 1)
+
+    def test_june_2026_reconciliation_canonical_names_and_cross_mode_parity(self):
+        import csv
+
+        # 1. Committed summary must have 0 canonical name drifts against all_players.json
+        all_players_path = os.path.join(REPO_ROOT, "all_players.json")
+        with open(all_players_path, encoding="utf-8") as f:
+            all_players = json.load(f)
+        canonical_by_pid = {
+            str(p["player_id"]): p["Name"]
+            for p in all_players
+            if isinstance(p, dict) and p.get("player_id") is not None and p.get("Name")
+        }
+        drifts = [
+            (pid, prof["name"], canonical_by_pid[pid])
+            for pid, prof in self.profiles.items()
+            if pid in canonical_by_pid and prof["name"] != canonical_by_pid[pid]
+        ]
+        self.assertEqual(drifts, [], f"Canonical display-name drifts remain: {drifts[:10]}")
+        for pid, expected_name in (
+            ("3176", "Eiður Guðjohnsen"),
+            ("29035", "Éderson"),
+            ("30739", "John Obi Mikel"),
+            ("48859", "Simon Kjaer"),
+            ("181778", "Emerson Palmieri"),
+            ("435338", "Gabriel Magalhães"),
+        ):
+            self.assertEqual(self.profiles[pid]["name"], expected_name)
+
+        # 2. Committed summary must have 0 goal or appearance inversions vs daily_scorers_games.csv
+        scorers_csv = os.path.join(REPO_ROOT, "daily_scorers_games.csv")
+        inversions = []
+        with open(scorers_csv, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                pid = str(row.get("player_id") or "").strip()
+                if pid not in self.profiles:
+                    continue
+                club = self.profiles[pid].get("club", {})
+                ts_goals = int(row.get("goals") or 0)
+                ts_apps = int(row.get("appearances") or 0)
+                if ts_goals > int(club.get("goals") or 0):
+                    inversions.append((pid, "goals", ts_goals, club.get("goals")))
+                if ts_apps > int(club.get("appearances") or 0):
+                    inversions.append((pid, "appearances", ts_apps, club.get("appearances")))
+        self.assertEqual(inversions, [], f"Cross-mode inversions remain: {inversions[:10]}")
+
+        # 3. Synthetic post-2025-09-30 appearances.csv reconciliation test
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            perf_csv = os.path.join(tmpdir, "player_performances.csv")
+            app_csv = os.path.join(tmpdir, "appearances.csv")
+            clubs_csv = os.path.join(tmpdir, "clubs.csv")
+            all_players_json = os.path.join(tmpdir, "all_players.json")
+
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,image_url,international_caps,international_goals\n"
+                    "777,Old Name,Brazil,Attack,Centre-Forward,50000000,,10,4\n"
+                )
+            with open(all_players_json, "w", encoding="utf-8") as f:
+                json.dump([{"player_id": 777, "Name": "Canonical Name"}], f)
+
+            # Historical performances through 2025-09-30 (verified minutes_played = 1800)
+            with open(perf_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,nb_on_pitch,goals,assists,minutes_played\n"
+                    "777,Arsenal,20,8,3,1800\n"
+                )
+            with open(clubs_csv, "w", encoding="utf-8") as f:
+                f.write("club_id,name\n11,Arsenal\n12,Arsenal U21\n13,Real Madrid\n")
+            # appearances.csv has:
+            # - pre-cutoff row (2025-08-15) already in perf -> not double-counted
+            # - post-cutoff senior Arsenal row (2025-11-01) -> added (+1 app, +2 goals, +1 assist)
+            # - post-cutoff youth Arsenal U21 row (2025-11-15) -> excluded
+            # - post-cutoff new senior club Real Madrid row (2026-02-01) -> added & merged into clubs
+            # - post-2026-06-30 row (2026-07-05) -> excluded by STATS_AS_OF_DATE cap
+            with open(app_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,player_club_id,date,minutes_played,goals,assists\n"
+                    "777,11,2025-08-15,90,1,0\n"
+                    "777,11,2025-11-01,90,2,1\n"
+                    "777,12,2025-11-15,90,5,0\n"
+                    "777,13,2026-02-01,80,1,0\n"
+                    "777,13,2026-07-05,90,9,0\n"
+                )
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "appearances_csv": app_csv,
+                "clubs_csv": clubs_csv,
+                "all_clubs_json": None,
+                "all_players_json": all_players_json,
+                "player_performances_csv": perf_csv,
+                "player_national_performances_csv": None,
+                "goalscorers_csv": None,
+                "results_csv": None,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+                prof = agg.get_player_career_stats(777)
+                self.assertEqual(prof["name"], "Canonical Name")
+                self.assertEqual(prof["club"]["appearances"], 22)
+                self.assertEqual(prof["club"]["goals"], 11)
+                self.assertEqual(prof["club"]["assists"], 4)
+                self.assertEqual(prof["club"]["minutes_played"], 1800 + 90 + 80)
+                self.assertIn("Real Madrid", prof["club"]["clubs"])
+                self.assertNotIn("Arsenal U21", prof["club"]["clubs"])
+                self.assertEqual(prof["international"]["caps"], 10)
+                self.assertEqual(prof["international"]["goals"], 4)
 
 
 if __name__ == "__main__":
