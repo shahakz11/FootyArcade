@@ -13,6 +13,8 @@
       switch_to: 'Español',
 
       // Brand & Navigation
+      skip_to_main: 'Skip to main content',
+      nav_primary_aria: 'Primary navigation',
       all_games: 'All Games',
       home: 'Home',
       prev: 'Prev',
@@ -620,6 +622,8 @@
       switch_to: 'English',
 
       // Brand & Navigation
+      skip_to_main: 'Saltar al contenido principal',
+      nav_primary_aria: 'Navegación principal',
       all_games: 'Todos los Juegos',
       home: 'Inicio',
       prev: 'Anterior',
