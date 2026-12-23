@@ -76,7 +76,7 @@ Configure these in **Apps Script → Project Settings → Script Properties**:
 | `OUTREACH_API_TOKEN` | *(unset — fails closed)* | Shared secret required in JSON body (`token`) for `doPost()` web app requests. `doGet()` always fails closed. |
 | `OUTREACH_SENDER_NAME` | *(required — blocks send if empty)* | Named human sender displayed in the `From` header (passed as `name` to `GmailApp.sendEmail()` and dynamic signatures). |
 | `OUTREACH_REPLY_TO` | *(required — blocks send if empty/invalid)* | Valid reply-to email address passed as `replyTo` to `GmailApp.sendEmail()` and recognized as a self-sent address in thread scanning. |
-| `OUTREACH_POSTAL_ADDRESS` | *(required — blocks send if empty)* | Physical mailing address required for CAN-SPAM compliance; injected into outbound emails and dynamic templates without hardcoding personal addresses in source control. |
+| `OUTREACH_POSTAL_ADDRESS` | *(optional — omitted if empty)* | Optional physical mailing address; when configured, injected into outbound emails and dynamic templates without hardcoding personal addresses in source control. When unset or empty, the `Mailing address:` / `Dirección postal:` line is omitted cleanly. |
 | `OUTREACH_BATCH_SEND_CAP` | `25` | Maximum emails sent per single execution of `batchSendActiveTabOutreach()`. |
 | `OUTREACH_QUOTA_RESERVE` | `15` | Minimum `MailApp.getRemainingDailyQuota()` buffer preserved; sending halts at or below this threshold. |
 | `OUTREACH_AUTO_RESUME_ENABLED` | `true` | When `true`, schedules a deduplicated one-shot trigger (`resumeBatchSendOutreach`) 2 minutes later if a batch stops on `time_limit` (270s execution budget). Set to `false` to disable automatic time-limit resumes. |

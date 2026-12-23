@@ -145,8 +145,8 @@ function getConfiguredStringProperty(propertyName) {
 }
 
 /**
- * Loads and validates CAN-SPAM / GDPR sender identity and physical postal address
- * from Script Properties (OUTREACH_SENDER_NAME, OUTREACH_REPLY_TO, OUTREACH_POSTAL_ADDRESS).
+ * Loads and validates outreach sender identity and optional physical postal address
+ * from Script Properties (OUTREACH_SENDER_NAME, OUTREACH_REPLY_TO, optional OUTREACH_POSTAL_ADDRESS).
  */
 function getOutreachComplianceConfig() {
   const senderName = getConfiguredStringProperty(SENDER_NAME_PROPERTY);
@@ -160,9 +160,6 @@ function getOutreachComplianceConfig() {
   if (!replyTo || !STRICT_EMAIL_SYNTAX_REGEX.test(replyTo)) {
     missing.push(REPLY_TO_PROPERTY);
   }
-  if (!postalAddress) {
-    missing.push(POSTAL_ADDRESS_PROPERTY);
-  }
 
   return {
     senderName: senderName,
@@ -174,7 +171,7 @@ function getOutreachComplianceConfig() {
 }
 
 /**
- * Builds the localized CAN-SPAM & GDPR compliance footer containing the physical postal
+ * Builds the localized compliance footer containing the optional physical postal
  * address (when configured), legitimate-interest privacy notice, and opt-out instruction.
  * Ends with OUTREACH_OPTOUT_EN / OUTREACH_OPTOUT_ES for template validator parity.
  */
@@ -197,7 +194,7 @@ function buildOutreachComplianceFooter(isSpanish, postalAddressOverride) {
 }
 
 /**
- * Ensures an outbound email body includes the configured physical postal address,
+ * Ensures an outbound email body includes the optional physical postal address (when configured),
  * localized GDPR privacy notice, and localized opt-out instruction right before dispatch.
  */
 function ensureOutboundBodyCompliance(body, isSpanish, complianceConfig) {
@@ -3453,7 +3450,7 @@ function validateOutreachSendPreflight_(options) {
   const complianceConfig = getOutreachComplianceConfig();
 
   if (!complianceConfig.isValid) {
-    const configErrorMsg = `${opts.compliancePrefix}: missing or invalid required Script Properties (${complianceConfig.missing.join(', ')}). Configure OUTREACH_SENDER_NAME, OUTREACH_REPLY_TO, and OUTREACH_POSTAL_ADDRESS in Project Settings -> Script Properties.`;
+    const configErrorMsg = `${opts.compliancePrefix}: missing or invalid required Script Properties (${complianceConfig.missing.join(', ')}). Configure OUTREACH_SENDER_NAME and OUTREACH_REPLY_TO in Project Settings -> Script Properties.`;
     Logger.log(configErrorMsg);
     if (opts.showAlert && opts.complianceAlertTitle) {
       showUiAlertIfAvailable(opts.complianceAlertTitle, configErrorMsg);

@@ -440,6 +440,42 @@ function run() {
     '  ✓ Audited all 8 dynamic pitch combinations (4 archetypes × EN/ES) with postal address, privacy notice, and opt-out footer'
   );
 
+  // 3b. Verify dynamic pitches cleanly omit postal address line when OUTREACH_POSTAL_ADDRESS is empty
+  const outreachNoAddr = loadOutreachCode({ OUTREACH_POSTAL_ADDRESS: '' });
+  for (const isSpanish of [false, true]) {
+    const pitch = outreachNoAddr.buildDynamicOutreachPitch({
+      company: 'Example FC Media',
+      domain: 'examplefc.com',
+      categoryKey: 'editorial',
+      isSpanish,
+    });
+    const tag = `DYNAMIC_NO_ADDR:${isSpanish ? 'ES' : 'EN'}`;
+    auditPitch(tag, pitch.subject, pitch.body, isSpanish, games);
+    assert.ok(
+      !pitch.body.includes('Mailing address:') && !pitch.body.includes('Dirección postal:'),
+      `${tag}: must omit postal address label when OUTREACH_POSTAL_ADDRESS is empty`
+    );
+    assert.ok(
+      !pitch.body.includes('\n\n\n'),
+      `${tag}: must not introduce extra blank lines when postal address is omitted`
+    );
+    assert.ok(
+      pitch.body.includes(
+        isSpanish ? outreachNoAddr.OUTREACH_PRIVACY_ES : outreachNoAddr.OUTREACH_PRIVACY_EN
+      ),
+      `${tag}: must still include localized GDPR privacy notice`
+    );
+    assert.ok(
+      pitch.body.includes(
+        isSpanish ? outreachNoAddr.OUTREACH_OPTOUT_ES : outreachNoAddr.OUTREACH_OPTOUT_EN
+      ),
+      `${tag}: must still include localized opt-out instruction`
+    );
+  }
+  console.log(
+    '  ✓ Verified EN/ES dynamic pitches cleanly omit postal address when OUTREACH_POSTAL_ADDRESS is empty'
+  );
+
   // 4. Verify category detection heuristics
   assert.strictEqual(
     outreach.detectProspectCategory('tifo.youtube.com', 'Tifo Podcast', '', false).key,

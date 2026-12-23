@@ -1564,8 +1564,105 @@ function runTests() {
     );
   }
 
-  // 16. CAN-SPAM compliance config: both send paths pass name + replyTo + postal address, and block sends when properties are missing
+  // 16. Outreach compliance config: OUTREACH_SENDER_NAME + OUTREACH_REPLY_TO are required, OUTREACH_POSTAL_ADDRESS is optional
   {
+    const enSheetNoAddr = createMockSheet('Outreach - English', [
+      HEADERS,
+      makeLeadRow('READY', 'Partner NoAddr', 'partner-noaddr@example.com'),
+    ]);
+    const esSheetNoAddr = createMockSheet('Outreach - Spanish', [
+      HEADERS,
+      makeLeadRow('READY', 'Socio SinDir', 'socio-sindir@example.es'),
+    ]);
+
+    // Empty / unset postal address does NOT block batchSendActiveTabOutreach() or sendDailyBilingualBatch()
+    const { sandbox: noAddrActiveSb, sentEmails: noAddrActiveSent } = loadOutreachSandbox({
+      scriptProperties: { OUTREACH_POSTAL_ADDRESS: '' },
+      sheets: { 'Outreach - English': enSheetNoAddr },
+      activeSheetName: 'Outreach - English',
+    });
+    const noAddrConfig = noAddrActiveSb.getOutreachComplianceConfig();
+    assert.strictEqual(noAddrConfig.isValid, true, 'Config must be valid without postal address');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(noAddrConfig.missing)), []);
+    assert.strictEqual(noAddrConfig.postalAddress, '');
+
+    const noAddrActiveRes = noAddrActiveSb.batchSendActiveTabOutreach();
+    assert.strictEqual(
+      noAddrActiveRes.sent,
+      1,
+      'EN batch send must succeed without postal address'
+    );
+    assert.strictEqual(noAddrActiveSent.length, 1);
+    assert.ok(
+      !noAddrActiveSent[0].body.includes('Mailing address:'),
+      'Dispatched EN email must omit Mailing address label when postal address is empty'
+    );
+    assert.ok(
+      !noAddrActiveSent[0].body.includes('Dirección postal:'),
+      'Dispatched EN email must not include Spanish postal label'
+    );
+    assert.ok(
+      !noAddrActiveSent[0].body.includes('\n\n\n'),
+      'Dispatched EN email must not contain extra blank lines when postal address is omitted'
+    );
+    assert.strictEqual(noAddrActiveSent[0].body, noAddrActiveSent[0].body.trim());
+    assert.ok(
+      noAddrActiveSent[0].body.includes('GDPR Art. 6(1)(f)'),
+      'Dispatched EN email must still include GDPR privacy notice when postal address is omitted'
+    );
+    assert.ok(
+      noAddrActiveSent[0].body.includes('reply with "unsubscribe"'),
+      'Dispatched EN email must still include opt-out line when postal address is omitted'
+    );
+
+    const { sandbox: noAddrDailySb, sentEmails: noAddrDailySent } = loadOutreachSandbox({
+      scriptProperties: { OUTREACH_POSTAL_ADDRESS: undefined },
+      sheets: { 'Outreach - English': enSheetNoAddr, 'Outreach - Spanish': esSheetNoAddr },
+    });
+    const noAddrDailyRes = noAddrDailySb.sendDailyBilingualBatch();
+    assert.strictEqual(noAddrDailyRes.sent, 1, 'ES daily send must succeed without postal address');
+    assert.strictEqual(noAddrDailySent.length, 1);
+    assert.ok(
+      !noAddrDailySent[0].body.includes('Dirección postal:'),
+      'Dispatched ES email must omit Dirección postal label when postal address is unset'
+    );
+    assert.ok(
+      !noAddrDailySent[0].body.includes('Mailing address:'),
+      'Dispatched ES email must not include English postal label'
+    );
+    assert.ok(
+      !noAddrDailySent[0].body.includes('\n\n\n'),
+      'Dispatched ES email must not contain extra blank lines when postal address is omitted'
+    );
+    assert.strictEqual(noAddrDailySent[0].body, noAddrDailySent[0].body.trim());
+    assert.ok(
+      noAddrDailySent[0].body.includes('RGPD art. 6.1.f'),
+      'Dispatched ES email must still include ES GDPR privacy notice when postal address is omitted'
+    );
+    assert.ok(
+      noAddrDailySent[0].body.includes('responde con "baja"'),
+      'Dispatched ES email must still include ES opt-out line when postal address is omitted'
+    );
+
+    // Direct helper checks for buildOutreachComplianceFooter() and ensureOutboundBodyCompliance()
+    const enFooterNoAddr = noAddrActiveSb.buildOutreachComplianceFooter(false, '');
+    assert.ok(!enFooterNoAddr.includes('Mailing address:'));
+    assert.strictEqual(enFooterNoAddr.split('\n').length, 2);
+    const esFooterNoAddr = noAddrActiveSb.buildOutreachComplianceFooter(true, '   ');
+    assert.ok(!esFooterNoAddr.includes('Dirección postal:'));
+    assert.strictEqual(esFooterNoAddr.split('\n').length, 2);
+    const bodyWithOptOutOnly =
+      'Hello partner!\n\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.';
+    const compliantNoAddr = noAddrActiveSb.ensureOutboundBodyCompliance(bodyWithOptOutOnly, false, {
+      postalAddress: '',
+    });
+    assert.ok(!compliantNoAddr.includes('Mailing address:'));
+    assert.ok(!compliantNoAddr.includes('\n\n\n'));
+    assert.ok(compliantNoAddr.includes('GDPR Art. 6(1)(f)'));
+    assert.ok(
+      compliantNoAddr.endsWith('reply with "unsubscribe" and we will remove you immediately.')
+    );
+
     const enSheet = createMockSheet('Outreach - English', [
       HEADERS,
       makeLeadRow('READY', 'Partner One', 'partner1@example.com'),
@@ -1575,27 +1672,31 @@ function runTests() {
       makeLeadRow('READY', 'Socio Uno', 'socio1@example.es'),
     ]);
 
-    // Missing postal address blocks batchSendActiveTabOutreach()
+    // Missing or invalid reply-to blocks batchSendActiveTabOutreach()
     const {
-      sandbox: missingAddrSb,
-      sentEmails: missingAddrSent,
-      logMessages: missingAddrLogs,
+      sandbox: missingReplySb,
+      sentEmails: missingReplySent,
+      logMessages: missingReplyLogs,
     } = loadOutreachSandbox({
-      scriptProperties: { OUTREACH_POSTAL_ADDRESS: '' },
+      scriptProperties: { OUTREACH_REPLY_TO: 'not-an-email' },
       sheets: { 'Outreach - English': enSheet },
       activeSheetName: 'Outreach - English',
     });
-    const blockedActiveRes = missingAddrSb.batchSendActiveTabOutreach();
+    const blockedActiveRes = missingReplySb.batchSendActiveTabOutreach();
     assert.strictEqual(blockedActiveRes.sent, 0);
     assert.strictEqual(blockedActiveRes.stoppedReason, 'missing_compliance_config');
     assert.strictEqual(
-      missingAddrSent.length,
+      missingReplySent.length,
       0,
-      'Must not call GmailApp.sendEmail when postal address is missing'
+      'Must not call GmailApp.sendEmail when reply-to is invalid'
     );
     assert.ok(
-      missingAddrLogs.some((m) => m.includes('OUTREACH_POSTAL_ADDRESS')),
-      'Must log explicit configuration error mentioning OUTREACH_POSTAL_ADDRESS'
+      missingReplyLogs.some((m) => m.includes('OUTREACH_REPLY_TO')),
+      'Must log explicit configuration error mentioning OUTREACH_REPLY_TO'
+    );
+    assert.ok(
+      !missingReplyLogs.some((m) => m.includes('OUTREACH_POSTAL_ADDRESS')),
+      'Configuration error must not list optional OUTREACH_POSTAL_ADDRESS as required'
     );
     assert.strictEqual(
       enSheet._rows[1][0],
@@ -1624,8 +1725,12 @@ function runTests() {
       missingSenderLogs.some((m) => m.includes('OUTREACH_SENDER_NAME')),
       'Must log explicit configuration error mentioning OUTREACH_SENDER_NAME'
     );
+    assert.ok(
+      !missingSenderLogs.some((m) => m.includes('OUTREACH_POSTAL_ADDRESS')),
+      'Daily batch error must not list optional OUTREACH_POSTAL_ADDRESS as required'
+    );
 
-    // Valid config passes name + replyTo and appends postal address & privacy/opt-out footers on both send paths
+    // Valid config with optional postal address configured passes name + replyTo and appends postal address & privacy/opt-out footers on both send paths
     const { sandbox: okActiveSb, sentEmails: okActiveSent } = loadOutreachSandbox({
       scriptProperties: {
         OUTREACH_SENDER_NAME: 'Jordan Lee (Playmaker)',
@@ -1643,8 +1748,8 @@ function runTests() {
       replyTo: 'jordan@playmaker.best',
     });
     assert.ok(
-      okActiveSent[0].body.includes('42 Pitch Lane, Austin, TX 78701, USA'),
-      'Dispatched EN email must include physical postal address'
+      okActiveSent[0].body.includes('Mailing address: 42 Pitch Lane, Austin, TX 78701, USA'),
+      'Dispatched EN email must include physical postal address when configured'
     );
     assert.ok(
       okActiveSent[0].body.includes('GDPR Art. 6(1)(f)'),
@@ -1668,14 +1773,14 @@ function runTests() {
     });
     assert.ok(
       okDailySent[0].body.includes('Dirección postal: 42 Pitch Lane, Austin, TX 78701, USA'),
-      'Dispatched ES email must include localized physical postal address'
+      'Dispatched ES email must include localized physical postal address when configured'
     );
     assert.ok(
       okDailySent[0].body.includes('RGPD art. 6.1.f'),
       'Dispatched ES email must include ES GDPR privacy notice'
     );
     console.log(
-      '  ✓ Both GmailApp.sendEmail() paths pass name + replyTo + compliance footers and block dispatch when Script Properties are missing'
+      '  ✓ Both GmailApp.sendEmail() paths require sender name + replyTo, treat postal address as optional, and include/omit compliance footers cleanly'
     );
   }
 
