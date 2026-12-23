@@ -3,16 +3,17 @@
 scripts/auto_reply_comments.py
 
 Unified Social Media Comment Auto-Reply Engine for Playmaker / FootyArcade.
-Supports both YouTube Shorts & Instagram Reels comments.
+Supports YouTube Shorts, Instagram Reels, and gated TikTok Business API comments.
 Monitors recent videos, verifies if comments contain a valid player name from that puzzle's
 answer pool (supporting nicknames, full names, surnames, and typos), and posts an engaging,
 personalized reply driving traffic to playmaker.best.
 
 Usage:
-  python3 scripts/auto_reply_comments.py            # Runs both YouTube & Instagram
+  python3 scripts/auto_reply_comments.py            # Runs YouTube, Instagram & gated TikTok
   python3 scripts/auto_reply_comments.py --dry-run  # Previews matches without posting
   python3 scripts/auto_reply_comments.py --youtube  # YouTube only
   python3 scripts/auto_reply_comments.py --instagram# Instagram only
+  python3 scripts/auto_reply_comments.py --tiktok   # TikTok Business API only
   python3 scripts/auto_reply_comments.py --daemon   # Runs continuously in background loop
 """
 
@@ -63,8 +64,13 @@ YT_TOKEN_JSON_FILE = os.path.join(PRIVATE_DIR, "youtube_token.json")
 YT_TOKEN_PICKLE_FILE = os.path.join(PRIVATE_DIR, "youtube_token.pickle")
 YT_LEDGER_FILE = os.path.join(PRIVATE_DIR, "youtube_replies_ledger.json")
 
+TIKTOK_BUSINESS_CONFIG_FILE = os.path.join(PRIVATE_DIR, "tiktok_business_config.json")
+TIKTOK_LEDGER_FILE = os.path.join(PRIVATE_DIR, "tiktok_replies_ledger.json")
+TIKTOK_BUSINESS_API_BASE_URL = "https://business-api.tiktok.com/open_api/v1.3"
+
 MAX_YOUTUBE_COMMENT_PAGES = 10
 MAX_INSTAGRAM_COMMENT_PAGES = 10
+MAX_TIKTOK_COMMENT_PAGES = 10
 
 # ── Nickname, Typo & Alias Dictionary ─────────────────────────────────────────
 NICKNAMES = {
@@ -1391,7 +1397,7 @@ SPANISH_CHATTER_WORDS = {
     "favor",
 }
 
-# Spanish-specific tokens used for language detection (excluding ambiguous English words)
+# Spanish-specific tokens used for language detection (excluding ambiguous English/football words)
 SPANISH_DETECTION_TOKENS = SPANISH_CHATTER_WORDS - {
     "a",
     "no",
@@ -1432,49 +1438,85 @@ SPANISH_DETECTION_TOKENS = SPANISH_CHATTER_WORDS - {
     "pura",
     "dia",
     "hoy",
-} | {
     "es",
+    "si",
+    "crack",
+    "fenomeno",
+} | {
     "creo",
     "que",
     "hermano",
-    "para",
-    "mi",
     "obvio",
     "seguro",
     "yo",
     "digo",
     "facil",
-    "el",
     "mejor",
     "claro",
-    "si",
     "jugador",
     "leyenda",
-    "crack",
 }
+
+# Unambiguous multi-word Spanish phrases used for language detection
+SPANISH_DETECTION_PHRASES = (
+    "para mi",
+    "el mejor",
+    "la mejor",
+    "sin duda",
+    "por supuesto",
+    "claro que si",
+    "si o si",
+    "creo que",
+    "seguro que",
+    "yo digo",
+    "es facil",
+)
 
 CHATTER_WORDS |= SPANISH_CHATTER_WORDS
 
 
-def detect_comment_language(comment_text, caption_or_title=""):
+def detect_comment_language(comment_text, caption_or_title="", matched_player=None):
     """Detects whether to reply in Spanish ('es') or English ('en').
 
-    Returns 'es' when the parent caption contains '/es/' or 'utm_content=es',
-    or when the comment uses Spanish punctuation or Spanish chatter tokens.
+    Anchors to parent caption cues (Spanish URL markers and Spanish punctuation)
+    before checking comment-level Spanish punctuation, unambiguous multi-word
+    Spanish phrases, and unambiguous Spanish tokens (excluding tokens belonging
+    to ``matched_player`` when provided).
     """
-    caption_lower = str(caption_or_title or "").lower()
-    if "/es/" in caption_lower or "utm_content=es" in caption_lower:
+    raw_caption = str(caption_or_title or "")
+    caption_lower = raw_caption.lower()
+    if (
+        "/es/" in caption_lower
+        or "utm_content=es" in caption_lower
+        or any(ch in raw_caption for ch in ("¿", "¡"))
+    ):
         return "es"
 
     raw_comment = str(comment_text or "")
-    if any(ch in raw_comment for ch in ("¿", "¡", "ñ", "Ñ")):
+    if any(ch in raw_comment for ch in ("¿", "¡")):
         return "es"
+
+    player_tokens = set(normalize_text(matched_player).split()) if matched_player else set()
+    if "ñ" in raw_comment or "Ñ" in raw_comment:
+        if not player_tokens:
+            return "es"
+        for raw_word in re.findall(r"[^\s]+", raw_comment):
+            if ("ñ" in raw_word or "Ñ" in raw_word) and normalize_text(
+                raw_word
+            ) not in player_tokens:
+                return "es"
 
     norm_comment = normalize_text(raw_comment)
     if norm_comment:
         words = norm_comment.split()
-        if any(w in SPANISH_DETECTION_TOKENS for w in words):
-            return "es"
+        if player_tokens:
+            words = [w for w in words if w not in player_tokens]
+        if words:
+            padded = f" {' '.join(words)} "
+            if any(f" {phrase} " in padded for phrase in SPANISH_DETECTION_PHRASES):
+                return "es"
+            if any(w in SPANISH_DETECTION_TOKENS for w in words):
+                return "es"
 
     return "en"
 
@@ -1933,7 +1975,7 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
         matched_player = match_comment_to_pool(text, pool, pool_type=matched_game_id)
         if matched_player:
             total_matched += 1
-            reply_lang = detect_comment_language(text, caption_text)
+            reply_lang = detect_comment_language(text, caption_text, matched_player=matched_player)
             reply_msg = build_reply_message(
                 matched_player,
                 platform="youtube",
@@ -2239,7 +2281,7 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
             matched_player = match_comment_to_pool(c_text, pool, pool_type=matched_game_id)
             if matched_player:
                 total_matched += 1
-                reply_lang = detect_comment_language(c_text, caption)
+                reply_lang = detect_comment_language(c_text, caption, matched_player=matched_player)
                 reply_msg = build_reply_message(
                     matched_player,
                     platform="instagram",
@@ -2314,6 +2356,356 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
     }
 
 
+# ── TikTok Business API Engine ───────────────────────────────────────────────
+
+
+def _tiktok_business_request(url, access_token, method="GET", payload=None):
+    """Executes an authenticated TikTok Business API request and validates its response code."""
+    headers = {"Access-Token": access_token}
+    data = None
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    if isinstance(body, dict) and body.get("code", 0) != 0:
+        raise RuntimeError(
+            f"TikTok Business API error (code={body.get('code')}): {body.get('message', 'Unknown error')}"
+        )
+    return body if isinstance(body, dict) else {}
+
+
+def _is_own_tiktok_author(
+    author_username, author_user_id, my_username, business_id, is_owner=False
+):
+    if is_owner:
+        return True
+    if (
+        my_username
+        and author_username
+        and author_username.strip().lstrip("@").lower() == my_username.lower()
+    ):
+        return True
+    if business_id and author_user_id is not None and str(author_user_id) == str(business_id):
+        return True
+    return False
+
+
+def run_tiktok_auto_replies(dry_run=False, limit=15, my_username=None, required=True):
+    """Scans recent TikTok videos via TikTok Business API and posts auto-replies.
+
+    Requires TikTok Business API credentials (``private/tiktok_business_config.json``)
+    with approved ``comment.list`` and ``comment.list.manage`` scopes—separate from the
+    Content Posting API v2 token in ``private/tiktok_config.json``.
+    """
+    if not os.path.exists(TIKTOK_BUSINESS_CONFIG_FILE):
+        if not required:
+            print(
+                "⏭️ [AUTO-REPLY] TikTok Business API credentials not configured "
+                "(private/tiktok_business_config.json not found). Skipping TikTok."
+            )
+            return {
+                "platform": "tiktok",
+                "ok": True,
+                "skipped": True,
+                "reason": "missing_credentials",
+                "error_type": None,
+                "error": None,
+                "checked": 0,
+                "matched": 0,
+                "replied": 0,
+            }
+        msg = (
+            "private/tiktok_business_config.json not found. TikTok comment auto-replies "
+            "require TikTok Business API credentials with comment.list and comment.list.manage scopes."
+        )
+        print(f"❌ {msg}")
+        return {
+            "platform": "tiktok",
+            "ok": False,
+            "skipped": False,
+            "error_type": "missing_credentials",
+            "error": msg,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
+
+    try:
+        with open(TIKTOK_BUSINESS_CONFIG_FILE, "r", encoding="utf-8") as f:
+            config = json.load(f)
+    except Exception as e:
+        msg = f"Failed to parse private/tiktok_business_config.json: {e}"
+        print(f"❌ {msg}")
+        return {
+            "platform": "tiktok",
+            "ok": False,
+            "skipped": False,
+            "error_type": "invalid_credentials",
+            "error": msg,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
+
+    access_token = config.get("access_token") if isinstance(config, dict) else None
+    business_id = config.get("business_id") if isinstance(config, dict) else None
+    if not access_token or not business_id:
+        msg = "private/tiktok_business_config.json is missing required access_token or business_id."
+        print(f"❌ {msg}")
+        return {
+            "platform": "tiktok",
+            "ok": False,
+            "skipped": False,
+            "error_type": "invalid_credentials",
+            "error": msg,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
+
+    if my_username is None:
+        resolved = ""
+        for key in ("username", "display_name", "my_username"):
+            val = config.get(key)
+            if isinstance(val, str) and val.strip():
+                resolved = val.strip().lstrip("@")
+                break
+        my_username = resolved
+    elif isinstance(my_username, str):
+        my_username = my_username.strip().lstrip("@")
+    else:
+        my_username = ""
+
+    api_base = str(config.get("api_base_url") or TIKTOK_BUSINESS_API_BASE_URL).rstrip("/")
+
+    ledger = load_ledger(TIKTOK_LEDGER_FILE)
+    all_pools = get_all_active_daily_answer_pools()
+
+    print(f"\n🎵 Scanning recent {limit} TikTok videos for comments...")
+
+    videos_query = urllib.parse.urlencode(
+        {
+            "business_id": str(business_id),
+            "fields": json.dumps(["item_id", "caption", "comments"]),
+            "max_count": limit,
+        }
+    )
+    videos_url = f"{api_base}/business/video/list/?{videos_query}"
+    try:
+        videos_resp = _tiktok_business_request(videos_url, access_token)
+        videos = (videos_resp.get("data") or {}).get("videos", [])
+    except Exception as e:
+        err_text = str(e).replace(str(access_token), "[REDACTED]")
+        print(f"❌ Failed to fetch TikTok video list: {err_text}")
+        return {
+            "platform": "tiktok",
+            "ok": False,
+            "skipped": False,
+            "error_type": "initial_fetch_failed",
+            "error": err_text,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
+
+    total_checked = 0
+    total_matched = 0
+    total_replied = 0
+
+    for video in videos:
+        comment_count = video.get("comments")
+        if comment_count is not None and comment_count <= 0:
+            continue
+
+        video_id = video.get("item_id") or video.get("video_id") or video.get("id")
+        if not video_id:
+            continue
+        caption = video.get("caption") or video.get("title") or ""
+
+        pool = extract_pool_from_caption(caption, all_pools)
+        if not pool:
+            print(
+                f"⚠️ [AUTO-REPLY] Could not resolve answer pool for TikTok post "
+                f"'{(caption or '').splitlines()[0][:45] if caption else video_id}'. Skipping reply matching."
+            )
+            continue
+
+        matched_pool = next((p for p in all_pools if p.get("players") is pool), None)
+        if matched_pool is None:
+            matched_pool = next((p for p in all_pools if p.get("players") == pool), None)
+        matched_game_id = matched_pool.get("type") if matched_pool else None
+        is_played_with = matched_game_id == "played_with"
+
+        comments = []
+        cursor = None
+        pages_fetched = 0
+        while pages_fetched < MAX_TIKTOK_COMMENT_PAGES:
+            params = {
+                "business_id": str(business_id),
+                "video_id": str(video_id),
+                "status": "ALL",
+                "count": 50,
+            }
+            if cursor is not None:
+                params["cursor"] = str(cursor)
+            comm_url = f"{api_base}/business/comment/list/?{urllib.parse.urlencode(params)}"
+            try:
+                payload = _tiktok_business_request(comm_url, access_token)
+                data = payload.get("data") or {}
+                comments.extend(data.get("comments", []))
+                pages_fetched += 1
+                if not data.get("has_more") or data.get("cursor") is None:
+                    break
+                cursor = data.get("cursor")
+            except Exception as e:
+                err_text = str(e).replace(str(access_token), "[REDACTED]")
+                print(
+                    f"⚠️ [AUTO-REPLY] Failed to fetch TikTok comments for video {video_id} "
+                    f"(page {pages_fetched + 1}): {err_text}"
+                )
+                break
+
+        for c in comments:
+            total_checked += 1
+            c_id = c.get("comment_id") or c.get("id")
+            if not c_id:
+                continue
+            c_id = str(c_id)
+            c_user = c.get("username") or c.get("display_name") or ""
+            c_user_id = c.get("user_id")
+            c_text = c.get("text") or ""
+
+            if _is_own_tiktok_author(
+                c_user, c_user_id, my_username, business_id, is_owner=bool(c.get("owner"))
+            ):
+                continue
+
+            if c_id in ledger:
+                continue
+
+            # Live API check: verify if we already replied to this comment on TikTok
+            reply_list = c.get("reply_list")
+            if reply_list is None:
+                reply_count = c.get("replies") or c.get("reply_count") or 0
+                if reply_count > 0:
+                    rep_params = urllib.parse.urlencode(
+                        {
+                            "business_id": str(business_id),
+                            "video_id": str(video_id),
+                            "comment_id": c_id,
+                            "count": 50,
+                        }
+                    )
+                    rep_url = f"{api_base}/business/comment/reply/list/?{rep_params}"
+                    try:
+                        rep_payload = _tiktok_business_request(rep_url, access_token)
+                        reply_list = (rep_payload.get("data") or {}).get("comments", [])
+                    except Exception as e:
+                        err_text = str(e).replace(str(access_token), "[REDACTED]")
+                        print(
+                            f"⚠️ [AUTO-REPLY] Failed to fetch TikTok replies for comment {c_id}: {err_text}"
+                        )
+                        reply_list = []
+                else:
+                    reply_list = []
+
+            already_replied = any(
+                _is_own_tiktok_author(
+                    rep.get("username") or rep.get("display_name") or "",
+                    rep.get("user_id"),
+                    my_username,
+                    business_id,
+                    is_owner=bool(rep.get("owner")),
+                )
+                for rep in (reply_list or [])
+            )
+            if already_replied:
+                if not dry_run:
+                    ledger[c_id] = {"status": "already_replied_live"}
+                    save_ledger(TIKTOK_LEDGER_FILE, ledger)
+                continue
+
+            matched_player = match_comment_to_pool(c_text, pool, pool_type=matched_game_id)
+            if matched_player:
+                total_matched += 1
+                reply_lang = detect_comment_language(c_text, caption, matched_player=matched_player)
+                reply_msg = build_reply_message(
+                    matched_player,
+                    platform="tiktok",
+                    is_played_with=is_played_with,
+                    game_id=matched_game_id,
+                    lang=reply_lang,
+                )
+
+                print("\n✨ [TIKTOK MATCH FOUND!]")
+                print(
+                    f"  • Video:    {(caption or '').splitlines()[0][:45] if caption else video_id}..."
+                )
+                print(f"  • User:     @{c_user}")
+                print(f'  • Comment:  "{c_text}"')
+                print(f"  • Answer:   ✅ {matched_player}")
+                print(f'  • Reply:    "{reply_msg}"')
+
+                if dry_run:
+                    print("  [DRY-RUN] Reply skipped.")
+                else:
+                    try:
+                        post_url = f"{api_base}/business/comment/reply/create/"
+                        res = _tiktok_business_request(
+                            post_url,
+                            access_token,
+                            method="POST",
+                            payload={
+                                "business_id": str(business_id),
+                                "video_id": str(video_id),
+                                "comment_id": c_id,
+                                "text": reply_msg,
+                            },
+                        )
+                        reply_id = (res.get("data") or {}).get("comment_id")
+                        print(f"  🚀 TikTok reply posted! (ID: {reply_id})")
+
+                        ledger[c_id] = {
+                            "video_id": str(video_id),
+                            "username": c_user,
+                            "comment_text": c_text,
+                            "matched_player": matched_player,
+                            "reply_text": reply_msg,
+                            "reply_id": reply_id,
+                            "timestamp": datetime.datetime.now().isoformat(),
+                        }
+                        save_ledger(TIKTOK_LEDGER_FILE, ledger)
+                        total_replied += 1
+                    except urllib.error.HTTPError as e:
+                        err_body = (
+                            e.read()
+                            .decode("utf-8", errors="replace")
+                            .replace(str(access_token), "[REDACTED]")
+                        )
+                        print(f"  ❌ Failed to post TikTok reply (HTTP {e.code}): {err_body}")
+                    except Exception as e:
+                        err_text = str(e).replace(str(access_token), "[REDACTED]")
+                        print(f"  ❌ Error posting TikTok reply: {err_text}")
+
+    print("\n📊 --- [TIKTOK AUTO-REPLY SUMMARY] ---")
+    print(f"Comments Inspected: {total_checked}")
+    print(f"Correct Answers:    {total_matched}")
+    print(f"Replies Sent:       {total_replied} {'(Dry-run mode)' if dry_run else ''}")
+    print("--------------------------------------\n")
+    return {
+        "platform": "tiktok",
+        "ok": True,
+        "skipped": False,
+        "error_type": None,
+        "error": None,
+        "checked": total_checked,
+        "matched": total_matched,
+        "replied": total_replied,
+    }
+
+
 # ── Main Entrypoint ───────────────────────────────────────────────────────────
 
 
@@ -2323,6 +2715,12 @@ def run_all_replies(dry_run=False, limit=20, platform="all"):
         results["youtube"] = run_youtube_auto_replies(dry_run=dry_run, limit=limit)
     if platform in ("all", "instagram"):
         results["instagram"] = run_instagram_auto_replies(dry_run=dry_run, limit=limit)
+    if platform in ("all", "tiktok"):
+        results["tiktok"] = run_tiktok_auto_replies(
+            dry_run=dry_run,
+            limit=limit,
+            required=(platform == "tiktok"),
+        )
     return results
 
 
@@ -2335,13 +2733,14 @@ def has_fatal_auto_reply_errors(results):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Playmaker Multi-Platform Comment Auto-Reply Engine (YouTube & Instagram)"
+        description="Playmaker Multi-Platform Comment Auto-Reply Engine (YouTube, Instagram & TikTok)"
     )
     parser.add_argument(
         "--dry-run", action="store_true", help="Preview matches and replies without posting"
     )
     parser.add_argument("--youtube", action="store_true", help="Run on YouTube only")
     parser.add_argument("--instagram", action="store_true", help="Run on Instagram only")
+    parser.add_argument("--tiktok", action="store_true", help="Run on TikTok Business API only")
     parser.add_argument(
         "--limit", type=int, default=20, help="Number of recent posts/videos to scan (default 20)"
     )
@@ -2356,11 +2755,16 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
 
-    platform = "all"
-    if args.youtube and not args.instagram:
-        platform = "youtube"
-    elif args.instagram and not args.youtube:
-        platform = "instagram"
+    selected_platforms = [
+        name
+        for name, enabled in (
+            ("youtube", args.youtube),
+            ("instagram", args.instagram),
+            ("tiktok", args.tiktok),
+        )
+        if enabled
+    ]
+    platform = selected_platforms[0] if len(selected_platforms) == 1 else "all"
 
     if args.daemon:
         print(

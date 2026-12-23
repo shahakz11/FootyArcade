@@ -1,4 +1,4 @@
-name: Social Media Auto-Reply Bot (YouTube & Instagram)
+name: Social Media Auto-Reply Bot (YouTube, Instagram & TikTok)
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ on:
         default: false
         type: boolean
       platform:
-        description: 'Platform to scan (all, youtube, instagram)'
+        description: 'Platform to scan (all, youtube, instagram, tiktok)'
         required: false
         default: 'all'
         type: choice
@@ -17,6 +17,7 @@ on:
           - all
           - youtube
           - instagram
+          - tiktok
       limit:
         description: 'Number of recent posts/videos to scan'
         required: false
@@ -64,6 +65,7 @@ jobs:
           youtube-token-json: ${{ secrets.YOUTUBE_TOKEN_JSON }}
           youtube-token-base64: ${{ secrets.YOUTUBE_TOKEN_BASE64 }}
           instagram-config: ${{ secrets.INSTAGRAM_CONFIG }}
+          tiktok-business-config: ${{ secrets.TIKTOK_BUSINESS_CONFIG }}
 
       - name: Run Auto-Reply Engine
         env:
@@ -81,6 +83,8 @@ jobs:
             CMD+=(--youtube)
           elif [ "$INPUT_PLATFORM" = "instagram" ]; then
             CMD+=(--instagram)
+          elif [ "$INPUT_PLATFORM" = "tiktok" ]; then
+            CMD+=(--tiktok)
           fi
           if [ "$INPUT_DRY_RUN" = "true" ]; then
             CMD+=(--dry-run)
@@ -103,4 +107,5 @@ jobs:
           rm -f \
             private/youtube_token.json \
             private/youtube_token.pickle \
-            private/instagram_config.json
+            private/instagram_config.json \
+            private/tiktok_business_config.json

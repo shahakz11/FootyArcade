@@ -1987,5 +1987,488 @@ class TestSpanishLocalizationAutoReply(unittest.TestCase):
         )
 
 
+class TestLanguageDetectionRegressions(unittest.TestCase):
+    """Regression tests for EN/ES language detection false positives and player-name token stripping."""
+
+    def test_eight_english_false_positive_comments_route_to_english(self):
+        from scripts.auto_reply_comments import detect_comment_language
+
+        en_caption = "WHO AM I? #20 ⚽️ Drop your guess below! playmaker.best"
+        regression_cases = [
+            ("El Shaarawy", "Stephan El Shaarawy"),
+            ("El Hadji Diouf", "El Hadji Diouf"),
+            ("El Kaabi", "Ayoub El Kaabi"),
+            ("El Clasico legend", "Luka Modrić"),
+            ("El Nino Torres", "Fernando Torres"),
+            ("El Fenomeno", "Ronaldo"),
+            ("He is a crack player, Eden Hazard", "Eden Hazard"),
+            ("Si! Cristiano Ronaldo", "Cristiano Ronaldo"),
+        ]
+        for comment, player in regression_cases:
+            with self.subTest(comment=comment, mode="without_matched_player"):
+                self.assertEqual(
+                    detect_comment_language(comment, en_caption),
+                    "en",
+                    f"Expected 'en' without matched_player for {comment!r}",
+                )
+            with self.subTest(comment=comment, mode="with_matched_player"):
+                self.assertEqual(
+                    detect_comment_language(comment, en_caption, matched_player=player),
+                    "en",
+                    f"Expected 'en' with matched_player={player!r} for {comment!r}",
+                )
+
+    def test_player_name_token_stripping_and_multiword_spanish_phrases(self):
+        from scripts.auto_reply_comments import detect_comment_language
+
+        en_caption = "Name ONE player who played for Liverpool & Uruguay ⚽️ #Shorts"
+
+        # Player name containing ñ does not falsely trigger Spanish when matched_player is passed
+        self.assertEqual(
+            detect_comment_language("Darwin Núñez", en_caption, matched_player="Darwin Núñez"),
+            "en",
+        )
+        # Spanish punctuation or non-player ñ still triggers Spanish
+        self.assertEqual(
+            detect_comment_language("¡Darwin Núñez!", en_caption, matched_player="Darwin Núñez"),
+            "es",
+        )
+        self.assertEqual(
+            detect_comment_language(
+                "Año 2023 Darwin Núñez", en_caption, matched_player="Darwin Núñez"
+            ),
+            "es",
+        )
+
+        # Unambiguous multi-word Spanish phrases still detect Spanish even after player stripping
+        self.assertEqual(
+            detect_comment_language(
+                "para mi Stephan El Shaarawy", en_caption, matched_player="Stephan El Shaarawy"
+            ),
+            "es",
+        )
+        self.assertEqual(
+            detect_comment_language("el mejor Xavi", en_caption, matched_player="Xavi"),
+            "es",
+        )
+
+    def test_caption_anchored_spanish_cues_and_english_player_tilde_caption(self):
+        from scripts.auto_reply_comments import detect_comment_language
+
+        # Spanish punctuation in parent caption anchors ambiguous comment to Spanish
+        self.assertEqual(
+            detect_comment_language("Modric", caption_or_title="¿QUIÉN SOY? #20 ⚽️ #Shorts"),
+            "es",
+        )
+        self.assertEqual(
+            detect_comment_language("Modric", caption_or_title="¡Adivina el futbolista! #Shorts"),
+            "es",
+        )
+        # English caption with a player name containing ñ stays English
+        self.assertEqual(
+            detect_comment_language(
+                "Nico Williams",
+                caption_or_title="WHO AM I? #20 | Played with Iñaki Williams #Shorts",
+                matched_player="Nico Williams",
+            ),
+            "en",
+        )
+
+
+class TestTikTokAutoReplySupport(unittest.TestCase):
+    """Tests for TikTok reply templates, gated TikTok Business API runner, and CI wiring."""
+
+    def test_tiktok_comment_reply_templates_en_and_es(self):
+        from scripts.auto_reply_comments import build_reply_message
+        from scripts.social_config import get_active_mode_count, get_comment_reply_templates
+
+        mode_count = get_active_mode_count()
+        for is_played_with in (False, True):
+            en_templates = get_comment_reply_templates(
+                platform="tiktok",
+                is_played_with=is_played_with,
+                game_id="played_with" if is_played_with else "this_and_that",
+                lang="en",
+            )
+            self.assertEqual(len(en_templates), 5)
+            for tmpl in en_templates:
+                rendered = tmpl.format(player="Stephan El Shaarawy")
+                self.assertIn("link in bio", rendered.lower())
+                self.assertIn("utm_source=tiktok", rendered)
+                self.assertIn("utm_medium=comment_reply", rendered)
+                self.assertNotIn("/es/", rendered)
+
+            es_templates = get_comment_reply_templates(
+                platform="tiktok",
+                is_played_with=is_played_with,
+                game_id="played_with" if is_played_with else "this_and_that",
+                lang="es",
+            )
+            self.assertEqual(len(es_templates), 5)
+            for tmpl in es_templates:
+                rendered = tmpl.format(player="Luka Modrić")
+                self.assertIn("enlace en la bio", rendered.lower())
+                self.assertIn("utm_source=tiktok", rendered)
+                self.assertIn("/es/", rendered)
+                self.assertIn("utm_content=es", rendered)
+
+            self.assertTrue(any(str(mode_count) in t for t in en_templates))
+            self.assertTrue(any(str(mode_count) in t for t in es_templates))
+
+        tt_msg = build_reply_message(
+            "Luka Modrić",
+            platform="tiktok",
+            is_played_with=False,
+            game_id="player_chain",
+            lang="en",
+        )
+        self.assertIn("utm_source=tiktok", tt_msg)
+        self.assertIn("link in bio", tt_msg.lower())
+
+    def test_tiktok_runner_configured_live_posts_replies_and_persists_ledger(self):
+        import io
+        import json
+        import tempfile
+        from contextlib import redirect_stdout
+        from unittest.mock import MagicMock, patch
+        import scripts.auto_reply_comments as ar
+
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 1,
+                "statement_a": "Played for AC Milan",
+                "statement_b": "Played for Roma",
+                "players": ["Stephan El Shaarawy", "Luka Modrić"],
+            }
+        ]
+
+        def _make_resp(payload):
+            resp = MagicMock()
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            resp.__exit__.return_value = False
+            return resp
+
+        posted_payloads = []
+
+        def fake_urlopen(req, timeout=10):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            method = req.get_method() if hasattr(req, "get_method") else "GET"
+            self.assertEqual(req.headers.get("Access-token"), "TEST_TT_BIZ_TOKEN")
+
+            if "/business/video/list/" in url:
+                return _make_resp(
+                    {
+                        "code": 0,
+                        "message": "OK",
+                        "data": {
+                            "videos": [
+                                {
+                                    "item_id": "vid_tt_1",
+                                    "caption": "THIS & THAT #1 | Played for AC Milan & Played for Roma",
+                                    "comments": 4,
+                                }
+                            ]
+                        },
+                    }
+                )
+            if "/business/comment/list/" in url:
+                return _make_resp(
+                    {
+                        "code": 0,
+                        "message": "OK",
+                        "data": {
+                            "comments": [
+                                {
+                                    "comment_id": "tt_c_own",
+                                    "text": "El Shaarawy",
+                                    "username": "playmaker_official",
+                                    "owner": True,
+                                    "replies": 0,
+                                },
+                                {
+                                    "comment_id": "tt_c_replied",
+                                    "text": "El Shaarawy",
+                                    "username": "fan_already",
+                                    "replies": 1,
+                                },
+                                {
+                                    "comment_id": "tt_c_en",
+                                    "text": "El Shaarawy",
+                                    "username": "en_fan",
+                                    "replies": 0,
+                                },
+                                {
+                                    "comment_id": "tt_c_es",
+                                    "text": "para mi Modric",
+                                    "username": "es_fan",
+                                    "replies": 0,
+                                },
+                            ],
+                            "has_more": False,
+                        },
+                    }
+                )
+            if "/business/comment/reply/list/" in url:
+                return _make_resp(
+                    {
+                        "code": 0,
+                        "message": "OK",
+                        "data": {
+                            "comments": [
+                                {
+                                    "comment_id": "tt_rep_existing",
+                                    "username": "playmaker_official",
+                                    "owner": True,
+                                    "text": "Already replied",
+                                }
+                            ]
+                        },
+                    }
+                )
+            if "/business/comment/reply/create/" in url and method == "POST":
+                body = json.loads(req.data.decode("utf-8"))
+                posted_payloads.append(body)
+                return _make_resp(
+                    {
+                        "code": 0,
+                        "message": "OK",
+                        "data": {"comment_id": f"reply_for_{body['comment_id']}"},
+                    }
+                )
+            raise AssertionError(f"Unexpected TikTok API URL: {method} {url}")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tt_cfg = os.path.join(tmpdir, "tiktok_business_config.json")
+            tt_ledger = os.path.join(tmpdir, "tiktok_replies_ledger.json")
+            with open(tt_cfg, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "access_token": "TEST_TT_BIZ_TOKEN",
+                        "business_id": "biz_12345",
+                        "username": "playmaker_official",
+                    },
+                    f,
+                )
+
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "TIKTOK_BUSINESS_CONFIG_FILE", tt_cfg),
+                patch.object(ar, "TIKTOK_LEDGER_FILE", tt_ledger),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=pools),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen),
+                redirect_stdout(buf),
+            ):
+                res = ar.run_tiktok_auto_replies(dry_run=False, limit=5)
+
+            self.assertTrue(res["ok"])
+            self.assertFalse(res["skipped"])
+            self.assertEqual(res["checked"], 4)
+            self.assertEqual(res["matched"], 2)
+            self.assertEqual(res["replied"], 2)
+            self.assertEqual(len(posted_payloads), 2)
+
+            by_comment = {p["comment_id"]: p["text"] for p in posted_payloads}
+            # "El Shaarawy" must route to English, NOT Spanish
+            self.assertIn("utm_source=tiktok", by_comment["tt_c_en"])
+            self.assertIn("link in bio", by_comment["tt_c_en"].lower())
+            self.assertNotIn("/es/", by_comment["tt_c_en"])
+            # "para mi Modric" must route to Spanish
+            self.assertIn("utm_source=tiktok", by_comment["tt_c_es"])
+            self.assertIn("/es/", by_comment["tt_c_es"])
+            self.assertIn("utm_content=es", by_comment["tt_c_es"])
+            self.assertIn("enlace en la bio", by_comment["tt_c_es"].lower())
+
+            saved_ledger = load_ledger(tt_ledger)
+            self.assertIn("tt_c_en", saved_ledger)
+            self.assertIn("tt_c_es", saved_ledger)
+            self.assertEqual(saved_ledger["tt_c_replied"]["status"], "already_replied_live")
+
+    def test_tiktok_runner_dry_run_matches_without_posting_or_writing_ledger(self):
+        import io
+        import json
+        import tempfile
+        from contextlib import redirect_stdout
+        from unittest.mock import MagicMock, patch
+        import scripts.auto_reply_comments as ar
+
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 1,
+                "statement_a": "Played for AC Milan",
+                "statement_b": "Played for Roma",
+                "players": ["Stephan El Shaarawy"],
+            }
+        ]
+
+        def _make_resp(payload):
+            resp = MagicMock()
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            resp.__exit__.return_value = False
+            return resp
+
+        def fake_urlopen(req, timeout=10):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            method = req.get_method() if hasattr(req, "get_method") else "GET"
+            if method == "POST":
+                raise AssertionError("Dry-run must not POST TikTok replies")
+            if "/business/video/list/" in url:
+                return _make_resp(
+                    {
+                        "code": 0,
+                        "data": {
+                            "videos": [
+                                {
+                                    "item_id": "vid_tt_dry",
+                                    "caption": "THIS & THAT #1 | Played for AC Milan & Played for Roma",
+                                    "comments": 1,
+                                }
+                            ]
+                        },
+                    }
+                )
+            if "/business/comment/list/" in url:
+                return _make_resp(
+                    {
+                        "code": 0,
+                        "data": {
+                            "comments": [
+                                {
+                                    "comment_id": "tt_c_dry",
+                                    "text": "El Shaarawy",
+                                    "username": "fan_dry",
+                                    "replies": 0,
+                                }
+                            ],
+                            "has_more": False,
+                        },
+                    }
+                )
+            raise AssertionError(f"Unexpected URL: {url}")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tt_cfg = os.path.join(tmpdir, "tiktok_business_config.json")
+            tt_ledger = os.path.join(tmpdir, "tiktok_replies_ledger.json")
+            with open(tt_cfg, "w", encoding="utf-8") as f:
+                json.dump({"access_token": "TEST_TT_BIZ_TOKEN", "business_id": "biz_12345"}, f)
+
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "TIKTOK_BUSINESS_CONFIG_FILE", tt_cfg),
+                patch.object(ar, "TIKTOK_LEDGER_FILE", tt_ledger),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=pools),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen),
+                redirect_stdout(buf),
+            ):
+                results = ar.main(["--tiktok", "--dry-run", "--limit", "5"])
+
+            self.assertTrue(results["tiktok"]["ok"])
+            self.assertEqual(results["tiktok"]["matched"], 1)
+            self.assertEqual(results["tiktok"]["replied"], 0)
+            self.assertFalse(os.path.exists(tt_ledger))
+
+    def test_tiktok_unconfigured_skips_in_all_mode_and_fails_in_tiktok_mode(self):
+        import io
+        import tempfile
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        ok_yt = {
+            "platform": "youtube",
+            "ok": True,
+            "error_type": None,
+            "error": None,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
+        ok_ig = {
+            "platform": "instagram",
+            "ok": True,
+            "error_type": None,
+            "error": None,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            missing_cfg = os.path.join(tmpdir, "does_not_exist.json")
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "TIKTOK_BUSINESS_CONFIG_FILE", missing_cfg),
+                patch.object(ar, "run_youtube_auto_replies", return_value=ok_yt),
+                patch.object(ar, "run_instagram_auto_replies", return_value=ok_ig),
+                redirect_stdout(buf),
+            ):
+                # Default (platform="all") skips TikTok cleanly and succeeds
+                results = ar.main(["--dry-run"])
+                self.assertFalse(ar.has_fatal_auto_reply_errors(results))
+                self.assertTrue(results["tiktok"]["ok"])
+                self.assertTrue(results["tiktok"]["skipped"])
+                self.assertEqual(results["tiktok"]["reason"], "missing_credentials")
+
+                # Explicit --tiktok fails closed with exit code 1
+                with self.assertRaises(SystemExit) as ctx:
+                    ar.main(["--tiktok", "--dry-run"])
+                self.assertEqual(ctx.exception.code, 1)
+
+    def test_tiktok_initial_fetch_failure_redacts_access_token(self):
+        import io
+        import json
+        import tempfile
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tt_cfg = os.path.join(tmpdir, "tiktok_business_config.json")
+            with open(tt_cfg, "w", encoding="utf-8") as f:
+                json.dump({"access_token": "SECRET_TT_BIZ_TOKEN_999", "business_id": "biz_1"}, f)
+
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "TIKTOK_BUSINESS_CONFIG_FILE", tt_cfg),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=[]),
+                patch(
+                    "urllib.request.urlopen",
+                    side_effect=RuntimeError("API error with SECRET_TT_BIZ_TOKEN_999"),
+                ),
+                redirect_stdout(buf),
+            ):
+                res = ar.run_tiktok_auto_replies(dry_run=True, limit=1)
+                self.assertFalse(res["ok"])
+                self.assertEqual(res["error_type"], "initial_fetch_failed")
+                self.assertNotIn("SECRET_TT_BIZ_TOKEN_999", res["error"])
+                self.assertNotIn("SECRET_TT_BIZ_TOKEN_999", buf.getvalue())
+
+    def test_ci_state_sync_and_workflows_wire_tiktok_support(self):
+        import scripts.ci_state_sync as state_sync
+
+        self.assertIn("tiktok_replies_ledger.json", state_sync.ALLOWED_STATE_FILES)
+        self.assertIn("tiktok_business_config.json", state_sync.FORBIDDEN_CREDENTIAL_FILES)
+
+        wf_path = os.path.join(BASE_DIR, ".github", "workflows", "auto_reply_comments.yml")
+        with open(wf_path, "r", encoding="utf-8") as f:
+            wf_text = f.read()
+        self.assertIn("- tiktok", wf_text)
+        self.assertIn("--tiktok", wf_text)
+        self.assertIn("TIKTOK_BUSINESS_CONFIG", wf_text)
+        self.assertIn("private/tiktok_business_config.json", wf_text)
+
+        action_path = os.path.join(
+            BASE_DIR, ".github", "actions", "restore-social-credentials", "action.yml"
+        )
+        with open(action_path, "r", encoding="utf-8") as f:
+            action_text = f.read()
+        self.assertIn("^(all|youtube|instagram|tiktok)$", action_text)
+        self.assertIn("tiktok-business-config:", action_text)
+        self.assertIn("private/tiktok_business_config.json", action_text)
+
+
 if __name__ == "__main__":
     unittest.main()

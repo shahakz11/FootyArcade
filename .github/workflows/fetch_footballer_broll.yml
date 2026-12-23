@@ -1,0 +1,276 @@
+name: Fetch Footballer Portrait B-Roll
+
+on:
+  schedule:
+    # Every Wednesday at 05:00 UTC (avoids Sunday outreach and Monday fixtures sync)
+    - cron: '0 5 * * 3'
+  workflow_dispatch:
+    inputs:
+      players:
+        description: 'Optional comma-separated footballer names (leave empty to auto-discover from daily schedule)'
+        required: false
+        default: ''
+        type: string
+      limit:
+        description: 'Maximum total clips to fetch in this run (1-20)'
+        required: false
+        default: '3'
+        type: string
+      max_per_player:
+        description: 'Maximum clips to fetch per footballer (1-3)'
+        required: false
+        default: '1'
+        type: string
+      max_duration:
+        description: 'Maximum trimmed clip duration in seconds (default: 9)'
+        required: false
+        default: '9'
+        type: string
+      dry_run:
+        description: 'Plan target footballers and queries without downloading or opening a PR'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fetch-footballer-broll
+  cancel-in-progress: false
+
+jobs:
+  fetch-footballer-broll:
+    name: Fetch Watermark-Free 9:16 Footballer B-Roll
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ensure FFmpeg is installed
+        uses: ./.github/actions/setup-ffmpeg
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Install Python dependencies and yt-dlp
+        run: |
+          PIPELINE_REQS="${RUNNER_TEMP}/requirements-broll.txt"
+          grep -ivE '^(playwright|greenlet)==' requirements.txt > "$PIPELINE_REQS"
+          pip install --disable-pip-version-check -r "$PIPELINE_REQS"
+          pip install --disable-pip-version-check yt-dlp
+
+      - name: Run footballer b-roll unit tests
+        run: |
+          python3 scripts/run_unittest.py --fail-on-skip tests/test_fetch_footballer_broll.py
+
+      - name: Fetch and validate watermark-free footballer b-roll clips
+        env:
+          INPUT_PLAYERS: ${{ github.event.inputs.players }}
+          INPUT_LIMIT: ${{ github.event.inputs.limit }}
+          INPUT_MAX_PER_PLAYER: ${{ github.event.inputs.max_per_player }}
+          INPUT_MAX_DURATION: ${{ github.event.inputs.max_duration }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          LIMIT_VAL="${INPUT_LIMIT:-3}"
+          if [[ ! "$LIMIT_VAL" =~ ^[0-9]+$ ]] || [ "$LIMIT_VAL" -lt 1 ] || [ "$LIMIT_VAL" -gt 20 ]; then
+            echo "❌ Invalid limit input: '$LIMIT_VAL' (must be 1-20)" >&2
+            exit 1
+          fi
+
+          MAX_PER_VAL="${INPUT_MAX_PER_PLAYER:-1}"
+          if [[ ! "$MAX_PER_VAL" =~ ^[0-9]+$ ]] || [ "$MAX_PER_VAL" -lt 1 ] || [ "$MAX_PER_VAL" -gt 3 ]; then
+            echo "❌ Invalid max_per_player input: '$MAX_PER_VAL' (must be 1-3)" >&2
+            exit 1
+          fi
+
+          MAX_DUR_VAL="${INPUT_MAX_DURATION:-9}"
+          if [[ ! "$MAX_DUR_VAL" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+            echo "❌ Invalid max_duration input: '$MAX_DUR_VAL'" >&2
+            exit 1
+          fi
+
+          CMD=(
+            python3 scripts/fetch_footballer_broll.py
+            --limit "$LIMIT_VAL"
+            --max-per-player "$MAX_PER_VAL"
+            --max-duration "$MAX_DUR_VAL"
+            --json-summary /tmp/footballer_broll_summary.json
+          )
+
+          if [ -n "$INPUT_PLAYERS" ]; then
+            CMD+=(--players "$INPUT_PLAYERS")
+          else
+            CMD+=(--auto-discover)
+          fi
+
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            CMD+=(--dry-run)
+          fi
+
+          printf 'Executing:'
+          printf ' %q' "${CMD[@]}"
+          printf '\n'
+          "${CMD[@]}"
+
+      - name: Append footballer b-roll audit summary to step summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+
+          summary_path = pathlib.Path("/tmp/footballer_broll_summary.json")
+          step_summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+          if not step_summary_path:
+              raise SystemExit(0)
+
+          lines = ["## Footballer B-Roll Fetch Summary", ""]
+          if not summary_path.is_file():
+              lines.append("_No summary JSON generated at `/tmp/footballer_broll_summary.json`._")
+          else:
+              data = json.loads(summary_path.read_text(encoding="utf-8"))
+              lines.extend(
+                  [
+                      "| Metric | Value |",
+                      "| --- | --- |",
+                      f"| Dry run | {bool(data.get('dry_run', False))} |",
+                      f"| Target players evaluated | {len(data.get('requested_players') or [])} |",
+                      f"| Skipped (existing) | {len(data.get('skipped_existing') or [])} |",
+                      f"| Accepted clips | {len(data.get('accepted') or [])} |",
+                      f"| Rejected candidates | {len(data.get('rejected') or [])} |",
+                      f"| Errors | {len(data.get('errors') or [])} |",
+                  ]
+              )
+              accepted = data.get("accepted") or []
+              if accepted:
+                  lines.extend(["", "### Accepted Clips", ""])
+                  for item in accepted:
+                      lines.append(
+                          f"- `{item.get('output_path')}` ({item.get('player')}, "
+                          f"{item.get('width')}x{item.get('height')}, codec=`{item.get('codec_mode')}`)"
+                      )
+              rejected = data.get("rejected") or []
+              if rejected:
+                  lines.extend(["", "### Rejected Candidates (first 25)", ""])
+                  for item in rejected[:25]:
+                      lines.append(f"- {item.get('player')}: {item.get('reason')}")
+
+          with open(step_summary_path, "a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload footballer b-roll audit summary artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: footballer-broll-summary
+          path: /tmp/footballer_broll_summary.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Check for newly fetched b-roll clips
+        id: changes
+        run: |
+          CHANGED="$(git status --porcelain -- assets/broll/)"
+          if [ -n "$CHANGED" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            echo "Detected newly fetched b-roll clips:"
+            echo "$CHANGED"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "No new b-roll clips were added."
+          fi
+
+      - name: Commit and open pull request for newly fetched b-roll clips
+        if: steps.changes.outputs.has_changes == 'true' && github.event.inputs.dry_run != 'true'
+        env:
+          PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+          DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$PR_AUTO_UPDATE_TOKEN" ]; then
+            export GH_TOKEN="$PR_AUTO_UPDATE_TOKEN"
+          else
+            export GH_TOKEN="$DEFAULT_GITHUB_TOKEN"
+            echo "::warning::PR_AUTO_UPDATE_TOKEN is not configured; falling back to GITHUB_TOKEN. Pull request CI checks will not trigger until PR_AUTO_UPDATE_TOKEN is configured."
+          fi
+
+          BRANCH="chore/footballer-broll-sync"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH"
+          git add assets/broll/
+          git commit -m "chore(broll): add watermark-free 9:16 footballer b-roll clips"
+
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          REMOTE_SHA="$(
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+              git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{print $1}'
+          )"
+          if [ -n "$REMOTE_SHA" ]; then
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+              git fetch --no-tags --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+          fi
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+          GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+            git push --force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA" origin "$BRANCH"
+
+          PR_BODY_FILE="$(mktemp)"
+          trap 'rm -f "$PR_BODY_FILE"' EXIT
+          python3 - <<'PY' > "$PR_BODY_FILE"
+          import json
+          import pathlib
+
+          lines = [
+              "Automated watermark-free 9:16 portrait HD (`>=720x1280`) footballer b-roll refresh.",
+              "",
+              "### Quality & Filtering Guarantees",
+              "- Pre-download watermark/repost/CapCut/overlay metadata rejection",
+              "- Post-download frame-level letterbox/pillarbox and static corner watermark inspection",
+              "- Strict 9:16 portrait HD (`>=720x1280`) validation",
+              "- Trimmed H.264 `yuv420p` MP4 with `-an` and `-movflags +faststart`",
+              "",
+          ]
+          summary_path = pathlib.Path("/tmp/footballer_broll_summary.json")
+          if summary_path.is_file():
+              data = json.loads(summary_path.read_text(encoding="utf-8"))
+              accepted = data.get("accepted") or []
+              if accepted:
+                  lines.append("### Newly Added Clips")
+                  for item in accepted:
+                      lines.append(
+                          f"- `{item.get('output_path')}` — {item.get('player')} "
+                          f"({item.get('width')}x{item.get('height')}, codec=`{item.get('codec_mode')}`)"
+                      )
+                  lines.append("")
+              rejected = data.get("rejected") or []
+              lines.append(f"Rejected candidates during filtering: **{len(rejected)}**")
+          print("\n".join(lines))
+          PY
+
+          EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --body-file "$PR_BODY_FILE"
+            echo "Updated existing pull request #${EXISTING_PR} on branch ${BRANCH}."
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(broll): add watermark-free 9:16 footballer b-roll clips" \
+              --body-file "$PR_BODY_FILE"
+          fi

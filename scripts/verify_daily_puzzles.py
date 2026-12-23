@@ -1511,6 +1511,7 @@ class PuzzleVerifier:
         self._player_resolver_len = None
         self._transfer_cutoff_date = self._load_transfer_cutoff_date()
         self._cross_csv_transfer_clubs_checked = False
+        self._all_transfer_csv_days_checked = False
 
         if self.fix_mode and not self.dry_run:
             self.all_clubs = list(self.all_clubs)
@@ -2811,16 +2812,8 @@ class PuzzleVerifier:
                 )
         return conflicts
 
-    # ── Tier 1 Deterministic Audits ──────────────────────────
-    def audit_top_transfers(self, puzzle_num):
-        if not self._cross_csv_transfer_clubs_checked:
-            self._cross_csv_transfer_clubs_checked = True
-            self.audit_cross_csv_transfer_club_names()
-        game_data, _ = load_top_transfers(puzzle_num)
-        if not game_data:
-            self.log_issue("top_transfers", puzzle_num, "ERROR", "Failed to load puzzle data")
-            return None, "", {}
-
+    def _validate_top_transfers_puzzle(self, puzzle_num, game_data):
+        """Validate a single Top Transfers puzzle payload (club or nationality mode)."""
         name = game_data.get("name", "")
         mode = game_data.get("mode", "")
         transfers = game_data.get("transfers", [])
@@ -2903,18 +2896,36 @@ class PuzzleVerifier:
                         "player",
                         p_name,
                     )
-                elif mode == "nationality" and name:
-                    p_nats = self.player_exact_nationalities.get(p_name, set())
-                    if name not in p_nats and not is_override:
-                        self.log_issue(
-                            "top_transfers",
-                            puzzle_num,
-                            "ERROR",
-                            f"Nationality mismatch for '{p_name}' in nationality transfer '{name}' "
-                            f"(all_players.json has {sorted(p_nats)})",
-                            "player",
-                            p_name,
-                        )
+                if mode == "nationality" and name and not is_override:
+                    norm_pid = normalize_entity_id(tr.get("player_id"))
+                    pid_key = str(norm_pid) if norm_pid is not None else ""
+                    catalog_rec = self.players_by_id.get(pid_key) if pid_key else None
+                    if catalog_rec is not None:
+                        actual_nat = normalize_nationality(catalog_rec.get("Nationality") or "")
+                        expected_nat = normalize_nationality(name)
+                        if expected_nat and actual_nat != expected_nat:
+                            self.log_issue(
+                                "top_transfers",
+                                puzzle_num,
+                                "ERROR",
+                                f"Nationality mismatch for '{p_name}' (player_id={pid_key}) "
+                                f"in nationality transfer '{name}' "
+                                f"(all_players.json has '{actual_nat or 'MISSING'}')",
+                                "player",
+                                p_name,
+                            )
+                    else:
+                        p_nats = self.player_exact_nationalities.get(p_name, set())
+                        if name not in p_nats:
+                            self.log_issue(
+                                "top_transfers",
+                                puzzle_num,
+                                "ERROR",
+                                f"Nationality mismatch for '{p_name}' in nationality transfer '{name}' "
+                                f"(all_players.json has {sorted(p_nats)})",
+                                "player",
+                                p_name,
+                            )
 
             if fc and not (is_override and fc == "Unknown"):
                 self.ensure_club_exists(fc, "top_transfers", puzzle_num)
@@ -2944,6 +2955,68 @@ class PuzzleVerifier:
         question = f"Are these the top record signings for {mode.upper()} '{name}'?"
         summary_str = f"Target {mode}: {name}\n" + "\n".join(summary_lines)
         return question, summary_str, {"type": "standard"}
+
+    def audit_all_transfer_csv_days(
+        self,
+        club_csv_path="daily_transfer_games.csv",
+        nationality_csv_path="daily_nationality_transfer_games.csv",
+    ):
+        """Audit all days of both club and nationality transfer CSVs regardless of even/odd parity."""
+        issues_before = len(self.issues)
+        csv_specs = (
+            ("club", club_csv_path, "selected_club"),
+            ("nationality", nationality_csv_path, "selected_nationality"),
+        )
+        for mode, csv_path, name_field in csv_specs:
+            if not csv_path or not os.path.exists(csv_path):
+                continue
+            rows_by_day = {}
+            with open(csv_path, "r", encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    try:
+                        day_num = int(float(row.get("game_day") or 0))
+                    except (TypeError, ValueError):
+                        day_num = 0
+                    rows_by_day.setdefault(day_num, []).append(row)
+
+            for day_num in sorted(rows_by_day.keys()):
+                day_rows = rows_by_day[day_num]
+                theme_name = ""
+                transfers = []
+                for r in day_rows:
+                    if not theme_name:
+                        theme_name = (r.get(name_field) or "").strip()
+                    transfers.append(
+                        {
+                            "player_id": normalize_entity_id(r.get("player_id")),
+                            "player_name": (r.get("player_name") or "").strip(),
+                            "nationality": (r.get("nationality_name") or "").strip(),
+                            "from_club_name": (r.get("from_club_name") or "").strip(),
+                            "to_club_name": (r.get("to_club_name") or "").strip(),
+                            "transfer_fee": r.get("transfer_fee", "0"),
+                            "transfer_date": r.get("transfer_date", ""),
+                        }
+                    )
+                self._validate_top_transfers_puzzle(
+                    day_num,
+                    {"mode": mode, "name": theme_name, "transfers": transfers},
+                )
+        return len(self.issues) - issues_before
+
+    # ── Tier 1 Deterministic Audits ──────────────────────────
+    def audit_top_transfers(self, puzzle_num):
+        if not self._cross_csv_transfer_clubs_checked:
+            self._cross_csv_transfer_clubs_checked = True
+            self.audit_cross_csv_transfer_club_names()
+        if not self._all_transfer_csv_days_checked:
+            self._all_transfer_csv_days_checked = True
+            self.audit_all_transfer_csv_days()
+        game_data, _ = load_top_transfers(puzzle_num)
+        if not game_data:
+            self.log_issue("top_transfers", puzzle_num, "ERROR", "Failed to load puzzle data")
+            return None, "", {}
+
+        return self._validate_top_transfers_puzzle(puzzle_num, game_data)
 
     def audit_transfer_destination(self, puzzle_num):
         if not self._cross_csv_transfer_clubs_checked:

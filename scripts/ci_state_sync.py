@@ -11,6 +11,7 @@ Allowlisted state files (ONLY these files may ever enter `automation-state`):
   - instagram_ledger.json
   - youtube_replies_ledger.json
   - instagram_replies_ledger.json
+  - tiktok_replies_ledger.json
   - broll_history.json
   - audio_history.json
 """
@@ -42,6 +43,7 @@ ALLOWED_STATE_FILES: tuple[str, ...] = (
     "instagram_ledger.json",
     "youtube_replies_ledger.json",
     "instagram_replies_ledger.json",
+    "tiktok_replies_ledger.json",
     "broll_history.json",
     "audio_history.json",
 )
@@ -52,6 +54,7 @@ FORBIDDEN_CREDENTIAL_FILES: frozenset[str] = frozenset(
         "youtube_token.pickle",
         "instagram_config.json",
         "tiktok_config.json",
+        "tiktok_business_config.json",
     }
 )
 

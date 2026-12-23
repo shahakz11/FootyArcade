@@ -190,16 +190,59 @@ def get_comment_reply_templates(
     """Return platform-appropriate comment reply templates with live mode count.
 
     YouTube templates use direct UTM-tagged links and never include ``link in bio``
-    phrasing. Instagram templates preserve bio-appropriate CTAs.
+    phrasing. Instagram and TikTok templates preserve bio-appropriate CTAs.
     """
     normalized_platform = str(platform or "").strip().lower()
-    if normalized_platform not in ("youtube", "instagram"):
+    if normalized_platform not in ("youtube", "instagram", "tiktok"):
         raise ValueError(f"Unsupported comment reply platform: {platform!r}")
 
     normalized_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
     mode_count = get_active_mode_count(games_json_path=games_json_path)
     resolved_game_id = game_id or ("played_with" if is_played_with else None)
     campaign = f"{resolved_game_id}_reply" if resolved_game_id else "comment_reply"
+
+    if normalized_platform == "tiktok":
+        play_url = build_utm_url(
+            source="tiktok",
+            medium="comment_reply",
+            campaign=campaign,
+            game_id=resolved_game_id,
+            lang=normalized_lang,
+            content="es" if normalized_lang == "es" else None,
+            games_json_path=games_json_path,
+        )
+        if normalized_lang == "es":
+            if is_played_with:
+                return [
+                    f"🎯 ¡Clavado! ¡Es {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en {play_url} (enlace en la bio) ⚽",
+                    f"🔥 ¡Boom! ¡{{player}} es 100% correcto! 🧠 ¿Puedes superar el reto completo de hoy en {play_url}? (enlace en la bio) 🏆",
+                    f"🧠 ¡Qué crack! Efectivamente es {{player}} ⚽ Pon a prueba tu fútbol con {mode_count} juegos diarios en {play_url} (enlace en la bio)!",
+                    f"👏 ¡Acertaste con {{player}}! Impecable. Juega los {mode_count} retos diarios gratis en {play_url} (enlace en la bio) 🎮",
+                    f"🎯 ¡Verificado! {{player}} es el futbolista misterioso ⚽ Resuelve el reto de hoy en {play_url} (enlace en la bio)!",
+                ]
+            return [
+                f"🎯 ¡Clavado con {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en {play_url} (enlace en la bio) ⚽",
+                f"🔥 ¡{{player}}! ¡100% verificado! 🧠 ¿Puedes superar el reto completo de hoy en {play_url}? (enlace en la bio) 🏆",
+                f"🧠 ¡Cuánto fútbol sabes! {{player}} es correcto ⚽ Juega los {mode_count} juegos diarios gratis en {play_url} (enlace en la bio)!",
+                f"👏 ¡Gran respuesta con {{player}}! Exacto. Juega {mode_count} retos diarios gratis en {play_url} (enlace en la bio) 🎮",
+                f"🎯 ¡Verificado! {{player}} está en las respuestas oficiales ⚽ Supera el reto de hoy en {play_url} (enlace en la bio)!",
+            ]
+
+        if is_played_with:
+            return [
+                f"🎯 Spot on! It's {{player}}! Elite ball knowledge 👏 Try today's {mode_count} daily puzzles at {play_url} (link in bio) ⚽",
+                f"🔥 Boom! {{player}} is 100% correct! 🧠 Can you beat today's full challenge on {play_url}? (link in bio) 🏆",
+                f"🧠 Big brain shout! It is indeed {{player}} ⚽ Test your ball knowledge across {mode_count} daily games at {play_url} (link in bio)!",
+                f"👏 Quality guess with {{player}}! Nailed it. Play all {mode_count} daily games at {play_url} (link in bio) 🎮",
+                f"🎯 Verified! {{player}} is the mystery footballer! ⚽ Can you solve today's live puzzle at {play_url} (link in bio)!",
+            ]
+        return [
+            f"🎯 Spot on with {{player}}! Elite ball knowledge 👏 Try today's {mode_count} daily puzzles at {play_url} (link in bio) ⚽",
+            f"🔥 {{player}}! That's 100% verified! 🧠 Can you beat today's full challenge on {play_url}? (link in bio) 🏆",
+            f"🧠 Big brain ball knowledge! {{player}} is correct ⚽ Play all {mode_count} daily football games at {play_url} (link in bio)!",
+            f"👏 Quality shout with {{player}}! Spot on. Test your knowledge with {mode_count} free daily games on {play_url} (link in bio) 🎮",
+            f"🎯 Verified! {{player}} is in the official answer pool ⚽ Beat today's puzzle at {play_url} (link in bio)!",
+        ]
 
     if normalized_platform == "youtube":
         play_url = build_utm_url(
