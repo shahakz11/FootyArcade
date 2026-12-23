@@ -98,10 +98,11 @@ export function FootyLives(cfg, onDeadCb) {
       extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
     });
     if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-      toast(
-        _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
-        'success'
+      const toastMsg = _tKey(
+        'toast_life_added',
+        isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
       );
+      toast(toastMsg, 'success');
     }
   };
   this.lose = (n = 1, opts) => {
@@ -414,11 +415,16 @@ export function FootyWrongGuesses(sectionId, containerId) {
   activeWrongGuessesInstances.add(this);
 }
 
+const normOverridePid = (v) => {
+  const s = String(v ?? '').trim();
+  return s && s !== '0' ? s : null;
+};
+
 export function resolveOverridePlayerId(ov, list, opts) {
   if (!ov || typeof ov !== 'object') return null;
   const idOf = (v) => {
-    const s = String(v ?? '').trim();
-    return s && s !== '0' ? (typeof v === 'string' ? s : v) : null;
+    const s = normOverridePid(v);
+    return s ? (typeof v === 'string' ? s : v) : null;
   };
   let id = idOf(ov.player_id);
   if (id !== null) return id;
@@ -445,23 +451,18 @@ export function resolveOverridePlayerId(ov, list, opts) {
 
 export function upsertOverridePlayer(pool, ov, defaults) {
   if (!Array.isArray(pool) || !ov?.player_name) return false;
-  const idOf = (v) => {
-    const s = String(v ?? '').trim();
-    return s && s !== '0' ? s : null;
-  };
-  const ovPid = idOf(ov.player_id) ?? idOf(defaults?.player_id);
+  const ovPid = normOverridePid(ov.player_id) ?? normOverridePid(defaults?.player_id);
   const normName = normalizeStr(ov.player_name);
   if (
     pool.some((p) => {
-      const pPid = idOf(p?.player_id);
-      if (ovPid !== null && pPid !== null) return pPid === ovPid;
-      return normalizeStr(p?.Name) === normName;
+      const pPid = normOverridePid(p?.player_id);
+      return ovPid && pPid ? pPid === ovPid : normalizeStr(p?.Name) === normName;
     })
   ) {
     return false;
   }
   pool.push({
-    player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
+    player_id: (ov.player_id ?? '') !== '' ? ov.player_id : null,
     Name: ov.player_name,
     Nationality: ov.nationality || '',
     Position: 'Player',
@@ -497,15 +498,10 @@ function sanitizeOverrideRecord(ov) {
   const t = sanitizeOverrideText;
   const toInt = (v) => parseInt(v, 10) || 0;
   const nonEmpty = (v) => v != null && String(v).trim() !== '';
-  const rawPuzzleId = nonEmpty(ov.puzzleId)
-    ? ov.puzzleId
-    : nonEmpty(ov.puzzleNum)
-      ? ov.puzzleNum
-      : '';
   const sanitized = {
     gameId: t(ov.gameId, 64),
     puzzleNum: toInt(ov.puzzleNum),
-    puzzleId: t(rawPuzzleId, 120),
+    puzzleId: t(nonEmpty(ov.puzzleId) ? ov.puzzleId : ov.puzzleNum, 120),
     fee_amount: Number(ov.fee_amount) || 0,
     goals: toInt(ov.goals),
     step_number: toInt(ov.step_number),
@@ -555,15 +551,15 @@ export function resolveOverrideSteps(steps, ov, opts) {
 }
 
 export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
-  const pk = puzzleIdOrNum != null ? String(puzzleIdOrNum).trim() : '';
-  if (!gameId || !pk || pk === '0' || !FEEDBACK_WEBHOOK_URL) return;
+  const pk = normOverridePid(puzzleIdOrNum);
+  if (!gameId || !pk || !FEEDBACK_WEBHOOK_URL) return;
   const ck = `fa_overrides_${gameId}_${pk}`,
     tk = `fa_overrides_time_${gameId}_${pk}`,
     now = Date.now(),
-    apply = (list) => list.length && typeof onApply === 'function' && onApply(list);
+    apply = (list) => list.length && onApply?.(list);
   try {
     const c = localStorage.getItem(ck),
-      ct = parseInt(localStorage.getItem(tk) || '0', 10);
+      ct = +localStorage.getItem(tk) || 0;
     if (c && ct > 0 && now - ct < 9e5) {
       const p = JSON.parse(c);
       if (Array.isArray(p)) {
