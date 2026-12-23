@@ -369,12 +369,12 @@ def sync_honours_registry(
     all_players_path = all_players_path or os.path.join(PROJECT_ROOT, "all_players.json")
     historical_path = historical_path or os.path.join(PROJECT_ROOT, "historical_careers.json")
 
-    with open(all_players_path, "r", encoding="utf-8") as f:
+    with open(all_players_path, encoding="utf-8") as f:
         all_players = json.load(f)
 
     historical_legends = set()
     if os.path.exists(historical_path):
-        with open(historical_path, "r", encoding="utf-8") as f:
+        with open(historical_path, encoding="utf-8") as f:
             historical_legends = set(json.load(f).keys())
 
     alias_cfg = load_aliases_config(PROJECT_ROOT)

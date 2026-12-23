@@ -299,7 +299,7 @@ def _clean_tagline(text: str, max_len: int = 126) -> str:
 
 def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
     games_path = root_dir / "games.json"
-    with open(games_path, "r", encoding="utf-8") as f:
+    with open(games_path, encoding="utf-8") as f:
         all_games = json.load(f)
     live_games = [g for g in all_games if g.get("status") != "coming_soon"]
     mode_count = len(live_games)

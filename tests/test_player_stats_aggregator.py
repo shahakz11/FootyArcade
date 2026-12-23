@@ -548,7 +548,7 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with open(SUMMARY_JSON_PATH, "r", encoding="utf-8") as f:
+        with open(SUMMARY_JSON_PATH, encoding="utf-8") as f:
             cls.payload = json.load(f)
         cls.profiles = cls.payload["profiles"]
 

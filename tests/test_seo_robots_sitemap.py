@@ -130,10 +130,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertTrue(os.path.exists(self.sitemap_xml_path), "sitemap.xml must exist")
         self.assertTrue(os.path.exists(self.games_json_path), "games.json must exist")
 
-        with open(self.robots_txt_path, "r", encoding="utf-8") as f:
+        with open(self.robots_txt_path, encoding="utf-8") as f:
             self.robots_content = f.read()
 
-        with open(self.games_json_path, "r", encoding="utf-8") as f:
+        with open(self.games_json_path, encoding="utf-8") as f:
             self.games = json.load(f)
         self.live_games = [g for g in self.games if g.get("status") != "coming_soon"]
         self.live_slugs = [g["id"] for g in self.live_games]
@@ -375,7 +375,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         violations = []
         for fpath in files_to_audit:
             rel_path = os.path.relpath(fpath, self.root_dir)
-            with open(fpath, "r", encoding="utf-8") as fh:
+            with open(fpath, encoding="utf-8") as fh:
                 html_text = fh.read()
             without_noscript = noscript_re.sub("", html_text)
             for tag in link_re.findall(without_noscript):
@@ -403,7 +403,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
         firebase_path = os.path.join(self.root_dir, "firebase.json")
         self.assertTrue(os.path.exists(firebase_path), "firebase.json must exist")
-        with open(firebase_path, "r", encoding="utf-8") as f:
+        with open(firebase_path, encoding="utf-8") as f:
             config = json.load(f)
 
         hosting = config.get("hosting", {})
@@ -673,7 +673,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
 
         for fpath in archive_files:
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn(
                 '<meta name="robots" content="noindex, follow"/>',
@@ -681,7 +681,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 f"Archive file must emit noindex, follow: {fpath}",
             )
 
-        with open(os.path.join(self.root_dir, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(self.root_dir, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
 
         active_ids = [g["id"] for g in games if g.get("status") != "coming_soon"]
@@ -693,7 +693,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             ):
                 fpath = os.path.join(self.root_dir, rel)
                 self.assertTrue(os.path.exists(fpath), f"Daily game file missing: {fpath}")
-                with open(fpath, "r", encoding="utf-8") as f:
+                with open(fpath, encoding="utf-8") as f:
                     content = f.read()
                 self.assertRegex(
                     content,
@@ -703,7 +703,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
     def test_sitemap_xml_structure_and_completeness(self):
         """Verify sitemap.xml is valid XML with all live EN/ES URLs, xhtml:link alternates, and fresh lastmod."""
-        with open(self.sitemap_xml_path, "r", encoding="utf-8") as f:
+        with open(self.sitemap_xml_path, encoding="utf-8") as f:
             raw_xml = f.read()
         self.assertIn(
             'xmlns:xhtml="http://www.w3.org/1999/xhtml"',
@@ -946,7 +946,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         """Verify index.html, es/index.html, privacy.html, and terms.html statically list all live modes."""
         for rel_path, lang in (("index.html", "en"), ("es/index.html", "es")):
             fpath = os.path.join(self.root_dir, rel_path)
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
 
             noscript_blocks = re.findall(
@@ -984,7 +984,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
         for legal_file in ("privacy.html", "terms.html"):
             fpath = os.path.join(self.root_dir, legal_file)
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
             footer_match = re.search(r"<footer\b[\s\S]*?</footer>", content, flags=re.IGNORECASE)
             self.assertIsNotNone(footer_match, f"{legal_file} missing <footer>")
@@ -1014,7 +1014,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             ):
                 fpath = os.path.join(self.root_dir, rel_path)
                 self.assertTrue(os.path.exists(fpath), f"Missing compiled page: {rel_path}")
-                with open(fpath, "r", encoding="utf-8") as f:
+                with open(fpath, encoding="utf-8") as f:
                     content = f.read()
 
                 # Strip <script> tags so we strictly verify static crawler-visible HTML
@@ -1083,7 +1083,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         """Verify 404.html contains noindex, follow directive and back-to-arcade links."""
         four_o_four = os.path.join(self.root_dir, "404.html")
         self.assertTrue(os.path.exists(four_o_four), "404.html must exist")
-        with open(four_o_four, "r", encoding="utf-8") as f:
+        with open(four_o_four, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn('content="noindex, follow"', content, "404 page must have noindex, follow")
@@ -1102,7 +1102,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         ]
 
         for fpath in html_files:
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
             self.assertNotIn(
                 "user-scalable=no",
@@ -1134,7 +1134,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         ] + glob.glob(os.path.join(self.root_dir, "templates", "*.html"))
 
         for fpath in check_files:
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn(
                 'rel="preconnect" href="https://fonts.googleapis.com"',
@@ -1152,7 +1152,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         import json
 
         es_index = os.path.join(self.root_dir, "es", "index.html")
-        with open(es_index, "r", encoding="utf-8") as f:
+        with open(es_index, encoding="utf-8") as f:
             content = f.read()
 
         match = re.search(r'<script type="application/ld\+json">([\s\S]*?)</script>', content)
@@ -1202,7 +1202,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertTrue(
                 os.path.exists(local_file), f"Missing local file for {loc}: {local_file}"
             )
-            with open(local_file, "r", encoding="utf-8") as f:
+            with open(local_file, encoding="utf-8") as f:
                 content = f.read()
 
             title_match = re.search(
@@ -1298,7 +1298,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             ):
                 fpath = os.path.join(self.root_dir, rel_path)
                 self.assertTrue(os.path.exists(fpath), f"Missing compiled page: {rel_path}")
-                with open(fpath, "r", encoding="utf-8") as f:
+                with open(fpath, encoding="utf-8") as f:
                     content = f.read()
 
                 static_html = re.sub(
@@ -1378,7 +1378,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         for rel_path, lang in trust_pages:
             fpath = os.path.join(self.root_dir, *rel_path.split("/"))
             self.assertTrue(os.path.exists(fpath), f"Missing trust page: {rel_path}")
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
 
             static_html = re.sub(
@@ -1428,7 +1428,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
     def test_spanish_homepage_has_no_english_marketing_link(self):
         """Verify neither index.html nor es/index.html links to noindex marketing.html."""
         for rel_path in ("index.html", os.path.join("es", "index.html")):
-            with open(os.path.join(self.root_dir, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(self.root_dir, rel_path), encoding="utf-8") as f:
                 page_html = f.read()
             self.assertNotIn(
                 "marketing.html",
@@ -1483,7 +1483,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             ):
                 fpath = os.path.join(self.root_dir, rel_path)
                 self.assertTrue(os.path.exists(fpath), f"Missing live game page: {rel_path}")
-                with open(fpath, "r", encoding="utf-8") as f:
+                with open(fpath, encoding="utf-8") as f:
                     content = f.read()
                 h1_match = re.search(r"<h1\b[^>]*>(.*?)</h1>", content, flags=re.S | re.I)
                 self.assertIsNotNone(h1_match, f"{rel_path} missing <h1>")
@@ -1507,7 +1507,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         from scripts.stage_hosting_dist import ALLOWED_PUBLIC_DIRS, ALLOWED_ROOT_FILES
 
         root = Path(self.root_dir)
-        with open(root / "firebase.json", "r", encoding="utf-8") as f:
+        with open(root / "firebase.json", encoding="utf-8") as f:
             fb_config = json.load(f)
         redirect_sources = [
             r["source"]
@@ -1645,7 +1645,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
 
         marketing_path = os.path.join(self.root_dir, "marketing.html")
-        with open(marketing_path, "r", encoding="utf-8") as f:
+        with open(marketing_path, encoding="utf-8") as f:
             marketing_html = f.read()
         self.assertRegex(
             marketing_html,
@@ -1779,7 +1779,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
                 p10_path = os.path.join(game_archive_dir, "p10.json")
                 self.assertTrue(os.path.exists(p10_path))
-                with open(p10_path, "r", encoding="utf-8") as f:
+                with open(p10_path, encoding="utf-8") as f:
                     p10_payload = json.load(f)
                 self.assertEqual(p10_payload["puzzleNum"], 10)
                 self.assertIn("data", p10_payload)
@@ -1795,7 +1795,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 )
                 self.assertEqual(stats_skip["written"], 0)
                 self.assertEqual(stats_skip["skipped"], 10)
-                with open(p10_path, "r", encoding="utf-8") as f:
+                with open(p10_path, encoding="utf-8") as f:
                     self.assertEqual(f.read(), sentinel_payload)
 
                 # force=True rewrites existing JSON files
@@ -1806,11 +1806,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     force=True,
                 )
                 self.assertEqual(stats_force["written"], 10)
-                with open(p10_path, "r", encoding="utf-8") as f:
+                with open(p10_path, encoding="utf-8") as f:
                     self.assertNotEqual(f.read(), sentinel_payload)
 
             # Verify firebase.json rewrites all 11 games' EN/ES _p*.html -> shell and preserves X-Robots-Tag noindex
-            with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, "firebase.json"), encoding="utf-8") as f:
                 fb = json.load(f)
             rewrites = {(r["source"], r["destination"]) for r in fb["hosting"].get("rewrites", [])}
             for game in self.games:
@@ -1880,7 +1880,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertTrue(
                 os.path.exists(local_file), f"Missing compiled hub/guide file: {local_file}"
             )
-            with open(local_file, "r", encoding="utf-8") as f:
+            with open(local_file, encoding="utf-8") as f:
                 html_text = f.read()
 
             ld_blocks = re.findall(
@@ -1919,12 +1919,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
     def test_more_or_less_intent_metadata_and_about_footer_parity(self):
         """Verify More or Less EN/ES head-term metadata, localized ES keywords, and About footer parity."""
-        with open(
-            os.path.join(self.root_dir, "games", "more_or_less.html"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(self.root_dir, "games", "more_or_less.html"), encoding="utf-8") as f:
             en_html = f.read()
         with open(
-            os.path.join(self.root_dir, "es", "games", "more_or_less.html"), "r", encoding="utf-8"
+            os.path.join(self.root_dir, "es", "games", "more_or_less.html"), encoding="utf-8"
         ) as f:
             es_html = f.read()
 
@@ -1999,7 +1997,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertEqual(len(template_files), 12, "Expected 12 game templates")
         for fname in template_files:
             game_id = fname.removesuffix("_template.html")
-            with open(os.path.join(templates_dir, fname), "r", encoding="utf-8") as f:
+            with open(os.path.join(templates_dir, fname), encoding="utf-8") as f:
                 content = fetch_daily.expand_template_partials(f.read(), {"id": game_id})
             footer_m = re.search(
                 r'<div\s+class="fa-footer-links"[^>]*>(.*?)</div>',
@@ -2015,12 +2013,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
         # Verify compiled EN/ES about links on more_or_less and teammates
         for slug in ("more_or_less", "teammates"):
-            with open(
-                os.path.join(self.root_dir, "games", f"{slug}.html"), "r", encoding="utf-8"
-            ) as f:
+            with open(os.path.join(self.root_dir, "games", f"{slug}.html"), encoding="utf-8") as f:
                 en_page = f.read()
             with open(
-                os.path.join(self.root_dir, "es", "games", f"{slug}.html"), "r", encoding="utf-8"
+                os.path.join(self.root_dir, "es", "games", f"{slug}.html"), encoding="utf-8"
             ) as f:
                 es_page = f.read()
             self.assertIn('href="../about.html"', en_page)
@@ -2202,7 +2198,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 rel = f"{rel}index.html"
             fpath = os.path.join(self.root_dir, rel)
             self.assertTrue(os.path.exists(fpath), f"Missing canonical file: {rel}")
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 html_text = f.read()
 
             is_es = rel.startswith("es/")
@@ -2282,7 +2278,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "more_or_less",
         ):
             es_path = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
-            with open(es_path, "r", encoding="utf-8") as f:
+            with open(es_path, encoding="utf-8") as f:
                 html_text = f.read()
             m = re.search(
                 r'<meta\b[^>]*name=["\']keywords["\'][^>]*content=["\']([^"\']*)["\']',
@@ -2309,7 +2305,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
         # Verify Spanish More or Less portrait alt attributes are localized
         es_mol_path = os.path.join(self.root_dir, "es", "games", "more_or_less.html")
-        with open(es_mol_path, "r", encoding="utf-8") as f:
+        with open(es_mol_path, encoding="utf-8") as f:
             es_mol_html = f.read()
         self.assertNotIn('alt="Anchor player portrait"', es_mol_html)
         self.assertNotIn('alt="Challenger player portrait"', es_mol_html)
@@ -2346,7 +2342,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             for lang, rel_path in (("en", entry["en_path"]), ("es", entry["es_path"])):
                 page_path = os.path.join(self.root_dir, rel_path.lstrip("/"), "index.html")
                 self.assertTrue(os.path.isfile(page_path), f"Missing {rel_path}")
-                with open(page_path, "r", encoding="utf-8") as f:
+                with open(page_path, encoding="utf-8") as f:
                     content = f.read()
 
                 title_m = re.search(r"<title>(.*?)</title>", content, flags=re.S)

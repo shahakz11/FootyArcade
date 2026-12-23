@@ -57,7 +57,7 @@ def get_youtube_credentials(force_reauth=False):
     if not force_reauth:
         if os.path.exists(YT_TOKEN_JSON_FILE):
             try:
-                with open(YT_TOKEN_JSON_FILE, "r", encoding="utf-8") as f:
+                with open(YT_TOKEN_JSON_FILE, encoding="utf-8") as f:
                     credentials = Credentials.from_authorized_user_info(json.load(f))
             except Exception:
                 pass
@@ -265,7 +265,7 @@ def analyze_instagram():
         print("❌ private/instagram_config.json not found.")
         return
 
-    with open(IG_CONFIG_FILE, "r") as f:
+    with open(IG_CONFIG_FILE) as f:
         ig_cfg = json.load(f)
 
     access_token = ig_cfg.get("access_token")

@@ -312,7 +312,7 @@ class TestCareerDbReconciliation(unittest.TestCase):
 class TestDailyCsvEntityAudit(unittest.TestCase):
     def _audit_csv(self, filename, list_col, count_col=None, id_col=None):
         path = os.path.join(ROOT_DIR, filename)
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             for row_idx, r in enumerate(csv.DictReader(f), start=2):
                 items = json.loads(r.get(list_col, "[]"))
                 ids = json.loads(r.get(id_col, "[]")) if id_col else None

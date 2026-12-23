@@ -286,7 +286,7 @@ class TestPlayedWithAdaptiveTypography(unittest.TestCase):
     def setUpClass(cls):
         cls.rows = []
         if os.path.exists(CSV_PATH):
-            with open(CSV_PATH, "r", encoding="utf-8") as f:
+            with open(CSV_PATH, encoding="utf-8") as f:
                 cls.rows = list(csv.DictReader(f))
 
     def test_all_1825_clues_fit_within_840px_safe_zone(self):
@@ -505,7 +505,7 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         if rps is None or not hasattr(rps, "calculate_adaptive_font_size"):
             self.skipTest("render_played_with_short not available")
         rows = []
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         by_day = {}
         for r in rows:
@@ -816,7 +816,7 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         import scripts.render_helpers as rh
 
         rows = []
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         by_day = {}
         for r in rows:
