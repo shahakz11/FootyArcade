@@ -220,25 +220,22 @@ class TestShortsScheduleParity(unittest.TestCase):
         )
         self.assertEqual((chrono, content), (5, 5))
 
-    def test_ugc_short_uses_utc_date_across_timezone_boundary(self):
-        """render_ugc_short.get_today_puzzle_day uses UTC date rather than local date.today()."""
+    def test_ugc_short_uses_operational_date_asia_jerusalem_across_midnight_utc(self):
+        """render_ugc_short.get_today_puzzle_day uses Asia/Jerusalem operational date (e.g., 23:30 UTC -> next local day)."""
+        import scripts.social_uploader_utils as suu
+
+        # 2026-12-19 23:30 UTC is 2026-12-20 01:30 in Asia/Jerusalem (UTC+2)
+        utc_2330 = datetime.datetime(2026, 12, 19, 23, 30, 0, tzinfo=datetime.UTC)
 
         class _FakeDateTime(datetime.datetime):
             @classmethod
             def now(cls, tz=None):
-                if tz is datetime.UTC:
-                    return cls(2026, 12, 20, 0, 15, 0, tzinfo=datetime.UTC)
-                return cls(2026, 12, 19, 16, 15, 0)
+                if tz is not None:
+                    return utc_2330.astimezone(tz)
+                return utc_2330.replace(tzinfo=None)
 
-        class _FakeDate(datetime.date):
-            @classmethod
-            def today(cls):
-                return cls(2026, 12, 19)
-
-        with (
-            patch.object(rugc.datetime, "datetime", _FakeDateTime),
-            patch.object(rugc.datetime, "date", _FakeDate),
-        ):
+        with patch.object(suu.datetime, "datetime", _FakeDateTime):
+            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 12, 20))
             self.assertEqual(
                 rugc.get_today_puzzle_day("passport_fc"),
                 _expected_from_fetch_daily(

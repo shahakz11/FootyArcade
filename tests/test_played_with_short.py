@@ -559,12 +559,19 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         en_cues = rps.build_played_with_narration_cues(puzzle, duration=7.5, lang="en")
         es_cues = rps.build_played_with_narration_cues(puzzle, duration=7.5, lang="es")
 
-        self.assertEqual(len(en_cues), 3)
-        self.assertEqual(len(es_cues), 3)
+        self.assertEqual(len(en_cues), 4)
+        self.assertEqual(len(es_cues), 4)
         self.assertIn("Who am I?", en_cues[0][0])
         self.assertIn("¿Quién soy?", es_cues[0][0])
         self.assertIn("I played with", en_cues[1][0])
         self.assertIn("Jugué con", es_cues[1][0])
+        self.assertIn("Plus ", en_cues[2][0])
+        self.assertIn("Y con ", es_cues[2][0])
+        self.assertIn("comments", en_cues[3][0].lower())
+        self.assertIn("comentarios", es_cues[3][0].lower())
+        for step in puzzle["steps"]:
+            self.assertIn(step["teammate_name"], en_cues[1][0] + " " + en_cues[2][0])
+            self.assertIn(step["teammate_name"], es_cues[1][0] + " " + es_cues[2][0])
 
         # Caption overlay composites visibly inside safe zone without mutating frame size
         base_frame = rps.render_played_with_frame(None, puzzle, frame_idx=30, total_frames=225)
@@ -645,6 +652,229 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         self.assertEqual(captured_langs, ["en", "es"])
         for cmd in captured_cmds:
             self.assertIn("loudnorm=I=-14:TP=-1.5:LRA=11", cmd)
+
+    def test_day_328_en_and_es_extend_duration_frames_and_mixed_audio(self):
+        """Day 328 EN & ES compute total_frames and mix_narration_over_bed duration from TTS timeline."""
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+        import tempfile
+        from contextlib import contextmanager
+        import numpy as np
+        import scripts.render_helpers as rh
+
+        puzzle = rps.load_played_with_puzzle(day=328)
+        simulated_ends = {"en": 11.71, "es": 12.15}
+
+        for lang, final_end in simulated_ends.items():
+            captured_mix_durations = []
+            captured_frame_counts = []
+            captured_cmds = []
+
+            async def _fake_gen(cues, duration, out_wav, **kwargs):
+                with open(out_wav, "wb") as fh:
+                    fh.write(b"RIFFnarr")
+                # Place cues sequentially ending at final_end
+                timeline = [
+                    {
+                        "wav_path": f"/tmp/clip_{i}.wav",
+                        "requested_start": ts,
+                        "start": max(0.0, final_end - (len(cues) - i) * 2.0),
+                        "end": final_end - (len(cues) - 1 - i) * 2.0,
+                        "duration": 2.0,
+                    }
+                    for i, (_txt, ts) in enumerate(cues)
+                ]
+                return out_wav, timeline
+
+            def _fake_mix(narration_wav, bed_path, out_wav, duration, **kwargs):
+                captured_mix_durations.append(duration)
+                with open(out_wav, "wb") as fh:
+                    fh.write(b"RIFFmixed")
+                return out_wav
+
+            @contextmanager
+            def _fake_pipe(cmd):
+                captured_cmds.append(cmd)
+                out_path = cmd[-1]
+                with open(out_path, "wb") as fh:
+                    fh.write(b"MP4")
+                pipe_mock = MagicMock()
+                yield pipe_mock
+                captured_frame_counts.append(pipe_mock.write.call_count)
+
+            fake_cap = MagicMock()
+            fake_cap.isOpened.return_value = True
+            fake_cap.read.return_value = (True, np.zeros((100, 100, 3), dtype=np.uint8))
+
+            with tempfile.TemporaryDirectory() as out_dir:
+                bg_file = os.path.join(out_dir, "bg.mp4")
+                bed_file = os.path.join(out_dir, "bed.wav")
+                out_mp4 = os.path.join(out_dir, f"day328_{lang}.mp4")
+                with open(bg_file, "wb") as fh:
+                    fh.write(b"bg")
+                with open(bed_file, "wb") as fh:
+                    fh.write(b"RIFFbed")
+
+                with (
+                    patch.object(rps.cv2, "VideoCapture", return_value=fake_cap),
+                    patch("narration_tts.generate_narration_audio_track", side_effect=_fake_gen),
+                    patch.object(rh, "mix_narration_over_bed", side_effect=_fake_mix),
+                    patch.object(rps, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
+                    patch.object(
+                        rps,
+                        "render_played_with_frame",
+                        return_value=Image.new("RGB", (10, 10)),
+                    ),
+                ):
+                    rps.render_played_with_video(
+                        puzzle,
+                        out_mp4,
+                        bg_clip=bg_file,
+                        audio_track=bed_file,
+                        duration=7.5,
+                        fps=10,
+                        lang=lang,
+                    )
+
+            expected_dur = final_end + rh.DEFAULT_NARRATION_TAIL_PAD_SEC
+            self.assertEqual(len(captured_mix_durations), 1)
+            self.assertAlmostEqual(captured_mix_durations[0], expected_dur, places=2)
+            self.assertEqual(captured_frame_counts, [int(round(expected_dur * 10))])
+            # Mixed narration WAV must never loop via -stream_loop -1
+            self.assertNotIn("-stream_loop", captured_cmds[0])
+
+    def test_duration_guard_accepts_up_to_14s_and_fallback_keeps_7_5s_looped_bed(self):
+        """Duration guard allows [7.0, 14.0] and offline fallback keeps 7.5s + loop_audio=True."""
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+        import tempfile
+        from contextlib import contextmanager
+        import numpy as np
+
+        puzzle = rps.load_played_with_puzzle(day=328)
+        with self.assertRaises(ValueError):
+            rps.render_played_with_video(puzzle, "/tmp/too_short.mp4", duration=6.9)
+        with self.assertRaises(ValueError):
+            rps.render_played_with_video(puzzle, "/tmp/too_long.mp4", duration=14.1)
+
+        captured_cmds = []
+        captured_frame_counts = []
+
+        @contextmanager
+        def _fake_pipe(cmd):
+            captured_cmds.append(cmd)
+            out_path = cmd[-1]
+            with open(out_path, "wb") as fh:
+                fh.write(b"MP4")
+            pipe_mock = MagicMock()
+            yield pipe_mock
+            captured_frame_counts.append(pipe_mock.write.call_count)
+
+        fake_cap = MagicMock()
+        fake_cap.isOpened.return_value = True
+        fake_cap.read.return_value = (True, np.zeros((100, 100, 3), dtype=np.uint8))
+
+        async def _offline(*args, **kwargs):
+            raise RuntimeError("edge-tts offline")
+
+        with tempfile.TemporaryDirectory() as out_dir:
+            bg_file = os.path.join(out_dir, "bg.mp4")
+            bed_file = os.path.join(out_dir, "bed.wav")
+            out_mp4 = os.path.join(out_dir, "fallback.mp4")
+            with open(bg_file, "wb") as fh:
+                fh.write(b"bg")
+            with open(bed_file, "wb") as fh:
+                fh.write(b"RIFFbed")
+
+            with (
+                patch.object(rps.cv2, "VideoCapture", return_value=fake_cap),
+                patch("narration_tts.generate_narration_audio_track", side_effect=_offline),
+                patch.object(rps, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
+                patch.object(
+                    rps,
+                    "render_played_with_frame",
+                    return_value=Image.new("RGB", (10, 10)),
+                ),
+            ):
+                rps.render_played_with_video(
+                    puzzle,
+                    out_mp4,
+                    bg_clip=bg_file,
+                    audio_track=bed_file,
+                    duration=rps.DURATION_SEC,
+                    fps=10,
+                    lang="en",
+                )
+
+        self.assertEqual(captured_frame_counts, [75])
+        self.assertIn("-stream_loop", captured_cmds[0])
+
+    def test_all_365_days_en_and_es_cues_fit_two_lines_and_under_14s(self):
+        """All 365 Played With puzzles in EN & ES fit <=2 caption lines and <14.0s with 0.4s tail."""
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+        import scripts.render_helpers as rh
+
+        rows = []
+        with open(CSV_PATH, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        by_day = {}
+        for r in rows:
+            by_day.setdefault(int(r["game_day"]), []).append(r)
+
+        safe_w = rh.DEFAULT_CAPTION_SAFE_X[1] - rh.DEFAULT_CAPTION_SAFE_X[0] - 48
+        # Realistic +18% Edge-TTS pacing model (~16.5 chars/s EN, ~15.8 chars/s ES + comma & clip pad)
+        chars_per_sec = {"en": 16.5, "es": 15.8}
+
+        for lang in ("en", "es"):
+            cps = chars_per_sec[lang]
+            for day, steps in by_day.items():
+                puzzle = {"game_day": day, "steps": steps}
+                cues = rps.build_played_with_narration_cues(puzzle, duration=7.5, lang=lang)
+                self.assertEqual(len(cues), 4, f"Day {day} ({lang}) expected 4 cues")
+
+                cursor = None
+                timeline = []
+                for text, req_start in cues:
+                    fit = rh.fit_text_to_box(
+                        text,
+                        safe_w,
+                        max_size=34,
+                        min_size=22,
+                        max_lines=2,
+                        line_spacing=6,
+                        bold=True,
+                        role="ui",
+                        stroke_width=3,
+                    )
+                    self.assertLessEqual(
+                        len(fit["lines"]),
+                        2,
+                        f"Day {day} ({lang}) cue exceeded 2 lines: {text}",
+                    )
+                    # Estimate cue duration under realistic +18% TTS pacing
+                    est_dur = 0.25 + len(text) / cps + text.count(",") * 0.14
+                    start = req_start if cursor is None else max(req_start, cursor + 0.15)
+                    end = start + est_dur
+                    cursor = end
+                    timeline.append({"start": start, "end": end, "text": text})
+
+                eff = rh.compute_effective_duration(
+                    rps.DURATION_SEC,
+                    timeline,
+                    tail_pad_sec=rh.DEFAULT_NARRATION_TAIL_PAD_SEC,
+                    max_duration=rps.MAX_DURATION_SEC,
+                )
+                self.assertLessEqual(
+                    cursor + rh.DEFAULT_NARRATION_TAIL_PAD_SEC,
+                    eff + 1e-6,
+                    f"Day {day} ({lang}) cue end + 0.4s tail clipped by effective_duration={eff:.2f}s",
+                )
+                self.assertLess(
+                    eff,
+                    rps.MAX_DURATION_SEC,
+                    f"Day {day} ({lang}) effective_duration {eff:.2f}s >= 14.0s",
+                )
 
 
 if __name__ == "__main__":

@@ -360,10 +360,11 @@ class TestGetNMinus2Date(unittest.TestCase):
 
 
 class TestFfmpegCommandBuilders(unittest.TestCase):
-    def test_render_ugc_short_passes_loop_audio_true(self):
+    def test_render_ugc_short_guards_loop_audio_for_bed_fallback(self):
         ugc_path = os.path.join(BASE_DIR, "render_ugc_short.py")
         with open(ugc_path, "r", encoding="utf-8") as f:
-            tree = ast.parse(f.read(), filename="render_ugc_short.py")
+            source = f.read()
+        tree = ast.parse(source, filename="render_ugc_short.py")
 
         pipe_calls = [
             node
@@ -383,12 +384,11 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
                 loop_kw,
                 "render_ugc_short.py must explicitly pass loop_audio to build_rawvideo_pipe_cmd()",
             )
-            self.assertIsInstance(loop_kw.value, ast.Constant)
-            self.assertIs(
-                loop_kw.value.value,
-                True,
-                "render_ugc_short.py must pass loop_audio=True so UGC shorts are never truncated",
+            self.assertFalse(
+                isinstance(loop_kw.value, ast.Constant) and loop_kw.value.value is True,
+                "render_ugc_short.py must guard loop_audio rather than hardcoding loop_audio=True",
             )
+        self.assertIn("resolved_audio == bed_audio", source)
 
     def test_build_rawvideo_pipe_cmd_with_audio(self):
         cmd = rh.build_rawvideo_pipe_cmd(
@@ -821,6 +821,162 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
                 ) as (audio_path, schedule):
                     self.assertEqual(audio_path, bed_wav)
                     self.assertEqual(schedule, [])
+
+    def test_prepare_narrated_audio_extends_duration_from_timeline_with_ceiling(self):
+        self.assertEqual(rh.compute_effective_duration(7.5, []), 7.5)
+        self.assertAlmostEqual(
+            rh.compute_effective_duration(
+                7.5, [{"start": 0.15, "end": 11.71}], tail_pad_sec=0.4, max_duration=14.0
+            ),
+            12.11,
+            places=2,
+        )
+        self.assertAlmostEqual(
+            rh.compute_effective_duration(
+                7.5, [{"start": 0.15, "end": 15.0}], tail_pad_sec=0.4, max_duration=14.0
+            ),
+            14.0,
+            places=2,
+        )
+
+        with tempfile.TemporaryDirectory() as outer_dir:
+            bed_wav = os.path.join(outer_dir, "bed.wav")
+            with open(bed_wav, "wb") as fh:
+                fh.write(b"RIFFbed")
+
+            async def _fake_gen(cues, duration, out_wav, **kwargs):
+                with open(out_wav, "wb") as fh:
+                    fh.write(b"RIFFnarr")
+                return out_wav, [
+                    {
+                        "wav_path": "/tmp/clip_0.wav",
+                        "requested_start": 0.15,
+                        "start": 0.15,
+                        "end": 10.6,
+                        "duration": 10.45,
+                    }
+                ]
+
+            captured_mix_durations = []
+
+            def _fake_mix(narration_wav, bed_path, out_wav, duration, **kwargs):
+                captured_mix_durations.append(duration)
+                with open(out_wav, "wb") as fh:
+                    fh.write(b"RIFFmixed")
+                return out_wav
+
+            with (
+                patch("narration_tts.generate_narration_audio_track", side_effect=_fake_gen),
+                patch.object(rh, "mix_narration_over_bed", side_effect=_fake_mix),
+            ):
+                with rh.prepare_narrated_audio_and_captions(
+                    [("Long cue", 0.15)],
+                    7.5,
+                    bed_audio_path=bed_wav,
+                    lang="en",
+                    tail_pad_sec=0.4,
+                    max_duration=14.0,
+                ) as (audio_path, schedule):
+                    self.assertNotEqual(audio_path, bed_wav)
+                    self.assertEqual(len(schedule), 1)
+
+            self.assertEqual(len(captured_mix_durations), 1)
+            self.assertAlmostEqual(captured_mix_durations[0], 11.0, places=2)
+
+    def test_render_ugc_video_loop_audio_guard_and_extended_frames(self):
+        from contextlib import contextmanager
+        from unittest.mock import MagicMock
+        import numpy as np
+        import render_ugc_short as rugc
+
+        ugc_data = {
+            "mode": "player_chain",
+            "entity_1": "Real Madrid",
+            "entity_2": "Chelsea",
+            "is_country": False,
+            "seed_player": "Eden Hazard",
+        }
+
+        with tempfile.TemporaryDirectory() as td:
+            bg_file = os.path.join(td, "bg.mp4")
+            bed_file = os.path.join(td, "bed.wav")
+            mixed_file = os.path.join(td, "mixed.wav")
+            for p in (bg_file, bed_file, mixed_file):
+                with open(p, "wb") as fh:
+                    fh.write(b"data")
+
+            fake_cap = MagicMock()
+            fake_cap.isOpened.return_value = True
+            fake_cap.read.return_value = (True, np.zeros((100, 100, 3), dtype=np.uint8))
+
+            # 1) Mixed narration WAV -> loop_audio=False and extended total_frames
+            captured_loop_flags = []
+            captured_writes = []
+
+            @contextmanager
+            def _fake_prepare_mixed(cues, duration, **kwargs):
+                yield mixed_file, [{"start": 0.15, "end": 8.6, "text": cues[0][0]}]
+
+            @contextmanager
+            def _fake_pipe(cmd):
+                pipe_mock = MagicMock()
+                yield pipe_mock
+                captured_writes.append(pipe_mock.write.call_count)
+
+            def _capture_build_cmd(*args, **kwargs):
+                captured_loop_flags.append(kwargs.get("loop_audio"))
+                return ["ffmpeg", "out.mp4"]
+
+            with (
+                patch.object(rugc.cv2, "VideoCapture", return_value=fake_cap),
+                patch.object(
+                    rugc, "prepare_narrated_audio_and_captions", side_effect=_fake_prepare_mixed
+                ),
+                patch.object(rugc, "build_rawvideo_pipe_cmd", side_effect=_capture_build_cmd),
+                patch.object(rugc, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
+            ):
+                rugc.render_ugc_video(
+                    ugc_data,
+                    os.path.join(td, "ugc_mixed.mp4"),
+                    bg_video_path=bg_file,
+                    audio_path=bed_file,
+                    duration=7.0,
+                    fps=10,
+                    lang="en",
+                )
+
+            self.assertEqual(captured_loop_flags, [False])
+            # 8.6 + 0.4 = 9.0s -> 90 frames at 10fps
+            self.assertEqual(captured_writes, [90])
+
+            # 2) Fallback to bed_audio -> loop_audio=True and base total_frames
+            captured_loop_flags.clear()
+            captured_writes.clear()
+
+            @contextmanager
+            def _fake_prepare_fallback(cues, duration, **kwargs):
+                yield bed_file, []
+
+            with (
+                patch.object(rugc.cv2, "VideoCapture", return_value=fake_cap),
+                patch.object(
+                    rugc, "prepare_narrated_audio_and_captions", side_effect=_fake_prepare_fallback
+                ),
+                patch.object(rugc, "build_rawvideo_pipe_cmd", side_effect=_capture_build_cmd),
+                patch.object(rugc, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
+            ):
+                rugc.render_ugc_video(
+                    ugc_data,
+                    os.path.join(td, "ugc_fallback.mp4"),
+                    bg_video_path=bg_file,
+                    audio_path=bed_file,
+                    duration=7.0,
+                    fps=10,
+                    lang="en",
+                )
+
+            self.assertEqual(captured_loop_flags, [True])
+            self.assertEqual(captured_writes, [70])
 
     def test_build_ass_subtitles_from_schedule_respects_safe_zone(self):
         with tempfile.TemporaryDirectory() as tmpdir:

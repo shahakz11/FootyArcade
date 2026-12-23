@@ -101,7 +101,11 @@ class TestPlayedWithE2EPipeline(unittest.TestCase):
 
         duration = frame_count / fps if fps > 0 else 0
         self.assertGreaterEqual(duration, 7.0, f"Duration {duration:.2f}s is below minimum 7.0s")
-        self.assertLessEqual(duration, 9.0, f"Duration {duration:.2f}s exceeds maximum 9.0s")
+        self.assertLessEqual(
+            duration,
+            rps.MAX_DURATION_SEC,
+            f"Duration {duration:.2f}s exceeds maximum {rps.MAX_DURATION_SEC:.1f}s",
+        )
 
         # 2. FFprobe Stream Verification (H.264 Video + AAC Audio)
         try:

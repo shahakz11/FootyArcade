@@ -12,7 +12,6 @@ import sys
 import json
 import random
 import argparse
-import datetime
 import subprocess
 import cv2
 import pandas as pd
@@ -32,12 +31,15 @@ from scripts.brand_tokens import (
     TEXT_CRISP_RGBA,
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
+from scripts.social_uploader_utils import get_operational_date
 from scripts.render_helpers import (
     DEFAULT_CAPTION_SAFE_X,
     DEFAULT_CAPTION_SAFE_Y,
+    DEFAULT_NARRATION_TAIL_PAD_SEC,
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
+    compute_effective_duration,
     draw_caption_overlay,
     draw_fitted_text,
     fit_text_to_box,
@@ -50,6 +52,7 @@ WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
 DURATION_SEC = 7.0
+MAX_DURATION_SEC = 12.0
 
 # Country Flag Emojis
 COUNTRY_FLAGS = {
@@ -101,9 +104,9 @@ COUNTRY_FLAGS = {
 
 
 def get_today_puzzle_day(game_id, target_date=None):
-    """Resolves the puzzle content ID for target_date (default: today UTC) via schedule_resolver."""
+    """Resolves the puzzle content ID for target_date (default: Asia/Jerusalem operational date) via schedule_resolver."""
     if target_date is None:
-        target_date = datetime.datetime.now(datetime.UTC).date()
+        target_date = get_operational_date()
     _, content_id = resolve_game_puzzle_ids(game_id, target_date=target_date)
     return content_id if content_id is not None else 1
 
@@ -453,7 +456,6 @@ def render_ugc_video(
 ):
     """Renders authentic clean white text over background video with bilingual voiceover, captions, and ducked music."""
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    total_frames = int(duration * fps)
 
     if not bg_video_path or not os.path.exists(bg_video_path):
         raise FileNotFoundError(f"❌ Background video file not found: {bg_video_path}")
@@ -475,8 +477,6 @@ def render_ugc_video(
     bed_audio = audio_path if (audio_path and os.path.exists(audio_path)) else None
     narration_cues = build_ugc_narration_cues(data, duration=duration, lang=norm_lang)
 
-    print(f"🎬 Rendering {total_frames} frames (UGC Minimalist Style) -> {output_path}")
-
     caption_cache: dict = {}
     try:
         with prepare_narrated_audio_and_captions(
@@ -487,15 +487,28 @@ def render_ugc_video(
             rate="+18%",
             bed_volume=0.22,
             loop_bed=True,
+            tail_pad_sec=DEFAULT_NARRATION_TAIL_PAD_SEC,
+            max_duration=MAX_DURATION_SEC,
             ffmpeg_exe=FFMPEG_EXE,
         ) as (resolved_audio, caption_schedule):
+            effective_duration = compute_effective_duration(
+                duration,
+                caption_schedule,
+                tail_pad_sec=DEFAULT_NARRATION_TAIL_PAD_SEC,
+                max_duration=MAX_DURATION_SEC,
+            )
+            total_frames = int(round(effective_duration * fps))
+            print(
+                f"🎬 Rendering {total_frames} frames ({effective_duration:.2f}s, UGC Minimalist Style) -> {output_path}"
+            )
+            loop_audio = bool(resolved_audio and resolved_audio == bed_audio)
             cmd = build_rawvideo_pipe_cmd(
                 output_path,
                 width=WIDTH,
                 height=HEIGHT,
                 fps=fps,
                 audio_input=resolved_audio,
-                loop_audio=True,
+                loop_audio=loop_audio,
                 faststart=True,
                 ffmpeg_exe=FFMPEG_EXE,
             )
