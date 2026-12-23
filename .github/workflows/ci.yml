@@ -61,6 +61,7 @@ jobs:
             tests/test_league_mode_packs.py \
             tests/test_linem_up_dataset.py \
             tests/test_linem_up_frontend.py \
+            tests/test_lint_composite_actions.py \
             tests/test_llm_verify_utils.py \
             tests/test_more_or_less.py \
             tests/test_nationality_taxonomy.py \

@@ -152,6 +152,9 @@ jobs:
           done
           shellcheck "${shell_files[@]}"
 
+      - name: Lint composite actions
+        run: python3 scripts/lint_composite_actions.py
+
       - name: Install pinned pre-commit
         run: python -m pip install --disable-pip-version-check pre-commit==4.7.0
 
