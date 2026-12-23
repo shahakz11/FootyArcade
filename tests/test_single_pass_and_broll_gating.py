@@ -240,8 +240,10 @@ class TestBrollQualityGating(unittest.TestCase):
                 f"Degraded clip {removed} must not be committed in assets/broll/",
             )
 
+        preferred_hd_names = []
         with patch.dict(sys.modules, {"cv2": None}):
             stdlib_clips = bm.get_all_available_broll()
+            stdlib_preferred = bm.get_all_available_broll(prefer_hd=True)
             for fname in committed:
                 fpath = os.path.join(bm.BROLL_DIR, fname)
                 dims = bm._get_video_dimensions(fpath)
@@ -254,8 +256,28 @@ class TestBrollQualityGating(unittest.TestCase):
                 ratio = w / h
                 self.assertGreaterEqual(ratio, bm.MIN_ASPECT_RATIO)
                 self.assertLessEqual(ratio, bm.MAX_ASPECT_RATIO)
+                if bm._is_preferred_hd_clip(dims):
+                    preferred_hd_names.append(fname)
 
         self.assertEqual(sorted(os.path.basename(c) for c in stdlib_clips), committed)
+        self.assertEqual(sorted(os.path.basename(c) for c in stdlib_preferred), preferred_hd_names)
+
+        # Enforce minimum preferred HD (720x1280+) count and >=50% HD pool coverage
+        min_preferred_hd_count = 8
+        min_preferred_hd_ratio = 0.50
+        hd_ratio = len(preferred_hd_names) / len(committed)
+        self.assertGreaterEqual(
+            len(preferred_hd_names),
+            min_preferred_hd_count,
+            f"Expected at least {min_preferred_hd_count} preferred 720x1280+ HD clips in "
+            f"assets/broll/, found {len(preferred_hd_names)}",
+        )
+        self.assertGreaterEqual(
+            hd_ratio,
+            min_preferred_hd_ratio,
+            f"Expected at least {min_preferred_hd_ratio:.0%} preferred 720x1280+ HD coverage in "
+            f"assets/broll/, found {len(preferred_hd_names)}/{len(committed)} ({hd_ratio:.1%})",
+        )
 
         # Verify parity when cv2 is available (no skip if cv2 is absent in stdlib CI)
         default_clips = bm.get_all_available_broll()
@@ -266,26 +288,38 @@ class TestBrollQualityGating(unittest.TestCase):
 
 
 class TestFetchBrollIngestValidation(unittest.TestCase):
-    def _build_fake_cv2(self, width: int, height: int, total_frames: int = 30):
-        fake_cv2 = MagicMock()
-        fake_cv2.CAP_PROP_FPS = 5
-        fake_cv2.CAP_PROP_FRAME_WIDTH = 3
-        fake_cv2.CAP_PROP_FRAME_HEIGHT = 4
-        fake_cv2.CAP_PROP_FRAME_COUNT = 7
-        fake_cv2.VideoWriter_fourcc.return_value = 1234
+    def _make_h264_mp4(self, width: int, height: int) -> bytes:
+        """Builds a synthetic MP4 with avc1 in moov so _is_h264_mp4 detects H.264."""
+        raw = _make_synthetic_mp4_with_tkhd(width, height)
+        # Inject an avc1 box inside moov by rebuilding with an extra udta box containing avc1
+        matrix = (1 << 16, 0, 0, 0, 1 << 16, 0, 0, 0, 1 << 30)
+        tkhd = _make_mp4_box(
+            b"tkhd",
+            bytes([0])
+            + (b"\x00" * 39)
+            + struct.pack(">9i", *matrix)
+            + struct.pack(">II", width << 16, height << 16),
+        )
+        hdlr = _make_mp4_box(b"hdlr", (b"\x00" * 8) + b"vide" + (b"\x00" * 12))
+        stsd = _make_mp4_box(
+            b"stsd", b"\x00\x00\x00\x00\x00\x00\x00\x01" + _make_mp4_box(b"avc1", b"\x00" * 16)
+        )
+        mdia = _make_mp4_box(b"mdia", hdlr + stsd)
+        trak = _make_mp4_box(b"trak", tkhd + mdia)
+        moov = _make_mp4_box(b"moov", trak)
+        ftyp = _make_mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isom")
+        pad_len = max(0, len(raw) - len(ftyp) - len(moov) - 8)
+        mdat = _make_mp4_box(b"mdat", b"\x00" * pad_len)
+        return ftyp + moov + mdat
 
-        cap = MagicMock()
-        cap.isOpened.return_value = True
-        prop_map = {5: 30.0, 3: width, 4: height, 7: total_frames}
-        cap.get.side_effect = lambda prop: prop_map.get(prop, 0)
-        cap.read.return_value = (True, b"frame")
-        fake_cv2.VideoCapture.return_value = cap
+    def test_no_mp4v_or_videowriter_in_fetch_broll(self):
+        path = os.path.join(BASE_DIR, "scripts", "fetch_broll.py")
+        with open(path, "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertNotIn("mp4v", src, "scripts/fetch_broll.py must not reference legacy mp4v")
+        self.assertNotIn("VideoWriter", src, "scripts/fetch_broll.py must not use cv2.VideoWriter")
 
-        writer = MagicMock()
-        fake_cv2.VideoWriter.return_value = writer
-        return fake_cv2, cap, writer
-
-    def test_trim_video_opencv_rejects_non_9x16_and_sd_without_writing_output(self):
+    def test_trim_video_ffmpeg_rejects_sub_720p_and_non_9x16_without_writing_output(self):
         rejected_cases = [
             (1920, 1080),
             (1080, 1080),
@@ -293,39 +327,130 @@ class TestFetchBrollIngestValidation(unittest.TestCase):
             (720, 878),
             (720, 960),
             (480, 854),
+            (576, 1024),
+            (608, 1080),
         ]
         with tempfile.TemporaryDirectory() as tmpdir:
             for w, h in rejected_cases:
                 in_path = os.path.join(tmpdir, f"in_{w}x{h}.mp4")
                 out_path = os.path.join(tmpdir, f"out_{w}x{h}.mp4")
-                open(in_path, "wb").close()
-                fake_cv2, cap, writer = self._build_fake_cv2(w, h)
+                with open(in_path, "wb") as f:
+                    f.write(self._make_h264_mp4(w, h))
+
                 buf = io.StringIO()
-                with patch.object(fb, "cv2", fake_cv2), redirect_stdout(buf):
-                    ok = fb.trim_video_opencv(in_path, out_path, max_duration_sec=5)
+                with (
+                    patch.dict(sys.modules, {"cv2": None}),
+                    patch.object(fb.subprocess, "run") as mock_run,
+                    redirect_stdout(buf),
+                ):
+                    ok = fb.trim_video_ffmpeg(in_path, out_path, max_duration_sec=8)
                 self.assertFalse(ok, f"Expected {w}x{h} to be rejected")
-                fake_cv2.VideoWriter.assert_not_called()
-                writer.write.assert_not_called()
-                cap.release.assert_called_once()
+                mock_run.assert_not_called()
                 self.assertFalse(os.path.exists(out_path))
                 self.assertIn("Rejected B-roll", buf.getvalue())
 
-    def test_trim_video_opencv_accepts_valid_9x16_hd_clips(self):
+    def test_trim_video_ffmpeg_stream_copies_h264_mp4_and_validates_output(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            for w, h in ((576, 1024), (720, 1280)):
+            for w, h in ((720, 1280), (1080, 1920)):
                 in_path = os.path.join(tmpdir, f"in_{w}x{h}.mp4")
                 out_path = os.path.join(tmpdir, f"out_{w}x{h}.mp4")
-                open(in_path, "wb").close()
-                fake_cv2, cap, writer = self._build_fake_cv2(w, h, total_frames=10)
-                with patch.object(fb, "cv2", fake_cv2):
-                    ok = fb.trim_video_opencv(in_path, out_path, max_duration_sec=5)
-                self.assertTrue(ok, f"Expected {w}x{h} to be accepted")
-                fake_cv2.VideoWriter.assert_called_once()
-                self.assertEqual(writer.write.call_count, 10)
-                writer.release.assert_called_once()
-                cap.release.assert_called_once()
+                h264_bytes = self._make_h264_mp4(w, h)
+                with open(in_path, "wb") as f:
+                    f.write(h264_bytes)
 
-    def test_download_and_search_enforce_filters_and_delete_rejected_temp_files(self):
+                captured_cmds = []
+
+                def _fake_ffmpeg(cmd, **kwargs):
+                    captured_cmds.append(cmd)
+                    with open(cmd[-1], "wb") as f:
+                        f.write(h264_bytes)
+                    return MagicMock(returncode=0, stdout="", stderr="")
+
+                with (
+                    patch.dict(sys.modules, {"cv2": None}),
+                    patch.object(fb.shutil, "which", return_value=None),
+                    patch.object(fb, "get_ffmpeg_exe", return_value="/usr/bin/ffmpeg"),
+                    patch.object(fb.subprocess, "run", side_effect=_fake_ffmpeg),
+                ):
+                    ok = fb.trim_video_ffmpeg(in_path, out_path, max_duration_sec=9)
+
+                self.assertTrue(ok, f"Expected {w}x{h} H.264 MP4 to be accepted")
+                self.assertTrue(os.path.exists(out_path))
+                self.assertEqual(len(captured_cmds), 1)
+                cmd = captured_cmds[0]
+                self.assertEqual(cmd[0], "/usr/bin/ffmpeg")
+                self.assertEqual(cmd[cmd.index("-c:v") + 1], "copy")
+                self.assertIn("-an", cmd)
+                self.assertEqual(cmd[cmd.index("-movflags") + 1], "+faststart")
+                self.assertNotIn("libx264", cmd)
+
+    def test_trim_video_ffmpeg_falls_back_to_libx264_for_non_h264_and_copy_failure(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1) Non-H.264 MP4 (no avc1 in moov) goes directly to libx264 yuv420p crf 20
+            non_h264_in = os.path.join(tmpdir, "in_vp9.mp4")
+            non_h264_out = os.path.join(tmpdir, "out_vp9.mp4")
+            with open(non_h264_in, "wb") as f:
+                f.write(_make_synthetic_mp4_with_tkhd(720, 1280))
+
+            valid_out_bytes = self._make_h264_mp4(720, 1280)
+            captured_cmds = []
+
+            def _fake_reencode(cmd, **kwargs):
+                captured_cmds.append(cmd)
+                with open(cmd[-1], "wb") as f:
+                    f.write(valid_out_bytes)
+                return MagicMock(returncode=0, stdout="", stderr="")
+
+            with (
+                patch.dict(sys.modules, {"cv2": None}),
+                patch.object(fb.shutil, "which", return_value=None),
+                patch.object(fb, "get_ffmpeg_exe", return_value="/usr/bin/ffmpeg"),
+                patch.object(fb.subprocess, "run", side_effect=_fake_reencode),
+            ):
+                ok = fb.trim_video_ffmpeg(non_h264_in, non_h264_out, max_duration_sec=8)
+
+            self.assertTrue(ok)
+            self.assertTrue(os.path.exists(non_h264_out))
+            self.assertEqual(len(captured_cmds), 1)
+            re_cmd = captured_cmds[0]
+            self.assertEqual(re_cmd[re_cmd.index("-c:v") + 1], "libx264")
+            self.assertEqual(re_cmd[re_cmd.index("-pix_fmt") + 1], "yuv420p")
+            self.assertEqual(re_cmd[re_cmd.index("-crf") + 1], "20")
+            self.assertIn("-an", re_cmd)
+            self.assertEqual(re_cmd[re_cmd.index("-movflags") + 1], "+faststart")
+
+            # 2) H.264 MP4 where stream copy fails falls back cleanly to libx264
+            h264_in = os.path.join(tmpdir, "in_h264_copy_fail.mp4")
+            h264_out = os.path.join(tmpdir, "out_h264_copy_fail.mp4")
+            with open(h264_in, "wb") as f:
+                f.write(valid_out_bytes)
+
+            captured_cmds.clear()
+
+            def _fake_copy_fail_then_reencode(cmd, **kwargs):
+                captured_cmds.append(cmd)
+                if "copy" in cmd:
+                    return MagicMock(returncode=1, stdout="", stderr="non-keyframe cut")
+                with open(cmd[-1], "wb") as f:
+                    f.write(valid_out_bytes)
+                return MagicMock(returncode=0, stdout="", stderr="")
+
+            with (
+                patch.dict(sys.modules, {"cv2": None}),
+                patch.object(fb.shutil, "which", return_value=None),
+                patch.object(fb, "get_ffmpeg_exe", return_value="/usr/bin/ffmpeg"),
+                patch.object(fb.subprocess, "run", side_effect=_fake_copy_fail_then_reencode),
+            ):
+                ok2 = fb.trim_video_ffmpeg(h264_in, h264_out, max_duration_sec=8)
+
+            self.assertTrue(ok2)
+            self.assertTrue(os.path.exists(h264_out))
+            self.assertEqual(len(captured_cmds), 2)
+            self.assertEqual(captured_cmds[0][captured_cmds[0].index("-c:v") + 1], "copy")
+            self.assertEqual(captured_cmds[1][captured_cmds[1].index("-c:v") + 1], "libx264")
+            self.assertFalse(os.path.exists(f"{h264_out}.tmp.mp4"))
+
+    def test_download_and_search_enforce_720p_filters_and_delete_rejected_temp_files(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             captured_cmds = []
 
@@ -333,14 +458,13 @@ class TestFetchBrollIngestValidation(unittest.TestCase):
                 captured_cmds.append(cmd)
                 temp_path = os.path.join(tmpdir, "temp_download_bad123.mp4")
                 with open(temp_path, "wb") as f:
-                    f.write(b"temp")
+                    f.write(_make_synthetic_mp4_with_tkhd(1920, 1080))
                 return MagicMock(returncode=0)
 
-            fake_cv2, _, _ = self._build_fake_cv2(1920, 1080)
             buf = io.StringIO()
             with (
+                patch.dict(sys.modules, {"cv2": None}),
                 patch.object(fb, "BROLL_DIR", tmpdir),
-                patch.object(fb, "cv2", fake_cv2),
                 patch.object(fb.subprocess, "run", side_effect=_fake_run_url),
                 redirect_stdout(buf),
             ):
@@ -356,23 +480,25 @@ class TestFetchBrollIngestValidation(unittest.TestCase):
             self.assertIn(fb.YTDLP_URL_MATCH_FILTER, url_cmd)
             self.assertIn("width>=720", fb.YTDLP_FORMAT_SELECTOR)
             self.assertIn("height>=1280", fb.YTDLP_FORMAT_SELECTOR)
-            self.assertIn("width>=576", fb.YTDLP_URL_MATCH_FILTER)
-            self.assertIn("height>=1024", fb.YTDLP_URL_MATCH_FILTER)
+            self.assertNotIn("width>=576", fb.YTDLP_FORMAT_SELECTOR)
+            self.assertNotIn("height>=1024", fb.YTDLP_FORMAT_SELECTOR)
+            self.assertIn("width>=720", fb.YTDLP_URL_MATCH_FILTER)
+            self.assertIn("height>=1280", fb.YTDLP_URL_MATCH_FILTER)
+            self.assertNotIn("width>=576", fb.YTDLP_URL_MATCH_FILTER)
 
             captured_cmds.clear()
 
             def _fake_run_search(cmd, **kwargs):
                 captured_cmds.append(cmd)
-                temp_path = os.path.join(tmpdir, "temp_search_sd480.mp4")
+                temp_path = os.path.join(tmpdir, "temp_search_legacy608.mp4")
                 with open(temp_path, "wb") as f:
-                    f.write(b"temp")
+                    f.write(_make_synthetic_mp4_with_tkhd(608, 1080))
                 return MagicMock(returncode=0)
 
-            fake_cv2_sd, _, _ = self._build_fake_cv2(480, 854)
             buf2 = io.StringIO()
             with (
+                patch.dict(sys.modules, {"cv2": None}),
                 patch.object(fb, "BROLL_DIR", tmpdir),
-                patch.object(fb, "cv2", fake_cv2_sd),
                 patch.object(fb.subprocess, "run", side_effect=_fake_run_search),
                 redirect_stdout(buf2),
             ):
@@ -384,6 +510,81 @@ class TestFetchBrollIngestValidation(unittest.TestCase):
             search_cmd = captured_cmds[0]
             self.assertIn(fb.YTDLP_FORMAT_SELECTOR, search_cmd)
             self.assertIn(fb.YTDLP_SEARCH_MATCH_FILTER, search_cmd)
+
+    def test_pexels_and_pixabay_stream_filtering_and_missing_api_key_handling(self):
+        pexels_files = [
+            {
+                "width": 1920,
+                "height": 1080,
+                "file_type": "video/mp4",
+                "link": "https://ex/land.mp4",
+            },
+            {"width": 540, "height": 960, "file_type": "video/mp4", "link": "https://ex/sd.mp4"},
+            {"width": 608, "height": 1080, "file_type": "video/mp4", "link": "https://ex/608.mp4"},
+            {"width": 720, "height": 1280, "file_type": "video/mp4", "link": "https://ex/720.mp4"},
+            {
+                "width": 1080,
+                "height": 1920,
+                "file_type": "video/mp4",
+                "link": "https://ex/1080.mp4",
+            },
+            {"width": 2160, "height": 3840, "file_type": "video/mp4", "link": "https://ex/4k.mp4"},
+        ]
+        chosen_pexels = fb.select_pexels_video_file(pexels_files)
+        self.assertIsNotNone(chosen_pexels)
+        self.assertEqual(chosen_pexels["link"], "https://ex/1080.mp4")
+
+        # Rejects when only sub-720p or landscape streams exist
+        self.assertIsNone(fb.select_pexels_video_file(pexels_files[:3]))
+
+        pixabay_videos = {
+            "tiny": {"width": 360, "height": 640, "url": "https://ex/tiny.mp4"},
+            "small": {"width": 608, "height": 1080, "url": "https://ex/small.mp4"},
+            "medium": {"width": 720, "height": 1280, "url": "https://ex/med.mp4"},
+            "large": {"width": 1080, "height": 1920, "url": "https://ex/large.mp4"},
+        }
+        chosen_pixabay = fb.select_pixabay_video_stream(pixabay_videos)
+        self.assertIsNotNone(chosen_pixabay)
+        self.assertEqual(chosen_pixabay["url"], "https://ex/large.mp4")
+        self.assertIsNone(
+            fb.select_pixabay_video_stream(
+                {"small": pixabay_videos["small"], "tiny": pixabay_videos["tiny"]}
+            )
+        )
+
+        # Missing API keys exit cleanly with a clear message and return 0
+        buf = io.StringIO()
+        with patch.dict(os.environ, {}, clear=False), redirect_stdout(buf):
+            os.environ.pop("PEXELS_API_KEY", None)
+            os.environ.pop("PIXABAY_API_KEY", None)
+            self.assertEqual(fb.fetch_pexels_broll("football"), 0)
+            self.assertEqual(fb.fetch_pixabay_broll("football"), 0)
+        out = buf.getvalue()
+        self.assertIn("PEXELS_API_KEY is not set", out)
+        self.assertIn("PIXABAY_API_KEY is not set", out)
+
+    def test_list_available_broll_audit_reports_dimensions_and_hd_coverage(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "clip_hd.mp4"), "wb") as f:
+                f.write(self._make_h264_mp4(1080, 1920))
+            with open(os.path.join(tmpdir, "clip_legacy.mp4"), "wb") as f:
+                f.write(_make_synthetic_mp4_with_tkhd(608, 1080))
+
+            buf = io.StringIO()
+            with (
+                patch.dict(sys.modules, {"cv2": None}),
+                patch.object(fb, "BROLL_DIR", tmpdir),
+                redirect_stdout(buf),
+            ):
+                listed = fb.list_available_broll(audit=True)
+
+            self.assertEqual(listed, ["clip_hd.mp4", "clip_legacy.mp4"])
+            out = buf.getvalue()
+            self.assertIn("1080x1920", out)
+            self.assertIn("PREFERRED HD (720p+)", out)
+            self.assertIn("608x1080", out)
+            self.assertIn("LEGACY (<720p)", out)
+            self.assertIn("1/2 preferred HD (>=720x1280, 50.0%)", out)
 
 
 class TestAudioSfxStreamCopyMux(unittest.TestCase):
