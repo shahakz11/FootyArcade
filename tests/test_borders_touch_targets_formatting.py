@@ -156,7 +156,7 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
         # Mobile (< 640px) enforces >= 44px touch targets on header controls and >= 40x44px on lang switcher
         self.assertRegex(
             css,
-            r"header\s+#stats-btn,\s*header\s+#how-to-play-btn,\s*header\s+#fa-settings-btn,\s*header\s+\.fa-header-report-btn\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px",
+            r"header\s+#stats-btn,\s*header\s+#how-to-play-btn,\s*header\s+#fa-settings-btn,\s*header\s+\.fa-header-report-btn,\s*header\s+#fa-open-challenge-btn,\s*header\s+\.fa-header-oc-btn\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px",
             "Expected 44x44px mobile touch-target rule for header utility buttons",
         )
         self.assertRegex(

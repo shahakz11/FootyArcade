@@ -48,13 +48,13 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=35"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=35"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-5V6YHH2I.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-CQRIKFKU.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=35" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=36"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=36"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-STMF37RJ.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-WYWXTRR7.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=36" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=35"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=36"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -926,12 +926,12 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 </div>
 </div>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=35"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=35"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=35"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=35"></script>
-<script defer src="../../../../games/footy-engine-kit.min.js?v=35"></script>
-<script defer src="../../../../games/footy-top10-engine.min.js?v=35"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=36"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=36"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=36"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=36"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=36"></script>
+<script defer src="../../../../games/footy-top10-engine.min.js?v=36"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Saudi Arabia", "transfers": [{"player_id": 869509, "player_name": "Moteb Al-Harbi", "nationality": "Saudi Arabia", "from_club_name": "Al-Shabab", "to_club_name": "Al-Hilal", "transfer_fee": "28950000.0", "transfer_date": "2024-09-01"}, {"player_id": 901082, "player_name": "Faisal Al-Ghamdi", "nationality": "Saudi Arabia", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Ittihad", "transfer_fee": "11720000.0", "transfer_date": "2023-09-07"}, {"player_id": 901181, "player_name": "Musab Al-Juwayr", "nationality": "Saudi Arabia", "from_club_name": "Al-Hilal", "to_club_name": "Al-Qadsiah", "transfer_fee": "11520000.0", "transfer_date": "2025-08-03"}, {"player_id": 509897, "player_name": "Hassan Tambakti", "nationality": "Saudi Arabia", "from_club_name": "Al-Shabab", "to_club_name": "Al-Hilal", "transfer_fee": "11500000.0", "transfer_date": "2023-08-21"}, {"player_id": 1060901, "player_name": "Ahmed Al-Julaydan", "nationality": "Saudi Arabia", "from_club_name": "Al-Fateh", "to_club_name": "Al-Ittihad", "transfer_fee": "10900000.0", "transfer_date": "2025-08-13"}, {"player_id": 260859, "player_name": "Hassan Kadesh", "nationality": "Saudi Arabia", "from_club_name": "Al-Taawoun", "to_club_name": "Al-Ittihad", "transfer_fee": "9880000.0", "transfer_date": "2023-08-31"}, {"player_id": 631922, "player_name": "Firas Al-Buraikan", "nationality": "Saudi Arabia", "from_club_name": "Al-Fateh", "to_club_name": "Al-Ahli", "transfer_fee": "9830000.0", "transfer_date": "2023-09-03"}, {"player_id": 150788, "player_name": "Yahya Al-Shehri", "nationality": "Saudi Arabia", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Nassr", "transfer_fee": "9800000.0", "transfer_date": "2013-07-01"}, {"player_id": 888634, "player_name": "Saad Al-Nasser", "nationality": "Saudi Arabia", "from_club_name": "Al-Taawoun", "to_club_name": "Al-Nassr", "transfer_fee": "9770000.0", "transfer_date": "2025-08-31"}, {"player_id": 593337, "player_name": "Hamed Al-Ghamdi", "nationality": "Saudi Arabia", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Ittihad", "transfer_fee": "9160000.0", "transfer_date": "2025-07-18"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
@@ -943,6 +943,6 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../../games/engines/top_transfers.min.js?v=35"></script>
+<script defer src="../../../../games/engines/top_transfers.min.js?v=36"></script>
 </body>
 </html>

@@ -475,6 +475,156 @@ class TestFfmpegCommandsAndPipeline(unittest.TestCase):
                 self.assertFalse(os.path.exists(d), f"Temp dir {d} was not cleaned up")
             self.assertEqual(os.listdir(broll_dir), [])
 
+    def test_search_and_download_pass_cookies_record_errors_and_redact_paths(self):
+        secret_cookie_path = "/tmp/runner_secret_ytdlp_cookies_98765.txt"
+        captured_cmds: list[list[str]] = []
+
+        def fake_run(cmd, **_kwargs):
+            captured_cmds.append(cmd)
+            return mock.Mock(
+                returncode=1,
+                stdout="",
+                stderr=(
+                    f"ERROR: [youtube] Failed with --cookies {secret_cookie_path}: "
+                    "Sign in to confirm you're not a bot. Cookie: SID=supersecret123"
+                ),
+            )
+
+        search_errors: list[str] = []
+        with (
+            mock.patch.dict(os.environ, {fb.YTDLP_COOKIES_ENV_VAR: secret_cookie_path}),
+            mock.patch.object(fb.subprocess, "run", side_effect=fake_run),
+        ):
+            candidates = fb.search_ytdlp_candidates("Lamine Yamal football", errors=search_errors)
+
+        self.assertEqual(candidates, [])
+        self.assertEqual(len(search_errors), 1)
+        self.assertIn("--cookies", captured_cmds[0])
+        self.assertEqual(
+            captured_cmds[0][captured_cmds[0].index("--cookies") + 1],
+            secret_cookie_path,
+        )
+        self.assertNotIn(secret_cookie_path, search_errors[0])
+        self.assertNotIn("runner_secret_ytdlp_cookies_98765.txt", search_errors[0])
+        self.assertNotIn("SID=supersecret123", search_errors[0])
+        self.assertIn("[REDACTED_COOKIES_PATH]", search_errors[0])
+
+        dl_errors: list[str] = []
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with mock.patch.object(fb.subprocess, "run", side_effect=fake_run):
+                result = fb.download_candidate_video(
+                    "https://www.youtube.com/shorts/abc123",
+                    tmpdir,
+                    cookies_file=secret_cookie_path,
+                    errors=dl_errors,
+                )
+
+        self.assertIsNone(result)
+        self.assertEqual(len(dl_errors), 1)
+        self.assertIn("--cookies", captured_cmds[1])
+        self.assertNotIn(secret_cookie_path, dl_errors[0])
+        self.assertNotIn("SID=supersecret123", dl_errors[0])
+        self.assertIn("[REDACTED_COOKIES_PATH]", dl_errors[0])
+
+    def test_circuit_breaker_stops_early_after_consecutive_blocking_failures(self):
+        players = [
+            "Lamine Yamal",
+            "Pedri",
+            "Jude Bellingham",
+            "Bukayo Saka",
+            "Florian Wirtz",
+            "Jamal Musiala",
+        ]
+        call_count = 0
+
+        def fake_run(cmd, **_kwargs):
+            nonlocal call_count
+            call_count += 1
+            return mock.Mock(
+                returncode=1,
+                stdout="",
+                stderr="ERROR: [youtube] HTTP Error 429: Too Many Requests",
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            manifest_path = os.path.join(tmpdir, "manifest.json")
+            with mock.patch.object(fb.subprocess, "run", side_effect=fake_run):
+                report = fb.run_pipeline(
+                    players,
+                    broll_dir=broll_dir,
+                    manifest_path=manifest_path,
+                    limit=5,
+                    max_consecutive_blocking_failures=3,
+                )
+
+        # Must stop after 3 players (1 failing query each) instead of 6 players * 3 queries = 18
+        self.assertEqual(call_count, 3)
+        self.assertEqual(len(report.accepted), 0)
+        self.assertTrue(any("circuit breaker tripped" in err for err in report.errors))
+
+    def test_main_returns_nonzero_on_errors_or_zero_accepted_clips_in_live_run(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            manifest_path = os.path.join(tmpdir, "manifest.json")
+            summary_path = os.path.join(tmpdir, "summary.json")
+            secret_cookie_path = "/tmp/secret_live_cookies_42.txt"
+
+            def fake_run_bot_block(_cmd, **_kwargs):
+                return mock.Mock(
+                    returncode=1,
+                    stdout="",
+                    stderr=(
+                        f"ERROR: --cookies {secret_cookie_path}: "
+                        "Sign in to confirm you're not a bot"
+                    ),
+                )
+
+            with mock.patch.object(fb.subprocess, "run", side_effect=fake_run_bot_block):
+                rc_err = fb.main(
+                    [
+                        "--players",
+                        "Lamine Yamal, Pedri, Bukayo Saka, Florian Wirtz",
+                        "--broll-dir",
+                        broll_dir,
+                        "--manifest",
+                        manifest_path,
+                        "--cookies",
+                        secret_cookie_path,
+                        "--json-summary",
+                        summary_path,
+                    ]
+                )
+
+            self.assertEqual(rc_err, 1)
+            with open(summary_path, encoding="utf-8") as fh:
+                summary_data = json.load(fh)
+            self.assertTrue(summary_data["errors"])
+            for err in summary_data["errors"]:
+                self.assertNotIn(secret_cookie_path, err)
+
+            # Live run with 0 yt-dlp errors but 0 accepted clips across eligible players -> exit 1
+            with mock.patch.object(fb, "search_ytdlp_candidates", return_value=[]):
+                rc_zero = fb.main(
+                    [
+                        "--players",
+                        "Lamine Yamal",
+                        "--broll-dir",
+                        broll_dir,
+                        "--manifest",
+                        manifest_path,
+                        "--json-summary",
+                        summary_path,
+                    ]
+                )
+
+            self.assertEqual(rc_zero, 1)
+            with open(summary_path, encoding="utf-8") as fh:
+                zero_data = json.load(fh)
+            self.assertTrue(
+                any("zero footballer b-roll clips accepted" in err for err in zero_data["errors"])
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

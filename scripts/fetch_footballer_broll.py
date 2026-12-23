@@ -52,6 +52,7 @@ from scripts.broll_manager import (  # noqa: E402
     PREFERRED_BROLL_HEIGHT,
     PREFERRED_BROLL_WIDTH,
     _get_video_dimensions,
+    is_off_brand_broll_text,
     validate_broll_dimensions,
 )
 from scripts.name_normalization import (  # noqa: E402
@@ -72,6 +73,32 @@ DEFAULT_MAX_DURATION_SEC = 9.0
 MIN_CLIP_DURATION_SEC = 3.0
 MAX_SOURCE_DURATION_SEC = 360.0
 MIN_OUTPUT_BYTES = 100_000
+YTDLP_COOKIES_ENV_VAR = "YTDLP_COOKIES_FILE"
+DEFAULT_MAX_CONSECUTIVE_BLOCKING_FAILURES = 3
+
+YTDLP_BLOCKING_ERROR_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"sign in to confirm you['’]?re not a bot", re.IGNORECASE),
+    re.compile(r"confirm you['’]?re not a bot", re.IGNORECASE),
+    re.compile(r"\bbot[\s_-]*check\b|\bcaptcha\b", re.IGNORECASE),
+    re.compile(
+        r"cookies? (?:are|is) no longer valid|login required|authentication required", re.IGNORECASE
+    ),
+    re.compile(r"http error\s*(?:403|429)\b", re.IGNORECASE),
+    re.compile(r"(?:status(?:\s+code)?|error)\s*(?:403|429)\b", re.IGNORECASE),
+    re.compile(
+        r"\b403\b.*forbidden|\b429\b.*too many requests|too many requests|rate[\s_-]*limit",
+        re.IGNORECASE,
+    ),
+)
+
+_COOKIES_CLI_ARG_RE = re.compile(r"(--cookies(?:=|\s+))(['\"]?)([^'\"\s]+)\2")
+_COOKIE_PATH_RE = re.compile(
+    r"(?:/[^\s'\",;:]*cookie[^\s'\",;:]*|[A-Za-z]:\\[^\s'\",;:]*cookie[^\s'\",;:]*)", re.IGNORECASE
+)
+_SENSITIVE_HEADER_RE = re.compile(
+    r"((?:set-)?cookie|authorization|x-goog-authuser)\s*[:=]\s*[^\r\n]+",
+    re.IGNORECASE,
+)
 
 YTDLP_PORTRAIT_HD_FORMAT = (
     f"bestvideo[vcodec^=avc1][width>={PREFERRED_BROLL_WIDTH}][height>={PREFERRED_BROLL_HEIGHT}]"
@@ -517,6 +544,10 @@ def evaluate_candidate_metadata(entry: dict[str, Any]) -> tuple[bool, str]:
     for label, pattern in WATERMARK_METADATA_PATTERNS:
         if pattern.search(combined_text):
             return (False, f"watermark/overlay metadata match ({label})")
+
+    is_off_brand, off_brand_reason = is_off_brand_broll_text(combined_text)
+    if is_off_brand:
+        return (False, off_brand_reason)
 
     duration = entry.get("duration")
     if duration is not None:
@@ -1073,13 +1104,67 @@ def trim_and_encode_clip(
                 pass
 
 
+def resolve_cookies_file(cookies_file: str | None = None) -> str | None:
+    """Resolves an optional yt-dlp cookies file path from explicit arg or YTDLP_COOKIES_FILE."""
+    candidate = cookies_file if cookies_file is not None else os.environ.get(YTDLP_COOKIES_ENV_VAR)
+    if not candidate:
+        return None
+    cleaned = str(candidate).strip()
+    return cleaned or None
+
+
+def redact_sensitive_text(text: str, *, cookies_file: str | None = None) -> str:
+    """Redacts cookie file paths and credential headers from error logs and audit artifacts."""
+    if not text:
+        return ""
+    sanitized = str(text)
+    if cookies_file:
+        candidates = {cookies_file, os.path.abspath(cookies_file)}
+        basename = os.path.basename(cookies_file)
+        if basename and len(basename) >= 4:
+            candidates.add(basename)
+        for secret_ref in sorted(candidates, key=len, reverse=True):
+            if secret_ref:
+                sanitized = sanitized.replace(secret_ref, "[REDACTED_COOKIES_PATH]")
+    sanitized = _COOKIES_CLI_ARG_RE.sub(r"\1[REDACTED_COOKIES_PATH]", sanitized)
+    sanitized = _COOKIE_PATH_RE.sub("[REDACTED_COOKIES_PATH]", sanitized)
+    sanitized = _SENSITIVE_HEADER_RE.sub(r"\1: [REDACTED]", sanitized)
+    collapsed = " | ".join(line.strip() for line in sanitized.splitlines() if line.strip())
+    if len(collapsed) > 400:
+        return collapsed[:397] + "..."
+    return collapsed
+
+
+def is_ytdlp_blocking_error(message: str) -> bool:
+    """Returns True if an error message indicates YouTube bot-check or HTTP 403/429 blocking."""
+    if not message:
+        return False
+    return any(pattern.search(message) for pattern in YTDLP_BLOCKING_ERROR_PATTERNS)
+
+
+def _summarize_ytdlp_stderr(stderr: str | None, *, cookies_file: str | None = None) -> str:
+    """Extracts and redacts the most informative lines from yt-dlp stderr."""
+    raw = (stderr or "").strip()
+    if not raw:
+        return "no stderr output"
+    lines = [line.strip() for line in raw.splitlines() if line.strip()]
+    error_lines = [
+        line for line in lines if "error" in line.lower() or is_ytdlp_blocking_error(line)
+    ]
+    selected = error_lines[-3:] if error_lines else lines[-3:]
+    return redact_sensitive_text("\n".join(selected), cookies_file=cookies_file)
+
+
 def search_ytdlp_candidates(
     query: str,
     *,
     max_results: int = 6,
     ytdlp_exe: str = "yt-dlp",
+    cookies_file: str | None = None,
+    errors: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Queries `yt-dlp` in metadata-only (`--dump-json`) mode for a search query."""
+    effective_cookies = resolve_cookies_file(cookies_file)
     cmd = [
         ytdlp_exe,
         f"ytsearch{max_results}:{query}",
@@ -1089,6 +1174,9 @@ def search_ytdlp_candidates(
         "--no-warnings",
         "--ignore-errors",
     ]
+    if effective_cookies:
+        cmd.extend(["--cookies", effective_cookies])
+
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
     candidates: list[dict[str, Any]] = []
     for line in (res.stdout or "").splitlines():
@@ -1101,6 +1189,13 @@ def search_ytdlp_candidates(
                 candidates.append(obj)
         except json.JSONDecodeError:
             continue
+
+    stderr_text = (res.stderr or "").strip()
+    has_blocking_stderr = bool(stderr_text and is_ytdlp_blocking_error(stderr_text))
+    if res.returncode != 0 or (not candidates and has_blocking_stderr):
+        detail = _summarize_ytdlp_stderr(stderr_text, cookies_file=effective_cookies)
+        if errors is not None:
+            errors.append(f"yt-dlp search failed (rc={res.returncode}) for {query!r}: {detail}")
     return candidates
 
 
@@ -1109,8 +1204,11 @@ def download_candidate_video(
     temp_dir: str,
     *,
     ytdlp_exe: str = "yt-dlp",
+    cookies_file: str | None = None,
+    errors: list[str] | None = None,
 ) -> str | None:
     """Downloads a single candidate video into `temp_dir` using portrait HD format selection."""
+    effective_cookies = resolve_cookies_file(cookies_file)
     out_template = os.path.join(temp_dir, "candidate_%(id)s.%(ext)s")
     cmd = [
         ytdlp_exe,
@@ -1122,8 +1220,14 @@ def download_candidate_video(
         "--no-playlist",
         "--no-warnings",
     ]
+    if effective_cookies:
+        cmd.extend(["--cookies", effective_cookies])
+
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=False)
     if res.returncode != 0:
+        detail = _summarize_ytdlp_stderr(res.stderr, cookies_file=effective_cookies)
+        if errors is not None:
+            errors.append(f"yt-dlp download failed (rc={res.returncode}) for {url}: {detail}")
         return None
     for fname in sorted(os.listdir(temp_dir)):
         if fname.startswith("candidate_") and fname.lower().endswith(
@@ -1156,15 +1260,20 @@ def run_pipeline(
     dry_run: bool = False,
     ytdlp_exe: str = "yt-dlp",
     ffmpeg_exe: str | None = None,
+    cookies_file: str | None = None,
+    max_consecutive_blocking_failures: int = DEFAULT_MAX_CONSECUTIVE_BLOCKING_FAILURES,
 ) -> PipelineReport:
     """Executes the footballer b-roll fetching, filtering, inspection, and trimming pipeline."""
     report = PipelineReport(dry_run=dry_run, requested_players=list(players))
     os.makedirs(broll_dir, exist_ok=True)
     existing_slugs = discover_existing_broll_slugs(broll_dir=broll_dir, manifest_path=manifest_path)
     manifest = load_manifest(manifest_path)
+    effective_cookies = resolve_cookies_file(cookies_file)
+    blocking_threshold = max(1, int(max_consecutive_blocking_failures))
 
     total_saved = 0
     seen_urls: set[str] = set()
+    consecutive_blocking_failures = 0
 
     for player in players:
         if total_saved >= limit:
@@ -1200,16 +1309,36 @@ def run_pipeline(
             continue
 
         saved_for_player = 0
+        player_had_blocking_error = False
+        player_had_non_blocking_success = False
+
         for query in queries:
             if saved_for_player >= max_per_player or total_saved >= limit:
                 break
+            search_errors: list[str] = []
             try:
                 candidates = search_ytdlp_candidates(
-                    query, max_results=search_results, ytdlp_exe=ytdlp_exe
+                    query,
+                    max_results=search_results,
+                    ytdlp_exe=ytdlp_exe,
+                    cookies_file=effective_cookies,
+                    errors=search_errors,
                 )
             except (OSError, subprocess.SubprocessError) as exc:
-                report.errors.append(f"search failed for '{player}' ({query}): {exc}")
-                continue
+                safe_exc = redact_sensitive_text(str(exc), cookies_file=effective_cookies)
+                err_msg = f"search failed for '{player}' ({query}): {safe_exc}"
+                search_errors.append(err_msg)
+                candidates = []
+
+            if search_errors:
+                report.errors.extend(search_errors)
+                if any(is_ytdlp_blocking_error(err) for err in search_errors):
+                    player_had_blocking_error = True
+                    if not candidates:
+                        break
+
+            if candidates:
+                player_had_non_blocking_success = True
 
             for entry in candidates:
                 if saved_for_player >= max_per_player or total_saved >= limit:
@@ -1235,10 +1364,28 @@ def run_pipeline(
                     continue
 
                 tmp_dir = tempfile.mkdtemp(prefix=f"footy_broll_{slug}_")
+                download_errors: list[str] = []
                 try:
-                    downloaded_path = download_candidate_video(
-                        source_url, tmp_dir, ytdlp_exe=ytdlp_exe
-                    )
+                    try:
+                        downloaded_path = download_candidate_video(
+                            source_url,
+                            tmp_dir,
+                            ytdlp_exe=ytdlp_exe,
+                            cookies_file=effective_cookies,
+                            errors=download_errors,
+                        )
+                    except (OSError, subprocess.SubprocessError) as exc:
+                        safe_exc = redact_sensitive_text(str(exc), cookies_file=effective_cookies)
+                        download_errors.append(
+                            f"download failed for '{player}' ({source_url}): {safe_exc}"
+                        )
+                        downloaded_path = None
+
+                    if download_errors:
+                        report.errors.extend(download_errors)
+                        if any(is_ytdlp_blocking_error(err) for err in download_errors):
+                            player_had_blocking_error = True
+
                     if not downloaded_path:
                         report.rejected.append(
                             asdict(
@@ -1251,8 +1398,11 @@ def run_pipeline(
                                 )
                             )
                         )
+                        if player_had_blocking_error:
+                            break
                         continue
 
+                    player_had_non_blocking_success = True
                     stream_info = probe_video_stream(downloaded_path)
                     w, h = stream_info.get("width"), stream_info.get("height")
                     ok_dims, dims_reason = validate_broll_dimensions(
@@ -1353,6 +1503,21 @@ def run_pipeline(
                     }
                 finally:
                     shutil.rmtree(tmp_dir, ignore_errors=True)
+
+            if player_had_blocking_error:
+                break
+
+        if player_had_blocking_error and saved_for_player == 0:
+            consecutive_blocking_failures += 1
+            if consecutive_blocking_failures >= blocking_threshold:
+                report.errors.append(
+                    f"circuit breaker tripped after {consecutive_blocking_failures} consecutive "
+                    "yt-dlp bot-check/HTTP 403/429 failures across players; aborting remaining "
+                    "schedule"
+                )
+                break
+        elif player_had_non_blocking_success or saved_for_player > 0:
+            consecutive_blocking_failures = 0
 
     if not dry_run and report.accepted and manifest_path:
         save_manifest(manifest_path, manifest)
@@ -1477,6 +1642,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Resolve target footballers and queries without downloading or writing files",
     )
     parser.add_argument(
+        "--cookies",
+        type=str,
+        default=None,
+        help=(
+            "Optional path to a Netscape-format cookies file for yt-dlp "
+            f"(falls back to {YTDLP_COOKIES_ENV_VAR} environment variable)"
+        ),
+    )
+    parser.add_argument(
         "--json-summary",
         type=str,
         default=None,
@@ -1533,7 +1707,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         search_results=args.search_results,
         include_existing=args.include_existing,
         dry_run=args.dry_run,
+        cookies_file=args.cookies,
     )
+
+    eligible_players = max(
+        0,
+        sum(1 for p in report.requested_players if player_name_to_slug(p))
+        - len(report.skipped_existing),
+    )
+    if not args.dry_run and eligible_players > 0 and not report.accepted and not report.errors:
+        report.errors.append(
+            f"zero footballer b-roll clips accepted across {eligible_players} eligible player(s)"
+        )
+
     print_audit_summary(report)
 
     if args.json_summary:
@@ -1543,6 +1729,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         with open(args.json_summary, "w", encoding="utf-8") as fh:
             json.dump(report.to_dict(), fh, indent=2)
             fh.write("\n")
+
+    if not args.dry_run and (report.errors or (eligible_players > 0 and not report.accepted)):
+        return 1
 
     return 0
 

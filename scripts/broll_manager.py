@@ -10,6 +10,7 @@ import glob
 import json
 import os
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -64,6 +65,116 @@ TARGET_ASPECT_RATIO = 9.0 / 16.0  # 0.5625
 ASPECT_RATIO_TOLERANCE = 0.05
 MIN_ASPECT_RATIO = TARGET_ASPECT_RATIO - ASPECT_RATIO_TOLERANCE  # 0.5125
 MAX_ASPECT_RATIO = TARGET_ASPECT_RATIO + ASPECT_RATIO_TOLERANCE  # 0.6125
+
+BROLL_CATEGORY_FOOTBALLER = "footballer"
+BROLL_CATEGORY_GENERIC_PITCH = "generic_pitch"
+
+# Denylist for off-brand sports/venues (beach soccer, sand, table foosball).
+# Uses non-letter boundaries so player names like "Sandro" or "Alessandro" are never matched.
+OFF_BRAND_BROLL_PATTERNS = (
+    ("beach_soccer", re.compile(r"(?<![a-z])beach[\s_-]*soccer(?![a-z])", re.IGNORECASE)),
+    ("beach", re.compile(r"(?<![a-z])beach(?![a-z])", re.IGNORECASE)),
+    ("sand", re.compile(r"(?<![a-z])(?:sand|sandy)(?![a-z])", re.IGNORECASE)),
+    (
+        "foosball",
+        re.compile(
+            r"(?<![a-z])(?:foosball|table[\s_-]*football|table[\s_-]*soccer)(?![a-z])",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+GENERIC_PITCH_BROLL_TOKENS = frozenset(
+    {
+        "aerial",
+        "ball",
+        "bench",
+        "cheering",
+        "crowd",
+        "drill",
+        "drills",
+        "fan",
+        "fans",
+        "field",
+        "freestyle",
+        "generic",
+        "goal",
+        "goalkeeper",
+        "grass",
+        "juggling",
+        "match",
+        "net",
+        "passing",
+        "pexels",
+        "pitch",
+        "pixabay",
+        "practice",
+        "scored",
+        "skills",
+        "stadium",
+        "stock",
+        "training",
+        "tunnel",
+        "turf",
+        "view",
+        "warmup",
+    }
+)
+
+
+def is_off_brand_broll_text(text):
+    """
+    Returns (is_off_brand, reason) if text/filename/metadata matches the off-brand denylist
+    (beach soccer, sand, foosball).
+    """
+    if not text:
+        return (False, "ok")
+    text_str = str(text)
+    for label, pattern in OFF_BRAND_BROLL_PATTERNS:
+        if pattern.search(text_str):
+            return (True, f"off-brand denylist match ({label})")
+    return (False, "ok")
+
+
+def is_off_brand_broll_clip(path_or_name, metadata=None):
+    """
+    Checks a B-roll clip filename and optional metadata (str, dict, or sequence)
+    against the off-brand denylist. Returns (is_off_brand, reason).
+    """
+    parts = []
+    if path_or_name:
+        stem = os.path.splitext(os.path.basename(os.fspath(path_or_name)))[0]
+        parts.append(stem)
+
+    if isinstance(metadata, dict):
+        for key in ("title", "description", "tags", "url", "pageURL", "webpage_url", "query"):
+            val = metadata.get(key)
+            if isinstance(val, (list, tuple)):
+                parts.append(" ".join(str(item) for item in val))
+            elif val:
+                parts.append(str(val))
+    elif isinstance(metadata, (list, tuple)):
+        parts.extend(str(item) for item in metadata if item)
+    elif metadata:
+        parts.append(str(metadata))
+
+    return is_off_brand_broll_text(" ".join(parts))
+
+
+def classify_broll_clip(path_or_name):
+    """
+    Classifies an on-brand B-roll clip as either 'footballer' or 'generic_pitch'
+    based on filename conventions.
+    """
+    stem = os.path.splitext(os.path.basename(os.fspath(path_or_name)))[0].lower()
+    if stem.startswith("clip_"):
+        stem = stem[5:]
+    if stem.startswith(("pexels_", "pixabay_")):
+        return BROLL_CATEGORY_GENERIC_PITCH
+    tokens = [tok for tok in re.split(r"[^a-z0-9]+", stem) if tok]
+    if any(tok in GENERIC_PITCH_BROLL_TOKENS for tok in tokens):
+        return BROLL_CATEGORY_GENERIC_PITCH
+    return BROLL_CATEGORY_FOOTBALLER
 
 
 def validate_broll_dimensions(
@@ -306,8 +417,10 @@ def get_all_available_broll(
     clips = sorted(
         glob.glob(os.path.join(target_dir, "*.mp4")) + glob.glob(os.path.join(target_dir, "*.mov"))
     )
-    # Filter out empty or broken files
-    sized_clips = [c for c in clips if os.path.getsize(c) > 100_000]
+    # Filter out empty/broken files and off-brand clips (beach soccer, sand, foosball)
+    sized_clips = [
+        c for c in clips if os.path.getsize(c) > 100_000 and not is_off_brand_broll_clip(c)[0]
+    ]
     if not sized_clips:
         return []
 
@@ -503,20 +616,37 @@ def select_broll_clip(exclude_paths=None, game_id="", record_usage=True):
         if non_repeat_pool:
             pool = non_repeat_pool
 
+    # Prioritize unused preferred HD (>=720x1280) footballer clips ahead of generic pitch stock,
+    # and preferred HD ahead of legacy clips, while preserving full-cycle non-repeat rotation.
+    hd_footballer_pool = []
+    hd_generic_pool = []
+    for c in pool:
+        if _is_preferred_hd_clip(_get_video_dimensions(c)):
+            if classify_broll_clip(c) == BROLL_CATEGORY_FOOTBALLER:
+                hd_footballer_pool.append(c)
+            else:
+                hd_generic_pool.append(c)
+
+    if hd_footballer_pool:
+        candidate_pool = hd_footballer_pool
+    elif hd_generic_pool:
+        candidate_pool = hd_generic_pool
+    else:
+        candidate_pool = pool
+
     # Score eligible clips: lowest usage count & oldest last_used timestamp
     scored_clips = []
-    for c in pool:
+    for c in candidate_pool:
         c_name = os.path.basename(c)
         use_count, last_used, _ = _get_clip_record(history, c_name)
         scored_clips.append((use_count, last_used, c))
 
     scored_clips.sort(key=lambda x: (x[0], x[1]))
 
-    # Pick from the least used in the cycle pool (prefer 720x1280+ HD clips if tied, then randomize)
+    # Pick from the least used in the prioritized tier, then randomize ties
     best_score = scored_clips[0][0]
     tied_candidates = [item[2] for item in scored_clips if item[0] == best_score]
-    preferred_tied = [c for c in tied_candidates if _is_preferred_hd_clip(_get_video_dimensions(c))]
-    selected_clip = random.choice(preferred_tied or tied_candidates)
+    selected_clip = random.choice(tied_candidates)
 
     sel_name = os.path.basename(selected_clip)
     if record_usage:
