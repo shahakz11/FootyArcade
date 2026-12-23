@@ -18,6 +18,7 @@ import math
 import argparse
 import datetime
 import subprocess
+import tempfile
 from typing import Any
 
 import numpy as np
@@ -28,6 +29,7 @@ from PIL import Image, ImageDraw
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
+from audio_sfx import build_audio_track
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import (
@@ -287,16 +289,15 @@ def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
     day = puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
 
-    from scripts.social_config import build_utm_url, get_active_mode_count
+    from scripts.social_config import format_platform_cta_url, get_active_mode_count
 
     mode_count = get_active_mode_count()
-    play_url = build_utm_url(
-        source="instagram",
+    play_url = format_platform_cta_url(
+        platform="instagram",
         medium="reels",
         campaign="played_with_daily",
         game_id="played_with",
         lang=norm_lang,
-        content="es" if norm_lang == "es" else None,
     )
 
     if norm_lang == "es":
@@ -697,10 +698,10 @@ def render_played_with_video(
     lang: str = "en",
 ) -> str:
     """
-    Renders 1080x1920 30fps vertical MP4 video with looped background music:
+    Renders 1080x1920 30fps vertical MP4 video with mixed background music and SFX:
     - Centers and crops B-roll clip
     - Applies progressive ladder animation & WHO AM I / ¿QUIÉN SOY? hook
-    - Muxes with looped background music (-stream_loop -1 -shortest)
+    - Mixes timeline SFX over curated music bed with 1.5s fade-out via build_audio_track
     - Returns output_path string
     """
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
@@ -739,41 +740,61 @@ def render_played_with_video(
         f"🎬 Rendering Played With Short [{norm_lang.upper()}] ({total_frames} frames @ {fps}fps, {effective_duration:.2f}s, font {adaptive_size}px) -> {output_path}"
     )
 
-    try:
-        cmd = build_rawvideo_pipe_cmd(
-            output_path,
-            width=WIDTH,
-            height=HEIGHT,
-            fps=fps,
-            audio_input=bed_audio,
-            loop_audio=bool(bed_audio),
-            faststart=True,
-            ffmpeg_exe=FFMPEG_EXE,
+    hook_start_frame = int(round(total_frames * 0.77))
+    step_duration_frames = max(1.0, hook_start_frame / 5.0)
+    step_cue_types = ("whoosh", "tick_3", "tick_2", "tick_1", "whoosh")
+    sfx_events = [
+        (
+            step_cue_types[step_idx],
+            max(0.05, (step_idx * step_duration_frames) / float(fps)),
         )
-        with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
-            for f_idx in range(total_frames):
-                ret, frame = cap.read()
-                if not ret:
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        for step_idx in range(5)
+    ]
+    sfx_events.append(("sub_drop", hook_start_frame / float(fps)))
+
+    try:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            master_wav = os.path.join(temp_dir, "master_audio.wav")
+            build_audio_track(
+                sfx_events,
+                effective_duration,
+                master_wav,
+                music_bed_path=bed_audio,
+            )
+            cmd = build_rawvideo_pipe_cmd(
+                output_path,
+                width=WIDTH,
+                height=HEIGHT,
+                fps=fps,
+                audio_input=master_wav,
+                loop_audio=False,
+                faststart=True,
+                ffmpeg_exe=FFMPEG_EXE,
+            )
+            with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
+                for f_idx in range(total_frames):
                     ret, frame = cap.read()
-                if not ret:
-                    raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
+                    if not ret:
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                        ret, frame = cap.read()
+                    if not ret:
+                        raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
 
-                pil_frame = render_played_with_frame(
-                    frame,
-                    puzzle_data,
-                    frame_idx=f_idx,
-                    total_frames=total_frames,
-                    font_size=adaptive_size,
-                    lang=norm_lang,
-                    state_cache=state_cache,
-                )
+                    pil_frame = render_played_with_frame(
+                        frame,
+                        puzzle_data,
+                        frame_idx=f_idx,
+                        total_frames=total_frames,
+                        font_size=adaptive_size,
+                        lang=norm_lang,
+                        state_cache=state_cache,
+                    )
 
-                pipe_stdin.write(pil_frame.convert("RGB").tobytes())
+                    pipe_stdin.write(pil_frame.convert("RGB").tobytes())
 
-                if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
-                    pct = ((f_idx + 1) / float(total_frames)) * 100.0
-                    print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
+                    if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
+                        pct = ((f_idx + 1) / float(total_frames)) * 100.0
+                        print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
     finally:
         cap.release()
 
