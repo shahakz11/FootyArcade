@@ -103,7 +103,8 @@
       "Atléti",
       "Atlético CP",
       "Atlético Madrid",
-      "Atlético de Madrid S.A.D"
+      "Atlético de Madrid S.A.D",
+      "Atl. Madrid"
     ],
     "market_value": 750000000
   },
@@ -1026,7 +1027,9 @@
     "club_id": 660,
     "name": "Shakhtar D.",
     "aliases": [
-      "Shakhtar D"
+      "Shakhtar D",
+      "Shakhtar Donetsk",
+      "FC Shakhtar Donetsk"
     ],
     "market_value": 78060000
   },
@@ -1335,7 +1338,11 @@
     "name": "R. Strasbourg",
     "aliases": [
       "Strasbourg Alsace",
-      "RC Strasbourg Alsace"
+      "RC Strasbourg Alsace",
+      "RC Strasbourg",
+      "Strasbourg",
+      "Racing Club de Strasbourg",
+      "Racing Strasbourg"
     ],
     "market_value": 49165000
   },
@@ -1777,7 +1784,12 @@
   {
     "club_id": 40,
     "name": "G. Bordeaux",
-    "market_value": 28957000
+    "market_value": 28957000,
+    "aliases": [
+      "Girondins de Bordeaux",
+      "FC Girondins de Bordeaux",
+      "Girondins Bordeaux"
+    ]
   },
   {
     "club_id": 641,
@@ -2088,7 +2100,12 @@
   {
     "club_id": 2420,
     "name": "Vit. Guimarães",
-    "market_value": 21207800
+    "market_value": 21207800,
+    "aliases": [
+      "Vitória Guimarães",
+      "Vitória SC",
+      "Vitória de Guimarães"
+    ]
   },
   {
     "club_id": "custom:club:vitesse-arnhem",
@@ -2903,9 +2920,15 @@
     "market_value": 10735000
   },
   {
-    "club_id": "custom:club:deportivo-de-la-coruna",
-    "name": "Deportivo de La Coruña",
-    "market_value": 10725000
+    "club_id": "custom:club:dep-la-coruna",
+    "name": "Dep. La Coruña",
+    "market_value": 10725000,
+    "aliases": [
+      "Deportivo La Coruña",
+      "Deportivo de La Coruña",
+      "RC Deportivo La Coruña",
+      "RC Deportivo de La Coruña"
+    ]
   },
   {
     "club_id": "custom:club:nk-lokomotiva-zagreb",
@@ -3531,11 +3554,6 @@
     "club_id": 1032,
     "name": "Reading",
     "market_value": 5663000
-  },
-  {
-    "club_id": "custom:club:dep-la-coruna",
-    "name": "Dep. La Coruña",
-    "market_value": 5650000
   },
   {
     "club_id": 830,
@@ -25340,11 +25358,6 @@
   {
     "club_id": "custom:club:atl-leones",
     "name": "Atl. Leones",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:atl-madrid",
-    "name": "Atl. Madrid",
     "market_value": 0
   },
   {
@@ -54798,11 +54811,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:deportivo-la-coruna",
-    "name": "Deportivo La Coruña",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:deportivo-lsm",
     "name": "Deportivo LSM",
     "market_value": 0
@@ -74179,11 +74187,6 @@
   {
     "club_id": "custom:club:girnyk-sport",
     "name": "Girnyk-Sport",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:girondins-bordeaux",
-    "name": "Girondins Bordeaux",
     "market_value": 0
   },
   {
@@ -159905,11 +159908,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:shakhtar-donetsk",
-    "name": "Shakhtar Donetsk",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:shakhtar-g",
     "name": "Shakhtar G",
     "market_value": 0
@@ -169960,11 +169958,6 @@
   {
     "club_id": "custom:club:stranraer",
     "name": "Stranraer",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:strasbourg",
-    "name": "Strasbourg",
     "market_value": 0
   },
   {
@@ -192106,18 +192099,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:vitoria-de-guimaraes",
-    "name": "Vitória de Guimarães",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:vitoria-de-setubal",
     "name": "Vitória de Setúbal",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:vitoria-guimaraes",
-    "name": "Vitória Guimarães",
     "market_value": 0
   },
   {

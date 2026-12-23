@@ -451,13 +451,14 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
             # Ledger override on 2026-12-20 -> Day 49
             (datetime.date(2026, 12, 20), 49, False),
             # Cycle wrap after 2027-10-28 (launch 2026-11-02, cycleDays 360): 2027-10-29 -> Day 2
+            # Isolated from the rolling schedule ledger to verify modulo-360 fallback.
             (datetime.date(2027, 10, 29), 2, True),
             # Pre-launch date -> resolve_game_puzzle_ids returns (None, None) -> fallback Day 1
             (datetime.date(2026, 11, 1), 1, False),
         ]
         tat_df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
 
-        for op_date, expected_day, isolate_from_ledger in cases:
+        for op_date, expected_day, isolate_ledger in cases:
             captured = {}
 
             async def _fake_render_video(game_day, output_mp4, lang="en"):
@@ -467,7 +468,7 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
 
             ledger_ctx = (
                 patch("scripts.schedule_resolver.load_schedule_ledger", return_value={})
-                if isolate_from_ledger
+                if isolate_ledger
                 else contextlib.nullcontext()
             )
             with (

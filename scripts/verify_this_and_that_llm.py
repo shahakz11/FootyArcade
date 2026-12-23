@@ -27,13 +27,15 @@ if PROJECT_ROOT not in sys.path:
 
 from scripts.llm_verify_utils import (
     ProviderRateLimiter,
+    _normalize_pool_key,
     _resolve_catalog_entry,
     atomic_write_csv,
     build_player_catalog_lookup,
     call_gemini as _call_gemini,
+    expand_player_aliases,
     get_gemini_api_key,
     load_all_players_catalog,
-    normalize_name as _normalize_name,
+    normalize_name as _normalize_name,  # noqa: F401
     parse_json_response as parse_json_response,
     update_this_and_that_csv_pools,
 )
@@ -167,7 +169,7 @@ def verify_puzzle(
         return "error", [], "Invalid response format"
 
     catalog_lookup = _build_catalog_lookup(catalog)
-    existing_norm = {_normalize_name(name) for name in existing_names}
+    existing_norm = expand_player_aliases(existing_names, catalog_lookup)
 
     missing_players = []
     seen_missing_norm = set()
@@ -175,7 +177,7 @@ def verify_puzzle(
     for cand in candidates:
         if not cand or not isinstance(cand, str):
             continue
-        norm_cand = _normalize_name(cand)
+        norm_cand = _normalize_pool_key(cand)
         if not norm_cand:
             continue
 
@@ -195,7 +197,7 @@ def verify_puzzle(
             canonical_name = cand
 
         canonical_name = re.sub(r"\s*\(All\)$", "", canonical_name).strip()
-        norm_canonical = _normalize_name(canonical_name)
+        norm_canonical = _normalize_pool_key(canonical_name)
 
         if norm_canonical in existing_norm:
             continue
