@@ -190,7 +190,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 19,UEFA Champions League 2013/14,Álvaro Negredo,Manchester City,5,8,Spain,18644
 19,UEFA Champions League 2013/14,Marco Reus,Borussia Dortmund,5,9,Germany,35207
 20,UEFA Champions League 2019/20,Robert Lewandowski,Bayern Munich,15,10,Poland,38253
-20,UEFA Champions League 2019/20,Erling Haaland,Fußballclub Red Bull Salzburg,10,8,Norway,418560
+20,UEFA Champions League 2019/20,Erling Haaland,Red Bull Salzburg,10,8,Norway,418560
 20,UEFA Champions League 2019/20,Serge Gnabry,Bayern Munich,9,10,Germany,159471
 20,UEFA Champions League 2019/20,Harry Kane,Tottenham,6,5,England,132098
 20,UEFA Champions League 2019/20,Dries Mertens,Napoli,6,8,Belgium,56416
@@ -475,7 +475,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 48,UEFA Europa League 2017/18,Mario Balotelli,Nice,6,7,Italy,45146
 48,UEFA Europa League 2017/18,Antoine Griezmann,Atletico Madrid,6,8,France,125781
 48,UEFA Europa League 2017/18,Aleksandr Kokorin,AO Zenit Sankt-Peterburg,6,9,Russia,89086
-48,UEFA Europa League 2017/18,Manuel Fernandes,"Футбольный клуб ""Локомотив"" Москва",6,10,Portugal,16791
+48,UEFA Europa League 2017/18,Manuel Fernandes,Lokomotiv Moscow,6,10,Portugal,16791
 48,UEFA Europa League 2017/18,André Silva,AC Milan,6,10,Portugal,198008
 48,UEFA Europa League 2017/18,Emiliano Rigoni,AO Zenit Sankt-Peterburg,6,10,Argentina,282544
 48,UEFA Europa League 2017/18,Willian José,Real Sociedad,5,6,Brazil,122155
@@ -1348,7 +1348,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 135,UEFA Europa League 2015/16,Dries Mertens,Napoli,5,5,Belgium,56416
 135,UEFA Europa League 2015/16,Franco Di Santo,Schalke,5,7,Argentina,59783
 135,UEFA Europa League 2015/16,José Callejón,Napoli,5,7,Spain,61253
-135,UEFA Europa League 2015/16,Aleksandr Samedov,"Футбольный клуб ""Локомотив"" Москва",5,8,Russia,15076
+135,UEFA Europa League 2015/16,Aleksandr Samedov,Lokomotiv Moscow,5,8,Russia,15076
 136,AC Milan (2012–2026),Rafael Leão,AC Milan,74,270,Portugal,357164
 136,AC Milan (2012–2026),Olivier Giroud,AC Milan,46,125,France,82442
 136,AC Milan (2012–2026),Christian Pulisic,AC Milan,38,121,United States,315779
@@ -3429,16 +3429,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 343,Eintracht Braunschweig (2012–2026),Orhan Ademi,Eintracht Braunschweig,1,25,Switzerland,92111
 343,Eintracht Braunschweig (2012–2026),Ken Reichel,Eintracht Braunschweig,1,27,Germany,16831
 343,Eintracht Braunschweig (2012–2026),Omar Elabdellaoui,Eintracht Braunschweig,1,29,Norway,121404
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Anton Miranchuk,"Футбольный клуб ""Локомотив"" Москва",42,186,Russia,255451
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Aleksey Miranchuk,"Футбольный клуб ""Локомотив"" Москва",36,203,Russia,255450
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Manuel Fernandes,"Футбольный клуб ""Локомотив"" Москва",31,124,Portugal,16791
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Aleksandr Samedov,"Футбольный клуб ""Локомотив"" Москва",31,136,Russia,15076
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Aleksey Batrakov,"Футбольный клуб ""Локомотив"" Москва",28,62,Russia,720286
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Dame N'Doye,"Футбольный клуб ""Локомотив"" Москва",27,66,Senegal,44855
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Jefferson Farfán,"Футбольный клуб ""Локомотив"" Москва",25,64,Peru,16649
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Fedor Smolov,"Футбольный клуб ""Локомотив"" Москва",23,88,Russia,50355
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Dmitriy Vorobyov,"Футбольный клуб ""Локомотив"" Москва",22,56,Russia,370287
-344,"Футбольный клуб ""Локомотив"" Москва (2012–2026)",Rifat Zhemaletdinov,"Футбольный клуб ""Локомотив"" Москва",22,133,Russia,267383
+344,Lokomotiv Moscow (2012–2026),Anton Miranchuk,Lokomotiv Moscow,42,186,Russia,255451
+344,Lokomotiv Moscow (2012–2026),Aleksey Miranchuk,Lokomotiv Moscow,36,203,Russia,255450
+344,Lokomotiv Moscow (2012–2026),Manuel Fernandes,Lokomotiv Moscow,31,124,Portugal,16791
+344,Lokomotiv Moscow (2012–2026),Aleksandr Samedov,Lokomotiv Moscow,31,136,Russia,15076
+344,Lokomotiv Moscow (2012–2026),Aleksey Batrakov,Lokomotiv Moscow,28,62,Russia,720286
+344,Lokomotiv Moscow (2012–2026),Dame N'Doye,Lokomotiv Moscow,27,66,Senegal,44855
+344,Lokomotiv Moscow (2012–2026),Jefferson Farfán,Lokomotiv Moscow,25,64,Peru,16649
+344,Lokomotiv Moscow (2012–2026),Fedor Smolov,Lokomotiv Moscow,23,88,Russia,50355
+344,Lokomotiv Moscow (2012–2026),Dmitriy Vorobyov,Lokomotiv Moscow,22,56,Russia,370287
+344,Lokomotiv Moscow (2012–2026),Rifat Zhemaletdinov,Lokomotiv Moscow,22,133,Russia,267383
 345,Panathinaikos Athlitikos Omilos (2012–2026),Marcus Berg,Panathinaikos Athlitikos Omilos,67,104,Sweden,30418
 345,Panathinaikos Athlitikos Omilos (2012–2026),Fotis Ioannidis,Panathinaikos Athlitikos Omilos,32,110,Greece,532444
 345,Panathinaikos Athlitikos Omilos (2012–2026),Federico Macheda,Panathinaikos Athlitikos Omilos,30,83,Italy,61887

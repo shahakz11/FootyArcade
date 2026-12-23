@@ -556,6 +556,25 @@
           "Vitória de Guimarães"
         ],
         "hidden": false
+      },
+      {
+        "display_name": "Lokomotiv Moscow",
+        "aliases": [
+          "FC Lokomotiv Moscow",
+          "Lokomotiv Moskva"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Salzburg",
+        "aliases": [
+          "Red Bull Salzburg",
+          "Fußballclub Red Bull Salzburg",
+          "Fussballclub Red Bull Salzburg",
+          "RB Salzburg",
+          "FC Red Bull Salzburg"
+        ],
+        "hidden": false
       }
     ],
     "hidden_standalone": [

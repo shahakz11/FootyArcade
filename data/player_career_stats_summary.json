@@ -3151,7 +3151,7 @@
         "distinct_clubs_count": 2,
         "primary_club": "Volga Nizhniy Novgorod (- 2016)",
         "clubs": [
-          "Футбольный клуб \"Локомотив\" Москва",
+          "Lokomotiv Moscow",
           "Volga Nizhniy Novgorod (- 2016)"
         ]
       },
@@ -10219,9 +10219,9 @@
         "minutes_played": 15696.0,
         "mins_per_ga": 212.1,
         "distinct_clubs_count": 3,
-        "primary_club": "Футбольный клуб \"Локомотив\" Москва",
+        "primary_club": "Lokomotiv Moscow",
         "clubs": [
-          "Футбольный клуб \"Локомотив\" Москва",
+          "Lokomotiv Moscow",
           "FK Spartak Moskva",
           "PFK Krylya Sovetov Samara"
         ]
@@ -11344,7 +11344,7 @@
         "primary_club": "FC Schalke 04",
         "clubs": [
           "FC Schalke 04",
-          "Футбольный клуб \"Локомотив\" Москва"
+          "Lokomotiv Moscow"
         ]
       },
       "international": {
@@ -24094,9 +24094,9 @@
         "minutes_played": 15412.0,
         "mins_per_ga": 160.5,
         "distinct_clubs_count": 5,
-        "primary_club": "Футбольный клуб \"Локомотив\" Москва",
+        "primary_club": "Lokomotiv Moscow",
         "clubs": [
-          "Футбольный клуб \"Локомотив\" Москва",
+          "Lokomotiv Moscow",
           "Hull City",
           "Trabzonspor",
           "Sunderland AFC",
@@ -26128,7 +26128,7 @@
           "AO FK Zenit Sankt-Peterburg",
           "Arsenal Tula",
           "Adana Demirspor",
-          "Футбольный клуб \"Локомотив\" Москва",
+          "Lokomotiv Moscow",
           "Akron Togliatti"
         ]
       },
@@ -55305,10 +55305,10 @@
         "minutes_played": 19354.0,
         "mins_per_ga": 2150.4,
         "distinct_clubs_count": 3,
-        "primary_club": "Футбольный клуб \"Локомотив\" Москва",
+        "primary_club": "Lokomotiv Moscow",
         "clubs": [
           "FC Rubin Kazan",
-          "Футбольный клуб \"Локомотив\" Москва",
+          "Lokomotiv Moscow",
           "Rotor Volgograd"
         ]
       },
@@ -124746,10 +124746,10 @@
         "minutes_played": 7165.0,
         "mins_per_ga": 162.8,
         "distinct_clubs_count": 2,
-        "primary_club": "Футбольный клуб \"Локомотив\" Москва",
+        "primary_club": "Lokomotiv Moscow",
         "clubs": [
           "PFK Krylya Sovetov Samara",
-          "Футбольный клуб \"Локомотив\" Москва"
+          "Lokomotiv Moscow"
         ]
       },
       "international": {
@@ -147709,9 +147709,9 @@
         "minutes_played": 6489.0,
         "mins_per_ga": 118.0,
         "distinct_clubs_count": 1,
-        "primary_club": "Футбольный клуб \"Локомотив\" Москва",
+        "primary_club": "Lokomotiv Moscow",
         "clubs": [
-          "Футбольный клуб \"Локомотив\" Москва"
+          "Lokomotiv Moscow"
         ]
       },
       "international": {
@@ -156131,7 +156131,7 @@
         "distinct_clubs_count": 2,
         "primary_club": "Ajax Amsterdam",
         "clubs": [
-          "Fußballclub Red Bull Salzburg",
+          "Red Bull Salzburg",
           "Ajax Amsterdam"
         ]
       },

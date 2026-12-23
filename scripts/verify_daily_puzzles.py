@@ -83,6 +83,37 @@ from scripts.nationality_utils import (
 )
 from types import MappingProxyType
 
+_NON_LATIN_CLUB_LABEL_RE = re.compile(r"[\u0400-\u04FF\u0370-\u03FF\u0600-\u06FF\u4E00-\u9FFF]")
+_UNNORMALIZED_FUSSBALLCLUB_RE = re.compile(r"\bfu(?:ß|ss)ballclub\b", re.IGNORECASE)
+_CACHED_BADGE_FILENAMES: frozenset[str] | None = None
+
+
+def _find_unnormalized_club_label_issue(label: str) -> str | None:
+    """Return a diagnostic message if a club label contains non-Latin scripts or unnormalized legal prefixes."""
+    text = str(label or "").strip()
+    if not text:
+        return None
+    if _NON_LATIN_CLUB_LABEL_RE.search(text):
+        return f"contains non-Latin script characters ('{text}')"
+    if _UNNORMALIZED_FUSSBALLCLUB_RE.search(text):
+        return f"contains unnormalized 'Fußballclub' legal prefix ('{text}')"
+    return None
+
+
+def _get_existing_badge_filenames() -> frozenset[str]:
+    """Return cached PNG filenames from assets/badges/."""
+    global _CACHED_BADGE_FILENAMES
+    if _CACHED_BADGE_FILENAMES is None:
+        badges_dir = os.path.join(PROJECT_ROOT, "assets", "badges")
+        if os.path.isdir(badges_dir):
+            _CACHED_BADGE_FILENAMES = frozenset(
+                f for f in os.listdir(badges_dir) if f.endswith(".png")
+            )
+        else:
+            _CACHED_BADGE_FILENAMES = frozenset()
+    return _CACHED_BADGE_FILENAMES
+
+
 from scripts.player_catalog_cache import (
     build_verifier_player_indexes,
     evict_json_cache_path,
@@ -3216,6 +3247,15 @@ class PuzzleVerifier:
 
         if not name:
             self.log_issue("top_scorers", puzzle_num, "ERROR", "Empty competition/team target name")
+        else:
+            target_label_issue = _find_unnormalized_club_label_issue(name)
+            if target_label_issue:
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Top Scorers target title {target_label_issue}",
+                )
         if len(scorers) < 10:
             self.log_issue(
                 "top_scorers",
@@ -3362,6 +3402,14 @@ class PuzzleVerifier:
                 )
 
             if club and not (is_override and club == "Unknown"):
+                club_label_issue = _find_unnormalized_club_label_issue(club)
+                if club_label_issue:
+                    self.log_issue(
+                        "top_scorers",
+                        puzzle_num,
+                        "ERROR",
+                        f"Scorer '{p_name}' club_name {club_label_issue}",
+                    )
                 self.ensure_club_exists(club, "top_scorers", puzzle_num)
 
             summary_lines.append(f"- {p_name} ({club}, {nat}) — Goals: {goals}, Apps: {apps}")
@@ -4927,12 +4975,47 @@ class PuzzleVerifier:
         if not home_club:
             self.log_issue("linem_up", puzzle_num, "ERROR", "Empty home_club_name in Line'm Up")
         else:
+            home_label_issue = _find_unnormalized_club_label_issue(home_club)
+            if home_label_issue:
+                self.log_issue(
+                    "linem_up",
+                    puzzle_num,
+                    "ERROR",
+                    f"home_club_name {home_label_issue}",
+                )
             self.ensure_club_exists(home_club, "linem_up", puzzle_num)
 
         if not away_club:
             self.log_issue("linem_up", puzzle_num, "ERROR", "Empty away_club_name in Line'm Up")
         else:
+            away_label_issue = _find_unnormalized_club_label_issue(away_club)
+            if away_label_issue:
+                self.log_issue(
+                    "linem_up",
+                    puzzle_num,
+                    "ERROR",
+                    f"away_club_name {away_label_issue}",
+                )
             self.ensure_club_exists(away_club, "linem_up", puzzle_num)
+
+        existing_badges = _get_existing_badge_filenames()
+        if existing_badges:
+            from build_linem_up_datasets import resolve_club_badge
+
+            for side_label, club_nm, crest_path in (
+                ("home", home_club, (game_data.get("home_club_crest") or "").strip()),
+                ("away", away_club, (game_data.get("away_club_crest") or "").strip()),
+            ):
+                if club_nm and crest_path.endswith("mystery_origin.png"):
+                    resolved_badge = resolve_club_badge(club_nm, existing_badges)
+                    if resolved_badge != "assets/badges/mystery_origin.png":
+                        self.log_issue(
+                            "linem_up",
+                            puzzle_num,
+                            "ERROR",
+                            f"{side_label}_club_crest uses mystery_origin.png for '{club_nm}' "
+                            f"despite matching badge '{resolved_badge}' on disk",
+                        )
 
         if not isinstance(home_hidden, list) or len(home_hidden) != 3:
             self.log_issue(
@@ -5882,7 +5965,17 @@ class PuzzleVerifier:
                 self.log_issue(
                     "teammates", puzzle_num, "ERROR", f"Teammate '{t_name}' missing shared_clubs"
                 )
-            elif main_norm and t_norm:
+            else:
+                for club_label in shared_clubs:
+                    club_label_issue = _find_unnormalized_club_label_issue(club_label)
+                    if club_label_issue:
+                        self.log_issue(
+                            "teammates",
+                            puzzle_num,
+                            "ERROR",
+                            f"Teammate '{t_name}' at round {idx} shared_clubs entry {club_label_issue}",
+                        )
+            if shared_clubs and main_norm and t_norm:
                 pair_key = tuple(sorted((main_norm, t_norm)))
                 pw_clubs = pw_pair_clubs.get(pair_key)
                 if pw_clubs:

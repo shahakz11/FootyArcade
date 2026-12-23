@@ -112,6 +112,68 @@ class TestLinemUpDataset(unittest.TestCase):
                         f"Day {day}: Hidden player invalid zone",
                     )
 
+    def test_resolve_club_badge_canonical_and_safe_matching(self):
+        from build_linem_up_datasets import resolve_club_badge
+
+        badges_dir = os.path.join(BASE_DIR, "assets", "badges")
+        existing_badges = {f for f in os.listdir(badges_dir) if f.endswith(".png")}
+
+        self.assertEqual(
+            resolve_club_badge("Bayer 04 Leverkusen", existing_badges),
+            "assets/badges/bayer_leverkusen.png",
+        )
+        self.assertEqual(
+            resolve_club_badge("Borussia Mönchengladbach", existing_badges),
+            "assets/badges/m_nchengladbach.png",
+        )
+        self.assertEqual(
+            resolve_club_badge("Stade Rennais FC", existing_badges),
+            "assets/badges/rennes.png",
+        )
+        self.assertEqual(
+            resolve_club_badge("Celta de Vigo", existing_badges),
+            "assets/badges/celta_vigo.png",
+        )
+        self.assertEqual(
+            resolve_club_badge("Società Sportiva Lazio S.p.A.", existing_badges),
+            "assets/badges/lazio.png",
+        )
+        # Short/unrelated names must not match unrelated badges by substring
+        self.assertEqual(
+            resolve_club_badge("AZ", {"az.png", "lazio.png"}),
+            "assets/badges/az.png",
+        )
+        self.assertEqual(
+            resolve_club_badge("FC Unknown Club 99", existing_badges),
+            "assets/badges/mystery_origin.png",
+        )
+
+    def test_dataset_has_no_resolvable_mystery_origin_badges(self):
+        from build_linem_up_datasets import ALLOWED_MYSTERY_BADGE_CLUBS, resolve_club_badge
+
+        badges_dir = os.path.join(BASE_DIR, "assets", "badges")
+        existing_badges = {f for f in os.listdir(badges_dir) if f.endswith(".png")}
+
+        with open(JSON_PATH, "r", encoding="utf-8") as f:
+            games = json.load(f)
+
+        for game in games:
+            day = game["game_day"]
+            for side in ("home", "away"):
+                club = game[f"{side}_club_name"]
+                crest = game[f"{side}_club_crest"]
+                if crest == "assets/badges/mystery_origin.png":
+                    self.assertIn(
+                        club,
+                        ALLOWED_MYSTERY_BADGE_CLUBS,
+                        f"Day {day} ({side}): unexpected mystery_origin.png for '{club}'",
+                    )
+                    self.assertEqual(
+                        resolve_club_badge(club, existing_badges),
+                        "assets/badges/mystery_origin.png",
+                        f"Day {day} ({side}): '{club}' has a matching badge on disk",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

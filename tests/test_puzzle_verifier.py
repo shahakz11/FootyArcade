@@ -6517,6 +6517,103 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         self.assertIn("Home Player 11", summary_str)
         self.assertIn("Away Player 11", summary_str)
 
+    def test_audit_guards_reject_unnormalized_clubs_and_resolvable_mystery_badges(self):
+        # 1. audit_top_scorers flags Cyrillic board title and Fußballclub scorer club_name
+        verifier_ts = PuzzleVerifier(fix_mode=False, dry_run=True)
+        fake_scorers = {
+            "name": 'Футбольный клуб "Локомотив" Москва (2012–2026)',
+            "scorers": [
+                {
+                    "player_id": 418560,
+                    "player_name": "Erling Haaland",
+                    "club_name": "Fußballclub Red Bull Salzburg",
+                    "goals": 10,
+                    "appearances": 12,
+                    "nationality": "Norway",
+                }
+            ]
+            + [
+                {
+                    "player_id": 1000 + i,
+                    "player_name": f"Player {i}",
+                    "club_name": "Lokomotiv Moscow",
+                    "goals": 5,
+                    "appearances": 20,
+                    "nationality": "Russia",
+                }
+                for i in range(9)
+            ],
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(fake_scorers, {})
+        ):
+            verifier_ts.audit_top_scorers(344)
+        ts_errors = [i["message"] for i in verifier_ts.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("non-Latin script" in msg for msg in ts_errors),
+            f"Expected non-Latin error in audit_top_scorers, got: {ts_errors}",
+        )
+        self.assertTrue(
+            any("Fußballclub" in msg for msg in ts_errors),
+            f"Expected Fußballclub error in audit_top_scorers, got: {ts_errors}",
+        )
+
+        # 2. audit_teammates flags Fußballclub Red Bull Salzburg in shared_clubs
+        verifier_tm = PuzzleVerifier(fix_mode=False, dry_run=True)
+        fake_teammates = {
+            "main_player": {
+                "player_id": 200512,
+                "name": "Sadio Mané",
+                "nationality": "Senegal",
+                "peak_value_eur": 150_000_000,
+            },
+            "teammates": [
+                {
+                    "player_id": 53418 + i,
+                    "name": f"Teammate {i}",
+                    "nationality": "Slovenia",
+                    "peak_value_eur": 50_000_000 - i * 1_000_000,
+                    "image_url": "https://img.example.com/p.jpg",
+                    "matches_together": 10,
+                    "shared_clubs": (
+                        ["Fußballclub Red Bull Salzburg"] if i == 0 else ["Liverpool"]
+                    ),
+                }
+                for i in range(10)
+            ],
+        }
+        with patch("fetch_daily.load_teammates", return_value=(fake_teammates, {})):
+            verifier_tm.audit_teammates(190)
+        tm_errors = [i["message"] for i in verifier_tm.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Fußballclub" in msg for msg in tm_errors),
+            f"Expected Fußballclub error in audit_teammates, got: {tm_errors}",
+        )
+
+        # 3. audit_linem_up flags mystery_origin.png when a matching badge exists on disk
+        verifier_lu = PuzzleVerifier(fix_mode=False, dry_run=True)
+        fake_linem = {
+            "clash_name": "Bayern Munich vs Bayer 04 Leverkusen",
+            "competition_name": "bundesliga",
+            "date": "2024-09-28",
+            "stadium": "Allianz Arena",
+            "home_club_name": "Bayern Munich",
+            "home_club_crest": "assets/badges/bayern_munich.png",
+            "away_club_name": "Bayer 04 Leverkusen",
+            "away_club_crest": "assets/badges/mystery_origin.png",
+            "home_lineup": [{"player_name": f"Home Player {i}"} for i in range(1, 12)],
+            "away_lineup": [{"player_name": f"Away Player {i}"} for i in range(1, 12)],
+            "home_hidden_players": ["Home Player 1", "Home Player 2", "Home Player 3"],
+            "away_hidden_players": ["Away Player 1", "Away Player 2", "Away Player 3"],
+        }
+        with patch("scripts.verify_daily_puzzles.load_linem_up", return_value=(fake_linem, {})):
+            verifier_lu.audit_linem_up(50)
+        lu_errors = [i["message"] for i in verifier_lu.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("mystery_origin.png" in msg and "bayer_leverkusen.png" in msg for msg in lu_errors),
+            f"Expected resolvable mystery_origin.png error in audit_linem_up, got: {lu_errors}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

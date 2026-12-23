@@ -642,6 +642,35 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
             self.assertEqual(tup[2], exp_pos, f"Shard Position mismatch for {pid}")
             self.assertEqual(tup[3], exp_mv, f"Shard MarketValue mismatch for {pid}")
 
+    def test_club_alias_normalization_and_zero_raw_legal_club_names(self):
+        import re
+        from build_transfer_datasets import build_transfer_club_cleaner
+
+        cleaner = build_transfer_club_cleaner()
+        self.assertEqual(cleaner('Футбольный клуб "Локомотив" Москва'), "Lokomotiv Moscow")
+        self.assertEqual(cleaner("Fußballclub Red Bull Salzburg"), "Red Bull Salzburg")
+
+        non_latin_re = re.compile(r"[\u0400-\u04FF\u0370-\u03FF\u0600-\u06FF\u4E00-\u9FFF]")
+        csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            for row_idx, row in enumerate(csv.DictReader(f), start=2):
+                for col in ("selected_target", "club_name"):
+                    val = (row.get(col) or "").strip()
+                    self.assertFalse(
+                        non_latin_re.search(val),
+                        f"daily_scorers_games.csv:{row_idx} {col} contains non-Latin text: {val!r}",
+                    )
+                    self.assertNotIn(
+                        "fußballclub",
+                        val.lower(),
+                        f"daily_scorers_games.csv:{row_idx} {col} contains raw Fußballclub: {val!r}",
+                    )
+
+        day_344, _ = fetch_daily.load_top_scorers(344)
+        self.assertIsNotNone(day_344)
+        self.assertEqual(day_344["name"], "Lokomotiv Moscow (2012–2026)")
+        self.assertTrue(all(sc["club_name"] == "Lokomotiv Moscow" for sc in day_344["scorers"]))
+
 
 if __name__ == "__main__":
     unittest.main()
