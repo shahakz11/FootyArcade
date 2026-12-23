@@ -247,11 +247,7 @@ function mountOpenChallengeTrigger() {
     _tKey('oc_btn_aria', isEs ? 'Reto Abierto' : 'Open Challenge'),
     _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge'),
     ICON_EMOJI_EVENTS,
-    (b) =>
-      loadChallenge().then(
-        (m) => m.openOpenChallengeModal({ triggerEl: b, shareSurface: 'header_btn' }),
-        notifyLoadError
-      )
+    (b) => loadChallenge().then((m) => m.openOpenChallengeModal({ triggerEl: b }), notifyLoadError)
   );
   htpBtn.parentNode.insertBefore(ocBtn, htpBtn.nextSibling || null);
 }

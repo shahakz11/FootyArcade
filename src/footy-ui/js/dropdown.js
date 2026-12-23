@@ -1,5 +1,14 @@
 // Unified accessible autocomplete combobox component
-import { $id, $el, isSpanishLocale, prefersReducedMotion, _tKey } from './core.js';
+import {
+  $id,
+  $el,
+  isSpanishLocale,
+  prefersReducedMotion,
+  _tKey,
+  faIconSvg,
+  ICON_CLOSE,
+  ICON_WARNING,
+} from './core.js';
 import { showGuessError } from './accessibility.js';
 import {
   FAST_DIACRITIC_MAP,
@@ -224,8 +233,7 @@ export function FootyDropdown(cfg) {
       clearBtn.setAttribute('type', 'button');
       clearBtn.className = 'fa-dropdown-clear-btn hidden';
       clearBtn.setAttribute('aria-label', clearBtnLabel());
-      clearBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+      clearBtn.innerHTML = faIconSvg(ICON_CLOSE, 16, '', '', 2.2);
       clearBtnParent.appendChild(clearBtn);
     } else {
       clearBtn.id = clearBtnId;
@@ -1147,8 +1155,7 @@ export function FootyDropdown(cfg) {
     const icon = $el('span');
     icon.className = 'fa-dropdown-error-icon';
     icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>';
+    icon.innerHTML = faIconSvg(ICON_WARNING, 16, '', '', 2.2);
     content.appendChild(icon);
 
     const text = $el('span');
@@ -1725,12 +1732,8 @@ export function reportCatalogError(dropdown, opts = {}) {
   if (isFetchErr) {
     const key = isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players';
     const fallback = isSpanishLocale()
-      ? isClub
-        ? 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-      : isClub
-        ? 'Could not verify club — connection issue. Check your connection and try again.'
-        : 'Could not verify player — connection issue. Check your connection and try again.';
+      ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
+      : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`;
     msg = _tKey(key, fallback);
   } else {
     msg = opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';

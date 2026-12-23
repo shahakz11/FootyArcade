@@ -1843,7 +1843,7 @@ export function openOpenChallengeModal(opts = {}) {
   } else if (mode === 'dashboard' && active) {
     _renderDashboardView(card, active, {
       returning: Boolean(opts.returning),
-      shareSurface: opts.shareSurface,
+      shareSurface: opts.shareSurface || 'header_btn',
       isRefresh: Boolean(opts.isRefresh),
     });
   } else {
