@@ -1823,6 +1823,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
             ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
             ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
             ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
+            ("/es/guias/trivia-futbol-2-jugadores/", "Trivia para 2 Jugadores"),
         ]
         if is_es
         else [
@@ -1831,6 +1832,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
             ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
             ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
             ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
+            ("/guides/2-player-football-trivia/", "2-Player Football Trivia"),
         ]
     )
     guides_strip_html = "\n".join(

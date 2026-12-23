@@ -4010,6 +4010,12 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             "0.85",
         ),
         (
+            "guides/2-player-football-trivia/",
+            "es/guias/trivia-futbol-2-jugadores/",
+            "monthly",
+            "0.85",
+        ),
+        (
             "leagues/premier-league/club-connect/",
             "es/ligas/premier-league/conexion-de-clubes/",
             "weekly",

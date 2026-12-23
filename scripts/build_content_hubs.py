@@ -1675,6 +1675,10 @@ GUIDE_ROUTES = {
         "en_path": "/guides/daily-football-trivia-alternatives/",
         "es_path": "/es/guias/alternativas-trivia-futbol-diaria/",
     },
+    "two_player_trivia": {
+        "en_path": "/guides/2-player-football-trivia/",
+        "es_path": "/es/guias/trivia-futbol-2-jugadores/",
+    },
 }
 
 MODE_STRATEGY_TIPS = {
@@ -2954,6 +2958,11 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                 "Alternativas de Trivia Diaria",
                 "cyan",
             ),
+            (
+                "/es/guias/trivia-futbol-2-jugadores/",
+                "Trivia para 2 Jugadores",
+                "amber",
+            ),
         ]
     else:
         league_guide_cards = [
@@ -2964,6 +2973,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             ("/guides/linem-up-strategy/", "Lin'em Up Strategy", "cyan"),
             ("/guides/top-transfers-strategy/", "Top Transfers Strategy", "amber"),
             ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives", "cyan"),
+            ("/guides/2-player-football-trivia/", "2-Player Football Trivia", "amber"),
         ]
     for g_href, g_label, g_hue in league_guide_cards:
         cross_links_html.append(
@@ -4868,8 +4878,10 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
 """
 
 
-def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alternatives=False):
-    """Shared deterministic renderer for per-mode strategy guides and the alternatives guide."""
+def _render_structured_guide_page(
+    spec, games, lang, date_modified=None, is_alternatives=False, item_list_games=None
+):
+    """Shared deterministic renderer for per-mode strategy guides, alternatives guide, and 2-player guide."""
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
     mode_count = len(games)
@@ -4890,49 +4902,77 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
 
     accent = spec["accent"]
     accent_hue = accent_hue_from_hex(accent)
-    cta_href = spec["cta_href"] if is_alternatives else f"{game_prefix}{spec['game_id']}.html"
+    cta_href = (
+        spec["cta_href"]
+        if (is_alternatives or "cta_href" in spec)
+        else f"{game_prefix}{spec['game_id']}.html"
+    )
     h1_html = (
         f'{esc(spec["h1_prefix"])} <span class="text-primary-container neon-text-glow">'
         f"{esc(spec['h1_accent'])}</span>"
     )
 
+    graph_nodes = [
+        build_organization_node(games=games, lang=lang),
+        build_website_node(lang=lang),
+        {
+            "@type": "Article",
+            "headline": spec["title"].replace(" | Playmaker", ""),
+            "description": spec["description"],
+            "url": canonical_url,
+            "inLanguage": lang,
+            "datePublished": DATE_PUBLISHED,
+            "dateModified": resolved_date_modified,
+            "image": SOCIAL_IMAGE_URL,
+            "isPartOf": {"@id": WEBSITE_ID},
+            "author": {"@id": ORG_ID},
+            "publisher": {"@id": ORG_ID},
+        },
+        build_breadcrumb_node(
+            [
+                ("Inicio" if is_es else "Home", home_url),
+                ("Guías" if is_es else "Guides", f"{SITE_URL}{guides_anchor}"),
+                (spec["crumb_label"], canonical_url),
+            ]
+        ),
+        {
+            "@type": "FAQPage",
+            "mainEntity": [
+                {
+                    "@type": "Question",
+                    "name": q,
+                    "acceptedAnswer": {"@type": "Answer", "text": a},
+                }
+                for q, a in spec["faqs"]
+            ],
+        },
+    ]
+    if item_list_games:
+        list_name = (
+            "Modos de Trivia de Fútbol para 2 Jugadores (Pasar y Jugar) en Playmaker"
+            if is_es
+            else "Playmaker 2-Player Pass & Play Football Trivia Modes"
+        )
+        graph_nodes.append(
+            {
+                "@type": "ItemList",
+                "name": list_name,
+                "numberOfItems": len(item_list_games),
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": idx,
+                        "name": g["name_es"] if is_es else g["name"],
+                        "url": f"{SITE_URL}{game_prefix}{g['id']}.html",
+                    }
+                    for idx, g in enumerate(item_list_games, start=1)
+                ],
+            }
+        )
+
     jsonld_obj = {
         "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            {
-                "@type": "Article",
-                "headline": spec["title"].replace(" | Playmaker", ""),
-                "description": spec["description"],
-                "url": canonical_url,
-                "inLanguage": lang,
-                "datePublished": DATE_PUBLISHED,
-                "dateModified": resolved_date_modified,
-                "image": SOCIAL_IMAGE_URL,
-                "isPartOf": {"@id": WEBSITE_ID},
-                "author": {"@id": ORG_ID},
-                "publisher": {"@id": ORG_ID},
-            },
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    ("Guías" if is_es else "Guides", f"{SITE_URL}{guides_anchor}"),
-                    (spec["crumb_label"], canonical_url),
-                ]
-            ),
-            {
-                "@type": "FAQPage",
-                "mainEntity": [
-                    {
-                        "@type": "Question",
-                        "name": q,
-                        "acceptedAnswer": {"@type": "Answer", "text": a},
-                    }
-                    for q, a in spec["faqs"]
-                ],
-            },
-        ],
+        "@graph": graph_nodes,
     }
 
     th_cells = "\n".join(
@@ -5016,15 +5056,16 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
         )
     sections_html = "\n".join(section_cards)
 
+    display_modes = item_list_games if item_list_games else games
     mode_pills_html = "\n".join(
-        f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+        f"""                <a href="{game_prefix}{g["id"]}.html{"?mode=pass-and-play" if item_list_games else ""}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
                         <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}{" · Pasar y Jugar 2P" if (item_list_games and is_es) else (" · 2P Pass & Play" if item_list_games else "")}</span>
                     </div>
                     <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
                 </a>"""
-        for g in games
+        for g in display_modes
     )
 
     faq_html = "\n".join(
@@ -5036,7 +5077,11 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
     )
 
     if is_es:
-        modes_h2 = f"JUEGA LOS {mode_count} MODOS DIARIOS GRATIS"
+        modes_h2 = (
+            f"JUEGA LOS {len(display_modes)} MODOS DE PASAR Y JUGAR (2 JUGADORES)"
+            if item_list_games
+            else f"JUEGA LOS {mode_count} MODOS DIARIOS GRATIS"
+        )
         explore_h2 = "EXPLORA MÁS GUÍAS Y HUBS DE PLAYMAKER"
         companion_links = [
             (GUIDE_ROUTES["guides_index"]["es_path"], "Todas las Guías", "#00f0ff"),
@@ -5047,10 +5092,15 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
             ),
             (GUIDE_ROUTES["transfer_fact_check"]["es_path"], "Verificación de Fichajes", "#10b981"),
             (GUIDE_ROUTES["daily_alternatives"]["es_path"], "Alternativas de Trivia", "#a855f7"),
+            (GUIDE_ROUTES["two_player_trivia"]["es_path"], "Trivia para 2 Jugadores", "#b76dff"),
             ("/es/respuestas/", "Respuestas de Ayer", "#39ff14"),
         ]
     else:
-        modes_h2 = f"PLAY ALL {mode_count} FREE DAILY MODES"
+        modes_h2 = (
+            f"PLAY ALL {len(display_modes)} 2-PLAYER PASS & PLAY MODES"
+            if item_list_games
+            else f"PLAY ALL {mode_count} FREE DAILY MODES"
+        )
         explore_h2 = "EXPLORE MORE PLAYMAKER GUIDES & HUBS"
         companion_links = [
             (GUIDE_ROUTES["guides_index"]["en_path"], "All Guides", "#00f0ff"),
@@ -5061,6 +5111,7 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
             ),
             (GUIDE_ROUTES["transfer_fact_check"]["en_path"], "Transfer Fact-Check", "#10b981"),
             (GUIDE_ROUTES["daily_alternatives"]["en_path"], "Trivia Alternatives", "#a855f7"),
+            (GUIDE_ROUTES["two_player_trivia"]["en_path"], "2-Player Football Trivia", "#b76dff"),
             ("/answers/", "Yesterday's Answers", "#39ff14"),
         ]
     companion_links = [c for c in companion_links if c[0] != canonical_path]
@@ -5168,6 +5219,21 @@ def render_alternatives_guide(games, lang, date_modified=None):
     )
 
 
+def render_two_player_guide(games, lang, date_modified=None):
+    from scripts.mode_guides_data import get_two_player_guide_spec
+
+    spec = get_two_player_guide_spec(games, lang)
+    pnp_games = [g for g in games if g.get("supportsPassAndPlay")]
+    return _render_structured_guide_page(
+        spec,
+        games,
+        lang=lang,
+        date_modified=date_modified,
+        is_alternatives=True,
+        item_list_games=pnp_games,
+    )
+
+
 def render_guides_index(games, lang, date_modified=None):
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
@@ -5258,6 +5324,11 @@ def render_guides_index(games, lang, date_modified=None):
         GUIDE_ROUTES["daily_alternatives"]["es_path"]
         if is_es
         else GUIDE_ROUTES["daily_alternatives"]["en_path"]
+    )
+    two_player_path = (
+        GUIDE_ROUTES["two_player_trivia"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["two_player_trivia"]["en_path"]
     )
 
     if is_es:
@@ -5482,6 +5553,19 @@ def render_guides_index(games, lang, date_modified=None):
                 "cta": "Ver Comparativa",
                 "accent": "#a855f7",
                 "icon": "emoji_events",
+            },
+            {
+                "href": two_player_path,
+                "url": f"{SITE_URL}{two_player_path}",
+                "badge": "MULTIJUGADOR · 6 MODOS 2P",
+                "title": "Trivia de Fútbol para 2 Jugadores",
+                "desc": (
+                    "Reglas y estrategia para Pasar y Jugar en un mismo dispositivo (6 modos), "
+                    "Desafío Abierto en vivo (hasta 200 entradas), recordatorios .ics y tarjetas PNG."
+                ),
+                "cta": "Leer Guía 2P",
+                "accent": "#b76dff",
+                "icon": "group",
             },
         ]
         modes_heading = f"LOS {mode_count} MODOS DIARIOS ACTIVOS"
@@ -5710,6 +5794,19 @@ def render_guides_index(games, lang, date_modified=None):
                 "cta": "Read Comparison",
                 "accent": "#a855f7",
                 "icon": "emoji_events",
+            },
+            {
+                "href": two_player_path,
+                "url": f"{SITE_URL}{two_player_path}",
+                "badge": "MULTIPLAYER · 6 2P MODES",
+                "title": "2-Player Football Trivia Guide",
+                "desc": (
+                    "Rules and strategy for local 2-Player Pass & Play on one device (6 modes), "
+                    "Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards."
+                ),
+                "cta": "Read 2P Guide",
+                "accent": "#b76dff",
+                "icon": "group",
             },
         ]
         modes_heading = f"ALL {mode_count} ACTIVE DAILY MODES"
@@ -6366,6 +6463,22 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
             root_dir,
             GUIDE_ROUTES["daily_alternatives"]["es_path"],
             lambda dm: render_alternatives_guide(games, lang="es", date_modified=dm),
+            build_date=date_modified,
+        )
+    )
+    written.append(
+        write_manifest_page(
+            root_dir,
+            GUIDE_ROUTES["two_player_trivia"]["en_path"],
+            lambda dm: render_two_player_guide(games, lang="en", date_modified=dm),
+            build_date=date_modified,
+        )
+    )
+    written.append(
+        write_manifest_page(
+            root_dir,
+            GUIDE_ROUTES["two_player_trivia"]["es_path"],
+            lambda dm: render_two_player_guide(games, lang="es", date_modified=dm),
             build_date=date_modified,
         )
     )

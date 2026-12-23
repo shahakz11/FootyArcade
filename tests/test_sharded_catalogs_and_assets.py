@@ -962,8 +962,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         )
         self.assertEqual(
             len(non_game_pages),
-            81,
-            f"Expected 81 non-game HTML pages, found {len(non_game_pages)}",
+            83,
+            f"Expected 83 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:
@@ -1098,14 +1098,15 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                 )
 
         # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) for the compact synchronous <head>
-        # PWA event buffer shim inlined via games/footy-consent-init.min.js, and to 15.75 KB
-        # (+0.10 KB) after PR #592 added 4 strategy guide links to GEO:GAME_FOOTER_LINKS
-        # (+0.061 KB avg gz6 on main, from 15.605 KB to 15.667 KB).
+        # PWA event buffer shim inlined via games/footy-consent-init.min.js, to 15.75 KB
+        # (+0.10 KB) after PR #592 added 4 strategy guide links to GEO:GAME_FOOTER_LINKS,
+        # and to 16.0 KB (+0.25 KB) for PR #593 Pass & Play VideoGame playMode/numberOfPlayers
+        # JSON-LD, 4th FAQ, and 2-player guide footer link.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            15.75,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.75 KB budget",
+            16.0,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 16.0 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
@@ -1532,8 +1533,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            83,
-            f"Expected 83 non-game HTML pages, found {len(non_game_pages)}",
+            85,
+            f"Expected 85 non-game HTML pages, found {len(non_game_pages)}",
         )
         shell_mod_re = re.compile(
             r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='

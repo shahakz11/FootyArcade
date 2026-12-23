@@ -498,6 +498,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
           ['/guides/linem-up-strategy/', '/es/guias/estrategia-once-inicial/'],
           ['/guides/top-transfers-strategy/', '/es/guias/estrategia-top-fichajes/'],
           ['/guides/daily-football-trivia-alternatives/', '/es/guias/alternativas-trivia-futbol-diaria/'],
+          ['/guides/2-player-football-trivia/', '/es/guias/trivia-futbol-2-jugadores/'],
+          ['/guides/2-player-football-trivia/index.html', '/es/guias/trivia-futbol-2-jugadores/'],
           ['/trivia/', '/es/trivia/'],
           ['/trivia/index.html', '/es/trivia/'],
           ['/answers/', '/es/respuestas/'],
@@ -534,7 +536,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 128, f"Expected 128 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 130, f"Expected 130 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -573,6 +575,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
             f"{SITE_ORIGIN}/es/guias/estrategia-top-fichajes/",
             f"{SITE_ORIGIN}/guides/daily-football-trivia-alternatives/",
             f"{SITE_ORIGIN}/es/guias/alternativas-trivia-futbol-diaria/",
+            f"{SITE_ORIGIN}/guides/2-player-football-trivia/",
+            f"{SITE_ORIGIN}/es/guias/trivia-futbol-2-jugadores/",
             f"{SITE_ORIGIN}/trivia/",
             f"{SITE_ORIGIN}/es/trivia/",
             f"{SITE_ORIGIN}/answers/",
@@ -1558,10 +1562,65 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 
         geo_md = (REPO_ROOT / "GEO-ANALYSIS.md").read_text(encoding="utf-8")
-        self.assertIn("120 canonical URLs", geo_md)
-        self.assertIn("120-URL", geo_md)
+        self.assertIn("130 canonical URLs", geo_md)
+        self.assertIn("130-URL", geo_md)
         self.assertNotIn("62 canonical URLs", geo_md)
         self.assertNotIn("62-URL", geo_md)
+
+    def test_two_player_guide_bilingual_schema_itemlist_and_word_count(self):
+        """Verify EN/ES 2-player guides emit Article, 6-mode ItemList, BreadcrumbList, FAQPage, hreflang, and >=600 words."""
+        pnp_slugs = [
+            "top_transfers",
+            "top_scorers",
+            "passport_fc",
+            "this_and_that",
+            "anyone_but",
+            "more_or_less",
+        ]
+        for rel_path, lang, en_url, es_url in (
+            (
+                "guides/2-player-football-trivia/index.html",
+                "en",
+                f"{SITE_ORIGIN}/guides/2-player-football-trivia/",
+                f"{SITE_ORIGIN}/es/guias/trivia-futbol-2-jugadores/",
+            ),
+            (
+                "es/guias/trivia-futbol-2-jugadores/index.html",
+                "es",
+                f"{SITE_ORIGIN}/guides/2-player-football-trivia/",
+                f"{SITE_ORIGIN}/es/guias/trivia-futbol-2-jugadores/",
+            ),
+        ):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn(f'hreflang="en" href="{en_url}"', html)
+            self.assertIn(f'hreflang="es" href="{es_url}"', html)
+            self.assertIn(f'hreflang="x-default" href="{en_url}"', html)
+
+            main_match = re.search(r"<main[^>]*>(.*?)</main>", html, re.S)
+            self.assertIsNotNone(main_match, f"Missing <main> in {rel_path}")
+            plain_words = re.findall(r"\b\w+\b", re.sub(r"<[^>]+>", " ", main_match.group(1)))
+            self.assertGreaterEqual(
+                len(plain_words),
+                600,
+                f"{rel_path} must have >= 600 words, got {len(plain_words)}",
+            )
+
+            graph = extract_json_ld_blocks(html)
+            types = {n.get("@type") for n in graph if isinstance(n, dict)}
+            for required_type in ("Article", "ItemList", "BreadcrumbList", "FAQPage"):
+                self.assertIn(required_type, types, f"{rel_path} missing {required_type} JSON-LD")
+
+            item_list = next(n for n in graph if n.get("@type") == "ItemList")
+            self.assertEqual(item_list.get("numberOfItems"), 6)
+            listed_urls = [el.get("url", "") for el in item_list.get("itemListElement", [])]
+            prefix = "/es/games/" if lang == "es" else "/games/"
+            for slug in pnp_slugs:
+                expected_game_url = f"{SITE_ORIGIN}{prefix}{slug}.html"
+                self.assertIn(
+                    expected_game_url,
+                    listed_urls,
+                    f"{rel_path} ItemList missing {expected_game_url}",
+                )
 
     def test_no_verified_verified_duplicates_and_dynamic_td_csv_row_count(self):
         """Verify zero 'verified verified' copy duplicates and Transfer Destination guides match daily_destination_games.csv."""

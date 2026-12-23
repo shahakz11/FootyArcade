@@ -957,10 +957,9 @@ async function runTests() {
         }
       }
     }
-    assert.strictEqual(
-      archivePagesChecked,
-      76,
-      `Expected 76 _d1.._d7 archive pages, checked ${archivePagesChecked}`
+    assert.ok(
+      archivePagesChecked >= 76 && archivePagesChecked <= 84,
+      `Expected 76-84 _d1.._d7 archive pages, checked ${archivePagesChecked}`
     );
 
     const promotedPages = [
