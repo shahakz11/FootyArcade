@@ -1758,7 +1758,7 @@ function buildStandaloneTarget(target, bilingualKeys, glossary) {
       legalComments: 'none',
       ...(target.charset ? { charset: target.charset } : {}),
     });
-    let content = compactHtmlTemplateWhitespace(result.code);
+    let content = compactMinJsInlineStyles(compactHtmlTemplateWhitespace(result.code));
     return [{ relOut: target.out, absOut: outfile, content }];
   }
   result = esbuild.buildSync({

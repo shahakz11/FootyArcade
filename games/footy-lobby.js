@@ -1080,7 +1080,8 @@
     toggleBtn.setAttribute?.('type', 'button');
     toggleBtn.setAttribute?.('data-filter-unplayed', 'true');
 
-    const checkIcon = mk('span', 'material-symbols-outlined fa-filter-check');
+    const checkIcon = mk('span');
+    checkIcon.className = 'material-symbols-outlined fa-filter-check';
     checkIcon.setAttribute?.('aria-hidden', 'true');
     checkIcon.textContent = 'check';
 
