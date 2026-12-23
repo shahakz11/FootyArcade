@@ -3054,17 +3054,17 @@
   },
   "2026-12-24": {
     "puzzles": {
-      "club_connect": 8,
       "top_transfers": 157,
-      "top_scorers": 48,
-      "linem_up": 36,
       "transfer_destination": 161,
-      "played_with": 88,
-      "teammates": 8,
-      "passport_fc": 129,
+      "top_scorers": 48,
+      "club_connect": 8,
       "player_chain": 105,
+      "played_with": 88,
+      "passport_fc": 129,
       "this_and_that": 53,
       "anyone_but": 55,
+      "linem_up": 36,
+      "teammates": 8,
       "more_or_less": 13
     },
     "matchday_context": null
@@ -3079,9 +3079,9 @@
       "played_with": 89,
       "teammates": 9,
       "passport_fc": 130,
-      "player_chain": 106,
-      "this_and_that": 54,
-      "anyone_but": 56,
+      "player_chain": 111,
+      "anyone_but": 60,
+      "this_and_that": 61,
       "more_or_less": 14
     },
     "matchday_context": null
@@ -3096,9 +3096,9 @@
       "played_with": 139,
       "teammates": 220,
       "passport_fc": 98,
-      "player_chain": 107,
-      "this_and_that": 55,
-      "anyone_but": 57,
+      "player_chain": 5,
+      "anyone_but": 80,
+      "this_and_that": 92,
       "more_or_less": 15
     },
     "matchday_context": {
@@ -3126,9 +3126,9 @@
       "played_with": 90,
       "teammates": 10,
       "passport_fc": 131,
-      "player_chain": 108,
-      "this_and_that": 56,
-      "anyone_but": 58,
+      "player_chain": 112,
+      "anyone_but": 130,
+      "this_and_that": 66,
       "more_or_less": 16
     },
     "matchday_context": null
@@ -3143,9 +3143,9 @@
       "played_with": 91,
       "teammates": 11,
       "passport_fc": 179,
-      "player_chain": 109,
-      "this_and_that": 57,
-      "anyone_but": 59,
+      "player_chain": 116,
+      "anyone_but": 153,
+      "this_and_that": 68,
       "more_or_less": 17
     },
     "matchday_context": null
@@ -3160,9 +3160,9 @@
       "played_with": 92,
       "teammates": 12,
       "passport_fc": 203,
-      "player_chain": 110,
-      "this_and_that": 58,
-      "anyone_but": 60,
+      "player_chain": 160,
+      "anyone_but": 161,
+      "this_and_that": 70,
       "more_or_less": 18
     },
     "matchday_context": null
@@ -3177,9 +3177,9 @@
       "played_with": 150,
       "teammates": 254,
       "passport_fc": 132,
-      "player_chain": 111,
-      "this_and_that": 59,
-      "anyone_but": 61,
+      "player_chain": 228,
+      "anyone_but": 77,
+      "this_and_that": 78,
       "more_or_less": 19
     },
     "matchday_context": {
@@ -3207,9 +3207,9 @@
       "played_with": 93,
       "teammates": 13,
       "passport_fc": 212,
-      "player_chain": 112,
-      "this_and_that": 60,
-      "anyone_but": 62,
+      "player_chain": 169,
+      "anyone_but": 170,
+      "this_and_that": 86,
       "more_or_less": 20
     },
     "matchday_context": null
@@ -3224,9 +3224,9 @@
       "played_with": 94,
       "teammates": 14,
       "passport_fc": 216,
-      "player_chain": 113,
-      "this_and_that": 61,
-      "anyone_but": 63,
+      "player_chain": 170,
+      "anyone_but": 236,
+      "this_and_that": 88,
       "more_or_less": 21
     },
     "matchday_context": null
@@ -3241,9 +3241,9 @@
       "played_with": 356,
       "teammates": 112,
       "passport_fc": 104,
-      "player_chain": 114,
-      "this_and_that": 62,
-      "anyone_but": 64,
+      "player_chain": 191,
+      "anyone_but": 207,
+      "this_and_that": 69,
       "more_or_less": 22
     },
     "matchday_context": {
@@ -3271,9 +3271,9 @@
       "played_with": 262,
       "teammates": 189,
       "passport_fc": 102,
-      "player_chain": 115,
-      "this_and_that": 63,
-      "anyone_but": 65,
+      "player_chain": 150,
+      "anyone_but": 105,
+      "this_and_that": 59,
       "more_or_less": 23
     },
     "matchday_context": {
@@ -3301,9 +3301,9 @@
       "played_with": 95,
       "teammates": 15,
       "passport_fc": 218,
-      "player_chain": 116,
-      "this_and_that": 64,
-      "anyone_but": 66,
+      "player_chain": 188,
+      "anyone_but": 278,
+      "this_and_that": 97,
       "more_or_less": 24
     },
     "matchday_context": null
@@ -3318,9 +3318,9 @@
       "played_with": 154,
       "teammates": 104,
       "passport_fc": 108,
-      "player_chain": 117,
-      "this_and_that": 65,
-      "anyone_but": 67,
+      "player_chain": 216,
+      "anyone_but": 65,
+      "this_and_that": 54,
       "more_or_less": 25
     },
     "matchday_context": {
@@ -3348,9 +3348,9 @@
       "played_with": 170,
       "teammates": 162,
       "passport_fc": 133,
-      "player_chain": 118,
-      "this_and_that": 66,
-      "anyone_but": 68,
+      "player_chain": 117,
+      "anyone_but": 135,
+      "this_and_that": 85,
       "more_or_less": 26
     },
     "matchday_context": {
@@ -3378,9 +3378,9 @@
       "played_with": 289,
       "teammates": 274,
       "passport_fc": 107,
-      "player_chain": 119,
-      "this_and_that": 67,
-      "anyone_but": 69,
+      "player_chain": 182,
+      "anyone_but": 268,
+      "this_and_that": 129,
       "more_or_less": 27
     },
     "matchday_context": {
@@ -3408,9 +3408,9 @@
       "played_with": 96,
       "teammates": 16,
       "passport_fc": 222,
-      "player_chain": 120,
-      "this_and_that": 68,
-      "anyone_but": 70,
+      "player_chain": 195,
+      "anyone_but": 289,
+      "this_and_that": 101,
       "more_or_less": 28
     },
     "matchday_context": null
@@ -3425,9 +3425,9 @@
       "played_with": 155,
       "teammates": 98,
       "passport_fc": 225,
-      "player_chain": 121,
-      "this_and_that": 69,
-      "anyone_but": 71,
+      "player_chain": 9,
+      "anyone_but": 208,
+      "this_and_that": 71,
       "more_or_less": 29
     },
     "matchday_context": {
@@ -3455,9 +3455,9 @@
       "played_with": 226,
       "teammates": 150,
       "passport_fc": 260,
-      "player_chain": 122,
-      "this_and_that": 70,
-      "anyone_but": 72,
+      "player_chain": 282,
+      "anyone_but": 183,
+      "this_and_that": 80,
       "more_or_less": 30
     },
     "matchday_context": {
@@ -3485,9 +3485,9 @@
       "played_with": 97,
       "teammates": 17,
       "passport_fc": 261,
-      "player_chain": 123,
-      "this_and_that": 71,
-      "anyone_but": 73,
+      "player_chain": 196,
+      "anyone_but": 292,
+      "this_and_that": 116,
       "more_or_less": 31
     },
     "matchday_context": null
@@ -3502,9 +3502,9 @@
       "played_with": 151,
       "teammates": 24,
       "passport_fc": 315,
-      "player_chain": 124,
-      "this_and_that": 72,
-      "anyone_but": 74,
+      "player_chain": 305,
+      "anyone_but": 84,
+      "this_and_that": 121,
       "more_or_less": 32
     },
     "matchday_context": {
@@ -3532,9 +3532,9 @@
       "played_with": 273,
       "teammates": 83,
       "passport_fc": 331,
-      "player_chain": 125,
-      "this_and_that": 73,
-      "anyone_but": 75,
+      "player_chain": 6,
+      "anyone_but": 258,
+      "this_and_that": 141,
       "more_or_less": 33
     },
     "matchday_context": {
@@ -3562,9 +3562,9 @@
       "played_with": 98,
       "teammates": 18,
       "passport_fc": 101,
-      "player_chain": 126,
-      "this_and_that": 74,
-      "anyone_but": 76,
+      "player_chain": 208,
+      "anyone_but": 295,
+      "this_and_that": 136,
       "more_or_less": 34
     },
     "matchday_context": null
@@ -3579,9 +3579,9 @@
       "played_with": 276,
       "teammates": 87,
       "passport_fc": 118,
-      "player_chain": 127,
-      "this_and_that": 75,
-      "anyone_but": 77,
+      "player_chain": 4,
+      "anyone_but": 189,
+      "this_and_that": 62,
       "more_or_less": 35
     },
     "matchday_context": {
@@ -3609,9 +3609,9 @@
       "played_with": 165,
       "teammates": 121,
       "passport_fc": 119,
-      "player_chain": 128,
-      "this_and_that": 76,
-      "anyone_but": 78,
+      "player_chain": 158,
+      "anyone_but": 241,
+      "this_and_that": 113,
       "more_or_less": 36
     },
     "matchday_context": {
@@ -3639,9 +3639,9 @@
       "played_with": 133,
       "teammates": 180,
       "passport_fc": 106,
-      "player_chain": 129,
-      "this_and_that": 77,
-      "anyone_but": 79,
+      "player_chain": 145,
+      "anyone_but": 113,
+      "this_and_that": 142,
       "more_or_less": 37
     },
     "matchday_context": {
@@ -3669,9 +3669,9 @@
       "played_with": 99,
       "teammates": 19,
       "passport_fc": 120,
-      "player_chain": 130,
-      "this_and_that": 78,
-      "anyone_but": 80,
+      "player_chain": 211,
+      "anyone_but": 312,
+      "this_and_that": 144,
       "more_or_less": 38
     },
     "matchday_context": null
@@ -3686,9 +3686,9 @@
       "played_with": 185,
       "teammates": 292,
       "passport_fc": 110,
-      "player_chain": 131,
-      "this_and_that": 79,
-      "anyone_but": 81,
+      "player_chain": 138,
+      "anyone_but": 136,
+      "this_and_that": 135,
       "more_or_less": 39
     },
     "matchday_context": {
@@ -3717,9 +3717,9 @@
       "played_with": 220,
       "teammates": 147,
       "passport_fc": 2,
-      "player_chain": 132,
-      "this_and_that": 80,
-      "anyone_but": 82,
+      "player_chain": 304,
+      "anyone_but": 87,
+      "this_and_that": 55,
       "more_or_less": 40
     },
     "matchday_context": {
@@ -3748,9 +3748,9 @@
       "played_with": 100,
       "teammates": 20,
       "passport_fc": 121,
-      "player_chain": 133,
-      "this_and_that": 81,
-      "anyone_but": 83,
+      "player_chain": 231,
+      "anyone_but": 343,
+      "this_and_that": 162,
       "more_or_less": 41
     },
     "matchday_context": null
@@ -3765,9 +3765,9 @@
       "played_with": 101,
       "teammates": 21,
       "passport_fc": 122,
-      "player_chain": 134,
-      "this_and_that": 82,
-      "anyone_but": 84,
+      "player_chain": 242,
+      "anyone_but": 203,
+      "this_and_that": 169,
       "more_or_less": 42
     },
     "matchday_context": null
@@ -3782,9 +3782,9 @@
       "played_with": 108,
       "teammates": 78,
       "passport_fc": 170,
-      "player_chain": 135,
-      "this_and_that": 83,
-      "anyone_but": 85,
+      "player_chain": 185,
+      "anyone_but": 103,
+      "this_and_that": 325,
       "more_or_less": 43
     },
     "matchday_context": {
@@ -3812,9 +3812,9 @@
       "played_with": 106,
       "teammates": 43,
       "passport_fc": 10,
-      "player_chain": 136,
-      "this_and_that": 84,
-      "anyone_but": 86,
+      "player_chain": 10,
+      "anyone_but": 72,
+      "this_and_that": 56,
       "more_or_less": 44
     },
     "matchday_context": {
@@ -3842,9 +3842,9 @@
       "played_with": 102,
       "teammates": 22,
       "passport_fc": 173,
-      "player_chain": 137,
-      "this_and_that": 85,
-      "anyone_but": 87,
+      "player_chain": 243,
+      "anyone_but": 226,
+      "this_and_that": 175,
       "more_or_less": 45
     },
     "matchday_context": null
@@ -3859,9 +3859,9 @@
       "played_with": 103,
       "teammates": 23,
       "passport_fc": 185,
-      "player_chain": 138,
-      "this_and_that": 86,
-      "anyone_but": 88,
+      "player_chain": 263,
+      "anyone_but": 264,
+      "this_and_that": 180,
       "more_or_less": 46
     },
     "matchday_context": null
@@ -3876,9 +3876,9 @@
       "played_with": 16,
       "teammates": 63,
       "passport_fc": 27,
-      "player_chain": 139,
-      "this_and_that": 87,
-      "anyone_but": 89,
+      "player_chain": 136,
+      "anyone_but": 108,
+      "this_and_that": 103,
       "more_or_less": 47
     },
     "matchday_context": {
@@ -3907,9 +3907,9 @@
       "played_with": 104,
       "teammates": 25,
       "passport_fc": 192,
-      "player_chain": 140,
-      "this_and_that": 88,
-      "anyone_but": 90,
+      "player_chain": 271,
+      "anyone_but": 101,
+      "this_and_that": 182,
       "more_or_less": 48
     },
     "matchday_context": null
@@ -3924,9 +3924,9 @@
       "played_with": 105,
       "teammates": 26,
       "passport_fc": 209,
-      "player_chain": 141,
-      "this_and_that": 89,
-      "anyone_but": 91,
+      "player_chain": 283,
+      "anyone_but": 351,
+      "this_and_that": 184,
       "more_or_less": 49
     },
     "matchday_context": null
@@ -3941,9 +3941,9 @@
       "played_with": 167,
       "teammates": 166,
       "passport_fc": 224,
-      "player_chain": 142,
-      "this_and_that": 90,
-      "anyone_but": 92,
+      "player_chain": 217,
+      "anyone_but": 212,
+      "this_and_that": 192,
       "more_or_less": 50
     },
     "matchday_context": {
@@ -3971,9 +3971,9 @@
       "played_with": 322,
       "teammates": 199,
       "passport_fc": 29,
-      "player_chain": 143,
-      "this_and_that": 91,
-      "anyone_but": 93,
+      "player_chain": 246,
+      "anyone_but": 267,
+      "this_and_that": 57,
       "more_or_less": 51
     },
     "matchday_context": {
@@ -4001,9 +4001,9 @@
       "played_with": 107,
       "teammates": 27,
       "passport_fc": 230,
-      "player_chain": 144,
-      "this_and_that": 92,
-      "anyone_but": 94,
+      "player_chain": 286,
+      "anyone_but": 250,
+      "this_and_that": 187,
       "more_or_less": 52
     },
     "matchday_context": null
@@ -4018,9 +4018,9 @@
       "played_with": 109,
       "teammates": 28,
       "passport_fc": 231,
-      "player_chain": 145,
-      "this_and_that": 93,
-      "anyone_but": 95,
+      "player_chain": 288,
+      "anyone_but": 287,
+      "this_and_that": 193,
       "more_or_less": 53
     },
     "matchday_context": null
@@ -4035,9 +4035,9 @@
       "played_with": 110,
       "teammates": 29,
       "passport_fc": 232,
-      "player_chain": 146,
-      "this_and_that": 94,
-      "anyone_but": 96,
+      "player_chain": 292,
+      "anyone_but": 317,
+      "this_and_that": 198,
       "more_or_less": 54
     },
     "matchday_context": null
@@ -4052,9 +4052,9 @@
       "played_with": 111,
       "teammates": 30,
       "passport_fc": 245,
-      "player_chain": 147,
-      "this_and_that": 95,
-      "anyone_but": 97,
+      "player_chain": 296,
+      "anyone_but": 79,
+      "this_and_that": 200,
       "more_or_less": 55
     },
     "matchday_context": null
@@ -4069,9 +4069,9 @@
       "played_with": 112,
       "teammates": 31,
       "passport_fc": 312,
-      "player_chain": 148,
-      "this_and_that": 96,
-      "anyone_but": 98,
+      "player_chain": 297,
+      "anyone_but": 89,
+      "this_and_that": 205,
       "more_or_less": 56
     },
     "matchday_context": null
@@ -4086,9 +4086,9 @@
       "played_with": 5,
       "teammates": 198,
       "passport_fc": 25,
-      "player_chain": 149,
-      "this_and_that": 97,
-      "anyone_but": 99,
+      "player_chain": 163,
+      "anyone_but": 59,
+      "this_and_that": 67,
       "more_or_less": 57
     },
     "matchday_context": {
@@ -4117,9 +4117,9 @@
       "played_with": 114,
       "teammates": 229,
       "passport_fc": 22,
-      "player_chain": 150,
-      "this_and_that": 98,
-      "anyone_but": 100,
+      "player_chain": 22,
+      "anyone_but": 290,
+      "this_and_that": 74,
       "more_or_less": 58
     },
     "matchday_context": {
@@ -4148,9 +4148,9 @@
       "played_with": 113,
       "teammates": 32,
       "passport_fc": 313,
-      "player_chain": 151,
-      "this_and_that": 99,
-      "anyone_but": 101,
+      "player_chain": 298,
+      "anyone_but": 145,
+      "this_and_that": 212,
       "more_or_less": 59
     },
     "matchday_context": null
@@ -4165,9 +4165,9 @@
       "played_with": 115,
       "teammates": 33,
       "passport_fc": 352,
-      "player_chain": 152,
-      "this_and_that": 100,
-      "anyone_but": 102,
+      "player_chain": 299,
+      "anyone_but": 160,
+      "this_and_that": 221,
       "more_or_less": 60
     },
     "matchday_context": null
@@ -4182,9 +4182,9 @@
       "played_with": 131,
       "teammates": 68,
       "passport_fc": 35,
-      "player_chain": 153,
-      "this_and_that": 101,
-      "anyone_but": 103,
+      "player_chain": 33,
+      "anyone_but": 126,
+      "this_and_that": 281,
       "more_or_less": 61
     },
     "matchday_context": {
@@ -4213,9 +4213,9 @@
       "played_with": 116,
       "teammates": 34,
       "passport_fc": 36,
-      "player_chain": 154,
-      "this_and_that": 102,
-      "anyone_but": 104,
+      "player_chain": 317,
+      "anyone_but": 186,
+      "this_and_that": 224,
       "more_or_less": 62
     },
     "matchday_context": null
@@ -4230,9 +4230,9 @@
       "played_with": 117,
       "teammates": 35,
       "passport_fc": 100,
-      "player_chain": 155,
-      "this_and_that": 103,
-      "anyone_but": 105,
+      "player_chain": 326,
+      "anyone_but": 294,
+      "this_and_that": 230,
       "more_or_less": 63
     },
     "matchday_context": null
@@ -4247,9 +4247,9 @@
       "played_with": 38,
       "teammates": 37,
       "passport_fc": 13,
-      "player_chain": 156,
-      "this_and_that": 104,
-      "anyone_but": 106,
+      "player_chain": 23,
+      "anyone_but": 64,
+      "this_and_that": 64,
       "more_or_less": 64
     },
     "matchday_context": {
@@ -4277,9 +4277,9 @@
       "played_with": 191,
       "teammates": 238,
       "passport_fc": 12,
-      "player_chain": 157,
-      "this_and_that": 105,
-      "anyone_but": 107,
+      "player_chain": 314,
+      "anyone_but": 216,
+      "this_and_that": 77,
       "more_or_less": 65
     },
     "matchday_context": {
@@ -4309,9 +4309,9 @@
       "played_with": 118,
       "teammates": 36,
       "passport_fc": 105,
-      "player_chain": 158,
-      "this_and_that": 106,
-      "anyone_but": 108,
+      "player_chain": 329,
+      "anyone_but": 329,
+      "this_and_that": 234,
       "more_or_less": 66
     },
     "matchday_context": null
@@ -4326,9 +4326,9 @@
       "played_with": 119,
       "teammates": 38,
       "passport_fc": 142,
-      "player_chain": 159,
-      "this_and_that": 107,
-      "anyone_but": 109,
+      "player_chain": 331,
+      "anyone_but": 259,
+      "this_and_that": 236,
       "more_or_less": 67
     },
     "matchday_context": null
@@ -4343,9 +4343,9 @@
       "played_with": 120,
       "teammates": 39,
       "passport_fc": 143,
-      "player_chain": 160,
-      "this_and_that": 108,
-      "anyone_but": 110,
+      "player_chain": 334,
+      "anyone_but": 356,
+      "this_and_that": 239,
       "more_or_less": 68
     },
     "matchday_context": null
@@ -4360,9 +4360,9 @@
       "played_with": 121,
       "teammates": 40,
       "passport_fc": 146,
-      "player_chain": 161,
-      "this_and_that": 109,
-      "anyone_but": 111,
+      "player_chain": 337,
+      "anyone_but": 5,
+      "this_and_that": 250,
       "more_or_less": 69
     },
     "matchday_context": null
@@ -4377,9 +4377,9 @@
       "played_with": 122,
       "teammates": 41,
       "passport_fc": 147,
-      "player_chain": 162,
-      "this_and_that": 110,
-      "anyone_but": 112,
+      "player_chain": 338,
+      "anyone_but": 58,
+      "this_and_that": 251,
       "more_or_less": 70
     },
     "matchday_context": null
@@ -4394,9 +4394,9 @@
       "played_with": 182,
       "teammates": 237,
       "passport_fc": 220,
-      "player_chain": 163,
-      "this_and_that": 111,
-      "anyone_but": 113,
+      "player_chain": 159,
+      "anyone_but": 182,
+      "this_and_that": 256,
       "more_or_less": 71
     },
     "matchday_context": {
@@ -4424,9 +4424,9 @@
       "played_with": 325,
       "teammates": 109,
       "passport_fc": 34,
-      "player_chain": 164,
-      "this_and_that": 112,
-      "anyone_but": 114,
+      "player_chain": 192,
+      "anyone_but": 228,
+      "this_and_that": 105,
       "more_or_less": 72
     },
     "matchday_context": {
@@ -4455,9 +4455,9 @@
       "played_with": 123,
       "teammates": 42,
       "passport_fc": 246,
-      "player_chain": 165,
-      "this_and_that": 113,
-      "anyone_but": 115,
+      "player_chain": 342,
+      "anyone_but": 291,
+      "this_and_that": 257,
       "more_or_less": 73
     },
     "matchday_context": null
@@ -4472,9 +4472,9 @@
       "played_with": 124,
       "teammates": 44,
       "passport_fc": 248,
-      "player_chain": 166,
-      "this_and_that": 114,
-      "anyone_but": 116,
+      "player_chain": 346,
+      "anyone_but": 205,
+      "this_and_that": 258,
       "more_or_less": 74
     },
     "matchday_context": null
@@ -4489,9 +4489,9 @@
       "played_with": 125,
       "teammates": 45,
       "passport_fc": 265,
-      "player_chain": 167,
-      "this_and_that": 115,
-      "anyone_but": 117,
+      "player_chain": 349,
+      "anyone_but": 235,
+      "this_and_that": 261,
       "more_or_less": 75
     },
     "matchday_context": null
@@ -4506,9 +4506,9 @@
       "played_with": 126,
       "teammates": 46,
       "passport_fc": 266,
-      "player_chain": 168,
-      "this_and_that": 116,
-      "anyone_but": 118,
+      "player_chain": 3,
+      "anyone_but": 253,
+      "this_and_that": 274,
       "more_or_less": 76
     },
     "matchday_context": null
@@ -4523,9 +4523,9 @@
       "played_with": 127,
       "teammates": 47,
       "passport_fc": 314,
-      "player_chain": 169,
-      "this_and_that": 117,
-      "anyone_but": 119,
+      "player_chain": 18,
+      "anyone_but": 109,
+      "this_and_that": 284,
       "more_or_less": 77
     },
     "matchday_context": null
@@ -4540,9 +4540,9 @@
       "played_with": 21,
       "teammates": 56,
       "passport_fc": 335,
-      "player_chain": 170,
-      "this_and_that": 118,
-      "anyone_but": 120,
+      "player_chain": 55,
+      "anyone_but": 353,
+      "this_and_that": 2,
       "more_or_less": 78
     },
     "matchday_context": {
@@ -4570,9 +4570,9 @@
       "played_with": 2,
       "teammates": 75,
       "passport_fc": 1,
-      "player_chain": 171,
-      "this_and_that": 119,
-      "anyone_but": 121,
+      "player_chain": 7,
+      "anyone_but": 2,
+      "this_and_that": 5,
       "more_or_less": 79
     },
     "matchday_context": {
@@ -4596,13 +4596,13 @@
       "top_transfers": 241,
       "top_scorers": 100,
       "linem_up": 138,
-      "transfer_destination": 218,
+      "transfer_destination": 272,
       "played_with": 128,
       "teammates": 48,
       "passport_fc": 115,
-      "player_chain": 172,
-      "this_and_that": 120,
-      "anyone_but": 122,
+      "player_chain": 21,
+      "anyone_but": 116,
+      "this_and_that": 287,
       "more_or_less": 80
     },
     "matchday_context": null
@@ -4613,13 +4613,13 @@
       "top_transfers": 242,
       "top_scorers": 101,
       "linem_up": 139,
-      "transfer_destination": 272,
+      "transfer_destination": 311,
       "played_with": 129,
       "teammates": 49,
       "passport_fc": 155,
-      "player_chain": 173,
-      "this_and_that": 121,
-      "anyone_but": 123,
+      "player_chain": 39,
+      "anyone_but": 132,
+      "this_and_that": 308,
       "more_or_less": 81
     },
     "matchday_context": null
@@ -4634,9 +4634,9 @@
       "played_with": 255,
       "teammates": 97,
       "passport_fc": 42,
-      "player_chain": 174,
-      "this_and_that": 122,
-      "anyone_but": 124,
+      "player_chain": 24,
+      "anyone_but": 17,
+      "this_and_that": 98,
       "more_or_less": 82
     },
     "matchday_context": {
@@ -4660,13 +4660,13 @@
       "top_transfers": 243,
       "top_scorers": 102,
       "linem_up": 141,
-      "transfer_destination": 311,
+      "transfer_destination": 116,
       "played_with": 130,
       "teammates": 50,
       "passport_fc": 156,
-      "player_chain": 175,
-      "this_and_that": 123,
-      "anyone_but": 125,
+      "player_chain": 51,
+      "anyone_but": 139,
+      "this_and_that": 312,
       "more_or_less": 83
     },
     "matchday_context": null
@@ -4677,13 +4677,13 @@
       "top_transfers": 244,
       "top_scorers": 103,
       "linem_up": 143,
-      "transfer_destination": 116,
+      "transfer_destination": 8,
       "played_with": 132,
       "teammates": 51,
       "passport_fc": 204,
-      "player_chain": 176,
-      "this_and_that": 124,
-      "anyone_but": 126,
+      "player_chain": 69,
+      "anyone_but": 143,
+      "this_and_that": 323,
       "more_or_less": 84
     },
     "matchday_context": null
@@ -4691,16 +4691,16 @@
   "2027-03-06": {
     "puzzles": {
       "club_connect": 55,
-      "top_transfers": 245,
+      "top_transfers": 205,
       "top_scorers": 16,
       "linem_up": 92,
       "transfer_destination": 290,
       "played_with": 44,
       "teammates": 64,
       "passport_fc": 236,
-      "player_chain": 177,
-      "this_and_that": 125,
-      "anyone_but": 127,
+      "player_chain": 74,
+      "anyone_but": 73,
+      "this_and_that": 21,
       "more_or_less": 85
     },
     "matchday_context": {
@@ -4723,16 +4723,16 @@
   "2027-03-07": {
     "puzzles": {
       "club_connect": 100,
-      "top_transfers": 246,
+      "top_transfers": 245,
       "top_scorers": 41,
       "linem_up": 204,
       "transfer_destination": 273,
       "played_with": 20,
       "teammates": 303,
       "passport_fc": 38,
-      "player_chain": 178,
-      "this_and_that": 126,
-      "anyone_but": 128,
+      "player_chain": 59,
+      "anyone_but": 196,
+      "this_and_that": 11,
       "more_or_less": 86
     },
     "matchday_context": {
@@ -4753,16 +4753,16 @@
   "2027-03-08": {
     "puzzles": {
       "club_connect": 93,
-      "top_transfers": 247,
+      "top_transfers": 246,
       "top_scorers": 104,
       "linem_up": 144,
-      "transfer_destination": 232,
+      "transfer_destination": 33,
       "played_with": 134,
       "teammates": 52,
       "passport_fc": 242,
-      "player_chain": 179,
-      "this_and_that": 127,
-      "anyone_but": 129,
+      "player_chain": 73,
+      "anyone_but": 166,
+      "this_and_that": 326,
       "more_or_less": 87
     },
     "matchday_context": null
@@ -4770,16 +4770,16 @@
   "2027-03-09": {
     "puzzles": {
       "club_connect": 94,
-      "top_transfers": 248,
+      "top_transfers": 247,
       "top_scorers": 105,
       "linem_up": 147,
-      "transfer_destination": 33,
+      "transfer_destination": 232,
       "played_with": 135,
       "teammates": 53,
       "passport_fc": 264,
-      "player_chain": 180,
-      "this_and_that": 128,
-      "anyone_but": 130,
+      "player_chain": 122,
+      "anyone_but": 185,
+      "this_and_that": 331,
       "more_or_less": 88
     },
     "matchday_context": null
@@ -4787,16 +4787,16 @@
   "2027-03-10": {
     "puzzles": {
       "club_connect": 95,
-      "top_transfers": 251,
+      "top_transfers": 248,
       "top_scorers": 106,
       "linem_up": 149,
-      "transfer_destination": 8,
+      "transfer_destination": 236,
       "played_with": 136,
       "teammates": 54,
       "passport_fc": 270,
-      "player_chain": 181,
-      "this_and_that": 129,
-      "anyone_but": 131,
+      "player_chain": 244,
+      "anyone_but": 223,
+      "this_and_that": 338,
       "more_or_less": 89
     },
     "matchday_context": null
@@ -4804,16 +4804,16 @@
   "2027-03-11": {
     "puzzles": {
       "club_connect": 98,
-      "top_transfers": 252,
+      "top_transfers": 251,
       "top_scorers": 107,
       "linem_up": 155,
       "transfer_destination": 157,
       "played_with": 137,
       "teammates": 55,
       "passport_fc": 277,
-      "player_chain": 182,
-      "this_and_that": 130,
-      "anyone_but": 132,
+      "player_chain": 82,
+      "anyone_but": 244,
+      "this_and_that": 344,
       "more_or_less": 90
     },
     "matchday_context": null
@@ -4821,16 +4821,16 @@
   "2027-03-12": {
     "puzzles": {
       "club_connect": 101,
-      "top_transfers": 253,
+      "top_transfers": 252,
       "top_scorers": 108,
       "linem_up": 159,
       "transfer_destination": 129,
       "played_with": 138,
       "teammates": 57,
       "passport_fc": 305,
-      "player_chain": 183,
-      "this_and_that": 131,
-      "anyone_but": 133,
+      "player_chain": 83,
+      "anyone_but": 33,
+      "this_and_that": 355,
       "more_or_less": 91
     },
     "matchday_context": null
@@ -4838,16 +4838,16 @@
   "2027-03-13": {
     "puzzles": {
       "club_connect": 12,
-      "top_transfers": 254,
+      "top_transfers": 253,
       "top_scorers": 7,
       "linem_up": 197,
       "transfer_destination": 15,
       "played_with": 43,
       "teammates": 153,
       "passport_fc": 308,
-      "player_chain": 184,
-      "this_and_that": 132,
-      "anyone_but": 134,
+      "player_chain": 178,
+      "anyone_but": 333,
+      "this_and_that": 12,
       "more_or_less": 92
     },
     "matchday_context": {
@@ -4876,9 +4876,9 @@
       "played_with": 27,
       "teammates": 226,
       "passport_fc": 3,
-      "player_chain": 185,
-      "this_and_that": 133,
-      "anyone_but": 135,
+      "player_chain": 267,
+      "anyone_but": 238,
+      "this_and_that": 18,
       "more_or_less": 93
     },
     "matchday_context": {
@@ -4899,16 +4899,16 @@
   "2027-03-15": {
     "puzzles": {
       "club_connect": 102,
-      "top_transfers": 255,
+      "top_transfers": 254,
       "top_scorers": 109,
       "linem_up": 163,
       "transfer_destination": 190,
       "played_with": 140,
       "teammates": 58,
       "passport_fc": 309,
-      "player_chain": 186,
-      "this_and_that": 134,
-      "anyone_but": 136,
+      "player_chain": 234,
+      "anyone_but": 174,
+      "this_and_that": 356,
       "more_or_less": 94
     },
     "matchday_context": null
@@ -4916,16 +4916,16 @@
   "2027-03-16": {
     "puzzles": {
       "club_connect": 103,
-      "top_transfers": 256,
+      "top_transfers": 255,
       "top_scorers": 110,
       "linem_up": 165,
       "transfer_destination": 133,
       "played_with": 141,
       "teammates": 59,
       "passport_fc": 310,
-      "player_chain": 187,
-      "this_and_that": 135,
-      "anyone_but": 137,
+      "player_chain": 341,
+      "anyone_but": 177,
+      "this_and_that": 8,
       "more_or_less": 95
     },
     "matchday_context": null
@@ -4933,16 +4933,16 @@
   "2027-03-17": {
     "puzzles": {
       "club_connect": 105,
-      "top_transfers": 257,
+      "top_transfers": 256,
       "top_scorers": 111,
       "linem_up": 170,
       "transfer_destination": 283,
       "played_with": 142,
       "teammates": 60,
       "passport_fc": 311,
-      "player_chain": 188,
-      "this_and_that": 136,
-      "anyone_but": 138,
+      "player_chain": 348,
+      "anyone_but": 319,
+      "this_and_that": 19,
       "more_or_less": 96
     },
     "matchday_context": null
@@ -4950,16 +4950,16 @@
   "2027-03-18": {
     "puzzles": {
       "club_connect": 106,
-      "top_transfers": 258,
+      "top_transfers": 257,
       "top_scorers": 112,
       "linem_up": 171,
       "transfer_destination": 135,
       "played_with": 143,
       "teammates": 61,
       "passport_fc": 353,
-      "player_chain": 189,
-      "this_and_that": 137,
-      "anyone_but": 139,
+      "player_chain": 134,
+      "anyone_but": 321,
+      "this_and_that": 33,
       "more_or_less": 97
     },
     "matchday_context": null
@@ -4967,16 +4967,16 @@
   "2027-03-19": {
     "puzzles": {
       "club_connect": 107,
-      "top_transfers": 259,
+      "top_transfers": 258,
       "top_scorers": 113,
       "linem_up": 172,
       "transfer_destination": 296,
       "played_with": 144,
       "teammates": 62,
       "passport_fc": 354,
-      "player_chain": 190,
-      "this_and_that": 138,
-      "anyone_but": 140,
+      "player_chain": 175,
+      "anyone_but": 334,
+      "this_and_that": 76,
       "more_or_less": 98
     },
     "matchday_context": null
@@ -4991,9 +4991,9 @@
       "played_with": 54,
       "teammates": 253,
       "passport_fc": 30,
-      "player_chain": 191,
-      "this_and_that": 139,
-      "anyone_but": 141,
+      "player_chain": 11,
+      "anyone_but": 8,
+      "this_and_that": 13,
       "more_or_less": 99
     },
     "matchday_context": {
@@ -5022,9 +5022,9 @@
       "played_with": 260,
       "teammates": 118,
       "passport_fc": 56,
-      "player_chain": 192,
-      "this_and_that": 140,
-      "anyone_but": 142,
+      "player_chain": 313,
+      "anyone_but": 271,
+      "this_and_that": 94,
       "more_or_less": 100
     },
     "matchday_context": {
@@ -5045,16 +5045,16 @@
   "2027-03-22": {
     "puzzles": {
       "club_connect": 108,
-      "top_transfers": 260,
+      "top_transfers": 259,
       "top_scorers": 114,
       "linem_up": 175,
       "transfer_destination": 320,
       "played_with": 145,
       "teammates": 65,
       "passport_fc": 43,
-      "player_chain": 193,
-      "this_and_that": 141,
-      "anyone_but": 143,
+      "player_chain": 215,
+      "anyone_but": 42,
+      "this_and_that": 102,
       "more_or_less": 101
     },
     "matchday_context": null
@@ -5062,16 +5062,16 @@
   "2027-03-23": {
     "puzzles": {
       "club_connect": 109,
-      "top_transfers": 261,
+      "top_transfers": 260,
       "top_scorers": 115,
       "linem_up": 177,
       "transfer_destination": 193,
       "played_with": 146,
       "teammates": 66,
       "passport_fc": 69,
-      "player_chain": 194,
-      "this_and_that": 142,
-      "anyone_but": 144,
+      "player_chain": 266,
+      "anyone_but": 184,
+      "this_and_that": 107,
       "more_or_less": 102
     },
     "matchday_context": null
@@ -5079,16 +5079,16 @@
   "2027-03-24": {
     "puzzles": {
       "club_connect": 110,
-      "top_transfers": 262,
+      "top_transfers": 261,
       "top_scorers": 116,
       "linem_up": 178,
       "transfer_destination": 221,
       "played_with": 147,
       "teammates": 67,
       "passport_fc": 166,
-      "player_chain": 195,
-      "this_and_that": 143,
-      "anyone_but": 145,
+      "player_chain": 290,
+      "anyone_but": 192,
+      "this_and_that": 41,
       "more_or_less": 103
     },
     "matchday_context": null
@@ -5103,9 +5103,9 @@
       "played_with": 148,
       "teammates": 69,
       "passport_fc": 171,
-      "player_chain": 196,
-      "this_and_that": 144,
-      "anyone_but": 146,
+      "player_chain": 312,
+      "anyone_but": 26,
+      "this_and_that": 44,
       "more_or_less": 104
     },
     "matchday_context": {
@@ -5127,16 +5127,16 @@
   "2027-03-26": {
     "puzzles": {
       "club_connect": 112,
-      "top_transfers": 263,
+      "top_transfers": 262,
       "top_scorers": 118,
       "linem_up": 180,
       "transfer_destination": 312,
       "played_with": 149,
       "teammates": 70,
       "passport_fc": 193,
-      "player_chain": 197,
-      "this_and_that": 145,
-      "anyone_but": 147,
+      "player_chain": 333,
+      "anyone_but": 31,
+      "this_and_that": 65,
       "more_or_less": 105
     },
     "matchday_context": null
@@ -5144,16 +5144,16 @@
   "2027-03-27": {
     "puzzles": {
       "club_connect": 113,
-      "top_transfers": 264,
+      "top_transfers": 263,
       "top_scorers": 119,
       "linem_up": 181,
       "transfer_destination": 342,
       "played_with": 152,
       "teammates": 71,
       "passport_fc": 252,
-      "player_chain": 198,
-      "this_and_that": 146,
-      "anyone_but": 148,
+      "player_chain": 92,
+      "anyone_but": 260,
+      "this_and_that": 84,
       "more_or_less": 106
     },
     "matchday_context": null
@@ -5168,9 +5168,9 @@
       "played_with": 153,
       "teammates": 72,
       "passport_fc": 255,
-      "player_chain": 199,
-      "this_and_that": 147,
-      "anyone_but": 149,
+      "player_chain": 115,
+      "anyone_but": 233,
+      "this_and_that": 96,
       "more_or_less": 107
     },
     "matchday_context": {
@@ -5192,16 +5192,16 @@
   "2027-03-29": {
     "puzzles": {
       "club_connect": 115,
-      "top_transfers": 265,
+      "top_transfers": 264,
       "top_scorers": 122,
       "linem_up": 186,
       "transfer_destination": 90,
       "played_with": 156,
       "teammates": 73,
       "passport_fc": 256,
-      "player_chain": 200,
-      "this_and_that": 148,
-      "anyone_but": 150,
+      "player_chain": 190,
+      "anyone_but": 255,
+      "this_and_that": 106,
       "more_or_less": 108
     },
     "matchday_context": null
@@ -5209,16 +5209,16 @@
   "2027-03-30": {
     "puzzles": {
       "club_connect": 116,
-      "top_transfers": 266,
+      "top_transfers": 265,
       "top_scorers": 123,
       "linem_up": 187,
       "transfer_destination": 98,
       "played_with": 157,
       "teammates": 74,
       "passport_fc": 259,
-      "player_chain": 201,
-      "this_and_that": 149,
-      "anyone_but": 151,
+      "player_chain": 213,
+      "anyone_but": 311,
+      "this_and_that": 111,
       "more_or_less": 109
     },
     "matchday_context": null
@@ -5226,16 +5226,16 @@
   "2027-03-31": {
     "puzzles": {
       "club_connect": 117,
-      "top_transfers": 267,
+      "top_transfers": 266,
       "top_scorers": 125,
       "linem_up": 188,
       "transfer_destination": 173,
       "played_with": 158,
       "teammates": 76,
       "passport_fc": 294,
-      "player_chain": 202,
-      "this_and_that": 150,
-      "anyone_but": 152,
+      "player_chain": 218,
+      "anyone_but": 318,
+      "this_and_that": 50,
       "more_or_less": 110
     },
     "matchday_context": null
@@ -5243,16 +5243,16 @@
   "2027-04-01": {
     "puzzles": {
       "club_connect": 118,
-      "top_transfers": 268,
+      "top_transfers": 267,
       "top_scorers": 126,
       "linem_up": 189,
       "transfer_destination": 174,
       "played_with": 159,
       "teammates": 77,
       "passport_fc": 360,
-      "player_chain": 203,
-      "this_and_that": 151,
-      "anyone_but": 153,
+      "player_chain": 220,
+      "anyone_but": 342,
+      "this_and_that": 117,
       "more_or_less": 111
     },
     "matchday_context": null
@@ -5260,16 +5260,16 @@
   "2027-04-02": {
     "puzzles": {
       "club_connect": 119,
-      "top_transfers": 269,
+      "top_transfers": 268,
       "top_scorers": 129,
       "linem_up": 190,
       "transfer_destination": 185,
       "played_with": 160,
       "teammates": 79,
       "passport_fc": 68,
-      "player_chain": 204,
-      "this_and_that": 152,
-      "anyone_but": 154,
+      "player_chain": 250,
+      "anyone_but": 99,
+      "this_and_that": 120,
       "more_or_less": 112
     },
     "matchday_context": null
@@ -5277,16 +5277,16 @@
   "2027-04-03": {
     "puzzles": {
       "club_connect": 70,
-      "top_transfers": 205,
+      "top_transfers": 269,
       "top_scorers": 73,
       "linem_up": 98,
       "transfer_destination": 359,
       "played_with": 49,
       "teammates": 143,
       "passport_fc": 47,
-      "player_chain": 205,
-      "this_and_that": 153,
-      "anyone_but": 155,
+      "player_chain": 99,
+      "anyone_but": 24,
+      "this_and_that": 235,
       "more_or_less": 113
     },
     "matchday_context": {
@@ -5314,9 +5314,9 @@
       "played_with": 61,
       "teammates": 89,
       "passport_fc": 18,
-      "player_chain": 206,
-      "this_and_that": 154,
-      "anyone_but": 156,
+      "player_chain": 27,
+      "anyone_but": 150,
+      "this_and_that": 4,
       "more_or_less": 114
     },
     "matchday_context": {
@@ -5345,9 +5345,9 @@
       "played_with": 161,
       "teammates": 80,
       "passport_fc": 84,
-      "player_chain": 207,
-      "this_and_that": 155,
-      "anyone_but": 157,
+      "player_chain": 111,
+      "anyone_but": 55,
+      "this_and_that": 53,
       "more_or_less": 115
     },
     "matchday_context": null
@@ -5362,9 +5362,9 @@
       "played_with": 162,
       "teammates": 81,
       "passport_fc": 85,
-      "player_chain": 208,
-      "this_and_that": 156,
-      "anyone_but": 158,
+      "player_chain": 112,
+      "anyone_but": 60,
+      "this_and_that": 61,
       "more_or_less": 116
     },
     "matchday_context": null
@@ -5379,9 +5379,9 @@
       "played_with": 163,
       "teammates": 82,
       "passport_fc": 99,
-      "player_chain": 209,
-      "this_and_that": 157,
-      "anyone_but": 159,
+      "player_chain": 116,
+      "anyone_but": 130,
+      "this_and_that": 66,
       "more_or_less": 117
     },
     "matchday_context": null
@@ -5396,9 +5396,9 @@
       "played_with": 164,
       "teammates": 84,
       "passport_fc": 154,
-      "player_chain": 210,
-      "this_and_that": 158,
-      "anyone_but": 160,
+      "player_chain": 160,
+      "anyone_but": 153,
+      "this_and_that": 68,
       "more_or_less": 118
     },
     "matchday_context": null
@@ -5413,9 +5413,9 @@
       "played_with": 166,
       "teammates": 85,
       "passport_fc": 182,
-      "player_chain": 211,
-      "this_and_that": 159,
+      "player_chain": 322,
       "anyone_but": 161,
+      "this_and_that": 70,
       "more_or_less": 119
     },
     "matchday_context": null
@@ -5430,9 +5430,9 @@
       "played_with": 22,
       "teammates": 312,
       "passport_fc": 39,
-      "player_chain": 212,
-      "this_and_that": 160,
-      "anyone_but": 162,
+      "player_chain": 5,
+      "anyone_but": 256,
+      "this_and_that": 3,
       "more_or_less": 120
     },
     "matchday_context": {
@@ -5460,9 +5460,9 @@
       "played_with": 70,
       "teammates": 365,
       "passport_fc": 189,
-      "player_chain": 213,
-      "this_and_that": 161,
-      "anyone_but": 163,
+      "player_chain": 169,
+      "anyone_but": 277,
+      "this_and_that": 7,
       "more_or_less": 121
     },
     "matchday_context": {
@@ -5490,9 +5490,9 @@
       "played_with": 168,
       "teammates": 86,
       "passport_fc": 201,
-      "player_chain": 214,
-      "this_and_that": 162,
-      "anyone_but": 164,
+      "player_chain": 170,
+      "anyone_but": 170,
+      "this_and_that": 86,
       "more_or_less": 122
     },
     "matchday_context": null
@@ -5507,9 +5507,9 @@
       "played_with": 169,
       "teammates": 88,
       "passport_fc": 269,
-      "player_chain": 215,
-      "this_and_that": 163,
-      "anyone_but": 165,
+      "player_chain": 35,
+      "anyone_but": 236,
+      "this_and_that": 88,
       "more_or_less": 123
     },
     "matchday_context": null
@@ -5524,9 +5524,9 @@
       "played_with": 171,
       "teammates": 90,
       "passport_fc": 272,
-      "player_chain": 216,
-      "this_and_that": 164,
-      "anyone_but": 166,
+      "player_chain": 188,
+      "anyone_but": 278,
+      "this_and_that": 97,
       "more_or_less": 124
     },
     "matchday_context": null
@@ -5541,9 +5541,9 @@
       "played_with": 172,
       "teammates": 91,
       "passport_fc": 349,
-      "player_chain": 217,
-      "this_and_that": 165,
-      "anyone_but": 167,
+      "player_chain": 225,
+      "anyone_but": 107,
+      "this_and_that": 185,
       "more_or_less": 125
     },
     "matchday_context": null
@@ -5558,9 +5558,9 @@
       "played_with": 173,
       "teammates": 92,
       "passport_fc": 76,
-      "player_chain": 218,
-      "this_and_that": 166,
-      "anyone_but": 168,
+      "player_chain": 251,
+      "anyone_but": 169,
+      "this_and_that": 190,
       "more_or_less": 126
     },
     "matchday_context": null
@@ -5575,9 +5575,9 @@
       "played_with": 42,
       "teammates": 257,
       "passport_fc": 33,
-      "player_chain": 219,
-      "this_and_that": 167,
-      "anyone_but": 169,
+      "player_chain": 54,
+      "anyone_but": 340,
+      "this_and_that": 10,
       "more_or_less": 127
     },
     "matchday_context": {
@@ -5605,9 +5605,9 @@
       "played_with": 269,
       "teammates": 146,
       "passport_fc": 70,
-      "player_chain": 220,
-      "this_and_that": 168,
-      "anyone_but": 170,
+      "player_chain": 13,
+      "anyone_but": 322,
+      "this_and_that": 101,
       "more_or_less": 128
     },
     "matchday_context": {
@@ -5636,9 +5636,9 @@
       "played_with": 174,
       "teammates": 93,
       "passport_fc": 89,
-      "player_chain": 221,
-      "this_and_that": 169,
-      "anyone_but": 171,
+      "player_chain": 195,
+      "anyone_but": 289,
+      "this_and_that": 226,
       "more_or_less": 129
     },
     "matchday_context": null
@@ -5653,9 +5653,9 @@
       "played_with": 175,
       "teammates": 94,
       "passport_fc": 96,
-      "player_chain": 222,
-      "this_and_that": 170,
-      "anyone_but": 172,
+      "player_chain": 226,
+      "anyone_but": 221,
+      "this_and_that": 228,
       "more_or_less": 130
     },
     "matchday_context": null
@@ -5670,9 +5670,9 @@
       "played_with": 226,
       "teammates": 150,
       "passport_fc": 124,
-      "player_chain": 223,
-      "this_and_that": 171,
-      "anyone_but": 173,
+      "player_chain": 282,
+      "anyone_but": 183,
+      "this_and_that": 30,
       "more_or_less": 131
     },
     "matchday_context": {
@@ -5700,9 +5700,9 @@
       "played_with": 176,
       "teammates": 95,
       "passport_fc": 127,
-      "player_chain": 224,
-      "this_and_that": 172,
-      "anyone_but": 174,
+      "player_chain": 196,
+      "anyone_but": 292,
+      "this_and_that": 116,
       "more_or_less": 132
     },
     "matchday_context": null
@@ -5717,9 +5717,9 @@
       "played_with": 177,
       "teammates": 96,
       "passport_fc": 149,
-      "player_chain": 225,
-      "this_and_that": 173,
-      "anyone_but": 175,
+      "player_chain": 91,
+      "anyone_but": 346,
+      "this_and_that": 121,
       "more_or_less": 133
     },
     "matchday_context": null
@@ -5734,9 +5734,9 @@
       "played_with": 52,
       "teammates": 110,
       "passport_fc": 162,
-      "player_chain": 226,
-      "this_and_that": 174,
-      "anyone_but": 176,
+      "player_chain": 9,
+      "anyone_but": 206,
+      "this_and_that": 37,
       "more_or_less": 134
     },
     "matchday_context": {
@@ -5764,9 +5764,9 @@
       "played_with": 98,
       "teammates": 251,
       "passport_fc": 82,
-      "player_chain": 227,
-      "this_and_that": 175,
-      "anyone_but": 177,
+      "player_chain": 88,
+      "anyone_but": 211,
+      "this_and_that": 69,
       "more_or_less": 135
     },
     "matchday_context": {
@@ -5794,9 +5794,9 @@
       "played_with": 178,
       "teammates": 98,
       "passport_fc": 163,
-      "player_chain": 228,
-      "this_and_that": 176,
-      "anyone_but": 178,
+      "player_chain": 208,
+      "anyone_but": 295,
+      "this_and_that": 136,
       "more_or_less": 136
     },
     "matchday_context": null
@@ -5811,9 +5811,9 @@
       "played_with": 179,
       "teammates": 99,
       "passport_fc": 164,
-      "player_chain": 229,
-      "this_and_that": 177,
-      "anyone_but": 179,
+      "player_chain": 223,
+      "anyone_but": 40,
+      "this_and_that": 142,
       "more_or_less": 137
     },
     "matchday_context": null
@@ -5828,9 +5828,9 @@
       "played_with": 180,
       "teammates": 100,
       "passport_fc": 174,
-      "player_chain": 230,
-      "this_and_that": 178,
-      "anyone_but": 180,
+      "player_chain": 303,
+      "anyone_but": 312,
+      "this_and_that": 144,
       "more_or_less": 138
     },
     "matchday_context": null
@@ -5845,9 +5845,9 @@
       "played_with": 181,
       "teammates": 101,
       "passport_fc": 177,
-      "player_chain": 231,
-      "this_and_that": 179,
-      "anyone_but": 181,
+      "player_chain": 211,
+      "anyone_but": 193,
+      "this_and_that": 189,
       "more_or_less": 139
     },
     "matchday_context": null
@@ -5862,9 +5862,9 @@
       "played_with": 183,
       "teammates": 102,
       "passport_fc": 203,
-      "player_chain": 232,
-      "this_and_that": 180,
-      "anyone_but": 182,
+      "player_chain": 161,
+      "anyone_but": 293,
+      "this_and_that": 206,
       "more_or_less": 140
     },
     "matchday_context": null
@@ -5879,9 +5879,9 @@
       "played_with": 8,
       "teammates": 144,
       "passport_fc": 59,
-      "player_chain": 233,
-      "this_and_that": 181,
-      "anyone_but": 183,
+      "player_chain": 62,
+      "anyone_but": 50,
+      "this_and_that": 16,
       "more_or_less": 141
     },
     "matchday_context": {
@@ -5910,9 +5910,9 @@
       "played_with": 53,
       "teammates": 180,
       "passport_fc": 72,
-      "player_chain": 234,
-      "this_and_that": 182,
-      "anyone_but": 184,
+      "player_chain": 191,
+      "anyone_but": 9,
+      "this_and_that": 211,
       "more_or_less": 142
     },
     "matchday_context": {
@@ -5942,9 +5942,9 @@
       "played_with": 184,
       "teammates": 103,
       "passport_fc": 258,
-      "player_chain": 235,
-      "this_and_that": 183,
-      "anyone_but": 185,
+      "player_chain": 164,
+      "anyone_but": 343,
+      "this_and_that": 245,
       "more_or_less": 143
     },
     "matchday_context": null
@@ -5959,9 +5959,9 @@
       "played_with": 185,
       "teammates": 104,
       "passport_fc": 273,
-      "player_chain": 236,
-      "this_and_that": 184,
-      "anyone_but": 186,
+      "player_chain": 231,
+      "anyone_but": 103,
+      "this_and_that": 252,
       "more_or_less": 144
     },
     "matchday_context": null
@@ -5976,9 +5976,9 @@
       "played_with": 186,
       "teammates": 105,
       "passport_fc": 306,
-      "player_chain": 237,
-      "this_and_that": 185,
-      "anyone_but": 187,
+      "player_chain": 242,
+      "anyone_but": 203,
+      "this_and_that": 254,
       "more_or_less": 145
     },
     "matchday_context": null
@@ -5993,9 +5993,9 @@
       "played_with": 187,
       "teammates": 106,
       "passport_fc": 320,
-      "player_chain": 238,
-      "this_and_that": 186,
-      "anyone_but": 188,
+      "player_chain": 243,
+      "anyone_but": 226,
+      "this_and_that": 263,
       "more_or_less": 146
     },
     "matchday_context": null
@@ -6010,9 +6010,9 @@
       "played_with": 188,
       "teammates": 107,
       "passport_fc": 323,
-      "player_chain": 239,
-      "this_and_that": 187,
-      "anyone_but": 189,
+      "player_chain": 263,
+      "anyone_but": 264,
+      "this_and_that": 266,
       "more_or_less": 147
     },
     "matchday_context": null
@@ -6027,9 +6027,9 @@
       "played_with": 19,
       "teammates": 123,
       "passport_fc": 19,
-      "player_chain": 240,
-      "this_and_that": 188,
-      "anyone_but": 190,
+      "player_chain": 20,
+      "anyone_but": 131,
+      "this_and_that": 38,
       "more_or_less": 148
     },
     "matchday_context": {
@@ -6058,9 +6058,9 @@
       "played_with": 97,
       "teammates": 12,
       "passport_fc": 327,
-      "player_chain": 241,
-      "this_and_that": 189,
-      "anyone_but": 191,
+      "player_chain": 1,
+      "anyone_but": 227,
+      "this_and_that": 174,
       "more_or_less": 149
     },
     "matchday_context": {
@@ -6089,9 +6089,9 @@
       "played_with": 189,
       "teammates": 108,
       "passport_fc": 328,
-      "player_chain": 242,
-      "this_and_that": 190,
-      "anyone_but": 192,
+      "player_chain": 271,
+      "anyone_but": 270,
+      "this_and_that": 271,
       "more_or_less": 150
     },
     "matchday_context": null
@@ -6106,9 +6106,9 @@
       "played_with": 190,
       "teammates": 111,
       "passport_fc": 357,
-      "player_chain": 243,
-      "this_and_that": 191,
-      "anyone_but": 193,
+      "player_chain": 277,
+      "anyone_but": 276,
+      "this_and_that": 273,
       "more_or_less": 151
     },
     "matchday_context": null
@@ -6123,9 +6123,9 @@
       "played_with": 192,
       "teammates": 112,
       "passport_fc": 41,
-      "player_chain": 244,
-      "this_and_that": 192,
-      "anyone_but": 194,
+      "player_chain": 283,
+      "anyone_but": 285,
+      "this_and_that": 276,
       "more_or_less": 152
     },
     "matchday_context": null
@@ -6140,9 +6140,9 @@
       "played_with": 193,
       "teammates": 113,
       "passport_fc": 126,
-      "player_chain": 245,
-      "this_and_that": 193,
-      "anyone_but": 195,
+      "player_chain": 286,
+      "anyone_but": 287,
+      "this_and_that": 279,
       "more_or_less": 153
     },
     "matchday_context": null
@@ -6157,9 +6157,9 @@
       "played_with": 194,
       "teammates": 114,
       "passport_fc": 179,
-      "player_chain": 246,
-      "this_and_that": 194,
-      "anyone_but": 196,
+      "player_chain": 288,
+      "anyone_but": 307,
+      "this_and_that": 286,
       "more_or_less": 154
     },
     "matchday_context": null
@@ -6174,9 +6174,9 @@
       "played_with": 12,
       "teammates": 83,
       "passport_fc": 4,
-      "player_chain": 247,
-      "this_and_that": 195,
-      "anyone_but": 197,
+      "player_chain": 6,
+      "anyone_but": 258,
+      "this_and_that": 48,
       "more_or_less": 155
     },
     "matchday_context": {
@@ -6204,9 +6204,9 @@
       "played_with": 29,
       "teammates": 162,
       "passport_fc": 186,
-      "player_chain": 248,
-      "this_and_that": 196,
-      "anyone_but": 198,
+      "player_chain": 40,
+      "anyone_but": 220,
+      "this_and_that": 15,
       "more_or_less": 156
     },
     "matchday_context": {
@@ -6236,9 +6236,9 @@
       "played_with": 195,
       "teammates": 115,
       "passport_fc": 187,
-      "player_chain": 249,
-      "this_and_that": 197,
-      "anyone_but": 199,
+      "player_chain": 292,
+      "anyone_but": 308,
+      "this_and_that": 288,
       "more_or_less": 157
     },
     "matchday_context": null
@@ -6253,9 +6253,9 @@
       "played_with": 196,
       "teammates": 116,
       "passport_fc": 188,
-      "player_chain": 250,
-      "this_and_that": 198,
-      "anyone_but": 200,
+      "player_chain": 293,
+      "anyone_but": 310,
+      "this_and_that": 290,
       "more_or_less": 158
     },
     "matchday_context": null
@@ -6270,9 +6270,9 @@
       "played_with": 197,
       "teammates": 117,
       "passport_fc": 207,
-      "player_chain": 251,
-      "this_and_that": 199,
-      "anyone_but": 201,
+      "player_chain": 294,
+      "anyone_but": 314,
+      "this_and_that": 292,
       "more_or_less": 159
     },
     "matchday_context": null
@@ -6287,9 +6287,9 @@
       "played_with": 198,
       "teammates": 119,
       "passport_fc": 254,
-      "player_chain": 252,
-      "this_and_that": 200,
-      "anyone_but": 202,
+      "player_chain": 296,
+      "anyone_but": 317,
+      "this_and_that": 295,
       "more_or_less": 160
     },
     "matchday_context": null
@@ -6304,9 +6304,9 @@
       "played_with": 199,
       "teammates": 120,
       "passport_fc": 261,
-      "player_chain": 253,
-      "this_and_that": 201,
-      "anyone_but": 203,
+      "player_chain": 297,
+      "anyone_but": 326,
+      "this_and_that": 297,
       "more_or_less": 161
     },
     "matchday_context": null
@@ -6321,9 +6321,9 @@
       "played_with": 46,
       "teammates": 149,
       "passport_fc": 268,
-      "player_chain": 254,
-      "this_and_that": 202,
-      "anyone_but": 204,
+      "player_chain": 8,
+      "anyone_but": 11,
+      "this_and_that": 22,
       "more_or_less": 162
     },
     "matchday_context": {
@@ -6351,9 +6351,9 @@
       "played_with": 69,
       "teammates": 139,
       "passport_fc": 52,
-      "player_chain": 255,
-      "this_and_that": 203,
-      "anyone_but": 205,
+      "player_chain": 34,
+      "anyone_but": 19,
+      "this_and_that": 298,
       "more_or_less": 163
     },
     "matchday_context": {
@@ -6381,9 +6381,9 @@
       "played_with": 200,
       "teammates": 121,
       "passport_fc": 303,
-      "player_chain": 256,
-      "this_and_that": 204,
-      "anyone_but": 206,
+      "player_chain": 298,
+      "anyone_but": 327,
+      "this_and_that": 299,
       "more_or_less": 164
     },
     "matchday_context": null
@@ -6398,9 +6398,9 @@
       "played_with": 201,
       "teammates": 122,
       "passport_fc": 315,
-      "player_chain": 257,
-      "this_and_that": 205,
-      "anyone_but": 207,
+      "player_chain": 299,
+      "anyone_but": 328,
+      "this_and_that": 300,
       "more_or_less": 165
     },
     "matchday_context": null
@@ -6415,9 +6415,9 @@
       "played_with": 202,
       "teammates": 124,
       "passport_fc": 348,
-      "player_chain": 258,
-      "this_and_that": 206,
-      "anyone_but": 208,
+      "player_chain": 302,
+      "anyone_but": 329,
+      "this_and_that": 301,
       "more_or_less": 166
     },
     "matchday_context": null
@@ -6432,9 +6432,9 @@
       "played_with": 203,
       "teammates": 125,
       "passport_fc": 351,
-      "player_chain": 259,
-      "this_and_that": 207,
-      "anyone_but": 209,
+      "player_chain": 305,
+      "anyone_but": 335,
+      "this_and_that": 302,
       "more_or_less": 167
     },
     "matchday_context": null
@@ -6449,9 +6449,9 @@
       "played_with": 204,
       "teammates": 126,
       "passport_fc": 67,
-      "player_chain": 260,
-      "this_and_that": 208,
-      "anyone_but": 210,
+      "player_chain": 311,
+      "anyone_but": 337,
+      "this_and_that": 303,
       "more_or_less": 168
     },
     "matchday_context": null
@@ -6466,9 +6466,9 @@
       "played_with": 205,
       "teammates": 127,
       "passport_fc": 123,
-      "player_chain": 261,
-      "this_and_that": 209,
-      "anyone_but": 211,
+      "player_chain": 314,
+      "anyone_but": 338,
+      "this_and_that": 304,
       "more_or_less": 169
     },
     "matchday_context": null
@@ -6483,9 +6483,9 @@
       "played_with": 220,
       "teammates": 147,
       "passport_fc": 136,
-      "player_chain": 262,
-      "this_and_that": 210,
-      "anyone_but": 212,
+      "player_chain": 304,
+      "anyone_but": 30,
+      "this_and_that": 305,
       "more_or_less": 170
     },
     "matchday_context": {
@@ -6513,9 +6513,9 @@
       "played_with": 206,
       "teammates": 128,
       "passport_fc": 137,
-      "player_chain": 263,
-      "this_and_that": 211,
-      "anyone_but": 213,
+      "player_chain": 315,
+      "anyone_but": 339,
+      "this_and_that": 306,
       "more_or_less": 171
     },
     "matchday_context": null
@@ -6530,9 +6530,9 @@
       "played_with": 207,
       "teammates": 129,
       "passport_fc": 138,
-      "player_chain": 264,
-      "this_and_that": 212,
-      "anyone_but": 214,
+      "player_chain": 316,
+      "anyone_but": 341,
+      "this_and_that": 307,
       "more_or_less": 172
     },
     "matchday_context": null
@@ -6547,9 +6547,9 @@
       "played_with": 208,
       "teammates": 130,
       "passport_fc": 144,
-      "player_chain": 265,
-      "this_and_that": 213,
-      "anyone_but": 215,
+      "player_chain": 317,
+      "anyone_but": 344,
+      "this_and_that": 309,
       "more_or_less": 173
     },
     "matchday_context": null
@@ -6564,9 +6564,9 @@
       "played_with": 209,
       "teammates": 131,
       "passport_fc": 158,
-      "player_chain": 266,
-      "this_and_that": 214,
-      "anyone_but": 216,
+      "player_chain": 318,
+      "anyone_but": 345,
+      "this_and_that": 310,
       "more_or_less": 174
     },
     "matchday_context": null
@@ -6581,9 +6581,9 @@
       "played_with": 210,
       "teammates": 132,
       "passport_fc": 161,
-      "player_chain": 267,
-      "this_and_that": 215,
-      "anyone_but": 217,
+      "player_chain": 319,
+      "anyone_but": 347,
+      "this_and_that": 311,
       "more_or_less": 175
     },
     "matchday_context": null
@@ -6598,9 +6598,9 @@
       "played_with": 211,
       "teammates": 133,
       "passport_fc": 175,
-      "player_chain": 268,
-      "this_and_that": 216,
-      "anyone_but": 218,
+      "player_chain": 320,
+      "anyone_but": 348,
+      "this_and_that": 313,
       "more_or_less": 176
     },
     "matchday_context": null
@@ -6615,9 +6615,9 @@
       "played_with": 212,
       "teammates": 134,
       "passport_fc": 178,
-      "player_chain": 269,
-      "this_and_that": 217,
-      "anyone_but": 219,
+      "player_chain": 321,
+      "anyone_but": 349,
+      "this_and_that": 314,
       "more_or_less": 177
     },
     "matchday_context": null
@@ -6632,9 +6632,9 @@
       "played_with": 213,
       "teammates": 135,
       "passport_fc": 183,
-      "player_chain": 270,
-      "this_and_that": 218,
-      "anyone_but": 220,
+      "player_chain": 323,
+      "anyone_but": 350,
+      "this_and_that": 315,
       "more_or_less": 178
     },
     "matchday_context": null
@@ -6649,9 +6649,9 @@
       "played_with": 214,
       "teammates": 136,
       "passport_fc": 184,
-      "player_chain": 271,
-      "this_and_that": 219,
-      "anyone_but": 221,
+      "player_chain": 324,
+      "anyone_but": 351,
+      "this_and_that": 316,
       "more_or_less": 179
     },
     "matchday_context": null
@@ -6666,9 +6666,9 @@
       "played_with": 215,
       "teammates": 137,
       "passport_fc": 196,
-      "player_chain": 272,
-      "this_and_that": 220,
-      "anyone_but": 222,
+      "player_chain": 325,
+      "anyone_but": 352,
+      "this_and_that": 317,
       "more_or_less": 180
     },
     "matchday_context": null
@@ -6683,9 +6683,9 @@
       "played_with": 216,
       "teammates": 138,
       "passport_fc": 197,
-      "player_chain": 273,
-      "this_and_that": 221,
-      "anyone_but": 223,
+      "player_chain": 326,
+      "anyone_but": 353,
+      "this_and_that": 318,
       "more_or_less": 181
     },
     "matchday_context": null
@@ -6700,9 +6700,9 @@
       "played_with": 217,
       "teammates": 140,
       "passport_fc": 198,
-      "player_chain": 274,
-      "this_and_that": 222,
-      "anyone_but": 224,
+      "player_chain": 327,
+      "anyone_but": 354,
+      "this_and_that": 319,
       "more_or_less": 182
     },
     "matchday_context": null
@@ -6717,9 +6717,9 @@
       "played_with": 218,
       "teammates": 141,
       "passport_fc": 206,
-      "player_chain": 275,
-      "this_and_that": 223,
-      "anyone_but": 225,
+      "player_chain": 328,
+      "anyone_but": 355,
+      "this_and_that": 320,
       "more_or_less": 183
     },
     "matchday_context": null
@@ -6734,9 +6734,9 @@
       "played_with": 219,
       "teammates": 142,
       "passport_fc": 208,
-      "player_chain": 276,
-      "this_and_that": 224,
-      "anyone_but": 226,
+      "player_chain": 329,
+      "anyone_but": 356,
+      "this_and_that": 321,
       "more_or_less": 184
     },
     "matchday_context": null
@@ -6747,13 +6747,13 @@
       "top_transfers": 340,
       "top_scorers": 195,
       "linem_up": 272,
-      "transfer_destination": 9,
+      "transfer_destination": 8,
       "played_with": 221,
       "teammates": 145,
       "passport_fc": 211,
-      "player_chain": 277,
-      "this_and_that": 225,
-      "anyone_but": 227,
+      "player_chain": 330,
+      "anyone_but": 357,
+      "this_and_that": 322,
       "more_or_less": 185
     },
     "matchday_context": null
@@ -6764,13 +6764,13 @@
       "top_transfers": 347,
       "top_scorers": 196,
       "linem_up": 273,
-      "transfer_destination": 10,
+      "transfer_destination": 9,
       "played_with": 222,
       "teammates": 148,
       "passport_fc": 218,
-      "player_chain": 278,
-      "this_and_that": 226,
-      "anyone_but": 228,
+      "player_chain": 331,
+      "anyone_but": 358,
+      "this_and_that": 323,
       "more_or_less": 186
     },
     "matchday_context": null
@@ -6781,13 +6781,13 @@
       "top_transfers": 348,
       "top_scorers": 197,
       "linem_up": 275,
-      "transfer_destination": 11,
+      "transfer_destination": 10,
       "played_with": 223,
       "teammates": 151,
       "passport_fc": 219,
-      "player_chain": 279,
-      "this_and_that": 227,
-      "anyone_but": 229,
+      "player_chain": 332,
+      "anyone_but": 359,
+      "this_and_that": 324,
       "more_or_less": 187
     },
     "matchday_context": null
@@ -6798,13 +6798,13 @@
       "top_transfers": 349,
       "top_scorers": 198,
       "linem_up": 276,
-      "transfer_destination": 12,
+      "transfer_destination": 11,
       "played_with": 224,
       "teammates": 152,
       "passport_fc": 221,
-      "player_chain": 280,
-      "this_and_that": 228,
-      "anyone_but": 230,
+      "player_chain": 334,
+      "anyone_but": 360,
+      "this_and_that": 325,
       "more_or_less": 188
     },
     "matchday_context": null
@@ -6815,13 +6815,13 @@
       "top_transfers": 350,
       "top_scorers": 199,
       "linem_up": 278,
-      "transfer_destination": 13,
+      "transfer_destination": 12,
       "played_with": 225,
       "teammates": 154,
       "passport_fc": 224,
-      "player_chain": 281,
-      "this_and_that": 229,
-      "anyone_but": 231,
+      "player_chain": 335,
+      "anyone_but": 1,
+      "this_and_that": 326,
       "more_or_less": 189
     },
     "matchday_context": null
@@ -6832,13 +6832,13 @@
       "top_transfers": 351,
       "top_scorers": 200,
       "linem_up": 282,
-      "transfer_destination": 14,
+      "transfer_destination": 13,
       "played_with": 227,
       "teammates": 155,
       "passport_fc": 225,
-      "player_chain": 282,
-      "this_and_that": 230,
-      "anyone_but": 232,
+      "player_chain": 336,
+      "anyone_but": 2,
+      "this_and_that": 327,
       "more_or_less": 190
     },
     "matchday_context": null
@@ -6849,13 +6849,13 @@
       "top_transfers": 352,
       "top_scorers": 201,
       "linem_up": 283,
-      "transfer_destination": 16,
+      "transfer_destination": 14,
       "played_with": 228,
       "teammates": 156,
       "passport_fc": 227,
-      "player_chain": 283,
-      "this_and_that": 231,
-      "anyone_but": 233,
+      "player_chain": 337,
+      "anyone_but": 3,
+      "this_and_that": 328,
       "more_or_less": 191
     },
     "matchday_context": null
@@ -6866,13 +6866,13 @@
       "top_transfers": 353,
       "top_scorers": 202,
       "linem_up": 284,
-      "transfer_destination": 17,
+      "transfer_destination": 15,
       "played_with": 229,
       "teammates": 157,
       "passport_fc": 234,
-      "player_chain": 284,
-      "this_and_that": 232,
-      "anyone_but": 234,
+      "player_chain": 338,
+      "anyone_but": 4,
+      "this_and_that": 329,
       "more_or_less": 192
     },
     "matchday_context": null
@@ -6883,13 +6883,13 @@
       "top_transfers": 354,
       "top_scorers": 203,
       "linem_up": 285,
-      "transfer_destination": 18,
+      "transfer_destination": 16,
       "played_with": 230,
       "teammates": 158,
       "passport_fc": 237,
-      "player_chain": 285,
-      "this_and_that": 233,
-      "anyone_but": 235,
+      "player_chain": 339,
+      "anyone_but": 5,
+      "this_and_that": 330,
       "more_or_less": 193
     },
     "matchday_context": null
@@ -6900,13 +6900,13 @@
       "top_transfers": 355,
       "top_scorers": 204,
       "linem_up": 288,
-      "transfer_destination": 20,
+      "transfer_destination": 17,
       "played_with": 231,
       "teammates": 159,
       "passport_fc": 239,
-      "player_chain": 286,
-      "this_and_that": 234,
-      "anyone_but": 236,
+      "player_chain": 340,
+      "anyone_but": 6,
+      "this_and_that": 331,
       "more_or_less": 194
     },
     "matchday_context": null
@@ -6917,13 +6917,13 @@
       "top_transfers": 356,
       "top_scorers": 205,
       "linem_up": 290,
-      "transfer_destination": 21,
+      "transfer_destination": 18,
       "played_with": 232,
       "teammates": 160,
       "passport_fc": 244,
-      "player_chain": 287,
-      "this_and_that": 235,
-      "anyone_but": 237,
+      "player_chain": 341,
+      "anyone_but": 7,
+      "this_and_that": 332,
       "more_or_less": 195
     },
     "matchday_context": null
@@ -6934,13 +6934,13 @@
       "top_transfers": 1,
       "top_scorers": 206,
       "linem_up": 291,
-      "transfer_destination": 23,
+      "transfer_destination": 20,
       "played_with": 233,
       "teammates": 161,
       "passport_fc": 247,
-      "player_chain": 288,
-      "this_and_that": 236,
-      "anyone_but": 238,
+      "player_chain": 342,
+      "anyone_but": 10,
+      "this_and_that": 333,
       "more_or_less": 196
     },
     "matchday_context": null
@@ -6951,13 +6951,13 @@
       "top_transfers": 2,
       "top_scorers": 207,
       "linem_up": 292,
-      "transfer_destination": 26,
+      "transfer_destination": 21,
       "played_with": 234,
       "teammates": 163,
       "passport_fc": 260,
-      "player_chain": 289,
-      "this_and_that": 237,
-      "anyone_but": 239,
+      "player_chain": 343,
+      "anyone_but": 12,
+      "this_and_that": 334,
       "more_or_less": 197
     },
     "matchday_context": null
@@ -6968,13 +6968,13 @@
       "top_transfers": 21,
       "top_scorers": 208,
       "linem_up": 294,
-      "transfer_destination": 27,
+      "transfer_destination": 23,
       "played_with": 235,
       "teammates": 164,
       "passport_fc": 264,
-      "player_chain": 290,
-      "this_and_that": 238,
-      "anyone_but": 240,
+      "player_chain": 344,
+      "anyone_but": 13,
+      "this_and_that": 335,
       "more_or_less": 198
     },
     "matchday_context": null
@@ -6985,13 +6985,13 @@
       "top_transfers": 26,
       "top_scorers": 209,
       "linem_up": 296,
-      "transfer_destination": 28,
+      "transfer_destination": 26,
       "played_with": 236,
       "teammates": 165,
       "passport_fc": 265,
-      "player_chain": 291,
-      "this_and_that": 239,
-      "anyone_but": 241,
+      "player_chain": 345,
+      "anyone_but": 14,
+      "this_and_that": 336,
       "more_or_less": 199
     },
     "matchday_context": null
@@ -7002,13 +7002,13 @@
       "top_transfers": 27,
       "top_scorers": 210,
       "linem_up": 297,
-      "transfer_destination": 30,
+      "transfer_destination": 27,
       "played_with": 237,
       "teammates": 166,
       "passport_fc": 266,
-      "player_chain": 292,
-      "this_and_that": 240,
-      "anyone_but": 242,
+      "player_chain": 346,
+      "anyone_but": 15,
+      "this_and_that": 337,
       "more_or_less": 200
     },
     "matchday_context": null
@@ -7019,13 +7019,13 @@
       "top_transfers": 28,
       "top_scorers": 211,
       "linem_up": 298,
-      "transfer_destination": 31,
+      "transfer_destination": 28,
       "played_with": 238,
       "teammates": 167,
       "passport_fc": 267,
-      "player_chain": 293,
-      "this_and_that": 241,
-      "anyone_but": 243,
+      "player_chain": 347,
+      "anyone_but": 16,
+      "this_and_that": 338,
       "more_or_less": 201
     },
     "matchday_context": null
@@ -7036,13 +7036,13 @@
       "top_transfers": 31,
       "top_scorers": 212,
       "linem_up": 299,
-      "transfer_destination": 32,
+      "transfer_destination": 30,
       "played_with": 239,
       "teammates": 168,
       "passport_fc": 275,
-      "player_chain": 294,
-      "this_and_that": 242,
-      "anyone_but": 244,
+      "player_chain": 348,
+      "anyone_but": 17,
+      "this_and_that": 339,
       "more_or_less": 202
     },
     "matchday_context": null
@@ -7053,13 +7053,13 @@
       "top_transfers": 42,
       "top_scorers": 213,
       "linem_up": 300,
-      "transfer_destination": 33,
+      "transfer_destination": 31,
       "played_with": 240,
       "teammates": 169,
       "passport_fc": 288,
-      "player_chain": 295,
-      "this_and_that": 243,
-      "anyone_but": 245,
+      "player_chain": 349,
+      "anyone_but": 18,
+      "this_and_that": 340,
       "more_or_less": 203
     },
     "matchday_context": null
@@ -7070,13 +7070,13 @@
       "top_transfers": 43,
       "top_scorers": 214,
       "linem_up": 303,
-      "transfer_destination": 34,
+      "transfer_destination": 32,
       "played_with": 241,
       "teammates": 170,
       "passport_fc": 290,
-      "player_chain": 296,
-      "this_and_that": 244,
-      "anyone_but": 246,
+      "player_chain": 350,
+      "anyone_but": 20,
+      "this_and_that": 341,
       "more_or_less": 204
     },
     "matchday_context": null
@@ -7087,13 +7087,13 @@
       "top_transfers": 44,
       "top_scorers": 215,
       "linem_up": 304,
-      "transfer_destination": 35,
+      "transfer_destination": 33,
       "played_with": 242,
       "teammates": 171,
       "passport_fc": 295,
-      "player_chain": 297,
-      "this_and_that": 245,
-      "anyone_but": 247,
+      "player_chain": 351,
+      "anyone_but": 21,
+      "this_and_that": 342,
       "more_or_less": 205
     },
     "matchday_context": null
@@ -7104,13 +7104,13 @@
       "top_transfers": 45,
       "top_scorers": 216,
       "linem_up": 305,
-      "transfer_destination": 36,
+      "transfer_destination": 34,
       "played_with": 243,
       "teammates": 172,
       "passport_fc": 302,
-      "player_chain": 298,
-      "this_and_that": 246,
-      "anyone_but": 248,
+      "player_chain": 352,
+      "anyone_but": 22,
+      "this_and_that": 343,
       "more_or_less": 206
     },
     "matchday_context": null
@@ -7121,13 +7121,13 @@
       "top_transfers": 46,
       "top_scorers": 217,
       "linem_up": 306,
-      "transfer_destination": 37,
+      "transfer_destination": 35,
       "played_with": 244,
       "teammates": 173,
       "passport_fc": 307,
-      "player_chain": 299,
-      "this_and_that": 247,
-      "anyone_but": 249,
+      "player_chain": 353,
+      "anyone_but": 23,
+      "this_and_that": 344,
       "more_or_less": 207
     },
     "matchday_context": null
@@ -7138,13 +7138,13 @@
       "top_transfers": 49,
       "top_scorers": 218,
       "linem_up": 307,
-      "transfer_destination": 39,
+      "transfer_destination": 36,
       "played_with": 245,
       "teammates": 174,
       "passport_fc": 312,
-      "player_chain": 300,
-      "this_and_that": 248,
-      "anyone_but": 250,
+      "player_chain": 354,
+      "anyone_but": 25,
+      "this_and_that": 345,
       "more_or_less": 208
     },
     "matchday_context": null
@@ -7155,13 +7155,13 @@
       "top_transfers": 54,
       "top_scorers": 219,
       "linem_up": 308,
-      "transfer_destination": 40,
+      "transfer_destination": 37,
       "played_with": 246,
       "teammates": 175,
       "passport_fc": 314,
-      "player_chain": 301,
-      "this_and_that": 249,
-      "anyone_but": 251,
+      "player_chain": 355,
+      "anyone_but": 26,
+      "this_and_that": 346,
       "more_or_less": 209
     },
     "matchday_context": null
@@ -7172,13 +7172,13 @@
       "top_transfers": 93,
       "top_scorers": 220,
       "linem_up": 309,
-      "transfer_destination": 41,
+      "transfer_destination": 39,
       "played_with": 247,
       "teammates": 176,
       "passport_fc": 316,
-      "player_chain": 302,
-      "this_and_that": 250,
-      "anyone_but": 252,
+      "player_chain": 356,
+      "anyone_but": 27,
+      "this_and_that": 347,
       "more_or_less": 210
     },
     "matchday_context": null
@@ -7186,16 +7186,16 @@
   "2027-07-10": {
     "puzzles": {
       "club_connect": 248,
-      "top_transfers": 106,
+      "top_transfers": 98,
       "top_scorers": 221,
       "linem_up": 310,
-      "transfer_destination": 42,
+      "transfer_destination": 40,
       "played_with": 248,
       "teammates": 177,
       "passport_fc": 317,
-      "player_chain": 303,
-      "this_and_that": 251,
-      "anyone_but": 253,
+      "player_chain": 357,
+      "anyone_but": 28,
+      "this_and_that": 348,
       "more_or_less": 211
     },
     "matchday_context": null
@@ -7203,16 +7203,16 @@
   "2027-07-11": {
     "puzzles": {
       "club_connect": 249,
-      "top_transfers": 107,
+      "top_transfers": 101,
       "top_scorers": 222,
       "linem_up": 312,
-      "transfer_destination": 43,
+      "transfer_destination": 41,
       "played_with": 249,
       "teammates": 178,
       "passport_fc": 318,
-      "player_chain": 304,
-      "this_and_that": 252,
-      "anyone_but": 254,
+      "player_chain": 358,
+      "anyone_but": 29,
+      "this_and_that": 349,
       "more_or_less": 212
     },
     "matchday_context": null
@@ -7220,16 +7220,16 @@
   "2027-07-12": {
     "puzzles": {
       "club_connect": 250,
-      "top_transfers": 108,
+      "top_transfers": 106,
       "top_scorers": 223,
       "linem_up": 314,
-      "transfer_destination": 44,
+      "transfer_destination": 42,
       "played_with": 250,
       "teammates": 179,
       "passport_fc": 319,
-      "player_chain": 305,
-      "this_and_that": 253,
-      "anyone_but": 255,
+      "player_chain": 359,
+      "anyone_but": 31,
+      "this_and_that": 350,
       "more_or_less": 213
     },
     "matchday_context": null
@@ -7237,16 +7237,16 @@
   "2027-07-13": {
     "puzzles": {
       "club_connect": 251,
-      "top_transfers": 109,
+      "top_transfers": 107,
       "top_scorers": 224,
       "linem_up": 316,
-      "transfer_destination": 45,
+      "transfer_destination": 43,
       "played_with": 251,
       "teammates": 181,
       "passport_fc": 325,
-      "player_chain": 306,
-      "this_and_that": 254,
-      "anyone_but": 256,
+      "player_chain": 360,
+      "anyone_but": 32,
+      "this_and_that": 351,
       "more_or_less": 214
     },
     "matchday_context": null
@@ -7254,16 +7254,16 @@
   "2027-07-14": {
     "puzzles": {
       "club_connect": 252,
-      "top_transfers": 110,
+      "top_transfers": 108,
       "top_scorers": 225,
       "linem_up": 318,
-      "transfer_destination": 46,
+      "transfer_destination": 44,
       "played_with": 252,
       "teammates": 182,
       "passport_fc": 337,
-      "player_chain": 307,
-      "this_and_that": 255,
-      "anyone_but": 257,
+      "player_chain": 2,
+      "anyone_but": 33,
+      "this_and_that": 352,
       "more_or_less": 215
     },
     "matchday_context": null
@@ -7271,16 +7271,16 @@
   "2027-07-15": {
     "puzzles": {
       "club_connect": 253,
-      "top_transfers": 111,
+      "top_transfers": 109,
       "top_scorers": 226,
       "linem_up": 319,
-      "transfer_destination": 47,
+      "transfer_destination": 45,
       "played_with": 253,
       "teammates": 183,
       "passport_fc": 338,
-      "player_chain": 308,
-      "this_and_that": 256,
-      "anyone_but": 258,
+      "player_chain": 3,
+      "anyone_but": 34,
+      "this_and_that": 353,
       "more_or_less": 216
     },
     "matchday_context": null
@@ -7288,16 +7288,16 @@
   "2027-07-16": {
     "puzzles": {
       "club_connect": 254,
-      "top_transfers": 112,
+      "top_transfers": 110,
       "top_scorers": 227,
       "linem_up": 320,
-      "transfer_destination": 48,
+      "transfer_destination": 46,
       "played_with": 254,
       "teammates": 184,
       "passport_fc": 339,
-      "player_chain": 309,
-      "this_and_that": 257,
-      "anyone_but": 259,
+      "player_chain": 4,
+      "anyone_but": 35,
+      "this_and_that": 354,
       "more_or_less": 217
     },
     "matchday_context": null
@@ -7305,16 +7305,16 @@
   "2027-07-17": {
     "puzzles": {
       "club_connect": 255,
-      "top_transfers": 113,
+      "top_transfers": 111,
       "top_scorers": 228,
       "linem_up": 321,
-      "transfer_destination": 49,
+      "transfer_destination": 47,
       "played_with": 255,
       "teammates": 185,
       "passport_fc": 342,
-      "player_chain": 310,
-      "this_and_that": 258,
-      "anyone_but": 260,
+      "player_chain": 7,
+      "anyone_but": 36,
+      "this_and_that": 355,
       "more_or_less": 218
     },
     "matchday_context": null
@@ -7322,16 +7322,16 @@
   "2027-07-18": {
     "puzzles": {
       "club_connect": 256,
-      "top_transfers": 114,
+      "top_transfers": 112,
       "top_scorers": 229,
       "linem_up": 322,
-      "transfer_destination": 50,
+      "transfer_destination": 48,
       "played_with": 256,
       "teammates": 186,
       "passport_fc": 356,
-      "player_chain": 311,
-      "this_and_that": 259,
-      "anyone_but": 261,
+      "player_chain": 10,
+      "anyone_but": 37,
+      "this_and_that": 356,
       "more_or_less": 219
     },
     "matchday_context": null
@@ -7339,16 +7339,16 @@
   "2027-07-19": {
     "puzzles": {
       "club_connect": 257,
-      "top_transfers": 115,
+      "top_transfers": 113,
       "top_scorers": 230,
       "linem_up": 323,
-      "transfer_destination": 51,
+      "transfer_destination": 49,
       "played_with": 257,
       "teammates": 187,
       "passport_fc": 359,
-      "player_chain": 312,
-      "this_and_that": 260,
-      "anyone_but": 262,
+      "player_chain": 11,
+      "anyone_but": 38,
+      "this_and_that": 357,
       "more_or_less": 220
     },
     "matchday_context": null
@@ -7356,16 +7356,16 @@
   "2027-07-20": {
     "puzzles": {
       "club_connect": 259,
-      "top_transfers": 116,
+      "top_transfers": 114,
       "top_scorers": 231,
       "linem_up": 324,
-      "transfer_destination": 52,
+      "transfer_destination": 50,
       "played_with": 258,
       "teammates": 188,
       "passport_fc": 2,
-      "player_chain": 313,
-      "this_and_that": 261,
-      "anyone_but": 263,
+      "player_chain": 12,
+      "anyone_but": 39,
+      "this_and_that": 358,
       "more_or_less": 221
     },
     "matchday_context": null
@@ -7373,16 +7373,16 @@
   "2027-07-21": {
     "puzzles": {
       "club_connect": 260,
-      "top_transfers": 117,
+      "top_transfers": 115,
       "top_scorers": 232,
       "linem_up": 326,
-      "transfer_destination": 53,
+      "transfer_destination": 51,
       "played_with": 259,
       "teammates": 189,
       "passport_fc": 3,
-      "player_chain": 314,
-      "this_and_that": 262,
-      "anyone_but": 264,
+      "player_chain": 14,
+      "anyone_but": 41,
+      "this_and_that": 359,
       "more_or_less": 222
     },
     "matchday_context": null
@@ -7390,16 +7390,16 @@
   "2027-07-22": {
     "puzzles": {
       "club_connect": 261,
-      "top_transfers": 118,
+      "top_transfers": 116,
       "top_scorers": 233,
       "linem_up": 329,
-      "transfer_destination": 54,
+      "transfer_destination": 52,
       "played_with": 260,
       "teammates": 190,
       "passport_fc": 15,
-      "player_chain": 315,
-      "this_and_that": 263,
-      "anyone_but": 265,
+      "player_chain": 15,
+      "anyone_but": 42,
+      "this_and_that": 360,
       "more_or_less": 223
     },
     "matchday_context": null
@@ -7407,16 +7407,16 @@
   "2027-07-23": {
     "puzzles": {
       "club_connect": 262,
-      "top_transfers": 119,
+      "top_transfers": 117,
       "top_scorers": 234,
       "linem_up": 330,
-      "transfer_destination": 55,
+      "transfer_destination": 53,
       "played_with": 261,
       "teammates": 191,
       "passport_fc": 16,
-      "player_chain": 316,
-      "this_and_that": 264,
-      "anyone_but": 266,
+      "player_chain": 16,
+      "anyone_but": 43,
+      "this_and_that": 1,
       "more_or_less": 224
     },
     "matchday_context": null
@@ -7424,16 +7424,16 @@
   "2027-07-24": {
     "puzzles": {
       "club_connect": 263,
-      "top_transfers": 120,
+      "top_transfers": 118,
       "top_scorers": 235,
       "linem_up": 331,
-      "transfer_destination": 56,
+      "transfer_destination": 54,
       "played_with": 262,
       "teammates": 192,
       "passport_fc": 17,
-      "player_chain": 317,
-      "this_and_that": 265,
-      "anyone_but": 267,
+      "player_chain": 17,
+      "anyone_but": 44,
+      "this_and_that": 2,
       "more_or_less": 225
     },
     "matchday_context": null
@@ -7441,16 +7441,16 @@
   "2027-07-25": {
     "puzzles": {
       "club_connect": 264,
-      "top_transfers": 121,
+      "top_transfers": 119,
       "top_scorers": 236,
       "linem_up": 333,
-      "transfer_destination": 57,
+      "transfer_destination": 55,
       "played_with": 263,
       "teammates": 193,
       "passport_fc": 21,
-      "player_chain": 318,
-      "this_and_that": 266,
-      "anyone_but": 268,
+      "player_chain": 18,
+      "anyone_but": 45,
+      "this_and_that": 3,
       "more_or_less": 226
     },
     "matchday_context": null
@@ -7458,16 +7458,16 @@
   "2027-07-26": {
     "puzzles": {
       "club_connect": 265,
-      "top_transfers": 122,
+      "top_transfers": 120,
       "top_scorers": 237,
       "linem_up": 334,
-      "transfer_destination": 58,
+      "transfer_destination": 56,
       "played_with": 264,
       "teammates": 194,
       "passport_fc": 23,
-      "player_chain": 319,
-      "this_and_that": 267,
-      "anyone_but": 269,
+      "player_chain": 19,
+      "anyone_but": 46,
+      "this_and_that": 4,
       "more_or_less": 227
     },
     "matchday_context": null

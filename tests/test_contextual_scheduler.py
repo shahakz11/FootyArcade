@@ -1611,6 +1611,261 @@ class TestContextualScheduler(unittest.TestCase):
             f"Expected 100% transfer_destination club alignment on future matchdays, got {td_any_aligned}/{club_days}",
         )
 
+    def test_top_transfers_retains_chosen_club_after_club_connect_fallback(self):
+        """When club_connect falls back to alt_club, top_transfers must still try chosen_club before rotation."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        bvb_cc = meta["transfer_club_puzzles"]["borussia dortmund"][0]
+        bayern_tt = next(p for p in meta["transfer_club_puzzles"]["bayern munich"] if p % 2 == 1)
+
+        # Freeze Borussia Dortmund in club_connect and Bayern Munich in top_transfers on 2026-07-27.
+        # On 2026-07-29 (Der Klassiker, home=Borussia Dortmund, away=Bayern Munich):
+        # - club_connect cannot use Borussia Dortmund, so it falls back to Bayern Munich (alt_club).
+        # - top_transfers cannot use Bayern Munich, so it MUST still try Borussia Dortmund (chosen_club).
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {"club_connect": bvb_cc, "top_transfers": bayern_tt},
+                "matchday_context": None,
+            }
+        }
+        fixtures = {
+            "2026-07-29": [
+                {
+                    "date": "2026-07-29",
+                    "clash_name": "Der Klassiker",
+                    "competition": "Bundesliga",
+                    "home_club": "Borussia Dortmund",
+                    "away_club": "Bayern Munich",
+                    "hook": "⚔️ DER KLASSIKER SPECIAL!",
+                    "hashtags": ["#DerKlassiker"],
+                }
+            ]
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=4,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        cc_p = out["2026-07-29"]["puzzles"]["club_connect"]
+        tt_p = out["2026-07-29"]["puzzles"]["top_transfers"]
+        self.assertEqual(meta["puzzle_to_transfer_club"].get(cc_p), "bayern munich")
+        self.assertEqual(tt_p % 2, 1)
+        self.assertEqual(meta["puzzle_to_transfer_club"].get(tt_p), "borussia dortmund")
+
+        # Live committed ledger verification on 2027-03-06 (Der Klassiker)
+        klassiker = self.ledger["2027-03-06"]["puzzles"]
+        tt_live = klassiker["top_transfers"]
+        self.assertEqual(tt_live % 2, 1)
+        self.assertIn(
+            meta["puzzle_to_transfer_club"].get(tt_live),
+            {"borussia dortmund", "bayern munich"},
+            f"Expected eligible Klassiker club in top_transfers on 2027-03-06, got #{tt_live}",
+        )
+
+    def test_top_transfers_nationality_valid_entities_populated_from_transfer_nat_puzzles(self):
+        """bucket_valid_entities['top_transfers_nationality'] must load all 51 nationalities from transfer_nat_puzzles."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        valid_entities = cps._build_bucket_valid_entities(meta)
+        expected_nats = {
+            n for n, pids in meta["transfer_nat_puzzles"].items() if any(p % 2 == 0 for p in pids)
+        }
+        self.assertEqual(len(expected_nats), 51)
+        self.assertEqual(valid_entities["top_transfers_nationality"], expected_nats)
+
+    def test_player_chain_anyone_but_this_and_that_alignment_and_lookahead(self):
+        """player_chain, anyone_but, and this_and_that prioritize derby pairs, reserve upcoming puzzles, and fall back to single clubs."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+
+        # Find a derby pair with puzzles in all three modes (e.g., Bayern Munich vs Borussia Dortmund or Barcelona vs Real Madrid)
+        ab_pair = ("bayern munich", "borussia dortmund")
+        self.assertGreater(len(meta["anyone_but_pair_puzzles"].get(ab_pair, [])), 0)
+        ab_target = meta["anyone_but_pair_puzzles"][ab_pair][0]
+
+        pc_pair = ("barcelona", "real madrid")
+        self.assertGreater(len(meta["player_chain_pair_puzzles"].get(pc_pair, [])), 0)
+        pc_target = meta["player_chain_pair_puzzles"][pc_pair][0]
+
+        tat_pair = next(
+            (pk for pk, pids in sorted(meta["this_and_that_pair_puzzles"].items()) if pids),
+            None,
+        )
+        self.assertIsNotNone(tat_pair)
+        tat_target = meta["this_and_that_pair_puzzles"][tat_pair][0]
+
+        # Seed cursors directly before each target derby-pair puzzle so non-matchday rotation
+        # would burn them without lookahead reservation.
+        def _prev_id(pnum):
+            return 360 if pnum <= 1 else pnum - 1
+
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {
+                    "player_chain": _prev_id(pc_target),
+                    "anyone_but": _prev_id(ab_target),
+                    "this_and_that": _prev_id(tat_target),
+                },
+                "matchday_context": None,
+            }
+        }
+        fixtures = {
+            "2026-08-04": [
+                {
+                    "date": "2026-08-04",
+                    "clash_name": "Der Klassiker",
+                    "competition": "Bundesliga",
+                    "home_club": "Borussia Dortmund",
+                    "away_club": "Bayern Munich",
+                    "hook": "⚔️ DER KLASSIKER SPECIAL!",
+                    "hashtags": ["#DerKlassiker"],
+                }
+            ],
+            "2026-08-05": [
+                {
+                    "date": "2026-08-05",
+                    "clash_name": "El Clásico",
+                    "competition": "La Liga",
+                    "home_club": "Barcelona",
+                    "away_club": "Real Madrid",
+                    "hook": "⚔️ EL CLÁSICO SPECIAL!",
+                    "hashtags": ["#ElClasico"],
+                }
+            ],
+            "2026-08-06": [
+                {
+                    "date": "2026-08-06",
+                    "clash_name": f"{tat_pair[0].title()} vs {tat_pair[1].title()}",
+                    "competition": "UEFA Champions League",
+                    "home_club": tat_pair[0].title(),
+                    "away_club": tat_pair[1].title(),
+                    "hook": "⚔️ UCL SHOWDOWN!",
+                    "hashtags": ["#UCL"],
+                }
+            ],
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=12,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        # Non-matchdays 2026-07-28 .. 2026-08-03 must NOT burn the upcoming derby-pair puzzles
+        for d_str in sorted(out.keys()):
+            if "2026-07-28" <= d_str <= "2026-08-03":
+                self.assertNotEqual(
+                    out[d_str]["puzzles"]["anyone_but"],
+                    ab_target,
+                    f"anyone_but burned upcoming Der Klassiker pair #{ab_target} on {d_str}",
+                )
+                self.assertNotEqual(
+                    out[d_str]["puzzles"]["player_chain"],
+                    pc_target,
+                    f"player_chain burned upcoming El Clásico pair #{pc_target} on {d_str}",
+                )
+                self.assertNotEqual(
+                    out[d_str]["puzzles"]["this_and_that"],
+                    tat_target,
+                    f"this_and_that burned upcoming derby pair #{tat_target} on {d_str}",
+                )
+
+        # 2026-08-04 Der Klassiker -> anyone_but picks an exact shared-club derby pair
+        ab_md = out["2026-08-04"]["puzzles"]["anyone_but"]
+        self.assertIn(
+            ab_pair,
+            meta["puzzle_to_anyone_but_pairs"].get(ab_md, frozenset()),
+            f"Expected exact Der Klassiker pair for anyone_but #{ab_md}",
+        )
+
+        # 2026-08-05 El Clásico -> player_chain picks a dual-club puzzle covering both clubs
+        pc_md = out["2026-08-05"]["puzzles"]["player_chain"]
+        self.assertTrue(
+            set(pc_pair).issubset(meta["puzzle_to_player_chain_clubs"].get(pc_md, frozenset())),
+            f"Expected El Clásico dual-club player_chain #{pc_md}",
+        )
+
+        # 2026-08-06 -> this_and_that picks a dual-club puzzle covering both clubs
+        tat_md = out["2026-08-06"]["puzzles"]["this_and_that"]
+        self.assertTrue(
+            set(tat_pair).issubset(meta["puzzle_to_this_and_that_clubs"].get(tat_md, frozenset())),
+            f"Expected dual-club this_and_that #{tat_md} for {tat_pair}",
+        )
+
+        valid, issues = audit_schedule_freeze(out, entity_freeze_after="2026-07-27")
+        self.assertTrue(valid, f"Club mode alignment schedule violated freeze: {issues}")
+
+    def test_upcoming_ledger_player_chain_anyone_but_this_and_that_alignment(self):
+        """Regenerated ledger must align player_chain, anyone_but, and this_and_that across upcoming club matchdays."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        club_days = 0
+        pc_aligned = 0
+        pc_pair_aligned = 0
+        ab_aligned = 0
+        ab_exact_pair_aligned = 0
+        tat_aligned = 0
+        tat_pair_aligned = 0
+
+        for d_str, entry in sorted(self.ledger.items()):
+            if d_str < "2026-12-22":
+                continue
+            ctx = entry.get("matchday_context")
+            if not ctx:
+                continue
+            comp = canonicalize_competition_name(ctx.get("competition", ""))
+            if comp in cps.INTERNATIONAL_COMPETITIONS:
+                continue
+            club_days += 1
+            h = canonicalize_club_name(ctx.get("home_club", ""))
+            a = canonicalize_club_name(ctx.get("away_club", ""))
+            clubs = {h, a}
+            pair = tuple(sorted([h, a]))
+            puzzles = entry["puzzles"]
+
+            pc_clubs = meta["puzzle_to_player_chain_clubs"].get(
+                puzzles["player_chain"], frozenset()
+            )
+            if clubs & pc_clubs:
+                pc_aligned += 1
+            if h in pc_clubs and a in pc_clubs:
+                pc_pair_aligned += 1
+
+            ab_clubs = meta["puzzle_to_anyone_but_clubs"].get(puzzles["anyone_but"], frozenset())
+            ab_pairs = meta["puzzle_to_anyone_but_pairs"].get(puzzles["anyone_but"], frozenset())
+            if clubs & ab_clubs:
+                ab_aligned += 1
+            if pair in ab_pairs:
+                ab_exact_pair_aligned += 1
+
+            tat_clubs = meta["puzzle_to_this_and_that_clubs"].get(
+                puzzles["this_and_that"], frozenset()
+            )
+            if clubs & tat_clubs:
+                tat_aligned += 1
+            if h in tat_clubs and a in tat_clubs:
+                tat_pair_aligned += 1
+
+        self.assertEqual(club_days, 55)
+        self.assertGreaterEqual(pc_aligned / club_days, 0.90)
+        self.assertGreater(pc_pair_aligned, 0)
+        self.assertGreaterEqual(ab_aligned / club_days, 0.90)
+        self.assertGreater(ab_exact_pair_aligned, 0)
+        self.assertGreaterEqual(tat_aligned / club_days, 0.80)
+        self.assertGreater(tat_pair_aligned, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
