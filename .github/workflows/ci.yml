@@ -64,6 +64,7 @@ jobs:
             tests/test_more_or_less.py \
             tests/test_nationality_taxonomy.py \
             tests/test_oauth_and_credentials_hardening.py \
+            tests/test_offline_pages_parity.py \
             tests/test_outcome_status_badges.py \
             tests/test_outreach_attribution_reporting.py \
             tests/test_outreach_discovery.py \
@@ -79,6 +80,7 @@ jobs:
             tests/test_player_disambiguation.py \
             tests/test_player_id_backfill_and_verifier.py \
             tests/test_pwa_manifest_and_metadata.py \
+            tests/test_pwa_manifests.py \
             tests/test_reduced_motion.py \
             tests/test_rules_modal_navigation.py \
             tests/test_semantic_structure.py \
