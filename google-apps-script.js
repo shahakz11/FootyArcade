@@ -1112,24 +1112,32 @@ function hasExpectedHeader_(normHeaders, spec) {
 }
 
 /**
+ * Returns true when a header array satisfies all required column specs for the given sheet config.
+ */
+function hasValidSheetHeaders_(headers, config) {
+  if (!Array.isArray(headers)) {
+    return false;
+  }
+  if (typeof config.minCachedLength === 'number') {
+    return headers.length >= config.minCachedLength;
+  }
+  if (headers.length === 0) {
+    return false;
+  }
+  const norm = normalizeHeaderRow_(headers);
+  return config.expectedCols.every((col) => {
+    return hasExpectedHeader_(norm, col);
+  });
+}
+
+/**
  * Shared header initialization, caching, and non-destructive column migration helper
  * for array-returning sheet header guards (Events, Feedback, VAR Reviews).
  */
 function ensureSheetHeaders_(sheet, config) {
   const cachedHeaders = safeCacheGetJson_(config.cacheKey);
-  if (Array.isArray(cachedHeaders)) {
-    let cacheHit = false;
-    if (typeof config.minCachedLength === 'number') {
-      cacheHit = cachedHeaders.length >= config.minCachedLength;
-    } else if (cachedHeaders.length > 0) {
-      const cachedNorm = normalizeHeaderRow_(cachedHeaders);
-      cacheHit = config.expectedCols.every((col) => {
-        return hasExpectedHeader_(cachedNorm, col);
-      });
-    }
-    if (cacheHit) {
-      return cachedHeaders.slice();
-    }
+  if (hasValidSheetHeaders_(cachedHeaders, config)) {
+    return cachedHeaders.slice();
   }
 
   const lastCol = sheet.getLastColumn();
@@ -1160,11 +1168,25 @@ function ensureSheetHeaders_(sheet, config) {
   return headers;
 }
 
+const RETURN_HEADER_CONFIG_SENTINEL_ = {};
+let cachedEventsSheetHeaderConfig_ = null;
+
+/**
+ * Returns the shared Events sheet header schema (cache key, defaultHeaders, expectedCols)
+ * used by both ensureEventsHeaders() and the Sheets v4 fast-path append helper.
+ */
+function getEventsSheetHeaderConfig_() {
+  if (!cachedEventsSheetHeaderConfig_) {
+    cachedEventsSheetHeaderConfig_ = ensureEventsHeaders(RETURN_HEADER_CONFIG_SENTINEL_);
+  }
+  return cachedEventsSheetHeaderConfig_;
+}
+
 /**
  * Ensures Events sheet headers include all standard and extended event columns without shifting data.
  */
 function ensureEventsHeaders(sheet) {
-  return ensureSheetHeaders_(sheet, {
+  const config = {
     cacheKey: SHEET_HEADERS_CACHE_KEY_EVENTS,
     fontColor: '#ffffff',
     defaultHeaders: [
@@ -1319,45 +1341,51 @@ function ensureEventsHeaders(sheet) {
       { name: 'Challenge ID', exact: ['challenge id', 'challenge_id'] },
       { name: 'Entry Source', exact: ['entry source', 'entry_source'] },
     ],
-  });
+  };
+  if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
+    return config;
+  }
+  return ensureSheetHeaders_(sheet, config);
 }
+
+const FEEDBACK_SHEET_HEADER_CONFIG_ = {
+  cacheKey: SHEET_HEADERS_CACHE_KEY_FEEDBACK,
+  fontColor: '#ffffff',
+  defaultHeaders: [
+    'Timestamp',
+    'Category',
+    'Message',
+    'Email',
+    'Visitor ID',
+    'Session ID',
+    'URL',
+    'Game ID',
+    'Puzzle Number',
+    'Puzzle ID',
+    'Back in Time',
+    'Disputed Guess',
+  ],
+  expectedCols: [
+    { name: 'Visitor ID', includes: ['visitor'] },
+    { name: 'Session ID', includes: ['session'] },
+    { name: 'Game ID', includes: ['game'] },
+    {
+      name: 'Puzzle Number',
+      includes: ['puzzle'],
+      excludeIncludes: ['puzzle id'],
+      excludeExact: ['puzzle_id'],
+    },
+    { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
+    { name: 'Back in Time', includes: ['back'] },
+    { name: 'Disputed Guess', includes: ['guess'] },
+  ],
+};
 
 /**
  * Ensures Feedback sheet headers include Visitor ID, Session ID, and puzzle metadata columns without shifting data.
  */
 function ensureFeedbackHeaders(sheet) {
-  return ensureSheetHeaders_(sheet, {
-    cacheKey: SHEET_HEADERS_CACHE_KEY_FEEDBACK,
-    fontColor: '#ffffff',
-    defaultHeaders: [
-      'Timestamp',
-      'Category',
-      'Message',
-      'Email',
-      'Visitor ID',
-      'Session ID',
-      'URL',
-      'Game ID',
-      'Puzzle Number',
-      'Puzzle ID',
-      'Back in Time',
-      'Disputed Guess',
-    ],
-    expectedCols: [
-      { name: 'Visitor ID', includes: ['visitor'] },
-      { name: 'Session ID', includes: ['session'] },
-      { name: 'Game ID', includes: ['game'] },
-      {
-        name: 'Puzzle Number',
-        includes: ['puzzle'],
-        excludeIncludes: ['puzzle id'],
-        excludeExact: ['puzzle_id'],
-      },
-      { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
-      { name: 'Back in Time', includes: ['back'] },
-      { name: 'Disputed Guess', includes: ['guess'] },
-    ],
-  });
+  return ensureSheetHeaders_(sheet, FEEDBACK_SHEET_HEADER_CONFIG_);
 }
 
 /**
@@ -1971,6 +1999,77 @@ function isValidProductionAnalyticsUrl_(rawUrl) {
   );
 }
 
+/**
+ * Shared lock-free Sheets API v4 append helper with cold-cache Row 1 header warming
+ * and schema validation against headerConfig.expectedCols.
+ * Returns { ok: true, written } on success, or { ok: false, written: 0 } so callers
+ * can fall back to SpreadsheetApp + ensure*Headers() without dropping rows.
+ */
+function tryAppendRowsViaSheetsV4_(sheetName, headerConfig, buildRowsFn, logLabel) {
+  if (!hasSheetsValuesMethod_('append')) {
+    return { ok: false, written: 0 };
+  }
+  const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+  if (!persistedSpreadsheetId) {
+    return { ok: false, written: 0 };
+  }
+
+  let headers = safeCacheGetJson_(headerConfig.cacheKey);
+  if (!hasValidSheetHeaders_(headers, headerConfig)) {
+    headers = null;
+    if (hasSheetsValuesMethod_('get')) {
+      try {
+        const headerRes = Sheets.Spreadsheets.Values.get(
+          persistedSpreadsheetId,
+          "'" + sheetName + "'!1:1"
+        );
+        const fetchedHeaders =
+          headerRes && Array.isArray(headerRes.values) && Array.isArray(headerRes.values[0])
+            ? headerRes.values[0]
+            : null;
+        if (hasValidSheetHeaders_(fetchedHeaders, headerConfig)) {
+          headers = fetchedHeaders;
+          safeCachePutJson_(headerConfig.cacheKey, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
+        }
+      } catch (sheetsHeaderErr) {
+        console.warn(
+          'Sheets v4 header fetch failed for ' + sheetName + '; falling back to SpreadsheetApp:',
+          sheetsHeaderErr
+        );
+        return { ok: false, written: 0 };
+      }
+    }
+  }
+
+  if (!hasValidSheetHeaders_(headers, headerConfig)) {
+    return { ok: false, written: 0 };
+  }
+
+  try {
+    const rows = buildRowsFn(headers);
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { ok: false, written: 0 };
+    }
+    Sheets.Spreadsheets.Values.append(
+      { values: rows },
+      persistedSpreadsheetId,
+      "'" + sheetName + "'!A1",
+      { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+    );
+    return { ok: true, written: rows.length };
+  } catch (sheetsFastErr) {
+    console.warn(
+      'Sheets v4 ' +
+        (logLabel || 'fast append') +
+        ' failed for ' +
+        sheetName +
+        '; falling back to SpreadsheetApp:',
+      sheetsFastErr
+    );
+    return { ok: false, written: 0 };
+  }
+}
+
 function handleAnalyticsBatch_(payload) {
   if (!Array.isArray(payload.events)) {
     return jsonResponse_({ status: 'error', message: 'Invalid analytics_batch payload' });
@@ -1990,36 +2089,18 @@ function handleAnalyticsBatch_(payload) {
   }
 
   const now = new Date();
-  const hasSheetsValuesAppend = Boolean(
-    typeof Sheets !== 'undefined' &&
-    Sheets &&
-    Sheets.Spreadsheets &&
-    Sheets.Spreadsheets.Values &&
-    typeof Sheets.Spreadsheets.Values.append === 'function'
+  const fastResult = tryAppendRowsViaSheetsV4_(
+    'Events',
+    getEventsSheetHeaderConfig_(),
+    (eventHeaders) =>
+      validEvents.map((item) => {
+        const eventTimestamp = resolveEventTimestamp(item.timestamp, now, item.eventName);
+        return sanitizeRow(buildEventsRow(eventHeaders, item, eventTimestamp));
+      }),
+    'fast batch append'
   );
-  const persistedSpreadsheetId = hasSheetsValuesAppend ? getPersistedSpreadsheetId_() : '';
-  if (hasSheetsValuesAppend && persistedSpreadsheetId) {
-    const cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_EVENTS);
-    if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
-      try {
-        const fastRows = validEvents.map((item) => {
-          const eventTimestamp = resolveEventTimestamp(item.timestamp, now, item.eventName);
-          return sanitizeRow(buildEventsRow(cachedHeaders, item, eventTimestamp));
-        });
-        Sheets.Spreadsheets.Values.append(
-          { values: fastRows },
-          persistedSpreadsheetId,
-          "'Events'!A1",
-          { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
-        );
-        return jsonResponse_({ status: 'success', written: fastRows.length });
-      } catch (sheetsFastErr) {
-        console.warn(
-          'Sheets v4 fast batch append failed for Events; falling back to SpreadsheetApp:',
-          sheetsFastErr
-        );
-      }
-    }
+  if (fastResult.ok) {
+    return jsonResponse_({ status: 'success', written: fastResult.written });
   }
 
   let docLock = null;
@@ -2183,43 +2264,27 @@ function doPost(e) {
     const now = new Date();
     const timestamp = now.toISOString();
     const sheetName = type === 'feedback' ? 'Feedback' : 'Events';
+    const headerConfig =
+      type === 'feedback' ? FEEDBACK_SHEET_HEADER_CONFIG_ : getEventsSheetHeaderConfig_();
 
-    const hasSheetsValuesAppend = Boolean(
-      typeof Sheets !== 'undefined' &&
-      Sheets &&
-      Sheets.Spreadsheets &&
-      Sheets.Spreadsheets.Values &&
-      typeof Sheets.Spreadsheets.Values.append === 'function'
+    const fastResult = tryAppendRowsViaSheetsV4_(
+      sheetName,
+      headerConfig,
+      (headers) => {
+        const fastRow =
+          type === 'feedback'
+            ? buildFeedbackRow(headers, payload, timestamp)
+            : buildEventsRow(
+                headers,
+                payload,
+                resolveEventTimestamp(payload.timestamp, now, payload.eventName)
+              );
+        return [sanitizeRow(fastRow)];
+      },
+      'fast append'
     );
-    const persistedSpreadsheetId = hasSheetsValuesAppend ? getPersistedSpreadsheetId_() : '';
-    if (hasSheetsValuesAppend && persistedSpreadsheetId) {
-      const headerCacheKey =
-        type === 'feedback' ? SHEET_HEADERS_CACHE_KEY_FEEDBACK : SHEET_HEADERS_CACHE_KEY_EVENTS;
-      const cachedHeaders = safeCacheGetJson_(headerCacheKey);
-      if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
-        try {
-          const fastRow =
-            type === 'feedback'
-              ? buildFeedbackRow(cachedHeaders, payload, timestamp)
-              : buildEventsRow(
-                  cachedHeaders,
-                  payload,
-                  resolveEventTimestamp(payload.timestamp, now, payload.eventName)
-                );
-          Sheets.Spreadsheets.Values.append(
-            { values: [sanitizeRow(fastRow)] },
-            persistedSpreadsheetId,
-            "'" + sheetName + "'!A1",
-            { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
-          );
-          return jsonResponse_({ status: 'success' });
-        } catch (sheetsFastErr) {
-          console.warn(
-            'Sheets v4 fast append failed for ' + sheetName + '; falling back to SpreadsheetApp:',
-            sheetsFastErr
-          );
-        }
-      }
+    if (fastResult.ok) {
+      return jsonResponse_({ status: 'success' });
     }
 
     const doc = getActiveSpreadsheetAndPersistId_();
