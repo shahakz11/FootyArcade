@@ -488,6 +488,291 @@ class TestVerifierPlayerIdEnforcement(unittest.TestCase):
             if os.path.exists(tmp_csv):
                 os.unlink(tmp_csv)
 
+    def test_audit_top_transfers_rejects_wrong_nationality_homonyms_by_player_id(self):
+        auditor = self._make_auditor()
+        guinea_game = {
+            "mode": "nationality",
+            "name": "Guinea",
+            "transfers": [
+                {
+                    "player_name": "Naby Keïta",
+                    "player_id": 302215,
+                    "from_club_name": "Leipzig",
+                    "to_club_name": "Liverpool",
+                    "transfer_fee": 60000000,
+                    "transfer_date": "2018-07-01",
+                },
+                {
+                    "player_name": "Thierno Barry",
+                    "player_id": 937941,
+                    "from_club_name": "Villarreal",
+                    "to_club_name": "Everton",
+                    "transfer_fee": 30000000,
+                    "transfer_date": "2025-07-09",
+                },
+                {
+                    "player_name": "Mohamed Camara",
+                    "player_id": 543382,
+                    "from_club_name": "AS Monaco",
+                    "to_club_name": "Al-Sadd",
+                    "transfer_fee": 16500000,
+                    "transfer_date": "2024-07-30",
+                },
+                {
+                    "player_name": "Ibrahima Diallo",
+                    "player_id": 413032,
+                    "from_club_name": "Stade Brestois",
+                    "to_club_name": "Southampton",
+                    "transfer_fee": 12000000,
+                    "transfer_date": "2020-10-04",
+                },
+            ],
+        }
+        with patch.object(vdp, "load_top_transfers", return_value=(guinea_game, {})):
+            auditor.audit_top_transfers(48)
+        msgs = self._error_messages(auditor, "top_transfers")
+        self.assertTrue(
+            any("937941" in m and "Nationality mismatch" in m for m in msgs),
+            msgs,
+        )
+        self.assertTrue(
+            any("543382" in m and "Nationality mismatch" in m for m in msgs),
+            msgs,
+        )
+        self.assertTrue(
+            any("413032" in m and "Nationality mismatch" in m for m in msgs),
+            msgs,
+        )
+        self.assertFalse(
+            any("302215" in m and "Nationality mismatch" in m for m in msgs),
+            msgs,
+        )
+
+    def test_audit_all_transfer_csv_days_covers_both_parities(self):
+        import tempfile
+
+        auditor = self._make_auditor()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            club_csv = os.path.join(tmpdir, "daily_transfer_games.csv")
+            nat_csv = os.path.join(tmpdir, "daily_nationality_transfer_games.csv")
+
+            # Even day (day 2) in club CSV — skipped by load_top_transfers parity
+            with open(club_csv, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "player_name",
+                        "player_id",
+                        "from_club_name",
+                        "to_club_name",
+                        "transfer_fee",
+                        "transfer_date",
+                        "game_day",
+                        "selected_club",
+                    ],
+                )
+                w.writeheader()
+                w.writerow(
+                    {
+                        "player_name": "João Moutinho",
+                        "player_id": "",
+                        "from_club_name": "FC Porto",
+                        "to_club_name": "AS Monaco",
+                        "transfer_fee": "25000000",
+                        "transfer_date": "2013-07-01",
+                        "game_day": "2",
+                        "selected_club": "AS Monaco",
+                    }
+                )
+
+            # Odd day (day 1) in nationality CSV — skipped by load_top_transfers parity
+            with open(nat_csv, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "player_name",
+                        "player_id",
+                        "nationality_name",
+                        "from_club_name",
+                        "to_club_name",
+                        "transfer_fee",
+                        "transfer_date",
+                        "game_day",
+                        "selected_nationality",
+                    ],
+                )
+                w.writeheader()
+                w.writerow(
+                    {
+                        "player_name": "Thierno Barry",
+                        "player_id": "937941",
+                        "nationality_name": "Guinea",
+                        "from_club_name": "Villarreal",
+                        "to_club_name": "Everton",
+                        "transfer_fee": "30000000",
+                        "transfer_date": "2025-07-09",
+                        "game_day": "1",
+                        "selected_nationality": "Guinea",
+                    }
+                )
+
+            auditor.audit_all_transfer_csv_days(
+                club_csv_path=club_csv,
+                nationality_csv_path=nat_csv,
+            )
+
+        msgs = self._error_messages(auditor, "top_transfers")
+        self.assertTrue(
+            any("Missing or invalid player_id" in m for m in msgs),
+            msgs,
+        )
+        self.assertTrue(
+            any("937941" in m and "Nationality mismatch" in m for m in msgs),
+            msgs,
+        )
+
+    def test_resolver_enforces_nationality_compatibility_and_preserves_valid_id(self):
+        import tempfile
+        from scripts.player_id_backfill import (
+            PlayerIdResolver,
+            backfill_transfer_csv_player_ids,
+        )
+
+        resolver = PlayerIdResolver(root_dir=PROJECT_ROOT)
+
+        # Club overlap for Villarreal/Everton must NOT override requested Guinea nationality
+        pid = resolver.resolve(
+            "Thierno Barry",
+            clubs=["Villarreal", "Everton"],
+            nationality="Guinea",
+        )
+        self.assertEqual(str(pid), "709241")
+
+        # Single-candidate fast path must reject contradicting nationality
+        with self.assertRaises(ValueError):
+            resolver.resolve("Naby Keïta", nationality="Brazil")
+
+        # Blank-nationality candidate is allowed only when no exact-nationality candidate exists,
+        # and contradicting non-empty nationality is always rejected.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "all_players.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    [
+                        {
+                            "player_id": 1001,
+                            "Name": "Alex Example",
+                            "Nationality": "France",
+                            "Position": "Forward",
+                            "MarketValue": 50000000,
+                        },
+                        {
+                            "player_id": 1002,
+                            "Name": "Alex Example",
+                            "Nationality": "",
+                            "Position": "Forward",
+                            "MarketValue": 1000000,
+                        },
+                        {
+                            "player_id": 2001,
+                            "Name": "Same Nat",
+                            "Nationality": "Guinea",
+                            "Position": "Midfield",
+                            "MarketValue": 20000000,
+                        },
+                        {
+                            "player_id": 2002,
+                            "Name": "Same Nat",
+                            "Nationality": "Guinea",
+                            "Position": "Midfield",
+                            "MarketValue": 1000000,
+                        },
+                    ],
+                    f,
+                )
+            mini_resolver = PlayerIdResolver(root_dir=tmpdir)
+            self.assertEqual(mini_resolver.resolve("Alex Example", nationality="France"), 1001)
+            self.assertEqual(mini_resolver.resolve("Alex Example", nationality="Guinea"), 1002)
+            with self.assertRaises(ValueError):
+                mini_resolver.resolve("Same Nat", nationality="Brazil")
+
+            # backfill_transfer_csv_player_ids preserves valid existing catalog player_id (2002)
+            nat_csv = os.path.join(tmpdir, "nat.csv")
+            with open(nat_csv, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "player_name",
+                        "player_id",
+                        "nationality_name",
+                        "from_club_name",
+                        "to_club_name",
+                        "transfer_fee",
+                        "transfer_date",
+                        "game_day",
+                        "selected_nationality",
+                    ],
+                )
+                w.writeheader()
+                w.writerow(
+                    {
+                        "player_name": "Same Nat",
+                        "player_id": "2002",
+                        "nationality_name": "Guinea",
+                        "from_club_name": "Club A",
+                        "to_club_name": "Club B",
+                        "transfer_fee": "10000000",
+                        "transfer_date": "2024-07-01",
+                        "game_day": "2",
+                        "selected_nationality": "Guinea",
+                    }
+                )
+            updated = backfill_transfer_csv_player_ids(
+                nat_csv, mode="nationality", resolver=mini_resolver
+            )
+            self.assertEqual(updated, 0)
+            with open(nat_csv, "r", encoding="utf-8", newline="") as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(rows[0]["player_id"], "2002")
+
+    def test_daily_nationality_transfer_games_zero_player_id_nationality_mismatches(self):
+        from scripts.alias_utils import normalize_entity_id, normalize_nationality
+
+        with open(os.path.join(PROJECT_ROOT, "all_players.json"), encoding="utf-8") as f:
+            players_by_id = {
+                str(normalize_entity_id(p.get("player_id"))): normalize_nationality(
+                    p.get("Nationality") or ""
+                )
+                for p in json.load(f)
+                if isinstance(p, dict) and p.get("player_id") is not None
+            }
+
+        csv_path = os.path.join(PROJECT_ROOT, "daily_nationality_transfer_games.csv")
+        with open(csv_path, encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+
+        self.assertEqual(len(rows), 3600)
+        days = {int(float(r["game_day"])) for r in rows}
+        self.assertEqual(days, set(range(1, 361)))
+
+        mismatches = []
+        for r in rows:
+            pid = normalize_entity_id(r.get("player_id"))
+            expected_nat = normalize_nationality(r.get("selected_nationality") or "")
+            actual_nat = players_by_id.get(str(pid), "") if pid is not None else ""
+            if not expected_nat or actual_nat != expected_nat:
+                mismatches.append(
+                    (
+                        r.get("game_day"),
+                        r.get("selected_nationality"),
+                        r.get("player_name"),
+                        pid,
+                        actual_nat,
+                    )
+                )
+        self.assertEqual(
+            mismatches, [], f"Found player_id nationality mismatches: {mismatches[:10]}"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
