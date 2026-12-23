@@ -1319,9 +1319,24 @@ class TestCiParity(unittest.TestCase):
         )
         self.assertNotIn("--no-cache-dir", video_block)
         self.assertNotIn("npx tsc --noEmit", video_block)
-        self.assertIn("uses: ./.github/actions/setup-ffmpeg", video_block)
+        self.assertNotIn("uses: ./.github/actions/setup-ffmpeg", video_block)
         self.assertIn("uses: ./.github/actions/setup-video-engine", video_block)
         self.assertIn("build: 'true'", video_block)
+
+        pipeline_start = ci_text.index("  python-pipeline-tests:")
+        pipeline_end = ci_text.index("  playwright-e2e-shard:", pipeline_start)
+        pipeline_block = ci_text[pipeline_start:pipeline_end]
+        self.assertIn("uses: ./.github/actions/setup-ffmpeg", pipeline_block)
+
+        ffmpeg_action = (ACTIONS_DIR / "setup-ffmpeg" / "action.yml").read_text(encoding="utf-8")
+        self.assertIn("uses: actions/cache@", ffmpeg_action)
+        self.assertIn("runner.os", ffmpeg_action)
+        self.assertIn("runner.arch", ffmpeg_action)
+        self.assertIn("sha256sum -c", ffmpeg_action)
+        self.assertIn("GITHUB_PATH", ffmpeg_action)
+        self.assertIn("ffmpeg -version", ffmpeg_action)
+        self.assertIn("ffprobe -version", ffmpeg_action)
+        self.assertNotIn("apt-get", ffmpeg_action)
 
         video_engine_action = (ACTIONS_DIR / "setup-video-engine" / "action.yml").read_text(
             encoding="utf-8"

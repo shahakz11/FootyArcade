@@ -167,23 +167,13 @@ class TestRemotionComposition(unittest.TestCase):
             file_size, 50000, f"Rendered frame should be > 50KB, got {file_size} bytes"
         )
 
-        # Verify resolution with ffprobe
-        probe_cmd = [
-            "ffprobe",
-            "-v",
-            "error",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "stream=width,height",
-            "-of",
-            "csv=s=x:p=0",
-            str(test_frame_path),
-        ]
-        probe_res = subprocess.run(probe_cmd, stdout=subprocess.PIPE, text=True)
-        self.assertEqual(
-            probe_res.stdout.strip(), "1080x1920", "Rendered frame must be exactly 1080x1920"
-        )
+        # Verify resolution with Pillow
+        with Image.open(test_frame_path) as rendered_im:
+            self.assertEqual(
+                rendered_im.size,
+                (1080, 1920),
+                f"Rendered frame must be exactly 1080x1920, got {rendered_im.size}",
+            )
 
     def test_05_render_intro_and_outro_frames(self):
         """Verify intro hook (frame 15) and outro CTA (frame 910) render successfully."""

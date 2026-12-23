@@ -181,7 +181,7 @@ Notes:
    ```
    Verifies `games/tailwind.min.css`, modular FootyUI/shell bundles (`games/footy-ui.*`, `games/footy-shell.*`), and minified runtime assets compile cleanly and match the committed bundles.
 
-3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install -c requirements.txt numpy Pillow` + `ffmpeg`, zero-skip enforced:
+3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install -c requirements.txt numpy Pillow`, zero-skip enforced:
    ```bash
    cd video_engine && npm ci --no-audit --no-fund && npm run build
    cd .. && python3 scripts/run_unittest.py --fail-on-skip tests/test_remotion_composition.py

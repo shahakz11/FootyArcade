@@ -190,9 +190,6 @@ jobs:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-video-engine-${{ hashFiles('.python-version') }}-${{ steps.video-pip-pins.outputs.pins }}
 
-      - name: Ensure FFmpeg is installed
-        uses: ./.github/actions/setup-ffmpeg
-
       - name: Install video_engine dependencies and build Remotion bundle
         uses: ./.github/actions/setup-video-engine
         with:
