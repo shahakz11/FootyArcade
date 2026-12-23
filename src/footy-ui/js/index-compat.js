@@ -106,6 +106,9 @@ import {
   createOpenChallenge,
   fetchOpenChallenge,
   hasSubmittedOpenChallenge,
+  getOpenChallengeSyncState,
+  retryPendingOpenChallengeSync,
+  getOpenChallengeSyncCopy,
   submitOpenChallengeEntry,
   getActiveOpenChallenge,
   copyTextToClipboard,
@@ -136,6 +139,9 @@ function initFootyUIRuntime(global) {
     fetchOpenChallenge,
     submitOpenChallengeEntry,
     hasSubmittedOpenChallenge,
+    getOpenChallengeSyncState,
+    retryPendingOpenChallengeSync,
+    getOpenChallengeSyncCopy,
     copyTextToClipboard,
     getOpenChallengeCopyToast,
     getActiveOpenChallenge,
@@ -247,6 +253,10 @@ function initFootyUIRuntime(global) {
       createOpenChallenge,
       fetchOpenChallenge,
       submitOpenChallengeEntry,
+      hasSubmittedOpenChallenge,
+      getOpenChallengeSyncState,
+      retryPendingOpenChallengeSync,
+      getOpenChallengeSyncCopy,
       getActiveOpenChallenge,
       renderOpenChallengeBanner,
       openOpenChallengeModal,
@@ -311,8 +321,8 @@ function initFootyUIRuntime(global) {
       }
       initDisplaySettings();
       if (daily) {
-        initChallenge();
         initOpenChallenge();
+        initChallenge();
         autoInitSuggestions();
       }
     },

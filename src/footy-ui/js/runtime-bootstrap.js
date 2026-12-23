@@ -117,7 +117,7 @@ export function bootstrapFootyRuntime(
     initAnalyticsAndConsent();
     if (
       !FootyConsent.getConsent() &&
-      /utm_medium=outreach_email/i.test(global?.location?.search || '')
+      /utm_medium=outreach_email/i.test(global.location?.search || '')
     ) {
       onOutreach?.();
     }
@@ -128,7 +128,7 @@ export function bootstrapFootyRuntime(
     if (sw) {
       const regSW = () => sw.register('/sw.js').catch(() => {});
       if (document.readyState === 'complete') regSW();
-      else window.addEventListener('load', regSW, { once: true });
+      else global.addEventListener('load', regSW, { once: true });
     }
     onPwaInstall?.();
     initLanguageSwitcher();

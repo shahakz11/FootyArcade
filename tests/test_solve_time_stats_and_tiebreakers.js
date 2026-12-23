@@ -695,13 +695,20 @@ test('compareChallengeResults breaks equal score+lives ties by rarity first, the
   assert.strictEqual(equalTime.verdict, 'tie');
   assert.strictEqual(equalTime.tieBreaker, undefined);
 
-  // Missing time on either side (legacy v1 link) -> tie
-  const legacyTie = cmp(
+  // Unified strict weak ordering: recorded time beats missing/null time, and null vs null ties
+  const timedBeatsNull = cmp(
     { score: 10, maxScore: 10, livesLeft: 5, won: true, solveTimeSec: 72 },
     { score: 10, maxScore: 10, livesLeft: 5, won: true, solveTimeSec: null }
   );
-  assert.strictEqual(legacyTie.verdict, 'tie');
-  assert.strictEqual(legacyTie.tieBreaker, undefined);
+  assert.strictEqual(timedBeatsNull.verdict, 'win');
+  assert.strictEqual(timedBeatsNull.tieBreaker, 'time');
+
+  const bothNullTie = cmp(
+    { score: 10, maxScore: 10, livesLeft: 5, won: true, solveTimeSec: null },
+    { score: 10, maxScore: 10, livesLeft: 5, won: true, solveTimeSec: null }
+  );
+  assert.strictEqual(bothNullTie.verdict, 'tie');
+  assert.strictEqual(bothNullTie.tieBreaker, undefined);
 
   // Rarity mode: rarity takes precedence over time
   const rarityFirst = cmp(

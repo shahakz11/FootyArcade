@@ -91,7 +91,7 @@ const loadVar = _once(() => import('./var.js'));
 const loadShare = _once(() => import('./share.js'));
 const loadChallenge = _once(() =>
   import('./challenge.js').then((mod) => {
-    if (typeof window !== 'undefined' && window.FootyUI) window.FootyUI._challengeApi = mod;
+    if (window.FootyUI) window.FootyUI._challengeApi = mod;
     return mod;
   })
 );
@@ -144,23 +144,15 @@ function FootyModal(cfg) {
 }
 
 function scheduleModalPrefetch() {
-  if (
-    typeof document === 'undefined' ||
-    typeof window === 'undefined' ||
-    runtimeState.modalPrefetchScheduled ||
-    !$id('result-modal')
-  ) {
-    return;
-  }
+  if (runtimeState.modalPrefetchScheduled || !$id('result-modal')) return;
   runtimeState.modalPrefetchScheduled = true;
   const evs = ['pointerdown', 'keydown'];
   const onFirstInteract = () => {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
     const run = () => loadModal().catch(_noop);
-    window.requestIdleCallback
-      ? window.requestIdleCallback(run, { timeout: 4000 })
-      : setTimeout(run, 1500);
+    const ric = window.requestIdleCallback;
+    ric ? ric(run, { timeout: 4000 }) : setTimeout(run, 1500);
   };
   evs.forEach((ev) =>
     document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
@@ -193,19 +185,19 @@ function shouldAutoOpenHowToPlayLight(id) {
   }
 }
 
-function hasSignal(searchRe, hashRe, prefix) {
+function hasSignal(searchRe, hashRe, prefixRe) {
   try {
     const { hash = '', search = '' } = window.location || {};
-    if (searchRe.test(search) || hashRe?.test(hash)) return true;
-    for (let i = 0; prefix && i < sessionStorage.length; i++) {
-      if (String(sessionStorage.key(i) || '').startsWith(prefix)) return true;
+    if (searchRe.test(search) || hashRe.test(hash)) return true;
+    for (let i = 0; i < sessionStorage.length; i++) {
+      if (prefixRe.test(sessionStorage.key(i) || '')) return true;
     }
   } catch (_) {}
   return false;
 }
 
-function mountOpenChallengeTrigger(showLobbyBtn) {
-  if (typeof document === 'undefined' || !resolveGameIdLight()) return;
+function mountOpenChallengeTrigger(showLobbyBtn, gameId) {
+  if (!gameId) return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
   const onClick = (b) =>
     _openLazy(loadChallenge, (m) =>
@@ -293,7 +285,7 @@ bootstrapFootyRuntime(
     resolveOnboardingGameId: resolveGameIdLight,
     shouldAutoOpenHowToPlay: shouldAutoOpenHowToPlayLight,
     initDisplaySettings: mountSettingsTrigger,
-    CHALLENGE_SCHEMA_VERSION: 1,
+    CHALLENGE_SCHEMA_VERSION: 2,
     CHALLENGE_NAME_STORAGE_KEY: 'fa_challenge_name',
     _loadChallenge: loadChallenge,
     initGameSuggestions,
@@ -316,12 +308,12 @@ bootstrapFootyRuntime(
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
     [
       loadChallenge,
-      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
+      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,hasSubmittedOpenChallenge,getOpenChallengeSyncState,retryPendingOpenChallengeSync,getOpenChallengeSyncCopy,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
     ],
   ],
   () => {
     bindGameStartListeners();
-    if (!runtimeState.delegatedTriggers && typeof document !== 'undefined') {
+    if (!runtimeState.delegatedTriggers) {
       runtimeState.delegatedTriggers = true;
       document.addEventListener?.('click', (e) => {
         const t = e?.target;
@@ -332,15 +324,13 @@ bootstrapFootyRuntime(
         const id = el.id;
         if (id === 'how-to-play-btn') {
           _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
-        } else if (
-          id === 'lobby-stats-btn' ||
-          el.getAttribute?.('data-action') === 'open-lobby-stats'
-        ) {
-          e.preventDefault?.();
-          _openLazy(loadStats, (m) => m.openStatsModal('lobby', el));
         } else {
           if (id !== 'fa-feedback-btn') e.preventDefault?.();
-          _openLazy(loadFeedback, (m) => m.openFeedback(el));
+          if (id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats') {
+            _openLazy(loadStats, (m) => m.openStatsModal('lobby', el));
+          } else {
+            _openLazy(loadFeedback, (m) => m.openFeedback(el));
+          }
         }
       });
     }
@@ -362,6 +352,7 @@ bootstrapFootyRuntime(
       .then((m) => m.initPWAInstall(true))
       .catch(_noop),
   (daily) => {
+    const gameId = resolveGameIdLight();
     const htpModal = $id('how-to-play-modal');
     if (
       htpModal &&
@@ -369,30 +360,32 @@ bootstrapFootyRuntime(
       !hasSignal(
         /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
         /[#&]oc=/,
-        'fa_oc_scope_'
+        /^fa_oc_scope_/
       ) &&
-      shouldAutoOpenHowToPlayLight(resolveGameIdLight())
+      shouldAutoOpenHowToPlayLight(gameId)
     ) {
       _runLazy(loadOnboarding, (m) => m.initHowToPlay());
     }
-    const statsGameId =
-      getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : resolveGameIdLight();
+    const statsGameId = getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : gameId;
     if (statsGameId) {
       _mountStatsTrigger(statsGameId, (b) =>
         _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b))
       );
     }
-    mountOpenChallengeTrigger(daily);
+    mountOpenChallengeTrigger(daily, gameId);
     mountSettingsTrigger();
     scheduleModalPrefetch();
     if (daily) {
       if (
-        hasSignal(/[?&](?:oc=|mode=open-challenge)/, /[#&]oc=/, 'fa_oc_scope_') ||
-        hasSignal(/[?#&]c=/, /[#&]c=/, 'fa_challenge_')
+        hasSignal(
+          /[?&](?:oc=|c=|mode=open-challenge)/,
+          /[#&](?:oc|c)=/,
+          /^fa_(?:oc_scope|challenge)_/
+        )
       ) {
         _runLazy(loadChallenge, (m) => {
-          m.initChallenge();
           m.initOpenChallenge();
+          m.initChallenge();
         });
       }
       autoInitSuggestions();

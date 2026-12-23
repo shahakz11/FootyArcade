@@ -9893,14 +9893,15 @@
   // ── Module: src/footy-ui/js/challenge-codec.js ──
   // Pure stateless URL challenge payload codec and display-name storage helpers
 
-  const CHALLENGE_SCHEMA_VERSION = 1;
+  const CHALLENGE_SCHEMA_VERSION = 2;
   const CHALLENGE_NAME_STORAGE_KEY = 'fa_challenge_name';
   const MAX_CHALLENGE_NAME_LEN = 16;
-  const MAX_ENCODED_LEN = 200;
+  const MAX_ENCODED_LEN = 220;
   const MAX_REASONABLE_SCORE = 100;
   const MAX_REASONABLE_LIVES = 20;
   const MAX_REASONABLE_RARITY = 10000;
   const MAX_REASONABLE_TIME_SEC = 86400;
+  const MAX_REASONABLE_PUZZLE_NUM = 100000;
   const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
   const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
@@ -9990,6 +9991,8 @@
 
   const isValidRarity = (r) => Number.isInteger(r) && r >= 0 && r <= MAX_REASONABLE_RARITY;
   const isValidTimeSec = (t) => Number.isInteger(t) && t >= 1 && t <= MAX_REASONABLE_TIME_SEC;
+  const isValidGameId = (g) => typeof g === 'string' && /^[a-z0-9_]{2,32}$/.test(g);
+  const isValidPuzzleNum = (p) => Number.isInteger(p) && p >= 1 && p <= MAX_REASONABLE_PUZZLE_NUM;
 
   function encodeChallengePayload(payload) {
     if (!payload || typeof payload !== 'object') return '';
@@ -10012,6 +10015,16 @@
       const t = Math.round(Number(rawTime));
       if (isValidTimeSec(t)) compact.t = t;
     }
+    const rawGameId = payload.gameId ?? payload.g;
+    if (rawGameId != null && rawGameId !== '') {
+      const g = String(rawGameId).trim().toLowerCase();
+      if (isValidGameId(g)) compact.g = g;
+    }
+    const rawPuzzle = payload.puzzleNum ?? payload.p;
+    if (rawPuzzle != null && rawPuzzle !== '') {
+      const p = Number(rawPuzzle);
+      if (isValidPuzzleNum(p)) compact.p = p;
+    }
     try {
       return toBase64Url(JSON.stringify(compact));
     } catch (_) {
@@ -10028,22 +10041,25 @@
     } catch (_) {
       return null;
     }
+    const isSupportedVersion = parsed?.v === 1 || parsed?.v === CHALLENGE_SCHEMA_VERSION;
     const outcome =
       parsed &&
       typeof parsed === 'object' &&
       !Array.isArray(parsed) &&
-      parsed.v === CHALLENGE_SCHEMA_VERSION &&
+      isSupportedVersion &&
       isValidStats(parsed.s, parsed.m, parsed.l) &&
       (parsed.n === undefined || typeof parsed.n === 'string') &&
       (parsed.r === undefined || isValidRarity(parsed.r)) &&
       (parsed.t === undefined || isValidTimeSec(parsed.t)) &&
+      (parsed.g === undefined || isValidGameId(parsed.g)) &&
+      (parsed.p === undefined || isValidPuzzleNum(parsed.p)) &&
       typeof parsed.o === 'string'
         ? CODE_TO_OUTCOME[parsed.o]
         : null;
     if (!outcome) return null;
 
     const decoded = {
-      version: CHALLENGE_SCHEMA_VERSION,
+      version: parsed.v,
       score: parsed.s,
       maxScore: parsed.m,
       lives: parsed.l,
@@ -10052,6 +10068,8 @@
     };
     if (parsed.r !== undefined) decoded.rarityScore = parsed.r;
     if (parsed.t !== undefined) decoded.solveTimeSec = parsed.t;
+    if (parsed.g !== undefined) decoded.gameId = parsed.g;
+    if (parsed.p !== undefined) decoded.puzzleNum = parsed.p;
     return decoded;
   }
 
@@ -10110,6 +10128,76 @@
     };
   }
 
+  function _resolveChallengeOutcome(entry) {
+    const o = String(entry?.outcome || '').toLowerCase();
+    if (o === 'win' || o === 'w') return 'win';
+    if (o === 'partial' || o === 'p') return 'partial';
+    if (o === 'loss' || o === 'l') return 'loss';
+    if (typeof entry?.won === 'boolean') return entry.won ? 'win' : 'loss';
+    return '';
+  }
+
+  function _ocOutcomeRank(entry) {
+    const o = _resolveChallengeOutcome(entry);
+    if (o === 'win') return 2;
+    if (o === 'partial') return 1;
+    if (o === 'loss') return 0;
+    return 1;
+  }
+
+  function _buildChallengeMetricTuple(entry, lowerIsBetter) {
+    const outcome = _resolveChallengeOutcome(entry);
+    const outcomeRank = _ocOutcomeRank(entry);
+    const score = Number.isFinite(Number(entry?.score)) ? Number(entry.score) : 0;
+    const lives =
+      entry?.lives != null && Number.isFinite(Number(entry.lives)) ? Number(entry.lives) : 0;
+    const rarity =
+      entry?.rarityScore != null &&
+      entry.rarityScore !== '' &&
+      Number.isFinite(Number(entry.rarityScore))
+        ? Number(entry.rarityScore)
+        : null;
+    const timeSec =
+      entry?.solveTimeSec != null &&
+      entry.solveTimeSec !== '' &&
+      Number.isFinite(Number(entry.solveTimeSec)) &&
+      Number(entry.solveTimeSec) > 0
+        ? Math.round(Number(entry.solveTimeSec))
+        : null;
+    return { outcome, outcomeRank, score, lives, rarity, timeSec, lowerIsBetter };
+  }
+
+  function _compareNullableAsc(a, b) {
+    if (a === null && b === null) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return a - b;
+  }
+
+  // Unified strict weak ordering comparator:
+  // returns { diff, tieBreaker } where diff < 0 means `a` ranks ahead of `b`.
+  function _compareChallengeTuples(a, b) {
+    if (a.lowerIsBetter) {
+      if (a.outcomeRank !== b.outcomeRank) {
+        return { diff: b.outcomeRank - a.outcomeRank, tieBreaker: null };
+      }
+      if (!(a.outcomeRank === 0 && b.outcomeRank === 0) && a.score !== b.score) {
+        return { diff: a.score - b.score, tieBreaker: null };
+      }
+    } else {
+      if (a.score !== b.score) return { diff: b.score - a.score, tieBreaker: null };
+      if (a.outcomeRank !== b.outcomeRank) {
+        return { diff: b.outcomeRank - a.outcomeRank, tieBreaker: null };
+      }
+    }
+    if (a.lives !== b.lives) return { diff: b.lives - a.lives, tieBreaker: null };
+    const rarityDiff = _compareNullableAsc(a.rarity, b.rarity);
+    if (rarityDiff !== 0) return { diff: rarityDiff, tieBreaker: 'rarity' };
+    const timeDiff = _compareNullableAsc(a.timeSec, b.timeSec);
+    if (timeDiff !== 0) return { diff: timeDiff, tieBreaker: 'time' };
+    return { diff: 0, tieBreaker: null };
+  }
+
   function compareChallengeResults(playerResult, challenge) {
     if (!playerResult || !challenge) return null;
     const pScore = Number(playerResult.score);
@@ -10127,76 +10215,28 @@
     }
     const gameId = String(playerResult.gameId || challenge.gameId || '');
     const mode = getChallengeModeMeta(gameId);
-    const resolveOutcome = (r) =>
-      r.outcome === 'win' || r.outcome === 'w'
-        ? 'win'
-        : r.outcome === 'partial' || r.outcome === 'p'
-          ? 'partial'
-          : r.outcome === 'loss' || r.outcome === 'l'
-            ? 'loss'
-            : typeof r.won === 'boolean'
-              ? r.won
-                ? 'win'
-                : 'loss'
-              : '';
-    const playerOutcome = resolveOutcome(playerResult);
-    const challengerOutcome = resolveOutcome(challenge);
-    let diff = pScore - cScore || pLives - cLives;
-    if (mode.lowerIsBetter) {
-      const rank = (o) => (o === 'win' ? 1 : o === 'loss' ? 0 : null);
-      const pWin = rank(playerOutcome);
-      const cWin = rank(challengerOutcome);
-      diff =
-        (pWin !== null && cWin !== null ? pWin - cWin : 0) || cScore - pScore || pLives - cLives;
-    }
-    const pRarity =
-      playerResult.rarityScore != null && Number.isFinite(Number(playerResult.rarityScore))
-        ? Number(playerResult.rarityScore)
-        : null;
-    const cRarity =
-      challenge.rarityScore != null && Number.isFinite(Number(challenge.rarityScore))
-        ? Number(challenge.rarityScore)
-        : null;
-    const pTime =
-      playerResult.solveTimeSec != null &&
-      Number.isFinite(Number(playerResult.solveTimeSec)) &&
-      Number(playerResult.solveTimeSec) > 0
-        ? Math.round(Number(playerResult.solveTimeSec))
-        : null;
-    const cTime =
-      challenge.solveTimeSec != null &&
-      Number.isFinite(Number(challenge.solveTimeSec)) &&
-      Number(challenge.solveTimeSec) > 0
-        ? Math.round(Number(challenge.solveTimeSec))
-        : null;
-    let tieBreaker = null;
-    if (diff === 0 && pRarity !== null && cRarity !== null && pRarity !== cRarity) {
-      diff = cRarity - pRarity;
-      tieBreaker = 'rarity';
-    }
-    if (diff === 0 && pTime !== null && cTime !== null && pTime !== cTime) {
-      diff = cTime - pTime;
-      tieBreaker = 'time';
-    }
-    const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
+    const pTuple = _buildChallengeMetricTuple(playerResult, mode.lowerIsBetter);
+    const cTuple = _buildChallengeMetricTuple(challenge, mode.lowerIsBetter);
+    const cmp = _compareChallengeTuples(pTuple, cTuple);
+    const verdict = cmp.diff < 0 ? 'win' : cmp.diff > 0 ? 'loss' : 'tie';
 
     const res = {
       verdict,
       gameId,
       playerScore: pScore,
       playerLives: pLives,
-      playerOutcome,
+      playerOutcome: pTuple.outcome,
       challengerScore: cScore,
       challengerLives: cLives,
-      challengerOutcome,
+      challengerOutcome: cTuple.outcome,
       maxScore: challenge.maxScore,
       challengerName: challenge.name || '',
     };
-    if (pRarity !== null) res.playerRarity = pRarity;
-    if (cRarity !== null) res.challengerRarity = cRarity;
-    if (pTime !== null) res.playerTimeSec = pTime;
-    if (cTime !== null) res.challengerTimeSec = cTime;
-    if (tieBreaker) res.tieBreaker = tieBreaker;
+    if (pTuple.rarity !== null) res.playerRarity = pTuple.rarity;
+    if (cTuple.rarity !== null) res.challengerRarity = cTuple.rarity;
+    if (pTuple.timeSec !== null) res.playerTimeSec = pTuple.timeSec;
+    if (cTuple.timeSec !== null) res.challengerTimeSec = cTuple.timeSec;
+    if (cmp.tieBreaker) res.tieBreaker = cmp.tieBreaker;
     return res;
   }
 
@@ -10353,7 +10393,7 @@
       banner.id = 'fa-challenge-banner';
       mount.anchorParent.insertBefore(banner, mount.anchorBefore || null);
     }
-    banner.classList?.remove('hidden');
+    banner.classList?.remove('hidden', 'fa-challenge-banner--open');
     banner.classList?.add('fa-challenge-banner--invalid');
     banner.setAttribute?.('role', 'status');
     banner.setAttribute?.('aria-live', 'polite');
@@ -10375,6 +10415,7 @@
 
   function renderChallengeBanner(challenge) {
     if (!challenge || challenge.dismissed) return null;
+    if (readRawOpenChallengeParam() !== null || runtimeState.activeOpenChallenge) return null;
     const mount = resolveChallengeBannerMount();
     if (!mount) return null;
 
@@ -10431,8 +10472,7 @@
       banner.id = 'fa-challenge-banner';
       mount.anchorParent.insertBefore(banner, mount.anchorBefore || null);
     }
-    banner.classList?.remove('hidden');
-    banner.classList?.remove('fa-challenge-banner--invalid');
+    banner.classList?.remove('hidden', 'fa-challenge-banner--invalid', 'fa-challenge-banner--open');
     banner.setAttribute?.('role', 'region');
     banner.removeAttribute?.('aria-live');
     banner.setAttribute?.('aria-label', bannerLabel);
@@ -10453,6 +10493,10 @@
 
   function initChallenge() {
     if (typeof window === 'undefined' || !window.location) return null;
+    if (readRawOpenChallengeParam() !== null) {
+      runtimeState.activeChallenge = null;
+      return null;
+    }
     const meta = getActiveGameMetadata();
     if (
       !meta.gameId ||
@@ -10476,6 +10520,20 @@
         trackEvent('challenge_link_invalid', {
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
+        });
+        return null;
+      }
+      const gameMismatch = Boolean(decoded.gameId && meta.gameId && decoded.gameId !== meta.gameId);
+      const puzzleMismatch = Boolean(
+        decoded.puzzleNum && meta.puzzleNum && Number(decoded.puzzleNum) !== Number(meta.puzzleNum)
+      );
+      if (gameMismatch || puzzleMismatch) {
+        runtimeState.activeChallenge = null;
+        renderInvalidChallengeBanner();
+        trackEvent('challenge_link_invalid', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          extraDetails: gameMismatch ? 'reason: game_mismatch' : 'reason: puzzle_mismatch',
         });
         return null;
       }
@@ -10626,6 +10684,24 @@
     }
   }
 
+  function _resolveLeagueMatchId(gameId, optsMatchId) {
+    if (optsMatchId != null && String(optsMatchId).trim()) return String(optsMatchId).trim();
+    const loc = typeof window !== 'undefined' ? window.location : null;
+    if (loc?.search) {
+      const fromQuery = (new URLSearchParams(loc.search).get('match') || '').trim();
+      if (fromQuery) return fromQuery;
+    }
+    const activeLeague = typeof window !== 'undefined' ? window.FootyLeagueMode?.active : null;
+    if (
+      gameId === 'linem_up' &&
+      activeLeague?.matchId &&
+      (!activeLeague.gameId || activeLeague.gameId === 'linem_up')
+    ) {
+      return String(activeLeague.matchId).trim();
+    }
+    return '';
+  }
+
   function buildOpenChallengeUrl(challengeId, opts = {}) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return '';
@@ -10641,6 +10717,7 @@
       (opts.lang !== 'en' && (isSpanishLocale() || (loc?.pathname || '').startsWith('/es/')))
         ? '/es/'
         : '/';
+    const leagueMatch = gameId === 'linem_up' ? _resolveLeagueMatchId(gameId, opts.matchId) : '';
 
     let target;
     if (isLocalHost && loc?.pathname && loc.pathname.includes('/games/')) {
@@ -10651,7 +10728,9 @@
       const localP = rawLocalP && /^\d+$/.test(rawLocalP) ? Number(rawLocalP) : 0;
       const resolvedP = Number.isInteger(puzzleNum) && puzzleNum > 0 ? puzzleNum : localP;
       if (resolvedLeague) target.searchParams.set('league', resolvedLeague);
-      if (
+      if (leagueMatch && (resolvedLeague || localParams?.get('match'))) {
+        target.searchParams.set('match', leagueMatch);
+      } else if (
         resolvedP > 0 &&
         (resolvedLeague ||
           localP > 0 ||
@@ -10662,7 +10741,11 @@
     } else if (gameId && leagueSlug) {
       target = new URL(`${langPrefix}games/${gameId}.html`, origin);
       target.searchParams.set('league', leagueSlug);
-      if (puzzleNum > 0) target.searchParams.set('p', String(puzzleNum));
+      if (leagueMatch) {
+        target.searchParams.set('match', leagueMatch);
+      } else if (puzzleNum > 0) {
+        target.searchParams.set('p', String(puzzleNum));
+      }
     } else if (gameId && Number.isInteger(puzzleNum) && puzzleNum > 0) {
       target = new URL(`${langPrefix}games/${gameId}_p${puzzleNum}.html`, origin);
     } else if (gameId) {
@@ -10676,61 +10759,18 @@
     return target.toString();
   }
 
-  function _ocOutcomeRank(entry) {
-    const o = String(entry?.outcome || '').toLowerCase();
-    if (o === 'win' || o === 'w') return 2;
-    if (o === 'partial' || o === 'p') return 1;
-    if (o === 'loss' || o === 'l') return 0;
-    return entry?.won ? 2 : 0;
-  }
-
-  function _ocMetricTuple(entry, lowerIsBetter) {
-    const outcomeRank = _ocOutcomeRank(entry);
-    const score = Number.isFinite(Number(entry?.score)) ? Number(entry.score) : 0;
-    const lives = Number.isFinite(Number(entry?.lives)) ? Number(entry.lives) : 0;
-    const rarity =
-      entry?.rarityScore != null && Number.isFinite(Number(entry.rarityScore))
-        ? Number(entry.rarityScore)
-        : null;
-    const timeSec =
-      entry?.solveTimeSec != null &&
-      Number.isFinite(Number(entry.solveTimeSec)) &&
-      Number(entry.solveTimeSec) > 0
-        ? Math.round(Number(entry.solveTimeSec))
-        : null;
-    return { outcomeRank, score, lives, rarity, timeSec, lowerIsBetter };
-  }
-
-  function _compareOpenChallengeTuples(a, b) {
-    if (a.lowerIsBetter) {
-      if (a.outcomeRank !== b.outcomeRank) return b.outcomeRank - a.outcomeRank;
-      if (a.score !== b.score) return a.score - b.score;
-    } else {
-      if (a.score !== b.score) return b.score - a.score;
-      if (a.outcomeRank !== b.outcomeRank) return b.outcomeRank - a.outcomeRank;
-    }
-    if (a.lives !== b.lives) return b.lives - a.lives;
-    if (a.rarity !== null && b.rarity !== null && a.rarity !== b.rarity) {
-      return a.rarity - b.rarity;
-    }
-    if (a.timeSec !== null && b.timeSec !== null && a.timeSec !== b.timeSec) {
-      return a.timeSec - b.timeSec;
-    }
-    return 0;
-  }
-
   function rankOpenChallengeEntries(entries, gameId = '') {
     if (!Array.isArray(entries) || entries.length === 0) return [];
     const mode = getChallengeModeMeta(gameId);
     const enriched = entries.map((entry, idx) => ({
       entry,
       idx,
-      tuple: _ocMetricTuple(entry, mode.lowerIsBetter),
+      tuple: _buildChallengeMetricTuple(entry, mode.lowerIsBetter),
       ts: entry?.submittedAt ? Date.parse(entry.submittedAt) || 0 : 0,
     }));
 
     enriched.sort((a, b) => {
-      const cmp = _compareOpenChallengeTuples(a.tuple, b.tuple);
+      const cmp = _compareChallengeTuples(a.tuple, b.tuple).diff;
       if (cmp !== 0) return cmp;
       if (a.ts !== b.ts) return a.ts - b.ts;
       return a.idx - b.idx;
@@ -10740,7 +10780,7 @@
     return enriched.map((item, i) => {
       if (i > 0) {
         const prev = enriched[i - 1];
-        if (_compareOpenChallengeTuples(prev.tuple, item.tuple) !== 0) {
+        if (_compareChallengeTuples(prev.tuple, item.tuple).diff !== 0) {
           currentRank = i + 1;
         }
       }
@@ -10896,14 +10936,17 @@
     if (data?.status !== 'success' || !data.challenge?.id) {
       return { status: 'error', message: _ocCreateFailMsg() };
     }
-    const challenge = data.challenge;
+    let challenge = data.challenge;
 
+    const matchId = gameId === 'linem_up' ? _resolveLeagueMatchId(gameId, opts.matchId) : '';
+    if (matchId && !challenge.matchId) challenge = Object.assign({}, challenge, { matchId });
     _writeOpenChallengeCache(challenge);
     _writeJoinedOpenChallenge(challenge.id, {
       participantId,
       playerName: creatorName,
       isCreator: true,
       submitted: Boolean(initialEntry),
+      syncStatus: initialEntry ? 'synced' : 'idle',
       joinedAt: new Date().toISOString(),
     });
     _setScopeOpenChallengeId(gameId, puzzleNum, leagueSlug, challenge.id);
@@ -10921,7 +10964,7 @@
     return {
       status: 'success',
       challenge,
-      url: buildOpenChallengeUrl(challenge.id, { gameId, puzzleNum, leagueSlug, lang }),
+      url: buildOpenChallengeUrl(challenge.id, { gameId, puzzleNum, leagueSlug, lang, matchId }),
       localFallback: false,
     };
   }
@@ -10976,11 +11019,63 @@
     );
   }
 
+  function getOpenChallengeSyncCopy(errorCode) {
+    if (errorCode === 'participant_limit') {
+      return _ocT(
+        'oc_limit_reached',
+        'This Open Challenge is full — your score couldn’t be added to the leaderboard.',
+        'Este Reto Abierto está completo — no se pudo añadir tu puntuación a la clasificación.'
+      );
+    }
+    if (errorCode === 'not_found') {
+      return _ocT(
+        'oc_sync_not_found',
+        'This Open Challenge is no longer available — your score couldn’t be synced.',
+        'Este Reto Abierto ya no está disponible — no se pudo sincronizar tu puntuación.'
+      );
+    }
+    return _ocT(
+      'oc_pending_notice',
+      'Score saved locally — couldn’t reach the leaderboard yet.',
+      'Puntuación guardada localmente — aún no se pudo conectar con la clasificación.'
+    );
+  }
+
+  function getOpenChallengeSyncState(challengeId) {
+    const id = normalizeOpenChallengeId(challengeId);
+    if (!id) return null;
+    const joined = _readJoinedOpenChallenge(id);
+    const participantId = joined?.participantId || getOpenChallengeParticipantId();
+    if (joined?.syncStatus === 'pending_sync' && joined.pendingEntry) {
+      return {
+        status: 'pending_sync',
+        participantId,
+        pendingEntry: joined.pendingEntry,
+        errorCode: joined.syncErrorCode || 'transient',
+      };
+    }
+    if (joined?.syncStatus === 'terminal_error') {
+      return {
+        status: 'terminal_error',
+        participantId,
+        pendingEntry: null,
+        errorCode: joined.syncErrorCode || 'error',
+      };
+    }
+    if (joined?.submitted) {
+      return { status: 'synced', participantId, pendingEntry: null, errorCode: '' };
+    }
+    return { status: 'idle', participantId, pendingEntry: null, errorCode: '' };
+  }
+
   function hasSubmittedOpenChallenge(challengeId) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return false;
     const joined = _readJoinedOpenChallenge(id);
     const participantId = joined?.participantId || getOpenChallengeParticipantId();
+    if (joined?.syncStatus === 'pending_sync' || joined?.syncStatus === 'terminal_error') {
+      return false;
+    }
     if (joined?.submitted) return true;
     const cached = _getCachedOc(id);
     return Boolean(
@@ -10989,17 +11084,38 @@
     );
   }
 
+  function _classifyOcSubmitFailure(data) {
+    if (!data || typeof data !== 'object') {
+      return { terminal: false, errorCode: 'transient' };
+    }
+    if (data.status === 'not_found') {
+      return { terminal: true, errorCode: 'not_found' };
+    }
+    const msg = String(data.message || '');
+    if (/participant limit/i.test(msg)) {
+      return { terminal: true, errorCode: 'participant_limit' };
+    }
+    if (/server busy|please retry|try again|timeout/i.test(msg)) {
+      return { terminal: false, errorCode: 'transient' };
+    }
+    if (/invalid/i.test(msg)) {
+      return { terminal: true, errorCode: 'invalid_payload' };
+    }
+    return { terminal: false, errorCode: 'transient' };
+  }
+
   async function submitOpenChallengeEntry(challengeId, rawEntry) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return { status: 'error', message: 'Invalid challenge ID' };
 
     const joined = _readJoinedOpenChallenge(id);
     const participantId = joined?.participantId || getOpenChallengeParticipantId();
+    const isPendingSync = joined?.syncStatus === 'pending_sync';
     const cachedBefore = _getCachedOc(id);
     const existingCachedEntry = Array.isArray(cachedBefore?.entries)
       ? cachedBefore.entries.find((e) => e.participantId === participantId) || null
       : null;
-    if (cachedBefore && (joined?.submitted || existingCachedEntry)) {
+    if (!isPendingSync && cachedBefore && (joined?.submitted || existingCachedEntry)) {
       runtimeState.activeOpenChallenge = cachedBefore;
       return {
         status: 'success',
@@ -11017,55 +11133,96 @@
     const entry = _normalizeEntryPayload(rawEntry, playerName, participantId);
     if (!entry) return { status: 'error', message: 'Invalid score payload' };
 
-    let challenge = null;
-    let duplicate = false;
-    let synced = true;
     const data = await _ocPost(
       Object.assign({ type: 'submit_open_challenge_entry', challengeId: id }, entry)
     );
     if (data?.status === 'success' && data.challenge?.id) {
-      challenge = data.challenge;
-      duplicate = Boolean(data.duplicate);
-    } else if (data?.status === 'not_found') {
-      return { status: 'not_found', message: data.message || 'Challenge not found' };
-    }
+      const challenge = data.challenge;
+      const duplicate = Boolean(data.duplicate);
+      _writeOpenChallengeCache(challenge);
+      _writeJoinedOpenChallenge(id, {
+        participantId,
+        playerName,
+        isCreator: Boolean(joined?.isCreator || challenge.creatorParticipantId === participantId),
+        submitted: true,
+        syncStatus: 'synced',
+        syncErrorCode: '',
+        pendingEntry: null,
+        joinedAt: joined?.joinedAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      runtimeState.activeOpenChallenge = challenge;
 
-    if (!challenge) {
-      synced = false;
-      const cached = cachedBefore;
-      if (!cached) return { status: 'error', synced: false, message: 'Challenge not found' };
-      const entries = Array.isArray(cached.entries) ? cached.entries.slice() : [];
-      const existing = entries.find((e) => e.participantId === participantId);
-      if (existing) {
-        duplicate = true;
-      } else {
-        entries.push(entry);
+      if (!duplicate) {
+        trackEvent('open_challenge_completed', {
+          gameId: challenge.gameId,
+          puzzleNum: challenge.puzzleNum,
+          score: entry.score,
+          maxScore: entry.maxScore,
+          lives: entry.lives,
+          outcome: entry.outcome,
+          ..._ocEntryEventFields(challenge.id, entry),
+        });
       }
-      challenge = Object.assign({}, cached, { entries });
+      return { status: 'success', duplicate, entry, challenge, synced: true };
     }
 
-    _writeOpenChallengeCache(challenge);
+    const failure = _classifyOcSubmitFailure(data);
+    if (failure.terminal) {
+      _writeJoinedOpenChallenge(id, {
+        participantId,
+        playerName,
+        isCreator: Boolean(
+          joined?.isCreator || cachedBefore?.creatorParticipantId === participantId
+        ),
+        submitted: false,
+        syncStatus: 'terminal_error',
+        syncErrorCode: failure.errorCode,
+        pendingEntry: null,
+        joinedAt: joined?.joinedAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      return {
+        status: failure.errorCode === 'not_found' ? 'not_found' : 'error',
+        terminal: true,
+        synced: false,
+        errorCode: failure.errorCode,
+        message: getOpenChallengeSyncCopy(failure.errorCode),
+        challenge: cachedBefore || null,
+      };
+    }
+
+    // Transient failure (network error or server busy): queue pending_sync without faking submitted: true
     _writeJoinedOpenChallenge(id, {
       participantId,
       playerName,
-      isCreator: Boolean(joined?.isCreator || challenge.creatorParticipantId === participantId),
-      submitted: true,
+      isCreator: Boolean(joined?.isCreator || cachedBefore?.creatorParticipantId === participantId),
+      submitted: false,
+      syncStatus: 'pending_sync',
+      syncErrorCode: failure.errorCode,
+      pendingEntry: entry,
       joinedAt: joined?.joinedAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     });
-    runtimeState.activeOpenChallenge = challenge;
+    return {
+      status: 'pending_sync',
+      pendingSync: true,
+      retryable: true,
+      synced: false,
+      entry,
+      challenge: cachedBefore || null,
+      message: getOpenChallengeSyncCopy('transient'),
+    };
+  }
 
-    if (!duplicate) {
-      trackEvent('open_challenge_completed', {
-        gameId: challenge.gameId,
-        puzzleNum: challenge.puzzleNum,
-        score: entry.score,
-        maxScore: entry.maxScore,
-        lives: entry.lives,
-        outcome: entry.outcome,
-        ..._ocEntryEventFields(challenge.id, entry),
-      });
+  async function retryPendingOpenChallengeSync(challengeId) {
+    const id = normalizeOpenChallengeId(challengeId);
+    if (!id) return null;
+    const syncState = getOpenChallengeSyncState(id);
+    if (!syncState || syncState.status !== 'pending_sync' || !syncState.pendingEntry) {
+      return null;
     }
-    return { status: 'success', duplicate, entry, challenge, synced, localFallback: !synced };
+    return submitOpenChallengeEntry(id, syncState.pendingEntry);
   }
 
   function getActiveOpenChallenge(gameId, puzzleNum, leagueSlug) {
@@ -11595,12 +11752,41 @@
         waitingBanner;
     }
 
+    const syncState = getOpenChallengeSyncState(challenge.id);
+    const retryLabel = _ocT('oc_retry_cta', 'Retry Sync', 'Reintentar');
+    let syncNoticeHtml = '';
+    if (syncState?.status === 'pending_sync') {
+      const badgeLabel = _ocT('oc_pending_badge', 'Pending sync', 'Sincronización pendiente');
+      const noticeMsg = getOpenChallengeSyncCopy('transient');
+      syncNoticeHtml =
+        `<div class="fa-oc-sync-banner is-pending" role="status">` +
+        `<div class="fa-oc-sync-copy">` +
+        `<span class="fa-oc-sync-badge">${faIconSvg(ICON_WARNING, 13)}<span>${escapeStatsHtml(badgeLabel)}</span></span>` +
+        `<span class="fa-oc-sync-text">${escapeStatsHtml(noticeMsg)}</span>` +
+        `</div>` +
+        `<button id="fa-oc-retry-sync-btn" type="button" class="fa-oc-retry-btn">${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(retryLabel)}</span></button>` +
+        `</div>`;
+    } else if (syncState?.status === 'terminal_error') {
+      const errMsg = getOpenChallengeSyncCopy(syncState.errorCode);
+      syncNoticeHtml =
+        `<div class="fa-oc-sync-banner is-error" role="alert">` +
+        `<div class="fa-oc-sync-copy">` +
+        `${faIconSvg(ICON_WARNING, 15, 'shrink-0')}` +
+        `<span class="fa-oc-sync-text">${escapeStatsHtml(errMsg)}</span>` +
+        `</div>` +
+        `</div>`;
+    }
+
     const returningBanner =
       opts.returning && myEntry
         ? `<div class="fa-oc-returning-note">${escapeStatsHtml(_ocT('oc_returning_notice', `Welcome back, ${myEntry.playerName}! Your result is already recorded on this leaderboard.`, `¡Bienvenido de nuevo, ${myEntry.playerName}! Tu resultado ya está guardado en esta clasificación.`, { name: myEntry.playerName }))}</div>`
         : '';
 
-    const needsPlayCta = !myEntry && ranked.length > 0;
+    const needsPlayCta =
+      !myEntry &&
+      ranked.length > 0 &&
+      syncState?.status !== 'pending_sync' &&
+      syncState?.status !== 'terminal_error';
     const playCtaHtml = needsPlayCta
       ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
       : '';
@@ -11609,7 +11795,8 @@
       card,
       title,
       sub,
-      returningBanner +
+      syncNoticeHtml +
+        returningBanner +
         `<div class="fa-oc-share-bar">` +
         `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(copyLabel)}" />` +
         `<div class="fa-oc-share-actions">` +
@@ -11688,6 +11875,39 @@
       };
     }
 
+    const retrySyncBtn = _ocQ(card, 'fa-oc-retry-sync-btn');
+    if (retrySyncBtn) {
+      retrySyncBtn.onclick = async () => {
+        retrySyncBtn.disabled = true;
+        retrySyncBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(_ocT('oc_retrying', 'Syncing...', 'Sincronizando...'))}</span>`;
+        const syncRes = await retryPendingOpenChallengeSync(challenge.id);
+        if (syncRes?.status === 'success' && syncRes.challenge) {
+          renderOpenChallengeBanner(syncRes.challenge);
+          _renderDashboardView(card, syncRes.challenge, { shareSurface: 'oc_dashboard_retry' });
+          toast(
+            _ocT(
+              'oc_sync_success',
+              'Score synced to the leaderboard!',
+              '¡Puntuación sincronizada en la clasificación!'
+            )
+          );
+        } else {
+          _renderDashboardView(card, syncRes?.challenge || challenge, {
+            shareSurface: 'oc_dashboard_retry',
+          });
+          toast(
+            syncRes?.terminal
+              ? syncRes.message
+              : _ocT(
+                  'oc_sync_still_pending',
+                  'Still couldn’t sync. We’ll keep your score queued.',
+                  'Aún no se pudo sincronizar. Mantendremos tu puntuación en cola.'
+                )
+          );
+        }
+      };
+    }
+
     const playNowBtn = _ocQ(card, 'fa-oc-play-now-btn');
     if (playNowBtn) {
       playNowBtn.onclick = () => {
@@ -11725,6 +11945,25 @@
         shareSurface: opts.shareSurface || 'header_btn',
         isRefresh: Boolean(opts.isRefresh),
       });
+      if (!opts.skipAutoRetry && getOpenChallengeSyncState(active.id)?.status === 'pending_sync') {
+        retryPendingOpenChallengeSync(active.id)
+          .then((syncRes) => {
+            if (syncRes?.status === 'success' && syncRes.challenge) {
+              renderOpenChallengeBanner(syncRes.challenge);
+              if (!modal.classList?.contains('hidden')) {
+                _renderDashboardView(card, syncRes.challenge, {
+                  shareSurface: opts.shareSurface || 'header_btn',
+                  isRefresh: true,
+                });
+              }
+            } else if (syncRes?.terminal && !modal.classList?.contains('hidden')) {
+              _renderDashboardView(card, syncRes.challenge || active, {
+                shareSurface: opts.shareSurface || 'header_btn',
+              });
+            }
+          })
+          .catch(() => {});
+      }
     } else {
       _renderCreateView(card, {
         gameId,
@@ -11795,17 +12034,28 @@
         return null;
       }
 
-      const challenge = res.challenge;
+      let challenge = res.challenge;
       runtimeState.activeOpenChallenge = challenge;
       _setScopeOpenChallengeId(meta.gameId, meta.puzzleNum, meta.leagueSlug, challenge.id);
+
+      if (getOpenChallengeSyncState(challenge.id)?.status === 'pending_sync') {
+        const retryRes = await retryPendingOpenChallengeSync(challenge.id);
+        if (retryRes?.status === 'success' && retryRes.challenge) {
+          challenge = retryRes.challenge;
+          runtimeState.activeOpenChallenge = challenge;
+        }
+      }
+
       renderOpenChallengeBanner(challenge);
 
       const participantId = getOpenChallengeParticipantId();
       const joined = _readJoinedOpenChallenge(challenge.id);
+      const syncState = getOpenChallengeSyncState(challenge.id);
       const alreadySubmitted = Boolean(
-        joined?.submitted ||
-        (Array.isArray(challenge.entries) &&
-          challenge.entries.some((e) => e.participantId === participantId))
+        syncState?.status !== 'pending_sync' &&
+        (joined?.submitted ||
+          (Array.isArray(challenge.entries) &&
+            challenge.entries.some((e) => e.participantId === participantId)))
       );
 
       trackEvent('open_challenge_opened', {
@@ -11815,11 +12065,12 @@
         extraDetails: `challenge_id: ${challenge.id} | already_submitted: ${alreadySubmitted} | has_joined_name: ${Boolean(joined?.playerName)}`,
       });
 
-      if (alreadySubmitted) {
+      if (alreadySubmitted || syncState?.status === 'pending_sync') {
         openOpenChallengeModal({
           mode: 'dashboard',
           challenge,
-          returning: true,
+          returning: alreadySubmitted,
+          skipAutoRetry: true,
           shareSurface: 'oc_returning_link',
         });
       } else if (!joined?.playerName) {
@@ -11828,9 +12079,18 @@
       return challenge;
     }
 
-    const existing = getActiveOpenChallenge(meta.gameId, meta.puzzleNum, meta.leagueSlug);
+    let existing = getActiveOpenChallenge(meta.gameId, meta.puzzleNum, meta.leagueSlug);
     const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(window.location.search || '');
-    if (existing) renderOpenChallengeBanner(existing);
+    if (existing) {
+      if (getOpenChallengeSyncState(existing.id)?.status === 'pending_sync') {
+        const retryRes = await retryPendingOpenChallengeSync(existing.id);
+        if (retryRes?.status === 'success' && retryRes.challenge) {
+          existing = retryRes.challenge;
+          runtimeState.activeOpenChallenge = existing;
+        }
+      }
+      renderOpenChallengeBanner(existing);
+    }
     if (wantsOc) {
       openOpenChallengeModal(
         existing ? { mode: 'dashboard', challenge: existing } : { mode: 'create' }
@@ -13148,6 +13408,19 @@
     const lives = opts.lives ?? 0;
     const name = opts.challengerName ?? getChallengeName();
     const payload = { score, maxScore, lives, outcome, name };
+    const meta = getActiveGameMetadata();
+    const resolvedGameId =
+      opts.gameId || (meta.gameId && meta.gameId !== 'lobby' ? meta.gameId : '');
+    const resolvedPuzzleNum =
+      opts.puzzleNum != null &&
+      Number.isInteger(Number(opts.puzzleNum)) &&
+      Number(opts.puzzleNum) > 0
+        ? Number(opts.puzzleNum)
+        : Number.isInteger(meta.puzzleNum) && meta.puzzleNum > 0
+          ? meta.puzzleNum
+          : 0;
+    if (resolvedGameId) payload.gameId = resolvedGameId;
+    if (resolvedPuzzleNum > 0) payload.puzzleNum = resolvedPuzzleNum;
     if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
       payload.rarityScore = Math.round(Number(opts.rarityScore));
     }
@@ -15647,7 +15920,7 @@
           }
           ocEl.classList?.remove('hidden');
 
-          const drawActiveCard = (challenge) => {
+          const drawActiveCard = (challenge, syncResult = null) => {
             const ranked = challengeApi.rankOpenChallengeEntries(
               challenge.entries || [],
               challenge.gameId || activeGameId
@@ -15655,18 +15928,28 @@
             const myPid = challengeApi.getOpenChallengeParticipantId();
             const myRow = ranked.find((r) => r.participantId === myPid);
             const total = ranked.length;
-            const rankLabel = myRow
-              ? uiT(
-                  'oc_modal_rank_of',
-                  { rank: myRow.rank, total },
-                  isEs ? `Puesto #${myRow.rank} de ${total}` : `Rank #${myRow.rank} of ${total}`
-                )
-              : uiT('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge');
+            const syncState = challengeApi.getOpenChallengeSyncState?.(challenge.id);
+            const isPending =
+              syncResult?.status === 'pending_sync' || syncState?.status === 'pending_sync';
+            const isTerminalErr =
+              Boolean(syncResult?.terminal) || syncState?.status === 'terminal_error';
+            const errCode = syncResult?.errorCode || syncState?.errorCode || '';
+
+            const rankLabel = isPending
+              ? uiT('oc_pending_badge', isEs ? 'Sincronización pendiente' : 'Pending sync')
+              : myRow
+                ? uiT(
+                    'oc_modal_rank_of',
+                    { rank: myRow.rank, total },
+                    isEs ? `Puesto #${myRow.rank} de ${total}` : `Rank #${myRow.rank} of ${total}`
+                  )
+                : uiT('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge');
             const boardLabel = uiT(
               'oc_view_board',
               isEs ? 'Ver Clasificación' : 'View Leaderboard'
             );
             const copyLabel = uiT('oc_copy_link', isEs ? 'Copiar Enlace' : 'Copy Link');
+            const retryLabel = uiT('oc_retry_cta', isEs ? 'Reintentar' : 'Retry Sync');
             const creatorSub = uiT(
               'oc_created_by',
               { name: challenge.creatorName || '' },
@@ -15675,16 +15958,79 @@
                 : `Created by ${challenge.creatorName || ''}`
             );
 
-            ocEl.className = 'fa-modal-open-challenge is-active';
+            let syncNoticeHtml = '';
+            if (isPending) {
+              const pendingMsg =
+                challengeApi.getOpenChallengeSyncCopy?.('transient') ||
+                (isEs
+                  ? 'Puntuación guardada localmente — aún no se pudo conectar con la clasificación.'
+                  : 'Score saved locally — couldn’t reach the leaderboard yet.');
+              syncNoticeHtml =
+                `<div class="fa-modal-oc-sync-notice is-pending" role="status">` +
+                `<span class="fa-modal-oc-sync-text">${escapeStatsHtml(pendingMsg)}</span>` +
+                `<button id="fa-open-challenge-retry-btn" type="button" class="fa-oc-retry-btn">${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(retryLabel)}</span></button>` +
+                `</div>`;
+            } else if (isTerminalErr) {
+              const errMsg =
+                syncResult?.message ||
+                challengeApi.getOpenChallengeSyncCopy?.(errCode) ||
+                (isEs
+                  ? 'No se pudo añadir tu puntuación a la clasificación.'
+                  : 'Your score couldn’t be added to the leaderboard.');
+              syncNoticeHtml =
+                `<div class="fa-modal-oc-sync-notice is-error" role="alert">` +
+                `${faIconSvg(ICON_WARNING, 15, 'shrink-0')}` +
+                `<span class="fa-modal-oc-sync-text">${escapeStatsHtml(errMsg)}</span>` +
+                `</div>`;
+            }
+
+            ocEl.className = `fa-modal-open-challenge is-active${isPending ? ' is-pending-sync' : isTerminalErr ? ' is-sync-error' : ''}`;
             ocEl.innerHTML =
               `<div class="fa-modal-oc-head">` +
-              `<span class="fa-modal-oc-badge">${faIconSvg(ICON_EMOJI_EVENTS, 15)}<span>${escapeStatsHtml(rankLabel)}</span></span>` +
+              `<span class="fa-modal-oc-badge${isPending ? ' is-pending' : ''}">${faIconSvg(isPending ? ICON_WARNING : ICON_EMOJI_EVENTS, 15)}<span>${escapeStatsHtml(rankLabel)}</span></span>` +
               `<span class="fa-modal-oc-sub">${escapeStatsHtml(creatorSub)}</span>` +
               `</div>` +
+              syncNoticeHtml +
               `<div class="fa-modal-oc-actions">` +
               `<button id="fa-open-challenge-view-board-btn" type="button" class="fa-modal-oc-btn fa-modal-oc-btn--primary">${faIconSvg(ICON_LEADERBOARD, 15)}<span>${escapeStatsHtml(boardLabel)}</span></button>` +
               `<button id="fa-open-challenge-copy-link-btn" type="button" class="fa-modal-oc-btn">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
               `</div>`;
+
+            const retryBtn = qId(ocEl, 'fa-open-challenge-retry-btn');
+            if (retryBtn) {
+              retryBtn.onclick = () => {
+                retryBtn.disabled = true;
+                retryBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(uiT('oc_retrying', isEs ? 'Sincronizando...' : 'Syncing...'))}</span>`;
+                Promise.resolve(challengeApi.retryPendingOpenChallengeSync?.(challenge.id))
+                  .then((res) => {
+                    if (res?.status === 'success' && res.challenge) {
+                      challengeApi.renderOpenChallengeBanner?.(res.challenge);
+                      drawActiveCard(res.challenge, res);
+                      window.FootyUI?.toast?.(
+                        uiT(
+                          'oc_sync_success',
+                          isEs
+                            ? '¡Puntuación sincronizada en la clasificación!'
+                            : 'Score synced to the leaderboard!'
+                        )
+                      );
+                    } else {
+                      drawActiveCard(res?.challenge || challenge, res);
+                      window.FootyUI?.toast?.(
+                        res?.terminal
+                          ? res.message
+                          : uiT(
+                              'oc_sync_still_pending',
+                              isEs
+                                ? 'Aún no se pudo sincronizar. Mantendremos tu puntuación en cola.'
+                                : 'Still couldn’t sync. We’ll keep your score queued.'
+                            )
+                      );
+                    }
+                  })
+                  .catch(() => drawActiveCard(challenge));
+              };
+            }
 
             const viewBtn = qId(ocEl, 'fa-open-challenge-view-board-btn');
             if (viewBtn) {
@@ -15738,8 +16084,10 @@
                 .then((res) => {
                   if (res?.status === 'success' && res.challenge) {
                     challengeApi.renderOpenChallengeBanner?.(res.challenge);
-                    drawActiveCard(res.challenge);
-                    if (res.synced === false || res.localFallback) {
+                    drawActiveCard(res.challenge, res);
+                  } else if (res?.status === 'pending_sync' || res?.terminal) {
+                    drawActiveCard(res.challenge || activeOc, res);
+                    if (res?.status === 'pending_sync') {
                       window.FootyUI?.toast?.(
                         uiT(
                           'oc_submit_unsynced',
@@ -16336,7 +16684,7 @@
       initAnalyticsAndConsent();
       if (
         !FootyConsent.getConsent() &&
-        /utm_medium=outreach_email/i.test(global?.location?.search || '')
+        /utm_medium=outreach_email/i.test(global.location?.search || '')
       ) {
         onOutreach?.();
       }
@@ -16347,7 +16695,7 @@
       if (sw) {
         const regSW = () => sw.register('/sw.js').catch(() => {});
         if (document.readyState === 'complete') regSW();
-        else window.addEventListener('load', regSW, { once: true });
+        else global.addEventListener('load', regSW, { once: true });
       }
       onPwaInstall?.();
       initLanguageSwitcher();
@@ -16383,6 +16731,9 @@
       fetchOpenChallenge,
       submitOpenChallengeEntry,
       hasSubmittedOpenChallenge,
+      getOpenChallengeSyncState,
+      retryPendingOpenChallengeSync,
+      getOpenChallengeSyncCopy,
       copyTextToClipboard,
       getOpenChallengeCopyToast,
       getActiveOpenChallenge,
@@ -16495,6 +16846,10 @@
         createOpenChallenge,
         fetchOpenChallenge,
         submitOpenChallengeEntry,
+        hasSubmittedOpenChallenge,
+        getOpenChallengeSyncState,
+        retryPendingOpenChallengeSync,
+        getOpenChallengeSyncCopy,
         getActiveOpenChallenge,
         renderOpenChallengeBanner,
         openOpenChallengeModal,
@@ -16559,8 +16914,8 @@
         }
         initDisplaySettings();
         if (daily) {
-          initChallenge();
           initOpenChallenge();
+          initChallenge();
           autoInitSuggestions();
         }
       },
