@@ -1059,7 +1059,7 @@ def main():
     ]
     # For nationalities, count unique players with transfer fee > threshold
     nat_unique_players = high_value_nationality_transfers.groupby("nationality_name")[
-        "player_name"
+        "player_id"
     ].nunique()
     eligible_nationalities = nat_unique_players[nat_unique_players >= 10].index.tolist()
     print(f"Number of eligible nationalities: {len(eligible_nationalities)}")
@@ -1077,7 +1077,7 @@ def main():
     ).rename(columns={"country_of_citizenship": "nationality_name"})
     df_dc_merged_nat = df_dc_merged_nat[df_dc_merged_nat["nationality_name"].fillna("") != ""]
     dc_nat_high_val = df_dc_merged_nat[df_dc_merged_nat["transfer_fee"] > TRANSFER_FEE_THRESHOLD]
-    dc_nat_unique = dc_nat_high_val.groupby("nationality_name")["player_name"].nunique()
+    dc_nat_unique = dc_nat_high_val.groupby("nationality_name")["player_id"].nunique()
     orig_eligible_nationalities = dc_nat_unique[dc_nat_unique >= 10].index.tolist()
 
     random.seed(42)
@@ -1145,7 +1145,7 @@ def main():
         ].copy()
 
         # For each player, select only their highest transfer fee (unique player)
-        idx = nationality_transfers.groupby(["player_name"])["transfer_fee"].idxmax()
+        idx = nationality_transfers.groupby(["player_id"])["transfer_fee"].idxmax()
         unique_player_transfers = nationality_transfers.loc[idx]
 
         top_transfers = unique_player_transfers.sort_values(

@@ -374,11 +374,26 @@ class PlayerIdResolver:
         if filtered:
             cands = filtered
 
+        norm_nat = normalize_search_text(normalize_nationality(nationality or ""))
+        if norm_nat:
+            exact_nat_cands = [c for c in cands if c["norm_nat"] == norm_nat]
+            if exact_nat_cands:
+                cands = exact_nat_cands
+            else:
+                blank_nat_cands = [c for c in cands if not c["norm_nat"]]
+                if blank_nat_cands:
+                    cands = blank_nat_cands
+                else:
+                    cand_summary = sorted({f"{c['pid_key']}({c['nationality']})" for c in cands})
+                    raise ValueError(
+                        f"No catalog candidate for '{name}' is compatible with nationality "
+                        f"'{nationality}' (candidates: {cand_summary})"
+                    )
+
         if len(cands) == 1:
             return cands[0]["player_id"]
 
         norm_name = normalize_search_text(name)
-        norm_nat = normalize_search_text(normalize_nationality(nationality or ""))
         norm_pos = (position or "").strip().lower()
         pref_keys = {
             str(normalize_entity_id(x)) for x in (preferred_entity_ids or ()) if x is not None
@@ -473,11 +488,24 @@ def backfill_transfer_csv_player_ids(
             if mode == "nationality"
             else ""
         )
+        preferred_eids = None
+        existing_pid = normalize_entity_id(r.get("player_id"))
+        if existing_pid is not None and existing_pid not in used_per_day[day]:
+            existing_info = resolver.by_id.get(str(existing_pid))
+            if existing_info is not None:
+                cand_keys = {c["pid_key"] for c in resolver._candidates_for_name(pname)}
+                name_matches = existing_info["pid_key"] in cand_keys
+                norm_row_nat = normalize_search_text(normalize_nationality(nat)) if nat else ""
+                nat_matches = (not norm_row_nat) or (existing_info["norm_nat"] == norm_row_nat)
+                if name_matches and nat_matches:
+                    preferred_eids = [existing_pid]
+
         pid = resolver.resolve(
             pname,
             clubs=clubs,
             nationality=nat,
             exclude_ids=used_per_day[day],
+            preferred_entity_ids=preferred_eids,
         )
         used_per_day[day].add(pid)
         if str(r.get("player_id") or "").strip() != str(pid):
@@ -619,12 +647,19 @@ def backfill_player_chain_csv_player_ids(
                     pref_eids = step_inter if step_inter else prev_step_pids
                     if prev_step_pids is not None:
                         pref_eids = prev_step_pids
-                    vpid = resolver.resolve(
-                        vp,
-                        clubs=active_clubs,
-                        nationality=country_constraints[0] if len(country_constraints) == 1 else "",
-                        preferred_entity_ids=pref_eids,
-                    )
+                    try:
+                        vpid = resolver.resolve(
+                            vp,
+                            clubs=active_clubs,
+                            nationality=country_constraints[0]
+                            if len(country_constraints) == 1
+                            else "",
+                            preferred_entity_ids=pref_eids,
+                        )
+                    except ValueError:
+                        if country_constraints:
+                            continue
+                        raise
                     pk = str(vpid)
                     info = resolver.by_id.get(pk)
                     if info and not _passes_country_constraints(info):

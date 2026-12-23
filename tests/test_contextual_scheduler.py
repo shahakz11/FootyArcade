@@ -1829,7 +1829,7 @@ class TestContextualScheduler(unittest.TestCase):
         )
 
     def test_top_transfers_nationality_valid_entities_populated_from_transfer_nat_puzzles(self):
-        """bucket_valid_entities['top_transfers_nationality'] must load all 51 nationalities from transfer_nat_puzzles."""
+        """bucket_valid_entities['top_transfers_nationality'] must load all 50 nationalities from transfer_nat_puzzles."""
         from scripts import contextual_puzzle_scheduler as cps
 
         meta = load_puzzle_metadata()
@@ -1837,7 +1837,7 @@ class TestContextualScheduler(unittest.TestCase):
         expected_nats = {
             n for n, pids in meta["transfer_nat_puzzles"].items() if any(p % 2 == 0 for p in pids)
         }
-        self.assertEqual(len(expected_nats), 51)
+        self.assertEqual(len(expected_nats), 50)
         self.assertEqual(valid_entities["top_transfers_nationality"], expected_nats)
 
     def test_player_chain_anyone_but_this_and_that_alignment_and_lookahead(self):
