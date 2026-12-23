@@ -7703,7 +7703,7 @@
           isBackInTime,
           guess: String(guessEl?.value || '').trim(),
         });
-        if (res?.skipped) {
+        if (res?.skipped || res?.simulated) {
           showStatus(previewNotice, true);
         } else {
           showStatus(successMsg, true);
@@ -8844,8 +8844,8 @@
     return entry.won ? '100%' : 'missed';
   }
 
-  function computeGameStatsData(gameId) {
-    const storage = new FootyStorage(gameId);
+  function computeGameStatsData(gameId, storageOpts) {
+    const storage = new FootyStorage(gameId, storageOpts);
     const stats = storage.getStats();
     const played = Number(stats.played) || 0;
     const won = Number(stats.won) || 0;
@@ -8957,7 +8957,7 @@
     const games = GAMES_REGISTRY.map((regEntry) => {
       const storage = new FootyStorage(regEntry.id, { dailyOnly: true });
       rawRecords.push(storage.getStats());
-      const data = computeGameStatsData(regEntry.id);
+      const data = computeGameStatsData(regEntry.id, { dailyOnly: true });
       totalPlayed += data.played;
       totalWon += data.won;
       if (data.bestStreak > bestGameStreak) bestGameStreak = data.bestStreak;
@@ -9100,7 +9100,7 @@
         `<h3 class="font-headline fa-lobby-stats-empty-title">${escapeStatsHtml(emptyTitle)}</h3>` +
         `<p class="fa-lobby-stats-empty-desc">${escapeStatsHtml(emptyDesc)}</p>` +
         (firstGame
-          ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
+          ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn" data-lobby-cta-game="${escapeStatsHtml(firstGame.id)}" data-lobby-cta-surface="empty_state"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
           : '') +
         `</div>`
       );
@@ -9144,7 +9144,7 @@
 
     const playActionHtml =
       game.status === 'unplayed' || game.status === 'in_progress'
-        ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+        ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn" data-lobby-cta-game="${escapeStatsHtml(game.id)}" data-lobby-cta-surface="detail">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
         : '';
 
     return (
@@ -9220,7 +9220,7 @@
         const streakCls = d.streak > 0 ? 'fa-lobby-row-streak is-active' : 'fa-lobby-row-streak';
         const rightActionHtml =
           game.status === 'unplayed'
-            ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-stats-play-link" aria-label="${escapeStatsHtml(`${playNowLabel} ${game.name}`)}">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+            ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-stats-play-link" data-lobby-cta-game="${escapeStatsHtml(game.id)}" data-lobby-cta-surface="row" aria-label="${escapeStatsHtml(`${playNowLabel} ${game.name}`)}">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
             : `<span class="fa-lobby-status-pill ${statusMeta.cls}">${escapeStatsHtml(statusMeta.label)}</span>`;
 
         return (
@@ -9312,6 +9312,22 @@
       if (!btn) return;
       const gid = btn.getAttribute('data-lobby-game-id');
       if (gid) selectGame(gid);
+    });
+
+    const bodyEl = $id('stats-lobby-body') || modal.querySelector?.('#stats-lobby-body');
+    bodyEl?.addEventListener?.('click', (e) => {
+      const ctaLink = e?.target?.closest?.('a[data-lobby-cta-game]');
+      if (!ctaLink) return;
+      const toGame = ctaLink.getAttribute('data-lobby-cta-game');
+      if (!toGame) return;
+      const surface = ctaLink.getAttribute('data-lobby-cta-surface') || 'modal';
+      trackEvent('stats_modal_game_click', {
+        game_id: 'lobby',
+        from_game: 'lobby',
+        to_game: toGame,
+        useBeacon: true,
+        extraDetails: `surface: ${surface}`,
+      });
     });
 
     // Expose lightweight hooks on modal for keyboard/unit-test drill-down verification
@@ -10400,10 +10416,25 @@
 
   function dismissChallengeBanner() {
     const b = $id('fa-challenge-banner');
-    if (b) b.remove ? b.remove() : b.classList?.add('hidden');
+    const wasInvalidBanner = Boolean(
+      b && !b.classList?.contains('hidden') && b.classList?.contains('fa-challenge-banner--invalid')
+    );
+    if (b) {
+      if (wasInvalidBanner) b.classList?.remove('fa-challenge-banner--invalid');
+      b.remove ? b.remove() : b.classList?.add('hidden');
+    }
     const active = runtimeState.activeChallenge;
-    if (!active) return;
     const meta = getActiveGameMetadata();
+    if (!active) {
+      if (wasInvalidBanner) {
+        trackEvent('challenge_banner_dismissed', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          extraDetails: 'invalid: true',
+        });
+      }
+      return;
+    }
     const slug = normSlug(meta.leagueSlug);
     const mGid = meta.gameId && meta.gameId !== 'lobby' ? meta.gameId : active.gameId;
     if (!matchesScope(active, mGid, meta.puzzleNum, slug)) return;

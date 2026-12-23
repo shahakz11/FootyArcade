@@ -192,6 +192,8 @@ function createHarness(pathname) {
     removeItem: (k) => localStore.delete(k),
   };
 
+  const gtagCalls = [];
+  const beaconCalls = [];
   const windowObj = {
     document,
     location: {
@@ -205,7 +207,14 @@ function createHarness(pathname) {
     addEventListener: () => {},
     removeEventListener: () => {},
     matchMedia: () => ({ matches: false }),
-    navigator: { clipboard: { writeText: () => Promise.resolve() } },
+    gtag: (...args) => gtagCalls.push(args),
+    navigator: {
+      clipboard: { writeText: () => Promise.resolve() },
+      sendBeacon: (url, data) => {
+        beaconCalls.push({ url, data });
+        return true;
+      },
+    },
   };
 
   const sandbox = {
@@ -215,6 +224,7 @@ function createHarness(pathname) {
     sessionStorage: localStorage,
     location: windowObj.location,
     navigator: windowObj.navigator,
+    gtag: windowObj.gtag,
     console,
     setTimeout,
     clearTimeout,
@@ -252,6 +262,8 @@ function createHarness(pathname) {
     localStorage,
     headerControls,
     htpBtn,
+    gtagCalls,
+    beaconCalls,
     fireDOMContentLoaded,
     FootyUI: windowObj.FootyUI,
     FootyI18n: windowObj.FootyI18n,
@@ -628,6 +640,148 @@ test('scopes stats modal to active league storage, shows league subtitle, and hi
     'UTC daily countdown footer must be hidden in League Mode'
   );
   h.FootyUI.closeStatsModal();
+});
+
+test('tracks all three lobby modal game CTAs with useBeacon: true (empty_state, row, and post-drill-down detail)', () => {
+  const h = createHarness('/index.html');
+  h.localStorage.setItem('playmaker_cookie_consent', 'granted');
+  h.fireDOMContentLoaded();
+
+  h.FootyUI.openStatsModal('lobby');
+  const modal = h.document.getElementById('stats-modal');
+  const firstGameId = h.FootyUI.GAMES_REGISTRY[0].id;
+
+  // Verify markup carries data-lobby-cta-game and data-lobby-cta-surface on empty_state and row CTAs
+  assert.ok(
+    modal.innerHTML.includes(
+      `id="stats-lobby-start-btn" data-lobby-cta-game="${firstGameId}" data-lobby-cta-surface="empty_state"`
+    ),
+    '#stats-lobby-start-btn must carry data-lobby-cta-game and data-lobby-cta-surface="empty_state"'
+  );
+  assert.ok(
+    modal.innerHTML.includes(
+      'class="fa-lobby-stats-play-link" data-lobby-cta-game="top_transfers" data-lobby-cta-surface="row"'
+    ),
+    '.fa-lobby-stats-play-link must carry data-lobby-cta-game and data-lobby-cta-surface="row"'
+  );
+
+  // Drill down into club_connect and verify .fa-lobby-detail-play-btn carries detail CTA attributes
+  modal._faLobbySelectGame('club_connect');
+  const detailEl = modal.querySelector('#stats-lobby-detail');
+  assert.ok(
+    detailEl.innerHTML.includes(
+      'class="fa-lobby-detail-play-btn" data-lobby-cta-game="club_connect" data-lobby-cta-surface="detail"'
+    ),
+    '.fa-lobby-detail-play-btn must carry data-lobby-cta-game and data-lobby-cta-surface="detail"'
+  );
+
+  const bodyEl = h.document.getElementById('stats-lobby-body');
+  assert.ok(bodyEl, '#stats-lobby-body must exist for delegated CTA tracking');
+
+  const cases = [
+    { gameId: firstGameId, surface: 'empty_state' },
+    { gameId: 'top_transfers', surface: 'row' },
+    { gameId: 'club_connect', surface: 'detail' },
+  ];
+
+  for (const { gameId, surface } of cases) {
+    const prevBeaconCount = h.beaconCalls.length;
+    const prevGtagCount = h.gtagCalls.length;
+    const fakeAnchor = {
+      getAttribute: (k) =>
+        k === 'data-lobby-cta-game' ? gameId : k === 'data-lobby-cta-surface' ? surface : null,
+    };
+    const fakeChildTarget = {
+      closest: (sel) => (sel === 'a[data-lobby-cta-game]' ? fakeAnchor : null),
+    };
+    bodyEl.dispatchEvent({ type: 'click', target: fakeChildTarget });
+
+    const newGtagEvents = h.gtagCalls
+      .slice(prevGtagCount)
+      .filter((args) => args[0] === 'event' && args[1] === 'stats_modal_game_click');
+    assert.strictEqual(
+      newGtagEvents.length,
+      1,
+      `stats_modal_game_click should fire once for ${surface} CTA`
+    );
+    const gtagParams = newGtagEvents[0][2];
+    assert.strictEqual(gtagParams.game_id, 'lobby');
+    assert.strictEqual(gtagParams.from_game, 'lobby');
+    assert.strictEqual(gtagParams.to_game, gameId);
+    assert.strictEqual(gtagParams.extra_details, `surface: ${surface}`);
+    assert.strictEqual(
+      gtagParams.transport_type,
+      'beacon',
+      `stats_modal_game_click for ${surface} must set beacon transport`
+    );
+    assert.strictEqual(
+      h.beaconCalls.length,
+      prevBeaconCount + 1,
+      `stats_modal_game_click for ${surface} must flush immediately via navigator.sendBeacon`
+    );
+  }
+
+  h.FootyUI.closeStatsModal();
+});
+
+test('keeps computeLobbyStatsData daily-only even when a custom scope resolver is active', () => {
+  const h = createHarness('/index.html');
+  const today = new Date().toISOString().slice(0, 10);
+
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 4,
+      won: 3,
+      streak: 2,
+      bestStreak: 3,
+      lastPlayedDate: today,
+      lastPuzzleNum: 150,
+      history: {
+        150: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+      },
+    })
+  );
+  h.localStorage.setItem(
+    'footy_v2_top_transfers_league_premier-league',
+    JSON.stringify({
+      played: 9,
+      won: 9,
+      streak: 9,
+      bestStreak: 9,
+      lastPlayedDate: today,
+      lastPuzzleNum: 9,
+      history: {
+        9: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+      },
+    })
+  );
+
+  h.FootyUI.FootyStorage.setScopeResolver((gid) =>
+    gid === 'top_transfers' ? 'top_transfers_league_premier-league' : gid
+  );
+
+  try {
+    const lobbyData = h.FootyUI.computeLobbyStatsData(today);
+    const ttEntry = lobbyData.games.find((g) => g.id === 'top_transfers');
+    assert.strictEqual(
+      lobbyData.totalPlayed,
+      4,
+      'computeLobbyStatsData must use daily-only stats and ignore custom scope resolver'
+    );
+    assert.strictEqual(lobbyData.totalWon, 3);
+    assert.strictEqual(lobbyData.bestGameStreak, 3);
+    assert.strictEqual(ttEntry.data.played, 4);
+
+    const scopedData = h.FootyUI.computeGameStatsData('top_transfers');
+    assert.strictEqual(
+      scopedData.played,
+      9,
+      'computeGameStatsData without dailyOnly must still honor active scope resolver'
+    );
+  } finally {
+    h.FootyUI.FootyStorage.setScopeResolver(null);
+  }
 });
 
 console.log(`\nAll ${passed} tests passed!`);
