@@ -2921,9 +2921,22 @@ function runTests() {
           .getContent()
       );
       assert.strictEqual(lockedRes.status, 'error');
+      assert.strictEqual(lockedRes.code, 'locked');
+      assert.strictEqual(lockedRes.retryable, true);
       assert.ok(lockedRes.message.toLowerCase().includes('lock'));
-      assert.strictEqual(lockedEvents.filter((e) => e.action === 'tryLock').length, 1);
+      const lockedTryEvents = lockedEvents.filter((e) => e.action === 'tryLock');
+      assert.strictEqual(lockedTryEvents.length, 1);
+      assert.strictEqual(
+        lockedTryEvents[0].timeoutMs,
+        15000,
+        'ingestVerifiedProspects must wait up to INGEST_LOCK_WAIT_MS (15000ms) for script lock'
+      );
       assert.strictEqual(lockedEvents.filter((e) => e.action === 'releaseLock').length, 0);
+      assert.strictEqual(
+        batchLockEvents.find((e) => e.action === 'tryLock').timeoutMs,
+        15000,
+        'ingestVerifiedProspects must call lock.tryLock(15000)'
+      );
     }
 
     console.log(

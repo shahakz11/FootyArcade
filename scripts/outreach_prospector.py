@@ -15,6 +15,7 @@ import json
 import os
 import pathlib
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -55,6 +56,14 @@ WEBAPP_URL_ENV = "OUTREACH_WEBAPP_URL"
 API_TOKEN_ENV = "OUTREACH_API_TOKEN"
 INGEST_BATCH_CHUNK_SIZE = 50
 INGEST_BATCH_TIMEOUT_SECONDS = 60
+INGEST_LOCK_MAX_RETRIES = 4
+INGEST_LOCK_INITIAL_BACKOFF_SECONDS = 2.0
+INGEST_LOCK_MAX_BACKOFF_SECONDS = 30.0
+INGEST_LOCK_MAX_TOTAL_BACKOFF_SECONDS = 60.0
+LOCK_CONTENTION_MESSAGE_REGEX = re.compile(
+    r"\b(?:script\s+lock|lock\s+(?:contention|timeout|unavailable|busy)|lock(?:ed)?)\b",
+    re.IGNORECASE,
+)
 DOH_RESOLVE_URL = "https://dns.google/resolve"
 MAX_REDIRECT_HOPS = 3
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
@@ -504,6 +513,10 @@ def _is_accepted_email(raw_email: str) -> str | None:
 def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
     """Scrapes emails, contact forms, and social media handles from page HTML."""
     contacts = {"emails": set(), "contact_forms": set(), "socials": {}}
+    parsed_base = _parse_same_site_http_url(base_url)
+    expected_apex_domain = (
+        validate_and_normalize_domain(parsed_base[2]) if parsed_base is not None else None
+    )
 
     # Strip <script> and <style> blocks and unescape HTML entities before scanning for emails
     visible_html = html_module.unescape(SCRIPT_STYLE_BLOCK_REGEX.sub(" ", html))
@@ -558,7 +571,10 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
                 "publicidad",
             ]
         ):
-            contacts["contact_forms"].add(full_url)
+            if expected_apex_domain is not None:
+                parsed_form = _parse_same_site_http_url(full_url, expected_apex_domain)
+                if parsed_form is not None:
+                    contacts["contact_forms"].add(parsed_form[0])
 
         for platform, pattern in SOCIAL_PATTERNS.items():
             if platform in contacts["socials"]:
@@ -571,8 +587,8 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
                 continue
             contacts["socials"][platform] = full_url
 
-    contacts["emails"] = list(contacts["emails"])
-    contacts["contact_forms"] = list(contacts["contact_forms"])[:3]
+    contacts["emails"] = sorted(contacts["emails"])
+    contacts["contact_forms"] = sorted(contacts["contact_forms"])[:3]
     return contacts
 
 
@@ -682,6 +698,14 @@ def scan_prospect_domain(
         clean_domain, title or clean_domain, root_html or "", language
     )
 
+    same_site_forms = sorted(
+        {
+            parsed_form[0]
+            for form_url in all_forms
+            if (parsed_form := _parse_same_site_http_url(form_url, clean_domain)) is not None
+        }
+    )
+
     return {
         "domain": clean_domain,
         "company": title or clean_domain,
@@ -696,7 +720,7 @@ def scan_prospect_domain(
         "is_relevant": bool(reachable and relevance["is_relevant"]),
         "language": language,
         "source": source,
-        "contact_forms": list(all_forms),
+        "contact_forms": same_site_forms,
         "socials": all_socials,
     }
 
@@ -808,12 +832,35 @@ def build_verified_prospect_payload(result: dict[str, any]) -> dict[str, any]:
     }
 
 
+def _is_retryable_lock_response(res_json: any) -> bool:
+    """Returns True only when a Web App JSON response indicates transient lock contention."""
+    if not isinstance(res_json, dict):
+        return False
+
+    status = str(res_json.get("status") or "").strip().lower()
+    if status == "unauthorized":
+        return False
+    if status in ("busy", "locked"):
+        return True
+
+    code = str(res_json.get("code") or res_json.get("reason") or "").strip().lower()
+    if code in ("busy", "locked", "lock_timeout", "lock_contention"):
+        return True
+
+    message = str(res_json.get("message") or res_json.get("error") or "").strip()
+    return bool(message and LOCK_CONTENTION_MESSAGE_REGEX.search(message))
+
+
 def push_verified_prospects_batch(
     prospects: list[dict[str, any]],
     webapp_url: str | None = None,
     api_token: str | None = None,
     *,
     chunk_size: int = INGEST_BATCH_CHUNK_SIZE,
+    max_retries: int = INGEST_LOCK_MAX_RETRIES,
+    initial_backoff_seconds: float = INGEST_LOCK_INITIAL_BACKOFF_SECONDS,
+    max_backoff_seconds: float = INGEST_LOCK_MAX_BACKOFF_SECONDS,
+    max_total_backoff_seconds: float = INGEST_LOCK_MAX_TOTAL_BACKOFF_SECONDS,
 ) -> dict[str, any] | None:
     """Pushes a verified batch of prospects in bounded chunks to ingest_verified_prospects."""
     target_url = (
@@ -844,6 +891,12 @@ def push_verified_prospects_batch(
         }
 
     effective_chunk_size = max(1, int(chunk_size))
+    effective_max_retries = max(0, int(max_retries))
+    effective_initial_backoff = max(0.0, float(initial_backoff_seconds))
+    effective_max_backoff = max(0.0, float(max_backoff_seconds))
+    effective_max_total_backoff = max(0.0, float(max_total_backoff_seconds))
+    total_backoff_spent = 0.0
+
     chunks = [
         prospects[i : i + effective_chunk_size]
         for i in range(0, len(prospects), effective_chunk_size)
@@ -867,16 +920,23 @@ def push_verified_prospects_batch(
             "token": token,
             "prospects": chunk,
         }
-        try:
-            data = json.dumps(payload).encode("utf-8")
-            req = urllib.request.Request(
-                target_url, data=data, headers={"Content-Type": "application/json"}
-            )
-            with urllib.request.urlopen(req, timeout=INGEST_BATCH_TIMEOUT_SECONDS) as resp:
-                res_json = json.loads(resp.read().decode("utf-8"))
-                if not isinstance(res_json, dict) or res_json.get("status") != "ok":
-                    print(f"Error pushing verified batch chunk {idx}/{len(chunks)}: {res_json}")
-                    return None
+        data = json.dumps(payload).encode("utf-8")
+
+        for attempt in range(effective_max_retries + 1):
+            try:
+                req = urllib.request.Request(
+                    target_url, data=data, headers={"Content-Type": "application/json"}
+                )
+                with urllib.request.urlopen(req, timeout=INGEST_BATCH_TIMEOUT_SECONDS) as resp:
+                    res_json = json.loads(resp.read().decode("utf-8"))
+            except Exception as e:
+                print(
+                    f"Error pushing verified batch chunk {idx}/{len(chunks)} "
+                    f"to Google Sheet Web App: {e}"
+                )
+                return None
+
+            if isinstance(res_json, dict) and res_json.get("status") == "ok":
                 chunk_result = res_json.get("result")
                 if isinstance(chunk_result, dict):
                     for key in (
@@ -894,11 +954,27 @@ def push_verified_prospects_batch(
                     chunk_details = chunk_result.get("details")
                     if isinstance(chunk_details, list):
                         aggregated_result["details"].extend(chunk_details)
-        except Exception as e:
-            print(
-                f"Error pushing verified batch chunk {idx}/{len(chunks)} "
-                f"to Google Sheet Web App: {e}"
-            )
+                break
+
+            if _is_retryable_lock_response(res_json) and attempt < effective_max_retries:
+                remaining_budget = effective_max_total_backoff - total_backoff_spent
+                if remaining_budget > 0:
+                    backoff = min(
+                        effective_initial_backoff * (2**attempt),
+                        effective_max_backoff,
+                        remaining_budget,
+                    )
+                    print(
+                        f"Transient lock contention pushing chunk {idx}/{len(chunks)} "
+                        f"(attempt {attempt + 1}/{effective_max_retries + 1}): {res_json}. "
+                        f"Retrying in {backoff:.1f}s..."
+                    )
+                    if backoff > 0:
+                        time.sleep(backoff)
+                        total_backoff_spent += backoff
+                    continue
+
+            print(f"Error pushing verified batch chunk {idx}/{len(chunks)}: {res_json}")
             return None
 
     return {
@@ -1092,38 +1168,8 @@ def run_discovery_pipeline(
     errors: list[str] = []
     domain_fetch_ok = True
     push_ok = True
+    interrupted_or_failed = False
 
-    if not dry_run:
-        try:
-            sheet_domains, sheet_emails = fetch_existing_sheet_domains(raise_on_error=push_verified)
-            dedupe_domains.update(sheet_domains)
-            existing_emails.update(sheet_emails)
-        except Exception as exc:
-            domain_fetch_ok = False
-            errors.append(str(exc))
-            print(f"❌ Error fetching existing sheet domains: {exc}")
-            summary = {
-                "ok": False,
-                "domain_fetch_ok": False,
-                "push_ok": False,
-                "errors": errors,
-                "languages": list(languages),
-                "dry_run": dry_run,
-                "scanned": 0,
-                "accepted": 0,
-                "skipped_duplicates": 0,
-                "rejected_unreachable": 0,
-                "rejected_parked": 0,
-                "rejected_low_relevance": 0,
-                "prospects": [],
-                "push_response": None,
-            }
-            if json_out:
-                with open(json_out, "w", encoding="utf-8") as fh:
-                    json.dump(summary, fh, indent=2, ensure_ascii=False)
-            return summary
-
-    verified_seed_list = sorted(dedupe_domains)[:6]
     all_results: list[dict[str, any]] = []
     accepted_payloads: list[dict[str, any]] = []
     seen_run_domains: set[str] = set()
@@ -1133,138 +1179,180 @@ def run_discovery_pipeline(
     rejected_parked = 0
     rejected_low_relevance = 0
     scanned_count = 0
+    push_response = None
 
-    for lang in languages:
-        lang_quota_summary: dict[str, any] = {}
-        candidates = discover_candidate_domains(
-            lang,
-            validate_and_normalize_domain,
-            fetch_url,
-            max_candidates=max(max_prospects * 3, 20),
-            verified_seed_domains=verified_seed_list,
-            dedupe_domains=dedupe_domains | seen_run_domains,
-            quota_summary_out=lang_quota_summary,
-        )
-        discovered_by_region: dict[str, int] = dict(lang_quota_summary.get("by_region") or {})
-        discovered_by_bucket: dict[str, int] = dict(
-            lang_quota_summary.get("by_category_bucket") or {}
-        )
-        if not discovered_by_region and not discovered_by_bucket:
-            for cand in candidates:
-                reg = str(cand.get("region") or "GLOBAL")
-                bkt = str(cand.get("category_bucket") or "football_media")
-                discovered_by_region[reg] = discovered_by_region.get(reg, 0) + 1
-                discovered_by_bucket[bkt] = discovered_by_bucket.get(bkt, 0) + 1
-
-        accepted_by_region: dict[str, int] = {}
-        accepted_by_bucket: dict[str, int] = {}
-        lang_accepted = 0
-        print(
-            f"🔎 Discovered {len(candidates)} raw candidates for language={lang.upper()} "
-            f"(deduping against {len(dedupe_domains)} known domains; "
-            f"regions={discovered_by_region}, buckets={discovered_by_bucket})..."
-        )
-
-        for cand in candidates:
-            if lang_accepted >= max_prospects:
-                break
-            domain = cand["domain"]
-            cand_region = str(cand.get("region") or "GLOBAL")
-            cand_bucket = str(cand.get("category_bucket") or "football_media")
-            if domain in dedupe_domains or domain in seen_run_domains:
-                skipped_duplicates += 1
-                continue
-            seen_run_domains.add(domain)
-
-            if delay > 0 and scanned_count > 0:
-                time.sleep(delay)
-
-            result = scan_prospect_domain(
-                domain,
-                language=lang,
-                source=cand.get("source", "discovery"),
-            )
-            scanned_count += 1
-            all_results.append(result)
-
-            if not result.get("reachable", True):
-                rejected_unreachable += 1
-                print(f"  ✗ Rejected unreachable domain: {domain}")
-                continue
-
-            if result["parked"]:
-                rejected_parked += 1
-                print(f"  ✗ Rejected parked domain: {domain}")
-                continue
-
-            if not result["is_relevant"]:
-                rejected_low_relevance += 1
-                print(
-                    f"  ✗ Rejected low football relevance ({result['relevance_score']}): {domain}"
-                )
-                continue
-
-            primary_email = result.get("primary_email", "")
-            if primary_email and primary_email.lower() in existing_emails:
-                skipped_duplicates += 1
-                continue
-            if primary_email:
-                existing_emails.add(primary_email.lower())
-
-            payload_item = build_verified_prospect_payload(result)
-            accepted_payloads.append(payload_item)
-            lang_accepted += 1
-            accepted_by_region[cand_region] = accepted_by_region.get(cand_region, 0) + 1
-            accepted_by_bucket[cand_bucket] = accepted_by_bucket.get(cand_bucket, 0) + 1
-            status_hint = "READY" if payload_item["mxVerified"] else "NEEDS_FALLBACK"
-            print(
-                f"  ✓ [{lang.upper()}/{cand_region}/{cand_bucket}] {domain} ({result['company']}) -> "
-                f"{primary_email or 'no-email'} [score={result['relevance_score']}, {status_hint}]"
-            )
-
-        quota_allocations[lang] = {
-            "category_targets": dict(lang_quota_summary.get("category_targets") or {}),
-            "region_targets": dict(lang_quota_summary.get("region_targets") or {}),
-            "discovered_by_region": dict(sorted(discovered_by_region.items())),
-            "discovered_by_category_bucket": dict(sorted(discovered_by_bucket.items())),
-            "accepted_by_region": dict(sorted(accepted_by_region.items())),
-            "accepted_by_category_bucket": dict(sorted(accepted_by_bucket.items())),
+    def _build_summary() -> dict[str, any]:
+        return {
+            "ok": domain_fetch_ok and push_ok and not interrupted_or_failed,
+            "domain_fetch_ok": domain_fetch_ok,
+            "push_ok": push_ok,
+            "errors": errors,
+            "languages": list(languages),
+            "dry_run": dry_run,
+            "scanned": scanned_count,
+            "accepted": len(accepted_payloads),
+            "skipped_duplicates": skipped_duplicates,
+            "rejected_unreachable": rejected_unreachable,
+            "rejected_parked": rejected_parked,
+            "rejected_low_relevance": rejected_low_relevance,
+            "quota_allocations": quota_allocations,
+            "prospects": accepted_payloads,
+            "push_response": push_response,
         }
 
-    push_response = None
-    if push_verified and not dry_run and accepted_payloads:
-        print(f"📤 Pushing {len(accepted_payloads)} verified prospects to Google Sheet...")
-        push_response = push_verified_prospects_batch(accepted_payloads)
-        print(f"-> Batch push result: {'SUCCESS' if push_response else 'FAILED'}")
-        if push_response is None:
-            push_ok = False
-            errors.append("push_verified_prospects_batch failed")
+    prev_sigterm_handler = None
+    sigterm_registered = False
+    if hasattr(signal, "SIGTERM"):
 
-    if csv_out:
-        _write_results_csv(csv_out, all_results)
+        def _handle_sigterm(signum, _frame):
+            raise SystemExit(128 + signum)
 
-    summary = {
-        "ok": domain_fetch_ok and push_ok,
-        "domain_fetch_ok": domain_fetch_ok,
-        "push_ok": push_ok,
-        "errors": errors,
-        "languages": list(languages),
-        "dry_run": dry_run,
-        "scanned": scanned_count,
-        "accepted": len(accepted_payloads),
-        "skipped_duplicates": skipped_duplicates,
-        "rejected_unreachable": rejected_unreachable,
-        "rejected_parked": rejected_parked,
-        "rejected_low_relevance": rejected_low_relevance,
-        "quota_allocations": quota_allocations,
-        "prospects": accepted_payloads,
-        "push_response": push_response,
-    }
-    if json_out:
-        with open(json_out, "w", encoding="utf-8") as fh:
-            json.dump(summary, fh, indent=2, ensure_ascii=False)
+        try:
+            prev_sigterm_handler = signal.signal(signal.SIGTERM, _handle_sigterm)
+            sigterm_registered = True
+        except ValueError:
+            sigterm_registered = False
 
-    return summary
+    try:
+        if not dry_run:
+            try:
+                sheet_domains, sheet_emails = fetch_existing_sheet_domains(
+                    raise_on_error=push_verified
+                )
+                dedupe_domains.update(sheet_domains)
+                existing_emails.update(sheet_emails)
+            except Exception as exc:
+                domain_fetch_ok = False
+                push_ok = False
+                errors.append(str(exc))
+                print(f"❌ Error fetching existing sheet domains: {exc}")
+                return _build_summary()
+
+        verified_seed_list = sorted(dedupe_domains)[:6]
+
+        for lang in languages:
+            lang_quota_summary: dict[str, any] = {}
+            candidates = discover_candidate_domains(
+                lang,
+                validate_and_normalize_domain,
+                fetch_url,
+                max_candidates=max(max_prospects * 3, 20),
+                verified_seed_domains=verified_seed_list,
+                dedupe_domains=dedupe_domains | seen_run_domains,
+                quota_summary_out=lang_quota_summary,
+            )
+            discovered_by_region: dict[str, int] = dict(lang_quota_summary.get("by_region") or {})
+            discovered_by_bucket: dict[str, int] = dict(
+                lang_quota_summary.get("by_category_bucket") or {}
+            )
+            if not discovered_by_region and not discovered_by_bucket:
+                for cand in candidates:
+                    reg = str(cand.get("region") or "GLOBAL")
+                    bkt = str(cand.get("category_bucket") or "football_media")
+                    discovered_by_region[reg] = discovered_by_region.get(reg, 0) + 1
+                    discovered_by_bucket[bkt] = discovered_by_bucket.get(bkt, 0) + 1
+
+            accepted_by_region: dict[str, int] = {}
+            accepted_by_bucket: dict[str, int] = {}
+            lang_accepted = 0
+            print(
+                f"🔎 Discovered {len(candidates)} raw candidates for language={lang.upper()} "
+                f"(deduping against {len(dedupe_domains)} known domains; "
+                f"regions={discovered_by_region}, buckets={discovered_by_bucket})..."
+            )
+
+            for cand in candidates:
+                if lang_accepted >= max_prospects:
+                    break
+                domain = cand["domain"]
+                cand_region = str(cand.get("region") or "GLOBAL")
+                cand_bucket = str(cand.get("category_bucket") or "football_media")
+                if domain in dedupe_domains or domain in seen_run_domains:
+                    skipped_duplicates += 1
+                    continue
+                seen_run_domains.add(domain)
+
+                if delay > 0 and scanned_count > 0:
+                    time.sleep(delay)
+
+                result = scan_prospect_domain(
+                    domain,
+                    language=lang,
+                    source=cand.get("source", "discovery"),
+                )
+                scanned_count += 1
+                all_results.append(result)
+
+                if not result.get("reachable", True):
+                    rejected_unreachable += 1
+                    print(f"  ✗ Rejected unreachable domain: {domain}")
+                    continue
+
+                if result["parked"]:
+                    rejected_parked += 1
+                    print(f"  ✗ Rejected parked domain: {domain}")
+                    continue
+
+                if not result["is_relevant"]:
+                    rejected_low_relevance += 1
+                    print(
+                        f"  ✗ Rejected low football relevance ({result['relevance_score']}): {domain}"
+                    )
+                    continue
+
+                primary_email = result.get("primary_email", "")
+                if primary_email and primary_email.lower() in existing_emails:
+                    skipped_duplicates += 1
+                    continue
+                if primary_email:
+                    existing_emails.add(primary_email.lower())
+
+                payload_item = build_verified_prospect_payload(result)
+                accepted_payloads.append(payload_item)
+                lang_accepted += 1
+                accepted_by_region[cand_region] = accepted_by_region.get(cand_region, 0) + 1
+                accepted_by_bucket[cand_bucket] = accepted_by_bucket.get(cand_bucket, 0) + 1
+                status_hint = "READY" if payload_item["mxVerified"] else "NEEDS_FALLBACK"
+                print(
+                    f"  ✓ [{lang.upper()}/{cand_region}/{cand_bucket}] {domain} ({result['company']}) -> "
+                    f"{primary_email or 'no-email'} [score={result['relevance_score']}, {status_hint}]"
+                )
+
+            quota_allocations[lang] = {
+                "category_targets": dict(lang_quota_summary.get("category_targets") or {}),
+                "region_targets": dict(lang_quota_summary.get("region_targets") or {}),
+                "discovered_by_region": dict(sorted(discovered_by_region.items())),
+                "discovered_by_category_bucket": dict(sorted(discovered_by_bucket.items())),
+                "accepted_by_region": dict(sorted(accepted_by_region.items())),
+                "accepted_by_category_bucket": dict(sorted(accepted_by_bucket.items())),
+            }
+
+        if push_verified and not dry_run and accepted_payloads:
+            print(f"📤 Pushing {len(accepted_payloads)} verified prospects to Google Sheet...")
+            push_response = push_verified_prospects_batch(accepted_payloads)
+            print(f"-> Batch push result: {'SUCCESS' if push_response else 'FAILED'}")
+            if push_response is None:
+                push_ok = False
+                errors.append("push_verified_prospects_batch failed")
+
+        if csv_out:
+            _write_results_csv(csv_out, all_results)
+
+        return _build_summary()
+    except BaseException as exc:
+        interrupted_or_failed = True
+        if isinstance(exc, SystemExit):
+            errors.append(f"Discovery pipeline terminated early (exit={exc.code})")
+        else:
+            errors.append(f"Discovery pipeline aborted: {type(exc).__name__}: {exc}")
+        raise
+    finally:
+        if sigterm_registered:
+            signal.signal(signal.SIGTERM, prev_sigterm_handler)
+        if json_out:
+            summary = _build_summary()
+            with open(json_out, "w", encoding="utf-8") as fh:
+                json.dump(summary, fh, indent=2, ensure_ascii=False)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1317,12 +1405,14 @@ def main(argv: list[str] | None = None) -> int:
         _load_dedupe_domains_from_csv(parsed.dedupe_csv) if parsed.dedupe_csv else set()
     )
 
+    manual_language = "es" if parsed.is_spanish else "en"
     print(
         f"🚀 Scanning {len(raw_domains)} domains (Language: {'ES' if parsed.is_spanish else 'EN'})..."
     )
     results: list[dict[str, any]] = []
     seen_run_domains: set[str] = set()
     scanned_count = 0
+    push_failures = 0
 
     for d in raw_domains:
         try:
@@ -1341,7 +1431,7 @@ def main(argv: list[str] | None = None) -> int:
         if delay > 0 and scanned_count > 0:
             time.sleep(delay)
 
-        result = scan_prospect_domain(normalized)
+        result = scan_prospect_domain(normalized, language=manual_language)
         scanned_count += 1
         results.append(result)
 
@@ -1357,9 +1447,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Pushing {result['domain']} to Google Sheet...")
             ok = push_to_google_sheet(result["domain"], is_spanish=parsed.is_spanish)
             print(f"-> Result: {'SUCCESS' if ok else 'FAILED'}")
+            if not ok:
+                push_failures += 1
 
     if parsed.csv_out:
         _write_results_csv(parsed.csv_out, results)
+
+    if push_failures:
+        print(f"❌ Failed to push {push_failures} domain(s) to Google Sheet.")
+        return 1
 
     return 0
 

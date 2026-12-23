@@ -24,6 +24,7 @@ const MAX_EXECUTION_MS = 270000;
 const TIME_LIMIT_RESUME_DELAY_MS = 2 * 60 * 1000;
 const BATCH_CAP_RESUME_DELAY_MS = 24 * 60 * 60 * 1000;
 const LOCK_WAIT_MS = 0;
+const INGEST_LOCK_WAIT_MS = 15000;
 const STATUS_OPTIONS = [
   'PENDING_REVIEW',
   'NEEDS_FALLBACK',
@@ -4262,8 +4263,14 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
   }
 
   const lock = LockService.getScriptLock();
-  if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
-    throw new Error('Could not acquire script lock for prospect ingestion; retry shortly');
+  if (!lock || !lock.tryLock(INGEST_LOCK_WAIT_MS)) {
+    const lockErr = new Error(
+      'Could not acquire script lock for prospect ingestion after waiting ' +
+        INGEST_LOCK_WAIT_MS +
+        'ms; retry shortly'
+    );
+    lockErr.code = 'locked';
+    throw lockErr;
   }
 
   try {
@@ -6215,6 +6222,16 @@ function doPost(e) {
 
     return dispatchGetAction(action);
   } catch (err) {
+    if (err && (err.code === 'locked' || err.code === 'busy')) {
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'error',
+          code: err.code,
+          retryable: true,
+          message: err.message,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'error', message: err.message })
     ).setMimeType(ContentService.MimeType.JSON);
