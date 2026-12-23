@@ -6,6 +6,18 @@ import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 // 5. FootyStorage — Namespaced localStorage per game
 // ────────────────────────────────────────────────────────
 let storageScopeResolver = null;
+const mainCache = new Map();
+const ipCache = new Map();
+const cloneMain = (d) => ({ ...d, history: { ...d.history } });
+const normalizeMain = (p = {}) => ({
+  played: p.played || 0,
+  won: p.won || 0,
+  streak: p.streak || 0,
+  bestStreak: p.bestStreak || 0,
+  lastPlayedDate: p.lastPlayedDate || null,
+  lastPuzzleNum: p.lastPuzzleNum ?? null,
+  history: { ...p.history },
+});
 
 export function setStorageScopeResolver(fn) {
   storageScopeResolver = typeof fn === 'function' ? fn : null;
@@ -32,34 +44,34 @@ export function FootyStorage(gameId, opts) {
     opts && 'persistentPack' in opts ? Boolean(opts.persistentPack) : isLeagueScoped;
   const KEY = `footy_v2_${scopedGameId}`;
   const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
-  let mainRaw, mainData, ipRaw, ipData;
-  const resetMain = () => (mainRaw = mainData = undefined);
-  const resetIp = () => (ipRaw = ipData = undefined);
-  const cloneMain = (d) => ({ ...d, history: { ...d.history } });
-  const normalizeMain = (p = {}) => ({
-    played: p.played || 0,
-    won: p.won || 0,
-    streak: p.streak || 0,
-    bestStreak: p.bestStreak || 0,
-    lastPlayedDate: p.lastPlayedDate || null,
-    lastPuzzleNum: p.lastPuzzleNum ?? null,
-    history: { ...p.history },
-  });
+  const resetMain = () => mainCache.delete(KEY);
+  const resetIp = () => ipCache.delete(INPROGRESS_KEY);
 
-  function load() {
+  function loadRef() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (mainData && raw === mainRaw) return cloneMain(mainData);
-      mainRaw = raw;
-      if (raw) {
-        mainData = normalizeMain(JSON.parse(raw));
-        return cloneMain(mainData);
+      if (!raw) {
+        resetMain();
+        return { raw: null, data: normalizeMain(), todayDate: null, todayResult: null };
       }
-      mainData = null;
+      const cached = mainCache.get(KEY);
+      if (cached && cached.raw === raw) return cached;
+      const entry = {
+        raw,
+        data: normalizeMain(JSON.parse(raw)),
+        todayDate: null,
+        todayResult: null,
+      };
+      mainCache.set(KEY, entry);
+      return entry;
     } catch (_) {
       resetMain();
     }
-    return normalizeMain();
+    return { raw: null, data: normalizeMain(), todayDate: null, todayResult: null };
+  }
+
+  function load() {
+    return cloneMain(loadRef().data);
   }
 
   function save(data) {
@@ -67,8 +79,12 @@ export function FootyStorage(gameId, opts) {
     try {
       const s = JSON.stringify(data);
       localStorage.setItem(KEY, s);
-      mainRaw = s;
-      mainData = cloneMain(data);
+      mainCache.set(KEY, {
+        raw: s,
+        data: cloneMain(data),
+        todayDate: null,
+        todayResult: null,
+      });
     } catch (_) {
       resetMain();
     }
@@ -77,9 +93,15 @@ export function FootyStorage(gameId, opts) {
   function loadInProgressData() {
     try {
       const raw = localStorage.getItem(INPROGRESS_KEY);
-      if (ipRaw !== undefined && raw === ipRaw) return ipData;
-      ipRaw = raw;
-      return (ipData = raw ? JSON.parse(raw) : null);
+      if (!raw) {
+        resetIp();
+        return null;
+      }
+      const cached = ipCache.get(INPROGRESS_KEY);
+      if (cached && cached.raw === raw) return cached.data;
+      const data = JSON.parse(raw);
+      ipCache.set(INPROGRESS_KEY, { raw, data });
+      return data;
     } catch (_) {
       resetIp();
       return null;
@@ -125,30 +147,37 @@ export function FootyStorage(gameId, opts) {
 
   /** Returns true if the user has already completed today's puzzle */
   this.hasPlayedToday = () => {
-    const d = load();
-    return d.lastPlayedDate === todayStr() || Boolean(resolveTodayResult(d));
+    const entry = loadRef();
+    return entry.data.lastPlayedDate === todayStr() || Boolean(resolveTodayResult(entry));
   };
 
-  function resolveTodayResult(d) {
+  function resolveTodayResult(entry) {
     const today = todayStr();
+    if (entry.todayDate === today) return entry.todayResult;
+    const d = entry.data;
     const lk =
       d.lastPlayedDate === today && d.lastPuzzleNum !== null ? String(d.lastPuzzleNum) : '';
-    if (lk && !isArchiveKey(lk) && d.history[lk]) return d.history[lk];
-    return (
-      Object.entries(d.history || {}).find(
-        ([k, v]) => !isArchiveKey(k) && v?.date === today
-      )?.[1] || null
-    );
+    const res =
+      lk && !isArchiveKey(lk) && d.history[lk]
+        ? d.history[lk]
+        : Object.entries(d.history || {}).find(
+            ([k, v]) => !isArchiveKey(k) && v?.date === today
+          )?.[1] || null;
+    entry.todayDate = today;
+    entry.todayResult = res;
+    return res;
   }
 
   function writeRawInProgress(payload) {
     resetIp();
     try {
       const s = payload ? JSON.stringify(payload) : null;
-      if (s) localStorage.setItem(INPROGRESS_KEY, s);
-      else localStorage.removeItem(INPROGRESS_KEY);
-      ipRaw = s;
-      ipData = payload || null;
+      if (s) {
+        localStorage.setItem(INPROGRESS_KEY, s);
+        ipCache.set(INPROGRESS_KEY, { raw: s, data: payload });
+      } else {
+        localStorage.removeItem(INPROGRESS_KEY);
+      }
     } catch (_) {
       resetIp();
     }
@@ -161,8 +190,9 @@ export function FootyStorage(gameId, opts) {
     return data?.state && (isPersistentPack || data.date === todayStr()) ? data : null;
   }
 
-  function resolveTodayStatus(d) {
-    let res = resolveTodayResult(d);
+  function resolveTodayStatus(entry) {
+    const d = entry.data;
+    let res = resolveTodayResult(entry);
     if (!res) {
       const data = getActiveInProgress();
       if (data) return { status: 'in_progress', state: data.state, puzzleNum: data.puzzleNum };
@@ -185,7 +215,10 @@ export function FootyStorage(gameId, opts) {
   }
 
   /** Returns today's completed result if present */
-  this.getTodayResult = () => resolveTodayResult(load());
+  this.getTodayResult = () => {
+    const res = resolveTodayResult(loadRef());
+    return res ? { ...res } : null;
+  };
 
   /** Returns true if this specific puzzleNum is already in history */
   this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) =>
@@ -194,14 +227,14 @@ export function FootyStorage(gameId, opts) {
   /** Get stored puzzle result or null */
   this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
     const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
-    const d = load();
+    const d = loadRef().data;
     const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
     const res = d.history[histKey] || null;
     // Strict date verification: ignore stale results from previous calendar dates or missing dates
     if (res && !archiveMode && !isPersistentPack && res.date !== todayStr()) {
       return null;
     }
-    return res;
+    return res ? { ...res } : null;
   };
 
   /** Reset a specific puzzle from history (e.g. for replay / practice mode or recovering corrupt state) */
@@ -361,14 +394,17 @@ export function FootyStorage(gameId, opts) {
   this.hasInProgressToday = () => !this.hasPlayedToday() && Boolean(getActiveInProgress());
 
   /** Returns comprehensive today status: 'won' | 'partial' | 'loss' | 'in_progress' | 'unplayed' */
-  this.getTodayStatus = () => resolveTodayStatus(load());
+  this.getTodayStatus = () => resolveTodayStatus(loadRef());
 
   const withActiveStreak = (d) => ({ ...d, streak: getActiveStreak(d) });
 
   /** Returns today's status and full stats in a single storage read pass */
   this.getLobbyState = () => {
-    const d = load();
-    return { todayStatus: resolveTodayStatus(d), stats: withActiveStreak(d) };
+    const entry = loadRef();
+    return {
+      todayStatus: resolveTodayStatus(entry),
+      stats: withActiveStreak(cloneMain(entry.data)),
+    };
   };
 
   /** Record a completed game result */
@@ -431,10 +467,10 @@ export function FootyStorage(gameId, opts) {
   this.getStats = () => withActiveStreak(load());
 
   /** Get streak from stored data */
-  this.getStreak = () => getActiveStreak(load());
+  this.getStreak = () => getActiveStreak(loadRef().data);
 
   /** Get best streak */
-  this.getBestStreak = () => load().bestStreak;
+  this.getBestStreak = () => loadRef().data.bestStreak;
 }
 
 FootyStorage.setScopeResolver = setStorageScopeResolver;

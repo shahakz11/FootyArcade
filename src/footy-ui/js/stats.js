@@ -102,29 +102,12 @@ function classifyStatsBucket(gameId, entry) {
   return entry.won ? '100%' : 'missed';
 }
 
-export function computeGameStatsData(gameId, storageOpts) {
-  const storage = new FootyStorage(gameId, storageOpts);
-  const stats = storage.getStats();
+function buildGameStatsData(gameId, stats, todayStatus) {
   const played = Number(stats.played) || 0;
   const won = Number(stats.won) || 0;
   const winPct = played > 0 ? Math.round((won / played) * 100) : 0;
   const streak = Number(stats.streak) || 0;
   const bestStreak = Number(stats.bestStreak) || 0;
-  const hasPlayedToday = storage.hasPlayedToday();
-  const todayResult = hasPlayedToday ? storage.getTodayResult() : null;
-  const todayStatus =
-    typeof storage.getTodayStatus === 'function'
-      ? storage.getTodayStatus()
-      : {
-          status: hasPlayedToday
-            ? todayResult?.won || todayResult?.outcome === 'win'
-              ? 'won'
-              : todayResult?.outcome === 'partial'
-                ? 'partial'
-                : 'loss'
-            : 'unplayed',
-        };
-  const todayBucket = todayResult ? classifyStatsBucket(gameId, todayResult) : null;
 
   const isClueGame = CLUE_STATS_GAMES.has(gameId);
   const isEs = isSpanishLocale();
@@ -141,7 +124,13 @@ export function computeGameStatsData(gameId, storageOpts) {
     counts[b.key] = 0;
   });
 
+  const today = todayStr();
   const history = stats.history || {};
+  const lk =
+    stats.lastPlayedDate === today && stats.lastPuzzleNum !== null
+      ? String(stats.lastPuzzleNum)
+      : '';
+  let todayResult = lk && !lk.startsWith('bit_') && history[lk] ? history[lk] : null;
   let totalDistributed = 0;
   let bestTimeSec = null;
   let totalTimeSec = 0;
@@ -149,6 +138,7 @@ export function computeGameStatsData(gameId, storageOpts) {
   Object.keys(history).forEach((k) => {
     if (typeof k === 'string' && k.startsWith('bit_')) return;
     const entry = history[k];
+    if (!todayResult && entry?.date === today) todayResult = entry;
     const bucket = classifyStatsBucket(gameId, entry);
     if (bucket && Object.prototype.hasOwnProperty.call(counts, bucket)) {
       counts[bucket]++;
@@ -164,6 +154,8 @@ export function computeGameStatsData(gameId, storageOpts) {
       }
     }
   });
+  const hasPlayedToday = stats.lastPlayedDate === today || Boolean(todayResult);
+  const todayBucket = todayResult ? classifyStatsBucket(gameId, todayResult) : null;
   const avgTimeSec = timedWins > 0 ? Math.round(totalTimeSec / timedWins) : null;
 
   let maxCount = 0;
@@ -203,6 +195,11 @@ export function computeGameStatsData(gameId, storageOpts) {
   };
 }
 
+export function computeGameStatsData(gameId, storageOpts) {
+  const { todayStatus, stats } = new FootyStorage(gameId, storageOpts).getLobbyState();
+  return buildGameStatsData(gameId, stats, todayStatus);
+}
+
 export function computeLobbyStatsData(referenceDate) {
   const isEs = isSpanishLocale();
   const lang = isEs ? 'es' : 'en';
@@ -213,9 +210,11 @@ export function computeLobbyStatsData(referenceDate) {
   const rawRecords = [];
 
   const games = GAMES_REGISTRY.map((regEntry) => {
-    const storage = new FootyStorage(regEntry.id, { dailyOnly: true });
-    rawRecords.push(storage.getStats());
-    const data = computeGameStatsData(regEntry.id, { dailyOnly: true });
+    const { todayStatus, stats } = new FootyStorage(regEntry.id, {
+      dailyOnly: true,
+    }).getLobbyState();
+    rawRecords.push(stats);
+    const data = buildGameStatsData(regEntry.id, stats, todayStatus);
     totalPlayed += data.played;
     totalWon += data.won;
     if (data.bestStreak > bestGameStreak) bestGameStreak = data.bestStreak;

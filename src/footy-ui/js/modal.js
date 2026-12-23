@@ -252,6 +252,34 @@ export function FootyModal(cfg, facade) {
       const n = Number(v);
       return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
     };
+    let activeStorage = null;
+    let activeLobbyState = null;
+    const getActiveStorage = () => {
+      if (!activeStorage && activeGameId && activeGameId !== 'lobby') {
+        activeStorage = new FootyStorage(activeGameId);
+      }
+      return activeStorage;
+    };
+    const getActiveLobbyState = () => {
+      if (!activeLobbyState) {
+        const st = getActiveStorage();
+        if (st) activeLobbyState = st.getLobbyState();
+      }
+      return activeLobbyState;
+    };
+    const statusByGameId = new Map();
+    let dailySnapshot = null;
+    const getDailySnapshot = () => {
+      if (!dailySnapshot) {
+        dailySnapshot = FootyDailyProgress.getSnapshot({
+          excludeGameId: activeGameId,
+          context: 'game',
+          lang,
+          ...(statusByGameId.size ? { statusByGameId } : {}),
+        });
+      }
+      return dailySnapshot;
+    };
     let resolvedSolveTimeSec = posSec(
       opts.solveTimeSec ??
         (!isRestore
@@ -260,7 +288,7 @@ export function FootyModal(cfg, facade) {
     );
     if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
       try {
-        const st = new FootyStorage(activeGameId);
+        const st = getActiveStorage();
         const stored =
           (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
           st.getTodayResult();
@@ -275,21 +303,30 @@ export function FootyModal(cfg, facade) {
       playSfx(outcome);
       let storageStats = null;
       try {
-        if (activeGameId && activeGameId !== 'lobby') {
-          storageStats = new FootyStorage(activeGameId).getStats();
-        }
+        storageStats = getActiveLobbyState()?.stats || null;
       } catch (_) {}
       const leagueSlug = activeLeague?.slug || '';
       let totalPlayed = 0;
       let activeCounted = false;
       const sumPlayed = (ids, dailyOnly) => {
+        const collectStatus = dailyOnly !== Boolean(leagueSlug);
         for (const id of ids) {
           try {
-            const isActive = id === activeGameId && dailyOnly !== Boolean(leagueSlug);
-            const st =
-              isActive && storageStats
-                ? storageStats
-                : new FootyStorage(id, dailyOnly ? { dailyOnly: true } : undefined).getStats();
+            const isActive = id === activeGameId && collectStatus;
+            let st;
+            if (isActive && activeLobbyState) {
+              st = activeLobbyState.stats;
+              statusByGameId.set(id, activeLobbyState.todayStatus);
+            } else if (collectStatus) {
+              const ls = new FootyStorage(
+                id,
+                dailyOnly ? { dailyOnly: true } : undefined
+              ).getLobbyState();
+              st = ls.stats;
+              statusByGameId.set(id, ls.todayStatus);
+            } else {
+              st = new FootyStorage(id, dailyOnly ? { dailyOnly: true } : undefined).getStats();
+            }
             totalPlayed += Number(st?.played) || 0;
             if (isActive) activeCounted = true;
           } catch (_) {}
@@ -315,11 +352,7 @@ export function FootyModal(cfg, facade) {
       if (!activeCounted && storageStats) totalPlayed += Number(storageStats.played) || 0;
       let dailyCompleted;
       try {
-        const snap = FootyDailyProgress.getSnapshot({
-          excludeGameId: activeGameId,
-          context: 'game',
-          lang,
-        });
+        const snap = getDailySnapshot();
         if (typeof snap?.completed === 'number') dailyCompleted = snap.completed;
       } catch (_) {}
       const streakValue =
@@ -1130,7 +1163,7 @@ export function FootyModal(cfg, facade) {
               0,
               typeof p.solved === 'number'
                 ? p.solved
-                : Object.keys(new FootyStorage(activeGameId).getStats().history || {}).filter(
+                : Object.keys(getActiveLobbyState()?.stats?.history || {}).filter(
                     (k) => !k.startsWith('bit_')
                   ).length
             )
@@ -1270,11 +1303,7 @@ export function FootyModal(cfg, facade) {
             );
           }
         } else {
-          const snapshot = FootyDailyProgress.getSnapshot({
-            excludeGameId: activeGameId,
-            context: 'game',
-            lang,
-          });
+          const snapshot = getDailySnapshot();
 
           const playedLabel = snapshot.allCompleted
             ? uiT(
