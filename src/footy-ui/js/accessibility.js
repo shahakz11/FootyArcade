@@ -522,7 +522,7 @@ export const FootyDialog = (() => {
 // ────────────────────────────────────────────────────────
 // 2b. Shared Focus Handoff Helpers (WCAG 2.2 SC 2.4.3)
 // ────────────────────────────────────────────────────────
-export function isElementFocusableTarget(el) {
+function isElementFocusableTarget(el) {
   if (!el || typeof el.focus !== 'function') return false;
   if (el.isConnected === false) return false;
   if (el.disabled) return false;
@@ -530,7 +530,7 @@ export function isElementFocusableTarget(el) {
   return FootyDialog.isElementVisible(el, boundary);
 }
 
-export function resolveFocusElement(candidate) {
+function resolveFocusElement(candidate) {
   if (!candidate) return null;
   if (typeof candidate === 'string') {
     if (typeof document === 'undefined' || typeof document.querySelector !== 'function')
@@ -544,7 +544,7 @@ export function resolveFocusElement(candidate) {
   return candidate;
 }
 
-export function queryContainerFocusables(container, itemSelector) {
+function queryContainerFocusables(container, itemSelector) {
   if (!container) return [];
   if (itemSelector && typeof container.querySelectorAll === 'function') {
     let matches;

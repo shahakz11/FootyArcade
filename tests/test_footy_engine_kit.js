@@ -507,4 +507,180 @@ for (const lang of ['en', 'es']) {
   }
 }
 
-console.log('test_footy_engine_kit.js: all checks passed');
+// 9. loadPassAndPlay & bindPassAndPlay: script-src derivation, /es/games/ fallback, deduplication, click & auto-open
+(async () => {
+  // 9a. Script-src derivation preserves version query & relative prefix + deduplicates in-flight promise
+  {
+    const appended = [];
+    const { kit, sandbox } = loadKit({
+      location: { pathname: '/games/anyone_but.html', search: '' },
+      document: {
+        head: { appendChild: (s) => appended.push(s) },
+        createElement: (tag) => ({
+          tag,
+          removed: false,
+          remove() {
+            this.removed = true;
+          },
+        }),
+        querySelector: (sel) =>
+          sel.includes('footy-engine-kit')
+            ? { getAttribute: () => '../games/footy-engine-kit.min.js?v=30' }
+            : null,
+      },
+    });
+    const p1 = kit.loadPassAndPlay();
+    const p2 = kit.loadPassAndPlay();
+    assert.strictEqual(p1, p2, 'Concurrent loadPassAndPlay calls must share in-flight promise');
+    assert.strictEqual(appended.length, 1, 'Only one script tag should be appended');
+    assert.strictEqual(appended[0].src, '../games/footy-pass-and-play.min.js?v=30');
+    const fakeCtrl = { openSetup() {} };
+    sandbox.FootyPassAndPlay = fakeCtrl;
+    appended[0].onload();
+    assert.strictEqual(await p1, fakeCtrl);
+    // Subsequent call resolves immediately without appending another script
+    assert.strictEqual(await kit.loadPassAndPlay(), fakeCtrl);
+    assert.strictEqual(appended.length, 1);
+  }
+
+  // 9b. Fallback URL resolution for /es/games/ vs /games/ when script tag is absent
+  for (const [pathname, expectedSrc] of [
+    ['/es/games/anyone_but.html', '../../games/footy-pass-and-play.min.js'],
+    ['/games/anyone_but.html', '../games/footy-pass-and-play.min.js'],
+  ]) {
+    const appended = [];
+    const { kit, sandbox } = loadKit({
+      location: { pathname, search: '' },
+      document: {
+        head: { appendChild: (s) => appended.push(s) },
+        createElement: (tag) => ({ tag, remove() {} }),
+        querySelector: () => null,
+      },
+    });
+    const p = kit.loadPassAndPlay();
+    assert.strictEqual(appended[0].src, expectedSrc, `Unexpected fallback src for ${pathname}`);
+    sandbox.FootyPassAndPlay = { ok: true };
+    appended[0].onload();
+    assert.deepStrictEqual(await p, { ok: true });
+  }
+
+  // 9c. Missing mount target rejects cleanly; load error resets promise for retry
+  {
+    const { kit } = loadKit({
+      document: { head: null, body: null, querySelector: () => null },
+    });
+    await assert.rejects(() => kit.loadPassAndPlay(), /Pass & Play load failed/);
+
+    const appended = [];
+    const { kit: retryKit, sandbox } = loadKit({
+      document: {
+        head: { appendChild: (s) => appended.push(s) },
+        createElement: (tag) => ({
+          tag,
+          removed: false,
+          remove() {
+            this.removed = true;
+          },
+        }),
+        querySelector: () => null,
+      },
+    });
+    const failed = retryKit.loadPassAndPlay();
+    appended[0].onerror(new Error('network'));
+    await assert.rejects(() => failed, /network/);
+    assert.strictEqual(appended[0].removed, true);
+
+    const retry = retryKit.loadPassAndPlay();
+    assert.strictEqual(appended.length, 2, 'Retry after failure should append a new script');
+    sandbox.FootyPassAndPlay = { retried: true };
+    appended[1].onload();
+    assert.deepStrictEqual(await retry, { retried: true });
+  }
+
+  // 9d. bindPassAndPlay: button click binding, adapter getter, error suppression, and ?mode=pass-and-play auto-open
+  {
+    const btn = makeButton();
+    const opened = [];
+    const timers = [];
+    let loadErrors = 0;
+    const { kit } = loadKit({
+      location: { pathname: '/es/games/top_scorers.html', search: '?mode=pass-and-play' },
+      elements: { 'pnp-trigger-btn': btn },
+      FootyUI: {
+        notifyLoadError: () => {
+          loadErrors += 1;
+        },
+      },
+      globals: {
+        FootyPassAndPlay: { openSetup: (adapter) => opened.push(adapter) },
+        setTimeout: (fn, delay) => timers.push({ fn, delay }),
+      },
+    });
+    kit.bindPassAndPlay(() => ({ gameId: 'top_scorers' }));
+    assert.strictEqual(timers.length, 1, '?mode=pass-and-play must schedule auto-open');
+    assert.strictEqual(timers[0].delay, 0);
+
+    btn.click();
+    await Promise.resolve();
+    assert.deepStrictEqual(opened, [{ gameId: 'top_scorers' }]);
+
+    timers[0].fn();
+    await Promise.resolve();
+    assert.strictEqual(opened.length, 2, 'Auto-open timer must invoke openSetup');
+    assert.strictEqual(loadErrors, 0);
+
+    // Custom buttonId and safe error suppression when load fails
+    const customBtn = makeButton();
+    let customErrors = 0;
+    const { kit: failKit } = loadKit({
+      location: { pathname: '/games/more_or_less.html', search: '' },
+      elements: { 'custom-pnp-btn': customBtn },
+      document: { head: null, body: null, querySelector: () => null },
+      FootyUI: {
+        notifyLoadError: () => {
+          customErrors += 1;
+        },
+      },
+      globals: { setTimeout },
+    });
+    failKit.bindPassAndPlay({ gameId: 'more_or_less' }, { buttonId: 'custom-pnp-btn' });
+    customBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.strictEqual(
+      customErrors,
+      1,
+      'Load errors must be caught and forwarded to notifyLoadError'
+    );
+  }
+
+  // 9e. Static guard: zero duplicated loadPassAndPlay or #pnp-trigger-btn wiring in the 5 Pass & Play engines
+  {
+    const pnpEngines = [
+      path.join('src', 'engines', 'anyone_but.js'),
+      path.join('src', 'engines', 'more_or_less.js'),
+      path.join('src', 'engines', 'passport_fc.js'),
+      path.join('src', 'engines', 'this_and_that.js'),
+      path.join('games', 'footy-top10-engine.js'),
+    ];
+    for (const rel of pnpEngines) {
+      const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      assert.ok(
+        !src.includes('function loadPassAndPlay'),
+        `${rel} must not define a local loadPassAndPlay`
+      );
+      assert.ok(
+        !src.includes('pnp-trigger-btn'),
+        `${rel} must not duplicate #pnp-trigger-btn trigger wiring`
+      );
+      assert.ok(
+        src.includes('bindPassAndPlay(') || src.includes('bindPassAndPlay?.('),
+        `${rel} must delegate Pass & Play bootstrap to FootyEngineKit.bindPassAndPlay`
+      );
+    }
+  }
+
+  console.log('test_footy_engine_kit.js: all checks passed');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

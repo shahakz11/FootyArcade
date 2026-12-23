@@ -174,6 +174,16 @@ function _buildChallengePayloadFromOpts(opts) {
   const lives = opts.lives ?? 0;
   const name = opts.challengerName ?? getChallengeName();
   const payload = { score, maxScore, lives, outcome, name };
+  const meta = getActiveGameMetadata();
+  const resolvedGameId = opts.gameId || (meta.gameId && meta.gameId !== 'lobby' ? meta.gameId : '');
+  const resolvedPuzzleNum =
+    opts.puzzleNum != null && Number.isInteger(Number(opts.puzzleNum)) && Number(opts.puzzleNum) > 0
+      ? Number(opts.puzzleNum)
+      : Number.isInteger(meta.puzzleNum) && meta.puzzleNum > 0
+        ? meta.puzzleNum
+        : 0;
+  if (resolvedGameId) payload.gameId = resolvedGameId;
+  if (resolvedPuzzleNum > 0) payload.puzzleNum = resolvedPuzzleNum;
   if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
     payload.rarityScore = Math.round(Number(opts.rarityScore));
   }
