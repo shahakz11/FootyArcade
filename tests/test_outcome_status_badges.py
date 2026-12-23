@@ -128,7 +128,7 @@ class TestOutcomeStatusBadges(unittest.TestCase):
     def test_css_defines_badge_and_forced_colors_rules(self):
         """Verify games/footy-ui.css defines pill, compact, semantic, and forced-colors styles."""
         css_path = os.path.join(ROOT_DIR, "games", "footy-ui.css")
-        with open(css_path, "r", encoding="utf-8") as fh:
+        with open(css_path, encoding="utf-8") as fh:
             css = fh.read()
 
         for selector in [
@@ -146,7 +146,7 @@ class TestOutcomeStatusBadges(unittest.TestCase):
         import re
 
         engine_path = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
-        with open(engine_path, "r", encoding="utf-8") as fh:
+        with open(engine_path, encoding="utf-8") as fh:
             engine_js = fh.read()
         self.assertIn(
             "FootyUI.renderOutcomeBadge",
@@ -162,7 +162,7 @@ class TestOutcomeStatusBadges(unittest.TestCase):
         top10_modes = {"top_transfers", "top_scorers"}
         for gid in FOUR_GAMES:
             with open(
-                os.path.join(ROOT_DIR, "src", "engines", f"{gid}.js"), "r", encoding="utf-8"
+                os.path.join(ROOT_DIR, "src", "engines", f"{gid}.js"), encoding="utf-8"
             ) as fh:
                 engine = fh.read()
             if gid in top10_modes:
@@ -184,7 +184,7 @@ class TestOutcomeStatusBadges(unittest.TestCase):
                 os.path.join(ROOT_DIR, "es", "games", f"{gid}.html"),
             ]
             for fpath in paths:
-                with open(fpath, "r", encoding="utf-8") as fh:
+                with open(fpath, encoding="utf-8") as fh:
                     html = fh.read()
 
                 self.assertIn(

@@ -502,7 +502,7 @@ def load_player_appearances_by_league():
         return {}
     print("  Loading appearances.csv for league membership...")
     result = defaultdict(set)
-    with open(app_file, "r", encoding="utf-8", newline="") as f:
+    with open(app_file, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         for row in reader:
             pid = (row.get("player_id") or "").strip()
@@ -519,7 +519,7 @@ def load_dc_player_name_map():
     if not os.path.exists(pf):
         return {}
     result = {}
-    with open(pf, "r", encoding="utf-8", newline="") as f:
+    with open(pf, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         for row in reader:
             pid = (row.get("player_id") or "").strip()
@@ -1115,7 +1115,7 @@ def verify_output(output_path):
     """Run post-generation sanity checks."""
     print("\n=== Verifying generated CSV ===")
     errors = []
-    with open(output_path, "r", encoding="utf-8") as f:
+    with open(output_path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
     print(f"  Rows: {len(rows)}")
@@ -1211,7 +1211,7 @@ def refresh_existing_metadata(csv_path=OUTPUT_CSV):
         if nk not in by_norm or pi.get("MarketValue", 0) > by_norm[nk].get("MarketValue", 0):
             by_norm[nk] = pi
 
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         rows = list(reader)
@@ -1503,7 +1503,7 @@ def main():
 
     # Print sample puzzles
     print("\n=== Sample Puzzles (Days 1-5) ===")
-    with open(OUTPUT_CSV, "r", encoding="utf-8") as f:
+    with open(OUTPUT_CSV, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for i, row in enumerate(reader):
             if i >= 5:

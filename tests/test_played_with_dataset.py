@@ -15,7 +15,7 @@ class TestPlayedWithDataset(unittest.TestCase):
         self.assertTrue(os.path.exists(CSV_PATH), f"{CSV_PATH} does not exist")
 
     def test_puzzle_count_and_steps(self):
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         self.assertEqual(len(rows), 365 * 5, f"Expected 1825 rows, got {len(rows)}")
@@ -69,7 +69,7 @@ class TestPlayedWithDataset(unittest.TestCase):
             )
 
     def test_unique_mystery_players_across_all_days(self):
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         day_to_mystery = {}

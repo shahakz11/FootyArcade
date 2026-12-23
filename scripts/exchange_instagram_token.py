@@ -26,7 +26,7 @@ def exchange_and_save_token(input_token):
         print(f"❌ Configuration file not found at {CONFIG_FILE}")
         return False
 
-    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+    with open(CONFIG_FILE, encoding="utf-8") as f:
         config = json.load(f)
 
     app_id = config.get("app_id")

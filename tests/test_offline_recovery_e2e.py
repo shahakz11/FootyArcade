@@ -22,7 +22,7 @@ SW_PATH = os.path.join(REPO_ROOT, "sw.js")
 
 def _parse_sw_config() -> tuple[str, list[str]]:
     """Parse CACHE_NAME and PRECACHE_ASSETS directly from sw.js."""
-    with open(SW_PATH, "r", encoding="utf-8") as f:
+    with open(SW_PATH, encoding="utf-8") as f:
         sw_source = f.read()
 
     cache_match = re.search(r"const\s+CACHE_NAME\s*=\s*'([^']+)'", sw_source)
