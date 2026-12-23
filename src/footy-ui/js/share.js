@@ -805,12 +805,33 @@ function _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum) {
     } catch (_) {}
   }
 
+  const rawSubtitle = (opts.targetName || '').trim();
+  let subtitle = rawSubtitle;
+  if (resolvedGameId === 'transfer_destination') {
+    subtitle = isEs
+      ? `Trayectoria del Jugador (${maxScore} Fichajes)`
+      : `Mystery Player Career Path (${maxScore} Transfers)`;
+  } else if (resolvedGameId === 'club_connect') {
+    subtitle = isEs ? 'Conexión de Club Misterioso' : 'Mystery Club Connection';
+  } else if (resolvedGameId === 'player_chain') {
+    subtitle = isEs
+      ? `Cadena de Compañeros (${maxScore} Pasos)`
+      : `Teammate Chain (${maxScore} Steps)`;
+  } else if (resolvedGameId === 'played_with') {
+    subtitle = isEs ? 'Compañeros del Jugador Misterioso' : 'Mystery Player Teammates';
+  } else if (
+    resolvedGameId === 'this_and_that' &&
+    (!rawSubtitle || /^(this\s*&\s*that|esto\s+y\s+aquello)$/i.test(rawSubtitle))
+  ) {
+    subtitle = isEs ? 'Intersección de Futbolistas' : 'Footballer Intersection';
+  }
+
   return {
     gameId: resolvedGameId,
     gameName,
     puzzleNum: resolvedPuzzleNum,
     leagueName,
-    subtitle: (opts.targetName || '').trim(),
+    subtitle,
     emojiGrid,
     score,
     maxScore,
