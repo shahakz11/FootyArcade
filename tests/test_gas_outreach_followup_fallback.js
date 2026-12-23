@@ -103,13 +103,14 @@ function createMockSheet(name, initialRows = []) {
   };
 }
 
-function createMockThread(id, messages = []) {
+function createMockThread(id, messages = [], { firstMessageSubject = '' } = {}) {
   const replies = [];
   return {
     _id: id,
     _replies: replies,
     getId: () => id,
     getMessages: () => messages,
+    getFirstMessageSubject: () => firstMessageSubject,
     reply: (body, opts) => {
       replies.push({ body, opts });
     },
@@ -131,6 +132,8 @@ function loadSandbox({
   scriptProperties = {},
   threadsById = {},
   activeUserEmail = 'ops@playmaker.best',
+  scriptTimeZone = 'Asia/Jerusalem',
+  includeUtilitiesFormatDate = true,
   remainingQuota = 100,
   lockAvailable = true,
   dateNow = null,
@@ -194,14 +197,36 @@ function loadSandbox({
   const sandbox = {
     console: { log: () => {}, warn: () => {}, error: () => {} },
     Logger: { log: () => {} },
-    Utilities: {
-      sleep: (ms) => {
-        sleepCalls.push(ms);
+    Utilities: Object.assign(
+      {
+        sleep: (ms) => {
+          sleepCalls.push(ms);
+        },
       },
-    },
+      includeUtilitiesFormatDate
+        ? {
+            formatDate: (date, tz, format) => {
+              if (format !== 'yyyy-MM-dd') {
+                throw new Error('Unsupported mock formatDate pattern: ' + format);
+              }
+              const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: tz,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+              }).formatToParts(date);
+              const year = parts.find((p) => p.type === 'year').value;
+              const month = parts.find((p) => p.type === 'month').value;
+              const day = parts.find((p) => p.type === 'day').value;
+              return `${year}-${month}-${day}`;
+            },
+          }
+        : {}
+    ),
     Session: {
       getActiveUser: () => ({ getEmail: () => activeUserEmail }),
       getEffectiveUser: () => ({ getEmail: () => activeUserEmail }),
+      getScriptTimeZone: () => scriptTimeZone,
     },
     LockService: {
       getScriptLock: () => ({
@@ -759,7 +784,7 @@ function runTests() {
     {
       const enSheet = createMockSheet('Outreach - English', buildEnRows());
       const esSheet = createMockSheet('Outreach - Spanish', buildEsRows());
-      const { sandbox, draftSends } = loadSandbox({
+      const { sandbox, draftSends, sentEmails } = loadSandbox({
         sheets: {
           'Outreach - English': enSheet,
           'Outreach - Spanish': esSheet,
@@ -788,14 +813,40 @@ function runTests() {
       assert.strictEqual(res.followups.sentEs, 1);
       assert.strictEqual(res.sent, 1, 'Remaining daily cap (3 - 2 = 1) used by initial send');
       assert.strictEqual(draftSends.length, 1);
+      assert.strictEqual(
+        sentEmails.length,
+        2,
+        'Follow-ups must be dispatched via GmailApp.sendEmail to prospect addresses'
+      );
 
-      // Verify EN follow-up reply content & sheet state
-      assert.strictEqual(thrDueEn._replies.length, 1);
+      // Verify thread.reply() is NEVER called on self-only threads
+      assert.strictEqual(
+        thrDueEn._replies.length,
+        0,
+        'EN follow-up must not call thread.reply() on a self-only thread'
+      );
+      assert.strictEqual(
+        thrDueEs._replies.length,
+        0,
+        'ES follow-up must not call thread.reply() on a self-only thread'
+      );
+
+      // Verify EN follow-up dispatch, UTMs, compliance footer, & sheet state
+      const enFollowUp = sentEmails[0];
+      assert.strictEqual(enFollowUp.recipient, 'due@enpartner.com');
+      assert.strictEqual(enFollowUp.subject, 'Re: Subj');
+      assert.strictEqual(enFollowUp.opts.name, 'Alex Rivera (Playmaker)');
+      assert.strictEqual(enFollowUp.opts.replyTo, 'alex@playmaker.best');
       assert.ok(
-        thrDueEn._replies[0].body.includes('reply with "unsubscribe"'),
+        enFollowUp.body.includes(
+          'https://playmaker.best/?utm_source=due_en_partner&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=followup_7d'
+        ),
+        'EN follow-up must contain full UTM-tagged Playmaker URL'
+      );
+      assert.ok(
+        enFollowUp.body.includes('reply with "unsubscribe"'),
         'EN follow-up must include OUTREACH_OPTOUT_EN'
       );
-      assert.strictEqual(thrDueEn._replies[0].opts.name, 'Alex Rivera (Playmaker)');
       assert.strictEqual(enSheet._rows[1][11], 2, 'Follow-Up Stage must advance to 2');
       assert.strictEqual(enSheet._rows[1][12], '', 'Next Action Date must be cleared');
       assert.ok(
@@ -803,10 +854,28 @@ function runTests() {
         'Notes / Log must record timestamped follow-up note'
       );
 
-      // Verify ES follow-up reply content & sheet state
-      assert.strictEqual(thrDueEs._replies.length, 1);
+      // Verify ES follow-up dispatch, UTMs, neutral Latin-American Spanish, compliance footer, & sheet state
+      const esFollowUp = sentEmails[1];
+      assert.strictEqual(esFollowUp.recipient, 'socio@espartner.es');
+      assert.strictEqual(esFollowUp.subject, 'Re: Asunto');
+      assert.strictEqual(esFollowUp.opts.name, 'Alex Rivera (Playmaker)');
+      assert.strictEqual(esFollowUp.opts.replyTo, 'alex@playmaker.best');
       assert.ok(
-        thrDueEs._replies[0].body.includes('responde con "baja"'),
+        esFollowUp.body.includes(
+          'https://playmaker.best/es/?utm_source=socio_es&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=followup_7d'
+        ),
+        'ES follow-up must contain full UTM-tagged Playmaker /es/ URL'
+      );
+      assert.ok(
+        esFollowUp.body.includes('Si les encaja') && esFollowUp.body.includes('con su comunidad'),
+        'ES follow-up must use neutral Latin-American Spanish (les, su)'
+      );
+      assert.ok(
+        !/\b(?:os|vuestr[ao]s?)\b/i.test(esFollowUp.body),
+        'ES follow-up must not use Castilian vosotros forms'
+      );
+      assert.ok(
+        esFollowUp.body.includes('responde con "baja"'),
         'ES follow-up must include OUTREACH_OPTOUT_ES'
       );
       assert.strictEqual(esSheet._rows[1][11], 2);
@@ -822,8 +891,9 @@ function runTests() {
       // Re-running pipeline must send 0 follow-ups (hard one-touch cap)
       const secondRun = sandbox.runDailyOutreachPipeline();
       assert.strictEqual(secondRun.followups.sent, 0);
-      assert.strictEqual(thrDueEn._replies.length, 1);
-      assert.strictEqual(thrDueEs._replies.length, 1);
+      assert.strictEqual(sentEmails.length, 2);
+      assert.strictEqual(thrDueEn._replies.length, 0);
+      assert.strictEqual(thrDueEs._replies.length, 0);
     }
 
     // 3c: LockService contention prevents concurrent follow-up sends
@@ -981,6 +1051,171 @@ function runTests() {
 
     console.log(
       '  ✓ Fallback copy builder (EN/ES social DM & web form), Fallback Queue summary, weekly digest, trigger installer, and onOpen() menu verified'
+    );
+  }
+
+  // 5. Timezone normalization (Asia/Jerusalem), Re: subject fallback, empty-company greetings, & neutral ES copy
+  {
+    // 5a: Asia/Jerusalem Date cell normalization (winter UTC+2 & summer DST UTC+3) with and without Utilities.formatDate
+    const winterMidnightJerusalem = new Date('2026-12-21T22:00:00.000Z'); // 2026-12-22 00:00 Asia/Jerusalem
+    const summerMidnightJerusalem = new Date('2026-07-14T21:00:00.000Z'); // 2026-07-15 00:00 Asia/Jerusalem
+
+    for (const includeUtilitiesFormatDate of [true, false]) {
+      const { sandbox } = loadSandbox({
+        scriptTimeZone: 'Asia/Jerusalem',
+        includeUtilitiesFormatDate,
+      });
+      assert.strictEqual(
+        sandbox.normalizeIsoDateOnly(winterMidnightJerusalem),
+        '2026-12-22',
+        'Winter Asia/Jerusalem midnight Date cell must not shift to previous UTC day'
+      );
+      assert.strictEqual(
+        sandbox.normalizeIsoDateOnly(summerMidnightJerusalem),
+        '2026-07-15',
+        'Summer DST Asia/Jerusalem midnight Date cell must not shift to previous UTC day'
+      );
+      assert.strictEqual(
+        sandbox.formatIsoDateOnly(winterMidnightJerusalem.getTime()),
+        '2026-12-22',
+        'formatIsoDateOnly must use script timezone rather than UTC'
+      );
+    }
+
+    // 5b: End-to-end day-6 vs day-7 trigger with Date cell + thread subject fallback + no double Re: + empty company greetings
+    const thrFallbackSubj = createMockThread(
+      'thr_fallback_subj',
+      [createMockMessage('ops@playmaker.best', 'Initial EN pitch')],
+      { firstMessageSubject: 'Daily football trivia partnership' }
+    );
+    const thrAlreadyRe = createMockThread(
+      'thr_already_re',
+      [createMockMessage('ops@playmaker.best', 'Initial ES pitch')],
+      { firstMessageSubject: 'Ignored thread subject' }
+    );
+
+    const buildTzEnRows = () => [
+      FULL_HEADERS,
+      [
+        'SENT',
+        '', // Empty company -> must greet "Hi there," and derive utm_source from recipient
+        'Editorial',
+        'editor@footyblog.com',
+        'Web',
+        'https://footyblog.com',
+        '', // Empty row subject -> must fall back to thread.getFirstMessageSubject()
+        'Initial EN body',
+        '2026-12-15T09:00:00.000Z',
+        '',
+        'thr_fallback_subj',
+        1,
+        winterMidnightJerusalem, // Date cell for 2026-12-22 00:00 Asia/Jerusalem
+      ],
+    ];
+    const buildTzEsRows = () => [
+      FULL_HEADERS,
+      [
+        'SENT',
+        '', // Empty company -> must greet "Hola equipo," and derive utm_source from recipient
+        'Medio Deportivo',
+        'redaccion@diariogol.es',
+        'Web',
+        'https://diariogol.es',
+        'Re: Propuesta Playmaker', // Already prefixed with Re: -> must not double-prefix
+        'Initial ES body',
+        '2026-12-15T09:00:00.000Z',
+        '',
+        'thr_already_re',
+        1,
+        winterMidnightJerusalem,
+      ],
+    ];
+
+    // On Day 6 in Asia/Jerusalem (2026-12-21 12:00 Asia/Jerusalem = 2026-12-21T10:00:00.000Z) -> must NOT fire
+    {
+      const { sandbox, sentEmails } = loadSandbox({
+        sheets: {
+          'Outreach - English': createMockSheet('Outreach - English', buildTzEnRows()),
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', buildTzEsRows()),
+        },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: {
+          thr_fallback_subj: thrFallbackSubj,
+          thr_already_re: thrAlreadyRe,
+        },
+        dateNow: () => Date.parse('2026-12-21T10:00:00.000Z'),
+      });
+      const day6Res = sandbox.sendDueFollowUps();
+      assert.strictEqual(day6Res.sent, 0, 'Follow-ups must not fire on day 6 in Asia/Jerusalem');
+      assert.strictEqual(sentEmails.length, 0);
+    }
+
+    // On Day 7 in Asia/Jerusalem (2026-12-22 09:00 Asia/Jerusalem = 2026-12-22T07:00:00.000Z) -> MUST fire
+    {
+      const { sandbox, sentEmails } = loadSandbox({
+        sheets: {
+          'Outreach - English': createMockSheet('Outreach - English', buildTzEnRows()),
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', buildTzEsRows()),
+        },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: {
+          thr_fallback_subj: thrFallbackSubj,
+          thr_already_re: thrAlreadyRe,
+        },
+        dateNow: () => Date.parse('2026-12-22T07:00:00.000Z'),
+      });
+      const day7Res = sandbox.sendDueFollowUps();
+      assert.strictEqual(day7Res.sent, 2, 'Follow-ups must fire on day 7 in Asia/Jerusalem');
+      assert.strictEqual(sentEmails.length, 2);
+      assert.strictEqual(thrFallbackSubj._replies.length, 0);
+      assert.strictEqual(thrAlreadyRe._replies.length, 0);
+
+      // EN empty-company & thread subject fallback checks
+      const enMail = sentEmails[0];
+      assert.strictEqual(enMail.recipient, 'editor@footyblog.com');
+      assert.strictEqual(enMail.subject, 'Re: Daily football trivia partnership');
+      assert.ok(enMail.body.startsWith('Hi there,\n\n'), 'EN empty company must greet "Hi there,"');
+      assert.ok(
+        !enMail.body.includes('Hi there team,'),
+        'EN empty company must never output "Hi there team,"'
+      );
+      assert.ok(
+        enMail.body.includes(
+          'https://playmaker.best/?utm_source=editor_footyblog_com&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=followup_7d'
+        ),
+        'EN empty-company follow-up must derive utm_source from recipient'
+      );
+
+      // ES empty-company, no double Re:, & neutral Latin-American Spanish checks
+      const esMail = sentEmails[1];
+      assert.strictEqual(esMail.recipient, 'redaccion@diariogol.es');
+      assert.strictEqual(esMail.subject, 'Re: Propuesta Playmaker');
+      assert.ok(
+        esMail.body.startsWith('Hola equipo,\n\n'),
+        'ES empty company must greet "Hola equipo,"'
+      );
+      assert.ok(
+        !esMail.body.includes('Hola equipo de equipo,'),
+        'ES empty company must never output "Hola equipo de equipo,"'
+      );
+      assert.ok(
+        esMail.body.includes(
+          'https://playmaker.best/es/?utm_source=redaccion_diariogol_es&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=followup_7d'
+        ),
+        'ES empty-company follow-up must derive utm_source from recipient'
+      );
+      assert.ok(
+        esMail.body.includes('Si les encaja') && esMail.body.includes('con su comunidad'),
+        'ES follow-up must use neutral Latin-American Spanish'
+      );
+      assert.ok(
+        !/\b(?:os|vuestr[ao]s?)\b/i.test(esMail.body),
+        'ES follow-up must contain no Castilian vosotros forms'
+      );
+    }
+
+    console.log(
+      '  ✓ Asia/Jerusalem Date normalization, Re: subject fallback, empty-company greetings, UTMs, and neutral Spanish copy verified'
     );
   }
 

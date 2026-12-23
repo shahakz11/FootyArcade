@@ -3114,11 +3114,76 @@ function resumeBatchSendOutreach() {
   return batchSendActiveTabOutreach(targetTabName || undefined);
 }
 
+const DEFAULT_SCRIPT_TIMEZONE = 'Asia/Jerusalem';
+
 /**
- * Formats a timestamp in milliseconds as a UTC ISO date string (YYYY-MM-DD).
+ * Resolves the Apps Script project timezone, defaulting to Asia/Jerusalem outside Apps Script.
+ */
+function getScriptTimeZoneSafe() {
+  try {
+    if (
+      typeof Session !== 'undefined' &&
+      Session &&
+      typeof Session.getScriptTimeZone === 'function'
+    ) {
+      const tz = String(Session.getScriptTimeZone() || '').trim();
+      if (tz) return tz;
+    }
+  } catch (err) {
+    // Fall back to default script timezone below.
+  }
+  return DEFAULT_SCRIPT_TIMEZONE;
+}
+
+/**
+ * Formats a Date object as YYYY-MM-DD in the script timezone using Utilities.formatDate
+ * when available, or Intl.DateTimeFormat / local calendar components outside Apps Script.
+ */
+function formatDateInScriptTimeZone(dateObj) {
+  const timeZone = getScriptTimeZoneSafe();
+  if (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.formatDate === 'function') {
+    try {
+      return Utilities.formatDate(dateObj, timeZone, 'yyyy-MM-dd');
+    } catch (err) {
+      // Fall through to Intl / local calendar components fallback.
+    }
+  }
+
+  try {
+    if (typeof Intl !== 'undefined' && Intl && typeof Intl.DateTimeFormat === 'function') {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(dateObj);
+      let year = '';
+      let month = '';
+      let day = '';
+      for (let i = 0; i < parts.length; i++) {
+        if (parts[i].type === 'year') year = parts[i].value;
+        else if (parts[i].type === 'month') month = parts[i].value;
+        else if (parts[i].type === 'day') day = parts[i].value;
+      }
+      if (year && month && day) {
+        return year + '-' + month + '-' + day;
+      }
+    }
+  } catch (err) {
+    // Fall through to local calendar components below.
+  }
+
+  const y = String(dateObj.getFullYear());
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
+
+/**
+ * Formats a timestamp in milliseconds as an ISO date string (YYYY-MM-DD) in the script timezone.
  */
 function formatIsoDateOnly(timestampMs) {
-  return new Date(timestampMs).toISOString().slice(0, 10);
+  return formatDateInScriptTimeZone(new Date(timestampMs));
 }
 
 /**
@@ -3130,11 +3195,14 @@ function computeNextActionDateIso(baseMs, daysAhead) {
 }
 
 /**
- * Normalizes a sheet cell value (ISO string or Date object) to YYYY-MM-DD, or '' if invalid.
+ * Normalizes a sheet cell value (ISO string or Date object) to YYYY-MM-DD in the script timezone,
+ * or '' if invalid.
  */
 function normalizeIsoDateOnly(value) {
-  if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return value.toISOString().slice(0, 10);
+  const isDateObj =
+    value instanceof Date || Object.prototype.toString.call(value) === '[object Date]';
+  if (isDateObj && !Number.isNaN(value.getTime())) {
+    return formatDateInScriptTimeZone(value);
   }
   const str = String(value || '')
     .replace(/^'/, '')
@@ -3144,7 +3212,7 @@ function normalizeIsoDateOnly(value) {
   if (isoMatch) return isoMatch[1];
   const parsed = Date.parse(str);
   if (!Number.isNaN(parsed)) {
-    return new Date(parsed).toISOString().slice(0, 10);
+    return formatIsoDateOnly(parsed);
   }
   return '';
 }
@@ -3529,20 +3597,30 @@ function extractAllEmailAddresses(headerValue) {
   return results;
 }
 
+const RAW_HEADER_BLOCK_CACHE = new WeakMap();
+
 /**
- * Reads an RFC 2822 header value from a GmailMessage using getHeader(), falling back
- * to parsing the header block of getRawContent() when available.
+ * Reads an RFC 2822 header value from a GmailMessage using getHeader() directly
+ * when available, falling back to a WeakMap-cached header block parsed from
+ * getRawContent() when getHeader() is unavailable or throws.
  */
 function getMessageHeader(msg, headerName) {
-  if (!msg || !headerName) return '';
+  if (!msg || typeof msg !== 'object' || !headerName) return '';
   if (typeof msg.getHeader === 'function') {
-    const direct = String(msg.getHeader(headerName) || '').trim();
-    if (direct) return direct;
+    try {
+      return String(msg.getHeader(headerName) || '').trim();
+    } catch (_err) {
+      // Fall back to cached getRawContent() when getHeader() throws
+    }
   }
   if (typeof msg.getRawContent === 'function') {
-    const raw = String(msg.getRawContent() || '');
-    const sepMatch = raw.match(/\r?\n\r?\n/);
-    const headerBlock = sepMatch ? raw.slice(0, sepMatch.index) : raw;
+    let headerBlock = RAW_HEADER_BLOCK_CACHE.get(msg);
+    if (headerBlock === undefined) {
+      const raw = String(msg.getRawContent() || '');
+      const sepMatch = raw.match(/\r?\n\r?\n/);
+      headerBlock = sepMatch ? raw.slice(0, sepMatch.index) : raw;
+      RAW_HEADER_BLOCK_CACHE.set(msg, headerBlock);
+    }
     const regex = new RegExp('^' + escapeRegex(headerName) + '\\s*:\\s*([^\\r\\n]+)', 'im');
     const match = headerBlock.match(regex);
     if (match && match[1]) {
@@ -5193,35 +5271,55 @@ function threadHasExternalOrBounceMessage(thread, selfAddresses) {
 }
 
 /**
- * Builds a concise localized EN or ES 7-day in-thread follow-up body containing
- * the required opt-out and compliance footer.
+ * Builds the Re: subject line for a 7-day follow-up from the sheet subject or thread's first message.
  */
-function buildFollowUpReplyBody(company, isSpanish, complianceConfig) {
+function buildFollowUpReplySubject(rowSubject, thread, isSpanish) {
+  let baseSubject = String(rowSubject || '').trim();
+  if (!baseSubject && thread && typeof thread.getFirstMessageSubject === 'function') {
+    baseSubject = String(thread.getFirstMessageSubject() || '').trim();
+  }
+  if (!baseSubject) {
+    baseSubject = isSpanish ? 'Colaboración con Playmaker' : 'Playmaker partnership';
+  }
+  if (/^re:\s*/i.test(baseSubject)) {
+    return baseSubject;
+  }
+  return 'Re: ' + baseSubject;
+}
+
+/**
+ * Builds a concise localized EN or ES 7-day follow-up body containing a UTM-tagged
+ * Playmaker URL and the required opt-out and compliance footer.
+ */
+function buildFollowUpReplyBody(company, isSpanish, complianceConfig, recipient) {
   const cleanCompany = String(company || '').trim();
-  const greetingName = cleanCompany ? cleanCompany : isSpanish ? 'equipo' : 'there';
   const signoffName = (complianceConfig && complianceConfig.senderName) || 'Playmaker Team';
+  const routePath = isSpanish ? '/es/' : '/';
+  const utmSource = normalizeProspectSlug(cleanCompany, recipient);
+  const utmCampaign = isSpanish ? OUTREACH_UTM_CAMPAIGN_ES : OUTREACH_UTM_CAMPAIGN_EN;
+  const playmakerUrl = buildPlaymakerUtmUrl(routePath, utmSource, utmCampaign, 'followup_7d');
 
   let baseBody;
   if (isSpanish) {
+    const greetingLine = cleanCompany ? 'Hola equipo de ' + cleanCompany + ',' : 'Hola equipo,';
     baseBody =
-      'Hola equipo de ' +
-      greetingName +
-      ',\n\n' +
-      'Solo quería dar un breve toque por si mi correo anterior quedó enterrado esta semana. ' +
-      'Si os encaja probar un enlace directo a los 12 retos diarios gratuitos de fútbol en Playmaker ' +
+      greetingLine +
+      '\n\n' +
+      'Solo quería dar un breve seguimiento por si mi correo anterior quedó enterrado esta semana. ' +
+      'Si les encaja probar un enlace directo a los 12 retos diarios gratuitos de fútbol en Playmaker ' +
       '(' +
-      PLAYMAKER_URL_ES +
-      ') con vuestra comunidad, estaré encantado de compartir más detalles.\n\n' +
+      playmakerUrl +
+      ') con su comunidad, estaré encantado de compartir más detalles.\n\n' +
       'Un saludo,\n' +
       signoffName;
   } else {
+    const greetingLine = cleanCompany ? 'Hi ' + cleanCompany + ' team,' : 'Hi there,';
     baseBody =
-      'Hi ' +
-      greetingName +
-      ' team,\n\n' +
+      greetingLine +
+      '\n\n' +
       'Just floating this back to the top of your inbox in case it got buried this week. ' +
       'If sharing a free daily football trivia link from Playmaker (' +
-      PLAYMAKER_URL_EN +
+      playmakerUrl +
       ') could be a fun fit for your audience, I would be glad to send over any details.\n\n' +
       'Best regards,\n' +
       signoffName;
@@ -5446,8 +5544,9 @@ function sendDueFollowUps(options) {
         const rowIndex = r + 1;
         const company = String(row[1] || '').trim();
         try {
-          const replyBody = buildFollowUpReplyBody(company, isSpanish, complianceConfig);
-          thread.reply(replyBody, {
+          const replySubject = buildFollowUpReplySubject(row[6], thread, isSpanish);
+          const replyBody = buildFollowUpReplyBody(company, isSpanish, complianceConfig, recipient);
+          GmailApp.sendEmail(recipient, replySubject, replyBody, {
             name: complianceConfig.senderName,
             replyTo: complianceConfig.replyTo,
           });

@@ -36,6 +36,7 @@ from outreach_discovery import (  # noqa: E402
     is_suspect_mx_host,
     score_football_relevance,
     select_primary_email,
+    select_rotated_seeds,
 )
 from verify_outreach_leads import (  # noqa: E402
     DEFAULT_EN_CSV,
@@ -1164,6 +1165,25 @@ def run_discovery_pipeline(
             csv_paths.append(str(default_csv))
 
     dedupe_domains = _load_dedupe_domains_from_csv(csv_paths) if csv_paths else set()
+    seeds_by_lang: dict[str, set[str]] = {
+        "en": _load_dedupe_domains_from_csv([str(DEFAULT_EN_CSV)])
+        if DEFAULT_EN_CSV.exists()
+        else set(),
+        "es": _load_dedupe_domains_from_csv([str(DEFAULT_ES_CSV)])
+        if DEFAULT_ES_CSV.exists()
+        else set(),
+    }
+    for extra_csv in dedupe_csv_paths or []:
+        extra_resolved = pathlib.Path(extra_csv).resolve()
+        if extra_resolved == DEFAULT_EN_CSV.resolve() or extra_resolved == DEFAULT_ES_CSV.resolve():
+            continue
+        extra_name = extra_resolved.name.lower()
+        extra_domains = _load_dedupe_domains_from_csv([extra_csv])
+        if "spanish" in extra_name or "_es" in extra_name or "-es" in extra_name:
+            seeds_by_lang["es"].update(extra_domains)
+        elif "english" in extra_name or "_en" in extra_name or "-en" in extra_name:
+            seeds_by_lang["en"].update(extra_domains)
+
     existing_emails: set[str] = set()
     errors: list[str] = []
     domain_fetch_ok = True
@@ -1228,9 +1248,15 @@ def run_discovery_pipeline(
                 print(f"❌ Error fetching existing sheet domains: {exc}")
                 return _build_summary()
 
-        verified_seed_list = sorted(dedupe_domains)[:6]
-
         for lang in languages:
+            lang_key = "es" if lang == "es" else "en"
+            lang_seed_pool = seeds_by_lang.get(lang_key) or dedupe_domains
+            verified_seed_list = select_rotated_seeds(
+                sorted(lang_seed_pool),
+                validate_and_normalize_domain,
+                max_seeds=8,
+                step=4,
+            )
             lang_quota_summary: dict[str, any] = {}
             candidates = discover_candidate_domains(
                 lang,

@@ -15,10 +15,12 @@ for football relevance and hygiene rules imported from scripts/verify_outreach_l
 
 from __future__ import annotations
 
+import datetime
 import html as html_module
 import json
 import math
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -48,6 +50,14 @@ RSS_ALLOWED_CONTENT_TYPES = (
     "text/xml",
     "text/plain",
 )
+RSS_HEADER_MAX_BYTES = 65536
+DEFAULT_ITUNES_TIME_BUDGET_SECONDS = 45.0
+
+_RSS_ITEM_TAG_RE = re.compile(r"<item(?:\s|>|/>)", re.IGNORECASE)
+_RSS_CHANNEL_OPEN_RE = re.compile(r"<channel(?:\s|>)", re.IGNORECASE)
+_RSS_IMAGE_BLOCK_RE = re.compile(r"<image\b[^>]*>.*?(?:</image\s*>|$)", re.IGNORECASE | re.DOTALL)
+_RSS_LINK_TAG_RE = re.compile(r"<link\b[^>]*>(.*?)</link\s*>", re.IGNORECASE | re.DOTALL)
+_CDATA_WRAPPER_RE = re.compile(r"^\s*<!\[CDATA\[(.*?)\]\]>\s*$", re.DOTALL)
 
 MIN_FOOTBALL_RELEVANCE_SCORE = 2
 
@@ -279,7 +289,6 @@ CURATED_DIRECTORY_SEEDS: dict[str, tuple[str, ...]] = {
         "analiticafantasy.com",
         "migquintana.com",
         "ecosdelbalon.com",
-        "marcadorint.com",
         "diariouf.com",
         "fichajes.net",
         "todofichajes.com",
@@ -352,7 +361,6 @@ CURATED_DIRECTORY_SEED_META: dict[str, tuple[str, str]] = {
     "analiticafantasy.com": ("ES", "football_media"),
     "migquintana.com": ("ES", "football_media"),
     "ecosdelbalon.com": ("ES", "football_media"),
-    "marcadorint.com": ("ES", "football_media"),
     "diariouf.com": ("ES", "football_media"),
     "fichajes.net": ("ES", "football_media"),
     "todofichajes.com": ("ES", "football_media"),
@@ -789,22 +797,106 @@ def parse_itunes_podcast_payload(
     return candidates
 
 
+def _current_rotation_week() -> int:
+    """Returns a deterministic monotonic UTC ISO week index for weekly rotation."""
+    iso = datetime.datetime.now(datetime.UTC).isocalendar()
+    return iso.year * 53 + iso.week
+
+
+def _rotate_sequence(items: tuple[str, ...] | list[str], offset: int) -> list[str]:
+    """Rotates a sequence deterministically by offset positions."""
+    seq = list(items)
+    if not seq:
+        return seq
+    shift = int(offset) % len(seq)
+    if shift == 0:
+        return seq
+    return seq[shift:] + seq[:shift]
+
+
+def select_rotated_seeds(
+    seed_domains: Iterable[str],
+    normalize_domain: Callable[[str], str],
+    *,
+    max_seeds: int | None = None,
+    step: int = 4,
+    rotation_week: int | None = None,
+) -> list[str]:
+    """Normalizes, deduplicates, filters excluded seeds, and rotates selection by week."""
+    eligible: list[str] = []
+    seen: set[str] = set()
+    for raw_seed in seed_domains:
+        try:
+            seed = normalize_domain(str(raw_seed))
+        except ValueError:
+            continue
+        if not seed or seed in seen or is_excluded_discovery_domain(seed):
+            continue
+        seen.add(seed)
+        eligible.append(seed)
+
+    if not eligible:
+        return []
+
+    week = _current_rotation_week() if rotation_week is None else int(rotation_week)
+    stride = max(1, int(step))
+    rotated = _rotate_sequence(eligible, week * stride)
+    if max_seeds is not None:
+        return rotated[: max(0, int(max_seeds))]
+    return rotated
+
+
 def extract_website_domain_from_rss(
     rss_xml: str,
     normalize_domain: Callable[[str], str],
 ) -> str | None:
-    """Parses a podcast RSS feed XML and returns the channel <link> domain if non-excluded."""
-    try:
-        root = ET.fromstring(rss_xml)
-    except ET.ParseError:
+    """Extracts the <channel><link> domain from an RSS header fragment (including truncated feeds)."""
+    if not rss_xml:
         return None
 
-    channel = root.find("channel")
-    if channel is None:
+    item_match = _RSS_ITEM_TAG_RE.search(rss_xml)
+    header_xml = rss_xml[: item_match.start()] if item_match else rss_xml
+
+    # 1. Incremental XML parsing of the channel header fragment before <item>
+    parser = ET.XMLPullParser(["start", "end"])
+    try:
+        parser.feed(header_xml)
+    except ET.ParseError:
+        pass
+
+    stack: list[str] = []
+    try:
+        for event, elem in parser.read_events():
+            tag = elem.tag.rsplit("}", 1)[-1].lower() if isinstance(elem.tag, str) else ""
+            if event == "start":
+                stack.append(tag)
+            elif event == "end":
+                if (
+                    len(stack) >= 2
+                    and stack[-1] == "link"
+                    and stack[-2] == "channel"
+                    and elem.text
+                    and elem.text.strip()
+                ):
+                    domain = _extract_domain_from_url(elem.text.strip(), normalize_domain)
+                    if domain:
+                        return domain
+                if stack:
+                    stack.pop()
+    except ET.ParseError:
+        pass
+
+    # 2. Regex fallback when truncation cuts mid-tag or header XML is malformed before <link>
+    channel_match = _RSS_CHANNEL_OPEN_RE.search(header_xml)
+    if not channel_match:
         return None
-    for link_el in channel.findall("link"):
-        if link_el.text and link_el.text.strip():
-            domain = _extract_domain_from_url(link_el.text.strip(), normalize_domain)
+    channel_header = _RSS_IMAGE_BLOCK_RE.sub("", header_xml[channel_match.start() :])
+    for raw_link in _RSS_LINK_TAG_RE.findall(channel_header):
+        cdata_match = _CDATA_WRAPPER_RE.match(raw_link)
+        cleaned = cdata_match.group(1) if cdata_match else html_module.unescape(raw_link)
+        cleaned = cleaned.strip()
+        if cleaned:
+            domain = _extract_domain_from_url(cleaned, normalize_domain)
             if domain:
                 return domain
     return None
@@ -819,16 +911,31 @@ def discover_itunes_podcast_domains(
     timeout: int = 10,
     http_get: Callable[..., str | None] = _http_get_text,
     countries: tuple[str, ...] | None = None,
+    time_budget_seconds: float | None = DEFAULT_ITUNES_TIME_BUDGET_SECONDS,
+    rotation_week: int | None = None,
 ) -> list[dict[str, str]]:
     """Queries the free Apple iTunes Podcast Search API across multi-country EN/ES storefronts."""
     if limit <= 0:
         return []
 
     lang_key = "es" if language == "es" else "en"
-    storefronts = tuple(countries) if countries else ITUNES_COUNTRY_STOREFRONTS[lang_key]
-    if not storefronts:
-        storefronts = ITUNES_COUNTRY_STOREFRONTS[lang_key]
-    terms = ITUNES_SEARCH_TERMS[lang_key]
+    base_storefronts = tuple(countries) if countries else ITUNES_COUNTRY_STOREFRONTS[lang_key]
+    if not base_storefronts:
+        base_storefronts = ITUNES_COUNTRY_STOREFRONTS[lang_key]
+    base_terms = ITUNES_SEARCH_TERMS[lang_key]
+
+    week = _current_rotation_week() if rotation_week is None else int(rotation_week)
+    storefronts = tuple(_rotate_sequence(base_storefronts, week))
+    terms = tuple(_rotate_sequence(base_terms, week))
+
+    deadline: float | None = (
+        time.monotonic() + max(0.0, float(time_budget_seconds))
+        if time_budget_seconds is not None
+        else None
+    )
+
+    def _budget_expired() -> bool:
+        return deadline is not None and time.monotonic() >= deadline
 
     discovered: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -840,10 +947,16 @@ def discover_itunes_podcast_domains(
         rss_timeout = min(timeout, 6)
 
         def _fetch_rss(feed_u: str) -> str | None:
+            effective_timeout = rss_timeout
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None
+                effective_timeout = max(1, min(rss_timeout, int(math.ceil(remaining))))
             body, _ = fetch_url_fn(
                 feed_u,
-                timeout=rss_timeout,
-                max_bytes=131072,
+                timeout=effective_timeout,
+                max_bytes=RSS_HEADER_MAX_BYTES,
                 allowed_content_types=RSS_ALLOWED_CONTENT_TYPES,
             )
             return body
@@ -852,10 +965,10 @@ def discover_itunes_podcast_domains(
 
     # Interleave storefronts per search term so every country storefront gets fair coverage.
     for term in terms:
-        if len(discovered) >= limit:
+        if len(discovered) >= limit or _budget_expired():
             break
         for country in storefronts:
-            if len(discovered) >= limit:
+            if len(discovered) >= limit or _budget_expired():
                 break
             if per_country_counts[country] >= per_country_cap:
                 continue
@@ -870,7 +983,7 @@ def discover_itunes_podcast_domains(
                 }
             )
             raw = http_get(f"{ITUNES_SEARCH_URL}?{query}", timeout=timeout)
-            if not raw:
+            if not raw or _budget_expired():
                 continue
             try:
                 payload = json.loads(raw)
@@ -1058,19 +1171,24 @@ def discover_outbound_links(
     limit: int = 15,
     max_seeds: int = 4,
     max_per_seed: int = 5,
+    rotation_week: int | None = None,
 ) -> list[dict[str, str]]:
     """Crawls bounded outbound links from verified lead homepages using SSRF-safe fetch_url."""
     lang_key = "es" if language == "es" else "en"
     discovered: list[dict[str, str]] = []
     seen: set[str] = set()
 
-    for raw_seed in seed_domains[:max_seeds]:
+    selected_seeds = select_rotated_seeds(
+        seed_domains,
+        normalize_domain,
+        max_seeds=max_seeds,
+        step=max_seeds,
+        rotation_week=rotation_week,
+    )
+
+    for seed in selected_seeds:
         if len(discovered) >= limit:
             break
-        try:
-            seed = normalize_domain(raw_seed)
-        except ValueError:
-            continue
         html, _ = fetch_url_fn(f"https://{seed}")
         if not html:
             continue
@@ -1171,21 +1289,41 @@ def _select_candidates_with_quotas(
         region_counts[reg] = region_counts.get(reg, 0) + 1
         category_counts[cat] = category_counts.get(cat, 0) + 1
 
-    # Pass 1a: Fill category bucket quota targets (e.g. football_trivia, us_na_media, latam_podcast)
-    for bucket, target in category_targets.items():
-        for item in pool:
-            if category_counts.get(bucket, 0) >= target or len(selected) >= max_candidates:
-                break
-            if item.get("category_bucket") == bucket and _can_take(item, enforce_cap=True):
-                _take(item)
+    # Pass 1: Interleave Pass 1a category targets and Pass 1b regional targets in round-robin
+    # order so linear scanning up to max_prospects does not starve regional targets.
+    cat_keys = [k for k, target in category_targets.items() if target > 0]
+    reg_keys = [k for k, target in region_targets.items() if target > 0]
+    interleaved_slots: list[tuple[str, str]] = []
+    max_len = max(len(cat_keys), len(reg_keys))
+    for idx in range(max_len):
+        if idx < len(cat_keys):
+            interleaved_slots.append(("category", cat_keys[idx]))
+        if idx < len(reg_keys):
+            interleaved_slots.append(("region", reg_keys[idx]))
 
-    # Pass 1b: Fill regional quota targets (e.g. US, CA, AR, MX, CO, PE, CL)
-    for region, target in region_targets.items():
-        for item in pool:
-            if region_counts.get(region, 0) >= target or len(selected) >= max_candidates:
+    while len(selected) < max_candidates and interleaved_slots:
+        progress = False
+        for kind, key in interleaved_slots:
+            if len(selected) >= max_candidates:
                 break
-            if item.get("region") == region and _can_take(item, enforce_cap=True):
-                _take(item)
+            if kind == "category":
+                if category_counts.get(key, 0) >= category_targets[key]:
+                    continue
+                for item in pool:
+                    if item.get("category_bucket") == key and _can_take(item, enforce_cap=True):
+                        _take(item)
+                        progress = True
+                        break
+            else:
+                if region_counts.get(key, 0) >= region_targets[key]:
+                    continue
+                for item in pool:
+                    if item.get("region") == key and _can_take(item, enforce_cap=True):
+                        _take(item)
+                        progress = True
+                        break
+        if not progress:
+            break
 
     # Pass 2a: Backfill remaining slots while respecting per-region cap
     for item in pool:
