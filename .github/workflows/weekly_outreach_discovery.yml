@@ -173,3 +173,82 @@ jobs:
           path: /tmp/outreach_discovery_summary.json
           if-no-files-found: warn
           retention-days: 14
+
+  verify-outreach-leads-live:
+    name: Live Verify Committed Outreach Leads
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Run live outreach lead verification
+        run: |
+          python3 scripts/verify_outreach_leads.py --live --timeout 10 --json > /tmp/outreach_leads_live_report.json
+
+      - name: Append live lead verification summary to step summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+
+          report_path = pathlib.Path("/tmp/outreach_leads_live_report.json")
+          step_summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+          if not step_summary_path:
+              raise SystemExit(0)
+
+          lines = ["## Weekly Live Outreach Leads Verification Summary", ""]
+          if not report_path.is_file():
+              lines.append(
+                  "_No live verification JSON report was generated at `/tmp/outreach_leads_live_report.json`._"
+              )
+          else:
+              data = json.loads(report_path.read_text(encoding="utf-8"))
+              errors = data.get("errors") or []
+              warnings = data.get("warnings") or []
+              lines.extend(
+                  [
+                      "| Metric | Value |",
+                      "| --- | --- |",
+                      f"| Status | {'OK' if data.get('ok', False) else 'FAILED'} |",
+                      f"| English READY leads | {int(data.get('en_count', 0))} |",
+                      f"| Spanish READY leads | {int(data.get('es_count', 0))} |",
+                      f"| Domains MX/HTTP checked | {int(data.get('mx_checked', 0))} |",
+                      f"| Fallback URLs checked | {int(data.get('fallback_urls_checked', 0))} |",
+                      f"| playmaker.best URLs checked | {int(data.get('playmaker_urls_checked', 0))} |",
+                      f"| Errors | {len(errors)} |",
+                      f"| Warnings | {len(warnings)} |",
+                  ]
+              )
+              if errors:
+                  lines.extend(["", "### Errors", ""])
+                  for err in errors:
+                      lines.append(f"- {err}")
+              if warnings:
+                  lines.extend(["", "### Warnings (first 50)", ""])
+                  for warn in warnings[:50]:
+                      lines.append(f"- {warn}")
+                  if len(warnings) > 50:
+                      lines.append(f"- _...and {len(warnings) - 50} more warnings (see JSON artifact)._")
+
+          with open(step_summary_path, "a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload live lead verification report artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: outreach-leads-live-report
+          path: /tmp/outreach_leads_live_report.json
+          if-no-files-found: warn
+          retention-days: 14

@@ -417,7 +417,17 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
 
         self.assertTrue(report.ok)
         live_warnings = "\n".join(report.warnings)
-        self.assertIn("[LIVE FALLBACK HOMEPAGE]", live_warnings)
+        self.assertNotIn("[LIVE FALLBACK HOMEPAGE]", live_warnings)
+        self.assertEqual(
+            sum("https://bareempty.example" in w for w in report.warnings),
+            1,
+            "Bare homepage warning must be emitted exactly once across offline + live passes",
+        )
+        self.assertEqual(
+            sum("https://bareslash.example/" in w for w in report.warnings),
+            1,
+            "Bare homepage warning must be emitted exactly once across offline + live passes",
+        )
 
     def test_domain_http_failures_waf_and_cross_domain_redirects(self):
         self.assertTrue(
@@ -574,6 +584,92 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             "Recipient Email 'hola@jsform.example' not found on contact page", joined_warnings
         )
         self.assertIn("may be JS-rendered", joined_warnings)
+
+    def test_extract_emails_strips_script_style_unescapes_json_and_filters_noisy_domains(self):
+        html = (
+            "<script>"
+            'window.__SENTRY__ = "https://18d2f96d279149989b95faf0a4b41882@sentry-next.wixpress.com/1";'
+            'const dsn = "abc123@o123.ingest.sentry.io";'
+            'const fake = "scriptonly@club.com";'
+            "</script>"
+            "<style>.foo::after { content: 'styleonly@club.com'; }</style>"
+            "<p>Contact \\u003eadvertising@sofascore.com or \\u00a0team@getfootballnewsgermany.com</p>"
+            "<p>Ignore demo@example.com, test@example.org, foo@sentry.io, bar@wixpress.com</p>"
+            "<p>HTML entity: &lt;press@realclub.com&gt;</p>"
+        )
+        extracted = verifier.extract_emails_from_html(html)
+        self.assertEqual(
+            extracted,
+            {
+                "advertising@sofascore.com",
+                "team@getfootballnewsgermany.com",
+                "press@realclub.com",
+            },
+        )
+
+    def test_fetch_http_status_retries_transient_5xx_and_timeouts_but_not_404(self):
+        err_502 = urllib.error.HTTPError(
+            "https://planetsport.example/contact", 502, "Bad Gateway", hdrs={}, fp=None
+        )
+        ok_resp = FakeResponse(
+            "<html>OK</html>", status=200, url="https://planetsport.example/contact"
+        )
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=[err_502, ok_resp]) as m_open,
+            mock.patch("time.sleep") as m_sleep,
+        ):
+            status, final_url, body, err = verifier.fetch_http_status(
+                "https://planetsport.example/contact", retries=2, backoff_seconds=0.1
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(final_url, "https://planetsport.example/contact")
+            self.assertEqual(body, "<html>OK</html>")
+            self.assertIsNone(err)
+            self.assertEqual(m_open.call_count, 2)
+            m_sleep.assert_called_once_with(0.1)
+
+        with (
+            mock.patch(
+                "urllib.request.urlopen",
+                side_effect=[urllib.error.URLError(TimeoutError("timed out")), ok_resp],
+            ) as m_open,
+            mock.patch("time.sleep") as m_sleep,
+        ):
+            status, _final, _body, err = verifier.fetch_http_status(
+                "https://planetsport.example/contact", retries=2, backoff_seconds=0.2
+            )
+            self.assertEqual(status, 200)
+            self.assertIsNone(err)
+            self.assertEqual(m_open.call_count, 2)
+            m_sleep.assert_called_once_with(0.2)
+
+        err_404 = urllib.error.HTTPError(
+            "https://planetsport.example/missing", 404, "Not Found", hdrs={}, fp=None
+        )
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=[err_404]) as m_open,
+            mock.patch("time.sleep") as m_sleep,
+        ):
+            status, _final, _body, err = verifier.fetch_http_status(
+                "https://planetsport.example/missing", retries=2, backoff_seconds=0.1
+            )
+            self.assertEqual(status, 404)
+            self.assertEqual(err, "HTTP 404")
+            self.assertEqual(m_open.call_count, 1)
+            m_sleep.assert_not_called()
+
+    def test_scheduled_workflow_runs_live_checks_while_pr_ci_stays_offline(self):
+        weekly_wf = (
+            REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("cron:", weekly_wf)
+        self.assertIn("workflow_dispatch:", weekly_wf)
+        self.assertIn("verify_outreach_leads.py --live --timeout 10 --json", weekly_wf)
+        self.assertIn("/tmp/outreach_leads_live_report.json", weekly_wf)
+
+        ci_wf = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertNotIn("verify_outreach_leads.py --live", ci_wf)
 
 
 if __name__ == "__main__":
