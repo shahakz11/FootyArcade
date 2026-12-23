@@ -5,18 +5,30 @@ from __future__ import annotations
 import ast
 import io
 import json
+import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from scripts.run_unittest import normalize_target, run_targets, should_fail_on_skip
+from scripts.run_unittest import (
+    DEFAULT_MAX_JOBS,
+    get_default_jobs,
+    normalize_target,
+    parse_args as parse_unittest_args,
+    parse_positive_int,
+    resolve_jobs,
+    run_targets,
+    should_fail_on_skip,
+)
 from scripts.sync_branch_protection import (
     GITHUB_ACTIONS_INTEGRATION_ID,
     extract_job_name,
@@ -1226,15 +1238,7 @@ class TestCiParity(unittest.TestCase):
         for test_file, cls_name in deploy_targets:
             deploy_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
 
-        allowed_dual_gate_overlap = frozenset(
-            {
-                "tests/test_league_mode_packs.py",
-                "tests/test_offline_pages_parity.py",
-                "tests/test_pwa_manifest_and_metadata.py",
-                "tests/test_pwa_manifests.py",
-                "tests/test_stage_hosting_dist.py",
-            }
-        )
+        allowed_dual_gate_overlap: frozenset[str] = frozenset()
         overlap: list[str] = []
         for rel_path in sorted(set(ci_by_file) & set(deploy_by_file)):
             if rel_path in allowed_dual_gate_overlap:
@@ -4088,6 +4092,278 @@ updates:
             any("unwired-new-check" in v for v in deploy_violations),
             f"Expected deploy.yml aggregator check to reject omitted job, got: {deploy_violations}",
         )
+
+    def test_fixtures_calendar_validation_not_duplicated_in_ci_and_post_staging_consolidated(self):
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "scripts/sync_fixtures_calendar.py",
+            ci_text,
+            ".github/workflows/ci.yml must not duplicate scripts/sync_fixtures_calendar.py validation",
+        )
+
+        compile_checks = STAGES["compile_and_stage"]
+        stage_indices = [
+            idx
+            for idx, check in enumerate(compile_checks)
+            if check.args == ("scripts/stage_hosting_dist.py",)
+        ]
+        self.assertEqual(len(stage_indices), 1, "Expected exactly one stage_hosting_dist.py check")
+        post_staging_checks = compile_checks[stage_indices[0] + 1 :]
+        post_staging_unittest_checks = [
+            check
+            for check in post_staging_checks
+            if check.args and check.args[0] == "scripts/run_unittest.py"
+        ]
+        self.assertEqual(
+            len(post_staging_unittest_checks),
+            1,
+            "Post-staging unittest checks in compile_and_stage must be consolidated into one "
+            "parallel scripts/run_unittest.py invocation",
+        )
+        post_staging_args = post_staging_unittest_checks[0].args
+        self.assertIn("--fail-on-skip", post_staging_args)
+        self.assertIn("tests/test_stage_hosting_dist.py", post_staging_args)
+        self.assertIn("tests/test_pwa_manifest_and_metadata.py", post_staging_args)
+        self.assertTrue(
+            any(
+                check.args and check.args[0] == "scripts/sync_fixtures_calendar.py"
+                for check in post_staging_checks
+            ),
+            "scripts/sync_fixtures_calendar.py validation must remain in compile_and_stage",
+        )
+
+
+class TestRunUnittestParallelRunner(unittest.TestCase):
+    def test_jobs_resolution_and_cli_parsing(self):
+        self.assertEqual(DEFAULT_MAX_JOBS, 4)
+        self.assertEqual(get_default_jobs(cpu_count=1), 1)
+        self.assertEqual(get_default_jobs(cpu_count=2), 2)
+        self.assertEqual(get_default_jobs(cpu_count=4), 4)
+        self.assertEqual(get_default_jobs(cpu_count=16), 4)
+        self.assertEqual(get_default_jobs(cpu_count=0), 1)
+        with mock.patch("scripts.run_unittest.os.cpu_count", return_value=None):
+            self.assertEqual(get_default_jobs(), 1)
+
+        self.assertEqual(resolve_jobs(cli_jobs="3", env={"PY_TEST_JOBS": "2"}, cpu_count=8), 3)
+        self.assertEqual(resolve_jobs(cli_jobs=None, env={"PY_TEST_JOBS": "2"}, cpu_count=8), 2)
+        self.assertEqual(resolve_jobs(cli_jobs=None, env={"PY_TEST_JOBS": "  "}, cpu_count=8), 4)
+        self.assertEqual(resolve_jobs(cli_jobs=None, env={}, cpu_count=2), 2)
+
+        for bad in ("0", "-1", "abc", "", "1.5", True):
+            with self.assertRaises(ValueError):
+                parse_positive_int(bad, "--jobs")
+
+        parsed = parse_unittest_args(["--jobs", "2", "--fail-on-skip", "tests/a.py", "tests/b.py"])
+        self.assertEqual(parsed.jobs, "2")
+        self.assertTrue(parsed.fail_on_skip)
+        self.assertEqual(parsed.targets, ["tests/a.py", "tests/b.py"])
+
+        parsed_short = parse_unittest_args(["-j", "1", "tests/a.py"])
+        self.assertEqual(parsed_short.jobs, "1")
+
+    def test_parallel_execution_runs_concurrently_without_interleaving(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            marker_a = tmp_path / "started_a"
+            marker_b = tmp_path / "started_b"
+
+            (tmp_path / "tmp_par_a.py").write_text(
+                f"""import os, pathlib, time, unittest
+class TestA(unittest.TestCase):
+    def test_concurrent_a(self):
+        pathlib.Path({str(marker_a)!r}).write_text(str(os.getpid()), encoding="utf-8")
+        deadline = time.monotonic() + 5.0
+        while not pathlib.Path({str(marker_b)!r}).exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(pathlib.Path({str(marker_b)!r}).exists(), "Peer worker did not start concurrently")
+        print("PAR_A_LINE_1")
+        print("PAR_A_LINE_2")
+""",
+                encoding="utf-8",
+            )
+            (tmp_path / "tmp_par_b.py").write_text(
+                f"""import os, pathlib, time, unittest
+class TestB(unittest.TestCase):
+    def test_concurrent_b(self):
+        pathlib.Path({str(marker_b)!r}).write_text(str(os.getpid()), encoding="utf-8")
+        deadline = time.monotonic() + 5.0
+        while not pathlib.Path({str(marker_a)!r}).exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(pathlib.Path({str(marker_a)!r}).exists(), "Peer worker did not start concurrently")
+        print("PAR_B_LINE_1")
+        print("PAR_B_LINE_2")
+""",
+                encoding="utf-8",
+            )
+
+            buf = io.StringIO()
+            existing_pypath = os.environ.get("PYTHONPATH", "")
+            new_pypath = f"{tmp}{os.pathsep}{existing_pypath}" if existing_pypath else tmp
+            with mock.patch.dict(os.environ, {"PYTHONPATH": new_pypath}):
+                rc = run_targets(
+                    ["tmp_par_a", "tmp_par_b"],
+                    fail_on_skip=True,
+                    stream=buf,
+                    jobs=2,
+                    register_signal_handlers=False,
+                )
+
+            output = buf.getvalue()
+            self.assertEqual(rc, 0, f"Expected parallel run to pass, got output:\n{output}")
+            self.assertNotEqual(
+                marker_a.read_text(encoding="utf-8"),
+                marker_b.read_text(encoding="utf-8"),
+                "Parallel targets must execute in distinct child processes",
+            )
+            self.assertIn("PAR_A_LINE_1\nPAR_A_LINE_2\n", output)
+            self.assertIn("PAR_B_LINE_1\nPAR_B_LINE_2\n", output)
+            self.assertIn("Python unittest summary: 2/2 targets passed (2 workers).", output)
+
+    def test_parallel_skip_failure_and_zero_test_enforcement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "tmp_ok.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): pass\n",
+                encoding="utf-8",
+            )
+            (tmp_path / "tmp_skip.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n"
+                "    def test_skip(self): self.skipTest('intentional skip')\n",
+                encoding="utf-8",
+            )
+            (tmp_path / "tmp_empty.py").write_text(
+                "VALUE = 1\n",
+                encoding="utf-8",
+            )
+
+            existing_pypath = os.environ.get("PYTHONPATH", "")
+            new_pypath = f"{tmp}{os.pathsep}{existing_pypath}" if existing_pypath else tmp
+            with mock.patch.dict(os.environ, {"PYTHONPATH": new_pypath}):
+                buf_skip_fail = io.StringIO()
+                rc_skip_fail = run_targets(
+                    ["tmp_ok", "tmp_skip"],
+                    fail_on_skip=True,
+                    stream=buf_skip_fail,
+                    jobs=2,
+                    register_signal_handlers=False,
+                )
+                self.assertEqual(rc_skip_fail, 1)
+                self.assertIn("unexpectedly skipped", buf_skip_fail.getvalue())
+                self.assertIn("Failed targets:", buf_skip_fail.getvalue())
+                self.assertIn("  - tmp_skip:", buf_skip_fail.getvalue())
+
+                buf_skip_allow = io.StringIO()
+                rc_skip_allow = run_targets(
+                    ["tmp_ok", "tmp_skip"],
+                    fail_on_skip=False,
+                    stream=buf_skip_allow,
+                    jobs=2,
+                    register_signal_handlers=False,
+                )
+                self.assertEqual(rc_skip_allow, 0, buf_skip_allow.getvalue())
+
+                buf_empty = io.StringIO()
+                rc_empty = run_targets(
+                    ["tmp_ok", "tmp_empty"],
+                    fail_on_skip=True,
+                    stream=buf_empty,
+                    jobs=2,
+                    register_signal_handlers=False,
+                )
+                self.assertEqual(rc_empty, 1)
+                self.assertIn("No tests were executed", buf_empty.getvalue())
+                self.assertIn("  - tmp_empty:", buf_empty.getvalue())
+
+    def test_serial_jobs_1_runs_in_process(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            pid_file = tmp_path / "pid.txt"
+            (tmp_path / "tmp_serial_a.py").write_text(
+                f"import os, pathlib, unittest\n"
+                f"class T(unittest.TestCase):\n"
+                f"    def test_a(self):\n"
+                f"        pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()), encoding='utf-8')\n",
+                encoding="utf-8",
+            )
+            (tmp_path / "tmp_serial_b.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n    def test_b(self): pass\n",
+                encoding="utf-8",
+            )
+            buf = io.StringIO()
+            sys.path.insert(0, tmp)
+            try:
+                with mock.patch("scripts.run_unittest.subprocess.Popen") as mock_popen:
+                    rc = run_targets(
+                        ["tmp_serial_a", "tmp_serial_b"],
+                        fail_on_skip=True,
+                        verbosity=0,
+                        stream=buf,
+                        jobs=1,
+                    )
+            finally:
+                sys.path.remove(tmp)
+                sys.modules.pop("tmp_serial_a", None)
+                sys.modules.pop("tmp_serial_b", None)
+
+            self.assertEqual(rc, 0, buf.getvalue())
+            mock_popen.assert_not_called()
+            self.assertEqual(pid_file.read_text(encoding="utf-8"), str(os.getpid()))
+
+    def test_sigterm_forwarded_to_active_children(self):
+        if os.name == "nt":
+            self.skipTest("POSIX signal forwarding test")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ready_file = tmp_path / "child_ready"
+            (tmp_path / "tmp_sleep_a.py").write_text(
+                f"import pathlib, time, unittest\n"
+                f"class T(unittest.TestCase):\n"
+                f"    def test_sleep(self):\n"
+                f"        pathlib.Path({str(ready_file)!r}).write_text('ready', encoding='utf-8')\n"
+                f"        time.sleep(30)\n",
+                encoding="utf-8",
+            )
+            (tmp_path / "tmp_sleep_b.py").write_text(
+                "import time, unittest\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_sleep(self): time.sleep(30)\n",
+                encoding="utf-8",
+            )
+
+            env = os.environ.copy()
+            existing_pypath = env.get("PYTHONPATH", "")
+            env["PYTHONPATH"] = f"{tmp}{os.pathsep}{existing_pypath}" if existing_pypath else tmp
+
+            proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "scripts" / "run_unittest.py"),
+                    "--jobs",
+                    "2",
+                    "--fail-on-skip",
+                    "tmp_sleep_a",
+                    "tmp_sleep_b",
+                ],
+                cwd=REPO_ROOT,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                deadline = time.monotonic() + 5.0
+                while not ready_file.exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(ready_file.exists(), "Worker child did not start in time")
+                proc.send_signal(signal.SIGTERM)
+                _, stderr = proc.communicate(timeout=10)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=5)
+
+            self.assertEqual(proc.returncode, 128 + int(signal.SIGTERM))
+            self.assertIn("interrupted by SIGTERM", stderr)
 
 
 if __name__ == "__main__":

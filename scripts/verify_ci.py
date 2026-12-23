@@ -58,57 +58,15 @@ STAGES: dict[str, tuple[Check, ...]] = {
             args=("scripts/stage_hosting_dist.py",),
         ),
         Check(
-            name="Verify bilingual PWA manifests, icons, screenshots, and Spanish links",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
-                "tests/test_pwa_manifests.py",
-                "tests/test_pwa_manifest_and_metadata.py",
-            ),
-        ),
-        Check(
-            name="Verify offline fallback page template parity",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
-                "tests/test_offline_pages_parity.py",
-            ),
-        ),
-        Check(
-            name="Verify Firebase Hosting staging tests",
+            name="Verify post-staging site, hosting, SEO, accessibility, entity, hygiene, and CI parity guardrails",
             runtime="python",
             args=(
                 "scripts/run_unittest.py",
                 "--fail-on-skip",
                 "tests/test_stage_hosting_dist.py",
-            ),
-        ),
-        Check(
-            name="Verify web PNG dimensions and byte budgets",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
+                "tests/test_pwa_manifest_and_metadata.py",
                 "tests/test_web_image_budgets.py",
-            ),
-        ),
-        Check(
-            name="Verify VAR guardrails on compiled pages",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
                 "tests/test_var_mechanism.py",
-            ),
-        ),
-        Check(
-            name="Verify GEO, dataset claims, lives counter, content hubs, SEO, suggestions, and Spanish localization",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
                 "tests/test_dataset_claims_parity.py",
                 "tests/test_lives_counter_parity.py",
                 "tests/test_geo_parity.py",
@@ -117,42 +75,11 @@ STAGES: dict[str, tuple[Check, ...]] = {
                 "tests/test_game_suggestions.py",
                 "tests/test_spanish_localization.py",
                 "tests/test_utc_cron_and_archive_bugs.py",
-            ),
-        ),
-        Check(
-            name="Verify Material Symbols icon subset",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
                 "tests/test_material_symbols_subset.py",
-            ),
-        ),
-        Check(
-            name="Verify icon accessibility and aria-labels",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
                 "tests/test_icon_accessibility.py",
-            ),
-        ),
-        Check(
-            name="Verify canonical entity IDs, club aliases, and shard parity",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
                 "tests/test_canonical_entity_ids.py",
-            ),
-        ),
-        Check(
-            name="Verify repository hygiene and dead-file guardrails",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
                 "tests/test_repo_hygiene.py",
+                "tests/test_ci_parity.py",
             ),
         ),
         Check(
@@ -164,15 +91,6 @@ STAGES: dict[str, tuple[Check, ...]] = {
                 "--strict-raw-cache",
                 "--max-cache-age-hours",
                 "336",
-            ),
-        ),
-        Check(
-            name="Verify CI runner parity across deploy.yml, package.json, and AGENTS.md",
-            runtime="python",
-            args=(
-                "scripts/run_unittest.py",
-                "--fail-on-skip",
-                "tests/test_ci_parity.py",
             ),
         ),
     ),
