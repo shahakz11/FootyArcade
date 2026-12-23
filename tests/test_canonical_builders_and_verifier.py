@@ -628,7 +628,6 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertIs(vdp.YOUTH_CLUB_NAME_RE, psu.YOUTH_CLUB_NAME_RE)
         with open(
             os.path.join(PROJECT_ROOT, "scripts", "verify_daily_puzzles.py"),
-            "r",
             encoding="utf-8",
         ) as f:
             vdp_src = f.read()

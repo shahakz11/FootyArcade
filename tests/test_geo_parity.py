@@ -101,8 +101,8 @@ class TestGeoParity(unittest.TestCase):
             gid = g["id"]
             for key in required_keys:
                 self.assertIn(key, g, f"games.json '{gid}' missing required GEO field '{key}'")
-            expected_en_fresh = "September 2025" if gid == "more_or_less" else "June 2026"
-            expected_es_fresh = "septiembre de 2025" if gid == "more_or_less" else "junio de 2026"
+            expected_en_fresh = "June 2026"
+            expected_es_fresh = "junio de 2026"
             self.assertEqual(
                 g["freshnessDate"],
                 expected_en_fresh,
@@ -1642,11 +1642,9 @@ class TestGeoParity(unittest.TestCase):
         self.assertEqual(cfg["editorial_review"]["es"], "diciembre de 2026")
         self.assertEqual(cfg["dataset_cutoff"]["default"]["en"], "June 2026")
         self.assertEqual(cfg["dataset_cutoff"]["default"]["es"], "junio de 2026")
+        self.assertEqual(cfg["dataset_cutoff"]["mode_overrides"]["more_or_less"]["en"], "June 2026")
         self.assertEqual(
-            cfg["dataset_cutoff"]["mode_overrides"]["more_or_less"]["en"], "September 2025"
-        )
-        self.assertEqual(
-            cfg["dataset_cutoff"]["mode_overrides"]["more_or_less"]["es"], "septiembre de 2025"
+            cfg["dataset_cutoff"]["mode_overrides"]["more_or_less"]["es"], "junio de 2026"
         )
 
         # about.html and es/about.html must separate daily cadence, editorial review, and Transfermarkt cutoff
@@ -1659,13 +1657,13 @@ class TestGeoParity(unittest.TestCase):
         self.assertIn("Editorial Review: December 2026", about_en)
         self.assertIn("00:00 UTC", about_en)
         self.assertIn("June 2026", about_en)
-        self.assertIn("September 2025", about_en)
+        self.assertNotIn("September 2025", about_en)
 
         self.assertNotIn("Actualizado diciembre de 2026", about_es)
         self.assertIn("Revisión editorial: diciembre de 2026", about_es)
         self.assertIn("00:00 UTC", about_es)
         self.assertIn("junio de 2026", about_es)
-        self.assertIn("septiembre de 2025", about_es)
+        self.assertNotIn("septiembre de 2025", about_es)
 
         # llms.txt and llms-full.txt must reflect both daily 00:00 UTC cadence and verified cutoffs
         for fname in ("llms.txt", "llms-full.txt"):
@@ -1673,8 +1671,8 @@ class TestGeoParity(unittest.TestCase):
                 txt = f.read()
             self.assertIn("00:00 UTC", txt, f"{fname} missing 00:00 UTC daily cadence")
             self.assertIn("June 2026", txt, f"{fname} missing June 2026 cutoff")
-            self.assertIn(
-                "September 2025", txt, f"{fname} missing September 2025 more_or_less cutoff"
+            self.assertNotIn(
+                "September 2025", txt, f"{fname} should not reference stale September 2025 cutoff"
             )
             self.assertIn("December 2026", txt, f"{fname} missing December 2026 editorial review")
 
@@ -1902,8 +1900,8 @@ class TestGeoParity(unittest.TestCase):
     def test_about_pages_emit_localized_dataset_jsonld(self):
         """Verify about.html and es/about.html emit localized schema.org/Dataset JSON-LD linked to #organization."""
         for rel_path, expected_lang, expected_cutoff, expected_mol in (
-            ("about.html", "en", "June 2026", "September 2025"),
-            ("es/about.html", "es", "junio de 2026", "septiembre de 2025"),
+            ("about.html", "en", "June 2026", "June 2026"),
+            ("es/about.html", "es", "junio de 2026", "junio de 2026"),
         ):
             with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as f:
                 html_text = f.read()
@@ -1932,7 +1930,7 @@ class TestGeoParity(unittest.TestCase):
             self.assertEqual(ds.get("temporalCoverage"), "1990/2026-06")
             self.assertIn(expected_cutoff, ds.get("description", ""))
             self.assertIn(expected_mol, ds.get("description", ""))
-            self.assertIn("2025-09", ds.get("description", ""))
+            self.assertIn("2026-06", ds.get("description", ""))
             self.assertRegex(ds.get("dateModified", ""), r"^\d{4}-\d{2}-\d{2}$")
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 
