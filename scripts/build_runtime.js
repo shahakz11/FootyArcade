@@ -1357,7 +1357,7 @@ function compactMinifiedCss(minCss, sharedRootVars) {
   rootVars.delete('--fa-text-placeholder');
   let out = minCss
     .replace(/var\((--fa-[a-z0-9-]+),[^()]+\)/g, (m, v) => (rootVars.has(v) ? `var(${v})` : m))
-    .replace(/rgba\((\d+),(\d+),(\d+),([0-9]*\.?[0-9]+)\)/g, rgbaToHex);
+    .replace(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([0-9]*\.?[0-9]+)\)/g, rgbaToHex);
   const parts = out.split(/("[^"]*"|'[^']*')/);
   for (let i = 0; i < parts.length; i += 2) {
     parts[i] = parts[i]

@@ -634,7 +634,7 @@ export function initChallenge() {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
         ...(hasR && { challenger_rarity: r }),
-        challenger_solve_time_sec: hasT ? t : undefined,
+        ...(hasT && { challenger_solve_time_sec: t }),
         extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}${hasR ? ` | challenger_rarity: ${r}` : ''}${hasT ? ` | challenger_solve_time_sec: ${t}` : ''}`,
       });
     }
