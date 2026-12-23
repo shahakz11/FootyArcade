@@ -22,21 +22,12 @@ from scripts.badge_manager import get_club_badge, normalize_club_name
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
-    draw_caption_overlay,
     draw_fitted_text,
     fit_text_to_box,
-    get_active_caption_text,
     get_font,
     open_rawvideo_ffmpeg_pipe,
 )
 from scripts.social_uploader_utils import get_operational_date
-from narration_tts import (
-    DEFAULT_MIN_CUE_GAP_SEC,
-    get_game_voice_script,
-    pre_synthesize_voice_script,
-    generate_narration_audio_track_from_cues,
-    schedule_cue_placements,
-)
 from audio_sfx import build_audio_track
 from scripts.brand_tokens import (
     DEEP_CHARCOAL_RGB,
@@ -55,7 +46,6 @@ WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
 BASE_TOTAL_DURATION = 19.0
-OUTRO_TAIL_BUFFER_SEC = 0.6
 
 # Canonical Pitch Neon brand colors
 PITCH_BLACK = PITCH_BLACK_RGB  # #0E0E0E
@@ -633,79 +623,24 @@ def load_game_payload(game_id, day_offset=0):
         raise ValueError(f"Unsupported game_id: {game_id}")
 
 
-def build_arcade_timeline(
-    game_id,
-    cues,
-    min_gap_sec=DEFAULT_MIN_CUE_GAP_SEC,
-    tail_buffer_sec=OUTRO_TAIL_BUFFER_SEC,
-):
+def build_arcade_timeline(game_id):
     """
-    Schedules voice cues without overlap and sizes TOTAL_DURATION so the outro CTA
-    finishes strictly before the video ends (preventing FFmpeg -shortest clipping).
-    Returns (cue_timeline, sfx_timeline, resolved_schedule, total_duration).
+    Builds the SFX timeline and total duration for an Arcade short.
+    Returns (sfx_timeline, total_duration).
     """
-    requested_cues = []
-
-    def _add_cue(key, requested_start):
-        info = cues.get(key)
-        if not info:
-            return
-        dur = float(info.get("duration", 0.0))
-        if dur <= 0:
-            dur = 2.0
-        requested_cues.append(
-            {
-                "key": key,
-                "text": info.get("text", ""),
-                "wav_path": info.get("wav_path"),
-                "requested_start": float(requested_start),
-                "duration": dur,
-            }
-        )
-
-    sfx_timeline = [("whoosh", 0.1)]
-    _add_cue("intro", 0.3)
-
-    if game_id == "top_transfers":
-        _add_cue("guess_5", 3.5)
-        sfx_timeline.append(("whoosh", 3.4))
-        sfx_timeline.append(("correct", 5.5))
-        _add_cue("guess_5_reveal", 5.5)
-
-        _add_cue("guess_2", 7.0)
-        sfx_timeline.append(("whoosh", 6.9))
-        sfx_timeline.append(("correct", 9.0))
-        _add_cue("guess_2_reveal", 9.0)
-    else:  # transfer_destination
-        _add_cue("step_1", 3.5)
-        sfx_timeline.append(("whoosh", 3.4))
-        sfx_timeline.append(("correct", 5.5))
-        _add_cue("step_1_reveal", 5.5)
-
-        _add_cue("step_2", 7.0)
-        sfx_timeline.append(("whoosh", 6.9))
-        sfx_timeline.append(("correct", 9.0))
-        _add_cue("step_2_reveal", 9.0)
-
-    _add_cue("cliffhanger", 10.5)
-    sfx_timeline.append(("sub_drop", 10.4))
-    sfx_timeline.append(("tick_3", 13.0))
-    sfx_timeline.append(("tick_2", 14.0))
-    sfx_timeline.append(("tick_1", 15.0))
-
-    _add_cue("outro", 16.2)
-
-    resolved_schedule = schedule_cue_placements(requested_cues, min_gap_sec=min_gap_sec)
-    max_cue_end = max((entry["end"] for entry in resolved_schedule), default=0.0)
-    tail_buf = max(0.2, float(tail_buffer_sec))
-    total_duration = max(
-        BASE_TOTAL_DURATION,
-        math.ceil((max_cue_end + tail_buf) * 10.0) / 10.0,
-    )
-    cue_timeline = [
-        (entry["wav_path"], entry["start"]) for entry in resolved_schedule if entry.get("wav_path")
+    del game_id  # Preserved for signature compatibility across arcade modes
+    sfx_timeline = [
+        ("whoosh", 0.1),
+        ("whoosh", 3.4),
+        ("correct", 5.5),
+        ("whoosh", 6.9),
+        ("correct", 9.0),
+        ("sub_drop", 10.4),
+        ("tick_3", 13.0),
+        ("tick_2", 14.0),
+        ("tick_1", 15.0),
     ]
-    return cue_timeline, sfx_timeline, resolved_schedule, total_duration
+    return sfx_timeline, BASE_TOTAL_DURATION
 
 
 async def render_arcade_video(
@@ -732,26 +667,10 @@ async def render_arcade_video(
         print(f"⚡ Video already exists: {output_path}. Skipping.")
         return output_path
 
-    # 1. Synthesize Audio & Commentary
-    voice_script = get_game_voice_script(
-        game_id, target_name=target_name, extra_data=payload, lang=norm_lang
-    )
-
     with tempfile.TemporaryDirectory(prefix=f"arcade_{game_id}_") as temp_dir:
-        print("🎙️ Pre-synthesizing voice cues...")
-        cues = await pre_synthesize_voice_script(voice_script, temp_dir, lang=norm_lang)
-        for k, v in cues.items():
-            print(f'   [{k}]: "{v["text"]}" ({v["duration"]:.2f}s)')
-
-        # Timeline Layout (in seconds) — dynamically sized so outro CTA finishes before TOTAL_DURATION
-        cue_timeline, sfx_timeline, resolved_schedule, TOTAL_DURATION = build_arcade_timeline(
-            game_id, cues
-        )
+        # 1. Build composite SFX + background music audio track
+        sfx_timeline, TOTAL_DURATION = build_arcade_timeline(game_id)
         TOTAL_FRAMES = int(math.ceil(TOTAL_DURATION * FPS))
-
-        # Build composite audio
-        voice_wav = os.path.join(temp_dir, "master_voice.wav")
-        generate_narration_audio_track_from_cues(cue_timeline, TOTAL_DURATION, voice_wav)
 
         music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
         if music_bed is None:
@@ -762,7 +681,6 @@ async def render_arcade_video(
             sfx_timeline,
             TOTAL_DURATION,
             master_audio_wav,
-            voice_wav_path=voice_wav,
             music_bed_path=music_bed,
         )
 
@@ -867,7 +785,6 @@ async def render_arcade_video(
                 lang=norm_lang,
             )
 
-        caption_cache = {}
         cmd = build_rawvideo_pipe_cmd(
             output_path,
             width=WIDTH,
@@ -891,7 +808,6 @@ async def render_arcade_video(
                 has_stage_2 = t >= 7.0
                 has_mystery = t >= 10.5 and static_mystery_base is not None
 
-                active_caption = get_active_caption_text(resolved_schedule, t)
                 if has_mystery:
                     countdown_rem = max(0.0, 16.0 - t) if t < 16.0 else 0.0
                     rem_clamped = max(0.0, min(3.0, countdown_rem))
@@ -903,11 +819,10 @@ async def render_arcade_video(
                         True,
                         angle,
                         display_sec,
-                        active_caption,
                     )
                 else:
                     countdown_rem = None
-                    state_key = (has_stage_1, has_stage_2, False, None, None, active_caption)
+                    state_key = (has_stage_1, has_stage_2, False, None, None)
 
                 frame_bytes = frame_bytes_cache.get(state_key)
                 if frame_bytes is None:
@@ -941,16 +856,6 @@ async def render_arcade_video(
                                 base_card=static_mystery_base,
                             )
                             frame_img.alpha_composite(c_myst, (CARD_X, CARD_MYSTERY_Y))
-
-                    # Synchronized burned-in caption inside the 9:16 safe zone
-                    if active_caption:
-                        frame_img = draw_caption_overlay(
-                            frame_img,
-                            active_caption,
-                            cache=caption_cache,
-                            safe_x=(60, SAFE_RIGHT),
-                            safe_y=(1220, CTA_Y - 12),
-                        )
 
                     frame_bytes = frame_img.convert("RGB").tobytes()
                     # Cache non-countdown states and reuse across identical frames

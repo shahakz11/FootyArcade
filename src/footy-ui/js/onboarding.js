@@ -370,9 +370,18 @@ function _initHowToPlay(opts) {
     if (e.target === htpModal) closeModal('backdrop');
   });
 
+  const isPassAndPlayLaunch = () => {
+    try {
+      return /[?&]mode=pass-and-play(?:&|$)/.test(window.location?.search || '');
+    } catch (_) {
+      return false;
+    }
+  };
   const canAuto = () =>
     !interacted &&
     !isPendingLeagueLoad(gameId) &&
+    !isPassAndPlayLaunch() &&
+    !FootyDialog.isOpen() &&
     htpModal.classList.contains('hidden') &&
     shouldAutoOpenHowToPlay(gameId);
   const scheduleAutoOpen = () => {

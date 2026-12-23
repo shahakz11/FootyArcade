@@ -42,21 +42,14 @@ from scripts.brand_tokens import (
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
-    DEFAULT_CAPTION_SAFE_X,
-    DEFAULT_CAPTION_SAFE_Y,
-    DEFAULT_NARRATION_TAIL_PAD_SEC,
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
-    compute_effective_duration,
-    draw_caption_overlay,
     draw_text_with_outline_and_shadow,
-    get_active_caption_text,
     get_font,
     get_n_minus_2_date,
     open_rawvideo_ffmpeg_pipe,
-    prepare_narrated_audio_and_captions,
 )
 
 WIDTH = 1080
@@ -612,8 +605,6 @@ def render_played_with_frame(
     font_size: int | None = None,
     lang: str = "en",
     state_cache: dict[Any, Image.Image] | None = None,
-    caption_text: str | None = None,
-    caption_cache: dict[Any, Image.Image] | None = None,
 ) -> Image.Image:
     """
     Renders a single 1080x1920 frame for the Played With Short:
@@ -693,90 +684,7 @@ def render_played_with_frame(
             lang=norm_lang,
         )
 
-    composited = Image.alpha_composite(base, ui_overlay)
-    if caption_text:
-        composited = draw_caption_overlay(
-            composited,
-            caption_text,
-            cache=caption_cache,
-            safe_x=DEFAULT_CAPTION_SAFE_X,
-            safe_y=DEFAULT_CAPTION_SAFE_Y,
-            font_size=34,
-            min_font_size=22,
-            max_lines=2,
-            padding_x=24,
-            padding_y=10,
-            line_spacing=6,
-        )
-    return composited
-
-
-def build_played_with_narration_cues(
-    puzzle_data: dict,
-    duration: float = DURATION_SEC,
-    lang: str = "en",
-) -> list[tuple[str, float]]:
-    """Builds concise bilingual narration cues synced to the Played With clue ladder and CTA."""
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    steps = puzzle_data.get("steps", [])
-    if not steps:
-        return []
-    teammate_names = [s.get("teammate_name", "") for s in steps[:5] if s.get("teammate_name")]
-    if not teammate_names:
-        return []
-
-    dur = float(duration)
-    first_group_ts = 1.0
-    second_group_ts = max(3.4, dur * 0.45)
-    cta_ts = max(5.2, dur * 0.72)
-
-    if len(teammate_names) >= 4:
-        group_1 = teammate_names[:3]
-        group_2 = teammate_names[3:]
-        if norm_lang == "es":
-            g1_text = f"Jugué con {', '.join(group_1)}."
-            if len(group_2) >= 2:
-                g2_text = f"Y con {', '.join(group_2[:-1])} y {group_2[-1]}."
-            else:
-                g2_text = f"Y con {group_2[0]}."
-            return [
-                ("¿Quién soy?", 0.15),
-                (g1_text, first_group_ts),
-                (g2_text, second_group_ts),
-                ("¡Deja tu respuesta en comentarios!", cta_ts),
-            ]
-        g1_text = f"I played with {', '.join(group_1)}."
-        if len(group_2) >= 2:
-            g2_text = f"Plus {', '.join(group_2[:-1])} and {group_2[-1]}."
-        else:
-            g2_text = f"Plus {group_2[0]}."
-        return [
-            ("Who am I?", 0.15),
-            (g1_text, first_group_ts),
-            (g2_text, second_group_ts),
-            ("Drop your guess in the comments!", cta_ts),
-        ]
-
-    if norm_lang == "es":
-        if len(teammate_names) >= 2:
-            joined = ", ".join(teammate_names[:-1]) + f" y {teammate_names[-1]}"
-        else:
-            joined = ", ".join(teammate_names)
-        return [
-            ("¿Quién soy?", 0.15),
-            (f"Jugué con {joined}.", first_group_ts),
-            ("¡Deja tu respuesta en comentarios!", cta_ts),
-        ]
-
-    if len(teammate_names) >= 2:
-        joined = ", ".join(teammate_names[:-1]) + f" and {teammate_names[-1]}"
-    else:
-        joined = ", ".join(teammate_names)
-    return [
-        ("Who am I?", 0.15),
-        (f"I played with {joined}.", first_group_ts),
-        ("Drop your guess in the comments!", cta_ts),
-    ]
+    return Image.alpha_composite(base, ui_overlay)
 
 
 def render_played_with_video(
@@ -789,10 +697,10 @@ def render_played_with_video(
     lang: str = "en",
 ) -> str:
     """
-    Renders 1080x1920 30fps vertical MP4 video with looped audio (and Spanish TTS narration when lang='es'):
+    Renders 1080x1920 30fps vertical MP4 video with looped background music:
     - Centers and crops B-roll clip
     - Applies progressive ladder animation & WHO AM I / ¿QUIÉN SOY? hook
-    - Muxes with looped audio (-stream_loop -1 -shortest) or mixed Spanish narration WAV
+    - Muxes with looped background music (-stream_loop -1 -shortest)
     - Returns output_path string
     """
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
@@ -820,77 +728,52 @@ def render_played_with_video(
         os.makedirs(out_dir, exist_ok=True)
 
     bed_audio = audio_track if (audio_track and os.path.exists(audio_track)) else None
-    narration_cues = build_played_with_narration_cues(
-        puzzle_data, duration=duration, lang=norm_lang
-    )
-
     adaptive_size = calculate_adaptive_font_size(
         puzzle_data.get("steps", []), max_width=MAX_SAFE_WIDTH, lang=norm_lang
     )
 
     state_cache: dict[Any, Image.Image] = {}
-    caption_cache: dict[Any, Image.Image] = {}
+    effective_duration = float(duration)
+    total_frames = int(round(effective_duration * fps))
+    print(
+        f"🎬 Rendering Played With Short [{norm_lang.upper()}] ({total_frames} frames @ {fps}fps, {effective_duration:.2f}s, font {adaptive_size}px) -> {output_path}"
+    )
+
     try:
-        with prepare_narrated_audio_and_captions(
-            narration_cues,
-            duration,
-            bed_audio_path=bed_audio,
-            lang=norm_lang,
-            rate="+18%",
-            bed_volume=0.22,
-            loop_bed=True,
-            tail_pad_sec=DEFAULT_NARRATION_TAIL_PAD_SEC,
-            max_duration=MAX_DURATION_SEC,
+        cmd = build_rawvideo_pipe_cmd(
+            output_path,
+            width=WIDTH,
+            height=HEIGHT,
+            fps=fps,
+            audio_input=bed_audio,
+            loop_audio=bool(bed_audio),
+            faststart=True,
             ffmpeg_exe=FFMPEG_EXE,
-        ) as (resolved_audio, caption_schedule):
-            effective_duration = compute_effective_duration(
-                duration,
-                caption_schedule,
-                tail_pad_sec=DEFAULT_NARRATION_TAIL_PAD_SEC,
-                max_duration=MAX_DURATION_SEC,
-            )
-            total_frames = int(round(effective_duration * fps))
-            print(
-                f"🎬 Rendering Played With Short [{norm_lang.upper()}] ({total_frames} frames @ {fps}fps, {effective_duration:.2f}s, font {adaptive_size}px) -> {output_path}"
-            )
-            loop_audio = bool(resolved_audio and resolved_audio == bed_audio)
-            cmd = build_rawvideo_pipe_cmd(
-                output_path,
-                width=WIDTH,
-                height=HEIGHT,
-                fps=fps,
-                audio_input=resolved_audio,
-                loop_audio=loop_audio,
-                faststart=True,
-                ffmpeg_exe=FFMPEG_EXE,
-            )
-            with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
-                for f_idx in range(total_frames):
+        )
+        with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
+            for f_idx in range(total_frames):
+                ret, frame = cap.read()
+                if not ret:
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                     ret, frame = cap.read()
-                    if not ret:
-                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                        ret, frame = cap.read()
-                    if not ret:
-                        raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
+                if not ret:
+                    raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
 
-                    active_caption = get_active_caption_text(caption_schedule, f_idx / float(fps))
-                    pil_frame = render_played_with_frame(
-                        frame,
-                        puzzle_data,
-                        frame_idx=f_idx,
-                        total_frames=total_frames,
-                        font_size=adaptive_size,
-                        lang=norm_lang,
-                        state_cache=state_cache,
-                        caption_text=active_caption,
-                        caption_cache=caption_cache,
-                    )
+                pil_frame = render_played_with_frame(
+                    frame,
+                    puzzle_data,
+                    frame_idx=f_idx,
+                    total_frames=total_frames,
+                    font_size=adaptive_size,
+                    lang=norm_lang,
+                    state_cache=state_cache,
+                )
 
-                    pipe_stdin.write(pil_frame.convert("RGB").tobytes())
+                pipe_stdin.write(pil_frame.convert("RGB").tobytes())
 
-                    if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
-                        pct = ((f_idx + 1) / float(total_frames)) * 100.0
-                        print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
+                if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
+                    pct = ((f_idx + 1) / float(total_frames)) * 100.0
+                    print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
     finally:
         cap.release()
 
@@ -919,7 +802,7 @@ def main():
         type=str,
         default="en",
         choices=["en", "es"],
-        help="Language for on-screen captions, metadata, and narration (en or es)",
+        help="Language for on-screen text and post metadata (en or es)",
     )
     parser.add_argument(
         "--preview",

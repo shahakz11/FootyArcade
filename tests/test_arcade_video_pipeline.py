@@ -7,8 +7,14 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
 from scripts.badge_manager import get_club_badge, normalize_club_name, generate_procedural_crest
-from narration_tts import get_game_voice_script
-from render_arcade_short import load_game_payload, render_top_header, render_bottom_cta, WIDTH
+from render_arcade_short import (
+    BASE_TOTAL_DURATION,
+    build_arcade_timeline,
+    load_game_payload,
+    render_top_header,
+    render_bottom_cta,
+    WIDTH,
+)
 
 
 class TestArcadeVideoPipeline(unittest.TestCase):
@@ -40,25 +46,12 @@ class TestArcadeVideoPipeline(unittest.TestCase):
         self.assertIn("transfers", payload_td)
         self.assertGreater(len(payload_td["transfers"]), 0)
 
-    def test_narration_script_cues(self):
-        payload_tt = load_game_payload("top_transfers")
-        script_tt = get_game_voice_script(
-            "top_transfers", target_name=payload_tt["target_name"], extra_data=payload_tt
-        )
-        self.assertIn("intro", script_tt)
-        self.assertIn("guess_5", script_tt)
-        self.assertIn("guess_2", script_tt)
-        self.assertIn("cliffhanger", script_tt)
-        self.assertIn("outro", script_tt)
-
-        payload_td = load_game_payload("transfer_destination")
-        script_td = get_game_voice_script(
-            "transfer_destination", target_name=payload_td["target_name"], extra_data=payload_td
-        )
-        self.assertIn("intro", script_td)
-        self.assertIn("step_1", script_td)
-        self.assertIn("cliffhanger", script_td)
-        self.assertIn("outro", script_td)
+    def test_arcade_timeline_without_narration(self):
+        for game_id in ("top_transfers", "transfer_destination"):
+            sfx_timeline, total_duration = build_arcade_timeline(game_id)
+            self.assertEqual(total_duration, BASE_TOTAL_DURATION)
+            self.assertGreater(len(sfx_timeline), 0)
+            self.assertTrue(all(0.0 <= ts <= total_duration for _, ts in sfx_timeline))
 
     def test_header_and_cta_elements(self):
         h = render_top_header("CAN YOU GUESS THIS CLUB?")

@@ -1101,22 +1101,7 @@ class TestDateAndDayPropagation(unittest.IsolatedAsyncioTestCase):
 
 
 class TestSpanishEndToEndLocalization(unittest.IsolatedAsyncioTestCase):
-    """Verifies Spanish TTS pronunciation, renderer lang forwarding, and cron-job.org Job 7 dedup."""
-
-    def test_clean_text_for_speech_spanish_pronunciation(self):
-        from narration_tts import _clean_text_for_speech
-
-        es_out = _clean_text_for_speech("Juega en playmaker.best XI FC", lang="es")
-        self.assertIn("Playmaker punto best", es_out)
-        self.assertIn("once", es_out)
-        self.assertIn("efe ce", es_out)
-        self.assertNotIn("dot best", es_out.lower())
-        self.assertNotIn("eleven", es_out.lower())
-
-        en_out = _clean_text_for_speech("Play at playmaker.best XI FC", lang="en")
-        self.assertIn("Playmaker dot best", en_out)
-        self.assertIn("eleven", en_out)
-        self.assertNotIn("punto best", en_out.lower())
+    """Verifies Spanish renderer lang forwarding and cron-job.org Job 7 dedup."""
 
     def test_cronjob_org_job7_deduplication_across_consecutive_runs(self):
         import json
@@ -1547,7 +1532,7 @@ class TestSpanishFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestC
         self.assertNotIn("dummy-key", proc_sync.stdout)
         self.assertNotIn("dummy-key", proc_sync.stderr)
 
-    def test_passport_fc_spanish_overlay_tts_and_captions_localize_nationality(self):
+    def test_passport_fc_spanish_overlay_and_captions_localize_nationality(self):
         import render_ugc_short as rugc
 
         ugc_data = {
@@ -1573,15 +1558,7 @@ class TestSpanishFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestC
         self.assertTrue(any("Francia" in t for t in captured_texts), captured_texts)
         self.assertFalse(any("France" in t for t in captured_texts), captured_texts)
 
-        # 2. TTS narration cues
-        cues_es = rugc.build_ugc_narration_cues(ugc_data, lang="es")
-        self.assertIn("Francia", cues_es[0][0])
-        self.assertNotIn("France", cues_es[0][0])
-
-        cues_en = rugc.build_ugc_narration_cues(ugc_data, lang="en")
-        self.assertIn("France", cues_en[0][0])
-
-        # 3. Social captions (passport_fc and player_chain is_country)
+        # 2. Social captions (passport_fc and player_chain is_country)
         cap_es = rugc.generate_social_copy(ugc_data, lang="es")
         self.assertIn("Nombra UN jugador de Francia que jugó en Barcelona", cap_es)
         self.assertNotIn("France", cap_es)
