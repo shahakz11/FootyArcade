@@ -6612,6 +6612,118 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             f"Expected resolvable mystery_origin.png error in audit_linem_up, got: {lu_errors}",
         )
 
+    def test_tier1_cross_mode_canonical_name_and_full_catalog_homonym_gates(self):
+        # 1. audit_supporting_datasets flags canonical name drift and cross-mode goal/appearance inversions
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_dir = os.path.join(tmpdir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+            shutil.copy2(
+                os.path.join(
+                    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                    "data",
+                    "nationality_taxonomy.json",
+                ),
+                os.path.join(data_dir, "nationality_taxonomy.json"),
+            )
+            with open(os.path.join(tmpdir, "all_players.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    [{"player_id": 435338, "Name": "Gabriel Magalhães", "Nationality": "Brazil"}],
+                    f,
+                )
+            with open(
+                os.path.join(data_dir, "player_career_stats_summary.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump(
+                    {
+                        "as_of_date": "2026-06-30",
+                        "count": 1,
+                        "profiles": {
+                            "435338": {
+                                "player_id": 435338,
+                                "name": "Gabriel",
+                                "nationality": "Brazil",
+                                "image_url": "https://img.a.transfermarkt.technology/portrait/header/435338-1700000000.jpg?lm=1",
+                                "club": {
+                                    "goals": 10,
+                                    "appearances": 100,
+                                    "assists": 5,
+                                    "primary_club": "Arsenal",
+                                    "clubs": ["Arsenal"],
+                                },
+                                "international": {"caps": 10, "goals": 1, "world_cup_goals": 0},
+                                "overall": {
+                                    "total_goals": 11,
+                                    "total_appearances": 110,
+                                    "total_assists": 5,
+                                    "total_ga": 16,
+                                },
+                            }
+                        },
+                    },
+                    f,
+                )
+            with open(os.path.join(tmpdir, "daily_scorers_games.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "game_day,selected_target,player_id,player_name,club_name,goals,appearances,nationality\n"
+                    "1,Arsenal (2012-2026),435338,Gabriel Magalhães,Arsenal,15,120,Brazil\n"
+                )
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.audit_supporting_datasets(root_dir=tmpdir)
+
+            errs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any(
+                    "drifts from canonical all_players.json Name" in m and "435338" in m
+                    for m in errs
+                ),
+                f"Expected canonical name drift error, got: {errs}",
+            )
+            self.assertTrue(
+                any("Cross-mode goal inversion" in m and "435338" in m for m in errs),
+                f"Expected cross-mode goal inversion error, got: {errs}",
+            )
+            self.assertTrue(
+                any("Cross-mode appearance inversion" in m and "435338" in m for m in errs),
+                f"Expected cross-mode appearance inversion error, got: {errs}",
+            )
+
+        # 2. audit_more_or_less flags an unlabeled full-catalog homonym (e.g. Otávio)
+        verifier_mol = PuzzleVerifier(fix_mode=False, dry_run=True)
+        fake_mol = {
+            "game_day": 12,
+            "total_rounds": 1,
+            "chain": [
+                {
+                    "player_id": 231289,
+                    "name": "Otávio",
+                    "nationality": "Portugal",
+                    "position": "Midfield",
+                    "disambiguation": "",
+                    "image_url": "https://img.a.transfermarkt.technology/portrait/header/231289-1700000000.jpg?lm=1",
+                    "stat_key": "club.goals",
+                    "stat_value": 50,
+                },
+                {
+                    "player_id": 418560,
+                    "name": "Erling Haaland",
+                    "nationality": "Norway",
+                    "position": "Attack",
+                    "disambiguation": "",
+                    "image_url": "https://img.a.transfermarkt.technology/portrait/header/418560-1700000000.jpg?lm=1",
+                    "stat_key": "club.appearances",
+                    "stat_value": 250,
+                },
+            ],
+        }
+        with patch("more_or_less_generator.generate_more_or_less_puzzle", return_value=fake_mol):
+            verifier_mol.audit_more_or_less(12)
+        mol_errs = [i["message"] for i in verifier_mol.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("missing a disambiguation hint" in m and "Otávio" in m for m in mol_errs),
+            f"Expected missing disambiguation error for full-catalog homonym Otávio, got: {mol_errs}",
+        )
+
     def test_audit_master_entities_rejects_unverified_ballon_dor_and_coverage_mismatch(self):
         """audit_master_entities rejects false Ballon d'Or entries (e.g. Harry Kane) and coverage window drift."""
         with tempfile.TemporaryDirectory() as tmpdir:
