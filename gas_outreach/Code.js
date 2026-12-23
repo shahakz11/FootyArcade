@@ -734,6 +734,183 @@ const OUTREACH_ATTRIBUTION_HEADERS = [
   'Last Referral At',
 ];
 
+const FOLLOWUP_HEADERS = ['Thread ID', 'Follow-Up Stage', 'Next Action Date'];
+
+/**
+ * Normalizes a spreadsheet header cell string for case-insensitive lookup.
+ */
+function normalizeSheetHeader_(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Returns the last populated column of a sheet safely, even when getLastColumn() is unavailable.
+ */
+function getSheetLastColumnSafe_(sheet) {
+  if (!sheet) return 0;
+  if (typeof sheet.getLastColumn === 'function') {
+    return sheet.getLastColumn();
+  }
+  if (typeof sheet.getDataRange === 'function') {
+    const data = sheet.getDataRange().getValues() || [];
+    let maxCol = 0;
+    for (let r = 0; r < data.length; r++) {
+      if (Array.isArray(data[r]) && data[r].length > maxCol) {
+        maxCol = data[r].length;
+      }
+    }
+    return maxCol;
+  }
+  return 0;
+}
+
+/**
+ * Reads row 1 headers of a sheet and returns a map of normalized header name -> 1-based column index.
+ */
+function readSheetHeaderIndexMap_(sheet) {
+  const headerToCol = {};
+  if (!sheet || sheet.getLastRow() === 0) {
+    return headerToCol;
+  }
+  const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+  const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
+  for (let i = 0; i < headerRow.length; i++) {
+    const norm = normalizeSheetHeader_(headerRow[i]);
+    if (norm && !headerToCol[norm]) {
+      headerToCol[norm] = i + 1;
+    }
+  }
+  return headerToCol;
+}
+
+/**
+ * Writes a 2D matrix to a sheet range, falling back to cell-wise setValue() when setValues() is absent.
+ */
+function writeMatrixToSheetSafe_(sheet, startRow, startCol, matrix) {
+  if (!matrix || matrix.length === 0 || !matrix[0] || matrix[0].length === 0) return;
+  const range = sheet.getRange(startRow, startCol, matrix.length, matrix[0].length);
+  if (typeof range.setValues === 'function') {
+    range.setValues(matrix);
+    return;
+  }
+  for (let r = 0; r < matrix.length; r++) {
+    for (let c = 0; c < matrix[r].length; c++) {
+      sheet.getRange(startRow + r, startCol + c).setValue(matrix[r][c]);
+    }
+  }
+}
+
+/**
+ * Migrates legacy 10-column or pre-PR-#475 15-column sheets so follow-up headers
+ * (Thread ID, Follow-Up Stage, Next Action Date) exist without overwriting attribution columns.
+ * - Idempotent: if all 3 follow-up headers already exist anywhere in row 1, makes no shifts.
+ * - If any OUTREACH_ATTRIBUTION_HEADERS occupy columns K to O (specifically colliding with
+ *   columns 11 to 13) and follow-up headers are missing, shifts columns 11..lastCol right by 3
+ *   (moving K..O to N..R) before writing follow-up headers to K1:M1.
+ */
+function migrateAndEnsureFollowUpHeaders_(sheet) {
+  if (!sheet) {
+    return { threadIdCol: null, followupStageCol: null, nextActionDateCol: null };
+  }
+
+  if (sheet.getLastRow() === 0) {
+    writeMatrixToSheetSafe_(sheet, 1, 1, [HEADERS]);
+    return {
+      threadIdCol: COL_THREAD_ID,
+      followupStageCol: COL_FOLLOWUP_STAGE,
+      nextActionDateCol: COL_NEXT_ACTION_DATE,
+    };
+  }
+
+  const headerToCol = readSheetHeaderIndexMap_(sheet);
+  const existingThreadCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[0])] || null;
+  const existingStageCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[1])] || null;
+  const existingNextDateCol = headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[2])] || null;
+
+  if (existingThreadCol && existingStageCol && existingNextDateCol) {
+    return {
+      threadIdCol: existingThreadCol,
+      followupStageCol: existingStageCol,
+      nextActionDateCol: existingNextDateCol,
+    };
+  }
+
+  const attributionSet = new Set(OUTREACH_ATTRIBUTION_HEADERS.map((h) => normalizeSheetHeader_(h)));
+  const lastRow = sheet.getLastRow();
+  const lastCol = Math.max(getSheetLastColumnSafe_(sheet), HEADERS.length);
+  const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
+
+  // Detect whether any attribution header occupies columns K..M (11..13, indices 10..12)
+  // which would be overwritten by writing the 3 follow-up headers at K..M.
+  let hasAttributionInFollowUpSlot = false;
+  for (let c = COL_THREAD_ID - 1; c < Math.min(headerRow.length, COL_NEXT_ACTION_DATE); c++) {
+    if (attributionSet.has(normalizeSheetHeader_(headerRow[c]))) {
+      hasAttributionInFollowUpSlot = true;
+      break;
+    }
+  }
+
+  if (hasAttributionInFollowUpSlot) {
+    const shiftCount = FOLLOWUP_HEADERS.length;
+    if (typeof sheet.insertColumnsBefore === 'function') {
+      sheet.insertColumnsBefore(COL_THREAD_ID, shiftCount);
+    } else {
+      const shiftWidth = Math.max(1, lastCol - (COL_THREAD_ID - 1));
+      const existingTailValues = sheet.getRange(1, COL_THREAD_ID, lastRow, shiftWidth).getValues();
+      writeMatrixToSheetSafe_(sheet, 1, COL_THREAD_ID + shiftCount, existingTailValues);
+      if (lastRow > 1) {
+        const blankRows = [];
+        for (let r = 1; r < lastRow; r++) {
+          blankRows.push(['', '', '']);
+        }
+        writeMatrixToSheetSafe_(sheet, 2, COL_THREAD_ID, blankRows);
+      }
+    }
+  }
+
+  writeMatrixToSheetSafe_(sheet, 1, COL_THREAD_ID, [FOLLOWUP_HEADERS]);
+  const followUpHeaderRange = sheet.getRange(1, COL_THREAD_ID, 1, FOLLOWUP_HEADERS.length);
+  if (typeof followUpHeaderRange.setBackground === 'function') {
+    followUpHeaderRange
+      .setBackground('#0E0E0E')
+      .setFontColor('#39FF14')
+      .setFontWeight('bold')
+      .setHorizontalAlignment('center');
+  }
+
+  return resolveFollowUpColumns_(sheet);
+}
+
+/**
+ * Resolves 1-based column indices for Thread ID, Follow-Up Stage, and Next Action Date
+ * by normalized header name. When options.ensure is true and any follow-up header is missing,
+ * safely migrates the sheet first so attribution columns in K..O are never overwritten.
+ */
+function resolveFollowUpColumns_(sheet, options) {
+  const ensure = Boolean(options && options.ensure);
+  if (!sheet || sheet.getLastRow() === 0) {
+    return { threadIdCol: null, followupStageCol: null, nextActionDateCol: null };
+  }
+
+  const headerToCol = readSheetHeaderIndexMap_(sheet);
+  const resolved = {
+    threadIdCol: headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[0])] || null,
+    followupStageCol: headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[1])] || null,
+    nextActionDateCol: headerToCol[normalizeSheetHeader_(FOLLOWUP_HEADERS[2])] || null,
+  };
+
+  if (
+    ensure &&
+    (!resolved.threadIdCol || !resolved.followupStageCol || !resolved.nextActionDateCol)
+  ) {
+    return migrateAndEnsureFollowUpHeaders_(sheet);
+  }
+
+  return resolved;
+}
+
 const PLAYMAKER_BASE_URL = 'https://playmaker.best';
 
 /**
@@ -2480,18 +2657,7 @@ function setupSheetTab(tabName, leads) {
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
   } else {
-    const existingHeaderRow = sheet.getRange(1, 1, 1, HEADERS.length).getValues()[0] || [];
-    const expectedTrailing = HEADERS.slice(10);
-    let needsTrailingHeaders = false;
-    for (let h = 0; h < expectedTrailing.length; h++) {
-      if (String(existingHeaderRow[10 + h] || '').trim() !== expectedTrailing[h]) {
-        needsTrailingHeaders = true;
-        break;
-      }
-    }
-    if (needsTrailingHeaders) {
-      sheet.getRange(1, COL_THREAD_ID, 1, expectedTrailing.length).setValues([expectedTrailing]);
-    }
+    migrateAndEnsureFollowUpHeaders_(sheet);
   }
 
   const existingData = sheet.getDataRange().getValues();
@@ -2604,9 +2770,16 @@ function setupSheetTab(tabName, leads) {
   sheet.setColumnWidth(8, 420); // Body
   sheet.setColumnWidth(9, 170); // Timestamp
   sheet.setColumnWidth(10, 250); // Notes / Log
-  sheet.setColumnWidth(COL_THREAD_ID, 180); // Thread ID
-  sheet.setColumnWidth(COL_FOLLOWUP_STAGE, 120); // Follow-Up Stage
-  sheet.setColumnWidth(COL_NEXT_ACTION_DATE, 140); // Next Action Date
+  const followUpCols = resolveFollowUpColumns_(sheet);
+  if (followUpCols.threadIdCol) {
+    sheet.setColumnWidth(followUpCols.threadIdCol, 180); // Thread ID
+  }
+  if (followUpCols.followupStageCol) {
+    sheet.setColumnWidth(followUpCols.followupStageCol, 120); // Follow-Up Stage
+  }
+  if (followUpCols.nextActionDateCol) {
+    sheet.setColumnWidth(followUpCols.nextActionDateCol, 140); // Next Action Date
+  }
 
   safeSpreadsheetFlush();
 
@@ -3358,6 +3531,7 @@ function batchSendActiveTabOutreach(targetTabName) {
     }
 
     const suppressedRecipients = buildSuppressedRecipientsMap(ss);
+    let followUpCols = null;
 
     let sentCount = 0;
     let skippedCount = 0;
@@ -3433,12 +3607,21 @@ function batchSendActiveTabOutreach(targetTabName) {
 
         const sentAtMs = Date.now();
         const nextActionDate = computeNextActionDateIso(sentAtMs, FOLLOWUP_DELAY_DAYS);
+        if (!followUpCols) {
+          followUpCols = resolveFollowUpColumns_(sheet, { ensure: true });
+        }
         sheet.getRange(rowIndex, 1).setValue('SENT');
         sheet.getRange(rowIndex, 9).setValue(new Date(sentAtMs).toISOString());
         sheet.getRange(rowIndex, 10).setValue('Successfully dispatched via Gmail');
-        sheet.getRange(rowIndex, COL_THREAD_ID).setValue(sanitizeCellValue(threadId));
-        sheet.getRange(rowIndex, COL_FOLLOWUP_STAGE).setValue(1);
-        sheet.getRange(rowIndex, COL_NEXT_ACTION_DATE).setValue(nextActionDate);
+        if (followUpCols.threadIdCol) {
+          sheet.getRange(rowIndex, followUpCols.threadIdCol).setValue(sanitizeCellValue(threadId));
+        }
+        if (followUpCols.followupStageCol) {
+          sheet.getRange(rowIndex, followUpCols.followupStageCol).setValue(1);
+        }
+        if (followUpCols.nextActionDateCol) {
+          sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue(nextActionDate);
+        }
         safeSpreadsheetFlush();
         sentCount++;
         suppressedRecipients.set(normalizedRecipient, { status: 'SENT', tab: 'current run' });
@@ -4958,14 +5141,27 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride) {
 
         const sentAtMs = Date.now();
         const nextActionDate = computeNextActionDateIso(sentAtMs, FOLLOWUP_DELAY_DAYS);
+        if (!chosen.followUpCols) {
+          chosen.followUpCols = resolveFollowUpColumns_(chosen.sheet, { ensure: true });
+        }
         chosen.sheet.getRange(item.rowIndex, 1).setValue('SENT');
         chosen.sheet.getRange(item.rowIndex, 9).setValue(new Date(sentAtMs).toISOString());
         chosen.sheet
           .getRange(item.rowIndex, 10)
           .setValue('Successfully dispatched via daily auto-send');
-        chosen.sheet.getRange(item.rowIndex, COL_THREAD_ID).setValue(sanitizeCellValue(threadId));
-        chosen.sheet.getRange(item.rowIndex, COL_FOLLOWUP_STAGE).setValue(1);
-        chosen.sheet.getRange(item.rowIndex, COL_NEXT_ACTION_DATE).setValue(nextActionDate);
+        if (chosen.followUpCols.threadIdCol) {
+          chosen.sheet
+            .getRange(item.rowIndex, chosen.followUpCols.threadIdCol)
+            .setValue(sanitizeCellValue(threadId));
+        }
+        if (chosen.followUpCols.followupStageCol) {
+          chosen.sheet.getRange(item.rowIndex, chosen.followUpCols.followupStageCol).setValue(1);
+        }
+        if (chosen.followUpCols.nextActionDateCol) {
+          chosen.sheet
+            .getRange(item.rowIndex, chosen.followUpCols.nextActionDateCol)
+            .setValue(nextActionDate);
+        }
         safeSpreadsheetFlush();
 
         chosen.sent++;
@@ -5210,6 +5406,7 @@ function buildFollowUpBlockedRecipientsSet(ss) {
   for (let t = 0; t < tabs.length; t++) {
     const tabSheet = ss.getSheetByName(tabs[t]);
     if (!tabSheet) continue;
+    const followUpCols = resolveFollowUpColumns_(tabSheet);
     const data = tabSheet.getDataRange().getValues();
     for (let r = 1; r < data.length; r++) {
       const row = data[r];
@@ -5220,7 +5417,9 @@ function buildFollowUpBlockedRecipientsSet(ss) {
         .trim()
         .toLowerCase();
       if (!email) continue;
-      const stage = parseInt(String(row[COL_FOLLOWUP_STAGE - 1] || '').trim(), 10);
+      const stage = followUpCols.followupStageCol
+        ? parseInt(String(row[followUpCols.followupStageCol - 1] || '').trim(), 10)
+        : NaN;
       if (
         FOLLOWUP_BLOCKED_STATUSES.indexOf(status) !== -1 ||
         (Number.isFinite(stage) && stage >= MAX_FOLLOWUP_STAGE)
@@ -5476,6 +5675,15 @@ function sendDueFollowUps(options) {
       const sheet = ss.getSheetByName(tabName);
       if (!sheet) continue;
 
+      const followUpCols = resolveFollowUpColumns_(sheet);
+      if (
+        !followUpCols.threadIdCol ||
+        !followUpCols.followupStageCol ||
+        !followUpCols.nextActionDateCol
+      ) {
+        continue;
+      }
+
       const data = sheet.getDataRange().getValues();
       for (let r = 1; r < data.length; r++) {
         const row = data[r];
@@ -5484,10 +5692,10 @@ function sendDueFollowUps(options) {
           .toUpperCase();
         if (status !== 'SENT') continue;
 
-        const stage = parseInt(String(row[COL_FOLLOWUP_STAGE - 1] || '').trim(), 10);
+        const stage = parseInt(String(row[followUpCols.followupStageCol - 1] || '').trim(), 10);
         if (stage !== 1) continue;
 
-        const threadId = String(row[COL_THREAD_ID - 1] || '')
+        const threadId = String(row[followUpCols.threadIdCol - 1] || '')
           .replace(/^'/, '')
           .trim();
         if (!threadId) {
@@ -5495,7 +5703,7 @@ function sendDueFollowUps(options) {
           continue;
         }
 
-        const nextActionIso = normalizeIsoDateOnly(row[COL_NEXT_ACTION_DATE - 1]);
+        const nextActionIso = normalizeIsoDateOnly(row[followUpCols.nextActionDateCol - 1]);
         if (!nextActionIso || nextActionIso > todayIso) {
           continue;
         }
@@ -5557,8 +5765,8 @@ function sendDueFollowUps(options) {
             '[' + new Date(sentAtMs).toISOString() + '] Sent 7-day in-thread follow-up (stage 2)';
           const mergedNotes = existingNotes ? existingNotes + ' | ' + followupNote : followupNote;
 
-          sheet.getRange(rowIndex, COL_FOLLOWUP_STAGE).setValue(MAX_FOLLOWUP_STAGE);
-          sheet.getRange(rowIndex, COL_NEXT_ACTION_DATE).setValue('');
+          sheet.getRange(rowIndex, followUpCols.followupStageCol).setValue(MAX_FOLLOWUP_STAGE);
+          sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue('');
           sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(mergedNotes));
           safeSpreadsheetFlush();
 

@@ -5942,10 +5942,50 @@ function runOutreachAttributionRollup() {
           generatedAt: rollup.generatedAt,
         }),
       });
-      syncResult = {
-        synced: resp.getResponseCode() >= 200 && resp.getResponseCode() < 300,
-        statusCode: resp.getResponseCode(),
-      };
+      const statusCode = resp.getResponseCode();
+      const rawBody = typeof resp.getContentText === 'function' ? resp.getContentText() : '';
+      let parsedBody = null;
+      let parseError = '';
+      if (rawBody) {
+        try {
+          parsedBody = JSON.parse(rawBody);
+        } catch (jsonErr) {
+          parseError = String(jsonErr);
+        }
+      }
+      const isHttpOk = statusCode >= 200 && statusCode < 300;
+      const responseStatus =
+        parsedBody && typeof parsedBody === 'object' && typeof parsedBody.status === 'string'
+          ? parsedBody.status
+          : '';
+      const isPayloadOk = responseStatus === 'ok';
+
+      if (isHttpOk && isPayloadOk) {
+        syncResult = {
+          synced: true,
+          statusCode: statusCode,
+          responseStatus: responseStatus,
+        };
+      } else {
+        syncResult = {
+          synced: false,
+          statusCode: statusCode,
+        };
+        if (responseStatus) {
+          syncResult.responseStatus = responseStatus;
+        }
+        if (parsedBody && typeof parsedBody === 'object' && parsedBody.message) {
+          syncResult.error = String(parsedBody.message);
+        } else if (parseError) {
+          syncResult.error = 'Invalid JSON response: ' + parseError;
+        } else if (!isHttpOk) {
+          syncResult.error = 'HTTP ' + statusCode;
+        } else if (responseStatus) {
+          syncResult.error = 'Webhook returned status: ' + responseStatus;
+        } else {
+          syncResult.error = 'Missing or non-ok status in webhook response';
+        }
+      }
     }
   } catch (syncErr) {
     syncResult = { synced: false, error: String(syncErr) };
@@ -5972,6 +6012,22 @@ function installOutreachRollupTrigger() {
   }
   ScriptApp.newTrigger('runOutreachAttributionRollup').timeBased().everyDays(1).atHour(3).create();
   return { installed: true };
+}
+
+/**
+ * Adds a custom Playmaker Analytics menu to the spreadsheet UI so operators can
+ * run or schedule the daily outreach attribution rollup without opening the script editor.
+ */
+function onOpen() {
+  try {
+    const ui = SpreadsheetApp.getUi();
+    ui.createMenu('Playmaker Analytics')
+      .addItem('Run Outreach Attribution Rollup Now', 'runOutreachAttributionRollup')
+      .addItem('Install Daily Outreach Rollup Trigger (03:00)', 'installOutreachRollupTrigger')
+      .addToUi();
+  } catch (err) {
+    Logger.log('onOpen menu skipped (no UI context): ' + err);
+  }
 }
 
 // ──────────────────────────────────────────────────────────────────────────

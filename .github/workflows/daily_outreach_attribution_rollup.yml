@@ -1,0 +1,146 @@
+name: Daily Outreach Attribution Rollup
+
+on:
+  schedule:
+    # Daily at 04:00 UTC
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate configuration without invoking the live Apps Script rollup endpoint'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-outreach-attribution-rollup
+  cancel-in-progress: false
+
+jobs:
+  run-outreach-attribution-rollup:
+    name: Trigger Daily Outreach Attribution Rollup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Invoke run_outreach_attribution_rollup action
+        env:
+          ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
+          PLAYMAKER_ANALYTICS_WEBHOOK_URL: ${{ secrets.PLAYMAKER_ANALYTICS_WEBHOOK_URL }}
+          OUTREACH_WEBHOOK_URL: ${{ secrets.OUTREACH_WEBHOOK_URL }}
+          OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          from scripts.fetch_analytics import DEFAULT_ANALYTICS_WEBHOOK_URL
+
+          dry_run = os.environ.get("INPUT_DRY_RUN", "").strip().lower() == "true"
+          webhook_url = (
+              os.environ.get("PLAYMAKER_ANALYTICS_WEBHOOK_URL") or DEFAULT_ANALYTICS_WEBHOOK_URL
+          ).strip()
+          admin_token = os.environ.get("ADMIN_API_TOKEN", "").strip()
+          outreach_webhook_url = os.environ.get("OUTREACH_WEBHOOK_URL", "").strip()
+          outreach_api_token = os.environ.get("OUTREACH_API_TOKEN", "").strip()
+
+          if dry_run:
+              print("Dry-run mode enabled; skipping live run_outreach_attribution_rollup request.")
+              raise SystemExit(0)
+
+          if not admin_token:
+              print(
+                  "::warning::ADMIN_API_TOKEN is not configured; skipping live outreach attribution rollup (dry-run)."
+              )
+              raise SystemExit(0)
+
+          if not outreach_webhook_url or not outreach_api_token:
+              print(
+                  "::warning::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not set in GitHub Actions secrets; relying on Apps Script Script Properties for sheet sync."
+              )
+
+          body = json.dumps(
+              {
+                  "type": "run_outreach_attribution_rollup",
+                  "adminToken": admin_token,
+              }
+          ).encode("utf-8")
+          req = urllib.request.Request(
+              webhook_url,
+              data=body,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+
+          try:
+              with urllib.request.urlopen(req, timeout=45) as resp:
+                  http_status = getattr(resp, "status", 200)
+                  raw = resp.read().decode("utf-8")
+          except urllib.error.HTTPError as err:
+              print(f"::error::Analytics webhook HTTP error: {err.code}", file=sys.stderr)
+              raise SystemExit(1) from err
+          except Exception as err:
+              print(f"::error::Failed to reach analytics webhook: {err}", file=sys.stderr)
+              raise SystemExit(1) from err
+
+          try:
+              payload = json.loads(raw)
+          except json.JSONDecodeError as err:
+              print(
+                  f"::error::Analytics webhook returned non-JSON payload (HTTP {http_status}).",
+                  file=sys.stderr,
+              )
+              raise SystemExit(1) from err
+
+          if not isinstance(payload, dict) or payload.get("status") != "success":
+              err_msg = payload.get("message") if isinstance(payload, dict) else "unexpected response"
+              print(
+                  f"::error::run_outreach_attribution_rollup failed: status={payload.get('status') if isinstance(payload, dict) else 'unknown'} ({err_msg})",
+                  file=sys.stderr,
+              )
+              raise SystemExit(1)
+
+          rollup = payload.get("rollup") or {}
+          sync = rollup.get("sync") or {}
+          totals = rollup.get("totals") or {}
+
+          print(
+              "Rollup completed: "
+              f"partners={rollup.get('partnerCount', 0)}, "
+              f"segments={rollup.get('segmentCount', 0)}, "
+              f"landings={totals.get('cookieless_landings', 0)}, "
+              f"visits={totals.get('consented_visits', 0)}, "
+              f"starts={totals.get('game_starts', 0)}, "
+              f"press_kit={totals.get('press_kit_downloads', 0)}, "
+              f"synced={sync.get('synced', False)}"
+          )
+
+          if not sync.get("synced"):
+              if sync.get("reason") == "not_configured":
+                  print(
+                      "::warning::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not configured in Apps Script Script Properties; rollup tab updated without sheet sync."
+                  )
+                  raise SystemExit(0)
+              sync_err = sync.get("error") or sync.get("responseStatus") or sync.get("reason") or "unknown"
+              print(
+                  f"::error::Outreach sheet attribution sync failed (statusCode={sync.get('statusCode')}): {sync_err}",
+                  file=sys.stderr,
+              )
+              raise SystemExit(1)
+          PY
