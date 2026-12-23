@@ -837,73 +837,70 @@ export async function shareImage(opts) {
     ? `playmaker-2p-${safeId}${suffix}.png`
     : `playmaker-${safeId}${suffix}.png`;
 
+  const lang = isEs ? 'es' : 'en';
+  const track = (m, extra) => _trackShareEvent(m, 'image', shareUrl, resolvedGameId, opts, extra);
+  const errToast = () =>
+    toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, lang), 'error');
+
   try {
     const renderer =
       typeof opts.loadRenderer === 'function'
         ? await opts.loadRenderer()
         : await _loadScorecardImage();
+    const mkOpts = (title) => ({
+      filename,
+      title,
+      text: buildShareText(opts, shareSource),
+      canvasFactory: opts.canvasFactory,
+      navigatorObj: opts.navigatorObj,
+      FileCtor: opts.FileCtor,
+      downloadImpl: opts.downloadImpl,
+    });
+    const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
     let result;
     if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
       const regEntry = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
       const gameName =
         opts.gameName ||
         (regEntry
-          ? _tKey(regEntry.nameKey, regEntry.defaultName, regEntry.defaultName, isEs ? 'es' : 'en')
+          ? _tKey(regEntry.nameKey, regEntry.defaultName, regEntry.defaultName, lang)
           : isEs
             ? 'Trivia de Fútbol'
             : 'Daily Football Quiz');
       const pnp = opts.passAndPlay;
-      const pnpData = {
-        gameId: resolvedGameId,
-        gameName,
-        puzzleNum: resolvedPuzzleNum,
-        puzzleLabel: pnp.puzzleLabel || '',
-        leagueName: pnp.leagueName || opts.leagueName || '',
-        p1: pnp.p1,
-        p2: pnp.p2,
-        winnerIndex: pnp.winnerIndex,
-        isDraw: pnp.isDraw,
-        livesPerPlayer: pnp.livesPerPlayer,
-        lang: isEs ? 'es' : 'en',
-        displayPrefs: opts.displayPrefs || getDisplayPrefs(),
-      };
-      result = await renderer.renderAndSharePassAndPlayScorecard(pnpData, {
-        filename,
-        title: `Playmaker 2P · ${gameName}${resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : ''}`,
-        text: buildShareText(opts, shareSource),
-        canvasFactory: opts.canvasFactory,
-        navigatorObj: opts.navigatorObj,
-        FileCtor: opts.FileCtor,
-        downloadImpl: opts.downloadImpl,
-      });
+      result = await renderer.renderAndSharePassAndPlayScorecard(
+        {
+          gameId: resolvedGameId,
+          gameName,
+          puzzleNum: resolvedPuzzleNum,
+          puzzleLabel: pnp.puzzleLabel || '',
+          leagueName: pnp.leagueName || opts.leagueName || '',
+          p1: pnp.p1,
+          p2: pnp.p2,
+          winnerIndex: pnp.winnerIndex,
+          isDraw: pnp.isDraw,
+          livesPerPlayer: pnp.livesPerPlayer,
+          lang,
+          displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+        },
+        mkOpts(`Playmaker 2P · ${gameName}${numSuffix}`)
+      );
     } else {
       const data = _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum);
-      result = await renderer.renderAndShareGameScorecard(data, {
-        filename,
-        title: `Playmaker · ${data.gameName}${resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : ''}`,
-        text: buildShareText(opts, shareSource),
-        canvasFactory: opts.canvasFactory,
-        navigatorObj: opts.navigatorObj,
-        FileCtor: opts.FileCtor,
-        downloadImpl: opts.downloadImpl,
-      });
+      result = await renderer.renderAndShareGameScorecard(
+        data,
+        mkOpts(`Playmaker · ${data.gameName}${numSuffix}`)
+      );
     }
 
-    if (result.method === 'web_share_image') {
-      _trackShareEvent('web_share_image', 'image', shareUrl, resolvedGameId, opts);
-    } else if (result.method === 'cancelled') {
-      _trackShareEvent('native_share_cancelled', 'image', shareUrl, resolvedGameId, opts);
+    if (result.method === 'web_share_image' || result.method === 'cancelled') {
+      track(result.method === 'cancelled' ? 'native_share_cancelled' : result.method);
     } else if (result.downloaded === false) {
-      toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, isEs ? 'es' : 'en'), 'error');
-      _trackShareEvent('image_download_failed', 'image', shareUrl, resolvedGameId, opts, {
-        outcome_reason: 'download_unavailable',
-      });
+      errToast();
+      track('image_download_failed', { outcome_reason: 'download_unavailable' });
     } else {
-      toast(
-        _tKey('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', {}, isEs ? 'es' : 'en'),
-        'success'
-      );
-      _trackShareEvent('image_download', 'image', shareUrl, resolvedGameId, opts);
+      toast(_tKey('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', {}, lang), 'success');
+      track('image_download');
     }
     return result;
   } catch (err) {
@@ -911,8 +908,8 @@ export async function shareImage(opts) {
       String(err?.name || 'unknown_error')
         .replace(/[^a-zA-Z0-9_-]/g, '_')
         .slice(0, 48) || 'unknown_error';
-    toast(_tKey('img_err', isEs ? 'Error PNG.' : 'PNG error.', {}, isEs ? 'es' : 'en'), 'error');
-    _trackShareEvent('image_error', 'image', shareUrl, resolvedGameId, opts, { outcome_reason });
+    errToast();
+    track('image_error', { outcome_reason });
     return { method: 'error', error: err };
   }
 }

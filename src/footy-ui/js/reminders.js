@@ -46,92 +46,67 @@ export function setReminderPrefs(partial) {
 
 export function getReminderSiteUrl(isEs = isSpanishLocale(), opts = {}) {
   const base = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
-  const rawContent = typeof opts === 'string' ? opts : (opts?.utm_content ?? opts?.utmContent);
-  const content = typeof rawContent === 'string' ? rawContent.trim() : '';
-  const qs =
-    'utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder' +
-    (content ? `&utm_content=${encodeURIComponent(content)}` : '');
-  return `${base}?${qs}`;
+  const raw = typeof opts === 'string' ? opts : (opts?.utm_content ?? opts?.utmContent);
+  const content = typeof raw === 'string' ? raw.trim() : '';
+  return `${base}?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder${content ? `&utm_content=${encodeURIComponent(content)}` : ''}`;
 }
 
 export function escapeIcsText(value) {
-  return String(value == null ? '' : value)
+  return String(value ?? '')
     .replace(/\\/g, '\\\\')
     .replace(/\r\n|\r|\n/g, '\\n')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,');
-}
-
-function _utf8CharBytes(ch) {
-  const cp = ch.codePointAt(0);
-  if (cp <= 0x7f) return 1;
-  if (cp <= 0x7ff) return 2;
-  if (cp <= 0xffff) return 3;
-  return 4;
+    .replace(/([;,])/g, '\\$1');
 }
 
 export function foldIcsLine(line, maxOctets = 75) {
-  const str = String(line || '');
   const out = [];
-  let current = '';
+  let cur = '';
   let octets = 0;
 
-  for (const ch of str) {
-    const chBytes = _utf8CharBytes(ch);
-    if (octets + chBytes > maxOctets && current.length > 0) {
-      out.push(current);
-      current = ' ' + ch;
-      octets = 1 + chBytes;
+  for (const ch of String(line || '')) {
+    const cp = ch.codePointAt(0);
+    const b = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+    if (octets + b > maxOctets && cur) {
+      out.push(cur);
+      cur = ' ' + ch;
+      octets = 1 + b;
     } else {
-      current += ch;
-      octets += chBytes;
+      cur += ch;
+      octets += b;
     }
   }
-  if (current.length > 0 || out.length === 0) {
-    out.push(current);
-  }
+  if (cur || !out.length) out.push(cur);
   return out.join('\r\n');
 }
 
-function _pad2(n) {
-  return String(n).padStart(2, '0');
-}
-
-function _formatLocalDateTime(date) {
-  return (
-    `${date.getFullYear()}${_pad2(date.getMonth() + 1)}${_pad2(date.getDate())}` +
-    `T${_pad2(date.getHours())}${_pad2(date.getMinutes())}${_pad2(date.getSeconds())}`
-  );
-}
-
-function _formatUtcDateTime(date) {
-  return (
-    `${date.getUTCFullYear()}${_pad2(date.getUTCMonth() + 1)}${_pad2(date.getUTCDate())}` +
-    `T${_pad2(date.getUTCHours())}${_pad2(date.getUTCMinutes())}${_pad2(date.getUTCSeconds())}Z`
-  );
+const _p2 = (n) => String(n).padStart(2, '0');
+function _fmtDt(d, utc) {
+  const g = (k) => d[`get${utc ? 'UTC' : ''}${k}`]();
+  return `${g('FullYear')}${_p2(g('Month') + 1)}${_p2(g('Date'))}T${_p2(g('Hours'))}${_p2(g('Minutes'))}${_p2(g('Seconds'))}${utc ? 'Z' : ''}`;
 }
 
 function _resolveReminderDates(time, now = new Date()) {
   const normalized = normalizeReminderTime(time);
-  const [hours, minutes] = normalized.split(':').map((n) => parseInt(n, 10));
+  const [h, m] = normalized.split(':').map(Number);
   const base = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
-  const start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hours, minutes, 0, 0);
-  const end = new Date(
-    base.getFullYear(),
-    base.getMonth(),
-    base.getDate(),
-    hours,
-    minutes + REMINDER_DURATION_MINUTES,
-    0,
-    0
-  );
-  return { normalized, base, start, end };
+  const y = base.getFullYear();
+  const mo = base.getMonth();
+  const day = base.getDate();
+  return {
+    normalized,
+    base,
+    start: new Date(y, mo, day, h, m, 0, 0),
+    end: new Date(y, mo, day, h, m + REMINDER_DURATION_MINUTES, 0, 0),
+  };
 }
 
 function _resolveReminderCopy(opts = {}, defaultUtmContent = '') {
   const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
-  const utmContent = opts.utm_content ?? opts.utmContent ?? defaultUtmContent;
-  const url = opts.url || getReminderSiteUrl(isEs, { utm_content: utmContent });
+  const url =
+    opts.url ||
+    getReminderSiteUrl(isEs, {
+      utm_content: opts.utm_content ?? opts.utmContent ?? defaultUtmContent,
+    });
   const title =
     opts.title || (isEs ? 'Playmaker Trivia Diario de Fútbol' : 'Playmaker Daily Football Trivia');
   const description =
@@ -148,7 +123,6 @@ export function buildDailyReminderIcs(opts = {}) {
     opts.time ?? getReminderPrefs().time,
     opts.now
   );
-  const uid = `playmaker-daily-reminder-${isEs ? 'es' : 'en'}@playmaker.best`;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -156,10 +130,10 @@ export function buildDailyReminderIcs(opts = {}) {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:${uid}`,
-    `DTSTAMP:${_formatUtcDateTime(base)}`,
-    `DTSTART:${_formatLocalDateTime(start)}`,
-    `DTEND:${_formatLocalDateTime(end)}`,
+    `UID:playmaker-daily-reminder-${isEs ? 'es' : 'en'}@playmaker.best`,
+    `DTSTAMP:${_fmtDt(base, 1)}`,
+    `DTSTART:${_fmtDt(start)}`,
+    `DTEND:${_fmtDt(end)}`,
     'RRULE:FREQ=DAILY',
     `SUMMARY:${escapeIcsText(title)}`,
     `DESCRIPTION:${escapeIcsText(description)}`,
@@ -178,14 +152,8 @@ export function buildDailyReminderIcs(opts = {}) {
 export function buildGoogleCalendarUrl(opts = {}) {
   const { title, description } = _resolveReminderCopy(opts, 'gcal');
   const { start, end } = _resolveReminderDates(opts.time ?? getReminderPrefs().time, opts.now);
-  const qs = [
-    'action=TEMPLATE',
-    `text=${encodeURIComponent(title)}`,
-    `details=${encodeURIComponent(description)}`,
-    `dates=${encodeURIComponent(`${_formatLocalDateTime(start)}/${_formatLocalDateTime(end)}`)}`,
-    `recur=${encodeURIComponent('RRULE:FREQ=DAILY')}`,
-  ].join('&');
-  return `https://calendar.google.com/calendar/render?${qs}`;
+  const enc = encodeURIComponent;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(title)}&details=${enc(description)}&dates=${enc(`${_fmtDt(start)}/${_fmtDt(end)}`)}&recur=${enc('RRULE:FREQ=DAILY')}`;
 }
 
 export function downloadDailyReminderIcs(opts = {}) {

@@ -130,11 +130,12 @@ export function openSettingsModal(triggerEl) {
 
   const triggerId = triggerEl?.id || '';
   const entry_source =
-    triggerId === 'fa-modal-reminder-btn'
-      ? 'result_modal_reminder_cta'
-      : triggerId === 'fa-settings-btn'
-        ? 'header_settings_btn'
-        : triggerId || 'programmatic';
+    {
+      'fa-modal-reminder-btn': 'result_modal_reminder_cta',
+      'fa-settings-btn': 'header_settings_btn',
+    }[triggerId] ||
+    triggerId ||
+    'programmatic';
   let lastCommittedTime = reminderPrefs.time;
 
   const syncReminderTime = (announce) => {
@@ -172,8 +173,7 @@ export function openSettingsModal(triggerEl) {
     modal.querySelector(id)?.addEventListener('click', () => {
       const next = getDisplayPrefs()[key] === onVal ? offVal : onVal;
       setDisplayPrefs({ [key]: next });
-      const msg = next === onVal ? onMsg : offMsg;
-      FootyAnnouncer.announce(_tKey(msg[0], isEs ? msg[2] : msg[1]), 'polite');
+      FootyAnnouncer.announce(next === onVal ? onMsg() : offMsg(), 'polite');
       trackEvent('display_setting_toggle', { setting: key, value: next });
     });
   };
@@ -182,32 +182,40 @@ export function openSettingsModal(triggerEl) {
     'theme',
     'dark',
     'light',
-    ['settings_dark_theme_on_announce', 'Dark theme enabled.', 'Tema oscuro activado.'],
-    ['settings_dark_theme_off_announce', 'Light mode enabled.', 'Modo claro activado.']
+    () =>
+      _tKey(
+        'settings_dark_theme_on_announce',
+        isEs ? 'Tema oscuro activado.' : 'Dark theme enabled.'
+      ),
+    () =>
+      _tKey(
+        'settings_dark_theme_off_announce',
+        isEs ? 'Modo claro activado.' : 'Light mode enabled.'
+      )
   );
   bindToggle(
     '#fa-toggle-high-contrast',
     'contrast',
     'high',
     'default',
-    [
-      'settings_high_contrast_on_announce',
-      'High contrast mode enabled.',
-      'Modo de alto contraste activado.',
-    ],
-    [
-      'settings_high_contrast_off_announce',
-      'High contrast mode disabled.',
-      'Modo de alto contraste desactivado.',
-    ]
+    () =>
+      _tKey(
+        'settings_high_contrast_on_announce',
+        isEs ? 'Modo de alto contraste activado.' : 'High contrast mode enabled.'
+      ),
+    () =>
+      _tKey(
+        'settings_high_contrast_off_announce',
+        isEs ? 'Modo de alto contraste desactivado.' : 'High contrast mode disabled.'
+      )
   );
   bindToggle(
     '#fa-toggle-sound-effects',
     'sound',
     'on',
     'off',
-    ['sfx_on', 'Sound on.', 'Sonido activado.'],
-    ['sfx_off', 'Sound off.', 'Sonido desactivado.']
+    () => _tKey('sfx_on', isEs ? 'Sonido activado.' : 'Sound on.'),
+    () => _tKey('sfx_off', isEs ? 'Sonido desactivado.' : 'Sound off.')
   );
 
   modal.classList.remove('hidden');

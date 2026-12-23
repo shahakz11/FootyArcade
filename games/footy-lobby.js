@@ -580,7 +580,9 @@
     const title = scTitle(lang);
     const completedLine = tr(
       'daily_scorecard_completed',
-      `${snapshot.completed}/${snapshot.total} ${isEs ? 'Completados' : 'Completed'}`,
+      isEs
+        ? `${snapshot.completed}/${snapshot.total} Completados`
+        : `${snapshot.completed}/${snapshot.total} Completed`,
       { completed: snapshot.completed, total: snapshot.total },
       lang
     );
@@ -741,6 +743,9 @@
         extra
       );
 
+    const errToast = () =>
+      ui()?.toast?.(tr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang), 'error');
+
     try {
       const renderer = await loadScorecardImageModule(cfg.loadRenderer);
       const result = await renderer.renderAndShareDailyScorecard(
@@ -774,7 +779,7 @@
       if (result.method === 'web_share_image' || result.method === 'cancelled') {
         trackShare(result.method === 'cancelled' ? 'native_share_cancelled' : result.method);
       } else if (result.downloaded === false) {
-        ui()?.toast?.(tr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang), 'error');
+        errToast();
         trackShare('image_download_failed', { outcome_reason: 'download_unavailable' });
       } else {
         ui()?.toast?.(tr('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', null, lang), 'success');
@@ -786,7 +791,7 @@
         String(err?.name || 'unknown_error')
           .replace(/[^a-zA-Z0-9_-]/g, '_')
           .slice(0, 48) || 'unknown_error';
-      ui()?.toast?.(tr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang), 'error');
+      errToast();
       trackShare('image_error', { outcome_reason });
       return { method: 'error', error: err };
     }
@@ -870,7 +875,7 @@
       const nextGame = snapshot.nextGame;
       const playNextText = tr(
         'play_next_game',
-        `${isEs ? 'SIGUIENTE' : 'PLAY NEXT'}: ${nextGame.title}`,
+        isEs ? `SIGUIENTE: ${nextGame.title}` : `PLAY NEXT: ${nextGame.title}`,
         { game: nextGame.title },
         lang
       );
