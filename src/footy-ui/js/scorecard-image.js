@@ -781,6 +781,58 @@ export async function exportScorecardBlob(blob, opts) {
   return { method: 'image_download', downloaded, filename, blob };
 }
 
+function cleanName(raw, fallback) {
+  const cleaned = String(raw == null ? '' : raw)
+    .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+    .replace(/<[^>]*>/g, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 16)
+    .trim();
+  return cleaned || fallback;
+}
+
+function formatTimeSec(sec) {
+  const s = Math.round(Number(sec));
+  return Number.isFinite(s) && s > 0
+    ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+    : '';
+}
+
+function cleanChallengeCode(raw) {
+  return String(raw == null ? '' : raw)
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 16)
+    .toUpperCase();
+}
+
+function drawLeaguePill(ctx, palette, leagueName, cursorY) {
+  ctx.save();
+  ctx.font = `700 20px ${FONT_MONO}`;
+  const leagueLabel = fitText(ctx, String(leagueName).toUpperCase(), 620);
+  const pillW =
+    typeof ctx.measureText === 'function'
+      ? Math.min(720, Math.ceil(ctx.measureText(leagueLabel).width) + 44)
+      : 280;
+  const pillX = (CARD_SIZE - pillW) / 2;
+  drawRoundedRect(ctx, pillX, cursorY, pillW, 38, 19);
+  ctx.fillStyle = palette.accentBg;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = palette.accent;
+  ctx.stroke();
+
+  ctx.fillStyle = palette.accent;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(leagueLabel, CARD_SIZE / 2, cursorY + 20);
+  ctx.restore();
+  return cursorY + 52;
+}
+
 export function renderPassAndPlayScorecardCanvas(data, canvasFactory) {
   const opts = data || {};
   const isEs = opts.lang === 'es';
@@ -790,19 +842,6 @@ export function renderPassAndPlayScorecardCanvas(data, canvasFactory) {
   if (!ctx) {
     throw new Error('Could not initialize Canvas 2D context');
   }
-
-  const cleanName = (raw, fallback) => {
-    const cleaned = String(raw == null ? '' : raw)
-      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
-      .replace(/<[^>]*>/g, '')
-      // eslint-disable-next-line no-control-regex
-      .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 16)
-      .trim();
-    return cleaned || fallback;
-  };
 
   const p1Raw = opts.p1 || {};
   const p2Raw = opts.p2 || {};
@@ -1104,6 +1143,1077 @@ export function renderPassAndPlayScorecardCanvas(data, canvasFactory) {
   return canvas;
 }
 
+export function renderH2HScorecardCanvas(data, canvasFactory) {
+  const opts = data || {};
+  const isEs = opts.lang === 'es';
+  const palette = getScorecardPalette(opts.displayPrefs);
+  const canvas = createCanvasElement(canvasFactory);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not initialize Canvas 2D context');
+  }
+
+  const verdict = opts.verdict === 'win' || opts.verdict === 'loss' ? opts.verdict : 'tie';
+  const tieBreaker =
+    opts.tieBreaker === 'rarity' || opts.tieBreaker === 'time' ? opts.tieBreaker : '';
+  const youRaw = opts.you || {};
+  const chRaw = opts.challenger || {};
+
+  const normalizeSide = (raw, fallbackName) => {
+    const score = Number.isFinite(Number(raw.score)) ? Number(raw.score) : 0;
+    const maxScore = Number.isFinite(Number(raw.maxScore)) ? Number(raw.maxScore) : 10;
+    const scoreText =
+      String(raw.scoreText || '').trim() || (maxScore > 0 ? `${score}/${maxScore}` : String(score));
+    const showLives =
+      raw.showLives !== false && raw.lives != null && Number.isFinite(Number(raw.lives));
+    const rarityScore =
+      raw.rarityScore != null && Number.isFinite(Number(raw.rarityScore))
+        ? Math.round(Number(raw.rarityScore))
+        : null;
+    const solveTimeSec =
+      raw.solveTimeSec != null &&
+      Number.isFinite(Number(raw.solveTimeSec)) &&
+      Number(raw.solveTimeSec) > 0
+        ? Math.round(Number(raw.solveTimeSec))
+        : null;
+    return {
+      name: cleanName(raw.name, fallbackName),
+      hasCustomName: Boolean(cleanName(raw.name, '')),
+      scoreText,
+      lives: showLives ? Number(raw.lives) : null,
+      showLives,
+      rarityScore,
+      solveTimeSec,
+    };
+  };
+
+  const you = normalizeSide(youRaw, isEs ? 'Tú' : 'You');
+  const challenger = normalizeSide(chRaw, isEs ? 'Amigo' : 'Friend');
+
+  const isLight = palette.theme === 'light';
+  const winFill = isLight ? 'rgba(21, 128, 61, 0.12)' : 'rgba(34, 197, 94, 0.16)';
+  const hcWinFill = isLight ? 'rgba(234, 88, 12, 0.14)' : 'rgba(249, 115, 22, 0.18)';
+  const tieFill = isLight ? 'rgba(202, 138, 4, 0.14)' : 'rgba(250, 204, 21, 0.16)';
+  const hcTieFill = isLight ? 'rgba(2, 132, 199, 0.14)' : 'rgba(56, 189, 248, 0.18)';
+  const lossFill = isLight ? 'rgba(185, 28, 28, 0.12)' : 'rgba(239, 68, 68, 0.16)';
+
+  const verdictStyle =
+    verdict === 'win'
+      ? {
+          accent: palette.tileWin,
+          border: palette.tileWinBorder,
+          fill: palette.highContrast ? hcWinFill : winFill,
+          text: isLight ? palette.tileWinBorder : palette.tileWinBorder,
+        }
+      : verdict === 'tie'
+        ? {
+            accent: palette.tilePartial,
+            border: palette.tilePartialBorder,
+            fill: palette.highContrast ? hcTieFill : tieFill,
+            text: isLight ? palette.tilePartialBorder : palette.tilePartialBorder,
+          }
+        : {
+            accent: palette.tileLoss,
+            border: palette.tileLossBorder,
+            fill: lossFill,
+            text: isLight ? palette.tileLossBorder : palette.tileLossBorder,
+          };
+
+  drawPitchBackground(ctx, palette);
+  drawBrandHeader(ctx, palette, isEs ? 'DUELO AMIGO' : 'FRIEND H2H');
+
+  let cursorY = 180;
+
+  if (opts.leagueName) {
+    cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY);
+  }
+
+  // Game Title
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 58px ${FONT_DISPLAY}`;
+  ctx.fillStyle = palette.textPrimary;
+  const gameTitle = fitText(
+    ctx,
+    String(opts.gameName || (isEs ? 'TRIVIA DE FÚTBOL' : 'PLAYMAKER')).toUpperCase(),
+    860
+  );
+  ctx.fillText(gameTitle, CARD_SIZE / 2, cursorY + 30);
+  cursorY += 66;
+
+  // Puzzle Label
+  const puzzleNum = Number(opts.puzzleNum);
+  const puzzleLabel =
+    String(opts.puzzleLabel || '').trim() ||
+    (Number.isInteger(puzzleNum) && puzzleNum > 0
+      ? isEs
+        ? `Reto Diario #${puzzleNum}`
+        : `Daily Puzzle #${puzzleNum}`
+      : isEs
+        ? 'Reto Diario'
+        : 'Daily Puzzle');
+  ctx.font = `700 22px ${FONT_MONO}`;
+  ctx.fillStyle = palette.textSecondary;
+  ctx.fillText(fitText(ctx, puzzleLabel, 820), CARD_SIZE / 2, cursorY + 12);
+  cursorY += 42;
+  ctx.restore();
+
+  // Verdict Banner
+  const chUpper = challenger.name.toUpperCase();
+  const bannerText =
+    verdict === 'tie'
+      ? isEs
+        ? '¡EMPATE!'
+        : "IT'S A TIE!"
+      : verdict === 'win'
+        ? challenger.hasCustomName
+          ? isEs
+            ? `¡SUPERASTE A ${chUpper}!`
+            : `YOU BEAT ${chUpper}!`
+          : isEs
+            ? '¡GANASTE EL RETO!'
+            : 'YOU WON THE CHALLENGE!'
+        : challenger.hasCustomName
+          ? isEs
+            ? `¡GANA ${chUpper}!`
+            : `${chUpper} WINS!`
+          : isEs
+            ? '¡TE SUPERARON!'
+            : 'CHALLENGER WINS!';
+
+  ctx.save();
+  ctx.font = `800 32px ${FONT_DISPLAY}`;
+  const fittedBanner = fitText(ctx, bannerText, 780);
+  const bannerW =
+    typeof ctx.measureText === 'function'
+      ? Math.min(840, Math.max(380, Math.ceil(ctx.measureText(fittedBanner).width) + 72))
+      : 520;
+  const bannerX = (CARD_SIZE - bannerW) / 2;
+  drawRoundedRect(ctx, bannerX, cursorY, bannerW, 60, 30);
+  ctx.fillStyle = verdictStyle.fill;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = verdictStyle.border;
+  ctx.stroke();
+
+  ctx.fillStyle = verdictStyle.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(fittedBanner, CARD_SIZE / 2, cursorY + 31);
+  ctx.restore();
+  cursorY += 76;
+
+  // Optional Tie-Breaker Pill
+  if (tieBreaker && verdict !== 'tie') {
+    const tbLabel =
+      tieBreaker === 'rarity'
+        ? verdict === 'win'
+          ? isEs
+            ? 'GANADO POR RAREZA'
+            : 'WON ON RARITY'
+          : isEs
+            ? 'PERDIDO POR RAREZA'
+            : 'LOST ON RARITY'
+        : verdict === 'win'
+          ? isEs
+            ? 'GANADO POR TIEMPO'
+            : 'WON ON TIME'
+          : isEs
+            ? 'PERDIDO POR TIEMPO'
+            : 'LOST ON TIME';
+
+    ctx.save();
+    ctx.font = `700 19px ${FONT_MONO}`;
+    const tbText = fitText(ctx, tbLabel, 560);
+    const tbW =
+      typeof ctx.measureText === 'function'
+        ? Math.min(620, Math.max(240, Math.ceil(ctx.measureText(tbText).width) + 44))
+        : 320;
+    const tbX = (CARD_SIZE - tbW) / 2;
+    drawRoundedRect(ctx, tbX, cursorY, tbW, 36, 18);
+    ctx.fillStyle = tieBreaker === 'rarity' ? palette.rarityBg : palette.panelBg;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = tieBreaker === 'rarity' ? palette.rarityBorder : palette.panelBorder;
+    ctx.stroke();
+
+    ctx.fillStyle = tieBreaker === 'rarity' ? palette.rarityText : palette.textSecondary;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tbText, CARD_SIZE / 2, cursorY + 19);
+    ctx.restore();
+    cursorY += 52;
+  } else {
+    cursorY += 12;
+  }
+
+  // Side-by-side Player Stat Cards
+  const cardGap = 36;
+  const cardW = 426;
+  const maxCardBottom = CARD_SIZE - 172;
+  const cardH = Math.min(392, Math.max(330, maxCardBottom - cursorY));
+  const startX = (CARD_SIZE - (cardW * 2 + cardGap)) / 2;
+
+  const sides = [
+    {
+      side: you,
+      isWinner: verdict === 'win',
+      fallbackTag: isEs ? 'TÚ' : 'YOU',
+      accent: palette.tileWin,
+      border: palette.tileWinBorder,
+      fill: palette.highContrast ? hcWinFill : winFill,
+    },
+    {
+      side: challenger,
+      isWinner: verdict === 'loss',
+      fallbackTag: isEs ? 'RIVAL' : 'CHALLENGER',
+      accent: palette.tileLoss,
+      border: palette.tileLossBorder,
+      fill: lossFill,
+    },
+  ];
+
+  sides.forEach((entry, i) => {
+    const x = startX + i * (cardW + cardGap);
+    const tagText = entry.isWinner
+      ? isEs
+        ? 'GANADOR'
+        : 'WINNER'
+      : verdict === 'tie'
+        ? isEs
+          ? 'EMPATE'
+          : 'TIE'
+        : entry.fallbackTag;
+
+    ctx.save();
+    drawRoundedRect(ctx, x, cursorY, cardW, cardH, 28);
+    ctx.fillStyle = entry.isWinner ? entry.fill : palette.panelBg;
+    ctx.fill();
+    ctx.lineWidth = entry.isWinner ? 4 : 2;
+    ctx.strokeStyle = entry.isWinner ? entry.border : palette.panelBorder;
+    ctx.stroke();
+
+    // Top role/status pill
+    ctx.font = `700 19px ${FONT_MONO}`;
+    const tagW =
+      typeof ctx.measureText === 'function'
+        ? Math.max(120, Math.ceil(ctx.measureText(tagText).width) + 36)
+        : 160;
+    const tagX = x + (cardW - tagW) / 2;
+    drawRoundedRect(ctx, tagX, cursorY + 24, tagW, 36, 18);
+    ctx.fillStyle = entry.isWinner ? entry.fill : palette.cardBg;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = entry.isWinner ? entry.border : palette.panelBorder;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = entry.isWinner ? entry.border : palette.textMuted;
+    ctx.fillText(tagText, x + cardW / 2, cursorY + 43);
+
+    // Player Name
+    ctx.font = `800 32px ${FONT_DISPLAY}`;
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText(
+      fitText(ctx, entry.side.name.toUpperCase(), cardW - 44),
+      x + cardW / 2,
+      cursorY + 100
+    );
+
+    // Formatted Score
+    const scoreFontSize = entry.side.scoreText.length > 6 ? 46 : 68;
+    ctx.font = `800 ${scoreFontSize}px ${FONT_MONO}`;
+    ctx.fillStyle = entry.isWinner ? entry.border : palette.textPrimary;
+    ctx.fillText(fitText(ctx, entry.side.scoreText, cardW - 40), x + cardW / 2, cursorY + 174);
+
+    // Secondary stats lines (Lives, Rarity, Solve Time)
+    const statLines = [];
+    if (entry.side.showLives) {
+      statLines.push(isEs ? `Vidas: ${entry.side.lives}` : `Lives: ${entry.side.lives}`);
+    }
+    if (entry.side.rarityScore !== null) {
+      statLines.push(
+        isEs ? `Rareza: ${entry.side.rarityScore}` : `Rarity: ${entry.side.rarityScore}`
+      );
+    }
+    if (entry.side.solveTimeSec !== null) {
+      const formattedTime = formatTimeSec(entry.side.solveTimeSec);
+      if (formattedTime) {
+        statLines.push(isEs ? `Tiempo: ${formattedTime}` : `Time: ${formattedTime}`);
+      }
+    }
+
+    if (statLines.length > 0) {
+      const statsTop = cursorY + 236;
+      const availableH = cardH - 256;
+      const lineStep = Math.min(36, Math.max(28, Math.floor(availableH / statLines.length)));
+      ctx.font = `700 21px ${FONT_MONO}`;
+      statLines.forEach((line, idx) => {
+        ctx.fillStyle = idx === 0 ? palette.textSecondary : palette.textMuted;
+        ctx.fillText(fitText(ctx, line, cardW - 44), x + cardW / 2, statsTop + idx * lineStep);
+      });
+    }
+    ctx.restore();
+  });
+
+  // Center VS Medallion
+  ctx.save();
+  const vsX = CARD_SIZE / 2;
+  const vsY = cursorY + cardH / 2;
+  ctx.beginPath();
+  ctx.arc(vsX, vsY, 34, 0, Math.PI * 2);
+  ctx.fillStyle = palette.cardBg;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = palette.cardBorder;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 24px ${FONT_MONO}`;
+  ctx.fillStyle = palette.textPrimary;
+  ctx.fillText('VS', vsX, vsY + 1);
+  ctx.restore();
+
+  drawFooter(
+    ctx,
+    palette,
+    isEs ? 'Reto Amigo · ¿Puedes superarlo?' : 'Friend Challenge · Can you beat it?'
+  );
+
+  return canvas;
+}
+
+export function renderOpenChallengeScorecardCanvas(data, canvasFactory) {
+  const opts = data || {};
+  const isEs = opts.lang === 'es';
+  const palette = getScorecardPalette(opts.displayPrefs);
+  const canvas = createCanvasElement(canvasFactory);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not initialize Canvas 2D context');
+  }
+
+  const isLight = palette.theme === 'light';
+  const rawEntries = Array.isArray(opts.entries) ? opts.entries : [];
+  const normalizeEntry = (row, fallbackRank) => {
+    const rank =
+      Number.isInteger(Number(row?.rank)) && Number(row.rank) > 0 ? Number(row.rank) : fallbackRank;
+    const score = Number.isFinite(Number(row?.score)) ? Number(row.score) : 0;
+    const maxScore = Number.isFinite(Number(row?.maxScore)) ? Number(row.maxScore) : 10;
+    const scoreText =
+      String(row?.scoreText || '').trim() ||
+      (maxScore > 0 ? `${score}/${maxScore}` : String(score));
+    const outcome =
+      row?.outcome === 'win' || row?.outcome === 'partial' || row?.outcome === 'loss'
+        ? row.outcome
+        : row?.won
+          ? 'win'
+          : 'loss';
+    const timeStr = String(row?.timeText || '').trim() || formatTimeSec(row?.solveTimeSec) || '—';
+    return {
+      rank,
+      playerName: cleanName(row?.playerName || row?.name, isEs ? 'Jugador' : 'Player'),
+      scoreText,
+      outcome,
+      timeStr,
+      isCurrentPlayer: Boolean(row?.isCurrentPlayer),
+      isHost: Boolean(row?.isHost),
+    };
+  };
+
+  const normalized = rawEntries.map((r, i) => normalizeEntry(r, i + 1));
+  const topRows = normalized.slice(0, 5);
+  let pinnedRow = null;
+  if (opts.currentPlayerRow && typeof opts.currentPlayerRow === 'object') {
+    const cand = normalizeEntry(opts.currentPlayerRow, normalized.length + 1);
+    if (cand.rank > 5 && !topRows.some((r) => r.isCurrentPlayer)) {
+      pinnedRow = { ...cand, isCurrentPlayer: true };
+    }
+  } else if (!topRows.some((r) => r.isCurrentPlayer)) {
+    const foundBelow = normalized.slice(5).find((r) => r.isCurrentPlayer);
+    if (foundBelow) pinnedRow = foundBelow;
+  }
+
+  const totalPlayers = Number.isFinite(Number(opts.totalPlayers))
+    ? Math.max(0, Math.round(Number(opts.totalPlayers)))
+    : normalized.length;
+  const solvedPct = Number.isFinite(Number(opts.solvedPct))
+    ? Math.max(0, Math.min(100, Math.round(Number(opts.solvedPct))))
+    : totalPlayers > 0
+      ? Math.round((normalized.filter((r) => r.outcome === 'win').length / normalized.length) * 100)
+      : 0;
+  const bestTimeStr =
+    String(opts.bestTimeStr || '').trim() ||
+    formatTimeSec(opts.bestTimeSec) ||
+    (() => {
+      const times = rawEntries
+        .map((r) => Number(r?.solveTimeSec))
+        .filter((t) => Number.isFinite(t) && t > 0);
+      return times.length ? formatTimeSec(Math.min(...times)) : '—';
+    })();
+
+  drawPitchBackground(ctx, palette);
+  drawBrandHeader(ctx, palette, isEs ? 'RETO ABIERTO' : 'OPEN CHALLENGE');
+
+  let cursorY = 176;
+
+  if (opts.leagueName) {
+    cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY);
+  }
+
+  // Game Title
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 54px ${FONT_DISPLAY}`;
+  ctx.fillStyle = palette.textPrimary;
+  const gameTitle = fitText(
+    ctx,
+    String(opts.gameName || (isEs ? 'TRIVIA DE FÚTBOL' : 'PLAYMAKER')).toUpperCase(),
+    860
+  );
+  ctx.fillText(gameTitle, CARD_SIZE / 2, cursorY + 28);
+  cursorY += 60;
+
+  // Puzzle Label + Creator Subtitle
+  const puzzleNum = Number(opts.puzzleNum);
+  const puzzleLabel =
+    String(opts.puzzleLabel || '').trim() ||
+    (Number.isInteger(puzzleNum) && puzzleNum > 0
+      ? isEs
+        ? `Reto Diario #${puzzleNum}`
+        : `Daily Puzzle #${puzzleNum}`
+      : isEs
+        ? 'Reto Diario'
+        : 'Daily Puzzle');
+  const creatorClean = cleanName(opts.creatorName, '');
+  const subtitle = creatorClean
+    ? `${puzzleLabel} · ${isEs ? `Creado por ${creatorClean}` : `Created by ${creatorClean}`}`
+    : puzzleLabel;
+  ctx.font = `700 21px ${FONT_MONO}`;
+  ctx.fillStyle = palette.textSecondary;
+  ctx.fillText(fitText(ctx, subtitle, 860), CARD_SIZE / 2, cursorY + 12);
+  cursorY += 40;
+  ctx.restore();
+
+  // Summary Metrics Strip (Players, Solved %, Best Time)
+  const stripX = 96;
+  const stripW = CARD_SIZE - 192;
+  const metricGap = 18;
+  const metricW = Math.floor((stripW - metricGap * 2) / 3);
+  const metricH = 82;
+  const metrics = [
+    { val: String(totalPlayers), lbl: isEs ? 'JUGADORES' : 'PLAYERS' },
+    { val: `${solvedPct}%`, lbl: isEs ? 'RESUELTOS' : 'SOLVED' },
+    { val: bestTimeStr, lbl: isEs ? 'MEJOR TIEMPO' : 'BEST TIME' },
+  ];
+
+  metrics.forEach((m, i) => {
+    const mx = stripX + i * (metricW + metricGap);
+    ctx.save();
+    drawRoundedRect(ctx, mx, cursorY, metricW, metricH, 18);
+    ctx.fillStyle = palette.panelBg;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = palette.panelBorder;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 32px ${FONT_MONO}`;
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText(fitText(ctx, m.val, metricW - 24), mx + metricW / 2, cursorY + 32);
+
+    ctx.font = `700 15px ${FONT_MONO}`;
+    ctx.fillStyle = palette.textMuted;
+    ctx.fillText(fitText(ctx, m.lbl, metricW - 20), mx + metricW / 2, cursorY + 62);
+    ctx.restore();
+  });
+  cursorY += metricH + 22;
+
+  const challengeCode = cleanChallengeCode(opts.challengeId);
+
+  // Empty Board vs Top-5 Leaderboard (+ Optional Pinned Row)
+  if (topRows.length === 0) {
+    const emptyH = 330;
+    ctx.save();
+    drawRoundedRect(ctx, stripX, cursorY, stripW, emptyH, 28);
+    ctx.fillStyle = palette.panelBg;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = palette.panelBorder;
+    ctx.stroke();
+
+    // Accent Emblem
+    ctx.beginPath();
+    ctx.arc(CARD_SIZE / 2, cursorY + 86, 38, 0, Math.PI * 2);
+    ctx.fillStyle = palette.accentBg;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = palette.accent;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 30px ${FONT_MONO}`;
+    ctx.fillStyle = palette.accent;
+    ctx.fillText('#1', CARD_SIZE / 2, cursorY + 88);
+
+    ctx.font = `800 36px ${FONT_DISPLAY}`;
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText(
+      fitText(
+        ctx,
+        isEs ? 'ESPERANDO LA PRIMERA PUNTUACIÓN' : 'WAITING FOR THE FIRST SCORE',
+        stripW - 64
+      ),
+      CARD_SIZE / 2,
+      cursorY + 166
+    );
+
+    ctx.font = `600 23px ${FONT_BODY}`;
+    ctx.fillStyle = palette.textSecondary;
+    ctx.fillText(
+      fitText(
+        ctx,
+        isEs
+          ? 'Comparte este reto para competir en la clasificación grupal'
+          : 'Share this challenge to start the group leaderboard',
+        stripW - 80
+      ),
+      CARD_SIZE / 2,
+      cursorY + 216
+    );
+
+    if (challengeCode) {
+      const codeText = isEs ? `CÓDIGO: ${challengeCode}` : `CODE: ${challengeCode}`;
+      ctx.font = `700 22px ${FONT_MONO}`;
+      const codeW =
+        typeof ctx.measureText === 'function'
+          ? Math.max(220, Math.ceil(ctx.measureText(codeText).width) + 48)
+          : 280;
+      const codeX = (CARD_SIZE - codeW) / 2;
+      drawRoundedRect(ctx, codeX, cursorY + 256, codeW, 44, 22);
+      ctx.fillStyle = palette.accentBg;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = palette.accent;
+      ctx.stroke();
+      ctx.fillStyle = palette.accent;
+      ctx.fillText(codeText, CARD_SIZE / 2, cursorY + 279);
+    }
+    ctx.restore();
+  } else {
+    const medalColors = {
+      1: {
+        bg: isLight ? 'rgba(245, 158, 11, 0.18)' : 'rgba(245, 158, 11, 0.22)',
+        border: '#f59e0b',
+        text: isLight ? '#b45309' : '#fcd34d',
+      },
+      2: {
+        bg: isLight ? 'rgba(100, 116, 139, 0.16)' : 'rgba(148, 163, 184, 0.2)',
+        border: '#94a3b8',
+        text: isLight ? '#334155' : '#e2e8f0',
+      },
+      3: {
+        bg: isLight ? 'rgba(217, 119, 6, 0.16)' : 'rgba(217, 119, 6, 0.22)',
+        border: '#d97706',
+        text: isLight ? '#92400e' : '#fdba74',
+      },
+    };
+
+    const drawLeaderboardRow = (row, y) => {
+      const rowH = 64;
+      const isMe = row.isCurrentPlayer;
+      ctx.save();
+      drawRoundedRect(ctx, stripX, y, stripW, rowH, 18);
+      ctx.fillStyle = isMe ? palette.accentBg : palette.panelBg;
+      ctx.fill();
+      ctx.lineWidth = isMe ? 3 : 2;
+      ctx.strokeStyle = isMe ? palette.accent : palette.panelBorder;
+      ctx.stroke();
+
+      // Rank Medal Pill (#1-#5 or #N)
+      const rankStr = `#${row.rank}`;
+      const medal = medalColors[row.rank] || {
+        bg: palette.cardBg,
+        border: palette.panelBorder,
+        text: palette.textSecondary,
+      };
+      const rankPillW = rankStr.length > 2 ? 78 : 66;
+      drawRoundedRect(ctx, stripX + 14, y + 12, rankPillW, 40, 12);
+      ctx.fillStyle = medal.bg;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = medal.border;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 22px ${FONT_MONO}`;
+      ctx.fillStyle = medal.text;
+      ctx.fillText(rankStr, stripX + 14 + rankPillW / 2, y + 33);
+
+      // Right Side: Time + Score Badge
+      const timeX = stripX + stripW - 22;
+      ctx.textAlign = 'right';
+      ctx.font = `700 21px ${FONT_MONO}`;
+      ctx.fillStyle = palette.textSecondary;
+      ctx.fillText(row.timeStr, timeX, y + 33);
+
+      const scoreBadgeW = 148;
+      const scoreBadgeX = stripX + stripW - 118 - scoreBadgeW;
+      const outcomeStyle =
+        row.outcome === 'win'
+          ? {
+              bg: isLight ? 'rgba(21, 128, 61, 0.14)' : 'rgba(34, 197, 94, 0.18)',
+              border: palette.tileWinBorder,
+              text: palette.tileWinBorder,
+            }
+          : row.outcome === 'partial'
+            ? {
+                bg: isLight ? 'rgba(202, 138, 4, 0.14)' : 'rgba(250, 204, 21, 0.16)',
+                border: palette.tilePartialBorder,
+                text: palette.tilePartialBorder,
+              }
+            : {
+                bg: isLight ? 'rgba(185, 28, 28, 0.12)' : 'rgba(239, 68, 68, 0.16)',
+                border: palette.tileLossBorder,
+                text: palette.tileLossBorder,
+              };
+      drawRoundedRect(ctx, scoreBadgeX, y + 12, scoreBadgeW, 40, 12);
+      ctx.fillStyle = outcomeStyle.bg;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = outcomeStyle.border;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = `800 21px ${FONT_MONO}`;
+      ctx.fillStyle = outcomeStyle.text;
+      ctx.fillText(
+        fitText(ctx, row.scoreText, scoreBadgeW - 18),
+        scoreBadgeX + scoreBadgeW / 2,
+        y + 33
+      );
+
+      // Player Name + Optional YOU / HOST Pill
+      const nameX = stripX + 26 + rankPillW;
+      const badgeLabel = isMe
+        ? isEs
+          ? 'TÚ'
+          : 'YOU'
+        : row.isHost
+          ? isEs
+            ? 'ANFITRIÓN'
+            : 'HOST'
+          : '';
+      const badgeReserve = badgeLabel ? (badgeLabel.length > 4 ? 124 : 78) : 0;
+      const maxNameW = Math.max(120, scoreBadgeX - nameX - 20 - badgeReserve);
+
+      ctx.textAlign = 'left';
+      ctx.font = `800 28px ${FONT_DISPLAY}`;
+      ctx.fillStyle = palette.textPrimary;
+      const fittedName = fitText(ctx, row.playerName, maxNameW);
+      ctx.fillText(fittedName, nameX, y + 33);
+
+      if (badgeLabel) {
+        const measuredNameW =
+          typeof ctx.measureText === 'function'
+            ? Math.min(maxNameW, Math.ceil(ctx.measureText(fittedName).width))
+            : Math.min(maxNameW, fittedName.length * 14);
+        ctx.font = `800 15px ${FONT_MONO}`;
+        const pillW =
+          typeof ctx.measureText === 'function'
+            ? Math.max(54, Math.ceil(ctx.measureText(badgeLabel).width) + 22)
+            : 68;
+        const pillX = nameX + measuredNameW + 12;
+        drawRoundedRect(ctx, pillX, y + 18, pillW, 28, 14);
+        ctx.fillStyle = isMe ? palette.accent : palette.cardBg;
+        ctx.fill();
+        if (!isMe) {
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = palette.panelBorder;
+          ctx.stroke();
+        }
+        ctx.textAlign = 'center';
+        ctx.fillStyle = isMe ? palette.accentText : palette.textSecondary;
+        ctx.fillText(badgeLabel, pillX + pillW / 2, y + 33);
+      }
+
+      ctx.restore();
+    };
+
+    const rowGap = 10;
+    const rowH = 64;
+    topRows.forEach((row, idx) => {
+      drawLeaderboardRow(row, cursorY + idx * (rowH + rowGap));
+    });
+    cursorY += topRows.length * (rowH + rowGap);
+
+    if (pinnedRow) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 20px ${FONT_MONO}`;
+      ctx.fillStyle = palette.textMuted;
+      ctx.fillText('•  •  •', CARD_SIZE / 2, cursorY + 8);
+      ctx.restore();
+      cursorY += 22;
+      drawLeaderboardRow(pinnedRow, cursorY);
+    }
+  }
+
+  const footerPrompt = challengeCode
+    ? isEs
+      ? `Código ${challengeCode} · Únete al Reto Abierto`
+      : `Code ${challengeCode} · Join the Open Challenge`
+    : isEs
+      ? 'Reto Abierto · ¿Puedes liderar la tabla?'
+      : 'Open Challenge · Can you top the board?';
+
+  drawFooter(ctx, palette, footerPrompt);
+
+  return canvas;
+}
+
+export function buildH2HScorecardPayload({
+  opts = {},
+  meta = {},
+  resolvedGameId,
+  resolvedPuzzleNum,
+  lang = 'en',
+  gameName,
+  leagueName = '',
+  challengeApi = null,
+  defaultPlayerName = '',
+  displayPrefs = null,
+}) {
+  const explicit = opts.h2h && typeof opts.h2h === 'object' ? opts.h2h : null;
+  const isEs = lang === 'es';
+
+  let comparison = explicit?.comparison || (explicit && explicit.verdict ? explicit : null);
+  if (!comparison && challengeApi && opts.score !== undefined) {
+    try {
+      const activeChallenge = challengeApi.getActiveChallenge?.(
+        resolvedGameId,
+        resolvedPuzzleNum,
+        meta?.leagueSlug
+      );
+      if (activeChallenge) {
+        const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+        comparison = challengeApi.compareChallengeResults?.(
+          {
+            gameId: resolvedGameId,
+            score: opts.score,
+            maxScore: opts.maxScore,
+            lives: opts.lives,
+            won: Boolean(opts.won),
+            outcome,
+            rarityScore: opts.rarityScore,
+            solveTimeSec: opts.solveTimeSec,
+          },
+          activeChallenge
+        );
+      }
+    } catch (_) {}
+  }
+
+  if (!comparison && !explicit) return null;
+
+  const formatSideStats = (score, maxScore, lives, outcome) => {
+    if (challengeApi?.formatChallengeStats) {
+      return challengeApi.formatChallengeStats({
+        gameId: comparison?.gameId || resolvedGameId,
+        score,
+        maxScore,
+        lives,
+        outcome,
+        lang,
+      });
+    }
+    const maxVal =
+      Number.isFinite(Number(maxScore)) && Number(maxScore) > 0 ? Number(maxScore) : 10;
+    return {
+      scoreText: `${Number(score) || 0}/${maxVal}`,
+      showLives: lives != null && Number.isFinite(Number(lives)),
+    };
+  };
+
+  if (explicit?.you && explicit?.challenger) {
+    return {
+      gameId: resolvedGameId,
+      gameName,
+      puzzleNum: resolvedPuzzleNum,
+      puzzleLabel: explicit.puzzleLabel || '',
+      leagueName,
+      verdict: explicit.verdict || 'tie',
+      tieBreaker: explicit.tieBreaker || '',
+      you: explicit.you,
+      challenger: explicit.challenger,
+      lang,
+      displayPrefs,
+    };
+  }
+
+  const maxScore = comparison.maxScore ?? opts.maxScore ?? 10;
+  const youFmt = formatSideStats(
+    comparison.playerScore,
+    maxScore,
+    comparison.playerLives,
+    comparison.playerOutcome
+  );
+  const chFmt = formatSideStats(
+    comparison.challengerScore,
+    maxScore,
+    comparison.challengerLives,
+    comparison.challengerOutcome
+  );
+  const myName =
+    explicit?.playerName || comparison.playerName || defaultPlayerName || (isEs ? 'Tú' : 'You');
+
+  return {
+    gameId: resolvedGameId,
+    gameName,
+    puzzleNum: resolvedPuzzleNum,
+    puzzleLabel: explicit?.puzzleLabel || '',
+    leagueName,
+    verdict: comparison.verdict || 'tie',
+    tieBreaker: comparison.tieBreaker || '',
+    you: {
+      name: myName,
+      score: comparison.playerScore,
+      maxScore,
+      scoreText: youFmt.scoreText,
+      lives: comparison.playerLives,
+      showLives: youFmt.showLives,
+      outcome: comparison.playerOutcome,
+      rarityScore: comparison.playerRarity,
+      solveTimeSec: comparison.playerTimeSec,
+    },
+    challenger: {
+      name: comparison.challengerName || '',
+      score: comparison.challengerScore,
+      maxScore,
+      scoreText: chFmt.scoreText,
+      lives: comparison.challengerLives,
+      showLives: chFmt.showLives,
+      outcome: comparison.challengerOutcome,
+      rarityScore: comparison.challengerRarity,
+      solveTimeSec: comparison.challengerTimeSec,
+    },
+    lang,
+    displayPrefs,
+  };
+}
+
+export function buildH2HShareText(h2h, shareUrl, isEs) {
+  const numSuffix = h2h.puzzleNum ? ` #${h2h.puzzleNum}` : '';
+  const chName = h2h.challenger?.name || (isEs ? 'Amigo' : 'Friend');
+  const verdictLine =
+    h2h.verdict === 'tie'
+      ? isEs
+        ? '¡Empate!'
+        : "It's a tie!"
+      : h2h.verdict === 'win'
+        ? h2h.challenger?.name
+          ? isEs
+            ? `¡Superaste a ${chName}!`
+            : `You beat ${chName}!`
+          : isEs
+            ? '¡Ganaste el reto!'
+            : 'You won the challenge!'
+        : h2h.challenger?.name
+          ? isEs
+            ? `¡Gana ${chName}!`
+            : `${chName} wins!`
+          : isEs
+            ? '¡Te superaron!'
+            : 'Challenger wins!';
+  const youName = h2h.you?.name || (isEs ? 'Tú' : 'You');
+  const header = isEs
+    ? `⚽ Playmaker Duelo · ${h2h.gameName}${numSuffix}`
+    : `⚽ Playmaker H2H · ${h2h.gameName}${numSuffix}`;
+  const scoreLine = `${youName}: ${h2h.you?.scoreText || ''} vs ${chName}: ${h2h.challenger?.scoreText || ''}`;
+  return [header, verdictLine, scoreLine, shareUrl ? `🔗 ${shareUrl}` : '']
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function buildOpenChallengeScorecardPayload({
+  opts = {},
+  challenge = {},
+  resolvedGameId,
+  resolvedPuzzleNum,
+  lang = 'en',
+  gameName,
+  leagueName = '',
+  shareUrl = '',
+  challengeApi = null,
+  displayPrefs = null,
+}) {
+  const isEs = lang === 'es';
+  const rawEntries = Array.isArray(opts.ranked)
+    ? opts.ranked
+    : challengeApi?.rankOpenChallengeEntries
+      ? challengeApi.rankOpenChallengeEntries(challenge.entries || [], resolvedGameId)
+      : Array.isArray(challenge.entries)
+        ? challenge.entries.map((e, i) => ({ ...e, rank: e.rank || i + 1 }))
+        : [];
+
+  const myPid = opts.myParticipantId || challengeApi?.getOpenChallengeParticipantId?.() || '';
+  const creatorPid = challenge.creatorParticipantId || '';
+
+  const mappedRows = rawEntries.map((row, idx) => {
+    const rank =
+      Number.isInteger(Number(row.rank)) && Number(row.rank) > 0 ? Number(row.rank) : idx + 1;
+    const fmt = challengeApi?.formatChallengeStats
+      ? challengeApi.formatChallengeStats({
+          gameId: resolvedGameId,
+          score: Number(row.score) || 0,
+          maxScore: Number(row.maxScore) || 10,
+          lives: Number(row.lives) || 0,
+          outcome: row.outcome,
+          lang,
+        })
+      : null;
+    return {
+      rank,
+      playerName: row.playerName || row.name || '',
+      score: Number(row.score) || 0,
+      maxScore: Number(row.maxScore) || 10,
+      scoreText:
+        row.scoreText ||
+        fmt?.scoreText ||
+        `${Number(row.score) || 0}/${Number(row.maxScore) || 10}`,
+      outcome: row.outcome || (row.won ? 'win' : 'loss'),
+      solveTimeSec: Number(row.solveTimeSec) || 0,
+      isCurrentPlayer:
+        typeof row.isCurrentPlayer === 'boolean'
+          ? row.isCurrentPlayer
+          : Boolean(myPid && row.participantId === myPid),
+      isHost:
+        typeof row.isHost === 'boolean'
+          ? row.isHost
+          : Boolean(creatorPid && row.participantId === creatorPid),
+    };
+  });
+
+  const totalPlayers = mappedRows.length;
+  const winCount = mappedRows.filter((r) => r.outcome === 'win').length;
+  const solvedPct = totalPlayers > 0 ? Math.round((winCount / totalPlayers) * 100) : 0;
+  const timed = mappedRows
+    .map((r) => Number(r.solveTimeSec))
+    .filter((t) => Number.isFinite(t) && t > 0);
+  const bestTimeSec = timed.length ? Math.min(...timed) : 0;
+  const currentPlayerRow = mappedRows.find((r) => r.isCurrentPlayer && r.rank > 5) || null;
+  const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
+
+  return {
+    payload: {
+      gameId: resolvedGameId,
+      gameName,
+      puzzleNum: resolvedPuzzleNum,
+      puzzleLabel: opts.puzzleLabel || '',
+      leagueName,
+      creatorName: challenge.creatorName || '',
+      challengeId: challenge.id || '',
+      totalPlayers,
+      solvedPct,
+      bestTimeSec,
+      entries: mappedRows.slice(0, 5),
+      currentPlayerRow,
+      lang,
+      displayPrefs,
+    },
+    title: isEs
+      ? `Playmaker Reto Abierto · ${gameName}${numSuffix}`
+      : `Playmaker Open Challenge · ${gameName}${numSuffix}`,
+    text: isEs
+      ? `🏆 Reto Abierto de Playmaker · ${gameName}${numSuffix}\n¡Únete y mira tu puesto en la tabla!\n🔗 ${shareUrl}`
+      : `🏆 Playmaker Open Challenge · ${gameName}${numSuffix}\nJoin and see where you rank!\n🔗 ${shareUrl}`,
+  };
+}
+
+export function buildGameScorecardPayload({
+  opts = {},
+  resolvedGameId,
+  resolvedPuzzleNum,
+  lang = 'en',
+  gameName,
+  leagueName = '',
+  emojiGrid = '',
+  rarityTier = '',
+  displayPrefs = null,
+}) {
+  const isEs = lang === 'es';
+  const score = opts.score ?? 0;
+  const maxScore = opts.maxScore ?? 10;
+  const won = !!opts.won;
+  const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+  const isPartial = outcome === 'partial';
+  const lives = opts.lives ?? 0;
+
+  const isRarityMode = ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(
+    resolvedGameId
+  );
+  const rarityScore =
+    isRarityMode && Number.isFinite(Number(opts.rarityScore))
+      ? Math.round(Number(opts.rarityScore))
+      : undefined;
+
+  let streak = Number(opts.streak) || 0;
+  if (!streak && resolvedGameId && typeof window !== 'undefined' && window.FootyUI?.FootyStorage) {
+    try {
+      streak = Number(new window.FootyUI.FootyStorage(resolvedGameId).getStats()?.streak) || 0;
+    } catch (_) {}
+  }
+
+  const rawSubtitle = (opts.targetName || '').trim();
+  let subtitle = rawSubtitle;
+  if (resolvedGameId === 'transfer_destination') {
+    subtitle = isEs
+      ? `Trayectoria del Jugador (${maxScore} Fichajes)`
+      : `Mystery Player Career Path (${maxScore} Transfers)`;
+  } else if (resolvedGameId === 'club_connect') {
+    subtitle = isEs ? 'Conexión de Club Misterioso' : 'Mystery Club Connection';
+  } else if (resolvedGameId === 'player_chain') {
+    subtitle = isEs
+      ? `Cadena de Compañeros (${maxScore} Pasos)`
+      : `Teammate Chain (${maxScore} Steps)`;
+  } else if (resolvedGameId === 'played_with') {
+    subtitle = isEs ? 'Compañeros del Jugador Misterioso' : 'Mystery Player Teammates';
+  } else if (
+    resolvedGameId === 'this_and_that' &&
+    (!rawSubtitle || /^(this\s*&\s*that|esto\s+y\s+aquello)$/i.test(rawSubtitle))
+  ) {
+    subtitle = isEs ? 'Intersección de Futbolistas' : 'Footballer Intersection';
+  }
+
+  return {
+    gameId: resolvedGameId,
+    gameName,
+    puzzleNum: resolvedPuzzleNum,
+    leagueName,
+    subtitle,
+    emojiGrid,
+    score,
+    maxScore,
+    lives,
+    won,
+    isPartial,
+    outcome,
+    streak,
+    rarityScore,
+    rarityTier: rarityScore !== undefined ? rarityTier : '',
+    lang,
+    displayPrefs,
+  };
+}
+
 export async function renderAndShareGameScorecard(data, opts) {
   const canvas = renderGameScorecardCanvas(data, opts?.canvasFactory);
   const blob = await canvasToPngBlob(canvas);
@@ -1122,6 +2232,18 @@ export async function renderAndSharePassAndPlayScorecard(data, opts) {
   return exportScorecardBlob(blob, opts);
 }
 
+export async function renderAndShareH2HScorecard(data, opts) {
+  const canvas = renderH2HScorecardCanvas(data, opts?.canvasFactory);
+  const blob = await canvasToPngBlob(canvas);
+  return exportScorecardBlob(blob, opts);
+}
+
+export async function renderAndShareOpenChallengeScorecard(data, opts) {
+  const canvas = renderOpenChallengeScorecardCanvas(data, opts?.canvasFactory);
+  const blob = await canvasToPngBlob(canvas);
+  return exportScorecardBlob(blob, opts);
+}
+
 if (typeof globalThis !== 'undefined') {
   globalThis.FootyScorecardImage = {
     getScorecardPalette,
@@ -1129,10 +2251,18 @@ if (typeof globalThis !== 'undefined') {
     renderGameScorecardCanvas,
     renderDailyScorecardCanvas,
     renderPassAndPlayScorecardCanvas,
+    renderH2HScorecardCanvas,
+    renderOpenChallengeScorecardCanvas,
+    buildGameScorecardPayload,
+    buildH2HScorecardPayload,
+    buildH2HShareText,
+    buildOpenChallengeScorecardPayload,
     canvasToPngBlob,
     exportScorecardBlob,
     renderAndShareGameScorecard,
     renderAndShareDailyScorecard,
     renderAndSharePassAndPlayScorecard,
+    renderAndShareH2HScorecard,
+    renderAndShareOpenChallengeScorecard,
   };
 }

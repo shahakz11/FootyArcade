@@ -9,6 +9,7 @@ import {
   escapeStatsHtml,
   faIconSvg,
   ICON_CHECK_CIRCLE,
+  ICON_DOWNLOAD,
   ICON_EMOJI_EVENTS,
   ICON_LEADERBOARD,
   ICON_LINK,
@@ -799,6 +800,10 @@ export function FootyModal(cfg, facade) {
             'challenge_back_btn',
             isEs ? 'Retar de Vuelta' : 'Challenge Back'
           );
+          const h2hImageLabel = uiT(
+            'challenge_h2h_image_btn',
+            isEs ? 'Compartir Imagen' : 'Share Image'
+          );
 
           if (!h2hEl) {
             h2hEl = ensureBox(
@@ -843,7 +848,10 @@ export function FootyModal(cfg, facade) {
             `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerOutcome, comparison.playerRarity, comparison.playerTimeSec)}` +
             `<div class="fa-h2h-vs">VS</div>` +
             `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerOutcome, comparison.challengerRarity, comparison.challengerTimeSec)}</div>` +
-            `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
+            `<div class="fa-h2h-actions">` +
+            `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>` +
+            `<button id="fa-h2h-image-btn" type="button" class="fa-h2h-image-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(h2hImageLabel)}</span></button>` +
+            `</div>`;
 
           const challengeBackBtn = qId(h2hEl, 'fa-challenge-back-btn');
           if (challengeBackBtn) {
@@ -852,6 +860,46 @@ export function FootyModal(cfg, facade) {
               window.FootyUI?.share?.(
                 Object.assign({}, opts, { shareSurface: 'result_modal_challenge_back' })
               );
+            };
+          }
+          const h2hImgBtn = qId(h2hEl, 'fa-h2h-image-btn');
+          if (h2hImgBtn) {
+            h2hImgBtn.onclick = (e) => {
+              e?.preventDefault?.();
+              if (h2hImgBtn.disabled) return;
+              const defaultHtml = h2hImgBtn.innerHTML;
+              const waitLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+              const savedLabel = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+              h2hImgBtn.disabled = true;
+              h2hImgBtn.innerHTML = `${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(waitLabel)}</span>`;
+              Promise.resolve(
+                window.FootyUI?.shareImage?.(
+                  Object.assign({}, opts, {
+                    h2h: { comparison },
+                    shareSurface: 'result_modal_h2h_image_btn',
+                  })
+                )
+              )
+                .then((res) => {
+                  if (
+                    res &&
+                    (res.method === 'web_share_image' ||
+                      (res.method === 'image_download' && res.downloaded !== false))
+                  ) {
+                    h2hImgBtn.innerHTML = `${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(savedLabel)}</span>`;
+                    setTimeout(() => {
+                      h2hImgBtn.innerHTML = defaultHtml;
+                      h2hImgBtn.disabled = false;
+                    }, 1400);
+                  } else {
+                    h2hImgBtn.innerHTML = defaultHtml;
+                    h2hImgBtn.disabled = false;
+                  }
+                })
+                .catch(() => {
+                  h2hImgBtn.innerHTML = defaultHtml;
+                  h2hImgBtn.disabled = false;
+                });
             };
           }
 
@@ -940,6 +988,7 @@ export function FootyModal(cfg, facade) {
                 )
               : uiT('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge');
           const boardLabel = uiT('oc_view_board', isEs ? 'Ver Clasificación' : 'View Leaderboard');
+          const ocImageLabel = uiT('oc_share_image', isEs ? 'Compartir Imagen' : 'Share Image');
           const copyLabel = uiT('oc_copy_link', isEs ? 'Copiar Enlace' : 'Copy Link');
           const retryLabel = uiT('oc_retry_cta', isEs ? 'Reintentar' : 'Retry Sync');
           const creatorSub = uiT(
@@ -985,6 +1034,7 @@ export function FootyModal(cfg, facade) {
             syncNoticeHtml +
             `<div class="fa-modal-oc-actions">` +
             `<button id="fa-open-challenge-view-board-btn" type="button" class="fa-modal-oc-btn fa-modal-oc-btn--primary">${faIconSvg(ICON_LEADERBOARD, 15)}<span>${escapeStatsHtml(boardLabel)}</span></button>` +
+            `<button id="fa-open-challenge-image-btn" type="button" class="fa-modal-oc-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(ocImageLabel)}</span></button>` +
             `<button id="fa-open-challenge-copy-link-btn" type="button" class="fa-modal-oc-btn">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
             `</div>`;
 
@@ -1033,6 +1083,45 @@ export function FootyModal(cfg, facade) {
                 triggerEl: viewBtn,
                 shareSurface: 'end_modal',
               });
+            };
+          }
+          const ocImgBtn = qId(ocEl, 'fa-open-challenge-image-btn');
+          if (ocImgBtn) {
+            ocImgBtn.onclick = (e) => {
+              e?.preventDefault?.();
+              if (ocImgBtn.disabled) return;
+              const defaultHtml = ocImgBtn.innerHTML;
+              const waitLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+              const savedLabel = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+              ocImgBtn.disabled = true;
+              ocImgBtn.innerHTML = `${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(waitLabel)}</span>`;
+              const latestChallenge = runtimeState.activeOpenChallenge || challenge;
+              Promise.resolve(
+                window.FootyUI?.shareOpenChallengeImage?.({
+                  challenge: latestChallenge,
+                  shareSurface: 'end_modal',
+                })
+              )
+                .then((res) => {
+                  if (
+                    res &&
+                    (res.method === 'web_share_image' ||
+                      (res.method === 'image_download' && res.downloaded !== false))
+                  ) {
+                    ocImgBtn.innerHTML = `${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(savedLabel)}</span>`;
+                    setTimeout(() => {
+                      ocImgBtn.innerHTML = defaultHtml;
+                      ocImgBtn.disabled = false;
+                    }, 1400);
+                  } else {
+                    ocImgBtn.innerHTML = defaultHtml;
+                    ocImgBtn.disabled = false;
+                  }
+                })
+                .catch(() => {
+                  ocImgBtn.innerHTML = defaultHtml;
+                  ocImgBtn.disabled = false;
+                });
             };
           }
           const copyBtn = qId(ocEl, 'fa-open-challenge-copy-link-btn');

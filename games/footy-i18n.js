@@ -59,6 +59,7 @@
       copy_btn: 'COPY',
       img_btn: 'IMAGE',
       img_wait: 'CREATING...',
+      img_saved: 'SAVED!',
       img_ok: 'PNG saved!',
       img_err: 'PNG error.',
       load_err: 'Could not load. Check your connection.',
@@ -246,6 +247,8 @@
       challenge_you: 'You',
       challenge_friend: 'Friend',
       challenge_back_btn: 'Challenge Back',
+      challenge_h2h_image_btn: 'Share Image',
+      oc_share_image: 'Share Image',
       challenge_name_label: 'Your name',
       challenge_name_placeholder: 'Optional (max 16)',
 
@@ -663,6 +666,7 @@
       copy_btn: 'COPIAR',
       img_btn: 'IMAGEN',
       img_wait: 'CREANDO...',
+      img_saved: '¡LISTO!',
       img_ok: '¡PNG listo!',
       img_err: 'Error PNG.',
       load_err: 'No se pudo cargar. Comprueba tu conexión.',
@@ -849,6 +853,8 @@
       challenge_you: 'Tú',
       challenge_friend: 'Amigo',
       challenge_back_btn: 'Retar de Vuelta',
+      challenge_h2h_image_btn: 'Compartir Imagen',
+      oc_share_image: 'Compartir Imagen',
       challenge_name_label: 'Tu nombre',
       challenge_name_placeholder: 'Opcional (máx. 16)',
 

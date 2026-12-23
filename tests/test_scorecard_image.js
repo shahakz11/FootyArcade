@@ -1241,6 +1241,408 @@ async function runTests() {
     );
   }
 
+  // 15. Friend H2H 1080x1080 Canvas 2D renderer (EN/ES, Dark/Light/HC, win/tie/loss, tie-breakers, sanitization)
+  {
+    const { factory } = createMockCanvasFactory();
+    const h2hWinEn = scorecardMod.renderH2HScorecardCanvas(
+      {
+        gameId: 'passport_fc',
+        gameName: 'Passport FC',
+        puzzleNum: 142,
+        leagueName: 'Premier League',
+        verdict: 'win',
+        tieBreaker: 'rarity',
+        you: {
+          name: '<script>x</script>Alex',
+          score: 10,
+          maxScore: 10,
+          scoreText: '10/10',
+          lives: 4,
+          showLives: true,
+          rarityScore: 28,
+          solveTimeSec: 52,
+        },
+        challenger: {
+          name: '<b>CarlosVeryLongNickname</b>',
+          score: 10,
+          maxScore: 10,
+          scoreText: '10/10',
+          lives: 4,
+          showLives: true,
+          rarityScore: 41,
+          solveTimeSec: 64,
+        },
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'default' },
+      },
+      factory
+    );
+    assert.strictEqual(h2hWinEn.width, 1080);
+    assert.strictEqual(h2hWinEn.height, 1080);
+    assert.ok(h2hWinEn._texts.includes('PLAYMAKER'));
+    assert.ok(h2hWinEn._texts.includes('FRIEND H2H'));
+    assert.ok(h2hWinEn._texts.includes('PREMIER LEAGUE'));
+    assert.ok(h2hWinEn._texts.includes('PASSPORT FC'));
+    assert.ok(h2hWinEn._texts.includes('Daily Puzzle #142'));
+    assert.ok(h2hWinEn._texts.includes('WON ON RARITY'));
+    assert.ok(h2hWinEn._texts.includes('WINNER'));
+    assert.ok(h2hWinEn._texts.includes('VS'));
+    assert.ok(h2hWinEn._texts.includes('Lives: 4'));
+    assert.ok(h2hWinEn._texts.includes('Rarity: 28'));
+    assert.ok(h2hWinEn._texts.includes('Time: 0:52'));
+    assert.ok(h2hWinEn._texts.includes('playmaker.best'));
+    assert.ok(
+      !h2hWinEn._texts.some((t) => t.includes('<script>') || t.includes('<b>')),
+      'H2H renderer must sanitize HTML tags from player names'
+    );
+
+    const h2hTieEs = scorecardMod.renderH2HScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 88,
+        verdict: 'tie',
+        you: { name: 'Lucía', score: 9, maxScore: 10, lives: 3, showLives: true, solveTimeSec: 65 },
+        challenger: {
+          name: 'Mateo',
+          score: 9,
+          maxScore: 10,
+          lives: 3,
+          showLives: true,
+          solveTimeSec: 65,
+        },
+        lang: 'es',
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      factory
+    );
+    assert.ok(h2hTieEs._texts.includes('DUELO AMIGO'));
+    assert.ok(h2hTieEs._texts.includes('¡EMPATE!'));
+    assert.ok(h2hTieEs._texts.includes('Vidas: 3'));
+    assert.ok(h2hTieEs._texts.includes('Tiempo: 1:05'));
+    assert.ok(h2hTieEs._fillStyles.includes('#ffffff'), 'Light mode card surface required');
+
+    const h2hLossHc = scorecardMod.renderH2HScorecardCanvas(
+      {
+        gameId: 'club_connect',
+        gameName: 'Club Connect',
+        puzzleNum: 105,
+        verdict: 'loss',
+        tieBreaker: 'time',
+        you: { name: 'Sam', score: 8, maxScore: 10, lives: 2, showLives: true, solveTimeSec: 94 },
+        challenger: {
+          name: '',
+          score: 8,
+          maxScore: 10,
+          lives: 2,
+          showLives: true,
+          solveTimeSec: 61,
+        },
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'high' },
+      },
+      factory
+    );
+    assert.ok(h2hLossHc._texts.includes('CHALLENGER WINS!'));
+    assert.ok(h2hLossHc._texts.includes('LOST ON TIME'));
+    assert.ok(h2hLossHc._fillStyles.includes('#fb923c'), 'High Contrast dark accent required');
+  }
+
+  // 16. Open Challenge 1080x1080 Canvas 2D renderer (top-5, pinned rank > 5, empty board, EN/ES, Dark/Light/HC)
+  {
+    const { factory } = createMockCanvasFactory();
+    const top5Entries = [
+      {
+        rank: 1,
+        playerName: 'Diego',
+        scoreText: '10/10',
+        outcome: 'win',
+        solveTimeSec: 42,
+        isHost: true,
+      },
+      {
+        rank: 2,
+        playerName: 'Sofía',
+        scoreText: '10/10',
+        outcome: 'win',
+        solveTimeSec: 51,
+        isCurrentPlayer: true,
+      },
+      { rank: 3, playerName: 'Alex', scoreText: '9/10', outcome: 'partial', solveTimeSec: 68 },
+      { rank: 4, playerName: 'Marco', scoreText: '8/10', outcome: 'partial', solveTimeSec: 75 },
+      { rank: 5, playerName: 'Elena', scoreText: '7/10', outcome: 'partial', solveTimeSec: 89 },
+    ];
+
+    const ocTop5En = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        puzzleNum: 142,
+        creatorName: '<b>Diego</b>',
+        challengeId: 'oc7x9k',
+        totalPlayers: 5,
+        solvedPct: 40,
+        bestTimeSec: 42,
+        entries: top5Entries,
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'default' },
+      },
+      factory
+    );
+    assert.strictEqual(ocTop5En.width, 1080);
+    assert.strictEqual(ocTop5En.height, 1080);
+    assert.ok(ocTop5En._texts.includes('OPEN CHALLENGE'));
+    assert.ok(ocTop5En._texts.includes('TOP TRANSFERS'));
+    assert.ok(ocTop5En._texts.includes('PLAYERS'));
+    assert.ok(ocTop5En._texts.includes('SOLVED'));
+    assert.ok(ocTop5En._texts.includes('BEST TIME'));
+    assert.ok(ocTop5En._texts.includes('#1'));
+    assert.ok(ocTop5En._texts.includes('#5'));
+    assert.ok(ocTop5En._texts.includes('YOU'));
+    assert.ok(ocTop5En._texts.includes('HOST'));
+    assert.ok(ocTop5En._texts.some((t) => t.includes('OC7X9K')));
+    assert.ok(!ocTop5En._texts.some((t) => t.includes('<b>')), 'Creator name must be sanitized');
+    assert.ok(
+      !ocTop5En._texts.includes('•  •  •'),
+      'Top-5 player should not render pinned divider'
+    );
+
+    const ocRank7Es = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 142,
+        creatorName: 'Diego',
+        challengeId: 'oc7x9k',
+        totalPlayers: 7,
+        solvedPct: 29,
+        bestTimeSec: 42,
+        entries: top5Entries.map((r) => ({ ...r, isCurrentPlayer: false })),
+        currentPlayerRow: {
+          rank: 7,
+          playerName: 'Sam',
+          scoreText: '5/10',
+          outcome: 'loss',
+          solveTimeSec: 119,
+          isCurrentPlayer: true,
+        },
+        lang: 'es',
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      factory
+    );
+    assert.ok(ocRank7Es._texts.includes('RETO ABIERTO'));
+    assert.ok(ocRank7Es._texts.includes('JUGADORES'));
+    assert.ok(ocRank7Es._texts.includes('RESUELTOS'));
+    assert.ok(ocRank7Es._texts.includes('MEJOR TIEMPO'));
+    assert.ok(ocRank7Es._texts.includes('•  •  •'), 'Rank > 5 must render pinned divider');
+    assert.ok(ocRank7Es._texts.includes('#7'), 'Rank > 5 must render pinned rank');
+    assert.ok(ocRank7Es._texts.includes('TÚ'), 'Spanish YOU badge required on pinned row');
+    assert.ok(ocRank7Es._fillStyles.includes('#ffffff'), 'Light mode card surface required');
+
+    const ocEmptyHc = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'passport_fc',
+        gameName: 'Passport FC',
+        puzzleNum: 99,
+        creatorName: 'Alex',
+        challengeId: 'oc4m2p?token=secret',
+        totalPlayers: 0,
+        solvedPct: 0,
+        entries: [],
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'high' },
+      },
+      factory
+    );
+    assert.ok(ocEmptyHc._texts.includes('WAITING FOR THE FIRST SCORE'));
+    assert.ok(
+      !ocEmptyHc._texts.some((t) => t.includes('?') || t.includes('=')),
+      'Open Challenge footer/code must never render raw query tokens'
+    );
+    assert.ok(ocEmptyHc._fillStyles.includes('#fb923c'), 'High Contrast dark accent required');
+  }
+
+  // 17. shareImage H2H auto-selection & shareOpenChallengeImage analytics + lazy chunk isolation
+  {
+    const uiSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const trackedEvents = [];
+    const mockWin = {
+      location: {
+        hostname: 'playmaker.best',
+        pathname: '/games/top_transfers.html',
+        search: '',
+        hash: '',
+        href: 'https://playmaker.best/games/top_transfers.html',
+      },
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const mockDoc = {
+      readyState: 'loading',
+      documentElement: { lang: 'en', getAttribute: () => 'dark' },
+      body: { appendChild() {}, removeChild() {} },
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({
+        style: {},
+        classList: { add() {}, remove() {}, contains: () => false },
+        setAttribute() {},
+        getAttribute: () => null,
+        appendChild() {},
+        removeChild() {},
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener() {},
+        click() {},
+        remove() {},
+      }),
+      addEventListener() {},
+    };
+    const sb = vm.createContext({
+      window: mockWin,
+      globalThis: mockWin,
+      document: mockDoc,
+      navigator: { clipboard: { writeText: async () => {} } },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      URL,
+      URLSearchParams,
+      console,
+      setTimeout,
+      clearTimeout,
+    });
+    vm.runInContext(uiSrc, sb);
+    const ui = mockWin.FootyUI;
+    mockWin.FootyScorecardImage = scorecardMod;
+    const origTrack = ui.trackEvent;
+    ui.trackEvent = (name, params) => {
+      trackedEvents.push({ name, params });
+      return origTrack ? origTrack(name, params) : undefined;
+    };
+
+    // Active #c= challenge auto-selection in shareImage
+    ui._challengeApi = {
+      getActiveChallenge: () => ({
+        gameId: 'top_transfers',
+        puzzleNum: 142,
+        score: 8,
+        maxScore: 10,
+        lives: 2,
+        outcome: 'partial',
+        name: 'Carlos',
+      }),
+      compareChallengeResults: () => ({
+        verdict: 'win',
+        gameId: 'top_transfers',
+        playerScore: 10,
+        playerLives: 4,
+        playerOutcome: 'win',
+        challengerScore: 8,
+        challengerLives: 2,
+        challengerOutcome: 'partial',
+        maxScore: 10,
+        challengerName: 'Carlos',
+      }),
+      formatChallengeStats: ({ score, maxScore, lives }) => ({
+        scoreText: `${score}/${maxScore}`,
+        showLives: lives != null,
+      }),
+      buildOpenChallengeUrl: (id) => `https://playmaker.best/games/top_transfers.html?oc=${id}`,
+      getOpenChallengeParticipantId: () => 'p_you',
+      rankOpenChallengeEntries: (entries) => entries.map((e, i) => ({ ...e, rank: i + 1 })),
+    };
+
+    const { factory } = createMockCanvasFactory();
+    let h2hFilename = '';
+    const h2hRes = await ui.shareImage({
+      gameId: 'top_transfers',
+      puzzleNum: 142,
+      score: 10,
+      maxScore: 10,
+      lives: 4,
+      won: true,
+      canvasFactory: factory,
+      navigatorObj: { canShare: () => false },
+      FileCtor: MockFile,
+      downloadImpl: (_b, name) => {
+        h2hFilename = name;
+        return true;
+      },
+    });
+    assert.strictEqual(h2hRes.method, 'image_download');
+    assert.strictEqual(
+      h2hFilename,
+      'playmaker-h2h-top_transfers-142.png',
+      'Active #c= comparison must auto-select H2H PNG filename'
+    );
+
+    // shareOpenChallengeImage tracks open_challenge_shared with share_channel: 'image'
+    let ocFilename = '';
+    let ocSharedPayload = null;
+    const ocRes = await ui.shareOpenChallengeImage({
+      challenge: {
+        id: 'oc7x9k',
+        gameId: 'top_transfers',
+        puzzleNum: 142,
+        creatorName: 'Diego',
+        creatorParticipantId: 'p_diego',
+        entries: [
+          {
+            participantId: 'p_diego',
+            playerName: 'Diego',
+            score: 10,
+            maxScore: 10,
+            outcome: 'win',
+            solveTimeSec: 42,
+          },
+          {
+            participantId: 'p_you',
+            playerName: 'Sam',
+            score: 9,
+            maxScore: 10,
+            outcome: 'partial',
+            solveTimeSec: 55,
+          },
+        ],
+      },
+      shareSurface: 'oc_dashboard',
+      canvasFactory: factory,
+      FileCtor: MockFile,
+      navigatorObj: {
+        canShare: (arg) => Array.isArray(arg?.files) && arg.files.length === 1,
+        share: async (payload) => {
+          ocSharedPayload = payload;
+          ocFilename = payload.files[0].name;
+        },
+      },
+    });
+    assert.strictEqual(ocRes.method, 'web_share_image');
+    assert.strictEqual(ocFilename, 'playmaker-oc-top_transfers-142.png');
+    assert.ok(
+      ocSharedPayload.text.includes('oc=oc7x9k'),
+      'Open Challenge share text must include challenge link'
+    );
+
+    // Lazy chunk isolation check for new renderers
+    const uiMin = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.min.js'), 'utf8');
+    assert.ok(
+      !uiMin.includes('renderH2HScorecardCanvas') &&
+        !uiMin.includes('renderOpenChallengeScorecardCanvas'),
+      'footy-ui.min.js must not statically bundle H2H or Open Challenge scorecard renderers'
+    );
+    const standaloneMin = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-scorecard-image.min.js'),
+      'utf8'
+    );
+    assert.ok(
+      standaloneMin.includes('renderH2HScorecardCanvas') &&
+        standaloneMin.includes('renderOpenChallengeScorecardCanvas'),
+      'footy-scorecard-image.min.js must export H2H and Open Challenge renderers'
+    );
+  }
+
   console.log('✓ All scorecard image generator tests passed!');
 }
 
