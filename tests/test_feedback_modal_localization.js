@@ -453,6 +453,91 @@ async function runTests() {
     console.log('✓ 6. Real network failure still renders error state with retry button');
   }
 
+  // 7. initReportBugForm treats res?.simulated identically to res?.skipped
+  {
+    const { win, doc, FootyUI } = createHarness({
+      lang: 'en',
+      hostname: 'playmaker.best',
+      pathname: '/report-bug.html',
+      withI18n: true,
+    });
+    const gtagEvents = [];
+    win.gtag = (...args) => gtagEvents.push(args);
+    win.localStorage = {
+      getItem: (k) => (k === 'playmaker_cookie_consent' ? 'granted' : null),
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    global.localStorage = win.localStorage;
+
+    const form = doc.createElement('form');
+    form.setAttribute('id', 'report-bug-form');
+    const gameEl = doc.createElement('select');
+    gameEl.setAttribute('id', 'rb-game');
+    gameEl.value = 'top_transfers';
+    const puzzleEl = doc.createElement('input');
+    puzzleEl.setAttribute('id', 'rb-puzzle');
+    puzzleEl.value = '42';
+    const categoryEl = doc.createElement('select');
+    categoryEl.setAttribute('id', 'rb-category');
+    categoryEl.value = 'Bug Report';
+    const guessEl = doc.createElement('input');
+    guessEl.setAttribute('id', 'rb-guess');
+    guessEl.value = 'Messi';
+    const messageEl = doc.createElement('textarea');
+    messageEl.setAttribute('id', 'rb-message');
+    messageEl.value = 'Simulated bug report details';
+    const emailEl = doc.createElement('input');
+    emailEl.setAttribute('id', 'rb-email');
+    const pillEl = doc.createElement('div');
+    pillEl.setAttribute('id', 'rb-context-pill');
+    const statusEl = doc.createElement('div');
+    statusEl.setAttribute('id', 'rb-status');
+    const submitBtn = doc.createElement('button');
+    submitBtn.setAttribute('id', 'rb-submit');
+    [
+      gameEl,
+      puzzleEl,
+      categoryEl,
+      guessEl,
+      messageEl,
+      emailEl,
+      pillEl,
+      statusEl,
+      submitBtn,
+    ].forEach((child) => form.appendChild(child));
+    doc.body.appendChild(form);
+
+    FootyUI.submitFeedbackPayload = () => Promise.resolve({ simulated: true });
+    FootyUI.initReportBugForm();
+
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.strictEqual(
+      statusEl.textContent,
+      'Preview mode: reports are only sent to the live sheet from playmaker.best.',
+      'Simulated bug report should display previewNotice'
+    );
+    const feedbackEvents = gtagEvents.filter(
+      (args) => args[0] === 'event' && args[1] === 'feedback_submit'
+    );
+    assert.strictEqual(
+      feedbackEvents.length,
+      0,
+      'Simulated bug report must suppress trackEvent("feedback_submit")'
+    );
+    assert.strictEqual(
+      messageEl.value,
+      'Simulated bug report details',
+      'Simulated bug report must preserve message field'
+    );
+    assert.strictEqual(guessEl.value, 'Messi', 'Simulated bug report must preserve guess field');
+    console.log(
+      '✓ 7. initReportBugForm shows previewNotice, suppresses feedback_submit, and preserves fields for simulated responses'
+    );
+  }
+
   console.log('ALL FEEDBACK MODAL LOCALIZATION TESTS PASSED!');
 }
 

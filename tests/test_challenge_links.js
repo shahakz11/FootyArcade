@@ -647,6 +647,8 @@ function createEnv({
     null,
     'Invalid-link banner must be dismissible'
   );
+  // Calling dismissChallengeBanner a second time must not emit duplicate events
+  envBad.FootyUI.dismissChallengeBanner();
   assert.strictEqual(
     envBad.FootyUI.getActiveChallenge(),
     null,
@@ -671,6 +673,47 @@ function createEnv({
     !JSON.stringify(invalidEvents[0]).includes('alert(1)'),
     'challenge_link_invalid must not leak raw payload text in extraDetails/params'
   );
+  const invalidDismissEvents = envBad.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_banner_dismissed');
+  assert.strictEqual(
+    invalidDismissEvents.length,
+    1,
+    'Dismissing invalid-link banner must emit challenge_banner_dismissed once'
+  );
+  assert.strictEqual(invalidDismissEvents[0].gameId, 'top_transfers');
+  assert.strictEqual(invalidDismissEvents[0].puzzleNum, 97);
+  assert.strictEqual(invalidDismissEvents[0].extraDetails, 'invalid: true');
+
+  // Fallback DOM node without .remove() (uses classList.add('hidden')) must also single-fire
+  const envBadFallback = createEnv({
+    url: 'https://playmaker.best/games/top_transfers_p97.html?c=bad-token',
+    lang: 'en',
+    consent: 'granted',
+  });
+  const fallbackBanner = envBadFallback.doc.getElementById('fa-challenge-banner');
+  assert.ok(fallbackBanner, 'Invalid-link banner should render for fallback test');
+  delete fallbackBanner.remove;
+  envBadFallback.FootyUI.dismissChallengeBanner();
+  envBadFallback.FootyUI.dismissChallengeBanner();
+  assert.ok(
+    fallbackBanner.classList.contains('hidden'),
+    'Fallback invalid banner must be hidden on dismiss'
+  );
+  assert.ok(
+    !fallbackBanner.classList.contains('fa-challenge-banner--invalid'),
+    'Fallback invalid banner must clear fa-challenge-banner--invalid class on dismiss'
+  );
+  envBadFallback.FootyUI.flushAnalyticsBatch();
+  const fallbackDismissEvents = envBadFallback.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_banner_dismissed');
+  assert.strictEqual(
+    fallbackDismissEvents.length,
+    1,
+    'Calling dismissChallengeBanner twice with hidden fallback must emit challenge_banner_dismissed once'
+  );
+  assert.strictEqual(fallbackDismissEvents[0].extraDetails, 'invalid: true');
 
   // Spanish invalid #c= notice banner
   const envBadEs = createEnv({
