@@ -78,6 +78,11 @@ repos:
         entry: bash -n
         language: system
         files: \.(sh|command)$
+      - id: lint-composite-actions
+        name: lint composite actions (structure, bash -n, shellcheck)
+        entry: python3 scripts/lint_composite_actions.py
+        language: system
+        files: ^\.github/actions/.+/action\.ya?ml$
       - id: video-engine-typecheck
         name: video_engine typecheck (tsc --noEmit)
         entry: npm --prefix video_engine run typecheck

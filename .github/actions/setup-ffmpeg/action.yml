@@ -75,5 +75,7 @@ runs:
         fi
         echo "${BIN_DIR}" >> "${GITHUB_PATH}"
         export PATH="${BIN_DIR}:${PATH}"
-        ffmpeg -version | sed -n '1p'
-        ffprobe -version | sed -n '1p'
+        ffmpeg_version="$(ffmpeg -version)"
+        printf '%s\n' "${ffmpeg_version%%$'\n'*}"
+        ffprobe_version="$(ffprobe -version)"
+        printf '%s\n' "${ffprobe_version%%$'\n'*}"
