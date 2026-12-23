@@ -18,8 +18,10 @@ Provides:
 from __future__ import annotations
 
 import functools
+import re
 import threading
 import unittest
+from collections.abc import Sequence
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -112,29 +114,84 @@ def _is_local_http_url(url: str) -> bool:
     return hostname in LOCAL_HOSTS
 
 
+PatternLike = str | re.Pattern[str]
+HttpErrorAllowRule = tuple[int | None, PatternLike]
+
+
+def _matches_pattern(text: str, pattern: PatternLike) -> bool:
+    if isinstance(pattern, re.Pattern):
+        return bool(pattern.search(text))
+    return pattern in text
+
+
 class PageErrorGuard:
     """Captures runtime JS errors, console errors, and local HTTP 4xx/5xx responses."""
 
-    def __init__(self, page: Page) -> None:
+    def __init__(
+        self,
+        page: Page,
+        *,
+        allowed_http_errors: Sequence[HttpErrorAllowRule] | None = None,
+        allowed_console_errors: Sequence[PatternLike] | None = None,
+        allowed_page_errors: Sequence[PatternLike] | None = None,
+    ) -> None:
         self.page = page
         self.page_errors: list[str] = []
         self.console_errors: list[str] = []
         self.http_errors: list[str] = []
         self.blocked_external_requests: list[str] = []
+        self._allowed_http_errors: list[HttpErrorAllowRule] = list(allowed_http_errors or ())
+        self._allowed_console_errors: list[PatternLike] = list(allowed_console_errors or ())
+        self._allowed_page_errors: list[PatternLike] = list(allowed_page_errors or ())
 
         page.on("pageerror", self._on_pageerror)
         page.on("console", self._on_console)
         page.on("response", self._on_response)
 
+    def allow_http_error(self, status: int | None, url_pattern: PatternLike) -> None:
+        """Allow an expected local HTTP >=400 response matching *status* and *url_pattern*."""
+        self._allowed_http_errors.append((status, url_pattern))
+
+    def allow_console_error(self, pattern: PatternLike) -> None:
+        """Allow an expected ``console.error`` message matching *pattern*."""
+        self._allowed_console_errors.append(pattern)
+
+    def allow_page_error(self, pattern: PatternLike) -> None:
+        """Allow an expected uncaught ``pageerror`` matching *pattern*."""
+        self._allowed_page_errors.append(pattern)
+
+    def clear(self) -> None:
+        """Reset recorded errors (useful when reusing a page across subTests)."""
+        self.page_errors.clear()
+        self.console_errors.clear()
+        self.http_errors.clear()
+
+    def _is_allowed_http_error(self, status: int, url: str) -> bool:
+        for expected_status, url_pattern in self._allowed_http_errors:
+            if (expected_status is None or status == expected_status) and _matches_pattern(
+                url, url_pattern
+            ):
+                return True
+        return False
+
     def _on_pageerror(self, exc: Any) -> None:
-        self.page_errors.append(str(exc))
+        text = str(exc)
+        if any(_matches_pattern(text, pat) for pat in self._allowed_page_errors):
+            return
+        self.page_errors.append(text)
 
     def _on_console(self, msg: Any) -> None:
-        if msg.type == "error":
-            self.console_errors.append(msg.text)
+        if msg.type != "error":
+            return
+        text = msg.text
+        if any(_matches_pattern(text, pat) for pat in self._allowed_console_errors):
+            return
+        self.console_errors.append(text)
 
     def _on_response(self, response: Any) -> None:
         if response.status >= 400 and _is_local_http_url(response.url):
+            if self._is_allowed_http_error(response.status, response.url):
+                return
             self.http_errors.append(f"HTTP {response.status} {response.url}")
 
     def has_errors(self) -> bool:
@@ -214,10 +271,62 @@ def install_external_route_blocker(
     target.route(lambda url: not is_local_url(url), _handle_route)
 
 
+def open_guarded_page(
+    context: BrowserContext,
+    *,
+    allowed_http_errors: Sequence[HttpErrorAllowRule] | None = None,
+    allowed_console_errors: Sequence[PatternLike] | None = None,
+    allowed_page_errors: Sequence[PatternLike] | None = None,
+) -> tuple[Page, PageErrorGuard]:
+    """Open a new page on *context* with ``PageErrorGuard`` attached."""
+    page = context.new_page()
+    guard = PageErrorGuard(
+        page,
+        allowed_http_errors=allowed_http_errors,
+        allowed_console_errors=allowed_console_errors,
+        allowed_page_errors=allowed_page_errors,
+    )
+    return page, guard
+
+
+def create_service_worker_context(
+    browser: Browser,
+    *,
+    viewport: dict[str, int] | None = None,
+    init_script: str | None = None,
+    blocked_requests: list[str] | None = None,
+    **context_kwargs: Any,
+) -> BrowserContext:
+    """Create a browser context with Service Workers allowed and external routes blocked.
+
+    Installs ``install_external_route_blocker`` at the context level so local
+    loopback traffic bypasses route interception, keeping Service Worker caching
+    and ``context.set_offline(True)`` behavior intact. Pair with
+    ``open_guarded_page(context)`` to attach ``PageErrorGuard`` to every page.
+    """
+    kwargs: dict[str, Any] = {"service_workers": "allow"}
+    if viewport is not None:
+        kwargs["viewport"] = viewport
+    kwargs.update(context_kwargs)
+
+    context = browser.new_context(**kwargs)
+    try:
+        install_external_route_blocker(context, blocked_requests)
+        if init_script is not None:
+            context.add_init_script(init_script)
+    except Exception:
+        context.close()
+        raise
+    return context
+
+
 def create_isolated_page(
     browser: Browser,
     *,
     viewport: dict[str, int] | None = None,
+    allowed_http_errors: Sequence[HttpErrorAllowRule] | None = None,
+    allowed_console_errors: Sequence[PatternLike] | None = None,
+    allowed_page_errors: Sequence[PatternLike] | None = None,
     **context_kwargs: Any,
 ) -> tuple[BrowserContext, Page, PageErrorGuard]:
     """Create a browser context with blocked service workers and a guarded page.
@@ -232,8 +341,12 @@ def create_isolated_page(
 
     context = browser.new_context(**kwargs)
     try:
-        page = context.new_page()
-        guard = PageErrorGuard(page)
+        page, guard = open_guarded_page(
+            context,
+            allowed_http_errors=allowed_http_errors,
+            allowed_console_errors=allowed_console_errors,
+            allowed_page_errors=allowed_page_errors,
+        )
         install_external_route_blocker(page, guard.blocked_external_requests)
     except Exception:
         context.close()
@@ -300,12 +413,18 @@ class PlaywrightE2ETestCase(unittest.TestCase):
         self,
         *,
         viewport: dict[str, int] | None = None,
+        allowed_http_errors: Sequence[HttpErrorAllowRule] | None = None,
+        allowed_console_errors: Sequence[PatternLike] | None = None,
+        allowed_page_errors: Sequence[PatternLike] | None = None,
         **context_kwargs: Any,
     ) -> tuple[Page, PageErrorGuard]:
         """Open a tracked isolated page that is guaranteed to close in ``tearDown``."""
         context, page, guard = create_isolated_page(
             self.browser,
             viewport=viewport,
+            allowed_http_errors=allowed_http_errors,
+            allowed_console_errors=allowed_console_errors,
+            allowed_page_errors=allowed_page_errors,
             **context_kwargs,
         )
         self._tracked_sessions.append((context, guard))

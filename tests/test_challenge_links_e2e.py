@@ -10,24 +10,21 @@ silent fallback for malformed/truncated/oversized payloads, and end-game
 from __future__ import annotations
 
 import base64
-import functools
 import json
-import threading
 import unittest
-from http.server import HTTPServer, SimpleHTTPRequestHandler
-from pathlib import Path
-from urllib.parse import urlsplit
 
-from tests._playwright_e2e_helpers import PageErrorGuard, install_external_route_blocker
+from tests._playwright_e2e_helpers import PlaywrightE2ETestCase
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-
-LOCAL_HOSTS = {"127.0.0.1", "localhost"}
-
-
-class _QuietHandler(SimpleHTTPRequestHandler):
-    def log_message(self, format, *args):
-        pass
+_INIT_SUPPRESS_MODALS_SCRIPT = """
+localStorage.setItem('playmaker_cookie_consent', 'denied');
+localStorage.setItem(
+  'fa_cookie_consent_v1',
+  JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
+);
+for (const gid of ['played_with', 'top_transfers', 'more_or_less', 'club_connect', 'teammates']) {
+  localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
+}
+"""
 
 
 def _encode_raw_challenge_payload(payload: dict) -> str:
@@ -36,107 +33,16 @@ def _encode_raw_challenge_payload(payload: dict) -> str:
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
-class TestChallengeLinksE2E(unittest.TestCase):
+class TestChallengeLinksE2E(PlaywrightE2ETestCase):
     """Real-browser Playwright E2E coverage for friend challenge flows."""
-
-    @classmethod
-    def setUpClass(cls):
-        try:
-            from playwright.sync_api import sync_playwright
-        except ImportError as exc:
-            raise unittest.SkipTest("playwright not installed") from exc
-
-        handler = functools.partial(_QuietHandler, directory=str(REPO_ROOT))
-        cls.server = HTTPServer(("127.0.0.1", 0), handler)
-        cls.port = cls.server.server_address[1]
-        cls.base_url = f"http://127.0.0.1:{cls.port}"
-        cls.server_thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.server_thread.start()
-
-        cls.playwright = sync_playwright().start()
-        cls.browser = cls.playwright.chromium.launch(headless=True, args=["--no-sandbox"])
-
-    @classmethod
-    def tearDownClass(cls):
-        if getattr(cls, "browser", None) is not None:
-            cls.browser.close()
-        if getattr(cls, "playwright", None) is not None:
-            cls.playwright.stop()
-        if getattr(cls, "server", None) is not None:
-            cls.server.shutdown()
-            cls.server.server_close()
-
-    def _new_isolated_page(self, viewport: dict[str, int] | None = None):
-        """Create an offline-isolated browser context and page with pageerror tracking."""
-        ctx = self.browser.new_context(
-            viewport=viewport or {"width": 1280, "height": 800},
-            service_workers="block",
-        )
-
-        # Isolate browser context from all third-party network hosts.
-        blocked_external_urls: list[str] = []
-
-        def _route_handler(route):
-            hostname = (urlsplit(route.request.url).hostname or "").lower()
-            if hostname in LOCAL_HOSTS or route.request.url.startswith(("data:", "blob:")):
-                route.continue_()
-            else:
-                blocked_external_urls.append(route.request.url)
-                route.abort()
-
-        ctx.route("**/*", _route_handler)
-
-        # Suppress cookie banner & auto-opened How-To-Play modals across tested games.
-        ctx.add_init_script(
-            """
-            localStorage.setItem('playmaker_cookie_consent', 'denied');
-            localStorage.setItem(
-              'fa_cookie_consent_v1',
-              JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
-            );
-            for (const gid of ['played_with', 'top_transfers', 'more_or_less', 'club_connect', 'teammates']) {
-              localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
-            }
-            """
-        )
-
-        page = ctx.new_page()
-        page_errors: list[str] = []
-        page.on("pageerror", lambda err: page_errors.append(str(err)))
-
-        self.addCleanup(ctx.close)
-        return page, page_errors, blocked_external_urls
 
     def _new_guarded_page(self, viewport: dict[str, int] | None = None):
         """Create an offline-isolated page monitored by PageErrorGuard."""
-        ctx = self.browser.new_context(
+        page, guard = self.open_isolated_page(
             viewport=viewport or {"width": 1280, "height": 800},
-            service_workers="block",
         )
-        ctx.add_init_script(
-            """
-            localStorage.setItem('playmaker_cookie_consent', 'denied');
-            localStorage.setItem(
-              'fa_cookie_consent_v1',
-              JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
-            );
-            for (const gid of ['played_with', 'top_transfers', 'more_or_less', 'club_connect', 'teammates']) {
-              localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
-            }
-            """
-        )
-        page = ctx.new_page()
-        guard = PageErrorGuard(page)
-        install_external_route_blocker(page, guard.blocked_external_requests)
-        self.addCleanup(ctx.close)
+        page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
         return page, guard
-
-    def _assert_no_page_errors(self, page_errors: list[str], context_label: str):
-        self.assertEqual(
-            page_errors,
-            [],
-            f"Unexpected pageerror(s) during {context_label}: {page_errors}",
-        )
 
     def _wait_for_challenge_module(self, page):
         page.wait_for_function(
@@ -237,7 +143,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
             url = f"{self.base_url}{route}{sep}{encoded}"
 
             with self.subTest(route=route, param_style=param_style, lang=lang):
-                page, page_errors, _ = self._new_isolated_page()
+                page, guard = self._new_guarded_page()
                 page.goto(url, wait_until="domcontentloaded")
 
                 banner = page.locator("#fa-challenge-banner")
@@ -285,7 +191,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
                     self.assertFalse(placement["hasLivesBar"])
                     self.assertTrue(placement["insideMain"])
 
-                self._assert_no_page_errors(page_errors, f"{route} ({param_style})")
+                guard.assert_no_errors(f"{route} ({param_style})")
 
     def test_xss_sanitization_in_banner_and_h2h_modal(self):
         """Verify <script> and HTML tags in challenger name are stripped in banner and H2H modal."""
@@ -296,7 +202,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
             {"v": 1, "s": 6, "m": 10, "l": 3, "o": "p", "n": crafted_name}
         )
 
-        page, page_errors, _ = self._new_isolated_page()
+        page, guard = self._new_guarded_page()
         page.goto(
             f"{self.base_url}/games/top_transfers.html#c={encoded}", wait_until="domcontentloaded"
         )
@@ -352,7 +258,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
         self.assertNotIn("<script", h2h_check["text"].lower())
         self.assertNotIn("<img", h2h_check["text"].lower())
 
-        self._assert_no_page_errors(page_errors, "XSS sanitization")
+        guard.assert_no_errors("XSS sanitization")
 
     def test_dismiss_persists_across_reload_via_session_storage(self):
         """Verify clicking #fa-challenge-dismiss-btn removes banner and persists across reload."""
@@ -360,7 +266,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
             {"v": 1, "s": 4, "m": 5, "l": 2, "o": "w", "n": "Diego"}
         )
 
-        page, page_errors, _ = self._new_isolated_page()
+        page, guard = self._new_guarded_page()
         page.goto(
             f"{self.base_url}/games/played_with.html#c={encoded}", wait_until="domcontentloaded"
         )
@@ -400,7 +306,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
         self.assertIsNotNone(active_after_reload)
         self.assertTrue(active_after_reload["dismissed"])
 
-        self._assert_no_page_errors(page_errors, "dismiss persistence")
+        guard.assert_no_errors("dismiss persistence")
 
     def test_malformed_truncated_and_oversized_params_show_dismissible_notice(self):
         """Verify malformed, truncated, and oversized #c= and ?c= payloads show a dismissible notice banner and stay solo."""
@@ -420,7 +326,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
                 url = f"{self.base_url}/games/more_or_less.html{sep}{bad_val}"
 
                 with self.subTest(case=label, param_style=param_style):
-                    page, page_errors, _ = self._new_isolated_page()
+                    page, guard = self._new_guarded_page()
                     page.goto(url, wait_until="domcontentloaded")
                     self._wait_for_challenge_module(page)
 
@@ -455,10 +361,10 @@ class TestChallengeLinksE2E(unittest.TestCase):
                     )
                     self.assertIsNone(state["active"])
                     self.assertEqual(state["keys"], [])
-                    self._assert_no_page_errors(page_errors, f"malformed {label} ({param_style})")
+                    guard.assert_no_errors(f"malformed {label} ({param_style})")
 
         # Also verify Spanish localized invalid-link notice banner.
-        page, page_errors, _ = self._new_isolated_page()
+        page, guard = self._new_guarded_page()
         page.goto(
             f"{self.base_url}/es/games/top_transfers.html?c=invalid-link!!!",
             wait_until="domcontentloaded",
@@ -468,7 +374,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
         self.assertEqual(banner.get_attribute("role"), "status")
         self.assertEqual(banner.get_attribute("aria-live"), "polite")
         self.assertIn("no es válido", banner.inner_text().lower())
-        self._assert_no_page_errors(page_errors, "malformed ES notice")
+        guard.assert_no_errors("malformed ES notice")
 
     def test_club_connect_and_teammates_metadata_h2h_en_and_es(self):
         """Verify lower-is-better clue/missed display on club_connect and no-hearts display on teammates in EN & ES."""
@@ -481,7 +387,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
             ("/es/games/club_connect.html", "es", "2/5 pistas", "Fallado"),
         ]:
             with self.subTest(mode="club_connect", lang=lang):
-                page, page_errors, _ = self._new_isolated_page()
+                page, guard = self._new_guarded_page()
                 page.goto(
                     f"{self.base_url}{route}#c={cc_loss_encoded}",
                     wait_until="domcontentloaded",
@@ -501,7 +407,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
                 self.assertIn(expected_clues, h2h_text)
                 self.assertIn(expected_missed, h2h_text)
                 self.assertNotIn("5/5", h2h_text)
-                self._assert_no_page_errors(page_errors, f"club_connect {lang}")
+                guard.assert_no_errors(f"club_connect {lang}")
 
         # 2. Teammates (EN & ES): initialLives === 0 must hide heart icons everywhere
         tm_encoded = _encode_raw_challenge_payload(
@@ -512,7 +418,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
             ("/es/games/teammates.html", "es"),
         ]:
             with self.subTest(mode="teammates", lang=lang):
-                page, page_errors, _ = self._new_isolated_page()
+                page, guard = self._new_guarded_page()
                 page.goto(
                     f"{self.base_url}{route}#c={tm_encoded}",
                     wait_until="domcontentloaded",
@@ -532,7 +438,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
                 self.assertIn("9/10", h2h_text)
                 self.assertIn("8/10", h2h_text)
                 self.assertNotIn("❤️", h2h_text)
-                self._assert_no_page_errors(page_errors, f"teammates {lang}")
+                guard.assert_no_errors(f"teammates {lang}")
 
     def test_h2h_verdicts_win_tie_loss_across_engines_and_locales(self):
         """Verify win, tie, and loss #fa-modal-h2h verdicts and #fa-challenge-back-btn."""
@@ -594,7 +500,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
                 "verdicts"
             ]:
                 with self.subTest(route=route, verdict=expected_verdict):
-                    page, page_errors, _ = self._new_isolated_page()
+                    page, guard = self._new_guarded_page()
                     page.goto(f"{self.base_url}{route}#c={encoded}", wait_until="domcontentloaded")
                     page.locator("#fa-challenge-banner").wait_for(state="visible", timeout=5000)
 
@@ -623,7 +529,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
                     self.assertTrue(back_btn.is_visible())
                     self.assertEqual((back_btn.text_content() or "").strip(), expected_back_label)
 
-                    self._assert_no_page_errors(page_errors, f"{route} H2H {expected_verdict}")
+                    guard.assert_no_errors(f"{route} H2H {expected_verdict}")
 
     def test_h2h_solve_time_tiebreaker_en_and_es(self):
         """Equal score and lives resolve via solveTimeSec displaying WON ON TIME (EN) and GANADO POR TIEMPO (ES)."""

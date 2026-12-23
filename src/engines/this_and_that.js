@@ -784,11 +784,16 @@ FootyUI.bootGamePermalink(
       if (pnpLoadPromise) return pnpLoadPromise;
       pnpLoadPromise = new Promise((res, rej) => {
         const s = document.createElement('script');
+        const fail = (err) => {
+          pnpLoadPromise = null;
+          s.remove?.();
+          rej(err || new Error('Pass & Play load failed'));
+        };
         const ref = document.querySelector('script[src*="footy-engine-kit"]');
         const src = ref ? ref.getAttribute('src') : '../games/footy-engine-kit.min.js';
         s.src = src.replace(/footy-engine-kit(?:\.min)?\.js/, 'footy-pass-and-play.min.js');
-        s.onload = () => (window.FootyPassAndPlay ? res(window.FootyPassAndPlay) : rej());
-        s.onerror = rej;
+        s.onload = () => (window.FootyPassAndPlay ? res(window.FootyPassAndPlay) : fail());
+        s.onerror = fail;
         (document.head || document.body).appendChild(s);
       });
       return pnpLoadPromise;
@@ -858,7 +863,7 @@ FootyUI.bootGamePermalink(
     function openPassAndPlaySetup() {
       loadPassAndPlay()
         .then((ctrl) => ctrl.openSetup(pnpAdapter))
-        .catch(() => {});
+        .catch(() => window.FootyUI?.notifyLoadError?.());
     }
 
     function setupEvents() {

@@ -12,7 +12,6 @@ import sys
 import json
 import random
 import argparse
-import datetime
 import subprocess
 import cv2
 import pandas as pd
@@ -32,6 +31,7 @@ from scripts.brand_tokens import (
     TEXT_CRISP_RGBA,
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
+from scripts.social_uploader_utils import get_operational_date
 from scripts.render_helpers import (
     DEFAULT_CAPTION_SAFE_X,
     DEFAULT_CAPTION_SAFE_Y,
@@ -101,9 +101,9 @@ COUNTRY_FLAGS = {
 
 
 def get_today_puzzle_day(game_id, target_date=None):
-    """Resolves the puzzle content ID for target_date (default: today UTC) via schedule_resolver."""
+    """Resolves the puzzle content ID for target_date (default: operational date) via schedule_resolver."""
     if target_date is None:
-        target_date = datetime.datetime.now(datetime.UTC).date()
+        target_date = get_operational_date()
     _, content_id = resolve_game_puzzle_ids(game_id, target_date=target_date)
     return content_id if content_id is not None else 1
 

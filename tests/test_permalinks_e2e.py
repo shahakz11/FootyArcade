@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 import fetch_daily
+from tests._playwright_e2e_helpers import create_isolated_page
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIREBASE_JSON_PATH = REPO_ROOT / "firebase.json"
@@ -127,14 +128,21 @@ class TestPermalinksE2E(unittest.TestCase):
             cls.httpd.shutdown()
             cls.httpd.server_close()
 
-    def _new_page(self, viewport: dict[str, int] | None = None):
-        from tests._playwright_e2e_helpers import install_external_route_blocker
-
-        ctx = self.browser.new_context(
+    def _new_page(
+        self,
+        viewport: dict[str, int] | None = None,
+        *,
+        allowed_http_errors=None,
+        allowed_console_errors=None,
+        allowed_page_errors=None,
+    ):
+        ctx, page, guard = create_isolated_page(
+            self.browser,
             viewport=viewport or {"width": 1280, "height": 800},
-            service_workers="block",
+            allowed_http_errors=allowed_http_errors,
+            allowed_console_errors=allowed_console_errors,
+            allowed_page_errors=allowed_page_errors,
         )
-        install_external_route_blocker(ctx)
         ctx.add_init_script(
             """
             localStorage.setItem('playmaker_cookie_consent', 'granted');
@@ -145,9 +153,8 @@ class TestPermalinksE2E(unittest.TestCase):
             localStorage.setItem('footy_v2_played_with_htp_seen', '1');
             """
         )
-        page = ctx.new_page()
         self.addCleanup(ctx.close)
-        return page
+        return page, guard
 
     def test_firebase_has_24_permalink_rewrites(self):
         self.assertEqual(
@@ -162,7 +169,7 @@ class TestPermalinksE2E(unittest.TestCase):
             ("es", "/es/games/played_with_p1.html"),
         ]:
             with self.subTest(lang=lang, route=route):
-                page = self._new_page()
+                page, guard = self._new_page()
                 responses: list[tuple[str, int]] = []
                 page.on(
                     "response",
@@ -228,6 +235,7 @@ class TestPermalinksE2E(unittest.TestCase):
                     0,
                     f"Expected autocomplete shard requests under /games/catalog/ on {route}",
                 )
+                guard.assert_no_errors(f"archived permalink {route}")
 
     def test_same_day_permalink_en_and_es_boot_synchronously_without_archive_fetch(self):
         today_num = _get_embedded_puzzle_num("games/played_with.html")
@@ -236,7 +244,9 @@ class TestPermalinksE2E(unittest.TestCase):
             ("es", f"/es/games/played_with_p{today_num}.html"),
         ]:
             with self.subTest(lang=lang, route=route):
-                page = self._new_page()
+                page, guard = self._new_page(
+                    allowed_console_errors=["net::ERR_FAILED"],
+                )
                 archive_requests: list[str] = []
 
                 def _abort_archive_fetch(req_route):
@@ -266,37 +276,45 @@ class TestPermalinksE2E(unittest.TestCase):
                 )
                 badge_text = page.locator("#puzzle-badge").inner_text().strip()
                 self.assertIn(f"#{today_num}", badge_text)
+                guard.assert_no_errors(f"same-day permalink {route}")
 
     def test_future_and_missing_permalinks_preserve_badge_and_navigation(self):
         cases = [
             (
                 "en_future",
                 "/games/played_with_p99999.html",
+                "/games/puzzles/played_with/p99999.json",
                 "isn't available yet",
                 "Play Today's Puzzle",
             ),
             (
                 "es_future",
                 "/es/games/played_with_p99999.html",
+                "/games/puzzles/played_with/p99999.json",
                 "aún no está disponible",
                 "Jugar el puzzle de hoy",
             ),
             (
                 "en_missing",
                 "/games/played_with_p2.html",
+                "/games/puzzles/played_with/p2.json",
                 "could not be found",
                 "Play Today's Puzzle",
             ),
             (
                 "es_missing",
                 "/es/games/played_with_p2.html",
+                "/games/puzzles/played_with/p2.json",
                 "No se encontró",
                 "Jugar el puzzle de hoy",
             ),
         ]
-        for label, route, expected_heading, expected_cta in cases:
+        for label, route, expected_404_path, expected_heading, expected_cta in cases:
             with self.subTest(case=label, route=route):
-                page = self._new_page()
+                page, guard = self._new_page(
+                    allowed_http_errors=[(404, expected_404_path)],
+                    allowed_console_errors=[re.compile(r"status of 404\b")],
+                )
                 page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
                 page.wait_for_selector("#fa-permalink-recovery", timeout=5000)
 
@@ -314,6 +332,7 @@ class TestPermalinksE2E(unittest.TestCase):
                     loc = page.locator(selector)
                     self.assertEqual(loc.count(), 1, f"{selector} must remain in DOM on {route}")
                     self.assertTrue(loc.is_visible(), f"{selector} must remain visible on {route}")
+                guard.assert_no_errors(f"{label} {route}")
 
     def test_top_transfers_previous_day_navigation_normal_and_degraded_js(self):
         today_num = _get_embedded_puzzle_num("games/top_transfers.html")
@@ -324,10 +343,8 @@ class TestPermalinksE2E(unittest.TestCase):
         """
 
         # 1. Normal fresh load: clicking Prev navigates today -> d1, Next navigates d1 -> today
-        page = self._new_page()
+        page, guard = self._new_page()
         page.add_init_script(dismiss_modals_script)
-        page_errors: list[str] = []
-        page.on("pageerror", lambda err: page_errors.append(str(err)))
         page.goto(
             f"http://127.0.0.1:{self.port}/games/top_transfers.html", wait_until="networkidle"
         )
@@ -335,9 +352,7 @@ class TestPermalinksE2E(unittest.TestCase):
             "() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#')",
             timeout=5000,
         )
-        self.assertEqual(
-            page_errors, [], f"Unexpected page errors on top_transfers.html: {page_errors}"
-        )
+        guard.assert_no_errors("top_transfers.html")
         self.assertEqual(
             page.locator("#nav-back-btn").get_attribute("href"), "top_transfers_d1.html"
         )
@@ -351,9 +366,7 @@ class TestPermalinksE2E(unittest.TestCase):
             f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{today_num - 1}')",
             timeout=5000,
         )
-        self.assertEqual(
-            page_errors, [], f"Unexpected page errors on top_transfers_d1.html: {page_errors}"
-        )
+        guard.assert_no_errors("top_transfers_d1.html")
         self.assertEqual(
             page.locator("#nav-back-btn").get_attribute("href"), "top_transfers_d2.html"
         )
@@ -362,10 +375,13 @@ class TestPermalinksE2E(unittest.TestCase):
         with page.expect_navigation(url=re.compile(r"/games/top_transfers\.html$"), timeout=10000):
             page.locator("#nav-front-btn").click()
         self.assertIn(f"#{today_num}", page.locator("#puzzle-badge").inner_text())
+        guard.assert_no_errors("top_transfers return navigation")
 
         # 2. Degraded JS / simulated stale i18n bundle throwing before FootyUI.initDayNavigation():
         # static compile-time fallback href on #nav-back-btn must still navigate to top_transfers_d1.html
-        degraded_page = self._new_page()
+        degraded_page, degraded_guard = self._new_page(
+            allowed_page_errors=[re.compile(r"FootyI18n\.tr\b|tr is not a function")],
+        )
         degraded_page.add_init_script(dismiss_modals_script)
 
         def _break_i18n(route):
@@ -386,6 +402,7 @@ class TestPermalinksE2E(unittest.TestCase):
             url=re.compile(r"/games/top_transfers_d1\.html$"), timeout=10000
         ):
             degraded_page.locator("#nav-back-btn").click()
+        degraded_guard.assert_no_errors("top_transfers degraded JS")
 
 
 if __name__ == "__main__":

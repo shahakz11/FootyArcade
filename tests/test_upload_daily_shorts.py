@@ -21,6 +21,7 @@ if BASE_DIR not in sys.path:
 
 from scripts.upload_daily_shorts import (
     select_games_for_mode,
+    get_operational_date,
     get_target_name_from_game,
     process_all_games,
     PLAYED_WITH_GAME,
@@ -95,12 +96,12 @@ class TestPlayedWithTargetNameExtraction(unittest.TestCase):
         self.assertNotIn("Ronald Araujo", target_day2)
 
     def test_target_name_with_date_override(self):
-        """Target name extraction with explicit date override returns visible WHO AM I? #<day>."""
-        # 2026-09-27 is Day 1 (launch date)
-        target = get_target_name_from_game("played_with", date_str="2026-09-27")
+        """Target name extraction with explicit date override applies N-2 offset and returns WHO AM I? #<day>."""
+        # 2026-09-29 minus 2 days = 2026-09-27 (Day 1, launch date)
+        target = get_target_name_from_game("played_with", date_str="2026-09-29")
         self.assertEqual(target, "WHO AM I? #1")
-        # 2026-09-28 is Day 2
-        target2 = get_target_name_from_game("played_with", date_str="2026-09-28")
+        # 2026-09-30 minus 2 days = 2026-09-28 (Day 2)
+        target2 = get_target_name_from_game("played_with", date_str="2026-09-30")
         self.assertEqual(target2, "WHO AM I? #2")
 
 
@@ -974,7 +975,7 @@ class TestDateAndDayPropagation(unittest.IsolatedAsyncioTestCase):
             ) as mock_ugc:
                 target = get_target_name_from_game(gid, day=12)
                 self.assertEqual(target, "Club A & Club B")
-                mock_ugc.assert_called_once_with(gid, day=12)
+                mock_ugc.assert_called_once_with(gid, day=12, target_date=get_operational_date())
 
     async def test_process_all_games_propagates_date_and_day_for_career_flight(self):
         import datetime
@@ -1071,7 +1072,7 @@ class TestDateAndDayPropagation(unittest.IsolatedAsyncioTestCase):
                         no_instagram=True,
                         no_tiktok=True,
                     )
-                mock_ugc.assert_any_call(gid, day=19)
+                mock_ugc.assert_any_call(gid, day=19, target_date=get_operational_date())
             finally:
                 if os.path.exists(fake_video):
                     os.remove(fake_video)

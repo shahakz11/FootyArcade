@@ -43,6 +43,15 @@
   const $id = (s) => document.getElementById(s);
   const $el = (t) => document.createElement(t);
 
+  const _once = (fn) => {
+    let p;
+    return () =>
+      (p ??= fn().catch((err) => {
+        p = null;
+        throw err;
+      }));
+  };
+
   // ── Global Configuration ──────────────────────────────────
   const FEEDBACK_WEBHOOK_URL =
     'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
@@ -2476,6 +2485,16 @@
       item.style.opacity = '0';
       setTimeout(() => item.remove(), 300);
     }, 2200);
+  }
+
+  function notifyLoadError() {
+    toast(_tKey('load_err', 'Offline.'), 'error');
+  }
+
+  function _bindLazy(target, load, names) {
+    for (const name of names.split(',')) {
+      target[name] = (...args) => load().then((m) => m[name](...args), notifyLoadError);
+    }
   }
 
   // ── Module: src/footy-ui/js/dropdown.js ──
@@ -7724,6 +7743,30 @@
   // ────────────────────────────────────────────────────────
   let deferredInstallPrompt = null;
   let lastInstallMethod = '';
+  let listenersBound = false;
+  let pendingBannerCleanup = null;
+
+  const DEFERRED_CSS_FALLBACK_MS = 1500;
+
+  function cancelPendingBannerRender() {
+    if (pendingBannerCleanup) {
+      const cleanup = pendingBannerCleanup;
+      pendingBannerCleanup = null;
+      cleanup();
+    }
+  }
+
+  function getPendingDeferredStylesheet() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') {
+      return null;
+    }
+    const link = document.querySelector(
+      'link[rel="stylesheet"][href*="footy-ui-deferred.min.css"]'
+    );
+    if (!link) return null;
+    const media = String(link.media || link.getAttribute?.('media') || '').toLowerCase();
+    return media === 'print' ? link : null;
+  }
 
   function isAppInstalled() {
     return getDisplayMode() === 'standalone';
@@ -7780,6 +7823,7 @@
   }
 
   function removePWABanner(force) {
+    cancelPendingBannerRender();
     const el = $id('fa-pwa-banner-wrap');
     if (el) {
       preserveFocusOnRemoval(el, () => el.remove(), {
@@ -7856,7 +7900,7 @@
     });
   }
 
-  function renderPWABanner() {
+  function mountPWABanner() {
     if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
       return;
     }
@@ -7907,6 +7951,32 @@
     closeBtn?.addEventListener('click', () => dismissPWAPrompt());
   }
 
+  function renderPWABanner() {
+    if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
+      return;
+    }
+    const deferredLink = getPendingDeferredStylesheet();
+    if (!deferredLink) {
+      mountPWABanner();
+      return;
+    }
+    if (pendingBannerCleanup) return;
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      cancelPendingBannerRender();
+      mountPWABanner();
+    };
+    const timerId = setTimeout(finish, DEFERRED_CSS_FALLBACK_MS);
+    deferredLink.addEventListener?.('load', finish, { once: true });
+    pendingBannerCleanup = () => {
+      settled = true;
+      if (typeof clearTimeout === 'function') clearTimeout(timerId);
+      deferredLink.removeEventListener?.('load', finish);
+    };
+  }
+
   function initPWAInstall(skipSwReg) {
     if (typeof window === 'undefined') return;
 
@@ -7918,23 +7988,56 @@
       else window.addEventListener('load', registerSW, { once: true });
     }
 
-    // Catch native install prompt
-    window.addEventListener('beforeinstallprompt', (e) => {
+    const handleBeforeInstallPrompt = (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
       renderPWABanner();
-    });
+    };
 
-    // For iOS devices or standalone check
-    if (isIOSDevice() && !isAppInstalled() && !isPWADismissedRecently()) {
+    const handleAppInstalled = () => {
+      deferredInstallPrompt = null;
+      trackEvent('pwa_installed_success', pwaMeta(lastInstallMethod || 'native_prompt'));
+      removePWABanner();
+    };
+
+    // Detach and drain synchronous <head> event buffer shim if present
+    const buf = window.__faPwaBuffer;
+    let bufferedPrompt = null;
+    let bufferedInstalled = false;
+    if (buf && typeof buf === 'object') {
+      if (typeof buf.onPrompt === 'function') {
+        window.removeEventListener?.('beforeinstallprompt', buf.onPrompt);
+      }
+      if (typeof buf.onInstalled === 'function') {
+        window.removeEventListener?.('appinstalled', buf.onInstalled);
+      }
+      bufferedPrompt = buf.prompt || null;
+      bufferedInstalled = Boolean(buf.installed);
+      buf.prompt = null;
+      buf.installed = false;
+      buf.onPrompt = null;
+      buf.onInstalled = null;
+      delete window.__faPwaBuffer;
+    }
+
+    if (!listenersBound) {
+      listenersBound = true;
+      window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.addEventListener('appinstalled', handleAppInstalled);
+    }
+
+    if (bufferedInstalled) {
+      handleAppInstalled();
+      return;
+    }
+
+    if (bufferedPrompt) {
+      deferredInstallPrompt = bufferedPrompt;
+      renderPWABanner();
+    } else if (isIOSDevice() && !isAppInstalled() && !isPWADismissedRecently()) {
       // Delay slightly so it does not interfere with initial page rendering
       setTimeout(renderPWABanner, 2500);
     }
-
-    window.addEventListener('appinstalled', () => {
-      trackEvent('pwa_installed_success', pwaMeta(lastInstallMethod || 'native_prompt'));
-      removePWABanner();
-    });
   }
 
   // ── Module: src/footy-ui/js/onboarding.js ──
@@ -10655,6 +10758,20 @@
     let target;
     if (isLocalHost && loc?.pathname && loc.pathname.includes('/games/')) {
       target = new URL(loc.pathname, origin);
+      const localParams = loc.search ? new URLSearchParams(loc.search) : null;
+      const resolvedLeague = leagueSlug || normSlug(localParams?.get('league') || '');
+      const rawLocalP = localParams?.get('p');
+      const localP = rawLocalP && /^\d+$/.test(rawLocalP) ? Number(rawLocalP) : 0;
+      const resolvedP = Number.isInteger(puzzleNum) && puzzleNum > 0 ? puzzleNum : localP;
+      if (resolvedLeague) target.searchParams.set('league', resolvedLeague);
+      if (
+        resolvedP > 0 &&
+        (resolvedLeague ||
+          localP > 0 ||
+          (opts.puzzleNum != null && !/_p\d+\.html$/i.test(loc.pathname)))
+      ) {
+        target.searchParams.set('p', String(resolvedP));
+      }
     } else if (gameId && leagueSlug) {
       target = new URL(`${langPrefix}games/${gameId}.html`, origin);
       target.searchParams.set('league', leagueSlug);
@@ -13623,7 +13740,10 @@
     if (typeof globalThis !== 'undefined' && globalThis.FootyScorecardImage) {
       return Promise.resolve(globalThis.FootyScorecardImage);
     }
-    return (_scorecardModPromise ??= import('./scorecard-image.js'));
+    return (_scorecardModPromise ??= import('./scorecard-image.js').catch((err) => {
+      _scorecardModPromise = null;
+      throw err;
+    }));
   }
 
   function _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum) {
@@ -16128,6 +16248,7 @@
       formatSolveTime,
       createSolveTimer,
       toast,
+      notifyLoadError,
       confirm: confirmModal,
       showFeedback,
       openFeedback,

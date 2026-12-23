@@ -117,15 +117,12 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
 
     def _new_context(self):
         """Create an isolated browser context with Service Workers enabled."""
-        from tests._playwright_e2e_helpers import install_external_route_blocker
+        from tests._playwright_e2e_helpers import create_service_worker_context
 
-        context = self.browser.new_context(
+        return create_service_worker_context(
+            self.browser,
             viewport={"width": 1280, "height": 800},
-            service_workers="allow",
-        )
-        install_external_route_blocker(context)
-        context.add_init_script(
-            """() => {
+            init_script="""() => {
                 try {
                     localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
                         essential: true, analytics: false, timestamp: Date.now()
@@ -134,9 +131,13 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     localStorage.setItem('footy_v2_played_with_htp_seen', '1');
                     localStorage.setItem('footy_v2_club_connect_htp_seen', '1');
                 } catch (e) {}
-            }"""
+            }""",
         )
-        return context
+
+    def _open_page(self, context, **guard_kwargs):
+        from tests._playwright_e2e_helpers import open_guarded_page
+
+        return open_guarded_page(context, **guard_kwargs)
 
     def _clear_recorded_responses(self) -> None:
         with self.record_lock:
@@ -216,7 +217,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         self._clear_recorded_responses()
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(context)
             sw_info = self._register_and_activate_sw(page)
 
             self.assertEqual(sw_info["activeState"], "activated")
@@ -271,6 +272,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 [],
                 f"Expected zero 4xx/5xx local HTTP responses during SW install/load, got: {bad_responses}",
             )
+            guard.assert_no_errors("sw registration and precache")
         finally:
             context.close()
 
@@ -278,7 +280,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         """Visiting /games/played_with.html online caches it so reloading offline renders the active puzzle."""
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(context)
             self._register_and_activate_sw(page)
 
             played_with_url = f"{self.base_url}/games/played_with.html"
@@ -330,6 +332,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertIn("PUZZLE #", offline_state["badgeText"].upper())
             self.assertGreaterEqual(offline_state["cardCount"], 1)
             self.assertGreaterEqual(offline_state["unlockedCount"], 1)
+            guard.assert_no_errors("cached played_with offline replay")
         finally:
             context.close()
 
@@ -337,7 +340,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         """Uncached English route falls back to offline.html and clicking #retry-btn offline keeps it rendered."""
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(context)
             self._register_and_activate_sw(page)
 
             context.set_offline(True)
@@ -380,6 +383,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertEqual(
                 after_retry["lobbyHref"], "/?utm_source=offline_fallback&utm_medium=cached_game"
             )
+            guard.assert_no_errors("offline fallback EN and retry")
         finally:
             context.close()
 
@@ -387,7 +391,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         """Uncached Spanish route under /es/ falls back to es/offline.html."""
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(context)
             self._register_and_activate_sw(page)
 
             context.set_offline(True)
@@ -412,6 +416,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertEqual(
                 es_fallback["lobbyHref"], "/es/?utm_source=offline_fallback&utm_medium=cached_game"
             )
+            guard.assert_no_errors("offline fallback ES")
         finally:
             context.close()
 
@@ -422,7 +427,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         # 1. Without a prior visit to '/', navigating to '/' offline falls back to offline.html.
         context_uncached = self._new_context()
         try:
-            page = context_uncached.new_page()
+            page, guard = self._open_page(context_uncached)
             # Register SW via /index.html so '/' itself is NOT yet in Cache Storage.
             self._register_and_activate_sw(page)
 
@@ -449,13 +454,14 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             )
             self.assertEqual(uncached_root["lang"], "en")
             self.assertEqual(uncached_root["heading"], "You're Offline")
+            guard.assert_no_errors("runtime lobby uncached offline")
         finally:
             context_uncached.close()
 
         # 2. Visiting '/' online caches '/' for subsequent offline lobby return.
         context_cached = self._new_context()
         try:
-            page = context_cached.new_page()
+            page, guard = self._open_page(context_cached)
             self._register_and_activate_sw(page)
             page.goto(root_url, wait_until="load")
             self._wait_for_cached_url(page, root_url)
@@ -463,7 +469,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             context_cached.set_offline(True)
             page.wait_for_function("() => navigator.onLine === false", timeout=5000)
 
-            lobby_page = context_cached.new_page()
+            lobby_page, lobby_guard = self._open_page(context_cached)
             lobby_page.goto(root_url, wait_until="domcontentloaded")
 
             cached_lobby = lobby_page.evaluate(
@@ -479,6 +485,8 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 "Cached root lobby '/' should render cleanly offline without falling back to offline.html",
             )
             self.assertIn("Playmaker", cached_lobby["title"])
+            guard.assert_no_errors("runtime lobby online priming")
+            lobby_guard.assert_no_errors("runtime lobby cached offline")
         finally:
             context_cached.close()
 
@@ -486,7 +494,15 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         """Offline fetch() returns structured HTTP 503 for uncached JSON/shard/CSV and HTTP 200 for precached /games.json."""
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(
+                context,
+                allowed_http_errors=[
+                    (503, "/data/uncached_offline_probe.json"),
+                    (503, "/games/catalog/uncached_offline_shard.json"),
+                    (503, "/data/uncached_offline_probe.csv"),
+                ],
+                allowed_console_errors=[re.compile(r"status of 503\b")],
+            )
             self._register_and_activate_sw(page)
 
             context.set_offline(True)
@@ -556,6 +572,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 isinstance(games_res["json"], (list, dict)) and len(games_res["json"]) > 0,
                 "/games.json payload should be non-empty",
             )
+            guard.assert_no_errors("offline data fetch 503 and precached games.json")
         finally:
             context.close()
 
@@ -568,7 +585,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             with self.subTest(route=route):
                 context = self._new_context()
                 try:
-                    page = context.new_page()
+                    page, guard = self._open_page(context)
                     self._register_and_activate_sw(page)
 
                     context.set_offline(True)
@@ -616,6 +633,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     self.assertEqual(recovered["lang"], expected_lang)
                     self.assertFalse(recovered["hasOfflineHeading"])
                     self.assertIn(expected_live_h1, recovered["h1Text"].upper())
+                    guard.assert_no_errors(f"online auto-reload {route}")
                 finally:
                     context.close()
 
@@ -623,7 +641,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         """Offline fallback queues telemetry when consented, attaches recovery UTM to cached games, and manifest UTM URLs serve cached pages offline."""
         context = self._new_context()
         try:
-            page = context.new_page()
+            page, guard = self._open_page(context)
             self._register_and_activate_sw(page)
             page.evaluate("() => localStorage.setItem('playmaker_cookie_consent', 'granted')")
 
@@ -672,6 +690,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertEqual(offline_telemetry["queue"][-1]["eventName"], "offline_fallback_shown")
             self.assertEqual(offline_telemetry["queue"][-1]["locale"], "en")
             self.assertEqual(offline_telemetry["queue"][-1]["params"]["cached_game_count"], 1)
+            guard.assert_no_errors("offline telemetry queue and manifest UTM")
         finally:
             context.close()
 

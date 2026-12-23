@@ -83,3 +83,22 @@ window.gtag = gtag;
   gtag('js', new Date());
   gtag('config', 'G-8BC1041NX3');
 })();
+
+(function initFootyPwaBuffer() {
+  var w = window;
+  if (!w.addEventListener) return;
+  var b = (w.__faPwaBuffer = {
+    prompt: null,
+    installed: false,
+    onPrompt: function (e) {
+      e.preventDefault();
+      b.prompt = e;
+    },
+    onInstalled: function () {
+      b.installed = true;
+      b.prompt = null;
+    },
+  });
+  w.addEventListener('beforeinstallprompt', b.onPrompt);
+  w.addEventListener('appinstalled', b.onInstalled);
+})();
