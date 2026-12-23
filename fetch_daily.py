@@ -2581,8 +2581,21 @@ def export_static_libraries():
             print(f"  ✓ Removed legacy monolithic catalog {legacy_path}")
 
 
-def get_static_footy_ui_chunks(root_dir=ROOT_DIR):
-    """Extracts the sorted list of static ESM chunks imported by games/footy-ui.min.js."""
+OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
+    "modal",
+    "onboarding",
+    "settings",
+    "share",
+    "stats",
+)
+
+
+def _is_offline_essential_chunk_name(chunk_name):
+    return any(chunk_name.startswith(f"{prefix}-") for prefix in OFFLINE_ESSENTIAL_CHUNK_PREFIXES)
+
+
+def get_static_footy_ui_chunks(root_dir=ROOT_DIR, include_offline_essential=False):
+    """Extracts sorted static ESM chunks imported by games/footy-ui.min.js (optionally plus offline-essential chunks)."""
     entry_path = os.path.join(root_dir, "games", "footy-ui.min.js")
     if not os.path.isfile(entry_path):
         return []
@@ -2590,6 +2603,7 @@ def get_static_footy_ui_chunks(root_dir=ROOT_DIR):
         entry_text = f.read()
 
     static_entry_re = re.compile(r"""(?:\bfrom|\bimport)\s*["']\./chunks/([^"']+\.js)["']""")
+    dynamic_entry_re = re.compile(r"""\bimport\s*\(\s*["']\./chunks/([^"']+\.js)["']\s*\)""")
     static_chunk_re = re.compile(r"""(?:\bfrom|\bimport)\s*["']\./([^/"']+\.js)["']""")
 
     visited = set()
@@ -2598,6 +2612,12 @@ def get_static_footy_ui_chunks(root_dir=ROOT_DIR):
         if chunk_name not in visited:
             visited.add(chunk_name)
             queue.append(chunk_name)
+
+    if include_offline_essential:
+        for chunk_name in dynamic_entry_re.findall(entry_text):
+            if _is_offline_essential_chunk_name(chunk_name) and chunk_name not in visited:
+                visited.add(chunk_name)
+                queue.append(chunk_name)
 
     while queue:
         current = queue.pop(0)
@@ -2612,6 +2632,11 @@ def get_static_footy_ui_chunks(root_dir=ROOT_DIR):
                 queue.append(dep_name)
 
     return sorted(visited)
+
+
+def get_precache_footy_ui_chunks(root_dir=ROOT_DIR):
+    """Extracts sorted static + offline-essential ESM chunks (with transitive static deps) for sw.js precaching."""
+    return get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=True)
 
 
 def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chunks=None):
@@ -2750,11 +2775,11 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
-        static_chunks = get_static_footy_ui_chunks(root_dir=root_dir)
+        precache_chunks = get_precache_footy_ui_chunks(root_dir=root_dir)
         precache_re = re.compile(r"(const\s+PRECACHE_ASSETS\s*=\s*\[)(.*?)(\];)", re.DOTALL)
         precache_match = precache_re.search(sw_updated)
         if precache_match:
@@ -2763,7 +2788,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
                 for entry in re.findall(r"'([^']+)'", precache_match.group(2))
                 if not re.match(r"^\./games/chunks/[^/]+\.js$", entry)
             ]
-            chunk_entries = [f"./games/chunks/{chunk}" for chunk in static_chunks]
+            chunk_entries = [f"./games/chunks/{chunk}" for chunk in precache_chunks]
             ui_idx = next(
                 (
                     idx

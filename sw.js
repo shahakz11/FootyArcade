@@ -19,12 +19,21 @@ const PRECACHE_ASSETS = [
   './assets/favicon-192.png',
   './games/tailwind.min.css?v=26',
   './games/footy-ui.min.css?v=26',
+  './games/footy-ui-deferred.min.css?v=26',
   './games/fonts/material-symbols-outlined.woff2?v=26',
   './games/footy-shell.min.js?v=26',
   './games/footy-ui.min.js?v=26',
+  './games/chunks/chunk-2VEXZ7NV.js',
   './games/chunks/chunk-CL7K57Z2.js',
   './games/chunks/chunk-WO7EGRPX.js',
+  './games/chunks/modal-5SOMOVCF.js',
+  './games/chunks/onboarding-XJSMJDJK.js',
+  './games/chunks/settings-KZWVGI3H.js',
+  './games/chunks/share-U75XOAYI.js',
+  './games/chunks/stats-LMXA5ZOJ.js',
   './games/footy-lobby.min.js?v=26',
+  './games/footy-pass-and-play.min.js?v=26',
+  './games/footy-sfx.min.js',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
 
