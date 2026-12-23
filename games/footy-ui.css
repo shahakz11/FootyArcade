@@ -43,7 +43,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=35) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=36) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -597,6 +597,9 @@
     248;
   --fa-error-hex: #38bdf8;
   --fa-error-text: #bae6fd;
+  --fa-error-banner-bg: rgba(var(--fa-error-rgb), 0.14);
+  --fa-error-banner-border: var(--fa-error-hex);
+  --fa-error-banner-text: var(--fa-error-text);
   --fa-cta-start: #f5793a;
   --fa-cta-end: #e86827;
   --fa-cta-rgb:
@@ -673,6 +676,9 @@
     133;
   --fa-error-hex: #075985;
   --fa-error-text: #075985;
+  --fa-error-banner-bg: rgba(var(--fa-error-rgb), 0.1);
+  --fa-error-banner-border: var(--fa-error-hex);
+  --fa-error-banner-text: var(--fa-error-text);
   --fa-cta-start: #8c2d0b;
   --fa-cta-end: #7c2d12;
   --fa-cta-rgb:
@@ -1938,6 +1944,16 @@ textarea.fa-manual-copy-textarea:focus-visible,
   outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
   outline-offset: 2px;
 }
+.fa-support-status--ok {
+  background-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
+  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+}
+.fa-support-status--error {
+  background-color: var(--fa-error-banner-bg);
+  border-color: var(--fa-error-banner-border);
+  color: var(--fa-error-banner-text);
+}
 
 /* src/footy-ui/css/accessibility-and-reflow.css */
 footer {
@@ -2829,6 +2845,9 @@ footer {
   color: var(--fa-correct-hex);
 }
 :root[data-theme=light] :is(.text-rose-300, .text-rose-400) {
+  color: var(--fa-error-hex);
+}
+:root[data-theme=light] :is(.text-red-300, .text-red-400) {
   color: var(--fa-error-hex);
 }
 :root[data-theme=light] :is(.text-amber-300, .text-amber-400, .text-\[\#f59e0b\]) {

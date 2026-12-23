@@ -134,3 +134,15 @@ textarea.fa-manual-copy-textarea:focus-visible,
   outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
   outline-offset: 2px;
 }
+
+/* ── Semantic support form status banners (WCAG 2.2 SC 1.4.3 / G18) ─────── */
+.fa-support-status--ok {
+  background-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
+  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+}
+.fa-support-status--error {
+  background-color: var(--fa-error-banner-bg);
+  border-color: var(--fa-error-banner-border);
+  color: var(--fa-error-banner-text);
+}
