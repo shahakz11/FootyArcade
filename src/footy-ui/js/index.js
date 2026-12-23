@@ -106,6 +106,8 @@ const ONBOARDING_REGISTRY = {};
 
 // Cached dynamic imports grouped by on-demand feature
 const _noop = () => {};
+const _runLazy = (load, fn) => load().then(fn, _noop);
+const _openLazy = (load, fn) => load().then(fn, notifyLoadError);
 const loadVar = _once(() => import('./var.js'));
 const loadShare = _once(() => import('./share.js'));
 const loadChallenge = _once(() =>
@@ -132,9 +134,7 @@ function FootyModal(cfg) {
   let impl = null;
   let seq = 0;
 
-  this.resetTracking = () => {
-    if (impl) impl.resetTracking();
-  };
+  this.resetTracking = () => impl?.resetTracking();
 
   const hideEl = () => {
     const modalEl = $id(safeCfg.modalId || 'result-modal');
@@ -174,21 +174,14 @@ function scheduleModalPrefetch() {
     return;
   }
   runtimeState.modalPrefetchScheduled = true;
-  const triggerPrefetch = () => {
-    const run = () => {
-      loadModal().catch(_noop);
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(run, { timeout: 4000 });
-    } else {
-      setTimeout(run, 1500);
-    }
-  };
   const evs = ['pointerdown', 'keydown'];
   const onFirstInteract = () => {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
-    triggerPrefetch();
+    const run = () => loadModal().catch(_noop);
+    window.requestIdleCallback
+      ? window.requestIdleCallback(run, { timeout: 4000 })
+      : setTimeout(run, 1500);
   };
   evs.forEach((ev) =>
     document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
@@ -199,7 +192,7 @@ const GAME_ID_SET = new Set(GAMES_REGISTRY.map((g) => g.id));
 
 function resolveGameIdLight() {
   const id = getActiveGameMetadata()?.gameId;
-  return id && GAME_ID_SET.has(id) ? id : '';
+  return GAME_ID_SET.has(id) ? id : '';
 }
 
 function shouldAutoOpenHowToPlayLight(id) {
@@ -223,41 +216,52 @@ function shouldAutoOpenHowToPlayLight(id) {
 
 function hasSignal(searchRe, hashRe, prefix) {
   try {
-    const { hash = '', search = '' } = (typeof window !== 'undefined' && window.location) || {};
+    const { hash = '', search = '' } = window.location || {};
     if (searchRe.test(search) || hashRe.test(hash)) return true;
-    for (let i = 0; typeof sessionStorage !== 'undefined' && i < sessionStorage.length; i++) {
+    for (let i = 0; i < sessionStorage.length; i++) {
       if (String(sessionStorage.key(i) || '').startsWith(prefix)) return true;
     }
   } catch (_) {}
   return false;
 }
 
-const hasPendingOpenChallengeSignal = () => hasSignal(/[?&]oc=/, /[#&]oc=/, 'fa_oc_scope_');
+const hasPendingOpenChallengeSignal = () =>
+  hasSignal(/[?&](?:oc=|mode=open-challenge)/, /[#&]oc=/, 'fa_oc_scope_');
 
 const hasPendingChallengeSignal = () =>
   hasPendingOpenChallengeSignal() || hasSignal(/[?#&]c=/, /[#&]c=/, 'fa_challenge_');
 
-function mountOpenChallengeTrigger() {
+function mountOpenChallengeTrigger(showLobbyBtn) {
   if (typeof document === 'undefined' || !resolveGameIdLight()) return;
-  const htpBtn = $id('how-to-play-btn');
-  if (!document.querySelector?.('header') || !htpBtn?.parentNode || $id('fa-open-challenge-btn')) {
-    return;
+  const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
+  const onClick = (b) =>
+    _openLazy(loadChallenge, (m) =>
+      m.openOpenChallengeModal({
+        triggerEl: b,
+        shareSurface: b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn',
+      })
+    );
+  for (const [anchor, id, cls, aria] of [
+    [
+      document.querySelector?.('header') && $id('how-to-play-btn'),
+      'fa-open-challenge-btn',
+      'fa-header-oc-btn',
+      _tKey('oc_btn_aria', label),
+    ],
+    [showLobbyBtn && ($id('pnp-trigger-btn') || $id('give-up-btn')), 'fa-oc-lobby-btn'],
+  ]) {
+    if (!anchor?.parentNode || $id(id)) continue;
+    const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, onClick);
+    if (!cls) {
+      b.className = `fa-filter-chip ${id}`;
+      b.innerHTML += `<span>${label}</span>`;
+    }
+    anchor.parentNode.insertBefore(b, anchor.nextSibling || null);
   }
-
-  const isEs = isSpanishLocale();
-  const ocBtn = createHeaderIconBtn(
-    'fa-open-challenge-btn',
-    'fa-header-oc-btn',
-    _tKey('oc_btn_aria', isEs ? 'Reto Abierto' : 'Open Challenge'),
-    _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge'),
-    ICON_EMOJI_EVENTS,
-    (b) => loadChallenge().then((m) => m.openOpenChallengeModal({ triggerEl: b }), notifyLoadError)
-  );
-  htpBtn.parentNode.insertBefore(ocBtn, htpBtn.nextSibling || null);
 }
 
 const mountSettingsTrigger = () =>
-  _mountSettingsTrigger((b) => loadSettings().then((m) => m.openSettingsModal(b), notifyLoadError));
+  _mountSettingsTrigger((b) => _openLazy(loadSettings, (m) => m.openSettingsModal(b)));
 
 const resolveStatsGameIdLight = () =>
   getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : resolveGameIdLight();
@@ -265,9 +269,7 @@ const resolveStatsGameIdLight = () =>
 function mountStatsTrigger() {
   const gameId = resolveStatsGameIdLight();
   if (gameId) {
-    _mountStatsTrigger(gameId, (b) =>
-      loadStats().then((m) => m.openStatsModal(gameId, b), notifyLoadError)
-    );
+    _mountStatsTrigger(gameId, (b) => _openLazy(loadStats, (m) => m.openStatsModal(gameId, b)));
   }
 }
 
@@ -286,16 +288,16 @@ function initFootyUIRuntime(global) {
       );
       if (!el) return;
       if (el.id === 'how-to-play-btn') {
-        loadOnboarding().then((m) => m.openHowToPlay(el), notifyLoadError);
+        _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
       } else if (
         el.id === 'lobby-stats-btn' ||
         el.getAttribute?.('data-action') === 'open-lobby-stats'
       ) {
         e.preventDefault?.();
-        loadStats().then((m) => m.openStatsModal('lobby', el), notifyLoadError);
+        _openLazy(loadStats, (m) => m.openStatsModal('lobby', el));
       } else {
         if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
-        loadFeedback().then((m) => m.openFeedback(el), notifyLoadError);
+        _openLazy(loadFeedback, (m) => m.openFeedback(el));
       }
     });
   }
@@ -307,9 +309,9 @@ function initFootyUIRuntime(global) {
   // ────────────────────────────────────────────────────────
   global.FootyUI = Object.assign(global.FootyUI || {}, {
     FootyAnnouncer,
-    announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
-    announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
-    announceReveal: (details, opts) => FootyAnnouncer.announceReveal(details, opts),
+    announce: (...a) => FootyAnnouncer.announce(...a),
+    announceHint: (...a) => FootyAnnouncer.announceHint(...a),
+    announceReveal: (...a) => FootyAnnouncer.announceReveal(...a),
     FootyCatalog,
     loadCatalog: (type) => FootyCatalog.loadSeed(type),
     FootyDialog,
@@ -341,7 +343,7 @@ function initFootyUIRuntime(global) {
     formatSolveTime,
     toast,
     notifyLoadError,
-    confirm: (opts) => loadModal().then((m) => m.confirmModal(opts), notifyLoadError),
+    confirm: (opts) => _openLazy(loadModal, (m) => m.confirmModal(opts)),
     getActiveGameMetadata,
     createVarLifecycleController,
     getVarState: () => varState,
@@ -431,9 +433,7 @@ function initFootyUIRuntime(global) {
       !FootyConsent.getConsent() &&
       /utm_medium=outreach_email/i.test(global.location?.search || '')
     ) {
-      loadFeedback()
-        .then((m) => m.trackOutreachReferralLanding())
-        .catch(_noop);
+      _runLazy(loadFeedback, (m) => m.trackOutreachReferralLanding());
     }
     if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
     mountFeedbackTrigger();
@@ -459,22 +459,18 @@ function initFootyUIRuntime(global) {
       !hasPendingOpenChallengeSignal() &&
       shouldAutoOpenHowToPlayLight(resolveGameIdLight())
     ) {
-      loadOnboarding()
-        .then((m) => m.initHowToPlay())
-        .catch(_noop);
+      _runLazy(loadOnboarding, (m) => m.initHowToPlay());
     }
     mountStatsTrigger();
-    mountOpenChallengeTrigger();
+    mountOpenChallengeTrigger(!pendingLeague && !hasActiveLeague);
     mountSettingsTrigger();
     scheduleModalPrefetch();
     if (!pendingLeague && !hasActiveLeague) {
       if (hasPendingChallengeSignal()) {
-        loadChallenge()
-          .then((m) => {
-            m.initChallenge();
-            m.initOpenChallenge();
-          })
-          .catch(_noop);
+        _runLazy(loadChallenge, (m) => {
+          m.initChallenge();
+          m.initOpenChallenge();
+        });
       }
       autoInitSuggestions();
     }

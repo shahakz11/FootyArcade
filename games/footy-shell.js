@@ -4539,12 +4539,10 @@
 
   function getActiveLeagueContext() {
     const lm = typeof window !== 'undefined' && window.FootyLeagueMode;
-    const active = lm?.active?.slug ? lm.active : null;
-    if (!active) return null;
-    const modes = Array.isArray(lm.LEAGUE_MODES?.[active.slug])
-      ? lm.LEAGUE_MODES[active.slug]
-      : null;
-    return { slug: active.slug, hubUrl: active.hubUrl || '', modes };
+    const slug = lm?.active?.slug;
+    if (!slug) return null;
+    const modes = lm.LEAGUE_MODES?.[slug];
+    return { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null };
   }
 
   function cmpNewOrder(a, b) {
@@ -4597,14 +4595,10 @@
       };
     }
 
-    const resolveLocale = (opts = {}) =>
-      opts.lang === 'es' || opts.locale === 'es'
-        ? 'es'
-        : opts.lang === 'en' || opts.locale === 'en'
-          ? 'en'
-          : isSpanishLocale()
-            ? 'es'
-            : 'en';
+    const resolveLocale = (opts = {}) => {
+      const l = opts.lang || opts.locale;
+      return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
+    };
 
     function inferContext(opts = {}) {
       if (opts.context === 'hub' || opts.context === 'game') return opts.context;
@@ -4636,19 +4630,11 @@
       const suffix =
         leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
       if (context === 'game') {
-        const path =
-          typeof window !== 'undefined' && window.location && window.location.pathname
-            ? window.location.pathname
-            : '';
-        if (/^\/(?:es\/ligas|leagues)\//i.test(path)) {
-          return `${lang === 'es' ? `/es/games/${file}` : `/games/${file}`}${suffix}`;
-        }
-        return `${file}${suffix}`;
+        const path = (typeof window !== 'undefined' && window.location?.pathname) || '';
+        return `${/^\/(?:es\/ligas|leagues)\//i.test(path) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
       }
-      if (context === 'hub') {
-        return `games/${file}${suffix}`;
-      }
-      return `${lang === 'es' ? `/es/games/${file}` : `../games/${file}`}${suffix}`;
+      if (context === 'hub') return `games/${file}${suffix}`;
+      return `${lang === 'es' ? '/es' : '..'}/games/${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
@@ -4683,16 +4669,9 @@
 
       const enriched = liveGames.map((game, originalIndex) => {
         let todayStatus = { status: 'unplayed' };
-        if (
-          statusByGameId &&
-          typeof statusByGameId.get === 'function' &&
-          statusByGameId.has(game.id)
-        ) {
+        if (statusByGameId?.get && statusByGameId.has(game.id)) {
           todayStatus = statusByGameId.get(game.id);
-        } else if (
-          statusByGameId &&
-          Object.prototype.hasOwnProperty.call(statusByGameId, game.id)
-        ) {
+        } else if (statusByGameId && Object.hasOwn(statusByGameId, game.id)) {
           todayStatus = statusByGameId[game.id];
         } else {
           try {
@@ -4702,29 +4681,19 @@
             ).getTodayStatus();
           } catch (_) {}
         }
-        const status = (todayStatus && todayStatus.status) || 'unplayed';
-        const isCompleted = COMPLETED_STATUSES.has(status);
-        const isNew = isNewGame(game);
-        const puzzleNum = getGamePuzzleNum(game);
-        const title = getLocalizedGameTitle(game, lang);
-        const url = resolveGameUrl(game, {
-          lang,
-          context,
-          league: leagueCtx ? leagueCtx.slug : '',
-        });
-
+        const status = todayStatus?.status || 'unplayed';
         return {
           id: game.id,
-          title,
+          title: getLocalizedGameTitle(game, lang),
           icon: game.icon || 'sports_soccer',
           color: game.color || game.accentHex || '#39ff14',
           file: extractGameFile(game),
-          url,
+          url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
           todayStatus,
-          isCompleted,
-          isNew,
-          puzzleNum,
+          isCompleted: COMPLETED_STATUSES.has(status),
+          isNew: isNewGame(game),
+          puzzleNum: getGamePuzzleNum(game),
           originalIndex,
         };
       });
@@ -4732,35 +4701,29 @@
       const total = enriched.length;
       const completed = enriched.filter((g) => g.isCompleted).length;
       const remaining = Math.max(0, total - completed);
-      const allCompleted = total > 0 && remaining === 0;
-      const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-
       const candidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }));
-
-      candidates.sort((a, b) =>
-        a.isNew !== b.isNew
-          ? a.isNew
-            ? -1
-            : 1
-          : a.rank !== b.rank
-            ? a.rank - b.rank
-            : cmpNewOrder(a, b)
-      );
-
-      const nextGame = candidates.length > 0 ? candidates[0] : null;
+        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }))
+        .sort((a, b) =>
+          a.isNew !== b.isNew
+            ? a.isNew
+              ? -1
+              : 1
+            : a.rank !== b.rank
+              ? a.rank - b.rank
+              : cmpNewOrder(a, b)
+        );
 
       return {
         completed,
         total,
         remaining,
-        percent,
-        allCompleted,
-        nextGame,
+        percent: total > 0 ? Math.round((completed / total) * 100) : 0,
+        allCompleted: total > 0 && remaining === 0,
+        nextGame: candidates[0] || null,
         games: enriched,
         locale: lang,
-        league: leagueCtx ? leagueCtx.slug : '',
+        league: leagueCtx?.slug || '',
       };
     }
 

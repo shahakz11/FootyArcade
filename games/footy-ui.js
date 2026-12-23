@@ -4236,10 +4236,11 @@
         extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
       });
       if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-        toast(
-          _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
-          'success'
+        const toastMsg = _tKey(
+          'toast_life_added',
+          isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
         );
+        toast(toastMsg, 'success');
       }
     };
     this.lose = (n = 1, opts) => {
@@ -8349,12 +8350,10 @@
 
   function getActiveLeagueContext() {
     const lm = typeof window !== 'undefined' && window.FootyLeagueMode;
-    const active = lm?.active?.slug ? lm.active : null;
-    if (!active) return null;
-    const modes = Array.isArray(lm.LEAGUE_MODES?.[active.slug])
-      ? lm.LEAGUE_MODES[active.slug]
-      : null;
-    return { slug: active.slug, hubUrl: active.hubUrl || '', modes };
+    const slug = lm?.active?.slug;
+    if (!slug) return null;
+    const modes = lm.LEAGUE_MODES?.[slug];
+    return { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null };
   }
 
   function cmpNewOrder(a, b) {
@@ -8407,14 +8406,10 @@
       };
     }
 
-    const resolveLocale = (opts = {}) =>
-      opts.lang === 'es' || opts.locale === 'es'
-        ? 'es'
-        : opts.lang === 'en' || opts.locale === 'en'
-          ? 'en'
-          : isSpanishLocale()
-            ? 'es'
-            : 'en';
+    const resolveLocale = (opts = {}) => {
+      const l = opts.lang || opts.locale;
+      return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
+    };
 
     function inferContext(opts = {}) {
       if (opts.context === 'hub' || opts.context === 'game') return opts.context;
@@ -8446,19 +8441,11 @@
       const suffix =
         leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
       if (context === 'game') {
-        const path =
-          typeof window !== 'undefined' && window.location && window.location.pathname
-            ? window.location.pathname
-            : '';
-        if (/^\/(?:es\/ligas|leagues)\//i.test(path)) {
-          return `${lang === 'es' ? `/es/games/${file}` : `/games/${file}`}${suffix}`;
-        }
-        return `${file}${suffix}`;
+        const path = (typeof window !== 'undefined' && window.location?.pathname) || '';
+        return `${/^\/(?:es\/ligas|leagues)\//i.test(path) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
       }
-      if (context === 'hub') {
-        return `games/${file}${suffix}`;
-      }
-      return `${lang === 'es' ? `/es/games/${file}` : `../games/${file}`}${suffix}`;
+      if (context === 'hub') return `games/${file}${suffix}`;
+      return `${lang === 'es' ? '/es' : '..'}/games/${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
@@ -8493,16 +8480,9 @@
 
       const enriched = liveGames.map((game, originalIndex) => {
         let todayStatus = { status: 'unplayed' };
-        if (
-          statusByGameId &&
-          typeof statusByGameId.get === 'function' &&
-          statusByGameId.has(game.id)
-        ) {
+        if (statusByGameId?.get && statusByGameId.has(game.id)) {
           todayStatus = statusByGameId.get(game.id);
-        } else if (
-          statusByGameId &&
-          Object.prototype.hasOwnProperty.call(statusByGameId, game.id)
-        ) {
+        } else if (statusByGameId && Object.hasOwn(statusByGameId, game.id)) {
           todayStatus = statusByGameId[game.id];
         } else {
           try {
@@ -8512,29 +8492,19 @@
             ).getTodayStatus();
           } catch (_) {}
         }
-        const status = (todayStatus && todayStatus.status) || 'unplayed';
-        const isCompleted = COMPLETED_STATUSES.has(status);
-        const isNew = isNewGame(game);
-        const puzzleNum = getGamePuzzleNum(game);
-        const title = getLocalizedGameTitle(game, lang);
-        const url = resolveGameUrl(game, {
-          lang,
-          context,
-          league: leagueCtx ? leagueCtx.slug : '',
-        });
-
+        const status = todayStatus?.status || 'unplayed';
         return {
           id: game.id,
-          title,
+          title: getLocalizedGameTitle(game, lang),
           icon: game.icon || 'sports_soccer',
           color: game.color || game.accentHex || '#39ff14',
           file: extractGameFile(game),
-          url,
+          url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
           todayStatus,
-          isCompleted,
-          isNew,
-          puzzleNum,
+          isCompleted: COMPLETED_STATUSES.has(status),
+          isNew: isNewGame(game),
+          puzzleNum: getGamePuzzleNum(game),
           originalIndex,
         };
       });
@@ -8542,35 +8512,29 @@
       const total = enriched.length;
       const completed = enriched.filter((g) => g.isCompleted).length;
       const remaining = Math.max(0, total - completed);
-      const allCompleted = total > 0 && remaining === 0;
-      const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-
       const candidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }));
-
-      candidates.sort((a, b) =>
-        a.isNew !== b.isNew
-          ? a.isNew
-            ? -1
-            : 1
-          : a.rank !== b.rank
-            ? a.rank - b.rank
-            : cmpNewOrder(a, b)
-      );
-
-      const nextGame = candidates.length > 0 ? candidates[0] : null;
+        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }))
+        .sort((a, b) =>
+          a.isNew !== b.isNew
+            ? a.isNew
+              ? -1
+              : 1
+            : a.rank !== b.rank
+              ? a.rank - b.rank
+              : cmpNewOrder(a, b)
+        );
 
       return {
         completed,
         total,
         remaining,
-        percent,
-        allCompleted,
-        nextGame,
+        percent: total > 0 ? Math.round((completed / total) * 100) : 0,
+        allCompleted: total > 0 && remaining === 0,
+        nextGame: candidates[0] || null,
         games: enriched,
         locale: lang,
-        league: leagueCtx ? leagueCtx.slug : '',
+        league: leagueCtx?.slug || '',
       };
     }
 
@@ -11239,6 +11203,13 @@
         banner.remove ? banner.remove() : banner.classList?.add('hidden');
       };
     }
+    const lobbyBtn = $id('fa-oc-lobby-btn');
+    if (lobbyBtn) {
+      lobbyBtn.classList?.add('is-active');
+      lobbyBtn.setAttribute?.('aria-pressed', 'true');
+      const lbl = lobbyBtn.querySelector?.('span');
+      if (lbl) lbl.textContent = boardLabel;
+    }
     return banner;
   }
 
@@ -11267,17 +11238,13 @@
     FootyDialog.close(modal);
   }
 
-  function _renderOpenChallengeHeader(title, subtitle) {
+  function _ocSetCardBody(card, title, subtitle, bodyHtml) {
     const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
-    return (
-      `<div class="fa-oc-header">` +
-      `<div class="fa-oc-header-copy">` +
-      `<h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2>` +
-      `<p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p>` +
-      `</div>` +
-      `<button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button>` +
-      `</div>`
-    );
+    card.innerHTML =
+      `<div class="fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div>` +
+      `<div class="fa-oc-body">${bodyHtml}</div>`;
+    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
+    if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
   }
 
   function _resolvePuzzleSubtitle(gameId, puzzleNum, creatorName) {
@@ -11330,18 +11297,16 @@
     );
     const cta = _ocT('oc_create_cta', 'Create & Copy Link', 'Crear y Copiar Enlace');
 
-    card.innerHTML =
-      _renderOpenChallengeHeader(title, sub) +
-      `<div class="fa-oc-body">` +
+    _ocSetCardBody(
+      card,
+      title,
+      sub,
       `<p class="fa-oc-desc">${escapeStatsHtml(desc)}</p>` +
-      `<form id="fa-oc-create-form" class="fa-oc-form" novalidate>` +
-      _renderOcNameFields('fa-oc-name-input') +
-      `<button id="fa-oc-submit-create-btn" type="submit" class="fa-oc-primary-btn">${faIconSvg(ICON_EMOJI_EVENTS, 17)}<span>${escapeStatsHtml(cta)}</span></button>` +
-      `</form>` +
-      `</div>`;
-
-    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
-    if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
+        `<form id="fa-oc-create-form" class="fa-oc-form" novalidate>` +
+        _renderOcNameFields('fa-oc-name-input') +
+        `<button id="fa-oc-submit-create-btn" type="submit" class="fa-oc-primary-btn">${faIconSvg(ICON_EMOJI_EVENTS, 17)}<span>${escapeStatsHtml(cta)}</span></button>` +
+        `</form>`
+    );
 
     const form = _ocQ(card, 'fa-oc-create-form');
     const input = _ocQ(card, 'fa-oc-name-input');
@@ -11424,20 +11389,18 @@
     const joinCta = _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar');
     const boardCta = _ocT('oc_view_board', 'View Leaderboard', 'Ver Clasificación');
 
-    card.innerHTML =
-      _renderOpenChallengeHeader(title, sub) +
-      `<div class="fa-oc-body">` +
+    _ocSetCardBody(
+      card,
+      title,
+      sub,
       `<div class="fa-oc-invite-pill">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${invitedCopy}</span></div>` +
-      `<p class="fa-oc-count-meta">${escapeStatsHtml(countBadge)}</p>` +
-      `<form id="fa-oc-join-form" class="fa-oc-form" novalidate>` +
-      _renderOcNameFields('fa-oc-join-name-input') +
-      `<button id="fa-oc-join-submit-btn" type="submit" class="fa-oc-primary-btn">${escapeStatsHtml(joinCta)}</button>` +
-      `<button id="fa-oc-peek-board-btn" type="button" class="fa-oc-secondary-btn">${faIconSvg(ICON_LEADERBOARD, 16)}<span>${escapeStatsHtml(boardCta)}</span></button>` +
-      `</form>` +
-      `</div>`;
-
-    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
-    if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
+        `<p class="fa-oc-count-meta">${escapeStatsHtml(countBadge)}</p>` +
+        `<form id="fa-oc-join-form" class="fa-oc-form" novalidate>` +
+        _renderOcNameFields('fa-oc-join-name-input') +
+        `<button id="fa-oc-join-submit-btn" type="submit" class="fa-oc-primary-btn">${escapeStatsHtml(joinCta)}</button>` +
+        `<button id="fa-oc-peek-board-btn" type="button" class="fa-oc-secondary-btn">${faIconSvg(ICON_LEADERBOARD, 16)}<span>${escapeStatsHtml(boardCta)}</span></button>` +
+        `</form>`
+    );
 
     const form = _ocQ(card, 'fa-oc-join-form');
     const input = _ocQ(card, 'fa-oc-join-name-input');
@@ -11575,6 +11538,7 @@
         `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn">${escapeStatsHtml(playLabel)}</button>` +
         `</div>`;
     } else {
+      const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
       const rowsHtml = ranked
         .map((row) => {
           const isMe = row.participantId === myParticipantId;
@@ -11583,21 +11547,17 @@
           );
           const fmt = formatChallengeStats({
             gameId: challenge.gameId,
-            score: Number.isFinite(Number(row.score)) ? Number(row.score) : 0,
-            maxScore: Number.isFinite(Number(row.maxScore)) ? Number(row.maxScore) : 0,
-            lives: Number.isFinite(Number(row.lives)) ? Number(row.lives) : 0,
+            score: num(row.score),
+            maxScore: num(row.maxScore),
+            lives: num(row.lives),
             outcome: row.outcome,
             lang: isSpanishLocale() ? 'es' : 'en',
           });
-          const medal =
-            row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `#${row.rank}`;
+          const medal = ['🥇', '🥈', '🥉'][row.rank - 1] || `#${row.rank}`;
           const outcomeCls =
             row.outcome === 'win' ? 'is-win' : row.outcome === 'partial' ? 'is-partial' : 'is-loss';
           const livesText = Number.isFinite(Number(row.lives)) ? `❤️ ${Number(row.lives)}` : '—';
-          const timeText =
-            Number.isFinite(Number(row.solveTimeSec)) && Number(row.solveTimeSec) > 0
-              ? formatSolveTime(row.solveTimeSec)
-              : '—';
+          const timeText = num(row.solveTimeSec) > 0 ? formatSolveTime(row.solveTimeSec) : '—';
           const raritySub =
             row.rarityScore != null && Number.isFinite(Number(row.rarityScore))
               ? `<span class="fa-oc-substat">💎 ${Math.round(Number(row.rarityScore))}</span>`
@@ -11650,29 +11610,27 @@
       ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
       : '';
 
-    card.innerHTML =
-      _renderOpenChallengeHeader(title, sub) +
-      `<div class="fa-oc-body">` +
+    _ocSetCardBody(
+      card,
+      title,
+      sub,
       returningBanner +
-      `<div class="fa-oc-share-bar">` +
-      `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(copyLabel)}" />` +
-      `<div class="fa-oc-share-actions">` +
-      `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
-      `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
-      `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span></button>` +
-      `</div>` +
-      `</div>` +
-      `<div class="fa-oc-summary-strip">` +
-      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_players', 'Players', 'Jugadores'))}</span></div>` +
-      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_solved', 'Solved', 'Resueltos'))}</span></div>` +
-      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_best_time', 'Best Time', 'Mejor Tiempo'))}</span></div>` +
-      `</div>` +
-      boardHtml +
-      playCtaHtml +
-      `</div>`;
-
-    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
-    if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
+        `<div class="fa-oc-share-bar">` +
+        `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(copyLabel)}" />` +
+        `<div class="fa-oc-share-actions">` +
+        `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
+        `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
+        `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span></button>` +
+        `</div>` +
+        `</div>` +
+        `<div class="fa-oc-summary-strip">` +
+        `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_players', 'Players', 'Jugadores'))}</span></div>` +
+        `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_solved', 'Solved', 'Resueltos'))}</span></div>` +
+        `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_best_time', 'Best Time', 'Mejor Tiempo'))}</span></div>` +
+        `</div>` +
+        boardHtml +
+        playCtaHtml
+    );
 
     const copyBtn = _ocQ(card, 'fa-oc-copy-btn');
     if (copyBtn) {
@@ -11854,11 +11812,14 @@
     }
 
     const existing = getActiveOpenChallenge(meta.gameId, meta.puzzleNum, meta.leagueSlug);
-    if (existing) {
-      renderOpenChallengeBanner(existing);
-      return existing;
+    const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(window.location.search || '');
+    if (existing) renderOpenChallengeBanner(existing);
+    if (wantsOc) {
+      openOpenChallengeModal(
+        existing ? { mode: 'dashboard', challenge: existing } : { mode: 'create' }
+      );
     }
-    return null;
+    return existing || null;
   }
 
   // ── Module: src/footy-ui/js/scorecard-image.js ──
@@ -16338,25 +16299,43 @@
       initDelegatedAnalyticsTracking();
       initHowToPlay();
       initStatsModal();
-      if (typeof document !== 'undefined' && document.querySelector?.('header')) {
+      if (typeof document !== 'undefined') {
         const ocGameId = getActiveGameMetadata().gameId;
-        const ocHtpBtn = $id('how-to-play-btn');
-        if (
-          ocGameId &&
-          ocGameId !== 'lobby' &&
-          ocHtpBtn?.parentNode &&
-          !$id('fa-open-challenge-btn')
-        ) {
+        if (ocGameId && ocGameId !== 'lobby') {
           const ocIsEs = isSpanishLocale();
-          const ocBtn = createHeaderIconBtn(
-            'fa-open-challenge-btn',
-            'fa-header-oc-btn',
-            _tKey('oc_btn_aria', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
-            _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
-            ICON_EMOJI_EVENTS,
-            (b) => openOpenChallengeModal({ triggerEl: b, shareSurface: 'header_btn' })
-          );
-          ocHtpBtn.parentNode.insertBefore(ocBtn, ocHtpBtn.nextSibling || null);
+          const ocLabel = _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge');
+          const ocOnClick = (b) =>
+            openOpenChallengeModal({
+              triggerEl: b,
+              shareSurface: b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn',
+            });
+          for (const [anchor, id, cls, aria] of [
+            [
+              document.querySelector?.('header') && $id('how-to-play-btn'),
+              'fa-open-challenge-btn',
+              'fa-header-oc-btn',
+              _tKey('oc_btn_aria', ocLabel),
+            ],
+            [
+              !pendingLeague && !hasActiveLeague && ($id('pnp-trigger-btn') || $id('give-up-btn')),
+              'fa-oc-lobby-btn',
+            ],
+          ]) {
+            if (!anchor?.parentNode || $id(id)) continue;
+            const b = createHeaderIconBtn(
+              id,
+              cls || id,
+              aria || ocLabel,
+              ocLabel,
+              ICON_EMOJI_EVENTS,
+              ocOnClick
+            );
+            if (!cls) {
+              b.className = 'fa-filter-chip ' + id;
+              b.innerHTML += '<span>' + ocLabel + '</span>';
+            }
+            anchor.parentNode.insertBefore(b, anchor.nextSibling || null);
+          }
         }
       }
       initDisplaySettings();
