@@ -430,4 +430,8 @@ export function getDisplayMode() {
   return 'browser';
 }
 
-export { ensurePwaPromptBuffer, consumeBufferedInstallPrompt } from './pwa-prompt-buffer.js';
+export {
+  ensurePwaPromptBuffer,
+  initPwaBoot,
+  consumeBufferedInstallPrompt,
+} from './pwa-prompt-buffer.js';

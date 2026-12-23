@@ -21,7 +21,7 @@ import { consumeBufferedInstallPrompt } from './pwa-prompt-buffer.js';
 // ────────────────────────────────────────────────────────
 let deferredInstallPrompt = null;
 let lastInstallMethod = '';
-let listenersBound = false;
+let listenersWin = null;
 let pendingBannerCleanup = null;
 
 const DEFERRED_CSS_FALLBACK_MS = 1500;
@@ -304,8 +304,8 @@ export function initPWAInstall(skipSwReg) {
     }
   }
 
-  if (!listenersBound) {
-    listenersBound = true;
+  if (listenersWin !== window) {
+    listenersWin = window;
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
   }
