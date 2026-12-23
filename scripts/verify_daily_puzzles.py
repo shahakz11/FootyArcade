@@ -128,6 +128,11 @@ from scripts.player_catalog_cache import (
 )
 
 try:
+    from scripts.player_scores_utils import YOUTH_CLUB_NAME_RE
+except ImportError:
+    from player_scores_utils import YOUTH_CLUB_NAME_RE
+
+try:
     from scripts.alias_utils import (
         CLUB_CANONICAL_ALIASES,
         INVISIBLE_CHARS_RE as INVISIBLE_UNICODE_RE,
@@ -142,7 +147,7 @@ try:
         make_custom_club_id,
         normalize_entity_id,
         normalize_search_text,
-        normalize_text,
+        normalize_verifier_text as normalize_str,
         validate_aliases_config,
     )
 except ImportError:
@@ -160,7 +165,7 @@ except ImportError:
         make_custom_club_id,
         normalize_entity_id,
         normalize_search_text,
-        normalize_text,
+        normalize_verifier_text as normalize_str,
         validate_aliases_config,
     )
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
@@ -168,7 +173,6 @@ from scripts.llm_verify_utils import (
     DEFAULT_GEMINI_MODELS,
     DEFAULT_PROVIDER_MIN_INTERVAL_SEC as DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
     ProviderRateLimiter,
-    _normalize_pool_key,
     atomic_write_csv as _atomic_write_csv,
     build_player_catalog_lookup,
     call_gemini as _shared_call_gemini,
@@ -225,21 +229,6 @@ CONSENSUS_AI_MODELS = [
     {"provider": "gemini", "model": model_name, "use_search": True}
     for model_name in (DEFAULT_GEMINI_MODELS[1:] + DEFAULT_GEMINI_MODELS[:1])
 ]
-
-
-def normalize_str(s):
-    if not s or not isinstance(s, str):
-        return ""
-    return normalize_text(
-        s,
-        strip_invisible=True,
-        latin_map="icelandic_full",
-        unicode_form="NFD",
-        ascii_only=False,
-        lowercase=True,
-        punctuation_mode="preserve",
-        collapse_whitespace=False,
-    )
 
 
 def _build_master_club_set(clubs_path):
@@ -5373,42 +5362,6 @@ class PuzzleVerifier:
                             except Exception:
                                 pass
 
-                    youth_club_re = re.compile(
-                        r"(?:"
-                        r"\bU\s?(?:1[2-9]|2[0-3])\b"
-                        r"|\bUnder[- ]?(?:1[2-9]|2[0-3])\b"
-                        r"|\bSub[- ]?(?:1[2-9]|2[0-3])\b"
-                        r"|\bPrimavera\b"
-                        r"|\bReserves?\b"
-                        r"|\bCastilla\b"
-                        r"|\bYouth\b"
-                        r"|\bJuvenil\b"
-                        r"|\bJong\s+"
-                        r"|\bNext Gen\b"
-                        r"|\bEDS\b"
-                        r"|\bAcademy\b"
-                        r"|\bBerretti\b"
-                        r"|\bAllievi\b"
-                        r"|\bJuniores\b"
-                        r"|\bInfantil\b"
-                        r"|\bCadete\b"
-                        r"|\bPromesas\b"
-                        r"|\bMestalla\b"
-                        r"|\bVetusta\b"
-                        r"|\bFabril\b"
-                        r"|\bSanse\b"
-                        r"|\bMirandilla\b"
-                        r"|\bB[- ]Team\b"
-                        r"|\bAtlètic\b"
-                        r"|\bFC\s+Barcelona\s+Atletic\b"
-                        r"|\bPolvorín\b"
-                        r"|\b(?:II|III|IV|B|C)\s*(?:\([^)]*\))?\s*$"
-                        r"|\s2\s*$"
-                        r"|\bChertanovo\s+2\b"
-                        r")",
-                        re.IGNORECASE,
-                    )
-
                     if not isinstance(profiles, dict):
                         self.log_issue(
                             "player_career_stats_summary",
@@ -5503,7 +5456,7 @@ class PuzzleVerifier:
                                         f"{label}: club.clubs must be a list of non-empty strings",
                                     )
                                 else:
-                                    youth_clubs = [c for c in clubs if youth_club_re.search(c)]
+                                    youth_clubs = [c for c in clubs if YOUTH_CLUB_NAME_RE.search(c)]
                                     if youth_clubs:
                                         self.log_issue(
                                             "player_career_stats_summary",
@@ -8053,7 +8006,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
         if not curr_matches_existing:
             catalog_lookup = build_player_catalog_lookup(None)
             existing_norms = expand_player_aliases(existing_list, catalog_lookup)
-            if _normalize_pool_key(corr) in existing_norms:
+            if normalize_str(corr) in existing_norms:
                 return True, f"Already present in {csv_path} [{gid} #{pnum}] {field}"
             if len(existing_list) >= 9:
                 return (

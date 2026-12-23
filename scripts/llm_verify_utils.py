@@ -27,9 +27,9 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 try:
-    from scripts.alias_utils import normalize_text
+    from scripts.alias_utils import normalize_text, normalize_verifier_text
 except ImportError:
-    from alias_utils import normalize_text
+    from alias_utils import normalize_text, normalize_verifier_text
 
 DEFAULT_GEMINI_MODELS = (
     "gemini-3.8-flash",
@@ -410,20 +410,7 @@ def normalize_name(s):
     )
 
 
-def _normalize_pool_key(s):
-    """Normalizes a player name for alias/ID-safe pool matching (matches verify_daily_puzzles.normalize_str)."""
-    if not s or not isinstance(s, str):
-        return ""
-    return normalize_text(
-        s,
-        strip_invisible=True,
-        latin_map="icelandic_full",
-        unicode_form="NFD",
-        ascii_only=False,
-        lowercase=True,
-        punctuation_mode="preserve",
-        collapse_whitespace=False,
-    )
+_normalize_pool_key = normalize_verifier_text
 
 
 def _ensure_csv_field_size_limit():
@@ -450,7 +437,7 @@ def _player_record_rank(item, is_canonical_name=False):
 def build_player_catalog_lookup(catalog=None, include_aliases=True):
     """
     Normalizes a player catalog (None -> all_players.json, dict, or iterable of dicts/strings)
-    into a lookup mapping _normalize_pool_key(name/alias) -> player record.
+    into a lookup mapping normalize_verifier_text(name/alias) -> player record.
     """
     if catalog is None:
         raw_catalog = load_all_players_catalog(include_aliases=include_aliases, fallback_js=False)
@@ -461,7 +448,7 @@ def build_player_catalog_lookup(catalog=None, include_aliases=True):
     ranks = {}
 
     def _register(raw_key, record, is_canonical_name=False):
-        norm_key = _normalize_pool_key(raw_key)
+        norm_key = normalize_verifier_text(raw_key)
         if not norm_key:
             return
         new_rank = _player_record_rank(record, is_canonical_name=is_canonical_name)
@@ -484,7 +471,9 @@ def build_player_catalog_lookup(catalog=None, include_aliases=True):
                     _register(
                         k,
                         v,
-                        is_canonical_name=(_normalize_pool_key(k) == _normalize_pool_key(name)),
+                        is_canonical_name=(
+                            normalize_verifier_text(k) == normalize_verifier_text(name)
+                        ),
                     )
             elif isinstance(v, str) and v.strip():
                 _register(k, v, is_canonical_name=False)
@@ -517,23 +506,23 @@ def expand_player_aliases(names, catalog_lookup):
     for raw_name in names:
         if not raw_name or not isinstance(raw_name, str):
             continue
-        norm = _normalize_pool_key(raw_name)
+        norm = normalize_verifier_text(raw_name)
         if not norm:
             continue
         expanded.add(norm)
         rec = lookup.get(norm)
         if isinstance(rec, dict):
             if rec.get("Name"):
-                cn = _normalize_pool_key(rec["Name"])
+                cn = normalize_verifier_text(rec["Name"])
                 if cn:
                     expanded.add(cn)
             for alias in rec.get("Aliases") or rec.get("aliases") or []:
                 if isinstance(alias, str) and alias.strip():
-                    an = _normalize_pool_key(alias)
+                    an = normalize_verifier_text(alias)
                     if an:
                         expanded.add(an)
         elif isinstance(rec, str):
-            rn = _normalize_pool_key(rec)
+            rn = normalize_verifier_text(rec)
             if rn:
                 expanded.add(rn)
     return expanded
@@ -596,7 +585,7 @@ def _resolve_catalog_entry(name, catalog_lookup):
     """Looks up a player name or alias in catalog_lookup using both pool-key and legacy normalize_name."""
     if not name or not isinstance(name, str) or not isinstance(catalog_lookup, dict):
         return None
-    rec = catalog_lookup.get(_normalize_pool_key(name))
+    rec = catalog_lookup.get(normalize_verifier_text(name))
     if rec is None:
         rec = catalog_lookup.get(normalize_name(name))
     return rec
@@ -702,7 +691,7 @@ def update_pool_csv_rows(
                 existing_name_to_id = {}
                 for idx, existing_name in enumerate(cur_names):
                     if idx < len(cur_ids) and cur_ids[idx] not in (None, ""):
-                        ek = _normalize_pool_key(str(existing_name))
+                        ek = normalize_verifier_text(str(existing_name))
                         if ek:
                             existing_name_to_id.setdefault(ek, cur_ids[idx])
 
@@ -720,7 +709,7 @@ def update_pool_csv_rows(
                         break
                     if not raw_candidate or not isinstance(raw_candidate, str):
                         continue
-                    cand_norm = _normalize_pool_key(raw_candidate)
+                    cand_norm = normalize_verifier_text(raw_candidate)
                     if not cand_norm or cand_norm in existing_norms:
                         continue
 
@@ -732,7 +721,7 @@ def update_pool_csv_rows(
                     else:
                         display_name = raw_candidate.strip()
 
-                    disp_norm = _normalize_pool_key(display_name)
+                    disp_norm = normalize_verifier_text(display_name)
                     if not disp_norm or disp_norm in existing_norms:
                         continue
 
@@ -776,7 +765,7 @@ def update_pool_csv_rows(
                             ):
                                 synced_ids.append(cur_ids[idx])
                                 continue
-                            nk = _normalize_pool_key(str(name))
+                            nk = normalize_verifier_text(str(name))
                             pid = existing_name_to_id.get(nk)
                             if pid is None:
                                 rec = _resolve_catalog_entry(str(name), catalog_lookup)

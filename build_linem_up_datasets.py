@@ -34,6 +34,7 @@ from scripts.alias_utils import (
     filter_and_canonicalize_players,
     get_canonical_player_resolver,
     load_aliases_config,
+    normalize_nfd_text as normalize_str,
     normalize_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
@@ -69,21 +70,6 @@ MID_POSITIONS = {
     "midfield",
 }
 FWD_POSITIONS = {"Centre-Forward", "Second Striker", "Left Winger", "Right Winger", "Attack"}
-
-
-def normalize_str(s):
-    if not isinstance(s, str):
-        return ""
-    return normalize_text(
-        s,
-        strip_invisible=False,
-        latin_map=None,
-        unicode_form="NFD",
-        ascii_only=False,
-        lowercase=True,
-        punctuation_mode="preserve",
-        collapse_whitespace=False,
-    )
 
 
 def get_flag(country):

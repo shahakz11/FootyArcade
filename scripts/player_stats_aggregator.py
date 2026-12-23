@@ -37,14 +37,15 @@ except ImportError:
 
 
 try:
-    from scripts.player_scores_utils import clean_club_name as _clean_club_name
+    from scripts.player_scores_utils import (
+        YOUTH_CLUB_NAME_RE,
+        clean_club_name as _clean_club_name,
+    )
 except ImportError:
-    try:
-        from player_scores_utils import clean_club_name as _clean_club_name
-    except ImportError:
-
-        def _clean_club_name(raw_name: str) -> str:
-            return str(raw_name or "").strip()
+    from player_scores_utils import (
+        YOUTH_CLUB_NAME_RE,
+        clean_club_name as _clean_club_name,
+    )
 
 
 MIN_PLAUSIBLE_MINS_PER_APP = 40.0
@@ -61,42 +62,6 @@ MAX_WORLD_CUP_GOALS = 16
 
 YOUTH_TEAM_NAME_RE = re.compile(
     r"(?:\bU\s?(?:1[5-9]|2[0-3])\b|\bUnder[- ]?(?:1[5-9]|2[0-3])\b|\bOlympic\b)",
-    re.IGNORECASE,
-)
-
-YOUTH_CLUB_NAME_RE = re.compile(
-    r"(?:"
-    r"\bU\s?(?:1[2-9]|2[0-3])\b"
-    r"|\bUnder[- ]?(?:1[2-9]|2[0-3])\b"
-    r"|\bSub[- ]?(?:1[2-9]|2[0-3])\b"
-    r"|\bPrimavera\b"
-    r"|\bReserves?\b"
-    r"|\bCastilla\b"
-    r"|\bYouth\b"
-    r"|\bJuvenil\b"
-    r"|\bJong\s+"
-    r"|\bNext Gen\b"
-    r"|\bEDS\b"
-    r"|\bAcademy\b"
-    r"|\bBerretti\b"
-    r"|\bAllievi\b"
-    r"|\bJuniores\b"
-    r"|\bInfantil\b"
-    r"|\bCadete\b"
-    r"|\bPromesas\b"
-    r"|\bMestalla\b"
-    r"|\bVetusta\b"
-    r"|\bFabril\b"
-    r"|\bSanse\b"
-    r"|\bMirandilla\b"
-    r"|\bB[- ]Team\b"
-    r"|\bAtlètic\b"
-    r"|\bFC\s+Barcelona\s+Atletic\b"
-    r"|\bPolvorín\b"
-    r"|\b(?:II|III|IV|B|C)\s*(?:\([^)]*\))?\s*$"
-    r"|\s2\s*$"
-    r"|\bChertanovo\s+2\b"
-    r")",
     re.IGNORECASE,
 )
 

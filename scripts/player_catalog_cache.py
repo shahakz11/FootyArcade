@@ -45,7 +45,7 @@ try:
         make_custom_player_id,
         normalize_entity_id,
         normalize_search_text,
-        normalize_text,
+        normalize_verifier_text,
     )
 except ImportError:
     from alias_utils import (
@@ -58,7 +58,7 @@ except ImportError:
         make_custom_player_id,
         normalize_entity_id,
         normalize_search_text,
-        normalize_text,
+        normalize_verifier_text,
     )
 
 try:
@@ -468,21 +468,6 @@ def load_canonical_player_indexes(path=None, alias_config=None, root_dir=None):
     return indexes
 
 
-def _normalize_verifier_str(s):
-    if not s or not isinstance(s, str):
-        return ""
-    return normalize_text(
-        s,
-        strip_invisible=True,
-        latin_map="icelandic_full",
-        unicode_form="NFD",
-        ascii_only=False,
-        lowercase=True,
-        punctuation_mode="preserve",
-        collapse_whitespace=False,
-    )
-
-
 def build_verifier_player_indexes(all_players):
     """Builds a read-only player lookup bundle for PuzzleVerifier from a player sequence."""
     player_ids_in_all = set()
@@ -514,7 +499,7 @@ def build_verifier_player_indexes(all_players):
         if raw_nat:
             norm_nat = nat_norm_cache.get(raw_nat)
             if norm_nat is None:
-                norm_nat = _normalize_verifier_str(raw_nat)
+                norm_nat = normalize_verifier_text(raw_nat)
                 nat_norm_cache[raw_nat] = norm_nat
             nationality_set.add(norm_nat)
         p_nat = (raw_nat or "").strip()
@@ -523,11 +508,11 @@ def build_verifier_player_indexes(all_players):
             if canon_nat is None:
                 canon_nat = normalize_nationality(p_nat)
                 canon_nat_cache[p_nat] = canon_nat
-            p_name_norm = _normalize_verifier_str(raw_name)
+            p_name_norm = normalize_verifier_text(raw_name)
             if p_name_norm:
                 player_nationalities_by_norm.setdefault(p_name_norm, set()).add(canon_nat)
             for alias in p.get("Aliases") or p.get("aliases") or []:
-                alias_norm = _normalize_verifier_str(alias)
+                alias_norm = normalize_verifier_text(alias)
                 if alias_norm:
                     player_nationalities_by_norm.setdefault(alias_norm, set()).add(canon_nat)
             if pname and canon_nat:
