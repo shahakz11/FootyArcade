@@ -1180,6 +1180,14 @@ class TestGeoParity(unittest.TestCase):
             r'<span[^>]*class="[^"]*rounded-full[^"]*"[^>]*>\s*\d+\s+PUZZLES?\s*</span>',
             re.IGNORECASE,
         )
+        # 2-player Pass & Play guides accurately list the 10 Pass & Play modes (subset of 12 total
+        # daily modes); exclude those explicit Pass & Play count headings/phrases from the stale
+        # site-wide 10-mode check.
+        pnp_count_re = re.compile(
+            r"\b(?:los\s+)?10\s+modos\s+de\s+pasar\s+y\s+jugar\b"
+            r"|\b(?:all\s+)?10\s+(?:2-player\s+)?pass\s+(?:&amp;|&)\s+play\s+modes\b",
+            re.IGNORECASE,
+        )
 
         for loc in locs:
             rel = loc.replace(SITE_URL, "", 1).lstrip("/")
@@ -1196,6 +1204,11 @@ class TestGeoParity(unittest.TestCase):
                     and "data-pack-total=" in html
                     else html
                 )
+                if rel in (
+                    "guides/2-player-football-trivia/index.html",
+                    "es/guias/trivia-futbol-2-jugadores/index.html",
+                ):
+                    check_html = pnp_count_re.sub("", check_html)
                 m = stale_mode_re.search(check_html)
                 self.assertIsNone(
                     m,

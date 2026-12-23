@@ -1631,13 +1631,17 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     )
 
     def test_two_player_guide_bilingual_schema_itemlist_and_word_count(self):
-        """Verify EN/ES 2-player guides emit Article, 6-mode ItemList, BreadcrumbList, FAQPage, hreflang, and >=600 words."""
+        """Verify EN/ES 2-player guides emit Article, 10-mode ItemList, BreadcrumbList, FAQPage, hreflang, and >=600 words."""
         pnp_slugs = [
             "top_transfers",
+            "transfer_destination",
             "top_scorers",
+            "player_chain",
             "passport_fc",
             "this_and_that",
             "anyone_but",
+            "linem_up",
+            "teammates",
             "more_or_less",
         ]
         for rel_path, lang, en_url, es_url in (
@@ -1674,7 +1678,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 self.assertIn(required_type, types, f"{rel_path} missing {required_type} JSON-LD")
 
             item_list = next(n for n in graph if n.get("@type") == "ItemList")
-            self.assertEqual(item_list.get("numberOfItems"), 6)
+            self.assertEqual(item_list.get("numberOfItems"), len(pnp_slugs))
             listed_urls = [el.get("url", "") for el in item_list.get("itemListElement", [])]
             prefix = "/es/games/" if lang == "es" else "/games/"
             for slug in pnp_slugs:
