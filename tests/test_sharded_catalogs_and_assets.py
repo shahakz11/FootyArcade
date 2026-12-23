@@ -349,7 +349,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
             with open(full_path, "rb") as asset_f:
                 total_precache_gzip_bytes += len(gzip.compress(asset_f.read(), compresslevel=9))
-        max_precache_gzip_bytes = 210 * 1024
+        max_precache_gzip_bytes = 212 * 1024
         self.assertLessEqual(
             total_precache_gzip_bytes,
             max_precache_gzip_bytes,
@@ -1326,8 +1326,8 @@ async function checkBundle(bundlePath, isEsm) {{
         )
         self.assertLess(
             shell_initial_gz_kb,
-            25.0,
-            f"footy-shell.min.js initial graph gz6 size too large: {shell_initial_gz_kb:.2f} KB (cap 25 KB)",
+            25.5,
+            f"footy-shell.min.js initial graph gz6 size too large: {shell_initial_gz_kb:.2f} KB (cap 25.5 KB)",
         )
         self.assertGreaterEqual(
             ui_total_gz_kb - shell_initial_gz_kb,

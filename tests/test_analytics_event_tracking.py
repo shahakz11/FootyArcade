@@ -2413,6 +2413,7 @@ GA4_ONLY_CLIENT_EVENT_KEYS = frozenset(
         "outcome_reason",
         "challenge_id",
         "solve_time_sec",
+        "entry_source",
     }
 )
 
