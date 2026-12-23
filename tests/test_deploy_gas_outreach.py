@@ -333,8 +333,12 @@ class TestDetectOutreachChanges(unittest.TestCase):
                 "deploy_gas_outreach=false",
             )
             self.assertEqual(
-                run_detect("schedule", sha_backend_gas, sha_outreach, ""),
+                run_detect("schedule", sha_outreach, sha_frontend, ""),
                 "deploy_gas_outreach=false",
+            )
+            self.assertEqual(
+                run_detect("schedule", sha_backend_gas, sha_outreach, ""),
+                "deploy_gas_outreach=true",
             )
 
     def test_cancelled_intermediate_outreach_push_recovered_via_api(self):
@@ -366,6 +370,60 @@ class TestDetectOutreachChanges(unittest.TestCase):
                 )
             self.assertTrue(should_deploy)
             self.assertEqual(changed, ["gas_outreach/Code.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+    def test_schedule_detects_pending_and_unchanged_outreach_commits_via_api(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend_gas, sha_outreach, sha_frontend = self._init_repo_with_history(
+                tmpdir
+            )
+
+            api_payload_pending = json.dumps(
+                {
+                    "workflow_runs": [
+                        {"id": 701, "conclusion": "success", "head_sha": sha_backend_gas},
+                    ]
+                }
+            )
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload_pending),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="schedule",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["gas_outreach/Code.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+            api_payload_clean = json.dumps(
+                {
+                    "workflow_runs": [
+                        {"id": 702, "conclusion": "success", "head_sha": sha_outreach},
+                    ]
+                }
+            )
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload_clean),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="schedule",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(changed, [])
             self.assertEqual(source, "last_successful_deploy")
 
 

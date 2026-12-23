@@ -3053,8 +3053,8 @@ updates:
             gate_block = deploy_blocks[gate_job]
             self.assertRegex(
                 gate_block,
-                r"(?m)^\s+if:\s*github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\s*$",
-                f"{gate_job} must run on push and workflow_dispatch only",
+                r"(?m)^\s+if:\s*github\.event_name != 'pull_request'\s*$",
+                f"{gate_job} must run on push, workflow_dispatch, and schedule (all non-pull_request events)",
             )
 
         for release_job in ("deploy", "deploy_gas", "deploy_gas_outreach"):
@@ -3079,10 +3079,15 @@ updates:
                 block,
                 f"{release_job} must require ci_gate and lint_gate to succeed",
             )
-            self.assertIn(
-                "github.event_name == 'schedule' && needs.ci_gate.result == 'skipped' && needs.lint_gate.result == 'skipped'",
+            self.assertNotIn(
+                "needs.ci_gate.result == 'skipped'",
                 block,
-                f"{release_job} must allow skipped ci_gate/lint_gate only on schedule events",
+                f"{release_job} must never accept a skipped ci_gate",
+            )
+            self.assertNotIn(
+                "needs.lint_gate.result == 'skipped'",
+                block,
+                f"{release_job} must never accept a skipped lint_gate",
             )
 
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")

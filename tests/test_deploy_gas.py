@@ -351,7 +351,8 @@ class TestDeployWorkflowContract(unittest.TestCase):
             self.assertEqual(
                 run_detect("pull_request", sha_frontend, sha_gas, ""), "deploy_gas=false"
             )
-            self.assertEqual(run_detect("schedule", sha_frontend, sha_gas, ""), "deploy_gas=false")
+            self.assertEqual(run_detect("schedule", sha_base, sha_frontend, ""), "deploy_gas=false")
+            self.assertEqual(run_detect("schedule", sha_frontend, sha_gas, ""), "deploy_gas=true")
 
 
 class TestDetectGasChanges(unittest.TestCase):
@@ -572,6 +573,61 @@ class TestDetectGasChanges(unittest.TestCase):
             self.assertFalse(should_deploy)
             self.assertEqual(changed, [])
             self.assertEqual(source, "event_before")
+
+    def test_schedule_detects_pending_and_unchanged_backend_commits_via_api(self):
+        """Scheduled runs resolve last successful deploy via API and deploy pending GAS changes."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
+
+            # Pending backend change since last successful deploy sha_initial
+            api_payload_pending = json.dumps(
+                {
+                    "workflow_runs": [
+                        {"id": 601, "conclusion": "success", "head_sha": sha_initial},
+                    ]
+                }
+            )
+            with mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload_pending),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="schedule",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["google-apps-script.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+            # No backend change since last successful deploy sha_backend
+            api_payload_clean = json.dumps(
+                {
+                    "workflow_runs": [
+                        {"id": 602, "conclusion": "success", "head_sha": sha_backend},
+                    ]
+                }
+            )
+            with mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload_clean),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="schedule",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "last_successful_deploy")
 
 
 if __name__ == "__main__":

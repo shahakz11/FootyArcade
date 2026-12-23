@@ -373,6 +373,94 @@ class TestClaspDeployUtils(unittest.TestCase):
             local = clasp_deploy_utils.build_clasp_cmd(["deploy", "-i", "DEP"], root_dir=tmpdir)
             self.assertEqual(local, [bin_path, "deploy", "-i", "DEP"])
 
+    def test_detect_target_changes_handles_schedule_for_changed_and_unchanged_commits(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, sha_outreach, sha_frontend = _init_combined_repo(tmpdir)
+
+            # Scheduled run with pending GAS and outreach changes since sha_initial
+            api_payload_pending = json.dumps(
+                {"workflow_runs": [{"id": 801, "conclusion": "success", "head_sha": sha_initial}]}
+            )
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload_pending),
+            ):
+                should_gas, changed_gas, source_gas = clasp_deploy_utils.detect_target_changes(
+                    event_name="schedule",
+                    watched_paths=deploy_gas.GAS_WATCHED_PATHS,
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_gas)
+            self.assertEqual(changed_gas, ["google-apps-script.js"])
+            self.assertEqual(source_gas, "last_successful_deploy")
+
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload_pending),
+            ):
+                should_outreach, changed_outreach, source_outreach = (
+                    clasp_deploy_utils.detect_target_changes(
+                        event_name="schedule",
+                        watched_paths=deploy_gas_outreach.OUTREACH_WATCHED_PATHS,
+                        current_sha=sha_frontend,
+                        before_sha="",
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        repo_dir=tmpdir,
+                    )
+                )
+            self.assertTrue(should_outreach)
+            self.assertEqual(changed_outreach, ["gas_outreach/Code.js"])
+            self.assertEqual(source_outreach, "last_successful_deploy")
+
+            # Scheduled run when last successful deploy already includes both backend & outreach
+            api_payload_clean = json.dumps(
+                {"workflow_runs": [{"id": 802, "conclusion": "success", "head_sha": sha_outreach}]}
+            )
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload_clean),
+            ):
+                should_gas_clean, changed_gas_clean, source_gas_clean = (
+                    clasp_deploy_utils.detect_target_changes(
+                        event_name="schedule",
+                        watched_paths=deploy_gas.GAS_WATCHED_PATHS,
+                        current_sha=sha_frontend,
+                        before_sha="",
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        repo_dir=tmpdir,
+                    )
+                )
+            self.assertFalse(should_gas_clean)
+            self.assertEqual(changed_gas_clean, [])
+            self.assertEqual(source_gas_clean, "last_successful_deploy")
+
+            # Scheduled run when current_sha equals last successful deploy SHA
+            api_payload_same = json.dumps(
+                {"workflow_runs": [{"id": 803, "conclusion": "success", "head_sha": sha_frontend}]}
+            )
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload_same),
+            ):
+                should_same, changed_same, source_same = clasp_deploy_utils.detect_target_changes(
+                    event_name="schedule",
+                    watched_paths=deploy_gas_outreach.OUTREACH_WATCHED_PATHS,
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_same)
+            self.assertEqual(changed_same, [])
+            self.assertEqual(source_same, "last_successful_deploy")
+
 
 if __name__ == "__main__":
     unittest.main()
