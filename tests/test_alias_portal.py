@@ -677,10 +677,11 @@ class TestAliasPortal(unittest.TestCase):
                 headers={"Origin": "http://localhost:5050", "X-CSRF-Token": CSRF_TOKEN},
             )
             self.assertEqual(res_sync.status_code, 200)
-            self.assertEqual(mock_run.call_count, 2)
-            self.assertEqual(mock_run.call_args_list[0].args[0][1:], ["fetch_daily.py"])
+            self.assertEqual(mock_run.call_count, 3)
+            self.assertEqual(mock_run.call_args_list[0].args[0], ["npm", "run", "build:runtime"])
+            self.assertEqual(mock_run.call_args_list[1].args[0][1:], ["fetch_daily.py"])
             self.assertEqual(
-                mock_run.call_args_list[1].args[0][1:],
+                mock_run.call_args_list[2].args[0][1:],
                 [
                     "scripts/verify_daily_puzzles.py",
                     "--no-ai-guard",
@@ -992,21 +993,26 @@ class TestAliasPortal(unittest.TestCase):
         init_status = json.loads(status_res.data)["sync_status"]
         self.assertEqual(init_status["state"], "idle")
 
-        # 1. Both fetch_daily.py and CI-aligned verify_daily_puzzles.py succeed
+        # 1. npm run build:runtime, fetch_daily.py, and CI-aligned verify_daily_puzzles.py all succeed
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             mock_run.side_effect = [
+                MagicMock(returncode=0, stdout="build ok", stderr=""),
                 MagicMock(returncode=0, stdout="fetch ok", stderr=""),
                 MagicMock(returncode=0, stdout="verify ok", stderr=""),
             ]
             res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
             self.assertEqual(res.status_code, 200)
+            self.assertEqual(mock_run.call_count, 3)
+            self.assertEqual(mock_run.call_args_list[0].args[0], ["npm", "run", "build:runtime"])
+            self.assertEqual(mock_run.call_args_list[1].args[0][1:], ["fetch_daily.py"])
             self.assertEqual(
-                mock_run.call_args_list[1].args[0][1:],
+                mock_run.call_args_list[2].args[0][1:],
                 ["scripts/verify_daily_puzzles.py", *VERIFY_DAILY_PUZZLES_FLAGS],
             )
             body = json.loads(res.data)
             self.assertEqual(body["status"], "success")
             self.assertEqual(body["sync_status"]["state"], "passed")
+            self.assertEqual(body["sync_status"]["build_runtime"]["status"], "passed")
             self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "passed")
             self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "passed")
             self.assertIn(
@@ -1021,12 +1027,14 @@ class TestAliasPortal(unittest.TestCase):
 
         live = json.loads(self.client.get("/api/sync-status").data)["sync_status"]
         self.assertEqual(live["state"], "passed")
+        self.assertEqual(live["build_runtime"]["status"], "passed")
         self.assertEqual(live["fetch_daily"]["status"], "passed")
         self.assertEqual(live["verify_daily_puzzles"]["status"], "passed")
 
-        # 2. fetch_daily.py succeeds, verify_daily_puzzles.py --no-ai fails
+        # 2. build:runtime and fetch_daily.py succeed, verify_daily_puzzles.py --no-ai fails
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             mock_run.side_effect = [
+                MagicMock(returncode=0, stdout="build ok", stderr=""),
                 MagicMock(returncode=0, stdout="fetch ok", stderr=""),
                 MagicMock(returncode=1, stdout="", stderr="ERROR: youth alias detected"),
             ]
@@ -1035,21 +1043,39 @@ class TestAliasPortal(unittest.TestCase):
             body = json.loads(res.data)
             self.assertEqual(body["status"], "error")
             self.assertEqual(body["sync_status"]["state"], "failed")
+            self.assertEqual(body["sync_status"]["build_runtime"]["status"], "passed")
             self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "passed")
             self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "failed")
             self.assertIn("youth alias detected", body["sync_status"]["error"])
 
-        # 3. fetch_daily.py fails -> verify_daily_puzzles.py is skipped
+        # 3. build:runtime succeeds, fetch_daily.py fails -> verify_daily_puzzles.py is skipped
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
-            mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="fetch boom")
+            mock_run.side_effect = [
+                MagicMock(returncode=0, stdout="build ok", stderr=""),
+                MagicMock(returncode=1, stdout="", stderr="fetch boom"),
+            ]
+            res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
+            self.assertEqual(res.status_code, 500)
+            self.assertEqual(mock_run.call_count, 2)
+            body = json.loads(res.data)
+            self.assertEqual(body["sync_status"]["build_runtime"]["status"], "passed")
+            self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "failed")
+            self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "skipped")
+
+        # 4. npm run build:runtime fails -> aborts before fetch_daily.py and verify_daily_puzzles.py
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="runtime build boom")
             res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
             self.assertEqual(res.status_code, 500)
             self.assertEqual(mock_run.call_count, 1)
             body = json.loads(res.data)
-            self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "failed")
+            self.assertEqual(body["sync_status"]["state"], "failed")
+            self.assertEqual(body["sync_status"]["build_runtime"]["status"], "failed")
+            self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "skipped")
             self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "skipped")
+            self.assertIn("runtime build boom", body["sync_status"]["error"])
 
-        # 4. trigger_game_sync() skips subprocesses in TESTING mode
+        # 5. trigger_game_sync() skips subprocesses in TESTING mode
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             ap.trigger_game_sync()
             mock_run.assert_not_called()
@@ -1479,6 +1505,8 @@ class TestAliasPortal(unittest.TestCase):
                 active_subprocesses += 1
                 max_concurrent = max(max_concurrent, active_subprocesses)
             try:
+                if cmd[:3] == ["npm", "run", "build:runtime"]:
+                    return MagicMock(returncode=0, stdout="build ok", stderr="")
                 script_name = cmd[1] if len(cmd) > 1 else ""
                 if script_name == "fetch_daily.py":
                     fetch_runs += 1
@@ -1589,6 +1617,60 @@ class TestAliasPortal(unittest.TestCase):
                 results = json.loads(res.data)
                 self.assertIsInstance(results, list)
                 self.assertLessEqual(len(results), 200)
+
+    def test_concurrent_save_aliases_config_no_corruption_or_file_not_found(self):
+        import shutil
+        import threading
+        from scripts.alias_utils import save_aliases_config
+
+        tmpdir = tempfile.mkdtemp(prefix="test_concurrent_aliases_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+
+        errors = []
+        barrier = threading.Barrier(8)
+
+        def _worker(worker_id):
+            try:
+                barrier.wait(timeout=5)
+                for iteration in range(15):
+                    cfg = {
+                        "version": 1,
+                        "clubs": {
+                            "groups": [
+                                {
+                                    "display_name": f"Club {worker_id}",
+                                    "aliases": [f"Alias {worker_id}-{iteration}"],
+                                    "hidden": False,
+                                }
+                            ],
+                            "hidden_standalone": [],
+                        },
+                        "players": {"groups": [], "hidden": []},
+                    }
+                    save_aliases_config(cfg, root_dir=tmpdir)
+                    loaded = load_aliases_config(root_dir=tmpdir)
+                    self.assertIn("clubs", loaded)
+                    self.assertIsInstance(loaded["clubs"]["groups"], list)
+            except Exception as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=_worker, args=(i,)) for i in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=15)
+
+        self.assertEqual(errors, [], f"Concurrent save_aliases_config raised errors: {errors}")
+        # Verify final file is valid JSON and no leftover .tmp files exist
+        final_path = os.path.join(tmpdir, "data", "aliases_config.json")
+        with open(final_path, "r", encoding="utf-8") as f:
+            parsed = json.load(f)
+        self.assertEqual(parsed["version"], 1)
+        leftover_tmps = [
+            name for name in os.listdir(os.path.join(tmpdir, "data")) if name.endswith(".tmp")
+        ]
+        self.assertEqual(leftover_tmps, [])
 
 
 if __name__ == "__main__":

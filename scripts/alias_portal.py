@@ -24,6 +24,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from scripts.alias_utils import (
+    aliases_config_lock,
     load_aliases_config,
     save_aliases_config,
     get_config_path,
@@ -94,6 +95,12 @@ def _default_sync_status():
         "finished_at": None,
         "summary": "Not synced yet",
         "error": "",
+        "build_runtime": {
+            "status": "idle",
+            "returncode": None,
+            "summary": "",
+            "error": "",
+        },
         "fetch_daily": {
             "status": "idle",
             "returncode": None,
@@ -150,7 +157,7 @@ VERIFY_DAILY_PUZZLES_CMD_LABEL = "verify_daily_puzzles.py " + " ".join(VERIFY_DA
 
 
 def _execute_sync_and_verify():
-    """Single-flight body running fetch_daily.py followed by CI-aligned puzzle verification."""
+    """Single-flight body running npm run build:runtime, fetch_daily.py, and CI-aligned puzzle verification."""
     started = _utc_now_iso()
     with _SYNC_STATUS_LOCK:
         SYNC_STATUS.clear()
@@ -160,12 +167,18 @@ def _execute_sync_and_verify():
                 "in_progress": True,
                 "started_at": started,
                 "finished_at": None,
-                "summary": "Running fetch_daily.py...",
+                "summary": "Running npm run build:runtime...",
                 "error": "",
-                "fetch_daily": {
+                "build_runtime": {
                     "status": "running",
                     "returncode": None,
-                    "summary": "Running fetch_daily.py...",
+                    "summary": "Running npm run build:runtime...",
+                    "error": "",
+                },
+                "fetch_daily": {
+                    "status": "idle",
+                    "returncode": None,
+                    "summary": "Waiting for npm run build:runtime",
                     "error": "",
                 },
                 "verify_daily_puzzles": {
@@ -178,6 +191,60 @@ def _execute_sync_and_verify():
         )
 
     try:
+        print(
+            "[alias_portal] 🔧 Rebuilding generated alias/runtime tables (npm run build:runtime)..."
+        )
+        build_res = subprocess.run(
+            ["npm", "run", "build:runtime"],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        if build_res.returncode != 0:
+            err_msg = _summarize_process_error(build_res, "npm run build:runtime failed")
+            print(f"[alias_portal] ⚠️ Runtime build error: {err_msg}")
+            with _SYNC_STATUS_LOCK:
+                SYNC_STATUS["state"] = "failed"
+                SYNC_STATUS["in_progress"] = False
+                SYNC_STATUS["finished_at"] = _utc_now_iso()
+                SYNC_STATUS["summary"] = "Build failed (npm run build:runtime)"
+                SYNC_STATUS["error"] = err_msg
+                SYNC_STATUS["build_runtime"] = {
+                    "status": "failed",
+                    "returncode": build_res.returncode,
+                    "summary": "npm run build:runtime failed",
+                    "error": err_msg,
+                }
+                SYNC_STATUS["fetch_daily"] = {
+                    "status": "skipped",
+                    "returncode": None,
+                    "summary": "Skipped because npm run build:runtime failed",
+                    "error": "",
+                }
+                SYNC_STATUS["verify_daily_puzzles"] = {
+                    "status": "skipped",
+                    "returncode": None,
+                    "summary": "Skipped because npm run build:runtime failed",
+                    "error": "",
+                }
+            return get_sync_status()
+
+        with _SYNC_STATUS_LOCK:
+            SYNC_STATUS["summary"] = "Running fetch_daily.py..."
+            SYNC_STATUS["build_runtime"] = {
+                "status": "passed",
+                "returncode": 0,
+                "summary": "npm run build:runtime succeeded",
+                "error": "",
+            }
+            SYNC_STATUS["fetch_daily"] = {
+                "status": "running",
+                "returncode": None,
+                "summary": "Running fetch_daily.py...",
+                "error": "",
+            }
+
         print("[alias_portal] ⚡ Syncing daily games with updated aliases...")
         fetch_res = subprocess.run(
             [sys.executable, "fetch_daily.py"],
@@ -272,7 +339,12 @@ def _execute_sync_and_verify():
             SYNC_STATUS["finished_at"] = _utc_now_iso()
             SYNC_STATUS["summary"] = "Sync/Verify error"
             SYNC_STATUS["error"] = err_msg
-            if SYNC_STATUS["fetch_daily"]["status"] == "running":
+            if SYNC_STATUS["build_runtime"]["status"] == "running":
+                SYNC_STATUS["build_runtime"]["status"] = "failed"
+                SYNC_STATUS["build_runtime"]["error"] = err_msg
+                SYNC_STATUS["fetch_daily"]["status"] = "skipped"
+                SYNC_STATUS["verify_daily_puzzles"]["status"] = "skipped"
+            elif SYNC_STATUS["fetch_daily"]["status"] == "running":
                 SYNC_STATUS["fetch_daily"]["status"] = "failed"
                 SYNC_STATUS["fetch_daily"]["error"] = err_msg
                 SYNC_STATUS["verify_daily_puzzles"]["status"] = "skipped"
@@ -990,19 +1062,20 @@ def api_save_config():
         },
     }
 
-    violations = validate_aliases_config(sanitized, all_clubs=get_all_clubs())
-    if violations:
-        rejected_aliases = list(dict.fromkeys(v["alias"] for v in violations if v.get("alias")))
-        return jsonify(
-            {
-                "status": "error",
-                "message": "; ".join(v["message"] for v in violations),
-                "rejected_aliases": rejected_aliases,
-                "violations": violations,
-            }
-        ), 400
+    with aliases_config_lock(ROOT_DIR):
+        violations = validate_aliases_config(sanitized, all_clubs=get_all_clubs())
+        if violations:
+            rejected_aliases = list(dict.fromkeys(v["alias"] for v in violations if v.get("alias")))
+            return jsonify(
+                {
+                    "status": "error",
+                    "message": "; ".join(v["message"] for v in violations),
+                    "rejected_aliases": rejected_aliases,
+                    "violations": violations,
+                }
+            ), 400
 
-    save_aliases_config(sanitized, ROOT_DIR)
+        save_aliases_config(sanitized, ROOT_DIR)
     trigger_game_sync()
     return jsonify(
         {
@@ -1041,32 +1114,33 @@ def api_separate_alias():
             {"status": "error", "message": "Missing group_display_name or alias_to_separate"}
         ), 400
 
-    candidate_cfg = copy.deepcopy(load_aliases_config(ROOT_DIR))
-    ok, msg, updated_cfg = separate_alias(
-        entity_type=entity_type,
-        group_display_name=group_display_name,
-        alias_to_separate=alias_to_separate,
-        new_display_name=new_display_name,
-        config=candidate_cfg,
-        root_dir=ROOT_DIR,
-    )
+    with aliases_config_lock(ROOT_DIR):
+        candidate_cfg = copy.deepcopy(load_aliases_config(ROOT_DIR))
+        ok, msg, updated_cfg = separate_alias(
+            entity_type=entity_type,
+            group_display_name=group_display_name,
+            alias_to_separate=alias_to_separate,
+            new_display_name=new_display_name,
+            config=candidate_cfg,
+            root_dir=ROOT_DIR,
+        )
 
-    if not ok:
-        return jsonify({"status": "error", "message": msg}), 400
+        if not ok:
+            return jsonify({"status": "error", "message": msg}), 400
 
-    violations = validate_aliases_config(updated_cfg, all_clubs=get_all_clubs())
-    if violations:
-        rejected_aliases = list(dict.fromkeys(v["alias"] for v in violations if v.get("alias")))
-        return jsonify(
-            {
-                "status": "error",
-                "message": "; ".join(v["message"] for v in violations),
-                "rejected_aliases": rejected_aliases,
-                "violations": violations,
-            }
-        ), 400
+        violations = validate_aliases_config(updated_cfg, all_clubs=get_all_clubs())
+        if violations:
+            rejected_aliases = list(dict.fromkeys(v["alias"] for v in violations if v.get("alias")))
+            return jsonify(
+                {
+                    "status": "error",
+                    "message": "; ".join(v["message"] for v in violations),
+                    "rejected_aliases": rejected_aliases,
+                    "violations": violations,
+                }
+            ), 400
 
-    save_aliases_config(updated_cfg, ROOT_DIR)
+        save_aliases_config(updated_cfg, ROOT_DIR)
     trigger_game_sync()
     return jsonify(
         {
@@ -2393,9 +2467,10 @@ PORTAL_HTML = r"""<!DOCTYPE html>
             if (!badge || !dot || !txt) return;
 
             const state = syncStatus.state || 'idle';
+            const buildStep = syncStatus.build_runtime || {};
             const fetchStep = syncStatus.fetch_daily || {};
             const verifyStep = syncStatus.verify_daily_puzzles || {};
-            const tooltip = `fetch_daily.py: ${fetchStep.status || 'idle'} | verify_daily_puzzles.py (--audit-master-entities --dry-run): ${verifyStep.status || 'idle'}` +
+            const tooltip = `build:runtime: ${buildStep.status || 'idle'} | fetch_daily.py: ${fetchStep.status || 'idle'} | verify_daily_puzzles.py (--audit-master-entities --dry-run): ${verifyStep.status || 'idle'}` +
                 (syncStatus.error ? ` | Error: ${syncStatus.error}` : '');
             badge.title = tooltip;
 
