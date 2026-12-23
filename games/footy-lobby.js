@@ -705,7 +705,10 @@
   function loadScorecardImageModule(customLoader) {
     if (typeof customLoader === 'function') return Promise.resolve(customLoader());
     if (global.FootyScorecardImage) return Promise.resolve(global.FootyScorecardImage);
-    return (_lobbyScorecardPromise ??= import(resolveScorecardImageUrl()));
+    return (_lobbyScorecardPromise ??= import(resolveScorecardImageUrl()).catch((err) => {
+      _lobbyScorecardPromise = null;
+      throw err;
+    }));
   }
 
   async function shareDailyScorecardImage(opts) {

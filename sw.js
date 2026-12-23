@@ -22,8 +22,8 @@ const PRECACHE_ASSETS = [
   './games/fonts/material-symbols-outlined.woff2?v=26',
   './games/footy-shell.min.js?v=26',
   './games/footy-ui.min.js?v=26',
-  './games/chunks/chunk-CL7K57Z2.js',
-  './games/chunks/chunk-WO7EGRPX.js',
+  './games/chunks/chunk-J3VERUZC.js',
+  './games/chunks/chunk-J6OEXZWZ.js',
   './games/footy-lobby.min.js?v=26',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
