@@ -29,7 +29,7 @@ import unittest
 from unittest import mock
 
 import fetch_daily
-from scripts import build_geo_surfaces
+from scripts import build_geo_surfaces, jsonld_graph
 from scripts.build_geo_surfaces import format_lives_label
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1980,6 +1980,196 @@ class TestGeoParity(unittest.TestCase):
                     footer_html,
                     f"{rel_path} footer missing strategy guide link {expected_href}",
                 )
+
+
+class TestJsonldGraphNodeBuilders(unittest.TestCase):
+    """Unit tests for typed JSON-LD node builders in scripts/jsonld_graph.py."""
+
+    def test_build_collection_page_node_en_and_es_key_order_and_custom_date(self):
+        expected_keys = [
+            "@type",
+            "@id",
+            "name",
+            "description",
+            "url",
+            "inLanguage",
+            "datePublished",
+            "dateModified",
+            "isPartOf",
+            "publisher",
+            "mainEntity",
+            "breadcrumb",
+        ]
+
+        en_node = jsonld_graph.build_collection_page_node(
+            canonical_url="https://playmaker.best/leagues/",
+            name="Football League Trivia Hubs",
+            description="Directory of major football competitions.",
+            lang="en",
+            date_modified="2026-12-20",
+            itemlist_id="https://playmaker.best/leagues/#itemlist",
+            breadcrumb_id="https://playmaker.best/leagues/#breadcrumb",
+        )
+        self.assertEqual(list(en_node.keys()), expected_keys)
+        self.assertEqual(en_node["@type"], "CollectionPage")
+        self.assertEqual(en_node["@id"], "https://playmaker.best/leagues/")
+        self.assertEqual(en_node["url"], "https://playmaker.best/leagues/")
+        self.assertEqual(en_node["inLanguage"], "en")
+        self.assertEqual(en_node["datePublished"], jsonld_graph.DATE_PUBLISHED)
+        self.assertEqual(en_node["dateModified"], "2026-12-20")
+        self.assertEqual(en_node["isPartOf"], {"@id": jsonld_graph.WEBSITE_ID})
+        self.assertEqual(en_node["publisher"], {"@id": jsonld_graph.ORG_ID})
+        self.assertEqual(en_node["mainEntity"], {"@id": "https://playmaker.best/leagues/#itemlist"})
+        self.assertEqual(
+            en_node["breadcrumb"], {"@id": "https://playmaker.best/leagues/#breadcrumb"}
+        )
+
+        es_node = jsonld_graph.build_collection_page_node(
+            canonical_url="https://playmaker.best/es/respuestas/2026-12-19/",
+            name="Respuestas de Playmaker (2026-12-19)",
+            description="Soluciones archivadas del reto diario.",
+            lang="es",
+            date_modified="2026-12-19",
+            itemlist_id="https://playmaker.best/es/respuestas/2026-12-19/#itemlist",
+            breadcrumb_id="https://playmaker.best/es/respuestas/2026-12-19/#breadcrumb",
+            date_published="2026-12-19",
+        )
+        self.assertEqual(list(es_node.keys()), expected_keys)
+        self.assertEqual(es_node["inLanguage"], "es")
+        self.assertEqual(es_node["datePublished"], "2026-12-19")
+        self.assertEqual(es_node["dateModified"], "2026-12-19")
+
+    def test_build_item_list_node_optional_id_key_order_and_positions(self):
+        items = (
+            (name, f"https://playmaker.best/games/{slug}.html")
+            for name, slug in (("Club Connect", "club_connect"), ("Top Transfers", "top_transfers"))
+        )
+        with_id = jsonld_graph.build_item_list_node(
+            name="Playmaker Modes",
+            items=items,
+            node_id="https://playmaker.best/leagues/#itemlist",
+        )
+        self.assertEqual(
+            list(with_id.keys()),
+            ["@type", "@id", "name", "numberOfItems", "itemListElement"],
+        )
+        self.assertEqual(with_id["@type"], "ItemList")
+        self.assertEqual(with_id["@id"], "https://playmaker.best/leagues/#itemlist")
+        self.assertEqual(with_id["numberOfItems"], 2)
+        self.assertEqual(
+            with_id["itemListElement"],
+            [
+                {
+                    "@type": "ListItem",
+                    "position": 1,
+                    "name": "Club Connect",
+                    "url": "https://playmaker.best/games/club_connect.html",
+                },
+                {
+                    "@type": "ListItem",
+                    "position": 2,
+                    "name": "Top Transfers",
+                    "url": "https://playmaker.best/games/top_transfers.html",
+                },
+            ],
+        )
+        for entry in with_id["itemListElement"]:
+            self.assertEqual(list(entry.keys()), ["@type", "position", "name", "url"])
+
+        without_id = jsonld_graph.build_item_list_node(
+            name="Modos de Juego Diarios de Playmaker",
+            items=[("Conexión de Clubes", "https://playmaker.best/es/games/club_connect.html")],
+            node_id=None,
+        )
+        self.assertEqual(
+            list(without_id.keys()),
+            ["@type", "name", "numberOfItems", "itemListElement"],
+        )
+        self.assertNotIn("@id", without_id)
+        self.assertEqual(without_id["numberOfItems"], 1)
+
+    def test_build_article_node_en_and_es_key_order_and_overrides(self):
+        expected_keys = [
+            "@type",
+            "headline",
+            "description",
+            "url",
+            "inLanguage",
+            "datePublished",
+            "dateModified",
+            "image",
+            "isPartOf",
+            "author",
+            "publisher",
+        ]
+
+        en_node = jsonld_graph.build_article_node(
+            canonical_url="https://playmaker.best/guides/how-to-play/",
+            headline="How to Play Playmaker",
+            description="Complete guide to all daily football trivia modes.",
+            lang="en",
+            date_modified="2026-12-20",
+        )
+        self.assertEqual(list(en_node.keys()), expected_keys)
+        self.assertEqual(en_node["@type"], "Article")
+        self.assertEqual(en_node["inLanguage"], "en")
+        self.assertEqual(en_node["datePublished"], jsonld_graph.DATE_PUBLISHED)
+        self.assertEqual(en_node["dateModified"], "2026-12-20")
+        self.assertEqual(en_node["image"], jsonld_graph.SOCIAL_SHARE_URL)
+        self.assertEqual(en_node["isPartOf"], {"@id": jsonld_graph.WEBSITE_ID})
+        self.assertEqual(en_node["author"], {"@id": jsonld_graph.ORG_ID})
+        self.assertEqual(en_node["publisher"], {"@id": jsonld_graph.ORG_ID})
+
+        custom_img = "https://playmaker.best/assets/custom_guide.png"
+        es_node = jsonld_graph.build_article_node(
+            canonical_url="https://playmaker.best/es/guias/como-jugar/",
+            headline="Cómo Jugar a Playmaker",
+            description="Guía completa de todos los modos diarios.",
+            lang="es",
+            date_modified="2026-12-21",
+            date_published="2026-07-15",
+            image=custom_img,
+        )
+        self.assertEqual(list(es_node.keys()), expected_keys)
+        self.assertEqual(es_node["inLanguage"], "es")
+        self.assertEqual(es_node["datePublished"], "2026-07-15")
+        self.assertEqual(es_node["image"], custom_img)
+
+    def test_build_faq_node_tuples_and_dicts_key_order(self):
+        tuple_node = jsonld_graph.build_faq_node(
+            [
+                ("When do puzzles reset?", "Daily at 00:00 UTC."),
+                ("Is Playmaker free?", "Yes, completely free."),
+            ]
+        )
+        dict_node = jsonld_graph.build_faq_node(
+            [
+                {
+                    "question": "¿Cuándo se reinician los retos?",
+                    "answer": "Diariamente a las 00:00 UTC.",
+                },
+                {"question": "¿Es gratis Playmaker?", "answer": "Sí, totalmente gratis."},
+            ]
+        )
+
+        for node in (tuple_node, dict_node):
+            self.assertEqual(list(node.keys()), ["@type", "mainEntity"])
+            self.assertEqual(node["@type"], "FAQPage")
+            self.assertEqual(len(node["mainEntity"]), 2)
+            for q_node in node["mainEntity"]:
+                self.assertEqual(list(q_node.keys()), ["@type", "name", "acceptedAnswer"])
+                self.assertEqual(q_node["@type"], "Question")
+                self.assertEqual(list(q_node["acceptedAnswer"].keys()), ["@type", "text"])
+                self.assertEqual(q_node["acceptedAnswer"]["@type"], "Answer")
+
+        self.assertEqual(tuple_node["mainEntity"][0]["name"], "When do puzzles reset?")
+        self.assertEqual(
+            tuple_node["mainEntity"][0]["acceptedAnswer"]["text"], "Daily at 00:00 UTC."
+        )
+        self.assertEqual(dict_node["mainEntity"][0]["name"], "¿Cuándo se reinician los retos?")
+        self.assertEqual(
+            dict_node["mainEntity"][0]["acceptedAnswer"]["text"], "Diariamente a las 00:00 UTC."
+        )
 
 
 if __name__ == "__main__":
