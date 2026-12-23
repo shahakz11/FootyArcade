@@ -4033,5 +4033,104 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     );
   }
 
+  // 42. wrappedInitDayNav strips href, hides, and disables #nav-back-btn and #nav-front-btn in League Mode (query & static routes)
+  {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'club_connect',
+      count: 1,
+      puzzles: [{ id: 'pl-cc-1', puzzle_num: 1, data: { club: 'Arsenal', players: [] } }],
+    };
+
+    for (const tc of [
+      {
+        label: 'query mode (?league=premier-league)',
+        pathname: '/games/club_connect.html',
+        search: '?league=premier-league',
+        staticAttrs: null,
+      },
+      {
+        label: 'static league subpage',
+        pathname: '/leagues/premier-league/club-connect/',
+        search: '',
+        staticAttrs: { league: 'premier-league', mode: 'club_connect' },
+      },
+    ]) {
+      const responder = makeChunkedPackResponder(mockPack);
+      const { sandbox } = createSandbox({
+        pathname: tc.pathname,
+        search: tc.search,
+        fetchImpl: async (url) => responder(url),
+      });
+      if (tc.staticAttrs) {
+        sandbox.document.body.setAttribute('data-league-slug', tc.staticAttrs.league);
+        sandbox.document.body.setAttribute('data-league-mode', tc.staticAttrs.mode);
+      }
+      const navBack = sandbox.document.getElementById('nav-back-btn');
+      const navFront = sandbox.document.getElementById('nav-front-btn');
+      navBack.setAttribute('href', 'club_connect_d1.html');
+      navFront.setAttribute('href', 'club_connect.html');
+
+      await sandbox.FootyUI.bootGamePermalink(
+        { gameId: 'club_connect', embeddedData: { daily: true }, embeddedPuzzleNum: 10 },
+        () => {}
+      );
+      const navResult = sandbox.FootyUI.initDayNavigation({ gameId: 'club_connect' });
+      assert.deepStrictEqual(
+        JSON.parse(JSON.stringify(navResult)),
+        { backHref: null, frontHref: null, mode: 'league' },
+        `${tc.label}: initDayNavigation must return league mode sentinel`
+      );
+      for (const [name, el] of [
+        ['nav-back-btn', navBack],
+        ['nav-front-btn', navFront],
+      ]) {
+        assert.strictEqual(
+          el.classList.contains('hidden'),
+          true,
+          `${tc.label}: #${name} must have hidden class`
+        );
+        assert.strictEqual(
+          el.getAttribute('href'),
+          null,
+          `${tc.label}: #${name} must have href removed`
+        );
+        assert.strictEqual(
+          el.getAttribute('aria-disabled'),
+          'true',
+          `${tc.label}: #${name} must set aria-disabled="true"`
+        );
+        assert.strictEqual(
+          el.getAttribute('tabindex'),
+          '-1',
+          `${tc.label}: #${name} must set tabindex="-1"`
+        );
+      }
+    }
+
+    // Daily mode (no ?league= param) must preserve static href and not be hidden by wrappedInitDayNav
+    const daily = createSandbox({
+      pathname: '/games/club_connect.html',
+      search: '',
+    });
+    const dailyBack = daily.sandbox.document.getElementById('nav-back-btn');
+    dailyBack.setAttribute('href', 'club_connect_d1.html');
+    daily.sandbox.FootyUI.initDayNavigation({ gameId: 'club_connect' });
+    assert.strictEqual(
+      dailyBack.getAttribute('href'),
+      'club_connect_d1.html',
+      'Daily mode must preserve #nav-back-btn href'
+    );
+    assert.strictEqual(
+      dailyBack.classList.contains('hidden'),
+      false,
+      'Daily mode must not hide #nav-back-btn via League Mode wrapper'
+    );
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();
