@@ -6111,6 +6111,23 @@
     'extra_life',
     'game_end',
   ]);
+  const SOLO_GAMEPLAY_EVENTS = new Set([
+    'game_start',
+    'guess',
+    'hint',
+    'skip',
+    'give_up',
+    'extra_life',
+    'game_end',
+  ]);
+
+  function isPassAndPlayActive() {
+    try {
+      return Boolean(typeof window !== 'undefined' && window.FootyPassAndPlay?.isActive?.());
+    } catch (_) {
+      return false;
+    }
+  }
   const NAVIGATION_EVENTS = new Set(
     'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
       ','
@@ -6418,6 +6435,9 @@
   }
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+    if (SOLO_GAMEPLAY_EVENTS.has(eventName) && isPassAndPlayActive()) {
+      return;
+    }
     const cloneParams = () => (params && typeof params === 'object' ? { ...params } : {});
     if (heldEvents) {
       heldEvents.push([eventName, cloneParams(), queuedTimestamp]);
@@ -6561,7 +6581,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -6617,6 +6637,7 @@
 
   // Auto game start detection
   function detectGameStart(e) {
+    if (isPassAndPlayActive()) return;
     if (runtimeState.hasTrackedGameStart) {
       detachGameStartListeners();
       return;
@@ -16263,7 +16284,7 @@
       trackEvent,
       trackOutreachReferralLanding,
       trackGuess: (params) => {
-        if (params?.isCorrect && !params?.isDuplicate) playSfx('correct');
+        if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
         return trackEvent('guess', params);
       },
       trackHint: _te('hint'),

@@ -1115,15 +1115,25 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   ];
   const expectedNew3RarityHeaders = ['Rarity Score', 'Rarity Tier', 'Rarest Pick'];
   const expectedLegacy50Headers = [...expectedLegacy47Headers, ...expectedNew3RarityHeaders];
-  const expectedAll51Headers = [...expectedLegacy50Headers, 'Display Mode'];
+  const expectedLegacy51Headers = [...expectedLegacy50Headers, 'Display Mode'];
+  const expectedNew7PassAndPlayHeaders = [
+    'League Pack',
+    'Lives Per Player',
+    'Winner',
+    'P1 Score',
+    'P2 Score',
+    'Reason',
+    'Round Number',
+  ];
+  const expectedAll58Headers = [...expectedLegacy51Headers, ...expectedNew7PassAndPlayHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v9_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v9_events'
+    'sheet_headers_v10_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v10_events'
   );
 
-  // 4a. Empty sheet -> creates all 51 headers in order and caches under sheet_headers_v9_events
+  // 4a. Empty sheet -> creates all 58 headers in order and caches under sheet_headers_v10_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1149,13 +1159,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll51Headers,
-    'ensureEventsHeaders on empty sheet must create all 51 headers in exact order'
+    expectedAll58Headers,
+    'ensureEventsHeaders on empty sheet must create all 58 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v9_events')),
-    expectedAll51Headers,
-    'ensureEventsHeaders must cache all 51 headers under sheet_headers_v9_events'
+    JSON.parse(cacheStore.get('sheet_headers_v10_events')),
+    expectedAll58Headers,
+    'ensureEventsHeaders must cache all 58 headers under sheet_headers_v10_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1449,14 +1459,15 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew2UtmHeaders,
         ...expectedNew3RarityHeaders,
         'Display Mode',
+        ...expectedNew7PassAndPlayHeaders,
       ],
-      'Legacy 33-column sheet must append new columns in positions 34..51'
+      'Legacy 33-column sheet must append new columns in positions 34..58'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v9_events')),
-      expectedAll51Headers,
-      'Migrated 51 headers must be cached under sheet_headers_v9_events'
+      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
+      expectedAll58Headers,
+      'Migrated 58 headers must be cached under sheet_headers_v10_events'
     );
   }
 
@@ -1504,14 +1515,15 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew2UtmHeaders,
         ...expectedNew3RarityHeaders,
         'Display Mode',
+        ...expectedNew7PassAndPlayHeaders,
       ],
-      'Legacy 39-column sheet must append Challenge Result, League ID, telemetry, UTM, rarity, and Display Mode columns'
+      'Legacy 39-column sheet must append Challenge Result, League ID, telemetry, UTM, rarity, Display Mode, and Pass & Play columns'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v9_events')),
-      expectedAll51Headers,
-      'Migrated 51 headers from 39-col sheet must be cached under sheet_headers_v9_events'
+      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
+      expectedAll58Headers,
+      'Migrated 58 headers from 39-col sheet must be cached under sheet_headers_v10_events'
     );
   }
 
@@ -1552,14 +1564,14 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(
       addedCols,
-      [...expectedNew3RarityHeaders, 'Display Mode'],
-      'Legacy 47-column sheet must append Rarity Score, Rarity Tier, Rarest Pick, and Display Mode'
+      [...expectedNew3RarityHeaders, 'Display Mode', ...expectedNew7PassAndPlayHeaders],
+      'Legacy 47-column sheet must append Rarity Score, Rarity Tier, Rarest Pick, Display Mode, and Pass & Play columns'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v9_events')),
-      expectedAll51Headers,
-      'Migrated 51 headers from 47-col sheet must be cached under sheet_headers_v9_events'
+      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
+      expectedAll58Headers,
+      'Migrated 58 headers from 47-col sheet must be cached under sheet_headers_v10_events'
     );
   }
 
@@ -1598,11 +1610,11 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       expectedLegacy50Headers,
       'Legacy columns 1..50 must remain untouched'
     );
-    assert.deepStrictEqual(addedCols, ['Display Mode']);
-    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
+    assert.deepStrictEqual(addedCols, ['Display Mode', ...expectedNew7PassAndPlayHeaders]);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v9_events')),
-      expectedAll51Headers
+      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
+      expectedAll58Headers
     );
 
     const dmRow = gasContext.buildEventsRow(
@@ -1612,6 +1624,116 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.strictEqual(dmRow[migrated.indexOf('Display Mode')], 'standalone');
     assert.strictEqual(dmRow[migrated.indexOf('Event Name')], 'page_view');
+  }
+
+  // 4d1b3. Legacy 51-column sheet with warm v9 cache -> appends 7 Pass & Play columns in positions 52..58 without colliding with Lives Left or Score
+  cacheStore.clear();
+  cacheStore.set('sheet_headers_v9_events', JSON.stringify(expectedLegacy51Headers));
+  {
+    const sheetHeaders = expectedLegacy51Headers.slice();
+    const addedCols = [];
+    const mock51ColSheet = {
+      getLastColumn: () => sheetHeaders.length + addedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [sheetHeaders.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedCols.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    const migrated = gasContext.ensureEventsHeaders(mock51ColSheet);
+    assert.deepStrictEqual(
+      Array.from(migrated.slice(0, 51)),
+      expectedLegacy51Headers,
+      'Legacy columns 1..51 must remain untouched'
+    );
+    assert.deepStrictEqual(addedCols, expectedNew7PassAndPlayHeaders);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
+      expectedAll58Headers
+    );
+
+    const pnpRow = gasContext.sanitizeRow(
+      gasContext.buildEventsRow(
+        migrated,
+        {
+          eventName: 'pass_and_play_complete',
+          gameId: 'this_and_that',
+          league_pack: 'champions-league',
+          lives_per_player: 5,
+          winner: 'player_2',
+          p1_score: 0,
+          p2_score: 4,
+          reason: 'board_complete',
+          round_number: 2,
+        },
+        ts
+      )
+    );
+    assert.strictEqual(pnpRow[migrated.indexOf('League Pack')], 'champions-league');
+    assert.strictEqual(pnpRow[migrated.indexOf('Lives Per Player')], 5);
+    assert.strictEqual(pnpRow[migrated.indexOf('Winner')], 'player_2');
+    assert.strictEqual(
+      pnpRow[migrated.indexOf('P1 Score')],
+      0,
+      'P1 Score 0 must not be coerced to ""'
+    );
+    assert.strictEqual(pnpRow[migrated.indexOf('P2 Score')], 4);
+    assert.strictEqual(pnpRow[migrated.indexOf('Reason')], 'board_complete');
+    assert.strictEqual(pnpRow[migrated.indexOf('Round Number')], 2);
+    assert.strictEqual(
+      pnpRow[migrated.indexOf('Lives Left')],
+      '',
+      'Lives Left must not capture lives_per_player'
+    );
+    assert.strictEqual(
+      pnpRow[migrated.indexOf('Score')],
+      '',
+      'Score must not capture p1_score or p2_score'
+    );
+
+    const soloNoCollisionRow = gasContext.buildEventsRow(
+      migrated,
+      {
+        eventName: 'game_end',
+        gameId: 'this_and_that',
+        score: 6,
+        lives: 2,
+      },
+      ts
+    );
+    assert.strictEqual(soloNoCollisionRow[migrated.indexOf('Score')], 6);
+    assert.strictEqual(soloNoCollisionRow[migrated.indexOf('Lives Left')], 2);
+    assert.strictEqual(
+      soloNoCollisionRow[migrated.indexOf('Lives Per Player')],
+      '',
+      'Lives Per Player must not capture solo lives'
+    );
+    assert.strictEqual(
+      soloNoCollisionRow[migrated.indexOf('P1 Score')],
+      '',
+      'P1 Score must not capture solo score'
+    );
+    assert.strictEqual(
+      soloNoCollisionRow[migrated.indexOf('P2 Score')],
+      '',
+      'P2 Score must not capture solo score'
+    );
   }
 
   // 4d1c. buildEventsRow maps rarity_score, rarity_tier, and rarest_pick without shifting existing columns
@@ -1678,13 +1800,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v9_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v10_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v9_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v10_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
-    const mockStaleV9Sheet = {
+    const mockStaleV10Sheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1707,7 +1829,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mockStaleV9Sheet);
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV10Sheet);
     assert.deepStrictEqual(
       addedCols,
       [
@@ -1719,10 +1841,11 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew2UtmHeaders,
         ...expectedNew3RarityHeaders,
         'Display Mode',
+        ...expectedNew7PassAndPlayHeaders,
       ],
-      'Stale v9 cache missing expected columns must not short-circuit migration'
+      'Stale v10 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll51Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
   }
 
   // 4e3. buildEventsRow preserves falsy false/0 for is_auto_open and duration_ms, and maps setting and value
@@ -6679,6 +6802,200 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 27 Passed: google-apps-script.js analytics_batch URL validation, 50-event cap, LockService guard/fallback, sanitization, and legacy single-event/feedback compatibility'
+    );
+  }
+
+  // ── Test 28: Pass & Play centralized mode gate, SFX guard, 7 custom params, and exitToSolo restoration ─
+  {
+    // 28a. Granted consent: active Pass & Play suppresses all 7 solo gameplay events across detectGameStart and trackEvent,
+    //      suppresses FootyUI.trackGuess correct-guess SFX, and allows all pass_and_play_* events with 7 custom params.
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/this_and_that.html',
+      consent: 'granted',
+    });
+    const sfxCalls = [];
+    env.win.FootySfx = { play: (name) => sfxCalls.push(name) };
+
+    let pnpActive = true;
+    env.win.FootyPassAndPlay = {
+      isActive: () => pnpActive,
+      exitToSolo: () => {
+        env.FootyUI.trackEvent('pass_and_play_exit', {
+          game_id: 'this_and_that',
+          league_pack: 'champions-league',
+          round_number: 2,
+          p1_score: 0,
+          p2_score: 3,
+          reason: 'mid_match',
+        });
+        pnpActive = false;
+      },
+    };
+
+    // Clear initial page_view
+    env.fetchCalls.length = 0;
+    env.gtagCalls.length = 0;
+
+    // detectGameStart must not fire game_start or detach listeners while Pass & Play is active
+    const guessInputTarget = {
+      closest: (sel) =>
+        sel === '#guess-input'
+          ? { disabled: false, hasAttribute: () => false, getAttribute: () => null }
+          : null,
+    };
+    const revealBtnTarget = {
+      closest: (sel) =>
+        sel === 'button[onclick*="reveal"]'
+          ? { disabled: false, hasAttribute: () => false, getAttribute: () => null }
+          : null,
+    };
+    env.doc.dispatchDocumentEvent('keydown', { type: 'keydown', target: guessInputTarget });
+    env.doc.dispatchDocumentEvent('click', { type: 'click', target: revealBtnTarget });
+
+    // All 7 solo gameplay events must be dropped without synthesizing game_start
+    env.FootyUI.trackEvent('game_start', { gameId: 'this_and_that' });
+    env.FootyUI.trackGuess({
+      gameId: 'this_and_that',
+      isCorrect: true,
+      isDuplicate: false,
+      guess: 'Messi',
+    });
+    env.FootyUI.trackHint({ gameId: 'this_and_that', hintType: 'letter' });
+    env.FootyUI.trackSkip({ gameId: 'this_and_that', step: 1 });
+    env.FootyUI.trackGiveUp({ gameId: 'this_and_that', score: 1 });
+    env.FootyUI.trackExtraLife({ gameId: 'this_and_that', lives: 1 });
+    env.FootyUI.trackGameEnd({ gameId: 'this_and_that', score: 1, maxScore: 5, won: false });
+
+    assert.strictEqual(
+      env.fetchCalls.length,
+      0,
+      'Active Pass & Play must suppress all 7 solo gameplay events from webhook payloads'
+    );
+    assert.strictEqual(
+      env.gtagCalls.length,
+      0,
+      'Active Pass & Play must suppress all 7 solo gameplay events from GA4 gtag'
+    );
+    assert.strictEqual(
+      sfxCalls.length,
+      0,
+      'FootyUI.trackGuess must not play correct-guess SFX while Pass & Play is active'
+    );
+
+    // pass_and_play_* events must pass through with all 7 custom parameters in both GA4 and webhook
+    env.FootyUI.trackEvent('pass_and_play_setup_open', {
+      game_id: 'this_and_that',
+      league_pack: 'premier-league',
+    });
+    env.FootyUI.trackEvent('pass_and_play_start', {
+      game_id: 'this_and_that',
+      league_pack: 'premier-league',
+      lives_per_player: 3,
+    });
+    env.FootyUI.trackEvent('pass_and_play_complete', {
+      game_id: 'this_and_that',
+      league_pack: 'premier-league',
+      winner: 'player_1',
+      p1_score: 5,
+      p2_score: 0,
+      reason: 'board_complete',
+    });
+    env.FootyUI.trackEvent('pass_and_play_rematch', {
+      game_id: 'this_and_that',
+      league_pack: 'premier-league',
+      round_number: 2,
+    });
+
+    const pnpWebhookEvents = env.fetchCalls.map((c) => c.body);
+    assert.deepStrictEqual(
+      pnpWebhookEvents.map((e) => e.eventName),
+      [
+        'pass_and_play_setup_open',
+        'pass_and_play_start',
+        'pass_and_play_complete',
+        'pass_and_play_rematch',
+      ],
+      'All pass_and_play_* lifecycle events must be dispatched while Pass & Play is active'
+    );
+    assert.strictEqual(pnpWebhookEvents[1].league_pack, 'premier-league');
+    assert.strictEqual(pnpWebhookEvents[1].lives_per_player, 3);
+    assert.strictEqual(pnpWebhookEvents[2].winner, 'player_1');
+    assert.strictEqual(pnpWebhookEvents[2].p1_score, 5);
+    assert.strictEqual(pnpWebhookEvents[2].p2_score, 0);
+    assert.strictEqual(pnpWebhookEvents[2].reason, 'board_complete');
+    assert.strictEqual(pnpWebhookEvents[3].round_number, 2);
+
+    const gtagByName = Object.fromEntries(env.gtagCalls.map(([, name, params]) => [name, params]));
+    assert.strictEqual(gtagByName.pass_and_play_setup_open.league_pack, 'premier-league');
+    assert.strictEqual(gtagByName.pass_and_play_start.lives_per_player, 3);
+    assert.strictEqual(gtagByName.pass_and_play_complete.winner, 'player_1');
+    assert.strictEqual(gtagByName.pass_and_play_complete.p1_score, 5);
+    assert.strictEqual(gtagByName.pass_and_play_complete.p2_score, 0);
+    assert.strictEqual(gtagByName.pass_and_play_complete.reason, 'board_complete');
+    assert.strictEqual(gtagByName.pass_and_play_rematch.round_number, 2);
+
+    // 28b. Exiting Pass & Play emits pass_and_play_exit and restores solo detectGameStart, trackEvent, and SFX
+    env.fetchCalls.length = 0;
+    env.gtagCalls.length = 0;
+    env.win.FootyPassAndPlay.exitToSolo();
+
+    assert.strictEqual(env.fetchCalls.length, 1);
+    assert.strictEqual(env.fetchCalls[0].body.eventName, 'pass_and_play_exit');
+    assert.strictEqual(env.fetchCalls[0].body.reason, 'mid_match');
+    assert.strictEqual(env.fetchCalls[0].body.p1_score, 0);
+    assert.strictEqual(env.fetchCalls[0].body.p2_score, 3);
+    assert.strictEqual(env.fetchCalls[0].body.round_number, 2);
+
+    // Now solo detectGameStart must still be attached and fire game_start on #guess-input keydown
+    env.doc.dispatchDocumentEvent('keydown', { type: 'keydown', target: guessInputTarget });
+    env.FootyUI.trackGuess({
+      gameId: 'this_and_that',
+      isCorrect: true,
+      isDuplicate: false,
+      guess: 'Pedri',
+    });
+    env.FootyUI.trackGameEnd({ gameId: 'this_and_that', score: 1, maxScore: 5, won: false });
+
+    const soloEventNames = env.fetchCalls.slice(1).map((c) => c.body.eventName);
+    assert.deepStrictEqual(
+      soloEventNames,
+      ['game_start', 'guess', 'game_end'],
+      'After exitToSolo(), solo detectGameStart and solo trackEvent must resume firing normally'
+    );
+    assert.deepStrictEqual(
+      sfxCalls,
+      ['correct'],
+      'After exitToSolo(), FootyUI.trackGuess must resume playing correct-guess SFX'
+    );
+
+    // 28c. Pre-consent (consent === null): solo gameplay events during active Pass & Play must NOT be queued
+    const preConsentEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/this_and_that.html',
+      consent: null,
+    });
+    preConsentEnv.win.FootyPassAndPlay = { isActive: () => true };
+    preConsentEnv.FootyUI.trackEvent('game_start', { gameId: 'this_and_that' });
+    preConsentEnv.FootyUI.trackGuess({ gameId: 'this_and_that', isCorrect: true, guess: 'Messi' });
+    preConsentEnv.FootyUI.trackEvent('pass_and_play_start', {
+      game_id: 'this_and_that',
+      league_pack: 'current',
+      lives_per_player: 5,
+    });
+
+    // Grant consent and flush pre-consent queue -> only page_view + pass_and_play_start should flush (zero solo events)
+    preConsentEnv.FootyConsent.setConsent('granted');
+    const flushedNames = preConsentEnv.fetchCalls.map((c) => c.body.eventName);
+    assert.ok(
+      !flushedNames.includes('game_start') && !flushedNames.includes('guess'),
+      `Pre-consent queue must not contain solo gameplay events emitted during Pass & Play, got: ${JSON.stringify(flushedNames)}`
+    );
+    assert.ok(
+      flushedNames.includes('pass_and_play_start'),
+      'Pre-consent queue must still flush pass_and_play_start when consent is granted'
+    );
+
+    console.log(
+      '  ✓ Test 28 Passed: Pass & Play centralized mode gate, SFX guard, 7 custom params forwarding, pre-consent drop, and exitToSolo restoration'
     );
   }
 

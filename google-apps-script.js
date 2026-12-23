@@ -37,7 +37,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v9_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v10_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -694,7 +694,18 @@ function buildEventsRow(headers, payload, timestamp) {
           : 0;
     }
     if (h.includes('max')) return payload.maxScore !== undefined ? payload.maxScore : '';
+    if (h === 'p1 score' || h === 'p1_score') {
+      return payload.p1_score !== undefined && payload.p1_score !== null ? payload.p1_score : '';
+    }
+    if (h === 'p2 score' || h === 'p2_score') {
+      return payload.p2_score !== undefined && payload.p2_score !== null ? payload.p2_score : '';
+    }
     if (h === 'score') return payload.score !== undefined ? payload.score : '';
+    if (h === 'lives per player' || h === 'lives_per_player') {
+      return payload.lives_per_player !== undefined && payload.lives_per_player !== null
+        ? payload.lives_per_player
+        : '';
+    }
     if (h.includes('live'))
       return payload.lives !== undefined
         ? payload.lives
@@ -825,6 +836,22 @@ function buildEventsRow(headers, payload, timestamp) {
         : payload.displayMode !== undefined && payload.displayMode !== null
           ? payload.displayMode
           : '';
+    }
+    if (h === 'league pack' || h === 'league_pack') {
+      return payload.league_pack !== undefined && payload.league_pack !== null
+        ? payload.league_pack
+        : '';
+    }
+    if (h === 'winner') {
+      return payload.winner !== undefined && payload.winner !== null ? payload.winner : '';
+    }
+    if (h === 'reason') {
+      return payload.reason !== undefined && payload.reason !== null ? payload.reason : '';
+    }
+    if (h === 'round number' || h === 'round_number') {
+      return payload.round_number !== undefined && payload.round_number !== null
+        ? payload.round_number
+        : '';
     }
     if (h.includes('detail') || h.includes('extra')) return payload.extraDetails || '';
     if (h.includes('utm medium') || h === 'utm_medium' || h === 'medium') {
@@ -1022,6 +1049,13 @@ function ensureEventsHeaders(sheet) {
       'Rarity Tier',
       'Rarest Pick',
       'Display Mode',
+      'League Pack',
+      'Lives Per Player',
+      'Winner',
+      'P1 Score',
+      'P2 Score',
+      'Reason',
+      'Round Number',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1078,6 +1112,13 @@ function ensureEventsHeaders(sheet) {
       { name: 'Rarity Tier', exact: ['rarity tier', 'rarity_tier'] },
       { name: 'Rarest Pick', exact: ['rarest pick', 'rarest_pick'] },
       { name: 'Display Mode', exact: ['display mode', 'display_mode'] },
+      { name: 'League Pack', exact: ['league pack', 'league_pack'] },
+      { name: 'Lives Per Player', exact: ['lives per player', 'lives_per_player'] },
+      { name: 'Winner', exact: ['winner'] },
+      { name: 'P1 Score', exact: ['p1 score', 'p1_score'] },
+      { name: 'P2 Score', exact: ['p2 score', 'p2_score'] },
+      { name: 'Reason', exact: ['reason'] },
+      { name: 'Round Number', exact: ['round number', 'round_number'] },
     ],
   });
 }
