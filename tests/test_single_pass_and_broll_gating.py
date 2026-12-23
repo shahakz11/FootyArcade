@@ -105,6 +105,14 @@ class TestBrollQualityGating(unittest.TestCase):
         "clip_Rivaldo.mp4",
         "clip_falcao2.mp4",
         "clip_nilmar.mp4",
+        "clip_hd_beach_dribble.mp4",
+        "clip_hd_beach_kick.mp4",
+        "clip_hd_beach_match1.mp4",
+        "clip_hd_beach_match2.mp4",
+        "clip_hd_beach_pass.mp4",
+        "clip_hd_beach_skills.mp4",
+        "clip_hd_beach_volley.mp4",
+        "clip_hd_foosball.mp4",
     )
 
     def test_rejects_landscape_square_wide_portrait_and_sd_with_and_without_cv2(self):
@@ -230,8 +238,8 @@ class TestBrollQualityGating(unittest.TestCase):
         )
         self.assertGreaterEqual(
             len(committed),
-            15,
-            f"Expected at least 15 valid B-roll clips in assets/broll/, found {len(committed)}",
+            9,
+            f"Expected at least 9 valid on-brand B-roll clips in assets/broll/, found {len(committed)}",
         )
         for removed in self.REMOVED_CLIPS:
             self.assertNotIn(
@@ -585,6 +593,29 @@ class TestFetchBrollIngestValidation(unittest.TestCase):
             self.assertIn("608x1080", out)
             self.assertIn("LEGACY (<720p)", out)
             self.assertIn("1/2 preferred HD (>=720x1280, 50.0%)", out)
+            self.assertIn("0 off-brand (100.0% on-brand)", out)
+
+    def test_list_available_broll_audit_flags_off_brand_clips(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "clip_hd_pitch_aerial.mp4"), "wb") as f:
+                f.write(self._make_h264_mp4(1080, 1920))
+            with open(os.path.join(tmpdir, "clip_hd_beach_dribble.mp4"), "wb") as f:
+                f.write(self._make_h264_mp4(1080, 1920))
+            with open(os.path.join(tmpdir, "clip_hd_foosball.mp4"), "wb") as f:
+                f.write(self._make_h264_mp4(1080, 1920))
+
+            buf = io.StringIO()
+            with (
+                patch.dict(sys.modules, {"cv2": None}),
+                patch.object(fb, "BROLL_DIR", tmpdir),
+                redirect_stdout(buf),
+            ):
+                fb.list_available_broll(audit=True)
+
+            out = buf.getvalue()
+            self.assertIn("OFF-BRAND", out)
+            self.assertIn("1/3 preferred HD", out)
+            self.assertIn("2 off-brand", out)
 
 
 class TestAudioSfxStreamCopyMux(unittest.TestCase):

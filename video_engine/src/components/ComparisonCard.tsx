@@ -127,7 +127,6 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
           isDecided && isWinner
             ? '0 0 45px rgba(57, 255, 20, 0.75), inset 0 0 20px rgba(57, 255, 20, 0.35)'
             : '0 20px 50px rgba(0, 0, 0, 0.55)',
-        transition: 'border 0.2s ease, box-shadow 0.2s ease',
       }}
     >
       {/* Top Bar: Club Badge & Shirt Number */}

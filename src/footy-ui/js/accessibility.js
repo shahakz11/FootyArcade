@@ -319,32 +319,18 @@ export const FootyDialog = (() => {
   }
 
   function ensureDialogAria(el, opts) {
-    if (!el || typeof el.setAttribute !== 'function') return;
+    if (!el?.setAttribute) return;
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
-
-    let labelledBy = opts && opts.labelledBy ? opts.labelledBy : null;
-    if (!labelledBy && typeof el.getAttribute === 'function') {
-      const existing = el.getAttribute('aria-labelledby');
-      if (existing && existing.trim()) {
-        labelledBy = existing.trim();
-      }
-    }
-
-    if (!labelledBy && typeof el.querySelector === 'function') {
-      const heading = el.querySelector('h1, h2, h3, h4, h5, h6');
+    let labelledBy = opts?.labelledBy || el.getAttribute?.('aria-labelledby')?.trim() || null;
+    if (!labelledBy) {
+      const heading = el.querySelector?.('h1, h2, h3, h4, h5, h6');
       if (heading) {
-        if (!heading.id) {
-          const baseId = el.id ? `${el.id}-title` : `fa-dialog-title-${++titleIdCounter}`;
-          heading.id = baseId;
-        }
+        heading.id ||= el.id ? `${el.id}-title` : `fa-dialog-title-${++titleIdCounter}`;
         labelledBy = heading.id;
       }
     }
-
-    if (labelledBy) {
-      el.setAttribute('aria-labelledby', labelledBy);
-    }
+    if (labelledBy) el.setAttribute('aria-labelledby', labelledBy);
   }
 
   function handleKeydown(e) {
@@ -446,21 +432,27 @@ export const FootyDialog = (() => {
     stack.push(entry);
     syncBackgroundInert();
     notifyDialogChange();
-
-    let target = resolveInitialFocus(el, opts.initialFocus);
-    if (target && !isElementVisible(target, el)) target = null;
-    if (!target) target = getFocusableElements(el)[0] || null;
-    if (target) {
-      focusSafely(target);
-    } else {
-      if (el.getAttribute?.('tabindex') === null) {
-        el.setAttribute('tabindex', '-1');
-        entry.addedTabIndex = true;
-      }
-      focusSafely(el);
-    }
+    focusView(el, opts.initialFocus);
 
     return entry;
+  }
+
+  function focusView(el, targetOrSelector) {
+    const entry = el && stack.find((item) => item.el === el);
+    if (!entry) return null;
+    let target = resolveInitialFocus(el, targetOrSelector);
+    if (target && (target.isConnected === false || !isElementVisible(target, el))) target = null;
+    target ||= getFocusableElements(el)[0];
+    if (target) {
+      focusSafely(target);
+      return target;
+    }
+    if (el.getAttribute?.('tabindex') === null) {
+      el.setAttribute('tabindex', '-1');
+      entry.addedTabIndex = true;
+    }
+    focusSafely(el);
+    return el;
   }
 
   function close(el) {
@@ -510,6 +502,7 @@ export const FootyDialog = (() => {
   return {
     open,
     close,
+    focusView,
     setDismissible,
     isOpen,
     getStack,
@@ -523,11 +516,12 @@ export const FootyDialog = (() => {
 // 2b. Shared Focus Handoff Helpers (WCAG 2.2 SC 2.4.3)
 // ────────────────────────────────────────────────────────
 function isElementFocusableTarget(el) {
-  if (!el || typeof el.focus !== 'function') return false;
-  if (el.isConnected === false) return false;
-  if (el.disabled) return false;
-  const boundary = typeof document !== 'undefined' && document.body ? document.body : null;
-  return FootyDialog.isElementVisible(el, boundary);
+  return Boolean(
+    el?.focus &&
+    el.isConnected !== false &&
+    !el.disabled &&
+    FootyDialog.isElementVisible(el, typeof document !== 'undefined' ? document.body : null)
+  );
 }
 
 function resolveFocusElement(candidate) {

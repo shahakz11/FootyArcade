@@ -20,7 +20,7 @@ import {
 } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGameDisplayName } from './registry.js';
-import { FootyDialog } from './accessibility.js';
+import { FootyDialog, preserveFocusOnRemoval } from './accessibility.js';
 import { toast } from './notifications.js';
 import {
   getActiveGameMetadata,
@@ -278,6 +278,42 @@ export function syncChallengePuzzleNum(puzzleNum, gameId, leagueSlug) {
   return c;
 }
 
+function _getChallengeBannerFallbackTargets(excludeEl) {
+  const targets = ['#guess-input'];
+  if (typeof document === 'undefined') return targets;
+  for (const root of [
+    document.querySelector?.('main'),
+    document.querySelector?.('header'),
+    document.body,
+  ]) {
+    const el =
+      root && FootyDialog.getFocusableElements(root).find((c) => !excludeEl?.contains?.(c));
+    if (el && !targets.includes(el)) targets.push(el);
+  }
+  return targets;
+}
+
+function _removeChallengeBanner(banner) {
+  if (!banner) return;
+  preserveFocusOnRemoval(
+    banner,
+    () => {
+      banner.remove ? banner.remove() : banner.classList?.add('hidden');
+    },
+    {
+      container: banner,
+      fallbackSelectors: _getChallengeBannerFallbackTargets(banner),
+    }
+  );
+}
+
+function _focusOpenChallengeView(target) {
+  const modal = $id('fa-open-challenge-modal');
+  if (modal && FootyDialog.isOpen(modal)) {
+    FootyDialog.focusView(modal, target);
+  }
+}
+
 export function dismissChallengeBanner() {
   const b = $id('fa-challenge-banner');
   const wasInvalidBanner = Boolean(
@@ -285,7 +321,7 @@ export function dismissChallengeBanner() {
   );
   if (b) {
     if (wasInvalidBanner) b.classList?.remove('fa-challenge-banner--invalid');
-    b.remove ? b.remove() : b.classList?.add('hidden');
+    _removeChallengeBanner(b);
   }
   const active = runtimeState.activeChallenge;
   const meta = getActiveGameMetadata();
@@ -1306,7 +1342,7 @@ export function renderOpenChallengeBanner(challenge) {
   const dismissBtn = _ocQ(banner, 'fa-challenge-dismiss-btn');
   if (dismissBtn) {
     dismissBtn.onclick = () => {
-      banner.remove ? banner.remove() : banner.classList?.add('hidden');
+      _removeChallengeBanner(banner);
     };
   }
   const lobbyBtn = $id('fa-oc-lobby-btn');
@@ -1339,7 +1375,7 @@ function _ensureOpenChallengeModal() {
 
 export function closeOpenChallengeModal() {
   const modal = $id('fa-open-challenge-modal');
-  if (!modal) return;
+  if (!modal || (modal.classList?.contains('hidden') && !FootyDialog.isOpen(modal))) return;
   modal.classList?.add('hidden');
   FootyDialog.close(modal);
 }
@@ -1453,6 +1489,7 @@ function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry }
           justCreated: true,
           shareSurface: 'oc_create_complete',
         });
+        _focusOpenChallengeView('#fa-oc-copy-btn');
       } else {
         if (errEl) {
           errEl.textContent = res?.message || _ocCreateFailMsg();
@@ -1517,7 +1554,10 @@ function _renderJoinView(card, challenge) {
   const peekBtn = _ocQ(card, 'fa-oc-peek-board-btn');
 
   if (peekBtn) {
-    peekBtn.onclick = () => _renderDashboardView(card, challenge, { shareSurface: 'oc_join_peek' });
+    peekBtn.onclick = () => {
+      _renderDashboardView(card, challenge, { shareSurface: 'oc_join_peek' });
+      _focusOpenChallengeView('#fa-oc-copy-btn');
+    };
   }
 
   if (form) {
@@ -1564,6 +1604,7 @@ function _renderJoinView(card, challenge) {
         const updated = subRes?.challenge || challenge;
         renderOpenChallengeBanner(updated);
         _renderDashboardView(card, updated, { shareSurface: 'oc_join_submit' });
+        _focusOpenChallengeView('#fa-oc-copy-btn');
         return;
       }
 
@@ -1608,7 +1649,15 @@ function _renderDashboardView(card, challenge, opts = {}) {
     .filter((t) => Number.isFinite(t) && t > 0);
   const bestTimeStr = timed.length ? formatSolveTime(Math.min(...timed)) : '—';
 
+  const isEs = isSpanishLocale();
+  const lang = isEs ? 'es' : 'en';
   const copyLabel = _ocT('oc_copy_link', 'Copy Link', 'Copiar Enlace');
+  const shareUrlAria = _tKey(
+    'oc_share_url_aria',
+    isEs ? 'Enlace del reto' : 'Challenge share link',
+    {},
+    lang
+  );
   const imageLabel = _ocT('oc_share_image', 'Share Image', 'Compartir Imagen');
   const refreshLabel = _ocT('oc_refresh', 'Refresh', 'Actualizar');
   const playLabel = _ocT('oc_play_now', 'Play Puzzle', 'Jugar Reto');
@@ -1754,7 +1803,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
     syncNoticeHtml +
       returningBanner +
       `<div class="fa-oc-share-bar">` +
-      `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(copyLabel)}" />` +
+      `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(shareUrlAria)}" />` +
       `<div class="fa-oc-share-actions">` +
       `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
       `<button id="fa-oc-image-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
@@ -1849,6 +1898,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
           shareSurface: 'oc_dashboard_refresh',
           isRefresh: true,
         });
+        _focusOpenChallengeView('#fa-oc-refresh-btn');
         toast(_ocT('oc_updated_now', 'Updated just now', 'Actualizado ahora'));
       } else {
         refreshBtn.disabled = false;
@@ -1880,6 +1930,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
       if (syncRes?.status === 'success' && syncRes.challenge) {
         renderOpenChallengeBanner(syncRes.challenge);
         _renderDashboardView(card, syncRes.challenge, { shareSurface: 'oc_dashboard_retry' });
+        _focusOpenChallengeView('#fa-oc-copy-btn');
         toast(
           _ocT(
             'oc_sync_success',
@@ -1891,6 +1942,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
         _renderDashboardView(card, syncRes?.challenge || challenge, {
           shareSurface: 'oc_dashboard_retry',
         });
+        _focusOpenChallengeView(syncRes?.terminal ? '#fa-oc-copy-btn' : '#fa-oc-retry-sync-btn');
         toast(
           syncRes?.terminal
             ? syncRes.message
@@ -1909,6 +1961,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
     playNowBtn.onclick = () => {
       if (!joined?.playerName) {
         _renderJoinView(card, challenge);
+        _focusOpenChallengeView('#fa-oc-join-name-input');
       } else {
         closeOpenChallengeModal();
       }
@@ -1951,11 +2004,13 @@ export function openOpenChallengeModal(opts = {}) {
                 shareSurface: opts.shareSurface || 'header_btn',
                 isRefresh: true,
               });
+              _focusOpenChallengeView('#fa-oc-copy-btn');
             }
           } else if (syncRes?.terminal && !modal.classList?.contains('hidden')) {
             _renderDashboardView(card, syncRes.challenge || active, {
               shareSurface: opts.shareSurface || 'header_btn',
             });
+            _focusOpenChallengeView('#fa-oc-copy-btn');
           }
         })
         .catch(() => {});
@@ -1972,7 +2027,7 @@ export function openOpenChallengeModal(opts = {}) {
   modal.classList?.remove('hidden');
   FootyDialog.open(modal, {
     triggerEl: opts.triggerEl || null,
-    onClose: closeOpenChallengeModal,
+    onRequestClose: closeOpenChallengeModal,
   });
   return modal;
 }

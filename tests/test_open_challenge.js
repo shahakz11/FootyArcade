@@ -422,7 +422,7 @@ function createGasSandbox(opts = {}) {
 }
 
 // ── 2. Client DOM Sandbox Helper ─────────────────────────────────────────
-function createMockElement(id = '', tagName = 'div') {
+function createMockElement(id = '', tagName = 'div', onFocus = null, onDetach = null) {
   const classes = new Set();
   const attrs = new Map();
   const children = [];
@@ -438,6 +438,8 @@ function createMockElement(id = '', tagName = 'div') {
     dataset: {},
     value: '',
     disabled: false,
+    inert: false,
+    isConnected: true,
     onclick: null,
     onsubmit: null,
     oninput: null,
@@ -483,12 +485,18 @@ function createMockElement(id = '', tagName = 'div') {
     },
     set innerHTML(v) {
       html = String(v);
+      const prevChildren = children.slice();
       children.length = 0;
+      for (const oldChild of prevChildren) {
+        oldChild.isConnected = false;
+        oldChild.parentNode = null;
+        if (onDetach) onDetach(oldChild);
+      }
       const tagRe =
         /<(form|table|thead|tbody|tr|th|td|h[1-6]|p|button|input|label|span|div|a)\b([^>]*)>/gi;
       let m;
       while ((m = tagRe.exec(html)) !== null) {
-        const child = createMockElement('', m[1]);
+        const child = createMockElement('', m[1], onFocus, onDetach);
         const attrRe = /([a-zA-Z0-9_-]+)="([^"]*)"/g;
         let am;
         while ((am = attrRe.exec(m[2])) !== null) {
@@ -503,22 +511,34 @@ function createMockElement(id = '', tagName = 'div') {
     },
     appendChild(child) {
       child.parentNode = el;
+      child.isConnected = true;
       children.push(child);
       return child;
     },
     insertBefore(child, ref) {
       child.parentNode = el;
+      child.isConnected = true;
       const idx = ref ? children.indexOf(ref) : -1;
       if (idx >= 0) children.splice(idx, 0, child);
       else children.push(child);
       return child;
     },
     remove() {
+      const markDisconnected = (node) => {
+        node.isConnected = false;
+        for (const c of node.children || []) markDisconnected(c);
+      };
+      markDisconnected(el);
       if (el.parentNode) {
         const idx = el.parentNode.children.indexOf(el);
         if (idx >= 0) el.parentNode.children.splice(idx, 1);
         el.parentNode = null;
       }
+      if (onDetach) onDetach(el);
+    },
+    contains(target) {
+      if (target === el) return true;
+      return children.some((c) => c.contains && c.contains(target));
     },
     getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
     setAttribute: (k, v) => {
@@ -537,41 +557,41 @@ function createMockElement(id = '', tagName = 'div') {
     },
     removeEventListener() {},
     querySelector(sel) {
-      if (!sel) return null;
-      const walk = (node) => {
-        for (const c of node.children) {
-          if (
-            (sel.startsWith('#') && c.id === sel.slice(1)) ||
-            (sel.startsWith('.') && c.classList.contains(sel.slice(1))) ||
-            c.tagName.toLowerCase() === sel.toLowerCase()
-          ) {
-            return c;
-          }
-          const nested = walk(c);
-          if (nested) return nested;
-        }
-        return null;
-      };
-      return walk(el);
+      const all = el.querySelectorAll(sel);
+      return all.length > 0 ? all[0] : null;
     },
     querySelectorAll(sel) {
+      if (!sel) return [];
+      const parts = sel.split(',').map((s) => s.trim());
+      const matches = (c) =>
+        parts.some((p) => {
+          if (p.startsWith('#')) return c.id === p.slice(1);
+          if (p.startsWith('.')) return c.classList.contains(p.slice(1));
+          if (p.startsWith('button')) return c.tagName === 'BUTTON' && !c.disabled;
+          if (p.startsWith('input'))
+            return c.tagName === 'INPUT' && !c.disabled && c.getAttribute('type') !== 'hidden';
+          if (p.startsWith('select')) return c.tagName === 'SELECT' && !c.disabled;
+          if (p.startsWith('textarea')) return c.tagName === 'TEXTAREA' && !c.disabled;
+          if (p.startsWith('a[')) return c.tagName === 'A' && c.hasAttribute('href');
+          if (p.startsWith('[tabindex]')) {
+            const ti = c.getAttribute('tabindex');
+            return ti !== null && ti !== '-1';
+          }
+          return c.tagName.toLowerCase() === p.toLowerCase();
+        });
       const out = [];
       const walk = (node) => {
         for (const c of node.children) {
-          if (
-            (sel.startsWith('#') && c.id === sel.slice(1)) ||
-            (sel.startsWith('.') && c.classList.contains(sel.slice(1))) ||
-            c.tagName.toLowerCase() === sel.toLowerCase()
-          ) {
-            out.push(c);
-          }
+          if (matches(c)) out.push(c);
           walk(c);
         }
       };
       walk(el);
       return out;
     },
-    focus() {},
+    focus() {
+      if (onFocus) onFocus(el);
+    },
     select() {},
   };
   return el;
@@ -590,39 +610,54 @@ function createClientEnv({
   const openedUrls = [];
   const localStorageStore = Object.assign({ footy_lang: lang }, localStore);
   const sessionStorageStore = Object.assign({}, sessionStore);
+  const docListeners = {};
+  let activeElement = null;
+  let body = null;
+  const onFocus = (target) => {
+    activeElement = target;
+  };
+  const onDetach = (removed) => {
+    if (activeElement && removed.contains && removed.contains(activeElement)) {
+      activeElement = body;
+    }
+  };
+  const mkEl = (id = '', tag = 'div') => createMockElement(id, tag, onFocus, onDetach);
 
-  const body = createMockElement('body', 'body');
-  const header = createMockElement('site-header', 'header');
-  const headerControls = createMockElement('header-controls', 'div');
-  const htpBtn = createMockElement('how-to-play-btn', 'button');
+  body = mkEl('body', 'body');
+  activeElement = body;
+  const header = mkEl('site-header', 'header');
+  const headerControls = mkEl('header-controls', 'div');
+  const htpBtn = mkEl('how-to-play-btn', 'button');
   headerControls.appendChild(htpBtn);
   header.appendChild(headerControls);
   body.appendChild(header);
 
-  const main = createMockElement('main-root', 'main');
-  const livesSection = createMockElement('lives-sec', 'section');
-  const livesBar = createMockElement('fa-lives-bar', 'div');
+  const main = mkEl('main-root', 'main');
+  const livesSection = mkEl('lives-sec', 'section');
+  const livesBar = mkEl('fa-lives-bar', 'div');
   if (lobbyAnchorId) {
-    const anchorBtn = createMockElement(lobbyAnchorId, 'button');
+    const anchorBtn = mkEl(lobbyAnchorId, 'button');
     livesBar.appendChild(anchorBtn);
   }
+  const guessInput = mkEl('guess-input', 'input');
   livesSection.appendChild(livesBar);
+  livesSection.appendChild(guessInput);
   main.appendChild(livesSection);
   body.appendChild(main);
 
   // Result modal DOM
-  const modal = createMockElement('result-modal', 'div');
+  const modal = mkEl('result-modal', 'div');
   modal.classList.add('hidden');
-  const modalCard = createMockElement('modal-card', 'div');
+  const modalCard = mkEl('modal-card', 'div');
   modalCard.classList.add('fa-modal-card');
-  const modalTitle = createMockElement('modal-title', 'h3');
-  const modalMsg = createMockElement('modal-message', 'p');
-  const modalIcon = createMockElement('modal-icon', 'span');
-  const modalScore = createMockElement('modal-score', 'span');
-  const modalStreak = createMockElement('modal-streak', 'span');
-  const shareRow = createMockElement('share-row', 'div');
-  const shareBtn = createMockElement('modal-share-btn', 'button');
-  const closeBtn2 = createMockElement('modal-close-btn2', 'button');
+  const modalTitle = mkEl('modal-title', 'h3');
+  const modalMsg = mkEl('modal-message', 'p');
+  const modalIcon = mkEl('modal-icon', 'span');
+  const modalScore = mkEl('modal-score', 'span');
+  const modalStreak = mkEl('modal-streak', 'span');
+  const shareRow = mkEl('share-row', 'div');
+  const shareBtn = mkEl('modal-share-btn', 'button');
+  const closeBtn2 = mkEl('modal-close-btn2', 'button');
   shareRow.appendChild(shareBtn);
   shareRow.appendChild(closeBtn2);
   modalCard.appendChild(modalIcon);
@@ -648,9 +683,15 @@ function createClientEnv({
     readyState: 'complete',
     referrer: '',
     documentElement: { lang, style: { setProperty() {} } },
-    head: createMockElement('head', 'head'),
+    head: mkEl('head', 'head'),
     body,
-    createElement: (tag) => createMockElement('', tag),
+    get activeElement() {
+      return activeElement;
+    },
+    set activeElement(v) {
+      activeElement = v;
+    },
+    createElement: (tag) => mkEl('', tag),
     getElementById: (id) => findById(body, id),
     querySelector: (sel) => {
       if (sel === 'header') return header;
@@ -660,8 +701,15 @@ function createClientEnv({
       return body.querySelector(sel);
     },
     querySelectorAll: (sel) => body.querySelectorAll(sel),
-    addEventListener: () => {},
+    addEventListener: (ev, fn) => {
+      if (!docListeners[ev]) docListeners[ev] = [];
+      docListeners[ev].push(fn);
+    },
     removeEventListener: () => {},
+    _dispatch: (ev, eventObj = {}) => {
+      eventObj.target = eventObj.target || activeElement || body;
+      for (const fn of (docListeners[ev] || []).slice()) fn(eventObj);
+    },
     execCommand: () => true,
   };
 
@@ -3202,6 +3250,202 @@ function createClientEnv({
       activeMatchUrl,
       'https://playmaker.best/games/linem_up.html?league=premier-league&match=epl_9001&oc=oc_epl9001'
     );
+  });
+
+  await test('Client A11y: Open Challenge view transitions, Escape close ordering, share URL aria-label (EN/ES), and banner focus preservation', async () => {
+    for (const lang of ['en', 'es']) {
+      const isEs = lang === 'es';
+      const room = {
+        id: 'oc_a11y0001',
+        createdAt: '2026-12-23T10:00:00Z',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        leagueSlug: '',
+        creatorName: 'HostOne',
+        creatorParticipantId: 'host_part_1',
+        entries: [
+          {
+            participantId: 'host_part_1',
+            playerName: 'HostOne',
+            score: 8,
+            maxScore: 10,
+            lives: 3,
+            outcome: 'win',
+            solveTimeSec: 45,
+          },
+        ],
+      };
+
+      const env = createClientEnv({
+        url: isEs
+          ? 'https://playmaker.best/es/games/top_transfers_p97.html'
+          : 'https://playmaker.best/games/top_transfers_p97.html',
+        lang,
+        fetchImpl: async (_url, opts) => {
+          if (opts && opts.method === 'POST') {
+            return {
+              ok: true,
+              json: async () => ({ status: 'success', challenge: room }),
+            };
+          }
+          return {
+            ok: true,
+            json: async () => ({ status: 'success', challenge: room }),
+          };
+        },
+      });
+
+      const headerBtn = env.document.getElementById('fa-open-challenge-btn');
+      assert.ok(headerBtn, `${lang}: #fa-open-challenge-btn should exist`);
+      headerBtn.focus();
+
+      // 1. Open Create view -> Submit Create -> Dashboard focuses #fa-oc-copy-btn
+      env.FootyUI.openOpenChallengeModal({ mode: 'create', triggerEl: headerBtn });
+      const modal = env.document.getElementById('fa-open-challenge-modal');
+      assert.ok(modal && !modal.classList.contains('hidden'));
+      const nameInput = env.document.getElementById('fa-oc-name-input');
+      nameInput.value = 'HostOne';
+      const createForm = env.document.getElementById('fa-oc-create-form');
+      await createForm.onsubmit({ preventDefault() {} });
+      assert.strictEqual(
+        env.document.activeElement?.id,
+        'fa-oc-copy-btn',
+        `${lang}: Create -> Dashboard must focus #fa-oc-copy-btn`
+      );
+      assert.ok(modal.contains(env.document.activeElement));
+
+      // Verify distinct localized aria-label on #fa-oc-share-url-input
+      const shareInput = env.document.getElementById('fa-oc-share-url-input');
+      const copyBtn = env.document.getElementById('fa-oc-copy-btn');
+      assert.strictEqual(
+        shareInput.getAttribute('aria-label'),
+        isEs ? 'Enlace del reto' : 'Challenge share link',
+        `${lang}: #fa-oc-share-url-input must have localized accessible label`
+      );
+      assert.notStrictEqual(
+        shareInput.getAttribute('aria-label'),
+        copyBtn.textContent,
+        `${lang}: #fa-oc-share-url-input label must differ from Copy Link button`
+      );
+
+      // 2. Dashboard Refresh -> focus stays on re-rendered #fa-oc-refresh-btn
+      const refreshBtn = env.document.getElementById('fa-oc-refresh-btn');
+      refreshBtn.focus();
+      await refreshBtn.onclick();
+      assert.strictEqual(
+        env.document.activeElement?.id,
+        'fa-oc-refresh-btn',
+        `${lang}: Dashboard refresh must restore focus to #fa-oc-refresh-btn`
+      );
+
+      // 3. Unjoined visitor: Dashboard -> Join via Play Now focuses #fa-oc-join-name-input,
+      //    and Join -> Dashboard via Peek focuses #fa-oc-copy-btn
+      const visitorEnv = createClientEnv({
+        url: isEs
+          ? 'https://playmaker.best/es/games/top_transfers_p97.html'
+          : 'https://playmaker.best/games/top_transfers_p97.html',
+        lang,
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({ status: 'success', challenge: room }),
+        }),
+      });
+      const visitorTrigger = visitorEnv.document.getElementById('fa-open-challenge-btn');
+      visitorTrigger.focus();
+      visitorEnv.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge: room,
+        triggerEl: visitorTrigger,
+      });
+      const visitorModal = visitorEnv.document.getElementById('fa-open-challenge-modal');
+      const playNowBtn = visitorEnv.document.getElementById('fa-oc-play-now-btn');
+      assert.ok(playNowBtn, `${lang}: #fa-oc-play-now-btn should exist for unjoined visitor`);
+      playNowBtn.focus();
+      playNowBtn.onclick();
+      assert.strictEqual(
+        visitorEnv.document.activeElement?.id,
+        'fa-oc-join-name-input',
+        `${lang}: Dashboard -> Join must focus #fa-oc-join-name-input`
+      );
+      assert.ok(visitorModal.contains(visitorEnv.document.activeElement));
+
+      // 4. Join -> Dashboard via Peek focuses #fa-oc-copy-btn
+      const peekBtn = visitorEnv.document.getElementById('fa-oc-peek-board-btn');
+      peekBtn.focus();
+      peekBtn.onclick();
+      assert.strictEqual(
+        visitorEnv.document.activeElement?.id,
+        'fa-oc-copy-btn',
+        `${lang}: Join -> Dashboard via Peek must focus #fa-oc-copy-btn`
+      );
+
+      // 4b. Join -> Dashboard via immediate submit (already completed puzzle) focuses #fa-oc-copy-btn
+      const playNowBtn2 = visitorEnv.document.getElementById('fa-oc-play-now-btn');
+      playNowBtn2.onclick();
+      const joinNameInput = visitorEnv.document.getElementById('fa-oc-join-name-input');
+      joinNameInput.value = 'GuestPlayer';
+      const resultModal = new visitorEnv.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        titleId: 'modal-title',
+      });
+      resultModal.show({ won: true, score: 9, maxScore: 10, lives: 4, streak: 1 });
+      visitorEnv.FootyUI.FootyDialog.close(visitorEnv.document.getElementById('result-modal'));
+      const joinForm = visitorEnv.document.getElementById('fa-oc-join-form');
+      await joinForm.onsubmit({ preventDefault() {} });
+      assert.strictEqual(
+        visitorEnv.document.activeElement?.id,
+        'fa-oc-copy-btn',
+        `${lang}: Join -> Dashboard via immediate submit must focus #fa-oc-copy-btn`
+      );
+
+      // 5. Escape hides modal BEFORE FootyDialog.close restores trigger focus, with no re-entry
+      let hiddenBeforeFocusRestore = null;
+      const origFocus = headerBtn.focus;
+      headerBtn.focus = () => {
+        hiddenBeforeFocusRestore = modal.classList.contains('hidden');
+        origFocus();
+      };
+      env.document._dispatch('keydown', { key: 'Escape', preventDefault() {} });
+      assert.strictEqual(
+        hiddenBeforeFocusRestore,
+        true,
+        `${lang}: Modal must be hidden before focus is restored to trigger on Escape`
+      );
+      assert.strictEqual(
+        env.document.activeElement,
+        headerBtn,
+        `${lang}: Escape must restore focus to #fa-open-challenge-btn`
+      );
+      assert.strictEqual(env.FootyUI.FootyDialog.isOpen(modal), false);
+      headerBtn.focus = origFocus;
+
+      // 6. Dismissing Open Challenge banner moves focus to #guess-input (never document.body)
+      const ocDismissBtn = env.document.getElementById('fa-challenge-dismiss-btn');
+      assert.ok(ocDismissBtn, `${lang}: Open Challenge banner dismiss button should exist`);
+      ocDismissBtn.focus();
+      ocDismissBtn.click();
+      assert.notStrictEqual(
+        env.document.activeElement,
+        env.document.body,
+        `${lang}: Dismissing Open Challenge banner must not drop focus to document.body`
+      );
+      assert.strictEqual(
+        env.document.activeElement?.id,
+        'guess-input',
+        `${lang}: Dismissing Open Challenge banner should move focus to #guess-input`
+      );
+
+      // 7. Dismissing invalid challenge banner moves focus to #guess-input
+      env.FootyUI.renderInvalidChallengeBanner();
+      const invDismissBtn = env.document.getElementById('fa-challenge-dismiss-btn');
+      invDismissBtn.focus();
+      invDismissBtn.click();
+      assert.strictEqual(
+        env.document.activeElement?.id,
+        'guess-input',
+        `${lang}: Dismissing invalid challenge banner must preserve focus`
+      );
+    }
   });
 
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
