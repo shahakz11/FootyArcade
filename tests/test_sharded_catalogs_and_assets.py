@@ -1097,13 +1097,15 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                     f"{rel} has oversized inline script ({len(body.encode('utf-8'))} bytes)",
                 )
 
-        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) to accommodate the compact
-        # synchronous <head> PWA event buffer shim inlined via games/footy-consent-init.min.js.
+        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) for the compact synchronous <head>
+        # PWA event buffer shim inlined via games/footy-consent-init.min.js, and to 15.75 KB
+        # (+0.10 KB) after PR #592 added 4 strategy guide links to GEO:GAME_FOOTER_LINKS
+        # (+0.061 KB avg gz6 on main, from 15.605 KB to 15.667 KB).
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            15.65,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.65 KB budget",
+            15.75,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.75 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
@@ -1646,17 +1648,17 @@ vm.createContext(sandbox);
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
-        # must stay at least 10,000 B raw and 3,800 B gz6 below the pre-#518 split baseline
+        # must stay at least 10,000 B raw and 3,700 B gz6 below the pre-#518 split baseline
         # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
         # added to analytics.js in PR #525, the inline clear button / two-step Escape reset
         # added to dropdown.js in PR #532, the Open Challenge header trigger / lazy-loader
         # facade added to index.js in PR #539, the Transfermarkt club alias groups plus
-        # evidenceMentionsClub parity added to normalization.js in PR #562, and the centralized
+        # evidenceMentionsClub parity added to normalization.js in PR #562, the centralized
         # Pass & Play analytics mode gate / custom parameters added to analytics.js and index.js
-        # in PR #570. Measuring the full initial graph (rather than entry alone) keeps the guard
-        # accurate now that
-        # footy-shell.min.js shares the core chunks and gameplay-only helpers live in
-        # footy-ui.min.js instead of the shared core chunks.
+        # in PR #570, and the Lokomotiv Moscow / Red Bull Salzburg club alias groups added to
+        # normalization.js in PR #594. Measuring the full initial graph (rather than entry alone)
+        # keeps the guard accurate now that footy-shell.min.js shares the core chunks and
+        # gameplay-only helpers live in footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
             initial_raw,
             133827 - 10000,
@@ -1664,8 +1666,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 3800,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 3800} B with lazy FootyModal",
+            52294 - 3700,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 3700} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry
@@ -2045,6 +2047,85 @@ vm.createContext(sandbox);
         self.assertTrue(
             _validate_bump(manifest, bumped_manifest),
             "Guardrail must allow chunk rotation when ASSET_VERSION is incremented",
+        )
+
+    def test_share_chunk_excludes_challenge_ui_and_stays_within_budget(self):
+        """Verify games/chunks/share-*.js plus non-core static imports stay <= 24 KB raw and exclude challenge UI."""
+        codec_path = os.path.join(ROOT_DIR, "src", "footy-ui", "js", "challenge-codec.js")
+        share_src_path = os.path.join(ROOT_DIR, "src", "footy-ui", "js", "share.js")
+        self.assertTrue(os.path.isfile(codec_path), "Missing src/footy-ui/js/challenge-codec.js")
+
+        with open(codec_path, "r", encoding="utf-8") as f:
+            codec_src = f.read()
+        self.assertIsNone(
+            re.search(r"""(?:^|\n)\s*import\b[^;]*from\s+['"]\./""", codec_src),
+            "src/footy-ui/js/challenge-codec.js must not import other src/footy-ui/js/ modules",
+        )
+
+        with open(share_src_path, "r", encoding="utf-8") as f:
+            share_src = f.read()
+        self.assertIsNone(
+            re.search(r"""from\s+['"]\./challenge\.js['"]""", share_src),
+            "src/footy-ui/js/share.js must not import from ./challenge.js",
+        )
+
+        entry_path = os.path.join(ROOT_DIR, "games", "footy-ui.min.js")
+        with open(entry_path, "r", encoding="utf-8") as f:
+            entry_text = f.read()
+
+        core_chunks = set(re.findall(r'from"\./chunks/([^"]+\.js)"', entry_text))
+        share_chunks = sorted(
+            c
+            for c in set(re.findall(r'import\("\./chunks/([^"]+\.js)"\)', entry_text))
+            if c.startswith("share-")
+        )
+        self.assertEqual(
+            len(share_chunks),
+            1,
+            f"Expected exactly one dynamic share chunk in games/footy-ui.min.js; got {share_chunks}",
+        )
+
+        # Collect share-*.js and all non-core transitive static imports
+        visited = set()
+        queue = [share_chunks[0]]
+        while queue:
+            cur = queue.pop(0)
+            if cur in visited or cur in core_chunks:
+                continue
+            visited.add(cur)
+            chunk_path = os.path.join(ROOT_DIR, "games", "chunks", cur)
+            self.assertTrue(os.path.isfile(chunk_path), f"Missing share graph chunk {cur}")
+            with open(chunk_path, "r", encoding="utf-8") as f:
+                chunk_text = f.read()
+            for dep in re.findall(r'from"\./([^"]+\.js)"', chunk_text):
+                if dep not in core_chunks and dep not in visited:
+                    queue.append(dep)
+
+        total_raw = 0
+        forbidden_challenge_ui_tokens = (
+            "openOpenChallengeModal",
+            "fa-oc-modal",
+            "createOpenChallenge",
+            "renderOpenChallengeBanner",
+            "fa-challenge-banner",
+        )
+        for chunk_name in sorted(visited):
+            chunk_path = os.path.join(ROOT_DIR, "games", "chunks", chunk_name)
+            with open(chunk_path, "rb") as f:
+                cbytes = f.read()
+            total_raw += len(cbytes)
+            ctext = cbytes.decode("utf-8")
+            for token in forbidden_challenge_ui_tokens:
+                self.assertNotIn(
+                    token,
+                    ctext,
+                    f"Share chunk graph file {chunk_name} must not bundle challenge UI symbol {token!r}",
+                )
+
+        self.assertLessEqual(
+            total_raw,
+            24000,
+            f"Share chunk graph ({sorted(visited)}) raw size {total_raw} B must stay <= 24000 B",
         )
 
 
