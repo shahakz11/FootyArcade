@@ -1170,6 +1170,13 @@ export function renderOpenChallengeBanner(challenge) {
       banner.remove ? banner.remove() : banner.classList?.add('hidden');
     };
   }
+  const lobbyBtn = $id('fa-oc-lobby-btn');
+  if (lobbyBtn) {
+    lobbyBtn.classList?.add('is-active');
+    lobbyBtn.setAttribute?.('aria-pressed', 'true');
+    const lbl = lobbyBtn.querySelector?.('span');
+    if (lbl) lbl.textContent = boardLabel;
+  }
   return banner;
 }
 
@@ -1198,17 +1205,13 @@ export function closeOpenChallengeModal() {
   FootyDialog.close(modal);
 }
 
-function _renderOpenChallengeHeader(title, subtitle) {
+function _ocSetCardBody(card, title, subtitle, bodyHtml) {
   const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
-  return (
-    `<div class="fa-oc-header">` +
-    `<div class="fa-oc-header-copy">` +
-    `<h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2>` +
-    `<p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p>` +
-    `</div>` +
-    `<button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button>` +
-    `</div>`
-  );
+  card.innerHTML =
+    `<div class="fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div>` +
+    `<div class="fa-oc-body">${bodyHtml}</div>`;
+  const closeBtn = _ocQ(card, 'fa-oc-close-btn');
+  if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
 }
 
 function _resolvePuzzleSubtitle(gameId, puzzleNum, creatorName) {
@@ -1261,18 +1264,16 @@ function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry }
   );
   const cta = _ocT('oc_create_cta', 'Create & Copy Link', 'Crear y Copiar Enlace');
 
-  card.innerHTML =
-    _renderOpenChallengeHeader(title, sub) +
-    `<div class="fa-oc-body">` +
+  _ocSetCardBody(
+    card,
+    title,
+    sub,
     `<p class="fa-oc-desc">${escapeStatsHtml(desc)}</p>` +
-    `<form id="fa-oc-create-form" class="fa-oc-form" novalidate>` +
-    _renderOcNameFields('fa-oc-name-input') +
-    `<button id="fa-oc-submit-create-btn" type="submit" class="fa-oc-primary-btn">${faIconSvg(ICON_EMOJI_EVENTS, 17)}<span>${escapeStatsHtml(cta)}</span></button>` +
-    `</form>` +
-    `</div>`;
-
-  const closeBtn = _ocQ(card, 'fa-oc-close-btn');
-  if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
+      `<form id="fa-oc-create-form" class="fa-oc-form" novalidate>` +
+      _renderOcNameFields('fa-oc-name-input') +
+      `<button id="fa-oc-submit-create-btn" type="submit" class="fa-oc-primary-btn">${faIconSvg(ICON_EMOJI_EVENTS, 17)}<span>${escapeStatsHtml(cta)}</span></button>` +
+      `</form>`
+  );
 
   const form = _ocQ(card, 'fa-oc-create-form');
   const input = _ocQ(card, 'fa-oc-name-input');
@@ -1351,20 +1352,18 @@ function _renderJoinView(card, challenge) {
   const joinCta = _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar');
   const boardCta = _ocT('oc_view_board', 'View Leaderboard', 'Ver Clasificación');
 
-  card.innerHTML =
-    _renderOpenChallengeHeader(title, sub) +
-    `<div class="fa-oc-body">` +
+  _ocSetCardBody(
+    card,
+    title,
+    sub,
     `<div class="fa-oc-invite-pill">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${invitedCopy}</span></div>` +
-    `<p class="fa-oc-count-meta">${escapeStatsHtml(countBadge)}</p>` +
-    `<form id="fa-oc-join-form" class="fa-oc-form" novalidate>` +
-    _renderOcNameFields('fa-oc-join-name-input') +
-    `<button id="fa-oc-join-submit-btn" type="submit" class="fa-oc-primary-btn">${escapeStatsHtml(joinCta)}</button>` +
-    `<button id="fa-oc-peek-board-btn" type="button" class="fa-oc-secondary-btn">${faIconSvg(ICON_LEADERBOARD, 16)}<span>${escapeStatsHtml(boardCta)}</span></button>` +
-    `</form>` +
-    `</div>`;
-
-  const closeBtn = _ocQ(card, 'fa-oc-close-btn');
-  if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
+      `<p class="fa-oc-count-meta">${escapeStatsHtml(countBadge)}</p>` +
+      `<form id="fa-oc-join-form" class="fa-oc-form" novalidate>` +
+      _renderOcNameFields('fa-oc-join-name-input') +
+      `<button id="fa-oc-join-submit-btn" type="submit" class="fa-oc-primary-btn">${escapeStatsHtml(joinCta)}</button>` +
+      `<button id="fa-oc-peek-board-btn" type="button" class="fa-oc-secondary-btn">${faIconSvg(ICON_LEADERBOARD, 16)}<span>${escapeStatsHtml(boardCta)}</span></button>` +
+      `</form>`
+  );
 
   const form = _ocQ(card, 'fa-oc-join-form');
   const input = _ocQ(card, 'fa-oc-join-name-input');
@@ -1497,6 +1496,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
       `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn">${escapeStatsHtml(playLabel)}</button>` +
       `</div>`;
   } else {
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
     const rowsHtml = ranked
       .map((row) => {
         const isMe = row.participantId === myParticipantId;
@@ -1505,21 +1505,17 @@ function _renderDashboardView(card, challenge, opts = {}) {
         );
         const fmt = formatChallengeStats({
           gameId: challenge.gameId,
-          score: Number.isFinite(Number(row.score)) ? Number(row.score) : 0,
-          maxScore: Number.isFinite(Number(row.maxScore)) ? Number(row.maxScore) : 0,
-          lives: Number.isFinite(Number(row.lives)) ? Number(row.lives) : 0,
+          score: num(row.score),
+          maxScore: num(row.maxScore),
+          lives: num(row.lives),
           outcome: row.outcome,
           lang: isSpanishLocale() ? 'es' : 'en',
         });
-        const medal =
-          row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `#${row.rank}`;
+        const medal = ['🥇', '🥈', '🥉'][row.rank - 1] || `#${row.rank}`;
         const outcomeCls =
           row.outcome === 'win' ? 'is-win' : row.outcome === 'partial' ? 'is-partial' : 'is-loss';
         const livesText = Number.isFinite(Number(row.lives)) ? `❤️ ${Number(row.lives)}` : '—';
-        const timeText =
-          Number.isFinite(Number(row.solveTimeSec)) && Number(row.solveTimeSec) > 0
-            ? formatSolveTime(row.solveTimeSec)
-            : '—';
+        const timeText = num(row.solveTimeSec) > 0 ? formatSolveTime(row.solveTimeSec) : '—';
         const raritySub =
           row.rarityScore != null && Number.isFinite(Number(row.rarityScore))
             ? `<span class="fa-oc-substat">💎 ${Math.round(Number(row.rarityScore))}</span>`
@@ -1572,29 +1568,27 @@ function _renderDashboardView(card, challenge, opts = {}) {
     ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
     : '';
 
-  card.innerHTML =
-    _renderOpenChallengeHeader(title, sub) +
-    `<div class="fa-oc-body">` +
+  _ocSetCardBody(
+    card,
+    title,
+    sub,
     returningBanner +
-    `<div class="fa-oc-share-bar">` +
-    `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(copyLabel)}" />` +
-    `<div class="fa-oc-share-actions">` +
-    `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
-    `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
-    `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span></button>` +
-    `</div>` +
-    `</div>` +
-    `<div class="fa-oc-summary-strip">` +
-    `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_players', 'Players', 'Jugadores'))}</span></div>` +
-    `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_solved', 'Solved', 'Resueltos'))}</span></div>` +
-    `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_best_time', 'Best Time', 'Mejor Tiempo'))}</span></div>` +
-    `</div>` +
-    boardHtml +
-    playCtaHtml +
-    `</div>`;
-
-  const closeBtn = _ocQ(card, 'fa-oc-close-btn');
-  if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
+      `<div class="fa-oc-share-bar">` +
+      `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(copyLabel)}" />` +
+      `<div class="fa-oc-share-actions">` +
+      `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
+      `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
+      `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span></button>` +
+      `</div>` +
+      `</div>` +
+      `<div class="fa-oc-summary-strip">` +
+      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_players', 'Players', 'Jugadores'))}</span></div>` +
+      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_solved', 'Solved', 'Resueltos'))}</span></div>` +
+      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_best_time', 'Best Time', 'Mejor Tiempo'))}</span></div>` +
+      `</div>` +
+      boardHtml +
+      playCtaHtml
+  );
 
   const copyBtn = _ocQ(card, 'fa-oc-copy-btn');
   if (copyBtn) {
@@ -1774,9 +1768,12 @@ export async function initOpenChallenge() {
   }
 
   const existing = getActiveOpenChallenge(meta.gameId, meta.puzzleNum, meta.leagueSlug);
-  if (existing) {
-    renderOpenChallengeBanner(existing);
-    return existing;
+  const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(window.location.search || '');
+  if (existing) renderOpenChallengeBanner(existing);
+  if (wantsOc) {
+    openOpenChallengeModal(
+      existing ? { mode: 'dashboard', challenge: existing } : { mode: 'create' }
+    );
   }
-  return null;
+  return existing || null;
 }

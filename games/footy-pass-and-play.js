@@ -761,24 +761,16 @@
     });
     hiddenSoloNodes = [];
     if (typeof document === 'undefined') return;
+    const hideEl = (el) => {
+      if (!el) return;
+      hiddenSoloNodes.push({ el, prevDisplay: el.style.display });
+      el.style.display = 'none';
+    };
     const livesBar = document.getElementById('fa-lives-bar');
-    if (livesBar) {
-      hiddenSoloNodes.push({ el: livesBar, prevDisplay: livesBar.style.display });
-      livesBar.style.display = 'none';
-    } else {
-      // More or Less uses #status-hud with [data-fa-heart]
-      const hud = document.getElementById('status-hud');
-      const heartBox = hud?.querySelector?.('[data-fa-heart]');
-      if (heartBox) {
-        hiddenSoloNodes.push({ el: heartBox, prevDisplay: heartBox.style.display });
-        heartBox.style.display = 'none';
-      }
-    }
-    const leagueBar = document.getElementById('fa-league-mode-bar');
-    if (leagueBar) {
-      hiddenSoloNodes.push({ el: leagueBar, prevDisplay: leagueBar.style.display });
-      leagueBar.style.display = 'none';
-    }
+    if (livesBar) hideEl(livesBar);
+    else hideEl(document.getElementById('status-hud')?.querySelector?.('[data-fa-heart]'));
+    hideEl(document.getElementById('fa-league-mode-bar'));
+    hideEl(document.getElementById('fa-oc-lobby-btn'));
     const triggerBtn = document.getElementById('pnp-trigger-btn');
     if (triggerBtn) {
       triggerBtn.setAttribute('aria-pressed', 'true');
