@@ -309,17 +309,20 @@
   const DEFAULT_RARITY_BUCKETS = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
   const NEUTRAL_RARITY_WEIGHT = 50;
   const slotBenchmarkCache = new WeakMap();
+  const rarityLookupCache = new WeakMap();
 
   const resolveRarityTable = (buckets) =>
     isArr(buckets) && buckets.length > 0 ? buckets : DEFAULT_RARITY_BUCKETS;
 
+  const fallbackNormalizer = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .trim();
+
   function resolveNormalizer(normFn) {
     if (isFn(normFn)) return normFn;
     if (typeof FootyUI !== 'undefined' && isFn(FootyUI.normalizeStr)) return FootyUI.normalizeStr;
-    return (s) =>
-      String(s || '')
-        .toLowerCase()
-        .trim();
+    return fallbackNormalizer;
   }
 
   const HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -342,23 +345,38 @@
     return isNum(weight) ? weight : NEUTRAL_RARITY_WEIGHT;
   }
 
+  // Memoized by candidates ref -> normalizer fn ref -> weightStr -> length|buckets.
+  // In-place mutation of candidates elements without changing length is unsupported,
+  // matching the slotBenchmarkCache contract in getSlotRarityBenchmarks.
   function createRarityLookup(candidates, weightStr, buckets, normFn) {
     if (!isArr(candidates) || !isStr(weightStr) || !weightStr.length) {
       return () => NEUTRAL_RARITY_WEIGHT;
     }
     const normalize = resolveNormalizer(normFn);
+    const table = resolveRarityTable(buckets);
+    const metaKey = `${candidates.length}|${table === DEFAULT_RARITY_BUCKETS ? '' : table}`;
+    let byNorm = rarityLookupCache.get(candidates);
+    let byWeight = byNorm?.get(normalize);
+    let byMeta = byWeight?.get(weightStr);
+    if (byMeta?.has(metaKey)) return byMeta.get(metaKey);
+
     const map = new Map();
     for (let i = 0; i < candidates.length; i++) {
       const entry = candidates[i];
-      const w = getRarityWeightAtIndex(i, weightStr, buckets);
+      const w = getRarityWeightAtIndex(i, weightStr, table);
       if (isStr(entry) && !map.has(entry)) map.set(entry, w);
       const normName = normalize(extractCandidateName(entry));
       if (normName && !map.has(normName)) map.set(normName, w);
     }
-    return (playerName) =>
+    const lookup = (playerName) =>
       playerName
         ? (map.get(playerName) ?? map.get(normalize(playerName)) ?? NEUTRAL_RARITY_WEIGHT)
         : NEUTRAL_RARITY_WEIGHT;
+    if (!byNorm) rarityLookupCache.set(candidates, (byNorm = new WeakMap()));
+    if (!byWeight) byNorm.set(normalize, (byWeight = new Map()));
+    if (!byMeta) byWeight.set(weightStr, (byMeta = new Map()));
+    byMeta.set(metaKey, lookup);
+    return lookup;
   }
 
   function lookupPlayerRarityWeight(playerName, candidates, weightStr, buckets, normFn) {

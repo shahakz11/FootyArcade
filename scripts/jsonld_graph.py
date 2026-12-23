@@ -650,11 +650,10 @@ def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=Non
         name = "Conjunto de Datos de Fútbol de Playmaker"
         description = (
             f"Registros verificados de Transfermarkt hasta {default_label} "
-            f"({mol_label} para Más o Menos) y actas oficiales UEFA/FIFA para Once Inicial."
+            f"(cobertura 1990/{mol_iso}, {mol_label}, para Más o Menos) y actas oficiales UEFA/FIFA para Once Inicial."
         )
-        temporal_coverage = (
-            f"1990/{default_iso} ({default_label}); Más o Menos: 1990/{mol_iso} ({mol_label})"
-        )
+        temporal_coverage = f"1990/{default_iso}"
+        license_url = f"{SITE_URL}/es/terms.html"
         variables = [
             "Importes de fichajes en euros (EUR)",
             "Partidos oficiales de clubes senior",
@@ -666,11 +665,10 @@ def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=Non
         name = "Playmaker Football Trivia Dataset"
         description = (
             f"Verified Transfermarkt football records through {default_label} "
-            f"({mol_label} for More or Less) plus official UEFA/FIFA match sheets for Lin'em Up."
+            f"(1990/{mol_iso}, {mol_label}, for More or Less) plus official UEFA/FIFA match sheets for Lin'em Up."
         )
-        temporal_coverage = (
-            f"1990/{default_iso} ({default_label}); More or Less: 1990/{mol_iso} ({mol_label})"
-        )
+        temporal_coverage = f"1990/{default_iso}"
+        license_url = f"{SITE_URL}/terms.html"
         variables = [
             "Transfer fees in Euros (EUR)",
             "Senior club appearances",
@@ -685,6 +683,7 @@ def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=Non
         "name": name,
         "description": description,
         "url": url,
+        "license": license_url,
         "inLanguage": "es" if is_es else "en",
         "isAccessibleForFree": True,
         "creator": {"@id": ORG_ID},
