@@ -359,8 +359,14 @@
       pnpPromise = new Promise((res, rej) => {
         const s = document.createElement('script');
         s.src = url;
-        s.onload = () => (getPnp() ? res(getPnp()) : rej());
-        s.onerror = rej;
+        const fail = (e) => {
+          pnpPromise = null;
+          if (s.remove) s.remove();
+          else s.parentNode?.removeChild?.(s);
+          rej(e);
+        };
+        s.onload = () => (getPnp() ? res(getPnp()) : fail());
+        s.onerror = fail;
         target.appendChild(s);
       });
       return pnpPromise;
@@ -1244,7 +1250,7 @@
               },
             })
           )
-          .catch(() => {});
+          .catch(() => FootyUI?.notifyLoadError?.());
       $('pnp-trigger-btn')?.addEventListener('click', openPnp);
       try {
         if (new URLSearchParams(window.location?.search || '').get('mode') === 'pass-and-play') {

@@ -13,6 +13,7 @@
 
 import {
   $id,
+  _once,
   enforceCanonicalDomain,
   isSpanishLocale,
   mountStatsTrigger as _mountStatsTrigger,
@@ -27,12 +28,13 @@ import {
   getDisplayPrefs,
   setDisplayPrefs,
   applyDisplayPrefs,
+  registerServiceWorker,
   remapEmojiGrid,
 } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum } from './registry.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
-import { toast } from './notifications.js';
+import { toast, notifyLoadError, _runLazy, _bindLazy } from './notifications.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
 import {
@@ -53,21 +55,17 @@ if (import.meta.url) {
 }
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
-const _once = (fn) => {
-  let p;
-  return () => (p ??= fn());
-};
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 
 const mountSettingsTrigger = () =>
-  _mountSettingsTrigger((b) => loadSettings().then((m) => m.openSettingsModal(b)));
+  _mountSettingsTrigger((b) => _runLazy(loadSettings, (m) => m.openSettingsModal(b)));
 
 const mountLobbyStatsTrigger = () => {
   if (getActiveGameMetadata()?.gameId === 'lobby') {
-    _mountStatsTrigger('lobby', (b) => loadStats().then((m) => m.openStatsModal('lobby', b)));
+    _mountStatsTrigger('lobby', (b) => _runLazy(loadStats, (m) => m.openStatsModal('lobby', b)));
   }
 };
 
@@ -86,19 +84,13 @@ function initFootyShellRuntime(global) {
       if (!el) return;
       if (el.id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats') {
         e.preventDefault?.();
-        loadStats().then((m) => m.openStatsModal('lobby', el));
+        _runLazy(loadStats, (m) => m.openStatsModal('lobby', el));
         return;
       }
       if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
-      loadFeedback().then((m) => m.openFeedback(el));
+      _runLazy(loadFeedback, (m) => m.openFeedback(el));
     });
   }
-
-  const _bindLazy = (target, load, names) => {
-    for (const name of names.split(',')) {
-      target[name] = (...args) => load().then((m) => m[name](...args));
-    }
-  };
 
   // ────────────────────────────────────────────────────────
   // Public Shell API
@@ -116,6 +108,7 @@ function initFootyShellRuntime(global) {
     remapEmojiGrid,
     todayStr,
     toast,
+    notifyLoadError,
     getActiveGameMetadata,
     flushAnalyticsBatch,
     trackEvent,
@@ -136,7 +129,7 @@ function initFootyShellRuntime(global) {
     FootyConsent,
   });
 
-  for (const [load, names] of [
+  _bindLazy(global.FootyUI, [
     [
       loadFeedback,
       'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
@@ -144,9 +137,7 @@ function initFootyShellRuntime(global) {
     [loadStats, 'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData'],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
-  ]) {
-    _bindLazy(global.FootyUI, load, names);
-  }
+  ]);
 
   global.FootyConsent = FootyConsent;
 
@@ -158,18 +149,14 @@ function initFootyShellRuntime(global) {
       !FootyConsent.getConsent() &&
       /utm_medium=outreach_email/i.test(global.location?.search || '')
     ) {
-      global.FootyUI.trackOutreachReferralLanding();
+      _runLazy(loadFeedback, (m) => m.trackOutreachReferralLanding(), 1);
     }
     mountFeedbackTrigger();
     if ($id('contact-form') || $id('report-bug-form')) {
-      loadFeedback().then((m) => m.initSupportForms());
+      _runLazy(loadFeedback, (m) => m.initSupportForms(), 1);
     }
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const regSW = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
-      if (document.readyState === 'complete') regSW();
-      else window.addEventListener('load', regSW, { once: true });
-    }
-    loadPwa().then((m) => m.initPWAInstall(true));
+    registerServiceWorker();
+    _runLazy(loadPwa, (m) => m.initPWAInstall(true), 1);
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();
     mountLobbyStatsTrigger();

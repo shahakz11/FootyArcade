@@ -5,7 +5,6 @@ import {
   isSpanishLocale,
   uiT,
   _tKey,
-  fetchGiphyGif,
   escapeStatsHtml,
   faIconSvg,
   ICON_CHECK_CIRCLE,
@@ -25,6 +24,7 @@ import {
   formatSolveTime,
   playSfx,
 } from './core.js';
+import { fetchGiphyGif } from './giphy.js';
 
 const ICON_BELL = 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0';
 import { runtimeState } from './state.js';

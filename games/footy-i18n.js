@@ -139,6 +139,7 @@
       toast_invalid_selection: 'Please select an option from the dropdown list.',
       toast_life_added: '+1 Life! ❤️',
       toast_hint_revealed: 'Hint revealed! 💡',
+      toast_load_error: 'Could not load. Check your connection.',
 
       // Top-10 Shared Engine & Mode Labels
       puzzle_badge_current: 'PUZZLE #{num}',
@@ -739,6 +740,7 @@
       toast_invalid_selection: 'Por favor selecciona una opción de la lista desplegable.',
       toast_life_added: '¡+1 Vida! ❤️',
       toast_hint_revealed: '¡Pista revelada! 💡',
+      toast_load_error: 'No se pudo cargar. Comprueba tu conexión.',
 
       // Top-10 Shared Engine & Mode Labels
       puzzle_badge_current: 'PUZZLE #{num}',

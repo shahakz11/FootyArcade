@@ -43,6 +43,15 @@
   const $id = (s) => document.getElementById(s);
   const $el = (t) => document.createElement(t);
 
+  const _once = (fn) => {
+    let p;
+    return () =>
+      (p ??= fn().catch((e) => {
+        p = null;
+        throw e;
+      }));
+  };
+
   // ── Global Configuration ──────────────────────────────────
   const FEEDBACK_WEBHOOK_URL =
     'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
@@ -52,15 +61,15 @@
     const loc = typeof window !== 'undefined' && window.location;
     if (!loc) return false;
     const { hostname: h, pathname: p } = loc;
-    if (h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com') {
-      loc.replace(`https://playmaker.best${p}${loc.search}${loc.hash}`);
-      return true;
-    }
-    if (p.startsWith('/templates/') || p.includes('_template.html')) {
-      loc.replace('https://playmaker.best/');
-      return true;
-    }
-    return false;
+    const base = 'https://playmaker.best';
+    const u =
+      h === 'footyarcade.web.app' || h === 'footyarcade.firebaseapp.com'
+        ? `${base}${p}${loc.search}${loc.hash}`
+        : p.startsWith('/templates/') || p.includes('_template.html')
+          ? `${base}/`
+          : '';
+    if (u) loc.replace(u);
+    return Boolean(u);
   }
 
   const isSpanishLocale = () => {
@@ -103,27 +112,6 @@
       }
     }
     return fallback;
-  }
-
-  function fetchGiphyGif(query, callback) {
-    const q = String(query || '')
-      .trim()
-      .replace(/\s+/g, ' ')
-      .slice(0, 80);
-    if (!q || !FEEDBACK_WEBHOOK_URL) return callback(null);
-    fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
-      .then((r) => {
-        if (!r?.ok) throw new Error(r?.status);
-        return r.json();
-      })
-      .then((d) => {
-        const u = typeof d?.gifUrl === 'string' ? d.gifUrl.trim() : '';
-        callback(/^https?:\/\//i.test(u) ? u : null);
-      })
-      .catch((err) => {
-        console.warn('Giphy:', err);
-        callback(null);
-      });
   }
 
   // ────────────────────────────────────────────────────────
@@ -243,12 +231,11 @@
   function mountStatsTrigger(gameId, onOpenStats) {
     if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
 
-    const isEs = isSpanishLocale();
     const statsBtn = createHeaderIconBtn(
       'stats-btn',
       'fa-header-stats-btn',
-      _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
-      _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
+      _tKey('stats_btn_aria', isSpanishLocale() ? 'Ver estadísticas' : 'View statistics'),
+      _tKey('stats_title', isSpanishLocale() ? 'Estadísticas' : 'Statistics'),
       'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
       onOpenStats
     );
@@ -274,12 +261,11 @@
     const header = document.querySelector?.('header');
     if (!header) return;
 
-    const isEs = isSpanishLocale();
     const btn = createHeaderIconBtn(
       'fa-settings-btn',
       'fa-header-settings-btn',
-      _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
-      _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
+      _tKey('settings_btn_aria', isSpanishLocale() ? 'Ajustes de pantalla' : 'Display settings'),
+      _tKey('settings_title', isSpanishLocale() ? 'Ajustes' : 'Settings'),
       'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
       onOpenSettings
     );
@@ -317,12 +303,6 @@
 
   // ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
   const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
-  const DEFAULT_DISPLAY_PREFS = Object.freeze({
-    theme: 'dark',
-    contrast: 'default',
-    sound: 'on',
-  });
-
   let _memoryDisplayPrefs = null;
 
   const _normalizePrefs = (r) => ({
@@ -336,25 +316,34 @@
       const raw = localStorage?.getItem(DISPLAY_PREFS_STORAGE_KEY);
       if (raw) return { ...(_memoryDisplayPrefs = _normalizePrefs(JSON.parse(raw))) };
     } catch (_) {}
-    return { ...(_memoryDisplayPrefs || DEFAULT_DISPLAY_PREFS) };
+    return _memoryDisplayPrefs ? { ..._memoryDisplayPrefs } : _normalizePrefs();
   }
 
   function applyDisplayPrefs(prefs) {
     const n = (_memoryDisplayPrefs = _normalizePrefs(prefs));
     const root = typeof document !== 'undefined' && document.documentElement;
     if (root) {
+      const isLight = n.theme === 'light';
       root.setAttribute?.('data-theme', n.theme);
       root.setAttribute?.('data-contrast', n.contrast);
-      root.classList?.[n.theme === 'light' ? 'remove' : 'add']('dark');
+      root.classList?.[isLight ? 'remove' : 'add']('dark');
       let meta = document.querySelector?.('meta[name="theme-color"]');
       if (!meta && document.head && document.createElement) {
         meta = $el('meta');
         meta.setAttribute('name', 'theme-color');
         document.head.appendChild(meta);
       }
-      meta?.setAttribute?.('content', n.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
+      meta?.setAttribute?.('content', isLight ? '#f6f7f9' : '#0e0e0e');
     }
     return n;
+  }
+
+  function registerServiceWorker() {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const regSW = () => navigator.serviceWorker.register('/sw.js').catch(() => {});
+      if (document.readyState === 'complete') regSW();
+      else window.addEventListener('load', regSW, { once: true });
+    }
   }
 
   function _syncSettingsSwitchStates(prefs) {
@@ -389,23 +378,22 @@
     applyDisplayPrefs(next);
     _syncSettingsSwitchStates(next);
     try {
+      const ev = 'footy:display-prefs-changed';
+      const detail = { ...next };
       window?.dispatchEvent?.(
-        typeof CustomEvent === 'function'
-          ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-          : { type: 'footy:display-prefs-changed', detail: { ...next } }
+        typeof CustomEvent === 'function' ? new CustomEvent(ev, { detail }) : { type: ev, detail }
       );
     } catch (_) {}
     return next;
   }
 
   const isPendingLeagueLoad = (gameId) => {
-    if (typeof window === 'undefined' || window.FootyLeagueMode?.active) return false;
-    const { search, pathname } = window.location || {};
+    if (typeof window === 'undefined') return false;
     const lm = window.FootyLeagueMode;
+    if (lm?.active) return false;
+    const { search, pathname } = window.location || {};
     return Boolean(
-      lm?.parseLeagueParams
-        ? lm.parseLeagueParams(search, pathname, gameId)
-        : window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId)
+      (lm?.parseLeagueParams || window.FootyUI?.hasPendingLeagueParam)?.(search, pathname, gameId)
     );
   };
 
@@ -2453,30 +2441,44 @@
   // ── Module: src/footy-ui/js/notifications.js ──
   // Theme-aware toast notifications
 
-  function toast(msg, type = 'info', opts = {}) {
-    let container = $id('fa-toast-container');
-    if (!container) {
-      container = $el('div');
-      container.id = 'fa-toast-container';
-      document.body.appendChild(container);
+  function toast(msg, type = 'info', opts) {
+    let c = $id('fa-toast-container');
+    if (!c) {
+      c = $el('div');
+      c.id = 'fa-toast-container';
+      document.body.appendChild(c);
     }
-
     const item = $el('div');
     item.className = `fa-toast-item fa-toast-${type}`;
     item.textContent = msg;
-
-    container.appendChild(item);
-
-    if (!opts || !opts.silentAnnounce) {
+    c.appendChild(item);
+    if (!opts?.silentAnnounce)
       FootyAnnouncer.announce(msg, type === 'error' ? 'assertive' : 'polite');
-    }
-
-    // Auto remove after animation finishes
     setTimeout(() => {
       item.style.opacity = '0';
       setTimeout(() => item.remove(), 300);
     }, 2200);
   }
+
+  function notifyLoadError() {
+    toast(
+      _tKey(
+        'toast_load_error',
+        isSpanishLocale()
+          ? 'No se pudo cargar. Comprueba tu conexión.'
+          : 'Could not load. Check your connection.'
+      ),
+      'error'
+    );
+  }
+
+  const _runLazy = (load, fn, silent) => load().then(fn, silent ? () => {} : notifyLoadError);
+
+  const _bindLazy = (target, pairs) => {
+    for (const [load, names] of pairs)
+      for (const name of names.split(','))
+        target[name] = (...args) => _runLazy(load, (m) => m[name](...args));
+  };
 
   // ── Module: src/footy-ui/js/dropdown.js ──
   // Unified accessible autocomplete combobox component
@@ -13623,7 +13625,10 @@
     if (typeof globalThis !== 'undefined' && globalThis.FootyScorecardImage) {
       return Promise.resolve(globalThis.FootyScorecardImage);
     }
-    return (_scorecardModPromise ??= import('./scorecard-image.js'));
+    return (_scorecardModPromise ??= import('./scorecard-image.js').catch((err) => {
+      _scorecardModPromise = null;
+      throw err;
+    }));
   }
 
   function _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum) {
@@ -13881,6 +13886,30 @@
     );
     _showManualCopyBox(text);
     return false;
+  }
+
+  // ── Module: src/footy-ui/js/giphy.js ──
+  // Lazy-only Giphy proxy helper (used by modal.js and var.js)
+
+  function fetchGiphyGif(query, callback) {
+    const q = String(query || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 80);
+    if (!q || !FEEDBACK_WEBHOOK_URL) return callback(null);
+    fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
+      .then((r) => {
+        if (!r?.ok) throw new Error(r?.status);
+        return r.json();
+      })
+      .then((d) => {
+        const u = typeof d?.gifUrl === 'string' ? d.gifUrl.trim() : '';
+        callback(/^https?:\/\//i.test(u) ? u : null);
+      })
+      .catch((err) => {
+        console.warn('Giphy:', err);
+        callback(null);
+      });
   }
 
   // ── Module: src/footy-ui/js/var.js ──
@@ -16128,6 +16157,7 @@
       formatSolveTime,
       createSolveTimer,
       toast,
+      notifyLoadError,
       confirm: confirmModal,
       showFeedback,
       openFeedback,

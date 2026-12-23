@@ -736,7 +736,10 @@ function _loadScorecardImage() {
   if (typeof globalThis !== 'undefined' && globalThis.FootyScorecardImage) {
     return Promise.resolve(globalThis.FootyScorecardImage);
   }
-  return (_scorecardModPromise ??= import('./scorecard-image.js'));
+  return (_scorecardModPromise ??= import('./scorecard-image.js').catch((err) => {
+    _scorecardModPromise = null;
+    throw err;
+  }));
 }
 
 function _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum) {
