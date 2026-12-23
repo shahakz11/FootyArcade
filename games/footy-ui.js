@@ -9897,12 +9897,11 @@
     }
   }
 
-  // ── Module: src/footy-ui/js/challenge.js ──
-  // Stateless URL challenge links, arrival banner, head-to-head comparison, and display-name storage
+  // ── Module: src/footy-ui/js/challenge-codec.js ──
+  // Pure stateless URL challenge payload codec and display-name storage helpers
 
   const CHALLENGE_SCHEMA_VERSION = 1;
   const CHALLENGE_NAME_STORAGE_KEY = 'fa_challenge_name';
-  const CHALLENGE_SESSION_PREFIX = 'fa_challenge_';
   const MAX_CHALLENGE_NAME_LEN = 16;
   const MAX_ENCODED_LEN = 200;
   const MAX_REASONABLE_SCORE = 100;
@@ -9912,56 +9911,6 @@
   const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
   const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
-
-  function getChallengeModeMeta(gameId) {
-    const entry = gameId ? GAMES_REGISTRY.find((g) => g.id === gameId) : null;
-    const initialLives =
-      entry && Number.isInteger(entry.initialLives) && entry.initialLives >= 0
-        ? entry.initialLives
-        : null;
-    const lowerIsBetter = Boolean(entry?.lowerIsBetter);
-    return {
-      gameId: entry?.id || String(gameId || ''),
-      initialLives,
-      hasLives: initialLives === null ? true : initialLives > 0,
-      lowerIsBetter,
-    };
-  }
-
-  function formatChallengeStats({ gameId, score, maxScore, lives, outcome, lang } = {}) {
-    const isEs = lang ? lang === 'es' : isSpanishLocale();
-    const resolvedLang = isEs ? 'es' : 'en';
-    const mode = getChallengeModeMeta(gameId);
-    const showLives = mode.hasLives;
-    const isLowerLoss = mode.lowerIsBetter && (outcome === 'loss' || outcome === 'l');
-    const scoreRatio = `${score}/${maxScore}`;
-
-    let scoreText;
-    if (isLowerLoss) {
-      scoreText = _tKey('outcome_missed', isEs ? 'Fallado' : 'Missed', {}, resolvedLang);
-    } else if (mode.lowerIsBetter) {
-      scoreText = _tKey(
-        'ch_clues',
-        isEs ? `${scoreRatio} pistas` : `${scoreRatio} clues`,
-        { score, maxScore },
-        resolvedLang
-      );
-    } else {
-      scoreText = scoreRatio;
-    }
-
-    const livesText = showLives ? `❤️ ${lives}` : '';
-    const bannerTarget = showLives && !isLowerLoss ? `${scoreText} (${lives} ❤️)` : scoreText;
-
-    return {
-      scoreText,
-      livesText,
-      bannerTarget,
-      showLives,
-      isLowerIsBetter: mode.lowerIsBetter,
-      isLowerLoss,
-    };
-  }
 
   function utf8ToBytes(str) {
     const bytes = [];
@@ -10111,6 +10060,61 @@
     if (parsed.r !== undefined) decoded.rarityScore = parsed.r;
     if (parsed.t !== undefined) decoded.solveTimeSec = parsed.t;
     return decoded;
+  }
+
+  // ── Module: src/footy-ui/js/challenge.js ──
+  // Stateless URL challenge links, arrival banner, head-to-head comparison, and display-name storage
+
+  const CHALLENGE_SESSION_PREFIX = 'fa_challenge_';
+
+  function getChallengeModeMeta(gameId) {
+    const entry = gameId ? GAMES_REGISTRY.find((g) => g.id === gameId) : null;
+    const initialLives =
+      entry && Number.isInteger(entry.initialLives) && entry.initialLives >= 0
+        ? entry.initialLives
+        : null;
+    const lowerIsBetter = Boolean(entry?.lowerIsBetter);
+    return {
+      gameId: entry?.id || String(gameId || ''),
+      initialLives,
+      hasLives: initialLives === null ? true : initialLives > 0,
+      lowerIsBetter,
+    };
+  }
+
+  function formatChallengeStats({ gameId, score, maxScore, lives, outcome, lang } = {}) {
+    const isEs = lang ? lang === 'es' : isSpanishLocale();
+    const resolvedLang = isEs ? 'es' : 'en';
+    const mode = getChallengeModeMeta(gameId);
+    const showLives = mode.hasLives;
+    const isLowerLoss = mode.lowerIsBetter && (outcome === 'loss' || outcome === 'l');
+    const scoreRatio = `${score}/${maxScore}`;
+
+    let scoreText;
+    if (isLowerLoss) {
+      scoreText = _tKey('outcome_missed', isEs ? 'Fallado' : 'Missed', {}, resolvedLang);
+    } else if (mode.lowerIsBetter) {
+      scoreText = _tKey(
+        'ch_clues',
+        isEs ? `${scoreRatio} pistas` : `${scoreRatio} clues`,
+        { score, maxScore },
+        resolvedLang
+      );
+    } else {
+      scoreText = scoreRatio;
+    }
+
+    const livesText = showLives ? `❤️ ${lives}` : '';
+    const bannerTarget = showLives && !isLowerLoss ? `${scoreText} (${lives} ❤️)` : scoreText;
+
+    return {
+      scoreText,
+      livesText,
+      bannerTarget,
+      showLives,
+      isLowerIsBetter: mode.lowerIsBetter,
+      isLowerLoss,
+    };
   }
 
   function compareChallengeResults(playerResult, challenge) {
