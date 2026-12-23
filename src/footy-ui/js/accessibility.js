@@ -568,30 +568,11 @@ function queryContainerFocusables(container, itemSelector) {
  * @returns {Element|null} The element that received focus, or null if none succeeded.
  */
 export function moveFocusSafely(target, fallbackSelectors) {
-  const candidates = [];
-  if (Array.isArray(target)) {
-    candidates.push(...target);
-  } else if (target) {
-    candidates.push(target);
-  }
-
-  const fallbacks =
-    fallbackSelectors === undefined
-      ? ['#guess-input']
-      : Array.isArray(fallbackSelectors)
-        ? fallbackSelectors
-        : fallbackSelectors
-          ? [fallbackSelectors]
-          : [];
-  candidates.push(...fallbacks);
-
-  for (let i = 0; i < candidates.length; i++) {
-    const el = resolveFocusElement(candidates[i]);
-    if (el && isElementFocusableTarget(el)) {
-      if (FootyDialog.focusSafely(el)) {
-        return el;
-      }
-    }
+  const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+  const fallbacks = fallbackSelectors === undefined ? ['#guess-input'] : toArr(fallbackSelectors);
+  for (const cand of [...toArr(target), ...fallbacks]) {
+    const el = resolveFocusElement(cand);
+    if (el && isElementFocusableTarget(el) && FootyDialog.focusSafely(el)) return el;
   }
   return null;
 }
@@ -616,27 +597,22 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   const doc = typeof document !== 'undefined' ? document : null;
   const resolvedTrigger = resolveFocusElement(triggerEl);
   const resolvedContainer = resolveFocusElement(opts.container);
-  const activeBefore = doc ? doc.activeElement : null;
+  const activeBefore = doc?.activeElement || null;
+  const tryFocus = (el) => Boolean(el && moveFocusSafely(el, []));
 
   const triggerHeldFocus = Boolean(
     resolvedTrigger &&
     activeBefore &&
-    (activeBefore === resolvedTrigger ||
-      (typeof resolvedTrigger.contains === 'function' && resolvedTrigger.contains(activeBefore)))
+    (activeBefore === resolvedTrigger || resolvedTrigger.contains?.(activeBefore))
   );
   const containerHeldFocus = Boolean(
     resolvedContainer &&
     activeBefore &&
     activeBefore !== doc.body &&
     activeBefore !== doc.documentElement &&
-    typeof resolvedContainer.contains === 'function' &&
-    resolvedContainer.contains(activeBefore)
+    resolvedContainer.contains?.(activeBefore)
   );
-  const hadFocus = Boolean(opts.force) || triggerHeldFocus || containerHeldFocus;
-
-  if (!hadFocus) {
-    return mutationFn();
-  }
+  if (!opts.force && !triggerHeldFocus && !containerHeldFocus) return mutationFn();
 
   let prevIndex = -1;
   let nextSiblingEl = null;
@@ -650,9 +626,7 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
       prevIndex = preList.indexOf(activeBefore);
     }
     if (prevIndex === -1 && needle) {
-      prevIndex = preList.findIndex(
-        (item) => typeof item.contains === 'function' && item.contains(needle)
-      );
+      prevIndex = preList.findIndex((item) => item.contains?.(needle));
     }
     if (prevIndex >= 0) {
       nextSiblingEl = preList[prevIndex + 1] || null;
@@ -663,12 +637,10 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   const result = mutationFn();
 
   // Do not steal focus if mutation opened a modal dialog
-  if (FootyDialog.isOpen()) {
-    return result;
-  }
+  if (FootyDialog.isOpen()) return result;
 
   // If focus already moved intentionally to another connected, visible focusable control, keep it
-  const activeAfter = doc ? doc.activeElement : null;
+  const activeAfter = doc?.activeElement || null;
   if (
     activeAfter &&
     activeAfter !== doc.body &&
@@ -684,9 +656,7 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   if (opts.preferredTarget) {
     const preferred =
       typeof opts.preferredTarget === 'function' ? opts.preferredTarget() : opts.preferredTarget;
-    if (preferred && moveFocusSafely(preferred, [])) {
-      return result;
-    }
+    if (tryFocus(preferred)) return result;
   }
 
   // Priority 2: Next (or previous if last) focusable control in DOM order within container
@@ -695,37 +665,33 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
     if (
       nextSiblingEl &&
       nextSiblingEl !== resolvedTrigger &&
-      isElementFocusableTarget(nextSiblingEl)
+      isElementFocusableTarget(nextSiblingEl) &&
+      tryFocus(nextSiblingEl)
     ) {
-      if (moveFocusSafely(nextSiblingEl, [])) {
-        return result;
-      }
+      return result;
     }
-
     const postList = queryContainerFocusables(postContainer, opts.itemSelector);
-    if (postList.length > 0) {
-      const targetIdx = prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0;
-      if (moveFocusSafely(postList[targetIdx], [])) {
-        return result;
-      }
+    if (
+      postList.length > 0 &&
+      tryFocus(postList[prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0])
+    ) {
+      return result;
     }
-
     if (
       prevSiblingEl &&
       prevSiblingEl !== resolvedTrigger &&
-      isElementFocusableTarget(prevSiblingEl)
+      isElementFocusableTarget(prevSiblingEl) &&
+      tryFocus(prevSiblingEl)
     ) {
-      if (moveFocusSafely(prevSiblingEl, [])) {
-        return result;
-      }
+      return result;
     }
   }
 
   // Priority 3: Fallback selectors (defaults to '#guess-input')
-  const fallbacks =
-    opts.fallbackSelectors !== undefined ? opts.fallbackSelectors : ['#guess-input'];
-  moveFocusSafely(null, fallbacks);
-
+  moveFocusSafely(
+    null,
+    opts.fallbackSelectors !== undefined ? opts.fallbackSelectors : ['#guess-input']
+  );
   return result;
 }
 
@@ -743,9 +709,8 @@ export function showGuessError(msg, elOrId = 'error-message') {
 // 2c. Focus-Only Skip Link & Header Nav Landmarks (WCAG 2.2 SC 2.4.1 & SC 1.3.1)
 // ────────────────────────────────────────────────────────
 export function initBypassAndLandmarks() {
-  if (typeof document === 'undefined' || !document.body) {
-    return { skipLink: null, main: null, nav: null };
-  }
+  const doc = typeof document !== 'undefined' && document.body ? document : null;
+  if (!doc) return { skipLink: null, main: null, nav: null };
 
   const isEs = isSpanishLocale();
   const skipLabel = uiT(
@@ -753,78 +718,53 @@ export function initBypassAndLandmarks() {
     isEs ? 'Saltar al contenido principal' : 'Skip to main content'
   );
   const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
+  const ensureTab = (el) => {
+    const has = el.hasAttribute
+      ? el.hasAttribute('tabindex')
+      : el.getAttribute?.('tabindex') != null;
+    if (!has) el.setAttribute?.('tabindex', '-1');
+  };
 
   // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
-  const main = document.querySelector?.('main') || null;
-  let targetId = 'main-content';
-  if (main) {
-    if (!main.id) {
-      main.id = targetId;
-    } else {
-      targetId = main.id;
-    }
-    if (
-      typeof main.hasAttribute === 'function'
-        ? !main.hasAttribute('tabindex')
-        : main.getAttribute?.('tabindex') == null
-    ) {
-      main.setAttribute?.('tabindex', '-1');
-    }
-  }
+  const main = doc.querySelector?.('main') || null;
+  const targetId = main ? main.id || (main.id = 'main-content') : 'main-content';
+  if (main) ensureTab(main);
 
   // 2. Prepend a single focus-only skip link as the first child of <body>
-  let skipLink = document.querySelector?.('.fa-skip-link') || null;
-  if (main && !skipLink && typeof document.createElement === 'function') {
+  let skipLink = doc.querySelector?.('.fa-skip-link') || null;
+  if (main && !skipLink && typeof doc.createElement === 'function') {
     skipLink = $el('a');
     skipLink.className = 'fa-skip-link';
     skipLink.setAttribute?.('href', `#${targetId}`);
     skipLink.textContent = skipLabel;
     skipLink.addEventListener?.('click', (e) => {
-      const target = $id(targetId) || document.querySelector?.('main');
+      const target = $id(targetId) || doc.querySelector?.('main');
       if (!target) return;
       e?.preventDefault?.();
-      if (
-        typeof target.hasAttribute === 'function'
-          ? !target.hasAttribute('tabindex')
-          : target.getAttribute?.('tabindex') == null
-      ) {
-        target.setAttribute?.('tabindex', '-1');
-      }
+      ensureTab(target);
       FootyDialog.focusSafely(target);
       scrollToElement(target, { block: 'start' });
     });
-
-    if (typeof document.body.insertBefore === 'function') {
-      document.body.insertBefore(skipLink, document.body.firstChild || null);
-    } else if (typeof document.body.prepend === 'function') {
-      document.body.prepend(skipLink);
-    }
+    if (doc.body.insertBefore) doc.body.insertBefore(skipLink, doc.body.firstChild || null);
+    else doc.body.prepend?.(skipLink);
   }
 
   // 3. Mark the header control group as a named navigation landmark (WCAG ARIA11)
   let nav = null;
-  const header = document.querySelector?.('header') || null;
+  const header = doc.querySelector?.('header') || null;
   if (header) {
-    const existingHeaderNav =
+    nav =
       header.getAttribute?.('role') === 'navigation'
         ? header
         : header.querySelector?.('nav, [role="navigation"]') || null;
-    if (existingHeaderNav) {
-      nav = existingHeaderNav;
-    } else {
-      let navTarget = header.querySelector?.('.fa-game-header-controls') || null;
-      if (!navTarget) {
-        const children = Array.from(header.children || []);
-        for (let i = children.length - 1; i >= 0; i--) {
-          if ((children[i]?.tagName || '').toUpperCase() === 'DIV') {
-            navTarget = children[i];
-            break;
-          }
-        }
-      }
-      if (!navTarget) {
-        navTarget = header.querySelector?.('div:last-child') || null;
-      }
+    if (!nav) {
+      const navTarget =
+        header.querySelector?.('.fa-game-header-controls') ||
+        Array.from(header.children || [])
+          .reverse()
+          .find((c) => (c?.tagName || '').toUpperCase() === 'DIV') ||
+        header.querySelector?.('div:last-child') ||
+        null;
       if (navTarget?.setAttribute) {
         navTarget.setAttribute('role', 'navigation');
         navTarget.setAttribute('aria-label', navLabel);

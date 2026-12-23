@@ -8,9 +8,10 @@ import {
   faIconSvg,
   formatSolveTime,
   todayStr,
-  ICON_ARROW_BACK,
   ICON_CLOSE,
 } from './core.js';
+
+const _STATS_ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
@@ -429,7 +430,7 @@ function renderLobbyDetailHtml(lobbyData, selectedGameId, isEs) {
   return (
     `<div class="fa-lobby-detail-inner" data-detail-game="${escapeStatsHtml(game.id)}">` +
     `<div class="${detailNavCls}">` +
-    `<button id="stats-lobby-back-btn" type="button" class="fa-lobby-back-btn">${statsSvg(15, 2.2, ICON_ARROW_BACK)}<span>${escapeStatsHtml(backLabel)}</span></button>` +
+    `<button id="stats-lobby-back-btn" type="button" class="fa-lobby-back-btn">${statsSvg(15, 2.2, _STATS_ICON_ARROW_BACK)}<span>${escapeStatsHtml(backLabel)}</span></button>` +
     playActionHtml +
     `</div>` +
     `<div class="fa-lobby-detail-head">` +

@@ -75,27 +75,6 @@ export function _tKey(key, fallback, vars, lang) {
   return fallback;
 }
 
-export function fetchGiphyGif(query, callback) {
-  const q = String(query || '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .slice(0, 80);
-  if (!q || !FEEDBACK_WEBHOOK_URL) return callback(null);
-  fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
-    .then((r) => {
-      if (!r?.ok) throw new Error(r?.status);
-      return r.json();
-    })
-    .then((d) => {
-      const u = typeof d?.gifUrl === 'string' ? d.gifUrl.trim() : '';
-      callback(/^https?:\/\//i.test(u) ? u : null);
-    })
-    .catch((err) => {
-      console.warn('Giphy:', err);
-      callback(null);
-    });
-}
-
 // ────────────────────────────────────────────────────────
 // 8. initAccentColor — Set CSS custom properties from hex
 // ────────────────────────────────────────────────────────
@@ -148,35 +127,12 @@ export function scrollToElement(el, opts) {
   });
 }
 
-export const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
-export const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
-export const ICON_ARROW_FORWARD = 'M5 12h14m-7-7 7 7-7 7';
-export const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
-export const ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
-export const ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
 export const ICON_CLOSE = 'M18 6 6 18M6 6l12 12';
 export const ICON_COOKIE =
   'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M9 9h0m7 6h0m-4-3h0m-3 4h0';
-export const ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
 export const ICON_EMOJI_EVENTS =
   'M6 4H3v4a3 3 0 0 0 3 3m12-7h3v4a3 3 0 0 1-3 3M6 3h12v6a6 6 0 0 1-12 0zm6 12v6m-4 0h8';
-export const ICON_FLAG = 'M4 22V4l8-1 8 2v11l-8-2-8 1';
-export const ICON_HISTORY = 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l4 2';
-export const ICON_HOME = 'M3 10 12 3l9 7v11H3zm6 11v-8h6v8';
-export const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
-export const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
-export const ICON_LEADERBOARD = 'M18 20V10M12 20V4M6 20v-6';
-export const ICON_LINK =
-  'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
-export const ICON_LIVE_TV = 'M3 7h18v14H3zm14-5-5 5-5-5';
 export const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
-export const ICON_ROTATE_RIGHT = 'M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5';
-export const ICON_SHARE =
-  'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
-export const ICON_SPORTS_SOCCER =
-  'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
-export const ICON_WARNING =
-  'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 
 export function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
   const c = className ? ` class="${className}"` : '';
@@ -407,17 +363,6 @@ export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
   return remapEmojiGrid(out);
 }
 
-export function extractRarityEventFields(opts) {
-  if (!opts || !Number.isFinite(opts.rarityScore)) return;
-  const tier = opts.rarityTierKey || opts.rarityTier;
-  const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
-  return {
-    rarity_score: Math.round(opts.rarityScore),
-    ...(tier && { rarity_tier: tier }),
-    ...(pick && { rarest_pick: pick }),
-  };
-}
-
 export function getDisplayMode() {
   try {
     if (
@@ -430,4 +375,8 @@ export function getDisplayMode() {
   return 'browser';
 }
 
-export { ensurePwaPromptBuffer, consumeBufferedInstallPrompt } from './pwa-prompt-buffer.js';
+export {
+  ensurePwaPromptBuffer,
+  initPwaBoot,
+  consumeBufferedInstallPrompt,
+} from './pwa-prompt-buffer.js';

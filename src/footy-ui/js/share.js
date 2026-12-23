@@ -7,9 +7,19 @@ import {
   getDisplayPrefs,
   remapEmojiGrid,
   buildEmojiGrid,
-  extractRarityEventFields,
   formatSolveTime,
 } from './core.js';
+
+function extractRarityEventFields(opts) {
+  if (!opts || !Number.isFinite(opts.rarityScore)) return;
+  const tier = opts.rarityTierKey || opts.rarityTier;
+  const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+  return {
+    rarity_score: Math.round(opts.rarityScore),
+    ...(tier && { rarity_tier: tier }),
+    ...(pick && { rarest_pick: pick }),
+  };
+}
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { toast } from './notifications.js';
