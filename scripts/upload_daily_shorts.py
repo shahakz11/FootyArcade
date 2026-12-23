@@ -1309,9 +1309,7 @@ async def process_all_games(
                             )
                         except ValueError:
                             linemup_concurrency = get_default_ci_concurrency() if is_ci else None
-                        linemup_gl = os.environ.get("REMOTION_GL", "").strip() or (
-                            "swiftshader" if (is_ci and sys.platform.startswith("linux")) else None
-                        )
+                        linemup_gl = os.environ.get("REMOTION_GL", "").strip() or None
                         linemup_diagnostics = {}
                         rc = render_linemup_short(
                             day=game_day_cycled,

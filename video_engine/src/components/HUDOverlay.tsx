@@ -184,7 +184,6 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
                     : 'rgba(229, 226, 225, 0.22)',
                 boxShadow: isActive ? `0 0 16px rgba(57, 255, 20, 0.9)` : 'none',
                 transform: isActive ? `scale(${pulse})` : 'scale(1)',
-                transition: 'all 0.2s ease',
               }}
             />
           );
