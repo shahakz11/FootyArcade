@@ -1,16 +1,9 @@
 // PWA Service Worker registration & install prompt UI
-import {
-  $id,
-  $el,
-  uiT,
-  faIconSvg,
-  getDisplayMode,
-  ICON_IOS_SHARE,
-  ICON_INSTALL_MOBILE,
-  ICON_CLOSE,
-  ICON_ADD_BOX,
-  ICON_DOWNLOAD,
-} from './core.js';
+import { $id, $el, uiT, faIconSvg, getDisplayMode, ICON_CLOSE, ICON_DOWNLOAD } from './core.js';
+
+const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
+const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
+const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
 import { FootyDialog, moveFocusSafely, preserveFocusOnRemoval } from './accessibility.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';

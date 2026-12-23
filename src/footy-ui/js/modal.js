@@ -8,20 +8,12 @@ import {
   fetchGiphyGif,
   escapeStatsHtml,
   faIconSvg,
-  ICON_CHECK_CIRCLE,
   ICON_DOWNLOAD,
   ICON_EMOJI_EVENTS,
   ICON_LEADERBOARD,
-  ICON_LINK,
   ICON_ROTATE_RIGHT,
   ICON_WARNING,
-  ICON_SHARE,
-  ICON_CHAT,
-  ICON_ARROW_FORWARD,
   ICON_ARROW_BACK,
-  ICON_HOME,
-  ICON_HISTORY,
-  ICON_SPORTS_SOCCER,
   buildEmojiGrid,
   remapEmojiGrid,
   extractRarityEventFields,
@@ -29,7 +21,18 @@ import {
   playSfx,
 } from './core.js';
 
+const ICON_ARROW_FORWARD = 'M5 12h14m-7-7 7 7-7 7';
 const ICON_BELL = 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0';
+const ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
+const ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
+const ICON_HISTORY = 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l4 2';
+const ICON_HOME = 'M3 10 12 3l9 7v11H3zm6 11v-8h6v8';
+const ICON_LINK =
+  'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
+const ICON_SHARE =
+  'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
+const ICON_SPORTS_SOCCER =
+  'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';

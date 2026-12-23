@@ -7,12 +7,13 @@ import {
   _tKey,
   fetchGiphyGif,
   faIconSvg,
-  ICON_CHECK_CIRCLE,
-  ICON_CANCEL,
-  ICON_LIVE_TV,
-  ICON_FLAG,
   ICON_ROTATE_RIGHT,
 } from './core.js';
+
+const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
+const _VAR_ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
+const ICON_FLAG = 'M4 22V4l8-1 8 2v11l-8-2-8 1';
+const ICON_LIVE_TV = 'M3 7h18v14H3zm14-5-5 5-5-5';
 import { normalizeStr } from './normalization.js';
 import { isVarSupportedGame } from './registry.js';
 import { runtimeState, varState, activeWrongGuessesInstances } from './state.js';
@@ -152,7 +153,7 @@ export function showFeedback(opts) {
   const endMatchLabel = _tKey('var_end_btn', isSpanishLocale() ? 'Terminar partido' : 'End Match');
 
   card.innerHTML =
-    `${faIconSvg(opts.isCorrect ? ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0 fa-feedback-ico')}` +
+    `${faIconSvg(opts.isCorrect ? _VAR_ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0 fa-feedback-ico')}` +
     `<div class="fa-feedback-body"><h4 id="fa-feedback-title" class="font-headline text-lg uppercase italic tracking-wide fa-feedback-title"></h4>` +
     `<p class="text-xs font-semibold fa-feedback-msg"></p>` +
     (canShowVar
@@ -592,7 +593,7 @@ export function startVarReview(opts) {
       const acceptedReason = result.reason || varT('var_criteria_met', '');
       renderVarBox(
         'ok',
-        ICON_CHECK_CIRCLE,
+        _VAR_ICON_CHECK_CIRCLE,
         varT('var_appeal_upheld', ''),
         acceptedReason,
         tokenStatusNote

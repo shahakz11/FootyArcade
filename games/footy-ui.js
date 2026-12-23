@@ -187,33 +187,16 @@
     });
   }
 
-  const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
   const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
-  const ICON_ARROW_FORWARD = 'M5 12h14m-7-7 7 7-7 7';
-  const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
-  const ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
-  const ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
   const ICON_CLOSE = 'M18 6 6 18M6 6l12 12';
   const ICON_COOKIE =
     'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M9 9h0m7 6h0m-4-3h0m-3 4h0';
   const ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
   const ICON_EMOJI_EVENTS =
     'M6 4H3v4a3 3 0 0 0 3 3m12-7h3v4a3 3 0 0 1-3 3M6 3h12v6a6 6 0 0 1-12 0zm6 12v6m-4 0h8';
-  const ICON_FLAG = 'M4 22V4l8-1 8 2v11l-8-2-8 1';
-  const ICON_HISTORY = 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l4 2';
-  const ICON_HOME = 'M3 10 12 3l9 7v11H3zm6 11v-8h6v8';
-  const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
-  const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
   const ICON_LEADERBOARD = 'M18 20V10M12 20V4M6 20v-6';
-  const ICON_LINK =
-    'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
-  const ICON_LIVE_TV = 'M3 7h18v14H3zm14-5-5 5-5-5';
   const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
   const ICON_ROTATE_RIGHT = 'M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5';
-  const ICON_SHARE =
-    'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
-  const ICON_SPORTS_SOCCER =
-    'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
   const ICON_WARNING =
     'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 
@@ -7637,6 +7620,10 @@
   // ── Module: src/footy-ui/js/pwa.js ──
   // PWA Service Worker registration & install prompt UI
 
+  const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
+  const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
+  const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
+
   // ────────────────────────────────────────────────────────
   // PWA Service Worker & Install Prompt System
   // ────────────────────────────────────────────────────────
@@ -10107,6 +10094,10 @@
   // ── Module: src/footy-ui/js/challenge.js ──
   // Stateless URL challenge links, arrival banner, head-to-head comparison, and display-name storage
 
+  const _CH_ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
+  const _CH_ICON_LINK =
+    'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
+
   const CHALLENGE_SESSION_PREFIX = 'fa_challenge_';
 
   function getChallengeModeMeta(gameId) {
@@ -11388,7 +11379,7 @@
       `</div>` +
       `<div class="fa-oc-banner-actions">` +
       `<button id="fa-oc-banner-board-btn" type="button" class="fa-oc-banner-btn">${faIconSvg(ICON_LEADERBOARD, 14)}<span>${escapeStatsHtml(boardLabel)}</span></button>` +
-      `<button id="fa-oc-banner-copy-btn" type="button" class="fa-oc-banner-btn fa-oc-banner-btn--ghost" aria-label="${escapeStatsHtml(copyLabel)}" title="${escapeStatsHtml(copyLabel)}">${faIconSvg(ICON_LINK, 14)}</button>` +
+      `<button id="fa-oc-banner-copy-btn" type="button" class="fa-oc-banner-btn fa-oc-banner-btn--ghost" aria-label="${escapeStatsHtml(copyLabel)}" title="${escapeStatsHtml(copyLabel)}">${faIconSvg(_CH_ICON_LINK, 14)}</button>` +
       `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}">${faIconSvg(ICON_CLOSE, 18)}</button>` +
       `</div>`;
 
@@ -11880,9 +11871,9 @@
         `<div class="fa-oc-share-bar">` +
         `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(shareUrlAria)}" />` +
         `<div class="fa-oc-share-actions">` +
-        `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
+        `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(_CH_ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
         `<button id="fa-oc-image-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
-        `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
+        `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(_CH_ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
         `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span></button>` +
         `</div>` +
         `</div>` +
@@ -15640,6 +15631,11 @@
   // ── Module: src/footy-ui/js/var.js ──
   // VAR (Video Assistant Referee) Review System & Wrong Guess Badge Renderer
 
+  const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
+  const _VAR_ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
+  const ICON_FLAG = 'M4 22V4l8-1 8 2v11l-8-2-8 1';
+  const ICON_LIVE_TV = 'M3 7h18v14H3zm14-5-5 5-5-5';
+
   const ephemeralVarToken =
     (typeof crypto !== 'undefined' && crypto.randomUUID?.()) ||
     (Math.random().toString(16).slice(2) + Date.now().toString(16)).slice(0, 32);
@@ -15768,7 +15764,7 @@
     );
 
     card.innerHTML =
-      `${faIconSvg(opts.isCorrect ? ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0 fa-feedback-ico')}` +
+      `${faIconSvg(opts.isCorrect ? _VAR_ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0 fa-feedback-ico')}` +
       `<div class="fa-feedback-body"><h4 id="fa-feedback-title" class="font-headline text-lg uppercase italic tracking-wide fa-feedback-title"></h4>` +
       `<p class="text-xs font-semibold fa-feedback-msg"></p>` +
       (canShowVar
@@ -16208,7 +16204,7 @@
         const acceptedReason = result.reason || varT('var_criteria_met', '');
         renderVarBox(
           'ok',
-          ICON_CHECK_CIRCLE,
+          _VAR_ICON_CHECK_CIRCLE,
           varT('var_appeal_upheld', ''),
           acceptedReason,
           tokenStatusNote
@@ -16366,7 +16362,18 @@
   // ── Module: src/footy-ui/js/modal.js ──
   // End-game modal (win / partial / loss) & post-game reopen bar
 
+  const ICON_ARROW_FORWARD = 'M5 12h14m-7-7 7 7-7 7';
   const ICON_BELL = 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0';
+  const ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
+  const ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
+  const ICON_HISTORY = 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l4 2';
+  const ICON_HOME = 'M3 10 12 3l9 7v11H3zm6 11v-8h6v8';
+  const ICON_LINK =
+    'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
+  const ICON_SHARE =
+    'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
+  const ICON_SPORTS_SOCCER =
+    'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
 
   // ────────────────────────────────────────────────────────
   // 3. FootyModal — End-game modal (success / failure)
