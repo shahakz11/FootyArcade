@@ -725,6 +725,45 @@
     }
   }
 
+  let pnpLoadPromise = null;
+  function loadPassAndPlay() {
+    if (window.FootyPassAndPlay) return Promise.resolve(window.FootyPassAndPlay);
+    if (pnpLoadPromise) return pnpLoadPromise;
+    const target = typeof document !== 'undefined' && (document.head || document.body);
+    if (!target?.appendChild) return Promise.reject(new Error('Pass & Play load failed'));
+    pnpLoadPromise = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      const fail = (err) => {
+        pnpLoadPromise = null;
+        s.remove?.();
+        rej(err || new Error('Pass & Play load failed'));
+      };
+      const src =
+        document.querySelector?.('script[src*="footy-engine-kit"]')?.getAttribute?.('src') || '';
+      const path = window.location?.pathname || '';
+      s.src = src
+        ? src.replace(/footy-engine-kit(?:\.min)?\.js/, 'footy-pass-and-play.min.js')
+        : `${path.includes('/es/games/') ? '../../games/' : '../games/'}footy-pass-and-play.min.js`;
+      s.onload = () => (window.FootyPassAndPlay ? res(window.FootyPassAndPlay) : fail());
+      s.onerror = fail;
+      target.appendChild(s);
+    });
+    return pnpLoadPromise;
+  }
+
+  function bindPassAndPlay(adapterOrGetter, options) {
+    const opts = options || {};
+    const open = () =>
+      loadPassAndPlay()
+        .then((ctrl) => ctrl.openSetup(isFn(adapterOrGetter) ? adapterOrGetter() : adapterOrGetter))
+        .catch(() => window.FootyUI?.notifyLoadError?.());
+    $(opts.buttonId || 'pnp-trigger-btn')?.addEventListener('click', open);
+    if (/[?&]mode=pass-and-play(&|$)/.test(window.location?.search || '')) {
+      setTimeout(open, 0);
+    }
+    return open;
+  }
+
   const pnp = (m, ...a) => window.FootyPassAndPlay?.[m]?.(...a);
 
   window.FootyEngineKit = {
@@ -734,6 +773,8 @@
     bindGiveUpButton,
     bindGuessEnter,
     createPersistenceLifecycle,
+    loadPassAndPlay,
+    bindPassAndPlay,
     isPassAndPlayActive: () => !!pnp('isActive'),
     canUsePassAndPlayHint: () => !pnp('isActive') || !!pnp('canUseHint'),
     consumePassAndPlayHint: (o) =>

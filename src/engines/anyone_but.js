@@ -682,27 +682,6 @@ FootyUI.bootGamePermalink(
       if (totalEl) totalEl.textContent = totalTarget;
     }
 
-    let pnpLoadPromise = null;
-    function loadPassAndPlay() {
-      if (window.FootyPassAndPlay) return Promise.resolve(window.FootyPassAndPlay);
-      if (pnpLoadPromise) return pnpLoadPromise;
-      pnpLoadPromise = new Promise((res, rej) => {
-        const s = document.createElement('script');
-        const fail = (err) => {
-          pnpLoadPromise = null;
-          s.remove?.();
-          rej(err || new Error('Pass & Play load failed'));
-        };
-        const ref = document.querySelector('script[src*="footy-engine-kit"]');
-        const src = ref ? ref.getAttribute('src') : '../games/footy-engine-kit.min.js';
-        s.src = src.replace(/footy-engine-kit(?:\.min)?\.js/, 'footy-pass-and-play.min.js');
-        s.onload = () => (window.FootyPassAndPlay ? res(window.FootyPassAndPlay) : fail());
-        s.onerror = fail;
-        (document.head || document.body).appendChild(s);
-      });
-      return pnpLoadPromise;
-    }
-
     function resetBoardForMatch(newData, meta) {
       if (varLifecycle) varLifecycle.clearPendingLoss();
       if (newData && typeof newData === 'object') {
@@ -774,18 +753,9 @@ FootyUI.bootGamePermalink(
       exitToSolo,
     };
 
-    function openPassAndPlaySetup() {
-      loadPassAndPlay()
-        .then((ctrl) => ctrl.openSetup(pnpAdapter))
-        .catch(() => window.FootyUI?.notifyLoadError?.());
-    }
-
     function setupEvents() {
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
-      document.getElementById('pnp-trigger-btn')?.addEventListener('click', openPassAndPlaySetup);
-      if (/[?&]mode=pass-and-play(&|$)/.test(window.location?.search || '')) {
-        setTimeout(openPassAndPlaySetup, 0);
-      }
+      FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
 
       FootyEngineKit.bindGuessEnter({
         mode: 'select-and-submit',
