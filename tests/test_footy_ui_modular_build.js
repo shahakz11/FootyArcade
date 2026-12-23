@@ -517,10 +517,13 @@ async function verifyFootyUiApiParity() {
   // 6. Verify static & offline-essential ESM chunk extraction and HTML/sw.js sync helpers when build deps are installed
   if (hasRuntimeBuildDeps()) {
     const {
+      extractStaticEntryChunks,
       extractStaticFootyUiChunks,
+      extractStaticFootyShellChunks,
       extractPrecacheFootyUiChunks,
       syncModulePreloadsInHtml,
       syncStaticChunksInSwSource,
+      collectRuntimeHtmlFiles,
     } = require('../scripts/build_runtime.js');
 
     const mockBuildOutputs = [
@@ -537,6 +540,15 @@ async function verifyFootyUiApiParity() {
           'import("./chunks/var-LAZY.js");' +
           'import("./chunks/feedback-LAZY.js");' +
           'import("./chunks/challenge-LAZY.js");' +
+          'import("./chunks/pwa-LAZY.js");',
+      },
+      {
+        relOut: 'games/footy-shell.min.js',
+        content:
+          'import{a}from"./chunks/chunk-BBB.js";' +
+          'import("./chunks/feedback-LAZY.js");' +
+          'import("./chunks/stats-STA1.js");' +
+          'import("./chunks/settings-SET1.js");' +
           'import("./chunks/pwa-LAZY.js");',
       },
       {
@@ -564,6 +576,18 @@ async function verifyFootyUiApiParity() {
       'extractStaticFootyUiChunks must follow transitive static imports and exclude dynamic imports'
     );
 
+    const extractedShell = extractStaticFootyShellChunks(mockBuildOutputs);
+    assert.deepStrictEqual(
+      extractedShell,
+      ['chunk-BBB.js', 'chunk-CCC.js'],
+      'extractStaticFootyShellChunks must follow transitive static imports and exclude dynamic modal chunks'
+    );
+    assert.deepStrictEqual(
+      extractStaticEntryChunks(mockBuildOutputs, { entryRelPath: 'games/footy-shell.min.js' }),
+      extractedShell,
+      'extractStaticEntryChunks must resolve static chunks for an explicit entryRelPath'
+    );
+
     const extractedPrecache = extractPrecacheFootyUiChunks(mockBuildOutputs);
     assert.deepStrictEqual(
       extractedPrecache,
@@ -581,24 +605,57 @@ async function verifyFootyUiApiParity() {
       'extractPrecacheFootyUiChunks must include static + allowlisted offline-essential chunks and transitive static deps while excluding network-only/optional chunks'
     );
 
-    const sampleHtml = [
-      '<head>',
-      '    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=21"/>',
-      '    <link rel="modulepreload" href="../../games/chunks/chunk-STALE.js"/>',
-      '</head>',
-    ].join('\n');
-    const syncedHtml = syncModulePreloadsInHtml(sampleHtml, extracted);
-    assert.strictEqual(
-      syncedHtml,
-      [
+    for (const prefix of ['', '/', '../', '../../', '../../../']) {
+      const sampleHtml = [
         '<head>',
-        '    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=21"/>',
-        '    <link rel="modulepreload" href="../../games/chunks/chunk-AAA.js"/>',
-        '    <link rel="modulepreload" href="../../games/chunks/chunk-BBB.js"/>',
-        '    <link rel="modulepreload" href="../../games/chunks/chunk-CCC.js"/>',
+        `    <link rel="stylesheet" href="${prefix}games/footy-ui.min.css?v=35"/>`,
+        `    <link rel="modulepreload" href="${prefix}games/chunks/chunk-STALE.js"/>`,
         '</head>',
-      ].join('\n'),
-      'syncModulePreloadsInHtml must replace stale chunks with static chunks only and preserve relative prefix and indentation'
+      ].join('\n');
+      const syncedHtml = syncModulePreloadsInHtml(sampleHtml, extractedShell);
+      assert.strictEqual(
+        syncedHtml,
+        [
+          '<head>',
+          `    <link rel="stylesheet" href="${prefix}games/footy-ui.min.css?v=35"/>`,
+          `    <link rel="modulepreload" href="${prefix}games/chunks/chunk-BBB.js"/>`,
+          `    <link rel="modulepreload" href="${prefix}games/chunks/chunk-CCC.js"/>`,
+          '</head>',
+        ].join('\n'),
+        `syncModulePreloadsInHtml must replace stale chunks and preserve prefix ${JSON.stringify(prefix)}`
+      );
+      assert.strictEqual(
+        syncModulePreloadsInHtml(syncedHtml, extractedShell),
+        syncedHtml,
+        `syncModulePreloadsInHtml must be idempotent for prefix ${JSON.stringify(prefix)}`
+      );
+    }
+
+    const runtimeHtmlFiles = collectRuntimeHtmlFiles(ROOT);
+    assert.ok(
+      runtimeHtmlFiles.includes('index.html'),
+      'collectRuntimeHtmlFiles must include root shell page index.html'
+    );
+    assert.ok(
+      runtimeHtmlFiles.includes('404.html'),
+      'collectRuntimeHtmlFiles must include 404.html'
+    );
+    assert.ok(
+      runtimeHtmlFiles.includes('guides/how-to-play/index.html'),
+      'collectRuntimeHtmlFiles must include nested shell content hubs'
+    );
+    assert.ok(
+      !runtimeHtmlFiles.includes('offline.html') && !runtimeHtmlFiles.includes('es/offline.html'),
+      'collectRuntimeHtmlFiles must exclude offline fallback pages'
+    );
+    assert.ok(
+      runtimeHtmlFiles.every(
+        (rel) =>
+          !rel.startsWith('dist/') &&
+          !rel.startsWith('node_modules/') &&
+          !rel.startsWith('video_engine/')
+      ),
+      'collectRuntimeHtmlFiles must exclude dist/, node_modules/, and video_engine/'
     );
 
     const sampleSw =
