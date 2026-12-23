@@ -401,6 +401,45 @@ for (const lang of ['en', 'es']) {
   const b1 = kit.getSlotRarityBenchmarks(pool, '28');
   const b2 = kit.getSlotRarityBenchmarks(pool, '28');
   assert.strictEqual(b1, b2, 'getSlotRarityBenchmarks must memoize by candidates reference');
+
+  // createRarityLookup & lookupPlayerRarityWeight WeakMap memoization (with fallback normalizer)
+  let reads = 0;
+  const rawPool = ['Alpha', 'Beta'];
+  const proxiedPool = new Proxy(rawPool, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string' && /^\d+$/.test(prop)) reads++;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  const lu1 = kit.createRarityLookup(proxiedPool, '28');
+  const lu2 = kit.createRarityLookup(proxiedPool, '28');
+  assert.strictEqual(lu1, lu2, 'createRarityLookup must memoize using stable fallback normalizer');
+  assert.strictEqual(kit.lookupPlayerRarityWeight('Alpha', proxiedPool, '28'), 15);
+  assert.strictEqual(kit.lookupPlayerRarityWeight('beta', proxiedPool, '28'), 85);
+  assert.strictEqual(reads, 2, 'Repeat lookup calls must scan candidates only once');
+
+  // Invalidation on weightStr, buckets, normFn, and length changes
+  assert.strictEqual(kit.lookupPlayerRarityWeight('Alpha', proxiedPool, '82'), 85);
+  assert.strictEqual(reads, 4, 'Changed weightStr must invalidate rarity lookup cache');
+
+  assert.strictEqual(
+    kit.lookupPlayerRarityWeight('Alpha', proxiedPool, '28', [9, 8, 7, 6, 5, 4, 3, 2, 1, 1]),
+    7
+  );
+  assert.strictEqual(reads, 6, 'Changed buckets must invalidate rarity lookup cache');
+
+  const customNorm = (s) => String(s || '').toUpperCase();
+  assert.strictEqual(
+    kit.lookupPlayerRarityWeight('ALPHA', proxiedPool, '28', null, customNorm),
+    15
+  );
+  assert.strictEqual(reads, 8, 'Custom normFn must invalidate rarity lookup cache');
+  assert.strictEqual(kit.lookupPlayerRarityWeight('BETA', proxiedPool, '28', null, customNorm), 85);
+  assert.strictEqual(reads, 8, 'Same custom normFn must hit rarity lookup cache');
+
+  rawPool.push('Gamma');
+  assert.strictEqual(kit.lookupPlayerRarityWeight('Gamma', proxiedPool, '289'), 95);
+  assert.strictEqual(reads, 11, 'Changed candidates.length must invalidate rarity lookup cache');
 }
 
 // 8. isActiveLeagueMode: permalink guard, missing FootyLeagueMode, matching and mismatched gameId

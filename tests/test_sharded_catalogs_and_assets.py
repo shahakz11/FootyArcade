@@ -962,8 +962,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         )
         self.assertEqual(
             len(non_game_pages),
-            81,
-            f"Expected 81 non-game HTML pages, found {len(non_game_pages)}",
+            83,
+            f"Expected 83 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:
@@ -1097,13 +1097,14 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                     f"{rel} has oversized inline script ({len(body.encode('utf-8'))} bytes)",
                 )
 
-        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) to accommodate the compact
-        # synchronous <head> PWA event buffer shim inlined via games/footy-consent-init.min.js.
+        # Cap raised from 15.5 KB -> 15.65 KB (+0.15 KB for inlined PWA event buffer shim) ->
+        # 16.0 KB (+0.35 KB for PR #592 sitewide 12-mode footer guide links + PR #593 Pass & Play
+        # VideoGame playMode/numberOfPlayers JSON-LD, 4th FAQ, and 2-player guide footer link).
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            15.65,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.65 KB budget",
+            16.0,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 16.0 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
@@ -1530,8 +1531,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            83,
-            f"Expected 83 non-game HTML pages, found {len(non_game_pages)}",
+            85,
+            f"Expected 85 non-game HTML pages, found {len(non_game_pages)}",
         )
         shell_mod_re = re.compile(
             r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='

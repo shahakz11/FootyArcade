@@ -1547,10 +1547,17 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertEqual(ds.get("creator"), {"@id": f"{SITE_ORIGIN}/#organization"})
             self.assertEqual(ds.get("publisher"), {"@id": f"{SITE_ORIGIN}/#organization"})
             self.assertIn("transfermarkt", json.dumps(ds.get("isBasedOn", {})).lower())
-            self.assertIn("2026-06", ds.get("temporalCoverage", ""))
-            self.assertIn("2025-09", ds.get("temporalCoverage", ""))
-            self.assertIn(expected_cutoff, ds.get("temporalCoverage", ""))
-            self.assertIn(expected_mol, ds.get("temporalCoverage", ""))
+            self.assertEqual(
+                ds.get("license"),
+                f"{SITE_ORIGIN}/es/terms.html"
+                if expected_lang == "es"
+                else f"{SITE_ORIGIN}/terms.html",
+            )
+            self.assertRegex(ds.get("temporalCoverage", ""), r"^\d{4}/\d{4}-\d{2}$")
+            self.assertEqual(ds.get("temporalCoverage"), "1990/2026-06")
+            self.assertIn(expected_cutoff, ds.get("description", ""))
+            self.assertIn(expected_mol, ds.get("description", ""))
+            self.assertIn("2025-09", ds.get("description", ""))
             self.assertRegex(ds.get("dateModified", ""), r"^\d{4}-\d{2}-\d{2}$")
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 
@@ -1614,6 +1621,47 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     listed_urls,
                     f"{rel_path} ItemList missing {expected_game_url}",
                 )
+
+    def test_no_verified_verified_duplicates_and_dynamic_td_csv_row_count(self):
+        """Verify zero 'verified verified' copy duplicates and Transfer Destination guides match daily_destination_games.csv."""
+        import csv
+
+        with open(
+            REPO_ROOT / "daily_destination_games.csv", "r", encoding="utf-8", newline=""
+        ) as f:
+            reader = csv.reader(f)
+            next(reader, None)
+            csv_rows = sum(1 for row in reader if any(cell.strip() for cell in row))
+        expected_count_str = f"{csv_rows:,}"
+
+        for rel_path in (
+            "guides/transfer-destination-strategy/index.html",
+            "es/guias/estrategia-destino-de-fichaje/index.html",
+            "guides/daily-football-trivia-alternatives/index.html",
+            "es/guias/alternativas-trivia-futbol-diaria/index.html",
+        ):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn(
+                expected_count_str,
+                html,
+                f"{rel_path} must cite verified daily_destination_games.csv row count {expected_count_str}",
+            )
+            self.assertNotIn(
+                "1,028",
+                html,
+                f"{rel_path} must not contain stale hardcoded 1,028 row count",
+            )
+
+        for html_path in sorted(REPO_ROOT.rglob("*.html")):
+            rel = html_path.relative_to(REPO_ROOT).as_posix()
+            if rel.startswith(("dist/", "node_modules/")):
+                continue
+            text = html_path.read_text(encoding="utf-8")
+            self.assertNotIn(
+                "verified verified",
+                text.lower(),
+                f"{rel} contains duplicate 'verified verified' wording",
+            )
 
 
 class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):

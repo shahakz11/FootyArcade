@@ -49,6 +49,7 @@ from scripts.build_geo_surfaces import (
     accent_hue_from_hex,
     format_lives_label,
     format_localized_list,
+    get_footer_guide_links,
     get_var_mode_lists,
 )
 from scripts.jsonld_graph import (
@@ -2263,22 +2264,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/es/respuestas/", "Respuestas de Ayer"),
             ("/es/games/more_or_less.html", "Más o Menos (Mayor o Menor)"),
         ]
-        guide_links = [
-            ("/es/guias/", "Todas las Guías"),
-            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
-            ("/es/guias/como-jugar/", "Cómo Jugar"),
-            ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
-            ("/es/guias/estrategia-mas-o-menos/", "Estrategia Más o Menos"),
-            ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje"),
-            ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
-            ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
-            ("/es/guias/estrategia-conexion-de-clubes/", "Estrategia Conexión de Clubes"),
-            ("/es/guias/estrategia-cadena-de-jugadores/", "Estrategia Cadena de Jugadores"),
-            ("/es/guias/estrategia-companeros/", "Estrategia Compañeros"),
-            ("/es/guias/estrategia-maximos-goleadores/", "Estrategia Máximos Goleadores"),
-            ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
-            ("/es/guias/trivia-futbol-2-jugadores/", "Trivia para 2 Jugadores"),
-        ]
+        guide_links = get_footer_guide_links("es")
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
         legal = (
@@ -2309,22 +2295,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/answers/", "Yesterday's Answers"),
             ("/games/more_or_less.html", "More or Less (Higher or Lower)"),
         ]
-        guide_links = [
-            ("/guides/", "All Guides"),
-            ("/guides/football-wordle-games/", "Football Wordle Guide"),
-            ("/guides/how-to-play/", "How to Play"),
-            ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
-            ("/guides/more-or-less-strategy/", "More or Less Strategy"),
-            ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy"),
-            ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
-            ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
-            ("/guides/club-connect-strategy/", "Club Connect Strategy"),
-            ("/guides/player-chain-strategy/", "Player Chain Strategy"),
-            ("/guides/teammates-strategy/", "Teammates Strategy"),
-            ("/guides/top-scorers-strategy/", "Top Scorers Strategy"),
-            ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
-            ("/guides/2-player-football-trivia/", "2-Player Football Trivia"),
-        ]
+        guide_links = get_footer_guide_links("en")
 
     hub_html = ' <span aria-hidden="true">·</span> '.join(
         f'<a href="{href}">{esc(label)}</a>' for href, label in hub_links

@@ -924,8 +924,17 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             self.assertEqual(ds.get("creator"), {"@id": f"{SITE_ORIGIN}/#organization"})
             self.assertEqual(ds.get("publisher"), {"@id": f"{SITE_ORIGIN}/#organization"})
             self.assertIn("transfermarkt", json.dumps(ds.get("isBasedOn", {})).lower())
-            self.assertIn(expected_cutoff, ds.get("temporalCoverage", ""))
-            self.assertIn(expected_mol, ds.get("temporalCoverage", ""))
+            self.assertEqual(
+                ds.get("license"),
+                f"{SITE_ORIGIN}/es/terms.html"
+                if expected_lang == "es"
+                else f"{SITE_ORIGIN}/terms.html",
+            )
+            self.assertRegex(ds.get("temporalCoverage", ""), r"^\d{4}/\d{4}-\d{2}$")
+            self.assertEqual(ds.get("temporalCoverage"), "1990/2026-06")
+            self.assertIn(expected_cutoff, ds.get("description", ""))
+            self.assertIn(expected_mol, ds.get("description", ""))
+            self.assertIn("2025-09", ds.get("description", ""))
             self.assertRegex(ds.get("dateModified", ""), r"^\d{4}-\d{2}-\d{2}$")
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 

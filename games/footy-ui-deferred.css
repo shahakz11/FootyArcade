@@ -3720,6 +3720,53 @@ textarea.fa-feedback-input:focus-visible,
   background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
   color: var(--fa-text-strong);
 }
+.fa-filter-chip-oc {
+  gap: 6px;
+}
+.fa-oc-ico {
+  font-size: 15px;
+  line-height: 1;
+}
+.fa-oc-lobby-btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+#fa-lobby-oc-callout {
+  border: 1px solid rgba(var(--fa-partial-rgb), 0.45);
+  background: rgba(var(--fa-partial-rgb), 0.08);
+}
+.fa-filter-chip-oc.is-active,
+#fa-lobby-oc-callout.is-active,
+#fa-lobby-oc-callout button,
+#fa-lobby-oc-callout b,
+.fa-oc-lobby-btn {
+  color: var(--fa-partial-text);
+}
+.fa-filter-chip-oc.is-active,
+#fa-lobby-oc-callout.is-active,
+#fa-lobby-oc-callout button,
+#fa-lobby-oc-callout > div > span:first-child,
+.fa-oc-lobby-btn {
+  border: 1px solid rgba(var(--fa-partial-rgb), 0.45);
+  background: rgba(var(--fa-partial-rgb), 0.14);
+}
+.fa-filter-chip-oc.is-active,
+#fa-lobby-oc-callout.is-active,
+.fa-oc-lobby-btn:hover,
+.fa-oc-lobby-btn.is-active,
+html[data-contrast=high] #fa-lobby-oc-callout,
+html[data-contrast=high] .fa-oc-lobby-btn {
+  border-color: var(--fa-partial-text);
+}
+.fa-oc-lobby-btn {
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
 .fa-header-oc-btn {
   display: inline-flex;
   align-items: center;
@@ -3874,32 +3921,41 @@ textarea.fa-feedback-input:focus-visible,
 .fa-oc-error.hidden {
   display: none;
 }
-.fa-oc-primary-btn {
-  width: 100%;
-  min-height: 42px;
-  padding: 0.6rem 1rem;
-  border: none;
-  border-radius: 0.75rem;
-  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
-  color: var(--fa-accent-btn-text);
+.fa-oc-primary-btn,
+.fa-oc-secondary-btn,
+.fa-oc-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family:
     "Barlow Condensed",
     "Space Grotesk",
     system-ui,
     sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.fa-oc-primary-btn,
+.fa-oc-secondary-btn {
+  width: 100%;
+  border-radius: 0.75rem;
+}
+.fa-oc-primary-btn {
+  min-height: 42px;
+  padding: 0.6rem 1rem;
+  border: none;
+  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: var(--fa-accent-btn-text);
   font-size: 0.95rem;
   font-weight: 900;
   font-style: italic;
   letter-spacing: 0.05em;
-  text-transform: uppercase;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: 0.45rem;
-  cursor: pointer;
   transition: filter 0.15s ease;
 }
-.fa-oc-primary-btn:hover {
+.fa-oc-primary-btn:hover,
+.fa-oc-action-btn:hover {
   filter: brightness(1.08);
 }
 .fa-oc-primary-btn:disabled {
@@ -3907,27 +3963,14 @@ textarea.fa-feedback-input:focus-visible,
   cursor: wait;
 }
 .fa-oc-secondary-btn {
-  width: 100%;
   min-height: 40px;
   padding: 0.5rem 0.9rem;
-  border-radius: 0.75rem;
   border: 1px solid var(--fa-border-default);
   background: var(--fa-surface-subtle-bg);
   color: var(--fa-text-strong);
-  font-family:
-    "Barlow Condensed",
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
   font-size: 0.875rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: 0.4rem;
-  cursor: pointer;
 }
 .fa-oc-secondary-btn:hover {
   background: var(--fa-surface-subtle-hover-bg);
@@ -3954,9 +3997,6 @@ textarea.fa-feedback-input:focus-visible,
   gap: 0.45rem;
 }
 .fa-oc-action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: 0.35rem;
   min-height: 36px;
   padding: 0.4rem 0.55rem;
@@ -3964,20 +4004,9 @@ textarea.fa-feedback-input:focus-visible,
   border: 1px solid var(--fa-border-default);
   background: var(--fa-surface-subtle-bg);
   color: var(--fa-text-strong);
-  font-family:
-    "Barlow Condensed",
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
   font-size: 0.78rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
   white-space: nowrap;
-}
-.fa-oc-action-btn:hover {
-  filter: brightness(1.08);
 }
 .fa-oc-action-btn--accent {
   border-color: transparent;
@@ -4188,9 +4217,7 @@ textarea.fa-feedback-input:focus-visible,
   .fa-oc-card {
     padding: 1rem;
   }
-  .fa-oc-share-actions {
-    grid-template-columns: 1fr;
-  }
+  .fa-oc-share-actions,
   .fa-modal-oc-actions {
     grid-template-columns: 1fr;
   }
