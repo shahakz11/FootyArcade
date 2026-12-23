@@ -639,7 +639,8 @@ console.log(JSON.stringify({ aliases: FootyUI.CLUB_ALIASES, results }));
         self.assertEqual(payload["results"]["Norwich"], "norwich city")
         self.assertEqual(payload["results"]["Swansea"], "swansea city")
         self.assertEqual(payload["results"]["Cardiff"], "cardiff city")
-        self.assertEqual(payload["results"]["New York"], "new york city")
+        self.assertEqual(payload["results"]["New York"], "new york")
+        self.assertEqual(payload["results"]["New York City"], "new york city")
 
     def test_historical_careers_clubs_100_percent_resolved_in_all_clubs(self):
         with open(os.path.join(ROOT_DIR, "historical_careers.json"), "r", encoding="utf-8") as f:
