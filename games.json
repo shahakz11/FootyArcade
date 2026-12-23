@@ -198,7 +198,8 @@
     "rulesFormat": "Reverse chronological career timeline revealed step-by-step",
     "rulesFormat_es": "Cronología inversa de traspasos revelada paso a paso",
     "supportsVar": true,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "top_scorers",
@@ -495,7 +496,8 @@
     "rulesFormat": "Expanding career club ladder with hints and instant-win guess option",
     "rulesFormat_es": "Escalera progresiva de clubes con pistas y opción de victoria directa",
     "supportsVar": true,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "played_with",
@@ -1002,7 +1004,8 @@
     "rulesFormat": "Full tactical starting XI pitch with position, shirt number, and nationality hints",
     "rulesFormat_es": "Once inicial táctico en campo con pistas de posición, dorsal y nacionalidad",
     "supportsVar": false,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "teammates",
@@ -1100,7 +1103,8 @@
     "rulesFormat": "10 sequential portrait rounds ordered from highest to lowest peak market value with shared club hints",
     "rulesFormat_es": "10 rondas secuenciales de retratos ordenadas de mayor a menor valor de mercado máximo con pistas de clubes compartidos",
     "supportsVar": false,
-    "lowerIsBetter": false
+    "lowerIsBetter": false,
+    "supportsPassAndPlay": true
   },
   {
     "id": "more_or_less",
