@@ -27,8 +27,12 @@ const assert = require('assert');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const GAS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
 
-function createMockSheet(initialRows = [], { onAppendRow = null } = {}) {
+function createMockSheet(
+  initialRows = [],
+  { onAppendRow = null, onSetValue = null, onSetValues = null } = {}
+) {
   const rows = initialRows.map((r) => [...r]);
+  const writeStats = { setValueCalls: 0, setValuesCalls: 0, appendRowCalls: 0 };
 
   function makeRange(startRow, startCol, numRows, numCols) {
     return {
@@ -45,9 +49,25 @@ function createMockSheet(initialRows = [], { onAppendRow = null } = {}) {
         return out;
       },
       setValue(val) {
+        writeStats.setValueCalls++;
         while (rows.length < startRow) rows.push([]);
         while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
         rows[startRow - 1][startCol - 1] = val;
+        if (onSetValue) onSetValue({ startRow, startCol, val });
+        return this;
+      },
+      setValues(vals) {
+        writeStats.setValuesCalls++;
+        for (let r = 0; r < vals.length; r++) {
+          while (rows.length < startRow + r) rows.push([]);
+          for (let c = 0; c < vals[r].length; c++) {
+            while (rows[startRow + r - 1].length < startCol + c) {
+              rows[startRow + r - 1].push('');
+            }
+            rows[startRow + r - 1][startCol + c - 1] = vals[r][c];
+          }
+        }
+        if (onSetValues) onSetValues({ startRow, startCol, numRows, numCols, vals });
         return this;
       },
       setFontWeight() {
@@ -59,6 +79,9 @@ function createMockSheet(initialRows = [], { onAppendRow = null } = {}) {
       setFontColor() {
         return this;
       },
+      setHorizontalAlignment() {
+        return this;
+      },
       setDataValidation() {
         return this;
       },
@@ -67,9 +90,11 @@ function createMockSheet(initialRows = [], { onAppendRow = null } = {}) {
 
   return {
     _rows: rows,
+    _writeStats: writeStats,
     getLastRow: () => rows.length,
     getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
     appendRow: (row) => {
+      writeStats.appendRowCalls++;
       rows.push([...row]);
       if (onAppendRow) onAppendRow(row);
     },
@@ -269,7 +294,10 @@ function createInstrumentedEnv({
     LockService: lockService,
     PropertiesService: { getScriptProperties: () => mockScriptProps },
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => mockSpreadsheet,
+      getActiveSpreadsheet: () => {
+        events.push({ type: 'spreadsheet.open', scriptLockHeld, docLockHeld });
+        return mockSpreadsheet;
+      },
       newDataValidation: () => {
         events.push({ type: 'newDataValidation', scriptLockHeld, docLockHeld });
         return {
@@ -809,6 +837,565 @@ function runTests() {
 
     console.log(
       '  ✓ consumeGiphyFetchBudget_ uses 1 getAll + 2 put RPCs under getScriptLock() with fallback and fail-closed guards'
+    );
+  }
+
+  // 6. handleOutreachReferral isolates onto DocumentLock, hoists workbook open before tryLock,
+  //    batches columns 8-9 into a single setValues() RPC, and never blocks VAR or Giphy rate limiters.
+  {
+    let docLockHeldDuringAppend = false;
+    let docLockHeldDuringUpdate = false;
+    let concurrentVarDuringOutreach = null;
+    let concurrentGiphyDuringOutreach = null;
+    let updateRangeInfo = null;
+
+    const outreachSheet = createMockSheet(
+      [
+        [
+          'UTC Date',
+          'UTM Source',
+          'UTM Medium',
+          'UTM Campaign',
+          'UTM Content',
+          'Locale',
+          'Path',
+          'Landings',
+          'Last Updated',
+        ],
+      ],
+      {
+        onAppendRow: () => {
+          docLockHeldDuringAppend = env.isDocLockHeld();
+          assert.strictEqual(
+            env.isScriptLockHeld(),
+            false,
+            'ScriptLock must NOT be held during handleOutreachReferral appendRow'
+          );
+          concurrentVarDuringOutreach = env.sandbox.checkAndIncrementVarRateLimit(
+            'outreach-var-v1',
+            'outreach-var-s1',
+            ''
+          );
+          concurrentGiphyDuringOutreach = env.sandbox.consumeGiphyFetchBudget_();
+        },
+        onSetValues: (info) => {
+          docLockHeldDuringUpdate = env.isDocLockHeld();
+          updateRangeInfo = info;
+          assert.strictEqual(
+            env.isScriptLockHeld(),
+            false,
+            'ScriptLock must NOT be held during handleOutreachReferral setValues'
+          );
+        },
+      }
+    );
+
+    const env = createInstrumentedEnv({
+      sheets: { Outreach_Referrals: outreachSheet },
+    });
+
+    const outreachPayload = {
+      type: 'outreach_referral',
+      date: '2026-12-23',
+      utm_source: 'the_athletic',
+      utm_medium: 'outreach_email',
+      utm_campaign: 'partner_outreach_en',
+      utm_content: 'hero_cta',
+      locale: 'en',
+      path: '/',
+      host: 'playmaker.best',
+    };
+
+    // First ping: appends row under DocumentLock with zero ScriptLock acquisitions by the handler
+    const res1 = JSON.parse(
+      env.sandbox.doPost({ postData: { contents: JSON.stringify(outreachPayload) } }).getContent()
+    );
+    assert.strictEqual(res1.status, 'success');
+    assert.strictEqual(res1.landings, 1);
+    assert.strictEqual(docLockHeldDuringAppend, true);
+    assert.deepStrictEqual(
+      JSON.parse(JSON.stringify(concurrentVarDuringOutreach)),
+      { allowed: true },
+      'VAR rate limit must succeed while handleOutreachReferral holds DocumentLock'
+    );
+    assert.strictEqual(
+      concurrentGiphyDuringOutreach,
+      true,
+      'Giphy budget check must succeed while handleOutreachReferral holds DocumentLock'
+    );
+    assert.strictEqual(env.lockStats.docLockAcquires, 1);
+    assert.strictEqual(env.lockStats.docLockReleases, 1);
+    // Only the 2 concurrent rate-limiter calls (VAR + Giphy) acquired ScriptLock
+    assert.strictEqual(env.lockStats.getScriptLockCalls, 2);
+
+    // Workbook open must occur strictly BEFORE docLock.tryLock
+    const openIdx = env.events.findIndex((e) => e.type === 'spreadsheet.open');
+    const docTryIdx = env.events.findIndex((e) => e.type === 'docLock.tryLock');
+    assert(openIdx >= 0 && docTryIdx >= 0);
+    assert(
+      openIdx < docTryIdx,
+      `handleOutreachReferral must open workbook (${openIdx}) before docLock.tryLock (${docTryIdx})`
+    );
+
+    // Second ping: updates columns 8 and 9 in ONE setValues() call and ZERO setValue() calls
+    const scriptLocksBeforeUpdate = env.lockStats.getScriptLockCalls;
+    const res2 = JSON.parse(
+      env.sandbox.doPost({ postData: { contents: JSON.stringify(outreachPayload) } }).getContent()
+    );
+    assert.strictEqual(res2.status, 'success');
+    assert.strictEqual(res2.landings, 2);
+    assert.strictEqual(docLockHeldDuringUpdate, true);
+    assert.strictEqual(
+      env.lockStats.getScriptLockCalls,
+      scriptLocksBeforeUpdate,
+      'handleOutreachReferral update must record zero getScriptLock() calls'
+    );
+    assert.strictEqual(
+      outreachSheet._writeStats.setValueCalls,
+      0,
+      'handleOutreachReferral must use zero setValue() calls'
+    );
+    assert.strictEqual(
+      outreachSheet._writeStats.setValuesCalls,
+      1,
+      'handleOutreachReferral must batch columns 8-9 into exactly 1 setValues() call'
+    );
+    assert.strictEqual(updateRangeInfo.startCol, 8);
+    assert.strictEqual(updateRangeInfo.numRows, 1);
+    assert.strictEqual(updateRangeInfo.numCols, 2);
+    assert.strictEqual(updateRangeInfo.vals[0][0], 2);
+    assert.strictEqual(outreachSheet._rows[1][7], 2);
+    assert.match(String(outreachSheet._rows[1][8]), /^\d{4}-\d{2}-\d{2}T/);
+
+    // Fallback when getDocumentLock is missing or returns null
+    const envMissing = createInstrumentedEnv({ includeGetDocumentLock: false });
+    const fbMissing = JSON.parse(
+      envMissing.sandbox
+        .doPost({ postData: { contents: JSON.stringify(outreachPayload) } })
+        .getContent()
+    );
+    assert.strictEqual(fbMissing.status, 'success');
+    assert.strictEqual(envMissing.lockStats.docLockAcquires, 0);
+    assert.strictEqual(envMissing.lockStats.scriptLockAcquires, 1);
+    assert.strictEqual(envMissing.lockStats.scriptLockReleases, 1);
+
+    const envNull = createInstrumentedEnv({
+      includeGetDocumentLock: true,
+      documentLockReturnsNull: true,
+    });
+    const fbNull = JSON.parse(
+      envNull.sandbox
+        .doPost({ postData: { contents: JSON.stringify(outreachPayload) } })
+        .getContent()
+    );
+    assert.strictEqual(fbNull.status, 'success');
+    assert.strictEqual(envNull.lockStats.getDocumentLockCalls, 1);
+    assert.strictEqual(envNull.lockStats.docLockAcquires, 0);
+    assert.strictEqual(envNull.lockStats.scriptLockAcquires, 1);
+    assert.strictEqual(envNull.lockStats.scriptLockReleases, 1);
+
+    console.log(
+      '  ✓ handleOutreachReferral isolates onto DocumentLock, hoists workbook open, batches cols 8-9 in 1 setValues(), and falls back cleanly'
+    );
+  }
+
+  // 7. handleCreateOpenChallenge_ & handleSubmitOpenChallengeEntry_ isolate onto DocumentLock,
+  //    hoist workbook opens before tryLock, move safeCachePutJson_ outside lock, and fall back cleanly.
+  {
+    let docLockHeldOnCreate = false;
+    let docLockHeldOnSubmit = false;
+    let varDuringCreate = null;
+    let giphyDuringCreate = null;
+    let varDuringSubmit = null;
+    let giphyDuringSubmit = null;
+
+    const challengesSheet = createMockSheet(
+      [
+        [
+          'Challenge ID',
+          'Created At',
+          'Game ID',
+          'Puzzle Num',
+          'League Slug',
+          'Creator Name',
+          'Creator Participant ID',
+          'Puzzle URL',
+          'Lang',
+        ],
+      ],
+      {
+        onAppendRow: () => {
+          docLockHeldOnCreate = env.isDocLockHeld();
+          assert.strictEqual(
+            env.isScriptLockHeld(),
+            false,
+            'ScriptLock must NOT be held during handleCreateOpenChallenge_'
+          );
+          varDuringCreate = env.sandbox.checkAndIncrementVarRateLimit(
+            'oc-create-var',
+            'oc-create-s',
+            ''
+          );
+          giphyDuringCreate = env.sandbox.consumeGiphyFetchBudget_();
+        },
+      }
+    );
+
+    const entriesSheet = createMockSheet(
+      [
+        [
+          'Challenge ID',
+          'Participant ID',
+          'Player Name',
+          'Score',
+          'Max Score',
+          'Lives',
+          'Attempts',
+          'Outcome',
+          'Solve Time Sec',
+          'Rarity Score',
+          'Submitted At',
+        ],
+      ],
+      {
+        onAppendRow: () => {
+          if (entriesSheet._rows.length >= 3) {
+            docLockHeldOnSubmit = env.isDocLockHeld();
+            assert.strictEqual(
+              env.isScriptLockHeld(),
+              false,
+              'ScriptLock must NOT be held during handleSubmitOpenChallengeEntry_'
+            );
+            varDuringSubmit = env.sandbox.checkAndIncrementVarRateLimit(
+              'oc-submit-var',
+              'oc-submit-s',
+              ''
+            );
+            giphyDuringSubmit = env.sandbox.consumeGiphyFetchBudget_();
+          }
+        },
+      }
+    );
+
+    const env = createInstrumentedEnv({
+      sheets: {
+        Open_Challenges: challengesSheet,
+        Open_Challenge_Entries: entriesSheet,
+      },
+    });
+
+    // 7a. Create Open Challenge
+    const createRes = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'create_open_challenge',
+              creatorName: 'Alex',
+              participantId: 'p_creator_lock',
+              gameId: 'top_transfers',
+              puzzleNum: 97,
+              lang: 'en',
+              initialEntry: {
+                score: 9,
+                maxScore: 10,
+                lives: 4,
+                outcome: 'partial',
+                solveTimeSec: 60,
+              },
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(createRes.status, 'success');
+    const createdId = createRes.challenge.id;
+    assert.strictEqual(docLockHeldOnCreate, true);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(varDuringCreate)), { allowed: true });
+    assert.strictEqual(giphyDuringCreate, true);
+    assert.strictEqual(env.lockStats.docLockAcquires, 1);
+    assert.strictEqual(env.lockStats.docLockReleases, 1);
+    // Only the 2 concurrent rate-limiter calls (VAR + Giphy) touched ScriptLock
+    assert.strictEqual(env.lockStats.getScriptLockCalls, 2);
+
+    // Verify workbook open occurred before docLock.tryLock and challenge cache.put occurred AFTER docLock.releaseLock
+    const createOpenIdx = env.events.findIndex((e) => e.type === 'spreadsheet.open');
+    const createTryIdx = env.events.findIndex((e) => e.type === 'docLock.tryLock');
+    const createReleaseIdx = env.events.findIndex((e) => e.type === 'docLock.releaseLock');
+    const createChallengeCachePutIdx = env.events.findIndex(
+      (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
+    );
+    assert(
+      createOpenIdx >= 0 && createOpenIdx < createTryIdx,
+      'Create must open workbook before lock'
+    );
+    assert(
+      createChallengeCachePutIdx > createReleaseIdx,
+      `Create safeCachePutJson_ (${createChallengeCachePutIdx}) must run after docLock.releaseLock (${createReleaseIdx})`
+    );
+    assert.strictEqual(
+      env.events[createChallengeCachePutIdx].docLockHeld,
+      false,
+      'Create challenge cache.put must execute with docLockHeld === false'
+    );
+
+    // 7b. Submit Open Challenge Entry (new entry)
+    const submitEventOffset = env.events.length;
+    const submitRes = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'submit_open_challenge_entry',
+              challengeId: createdId,
+              gameId: 'top_transfers',
+              participantId: 'p_friend_lock',
+              playerName: 'Sam',
+              score: 10,
+              maxScore: 10,
+              lives: 5,
+              outcome: 'win',
+              solveTimeSec: 45,
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(submitRes.status, 'success');
+    assert.strictEqual(submitRes.duplicate, false);
+    assert.strictEqual(docLockHeldOnSubmit, true);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(varDuringSubmit)), { allowed: true });
+    assert.strictEqual(giphyDuringSubmit, true);
+    assert.strictEqual(env.lockStats.docLockAcquires, 2);
+    assert.strictEqual(env.lockStats.docLockReleases, 2);
+    // Only 2 more ScriptLock calls from concurrent VAR + Giphy (total 4)
+    assert.strictEqual(env.lockStats.getScriptLockCalls, 4);
+
+    const submitEvents = env.events.slice(submitEventOffset);
+    const submitOpenIdx = submitEvents.findIndex((e) => e.type === 'spreadsheet.open');
+    const submitTryIdx = submitEvents.findIndex((e) => e.type === 'docLock.tryLock');
+    const submitReleaseIdx = submitEvents.findIndex((e) => e.type === 'docLock.releaseLock');
+    const submitCachePutIdx = submitEvents.findIndex(
+      (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
+    );
+    assert(
+      submitOpenIdx >= 0 && submitOpenIdx < submitTryIdx,
+      'Submit must open workbook before lock'
+    );
+    assert(
+      submitCachePutIdx > submitReleaseIdx,
+      `Submit safeCachePutJson_ (${submitCachePutIdx}) must run after docLock.releaseLock (${submitReleaseIdx})`
+    );
+    assert.strictEqual(submitEvents[submitCachePutIdx].docLockHeld, false);
+
+    // 7c. Submit Open Challenge Entry (duplicate branch) also runs safeCachePutJson_ strictly after unlock
+    const dupEventOffset = env.events.length;
+    const scriptLocksBeforeDup = env.lockStats.getScriptLockCalls;
+    const dupRes = JSON.parse(
+      env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'submit_open_challenge_entry',
+              challengeId: createdId,
+              gameId: 'top_transfers',
+              participantId: 'p_friend_lock',
+              playerName: 'Sam',
+              score: 1,
+              maxScore: 10,
+              lives: 0,
+              outcome: 'loss',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(dupRes.status, 'success');
+    assert.strictEqual(dupRes.duplicate, true);
+    assert.strictEqual(env.lockStats.getScriptLockCalls, scriptLocksBeforeDup);
+    const dupEvents = env.events.slice(dupEventOffset);
+    const dupReleaseIdx = dupEvents.findIndex((e) => e.type === 'docLock.releaseLock');
+    const dupCachePutIdx = dupEvents.findIndex(
+      (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
+    );
+    assert(
+      dupCachePutIdx > dupReleaseIdx,
+      `Duplicate submit safeCachePutJson_ (${dupCachePutIdx}) must run after docLock.releaseLock (${dupReleaseIdx})`
+    );
+    assert.strictEqual(dupEvents[dupCachePutIdx].docLockHeld, false);
+
+    // 7d. Fallback to ScriptLock when getDocumentLock is missing or returns null
+    for (const cfg of [
+      { label: 'missing', includeGetDocumentLock: false, documentLockReturnsNull: false },
+      { label: 'null', includeGetDocumentLock: true, documentLockReturnsNull: true },
+    ]) {
+      const fbEnv = createInstrumentedEnv(cfg);
+      const fbCreate = JSON.parse(
+        fbEnv.sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'create_open_challenge',
+                creatorName: 'FallbackUser',
+                participantId: 'p_fb_creator',
+                gameId: 'top_transfers',
+                puzzleNum: 97,
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(fbCreate.status, 'success');
+      assert.strictEqual(fbEnv.lockStats.docLockAcquires, 0);
+      assert.strictEqual(
+        fbEnv.lockStats.scriptLockAcquires,
+        1,
+        `handleCreateOpenChallenge_ must fall back to ScriptLock when getDocumentLock is ${cfg.label}`
+      );
+      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 1);
+
+      const fbSubmit = JSON.parse(
+        fbEnv.sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'submit_open_challenge_entry',
+                challengeId: fbCreate.challenge.id,
+                participantId: 'p_fb_friend',
+                playerName: 'FallbackFriend',
+                score: 8,
+                maxScore: 10,
+                lives: 3,
+                outcome: 'partial',
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(fbSubmit.status, 'success');
+      assert.strictEqual(fbEnv.lockStats.docLockAcquires, 0);
+      assert.strictEqual(
+        fbEnv.lockStats.scriptLockAcquires,
+        2,
+        `handleSubmitOpenChallengeEntry_ must fall back to ScriptLock when getDocumentLock is ${cfg.label}`
+      );
+      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 2);
+    }
+
+    console.log(
+      '  ✓ handleCreateOpenChallenge_ & handleSubmitOpenChallengeEntry_ isolate onto DocumentLock, hoist prep, move cache puts after unlock, and fall back cleanly'
+    );
+  }
+
+  // 8. Instrumented lock-contention benchmark & regression guard across all 3 sheet writers
+  {
+    // Baseline simulation: before isolation, sheet writers held ScriptLock -> 100% of concurrent
+    // VAR and Giphy rate-limit checks timed out (fail-closed).
+    const baselineEnv = createInstrumentedEnv({});
+    const baselineScriptLock = baselineEnv.sandbox.LockService.getScriptLock();
+    assert.strictEqual(baselineScriptLock.tryLock(5000), true);
+    let baselineVarBlocked = 0;
+    let baselineGiphyBlocked = 0;
+    for (let i = 0; i < 3; i++) {
+      const vr = baselineEnv.sandbox.checkAndIncrementVarRateLimit('b_v_' + i, 'b_s_' + i, '');
+      if (!vr.allowed && vr.scope === 'error') baselineVarBlocked++;
+      if (!baselineEnv.sandbox.consumeGiphyFetchBudget_()) baselineGiphyBlocked++;
+    }
+    baselineScriptLock.releaseLock();
+    assert.strictEqual(baselineVarBlocked, 3, 'Baseline ScriptLock contention must block VAR');
+    assert.strictEqual(baselineGiphyBlocked, 3, 'Baseline ScriptLock contention must block Giphy');
+
+    // After isolation: run all 3 sheet writers back-to-back with DocumentLock available
+    // and assert 0 ScriptLock acquisitions by the sheet writers and 0 VAR/Giphy blocks.
+    const isoEnv = createInstrumentedEnv({});
+    const isoOutreach = JSON.parse(
+      isoEnv.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'outreach_referral',
+              date: '2026-12-23',
+              utm_source: 'panenka',
+              utm_medium: 'outreach_email',
+              locale: 'es',
+              path: '/es/',
+              host: 'playmaker.best',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(isoOutreach.status, 'success');
+
+    const isoCreate = JSON.parse(
+      isoEnv.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'create_open_challenge',
+              creatorName: 'BenchCreator',
+              participantId: 'p_bench_c',
+              gameId: 'top_transfers',
+              puzzleNum: 99,
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(isoCreate.status, 'success');
+
+    const isoSubmit = JSON.parse(
+      isoEnv.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'submit_open_challenge_entry',
+              challengeId: isoCreate.challenge.id,
+              participantId: 'p_bench_f',
+              playerName: 'BenchFriend',
+              score: 10,
+              maxScore: 10,
+              lives: 5,
+              outcome: 'win',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(isoSubmit.status, 'success');
+
+    const sheetWriterScriptLockCalls = isoEnv.lockStats.getScriptLockCalls;
+    assert.strictEqual(
+      sheetWriterScriptLockCalls,
+      0,
+      'Regression: one of the three sheet writers acquired ScriptLock instead of DocumentLock'
+    );
+    assert.strictEqual(isoEnv.lockStats.docLockAcquires, 3);
+    assert.strictEqual(isoEnv.lockStats.docLockReleases, 3);
+
+    // Hold DocumentLock to simulate active sheet write traffic and verify 0% VAR/Giphy timeouts
+    isoEnv.setDocLockHeld(true);
+    let afterVarBlocked = 0;
+    let afterGiphyBlocked = 0;
+    for (let i = 0; i < 3; i++) {
+      const vr = isoEnv.sandbox.checkAndIncrementVarRateLimit('a_v_' + i, 'a_s_' + i, '');
+      if (!vr.allowed) afterVarBlocked++;
+      if (!isoEnv.sandbox.consumeGiphyFetchBudget_()) afterGiphyBlocked++;
+    }
+    isoEnv.setDocLockHeld(false);
+    assert.strictEqual(
+      afterVarBlocked,
+      0,
+      'VAR rate limit must suffer 0 timeouts under DocumentLock'
+    );
+    assert.strictEqual(
+      afterGiphyBlocked,
+      0,
+      'Giphy budget check must suffer 0 timeouts under DocumentLock'
+    );
+
+    console.log(
+      `  ✓ Lock-contention benchmark: ScriptLock acquisitions by 3 sheet writers: 3 -> ${sheetWriterScriptLockCalls} | Concurrent VAR timeouts: ${baselineVarBlocked}/3 -> ${afterVarBlocked}/3 | Concurrent Giphy timeouts: ${baselineGiphyBlocked}/3 -> ${afterGiphyBlocked}/3`
     );
   }
 
