@@ -935,7 +935,255 @@ async function runTests() {
     assert.strictEqual(dlFilename, 'playmaker-2p-this_and_that-51.png');
   }
 
-  // 14. Friend H2H 1080x1080 Canvas 2D renderer (EN/ES, Dark/Light/HC, win/tie/loss, tie-breakers, sanitization)
+  // 14. Per-mode spoiler guards, this_and_that localization, purple/skip emoji parsing, and 10-row grid bounds
+  {
+    // 14a. parseEmojiGridRows maps 💜 -> 'win' and ⏭️ / ⏭ -> 'empty'
+    assert.deepStrictEqual(
+      scorecardMod.parseEmojiGridRows('💜💜⬛\n🟩⏭️⏭⭐️'),
+      [
+        ['win', 'win', 'empty'],
+        ['win', 'empty', 'empty', 'win'],
+      ],
+      'parseEmojiGridRows must map 💜 to win and ⏭️ / ⏭ to empty'
+    );
+
+    // 14b. 10-row passport_fc grid with rarityScore fits strictly within [gridPanelY, gridPanelY + 228]
+    const tileRects = [];
+    let currentRect = null;
+    const boundsFactory = (w, h) => {
+      const ctx = {
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        font: '',
+        textAlign: 'left',
+        textBaseline: 'alphabetic',
+        save() {},
+        restore() {},
+        beginPath() {
+          currentRect = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+        },
+        closePath() {},
+        moveTo(x, y) {
+          if (currentRect) {
+            currentRect.minX = Math.min(currentRect.minX, x);
+            currentRect.maxX = Math.max(currentRect.maxX, x);
+            currentRect.minY = Math.min(currentRect.minY, y);
+            currentRect.maxY = Math.max(currentRect.maxY, y);
+          }
+        },
+        lineTo(x, y) {
+          this.moveTo(x, y);
+        },
+        quadraticCurveTo(_cx, _cy, x, y) {
+          this.moveTo(x, y);
+        },
+        arc() {},
+        fill() {
+          if (
+            currentRect &&
+            Number.isFinite(currentRect.minY) &&
+            (this.fillStyle === darkPal.tileWin || this.fillStyle === darkPal.tileLoss)
+          ) {
+            tileRects.push({ ...currentRect });
+          }
+        },
+        stroke() {},
+        fillRect() {},
+        strokeRect() {},
+        fillText() {},
+        measureText: (text) => ({ width: String(text).length * 14 }),
+        createLinearGradient: () => ({ addColorStop: () => {} }),
+        createRadialGradient: () => ({ addColorStop: () => {} }),
+      };
+      return {
+        width: w || 0,
+        height: h || 0,
+        getContext: (type) => (type === '2d' ? ctx : null),
+      };
+    };
+
+    const tenRowGrid = Array.from({ length: 10 }, (_, i) =>
+      i < 8 ? `🟩 Step ${i + 1}: England` : `🟥 Step ${i + 1}: Uruguay`
+    ).join('\n');
+    scorecardMod.renderGameScorecardCanvas(
+      {
+        gameId: 'passport_fc',
+        gameName: 'Passport FC',
+        puzzleNum: 142,
+        subtitle: 'Arsenal',
+        emojiGrid: tenRowGrid,
+        score: 8,
+        maxScore: 10,
+        lives: 0,
+        won: false,
+        isPartial: true,
+        outcome: 'partial',
+        rarityScore: 84,
+        rarityTier: 'Rare',
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'default' },
+      },
+      boundsFactory
+    );
+    // cursorY = 192 (start) + 76 (title) + 46 (subtitle) + 78 (outcome) = 392; gridPanelHeight = 228
+    const expectedGridPanelY = 392;
+    const expectedGridPanelBottom = expectedGridPanelY + 228;
+    assert.strictEqual(tileRects.length, 10, 'All 10 passport_fc ladder tiles must be drawn');
+    for (const rect of tileRects) {
+      assert.ok(
+        rect.minY >= expectedGridPanelY && rect.maxY <= expectedGridPanelBottom,
+        `10-row tile [${rect.minY}, ${rect.maxY}] must stay inside [${expectedGridPanelY}, ${expectedGridPanelBottom}]`
+      );
+    }
+
+    // 14c. Mystery modes never leak opts.targetName and this_and_that localizes its subtitle
+    const uiSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const i18nSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+    const runShareImageInLocale = async (lang, opts) => {
+      const mockWin = {
+        location: {
+          hostname: 'playmaker.best',
+          pathname: lang === 'es' ? `/es/games/${opts.gameId}.html` : `/games/${opts.gameId}.html`,
+          search: '',
+          href: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/${opts.gameId}.html`,
+        },
+        addEventListener() {},
+        removeEventListener() {},
+      };
+      const mockDoc = {
+        readyState: 'loading',
+        documentElement: { lang, getAttribute: () => 'dark' },
+        body: { appendChild() {}, removeChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => ({
+          style: {},
+          classList: { add() {}, remove() {}, contains: () => false },
+          setAttribute() {},
+          getAttribute: () => null,
+          appendChild() {},
+          removeChild() {},
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          addEventListener() {},
+          remove() {},
+        }),
+        addEventListener() {},
+      };
+      const sb = vm.createContext({
+        window: mockWin,
+        globalThis: mockWin,
+        document: mockDoc,
+        navigator: { userAgent: 'Mozilla/5.0', maxTouchPoints: 0 },
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        URL,
+        URLSearchParams,
+        File: MockFile,
+        console,
+        setTimeout,
+        clearTimeout,
+        Promise,
+        Date,
+        Math,
+        JSON,
+        RegExp,
+        Array,
+        Object,
+        Number,
+        String,
+        Boolean,
+        Error,
+        Map,
+        Set,
+      });
+      vm.runInContext(i18nSrc, sb);
+      vm.runInContext(uiSrc, sb);
+      mockWin.FootyScorecardImage = scorecardMod;
+      const { factory, created } = createMockCanvasFactory();
+      await mockWin.FootyUI.shareImage({
+        ...opts,
+        canvasFactory: factory,
+        navigatorObj: { canShare: () => false },
+        FileCtor: MockFile,
+        downloadImpl: () => true,
+      });
+      return created[0];
+    };
+
+    const mysteryCases = [
+      { gameId: 'transfer_destination', secret: 'Kylian Mbappé' },
+      { gameId: 'club_connect', secret: 'Borussia Dortmund' },
+      { gameId: 'player_chain', secret: 'Luka Modrić' },
+      { gameId: 'played_with', secret: 'Lionel Messi' },
+    ];
+    for (const { gameId, secret } of mysteryCases) {
+      const canvasEn = await runShareImageInLocale('en', {
+        gameId,
+        puzzleNum: 142,
+        targetName: secret,
+        won: true,
+        score: 4,
+        maxScore: 5,
+        lives: 2,
+      });
+      assert.ok(
+        !canvasEn._texts.some((t) => t.includes(secret)),
+        `${gameId} EN scorecard must not leak secret targetName "${secret}"`
+      );
+      const canvasEs = await runShareImageInLocale('es', {
+        gameId,
+        puzzleNum: 142,
+        targetName: secret,
+        won: true,
+        score: 4,
+        maxScore: 5,
+        lives: 2,
+      });
+      assert.ok(
+        !canvasEs._texts.some((t) => t.includes(secret)),
+        `${gameId} ES scorecard must not leak secret targetName "${secret}"`
+      );
+    }
+
+    const thisAndThatEs = await runShareImageInLocale('es', {
+      gameId: 'this_and_that',
+      puzzleNum: 142,
+      targetName: 'This & That',
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 3,
+      customEmojiGrid: '💜💜💜💜💜\n💜💜💜💜💜',
+    });
+    assert.ok(
+      thisAndThatEs._texts.includes('Intersección de Futbolistas'),
+      'this_and_that ES scorecard must localize "This & That" subtitle to Spanish'
+    );
+    assert.ok(
+      !thisAndThatEs._texts.includes('This & That'),
+      'this_and_that ES scorecard must not render untranslated "This & That"'
+    );
+
+    const thisAndThatEn = await runShareImageInLocale('en', {
+      gameId: 'this_and_that',
+      puzzleNum: 142,
+      targetName: 'This & That',
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 3,
+      customEmojiGrid: '💜💜💜💜💜\n💜💜💜💜💜',
+    });
+    assert.ok(
+      thisAndThatEn._texts.includes('Footballer Intersection'),
+      'this_and_that EN scorecard must map "This & That" to Footballer Intersection'
+    );
+  }
+
+  // 15. Friend H2H 1080x1080 Canvas 2D renderer (EN/ES, Dark/Light/HC, win/tie/loss, tie-breakers, sanitization)
   {
     const { factory } = createMockCanvasFactory();
     const h2hWinEn = scorecardMod.renderH2HScorecardCanvas(
@@ -1042,7 +1290,7 @@ async function runTests() {
     assert.ok(h2hLossHc._fillStyles.includes('#fb923c'), 'High Contrast dark accent required');
   }
 
-  // 15. Open Challenge 1080x1080 Canvas 2D renderer (top-5, pinned rank > 5, empty board, EN/ES, Dark/Light/HC)
+  // 16. Open Challenge 1080x1080 Canvas 2D renderer (top-5, pinned rank > 5, empty board, EN/ES, Dark/Light/HC)
   {
     const { factory } = createMockCanvasFactory();
     const top5Entries = [
@@ -1157,7 +1405,7 @@ async function runTests() {
     assert.ok(ocEmptyHc._fillStyles.includes('#fb923c'), 'High Contrast dark accent required');
   }
 
-  // 16. shareImage H2H auto-selection & shareOpenChallengeImage analytics + lazy chunk isolation
+  // 17. shareImage H2H auto-selection & shareOpenChallengeImage analytics + lazy chunk isolation
   {
     const uiSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
     const trackedEvents = [];

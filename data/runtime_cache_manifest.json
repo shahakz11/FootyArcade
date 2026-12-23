@@ -9,14 +9,14 @@
     "modal-CCA7LQCQ.js",
     "onboarding-PRSZAOW6.js",
     "pwa-NGBSSHLQ.js",
-    "scorecard-image-KHC5JLHB.js",
+    "scorecard-image-HA7IWTCF.js",
     "settings-4RSAJTT5.js",
-    "share-65WZLSVX.js",
+    "share-JWJNNXAO.js",
     "stats-B5D2NSQO.js",
     "var-6IIW4AZK.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "55b29b57641a1057",
+    "games/footy-ui.min.js": "b0d8e5d8c05bc512",
     "games/footy-shell.min.js": "1e6a6858a33115d8",
     "games/footy-ui.min.css": "b1634ce22b2f88f9",
     "games/footy-ui-deferred.min.css": "7749c50ac0123b30",
@@ -27,7 +27,7 @@
     "games/footy-league-mode.min.js": "7c1ec76df7236920",
     "games/footy-engine-kit.min.js": "3399309cfd809534",
     "games/footy-top10-engine.min.js": "adfa7e1f974c7b5a",
-    "games/footy-scorecard-image.min.js": "6c5548857ea4cc8b"
+    "games/footy-scorecard-image.min.js": "1ab02ca279deb0d0"
   },
-  "runtimeFingerprint": "ec8c224b56cc8870"
+  "runtimeFingerprint": "7d1f107a8249885d"
 }
