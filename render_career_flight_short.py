@@ -37,6 +37,7 @@ from scripts.geo_manager import (
     project_point_to_screen,
     is_same_country,
 )
+from scripts.audio_manager import select_audio_track
 from scripts.badge_manager import get_club_badge
 from scripts.player_image_manager import resolve_player_image_path
 from scripts.brand_tokens import (
@@ -74,6 +75,7 @@ from audio_sfx import (
     generate_correct_sound,
     generate_sub_drop_sound,
     generate_background_rhythm_bed,
+    load_music_bed,
 )
 
 WIDTH = 1080
@@ -832,14 +834,18 @@ def build_video_timeline(puzzle_data):
 # ─────────────────────────────────────────────────────────────
 # Audio Track Generator
 # ─────────────────────────────────────────────────────────────
-def synthesize_career_audio(timeline, output_wav_path):
-    """Builds energetic sports audio track with jet whooshes, engine zooms, arrival chimes, and rhythm bed."""
+def synthesize_career_audio(timeline, output_wav_path, music_bed_path=None, music_bed_gain=0.32):
+    """Builds energetic sports audio track with jet whooshes, engine zooms, arrival chimes, and curated or procedural bed."""
     total_samples = int(SAMPLE_RATE * timeline["total_duration"])
     audio = np.zeros(total_samples, dtype=np.float32)
 
-    # 1. Driving sports drum rhythm bed
-    bed = generate_background_rhythm_bed(timeline["total_duration"], bpm=128)
-    audio[: len(bed)] += bed * 0.45
+    # 1. Curated WAV music bed (falling back to procedural 128 BPM rhythm bed)
+    curated_bed = load_music_bed(music_bed_path, total_samples, sample_rate=SAMPLE_RATE)
+    if curated_bed is not None:
+        audio[: len(curated_bed)] += curated_bed * float(music_bed_gain)
+    else:
+        bed = generate_background_rhythm_bed(timeline["total_duration"], bpm=128)
+        audio[: len(bed)] += bed * 0.45
 
     def add_sfx(sound_arr, start_sec, gain=1.0):
         start_s = int(start_sec * SAMPLE_RATE)
@@ -1552,7 +1558,13 @@ def render_flight_frame(
 # Main Video Synthesis Engine
 # ─────────────────────────────────────────────────────────────
 def render_career_flight_video(
-    target_date=None, puzzle_num=None, output_path=None, force=False, preview_only=False, lang="en"
+    target_date=None,
+    puzzle_num=None,
+    output_path=None,
+    force=False,
+    preview_only=False,
+    lang="en",
+    audio_path=None,
 ):
     """
     Synthesizes the complete 1080x1920 MP4 video for the career flight short.
@@ -1631,11 +1643,15 @@ def render_career_flight_video(
         print(f"✓ Saved preview frame to {preview_out}")
         return preview_out
 
-    # 1. Synthesize Procedural SFX + Bilingual Edge-TTS Narration (ducked)
+    # 1. Synthesize Curated Music Bed + Procedural SFX + Bilingual Edge-TTS Narration (sidechain-ducked)
     with tempfile.TemporaryDirectory(prefix="career_flight_") as temp_dir:
+        music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
+        if music_bed is None:
+            music_bed = select_audio_track(game_id="career_flight")
+
         audio_wav = os.path.join(temp_dir, "career_audio.wav")
         print("🎵 Synthesizing dynamic sports audio track...")
-        synthesize_career_audio(timeline, audio_wav)
+        synthesize_career_audio(timeline, audio_wav, music_bed_path=music_bed)
 
         narration_cues = build_career_flight_narration_cues(puzzle_data, timeline, lang=norm_lang)
         with prepare_narrated_audio_and_captions(
@@ -1737,6 +1753,9 @@ def main():
         help="Generate single preview JPEG frame instead of full video",
     )
     parser.add_argument(
+        "--audio", type=str, default=None, help="Optional custom background music WAV path"
+    )
+    parser.add_argument(
         "--force", action="store_true", help="Force re-rendering even if output file exists"
     )
 
@@ -1755,6 +1774,7 @@ def main():
         force=args.force,
         preview_only=args.preview,
         lang=args.lang,
+        audio_path=args.audio,
     )
 
 

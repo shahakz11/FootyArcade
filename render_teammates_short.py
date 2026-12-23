@@ -1018,6 +1018,7 @@ def render_teammates_video(
     output_path: str,
     round_num: int = 5,
     bg_clip: str | None = None,
+    audio_path: str | None = None,
     duration: float = DURATION_SEC,
     fps: int = FPS,
     no_tts: bool = False,
@@ -1086,8 +1087,18 @@ def render_teammates_video(
             ("tick_1", duration * 0.63),
             ("correct", duration * 0.72),
         ]
+        music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
+        if music_bed is None and select_audio_track is not None:
+            music_bed = select_audio_track(game_id="teammates")
+
         master_wav = os.path.join(temp_dir, "master_audio.wav")
-        build_audio_track(sfx_events, duration, master_wav, voice_wav_path=voice_wav)
+        build_audio_track(
+            sfx_events,
+            duration,
+            master_wav,
+            voice_wav_path=voice_wav,
+            music_bed_path=music_bed,
+        )
 
         # 4. Stream raw RGB frames directly into single-pass H.264/AAC FFmpeg pipe
         cmd = build_rawvideo_pipe_cmd(
@@ -1167,6 +1178,9 @@ def main():
         help="Language for on-screen text, captions, and narration (en or es)",
     )
     parser.add_argument(
+        "--audio", type=str, default=None, help="Optional custom background music WAV path"
+    )
+    parser.add_argument(
         "--preview", action="store_true", help="Render single preview JPEG instead of MP4"
     )
     args = parser.parse_args()
@@ -1215,6 +1229,7 @@ def main():
         output_path=output_path,
         round_num=args.round,
         bg_clip=bg,
+        audio_path=args.audio,
         duration=dur,
         fps=args.fps,
         no_tts=no_tts,

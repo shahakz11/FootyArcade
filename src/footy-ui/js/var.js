@@ -53,7 +53,9 @@ function resolvePendingDeadIfIdle(lc) {
 
 function registerWrongGuessVarAppeal(opts) {
   if (!opts?.guess) return;
-  activeWrongGuessesInstances.forEach((inst) => inst?.setVarAppeal?.(opts.guess, opts));
+  const hasPid = opts.player_id != null && String(opts.player_id).trim() !== '';
+  const target = hasPid ? { Name: opts.guess, player_id: opts.player_id } : opts.guess;
+  activeWrongGuessesInstances.forEach((inst) => inst?.setVarAppeal?.(target, opts));
 }
 
 /**
@@ -630,9 +632,11 @@ export function startVarReview(opts) {
           `<div class="fa-var-paused"><div class="fa-var-paused-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
           `<span class="fa-var-paused-lbl">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
       }
-      const errorHeading = isRateLimited
-        ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
-        : varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
+      const errorHeading = isDailyLimit
+        ? varT('var_daily_limit_heading', 'DAILY LIMIT REACHED')
+        : isRateLimited
+          ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
+          : varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
       const errorReason = isDailyLimit
         ? varT('var_rate_limit_daily_reason', '')
         : isRateLimited

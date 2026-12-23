@@ -1891,6 +1891,57 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
                 self.assertIn("Transfermarkt", html)
                 self.assertIn("junio de 2026" if lang == "es" else "June 2026", html)
 
+                # No broken relative *_d[1-7].html links on nested League x Mode pages
+                nav_back_match = re.search(
+                    r'<a\b[^>]*\bid=["\']nav-back-btn["\'][^>]*>',
+                    html,
+                    flags=re.IGNORECASE,
+                )
+                self.assertIsNotNone(nav_back_match, f"{rel_path} missing #nav-back-btn")
+                nav_back_tag = nav_back_match.group(0)
+                self.assertNotRegex(
+                    nav_back_tag,
+                    r'\bhref\s*=\s*["\']',
+                    f"{rel_path} #nav-back-btn must not carry a relative archive href: {nav_back_tag}",
+                )
+                self.assertIn(
+                    'aria-disabled="true"',
+                    nav_back_tag,
+                    f'{rel_path} #nav-back-btn must set aria-disabled="true"',
+                )
+                self.assertIn(
+                    'tabindex="-1"',
+                    nav_back_tag,
+                    f'{rel_path} #nav-back-btn must set tabindex="-1"',
+                )
+                relative_archive_hrefs = re.findall(
+                    r'href=["\'](?!https?://|/)([^"\']*_d[1-7]\.html)["\']',
+                    html,
+                    flags=re.IGNORECASE,
+                )
+                self.assertEqual(
+                    relative_archive_hrefs,
+                    [],
+                    f"{rel_path} contains broken relative archive hrefs: {relative_archive_hrefs}",
+                )
+
+        # Fallback safeguard: any non-nav relative *_d[1-7].html href is rewritten to root-relative
+        sample_en = (
+            '<a id="nav-back-btn" href="club_connect_d1.html">Prev</a>'
+            '<a href="club_connect_d3.html">Archive</a>'
+        )
+        rewritten_en = build_league_mode_pages._rewrite_relative_paths(sample_en, is_es=False)
+        self.assertIn(
+            '<a id="nav-back-btn" aria-disabled="true" tabindex="-1">Prev</a>', rewritten_en
+        )
+        self.assertIn('href="/games/club_connect_d3.html"', rewritten_en)
+
+        rewritten_es = build_league_mode_pages._rewrite_relative_paths(sample_en, is_es=True)
+        self.assertIn(
+            '<a id="nav-back-btn" aria-disabled="true" tabindex="-1">Prev</a>', rewritten_es
+        )
+        self.assertIn('href="/es/games/club_connect_d3.html"', rewritten_es)
+
     def test_fact_check_common_mistakes_bank_and_south_american_champions(self):
         for lang, rel_path in (
             ("en", "guides/transfer-trivia-fact-check/index.html"),
