@@ -567,14 +567,23 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("--sync-overrides-only", content)
         self.assertIn("--defer-mark-applied", content)
         self.assertIn("scripts/verify_ci.py", content)
-        self.assertIn("gh pr create", content)
+        self.assertIn("uses: ./.github/actions/sync-automation-pr", content)
+        self.assertIn("branch: chore/sync-approved-overrides", content)
         self.assertIn("github.event.pull_request.merged == true", content)
         self.assertIn("--mark-applied-from-manifest", content)
         self.assertIn("--require-non-empty-manifest", content)
         self.assertIn("data/approved_override_ledger.json", content)
-        self.assertIn("git fetch", content)
         self.assertIn("extract_applied_manifest_from_merge", content)
         self.assertIn("fetch-depth: 2", content)
+
+        action_path = os.path.join(
+            REPO_ROOT, ".github", "actions", "sync-automation-pr", "action.yml"
+        )
+        self.assertTrue(os.path.exists(action_path), "sync-automation-pr action.yml must exist")
+        with open(action_path, encoding="utf-8") as f:
+            action_content = f.read()
+        self.assertIn("gh pr create", action_content)
+        self.assertIn("git fetch", action_content)
 
         # Ensure deploy.yml and verify_ci.py stay read-only (--no-fix)
         with open(os.path.join(REPO_ROOT, "scripts", "verify_ci.py"), encoding="utf-8") as f:

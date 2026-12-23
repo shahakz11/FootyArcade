@@ -124,50 +124,10 @@ jobs:
             echo "No fixture or ledger changes detected."
           fi
 
-      - name: Commit and open pull request when data files changed
+      - name: Prepare weekly fixtures PR body
         if: steps.changes.outputs.has_changes == 'true'
-        env:
-          PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
-          DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -n "$PR_AUTO_UPDATE_TOKEN" ]; then
-            export GH_TOKEN="$PR_AUTO_UPDATE_TOKEN"
-          else
-            export GH_TOKEN="$DEFAULT_GITHUB_TOKEN"
-            echo "::warning::PR_AUTO_UPDATE_TOKEN is not configured; falling back to GITHUB_TOKEN. Pull request CI checks (ci.yml, deploy.yml, and lint.yml) will not trigger until PR_AUTO_UPDATE_TOKEN is configured."
-          fi
-
-          BRANCH="chore/weekly-fixtures-sync"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git checkout -B "$BRANCH"
-          git add \
-            data/raw_api/football_data_raw.json \
-            data/fixtures_calendar.json \
-            data/puzzle_schedule_ledger.json
-          git commit -m "chore(fixtures): weekly fixture calendar and schedule ledger sync"
-          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-          REMOTE_SHA="$(
-            GIT_CONFIG_COUNT=1 \
-            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-              git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{print $1}'
-          )"
-          if [ -n "$REMOTE_SHA" ]; then
-            GIT_CONFIG_COUNT=1 \
-            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-              git fetch --no-tags --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
-          fi
-          GIT_CONFIG_COUNT=1 \
-          GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-          GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-            git push --force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA" origin "$BRANCH"
-
-          PR_BODY_FILE="$(mktemp)"
-          trap 'rm -f "$PR_BODY_FILE"' EXIT
-          cat <<'EOF' > "$PR_BODY_FILE"
+          cat <<'EOF' > /tmp/weekly_fixtures_pr_body.md
           Automated weekly sync of `data/raw_api/football_data_raw.json`, `data/fixtures_calendar.json`, and `data/puzzle_schedule_ledger.json`.
 
           Verified with:
@@ -177,14 +137,14 @@ jobs:
           - `scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet --dry-run`
           EOF
 
-          EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
-          if [ -n "$EXISTING_PR" ]; then
-            gh pr edit "$EXISTING_PR" --body-file "$PR_BODY_FILE"
-            echo "Updated existing pull request #${EXISTING_PR} on branch ${BRANCH}."
-          else
-            gh pr create \
-              --base main \
-              --head "$BRANCH" \
-              --title "chore(fixtures): weekly fixture calendar & schedule ledger sync" \
-              --body-file "$PR_BODY_FILE"
-          fi
+      - name: Commit and open pull request when data files changed
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: ./.github/actions/sync-automation-pr
+        with:
+          branch: chore/weekly-fixtures-sync
+          add-paths: 'data/raw_api/football_data_raw.json data/fixtures_calendar.json data/puzzle_schedule_ledger.json'
+          commit-message: 'chore(fixtures): weekly fixture calendar and schedule ledger sync'
+          pr-title: 'chore(fixtures): weekly fixture calendar & schedule ledger sync'
+          pr-body-file: /tmp/weekly_fixtures_pr_body.md
+          pr-auto-update-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+          default-github-token: ${{ secrets.GITHUB_TOKEN }}

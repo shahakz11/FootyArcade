@@ -643,11 +643,23 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             "FOOTBALL_DATA_API_KEY",
             "PR_AUTO_UPDATE_TOKEN",
             "::warning::",
-            "git ls-remote",
-            '--force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA"',
+            "uses: ./.github/actions/sync-automation-pr",
+            "branch: chore/weekly-fixtures-sync",
         ):
             self.assertIn(token, content, f"weekly_fixtures_sync.yml missing {token!r}")
         self.assertIn("--strict-raw-cache", content)
+
+        action_path = os.path.join(
+            ROOT_DIR, ".github", "actions", "sync-automation-pr", "action.yml"
+        )
+        self.assertTrue(os.path.exists(action_path), "sync-automation-pr action.yml must exist")
+        with open(action_path, encoding="utf-8") as f:
+            action_content = f.read()
+        for token in (
+            "git ls-remote",
+            '--force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA"',
+        ):
+            self.assertIn(token, action_content, f"sync-automation-pr action missing {token!r}")
 
     def test_two_day_deduplication_retains_api_date_and_merges_curated_metadata(self):
         """+/-2-day deduplication retains API date/clubs and merges curated display metadata."""

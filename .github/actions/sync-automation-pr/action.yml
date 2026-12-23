@@ -1,0 +1,117 @@
+name: Sync Automation PR
+description: Commit tracked automation updates to a sync branch, push safely with ephemeral auth and force-with-lease, and open or update a pull request.
+
+inputs:
+  branch:
+    description: Target sync branch name to create or reset and push.
+    required: true
+  add-paths:
+    description: Whitespace- or newline-separated pathspecs (including globs) to stage with git add --.
+    required: true
+  commit-message:
+    description: Commit message for the automated sync commit.
+    required: true
+  pr-title:
+    description: Pull request title when creating a new PR.
+    required: true
+  pr-body-file:
+    description: Path to a file containing the pull request body passed to --body-file.
+    required: true
+  base-branch:
+    description: Base branch for newly created pull requests.
+    required: false
+    default: 'main'
+  pr-auto-update-token:
+    description: Optional PAT (PR_AUTO_UPDATE_TOKEN) preferred for git push and gh pr operations so CI checks trigger on the PR.
+    required: false
+    default: ''
+  default-github-token:
+    description: Fallback GITHUB_TOKEN used when pr-auto-update-token is not configured.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Commit, push, and upsert pull request
+      shell: bash
+      env:
+        BRANCH: ${{ inputs.branch }}
+        ADD_PATHS: ${{ inputs.add-paths }}
+        COMMIT_MESSAGE: ${{ inputs.commit-message }}
+        PR_TITLE: ${{ inputs.pr-title }}
+        PR_BODY_FILE: ${{ inputs.pr-body-file }}
+        BASE_BRANCH: ${{ inputs.base-branch }}
+        PR_AUTO_UPDATE_TOKEN: ${{ inputs.pr-auto-update-token }}
+        DEFAULT_GITHUB_TOKEN: ${{ inputs.default-github-token }}
+      run: |
+        set -euo pipefail
+
+        if [ -z "$BRANCH" ]; then
+          echo "::error::branch input is required." >&2
+          exit 1
+        fi
+        if [ -z "$COMMIT_MESSAGE" ]; then
+          echo "::error::commit-message input is required." >&2
+          exit 1
+        fi
+        if [ -z "$PR_TITLE" ]; then
+          echo "::error::pr-title input is required." >&2
+          exit 1
+        fi
+        if [ -z "$PR_BODY_FILE" ] || [ ! -f "$PR_BODY_FILE" ]; then
+          echo "::error::pr-body-file '$PR_BODY_FILE' does not exist." >&2
+          exit 1
+        fi
+
+        PATHSPECS=()
+        while IFS= read -r token; do
+          [ -n "$token" ] && PATHSPECS+=("$token")
+        done < <(printf '%s\n' "$ADD_PATHS" | tr ' \t' '\n')
+        if [ "${#PATHSPECS[@]}" -eq 0 ]; then
+          echo "::error::add-paths input must specify at least one pathspec." >&2
+          exit 1
+        fi
+
+        if [ -n "$PR_AUTO_UPDATE_TOKEN" ]; then
+          export GH_TOKEN="$PR_AUTO_UPDATE_TOKEN"
+        else
+          export GH_TOKEN="$DEFAULT_GITHUB_TOKEN"
+          echo "::warning::PR_AUTO_UPDATE_TOKEN is not configured; falling back to GITHUB_TOKEN. Pull request CI checks (ci.yml, deploy.yml, and lint.yml) will not trigger until PR_AUTO_UPDATE_TOKEN is configured."
+        fi
+
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+        git checkout -B "$BRANCH"
+        git add -- "${PATHSPECS[@]}"
+        git commit -m "$COMMIT_MESSAGE"
+
+        AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+        REMOTE_SHA="$(
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+          GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+            git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{print $1}'
+        )"
+        if [ -n "$REMOTE_SHA" ]; then
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+          GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+            git fetch --no-tags --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+        fi
+        GIT_CONFIG_COUNT=1 \
+        GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+        GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+          git push --force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA" origin "$BRANCH"
+
+        EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+        if [ -n "$EXISTING_PR" ]; then
+          gh pr edit "$EXISTING_PR" --body-file "$PR_BODY_FILE"
+          echo "Updated existing pull request #${EXISTING_PR} on branch ${BRANCH}."
+        else
+          gh pr create \
+            --base "${BASE_BRANCH:-main}" \
+            --head "$BRANCH" \
+            --title "$PR_TITLE" \
+            --body-file "$PR_BODY_FILE"
+        fi
