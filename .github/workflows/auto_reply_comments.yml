@@ -62,6 +62,7 @@ jobs:
         uses: ./.github/actions/restore-social-credentials
         with:
           platform: ${{ github.event.inputs.platform || 'all' }}
+          require-tiktok-business: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}
           youtube-token-json: ${{ secrets.YOUTUBE_TOKEN_JSON }}
           youtube-token-base64: ${{ secrets.YOUTUBE_TOKEN_BASE64 }}
           instagram-config: ${{ secrets.INSTAGRAM_CONFIG }}
@@ -72,6 +73,7 @@ jobs:
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
           INPUT_PLATFORM: ${{ github.event.inputs.platform || 'all' }}
           INPUT_LIMIT: ${{ github.event.inputs.limit || '20' }}
+          REQUIRE_TIKTOK_AUTO_REPLY: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}
         run: |
           if [[ ! "$INPUT_LIMIT" =~ ^[0-9]+$ ]]; then
             echo "❌ Invalid limit: must match ^[0-9]+$." >&2
@@ -88,6 +90,9 @@ jobs:
           fi
           if [ "$INPUT_DRY_RUN" = "true" ]; then
             CMD+=(--dry-run)
+          fi
+          if [ "$REQUIRE_TIKTOK_AUTO_REPLY" = "true" ]; then
+            CMD+=(--require-tiktok)
           fi
           printf 'Executing:'
           printf ' %q' "${CMD[@]}"
