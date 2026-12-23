@@ -1287,6 +1287,148 @@ function runTests() {
     );
   }
 
+  // 13b. getMessageHeader trusts getHeader() without calling getRawContent(), caches raw fallback once per message, and handles edge cases
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      makeLeadRow('SENT', 'Normal Reply Co', 'normal-reply@example.com'),
+      makeLeadRow('SENT', 'Header Auto Co', 'header-auto@example.com'),
+      makeLeadRow('SENT', 'Legacy Normal Co', 'legacy-normal@example.com'),
+      makeLeadRow('SENT', 'Legacy Auto Co', 'legacy-auto@example.com'),
+      makeLeadRow('SENT', 'Throwing Header Co', 'throwing-header@example.com'),
+    ]);
+
+    let normalReplyRawCalls = 0;
+    let headerAutoRawCalls = 0;
+    let legacyNormalRawCalls = 0;
+    let legacyAutoRawCalls = 0;
+    let throwingHeaderRawCalls = 0;
+
+    const { sandbox } = loadOutreachSandbox({
+      sheets: { 'Outreach - English': enSheet },
+      gmailThreads: [
+        {
+          getMessages: () => [
+            {
+              getFrom: () => 'normal-reply@example.com',
+              getHeader: () => '',
+              getRawContent: () => {
+                normalReplyRawCalls++;
+                return 'From: normal-reply@example.com\r\nSubject: Re: Partnership\r\n\r\nSounds great!';
+              },
+              getSubject: () => 'Re: Partnership',
+              getPlainBody: () => 'Sounds great, let us chat next week!',
+            },
+            {
+              getFrom: () => 'header-auto@example.com',
+              getHeader: (h) => (h === 'Auto-Submitted' ? 'auto-replied' : ''),
+              getRawContent: () => {
+                headerAutoRawCalls++;
+                return 'From: header-auto@example.com\r\nAuto-Submitted: auto-replied\r\n\r\nOOO';
+              },
+              getSubject: () => 'Re: Partnership',
+              getPlainBody: () => 'Away from keyboard.',
+            },
+            {
+              getFrom: () => 'legacy-normal@example.com',
+              getRawContent: () => {
+                legacyNormalRawCalls++;
+                return 'From: legacy-normal@example.com\r\nSubject: Re: Partnership\r\n\r\nInterested!';
+              },
+              getSubject: () => 'Re: Partnership',
+              getPlainBody: () => 'Interested in collaborating!',
+            },
+            {
+              getFrom: () => 'legacy-auto@example.com',
+              getRawContent: () => {
+                legacyAutoRawCalls++;
+                return 'From: legacy-auto@example.com\r\nX-Autorespond: yes\r\n\r\nAutomated response.';
+              },
+              getSubject: () => 'Re: Partnership',
+              getPlainBody: () => 'Automated response.',
+            },
+            {
+              getFrom: () => 'throwing-header@example.com',
+              getHeader: () => {
+                throw new Error('Transient Gmail getHeader failure');
+              },
+              getRawContent: () => {
+                throwingHeaderRawCalls++;
+                return 'From: throwing-header@example.com\r\nPrecedence: bulk\r\n\r\nBulk notice.';
+              },
+              getSubject: () => 'Re: Partnership',
+              getPlainBody: () => 'Bulk notice.',
+            },
+          ],
+        },
+      ],
+    });
+
+    const res = sandbox.scanRepliesAndOptOuts();
+    assert.strictEqual(
+      normalReplyRawCalls,
+      0,
+      'Normal reply with getHeader() returning "" must never invoke getRawContent()'
+    );
+    assert.strictEqual(
+      headerAutoRawCalls,
+      0,
+      'RFC 3834 auto-responder detected via getHeader() must never invoke getRawContent()'
+    );
+    assert.strictEqual(
+      legacyNormalRawCalls,
+      1,
+      'Legacy message without getHeader() must call getRawContent() at most once across all 5 header checks'
+    );
+    assert.strictEqual(
+      legacyAutoRawCalls,
+      1,
+      'Legacy auto-responder without getHeader() must call getRawContent() at most once'
+    );
+    assert.strictEqual(
+      throwingHeaderRawCalls,
+      1,
+      'Message whose getHeader() throws must fall back to cached getRawContent() at most once'
+    );
+    assert.strictEqual(res.replied, 2, 'Normal and legacy human replies must be marked REPLIED');
+    assert.strictEqual(res.unsubscribed, 0);
+    assert.strictEqual(enSheet._rows[1][0], 'REPLIED', 'Normal reply row must be REPLIED');
+    assert.strictEqual(enSheet._rows[2][0], 'SENT', 'Header auto-responder row must remain SENT');
+    assert.strictEqual(enSheet._rows[3][0], 'REPLIED', 'Legacy human reply row must be REPLIED');
+    assert.strictEqual(enSheet._rows[4][0], 'SENT', 'Legacy auto-responder row must remain SENT');
+    assert.strictEqual(
+      enSheet._rows[5][0],
+      'SENT',
+      'Throwing-getHeader auto-responder fallback must skip row and keep SENT'
+    );
+
+    // Empty raw content is also cached so getRawContent() is only called once
+    let emptyRawCalls = 0;
+    const emptyRawMsg = {
+      getRawContent: () => {
+        emptyRawCalls++;
+        return '';
+      },
+    };
+    assert.strictEqual(sandbox.getMessageHeader(emptyRawMsg, 'Auto-Submitted'), '');
+    assert.strictEqual(sandbox.getMessageHeader(emptyRawMsg, 'Precedence'), '');
+    assert.strictEqual(
+      emptyRawCalls,
+      1,
+      'Empty getRawContent() result must be cached and not re-fetched'
+    );
+
+    // Guard against null, undefined, and non-object inputs
+    assert.strictEqual(sandbox.getMessageHeader(null, 'Auto-Submitted'), '');
+    assert.strictEqual(sandbox.getMessageHeader(undefined, 'Auto-Submitted'), '');
+    assert.strictEqual(sandbox.getMessageHeader('not-an-object', 'Auto-Submitted'), '');
+    assert.strictEqual(sandbox.getMessageHeader(42, 'Auto-Submitted'), '');
+
+    console.log(
+      '  ✓ getMessageHeader trusts getHeader() (0 raw calls), caches raw fallback once per message, and guards edge cases'
+    );
+  }
+
   // 14. Phrase-level EN/ES opt-outs vs casual positive replies ("stop", "remove", "baja") and unquoted privacy/opt-out footers
   {
     const enSheet = createMockSheet('Outreach - English', [

@@ -2828,6 +2828,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
 
   // 24. Replay FootyStorage wrapper: pre/post-boot construction, in-memory session, localStorage preservation, dailyOnly bypass
   {
+    const today = new Date().toISOString().slice(0, 10);
     const mockPack = {
       league: 'premier-league',
       name_en: 'Premier League',
@@ -2855,24 +2856,23 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       won: 3,
       streak: 3,
       bestStreak: 3,
-      lastPlayedDate: '2026-12-20',
+      lastPlayedDate: today,
       lastPuzzleNum: 3,
       history: {
-        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
-        2: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
-        3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
+        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        2: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
       },
     });
-    const todayUtc = new Date().toISOString().slice(0, 10);
     const originalDailyPayload = JSON.stringify({
       played: 7,
       won: 6,
       streak: 4,
       bestStreak: 6,
-      lastPlayedDate: todayUtc,
+      lastPlayedDate: today,
       lastPuzzleNum: 42,
       history: {
-        42: { won: true, outcome: 'win', score: 9, maxScore: 10, date: todayUtc },
+        42: { won: true, outcome: 'win', score: 9, maxScore: 10, date: today },
       },
     });
     store['footy_v2_top_scorers_league_premier-league'] = originalLeaguePayload;

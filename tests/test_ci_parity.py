@@ -1062,7 +1062,9 @@ class TestCiParity(unittest.TestCase):
         allowed_dual_gate_overlap = frozenset(
             {
                 "tests/test_league_mode_packs.py",
+                "tests/test_offline_pages_parity.py",
                 "tests/test_pwa_manifest_and_metadata.py",
+                "tests/test_pwa_manifests.py",
                 "tests/test_stage_hosting_dist.py",
             }
         )
@@ -1112,6 +1114,23 @@ class TestCiParity(unittest.TestCase):
             [],
             f"Python test targets duplicated across jobs inside ci.yml: {intra_ci_overlap}",
         )
+
+    def test_pwa_manifests_and_offline_pages_parity_run_in_ci_stdlib_tests(self):
+        ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        stdlib_block = ci_blocks["python-stdlib-tests"]
+        stdlib_targets = {
+            (str(test_file.relative_to(REPO_ROOT)), cls_name)
+            for test_file, cls_name in _extract_python_test_targets(stdlib_block)
+        }
+        for rel_path in (
+            "tests/test_offline_pages_parity.py",
+            "tests/test_pwa_manifests.py",
+        ):
+            self.assertIn(
+                (rel_path, None),
+                stdlib_targets,
+                f"{rel_path} must remain wired in python-stdlib-tests in .github/workflows/ci.yml",
+            )
 
     def test_video_engine_build_enables_pip_cache_and_daily_shorts_aligns_caches(self):
         ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
