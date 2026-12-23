@@ -2,8 +2,8 @@ name: Weekly Outreach Prospect Discovery
 
 on:
   schedule:
-    # Every Sunday at 07:00 UTC
-    - cron: '0 7 * * 0'
+    # Every Sunday at 04:00 UTC (avoids 09:00 Asia/Jerusalem daily pipeline in both IST and IDT)
+    - cron: '0 4 * * 0'
   workflow_dispatch:
     inputs:
       language:
@@ -91,6 +91,10 @@ jobs:
           if [ "$INPUT_DRY_RUN" = "true" ]; then
             CMD+=(--dry-run)
           elif [ -z "$OUTREACH_WEBAPP_URL" ] || [ -z "$OUTREACH_API_TOKEN" ]; then
+            if [ "${GITHUB_EVENT_NAME:-}" = "schedule" ]; then
+              echo "::error::OUTREACH_WEBAPP_URL and OUTREACH_API_TOKEN must be configured for scheduled weekly outreach runs." >&2
+              exit 1
+            fi
             echo "::warning::OUTREACH_WEBAPP_URL or OUTREACH_API_TOKEN is not configured; falling back to --dry-run."
             CMD+=(--dry-run)
           else
