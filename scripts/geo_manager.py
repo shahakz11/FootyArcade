@@ -1320,7 +1320,7 @@ def _load_locations():
     data = dict(DEFAULT_CLUB_MAPPINGS)
     if os.path.exists(LOCATIONS_FILE):
         try:
-            with open(LOCATIONS_FILE, "r", encoding="utf-8") as f:
+            with open(LOCATIONS_FILE, encoding="utf-8") as f:
                 saved = json.load(f)
                 data.update(saved)
         except Exception:

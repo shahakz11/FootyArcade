@@ -108,7 +108,7 @@ class TestNationalityTaxonomy(unittest.TestCase):
         self.assertEqual(errors, [], f"Taxonomy verification failed: {errors[:10]}")
 
     def test_all_players_backfilled_and_merged(self):
-        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
             ap = json.load(f)
 
         by_name = {}
@@ -130,11 +130,11 @@ class TestNationalityTaxonomy(unittest.TestCase):
                 )
 
     def test_anyone_but_days_28_83_109_enriched(self):
-        with open(os.path.join(ROOT_DIR, "daily_anyone_but_games.csv"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "daily_anyone_but_games.csv"), encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         days = {(r["game_day"], r["table_number"]): r for r in rows}
-        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
             ab_cycle = next(int(g["cycleDays"]) for g in json.load(f) if g["id"] == "anyone_but")
         self.assertEqual(len({r["game_day"] for r in rows}), ab_cycle)
 
@@ -149,7 +149,7 @@ class TestNationalityTaxonomy(unittest.TestCase):
         self.assertIn("Yaya Touré", day109_t3)
 
     def test_scorers_and_nationality_transfers_canonical(self):
-        with open(os.path.join(ROOT_DIR, "daily_scorers_games.csv"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "daily_scorers_games.csv"), encoding="utf-8") as f:
             scorer_rows = list(csv.DictReader(f))
         turkey_rows = [
             r
@@ -160,7 +160,7 @@ class TestNationalityTaxonomy(unittest.TestCase):
         self.assertTrue(all(r["nationality"] == "Turkey" for r in turkey_rows))
 
         with open(
-            os.path.join(ROOT_DIR, "daily_nationality_transfer_games.csv"), "r", encoding="utf-8"
+            os.path.join(ROOT_DIR, "daily_nationality_transfer_games.csv"), encoding="utf-8"
         ) as f:
             nat_rows = list(csv.DictReader(f))
         selected_nats = {r["selected_nationality"] for r in nat_rows}
@@ -171,7 +171,7 @@ class TestNationalityTaxonomy(unittest.TestCase):
 
     def test_linem_up_zero_globe_flags_and_specific_starters(self):
         with open(
-            os.path.join(ROOT_DIR, "data", "daily_linem_up_games.json"), "r", encoding="utf-8"
+            os.path.join(ROOT_DIR, "data", "daily_linem_up_games.json"), encoding="utf-8"
         ) as f:
             games = json.load(f)
 
@@ -202,9 +202,7 @@ class TestNationalityTaxonomy(unittest.TestCase):
         self.assertEqual(clean_club_name("Qatar SC"), "Qatar SC")
 
     def test_player_chain_csv_and_serie_a_pack_use_canonical_country_labels(self):
-        with open(
-            os.path.join(ROOT_DIR, "daily_player_chain_games.csv"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(ROOT_DIR, "daily_player_chain_games.csv"), encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         day122 = [r for r in rows if r["game_day"] == "122"]
         day127 = [r for r in rows if r["game_day"] == "127"]
@@ -218,7 +216,7 @@ class TestNationalityTaxonomy(unittest.TestCase):
         serie_a_path = os.path.join(
             ROOT_DIR, "games", "league-packs", "serie-a", "player_chain", "c0.json"
         )
-        with open(serie_a_path, "r", encoding="utf-8") as f:
+        with open(serie_a_path, encoding="utf-8") as f:
             raw = f.read()
         self.assertNotIn("Bosnia-Herzegovina", raw)
         self.assertIn("Bosnia and Herzegovina", raw)

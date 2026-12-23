@@ -248,163 +248,566 @@
     const style = document.createElement('style');
     style.id = 'fa-pnp-styles';
     style.textContent = `
+      :root {
+        --fa-pnp-surface: var(--fa-surface-bg, #131313);
+        --fa-pnp-tile-bg: rgba(var(--fa-surface-low-rgb, 28, 27, 27), 0.94);
+        --fa-pnp-tile-waiting-bg: rgba(var(--fa-surface-rgb, 19, 19, 19), 0.9);
+        --fa-pnp-dialog-bg: rgb(var(--fa-surface-low-rgb, 28, 27, 27));
+        --fa-pnp-control-bg: rgb(var(--fa-surface-container-rgb, 32, 31, 31));
+        --fa-pnp-control-hover-bg: var(--fa-surface-subtle-hover-bg, rgba(255, 255, 255, 0.1));
+        --fa-pnp-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-border-subtle: var(--fa-border-subtle, rgba(255, 255, 255, 0.08));
+        --fa-pnp-border-strong: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
+        --fa-pnp-dialog-border: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.38);
+        --fa-pnp-backdrop: rgba(8, 8, 12, 0.78);
+        --fa-pnp-dialog-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+
+        --fa-pnp-text-strong: var(--fa-text-strong, #ffffff);
+        --fa-pnp-text-primary: var(--fa-text-primary, #e5e2e1);
+        --fa-pnp-text-secondary: var(--fa-text-secondary, #d1d5db);
+        --fa-pnp-text-muted: var(--fa-text-muted, #a3a3a3);
+        --fa-pnp-waiting-name: var(--fa-text-secondary, #d1d5db);
+
+        --fa-pnp-pack-bg: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.04));
+        --fa-pnp-pack-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-pack-text: var(--fa-text-secondary, #d1d5db);
+        --fa-pnp-live-dot: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-live-dot-glow: 0 0 8px rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.75);
+
+        --fa-pnp-link-text: var(--fa-text-secondary, #d1d5db);
+        --fa-pnp-link-hover-text: var(--fa-text-strong, #ffffff);
+        --fa-pnp-link-hover-bg: var(--fa-surface-subtle-hover-bg, rgba(255, 255, 255, 0.1));
+
+        --fa-pnp-p1-accent: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-p1-tint: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.18);
+        --fa-pnp-p1-border: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.55);
+        --fa-pnp-p1-border-strong: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-p1-glow: 0 0 18px rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.25);
+        --fa-pnp-p1-pill-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.22);
+        --fa-pnp-p1-pill-text: #ecd3ff;
+
+        --fa-pnp-p2-accent: var(--fa-positive-text, #6ee7b7);
+        --fa-pnp-p2-tint: rgba(var(--fa-accent-emerald-rgb, 16, 185, 129), 0.16);
+        --fa-pnp-p2-border: rgba(var(--fa-positive-border-rgb, 52, 211, 153), 0.52);
+        --fa-pnp-p2-border-strong: var(--fa-positive-text, #6ee7b7);
+        --fa-pnp-p2-glow: 0 0 18px rgba(var(--fa-accent-emerald-rgb, 16, 185, 129), 0.22);
+        --fa-pnp-p2-pill-bg: rgba(var(--fa-accent-emerald-rgb, 16, 185, 129), 0.18);
+        --fa-pnp-p2-pill-text: #86f7c8;
+
+        --fa-pnp-draw-accent: var(--fa-partial-text, #fbbf24);
+
+        --fa-pnp-pill-bg: rgba(255, 255, 255, 0.08);
+        --fa-pnp-pill-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-pill-text: var(--fa-text-secondary, #d1d5db);
+
+        --fa-pnp-out-pill-bg: var(--fa-badge-missed-bg, rgba(239, 68, 68, 0.16));
+        --fa-pnp-out-pill-border: var(--fa-badge-missed-border, rgba(248, 113, 113, 0.48));
+        --fa-pnp-out-pill-text: var(--fa-badge-missed-text, #fca5a5);
+
+        --fa-pnp-heart: #ff5451;
+        --fa-pnp-heart-lost-opacity: 0.22;
+
+        --fa-pnp-hint-bg: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.16);
+        --fa-pnp-hint-border: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.42);
+        --fa-pnp-hint-text: var(--fa-partial-text, #fbbf24);
+        --fa-pnp-hint-used-bg: rgba(255, 255, 255, 0.06);
+        --fa-pnp-hint-used-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-hint-used-text: var(--fa-text-muted, #a3a3a3);
+
+        --fa-pnp-input-bg: var(--fa-surface-input-bg, #0e0e0e);
+        --fa-pnp-input-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-input-focus-border: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-input-focus-ring: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.28);
+
+        --fa-pnp-life-selected-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.24);
+        --fa-pnp-life-selected-border: var(--fa-accent-purple, #c084fc);
+        --fa-pnp-life-selected-text: var(--fa-text-strong, #ffffff);
+
+        --fa-pnp-btn-primary-bg: #b76dff;
+        --fa-pnp-btn-primary-text: #140524;
+        --fa-pnp-btn-secondary-bg: rgba(255, 255, 255, 0.06);
+        --fa-pnp-btn-secondary-hover-bg: rgba(255, 255, 255, 0.12);
+        --fa-pnp-btn-secondary-border: var(--fa-border-default, rgba(255, 255, 255, 0.14));
+        --fa-pnp-btn-secondary-text: var(--fa-text-primary, #e5e2e1);
+        --fa-pnp-btn-share-bg: #4edea3;
+        --fa-pnp-btn-share-text: #062116;
+
+        --fa-pnp-btn-wa-bg: rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.14);
+        --fa-pnp-btn-wa-hover-bg: rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.24);
+        --fa-pnp-btn-wa-border: rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.45);
+        --fa-pnp-btn-wa-text: #86efac;
+
+        --fa-pnp-btn-img-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.16);
+        --fa-pnp-btn-img-hover-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.26);
+        --fa-pnp-btn-img-border: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.48);
+        --fa-pnp-btn-img-text: #ecd3ff;
+
+        --fa-pnp-focus-ring: var(--fa-text-strong, #ffffff);
+      }
+
+      html[data-theme="light"] {
+        --fa-pnp-surface: var(--fa-surface-bg, #ffffff);
+        --fa-pnp-tile-bg: var(--fa-surface-bg, #ffffff);
+        --fa-pnp-tile-waiting-bg: var(--fa-surface-bg, #ffffff);
+        --fa-pnp-dialog-bg: var(--fa-surface-bg, #ffffff);
+        --fa-pnp-control-bg: rgb(var(--fa-surface-low-rgb, 241, 244, 248));
+        --fa-pnp-control-hover-bg: rgb(var(--fa-surface-container-rgb, 234, 238, 244));
+        --fa-pnp-border: var(--fa-border-default, rgba(15, 23, 42, 0.16));
+        --fa-pnp-border-subtle: var(--fa-border-subtle, rgba(15, 23, 42, 0.1));
+        --fa-pnp-border-strong: var(--fa-border-strong, rgba(15, 23, 42, 0.3));
+        --fa-pnp-dialog-border: rgba(var(--fa-accent-purple-rgb, 126, 34, 206), 0.28);
+        --fa-pnp-backdrop: rgba(15, 23, 42, 0.56);
+        --fa-pnp-dialog-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.25);
+
+        --fa-pnp-text-strong: var(--fa-text-strong, #0f172a);
+        --fa-pnp-text-primary: var(--fa-text-primary, #111827);
+        --fa-pnp-text-secondary: var(--fa-text-secondary, #334155);
+        --fa-pnp-text-muted: var(--fa-text-muted, #475569);
+        --fa-pnp-waiting-name: var(--fa-text-secondary, #334155);
+
+        --fa-pnp-pack-bg: var(--fa-surface-bg, #ffffff);
+        --fa-pnp-pack-border: var(--fa-border-default, rgba(15, 23, 42, 0.16));
+        --fa-pnp-pack-text: var(--fa-text-strong, #0f172a);
+        --fa-pnp-live-dot: var(--fa-accent-purple, #7e22ce);
+        --fa-pnp-live-dot-glow: none;
+
+        --fa-pnp-link-text: var(--fa-text-strong, #0f172a);
+        --fa-pnp-link-hover-text: var(--fa-accent-purple, #7e22ce);
+        --fa-pnp-link-hover-bg: rgba(15, 23, 42, 0.06);
+
+        --fa-pnp-p1-accent: var(--fa-accent-purple, #7e22ce);
+        --fa-pnp-p1-tint: #f5f3ff;
+        --fa-pnp-p1-border: rgba(var(--fa-accent-purple-rgb, 126, 34, 206), 0.45);
+        --fa-pnp-p1-border-strong: var(--fa-accent-purple, #7e22ce);
+        --fa-pnp-p1-glow: 0 4px 14px rgba(126, 34, 206, 0.12);
+        --fa-pnp-p1-pill-bg: #f3e8ff;
+        --fa-pnp-p1-pill-text: #581c87;
+
+        --fa-pnp-p2-accent: var(--fa-accent-emerald, #04684b);
+        --fa-pnp-p2-tint: #ecfdf5;
+        --fa-pnp-p2-border: rgba(var(--fa-accent-emerald-rgb, 4, 104, 75), 0.45);
+        --fa-pnp-p2-border-strong: var(--fa-accent-emerald, #04684b);
+        --fa-pnp-p2-glow: 0 4px 14px rgba(4, 104, 75, 0.12);
+        --fa-pnp-p2-pill-bg: #ecfdf5;
+        --fa-pnp-p2-pill-text: #065f46;
+
+        --fa-pnp-draw-accent: var(--fa-partial-text, #92400e);
+
+        --fa-pnp-pill-bg: #f1f5f9;
+        --fa-pnp-pill-border: #cbd5e1;
+        --fa-pnp-pill-text: #334155;
+
+        --fa-pnp-out-pill-bg: var(--fa-badge-missed-bg, #fef2f2);
+        --fa-pnp-out-pill-border: var(--fa-badge-missed-border, rgba(185, 28, 28, 0.38));
+        --fa-pnp-out-pill-text: var(--fa-badge-missed-text, #991b1b);
+
+        --fa-pnp-heart: #e11d48;
+        --fa-pnp-heart-lost-opacity: 0.25;
+
+        --fa-pnp-hint-bg: #fef3c7;
+        --fa-pnp-hint-border: #f59e0b;
+        --fa-pnp-hint-text: #78350f;
+        --fa-pnp-hint-used-bg: #f1f5f9;
+        --fa-pnp-hint-used-border: #cbd5e1;
+        --fa-pnp-hint-used-text: #475569;
+
+        --fa-pnp-input-bg: var(--fa-surface-input-bg, #ffffff);
+        --fa-pnp-input-border: var(--fa-border-strong, rgba(15, 23, 42, 0.3));
+        --fa-pnp-input-focus-border: var(--fa-accent-purple, #7e22ce);
+        --fa-pnp-input-focus-ring: rgba(var(--fa-accent-purple-rgb, 126, 34, 206), 0.2);
+
+        --fa-pnp-life-selected-bg: #f3e8ff;
+        --fa-pnp-life-selected-border: var(--fa-accent-purple, #7e22ce);
+        --fa-pnp-life-selected-text: #581c87;
+
+        --fa-pnp-btn-primary-bg: var(--fa-accent-purple, #7e22ce);
+        --fa-pnp-btn-primary-text: #ffffff;
+        --fa-pnp-btn-secondary-bg: rgb(var(--fa-surface-low-rgb, 241, 244, 248));
+        --fa-pnp-btn-secondary-hover-bg: rgb(var(--fa-surface-container-rgb, 234, 238, 244));
+        --fa-pnp-btn-secondary-border: var(--fa-border-strong, rgba(15, 23, 42, 0.3));
+        --fa-pnp-btn-secondary-text: var(--fa-text-strong, #0f172a);
+        --fa-pnp-btn-share-bg: var(--fa-accent-emerald, #04684b);
+        --fa-pnp-btn-share-text: #ffffff;
+
+        --fa-pnp-btn-wa-bg: #ecfdf5;
+        --fa-pnp-btn-wa-hover-bg: #d1fae5;
+        --fa-pnp-btn-wa-border: rgba(21, 128, 61, 0.45);
+        --fa-pnp-btn-wa-text: #166534;
+
+        --fa-pnp-btn-img-bg: #f5f3ff;
+        --fa-pnp-btn-img-hover-bg: #ede9fe;
+        --fa-pnp-btn-img-border: rgba(126, 34, 206, 0.45);
+        --fa-pnp-btn-img-text: #6b21a8;
+
+        --fa-pnp-focus-ring: var(--fa-text-strong, #0f172a);
+      }
+
+      html[data-contrast="high"] {
+        --fa-pnp-tile-bg: #131313;
+        --fa-pnp-tile-waiting-bg: #131313;
+        --fa-pnp-dialog-bg: #131313;
+        --fa-pnp-control-bg: #1c1b1b;
+        --fa-pnp-border: rgba(255, 255, 255, 0.38);
+        --fa-pnp-border-strong: rgba(255, 255, 255, 0.55);
+        --fa-pnp-dialog-border: var(--fa-correct-hex, #f5793a);
+
+        --fa-pnp-text-strong: #ffffff;
+        --fa-pnp-text-primary: #ffffff;
+        --fa-pnp-text-secondary: #e5e7eb;
+        --fa-pnp-text-muted: #d1d5db;
+        --fa-pnp-waiting-name: #e5e7eb;
+
+        --fa-pnp-pack-bg: #1c1b1b;
+        --fa-pnp-pack-border: rgba(255, 255, 255, 0.42);
+        --fa-pnp-pack-text: #ffffff;
+        --fa-pnp-live-dot: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-live-dot-glow: none;
+
+        --fa-pnp-link-text: #ffffff;
+        --fa-pnp-link-hover-text: var(--fa-positive-text, #ffcfb3);
+        --fa-pnp-link-hover-bg: rgba(255, 255, 255, 0.14);
+
+        --fa-pnp-p1-accent: var(--fa-positive-text, #ffcfb3);
+        --fa-pnp-p1-tint: #24160e;
+        --fa-pnp-p1-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-p1-border-strong: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-p1-glow: none;
+        --fa-pnp-p1-pill-bg: #24160e;
+        --fa-pnp-p1-pill-text: var(--fa-positive-text, #ffcfb3);
+
+        --fa-pnp-p2-accent: var(--fa-negative-text, #bae6fd);
+        --fa-pnp-p2-tint: #0c1b29;
+        --fa-pnp-p2-border: var(--fa-error-hex, #38bdf8);
+        --fa-pnp-p2-border-strong: var(--fa-error-hex, #38bdf8);
+        --fa-pnp-p2-glow: none;
+        --fa-pnp-p2-pill-bg: #0c1b29;
+        --fa-pnp-p2-pill-text: var(--fa-negative-text, #bae6fd);
+
+        --fa-pnp-draw-accent: var(--fa-partial-text, #85c0f9);
+
+        --fa-pnp-pill-bg: #1c1b1b;
+        --fa-pnp-pill-border: rgba(255, 255, 255, 0.42);
+        --fa-pnp-pill-text: #ffffff;
+
+        --fa-pnp-out-pill-bg: var(--fa-rarity-missed-bg, #0c1b29);
+        --fa-pnp-out-pill-border: var(--fa-rarity-missed-border, rgba(56, 189, 248, 0.65));
+        --fa-pnp-out-pill-text: var(--fa-rarity-missed-text, #bae6fd);
+
+        --fa-pnp-heart: var(--fa-correct-hex, #f5793a);
+
+        --fa-pnp-hint-bg: #18110c;
+        --fa-pnp-hint-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-hint-text: var(--fa-positive-text, #ffcfb3);
+        --fa-pnp-hint-used-bg: #1c1b1b;
+        --fa-pnp-hint-used-border: rgba(255, 255, 255, 0.35);
+        --fa-pnp-hint-used-text: #d1d5db;
+
+        --fa-pnp-input-bg: #0b0d0e;
+        --fa-pnp-input-border: rgba(255, 255, 255, 0.45);
+        --fa-pnp-input-focus-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-input-focus-ring: rgba(var(--fa-correct-rgb, 245, 121, 58), 0.35);
+
+        --fa-pnp-life-selected-bg: #24160e;
+        --fa-pnp-life-selected-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-life-selected-text: #ffffff;
+
+        --fa-pnp-btn-primary-bg: var(--fa-cta-start, #f5793a);
+        --fa-pnp-btn-primary-text: var(--fa-cta-text, #0b0d0e);
+        --fa-pnp-btn-secondary-bg: #1c1b1b;
+        --fa-pnp-btn-secondary-hover-bg: #2a2a2a;
+        --fa-pnp-btn-secondary-border: rgba(255, 255, 255, 0.48);
+        --fa-pnp-btn-secondary-text: #ffffff;
+        --fa-pnp-btn-share-bg: var(--fa-whatsapp-bg, #85c0f9);
+        --fa-pnp-btn-share-text: var(--fa-whatsapp-text, #0b0d0e);
+
+        --fa-pnp-btn-wa-bg: #0c1b29;
+        --fa-pnp-btn-wa-hover-bg: #12293d;
+        --fa-pnp-btn-wa-border: var(--fa-error-hex, #38bdf8);
+        --fa-pnp-btn-wa-text: var(--fa-negative-text, #bae6fd);
+
+        --fa-pnp-btn-img-bg: #24160e;
+        --fa-pnp-btn-img-hover-bg: #362014;
+        --fa-pnp-btn-img-border: var(--fa-correct-hex, #f5793a);
+        --fa-pnp-btn-img-text: var(--fa-positive-text, #ffcfb3);
+
+        --fa-pnp-focus-ring: #ffffff;
+      }
+
+      html[data-theme="light"][data-contrast="high"] {
+        --fa-pnp-surface: #ffffff;
+        --fa-pnp-tile-bg: #ffffff;
+        --fa-pnp-tile-waiting-bg: #ffffff;
+        --fa-pnp-dialog-bg: #ffffff;
+        --fa-pnp-control-bg: #f1f5f9;
+        --fa-pnp-control-hover-bg: #e2e8f0;
+        --fa-pnp-border: rgba(15, 23, 42, 0.45);
+        --fa-pnp-border-subtle: rgba(15, 23, 42, 0.28);
+        --fa-pnp-border-strong: rgba(15, 23, 42, 0.65);
+        --fa-pnp-dialog-border: var(--fa-accent-purple, #6b21a8);
+
+        --fa-pnp-text-strong: #0f172a;
+        --fa-pnp-text-primary: #0f172a;
+        --fa-pnp-text-secondary: #1e293b;
+        --fa-pnp-text-muted: #334155;
+        --fa-pnp-waiting-name: #1e293b;
+
+        --fa-pnp-pack-bg: #ffffff;
+        --fa-pnp-pack-border: rgba(15, 23, 42, 0.5);
+        --fa-pnp-pack-text: #0f172a;
+        --fa-pnp-live-dot: var(--fa-accent-purple, #6b21a8);
+        --fa-pnp-live-dot-glow: none;
+
+        --fa-pnp-link-text: #0f172a;
+        --fa-pnp-link-hover-text: var(--fa-accent-purple, #6b21a8);
+        --fa-pnp-link-hover-bg: rgba(15, 23, 42, 0.1);
+
+        --fa-pnp-p1-accent: var(--fa-accent-purple, #6b21a8);
+        --fa-pnp-p1-tint: #f3e8ff;
+        --fa-pnp-p1-border: var(--fa-accent-purple, #6b21a8);
+        --fa-pnp-p1-border-strong: var(--fa-accent-purple, #6b21a8);
+        --fa-pnp-p1-glow: none;
+        --fa-pnp-p1-pill-bg: #f3e8ff;
+        --fa-pnp-p1-pill-text: #4c1d95;
+
+        --fa-pnp-p2-accent: var(--fa-accent-emerald, #065f46);
+        --fa-pnp-p2-tint: #ecfdf5;
+        --fa-pnp-p2-border: var(--fa-accent-emerald, #065f46);
+        --fa-pnp-p2-border-strong: var(--fa-accent-emerald, #065f46);
+        --fa-pnp-p2-glow: none;
+        --fa-pnp-p2-pill-bg: #ecfdf5;
+        --fa-pnp-p2-pill-text: #064e3b;
+
+        --fa-pnp-draw-accent: var(--fa-accent-amber, #78350f);
+
+        --fa-pnp-pill-bg: #f1f5f9;
+        --fa-pnp-pill-border: #475569;
+        --fa-pnp-pill-text: #0f172a;
+
+        --fa-pnp-out-pill-bg: var(--fa-rarity-missed-bg, #e0f2fe);
+        --fa-pnp-out-pill-border: var(--fa-rarity-missed-border, #075985);
+        --fa-pnp-out-pill-text: var(--fa-rarity-missed-text, #0c4a6e);
+
+        --fa-pnp-heart: var(--fa-accent-rose, #9f1239);
+
+        --fa-pnp-hint-bg: #fef3c7;
+        --fa-pnp-hint-border: var(--fa-accent-amber, #78350f);
+        --fa-pnp-hint-text: var(--fa-accent-amber, #78350f);
+        --fa-pnp-hint-used-bg: #f1f5f9;
+        --fa-pnp-hint-used-border: #475569;
+        --fa-pnp-hint-used-text: #1e293b;
+
+        --fa-pnp-input-bg: #ffffff;
+        --fa-pnp-input-border: #334155;
+        --fa-pnp-input-focus-border: var(--fa-accent-purple, #6b21a8);
+        --fa-pnp-input-focus-ring: rgba(var(--fa-accent-purple-rgb, 107, 33, 168), 0.25);
+
+        --fa-pnp-life-selected-bg: #f3e8ff;
+        --fa-pnp-life-selected-border: var(--fa-accent-purple, #6b21a8);
+        --fa-pnp-life-selected-text: #4c1d95;
+
+        --fa-pnp-btn-primary-bg: var(--fa-accent-purple, #6b21a8);
+        --fa-pnp-btn-primary-text: #ffffff;
+        --fa-pnp-btn-secondary-bg: #f1f5f9;
+        --fa-pnp-btn-secondary-hover-bg: #e2e8f0;
+        --fa-pnp-btn-secondary-border: #334155;
+        --fa-pnp-btn-secondary-text: #0f172a;
+        --fa-pnp-btn-share-bg: var(--fa-accent-emerald, #065f46);
+        --fa-pnp-btn-share-text: #ffffff;
+
+        --fa-pnp-btn-wa-bg: #ecfdf5;
+        --fa-pnp-btn-wa-hover-bg: #d1fae5;
+        --fa-pnp-btn-wa-border: #065f46;
+        --fa-pnp-btn-wa-text: #064e3b;
+
+        --fa-pnp-btn-img-bg: #f3e8ff;
+        --fa-pnp-btn-img-hover-bg: #e9d5ff;
+        --fa-pnp-btn-img-border: #6b21a8;
+        --fa-pnp-btn-img-text: #4c1d95;
+
+        --fa-pnp-focus-ring: #0f172a;
+      }
+
       .fa-pnp-hud {
         margin: 0 auto 1rem;
         max-width: 42rem;
         width: 100%;
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: 0.6rem;
       }
       .fa-pnp-meta-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.5rem;
+        gap: 0.4rem;
         flex-wrap: wrap;
       }
       .fa-pnp-pack-pill {
         display: inline-flex;
         align-items: center;
         gap: 0.4rem;
-        padding: 0.3rem 0.75rem;
+        padding: 0.35rem 0.75rem;
         border-radius: 9999px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: var(--fa-pnp-pack-bg);
+        border: 1px solid var(--fa-pnp-pack-border);
         font-family: var(--fa-font-mono, ui-monospace, monospace);
         font-size: 0.72rem;
-        font-weight: 600;
-        color: #cfc2d6;
+        font-weight: 700;
+        color: var(--fa-pnp-pack-text);
       }
       .fa-pnp-live-dot {
-        width: 0.45rem;
-        height: 0.45rem;
+        width: 0.48rem;
+        height: 0.48rem;
         border-radius: 9999px;
-        background: #b76dff;
-        box-shadow: 0 0 8px #b76dff;
+        background: var(--fa-pnp-live-dot);
+        box-shadow: var(--fa-pnp-live-dot-glow);
+        flex-shrink: 0;
       }
       .fa-pnp-meta-actions {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
+        gap: 0.35rem;
       }
       .fa-pnp-link-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0.45rem 0.55rem;
+        border-radius: 0.5rem;
         background: transparent;
-        border: none;
-        padding: 0.2rem 0.35rem;
+        border: 1px solid transparent;
         font-family: var(--fa-font-mono, ui-monospace, monospace);
         font-size: 0.75rem;
-        font-weight: 600;
-        color: #988d9f;
+        font-weight: 700;
+        color: var(--fa-pnp-link-text);
         text-decoration: underline;
         text-underline-offset: 4px;
         cursor: pointer;
+        transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
       }
-      .fa-pnp-link-btn:hover { color: #ffffff; }
+      .fa-pnp-link-btn:hover {
+        color: var(--fa-pnp-link-hover-text);
+        background: var(--fa-pnp-link-hover-bg);
+      }
+      .fa-pnp-link-btn:focus-visible {
+        outline: 2px solid var(--fa-pnp-focus-ring);
+        outline-offset: 2px;
+      }
       .fa-pnp-board {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.75rem;
       }
       .fa-pnp-tile {
-        border-radius: 0.85rem;
-        background: rgba(28, 27, 29, 0.88);
-        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 0.9rem;
+        background: var(--fa-pnp-tile-bg);
+        border: 1px solid var(--fa-pnp-border);
         padding: 0.8rem 0.9rem;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         gap: 0.55rem;
-        transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
       }
       .fa-pnp-tile.is-waiting {
-        opacity: 0.68;
+        background: var(--fa-pnp-tile-waiting-bg);
+        border-color: var(--fa-pnp-border);
       }
       .fa-pnp-tile.is-active-p1 {
-        border-width: 1.5px;
-        border-color: #b76dff;
-        box-shadow: 0 0 18px rgba(183, 109, 255, 0.25);
-        opacity: 1;
+        border-width: 2px;
+        border-color: var(--fa-pnp-p1-border-strong);
+        box-shadow: var(--fa-pnp-p1-glow);
       }
       .fa-pnp-tile.is-active-p2 {
-        border-width: 1.5px;
-        border-color: #4edea3;
-        box-shadow: 0 0 18px rgba(78, 222, 163, 0.22);
-        opacity: 1;
+        border-width: 2px;
+        border-color: var(--fa-pnp-p2-border-strong);
+        box-shadow: var(--fa-pnp-p2-glow);
       }
       .fa-pnp-tile-top {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 0.35rem;
+        min-width: 0;
       }
       .fa-pnp-turn-pill {
         display: inline-flex;
         align-items: center;
-        padding: 0.15rem 0.5rem;
+        padding: 0.16rem 0.48rem;
         border-radius: 9999px;
         font-family: var(--fa-font-mono, ui-monospace, monospace);
         font-size: 0.625rem;
-        font-weight: 700;
-        letter-spacing: 0.05em;
+        font-weight: 800;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: 80%;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        color: #cfc2d6;
+        min-width: 0;
+        max-width: 100%;
+        background: var(--fa-pnp-pill-bg);
+        border: 1px solid var(--fa-pnp-pill-border);
+        color: var(--fa-pnp-pill-text);
       }
       .fa-pnp-tile.is-active-p1 .fa-pnp-turn-pill {
-        background: rgba(183, 109, 255, 0.2);
-        border-color: rgba(183, 109, 255, 0.55);
-        color: #ddb7ff;
+        background: var(--fa-pnp-p1-pill-bg);
+        border-color: var(--fa-pnp-p1-border);
+        color: var(--fa-pnp-p1-pill-text);
       }
       .fa-pnp-tile.is-active-p2 .fa-pnp-turn-pill {
-        background: rgba(78, 222, 163, 0.16);
-        border-color: rgba(78, 222, 163, 0.5);
-        color: #4edea3;
+        background: var(--fa-pnp-p2-pill-bg);
+        border-color: var(--fa-pnp-p2-border);
+        color: var(--fa-pnp-p2-pill-text);
       }
       .fa-pnp-tile.is-out .fa-pnp-turn-pill {
-        background: rgba(239, 68, 68, 0.16);
-        border-color: rgba(239, 68, 68, 0.45);
-        color: #fca5a5;
+        background: var(--fa-pnp-out-pill-bg);
+        border-color: var(--fa-pnp-out-pill-border);
+        color: var(--fa-pnp-out-pill-text);
       }
       .fa-pnp-score {
         font-family: var(--fa-font-mono, ui-monospace, monospace);
         font-size: 1.05rem;
-        font-weight: 700;
+        font-weight: 800;
         font-variant-numeric: tabular-nums;
-        color: #ffffff;
+        color: var(--fa-pnp-text-strong);
+        flex-shrink: 0;
       }
       .fa-pnp-tile-bottom {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 0.35rem;
+        min-width: 0;
       }
       .fa-pnp-name {
         font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
         font-size: 1rem;
-        font-weight: 700;
+        font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.03em;
-        color: #ffffff;
+        color: var(--fa-pnp-text-strong);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        min-width: 0;
       }
-      .fa-pnp-tile.is-waiting .fa-pnp-name { color: #cfc2d6; }
+      .fa-pnp-tile.is-waiting .fa-pnp-name {
+        color: var(--fa-pnp-waiting-name);
+      }
       .fa-pnp-hearts {
         display: inline-flex;
         align-items: center;
         gap: 0.1rem;
-        color: #ff5451;
+        color: var(--fa-pnp-heart);
         font-size: 0.85rem;
+        line-height: 1;
         flex-shrink: 0;
       }
-      .fa-pnp-heart-lost { opacity: 0.22; }
+      .fa-pnp-heart-lost {
+        opacity: var(--fa-pnp-heart-lost-opacity);
+      }
       .fa-pnp-tile-stats {
         display: inline-flex;
         align-items: center;
@@ -415,22 +818,21 @@
         display: inline-flex;
         align-items: center;
         gap: 0.15rem;
-        padding: 0.1rem 0.4rem;
+        padding: 0.12rem 0.42rem;
         border-radius: 9999px;
         font-family: var(--fa-font-mono, ui-monospace, monospace);
         font-size: 0.65rem;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
-        background: rgba(245, 158, 11, 0.14);
-        border: 1px solid rgba(245, 158, 11, 0.4);
-        color: #fbbf24;
+        background: var(--fa-pnp-hint-bg);
+        border: 1px solid var(--fa-pnp-hint-border);
+        color: var(--fa-pnp-hint-text);
         white-space: nowrap;
       }
       .fa-pnp-hint-pill.is-used {
-        background: rgba(255, 255, 255, 0.04);
-        border-color: rgba(255, 255, 255, 0.12);
-        color: #988d9f;
-        opacity: 0.6;
+        background: var(--fa-pnp-hint-used-bg);
+        border-color: var(--fa-pnp-hint-used-border);
+        color: var(--fa-pnp-hint-used-text);
       }
       body[data-pnp-can-hint="false"] button[id^="hint-btn-"]:not(:disabled),
       body[data-pnp-can-hint="false"] #hint-btn:not(:disabled),
@@ -451,26 +853,26 @@
         white-space: nowrap;
       }
       .fa-pnp-owner-p1 {
-        background: rgba(183, 109, 255, 0.22);
-        border: 1px solid rgba(183, 109, 255, 0.55);
-        color: #ddb7ff;
+        background: var(--fa-pnp-p1-pill-bg);
+        border: 1px solid var(--fa-pnp-p1-border);
+        color: var(--fa-pnp-p1-pill-text);
       }
       .fa-pnp-owner-p2 {
-        background: rgba(78, 222, 163, 0.18);
-        border: 1px solid rgba(78, 222, 163, 0.5);
-        color: #4edea3;
+        background: var(--fa-pnp-p2-pill-bg);
+        border: 1px solid var(--fa-pnp-p2-border);
+        color: var(--fa-pnp-p2-pill-text);
       }
       .fa-pnp-slot-p1 {
-        border-color: rgba(183, 109, 255, 0.55) !important;
+        border-color: var(--fa-pnp-p1-border) !important;
       }
       .fa-pnp-slot-p2 {
-        border-color: rgba(78, 222, 163, 0.5) !important;
+        border-color: var(--fa-pnp-p2-border) !important;
       }
       .fa-pnp-backdrop {
         position: fixed;
         inset: 0;
         z-index: 90;
-        background: rgba(8, 8, 12, 0.78);
+        background: var(--fa-pnp-backdrop);
         backdrop-filter: blur(6px);
         display: flex;
         align-items: center;
@@ -481,14 +883,51 @@
         width: 100%;
         max-width: 26rem;
         border-radius: 1.25rem;
-        background: #17161a;
-        border: 1px solid rgba(183, 109, 255, 0.35);
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        background: var(--fa-pnp-dialog-bg);
+        border: 1px solid var(--fa-pnp-dialog-border);
+        box-shadow: var(--fa-pnp-dialog-shadow);
         padding: 1.35rem;
-        color: #e5e1e4;
+        color: var(--fa-pnp-text-primary);
         display: flex;
         flex-direction: column;
         gap: 1rem;
+      }
+      .fa-pnp-dialog-header {
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+      .fa-pnp-dialog-title {
+        margin: 0;
+        font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
+        font-size: 1.55rem;
+        font-weight: 800;
+        font-style: italic;
+        letter-spacing: 0.04em;
+        color: var(--fa-pnp-p1-accent);
+      }
+      .fa-pnp-dialog-subtitle {
+        margin: 0;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--fa-pnp-text-secondary);
+      }
+      .fa-pnp-dialog-note {
+        margin: 0;
+        font-size: 0.72rem;
+        color: var(--fa-pnp-text-muted);
+      }
+      .fa-pnp-setup-form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+      }
+      .fa-pnp-dialog-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-top: 0.25rem;
       }
       .fa-pnp-field {
         display: flex;
@@ -501,22 +940,22 @@
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.07em;
-        color: #cfc2d6;
+        color: var(--fa-pnp-text-secondary);
       }
       .fa-pnp-input, .fa-pnp-select {
         width: 100%;
         border-radius: 0.75rem;
-        background: #222126;
-        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: var(--fa-pnp-input-bg);
+        border: 1px solid var(--fa-pnp-input-border);
         padding: 0.65rem 0.85rem;
         font-size: 0.92rem;
         font-weight: 600;
-        color: #ffffff;
+        color: var(--fa-pnp-text-strong);
         outline: none;
       }
       .fa-pnp-input:focus, .fa-pnp-select:focus {
-        border-color: #b76dff;
-        box-shadow: 0 0 0 2px rgba(183, 109, 255, 0.25);
+        border-color: var(--fa-pnp-input-focus-border);
+        box-shadow: 0 0 0 2px var(--fa-pnp-input-focus-ring);
       }
       .fa-pnp-lives-group {
         display: grid;
@@ -526,24 +965,26 @@
       .fa-pnp-life-opt {
         border-radius: 0.7rem;
         padding: 0.55rem 0.5rem;
-        background: #222126;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        color: #cfc2d6;
+        background: var(--fa-pnp-control-bg);
+        border: 1.5px solid var(--fa-pnp-border);
+        color: var(--fa-pnp-text-secondary);
         font-family: var(--fa-font-mono, ui-monospace, monospace);
         font-size: 0.8rem;
         font-weight: 700;
         cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
       }
       .fa-pnp-life-opt.is-selected {
-        background: rgba(183, 109, 255, 0.22);
-        border-color: #b76dff;
-        color: #ffffff;
+        background: var(--fa-pnp-life-selected-bg);
+        border-color: var(--fa-pnp-life-selected-border);
+        color: var(--fa-pnp-life-selected-text);
+        box-shadow: 0 0 0 1px var(--fa-pnp-life-selected-border);
       }
       .fa-pnp-btn-primary {
         width: 100%;
         border-radius: 0.85rem;
-        background: #b76dff;
-        color: #140524;
+        background: var(--fa-pnp-btn-primary-bg);
+        color: var(--fa-pnp-btn-primary-text);
         border: none;
         padding: 0.8rem 1rem;
         font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
@@ -558,9 +999,9 @@
       .fa-pnp-btn-secondary {
         width: 100%;
         border-radius: 0.85rem;
-        background: rgba(255, 255, 255, 0.06);
-        color: #e5e1e4;
-        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: var(--fa-pnp-btn-secondary-bg);
+        color: var(--fa-pnp-btn-secondary-text);
+        border: 1px solid var(--fa-pnp-btn-secondary-border);
         padding: 0.7rem 1rem;
         font-family: var(--fa-font-mono, ui-monospace, monospace);
         font-size: 0.8rem;
@@ -569,13 +1010,14 @@
         letter-spacing: 0.05em;
         cursor: pointer;
       }
-      .fa-pnp-btn-secondary:hover { background: rgba(255, 255, 255, 0.12); }
+      .fa-pnp-btn-secondary:hover { background: var(--fa-pnp-btn-secondary-hover-bg); }
       .fa-pnp-btn-primary:focus-visible,
       .fa-pnp-btn-secondary:focus-visible,
       .fa-pnp-btn-share:focus-visible,
       .fa-pnp-btn-wa:focus-visible,
-      .fa-pnp-btn-img:focus-visible {
-        outline: 2px solid #ffffff;
+      .fa-pnp-btn-img:focus-visible,
+      .fa-pnp-life-opt:focus-visible {
+        outline: 2px solid var(--fa-pnp-focus-ring);
         outline-offset: 2px;
       }
       .fa-pnp-share-grid {
@@ -591,8 +1033,8 @@
         justify-content: center;
         gap: 0.45rem;
         border-radius: 0.85rem;
-        background: #4edea3;
-        color: #062116;
+        background: var(--fa-pnp-btn-share-bg);
+        color: var(--fa-pnp-btn-share-text);
         border: none;
         padding: 0.72rem 1rem;
         font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
@@ -620,34 +1062,43 @@
         cursor: pointer;
       }
       .fa-pnp-btn-wa {
-        background: rgba(37, 211, 102, 0.14);
-        border: 1px solid rgba(37, 211, 102, 0.45);
-        color: #86efac;
+        background: var(--fa-pnp-btn-wa-bg);
+        border: 1px solid var(--fa-pnp-btn-wa-border);
+        color: var(--fa-pnp-btn-wa-text);
       }
-      .fa-pnp-btn-wa:hover { background: rgba(37, 211, 102, 0.24); }
+      .fa-pnp-btn-wa:hover { background: var(--fa-pnp-btn-wa-hover-bg); }
       .fa-pnp-btn-img {
-        background: rgba(183, 109, 255, 0.14);
-        border: 1px solid rgba(183, 109, 255, 0.45);
-        color: #ddb7ff;
+        background: var(--fa-pnp-btn-img-bg);
+        border: 1px solid var(--fa-pnp-btn-img-border);
+        color: var(--fa-pnp-btn-img-text);
       }
-      .fa-pnp-btn-img:hover { background: rgba(183, 109, 255, 0.24); }
+      .fa-pnp-btn-img:hover { background: var(--fa-pnp-btn-img-hover-bg); }
       .fa-pnp-btn-img:disabled { opacity: 0.6; cursor: wait; }
-      html[data-theme="light"] .fa-pnp-btn-wa {
-        background: rgba(21, 128, 61, 0.1);
-        border-color: rgba(21, 128, 61, 0.4);
-        color: #166534;
+      .fa-pnp-result-kicker {
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--fa-pnp-text-muted);
       }
-      html[data-theme="light"] .fa-pnp-btn-img {
-        background: rgba(126, 34, 206, 0.1);
-        border-color: rgba(126, 34, 206, 0.4);
-        color: #6b21a8;
+      .fa-pnp-result-title {
+        margin: 0;
+        font-family: var(--fa-font-display, 'Space Grotesk', sans-serif);
+        font-size: 1.75rem;
+        font-weight: 800;
+        font-style: italic;
+        letter-spacing: 0.04em;
+        color: var(--fa-pnp-p1-accent);
       }
-      html[data-theme="light"] .fa-pnp-btn-primary:focus-visible,
-      html[data-theme="light"] .fa-pnp-btn-secondary:focus-visible,
-      html[data-theme="light"] .fa-pnp-btn-share:focus-visible,
-      html[data-theme="light"] .fa-pnp-btn-wa:focus-visible,
-      html[data-theme="light"] .fa-pnp-btn-img:focus-visible {
-        outline-color: #18181b;
+      .fa-pnp-result-title.is-draw { color: var(--fa-pnp-draw-accent); }
+      .fa-pnp-result-title.is-p1 { color: var(--fa-pnp-p1-accent); }
+      .fa-pnp-result-title.is-p2 { color: var(--fa-pnp-p2-accent); }
+      .fa-pnp-result-sub {
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--fa-pnp-text-secondary);
       }
       .fa-pnp-res-grid {
         display: grid;
@@ -656,8 +1107,9 @@
       }
       .fa-pnp-res-card {
         border-radius: 0.85rem;
-        background: #222126;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: var(--fa-pnp-control-bg);
+        border: 1.5px solid var(--fa-pnp-border);
+        color: var(--fa-pnp-text-strong);
         padding: 0.85rem;
         text-align: center;
         display: flex;
@@ -665,52 +1117,76 @@
         gap: 0.3rem;
       }
       .fa-pnp-res-card.is-winner-p1 {
-        border-color: #b76dff;
-        background: rgba(183, 109, 255, 0.14);
+        border-color: var(--fa-pnp-p1-border-strong);
+        background: var(--fa-pnp-p1-tint);
       }
       .fa-pnp-res-card.is-winner-p2 {
-        border-color: #4edea3;
-        background: rgba(78, 222, 163, 0.12);
+        border-color: var(--fa-pnp-p2-border-strong);
+        background: var(--fa-pnp-p2-tint);
       }
-      html[data-theme="light"] .fa-pnp-tile,
-      html[data-theme="light"] .fa-pnp-dialog {
-        background: #ffffff;
-        color: #18181b;
-        border-color: rgba(24, 24, 27, 0.14);
+      .fa-pnp-res-tag {
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 0.65rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--fa-pnp-text-muted);
       }
-      html[data-theme="light"] .fa-pnp-name,
-      html[data-theme="light"] .fa-pnp-score { color: #18181b; }
-      html[data-theme="light"] .fa-pnp-input,
-      html[data-theme="light"] .fa-pnp-select,
-      html[data-theme="light"] .fa-pnp-life-opt,
-      html[data-theme="light"] .fa-pnp-res-card {
-        background: #f4f4f5;
-        color: #18181b;
-        border-color: rgba(24, 24, 27, 0.16);
+      .fa-pnp-res-card.is-winner-p1 .fa-pnp-res-tag {
+        color: var(--fa-pnp-p1-pill-text);
       }
-      html[data-theme="light"] .fa-pnp-pack-pill {
-        background: #f4f4f5;
-        color: #3f3f46;
-        border-color: rgba(24, 24, 27, 0.14);
+      .fa-pnp-res-card.is-winner-p2 .fa-pnp-res-tag {
+        color: var(--fa-pnp-p2-pill-text);
       }
-      html[data-theme="light"] .fa-pnp-label { color: #52525b; }
-      html[data-theme="light"] .fa-pnp-turn-pill {
-        background: #f4f4f5;
-        color: #52525b;
+      .fa-pnp-res-name {
+        font-size: 1.05rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        color: var(--fa-pnp-text-strong);
       }
-      html[data-theme="light"] .fa-pnp-hint-pill {
-        background: rgba(217, 119, 6, 0.12);
-        border-color: rgba(217, 119, 6, 0.35);
-        color: #b45309;
+      .fa-pnp-res-score {
+        font-family: var(--fa-font-mono, ui-monospace, monospace);
+        font-size: 1.75rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: var(--fa-pnp-text-strong);
       }
-      html[data-theme="light"] .fa-pnp-hint-pill.is-used {
-        background: #f4f4f5;
-        border-color: rgba(24, 24, 27, 0.14);
-        color: #71717a;
+      .fa-pnp-res-lives {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--fa-pnp-text-muted);
       }
-      html[data-theme="light"] .fa-pnp-btn-secondary {
-        background: #f4f4f5;
-        color: #18181b;
+      @media (max-width: 520px) {
+        .fa-pnp-board {
+          gap: 0.55rem;
+        }
+        .fa-pnp-tile {
+          padding: 0.65rem 0.7rem;
+          gap: 0.45rem;
+        }
+        .fa-pnp-turn-pill {
+          font-size: 0.58rem;
+          padding: 0.14rem 0.38rem;
+          letter-spacing: 0.02em;
+        }
+        .fa-pnp-tile-bottom {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 0.4rem;
+        }
+        .fa-pnp-name {
+          width: 100%;
+          font-size: 0.92rem;
+          line-height: 1.2;
+        }
+        .fa-pnp-tile-stats {
+          width: 100%;
+          justify-content: space-between;
+          gap: 0.25rem;
+        }
+        .fa-pnp-hearts {
+          font-size: 0.76rem;
+          gap: 0.06rem;
+        }
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -1196,12 +1672,12 @@
 
     backdrop.innerHTML = `
       <div class="fa-pnp-dialog">
-        <div style="text-align:center;display:flex;flex-direction:column;gap:0.25rem;">
-          <h2 id="fa-pnp-setup-title" style="margin:0;font-family:var(--fa-font-display,'Space Grotesk',sans-serif);font-size:1.55rem;font-weight:800;font-style:italic;letter-spacing:0.04em;color:#b76dff;">${escapeHtml(t('setupTitle'))}</h2>
-          <p style="margin:0;font-size:0.8rem;color:#cfc2d6;font-weight:600;">${escapeHtml(t('setupSubtitle'))}</p>
-          <p style="margin:0;font-size:0.72rem;color:#988d9f;">${escapeHtml(t('setupNote'))}</p>
+        <div class="fa-pnp-dialog-header">
+          <h2 id="fa-pnp-setup-title" class="fa-pnp-dialog-title">${escapeHtml(t('setupTitle'))}</h2>
+          <p class="fa-pnp-dialog-subtitle">${escapeHtml(t('setupSubtitle'))}</p>
+          <p class="fa-pnp-dialog-note">${escapeHtml(t('setupNote'))}</p>
         </div>
-        <form id="fa-pnp-setup-form" style="display:flex;flex-direction:column;gap:0.85rem;">
+        <form id="fa-pnp-setup-form" class="fa-pnp-setup-form">
           <div class="fa-pnp-field">
             <label class="fa-pnp-label" for="fa-pnp-p1-input">${escapeHtml(t('p1Label'))}</label>
             <input id="fa-pnp-p1-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(t('p1Default'))}" autocomplete="off" />
@@ -1218,7 +1694,7 @@
             <label class="fa-pnp-label" for="fa-pnp-pack-select">${escapeHtml(t('packLabel'))}</label>
             <select id="fa-pnp-pack-select" class="fa-pnp-select">${packOptionsHtml}</select>
           </div>
-          <div style="display:flex;flex-direction:column;gap:0.5rem;margin-top:0.25rem;">
+          <div class="fa-pnp-dialog-actions">
             <button type="submit" id="fa-pnp-start-btn" class="fa-pnp-btn-primary">${escapeHtml(t('startBtn'))}</button>
             <button type="button" id="fa-pnp-cancel-btn" class="fa-pnp-btn-secondary">${escapeHtml(t('cancelBtn'))}</button>
           </div>
@@ -1611,27 +2087,27 @@
     backdrop.setAttribute('aria-labelledby', 'fa-pnp-result-title');
 
     const titleText = isDraw ? t('drawTitle') : t('winsTitle', { name: winner.name.toUpperCase() });
-    const titleColor = isDraw ? '#f59e0b' : winnerIndex === 0 ? '#b76dff' : '#4edea3';
+    const titleVariant = isDraw ? 'is-draw' : winnerIndex === 0 ? 'is-p1' : 'is-p2';
 
     backdrop.innerHTML = `
       <div class="fa-pnp-dialog">
-        <div style="text-align:center;display:flex;flex-direction:column;gap:0.25rem;">
-          <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#988d9f;">${escapeHtml(t('matchOverSub'))}</span>
-          <h2 id="fa-pnp-result-title" style="margin:0;font-family:var(--fa-font-display,'Space Grotesk',sans-serif);font-size:1.75rem;font-weight:800;font-style:italic;letter-spacing:0.04em;color:${titleColor};">${escapeHtml(titleText)}</h2>
-          <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:0.72rem;color:#cfc2d6;">${escapeHtml(matchState.puzzleLabel)}</span>
+        <div class="fa-pnp-dialog-header">
+          <span class="fa-pnp-result-kicker">${escapeHtml(t('matchOverSub'))}</span>
+          <h2 id="fa-pnp-result-title" class="fa-pnp-result-title ${titleVariant}">${escapeHtml(titleText)}</h2>
+          <span class="fa-pnp-result-sub">${escapeHtml(matchState.puzzleLabel)}</span>
         </div>
         <div class="fa-pnp-res-grid">
           <div class="fa-pnp-res-card${winnerIndex === 0 ? ' is-winner-p1' : ''}">
-            <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:0.65rem;font-weight:700;text-transform:uppercase;color:${winnerIndex === 0 ? '#ddb7ff' : '#988d9f'};">${escapeHtml(winnerIndex === 0 ? t('winnerTag') : isDraw ? t('drawTag') : 'P1')}</span>
-            <strong style="font-size:1.05rem;text-transform:uppercase;">${escapeHtml(p1.name)}</strong>
-            <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:1.75rem;font-weight:800;font-variant-numeric:tabular-nums;">${p1.score}</span>
-            <span style="font-size:0.72rem;color:#988d9f;">${escapeHtml(t('livesLeftLabel'))}: ${p1.lives}/${p1.maxLives}</span>
+            <span class="fa-pnp-res-tag">${escapeHtml(winnerIndex === 0 ? t('winnerTag') : isDraw ? t('drawTag') : 'P1')}</span>
+            <strong class="fa-pnp-res-name">${escapeHtml(p1.name)}</strong>
+            <span class="fa-pnp-res-score">${p1.score}</span>
+            <span class="fa-pnp-res-lives">${escapeHtml(t('livesLeftLabel'))}: ${p1.lives}/${p1.maxLives}</span>
           </div>
           <div class="fa-pnp-res-card${winnerIndex === 1 ? ' is-winner-p2' : ''}">
-            <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:0.65rem;font-weight:700;text-transform:uppercase;color:${winnerIndex === 1 ? '#4edea3' : '#988d9f'};">${escapeHtml(winnerIndex === 1 ? t('winnerTag') : isDraw ? t('drawTag') : 'P2')}</span>
-            <strong style="font-size:1.05rem;text-transform:uppercase;">${escapeHtml(p2.name)}</strong>
-            <span style="font-family:var(--fa-font-mono,ui-monospace,monospace);font-size:1.75rem;font-weight:800;font-variant-numeric:tabular-nums;">${p2.score}</span>
-            <span style="font-size:0.72rem;color:#988d9f;">${escapeHtml(t('livesLeftLabel'))}: ${p2.lives}/${p2.maxLives}</span>
+            <span class="fa-pnp-res-tag">${escapeHtml(winnerIndex === 1 ? t('winnerTag') : isDraw ? t('drawTag') : 'P2')}</span>
+            <strong class="fa-pnp-res-name">${escapeHtml(p2.name)}</strong>
+            <span class="fa-pnp-res-score">${p2.score}</span>
+            <span class="fa-pnp-res-lives">${escapeHtml(t('livesLeftLabel'))}: ${p2.lives}/${p2.maxLives}</span>
           </div>
         </div>
         <div class="fa-pnp-share-grid">
@@ -1639,7 +2115,7 @@
           <button type="button" id="fa-pnp-whatsapp-btn" class="fa-pnp-btn-wa">${escapeHtml(t('whatsappBtn'))}</button>
           <button type="button" id="fa-pnp-save-image-btn" class="fa-pnp-btn-img">${escapeHtml(t('saveImageBtn'))}</button>
         </div>
-        <div style="display:flex;flex-direction:column;gap:0.5rem;">
+        <div class="fa-pnp-dialog-actions">
           <button type="button" id="fa-pnp-rematch-btn" class="fa-pnp-btn-primary">${escapeHtml(t('rematchBtn'))}</button>
           <button type="button" id="fa-pnp-back-solo-btn" class="fa-pnp-btn-secondary">${escapeHtml(t('backToSoloBtn'))}</button>
         </div>

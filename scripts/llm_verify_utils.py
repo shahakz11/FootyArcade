@@ -155,7 +155,7 @@ def get_gemini_api_key(config_paths=None):
     for cp in paths:
         if cp and os.path.exists(cp):
             try:
-                with open(cp, "r", encoding="utf-8") as f:
+                with open(cp, encoding="utf-8") as f:
                     cfg = json.load(f)
                 if isinstance(cfg, dict):
                     key = cfg.get("GEMINI_API_KEY") or cfg.get("gemini_api_key", "")
@@ -554,7 +554,7 @@ def load_all_players_catalog(catalog_path=None, include_aliases=True, fallback_j
         if not path or not os.path.exists(path):
             continue
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 if path.endswith(".json"):
                     data = json.load(f)
                 elif path.endswith(".js"):
@@ -656,7 +656,7 @@ def update_pool_csv_rows(
     updated = False
     added_by_key = {}
 
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         for r in reader:

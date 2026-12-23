@@ -757,7 +757,7 @@ def _read_career_db_fingerprint(cache_path):
     if not os.path.exists(fp_path):
         return ""
     try:
-        with open(fp_path, "r", encoding="utf-8") as f:
+        with open(fp_path, encoding="utf-8") as f:
             return f.read().strip()
     except Exception:
         return ""
@@ -770,7 +770,7 @@ def _load_all_players_nationality_map(base_dir=None):
     ap_valid_ids = set()
     ap_nat_by_id = {}
     if os.path.exists(ap_path):
-        with open(ap_path, "r", encoding="utf-8") as f_ap:
+        with open(ap_path, encoding="utf-8") as f_ap:
             for item in json.load(f_ap):
                 if isinstance(item, dict) and item.get("player_id") is not None:
                     pid_key = str(item["player_id"]).strip()
@@ -842,7 +842,7 @@ def build_player_career_database(cache_path=None):
                 print(f"[build_player_career_database] Note: Cache load error, rebuilding: {e}")
 
     print("Loading all_players.json...")
-    with open("all_players.json", "r", encoding="utf-8") as f:
+    with open("all_players.json", encoding="utf-8") as f:
         raw_players = json.load(f)
     all_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
 
@@ -1103,7 +1103,7 @@ def build_player_career_database(cache_path=None):
     hist_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "historical_careers.json")
     if os.path.exists(hist_file):
         print(f"Loading historical careers from {hist_file}...")
-        with open(hist_file, "r", encoding="utf-8") as f_h:
+        with open(hist_file, encoding="utf-8") as f_h:
             hist_data = json.load(f_h)
         reconcile_legend_records(
             hist_data,
@@ -1181,7 +1181,7 @@ def reconcile_cached_career_db(cache_path=None):
     ap_mv_by_id = {}
     all_country_tokens = get_canonical_nationalities()
     if os.path.exists(all_players_path):
-        with open(all_players_path, "r", encoding="utf-8") as f_ap:
+        with open(all_players_path, encoding="utf-8") as f_ap:
             raw_players = json.load(f_ap)
         canon_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
         for p in canon_players:
@@ -1257,7 +1257,7 @@ def reconcile_cached_career_db(cache_path=None):
     hist_file = os.path.join(base_dir, "historical_careers.json")
     hist_data = {}
     if os.path.exists(hist_file):
-        with open(hist_file, "r", encoding="utf-8") as f_h:
+        with open(hist_file, encoding="utf-8") as f_h:
             hist_data = json.load(f_h)
 
     resolver = get_canonical_player_resolver(root_dir=base_dir)
@@ -1399,7 +1399,7 @@ def _build_canonical_entity_name_map(entity_name, player_metadata=None, all_play
     ap_by_norm = {}
 
     if os.path.exists(all_players_path):
-        with open(all_players_path, "r", encoding="utf-8") as f_ap:
+        with open(all_players_path, encoding="utf-8") as f_ap:
             raw_players = json.load(f_ap)
         canon_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
         for p in canon_players:
@@ -1856,7 +1856,7 @@ def generate_append_puzzles(
     # Load all_players.json & all_clubs.json whitelists so every appended puzzle passes PuzzleVerifier
     all_players_norm = set()
     if os.path.exists("all_players.json"):
-        with open("all_players.json", "r", encoding="utf-8") as f_ap:
+        with open("all_players.json", encoding="utf-8") as f_ap:
             for item in json.load(f_ap):
                 if isinstance(item, dict) and item.get("Name"):
                     all_players_norm.add(normalize_player_name(item["Name"]).lower())
@@ -1866,7 +1866,7 @@ def generate_append_puzzles(
 
     all_clubs_norm = set()
     if os.path.exists("all_clubs.json"):
-        with open("all_clubs.json", "r", encoding="utf-8") as f_ac:
+        with open("all_clubs.json", encoding="utf-8") as f_ac:
             for item in json.load(f_ac):
                 if isinstance(item, dict) and item.get("name"):
                     all_clubs_norm.add(normalize_player_name(item["name"]).lower())
@@ -2054,7 +2054,7 @@ def refresh_existing_player_chain_metadata(out_file="daily_player_chain_games.cs
         if nk and nk not in by_norm:
             by_norm[nk] = meta
 
-    with open(out_file, "r", encoding="utf-8", newline="") as f:
+    with open(out_file, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         rows = list(reader)
@@ -2094,7 +2094,7 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
         entity_name, player_metadata=player_metadata
     )
 
-    with open(out_file, "r", encoding="utf-8", newline="") as f:
+    with open(out_file, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         rows = list(reader)

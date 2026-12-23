@@ -87,7 +87,7 @@ def load_audio_history():
     """Loads audio track usage history."""
     if os.path.exists(HISTORY_FILE):
         try:
-            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+            with open(HISTORY_FILE, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             return {}

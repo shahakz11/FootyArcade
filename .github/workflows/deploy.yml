@@ -321,6 +321,41 @@ jobs:
         run: |
           python scripts/verify_ci.py --stage verify_puzzle_integrity
 
+  deploy-pr-gate:
+    name: Deploy PR Verification Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - detect_changes
+      - compile_and_stage
+      - verify_daily_puzzles
+      - verify_puzzle_integrity
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    steps:
+      - name: Verify all PR deploy verification jobs succeeded
+        env:
+          DETECT_CHANGES_RESULT: ${{ needs.detect_changes.result }}
+          COMPILE_AND_STAGE_RESULT: ${{ needs.compile_and_stage.result }}
+          VERIFY_DAILY_PUZZLES_RESULT: ${{ needs.verify_daily_puzzles.result }}
+          VERIFY_PUZZLE_INTEGRITY_RESULT: ${{ needs.verify_puzzle_integrity.result }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for entry in \
+            "detect_changes:${DETECT_CHANGES_RESULT}" \
+            "compile_and_stage:${COMPILE_AND_STAGE_RESULT}" \
+            "verify_daily_puzzles:${VERIFY_DAILY_PUZZLES_RESULT}" \
+            "verify_puzzle_integrity:${VERIFY_PUZZLE_INTEGRITY_RESULT}"; do
+            job="${entry%%:*}"
+            result="${entry#*:}"
+            echo "${job}: ${result}"
+            if [ "${result}" != "success" ]; then
+              echo "❌ Upstream deploy PR verification job '${job}' did not succeed (result=${result})." >&2
+              failed=1
+            fi
+          done
+          exit "${failed}"
+
   deploy:
     name: Deploy to Firebase Hosting
     needs:

@@ -156,7 +156,7 @@ def read_live_compiled_puzzles(root_dir, games):
         if not os.path.isfile(game_path):
             continue
         try:
-            with open(game_path, "r", encoding="utf-8") as f:
+            with open(game_path, encoding="utf-8") as f:
                 html = f.read()
         except OSError:
             continue
@@ -310,7 +310,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
     if games is None:
         games_path = os.path.join(root_dir, "games.json")
         if os.path.exists(games_path):
-            with open(games_path, "r", encoding="utf-8") as gf:
+            with open(games_path, encoding="utf-8") as gf:
                 games = json.load(gf)
         else:
             games = []
@@ -321,7 +321,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
     # Load all 10 CSV files deterministically
     def _read_csv(fname):
         path = os.path.join(root_dir, fname)
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return list(csv.DictReader(f))
 
     transfer_rows = _read_csv("daily_transfer_games.csv")

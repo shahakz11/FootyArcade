@@ -164,7 +164,7 @@ class TestAsyncGoogleFonts(unittest.TestCase):
         violations: list[str] = []
         for tpath in template_paths:
             rel_path = os.path.relpath(tpath, ROOT_DIR)
-            with open(tpath, "r", encoding="utf-8") as fh:
+            with open(tpath, encoding="utf-8") as fh:
                 html_text = fh.read()
             violations.extend(audit_html_google_fonts(html_text, rel_path, expect_fonts=True))
 

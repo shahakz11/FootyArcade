@@ -1402,7 +1402,7 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
         import json
 
         csv_path = os.path.join(BASE_DIR, "daily_passport_fc_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         self.assertEqual(len(rows), 1440, f"Expected 1,440 Passport FC rows, found {len(rows)}")
@@ -1476,7 +1476,7 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
         from scripts.auto_reply_comments import build_reply_message
 
         json_path = os.path.join(BASE_DIR, "data", "daily_linem_up_games.json")
-        with open(json_path, "r", encoding="utf-8") as f:
+        with open(json_path, encoding="utf-8") as f:
             games = json.load(f)
 
         entry = games[0]
@@ -1645,7 +1645,7 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
             initial_data = {"existing_comment": {"status": "replied"}}
             with open(ledger_path, "w", encoding="utf-8") as f:
                 json.dump(initial_data, f)
-            with open(ledger_path, "r", encoding="utf-8") as f:
+            with open(ledger_path, encoding="utf-8") as f:
                 before_content = f.read()
 
             with (
@@ -1655,7 +1655,7 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
             ):
                 ar.run_youtube_auto_replies(dry_run=True, limit=5)
 
-            with open(ledger_path, "r", encoding="utf-8") as f:
+            with open(ledger_path, encoding="utf-8") as f:
                 after_content = f.read()
             self.assertEqual(
                 after_content,
@@ -1912,7 +1912,7 @@ class TestSpanishLocalizationAutoReply(unittest.TestCase):
         from scripts.i18n_es import translate_nationality_es
 
         csv_path = os.path.join(BASE_DIR, "daily_passport_fc_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         first_by_key = {}
@@ -2453,7 +2453,7 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
         self.assertIn("tiktok_business_config.json", state_sync.FORBIDDEN_CREDENTIAL_FILES)
 
         wf_path = os.path.join(BASE_DIR, ".github", "workflows", "auto_reply_comments.yml")
-        with open(wf_path, "r", encoding="utf-8") as f:
+        with open(wf_path, encoding="utf-8") as f:
             wf_text = f.read()
         self.assertIn("- tiktok", wf_text)
         self.assertIn("--tiktok", wf_text)
@@ -2463,7 +2463,7 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
         action_path = os.path.join(
             BASE_DIR, ".github", "actions", "restore-social-credentials", "action.yml"
         )
-        with open(action_path, "r", encoding="utf-8") as f:
+        with open(action_path, encoding="utf-8") as f:
             action_text = f.read()
         self.assertIn("^(all|youtube|instagram|tiktok)$", action_text)
         self.assertIn("tiktok-business-config:", action_text)

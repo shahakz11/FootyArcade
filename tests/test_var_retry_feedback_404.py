@@ -13,7 +13,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class TestVarRetryFeedback404(unittest.TestCase):
     def _read(self, rel_path):
-        with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
             return f.read()
 
     def test_var_error_modal_renders_retry_and_reinvokes_start_var_review(self):
