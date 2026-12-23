@@ -370,10 +370,25 @@ class TestGeoParity(unittest.TestCase):
                     "Web",
                     f"{rel} VideoGame.operatingSystem must be Web",
                 )
+                expected_play_mode = (
+                    ["SinglePlayer", "MultiPlayer"]
+                    if g.get("supportsPassAndPlay")
+                    else "SinglePlayer"
+                )
+                expected_max_players = 2 if g.get("supportsPassAndPlay") else 1
                 self.assertEqual(
                     vg.get("playMode"),
-                    "SinglePlayer",
-                    f"{rel} VideoGame.playMode must be SinglePlayer",
+                    expected_play_mode,
+                    f"{rel} VideoGame.playMode must be {expected_play_mode}",
+                )
+                self.assertEqual(
+                    vg.get("numberOfPlayers"),
+                    {
+                        "@type": "QuantitativeValue",
+                        "minValue": 1,
+                        "maxValue": expected_max_players,
+                    },
+                    f"{rel} VideoGame.numberOfPlayers mismatch",
                 )
                 self.assertEqual(
                     vg.get("image"),
@@ -1333,8 +1348,8 @@ class TestGeoParity(unittest.TestCase):
         ]
         self.assertEqual(
             len(url_entries),
-            158,
-            f"Expected 158 canonical sitemap URLs, found {len(url_entries)}",
+            160,
+            f"Expected 160 canonical sitemap URLs, found {len(url_entries)}",
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1768,7 +1783,7 @@ class TestGeoParity(unittest.TestCase):
         sitemap_urls = [
             el.text.strip() for el in sitemap_tree.getroot().findall("sm:url/sm:loc", ns)
         ]
-        self.assertEqual(len(sitemap_urls), 158)
+        self.assertEqual(len(sitemap_urls), 160)
 
         with open(os.path.join(ROOT_DIR, "llms.txt"), "r", encoding="utf-8") as f:
             llms_txt = f.read()
@@ -1803,20 +1818,74 @@ class TestGeoParity(unittest.TestCase):
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
         )
-        self.assertEqual((total_urls, core_urls, dated_urls), (158, 144, 14))
+        self.assertEqual((total_urls, core_urls, dated_urls), (160, 146, 14))
         self.assertIn(
-            "158 canonical EN/ES URLs: 144 core pages + 14 rolling dated answer archives",
+            "160 canonical EN/ES URLs: 146 core pages + 14 rolling dated answer archives",
             llms_full_txt,
         )
         self.assertNotIn("118 canonical EN/ES URLs", llms_full_txt)
+
+        # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
+        for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):
+            for token in (
+                "2-Player Pass & Play",
+                "Open Challenge",
+                "200",
+                ".ics",
+                "PNG",
+                f"{SITE_URL}/guides/2-player-football-trivia/",
+                f"{SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
+            ):
+                self.assertIn(
+                    token,
+                    surface_txt,
+                    f"{surface_name} must document {token!r}",
+                )
 
         # Removing one live game must dynamically decrement total and core counts by 2
         fewer_games = self.live_games[:-1]
         rendered_fewer = build_geo_surfaces.render_llms_full_txt(fewer_games, root_dir=ROOT_DIR)
         self.assertIn(
-            "156 canonical EN/ES URLs: 142 core pages + 14 rolling dated answer archives",
+            "158 canonical EN/ES URLs: 144 core pages + 14 rolling dated answer archives",
             rendered_fewer,
         )
+
+    def test_league_mode_pages_emit_accurate_playmode_and_number_of_players(self):
+        """Verify all 24 EN/ES curated league-mode pages emit accurate VideoGame playMode and numberOfPlayers."""
+        from scripts.build_league_mode_pages import PROMOTED_LEAGUE_MODE_PAIRS
+
+        games_by_id = {g["id"]: g for g in self.games}
+        for spec in PROMOTED_LEAGUE_MODE_PAIRS:
+            supports_pnp = bool(games_by_id[spec["game_id"]].get("supportsPassAndPlay"))
+            expected_play_mode = ["SinglePlayer", "MultiPlayer"] if supports_pnp else "SinglePlayer"
+            expected_num_players = {
+                "@type": "QuantitativeValue",
+                "minValue": 1,
+                "maxValue": 2 if supports_pnp else 1,
+            }
+            for rel_path in (spec["en_path"], spec["es_path"]):
+                full_path = os.path.join(ROOT_DIR, rel_path.lstrip("/"), "index.html")
+                with open(full_path, "r", encoding="utf-8") as f:
+                    html_text = f.read()
+                m = re.search(
+                    r'<script\s+type="application/ld\+json">(.*?)</script>',
+                    html_text,
+                    re.S,
+                )
+                self.assertIsNotNone(m, f"Missing JSON-LD in {rel_path}")
+                graph = json.loads(m.group(1)).get("@graph", [])
+                vg = next((n for n in graph if n.get("@type") == "VideoGame"), None)
+                self.assertIsNotNone(vg, f"Missing VideoGame node in {rel_path}")
+                self.assertEqual(
+                    vg.get("playMode"),
+                    expected_play_mode,
+                    f"{rel_path} VideoGame.playMode mismatch",
+                )
+                self.assertEqual(
+                    vg.get("numberOfPlayers"),
+                    expected_num_players,
+                    f"{rel_path} VideoGame.numberOfPlayers mismatch",
+                )
 
     def test_about_pages_emit_localized_dataset_jsonld(self):
         """Verify about.html and es/about.html emit localized schema.org/Dataset JSON-LD linked to #organization."""

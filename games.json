@@ -68,6 +68,10 @@
       {
         "question": "Where does Top Transfers get its transfer fee data?",
         "answer": "All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026."
+      },
+      {
+        "question": "Can I play Top Transfers in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Top Transfers for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -82,10 +86,14 @@
       {
         "question": "¿De dónde provienen los datos de Top Fichajes?",
         "answer": "Todos los importes y registros oficiales de fichajes sin cesiones provienen de Transfermarkt y están actualizados a junio de 2026."
+      },
+      {
+        "question": "¿Se puede jugar Top Fichajes en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Top Fichajes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
-    "articleBody": "Top Transfers is a daily football and soccer transfer quiz by Playmaker where fans guess the top 10 all-time record signings for a featured club or nationality. Like a transfer market Wordle, each daily challenge presents ten hidden leaderboard slots ordered from the most expensive signing down to the tenth largest fee. Players enter footballer names to fill the board before running out of 5 lives. Correct answers lock in with their verified Transfermarkt fee in Euros, buying club, selling club, and signing year, excluding loan moves. Hints reveal transfer fees or signing years, and fresh puzzles reset daily at 00:00 UTC.",
-    "articleBody_es": "Top Fichajes es un quiz diario de traspasos de fútbol de Playmaker. Adivina los 10 fichajes récord históricos de un club o una nacionalidad destacada. Cada reto diario presenta diez casillas ocultas ordenadas desde el traspaso más caro hasta el décimo mayor importe. Introduce nombres de futbolistas para completar la tabla antes de perder tus 5 vidas. Cada acierto muestra el coste verificado en Transfermarkt en euros, el club comprador, el club vendedor y el año del fichaje, sin incluir cesiones. Las pistas revelan importes o años y los retos se renuevan diariamente a las 00:00 UTC.",
+    "articleBody": "Top Transfers is a daily football and soccer transfer quiz by Playmaker where fans guess the top 10 all-time record signings for a featured club or nationality. Each daily challenge presents ten hidden leaderboard slots ordered from the most expensive signing down to the tenth largest fee. Enter footballer names before losing 5 lives to reveal verified Transfermarkt fees in Euros, buying and selling clubs, and signing years, excluding loan moves. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Hints unlock fees or years, and fresh puzzles reset daily at 00:00 UTC.",
+    "articleBody_es": "Top Fichajes es un quiz diario de traspasos de fútbol de Playmaker donde adivinas los 10 fichajes récord históricos de un club o una selección destacada. Cada reto presenta diez casillas ocultas desde el traspaso más caro hasta el décimo mayor importe. Introduce futbolistas antes de perder tus 5 vidas para revelar costes verificados en Transfermarkt en euros, clubes y año del fichaje, sin cesiones. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Las pistas muestran importes o años y se renueva a las 00:00 UTC.",
     "databaseCoverage": "Verified senior club transfers sourced from Transfermarkt, updated to June 2026. Loan moves are excluded.",
     "databaseCoverage_es": "Fichajes oficiales de clubes sénior verificados en Transfermarkt, actualizados a junio de 2026. No incluye cesiones.",
     "rulesSummary": "Name the top 10 all-time record transfer signings for a featured club or nationality.",
@@ -261,6 +269,10 @@
       {
         "question": "Where are Top Scorers goal totals sourced from?",
         "answer": "All official senior goal tallies and match counts are sourced from Transfermarkt and updated to June 2026."
+      },
+      {
+        "question": "Can I play Top Scorers in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Top Scorers for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -275,10 +287,14 @@
       {
         "question": "¿De dónde provienen las cifras de goles?",
         "answer": "Todos los registros oficiales de goles y partidos sénior provienen de Transfermarkt y están actualizados a junio de 2026."
+      },
+      {
+        "question": "¿Se puede jugar Máximos Goleadores en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Máximos Goleadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
-    "articleBody": "Top Scorers is a daily football and soccer top scorers quiz by Playmaker celebrating Europe's most prolific strikers and golden boot races. Built as a daily Wordle-style leaderboard challenge, each puzzle highlights a top 10 table from 2012/13 to 2025/26 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League, or post-2012 club-era scoring charts. Players name qualifying footballers to fill every slot before losing 6 lives. Correct guesses reveal verified Transfermarkt goal totals, appearances, clubs, and nationalities, while optional hints crack tougher slots. New puzzles reset daily at 00:00 UTC with a 7-day archive.",
-    "articleBody_es": "Máximos Goleadores es un juego diario de trivia de fútbol de Playmaker dedicado a los artilleros más prolíficos en Europa. Cada reto diario presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League o rankings de clubes desde 2012. Debes nombrar a los futbolistas correctos para completar la tabla antes de perder tus 6 vidas. Cada acierto muestra los goles oficiales, partidos, clubes y nacionalidades verificados en Transfermarkt, con pistas opcionales para puestos difíciles. Los retos se renuevan a las 00:00 UTC con 7 días de archivo.",
+    "articleBody": "Top Scorers is a daily football and soccer top scorers quiz by Playmaker celebrating Europe's prolific strikers. Each puzzle features a 2012/13–2025/26 top 10 table across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League, Europa League, or post-2012 club charts. Name qualifying footballers before losing 6 lives to reveal Transfermarkt goal totals, appearances, and nationalities. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Puzzles reset daily at 00:00 UTC with a 7-day archive.",
+    "articleBody_es": "Máximos Goleadores es un quiz diario de Playmaker dedicado a los artilleros de Europa. Cada reto presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League, Europa League o clubes desde 2012. Completa la tabla antes de perder tus 6 vidas para ver goles, partidos y nacionalidades de Transfermarkt. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se renueva a las 00:00 UTC con 7 días de archivo.",
     "databaseCoverage": "Verified top 10 goalscoring tables across Europe's top five leagues, UEFA Champions League, UEFA Europa League, and post-2012 club-era leaderboards (2012/13–2025/26), sourced from Transfermarkt and updated to June 2026.",
     "databaseCoverage_es": "Tablas oficiales del top 10 en las cinco grandes ligas europeas, Champions League, Europa League y rankings de clubes desde 2012 (2012/13–2025/26), verificadas en Transfermarkt hasta junio de 2026.",
     "rulesSummary": "Name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era tables (2012/13 to 2025/26).",
@@ -646,6 +662,10 @@
       {
         "question": "Which players are eligible in Passport FC?",
         "answer": "Eligibility covers official senior appearances and transfers since 1990 plus verified historic club legends sourced from Transfermarkt, updated to June 2026."
+      },
+      {
+        "question": "Can I play Passport FC in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Passport FC for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -660,10 +680,14 @@
       {
         "question": "¿Qué jugadores son válidos en Pasaporte FC?",
         "answer": "Se incluyen fichajes y partidos oficiales desde 1990 más leyendas históricas verificadas de Transfermarkt, actualizados a junio de 2026."
+      },
+      {
+        "question": "¿Se puede jugar Pasaporte FC en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Pasaporte FC para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
-    "articleBody": "Passport FC is a daily football and soccer nationality quiz by Playmaker where fans collect four progressive nationality stamps for a featured anchor club. Each daily challenge pairs one iconic club with four escalating difficulty tiers. Players name any qualifying footballer who made senior appearances or signed for that club while representing the active nation, working with 5 lives to complete the passport. The ladder begins with major footballing nations that offer large talent pools before ascending to The Unicorn, a rare country with only one or two eligible legends in club history. Grounded in Transfermarkt records, Passport FC resets daily at 00:00 UTC.",
-    "articleBody_es": "Pasaporte FC es un puzzle diario de nacionalidades de fútbol de Playmaker donde los aficionados reúnen cuatro sellos progresivos para un club ancla destacado. Cada reto diario combina un club histórico con cuatro niveles de dificultad creciente. Con 5 vidas disponibles, debes nombrar a cualquier futbolista elegible que haya jugado en el primer equipo o fichado por ese club representando a la nación activa. La escalera comienza con grandes potencias futbolísticas y asciende hasta El Unicornio, un país insólito con solo uno o dos jugadores en toda la historia del club. Basado en datos de Transfermarkt, se renueva a las 00:00 UTC.",
+    "articleBody": "Passport FC is a daily football and soccer nationality quiz by Playmaker where fans collect four progressive nationality stamps for an anchor club. Each challenge pairs one iconic club with four escalating tiers, from major footballing nations up to The Unicorn—a rare country with only one or two eligible legends in club history. With 5 lives, name any footballer who made senior appearances or signed for that club while representing the active nation. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Grounded in Transfermarkt records, it resets at 00:00 UTC.",
+    "articleBody_es": "Pasaporte FC es un puzzle diario de nacionalidades de Playmaker donde reúnes cuatro sellos progresivos para un club destacado. Con 5 vidas, nombra a cualquier futbolista que haya jugado en el primer equipo o fichado por ese club representando a la nación activa, desde grandes potencias hasta El Unicornio, un país con solo uno o dos jugadores en la historia del club. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt, se renueva a las 00:00 UTC.",
     "databaseCoverage": "Official senior appearances and transfers since 1990 plus verified historic legends sourced from Transfermarkt, updated to June 2026.",
     "databaseCoverage_es": "Partidos oficiales y fichajes sénior desde 1990 más leyendas históricas verificadas en Transfermarkt, actualizados a junio de 2026.",
     "rulesSummary": "Collect 4 progressive nationality stamps for today's anchor club, from common nations to rare 1-player unicorns.",
@@ -743,6 +767,10 @@
       {
         "question": "Where is This & That player data verified?",
         "answer": "All club spells, nationalities, and league rosters are verified against Transfermarkt records updated to June 2026, with UEFA Champions League, FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026) honours synced from Wikidata."
+      },
+      {
+        "question": "Can I play This & That in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in This & That for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -757,10 +785,14 @@
       {
         "question": "¿Con qué base de datos se verifica Esto y Aquello?",
         "answer": "Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."
+      },
+      {
+        "question": "¿Se puede jugar Esto y Aquello en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Esto y Aquello para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
-    "articleBody": "This & That is Playmaker's daily Football Grid and football & soccer Immaculate Grid-style trivia quiz where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League & FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names in the autocomplete dropdown to clear every slot before losing 5 lives. Correct answers reveal verified career records, with hints for tricky slots. Fresh puzzles publish daily at 00:00 UTC with streak tracking and a 7-day archive.",
-    "articleBody_es": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios simultáneamente. Los tableros incluyen pasos por dos clubes, club y nacionalidad, etapas en MLS y Liga Pro Saudí, y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Selecciona nombres válidos en el buscador para completar el tablero antes de perder tus 5 vidas. Nuevos retos diarios a las 00:00 UTC con rachas y 7 días de archivo.",
+    "articleBody": "This & That is Playmaker's daily football grid and soccer Immaculate Grid-style trivia quiz where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League & FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names to clear every slot before losing 5 lives. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Fresh puzzles publish daily at 00:00 UTC with a 7-day archive.",
+    "articleBody_es": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios a la vez. Los tableros incluyen pasos por dos clubes, club y nacionalidad, MLS, Liga Pro Saudí y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Completa cada casilla antes de perder 5 vidas. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Nuevos retos diarios a las 00:00 UTC con 7 días de archivo.",
     "databaseCoverage": "Senior club spells, nationalities, and MLS/Saudi Pro League rosters from Transfermarkt (1990–June 2026), plus UCL & World Cup (1990–2026) and Ballon d'Or (1956–2026) honours from Wikidata.",
     "databaseCoverage_es": "Etapas en clubes sénior, nacionalidades y plantillas de MLS/Liga Pro Saudí de Transfermarkt (1990–junio de 2026), más Champions League y Mundial (1990–2026) y Balón de Oro (1956–2026) de Wikidata.",
     "rulesSummary": "Name all footballers who satisfy two overlapping career criteria simultaneously.",
@@ -840,6 +872,10 @@
       {
         "question": "Where does Anyone But verify player eligibility?",
         "answer": "All appearances, club histories, and milestones are verified using Transfermarkt data from 1990 through June 2026."
+      },
+      {
+        "question": "Can I play Anyone But in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Anyone But for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -854,10 +890,14 @@
       {
         "question": "¿Qué fuente verifica las respuestas en Cualquiera Menos?",
         "answer": "Todas las apariciones, clubes e hitos están verificados con datos de Transfermarkt desde 1990 hasta junio de 2026."
+      },
+      {
+        "question": "¿Se puede jugar Cualquiera Menos en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Cualquiera Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
-    "articleBody": "Anyone But is a daily inverse football and soccer trivia quiz by Playmaker where fans name footballers who satisfy three distinct career criteria tables while avoiding one iconic excluded star. Each daily challenge pairs an excluded superstar with three simultaneous categories such as shared club spells, transfer valuation milestones, or career goal tallies. Players submit qualifying names with 5 lives to uncover every slot across all three tables. Smart guesses that fit multiple categories trigger multi-hit combos, filling several rows at once. Powered by verified Transfermarkt records from 1990 onward, Anyone But resets daily at 00:00 UTC with a 7-day archive.",
-    "articleBody_es": "Cualquiera Menos es un puzzle diario de trivia inversa de fútbol de Playmaker donde nombras futbolistas que cumplen tres tablas de criterios evitando a una estrella excluida emblemática. Cada reto diario presenta al jugador excluido junto con tres categorías simultáneas, como clubes compartidos, hitos de traspasos o cifras de goles. Con 5 vidas disponibles, introduce futbolistas válidos para completar todas las casillas de las tres tablas. Los aciertos que encajan en varias categorías activan combos múltiples en un solo intento. Basado en registros verificados de Transfermarkt desde 1990, se actualiza diariamente a las 00:00 UTC con archivo de 7 días.",
+    "articleBody": "Anyone But is a daily inverse football and soccer trivia quiz by Playmaker where fans name footballers satisfying three career criteria tables while avoiding one excluded superstar. Each daily puzzle pairs an excluded icon with three categories such as shared club spells, transfer milestones, or goal tallies. Submit qualifying names with 5 lives to clear all three tables, triggering multi-hit combos when one player fits multiple categories. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Powered by Transfermarkt records from 1990 onward, it resets daily at 00:00 UTC.",
+    "articleBody_es": "Cualquiera Menos es un puzzle diario de trivia inversa de Playmaker donde nombras futbolistas que cumplen tres tablas de criterios evitando a una estrella excluida emblemática. Cada reto combina al jugador excluido con tres categorías como clubes compartidos, traspasos o goles. Con 5 vidas, completa las tres tablas activando combos múltiples cuando un acierto encaja en varias filas. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Basado en Transfermarkt desde 1990, se renueva a las 00:00 UTC.",
     "databaseCoverage": "Official senior appearances and transfers from 1990 up to June 2026 sourced from Transfermarkt.",
     "databaseCoverage_es": "Apariciones y traspasos oficiales sénior desde 1990 hasta junio de 2026 verificados en Transfermarkt.",
     "rulesSummary": "Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar.",
@@ -1131,6 +1171,10 @@
       {
         "question": "Which career stats appear in More or Less?",
         "answer": "More or Less compares verified senior integer count metrics from Transfermarkt and Wikidata CC0 updated to September 2025: club goals, appearances, and assists, international caps and goals, and overall career appearances and goals."
+      },
+      {
+        "question": "Can I play More or Less in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in More or Less for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -1145,10 +1189,14 @@
       {
         "question": "¿Qué estadísticas aparecen en Más o Menos?",
         "answer": "Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta septiembre de 2025: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera."
+      },
+      {
+        "question": "¿Se puede jugar Más o Menos en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Más o Menos para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7), o comparte un Desafío Abierto en vivo."
       }
     ],
-    "articleBody": "More or Less is a daily football and soccer stats comparison puzzle by Playmaker. Each puzzle builds a deterministic 10-round sliding chain of football stars from verified Transfermarkt career profiles. Round 1 reveals the Anchor player's active stat alongside a Challenger player with a different comparable count metric hidden. Predict More or Less using clicks or arrow keys before losing 5 lives. Every consecutive matchup pairs distinct players, distinct stat categories, and unequal values for one clear answer. After each reveal, the Challenger slides into the Anchor slot against a new player and stat. Fresh chains reset daily at 00:00 UTC with a 7-day archive.",
-    "articleBody_es": "Más o Menos es un puzzle diario de estadísticas de fútbol de Playmaker. Cada reto ofrece una cadena deslizante determinista de 10 rondas con perfiles verificados de Transfermarkt. La Ronda 1 revela la estadística del jugador base frente a un retador con otra métrica oculta. Predice Más o Menos con clic o flechas antes de perder tus 5 vidas. Cada duelo enfrenta a jugadores distintos, estadísticas diferentes y valores desiguales. Tras cada revelación, el retador pasa al puesto base frente a un nuevo futbolista. Los retos se reinician cada día a las 00:00 UTC con 7 días de archivo.",
+    "articleBody": "More or Less is a daily football and soccer stats comparison puzzle by Playmaker. Each puzzle builds a deterministic 10-round sliding chain of football stars from verified Transfermarkt career profiles. Round 1 shows the Anchor player's active stat against a Challenger with a hidden comparable count metric. Predict More or Less before losing 5 lives; every matchup pairs distinct players, distinct stats, and unequal values before the Challenger slides into the Anchor slot. Play solo, duel in 2-Player Pass & Play on one device, or share an Open Challenge live leaderboard. Resets daily at 00:00 UTC.",
+    "articleBody_es": "Más o Menos es un puzzle diario de estadísticas de Playmaker con una cadena deslizante de 10 rondas basada en perfiles verificados de Transfermarkt. La Ronda 1 muestra la métrica del jugador base frente a un retador con otra estadística oculta. Predice Más o Menos antes de perder 5 vidas; tras cada duelo sin empates, el retador pasa al puesto base. Juega solo, compite en Pasar y Jugar para 2 jugadores en un dispositivo o comparte un Desafío Abierto en vivo. Se reinicia a las 00:00 UTC con 7 días de archivo.",
     "databaseCoverage": "Verified senior club appearances, goals, assists, international caps and goals, and career appearances and goals sourced from Transfermarkt & Wikidata CC0, updated to September 2025.",
     "databaseCoverage_es": "Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt y Wikidata CC0, actualizados a septiembre de 2025.",
     "rulesSummary": "Compare verified career football stats in a 10-round Higher or Lower sliding chain and predict More or Less with 5 lives.",
