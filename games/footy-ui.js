@@ -1253,6 +1253,72 @@
   // ── Module: src/footy-ui/js/catalog.js ──
   // On-demand sharded player & club catalog loader
 
+  const normType = (t) => (t === 'clubs' ? 'clubs' : 'players');
+  const exactListCache = { players: new WeakMap(), clubs: new WeakMap() };
+  const putFirst = (m, k, v) => k && !m.has(k) && m.set(k, v);
+
+  const baseItemLabel = (item, isClub, includeClubName) =>
+    item && typeof item === 'object'
+      ? (isClub
+          ? item.name || item.Name || (includeClubName && item.club_name)
+          : item.Name || item.name || item.player_name) || ''
+      : String(item || '');
+
+  function buildExactIndex(items, isClub, labelFn) {
+    const idx = { n: 0, p: new Map(), a: new Map(), c: isClub ? new Map() : null };
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const ord = idx.n++;
+      if (!item) continue;
+      putFirst(
+        idx.p,
+        normalizeStr(labelFn ? labelFn(item) : baseItemLabel(item, isClub, true)),
+        item
+      );
+      const strG = baseItemLabel(item, isClub, false);
+      if (!strG) continue;
+      const val = isClub ? [item, ord] : item;
+      const aliases = typeof item === 'object' && (item.Aliases || item.aliases);
+      for (let j = -1, len = Array.isArray(aliases) ? aliases.length : 0; j < len; j++) {
+        const s = j < 0 ? strG : aliases[j];
+        const nk = normalizeStr(s);
+        if (!nk) continue;
+        putFirst(idx.a, nk, val);
+        if (isClub) putFirst(idx.c, canonicalClub(s), val);
+      }
+    }
+    return idx;
+  }
+
+  function matchExactInList(entityType, list, rawName, labelFn, cacheMap) {
+    if (!Array.isArray(list) || !list.length || !rawName) return null;
+    const normTarget = normalizeStr(rawName);
+    if (!normTarget) return null;
+    const type = normType(entityType);
+    const isClub = type === 'clubs';
+    if (typeof rawName !== 'string') {
+      const matchFn = isClub ? isClubMatch : isPlayerMatch;
+      const lbl = labelFn || ((it) => baseItemLabel(it, isClub, true));
+      return (
+        list.find((it) => it && normalizeStr(lbl(it)) === normTarget) ||
+        list.find((it) => it && matchFn(it, rawName)) ||
+        null
+      );
+    }
+    const cache = cacheMap || exactListCache[type];
+    let idx = cache.get(list);
+    if (!idx || idx.n !== list.length) {
+      idx = buildExactIndex(list, isClub, labelFn);
+      cache.set(list, idx);
+    }
+    const p = idx.p.get(normTarget);
+    if (p) return p;
+    const a = idx.a.get(normTarget);
+    if (!isClub) return a || null;
+    const c = idx.c.get(canonicalClub(rawName));
+    return !a ? (c ? c[0] : null) : !c || a[1] <= c[1] ? a[0] : c[0];
+  }
+
   // ────────────────────────────────────────────────────────
   // 0.5. FootyCatalog — Prefix-sharded async catalog client
   // ────────────────────────────────────────────────────────
@@ -1261,6 +1327,7 @@
     const inflight = { players: new Map(), clubs: new Map() };
     const seedCache = { players: null, clubs: null };
     const seedInflight = { players: null, clubs: null };
+    const loadedItemsCache = { players: null, clubs: null };
     const EMBEDDED_PLAYERS_MANIFEST = {
       split2: [
         'al',
@@ -1329,48 +1396,32 @@
       let version = '';
       try {
         let scriptSrc = initialScriptSrc || curScriptSrc();
-        if (!scriptSrc && typeof document !== 'undefined' && document.scripts?.length) {
-          for (let i = document.scripts.length - 1; i >= 0; i--) {
-            const el = document.scripts[i];
-            const src = el.getAttribute?.('src') || el.src || '';
-            if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
-              scriptSrc = src;
-              break;
-            }
+        const scripts = !scriptSrc && typeof document !== 'undefined' && document.scripts;
+        for (let i = scripts ? scripts.length - 1 : -1; i >= 0; i--) {
+          const src = scripts[i].getAttribute?.('src') || scripts[i].src || '';
+          if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
+            scriptSrc = src;
+            break;
           }
         }
-        if (!scriptSrc) {
-          const metaUrl = runtimeState.entryScriptUrl || '' || '';
-          if (metaUrl) scriptSrc = metaUrl;
-        }
+        scriptSrc ||= runtimeState.entryScriptUrl || '' || '';
         if (scriptSrc) {
           const qIdx = scriptSrc.indexOf('?');
-          if (qIdx !== -1) {
-            const qs = scriptSrc.slice(qIdx + 1);
-            const m = qs.match(/(?:^|&)v=([^&]+)/);
-            if (m) version = decodeURIComponent(m[1]);
-          }
+          const m = qIdx !== -1 && scriptSrc.slice(qIdx + 1).match(/(?:^|&)v=([^&]+)/);
+          if (m) version = decodeURIComponent(m[1]);
           const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
           if (FOOTY_UI_PATH_RE.test(cleanSrc)) {
             baseUrl = cleanSrc.replace(FOOTY_UI_PATH_RE, '/catalog');
           }
         }
       } catch (e) {}
-      resolvedConfig = { baseUrl, version };
-      return resolvedConfig;
+      return (resolvedConfig = { baseUrl, version });
     }
 
     function buildUrl(entityType, fileName) {
       const cfg = getConfig();
       const q = cfg.version ? `?v=${encodeURIComponent(cfg.version)}` : '';
       return `${cfg.baseUrl}/${entityType}/${fileName}.json${q}`;
-    }
-
-    function toPrefixSet(val) {
-      if (!val) return null;
-      if (val instanceof Set) return val;
-      if (Array.isArray(val)) return new Set(val);
-      return null;
     }
 
     function getShardPrefix(query, manifest) {
@@ -1403,8 +1454,9 @@
         [2, 'split2'],
         [3, 'split3'],
       ]) {
-        const splitSet = manifest ? toPrefixSet(manifest[splitKey]) : null;
-        if (!splitSet || !splitSet.has(prefix)) return prefix;
+        const raw = manifest?.[splitKey];
+        const splitSet = raw instanceof Set ? raw : Array.isArray(raw) ? new Set(raw) : null;
+        if (!splitSet?.has(prefix)) return prefix;
         if (tok.length === len) return tokIdx < rawWords.length - 1 ? `${prefix}_` : prefix;
         const ch = tok.charAt(len);
         prefix += /^[a-z]$/.test(ch) ? ch : '_';
@@ -1419,11 +1471,10 @@
       return Boolean(p && (m.split2.has(p) || m.split3.has(p)));
     }
 
-    function makeEntitySlug(text) {
-      const norm = normalizeStr(text);
-      const slug = norm.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-      return slug || 'unknown';
-    }
+    const makeEntitySlug = (text) =>
+      normalizeStr(text)
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'unknown';
 
     function makeCustomPlayerId(name, nat, pos) {
       const parts = [makeEntitySlug(name)];
@@ -1438,7 +1489,6 @@
       return 'custom:club:' + makeEntitySlug(name);
     }
 
-    const normType = (t) => (t === 'clubs' ? 'clubs' : 'players');
     const hasExplicitId = (v) => v != null && v !== '' && !Array.isArray(v);
     const failResult = () => ({ ok: false, notFound: false, items: [], cached: false });
 
@@ -1500,15 +1550,14 @@
         if (!res.ok) return failResult();
         const items = unpackList(type, res.data);
         seedCache[type] = items;
+        loadedItemsCache[type] = null;
         return okResult(items, false, Boolean(res.notFound));
       });
       seedInflight[type] = p;
       return p;
     }
 
-    async function loadSeed(entityType) {
-      return (await loadSeedResult(entityType)).items;
-    }
+    const loadSeed = (entityType) => loadSeedResult(entityType).then((r) => r.items);
 
     async function loadShardResult(entityType, prefix) {
       const type = normType(entityType);
@@ -1521,6 +1570,7 @@
         if (!res.ok) return failResult();
         const items = unpackList(type, res.data);
         shardCache[type].set(prefix, items);
+        loadedItemsCache[type] = null;
         return okResult(items, false, Boolean(res.notFound));
       });
       inflight[type].set(prefix, p);
@@ -1538,7 +1588,7 @@
       const p = fetchJson(buildUrl(type, '_manifest')).then((res) => {
         manifestInflight[type] = null;
         if (!res.ok) return { ok: false, manifest: EMPTY_MANIFEST, cached: false };
-        const manifest = createManifest(res.data) || { split2: new Set(), split3: new Set() };
+        const manifest = createManifest(res.data) || EMPTY_MANIFEST;
         manifestCache[type] = manifest;
         return { ok: true, manifest, cached: false };
       });
@@ -1548,11 +1598,10 @@
 
     async function resolveShardPrefix(entityType, query) {
       const type = normType(entityType);
-      const basePrefix = getShardPrefix(query, null);
-      if (!basePrefix || type !== 'players') return { ok: true, prefix: basePrefix };
+      const prefix = getShardPrefix(query, null);
+      if (!prefix || type !== 'players') return { ok: true, prefix };
       const mRes = await loadManifest(type);
-      if (!mRes.ok) return { ok: false, prefix: basePrefix };
-      return { ok: true, prefix: getShardPrefix(query, mRes.manifest) };
+      return { ok: mRes.ok, prefix: mRes.ok ? getShardPrefix(query, mRes.manifest) : prefix };
     }
 
     async function loadQueryResult(entityType, query) {
@@ -1562,10 +1611,8 @@
       return resolved.prefix ? loadShardResult(type, resolved.prefix) : loadSeedResult(type);
     }
 
-    async function loadShard(entityType, prefix) {
-      const res = await loadShardResult(entityType, prefix);
-      return res.ok ? res.items : null;
-    }
+    const loadShard = (entityType, prefix) =>
+      loadShardResult(entityType, prefix).then((r) => (r.ok ? r.items : null));
 
     function getCachedForQuery(entityType, query) {
       const type = normType(entityType);
@@ -1575,39 +1622,24 @@
 
     function getLoadedItems(entityType) {
       const type = normType(entityType);
+      if (loadedItemsCache[type] !== null) return loadedItemsCache[type];
       const combined = Array.isArray(seedCache[type]) ? [...seedCache[type]] : [];
       shardCache[type].forEach((items) => {
         for (let i = 0; i < items.length; i++) combined.push(items[i]);
       });
+      loadedItemsCache[type] = combined;
       return combined;
     }
 
-    function matchInList(entityType, list, rawName) {
-      if (!Array.isArray(list) || !rawName) return null;
-      const normTarget = normalizeStr(rawName);
-      if (!normTarget) return null;
-      const matchFn = entityType === 'clubs' ? isClubMatch : isPlayerMatch;
-      return (
-        list.find(
-          (it) =>
-            it &&
-            normalizeStr(typeof it === 'object' ? it.Name || it.name || '' : String(it)) ===
-              normTarget
-        ) ||
-        list.find((it) => it && matchFn(it, rawName)) ||
-        null
-      );
-    }
-
     function findCached(entityType, rawName) {
+      if (!rawName) return null;
       const type = normType(entityType);
       const prefix = getShardPrefix(rawName, manifestCache[type]);
+      const shard = prefix && shardCache[type].get(prefix);
       return (
-        (prefix &&
-          shardCache[type].has(prefix) &&
-          matchInList(type, shardCache[type].get(prefix), rawName)) ||
-        (Array.isArray(seedCache[type]) && matchInList(type, seedCache[type], rawName)) ||
-        matchInList(type, getLoadedItems(type), rawName)
+        (shard && matchExactInList(type, shard, rawName)) ||
+        (seedCache[type] && matchExactInList(type, seedCache[type], rawName)) ||
+        matchExactInList(type, getLoadedItems(type), rawName)
       );
     }
 
@@ -1615,10 +1647,10 @@
       const type = normType(entityType);
       const q = String(rawQuery || '').trim();
       if (!q) return null;
-      const hit = matchInList(type, localItems, q) || findCached(type, q);
+      const hit = matchExactInList(type, localItems, q) || findCached(type, q);
       if (hit) return hit;
       const res = await loadQueryResult(type, q);
-      return res?.ok && res.items?.length ? matchInList(type, res.items, q) : null;
+      return res?.ok && res.items?.length ? matchExactInList(type, res.items, q) : null;
     }
 
     function configure(opts) {
@@ -1634,6 +1666,7 @@
         shardCache[k].clear();
         inflight[k].clear();
         seedCache[k] = seedInflight[k] = manifestCache[k] = manifestInflight[k] = null;
+        loadedItemsCache[k] = null;
       }
     }
 
@@ -2482,14 +2515,18 @@
   const _DD_ICON_WARNING =
     'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 
+  const isObj = (v) => Boolean(v && typeof v === 'object');
   const getNat = (p) =>
     (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
   const getPos = (p) => (p && (p.Position || p.position)) || '';
-
   const ALL_SUFFIX_RE = /\(\s*all\s*\)$/i;
+  const stripAll = (s) =>
+    String(s || '')
+      .replace(/\s*\(\s*all\s*\)$/i, '')
+      .trim();
 
   function formatPlayerBadge(p) {
-    if (!p || typeof p !== 'object') return '';
+    if (!isObj(p)) return '';
     const name = p.Name || p.name || p.player_name || '';
     if (name && ALL_SUFFIX_RE.test(name)) return '';
     const rawNat = getNat(p);
@@ -2531,10 +2568,9 @@
           if (typeof res === 'string' && res !== '[object Object]') return res;
         } catch (e) {}
       }
-      if (item && typeof item === 'object') {
-        return item.name || item.Name || item.player_name || item.club_name || '';
-      }
-      return String(item || '');
+      return isObj(item)
+        ? item.name || item.Name || item.player_name || item.club_name || ''
+        : String(item || '');
     }
 
     const maxResults = cfg.maxResults || 25;
@@ -2566,10 +2602,19 @@
       return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
     }
 
-    function removeAttr(el, name) {
+    const setAttr = (el, k, v) => el.setAttribute(k, v);
+    const removeAttr = (el, name) => {
       if (el?.removeAttribute) el.removeAttribute(name);
       else el?.setAttribute?.(name, '');
-    }
+    };
+    const isHidden = (el) => el.classList.contains('hidden');
+    const setHidden = (el, hidden) => el.classList.toggle('hidden', hidden);
+    const mkEl = (tag, cls, text) => {
+      const e = $el(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
 
     const placeholderText = input.getAttribute?.('placeholder') || input.placeholder || '';
     const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
@@ -2578,10 +2623,10 @@
     const feedbackId = `${cfg.listId}-feedback`;
 
     // WAI-ARIA 1.2 editable combobox with list autocomplete
-    input.setAttribute('role', 'combobox');
-    input.setAttribute('aria-autocomplete', 'list');
-    input.setAttribute('aria-expanded', 'false');
-    input.setAttribute('aria-controls', listboxId);
+    setAttr(input, 'role', 'combobox');
+    setAttr(input, 'aria-autocomplete', 'list');
+    setAttr(input, 'aria-expanded', 'false');
+    setAttr(input, 'aria-controls', listboxId);
 
     // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
     let hasProgrammaticLabel = !!(
@@ -2602,7 +2647,7 @@
           isClubDropdown ? 'label_guess_club' : 'label_guess_player',
           `Guess ${isClubDropdown ? 'club' : 'player'}`
         );
-      input.setAttribute('aria-label', fallbackName);
+      setAttr(input, 'aria-label', fallbackName);
     }
 
     // Keep #autocomplete-list as a neutral popup shell; host listbox and sibling feedback inside
@@ -2611,27 +2656,31 @@
     removeAttr(list, 'aria-label');
     list.classList.add('fa-dropdown-shell');
 
-    const existingChildren = list.children ? Array.from(list.children) : [];
+    const findChildById = (parent, id) =>
+      parent?.children ? Array.from(parent.children).find((c) => c && c.id === id) || null : null;
     const ensureChild = (id, cls) => {
-      let el = existingChildren.find((c) => c && c.id === id);
+      let el = findChildById(list, id);
       if (!el) {
-        el = $el('div');
+        el = mkEl('div', cls);
         el.id = id;
         list.appendChild(el);
+      } else {
+        el.className = cls;
       }
-      el.className = cls;
       return el;
     };
     const listboxEl = ensureChild(listboxId, 'fa-dropdown-listbox hidden');
-    listboxEl.setAttribute('role', 'listbox');
-    const listboxLabel =
+    setAttr(listboxEl, 'role', 'listbox');
+    setAttr(
+      listboxEl,
+      'aria-label',
       cfg.listboxLabel ||
-      existingListAriaLabel ||
-      _tKey(
-        isClubDropdown ? 'listbox_matching_clubs' : 'listbox_matching_players',
-        `Matching ${isClubDropdown ? 'clubs' : 'players'}`
-      );
-    listboxEl.setAttribute('aria-label', listboxLabel);
+        existingListAriaLabel ||
+        _tKey(
+          isClubDropdown ? 'listbox_matching_clubs' : 'listbox_matching_players',
+          `Matching ${isClubDropdown ? 'clubs' : 'players'}`
+        )
+    );
 
     const feedbackEl = ensureChild(feedbackId, 'fa-dropdown-feedback hidden');
 
@@ -2639,12 +2688,11 @@
     const statusId = `${cfg.listId}-status`;
     let statusEl = $id(statusId);
     if (!statusEl || String(statusEl.getAttribute?.('role') || '') !== 'status') {
-      statusEl = $el('div');
+      statusEl = mkEl('div', 'fa-sr-only');
       statusEl.id = statusId;
-      statusEl.className = 'fa-sr-only';
-      statusEl.setAttribute('role', 'status');
-      statusEl.setAttribute('aria-live', 'polite');
-      statusEl.setAttribute('aria-atomic', 'true');
+      setAttr(statusEl, 'role', 'status');
+      setAttr(statusEl, 'aria-live', 'polite');
+      setAttr(statusEl, 'aria-atomic', 'true');
       if (list.parentNode?.appendChild) list.parentNode.appendChild(statusEl);
       else document.body?.appendChild?.(statusEl);
     }
@@ -2657,15 +2705,19 @@
 
     function syncClearButton() {
       if (!clearBtn) return;
-      clearBtn.setAttribute('aria-label', clearBtnLabel());
+      setAttr(clearBtn, 'aria-label', clearBtnLabel());
       const hasValue = String(input.value || '').length > 0;
       const isInteractive = !input.disabled && !input.readOnly;
-      clearBtn.classList.toggle('hidden', !(hasValue && isInteractive));
+      setHidden(clearBtn, !(hasValue && isInteractive));
     }
 
-    const handleClearMouseDown = (e) => {
-      e?.preventDefault?.();
+    const trimInput = () => String(input.value || '').trim();
+    const clearAndFocus = () => {
+      this.reset();
+      $id('error-message')?.classList.add('hidden');
+      input.focus?.();
     };
+    const handleClearMouseDown = (e) => e?.preventDefault?.();
     const handleClearClick = (e) => {
       e?.preventDefault?.();
       e?.stopPropagation?.();
@@ -2673,31 +2725,23 @@
         syncClearButton();
         return;
       }
-      this.reset();
-      $id('error-message')?.classList.add('hidden');
-      input.focus?.();
+      clearAndFocus();
     };
 
     if (clearBtnParent) {
-      const parentChildren = clearBtnParent.children ? Array.from(clearBtnParent.children) : [];
-      clearBtn = parentChildren.find((c) => c && c.id === clearBtnId) || null;
+      clearBtn = findChildById(clearBtnParent, clearBtnId);
       if (!clearBtn) {
-        clearBtn = $el('button');
+        clearBtn = mkEl('button', 'fa-dropdown-clear-btn hidden');
         clearBtn.id = clearBtnId;
-        clearBtn.className = 'fa-dropdown-clear-btn hidden';
         clearBtn.innerHTML = faIconSvg(ICON_CLOSE, 16, '', '', 2.2);
         clearBtnParent.appendChild(clearBtn);
       } else {
-        if (clearBtn._faOnMouseDown) {
+        clearBtn._faOnMouseDown &&
           clearBtn.removeEventListener?.('mousedown', clearBtn._faOnMouseDown);
-        }
-        if (clearBtn._faOnClick) {
-          clearBtn.removeEventListener?.('click', clearBtn._faOnClick);
-        }
+        clearBtn._faOnClick && clearBtn.removeEventListener?.('click', clearBtn._faOnClick);
       }
       clearBtn.type = 'button';
-      clearBtn.setAttribute('type', 'button');
-      clearBtn.setAttribute('aria-label', clearBtnLabel());
+      setAttr(clearBtn, 'type', 'button');
       clearBtn._faOnMouseDown = handleClearMouseDown;
       clearBtn._faOnClick = handleClearClick;
       clearBtn.addEventListener('mousedown', handleClearMouseDown);
@@ -2749,12 +2793,9 @@
     let positionRafId = null;
 
     function cancelScheduledPosition() {
-      if (positionRafId !== null) {
-        if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
-          window.cancelAnimationFrame(positionRafId);
-        }
-        positionRafId = null;
-      }
+      if (positionRafId === null) return;
+      if (typeof window !== 'undefined') window.cancelAnimationFrame?.(positionRafId);
+      positionRafId = null;
     }
 
     const readVv = () => {
@@ -2763,6 +2804,8 @@
       const h = vv?.height > 0 ? vv.height : ih;
       return [ih, vv, h, ih > 0 && h < ih - 100];
     };
+
+    const docScrollH = () => document.documentElement?.scrollHeight || 0;
 
     function ensureInputVisible() {
       if (!window?.scrollBy || !input.getBoundingClientRect) return;
@@ -2777,7 +2820,7 @@
       if (needed <= 8) return;
 
       const maxByTop = Math.max(0, r.top - (vvTop + (vvH >= 220 ? 56 : 16)));
-      const scrollH = document.documentElement?.scrollHeight || 0;
+      const scrollH = docScrollH();
       const viewH = ih > 0 ? Math.min(ih, vvH) : vvH;
       const maxByDoc = scrollH > 0 ? Math.max(0, scrollH - (window.scrollY || 0) - viewH) : needed;
       const dy = Math.round(Math.min(needed, maxByTop, maxByDoc));
@@ -2789,13 +2832,13 @@
 
     function positionList() {
       cancelScheduledPosition();
-      if (!list || list.classList.contains('hidden') || !input.getBoundingClientRect) return;
+      if (!list || isHidden(list) || !input.getBoundingClientRect) return;
       const [, vv, vvH, kb] = readVv();
       if (vvH <= 0) return;
 
       const r = input.getBoundingClientRect();
       const spaceBelow = (vv?.offsetTop || 0) + vvH - r.bottom - 16;
-      const scrollH = document.documentElement?.scrollHeight || 0;
+      const scrollH = docScrollH();
       const docBelow = scrollH > 0 ? scrollH - ((window.scrollY || 0) + r.bottom) - 16 : spaceBelow;
       const st = list.style;
       const setStyle = (prop, val) => {
@@ -2819,14 +2862,17 @@
         setStyle('width', expand ? `${Math.round(rr.width)}px` : '');
       }
 
-      setStyle('top', '100%');
-      setStyle('bottom', 'auto');
-      setStyle('marginTop', '8px');
-      setStyle('marginBottom', '0px');
-      setStyle(
-        'maxHeight',
-        `${Math.min(240, Math.max(0, Math.floor(kb ? spaceBelow : Math.max(spaceBelow, docBelow))))}px`
-      );
+      for (const [k, v] of [
+        ['top', '100%'],
+        ['bottom', 'auto'],
+        ['marginTop', '8px'],
+        ['marginBottom', '0px'],
+        [
+          'maxHeight',
+          `${Math.min(240, Math.max(0, Math.floor(kb ? spaceBelow : Math.max(spaceBelow, docBelow))))}px`,
+        ],
+      ])
+        setStyle(k, v);
     }
 
     let dlBufPrevPrev = new Int32Array(64);
@@ -2836,8 +2882,9 @@
     function boundedDamerauLevenshtein(a, b, maxDist) {
       const m = a.length;
       const n = b.length;
-      if (Math.abs(m - n) > maxDist) return maxDist + 1;
-      if (!m || !n) return (m || n) <= maxDist ? m || n : maxDist + 1;
+      const over = maxDist + 1;
+      if (Math.abs(m - n) > maxDist) return over;
+      if (!m || !n) return (m || n) <= maxDist ? m || n : over;
       if (a === b) return 0;
 
       if (n + 1 > dlBufCurr.length) {
@@ -2865,7 +2912,7 @@
           curr[j] = val;
           if (val < rowMin) rowMin = val;
         }
-        if (rowMin > maxDist) return maxDist + 1;
+        if (rowMin > maxDist) return over;
         [prevPrev, prev, curr] = [prev, curr, prevPrev];
       }
       return prev[n];
@@ -2874,10 +2921,10 @@
     function closeList(clearItems) {
       cancelScheduledPosition();
       clearTimeout(loadingTimer);
-      list.classList.add('hidden');
-      listboxEl.classList.add('hidden');
-      feedbackEl.classList.add('hidden');
-      input.setAttribute('aria-expanded', 'false');
+      setHidden(list, true);
+      setHidden(listboxEl, true);
+      setHidden(feedbackEl, true);
+      setAttr(input, 'aria-expanded', 'false');
       removeAttr(input, 'aria-activedescendant');
       activeIndex = -1;
       if (clearItems) {
@@ -2889,20 +2936,14 @@
     }
 
     function showFeedbackOnly(row, announceMsg) {
-      listboxEl.classList.add('hidden');
+      setHidden(listboxEl, true);
       feedbackEl.appendChild(row);
-      feedbackEl.classList.remove('hidden');
-      list.classList.remove('hidden');
+      setHidden(feedbackEl, false);
+      setHidden(list, false);
       positionList();
-      input.setAttribute('aria-expanded', 'false');
+      setAttr(input, 'aria-expanded', 'false');
       if (announceMsg) announceStatus(announceMsg);
     }
-
-    const mkEl = (tag, cls) => {
-      const e = $el(tag);
-      if (cls) e.className = cls;
-      return e;
-    };
 
     function showLoading() {
       listboxEl.innerHTML = '';
@@ -2910,60 +2951,55 @@
       activeIndex = -1;
       currentItems = [];
       removeAttr(input, 'aria-activedescendant');
-      const row = mkEl('div', 'fa-dropdown-loading');
-      row.setAttribute('role', 'status');
-      row.setAttribute('aria-live', 'polite');
-      row.textContent = _tKey('searching', isSpanishLocale() ? 'Buscando...' : 'Searching...');
+      const row = mkEl(
+        'div',
+        'fa-dropdown-loading',
+        _tKey('searching', isSpanishLocale() ? 'Buscando...' : 'Searching...')
+      );
+      setAttr(row, 'role', 'status');
+      setAttr(row, 'aria-live', 'polite');
       showFeedbackOnly(row);
     }
 
     function indexItem(item, rank) {
-      if (item && typeof item === 'object' && item._fi) {
+      const obj = isObj(item);
+      if (obj && item._fi) {
         if (typeof rank === 'number' && item._r === undefined) item._r = rank;
         return item;
       }
       const rawLabel = getItemLabel(item);
-      const cleanLabel = rawLabel.replace(/\s*\(\s*all\s*\)$/i, '').trim();
+      const cleanLabel = stripAll(rawLabel);
       const normCleanLabel = normalizeStr(cleanLabel);
       const normLabel = cleanLabel === rawLabel ? normCleanLabel : normalizeStr(rawLabel);
       const words = normCleanLabel ? normCleanLabel.split(' ') : [];
 
       let aliasObjs = null;
       const aliases =
-        (item &&
-          typeof item === 'object' &&
-          (item.Aliases || item.aliases || item.AltNames || item.alt_names)) ||
-        [];
+        (obj && (item.Aliases || item.aliases || item.AltNames || item.alt_names)) || [];
       if (Array.isArray(aliases) && aliases.length > 0) {
         aliasObjs = [];
         for (let j = 0; j < aliases.length; j++) {
           const a = aliases[j];
-          const cleanA = String(a)
-            .replace(/\s*\(\s*all\s*\)$/i, '')
-            .trim();
-          const normA = normalizeStr(cleanA);
-          if (normA) {
-            aliasObjs.push({ raw: a, norm: normA, words: normA.split(' ') });
-          }
+          const normA = normalizeStr(stripAll(a));
+          if (normA) aliasObjs.push({ raw: a, norm: normA, words: normA.split(' ') });
         }
       }
 
-      let value = 0;
-      if (typeof cfg.valueFn === 'function') {
-        value = Number(cfg.valueFn(item)) || 0;
-      } else if (item && typeof item === 'object') {
-        value =
-          Number(
-            item.MarketValue || item.market_value || item.highest_market_value || item.value || 0
-          ) || 0;
-      }
+      const value =
+        typeof cfg.valueFn === 'function'
+          ? Number(cfg.valueFn(item)) || 0
+          : obj
+            ? Number(
+                item.MarketValue ||
+                  item.market_value ||
+                  item.highest_market_value ||
+                  item.value ||
+                  0
+              ) || 0
+            : 0;
 
-      let canonNatKey = '';
-      if (item && typeof item === 'object') {
+      if (obj) {
         const rawNat = getNat(item);
-        if (rawNat) {
-          canonNatKey = normalizeStr(canonicalizeCountry(rawNat));
-        }
         item._fi = true;
         item._rl = rawLabel;
         item._nc = normCleanLabel;
@@ -2971,7 +3007,7 @@
         item._w = words;
         item._a = aliasObjs;
         item._v = value;
-        item._ck = canonNatKey;
+        item._ck = rawNat ? normalizeStr(canonicalizeCountry(rawNat)) : '';
         item._r = typeof rank === 'number' ? rank : 0;
       }
       return item;
@@ -2981,6 +3017,7 @@
     const INDEX_CHUNK_SIZE = 2000;
     const SYNC_INDEX_THRESHOLD = 500;
     const poolIndexCache = new WeakMap();
+    const exactIndexCache = new WeakMap();
     let localPoolIndex = null;
     let activeRenderPools = null;
     let activeRenderQuery = '';
@@ -2991,59 +3028,41 @@
       let idleUsesRic = false;
       let cancelled = false;
       const pool = {
-        items: poolItems,
         len: poolItems.length,
         b: new Map(),
         n: 0,
         d: false,
 
         add(item) {
-          if (!item || typeof item !== 'object') return;
-          const prefixes = [];
-          const addPrefix = (p) => {
-            if (p && p.length === 2 && prefixes.indexOf(p) === -1) {
-              prefixes.push(p);
-            }
+          if (!isObj(item)) return;
+          const prefixes = new Set();
+          const addPrefix = (s) => {
+            if (s && s.length >= 2) prefixes.add(s.slice(0, 2));
           };
           const addWords = (ws) => {
             if (!ws) return;
-            for (let w = 0; w < ws.length; w++) {
-              if (ws[w].length >= 2) addPrefix(ws[w].slice(0, 2));
-            }
+            for (let w = 0; w < ws.length; w++) addPrefix(ws[w]);
           };
-
-          const normClean = item._nc;
-          if (normClean && normClean.length >= 2) addPrefix(normClean.slice(0, 2));
+          addPrefix(item._nc);
           addWords(item._w);
-          const aliases = item._a;
-          if (aliases) {
-            for (let a = 0; a < aliases.length; a++) {
-              const al = aliases[a];
-              if (al.norm.length >= 2) addPrefix(al.norm.slice(0, 2));
-              addWords(al.words);
+          if (item._a) {
+            for (let a = 0; a < item._a.length; a++) {
+              addPrefix(item._a[a].norm);
+              addWords(item._a[a].words);
             }
           }
-
-          for (let p = 0; p < prefixes.length; p++) {
-            const key = prefixes[p];
+          for (const key of prefixes) {
             let bucket = pool.b.get(key);
-            if (!bucket) {
-              bucket = [];
-              pool.b.set(key, bucket);
-            }
+            if (!bucket) pool.b.set(key, (bucket = []));
             bucket.push(item);
           }
         },
 
         ci() {
-          if (idleHandle !== null) {
-            if (idleUsesRic && typeof window.cancelIdleCallback === 'function') {
-              window.cancelIdleCallback(idleHandle);
-            } else {
-              clearTimeout(idleHandle);
-            }
-            idleHandle = null;
-          }
+          if (idleHandle === null) return;
+          if (idleUsesRic && window.cancelIdleCallback) window.cancelIdleCallback(idleHandle);
+          else clearTimeout(idleHandle);
+          idleHandle = null;
         },
 
         cancel() {
@@ -3053,14 +3072,12 @@
 
         si() {
           if (cancelled || pool.d || idleHandle !== null) return;
-          if (typeof window.requestIdleCallback === 'function') {
+          if (window.requestIdleCallback) {
             idleUsesRic = true;
-            idleHandle = window.requestIdleCallback((deadline) => indexChunk(deadline), {
-              timeout: 200,
-            });
+            idleHandle = window.requestIdleCallback(indexChunk, { timeout: 200 });
           } else {
             idleUsesRic = false;
-            const t = setTimeout(() => indexChunk(null), 16);
+            const t = setTimeout(indexChunk, 16);
             t?.unref?.();
             idleHandle = t;
           }
@@ -3097,8 +3114,8 @@
             activeRenderPools &&
             activeRenderQuery &&
             activeRenderPools.includes(poolItems) &&
-            !list.classList.contains('hidden') &&
-            (input.value || '').trim() === activeRenderQuery
+            !isHidden(list) &&
+            trimInput() === activeRenderQuery
           ) {
             const prev = activeIndex;
             renderList(
@@ -3116,12 +3133,8 @@
         }
       }
 
-      if (poolItems.length === 0) {
-        pool.d = true;
-      } else if (poolItems.length <= SYNC_INDEX_THRESHOLD) {
-        for (let i = 0; i < poolItems.length; i++) {
-          pool.add(indexItem(poolItems[i], i));
-        }
+      if (poolItems.length <= SYNC_INDEX_THRESHOLD) {
+        for (let i = 0; i < poolItems.length; i++) pool.add(indexItem(poolItems[i], i));
         pool.n = poolItems.length;
         pool.d = true;
       } else {
@@ -3133,31 +3146,20 @@
 
     function getPoolIndex(items) {
       if (!Array.isArray(items)) return null;
-      if (items === cfg.data) {
-        if (
-          !localPoolIndex ||
-          localPoolIndex.items !== items ||
-          localPoolIndex.len !== items.length
-        ) {
-          if (localPoolIndex) localPoolIndex.cancel();
-          localPoolIndex = createPoolIndex(items);
-        }
-        return localPoolIndex;
-      }
       let idx = poolIndexCache.get(items);
       if (!idx || idx.len !== items.length) {
-        if (idx) idx.cancel();
+        idx?.cancel();
         idx = createPoolIndex(items);
         poolIndexCache.set(items, idx);
       }
+      if (items === cfg.data) localPoolIndex = idx;
       return idx;
     }
 
     function rebuildIndex() {
-      if (localPoolIndex) {
-        localPoolIndex.cancel();
-      }
-      localPoolIndex = createPoolIndex(cfg.data);
+      localPoolIndex?.cancel();
+      if (Array.isArray(cfg.data)) poolIndexCache.delete(cfg.data);
+      localPoolIndex = getPoolIndex(cfg.data);
     }
 
     rebuildIndex();
@@ -3165,15 +3167,9 @@
     function searchAndRankPools(pools, query, syncThreshold = SYNC_INDEX_THRESHOLD) {
       const normQ = normalizeStr(query);
       if (!normQ) return [];
-      const activePools = [];
-      if (Array.isArray(pools)) {
-        for (let p = 0; p < pools.length; p++) {
-          const arr = pools[p];
-          if (Array.isArray(arr) && arr.length > 0 && activePools.indexOf(arr) === -1) {
-            activePools.push(arr);
-          }
-        }
-      }
+      const activePools = Array.isArray(pools)
+        ? [...new Set(pools.filter((a) => Array.isArray(a) && a.length))]
+        : [];
       if (!activePools.length) return [];
 
       const tier1 = [];
@@ -3181,18 +3177,28 @@
       const tier3 = [];
       const tier4 = [];
 
+      const unpackItem = (item, rank) => {
+        const obj = isObj(item);
+        if (obj && !item._fi) item = indexItem(item, rank);
+        const rawLabel = obj ? item._rl : getItemLabel(item);
+        const normCleanLabel = obj ? item._nc : normalizeStr(rawLabel);
+        return [
+          item,
+          obj,
+          rawLabel,
+          normCleanLabel,
+          obj ? item._w : normCleanLabel ? normCleanLabel.split(' ') : [],
+          obj ? item._a : null,
+          obj && typeof item._r === 'number' ? item._r : rank,
+        ];
+      };
+
       function evaluateItem(item, rank) {
-        if (item && typeof item === 'object' && !item._fi) {
-          item = indexItem(item, rank);
-        }
-        const isObj = item && typeof item === 'object';
-        const rawLabel = isObj ? item._rl : getItemLabel(item);
-        const normCleanLabel = isObj ? item._nc : normalizeStr(rawLabel);
-        const normLabel = isObj ? item._nl : normCleanLabel;
-        const words = isObj ? item._w : normCleanLabel ? normCleanLabel.split(' ') : [];
-        const aliases = isObj ? item._a : null;
-        const value = isObj ? item._v : 0;
-        const itemRank = isObj && typeof item._r === 'number' ? item._r : rank;
+        const [it, obj, rawLabel, normCleanLabel, words, aliases, itemRank] = unpackItem(
+          item,
+          rank
+        );
+        const normLabel = obj ? it._nl : normCleanLabel;
 
         const matchTier = (norm, ws) =>
           norm === normQ || ws.indexOf(normQ) !== -1
@@ -3221,24 +3227,20 @@
           }
         }
 
-        if (!matches && cfg.filterFn) matches = cfg.filterFn(item, query);
+        if (!matches && cfg.filterFn) matches = cfg.filterFn(it, query);
         if (!matches) return;
 
         const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
-
         const entry = {
-          item,
-          v: value,
+          item: it,
+          v: obj ? it._v : 0,
           n: normCleanLabel.length,
           r: itemRank,
           nl: normCleanLabel,
           l: rawLabel,
           ma: matchedAlias,
         };
-
-        if (tier === 1) tier1.push(entry);
-        else if (tier === 2) tier2.push(entry);
-        else tier3.push(entry);
+        (tier === 1 ? tier1 : tier === 2 ? tier2 : tier3).push(entry);
       }
 
       const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
@@ -3317,15 +3319,12 @@
               }
               subChecked++;
               const item = data[i];
-              if (seenInBucket && seenInBucket.has(item)) continue;
-              if (item && typeof item === 'object' && item._fi) {
-                if (
-                  item._nc.includes(normQ) ||
-                  (item._a && item._a.some((al) => al.norm.includes(normQ)))
-                ) {
-                  evaluateItem(item, i);
-                }
-              } else {
+              if (seenInBucket?.has(item)) continue;
+              if (
+                !(isObj(item) && item._fi) ||
+                item._nc.includes(normQ) ||
+                item._a?.some((al) => al.norm.includes(normQ))
+              ) {
                 evaluateItem(item, i);
               }
             }
@@ -3334,10 +3333,7 @@
       } else {
         for (let p = 0; p < activePools.length; p++) {
           const data = activePools[p];
-          const dataLen = data.length;
-          for (let i = 0; i < dataLen; i++) {
-            evaluateItem(data[i], i);
-          }
+          for (let i = 0; i < data.length; i++) evaluateItem(data[i], i);
         }
       }
 
@@ -3363,12 +3359,10 @@
 
         const evalFuzzyItem = (item, rank) => {
           if (!item || matchedItemsSet.has(item)) return;
-          if (typeof item === 'object' && !item._fi) item = indexItem(item, rank);
-          const isObj = typeof item === 'object';
-          const rawLabel = isObj ? item._rl : getItemLabel(item);
-          const normCleanLabel = isObj ? item._nc : normalizeStr(rawLabel);
-          const words = isObj ? item._w : normCleanLabel ? normCleanLabel.split(' ') : [];
-          const aliases = isObj ? item._a : null;
+          const [it, obj, rawLabel, normCleanLabel, words, aliases, itemRank] = unpackItem(
+            item,
+            rank
+          );
 
           let bestDist = maxDist + 1;
           let matchedAlias = null;
@@ -3396,13 +3390,13 @@
           }
 
           if (bestDist <= maxDist) {
-            matchedItemsSet.add(item);
+            matchedItemsSet.add(it);
             tier4.push({
-              item,
+              item: it,
               ed: bestDist,
-              v: isObj ? item._v : 0,
+              v: obj ? it._v : 0,
               n: normCleanLabel.length,
-              r: isObj && typeof item._r === 'number' ? item._r : rank,
+              r: itemRank,
               nl: normCleanLabel,
               l: rawLabel,
               ma: matchedAlias,
@@ -3438,21 +3432,13 @@
         }
       }
 
-      const sortFn = (a, b) => {
-        if (b.v !== a.v) return b.v - a.v;
-        if (a.n !== b.n) return a.n - b.n;
-        if (a.r !== b.r) return a.r - b.r;
-        return a.nl < b.nl ? -1 : a.nl > b.nl ? 1 : 0;
-      };
+      const sortFn = (a, b) =>
+        b.v - a.v || a.n - b.n || a.r - b.r || (a.nl < b.nl ? -1 : a.nl > b.nl ? 1 : 0);
 
       tier1.sort(sortFn);
       tier2.sort(sortFn);
-      if (tier1.length + tier2.length < maxResults * 2) {
-        tier3.sort(sortFn);
-      }
-      if (tier4.length > 0) {
-        tier4.sort((a, b) => (a.ed !== b.ed ? a.ed - b.ed : sortFn(a, b)));
-      }
+      if (tier1.length + tier2.length < maxResults * 2) tier3.sort(sortFn);
+      if (tier4.length) tier4.sort((a, b) => a.ed - b.ed || sortFn(a, b));
 
       const rawCandidates = [...tier1, ...tier2, ...tier3, ...tier4];
       const candidateLimit = Math.min(rawCandidates.length, maxResults * 3);
@@ -3465,26 +3451,20 @@
         const r = rawCandidates[i];
         const norm = r.nl || normalizeStr(r.l);
         let dedupeKey = norm;
-        if (r.item && typeof r.item === 'object') {
-          const pid =
-            r.item.player_id != null && r.item.player_id !== '' ? String(r.item.player_id) : null;
-          const cid =
-            r.item.club_id != null && r.item.club_id !== '' ? String(r.item.club_id) : null;
-          if (pid !== null) {
+        const it = r.item;
+        if (isObj(it)) {
+          const pid = it.player_id;
+          const cid = it.club_id;
+          if (pid != null && pid !== '') {
             dedupeKey = `pid:${pid}`;
-          } else if (cid !== null) {
+          } else if (cid != null && cid !== '') {
             dedupeKey = `cid:${cid}`;
           } else {
-            const natKey =
-              r.item._ck !== undefined
-                ? r.item._ck
-                : normalizeStr(canonicalizeCountry(getNat(r.item)));
+            const natKey = it._ck ?? normalizeStr(canonicalizeCountry(getNat(it)));
             if (natKey) {
-              const roleBucket =
-                String(getPos(r.item)).trim().toLowerCase() === 'goalkeeper' ? 'gk' : 'outfield';
-              dedupeKey = `${norm}|${natKey}|${roleBucket}`;
-            } else if (r.item.id) {
-              dedupeKey = `${norm}|${r.item.id}`;
+              dedupeKey = `${norm}|${natKey}|${String(getPos(it)).trim().toLowerCase() === 'goalkeeper' ? 'gk' : 'outfield'}`;
+            } else if (it.id) {
+              dedupeKey = `${norm}|${it.id}`;
             }
           }
         }
@@ -3494,14 +3474,9 @@
           if (uniqueResults.length >= maxResults) break;
         } else {
           const existing = seenKeys.get(dedupeKey);
-          if (
-            r.v > existing.v ||
-            (r.v === existing.v &&
-              // eslint-disable-next-line no-control-regex
-              /[^\x00-\x7F]/.test(r.l) &&
-              // eslint-disable-next-line no-control-regex
-              !/[^\x00-\x7F]/.test(existing.l))
-          ) {
+          // eslint-disable-next-line no-control-regex
+          const nonAscii = (s) => /[^\x00-\x7F]/.test(s);
+          if (r.v > existing.v || (r.v === existing.v && nonAscii(r.l) && !nonAscii(existing.l))) {
             const idx = uniqueResults.indexOf(existing);
             if (idx !== -1) {
               uniqueResults[idx] = r;
@@ -3529,7 +3504,6 @@
       // Build normalized string with original character index map for accent-insensitive highlighting
       let normText = '';
       const origStart = [];
-      const origEnd = [];
       let prevSpace = true;
 
       for (let i = 0; i < text.length; i++) {
@@ -3538,7 +3512,7 @@
         if (c >= 65 && c <= 90) {
           chunk = String.fromCharCode(c + 32);
           prevSpace = false;
-        } else if (c === 32 || c === 9 || c === 45 || c === 46 || c === 95 || c === 39) {
+        } else if (" \t-._'".includes(text[i])) {
           if (!prevSpace) {
             chunk = ' ';
             prevSpace = true;
@@ -3559,7 +3533,6 @@
         for (let k = 0; k < chunk.length; k++) {
           normText += chunk[k];
           origStart.push(i);
-          origEnd.push(i + 1);
         }
       }
 
@@ -3570,42 +3543,37 @@
       }
 
       const startPos = origStart[matchIdx];
-      const endPos = origEnd[matchIdx + normQ.length - 1];
-      if (startPos > 0) {
-        labelEl.appendChild(document.createTextNode(text.slice(0, startPos)));
-      }
-      const mark = $el('mark');
-      mark.className = 'fa-match-highlight';
-      mark.textContent = text.slice(startPos, endPos);
-      labelEl.appendChild(mark);
-      if (endPos < text.length) {
-        labelEl.appendChild(document.createTextNode(text.slice(endPos)));
-      }
+      const endPos = origStart[matchIdx + normQ.length - 1] + 1;
+      const addTxt = (s) => s && labelEl.appendChild(document.createTextNode(s));
+      addTxt(text.slice(0, startPos));
+      labelEl.appendChild(mkEl('mark', 'fa-match-highlight', text.slice(startPos, endPos)));
+      addTxt(text.slice(endPos));
     }
+
+    const clearStatus = () => {
+      if (statusEl) statusEl.textContent = '';
+    };
 
     function buildErrorRow(message, isFooter) {
       const row = mkEl('div', isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error');
-      row.setAttribute('data-fa-dropdown-error', isFooter ? 'partial' : 'empty');
+      setAttr(row, 'data-fa-dropdown-error', isFooter ? 'partial' : 'empty');
 
       const content = mkEl('div', 'fa-dropdown-error-content');
 
       const icon = mkEl('span', 'fa-dropdown-error-icon');
-      icon.setAttribute('aria-hidden', 'true');
+      setAttr(icon, 'aria-hidden', 'true');
       icon.innerHTML = faIconSvg(_DD_ICON_WARNING, 16, '', '', 2.2);
       content.appendChild(icon);
 
-      const text = mkEl('span', 'fa-dropdown-error-text');
-      text.textContent = message;
-      content.appendChild(text);
+      content.appendChild(mkEl('span', 'fa-dropdown-error-text', message));
 
-      const retryBtn = mkEl('button', 'fa-dropdown-retry-btn');
+      const retryBtn = mkEl('button', 'fa-dropdown-retry-btn', _tKey('catalog_retry', 'Retry'));
       retryBtn.type = 'button';
-      retryBtn.setAttribute('type', 'button');
-      retryBtn.textContent = _tKey('catalog_retry', 'Retry');
+      setAttr(retryBtn, 'type', 'button');
       retryBtn.addEventListener('click', (e) => {
         e?.preventDefault?.();
         e?.stopPropagation?.();
-        runQuery((input.value || '').trim() || lastQuery, { focusInput: true });
+        runQuery(trimInput() || lastQuery, { focusInput: true });
       });
       retryBtn.addEventListener('keydown', (e) => {
         if (!e) return;
@@ -3624,7 +3592,7 @@
     }
 
     function renderList(items, query, opts) {
-      const fetchError = Boolean(opts && opts.fetchError);
+      const fetchError = Boolean(opts?.fetchError);
       listboxEl.innerHTML = '';
       feedbackEl.innerHTML = '';
       activeIndex = -1;
@@ -3640,28 +3608,23 @@
           showFeedbackOnly(buildErrorRow(errMsg, false), errMsg);
           return;
         }
-        const trimmedQuery = String(typeof query === 'string' ? query : input.value || '').trim();
+        const trimmedQuery = (typeof query === 'string' ? query : trimInput()).trim();
         if (trimmedQuery.length >= getMinQueryLength()) {
           const emptyMsg = _tKey(
             isClubDropdown ? 'no_matches_club' : 'no_matches',
             `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
           );
-          const row = mkEl('div', 'fa-dropdown-empty');
-          row.textContent = emptyMsg;
-          showFeedbackOnly(row, emptyMsg);
+          showFeedbackOnly(mkEl('div', 'fa-dropdown-empty', emptyMsg), emptyMsg);
           return;
         }
         closeList(false);
-        if (statusEl) statusEl.textContent = '';
+        clearStatus();
         return;
       }
 
-      const frag =
-        typeof document.createDocumentFragment === 'function'
-          ? document.createDocumentFragment()
-          : null;
+      const frag = document.createDocumentFragment?.() || null;
       const target = frag || listboxEl;
-      const activeQuery = typeof query === 'string' ? query : (input.value || '').trim();
+      const activeQuery = typeof query === 'string' ? query : trimInput();
 
       const alreadyUsedLabel = _tKey(
         'badge_already_used',
@@ -3672,77 +3635,60 @@
         const used = isItemUsed(item);
         const row = mkEl('div', used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row');
         row.id = `${cfg.listId}-row-${idx}`;
-        row.setAttribute('role', 'option');
-        row.setAttribute('aria-selected', 'false');
-        if (used) {
-          row.setAttribute('aria-disabled', 'true');
-        }
+        setAttr(row, 'role', 'option');
+        setAttr(row, 'aria-selected', 'false');
+        if (used) setAttr(row, 'aria-disabled', 'true');
 
         const itemLabel = getItemLabel(item);
         const label = $el('span');
         appendHighlightedLabel(label, itemLabel, activeQuery);
         row.appendChild(label);
 
-        // Note: Secondary bracketed alias hints are suppressed for clean UI
-
         if (effectiveBadgeFn) {
           const badgeText = effectiveBadgeFn(item);
           const isAllAlias =
             item &&
             (ALL_SUFFIX_RE.test(itemLabel) ||
-              (typeof item === 'object' &&
+              (isObj(item) &&
                 (ALL_SUFFIX_RE.test(item.Name || item.name || item.player_name || '') ||
                   (!getPos(item) && !getNat(item)))));
           if (badgeText && !isAllAlias) {
-            const disambig =
-              item && typeof item === 'object'
-                ? String(item.Disambiguator || item.disambiguator || '').trim()
-                : '';
+            const disambig = isObj(item)
+              ? String(item.Disambiguator || item.disambiguator || '').trim()
+              : '';
             const fullBadgeText =
               disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
                 ? `${badgeText} · ${disambig}`
                 : badgeText;
-            const badge = mkEl('span', 'fa-row-badge');
-            badge.textContent = fullBadgeText;
-            row.appendChild(badge);
+            row.appendChild(mkEl('span', 'fa-row-badge', fullBadgeText));
           }
         }
 
         if (used) {
-          const usedBadge = mkEl('span', 'fa-row-badge fa-row-badge-used');
-          usedBadge.textContent = alreadyUsedLabel;
-          row.appendChild(usedBadge);
-        }
-
-        if (!used) {
+          row.appendChild(mkEl('span', 'fa-row-badge fa-row-badge-used', alreadyUsedLabel));
+        } else {
           row.addEventListener('click', () => select(item));
         }
         target.appendChild(row);
       });
 
-      if (frag) {
-        listboxEl.appendChild(frag);
-      }
-      listboxEl.classList.remove('hidden');
+      if (frag) listboxEl.appendChild(frag);
+      setHidden(listboxEl, false);
 
       const partialMsg = fetchError
         ? _tKey('catalog_partial_offline', 'Offline — showing cached results.')
         : '';
-      if (fetchError) {
-        feedbackEl.appendChild(buildErrorRow(partialMsg, true));
-        feedbackEl.classList.remove('hidden');
-      } else {
-        feedbackEl.classList.add('hidden');
-      }
+      if (fetchError) feedbackEl.appendChild(buildErrorRow(partialMsg, true));
+      setHidden(feedbackEl, !fetchError);
 
-      const wasHidden = list.classList.contains('hidden');
-      list.classList.remove('hidden');
+      const wasHidden = isHidden(list);
+      setHidden(list, false);
       if (wasHidden && allowAutoScroll) {
         ensureInputVisible();
         allowAutoScroll = false;
       }
       positionList();
-      input.setAttribute('aria-expanded', 'true');
+      setAttr(input, 'aria-expanded', 'true');
       const countMsg =
         items.length === 1
           ? _tKey('results_available_one', '1 result available')
@@ -3758,11 +3704,11 @@
         if (!row) return;
         const isActive = i === idx;
         row.classList.toggle('fa-active', isActive);
-        row.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        setAttr(row, 'aria-selected', String(isActive));
         if (isActive) row.scrollIntoView({ block: 'nearest' });
       });
       if (idx >= 0 && idx < currentItems.length) {
-        input.setAttribute('aria-activedescendant', `${cfg.listId}-row-${idx}`);
+        setAttr(input, 'aria-activedescendant', `${cfg.listId}-row-${idx}`);
       } else {
         removeAttr(input, 'aria-activedescendant');
       }
@@ -3773,7 +3719,7 @@
       lastFetchError = false;
       input.value = getItemLabel(item);
       closeList(false);
-      if (statusEl) statusEl.textContent = '';
+      clearStatus();
       $id('error-message')?.classList.add('hidden');
       syncClearButton();
       if (!cfg.keepFocusOnSelect && isCoarsePointerDevice()) input.blur?.();
@@ -3781,43 +3727,110 @@
       cfg.onSelect?.(item);
     }
 
-    // Public method — call after programmatic value set to reset selection
-    this.clearSelection = () => {
-      selectedItem = null;
-    };
-
-    // Public method — returns the currently selected item (null if none)
-    this.getSelected = () => selectedItem;
-
-    // Public method — returns whether the latest catalog fetch failed
-    this.hasFetchError = () => lastFetchError;
-
-    // Public method — report submit error (fetch error or fallback) and clear stale selection
-    this.reportSubmitError = (opts) =>
-      reportCatalogError(
-        this,
-        Object.assign({ entity: isClubDropdown ? 'clubs' : 'players' }, opts)
-      );
-
-    // Public method — update dataset
-    this.setData = (newData) => {
-      cfg.data = newData;
-      rebuildIndex();
-    };
-
-    // Public method — clear the input & selection
-    this.reset = () => {
-      clearTimeout(debounceTimer);
-      clearTimeout(loadingTimer);
-      ++requestSeq;
-      input.value = '';
-      selectedItem = null;
-      lastFetchError = false;
-      lastQuery = '';
-      closeList(true);
-      if (statusEl) statusEl.textContent = '';
-      syncClearButton();
-    };
+    // Public methods
+    Object.assign(this, {
+      clearSelection: () => {
+        selectedItem = null;
+      },
+      getSelected: () => selectedItem,
+      hasFetchError: () => lastFetchError,
+      reportSubmitError: (opts) =>
+        reportCatalogError(
+          this,
+          Object.assign({ entity: isClubDropdown ? 'clubs' : 'players' }, opts)
+        ),
+      setData: (newData) => {
+        cfg.data = newData;
+        rebuildIndex();
+      },
+      reset: () => {
+        clearTimeout(debounceTimer);
+        clearTimeout(loadingTimer);
+        ++requestSeq;
+        input.value = '';
+        selectedItem = null;
+        lastFetchError = false;
+        lastQuery = '';
+        closeList(true);
+        clearStatus();
+        syncClearButton();
+      },
+      retryLastQuery: (opts) => {
+        clearTimeout(debounceTimer);
+        const q = trimInput() || lastQuery;
+        return q ? runQuery(q, opts) : Promise.resolve([]);
+      },
+      getActiveIndex: () => activeIndex,
+      selectHighlightedOrTop: () => {
+        const targetIdx = currentItems.length ? getTargetIdx() : -1;
+        if (targetIdx < 0) return null;
+        const item = currentItems[targetIdx];
+        select(item);
+        return item;
+      },
+      positionList,
+      getTopMatch: (query) => {
+        const q = (query || input.value || '').trim();
+        if (!q) return null;
+        const pools = catalogType
+          ? [
+              cfg.data,
+              FootyCatalog.getCachedForQuery(catalogType, q) ||
+                FootyCatalog.getLoadedItems(catalogType),
+            ]
+          : [cfg.data];
+        return searchAndRankPools(pools, q, 2000)[0] || null;
+      },
+      resolveMatch: async (query, opts) => {
+        const q = (query || input.value || '').trim();
+        if (!q) {
+          lastFetchError = false;
+          return null;
+        }
+        const matchFn = catalogType === 'clubs' ? isClubMatch : isPlayerMatch;
+        if (selectedItem && matchFn(selectedItem, q)) {
+          lastFetchError = false;
+          return selectedItem;
+        }
+        const local = Array.isArray(cfg.data) ? cfg.data : [];
+        const hasCustomLabelFn = typeof cfg.labelFn === 'function';
+        const findExact = (arr) =>
+          matchExactInList(
+            catalogType,
+            arr,
+            q,
+            hasCustomLabelFn ? getItemLabel : null,
+            hasCustomLabelFn ? exactIndexCache : null
+          );
+        const localExact = findExact(local);
+        if (localExact) {
+          lastFetchError = false;
+          return localExact;
+        }
+        let remoteSource = null;
+        if (catalogType) {
+          const cached = FootyCatalog.getCachedForQuery(catalogType, q);
+          if (cached !== null) {
+            lastFetchError = false;
+            remoteSource = cached;
+          } else {
+            const res = await FootyCatalog.loadQueryResult(catalogType, q);
+            const failed = !res?.ok;
+            lastFetchError = failed;
+            remoteSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
+          }
+          const remoteExact = findExact(remoteSource);
+          if (remoteExact) return remoteExact;
+        } else {
+          lastFetchError = false;
+        }
+        if (opts?.exactOnly) return null;
+        return (
+          searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000)[0] || null
+        );
+      },
+      getCurrentItems: () => currentItems,
+    });
 
     function runQuery(rawQ, opts) {
       clearTimeout(loadingTimer);
@@ -3828,7 +3841,7 @@
       if (!q || q.length < getMinQueryLength()) {
         lastFetchError = false;
         closeList(true);
-        if (statusEl) statusEl.textContent = '';
+        clearStatus();
         return Promise.resolve([]);
       }
       const renderPools = (pools, failed) => {
@@ -3847,36 +3860,24 @@
 
       // Subtle loading indicator only if fetch takes >120ms
       loadingTimer = setTimeout(() => {
-        if (mySeq === requestSeq && input.value.trim() === q) {
-          showLoading();
-        }
+        if (mySeq === requestSeq && trimInput() === q) showLoading();
       }, 120);
-
-      const fetchPromise = FootyCatalog.loadQueryResult(catalogType, q);
 
       const finishFetch = (failed, poolSource) => {
         clearTimeout(loadingTimer);
-        if (mySeq !== requestSeq || input.value.trim() !== q) return null;
+        if (mySeq !== requestSeq || trimInput() !== q) return null;
         const matches = renderPools([cfg.data, poolSource], failed);
         if (opts?.focusInput) input.focus();
         return matches;
       };
 
-      return fetchPromise
+      return FootyCatalog.loadQueryResult(catalogType, q)
         .then((res) => {
           const failed = !res?.ok;
           return finishFetch(failed, failed ? FootyCatalog.getLoadedItems(catalogType) : res.items);
         })
         .catch(() => finishFetch(true, FootyCatalog.getLoadedItems(catalogType)));
     }
-
-    // Public method — retry fetching the active or most recent query without clearing input
-    this.retryLastQuery = (opts) => {
-      clearTimeout(debounceTimer);
-      const q = (input.value || '').trim() || lastQuery;
-      if (!q) return Promise.resolve([]);
-      return runQuery(q, opts);
-    };
 
     // Debounce helper
     let debounceTimer = null;
@@ -3888,7 +3889,7 @@
       ++requestSeq; // invalidate any in-flight request immediately
       let delay = 80;
       if (catalogType) {
-        const q = String(input.value || '').trim();
+        const q = trimInput();
         delay =
           !q || q.length < getMinQueryLength() || FootyCatalog.getCachedForQuery(catalogType, q)
             ? 20
@@ -3898,9 +3899,7 @@
                 ? 220
                 : 150;
       }
-      debounceTimer = setTimeout(() => {
-        runQuery(input.value);
-      }, delay);
+      debounceTimer = setTimeout(() => runQuery(input.value), delay);
     });
 
     const getTargetIdx = () =>
@@ -3909,7 +3908,7 @@
         : findFirstSelectableIndex();
 
     input.addEventListener('keydown', (e) => {
-      if (list.classList.contains('hidden')) {
+      if (isHidden(list)) {
         if (
           e.key === 'Escape' &&
           String(input.value || '').length > 0 &&
@@ -3917,22 +3916,18 @@
           !input.readOnly
         ) {
           e.preventDefault?.();
-          this.reset();
-          $id('error-message')?.classList.add('hidden');
-          input.focus?.();
+          clearAndFocus();
         }
         return;
       }
-      if (!currentItems.length) {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          closeList(false);
-        } else if (e.key === 'Tab' && !lastFetchError) {
-          closeList(false);
-        }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeList(false);
+      } else if (e.key === 'Tab') {
+        if (!lastFetchError) closeList(false);
+      } else if (!currentItems.length) {
         return;
-      }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const delta = e.key === 'ArrowDown' ? 1 : -1;
         const len = currentItems.length;
@@ -3945,99 +3940,8 @@
         e.preventDefault();
         e.stopImmediatePropagation?.();
         if (targetIdx >= 0) select(currentItems[targetIdx]);
-      } else if (e.key === 'Tab') {
-        if (!lastFetchError) closeList(false);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        closeList(false);
       }
     });
-
-    // Public method — get active highlighted index (-1 if none)
-    this.getActiveIndex = () => activeIndex;
-
-    // Public method — select highlighted item, or fall back to top selectable result
-    this.selectHighlightedOrTop = () => {
-      if (!currentItems.length) return null;
-      const targetIdx = getTargetIdx();
-      if (targetIdx < 0) return null;
-      const item = currentItems[targetIdx];
-      select(item);
-      return item;
-    };
-
-    // Public method — reposition dropdown within the current visual viewport
-    this.positionList = positionList;
-
-    // Public method — resolve top matching item for a query string (sync, uses local + cached shards)
-    this.getTopMatch = (query) => {
-      const q = (query || input.value || '').trim();
-      if (!q) return null;
-      const pools = catalogType
-        ? [
-            cfg.data,
-            FootyCatalog.getCachedForQuery(catalogType, q) ||
-              FootyCatalog.getLoadedItems(catalogType),
-          ]
-        : [cfg.data];
-      const matches = searchAndRankPools(pools, q, 2000);
-      return matches.length > 0 ? matches[0] : null;
-    };
-
-    // Public method — async match resolver for form submission (fetches shard if needed)
-    this.resolveMatch = async (query, opts) => {
-      const q = (query || input.value || '').trim();
-      if (!q) {
-        lastFetchError = false;
-        return null;
-      }
-      const exactOnly = Boolean(opts?.exactOnly);
-      const matchFn = catalogType === 'clubs' ? isClubMatch : isPlayerMatch;
-
-      if (selectedItem && matchFn(selectedItem, q)) {
-        lastFetchError = false;
-        return selectedItem;
-      }
-
-      const local = Array.isArray(cfg.data) ? cfg.data : [];
-      const normQ = normalizeStr(q);
-      const findExact = (arr) =>
-        arr.find((it) => it && normalizeStr(getItemLabel(it)) === normQ) ||
-        arr.find((it) => it && matchFn(it, q)) ||
-        null;
-
-      const localExact = findExact(local);
-      if (localExact) {
-        lastFetchError = false;
-        return localExact;
-      }
-
-      let remoteSource = null;
-      if (catalogType) {
-        const cached = FootyCatalog.getCachedForQuery(catalogType, q);
-        if (cached !== null) {
-          lastFetchError = false;
-          remoteSource = cached;
-        } else {
-          const res = await FootyCatalog.loadQueryResult(catalogType, q);
-          const failed = !res?.ok;
-          lastFetchError = failed;
-          remoteSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
-        }
-        if (Array.isArray(remoteSource) && remoteSource.length) {
-          const remoteExact = findExact(remoteSource);
-          if (remoteExact) return remoteExact;
-        }
-      } else {
-        lastFetchError = false;
-      }
-
-      if (exactOnly) return null;
-      return searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000)[0] || null;
-    };
-
-    // Public method — get current matching items
-    this.getCurrentItems = () => currentItems;
 
     input.addEventListener('focus', () => {
       syncClearButton();
@@ -4053,8 +3957,8 @@
     });
 
     const handleViewportScroll = () => {
-      if (!list || list.classList.contains('hidden')) return;
-      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      if (!list || isHidden(list)) return;
+      if (typeof window !== 'undefined' && window.requestAnimationFrame) {
         if (positionRafId !== null) return;
         positionRafId = window.requestAnimationFrame(() => {
           if (positionRafId === null) return;
@@ -4107,12 +4011,10 @@
         clearBtn.removeEventListener?.('click', handleClearClick);
         if (clearBtn._faOnMouseDown === handleClearMouseDown) delete clearBtn._faOnMouseDown;
         if (clearBtn._faOnClick === handleClearClick) delete clearBtn._faOnClick;
-        clearBtn.classList.add('hidden');
+        setHidden(clearBtn, true);
       }
-      if (localPoolIndex) {
-        localPoolIndex.cancel();
-        localPoolIndex = null;
-      }
+      localPoolIndex?.cancel();
+      localPoolIndex = null;
       toggleViewportListeners(false);
     };
   }
