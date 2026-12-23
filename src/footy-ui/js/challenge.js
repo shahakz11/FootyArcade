@@ -399,10 +399,25 @@ export function syncChallengePuzzleNum(puzzleNum, gameId, leagueSlug) {
 
 export function dismissChallengeBanner() {
   const b = $id('fa-challenge-banner');
-  if (b) b.remove ? b.remove() : b.classList?.add('hidden');
+  const wasInvalidBanner = Boolean(
+    b && !b.classList?.contains('hidden') && b.classList?.contains('fa-challenge-banner--invalid')
+  );
+  if (b) {
+    if (wasInvalidBanner) b.classList?.remove('fa-challenge-banner--invalid');
+    b.remove ? b.remove() : b.classList?.add('hidden');
+  }
   const active = runtimeState.activeChallenge;
-  if (!active) return;
   const meta = getActiveGameMetadata();
+  if (!active) {
+    if (wasInvalidBanner) {
+      trackEvent('challenge_banner_dismissed', {
+        gameId: meta.gameId,
+        puzzleNum: meta.puzzleNum,
+        extraDetails: 'invalid: true',
+      });
+    }
+    return;
+  }
   const slug = normSlug(meta.leagueSlug);
   const mGid = meta.gameId && meta.gameId !== 'lobby' ? meta.gameId : active.gameId;
   if (!matchesScope(active, mGid, meta.puzzleNum, slug)) return;

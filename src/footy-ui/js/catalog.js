@@ -28,13 +28,11 @@ export const FootyCatalog = (function () {
   const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
   const FOOTY_UI_SCRIPT_RE = /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/;
   const FOOTY_UI_PATH_RE = /\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/;
-  const initialScriptSrc =
-    typeof document !== 'undefined' &&
-    document.currentScript &&
-    document.currentScript.src &&
-    FOOTY_UI_SCRIPT_RE.test(document.currentScript.src)
-      ? document.currentScript.src
-      : '';
+  const curScriptSrc = () => {
+    const s = typeof document !== 'undefined' && document.currentScript?.src;
+    return s && FOOTY_UI_SCRIPT_RE.test(s) ? s : '';
+  };
+  const initialScriptSrc = curScriptSrc();
   let resolvedConfig = null;
 
   function getConfig() {
@@ -42,21 +40,14 @@ export const FootyCatalog = (function () {
     let baseUrl = '../games/catalog';
     let version = '';
     try {
-      let scriptSrc = initialScriptSrc;
-      if (!scriptSrc && typeof document !== 'undefined') {
-        const curSrc =
-          document.currentScript && document.currentScript.src ? document.currentScript.src : '';
-        if (curSrc && FOOTY_UI_SCRIPT_RE.test(curSrc)) {
-          scriptSrc = curSrc;
-        } else if (document.scripts && document.scripts.length) {
-          for (let i = document.scripts.length - 1; i >= 0; i--) {
-            const src = document.scripts[i].getAttribute
-              ? document.scripts[i].getAttribute('src') || document.scripts[i].src || ''
-              : document.scripts[i].src || '';
-            if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
-              scriptSrc = src;
-              break;
-            }
+      let scriptSrc = initialScriptSrc || curScriptSrc();
+      if (!scriptSrc && typeof document !== 'undefined' && document.scripts?.length) {
+        for (let i = document.scripts.length - 1; i >= 0; i--) {
+          const el = document.scripts[i];
+          const src = el.getAttribute?.('src') || el.src || '';
+          if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
+            scriptSrc = src;
+            break;
           }
         }
       }
@@ -119,23 +110,18 @@ export const FootyCatalog = (function () {
     const p2 = tok.slice(0, 2);
     if (!/^[a-z]{2}$/.test(p2)) return '_other';
 
-    const split2 = manifest ? toPrefixSet(manifest.split2) : null;
-    if (!split2 || !split2.has(p2)) return p2;
-
-    if (tok.length === 2) {
-      return tokIdx < rawWords.length - 1 ? `${p2}_` : p2;
+    let prefix = p2;
+    for (const [len, splitKey] of [
+      [2, 'split2'],
+      [3, 'split3'],
+    ]) {
+      const splitSet = manifest ? toPrefixSet(manifest[splitKey]) : null;
+      if (!splitSet || !splitSet.has(prefix)) return prefix;
+      if (tok.length === len) return tokIdx < rawWords.length - 1 ? `${prefix}_` : prefix;
+      const ch = tok.charAt(len);
+      prefix += /^[a-z]$/.test(ch) ? ch : '_';
     }
-    const c3 = tok.charAt(2);
-    const p3 = p2 + (/^[a-z]$/.test(c3) ? c3 : '_');
-
-    const split3 = manifest ? toPrefixSet(manifest.split3) : null;
-    if (!split3 || !split3.has(p3)) return p3;
-
-    if (tok.length === 3) {
-      return tokIdx < rawWords.length - 1 ? `${p3}_` : p3;
-    }
-    const c4 = tok.charAt(3);
-    return p3 + (/^[a-z]$/.test(c4) ? c4 : '_');
+    return prefix;
   }
 
   function isSplitPrefix(entityType, query) {
@@ -204,29 +190,29 @@ export const FootyCatalog = (function () {
     Array.isArray(rows) ? rows.map((r) => unpackTuple(entityType, r)) : [];
 
   async function fetchJson(url) {
-    if (typeof fetch !== 'function') return { ok: false, notFound: false, data: [] };
+    const err = { ok: false, notFound: false, data: [] };
+    if (typeof fetch !== 'function') return err;
     try {
       const res = await fetch(url);
       if (res.status === 404) return { ok: true, notFound: true, data: [] };
-      if (!res.ok) return { ok: false, notFound: false, data: [] };
-      return { ok: true, notFound: false, data: await res.json() };
-    } catch (e) {
-      return { ok: false, notFound: false, data: [] };
+      return res.ok ? { ok: true, notFound: false, data: await res.json() } : err;
+    } catch (_) {
+      return err;
     }
   }
 
+  const okResult = (items, cached, notFound = false) => ({ ok: true, notFound, items, cached });
+
   async function loadSeedResult(entityType) {
     const type = normType(entityType);
-    if (seedCache[type] !== null) {
-      return { ok: true, notFound: false, items: seedCache[type], cached: true };
-    }
+    if (seedCache[type] !== null) return okResult(seedCache[type], true);
     if (seedInflight[type]) return seedInflight[type];
     const p = fetchJson(buildUrl(type, '_seed')).then((res) => {
       seedInflight[type] = null;
       if (!res.ok) return failResult();
       const items = unpackList(type, res.data);
       seedCache[type] = items;
-      return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+      return okResult(items, false, Boolean(res.notFound));
     });
     seedInflight[type] = p;
     return p;
@@ -239,9 +225,7 @@ export const FootyCatalog = (function () {
   async function loadShardResult(entityType, prefix) {
     const type = normType(entityType);
     if (!prefix) return loadSeedResult(type);
-    if (shardCache[type].has(prefix)) {
-      return { ok: true, notFound: false, items: shardCache[type].get(prefix), cached: true };
-    }
+    if (shardCache[type].has(prefix)) return okResult(shardCache[type].get(prefix), true);
     if (inflight[type].has(prefix)) return inflight[type].get(prefix);
 
     const p = fetchJson(buildUrl(type, prefix)).then((res) => {
@@ -249,7 +233,7 @@ export const FootyCatalog = (function () {
       if (!res.ok) return failResult();
       const items = unpackList(type, res.data);
       shardCache[type].set(prefix, items);
-      return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+      return okResult(items, false, Boolean(res.notFound));
     });
     inflight[type].set(prefix, p);
     return p;

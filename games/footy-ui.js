@@ -1373,13 +1373,11 @@
     const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
     const FOOTY_UI_SCRIPT_RE = /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/;
     const FOOTY_UI_PATH_RE = /\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/;
-    const initialScriptSrc =
-      typeof document !== 'undefined' &&
-      document.currentScript &&
-      document.currentScript.src &&
-      FOOTY_UI_SCRIPT_RE.test(document.currentScript.src)
-        ? document.currentScript.src
-        : '';
+    const curScriptSrc = () => {
+      const s = typeof document !== 'undefined' && document.currentScript?.src;
+      return s && FOOTY_UI_SCRIPT_RE.test(s) ? s : '';
+    };
+    const initialScriptSrc = curScriptSrc();
     let resolvedConfig = null;
 
     function getConfig() {
@@ -1387,21 +1385,14 @@
       let baseUrl = '../games/catalog';
       let version = '';
       try {
-        let scriptSrc = initialScriptSrc;
-        if (!scriptSrc && typeof document !== 'undefined') {
-          const curSrc =
-            document.currentScript && document.currentScript.src ? document.currentScript.src : '';
-          if (curSrc && FOOTY_UI_SCRIPT_RE.test(curSrc)) {
-            scriptSrc = curSrc;
-          } else if (document.scripts && document.scripts.length) {
-            for (let i = document.scripts.length - 1; i >= 0; i--) {
-              const src = document.scripts[i].getAttribute
-                ? document.scripts[i].getAttribute('src') || document.scripts[i].src || ''
-                : document.scripts[i].src || '';
-              if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
-                scriptSrc = src;
-                break;
-              }
+        let scriptSrc = initialScriptSrc || curScriptSrc();
+        if (!scriptSrc && typeof document !== 'undefined' && document.scripts?.length) {
+          for (let i = document.scripts.length - 1; i >= 0; i--) {
+            const el = document.scripts[i];
+            const src = el.getAttribute?.('src') || el.src || '';
+            if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
+              scriptSrc = src;
+              break;
             }
           }
         }
@@ -1464,23 +1455,18 @@
       const p2 = tok.slice(0, 2);
       if (!/^[a-z]{2}$/.test(p2)) return '_other';
 
-      const split2 = manifest ? toPrefixSet(manifest.split2) : null;
-      if (!split2 || !split2.has(p2)) return p2;
-
-      if (tok.length === 2) {
-        return tokIdx < rawWords.length - 1 ? `${p2}_` : p2;
+      let prefix = p2;
+      for (const [len, splitKey] of [
+        [2, 'split2'],
+        [3, 'split3'],
+      ]) {
+        const splitSet = manifest ? toPrefixSet(manifest[splitKey]) : null;
+        if (!splitSet || !splitSet.has(prefix)) return prefix;
+        if (tok.length === len) return tokIdx < rawWords.length - 1 ? `${prefix}_` : prefix;
+        const ch = tok.charAt(len);
+        prefix += /^[a-z]$/.test(ch) ? ch : '_';
       }
-      const c3 = tok.charAt(2);
-      const p3 = p2 + (/^[a-z]$/.test(c3) ? c3 : '_');
-
-      const split3 = manifest ? toPrefixSet(manifest.split3) : null;
-      if (!split3 || !split3.has(p3)) return p3;
-
-      if (tok.length === 3) {
-        return tokIdx < rawWords.length - 1 ? `${p3}_` : p3;
-      }
-      const c4 = tok.charAt(3);
-      return p3 + (/^[a-z]$/.test(c4) ? c4 : '_');
+      return prefix;
     }
 
     function isSplitPrefix(entityType, query) {
@@ -1549,29 +1535,29 @@
       Array.isArray(rows) ? rows.map((r) => unpackTuple(entityType, r)) : [];
 
     async function fetchJson(url) {
-      if (typeof fetch !== 'function') return { ok: false, notFound: false, data: [] };
+      const err = { ok: false, notFound: false, data: [] };
+      if (typeof fetch !== 'function') return err;
       try {
         const res = await fetch(url);
         if (res.status === 404) return { ok: true, notFound: true, data: [] };
-        if (!res.ok) return { ok: false, notFound: false, data: [] };
-        return { ok: true, notFound: false, data: await res.json() };
-      } catch (e) {
-        return { ok: false, notFound: false, data: [] };
+        return res.ok ? { ok: true, notFound: false, data: await res.json() } : err;
+      } catch (_) {
+        return err;
       }
     }
 
+    const okResult = (items, cached, notFound = false) => ({ ok: true, notFound, items, cached });
+
     async function loadSeedResult(entityType) {
       const type = normType(entityType);
-      if (seedCache[type] !== null) {
-        return { ok: true, notFound: false, items: seedCache[type], cached: true };
-      }
+      if (seedCache[type] !== null) return okResult(seedCache[type], true);
       if (seedInflight[type]) return seedInflight[type];
       const p = fetchJson(buildUrl(type, '_seed')).then((res) => {
         seedInflight[type] = null;
         if (!res.ok) return failResult();
         const items = unpackList(type, res.data);
         seedCache[type] = items;
-        return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+        return okResult(items, false, Boolean(res.notFound));
       });
       seedInflight[type] = p;
       return p;
@@ -1584,9 +1570,7 @@
     async function loadShardResult(entityType, prefix) {
       const type = normType(entityType);
       if (!prefix) return loadSeedResult(type);
-      if (shardCache[type].has(prefix)) {
-        return { ok: true, notFound: false, items: shardCache[type].get(prefix), cached: true };
-      }
+      if (shardCache[type].has(prefix)) return okResult(shardCache[type].get(prefix), true);
       if (inflight[type].has(prefix)) return inflight[type].get(prefix);
 
       const p = fetchJson(buildUrl(type, prefix)).then((res) => {
@@ -1594,7 +1578,7 @@
         if (!res.ok) return failResult();
         const items = unpackList(type, res.data);
         shardCache[type].set(prefix, items);
-        return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+        return okResult(items, false, Boolean(res.notFound));
       });
       inflight[type].set(prefix, p);
       return p;
@@ -2523,10 +2507,12 @@
     (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
   const getPos = (p) => (p && (p.Position || p.position)) || '';
 
+  const ALL_SUFFIX_RE = /\(\s*all\s*\)$/i;
+
   function formatPlayerBadge(p) {
     if (!p || typeof p !== 'object') return '';
     const name = p.Name || p.name || p.player_name || '';
-    if (name && /\(\s*all\s*\)$/i.test(name)) return '';
+    if (name && ALL_SUFFIX_RE.test(name)) return '';
     const rawNat = getNat(p);
     const rawPos = getPos(p);
     const i18n = typeof FootyI18n !== 'undefined' ? FootyI18n : null;
@@ -2606,18 +2592,6 @@
       else el?.setAttribute?.(name, '');
     }
 
-    function i18nText(key, params, fallback) {
-      const translated = typeof FootyI18n !== 'undefined' && FootyI18n.t?.(key, params);
-      if (translated && translated !== key) return translated;
-      if (params && typeof params === 'object') {
-        return Object.keys(params).reduce(
-          (str, k) => str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k])),
-          fallback
-        );
-      }
-      return fallback;
-    }
-
     const placeholderText = input.getAttribute?.('placeholder') || input.placeholder || '';
     const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
 
@@ -2645,9 +2619,10 @@
     if (!hasProgrammaticLabel) {
       const fallbackName =
         placeholderText.replace(/\.+$/, '').trim() ||
-        (isClubDropdown
-          ? i18nText('label_guess_club', null, 'Guess club')
-          : i18nText('label_guess_player', null, 'Guess player'));
+        _tKey(
+          isClubDropdown ? 'label_guess_club' : 'label_guess_player',
+          `Guess ${isClubDropdown ? 'club' : 'player'}`
+        );
       input.setAttribute('aria-label', fallbackName);
     }
 
@@ -2673,9 +2648,10 @@
     const listboxLabel =
       cfg.listboxLabel ||
       existingListAriaLabel ||
-      (isClubDropdown
-        ? i18nText('listbox_matching_clubs', null, 'Matching clubs')
-        : i18nText('listbox_matching_players', null, 'Matching players'));
+      _tKey(
+        isClubDropdown ? 'listbox_matching_clubs' : 'listbox_matching_players',
+        `Matching ${isClubDropdown ? 'clubs' : 'players'}`
+      );
     listboxEl.setAttribute('aria-label', listboxLabel);
 
     const feedbackEl = ensureChild(feedbackId, 'fa-dropdown-feedback hidden');
@@ -2697,7 +2673,7 @@
     // Inline clear button inside input's relative wrapper (guarded for headless tests without parentNode)
     const clearBtnId = `${cfg.inputId}-clear-btn`;
     let clearBtn = null;
-    const clearBtnLabel = () => i18nText('clear_search_aria', null, 'Clear search');
+    const clearBtnLabel = () => _tKey('clear_search_aria', 'Clear search');
     const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
 
     function syncClearButton() {
@@ -2729,17 +2705,10 @@
       if (!clearBtn) {
         clearBtn = $el('button');
         clearBtn.id = clearBtnId;
-        clearBtn.type = 'button';
-        clearBtn.setAttribute('type', 'button');
         clearBtn.className = 'fa-dropdown-clear-btn hidden';
-        clearBtn.setAttribute('aria-label', clearBtnLabel());
         clearBtn.innerHTML = faIconSvg(ICON_CLOSE, 16, '', '', 2.2);
         clearBtnParent.appendChild(clearBtn);
       } else {
-        clearBtn.id = clearBtnId;
-        clearBtn.type = 'button';
-        clearBtn.setAttribute('type', 'button');
-        clearBtn.setAttribute('aria-label', clearBtnLabel());
         if (clearBtn._faOnMouseDown) {
           clearBtn.removeEventListener?.('mousedown', clearBtn._faOnMouseDown);
         }
@@ -2747,6 +2716,9 @@
           clearBtn.removeEventListener?.('click', clearBtn._faOnClick);
         }
       }
+      clearBtn.type = 'button';
+      clearBtn.setAttribute('type', 'button');
+      clearBtn.setAttribute('aria-label', clearBtnLabel());
       clearBtn._faOnMouseDown = handleClearMouseDown;
       clearBtn._faOnClick = handleClearClick;
       clearBtn.addEventListener('mousedown', handleClearMouseDown);
@@ -2937,27 +2909,33 @@
       clearTimeout(statusTimer);
     }
 
-    function showLoading() {
-      listboxEl.innerHTML = '';
+    function showFeedbackOnly(row, announceMsg) {
       listboxEl.classList.add('hidden');
-      feedbackEl.innerHTML = '';
-      activeIndex = -1;
-      currentItems = [];
-      removeAttr(input, 'aria-activedescendant');
-      const row = $el('div');
-      row.className = 'fa-dropdown-loading';
-      row.setAttribute('role', 'status');
-      row.setAttribute('aria-live', 'polite');
-      row.textContent = i18nText(
-        'searching',
-        null,
-        isSpanishLocale() ? 'Buscando...' : 'Searching...'
-      );
       feedbackEl.appendChild(row);
       feedbackEl.classList.remove('hidden');
       list.classList.remove('hidden');
       positionList();
       input.setAttribute('aria-expanded', 'false');
+      if (announceMsg) announceStatus(announceMsg);
+    }
+
+    const mkEl = (tag, cls) => {
+      const e = $el(tag);
+      if (cls) e.className = cls;
+      return e;
+    };
+
+    function showLoading() {
+      listboxEl.innerHTML = '';
+      feedbackEl.innerHTML = '';
+      activeIndex = -1;
+      currentItems = [];
+      removeAttr(input, 'aria-activedescendant');
+      const row = mkEl('div', 'fa-dropdown-loading');
+      row.setAttribute('role', 'status');
+      row.setAttribute('aria-live', 'polite');
+      row.textContent = _tKey('searching', isSpanishLocale() ? 'Buscando...' : 'Searching...');
+      showFeedbackOnly(row);
     }
 
     function indexItem(item, rank) {
@@ -3237,6 +3215,15 @@
         const value = isObj ? item._v : 0;
         const itemRank = isObj && typeof item._r === 'number' ? item._r : rank;
 
+        const matchTier = (norm, ws) =>
+          norm === normQ || ws.indexOf(normQ) !== -1
+            ? 1
+            : norm.startsWith(normQ) || ws.some((w) => w.startsWith(normQ))
+              ? 2
+              : norm.includes(normQ)
+                ? 3
+                : 99;
+
         let matches = normCleanLabel.includes(normQ) || normLabel.includes(normQ);
         let matchedAlias = null;
         let bestAliasTier = 99;
@@ -3244,44 +3231,21 @@
         if (aliases) {
           for (let j = 0; j < aliases.length; j++) {
             const al = aliases[j];
-            const normA = al.norm;
-            let currentAliasTier = 99;
-            if (normA === normQ || al.words.indexOf(normQ) !== -1) {
-              currentAliasTier = 1;
-            } else if (normA.startsWith(normQ) || al.words.some((w) => w.startsWith(normQ))) {
-              currentAliasTier = 2;
-            } else if (normA.includes(normQ)) {
-              currentAliasTier = 3;
-            }
-
-            if (currentAliasTier < 99) {
+            const t = matchTier(al.norm, al.words);
+            if (t < 99) {
               matches = true;
-              if (currentAliasTier < bestAliasTier) {
-                bestAliasTier = currentAliasTier;
+              if (t < bestAliasTier) {
+                bestAliasTier = t;
                 matchedAlias = al.raw;
               }
             }
           }
         }
 
-        if (!matches && cfg.filterFn) {
-          matches = cfg.filterFn(item, query);
-        }
-
+        if (!matches && cfg.filterFn) matches = cfg.filterFn(item, query);
         if (!matches) return;
 
-        let tier = 4;
-        if (normCleanLabel === normQ || words.indexOf(normQ) !== -1) {
-          tier = 1;
-        } else if (normCleanLabel.startsWith(normQ) || words.some((w) => w.startsWith(normQ))) {
-          tier = 2;
-        } else if (normCleanLabel.includes(normQ)) {
-          tier = 3;
-        }
-
-        if (bestAliasTier < tier) {
-          tier = bestAliasTier;
-        }
+        const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
 
         const entry = {
           item,
@@ -3312,25 +3276,17 @@
           const dataLen = data.length;
           const poolIdx = getPoolIndex(data);
 
+          const bucket = poolIdx.b.get(prefixKey);
+          if (bucket) {
+            for (let i = 0; i < bucket.length; i++) evaluateItem(bucket[i], bucket[i]._r);
+          }
+
           if (poolIdx.d) {
-            const bucket = poolIdx.b.get(prefixKey);
-            if (bucket) {
-              for (let i = 0; i < bucket.length; i++) {
-                evaluateItem(bucket[i], bucket[i]._r);
-              }
-            }
             substringFallbackPools.push({ data, bucket, limit: dataLen });
           } else {
             // Cold first-keystroke before idle indexing completes:
-            // 1) Evaluate items already indexed in the matching prefix bucket
             if (tColdStart === 0) tColdStart = nowMs();
             const prevIndexedCount = poolIdx.n;
-            const bucket = poolIdx.b.get(prefixKey);
-            if (bucket) {
-              for (let i = 0; i < bucket.length; i++) {
-                evaluateItem(bucket[i], bucket[i]._r);
-              }
-            }
             if (dataLen > syncThreshold && nowMs() - tColdStart >= 6) {
               coldBudgetExhausted = true;
             }
@@ -3649,29 +3605,24 @@
     }
 
     function buildErrorRow(message, isFooter) {
-      const row = $el('div');
-      row.className = isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error';
+      const row = mkEl('div', isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error');
       row.setAttribute('data-fa-dropdown-error', isFooter ? 'partial' : 'empty');
 
-      const content = $el('div');
-      content.className = 'fa-dropdown-error-content';
+      const content = mkEl('div', 'fa-dropdown-error-content');
 
-      const icon = $el('span');
-      icon.className = 'fa-dropdown-error-icon';
+      const icon = mkEl('span', 'fa-dropdown-error-icon');
       icon.setAttribute('aria-hidden', 'true');
       icon.innerHTML = faIconSvg(ICON_WARNING, 16, '', '', 2.2);
       content.appendChild(icon);
 
-      const text = $el('span');
-      text.className = 'fa-dropdown-error-text';
+      const text = mkEl('span', 'fa-dropdown-error-text');
       text.textContent = message;
       content.appendChild(text);
 
-      const retryBtn = $el('button');
+      const retryBtn = mkEl('button', 'fa-dropdown-retry-btn');
       retryBtn.type = 'button';
       retryBtn.setAttribute('type', 'button');
-      retryBtn.className = 'fa-dropdown-retry-btn';
-      retryBtn.textContent = i18nText('catalog_retry', null, 'Retry');
+      retryBtn.textContent = _tKey('catalog_retry', 'Retry');
       retryBtn.addEventListener('click', (e) => {
         e?.preventDefault?.();
         e?.stopPropagation?.();
@@ -3703,43 +3654,26 @@
 
       if (!items.length) {
         if (fetchError) {
-          const errMsg = i18nText(
+          const errMsg = _tKey(
             isClubDropdown ? 'catalog_error_clubs' : 'catalog_error_players',
-            null,
             `Could not load ${isClubDropdown ? 'club' : 'player'} list. Check your connection.`
           );
-          listboxEl.classList.add('hidden');
-          feedbackEl.appendChild(buildErrorRow(errMsg, false));
-          feedbackEl.classList.remove('hidden');
-          list.classList.remove('hidden');
-          positionList();
-          input.setAttribute('aria-expanded', 'false');
-          announceStatus(errMsg);
+          showFeedbackOnly(buildErrorRow(errMsg, false), errMsg);
           return;
         }
         const trimmedQuery = String(typeof query === 'string' ? query : input.value || '').trim();
         if (trimmedQuery.length >= getMinQueryLength()) {
-          const emptyMsg = i18nText(
+          const emptyMsg = _tKey(
             isClubDropdown ? 'no_matches_club' : 'no_matches',
-            null,
             `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
           );
-          const row = $el('div');
-          row.className = 'fa-dropdown-empty';
+          const row = mkEl('div', 'fa-dropdown-empty');
           row.textContent = emptyMsg;
-          listboxEl.classList.add('hidden');
-          feedbackEl.appendChild(row);
-          feedbackEl.classList.remove('hidden');
-          list.classList.remove('hidden');
-          positionList();
-          input.setAttribute('aria-expanded', 'false');
-          announceStatus(emptyMsg);
+          showFeedbackOnly(row, emptyMsg);
           return;
         }
         closeList(false);
-        if (statusEl) {
-          statusEl.textContent = '';
-        }
+        if (statusEl) statusEl.textContent = '';
         return;
       }
 
@@ -3750,16 +3684,14 @@
       const target = frag || listboxEl;
       const activeQuery = typeof query === 'string' ? query : (input.value || '').trim();
 
-      const alreadyUsedLabel = i18nText(
+      const alreadyUsedLabel = _tKey(
         'badge_already_used',
-        null,
         isSpanishLocale() ? 'Ya usado' : 'Already Used'
       );
 
       items.forEach((item, idx) => {
         const used = isItemUsed(item);
-        const row = $el('div');
-        row.className = used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row';
+        const row = mkEl('div', used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row');
         row.id = `${cfg.listId}-row-${idx}`;
         row.setAttribute('role', 'option');
         row.setAttribute('aria-selected', 'false');
@@ -3778,9 +3710,9 @@
           const badgeText = effectiveBadgeFn(item);
           const isAllAlias =
             item &&
-            (/\(\s*all\s*\)$/i.test(itemLabel) ||
+            (ALL_SUFFIX_RE.test(itemLabel) ||
               (typeof item === 'object' &&
-                (/\(\s*all\s*\)$/i.test(item.Name || item.name || item.player_name || '') ||
+                (ALL_SUFFIX_RE.test(item.Name || item.name || item.player_name || '') ||
                   (!getPos(item) && !getNat(item)))));
           if (badgeText && !isAllAlias) {
             const disambig =
@@ -3791,16 +3723,14 @@
               disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
                 ? `${badgeText} · ${disambig}`
                 : badgeText;
-            const badge = $el('span');
-            badge.className = 'fa-row-badge';
+            const badge = mkEl('span', 'fa-row-badge');
             badge.textContent = fullBadgeText;
             row.appendChild(badge);
           }
         }
 
         if (used) {
-          const usedBadge = $el('span');
-          usedBadge.className = 'fa-row-badge fa-row-badge-used';
+          const usedBadge = mkEl('span', 'fa-row-badge fa-row-badge-used');
           usedBadge.textContent = alreadyUsedLabel;
           row.appendChild(usedBadge);
         }
@@ -3817,7 +3747,7 @@
       listboxEl.classList.remove('hidden');
 
       const partialMsg = fetchError
-        ? i18nText('catalog_partial_offline', null, 'Offline — showing cached results.')
+        ? _tKey('catalog_partial_offline', 'Offline — showing cached results.')
         : '';
       if (fetchError) {
         feedbackEl.appendChild(buildErrorRow(partialMsg, true));
@@ -3836,12 +3766,10 @@
       input.setAttribute('aria-expanded', 'true');
       const countMsg =
         items.length === 1
-          ? i18nText('results_available_one', null, '1 result available')
-          : i18nText(
-              'results_available_many',
-              { count: items.length },
-              `${items.length} results available`
-            );
+          ? _tKey('results_available_one', '1 result available')
+          : _tKey('results_available_many', `${items.length} results available`, {
+              count: items.length,
+            });
       announceStatus(fetchError ? `${countMsg}. ${partialMsg}` : countMsg);
     }
 
@@ -3957,7 +3885,7 @@
 
       return fetchPromise
         .then((res) => {
-          const failed = !(res && res.ok);
+          const failed = !res?.ok;
           return finishFetch(failed, failed ? FootyCatalog.getLoadedItems(catalogType) : res.items);
         })
         .catch(() => finishFetch(true, FootyCatalog.getLoadedItems(catalogType)));
@@ -3996,6 +3924,11 @@
       }, delay);
     });
 
+    const getTargetIdx = () =>
+      activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
+        ? activeIndex
+        : findFirstSelectableIndex();
+
     input.addEventListener('keydown', (e) => {
       if (list.classList.contains('hidden')) {
         if (
@@ -4009,7 +3942,6 @@
           $id('error-message')?.classList.add('hidden');
           input.focus?.();
         }
-        // No dropdown open — Enter submits directly
         return;
       }
       if (!currentItems.length) {
@@ -4021,33 +3953,21 @@
         }
         return;
       }
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        const start = activeIndex < 0 ? 0 : (activeIndex + 1) % currentItems.length;
-        activeIndex = findNextSelectableIndex(start, 1);
-        highlight(activeIndex);
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
+        const delta = e.key === 'ArrowDown' ? 1 : -1;
+        const len = currentItems.length;
         const start =
-          activeIndex < 0
-            ? currentItems.length - 1
-            : (activeIndex - 1 + currentItems.length) % currentItems.length;
-        activeIndex = findNextSelectableIndex(start, -1);
+          activeIndex < 0 ? (delta > 0 ? 0 : len - 1) : (activeIndex + delta + len) % len;
+        activeIndex = findNextSelectableIndex(start, delta);
         highlight(activeIndex);
       } else if (e.key === 'Enter') {
-        const targetIdx =
-          activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
-            ? activeIndex
-            : findFirstSelectableIndex();
+        const targetIdx = getTargetIdx();
         e.preventDefault();
-        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-        if (targetIdx >= 0) {
-          select(currentItems[targetIdx]);
-        }
+        e.stopImmediatePropagation?.();
+        if (targetIdx >= 0) select(currentItems[targetIdx]);
       } else if (e.key === 'Tab') {
-        if (!lastFetchError) {
-          closeList(false);
-        }
+        if (!lastFetchError) closeList(false);
       } else if (e.key === 'Escape') {
         e.preventDefault();
         closeList(false);
@@ -4060,10 +3980,7 @@
     // Public method — select highlighted item, or fall back to top selectable result
     this.selectHighlightedOrTop = () => {
       if (!currentItems.length) return null;
-      const targetIdx =
-        activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
-          ? activeIndex
-          : findFirstSelectableIndex();
+      const targetIdx = getTargetIdx();
       if (targetIdx < 0) return null;
       const item = currentItems[targetIdx];
       select(item);
@@ -4095,7 +4012,7 @@
         lastFetchError = false;
         return null;
       }
-      const exactOnly = Boolean(opts && opts.exactOnly);
+      const exactOnly = Boolean(opts?.exactOnly);
       const matchFn = catalogType === 'clubs' ? isClubMatch : isPlayerMatch;
 
       if (selectedItem && matchFn(selectedItem, q)) {
@@ -4124,11 +4041,11 @@
           remoteSource = cached;
         } else {
           const res = await FootyCatalog.loadQueryResult(catalogType, q);
-          const failed = !(res && res.ok);
+          const failed = !res?.ok;
           lastFetchError = failed;
           remoteSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
         }
-        if (Array.isArray(remoteSource) && remoteSource.length > 0) {
+        if (Array.isArray(remoteSource) && remoteSource.length) {
           const remoteExact = findExact(remoteSource);
           if (remoteExact) return remoteExact;
         }
@@ -4137,8 +4054,7 @@
       }
 
       if (exactOnly) return null;
-      const ranked = searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000);
-      return ranked.length > 0 ? ranked[0] : null;
+      return searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000)[0] || null;
     };
 
     // Public method — get current matching items
@@ -4180,13 +4096,17 @@
       handleViewportScroll();
     };
     const vv = typeof window !== 'undefined' && window.visualViewport;
-    if (vv?.addEventListener) {
-      vv.addEventListener('resize', handleViewportResize);
-      vv.addEventListener('scroll', handleViewportScroll);
-    } else {
-      window?.addEventListener?.('resize', handleViewportResize);
-    }
-    window?.addEventListener?.('scroll', handleViewportScroll, { passive: true });
+    const toggleViewportListeners = (on) => {
+      const m = on ? 'addEventListener' : 'removeEventListener';
+      if (vv?.addEventListener) {
+        vv[m]?.('resize', handleViewportResize);
+        vv[m]?.('scroll', handleViewportScroll);
+      } else {
+        window?.[m]?.('resize', handleViewportResize);
+      }
+      window?.[m]?.('scroll', handleViewportScroll, on ? { passive: true } : undefined);
+      document[m]?.('click', handleDocumentClick);
+    };
 
     const handleDocumentClick = (e) => {
       if (
@@ -4196,7 +4116,7 @@
       )
         closeList(false);
     };
-    document.addEventListener('click', handleDocumentClick);
+    toggleViewportListeners(true);
 
     // Public method — tear down listeners, timers, and pending animation frames
     this.destroy = () => {
@@ -4214,45 +4134,28 @@
         localPoolIndex.cancel();
         localPoolIndex = null;
       }
-      if (vv?.addEventListener) {
-        vv.removeEventListener?.('resize', handleViewportResize);
-        vv.removeEventListener?.('scroll', handleViewportScroll);
-      } else {
-        window?.removeEventListener?.('resize', handleViewportResize);
-      }
-      window?.removeEventListener?.('scroll', handleViewportScroll);
-      document.removeEventListener?.('click', handleDocumentClick);
+      toggleViewportListeners(false);
     };
   }
 
   function reportCatalogError(dropdown, opts = {}) {
-    const isFetchErr = Boolean(
-      dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-    );
+    const isFetchErr = Boolean(dropdown?.hasFetchError?.());
     const errEl =
       typeof opts.errorEl === 'string' ? $id(opts.errorEl) : opts.errorEl || $id('error-message');
-    if (errEl && errEl.dataset && !errEl.dataset.defaultMsg && errEl.textContent) {
+    if (errEl?.dataset && !errEl.dataset.defaultMsg && errEl.textContent) {
       errEl.dataset.defaultMsg = errEl.textContent.trim();
     }
     const isClub = opts.entity === 'clubs' || opts.entity === 'club';
-    let msg;
-    if (isFetchErr) {
-      const key = isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players';
-      const fallback = isSpanishLocale()
-        ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
-        : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`;
-      msg = _tKey(key, fallback);
-    } else {
-      msg = opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
-    }
+    const msg = isFetchErr
+      ? _tKey(
+          isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players',
+          isSpanishLocale()
+            ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
+            : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
+        )
+      : opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
     showGuessError(msg, errEl);
-    if (
-      opts.clearSelection !== false &&
-      dropdown &&
-      typeof dropdown.clearSelection === 'function'
-    ) {
-      dropdown.clearSelection();
-    }
+    if (opts.clearSelection !== false) dropdown?.clearSelection?.();
     return isFetchErr;
   }
 
@@ -4351,11 +4254,10 @@
         extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
       });
       if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-        const toastMsg = _tKey(
-          'toast_life_added',
-          isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
+        toast(
+          _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
+          'success'
         );
-        toast(toastMsg, 'success');
       }
     };
     this.lose = (n = 1, opts) => {
@@ -4467,15 +4369,14 @@
     };
     const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
       if (isOver(isGameOver)) return false;
-      if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) {
+      if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep())
         return false;
-      }
       if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
         return false;
       const out = isFn(onApprove) ? onApprove(res) : true;
       if (out === false) return false;
       clearPendingLoss();
-      return out === undefined ? true : !!out;
+      return out === undefined || !!out;
     };
     const handleRejection = (delayMs = 1000) => {
       if (!isOver() && getLc()?.isDead?.()) schedulePendingLoss(toMs(delayMs, 1000));
@@ -4842,29 +4743,28 @@
         : getActiveGameMetadata().puzzleNum;
     const links = [];
     for (let d = 1; d <= maxDays; d++) {
-      if (resolvedPuzzleNum > 0) {
-        const targetPuzzleNum = resolvedPuzzleNum - d;
-        if (targetPuzzleNum < 1) break;
-        links.push({
-          label: _tKey(
-            'puzzle_pill',
-            `Puzzle #${targetPuzzleNum}`,
-            { num: targetPuzzleNum },
-            isEs ? 'es' : 'en'
-          ),
-          href: `${gameId}_p${targetPuzzleNum}.html`,
-          gameId,
-          daysAgo: d,
-        });
-      } else {
-        links.push({
-          label:
-            d === 1 ? (isEs ? 'Ayer' : 'Yesterday') : isEs ? `Hace ${d} días` : `${d} days ago`,
-          href: `${gameId}_d${d}.html`,
-          gameId,
-          daysAgo: d,
-        });
-      }
+      const isDay = !(resolvedPuzzleNum > 0);
+      const targetPuzzleNum = resolvedPuzzleNum - d;
+      if (!isDay && targetPuzzleNum < 1) break;
+      links.push({
+        label: isDay
+          ? d === 1
+            ? isEs
+              ? 'Ayer'
+              : 'Yesterday'
+            : isEs
+              ? `Hace ${d} días`
+              : `${d} days ago`
+          : _tKey(
+              'puzzle_pill',
+              `Puzzle #${targetPuzzleNum}`,
+              { num: targetPuzzleNum },
+              isEs ? 'es' : 'en'
+            ),
+        href: `${gameId}_${isDay ? 'd' + d : 'p' + targetPuzzleNum}.html`,
+        gameId,
+        daysAgo: d,
+      });
     }
     return links;
   }
@@ -7728,7 +7628,7 @@
           isBackInTime,
           guess: String(guessEl?.value || '').trim(),
         });
-        if (res?.skipped) {
+        if (res?.skipped || res?.simulated) {
           showStatus(previewNotice, true);
         } else {
           showStatus(successMsg, true);
@@ -8869,8 +8769,8 @@
     return entry.won ? '100%' : 'missed';
   }
 
-  function computeGameStatsData(gameId) {
-    const storage = new FootyStorage(gameId);
+  function computeGameStatsData(gameId, storageOpts) {
+    const storage = new FootyStorage(gameId, storageOpts);
     const stats = storage.getStats();
     const played = Number(stats.played) || 0;
     const won = Number(stats.won) || 0;
@@ -8982,7 +8882,7 @@
     const games = GAMES_REGISTRY.map((regEntry) => {
       const storage = new FootyStorage(regEntry.id, { dailyOnly: true });
       rawRecords.push(storage.getStats());
-      const data = computeGameStatsData(regEntry.id);
+      const data = computeGameStatsData(regEntry.id, { dailyOnly: true });
       totalPlayed += data.played;
       totalWon += data.won;
       if (data.bestStreak > bestGameStreak) bestGameStreak = data.bestStreak;
@@ -9125,7 +9025,7 @@
         `<h3 class="font-headline fa-lobby-stats-empty-title">${escapeStatsHtml(emptyTitle)}</h3>` +
         `<p class="fa-lobby-stats-empty-desc">${escapeStatsHtml(emptyDesc)}</p>` +
         (firstGame
-          ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
+          ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn" data-lobby-cta-game="${escapeStatsHtml(firstGame.id)}" data-lobby-cta-surface="empty_state"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
           : '') +
         `</div>`
       );
@@ -9169,7 +9069,7 @@
 
     const playActionHtml =
       game.status === 'unplayed' || game.status === 'in_progress'
-        ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+        ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn" data-lobby-cta-game="${escapeStatsHtml(game.id)}" data-lobby-cta-surface="detail">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
         : '';
 
     return (
@@ -9245,7 +9145,7 @@
         const streakCls = d.streak > 0 ? 'fa-lobby-row-streak is-active' : 'fa-lobby-row-streak';
         const rightActionHtml =
           game.status === 'unplayed'
-            ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-stats-play-link" aria-label="${escapeStatsHtml(`${playNowLabel} ${game.name}`)}">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+            ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-stats-play-link" data-lobby-cta-game="${escapeStatsHtml(game.id)}" data-lobby-cta-surface="row" aria-label="${escapeStatsHtml(`${playNowLabel} ${game.name}`)}">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
             : `<span class="fa-lobby-status-pill ${statusMeta.cls}">${escapeStatsHtml(statusMeta.label)}</span>`;
 
         return (
@@ -9337,6 +9237,22 @@
       if (!btn) return;
       const gid = btn.getAttribute('data-lobby-game-id');
       if (gid) selectGame(gid);
+    });
+
+    const bodyEl = $id('stats-lobby-body') || modal.querySelector?.('#stats-lobby-body');
+    bodyEl?.addEventListener?.('click', (e) => {
+      const ctaLink = e?.target?.closest?.('a[data-lobby-cta-game]');
+      if (!ctaLink) return;
+      const toGame = ctaLink.getAttribute('data-lobby-cta-game');
+      if (!toGame) return;
+      const surface = ctaLink.getAttribute('data-lobby-cta-surface') || 'modal';
+      trackEvent('stats_modal_game_click', {
+        game_id: 'lobby',
+        from_game: 'lobby',
+        to_game: toGame,
+        useBeacon: true,
+        extraDetails: `surface: ${surface}`,
+      });
     });
 
     // Expose lightweight hooks on modal for keyboard/unit-test drill-down verification
@@ -10425,10 +10341,25 @@
 
   function dismissChallengeBanner() {
     const b = $id('fa-challenge-banner');
-    if (b) b.remove ? b.remove() : b.classList?.add('hidden');
+    const wasInvalidBanner = Boolean(
+      b && !b.classList?.contains('hidden') && b.classList?.contains('fa-challenge-banner--invalid')
+    );
+    if (b) {
+      if (wasInvalidBanner) b.classList?.remove('fa-challenge-banner--invalid');
+      b.remove ? b.remove() : b.classList?.add('hidden');
+    }
     const active = runtimeState.activeChallenge;
-    if (!active) return;
     const meta = getActiveGameMetadata();
+    if (!active) {
+      if (wasInvalidBanner) {
+        trackEvent('challenge_banner_dismissed', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          extraDetails: 'invalid: true',
+        });
+      }
+      return;
+    }
     const slug = normSlug(meta.leagueSlug);
     const mGid = meta.gameId && meta.gameId !== 'lobby' ? meta.gameId : active.gameId;
     if (!matchesScope(active, mGid, meta.puzzleNum, slug)) return;

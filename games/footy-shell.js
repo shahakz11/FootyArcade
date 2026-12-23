@@ -4200,7 +4200,7 @@
           isBackInTime,
           guess: String(guessEl?.value || '').trim(),
         });
-        if (res?.skipped) {
+        if (res?.skipped || res?.simulated) {
           showStatus(previewNotice, true);
         } else {
           showStatus(successMsg, true);
@@ -4941,8 +4941,8 @@
     return entry.won ? '100%' : 'missed';
   }
 
-  function computeGameStatsData(gameId) {
-    const storage = new FootyStorage(gameId);
+  function computeGameStatsData(gameId, storageOpts) {
+    const storage = new FootyStorage(gameId, storageOpts);
     const stats = storage.getStats();
     const played = Number(stats.played) || 0;
     const won = Number(stats.won) || 0;
@@ -5054,7 +5054,7 @@
     const games = GAMES_REGISTRY.map((regEntry) => {
       const storage = new FootyStorage(regEntry.id, { dailyOnly: true });
       rawRecords.push(storage.getStats());
-      const data = computeGameStatsData(regEntry.id);
+      const data = computeGameStatsData(regEntry.id, { dailyOnly: true });
       totalPlayed += data.played;
       totalWon += data.won;
       if (data.bestStreak > bestGameStreak) bestGameStreak = data.bestStreak;
@@ -5197,7 +5197,7 @@
         `<h3 class="font-headline fa-lobby-stats-empty-title">${escapeStatsHtml(emptyTitle)}</h3>` +
         `<p class="fa-lobby-stats-empty-desc">${escapeStatsHtml(emptyDesc)}</p>` +
         (firstGame
-          ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
+          ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn" data-lobby-cta-game="${escapeStatsHtml(firstGame.id)}" data-lobby-cta-surface="empty_state"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
           : '') +
         `</div>`
       );
@@ -5241,7 +5241,7 @@
 
     const playActionHtml =
       game.status === 'unplayed' || game.status === 'in_progress'
-        ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+        ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn" data-lobby-cta-game="${escapeStatsHtml(game.id)}" data-lobby-cta-surface="detail">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
         : '';
 
     return (
@@ -5317,7 +5317,7 @@
         const streakCls = d.streak > 0 ? 'fa-lobby-row-streak is-active' : 'fa-lobby-row-streak';
         const rightActionHtml =
           game.status === 'unplayed'
-            ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-stats-play-link" aria-label="${escapeStatsHtml(`${playNowLabel} ${game.name}`)}">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+            ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-stats-play-link" data-lobby-cta-game="${escapeStatsHtml(game.id)}" data-lobby-cta-surface="row" aria-label="${escapeStatsHtml(`${playNowLabel} ${game.name}`)}">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
             : `<span class="fa-lobby-status-pill ${statusMeta.cls}">${escapeStatsHtml(statusMeta.label)}</span>`;
 
         return (
@@ -5409,6 +5409,22 @@
       if (!btn) return;
       const gid = btn.getAttribute('data-lobby-game-id');
       if (gid) selectGame(gid);
+    });
+
+    const bodyEl = $id('stats-lobby-body') || modal.querySelector?.('#stats-lobby-body');
+    bodyEl?.addEventListener?.('click', (e) => {
+      const ctaLink = e?.target?.closest?.('a[data-lobby-cta-game]');
+      if (!ctaLink) return;
+      const toGame = ctaLink.getAttribute('data-lobby-cta-game');
+      if (!toGame) return;
+      const surface = ctaLink.getAttribute('data-lobby-cta-surface') || 'modal';
+      trackEvent('stats_modal_game_click', {
+        game_id: 'lobby',
+        from_game: 'lobby',
+        to_game: toGame,
+        useBeacon: true,
+        extraDetails: `surface: ${surface}`,
+      });
     });
 
     // Expose lightweight hooks on modal for keyboard/unit-test drill-down verification
