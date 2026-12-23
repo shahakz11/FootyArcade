@@ -2864,6 +2864,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
       },
     });
+    const today = new Date().toISOString().slice(0, 10);
     const originalDailyPayload = JSON.stringify({
       played: 7,
       won: 6,
