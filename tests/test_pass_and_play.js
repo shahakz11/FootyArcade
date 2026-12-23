@@ -562,7 +562,7 @@ async function runTests() {
     const molSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'more_or_less.js'), 'utf8');
 
     assert.ok(
-      top10Src.includes('consumeHint'),
+      top10Src.includes('consumePassAndPlayHint'),
       'footy-top10-engine.js must enforce PnP hint limit'
     );
     assert.ok(top10Src.includes('onReveal'), 'footy-top10-engine.js must pass turn on reveal');

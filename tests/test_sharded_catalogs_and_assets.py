@@ -220,10 +220,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             if path in homepages:
                 expected_assets.add("footy-lobby.min.js")
             base_name = os.path.basename(path)
+            if path not in homepages:
+                expected_assets.add("footy-engine-kit.min.js")
             if base_name.startswith("top_transfers") or base_name.startswith("top_scorers"):
                 expected_assets.add("footy-top10-engine.min.js")
-            elif path not in homepages:
-                expected_assets.add("footy-engine-kit.min.js")
             self.assertEqual(
                 found_assets,
                 expected_assets,
@@ -606,7 +606,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
 
         # Separate size budget check for footy-engine-kit.min.js (kept outside the 4-bundle core budget;
-        # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers)
+        # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers, and to
+        # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines)
         kit_src_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.js")
         kit_min_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.min.js")
         self.assertTrue(os.path.isfile(kit_src_path), "Missing games/footy-engine-kit.js")
@@ -624,7 +625,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             kit_gz_kb,
-            5.5,
+            5.8,
             f"footy-engine-kit.min.js gz6 size too large: {kit_gz_kb:.2f} KB",
         )
 
@@ -1066,22 +1067,16 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                 html,
                 f"{rel} must not load unminified footy-engine-kit.js",
             )
+            self.assertIn(
+                f"games/footy-engine-kit.min.js?v={expected_v}",
+                html,
+                f"{rel} missing versioned footy-engine-kit.min.js?v={expected_v}",
+            )
             if gid in ("top_transfers", "top_scorers"):
                 self.assertIn(
                     f"games/footy-top10-engine.min.js?v={expected_v}",
                     html,
                     f"{rel} missing versioned footy-top10-engine.min.js?v={expected_v}",
-                )
-                self.assertNotIn(
-                    "footy-engine-kit.min.js",
-                    html,
-                    f"{rel} (Top10) must not load footy-engine-kit.min.js",
-                )
-            else:
-                self.assertIn(
-                    f"games/footy-engine-kit.min.js?v={expected_v}",
-                    html,
-                    f"{rel} missing versioned footy-engine-kit.min.js?v={expected_v}",
                 )
 
             for attrs, body in script_re.findall(html):
