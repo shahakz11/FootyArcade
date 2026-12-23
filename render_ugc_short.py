@@ -22,7 +22,6 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
-from scripts.i18n_es import translate_nationality_es
 from scripts.brand_tokens import (
     PITCH_NEON_RGBA,
     SAFE_BOTTOM,
@@ -32,6 +31,14 @@ from scripts.brand_tokens import (
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_uploader_utils import get_operational_date
+from scripts.video_copy_i18n import (
+    format_ugc_nationality_caption_lead,
+    format_ugc_nationality_prompt_lines,
+    format_ugc_youtube_title,
+    get_cta_display_url,
+    get_ugc_country_flag,
+    is_ugc_country_entity,
+)
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -47,53 +54,10 @@ FPS = 30
 DURATION_SEC = 7.0
 MAX_DURATION_SEC = 12.0
 
-# Country Flag Emojis
-COUNTRY_FLAGS = {
-    "France": "🇫🇷",
-    "Argentina": "🇦🇷",
-    "Brazil": "🇧🇷",
-    "Germany": "🇩🇪",
-    "Spain": "🇪🇸",
-    "England": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
-    "Italy": "🇮🇹",
-    "Netherlands": "🇳🇱",
-    "Portugal": "🇵🇹",
-    "Belgium": "🇧🇪",
-    "Croatia": "🇭🇷",
-    "Uruguay": "🇺🇾",
-    "Colombia": "🇨🇴",
-    "Ivory Coast": "🇨🇮",
-    "Nigeria": "🇳🇬",
-    "Senegal": "🇸🇳",
-    "Ghana": "🇬🇭",
-    "Cameroon": "🇨🇲",
-    "Egypt": "🇪🇬",
-    "Morocco": "🇲🇦",
-    "Algeria": "🇩🇿",
-    "Japan": "🇯🇵",
-    "South Korea": "🇰🇷",
-    "Australia": "🇦🇺",
-    "United States": "🇺🇸",
-    "Mexico": "🇲🇽",
-    "Chile": "🇨🇱",
-    "Sweden": "🇸🇪",
-    "Norway": "🇳🇴",
-    "Denmark": "🇩🇰",
-    "Poland": "🇵🇱",
-    "Austria": "🇦🇹",
-    "Switzerland": "SUI",
-    "Turkey": "TUR",
-    "Greece": "GRE",
-    "Ukraine": "UKR",
-    "Serbia": "SRB",
-    "Czech Republic": "CZE",
-    "Scotland": "SCO",
-    "Wales": "WAL",
-    "Iceland": "ISL",
-    "Bosnia": "BIH",
-    "Paraguay": "PAR",
-    "Ecuador": "ECU",
-}
+
+def get_country_flag(country: str) -> str:
+    """Returns the Unicode flag emoji for any known nationality via data/nationality_taxonomy.json."""
+    return get_ugc_country_flag(country)
 
 
 def get_today_puzzle_day(game_id, target_date=None):
@@ -134,11 +98,14 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None)
 
         seed_player = custom_seed if custom_seed else random.choice(candidates)
 
+        entity_2 = clubs[1] if len(clubs) > 1 else clubs[0]
+        is_country = len(clubs) > 1 and is_ugc_country_entity(entity_2)
         return {
             "mode": "player_chain",
             "entity_1": clubs[0],
-            "entity_2": clubs[1] if len(clubs) > 1 else clubs[0],
-            "is_country": len(clubs) > 1 and clubs[1] in COUNTRY_FLAGS,
+            "entity_2": entity_2,
+            "is_country": is_country,
+            "flag": get_country_flag(entity_2) if is_country else "",
             "seed_player": seed_player,
             "pool_size": len(valid_players),
             "game_day": int(day),
@@ -169,6 +136,8 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None)
             "mode": "passport_fc",
             "entity_1": club,
             "entity_2": nationality,
+            "is_country": True,
+            "flag": get_country_flag(nationality),
             "seed_player": seed_player,
             "pool_size": int(row["pool_size"]),
             "game_day": int(day),
@@ -318,18 +287,8 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
             max_bottom=cta_top_guard,
         )
     else:
-        country_label = (
-            translate_nationality_es(data["entity_2"]) if norm_lang == "es" else data["entity_2"]
-        )
-        line1 = (
-            f"Nombra UN jugador de {country_label}"
-            if norm_lang == "es"
-            else f"Name ONE {data['entity_2']} player"
-        )
-        line2 = (
-            f"que jugó en {data['entity_1']}"
-            if norm_lang == "es"
-            else f"who played for {data['entity_1']}"
+        line1, line2 = format_ugc_nationality_prompt_lines(
+            data["entity_1"], data["entity_2"], lang=norm_lang
         )
         b1 = _fit_and_draw(
             line1,
@@ -385,9 +344,9 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
         max_lines=1,
     )
     _fit_and_draw(
-        "JUEGA DIARIO EN PLAYMAKER.BEST/ES"
+        f"JUEGA DIARIO EN {get_cta_display_url('es', uppercase=True)}"
         if norm_lang == "es"
-        else "PLAY DAILY AT PLAYMAKER.BEST",
+        else f"PLAY DAILY AT {get_cta_display_url('en', uppercase=True)}",
         SAFE_BOTTOM - 175,
         max_size=34 if norm_lang == "es" else 36,
         min_size=22,
@@ -494,9 +453,12 @@ def generate_social_copy(data, lang="en"):
     if norm_lang == "es":
         if mode == "player_chain":
             if data.get("is_country"):
-                country_es = translate_nationality_es(data["entity_2"])
+                flag = data.get("flag") or get_country_flag(data["entity_2"])
+                lead = format_ugc_nationality_caption_lead(
+                    data["entity_1"], data["entity_2"], lang="es"
+                )
                 return (
-                    f"Nombra UN jugador de {country_es} que jugó en {data['entity_1']} "
+                    f"{flag} {lead} "
                     f"que NADIE MÁS dirá en los comentarios.\n\n"
                     f"Empiezo yo... {data['seed_player']}\n\n"
                     f"Deja el tuyo abajo 👇⚽️\n\n"
@@ -511,9 +473,10 @@ def generate_social_copy(data, lang="en"):
                 f"Juega el reto completo de Cadena de Jugadores hoy en {play_url} (enlace en la bio)\n\n"
                 f"#futbol #fútbol #quizdefutbol #triviafutbol #laliga #premierleague #seriea #championsleague #reels"
             )
-        country_es = translate_nationality_es(data["entity_2"])
+        flag = data.get("flag") or get_country_flag(data["entity_2"])
+        lead = format_ugc_nationality_caption_lead(data["entity_1"], data["entity_2"], lang="es")
         return (
-            f"Nombra UN jugador de {country_es} que jugó en {data['entity_1']} "
+            f"{flag} {lead} "
             f"que NADIE MÁS dirá en los comentarios.\n\n"
             f"Empiezo yo... {data['seed_player']}\n\n"
             f"Deja el tuyo abajo 👇⚽️\n\n"
@@ -523,8 +486,12 @@ def generate_social_copy(data, lang="en"):
 
     if mode == "player_chain":
         if data.get("is_country"):
+            flag = data.get("flag") or get_country_flag(data["entity_2"])
+            lead = format_ugc_nationality_caption_lead(
+                data["entity_1"], data["entity_2"], lang="en"
+            )
             caption = (
-                f"Name ONE {data['entity_2']} player to play for {data['entity_1']} "
+                f"{flag} {lead} "
                 f"that NO ONE ELSE in the comments will say.\n\n"
                 f"I'll start... {data['seed_player']}\n\n"
                 f"Drop yours below 👇⚽️\n\n"
@@ -541,8 +508,10 @@ def generate_social_copy(data, lang="en"):
                 f"#football #soccer #ballknowledge #trivia #footballquiz #premierleague #laliga #seriea #championsleague #reels"
             )
     else:
+        flag = data.get("flag") or get_country_flag(data["entity_2"])
+        lead = format_ugc_nationality_caption_lead(data["entity_1"], data["entity_2"], lang="en")
         caption = (
-            f"Name ONE {data['entity_2']} player to play for {data['entity_1']} "
+            f"{flag} {lead} "
             f"that NO ONE ELSE in the comments will say.\n\n"
             f"I'll start... {data['seed_player']}\n\n"
             f"Drop yours below 👇⚽️\n\n"
@@ -616,17 +585,13 @@ def main():
     if args.upload:
         print("🚀 Auto-upload enabled: Publishing to YouTube Shorts & Instagram Reels...")
 
-        if args.lang == "es":
-            if data["mode"] == "passport_fc" or data.get("is_country"):
-                country_es = translate_nationality_es(data["entity_2"])
-                yt_title = f"Nombra UN jugador de {country_es} en {data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
-            else:
-                yt_title = f"Nombra UN jugador de {data['entity_1']} y {data['entity_2']} (Nadie más lo dirá) ⚽️ #Shorts"
-        else:
-            if data["mode"] == "passport_fc" or data.get("is_country"):
-                yt_title = f"Name ONE {data['entity_2']} player for {data['entity_1']} (No one else will say) ⚽️ #Shorts"
-            else:
-                yt_title = f"Name ONE player for {data['entity_1']} & {data['entity_2']} (No one else will say) ⚽️ #Shorts"
+        is_nat = data["mode"] == "passport_fc" or bool(data.get("is_country"))
+        yt_title = format_ugc_youtube_title(
+            data["entity_1"],
+            data["entity_2"],
+            is_nationality=is_nat,
+            lang=args.lang,
+        )
 
         cmd_yt = [
             sys.executable,
