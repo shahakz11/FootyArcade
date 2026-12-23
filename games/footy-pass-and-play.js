@@ -1716,6 +1716,13 @@
     }
   }
 
+  function applySlotOwnerClass(el, owner) {
+    if (!el || !el.classList) return;
+    el.classList.remove('fa-pnp-slot-p1', 'fa-pnp-slot-p2');
+    if (!owner) return;
+    el.classList.add(owner.index === 0 ? 'fa-pnp-slot-p1' : 'fa-pnp-slot-p2');
+  }
+
   global.FootyPassAndPlay = {
     openSetup,
     startMatch,
@@ -1745,6 +1752,7 @@
     unwrapPuzzlePayload,
     createOwnerBadgeElement,
     renderOwnerBadgeHtml,
+    applySlotOwnerClass,
     LEAGUE_PACKS,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

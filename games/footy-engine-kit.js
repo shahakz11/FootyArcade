@@ -725,7 +725,7 @@
     }
   }
 
-  const pnp = (m, a) => window.FootyPassAndPlay?.[m]?.(a);
+  const pnp = (m, ...a) => window.FootyPassAndPlay?.[m]?.(...a);
 
   window.FootyEngineKit = {
     onReady,
@@ -742,6 +742,7 @@
     onReveal: (p) => pnp('onReveal', p) ?? null,
     onTurnAdvance: () => pnp('onTurnAdvance') ?? null,
     onMatchEnd: (i) => pnp('onMatchEnd', i) ?? null,
+    applySlotOwnerClass: (el, owner) => pnp('applySlotOwnerClass', el, owner),
     getLeagueScope,
     isActiveLeagueMode,
     readJsonStorage,

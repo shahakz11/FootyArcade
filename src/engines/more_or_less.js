@@ -205,14 +205,39 @@ FootyUI.bootGamePermalink(
       renderState();
     }
 
+    function revealAllRemaining() {
+      gameOver = true;
+      isRevealing = false;
+      pendingFocusButtonId = null;
+      for (let i = roundResults.length; i < totalRounds; i++) {
+        const anchor = chain[i];
+        const challenger = chain[i + 1];
+        if (!anchor || !challenger) break;
+        roundResults.push({
+          round: i + 1,
+          anchorName: anchor.name,
+          anchorStatKey: anchor.stat_key,
+          anchorVal: anchor.stat_value,
+          challengerName: challenger.name,
+          challengerStatKey: challenger.stat_key,
+          challengerVal: challenger.stat_value,
+          choice: null,
+          isCorrect: false,
+          revealed: true,
+        });
+      }
+      renderState();
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
-      defaultLives: INITIAL_LIVES,
+      initialLives: INITIAL_LIVES,
       supportsHints: false,
       anchorSelector: '#arena-section',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
+      revealAllRemaining,
       resetBoardForMatch,
       exitToSolo,
     };
@@ -262,7 +287,7 @@ FootyUI.bootGamePermalink(
         const htpModal = document.getElementById('how-to-play-modal');
         const resModal = document.getElementById('result-modal');
         const pnpSetup = document.getElementById('fa-pnp-setup-modal');
-        const pnpEnd = document.getElementById('fa-pnp-end-modal');
+        const pnpEnd = document.getElementById('fa-pnp-result-modal');
         if (
           (htpModal && !htpModal.classList.contains('hidden')) ||
           (resModal && !resModal.classList.contains('hidden')) ||
@@ -657,13 +682,12 @@ FootyUI.bootGamePermalink(
       list.innerHTML = '';
       roundResults.forEach((r) => {
         const row = document.createElement('div');
-        const ownerCls = r.pnpOwner
-          ? r.pnpOwner.playerIndex === 0
-            ? ' fa-pnp-claimed-p1'
-            : ' fa-pnp-claimed-p2'
-          : '';
-        row.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/5 text-xs${ownerCls}`;
-        const statusIcon = r.isCorrect ? '✅' : '❌';
+        row.className =
+          'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/5 text-xs';
+        if (r.pnpOwner) {
+          FootyEngineKit.applySlotOwnerClass?.(row, r.pnpOwner);
+        }
+        const statusIcon = r.isCorrect ? '✅' : r.revealed ? '👁️' : '❌';
         const left = document.createElement('div');
         left.className = 'min-w-0 text-left';
         left.innerHTML = `<div class="font-bold text-white truncate">#${r.round} ${FootyUI.escapeHtml ? FootyUI.escapeHtml(r.challengerName) : r.challengerName}</div><div class="text-[11px] font-mono text-on-surface-variant truncate">${statLabel(r.challengerStatKey)}: ${formatNumber(r.challengerVal)} vs ${formatNumber(r.anchorVal)}</div>`;

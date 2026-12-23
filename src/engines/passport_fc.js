@@ -442,13 +442,26 @@ FootyUI.bootGamePermalink(
       if (!gameOver) restoreInProgressState();
     }
 
+    function revealAllRemaining() {
+      if (typeof varLifecycle !== 'undefined' && varLifecycle) varLifecycle.clearPendingLoss();
+      gameOver = true;
+      const gp = document.getElementById('fa-guess-panel');
+      if (gp) gp.classList.add('hidden');
+      const addLifeBtn = document.getElementById('add-life-btn');
+      if (addLifeBtn) addLifeBtn.classList.add('hidden');
+      const giveUpBtn = document.getElementById('give-up-btn');
+      if (giveUpBtn) giveUpBtn.classList.add('hidden');
+      renderLadderUI();
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: '#10b981',
-      defaultLives: INITIAL_LIVES,
+      initialLives: INITIAL_LIVES,
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
+      revealAllRemaining,
       resetBoardForMatch,
       exitToSolo,
     };
@@ -548,13 +561,10 @@ FootyUI.bootGamePermalink(
         }
 
         const card = document.createElement('div');
-        const ownerClass =
-          isPassed && rec && !isSkipped && rec.pnpOwner
-            ? rec.pnpOwner.playerIndex === 0
-              ? ' fa-pnp-claimed-p1'
-              : ' fa-pnp-claimed-p2'
-            : '';
-        card.className = `p-4 sm:p-5 rounded-2xl border transition-all duration-300 relative z-10 ${cardBorderClass}${ownerClass}`;
+        card.className = `p-4 sm:p-5 rounded-2xl border transition-all duration-300 relative z-10 ${cardBorderClass}`;
+        if (isPassed && rec && !isSkipped && rec.pnpOwner) {
+          FootyEngineKit.applySlotOwnerClass?.(card, rec.pnpOwner);
+        }
 
         // Progressive reveal: Lock future steps until current step is completed (unless game over)
         if (!isCurrent && !isPassed && !gameOver) {
