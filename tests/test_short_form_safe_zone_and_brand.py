@@ -29,11 +29,7 @@ from scripts.brand_tokens import (
     TEXT_CRISP,
     is_rect_in_safe_zone,
 )
-from scripts.render_helpers import (
-    DEFAULT_CAPTION_SAFE_X,
-    DEFAULT_CAPTION_SAFE_Y,
-    get_font,
-)
+from scripts.render_helpers import get_font
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -139,9 +135,6 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
             self.assertIn(f"fonts/{font_filename}", css)
 
     def test_tight_header_stadium_html_brand_and_safe_zone(self):
-        from scripts.render_helpers import render_caption_overlay
-        import render_this_and_that_final_video as tat
-
         html = (REPO_ROOT / "tight_header_stadium.html").read_text(encoding="utf-8")
         self.assertNotIn("fonts.googleapis.com", html)
         self.assertNotIn("#060911", html.upper())
@@ -177,26 +170,6 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
                 FRAME_HEIGHT - footer_bottom,
             )
         )
-
-        # Verify rendered caption pills stay strictly inside [SAFE_LEFT, SAFE_RIGHT] x [SAFE_TOP, SAFE_BOTTOM]
-        for sample_caption in (
-            "This and That! Name players matching Played for Chelsea and Played for Bayern Munich!",
-            "¡Esto y Aquello! ¡Nombra jugadores que cumplan Jugó en el Chelsea y Jugó en el Bayern Munich!",
-        ):
-            pill = render_caption_overlay(
-                sample_caption,
-                width=FRAME_WIDTH,
-                height=FRAME_HEIGHT,
-                safe_x=DEFAULT_CAPTION_SAFE_X,
-                safe_y=tat.CAPTION_SAFE_Y,
-            )
-            alpha = np.asarray(pill)[:, :, 3]
-            ys, xs = np.where(alpha > 20)
-            self.assertGreater(len(xs), 0)
-            self.assertGreaterEqual(int(xs.min()), SAFE_LEFT)
-            self.assertLessEqual(int(xs.max()), SAFE_RIGHT)
-            self.assertGreaterEqual(int(ys.min()), SAFE_TOP)
-            self.assertLessEqual(int(ys.max()), SAFE_BOTTOM)
 
     def test_python_renderers_import_brand_tokens_and_drop_off_brand_colors(self):
         forbidden_tokens = [
@@ -244,12 +217,6 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
                         upper,
                         f"Found off-brand token {bad!r} in {component_path.name}",
                     )
-
-    def test_render_helpers_default_caption_in_safe_zone(self):
-        self.assertGreaterEqual(DEFAULT_CAPTION_SAFE_X[0], SAFE_LEFT)
-        self.assertLessEqual(DEFAULT_CAPTION_SAFE_X[1], SAFE_RIGHT)
-        self.assertGreaterEqual(DEFAULT_CAPTION_SAFE_Y[0], SAFE_TOP)
-        self.assertLessEqual(DEFAULT_CAPTION_SAFE_Y[1], SAFE_BOTTOM)
 
     def test_arcade_layout_constants_and_rendered_frame_in_safe_zone(self):
         import render_arcade_short as arcade
@@ -578,9 +545,8 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
         self.assertLessEqual(int(wxs.max()), bx1 - 24)
         self.assertLess(int(wys.max()), 132, "Wrapped arcade header title overlapped subtitle pill")
 
-    def test_record_real_ui_short_css_offsets_and_caption_defaults(self):
+    def test_record_real_ui_short_css_offsets_in_safe_zone(self):
         import record_real_ui_short as ui_short
-        from scripts.render_helpers import render_caption_overlay
 
         offsets = ui_short.compute_ui_safe_css_offsets()
         scale_x = FRAME_WIDTH / ui_short.VIEWPORT_WIDTH
@@ -600,21 +566,6 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
         source = (REPO_ROOT / "record_real_ui_short.py").read_text(encoding="utf-8")
         self.assertNotIn("safe_x=(70, 1010)", source)
         self.assertNotIn("safe_y=(1465, 1650)", source)
-
-        cap = render_caption_overlay(
-            "Can you name all five top scorers before the countdown hits zero?",
-            width=FRAME_WIDTH,
-            height=FRAME_HEIGHT,
-        )
-        alpha = np.asarray(cap)[:, :, 3]
-        ys, xs = np.where(alpha > 20)
-        self.assertGreaterEqual(int(xs.min()), DEFAULT_CAPTION_SAFE_X[0])
-        self.assertLessEqual(int(xs.max()), DEFAULT_CAPTION_SAFE_X[1])
-        self.assertGreaterEqual(int(ys.min()), DEFAULT_CAPTION_SAFE_Y[0])
-        self.assertLessEqual(int(ys.max()), DEFAULT_CAPTION_SAFE_Y[1])
-        self.assertTrue(
-            is_rect_in_safe_zone(int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
-        )
 
     def test_remotion_intro_modal_and_comparison_card_safe_zone_geometry(self):
         comp_src = (REPO_ROOT / "video_engine" / "src" / "LineMUpComposition.tsx").read_text(

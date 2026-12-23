@@ -15,7 +15,6 @@ import os
 import sys
 import json
 import math
-import asyncio
 import hashlib
 import argparse
 import datetime
@@ -43,10 +42,6 @@ except Exception:
     select_audio_track = None
 
 from audio_sfx import build_audio_track
-from narration_tts import (
-    generate_narration_audio_track_from_cues,
-    pre_synthesize_voice_script,
-)
 from scripts.brand_tokens import (
     DEEP_CHARCOAL_RGB,
     PITCH_BLACK_RGB,
@@ -63,9 +58,7 @@ from scripts.render_helpers import (
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
-    draw_caption_overlay,
     draw_text_with_outline_and_shadow,
-    get_active_caption_text,
     get_font,
     get_n_minus_2_date,
     open_rawvideo_ffmpeg_pipe,
@@ -805,8 +798,6 @@ def render_teammates_frame(
     total_frames: int = 315,
     lang: str = "en",
     render_cache: dict[str, Any] | None = None,
-    caption_text: str | None = None,
-    caption_cache: dict[Any, Image.Image] | None = None,
 ) -> Image.Image:
     """
     Renders a single 1080x1920 frame for the Teammates Short:
@@ -929,88 +920,7 @@ def render_teammates_frame(
             stroke_width=6,
         )
 
-    if caption_text:
-        base = draw_caption_overlay(
-            base,
-            caption_text,
-            cache=caption_cache,
-            safe_x=(60, SAFE_RIGHT - 12),
-            safe_y=(1268, SAFE_BOTTOM - 205),
-            font_size=32,
-            min_font_size=22,
-            max_lines=2,
-            padding_x=24,
-            padding_y=10,
-            line_spacing=6,
-        )
-
     return base
-
-
-async def _synthesize_teammates_voice(
-    puzzle_data: dict[str, Any],
-    round_num: int,
-    duration: float,
-    temp_dir: str,
-    lang: str = "en",
-) -> tuple[str | None, list[dict[str, Any]]]:
-    """
-    Concurrently synthesizes TTS cues via pre_synthesize_voice_script, returning
-    (master_voice_wav_path, resolved_caption_schedule).
-    """
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    main_name = puzzle_data.get("main_player", {}).get(
-        "name", "esta estrella" if norm_lang == "es" else "this star"
-    )
-    teammates = puzzle_data.get("teammates", [])
-    idx = max(0, min(len(teammates) - 1, round_num - 1))
-    tm = teammates[idx] if teammates else {}
-    tm_name = tm.get("name", "")
-    clubs = ", ".join(tm.get("shared_clubs", [])[:2]) or (
-        "el mismo club" if norm_lang == "es" else "the same club"
-    )
-
-    if norm_lang == "es":
-        cue_specs = [
-            ("intro", f"¡Adivina al compañero de {main_name}!", 0.15),
-            ("clue", f"Jugaron juntos en {clubs}.", duration * 0.22),
-            ("reveal", f"¡Es {tm_name}!" if tm_name else "¡Hora de revelar!", duration * 0.72),
-        ]
-    else:
-        cue_specs = [
-            ("intro", f"Guess {main_name}'s teammate!", 0.15),
-            ("clue", f"They played together at {clubs}.", duration * 0.22),
-            ("reveal", f"It's {tm_name}!" if tm_name else "Reveal time!", duration * 0.72),
-        ]
-    script_dict = {key: txt for key, txt, _ in cue_specs if txt}
-    if norm_lang != "en":
-        synthesized = await pre_synthesize_voice_script(script_dict, temp_dir, lang=norm_lang)
-    else:
-        synthesized = await pre_synthesize_voice_script(script_dict, temp_dir)
-
-    cue_placements = []
-    meta_by_wav: dict[str, tuple[str, str]] = {}
-    for key, txt, ts in cue_specs:
-        info = synthesized.get(key)
-        if not info:
-            continue
-        wav_path = info.get("wav_path")
-        if wav_path and os.path.exists(wav_path):
-            cue_placements.append((wav_path, ts))
-            meta_by_wav[wav_path] = (key, info.get("text") or txt)
-
-    if not cue_placements:
-        return None, []
-
-    voice_wav = os.path.join(temp_dir, "voice_master.wav")
-    res_wav, resolved_timeline = generate_narration_audio_track_from_cues(
-        cue_placements, duration, voice_wav, return_timeline=True
-    )
-    caption_schedule: list[dict[str, Any]] = []
-    for entry in resolved_timeline:
-        key, txt = meta_by_wav.get(entry.get("wav_path", ""), ("", ""))
-        caption_schedule.append({**entry, "key": key, "text": txt})
-    return res_wav, caption_schedule
 
 
 def render_teammates_video(
@@ -1021,12 +931,11 @@ def render_teammates_video(
     audio_path: str | None = None,
     duration: float = DURATION_SEC,
     fps: int = FPS,
-    no_tts: bool = False,
     offline_portrait: bool = False,
     lang: str = "en",
 ) -> str:
     """
-    Renders 1080x1920 vertical MP4 for the Teammates puzzle with SFX & optional TTS.
+    Renders 1080x1920 vertical MP4 for the Teammates puzzle with BGM & SFX.
     """
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     total_frames = max(1, int(round(duration * fps)))
@@ -1063,21 +972,7 @@ def render_teammates_video(
         os.makedirs(out_dir, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as temp_dir:
-        # 3. Build SFX + optional TTS audio track before opening FFmpeg pipe
-        voice_wav = None
-        caption_schedule: list[dict[str, Any]] = []
-        if not no_tts:
-            try:
-                voice_wav, caption_schedule = asyncio.run(
-                    _synthesize_teammates_voice(
-                        puzzle_data, round_num, duration, temp_dir, lang=norm_lang
-                    )
-                )
-            except Exception as e:
-                print(f"⚠️ TTS unavailable, falling back to SFX only: {e}")
-                voice_wav = None
-                caption_schedule = []
-
+        # 3. Build BGM + SFX audio track before opening FFmpeg pipe
         sfx_events = [
             ("whoosh", 0.05),
             ("whoosh", duration * 0.15),
@@ -1096,7 +991,6 @@ def render_teammates_video(
             sfx_events,
             duration,
             master_wav,
-            voice_wav_path=voice_wav,
             music_bed_path=music_bed,
         )
 
@@ -1113,7 +1007,6 @@ def render_teammates_video(
         )
         fallback_bg = create_fallback_background(WIDTH, HEIGHT)
         render_cache: dict[str, Any] = {"fallback_bg_id": id(fallback_bg)}
-        caption_cache: dict[Any, Image.Image] = {}
         try:
             with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
                 for f_idx in range(total_frames):
@@ -1126,7 +1019,6 @@ def render_teammates_video(
                         if ret and frame is not None:
                             bg_frame = frame
 
-                    active_caption = get_active_caption_text(caption_schedule, f_idx / fps)
                     pil_frame = render_teammates_frame(
                         bg_frame,
                         puzzle_data,
@@ -1136,8 +1028,6 @@ def render_teammates_video(
                         total_frames=total_frames,
                         lang=norm_lang,
                         render_cache=render_cache,
-                        caption_text=active_caption,
-                        caption_cache=caption_cache,
                     )
                     pipe_stdin.write(pil_frame.convert("RGB").tobytes())
         finally:
@@ -1165,17 +1055,14 @@ def main():
     )
     parser.add_argument("--fps", type=int, default=FPS, help="Frames per second (default 30)")
     parser.add_argument(
-        "--no-tts", action="store_true", help="Disable edge-tts narration (fast / offline mode)"
-    )
-    parser.add_argument(
-        "--fast", action="store_true", help="Fast test mode (2.0s duration, no TTS, no B-roll)"
+        "--fast", action="store_true", help="Fast test mode (2.0s duration, no B-roll)"
     )
     parser.add_argument(
         "--lang",
         type=str,
         default="en",
         choices=["en", "es"],
-        help="Language for on-screen text, captions, and narration (en or es)",
+        help="Language for on-screen text and post metadata (en or es)",
     )
     parser.add_argument(
         "--audio", type=str, default=None, help="Optional custom background music WAV path"
@@ -1221,7 +1108,6 @@ def main():
         )
 
     dur = 2.0 if args.fast else args.duration
-    no_tts = True if args.fast else args.no_tts
     bg = "" if args.fast else args.bg
 
     render_teammates_video(
@@ -1232,7 +1118,6 @@ def main():
         audio_path=args.audio,
         duration=dur,
         fps=args.fps,
-        no_tts=no_tts,
         lang=args.lang,
     )
 

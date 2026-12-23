@@ -160,8 +160,6 @@ class TestRecordRealUiShortStreaming(unittest.TestCase):
                 patch.object(rru, "acquire_recording_lock", return_value=None),
                 patch.object(rru, "release_recording_lock"),
                 patch.object(rru, "async_playwright", return_value=FakeAsyncPlaywright()),
-                patch.object(rru, "pre_synthesize_voice_script", new=AsyncMock(return_value={})),
-                patch.object(rru, "generate_narration_audio_track_from_cues", return_value=None),
                 patch.object(rru, "build_audio_track") as mock_audio,
                 patch.object(rru, "open_rawvideo_ffmpeg_pipe", side_effect=fake_pipe),
                 patch.object(rru, "mux_audio_to_video", side_effect=fake_mux) as mock_mux,
@@ -405,7 +403,6 @@ class TestAvatarLayerAndThisAndThatCleanup(unittest.TestCase):
         with (
             patch.object(rtat, "async_playwright", return_value=FakeAsyncPlaywright()),
             patch.object(rtat, "verify_brand_fonts_loaded", new=AsyncMock(return_value=[])),
-            patch.object(rtat, "pre_synthesize_voice_script", new=AsyncMock(return_value={})),
             patch.object(rtat, "open_rawvideo_ffmpeg_pipe", side_effect=failing_pipe),
         ):
             with self.assertRaises(RuntimeError):
