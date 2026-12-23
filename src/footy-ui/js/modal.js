@@ -1051,6 +1051,17 @@ export function FootyModal(cfg, facade) {
                   drawActiveCard(res.challenge, res);
                 } else if (res?.status === 'pending_sync' || res?.terminal) {
                   drawActiveCard(res.challenge || activeOc, res);
+                  if (res?.status === 'pending_sync') {
+                    window.FootyUI?.toast?.(
+                      uiT(
+                        'oc_submit_unsynced',
+                        isEs
+                          ? 'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
+                          : "Score saved on this device, but couldn't sync to the live leaderboard right now."
+                      ),
+                      'error'
+                    );
+                  }
                 }
               })
               .catch(() => {});

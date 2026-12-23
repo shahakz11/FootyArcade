@@ -72,7 +72,7 @@ def get_authenticated_service():
 
     if os.path.exists(TOKEN_JSON_FILE):
         try:
-            with open(TOKEN_JSON_FILE, "r", encoding="utf-8") as f:
+            with open(TOKEN_JSON_FILE, encoding="utf-8") as f:
                 from google.oauth2.credentials import Credentials
 
                 credentials = Credentials.from_authorized_user_info(json.load(f))

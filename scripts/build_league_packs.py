@@ -456,7 +456,7 @@ def _build_expanded_alias_map(root_dir: str) -> dict[str, str]:
     alias_map = dict(fetch_daily.get_club_alias_map(fetch_daily.load_aliases_config()))
     clubs_path = os.path.join(root_dir, "all_clubs.json")
     if os.path.isfile(clubs_path):
-        with open(clubs_path, "r", encoding="utf-8") as f:
+        with open(clubs_path, encoding="utf-8") as f:
             all_clubs = json.load(f)
         for entry in all_clubs:
             if not isinstance(entry, dict):
@@ -485,7 +485,7 @@ def _build_league_club_matchers(
     scorers_clubs: dict[str, set[str]] = defaultdict(set)
     scorers_csv = os.path.join(root_dir, "daily_scorers_games.csv")
     if os.path.isfile(scorers_csv):
-        with open(scorers_csv, "r", encoding="utf-8") as f:
+        with open(scorers_csv, encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 target = (row.get("selected_target") or "").strip()
                 club = (row.get("club_name") or "").strip()
@@ -499,7 +499,7 @@ def _build_league_club_matchers(
     linem_clubs: dict[str, set[str]] = defaultdict(set)
     linem_json = os.path.join(root_dir, "data", "daily_linem_up_games.json")
     if os.path.isfile(linem_json):
-        with open(linem_json, "r", encoding="utf-8") as f:
+        with open(linem_json, encoding="utf-8") as f:
             for match in json.load(f):
                 comp = (match.get("competition_name") or "").strip()
                 if not comp:
@@ -533,7 +533,7 @@ def _load_top_scorers_packs(root_dir: str, league_configs: list[dict]) -> dict[s
     """Build deduplicated Top Scorers puzzles per domestic, continental, and international league."""
     csv_path = os.path.join(root_dir, "daily_scorers_games.csv")
     by_day: dict[int, list[dict]] = defaultdict(list)
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
@@ -542,7 +542,7 @@ def _load_top_scorers_packs(root_dir: str, league_configs: list[dict]) -> dict[s
     wc_scorers_path = os.path.join(root_dir, "data", "world_cup_top_scorers.json")
     wc_tournaments: list[dict] = []
     if os.path.isfile(wc_scorers_path):
-        with open(wc_scorers_path, "r", encoding="utf-8") as f:
+        with open(wc_scorers_path, encoding="utf-8") as f:
             raw_wc = json.load(f)
             if isinstance(raw_wc, list):
                 wc_tournaments = raw_wc
@@ -642,7 +642,7 @@ def _load_top_transfers_packs(
     # 1. Club transfers
     club_csv = os.path.join(root_dir, "daily_transfer_games.csv")
     by_day_club: dict[int, list[dict]] = defaultdict(list)
-    with open(club_csv, "r", encoding="utf-8") as f:
+    with open(club_csv, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             day = int(row.get("game_day", 0) or 0)
             by_day_club[day].append(row)
@@ -711,7 +711,7 @@ def _load_top_transfers_packs(
     # 2. International (World Cup) nationality transfers
     nat_csv = os.path.join(root_dir, "daily_nationality_transfer_games.csv")
     by_day_nat: dict[int, list[dict]] = defaultdict(list)
-    with open(nat_csv, "r", encoding="utf-8") as f:
+    with open(nat_csv, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             day = int(row.get("game_day", 0) or 0)
             by_day_nat[day].append(row)
@@ -769,12 +769,12 @@ def _load_top_transfers_packs(
 def _load_linem_up_packs(root_dir: str, league_configs: list[dict]) -> dict[str, list[dict]]:
     """Build Lin'em Up packs filtered by competition_name, newest match first."""
     linem_json = os.path.join(root_dir, "data", "daily_linem_up_games.json")
-    with open(linem_json, "r", encoding="utf-8") as f:
+    with open(linem_json, encoding="utf-8") as f:
         all_matches = json.load(f)
 
     wc_linem_json = os.path.join(root_dir, "data", "world_cup_linem_up.json")
     if os.path.isfile(wc_linem_json):
-        with open(wc_linem_json, "r", encoding="utf-8") as f:
+        with open(wc_linem_json, encoding="utf-8") as f:
             wc_matches = json.load(f)
             if isinstance(wc_matches, list):
                 all_matches = [*all_matches, *wc_matches]
@@ -857,7 +857,7 @@ def _load_transfer_destination_packs(
     """Build Transfer Destination packs filtered by league transfer_clubs or World Cup champion nations."""
     csv_path = os.path.join(root_dir, "daily_destination_games.csv")
     by_day: dict[int, list[dict]] = defaultdict(list)
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
@@ -999,7 +999,7 @@ def _load_teammates_packs(
     all_puzzles: list[tuple[int, dict, set[str]]] = []
     seen_players: set[str] = set()
 
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         rows = sorted(csv.DictReader(f), key=lambda r: int(r.get("game_day", 0) or 0))
 
     for row in rows:
@@ -1117,7 +1117,7 @@ def _parse_passport_fc_entries(root_dir: str) -> list[tuple[int, int, int, dict]
     """Parse deduplicated Passport FC puzzles as (qual_hits, champ_hits, day, game_data)."""
     csv_path = os.path.join(root_dir, "daily_passport_fc_games.csv")
     by_day: dict[int, list[dict]] = defaultdict(list)
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
@@ -1252,7 +1252,7 @@ def _load_this_and_that_packs(
     all_entries: list[tuple[int, dict, list[str]]] = []
     seen_sigs: set[tuple[str, str]] = set()
 
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         rows = sorted(csv.DictReader(f), key=lambda r: int(r.get("game_day", 0) or 0))
 
     for row in rows:
@@ -1353,7 +1353,7 @@ def _load_club_connect_packs(
     """Build Club Connect packs from daily_transfer_games.csv for domestic/CL hubs."""
     club_csv = os.path.join(root_dir, "daily_transfer_games.csv")
     by_day: dict[int, list[dict]] = defaultdict(list)
-    with open(club_csv, "r", encoding="utf-8") as f:
+    with open(club_csv, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
@@ -1434,7 +1434,7 @@ def _load_player_chain_packs(
     """Build compact Player Chain packs for all 7 hubs (capped per league to respect hosting budget)."""
     csv_path = os.path.join(root_dir, "daily_player_chain_games.csv")
     by_day: dict[int, list[dict]] = defaultdict(list)
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
@@ -1552,7 +1552,7 @@ def _load_played_with_packs(
     """Build Played With packs from daily_played_with_games.csv for all 7 hubs."""
     csv_path = os.path.join(root_dir, "daily_played_with_games.csv")
     by_day: dict[int, list[dict]] = defaultdict(list)
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
@@ -1691,7 +1691,7 @@ def _load_anyone_but_packs(
     """Build Anyone But packs from daily_anyone_but_games.csv for all 7 hubs."""
     csv_path = os.path.join(root_dir, "daily_anyone_but_games.csv")
     by_day: dict[int, list[dict]] = defaultdict(list)
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
@@ -2324,7 +2324,7 @@ def main() -> None:
         f"{total_bytes / 1024:.1f} KB / {total_bytes / (1024 * 1024):.2f} MiB):"
     )
     for p in manifests:
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             d = json.load(f)
         pack_dir = os.path.dirname(p)
         pack_bytes = sum(

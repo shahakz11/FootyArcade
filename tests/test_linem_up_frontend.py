@@ -29,7 +29,7 @@ ALL_COMPILED_LINEM_UP_PATHS = [
 
 class TestLinemUpFrontend(unittest.TestCase):
     def test_games_json_entry(self):
-        with open(GAMES_JSON, "r", encoding="utf-8") as f:
+        with open(GAMES_JSON, encoding="utf-8") as f:
             games = json.load(f)
         linem_up = next((g for g in games if g.get("id") == "linem_up"), None)
         self.assertIsNotNone(linem_up, "linem_up entry missing from games.json")
@@ -44,7 +44,7 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertTrue(os.path.exists(COMPILED_ES), "Spanish compiled game missing")
 
     def test_required_dom_ids_in_compiled_html(self):
-        with open(COMPILED_EN, "r", encoding="utf-8") as f:
+        with open(COMPILED_EN, encoding="utf-8") as f:
             html = f.read()
 
         required_ids = [
@@ -81,7 +81,7 @@ class TestLinemUpFrontend(unittest.TestCase):
             self.assertIn(f'id="{elem_id}"', html, f"Missing required element ID: {elem_id}")
 
     def test_css_variables_and_dark_tokens(self):
-        with open(COMPILED_EN, "r", encoding="utf-8") as f:
+        with open(COMPILED_EN, encoding="utf-8") as f:
             html = f.read()
 
         self.assertIn("--fa-accent-rgb: 163, 230, 53", html)
@@ -90,11 +90,9 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertIn("DAILY_LINEMUP_GAME", html)
 
     def test_user_reported_requirements(self):
-        with open(COMPILED_EN, "r", encoding="utf-8") as f:
+        with open(COMPILED_EN, encoding="utf-8") as f:
             html = f.read()
-        with open(
-            os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), encoding="utf-8") as f:
             engine = f.read()
 
         # 1. Add life button present and wired
@@ -151,7 +149,7 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertIn("FootyEngineKit.createStandardUI(", engine)
         self.assertIn("closeOnBackdrop", engine)
         with open(
-            os.path.join(BASE_DIR, "games", "footy-engine-kit.js"), "r", encoding="utf-8"
+            os.path.join(BASE_DIR, "games", "footy-engine-kit.js"), encoding="utf-8"
         ) as kit_f:
             self.assertIn("new FootyUI.FootyModal(", kit_f.read())
         self.assertNotIn(
@@ -188,9 +186,7 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertIn("PUZZLE #1", html)
 
         # 18. Spanish localization checks
-        with open(
-            os.path.join(BASE_DIR, "es", "games", "linem_up.html"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(BASE_DIR, "es", "games", "linem_up.html"), encoding="utf-8") as f:
             es_html = f.read()
         self.assertIn("ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)", es_html)
         self.assertIn("ACERTADOS", es_html)
@@ -204,9 +200,7 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertEqual(len(en_files), 8, f"Expected 8 EN linem_up pages, found {len(en_files)}")
         self.assertEqual(len(es_files), 8, f"Expected 8 ES linem_up pages, found {len(es_files)}")
 
-        with open(
-            os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), encoding="utf-8") as f:
             engine = f.read()
         self.assertIn(
             "FootyUI.isPlayerMatch(matchedPlayer, p.player_name)",
@@ -218,7 +212,7 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertNotIn("pWords.includes(normGuess)", engine)
 
         for path in [TEMPLATE_PATH] + en_files + es_files:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             self.assertIn("engines/linem_up.min.js?v=", html, f"{path} missing linem_up engine tag")
 
@@ -304,9 +298,7 @@ console.log('PASS');
         self.assertIn("PASS", proc.stdout)
 
     def test_no_duplicate_progress_and_replay_handlers(self):
-        with open(
-            os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), encoding="utf-8") as f:
             engine = f.read()
         for fn_name in ("saveGameProgress", "checkAlreadyPlayed", "restoreInProgressState"):
             matches = re.findall(rf"\bfunction\s+{fn_name}\s*\(", engine)
@@ -319,14 +311,12 @@ console.log('PASS');
         self.assertEqual(len(ALL_COMPILED_LINEM_UP_PATHS), 16)
         for path in all_paths:
             self.assertTrue(os.path.exists(path), f"Missing Lin'em Up file: {path}")
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             self.assertIn("engines/linem_up.min.js?v=", html)
 
     def test_no_undated_localstorage_progress_reads_or_writes(self):
-        with open(
-            os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), encoding="utf-8") as f:
             engine = f.read()
         forbidden_patterns = [
             re.compile(

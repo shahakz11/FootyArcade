@@ -32,7 +32,7 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         """Verify that all puzzle days (1..cycleDays) have at least 2 distinct transfers."""
         import json as _json
 
-        with open("games.json", "r", encoding="utf-8") as f:
+        with open("games.json", encoding="utf-8") as f:
             cycle_days = next(
                 int(g["cycleDays"]) for g in _json.load(f) if g["id"] == "transfer_destination"
             )
@@ -48,7 +48,7 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         """Verify all cycle days in daily_transfer_games.csv have 10 unique players with transfer_fee >= 6M."""
         import json as _json
 
-        with open("games.json", "r", encoding="utf-8") as f:
+        with open("games.json", encoding="utf-8") as f:
             cycle_days = next(
                 int(g["cycleDays"]) for g in _json.load(f) if g["id"] == "top_transfers"
             )
@@ -385,7 +385,7 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         normalized_alias_map = build_normalized_club_alias_map(alias_map)
 
         lookups = 0
-        with open("daily_destination_games.csv", "r", encoding="utf-8") as f:
+        with open("daily_destination_games.csv", encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 for col in ("from_club_name", "to_club_name"):
                     club = row.get(col, "")
@@ -697,7 +697,7 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         )
         by_key = defaultdict(lambda: {"from": set(), "to": set()})
         for path in csvs:
-            with open(path, "r", encoding="utf-8", newline="") as f:
+            with open(path, encoding="utf-8", newline="") as f:
                 for row in csv.DictReader(f):
                     dt = str(row.get("transfer_date") or "").strip()[:10]
                     self.assertLessEqual(
@@ -737,7 +737,7 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         pack_files = sorted(glob.glob("games/league-packs/*/transfer_destination/*.json"))
         self.assertEqual(len(pack_files), 63)
         for fp in pack_files:
-            with open(fp, "r", encoding="utf-8") as f:
+            with open(fp, encoding="utf-8") as f:
                 data = json.load(f)
             items = data if isinstance(data, list) else data.get("puzzles", [])
             for item in items:

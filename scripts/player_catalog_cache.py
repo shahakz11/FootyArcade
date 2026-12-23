@@ -206,7 +206,7 @@ def load_json_cached(path):
     if cached is not _MISSING:
         return cached
 
-    with open(abs_path, "r", encoding="utf-8") as f:
+    with open(abs_path, encoding="utf-8") as f:
         data = json.load(f)
 
     _evict_stale_path_entries(_JSON_CACHE, abs_path, key)
@@ -285,7 +285,7 @@ def load_raw_all_players(path=None):
     if cached is not None:
         return cached
 
-    with open(abs_path, "r", encoding="utf-8") as f:
+    with open(abs_path, encoding="utf-8") as f:
         raw_data = json.load(f)
 
     result = tuple(raw_data) if isinstance(raw_data, list) else raw_data
@@ -679,7 +679,7 @@ def load_cached_shard_player_ids(shard_dir=None):
     for fname, _mtime_ns, _size in entries:
         fpath = os.path.join(abs_dir, fname)
         try:
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 rows = json.load(f)
         except Exception:
             continue
