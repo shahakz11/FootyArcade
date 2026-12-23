@@ -26,8 +26,10 @@ from typing import Any
 
 try:
     from scripts.alias_utils import normalize_nfd_text as normalize_str
+    from scripts.video_copy_i18n import format_linem_up_subtitle
 except ImportError:
     from alias_utils import normalize_nfd_text as normalize_str
+    from video_copy_i18n import format_linem_up_subtitle
 
 import numpy as np
 
@@ -1061,7 +1063,12 @@ class LineUpVideoExtractor:
 
         video_id = f"linemup_day_{game_day}_{game.get('game_id', 0)}"
         title = game.get("clash_name", f"{home_club_name} vs {away_club_name}")
-        subtitle = f"{game.get('competition_name', game.get('competition', 'Football'))} {game.get('season', '')} {game.get('round', '')}".strip()
+        subtitle = format_linem_up_subtitle(
+            game.get("competition_name") or game.get("competition", "Football"),
+            season=game.get("season", ""),
+            match_round=game.get("round", ""),
+            lang=norm_lang,
+        )
 
         payload = {
             # snake_case

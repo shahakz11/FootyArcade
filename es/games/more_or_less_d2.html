@@ -56,14 +56,14 @@ content="Juega gratis al quiz diario de fútbol Mayor o Menor en 10 rondas. Pred
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=35" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=35" />
-<link rel="modulepreload" href="../../games/chunks/chunk-KLYPKVT3.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-OMU3X5C5.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=35"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=35" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=36" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=36" />
+<link rel="modulepreload" href="../../games/chunks/chunk-M63XZ7AP.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-VFVQXLSC.js"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=36"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=36" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=35"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=36"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -794,9 +794,9 @@ Guía de Estrategia de Más o Menos
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=35"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=35"></script>
-<script defer src="../../games/footy-permalink.min.js?v=35"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=36"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=36"></script>
+<script defer src="../../games/footy-permalink.min.js?v=36"></script>
 
 <script id="daily-game-data">
         const DAILY_MOREORLESS_GAME = {"game_day": 10, "total_rounds": 10, "chain": [{"player_id": 50174, "name": "Danny Rose", "nationality": "England", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/50174-1518794758.jpg?lm=1", "stat_key": "overall.total_goals", "stat_value": 11, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 574671, "name": "Strahinja Pavlović", "nationality": "Serbia", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/574671-1757664768.jpg?lm=1", "stat_key": "international.goals", "stat_value": 4, "flag": "🇷🇸"}, {"player_id": 567576, "name": "Elliot Anderson", "nationality": "England", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/567576-1696453772.jpg?lm=1", "stat_key": "international.caps", "stat_value": 2, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 3160, "name": "John Terry", "nationality": "England", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/3160-1462887884.jpg?lm=1", "stat_key": "international.goals", "stat_value": 6, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 543382, "name": "Mohamed Camara", "nationality": "Mali", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/543382-1601103576.png?lm=1", "stat_key": "overall.total_goals", "stat_value": 12, "disambiguation": "Red Bull Salzburg", "flag": "🇲🇱"}, {"player_id": 735573, "name": "Richard Ríos", "nationality": "Colombia", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/735573-1779797805.jpg?lm=1", "stat_key": "club.assists", "stat_value": 17, "flag": "🇨🇴"}, {"player_id": 442891, "name": "Martin Terrier", "nationality": "France", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/442891-1727378397.jpg?lm=1", "stat_key": "international.caps", "stat_value": 13, "flag": "🇫🇷"}, {"player_id": 461883, "name": "Calvin Bassey", "nationality": "Nigeria", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/461883-1662989506.jpg?lm=1", "stat_key": "overall.total_goals", "stat_value": 6, "flag": "🇳🇬"}, {"player_id": 279455, "name": "Harry Wilson", "nationality": "Wales", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/279455-1782301614.jpg?lm=1", "stat_key": "international.goals", "stat_value": 14, "flag": "🏴󠁧󠁢󠁷󠁬󠁳󠁿"}, {"player_id": 157509, "name": "Kurt Zouma", "nationality": "France", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/157509-1759999479.png?lm=1", "stat_key": "club.goals", "stat_value": 24, "flag": "🇫🇷"}, {"player_id": 59016, "name": "David Alaba", "nationality": "Austria", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/59016-1684921582.jpeg?lm=1", "stat_key": "international.goals", "stat_value": 15, "flag": "🇦🇹"}]};
@@ -819,7 +819,7 @@ Guía de Estrategia de Más o Menos
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=35"></script>
-<script defer src="../../games/engines/more_or_less.min.js?v=35"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=36"></script>
+<script defer src="../../games/engines/more_or_less.min.js?v=36"></script>
 </body>
 </html>

@@ -63,8 +63,14 @@ from scripts.render_helpers import (
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_uploader_utils import get_operational_date
+from scripts.video_copy_i18n import (
+    format_player_fifa_badge,
+    get_cta_display_url,
+    localize_country_name,
+)
 from audio_sfx import (
     SAMPLE_RATE,
+    apply_linear_fade_out,
     generate_whoosh_sound,
     generate_car_drive_sound,
     generate_correct_sound,
@@ -556,7 +562,7 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
 
     clean_tag = player.replace(" ", "").replace("'", "").replace("-", "")
 
-    from scripts.social_config import build_utm_url
+    from scripts.social_config import build_utm_url, format_platform_cta_url
 
     utm_content = "es" if norm_lang == "es" else None
     yt_mode_url = build_utm_url(
@@ -574,13 +580,12 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
         lang=norm_lang,
         content=utm_content,
     )
-    ig_mode_url = build_utm_url(
-        source="instagram",
+    ig_mode_url = format_platform_cta_url(
+        platform="instagram",
         medium="reels",
         campaign="career_flight_daily",
         game_id="transfer_destination",
         lang=norm_lang,
-        content=utm_content,
     )
 
     leg_bullets = []
@@ -829,7 +834,13 @@ def build_video_timeline(puzzle_data):
 # ─────────────────────────────────────────────────────────────
 # Audio Track Generator
 # ─────────────────────────────────────────────────────────────
-def synthesize_career_audio(timeline, output_wav_path, music_bed_path=None, music_bed_gain=0.32):
+def synthesize_career_audio(
+    timeline,
+    output_wav_path,
+    music_bed_path=None,
+    music_bed_gain=0.32,
+    fade_out_sec: float = 1.5,
+):
     """Builds energetic sports audio track with jet whooshes, engine zooms, arrival chimes, and curated or procedural bed."""
     total_samples = int(SAMPLE_RATE * timeline["total_duration"])
     audio = np.zeros(total_samples, dtype=np.float32)
@@ -877,6 +888,13 @@ def synthesize_career_audio(timeline, output_wav_path, music_bed_path=None, musi
     max_val = np.max(np.abs(audio))
     if max_val > 0.01:
         audio = (audio / max_val) * 0.92
+
+    audio = apply_linear_fade_out(
+        audio,
+        timeline["total_duration"],
+        fade_out_sec=fade_out_sec,
+        sample_rate=SAMPLE_RATE,
+    )
 
     audio_int16 = (audio * 32767).astype(np.int16)
     import scipy.io.wavfile as wavfile
@@ -1248,9 +1266,8 @@ def render_flight_frame(
             )
 
         # City & Country
-        city_line = (
-            f"{disp_loc['city'].upper()}, {disp_loc['country'].upper()} [{disp_loc['code']}]"
-        )
+        localized_country = localize_country_name(disp_loc["country"], lang=norm_lang)
+        city_line = f"{disp_loc['city'].upper()}, {localized_country.upper()} [{disp_loc['code']}]"
         marker_color = (
             (255, 200, 0, 255) if (not is_intro and is_car_leg) else rgba(PITCH_NEON_RGB, 255)
         )
@@ -1389,9 +1406,9 @@ def render_flight_frame(
         )
         draw.text(
             (card_x + card_w // 2, card_y + 180),
-            "¿ADIVINAS LA CARRERA DE HOY? JUEGA EN PLAYMAKER.BEST/ES"
+            f"¿ADIVINAS LA CARRERA DE HOY? JUEGA EN {get_cta_display_url('es', uppercase=True)}"
             if norm_lang == "es"
-            else "CAN YOU GUESS TODAY'S CAREER? PLAY ON PLAYMAKER.BEST",
+            else f"CAN YOU GUESS TODAY'S CAREER? PLAY ON {get_cta_display_url('en', uppercase=True)}",
             fill=rgba(PITCH_NEON_RGB, 255),
             font=get_font(17 if norm_lang == "es" else 18, True, role="ui"),
             anchor="mm",
@@ -1430,7 +1447,7 @@ def render_flight_frame(
             outline=rgba(PITCH_NEON_RGB, 210),
             width=2,
         )
-        badge_text = f"{player_name.upper()} [{puzzle_data.get('nationality', '')[:3].upper()}]"
+        badge_text = format_player_fifa_badge(player_name, puzzle_data.get("nationality", ""))
         badge_fitted = fit_career_flight_hud_text(
             "portrait_badge", badge_text, lang=norm_lang, render_cache=render_cache
         )
@@ -1445,7 +1462,7 @@ def render_flight_frame(
     # 9. Brand Watermark & Link (Bottom Left, strictly above caption safe zone & y <= 1520)
     draw.text(
         (60, SAFE_BOTTOM - 215),
-        "playmaker.best/es" if norm_lang == "es" else "playmaker.best",
+        get_cta_display_url(norm_lang),
         fill=rgba(PITCH_NEON_RGB, 245),
         font=get_font(30, True, role="ui"),
     )

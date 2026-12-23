@@ -128,6 +128,69 @@ class TestSocialConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             social_config.build_utm_url(source="youtube", medium="")
 
+    def test_format_platform_cta_url_returns_clean_domains_for_ig_tiktok_and_utm_for_youtube(self):
+        self.assertEqual(
+            social_config.format_platform_cta_url("instagram", medium="reels", lang="en"),
+            "playmaker.best",
+        )
+        self.assertEqual(
+            social_config.format_platform_cta_url("instagram", medium="reels", lang="es"),
+            "playmaker.best/es/",
+        )
+        self.assertEqual(
+            social_config.format_platform_cta_url("tiktok", medium="video", lang="en"),
+            "playmaker.best",
+        )
+        self.assertEqual(
+            social_config.format_platform_cta_url("tiktok", medium="video", lang="es"),
+            "playmaker.best/es/",
+        )
+
+        yt_en = social_config.format_platform_cta_url(
+            "youtube", medium="shorts", game_id="top_transfers", lang="en"
+        )
+        _assert_valid_utm_url(
+            self,
+            yt_en,
+            expected_source="youtube",
+            expected_medium="shorts",
+            expected_path="/games/top_transfers.html",
+        )
+
+        yt_es = social_config.format_platform_cta_url(
+            "youtube", medium="shorts", game_id="top_transfers", lang="es"
+        )
+        qs_es = _assert_valid_utm_url(
+            self,
+            yt_es,
+            expected_source="youtube",
+            expected_medium="shorts",
+            expected_path="/es/games/top_transfers.html",
+        )
+        self.assertEqual(qs_es.get("utm_content"), ["es"])
+
+        with self.assertRaises(ValueError):
+            social_config.format_platform_cta_url("snapchat")
+
+    def test_strip_playmaker_urls_to_display_domain(self):
+        raw_en = (
+            "Play today at https://playmaker.best/games/top_transfers.html"
+            "?utm_source=instagram&utm_medium=reels&utm_campaign=top_transfers_daily!"
+        )
+        cleaned_en = social_config.strip_playmaker_urls_to_display_domain(raw_en, lang="en")
+        self.assertEqual(cleaned_en, "Play today at playmaker.best!")
+        self.assertNotIn("utm_", cleaned_en)
+        self.assertNotIn("https://", cleaned_en)
+
+        raw_es = (
+            "Juega en https://playmaker.best/es/games/top_transfers.html"
+            "?utm_source=instagram&utm_medium=reels&utm_content=es."
+        )
+        cleaned_es = social_config.strip_playmaker_urls_to_display_domain(raw_es, lang="es")
+        self.assertEqual(cleaned_es, "Juega en playmaker.best/es/.")
+        self.assertNotIn("utm_", cleaned_es)
+        self.assertNotIn("https://", cleaned_es)
+
 
 class TestPlatformCommentReplies(unittest.TestCase):
     def test_youtube_replies_never_emit_link_in_bio_and_include_utm_url(self):
@@ -189,35 +252,71 @@ class TestPlatformCommentReplies(unittest.TestCase):
             "Luka Modrić", platform="instagram", is_played_with=True
         )
         self.assertIn("link in bio", ig_msg.lower())
+        self.assertIn("playmaker.best", ig_msg)
+        self.assertNotIn("https://", ig_msg)
+        self.assertNotIn("utm_", ig_msg)
+
+    def test_tiktok_replies_emit_clean_domain_without_utm_params(self):
+        mode_count = social_config.get_active_mode_count()
+        for is_played_with in (False, True):
+            en_templates = social_config.get_comment_reply_templates(
+                platform="tiktok",
+                is_played_with=is_played_with,
+                game_id="played_with" if is_played_with else "player_chain",
+                lang="en",
+            )
+            self.assertEqual(len(en_templates), 5)
+            for tmpl in en_templates:
+                rendered = tmpl.format(player="Kylian Mbappé")
+                self.assertIn("playmaker.best", rendered)
+                self.assertNotIn("playmaker.best/es/", rendered)
+                self.assertNotIn("https://", rendered)
+                self.assertNotIn("utm_", rendered)
+            self.assertTrue(any(str(mode_count) in t for t in en_templates))
+
+            es_templates = social_config.get_comment_reply_templates(
+                platform="tiktok",
+                is_played_with=is_played_with,
+                game_id="played_with" if is_played_with else "player_chain",
+                lang="es",
+            )
+            self.assertEqual(len(es_templates), 5)
+            for tmpl in es_templates:
+                rendered = tmpl.format(player="Luka Modrić")
+                self.assertIn("playmaker.best/es/", rendered)
+                self.assertNotIn("https://", rendered)
+                self.assertNotIn("utm_", rendered)
+            self.assertTrue(any(str(mode_count) in t for t in es_templates))
 
 
 class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
-    def test_instagram_and_tiktok_captions_emit_utm_and_live_mode_count(self):
+    def test_instagram_and_tiktok_captions_emit_clean_domains_and_live_mode_count(self):
         mode_count = social_config.get_active_mode_count()
         ig_cap = instagram_uploader.build_instagram_caption("top_transfers", "Real Madrid")
         self.assertIn(f"{mode_count} free daily games", ig_cap)
         self.assertNotIn("6 free daily", ig_cap.lower())
-        ig_urls = URL_RE.findall(ig_cap)
-        self.assertTrue(ig_urls)
-        _assert_valid_utm_url(
-            self,
-            ig_urls[0],
-            expected_source="instagram",
-            expected_medium="reels",
-            expected_path="/games/top_transfers.html",
-        )
+        self.assertIn("playmaker.best", ig_cap)
+        self.assertIn("link in bio", ig_cap.lower())
+        self.assertNotIn("https://", ig_cap)
+        self.assertNotIn("utm_", ig_cap)
+        self.assertEqual(instagram_uploader._detect_instagram_post_lang(ig_cap), "en")
 
         tt_cap = tiktok_uploader.build_tiktok_caption("top_transfers", "Real Madrid")
         self.assertNotIn("link in bio", tt_cap.lower())
-        tt_urls = URL_RE.findall(tt_cap)
-        self.assertTrue(tt_urls)
-        _assert_valid_utm_url(
-            self,
-            tt_urls[0],
-            expected_source="tiktok",
-            expected_medium="video",
-            expected_path="/games/top_transfers.html",
+        self.assertIn("playmaker.best", tt_cap)
+        self.assertNotIn("https://", tt_cap)
+        self.assertNotIn("utm_", tt_cap)
+
+        raw_utm_cap = (
+            "Play today at https://playmaker.best/games/top_transfers.html"
+            "?utm_source=instagram&utm_medium=reels&utm_campaign=top_transfers_daily "
+            "(link in bio!) #reels #football"
         )
+        cleaned_tt = tiktok_uploader.clean_tiktok_caption(raw_utm_cap, lang="en")
+        self.assertIn("playmaker.best", cleaned_tt)
+        self.assertNotIn("https://", cleaned_tt)
+        self.assertNotIn("utm_", cleaned_tt)
+        self.assertNotIn("link in bio", cleaned_tt.lower())
 
     def test_zero_legacy_brand_strings_in_active_renderers_remotion_and_marketing(self):
         targets = [
@@ -345,36 +444,36 @@ class TestSpanishSocialConfigAndCaptions(unittest.TestCase):
         )
         self.assertIn("playmaker.best/es/", formatted)
 
-    def test_spanish_instagram_and_tiktok_captions_emit_es_utm(self):
+    def test_spanish_instagram_and_tiktok_captions_emit_es_clean_domain(self):
         mode_count = social_config.get_active_mode_count()
         ig_es = instagram_uploader.build_instagram_caption(
             "top_transfers", "Real Madrid", lang="es"
         )
         self.assertIn(f"{mode_count} juegos diarios gratis", ig_es)
-        ig_urls = URL_RE.findall(ig_es)
-        self.assertTrue(ig_urls)
-        qs_ig = _assert_valid_utm_url(
-            self,
-            ig_urls[0],
-            expected_source="instagram",
-            expected_medium="reels",
-            expected_path="/es/games/top_transfers.html",
-        )
-        self.assertEqual(qs_ig.get("utm_content"), ["es"])
+        self.assertIn("playmaker.best/es/", ig_es)
+        self.assertIn("enlace en la bio", ig_es.lower())
+        self.assertNotIn("https://", ig_es)
+        self.assertNotIn("utm_", ig_es)
+        self.assertEqual(instagram_uploader._detect_instagram_post_lang(ig_es), "es")
+        self.assertEqual(auto_reply_comments.detect_comment_language("Modric", ig_es), "es")
 
         tt_es = tiktok_uploader.build_tiktok_caption("top_transfers", "Real Madrid", lang="es")
         self.assertNotIn("enlace en la bio", tt_es.lower())
         self.assertIn("#futbol", tt_es)
-        tt_urls = URL_RE.findall(tt_es)
-        self.assertTrue(tt_urls)
-        qs_tt = _assert_valid_utm_url(
-            self,
-            tt_urls[0],
-            expected_source="tiktok",
-            expected_medium="video",
-            expected_path="/es/games/top_transfers.html",
+        self.assertIn("playmaker.best/es/", tt_es)
+        self.assertNotIn("https://", tt_es)
+        self.assertNotIn("utm_", tt_es)
+        self.assertEqual(auto_reply_comments.detect_comment_language("Modric", tt_es), "es")
+
+        raw_es_utm = (
+            "Juega en https://playmaker.best/es/games/top_transfers.html"
+            "?utm_source=instagram&utm_medium=reels&utm_content=es (enlace en la bio) #reels #futbol"
         )
-        self.assertEqual(qs_tt.get("utm_content"), ["es"])
+        cleaned_es_tt = tiktok_uploader.clean_tiktok_caption(raw_es_utm, lang="es")
+        self.assertIn("playmaker.best/es/", cleaned_es_tt)
+        self.assertNotIn("https://", cleaned_es_tt)
+        self.assertNotIn("utm_", cleaned_es_tt)
+        self.assertNotIn("enlace en la bio", cleaned_es_tt.lower())
 
 
 if __name__ == "__main__":
