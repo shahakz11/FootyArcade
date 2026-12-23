@@ -5,21 +5,33 @@ import {
   isSpanishLocale,
   uiT,
   _tKey,
-  fetchGiphyGif,
   escapeStatsHtml,
   faIconSvg,
-  ICON_DOWNLOAD,
   ICON_EMOJI_EVENTS,
+  buildEmojiGrid,
+  remapEmojiGrid,
+  formatSolveTime,
+  playSfx,
+} from './core.js';
+import {
+  fetchGiphyGif,
+  ICON_DOWNLOAD,
   ICON_LEADERBOARD,
   ICON_ROTATE_RIGHT,
   ICON_WARNING,
   ICON_ARROW_BACK,
-  buildEmojiGrid,
-  remapEmojiGrid,
-  extractRarityEventFields,
-  formatSolveTime,
-  playSfx,
-} from './core.js';
+} from './lazy-utils.js';
+
+function _extractModalRarityFields(opts) {
+  if (!opts || !Number.isFinite(opts.rarityScore)) return;
+  const tier = opts.rarityTierKey || opts.rarityTier;
+  const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+  return {
+    rarity_score: Math.round(opts.rarityScore),
+    ...(tier && { rarity_tier: tier }),
+    ...(pick && { rarest_pick: pick }),
+  };
+}
 
 const ICON_ARROW_FORWARD = 'M5 12h14m-7-7 7 7-7 7';
 const ICON_BELL = 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0';
@@ -375,7 +387,7 @@ export function FootyModal(cfg, facade) {
         is_returning_player: isReturningPlayer,
         solve_time_sec: resolvedSolveTimeSec ?? undefined,
         extraDetails: opts.title,
-        ...extractRarityEventFields(opts),
+        ..._extractModalRarityFields(opts),
       });
     }
 
@@ -921,7 +933,7 @@ export function FootyModal(cfg, facade) {
               challenger_rarity: comparison.challengerRarity,
               solve_time_sec: posSec(comparison.playerTimeSec) ?? resolvedSolveTimeSec ?? undefined,
               challenger_solve_time_sec: posSec(comparison.challengerTimeSec) ?? undefined,
-              ...extractRarityEventFields(opts),
+              ..._extractModalRarityFields(opts),
             });
           }
         } else if (h2hEl) {

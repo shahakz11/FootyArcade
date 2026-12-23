@@ -10,12 +10,9 @@ import {
   formatSolveTime,
   ICON_EMOJI_EVENTS,
   ICON_CLOSE,
-  ICON_DOWNLOAD,
-  ICON_WARNING,
-  ICON_ROTATE_RIGHT,
-  ICON_LEADERBOARD,
   isPendingLeagueLoad,
 } from './core.js';
+import { ICON_DOWNLOAD, ICON_WARNING, ICON_ROTATE_RIGHT, ICON_LEADERBOARD } from './lazy-utils.js';
 
 const _CH_ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
 const _CH_ICON_LINK =

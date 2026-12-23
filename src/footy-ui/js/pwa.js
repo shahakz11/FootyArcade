@@ -1,7 +1,8 @@
 // PWA Service Worker registration & install prompt UI
-import { $id, $el, uiT, faIconSvg, getDisplayMode, ICON_CLOSE, ICON_DOWNLOAD } from './core.js';
+import { $id, $el, uiT, faIconSvg, getDisplayMode, ICON_CLOSE } from './core.js';
 
 const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
+const _PWA_ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
 const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
 const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
 import { FootyDialog, moveFocusSafely, preserveFocusOnRemoval } from './accessibility.js';
@@ -181,7 +182,7 @@ function mountPWABanner() {
     `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" />` +
     `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
     `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
-    `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
+    `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(_PWA_ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
     `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
   document.body.appendChild(wrap);
   trackEvent('pwa_banner_shown', pwaMeta());

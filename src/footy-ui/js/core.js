@@ -75,27 +75,6 @@ export function _tKey(key, fallback, vars, lang) {
   return fallback;
 }
 
-export function fetchGiphyGif(query, callback) {
-  const q = String(query || '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .slice(0, 80);
-  if (!q || !FEEDBACK_WEBHOOK_URL) return callback(null);
-  fetch(`${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(q)}`)
-    .then((r) => {
-      if (!r?.ok) throw new Error(r?.status);
-      return r.json();
-    })
-    .then((d) => {
-      const u = typeof d?.gifUrl === 'string' ? d.gifUrl.trim() : '';
-      callback(/^https?:\/\//i.test(u) ? u : null);
-    })
-    .catch((err) => {
-      console.warn('Giphy:', err);
-      callback(null);
-    });
-}
-
 // ────────────────────────────────────────────────────────
 // 8. initAccentColor — Set CSS custom properties from hex
 // ────────────────────────────────────────────────────────
@@ -148,18 +127,12 @@ export function scrollToElement(el, opts) {
   });
 }
 
-export const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 export const ICON_CLOSE = 'M18 6 6 18M6 6l12 12';
 export const ICON_COOKIE =
   'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M9 9h0m7 6h0m-4-3h0m-3 4h0';
-export const ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
 export const ICON_EMOJI_EVENTS =
   'M6 4H3v4a3 3 0 0 0 3 3m12-7h3v4a3 3 0 0 1-3 3M6 3h12v6a6 6 0 0 1-12 0zm6 12v6m-4 0h8';
-export const ICON_LEADERBOARD = 'M18 20V10M12 20V4M6 20v-6';
 export const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
-export const ICON_ROTATE_RIGHT = 'M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5';
-export const ICON_WARNING =
-  'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 
 export function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
   const c = className ? ` class="${className}"` : '';
@@ -388,17 +361,6 @@ export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
     out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
   }
   return remapEmojiGrid(out);
-}
-
-export function extractRarityEventFields(opts) {
-  if (!opts || !Number.isFinite(opts.rarityScore)) return;
-  const tier = opts.rarityTierKey || opts.rarityTier;
-  const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
-  return {
-    rarity_score: Math.round(opts.rarityScore),
-    ...(tier && { rarity_tier: tier }),
-    ...(pick && { rarest_pick: pick }),
-  };
 }
 
 export function getDisplayMode() {

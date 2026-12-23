@@ -7,8 +7,10 @@ import {
   _tKey,
   faIconSvg,
   ICON_CLOSE,
-  ICON_WARNING,
 } from './core.js';
+
+const _DD_ICON_WARNING =
+  'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0M12 9v4m0 4h.01';
 import { showGuessError } from './accessibility.js';
 import {
   FAST_DIACRITIC_MAP,
@@ -1124,7 +1126,7 @@ export function FootyDropdown(cfg) {
 
     const icon = mkEl('span', 'fa-dropdown-error-icon');
     icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML = faIconSvg(ICON_WARNING, 16, '', '', 2.2);
+    icon.innerHTML = faIconSvg(_DD_ICON_WARNING, 16, '', '', 2.2);
     content.appendChild(icon);
 
     const text = mkEl('span', 'fa-dropdown-error-text');

@@ -1,14 +1,6 @@
 // VAR (Video Assistant Referee) Review System & Wrong Guess Badge Renderer
-import {
-  $el,
-  FEEDBACK_WEBHOOK_URL,
-  isSpanishLocale,
-  uiT,
-  _tKey,
-  fetchGiphyGif,
-  faIconSvg,
-  ICON_ROTATE_RIGHT,
-} from './core.js';
+import { $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, _tKey, faIconSvg } from './core.js';
+import { fetchGiphyGif, ICON_ROTATE_RIGHT } from './lazy-utils.js';
 
 const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
 const _VAR_ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
