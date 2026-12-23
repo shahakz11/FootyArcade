@@ -300,7 +300,9 @@ FootyUI.bootGamePermalink(
               : typeof PUZZLE_ID !== 'undefined'
                 ? PUZZLE_ID
                 : puzzleNum;
+        const bootPuzzleId = puzzleId;
         FootyUI.syncPuzzleOverrides(GAME_ID, syncPuzzleId, (overrides) => {
+          if (puzzleId !== bootPuzzleId || FootyEngineKit.isPassAndPlayActive() || gameOver) return;
           if (!activeGameData || !Array.isArray(activeGameData.tables)) return;
           let changed = false;
           overrides.forEach((ov) => {
@@ -710,8 +712,8 @@ FootyUI.bootGamePermalink(
       guessedPlayers = new Set();
       revealedHints = new Set();
       gameOver = false;
-      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.reset === 'function') {
-        wrongGuessesCtrl.reset();
+      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.clear === 'function') {
+        wrongGuessesCtrl.clear();
       } else {
         const wgSec = document.getElementById('wrong-guesses-section');
         const wgBox = document.getElementById('wrong-guesses-container');
@@ -1196,7 +1198,7 @@ FootyUI.bootGamePermalink(
           context: `Tables: ${criteriaContext}. Excluded: ${activeGameData.excluded_player}.`,
           canVar: true,
           livesCtrl,
-          onVarAccepted: (res) => handleVarApproved(canonicalName, res),
+          onVarAccepted: (res) => handleVarApproved(matchCandidate, res),
           onVarRejected: () => varLifecycle?.handleRejection(),
         });
       }
@@ -1383,6 +1385,25 @@ FootyUI.bootGamePermalink(
           return false;
         }
 
+        const cleanName = (v) =>
+          typeof stripAllSuffix === 'function' ? stripAllSuffix(v) : String(v || '').trim();
+        const normPid = (v) =>
+          typeof normalizePlayerId === 'function'
+            ? normalizePlayerId(v)
+            : v !== undefined && v !== null && String(v).trim() && String(v).trim() !== '0'
+              ? String(v).trim()
+              : null;
+        const matchedName =
+          matched && typeof matched === 'object'
+            ? cleanName(matched.Name || matched.name || '')
+            : cleanName(matched);
+        const matchedObjPid =
+          matched && typeof matched === 'object' ? normPid(matched.player_id) : null;
+        const resPid = normPid(res.player_id);
+        const matchedRawPid =
+          matchedObjPid !== null ? matched.player_id : resPid !== null ? res.player_id : null;
+        const matchedPid = matchedObjPid || resPid;
+
         livesCtrl.add(1, 'var');
         if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
           wrongGuessesCtrl.delete(matched);
@@ -1392,38 +1413,54 @@ FootyUI.bootGamePermalink(
           const targetTable = activeGameData.tables[tIdx];
           if (!targetTable) return;
 
-          const existing = targetTable.answers.find(
-            (a) =>
-              isSamePlayer(matched, a) || normalizePlayerName(a) === normalizePlayerName(matched)
-          );
-          if (existing) {
+          let ansIds = Array.isArray(targetTable.answer_player_ids)
+            ? targetTable.answer_player_ids
+            : null;
+          const existingIdx = targetTable.answers.findIndex((a, aIdx) => {
+            const aid = ansIds && aIdx < ansIds.length ? ansIds[aIdx] : null;
+            return isSamePlayer(matched, a, aid);
+          });
+          if (existingIdx !== -1) {
+            const existing = targetTable.answers[existingIdx];
+            if (matchedPid && ansIds && !normPid(ansIds[existingIdx])) {
+              ansIds[existingIdx] = matchedRawPid;
+            }
             if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
             solvedAnswers[tIdx].add(existing);
           } else {
             // Append new approved player to table answers rather than replacing
-            targetTable.answers.push(matched);
+            if (!ansIds && matchedPid) {
+              ansIds = targetTable.answer_player_ids = targetTable.answers.map(() => null);
+            }
+            if (ansIds) while (ansIds.length < targetTable.answers.length) ansIds.push(null);
+            targetTable.answers.push(matchedName);
+            if (ansIds) ansIds.push(matchedPid ? matchedRawPid : null);
             targetTable.answer_count = targetTable.answers.length;
             if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
-            solvedAnswers[tIdx].add(matched);
+            solvedAnswers[tIdx].add(matchedName);
           }
         });
 
-        guessedPlayers.add(normalizePlayerName(matched));
+        const guessKey =
+          typeof getPlayerKey === 'function'
+            ? getPlayerKey(matched, matchedRawPid)
+            : matchedPid || normalizePlayerName(matchedName);
+        if (guessKey) guessedPlayers.add(guessKey);
 
         const isEs = FootyUI.isSpanishLocale();
         if (assignedTableIndices.length > 1) {
           FootyUI.toast(
             isEs
-              ? `🔥 VAR Aprobado: ¡"${matched}" completó casillas en ${assignedTableIndices.length} tablas!`
-              : `🔥 VAR Overruled: "${matched}" solved slots in ${assignedTableIndices.length} tables!`,
+              ? `🔥 VAR Aprobado: ¡"${matchedName}" completó casillas en ${assignedTableIndices.length} tablas!`
+              : `🔥 VAR Overruled: "${matchedName}" solved slots in ${assignedTableIndices.length} tables!`,
             'success'
           );
         } else {
           const tblNum = assignedTableIndices[0] + 1;
           FootyUI.toast(
             isEs
-              ? `✅ VAR Aprobado: ¡"${matched}" añadido a la Tabla ${tblNum}!`
-              : `✅ VAR Overruled: "${matched}" added to Table ${tblNum}!`,
+              ? `✅ VAR Aprobado: ¡"${matchedName}" añadido a la Tabla ${tblNum}!`
+              : `✅ VAR Overruled: "${matchedName}" added to Table ${tblNum}!`,
             'success'
           );
         }

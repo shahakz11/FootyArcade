@@ -425,6 +425,7 @@
       var_technical_error: 'TECHNICAL ERROR — TOKEN RESTORED',
       var_rate_limit_title: 'VAR ROOM BUSY',
       var_rate_limit_heading: 'RATE LIMIT REACHED — TOKEN RESTORED',
+      var_daily_limit_heading: 'DAILY LIMIT REACHED',
       var_rate_limit_window_reason:
         'Too many VAR appeals right now. Please wait a moment and try again.',
       var_rate_limit_daily_reason: 'Daily VAR review limit reached. Please try again tomorrow.',
@@ -1028,6 +1029,7 @@
       var_technical_error: 'ERROR TÉCNICO — FICHA RESTAURADA',
       var_rate_limit_title: 'SALA VAR OCUPADA',
       var_rate_limit_heading: 'LÍMITE ALCANZADO — FICHA RESTAURADA',
+      var_daily_limit_heading: 'LÍMITE DIARIO ALCANZADO',
       var_rate_limit_window_reason:
         'Demasiadas apelaciones al VAR en este momento. Espera un momento y vuelve a intentarlo.',
       var_rate_limit_daily_reason:
@@ -1226,19 +1228,19 @@
     },
   };
 
-  function detectLang() {
-    const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
-    return p === '/es' || p.startsWith('/es/') ? 'es' : 'en';
-  }
+  const _win = typeof window !== 'undefined' ? window : null;
+  const _doc = typeof document !== 'undefined' ? document : null;
+  const _path = () => _win?.location?.pathname || '';
+  const _isEs = (p) => p === '/es' || p.startsWith('/es/');
 
-  let currentLang = detectLang();
+  let currentLang = _isEs(_path()) ? 'es' : 'en';
   const getLang = () => currentLang || 'en';
 
   function isSpanish() {
-    const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
+    const p = _path();
     return (
       getLang() === 'es' ||
-      (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
+      _doc?.documentElement?.lang === 'es' ||
       p === '/es' ||
       p.includes('/es/')
     );
@@ -1256,7 +1258,7 @@
     val == null ? '' : String(val).replace(/[&"'<>]/g, (c) => ATTR_ESC[c]);
 
   function tr(key, fallback, params, langOverride) {
-    const dict = TRANSLATIONS[langOverride || currentLang || 'en'] || TRANSLATIONS.en;
+    const dict = TRANSLATIONS[langOverride || getLang()] || TRANSLATIONS.en;
     let str = String(dict[key] ?? TRANSLATIONS.en[key] ?? fallback ?? key);
     if (params && typeof params === 'object') {
       for (const k of Object.keys(params)) str = str.replaceAll(`{${k}}`, String(params[k]));
@@ -1313,28 +1315,28 @@
 
   function getHreflangCounterpart(lang) {
     try {
-      const href = document
+      const href = _doc
         .querySelector(`link[rel="alternate"][hreflang="${lang}"]`)
         ?.getAttribute('href');
-      return href ? new URL(href, window.location.origin).pathname : null;
+      return href ? new URL(href, _win.location.origin).pathname : null;
     } catch {
       return null;
     }
   }
 
   function getCounterpartUrl(targetLang) {
-    if (typeof window === 'undefined' || !window.location) return '/';
-    const path = window.location.pathname || '/';
-    const suffix = (window.location.search || '') + (window.location.hash || '');
+    if (!_win?.location) return '/';
+    const path = _path() || '/';
+    const suffix = (_win.location.search || '') + (_win.location.hash || '');
     let norm = path.replace(/\/index\.html$/i, '/');
     if (!norm.startsWith('/')) norm = '/' + norm;
     if (!norm.endsWith('/') && !/\.[a-z0-9]+$/i.test(norm)) norm += '/';
-    const isEsPath = path.startsWith('/es/') || path === '/es';
+    const isEsPath = _isEs(path);
     const dest =
       targetLang === 'es'
         ? R_EN[norm] ||
           (norm.startsWith('/leagues/')
-            ? norm.replace(/^\/leagues\//, '/es/ligas/')
+            ? '/es/ligas/' + norm.slice(9)
             : isEsPath
               ? path
               : path === '/' || path === '/index.html'
@@ -1345,9 +1347,9 @@
                   : getHreflangCounterpart('es') || '/es/')
         : R_ES[norm] ||
           (norm.startsWith('/es/ligas/')
-            ? norm.replace(/^\/es\/ligas\//, '/leagues/')
+            ? '/leagues/' + norm.slice(10)
             : path.startsWith('/es/games/')
-              ? path.replace('/es/games/', '/games/')
+              ? path.slice(3)
               : isEsPath
                 ? getHreflangCounterpart('en') || '/' + path.replace(/^\/es\/?/, '')
                 : path);
@@ -1357,8 +1359,8 @@
   function switchLanguage(targetLang) {
     const newLang = targetLang || (currentLang === 'es' ? 'en' : 'es');
     setLang(newLang);
-    if (typeof window !== 'undefined' && window.location) {
-      window.location.href = getCounterpartUrl(newLang);
+    if (_win?.location) {
+      _win.location.href = getCounterpartUrl(newLang);
     }
   }
 
@@ -1558,7 +1560,7 @@
   }
 
   function applyTranslations(root) {
-    const scope = root || (typeof document !== 'undefined' && document);
+    const scope = root || _doc;
     if (!scope?.querySelectorAll) return;
     const dict = TRANSLATIONS[getLang()] || TRANSLATIONS.en;
     scope.querySelectorAll('[data-i18n]').forEach((el) => {
@@ -1567,11 +1569,11 @@
     });
   }
 
-  if (typeof document !== 'undefined' && document.addEventListener) {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => applyTranslations(document));
+  if (_doc?.addEventListener) {
+    if (_doc.readyState === 'loading') {
+      _doc.addEventListener('DOMContentLoaded', () => applyTranslations(_doc));
     } else {
-      applyTranslations(document);
+      applyTranslations(_doc);
     }
   }
 

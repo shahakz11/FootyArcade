@@ -328,7 +328,9 @@ FootyUI.bootGamePermalink(
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
-        FootyUI.syncPuzzleOverrides('passport_fc', puzzleId, (overrides) => {
+        const bootPuzzleId = puzzleId;
+        FootyUI.syncPuzzleOverrides('passport_fc', bootPuzzleId, (overrides) => {
+          if (puzzleId !== bootPuzzleId || FootyEngineKit.isPassAndPlayActive()) return;
           if (!activeGameData || !Array.isArray(activeGameData.steps)) return;
           overrides.forEach((ov) => {
             const playerName = ov.player_name;

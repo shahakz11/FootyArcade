@@ -144,7 +144,7 @@ FootyUI.bootGamePermalink(
         return `Top goalscorers for ${compName}. 10th-place cutoff is ${lowestGoals} goals. The goals field MUST be strictly the goals scored in ${compName} ONLY (never domestic league or all-competition totals). Verify if ${playerName} scored at least ${lowestGoals} goals in this exact competition and season.`;
       },
 
-      parseVarApproval(playerName, res, activeGameData, allPlayersPool) {
+      parseVarApproval(playerName, res, activeGameData, allPlayersPool, matchedPlayer) {
         if (!res || typeof res !== 'object') return null;
 
         // 1. Determine goals
@@ -179,14 +179,37 @@ FootyUI.bootGamePermalink(
         }
 
         // 2. Determine club, apps, nationality
+        const matchedPid =
+          matchedPlayer &&
+          typeof matchedPlayer === 'object' &&
+          matchedPlayer.player_id != null &&
+          String(matchedPlayer.player_id).trim() !== ''
+            ? matchedPlayer.player_id
+            : null;
+        const resPid =
+          res.player_id != null && String(res.player_id).trim() !== '' ? res.player_id : null;
+        const poolList = Array.isArray(allPlayersPool) ? allPlayersPool : [];
         const poolPlayer =
-          allPlayersPool.find(
-            (p) => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
+          (matchedPid != null
+            ? poolList.find(
+                (p) =>
+                  p &&
+                  p.player_id != null &&
+                  String(p.player_id).trim() === String(matchedPid).trim()
+              )
+            : null) ||
+          poolList.find(
+            (p) => p && FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
           ) ||
           (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog
             ? FootyUI.FootyCatalog.findCached('players', playerName)
             : null);
-        const natDisplay = res.nationality || poolPlayer?.Nationality || '—';
+        const resolvedPlayerId = matchedPid ?? resPid ?? poolPlayer?.player_id ?? null;
+        const natDisplay =
+          res.nationality ||
+          (matchedPlayer && typeof matchedPlayer === 'object' ? matchedPlayer.Nationality : '') ||
+          poolPlayer?.Nationality ||
+          '—';
         let clubDisplay = res.club || '—';
         if (clubDisplay === '—') {
           const forMatch = (res.reason || '').match(
@@ -201,7 +224,7 @@ FootyUI.bootGamePermalink(
         return {
           sortValue: goalsNum,
           record: {
-            player_id: poolPlayer?.player_id ?? null,
+            player_id: resolvedPlayerId,
             player_name: playerName,
             club_name: clubDisplay,
             goals: goalsNum,

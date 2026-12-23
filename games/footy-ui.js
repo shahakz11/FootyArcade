@@ -4554,11 +4554,16 @@
     activeWrongGuessesInstances.add(this);
   }
 
+  const normOverridePid = (v) => {
+    const s = String(v ?? '').trim();
+    return s && s !== '0' ? s : null;
+  };
+
   function resolveOverridePlayerId(ov, list, opts) {
     if (!ov || typeof ov !== 'object') return null;
     const idOf = (v) => {
-      const s = String(v ?? '').trim();
-      return s && s !== '0' ? (typeof v === 'string' ? s : v) : null;
+      const s = normOverridePid(v);
+      return s ? (typeof v === 'string' ? s : v) : null;
     };
     let id = idOf(ov.player_id);
     if (id !== null) return id;
@@ -4585,15 +4590,15 @@
 
   function upsertOverridePlayer(pool, ov, defaults) {
     if (!Array.isArray(pool) || !ov?.player_name) return false;
-    const normName = normalizeStr(ov.player_name);
-    if (pool.some((p) => normalizeStr(p?.Name) === normName)) return false;
-    pool.push({
-      player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
+    const entry = {
+      player_id: (ov.player_id ?? '') !== '' ? ov.player_id : null,
       Name: ov.player_name,
       Nationality: ov.nationality || '',
       Position: 'Player',
       ...defaults,
-    });
+    };
+    if (pool.some((p) => isPlayerMatch(entry, p))) return false;
+    pool.push(entry);
     return true;
   }
 
@@ -4624,15 +4629,10 @@
     const t = sanitizeOverrideText;
     const toInt = (v) => parseInt(v, 10) || 0;
     const nonEmpty = (v) => v != null && String(v).trim() !== '';
-    const rawPuzzleId = nonEmpty(ov.puzzleId)
-      ? ov.puzzleId
-      : nonEmpty(ov.puzzleNum)
-        ? ov.puzzleNum
-        : '';
     const sanitized = {
       gameId: t(ov.gameId, 64),
       puzzleNum: toInt(ov.puzzleNum),
-      puzzleId: t(rawPuzzleId, 120),
+      puzzleId: t(nonEmpty(ov.puzzleId) ? ov.puzzleId : ov.puzzleNum, 120),
       fee_amount: Number(ov.fee_amount) || 0,
       goals: toInt(ov.goals),
       step_number: toInt(ov.step_number),
@@ -4682,15 +4682,15 @@
   }
 
   async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
-    const pk = puzzleIdOrNum != null ? String(puzzleIdOrNum).trim() : '';
-    if (!gameId || !pk || pk === '0' || !FEEDBACK_WEBHOOK_URL) return;
+    const pk = normOverridePid(puzzleIdOrNum);
+    if (!gameId || !pk || !FEEDBACK_WEBHOOK_URL) return;
     const ck = `fa_overrides_${gameId}_${pk}`,
       tk = `fa_overrides_time_${gameId}_${pk}`,
       now = Date.now(),
-      apply = (list) => list.length && typeof onApply === 'function' && onApply(list);
+      apply = (list) => list.length && onApply?.(list);
     try {
       const c = localStorage.getItem(ck),
-        ct = parseInt(localStorage.getItem(tk) || '0', 10);
+        ct = +localStorage.getItem(tk) || 0;
       if (c && ct > 0 && now - ct < 9e5) {
         const p = JSON.parse(c);
         if (Array.isArray(p)) {
@@ -13949,7 +13949,9 @@
 
   function registerWrongGuessVarAppeal(opts) {
     if (!opts?.guess) return;
-    activeWrongGuessesInstances.forEach((inst) => inst?.setVarAppeal?.(opts.guess, opts));
+    const hasPid = opts.player_id != null && String(opts.player_id).trim() !== '';
+    const target = hasPid ? { Name: opts.guess, player_id: opts.player_id } : opts.guess;
+    activeWrongGuessesInstances.forEach((inst) => inst?.setVarAppeal?.(target, opts));
   }
 
   /**
@@ -14529,9 +14531,11 @@
             `<div class="fa-var-paused"><div class="fa-var-paused-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
             `<span class="fa-var-paused-lbl">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
         }
-        const errorHeading = isRateLimited
-          ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
-          : varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
+        const errorHeading = isDailyLimit
+          ? varT('var_daily_limit_heading', 'DAILY LIMIT REACHED')
+          : isRateLimited
+            ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
+            : varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
         const errorReason = isDailyLimit
           ? varT('var_rate_limit_daily_reason', '')
           : isRateLimited
