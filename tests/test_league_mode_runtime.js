@@ -2863,15 +2863,16 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
       },
     });
+    const today = new Date().toISOString().slice(0, 10);
     const originalDailyPayload = JSON.stringify({
       played: 7,
       won: 6,
       streak: 4,
       bestStreak: 6,
-      lastPlayedDate: '2026-12-21',
+      lastPlayedDate: today,
       lastPuzzleNum: 42,
       history: {
-        42: { won: true, outcome: 'win', score: 9, maxScore: 10, date: '2026-12-21' },
+        42: { won: true, outcome: 'win', score: 9, maxScore: 10, date: today },
       },
     });
     store['footy_v2_top_scorers_league_premier-league'] = originalLeaguePayload;
