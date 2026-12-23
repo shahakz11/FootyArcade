@@ -1498,7 +1498,379 @@ async function runTests() {
     }
   }
 
-  // 9. Setup shot clock options (Off/15s/30s/45s), default Off, and sessionStorage pre-fill
+  // 7. FootyDialog integration, Escape dismissal, zero leaked listeners, and onboarding suppression
+  {
+    const docListeners = [];
+    const env = createTestEnv();
+    const { pnp, window: win } = env;
+    const doc = win.document;
+
+    // Wire document keydown listener tracking + interactive modal child elements
+    doc.addEventListener = (evt, fn) => {
+      if (evt === 'keydown') docListeners.push(fn);
+    };
+    doc.removeEventListener = (evt, fn) => {
+      if (evt === 'keydown') {
+        const idx = docListeners.indexOf(fn);
+        if (idx !== -1) docListeners.splice(idx, 1);
+      }
+    };
+
+    let activeEl = createFakeElement('button');
+    activeEl.id = 'pnp-trigger-btn';
+    let triggerFocusCount = 0;
+    activeEl.focus = () => {
+      triggerFocusCount += 1;
+      doc.activeElement = activeEl;
+    };
+    doc.activeElement = activeEl;
+
+    const modalEls = Object.create(null);
+    const origGetById = doc.getElementById;
+    doc.getElementById = (id) => {
+      const existing = origGetById(id);
+      if (existing) return existing;
+      if (
+        [
+          'fa-pnp-p1-input',
+          'fa-pnp-p2-input',
+          'fa-pnp-pack-select',
+          'fa-pnp-start-btn',
+          'fa-pnp-cancel-btn',
+          'fa-pnp-lives-group',
+          'fa-pnp-setup-form',
+          'fa-pnp-rematch-btn',
+          'fa-pnp-back-solo-btn',
+          'fa-pnp-share-btn',
+          'fa-pnp-whatsapp-btn',
+          'fa-pnp-save-image-btn',
+        ].includes(id)
+      ) {
+        if (!modalEls[id]) {
+          const el = createFakeElement(
+            id.includes('input') ? 'input' : id.includes('select') ? 'select' : 'button'
+          );
+          el.id = id;
+          if (id === 'fa-pnp-p1-input') el.value = 'Alice';
+          if (id === 'fa-pnp-p2-input') el.value = 'Bob';
+          modalEls[id] = el;
+        }
+        return modalEls[id];
+      }
+      return null;
+    };
+
+    const dialogStack = [];
+    const dialogEvents = [];
+    win.FootyUI.FootyDialog = {
+      open(el, opts = {}) {
+        dialogEvents.push({ type: 'open', id: el.id, initialFocusId: opts.initialFocus?.id || '' });
+        dialogStack.push({
+          el,
+          triggerEl: doc.activeElement,
+          onRequestClose: opts.onRequestClose,
+        });
+        if (opts.initialFocus?.focus) opts.initialFocus.focus();
+      },
+      close(el) {
+        const idx = dialogStack.findIndex((item) => item.el === el);
+        assert.notStrictEqual(idx, -1, `FootyDialog.close called for untracked modal ${el?.id}`);
+        assert.ok(
+          el.parentNode,
+          `FootyDialog.close(${el.id}) must be called BEFORE removing element from DOM`
+        );
+        const [entry] = dialogStack.splice(idx, 1);
+        dialogEvents.push({ type: 'close', id: el.id });
+        if (entry.triggerEl?.focus) entry.triggerEl.focus();
+        return true;
+      },
+      isOpen(el) {
+        if (!el) return dialogStack.length > 0;
+        return dialogStack.some((item) => item.el === el);
+      },
+    };
+
+    const adapter = {
+      gameId: 'this_and_that',
+      initialLives: 5,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 12,
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+
+    // 7a. Setup modal opens via FootyDialog, registers zero raw document keydown listeners, and Escape closes + restores focus
+    pnp.openSetup(adapter);
+    const setupModal = origGetById('fa-pnp-setup-modal');
+    assert.ok(setupModal, 'setup modal must mount');
+    assert.strictEqual(
+      win.FootyUI.FootyDialog.isOpen(setupModal),
+      true,
+      'FootyDialog.isOpen(setupModal) must be true'
+    );
+    assert.strictEqual(
+      docListeners.length,
+      0,
+      'openSetup must not attach raw document keydown listeners when FootyDialog is present'
+    );
+    assert.strictEqual(
+      dialogEvents[0].initialFocusId,
+      'fa-pnp-p1-input',
+      'openSetup must pass p1Input as initialFocus'
+    );
+
+    // Simulate Escape via FootyDialog onRequestClose
+    dialogStack[dialogStack.length - 1].onRequestClose();
+    assert.strictEqual(origGetById('fa-pnp-setup-modal'), null, 'Escape must remove setup modal');
+    assert.strictEqual(
+      win.FootyUI.FootyDialog.isOpen(setupModal),
+      false,
+      'FootyDialog.isOpen(setupModal) must be false after Escape'
+    );
+    assert.strictEqual(triggerFocusCount, 1, 'Escape close must restore focus to trigger element');
+
+    // 7b. Cancel and backdrop click close setup via FootyDialog
+    pnp.openSetup(adapter);
+    modalEls['fa-pnp-cancel-btn'].click();
+    assert.strictEqual(origGetById('fa-pnp-setup-modal'), null, 'Cancel must remove setup modal');
+    assert.strictEqual(win.FootyUI.FootyDialog.isOpen(), false, 'FootyDialog stack must be empty');
+    assert.strictEqual(triggerFocusCount, 2, 'Cancel must restore focus to trigger element');
+
+    pnp.openSetup(adapter);
+    const setupModal2 = origGetById('fa-pnp-setup-modal');
+    (setupModal2.listeners.click || []).forEach((fn) => fn({ target: setupModal2 }));
+    assert.strictEqual(
+      origGetById('fa-pnp-setup-modal'),
+      null,
+      'Backdrop click must remove setup modal'
+    );
+    assert.strictEqual(win.FootyUI.FootyDialog.isOpen(), false, 'FootyDialog stack must be empty');
+
+    // 7c. Result modal opens via FootyDialog and dismisses cleanly on Escape
+    pnp.startMatch(adapter, { p1Name: 'Alice', p2Name: 'Bob', livesPerPlayer: 3 });
+    pnp.onGuessResult({ isCorrect: true, slotKey: 's1' });
+    pnp.onMatchEnd({ reason: 'board_cleared' });
+    const resultModal = origGetById('fa-pnp-result-modal');
+    assert.ok(resultModal, 'result modal must mount');
+    assert.strictEqual(
+      win.FootyUI.FootyDialog.isOpen(resultModal),
+      true,
+      'FootyDialog.isOpen(resultModal) must be true'
+    );
+    const lastOpen = dialogEvents.filter((e) => e.type === 'open').pop();
+    assert.strictEqual(
+      lastOpen.initialFocusId,
+      'fa-pnp-rematch-btn',
+      'renderResultModal must pass rematchBtn as initialFocus'
+    );
+    dialogStack[dialogStack.length - 1].onRequestClose();
+    assert.strictEqual(
+      origGetById('fa-pnp-result-modal'),
+      null,
+      'Escape on result modal must remove modal'
+    );
+    assert.strictEqual(
+      win.FootyUI.FootyDialog.isOpen(resultModal),
+      false,
+      'FootyDialog.isOpen(resultModal) must be false after Escape'
+    );
+
+    // 7d. Fallback mode (without FootyDialog): Escape works and zero keydown listeners leak on Cancel/backdrop/Escape
+    delete win.FootyUI.FootyDialog;
+    for (const key of Object.keys(modalEls)) delete modalEls[key];
+
+    pnp.openSetup(adapter);
+    assert.strictEqual(docListeners.length, 1, 'fallback setup must attach 1 keydown listener');
+    modalEls['fa-pnp-cancel-btn'].click();
+    assert.strictEqual(docListeners.length, 0, 'Cancel must tear down fallback keydown listener');
+
+    pnp.openSetup(adapter);
+    const fbBackdrop = origGetById('fa-pnp-setup-modal');
+    (fbBackdrop.listeners.click || []).forEach((fn) => fn({ target: fbBackdrop }));
+    assert.strictEqual(
+      docListeners.length,
+      0,
+      'Backdrop click must tear down fallback keydown listener'
+    );
+
+    pnp.openSetup(adapter);
+    assert.strictEqual(docListeners.length, 1);
+    docListeners.slice().forEach((fn) => fn({ key: 'Escape' }));
+    assert.strictEqual(origGetById('fa-pnp-setup-modal'), null, 'Fallback Escape must close setup');
+    assert.strictEqual(docListeners.length, 0, 'Fallback Escape must tear down keydown listener');
+
+    pnp.startMatch(adapter, { p1Name: 'Alice', p2Name: 'Bob', livesPerPlayer: 3 });
+    pnp.onMatchEnd({ reason: 'board_cleared' });
+    assert.strictEqual(docListeners.length, 1, 'fallback result must attach 1 keydown listener');
+    docListeners.slice().forEach((fn) => fn({ key: 'Escape' }));
+    assert.strictEqual(
+      origGetById('fa-pnp-result-modal'),
+      null,
+      'Fallback Escape must close result modal'
+    );
+    assert.strictEqual(
+      docListeners.length,
+      0,
+      'Fallback Escape on result must tear down keydown listener'
+    );
+
+    // 7e. Onboarding suppression on ?mode=pass-and-play and when FootyDialog.isOpen() is true
+    const FOOTY_UI_SRC = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    function bootFootyUiForOnboardingTest({ search, preOpenDialog = false }) {
+      const byId = new Map();
+      function mkEl(tag, id = '') {
+        const el = createFakeElement(tag);
+        el.id = id;
+        el.isConnected = true;
+        el.contains = (t) => t === el || el.children.some((c) => c.contains?.(t));
+        el.querySelectorAll = () => [];
+        let html = '';
+        Object.defineProperty(el, 'innerHTML', {
+          get: () => html,
+          set: (val) => {
+            html = String(val);
+            const idRe = /<([a-zA-Z0-9-]+)[^>]*\bid="([^"]+)"/g;
+            let m;
+            while ((m = idRe.exec(html)) !== null) {
+              if (!byId.has(m[2])) {
+                const ch = mkEl(m[1], m[2]);
+                el.appendChild(ch);
+              }
+            }
+          },
+        });
+        const origAppend = el.appendChild.bind(el);
+        el.appendChild = (ch) => {
+          if (ch?.id) byId.set(ch.id, ch);
+          return origAppend(ch);
+        };
+        if (id) byId.set(id, el);
+        return el;
+      }
+      const htpModal = mkEl('div', 'how-to-play-modal');
+      htpModal.classList.add('hidden');
+      const htpBtn = mkEl('button', 'how-to-play-btn');
+      htpBtn.closest = (sel) => (sel === '#how-to-play-btn' ? htpBtn : null);
+      const body = mkEl('body');
+      body.appendChild(htpBtn);
+      body.appendChild(htpModal);
+      const rafQueue = [];
+      const docClickListeners = [];
+      const docMock = {
+        readyState: 'complete',
+        head: mkEl('head'),
+        body,
+        documentElement: { lang: 'en', classList: mkEl('html').classList },
+        createElement: (tag) => mkEl(tag),
+        getElementById: (id) => byId.get(id) || findById(body, id),
+        querySelector: (sel) =>
+          sel.startsWith('#') ? byId.get(sel.slice(1)) || findById(body, sel.slice(1)) : null,
+        querySelectorAll: () => [],
+        addEventListener(evt, fn) {
+          if (evt === 'click') docClickListeners.push(fn);
+        },
+        removeEventListener() {},
+      };
+      const ls = {
+        _d: Object.create(null),
+        getItem(k) {
+          return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null;
+        },
+        setItem(k, v) {
+          this._d[k] = String(v);
+        },
+        removeItem(k) {
+          delete this._d[k];
+        },
+      };
+      const winMock = {
+        document: docMock,
+        location: {
+          pathname: '/games/this_and_that.html',
+          search,
+          hash: '',
+          href: `https://example.com/games/this_and_that.html${search}`,
+        },
+        localStorage: ls,
+        sessionStorage: { length: 0, key: () => null, getItem: () => null, setItem() {} },
+        requestAnimationFrame: (cb) => rafQueue.push(cb),
+        addEventListener() {},
+        removeEventListener() {},
+        dispatchEvent() {},
+        matchMedia: () => ({ matches: false }),
+        navigator: { userAgent: '' },
+      };
+      winMock.window = winMock;
+      winMock.globalThis = winMock;
+      const ctx = vm.createContext({
+        window: winMock,
+        globalThis: winMock,
+        document: docMock,
+        localStorage: ls,
+        sessionStorage: winMock.sessionStorage,
+        navigator: winMock.navigator,
+        requestAnimationFrame: winMock.requestAnimationFrame,
+        URLSearchParams,
+        CustomEvent: function CustomEvent(t, d) {
+          this.type = t;
+          this.detail = d?.detail;
+        },
+        console,
+        setTimeout,
+        clearTimeout,
+      });
+      vm.runInContext(FOOTY_UI_SRC, ctx);
+      if (preOpenDialog) {
+        const fakeDialog = createFakeElement('div');
+        fakeDialog.id = 'fa-pnp-setup-modal';
+        body.appendChild(fakeDialog);
+        winMock.FootyUI.FootyDialog.open(fakeDialog);
+        winMock.FootyUI.initHowToPlay();
+      }
+      while (rafQueue.length) rafQueue.shift()();
+      return {
+        winMock,
+        htpModal,
+        clickHtpBtn: () => {
+          docClickListeners.forEach((fn) => fn({ target: htpBtn }));
+          htpBtn.click();
+        },
+      };
+    }
+
+    // Fresh solo visit auto-opens #how-to-play-modal
+    const soloBoot = bootFootyUiForOnboardingTest({ search: '' });
+    assert.strictEqual(
+      soloBoot.htpModal.classList.contains('hidden'),
+      false,
+      'Solo first visit without ?mode=pass-and-play must still auto-open #how-to-play-modal'
+    );
+
+    // Pass & Play visit suppresses auto-open, while manual #how-to-play-btn click still works
+    const pnpBoot = bootFootyUiForOnboardingTest({ search: '?mode=pass-and-play' });
+    assert.strictEqual(
+      pnpBoot.htpModal.classList.contains('hidden'),
+      true,
+      '?mode=pass-and-play must suppress auto-opening #how-to-play-modal'
+    );
+    pnpBoot.clickHtpBtn();
+    assert.strictEqual(
+      pnpBoot.htpModal.classList.contains('hidden'),
+      false,
+      'Manual #how-to-play-btn click must still open #how-to-play-modal during Pass & Play'
+    );
+
+    // Open FootyDialog suppresses auto-open even without ?mode=pass-and-play
+    const dialogOpenBoot = bootFootyUiForOnboardingTest({ search: '', preOpenDialog: true });
+    assert.strictEqual(
+      dialogOpenBoot.htpModal.classList.contains('hidden'),
+      true,
+      'canAuto() must skip auto-opening #how-to-play-modal when another FootyDialog is already open'
+    );
+  }
+
+  // 8. Setup shot clock options (Off/15s/30s/45s), default Off, and sessionStorage pre-fill
   {
     const { pnp, document, sessionStorage, getLsWrites } = createTestEnv();
     const adapter = {
