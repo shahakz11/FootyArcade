@@ -5664,6 +5664,8 @@
   const ATTRIBUTION_STORAGE_KEYS =
     'fa_url_source,fa_utm_medium,fa_utm_campaign,fa_utm_content,fa_utm_term'.split(',');
 
+  const W = () => (typeof window !== 'undefined' ? window : null);
+  const D = () => (typeof document !== 'undefined' ? document : null);
   const getSessionStorage = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
 
   const withSession = (fn, fb = '') => {
@@ -5683,15 +5685,17 @@
   const PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
 
   function resolveReferrerSource() {
-    if (typeof document === 'undefined' || !document.referrer) return '';
-    const ref = document.referrer.toLowerCase();
-    const currentHost = (window.location?.hostname || '').toLowerCase();
+    const doc = D(),
+      win = W();
+    if (!doc?.referrer) return '';
+    const ref = doc.referrer.toLowerCase();
+    const currentHost = (win?.location?.hostname || '').toLowerCase();
     let refHost = '';
     try {
-      refHost = new URL(document.referrer).hostname.toLowerCase();
+      refHost = new URL(doc.referrer).hostname.toLowerCase();
       if (refHost === currentHost || PROD_HOST_RE.test(refHost)) return '';
     } catch (e) {
-      if (currentHost && ref.startsWith(window.location.origin)) return '';
+      if (currentHost && ref.startsWith(win.location.origin)) return '';
     }
 
     for (const entry of 'google:google.|instagram:instagram.com,instagr.am|tiktok:tiktok.com|youtube:youtube.com,youtu.be|twitter:twitter.com,t.co,x.com|facebook:facebook.com,fb.com,fb.me|threads:threads.net|whatsapp:whatsapp,wa.me|reddit:reddit.com,redd.it|linkedin:linkedin.com,lnkd.in|telegram:telegram.org,t.me|discord:discord.com,discord.gg|bing:bing.com|yahoo:yahoo.co|duckduckgo:duckduckgo.com|pinterest:pinterest.com,pin.it'.split(
@@ -5712,11 +5716,7 @@
     utmTerm: '',
   });
 
-  const readRawParam = (
-    key,
-    hashFirst,
-    loc = typeof window !== 'undefined' ? window.location : null
-  ) => {
+  const readRawParam = (key, hashFirst, loc = W()?.location || null) => {
     try {
       if (!loc) return null;
       const g = (s) => new URLSearchParams(s || '').get(key);
@@ -5737,15 +5737,12 @@
    * Never writes storage when consent is explicitly denied.
    */
   function getAttributionContext() {
-    if (
-      typeof window === 'undefined' ||
-      !window.location ||
-      (typeof FootyConsent !== 'undefined' && FootyConsent.getConsent() === 'denied')
-    ) {
+    const loc = W()?.location;
+    if (!loc || (typeof FootyConsent !== 'undefined' && FootyConsent.getConsent() === 'denied')) {
       return emptyAttr();
     }
     try {
-      const params = new URLSearchParams(window.location.search);
+      const params = new URLSearchParams(loc.search);
       const g = (k) => params.get(k);
       let explicitUrlSource =
         (g('utm_source') || g('ref') || g('source') || g('referrer'))?.trim().toLowerCase() || '';
@@ -5763,19 +5760,13 @@
       let isChallengeFallback = false;
       if (!urlSource) {
         const rawC = readRawChallengeParam();
-        if (
-          typeof rawC === 'string' &&
-          rawC.length % 4 !== 1 &&
-          /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
-        ) {
+        const rawOc = !rawC && readRawOpenChallengeParam();
+        if (rawC && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)) {
           urlSource = 'challenge_link';
           isChallengeFallback = true;
-        } else {
-          const rawOc = readRawOpenChallengeParam();
-          if (typeof rawOc === 'string' && /^[a-z0-9_-]{6,24}$/i.test(rawOc.trim())) {
-            urlSource = 'open_challenge_link';
-            isChallengeFallback = true;
-          }
+        } else if (rawOc && /^[a-z0-9_-]{6,24}$/i.test(rawOc.trim())) {
+          urlSource = 'open_challenge_link';
+          isChallengeFallback = true;
         }
       }
       if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
@@ -5784,15 +5775,9 @@
         explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource
       );
       const syncUtm = (raw, key) => {
-        if (raw?.trim()) {
-          const val = raw.trim().toLowerCase();
-          writeAttributionStorage(key, val);
-          return val;
-        }
-        if (sourceChanged) {
-          writeAttributionStorage(key, '');
-          return '';
-        }
+        const val = trimLow(raw);
+        if (val) return (writeAttributionStorage(key, val), val);
+        if (sourceChanged) return (writeAttributionStorage(key, ''), '');
         return readAttributionStorage(key);
       };
 
@@ -5875,10 +5860,10 @@
     return key === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(key) ? key : 'lobby';
   }
 
-  const getPathname = () =>
-    typeof window !== 'undefined' && typeof window.location?.pathname === 'string'
-      ? window.location.pathname
-      : '';
+  const getPathname = () => {
+    const p = W()?.location?.pathname;
+    return typeof p === 'string' ? p : '';
+  };
 
   const ARCHIVE_DATE_RE = /(?:^|\/)(?:es\/respuestas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
 
@@ -5935,7 +5920,8 @@
     let parsedLeague = null;
     if (gameIdMatch) {
       if (!/_(?:p|d)\d+\.html$/i.test(path)) {
-        const search = (typeof window !== 'undefined' && window.location?.search) || '';
+        const win = W();
+        const search = win?.location?.search || '';
         if (typeof search === 'string' && search.includes('league=')) {
           let sp = null;
           try {
@@ -5943,13 +5929,13 @@
             leagueId = normalizeLeagueId(sp.get('league'));
           } catch (_) {}
           if (leagueId) {
-            const lm = window.FootyLeagueMode;
+            const lm = win.FootyLeagueMode;
             if (lm?.parseLeagueParams) {
               parsedLeague = lm.parseLeagueParams(search, path, gameId);
               if (!parsedLeague) leagueId = '';
             } else if (
-              window.FootyUI?.hasPendingLeagueParam &&
-              !window.FootyUI.hasPendingLeagueParam(search, path, gameId)
+              win.FootyUI?.hasPendingLeagueParam &&
+              !win.FootyUI.hasPendingLeagueParam(search, path, gameId)
             ) {
               leagueId = '';
             }
@@ -5961,7 +5947,7 @@
         }
       }
     } else {
-      const body = typeof document !== 'undefined' ? document.body : null;
+      const body = D()?.body || null;
       const bodyMode = dataAttr(body, 'league-mode');
       const bodySlug = normalizeLeagueId(dataAttr(body, 'league-slug'));
       if (bodySlug && isKnownGameId(bodyMode)) {
@@ -5977,13 +5963,14 @@
     const numMatch = ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/);
     if (numMatch) puzzleNum = +numMatch[1];
     let puzzleId = 0;
-    if (typeof window !== 'undefined') {
+    const win = W();
+    if (win) {
       puzzleNum =
-        window.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : puzzleNum);
-      puzzleId = window.PUZZLE_ID ?? (typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : puzzleId);
+        win.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : puzzleNum);
+      puzzleId = win.PUZZLE_ID ?? (typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : puzzleId);
     }
     puzzleId ||= puzzleNum;
-    const al = typeof window !== 'undefined' && window.FootyLeagueMode?.active;
+    const al = win?.FootyLeagueMode?.active;
     const hasAl = Boolean(al?.slug && (!al.gameId || al.gameId === gameId));
     return {
       gameId,
@@ -6005,7 +5992,7 @@
     } catch (_) {}
     const p = getPathname();
     if (p === '/es' || p.startsWith('/es/')) return 'es';
-    const docLang = typeof document !== 'undefined' ? trimLow(document.documentElement?.lang) : '';
+    const docLang = trimLow(D()?.documentElement?.lang);
     return docLang ? docLang.slice(0, 2) : 'en';
   }
 
@@ -6017,19 +6004,11 @@
     'extra_life',
     'game_end',
   ]);
-  const SOLO_GAMEPLAY_EVENTS = new Set([
-    'game_start',
-    'guess',
-    'hint',
-    'skip',
-    'give_up',
-    'extra_life',
-    'game_end',
-  ]);
+  const SOLO_GAMEPLAY_EVENTS = new Set(['game_start', ...GAME_START_TRIGGER_EVENTS]);
 
   function isPassAndPlayActive() {
     try {
-      return Boolean(typeof window !== 'undefined' && window.FootyPassAndPlay?.isActive?.());
+      return Boolean(W()?.FootyPassAndPlay?.isActive?.());
     } catch (_) {
       return false;
     }
@@ -6060,6 +6039,7 @@
   let batchHoldDepth = 0;
   let pendingBatchUseBeacon = false;
   let hasBoundAnalyticsFlushListeners = false;
+  let replayingOffline = false;
 
   function getUtf8ByteLength(str) {
     if (typeof str !== 'string') return 0;
@@ -6082,8 +6062,9 @@
 
   function canDispatchAnalytics() {
     if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
-    if (typeof window !== 'undefined' && window.location) {
-      const { hostname: host, pathname: path } = window.location;
+    const loc = W()?.location;
+    if (loc) {
+      const { hostname: host, pathname: path } = loc;
       if (
         !PROD_HOST_RE.test(host) ||
         path.includes('/templates/') ||
@@ -6102,38 +6083,30 @@
     });
   }
 
+  const overBatchCap = (arr) =>
+    arr.length > BATCH_SERVER_MAX_EVENTS || batchBytes(arr) > BATCH_MAX_BYTES;
+
   function clearBatchFlushTimer() {
     if (batchFlushTimer !== null) {
-      if (typeof clearTimeout === 'function') {
-        clearTimeout(batchFlushTimer);
-      }
+      if (typeof clearTimeout === 'function') clearTimeout(batchFlushTimer);
       batchFlushTimer = null;
     }
   }
 
   function dispatchBatchPayload(serializedPayload, useBeacon) {
-    if (
-      useBeacon &&
-      typeof navigator !== 'undefined' &&
-      typeof navigator.sendBeacon === 'function'
-    ) {
+    if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
       try {
         if (navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload)) return;
       } catch (_) {}
     }
-
     if (typeof fetch !== 'function') return;
     fetch(FEEDBACK_WEBHOOK_URL, {
       method: 'POST',
       mode: 'no-cors',
       keepalive: true,
-      headers: {
-        'Content-Type': 'text/plain;charset=UTF-8',
-      },
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: serializedPayload,
-    }).catch((err) => {
-      console.error('Track:', err);
-    });
+    }).catch((err) => console.error('Track:', err));
   }
 
   function clearAnalyticsBatchQueue() {
@@ -6157,27 +6130,21 @@
     }
 
     const pending = outboundBatchQueue.splice(0, outboundBatchQueue.length);
-    let sentChunks = 0;
-    let chunk = [];
-
+    let sentChunks = 0,
+      chunk = [];
     for (const item of pending) {
-      if (chunk.length > 0) {
-        const candidate = [...chunk, item];
-        if (candidate.length > BATCH_SERVER_MAX_EVENTS || batchBytes(candidate) > BATCH_MAX_BYTES) {
-          dispatchBatchPayload(serializeBatchEnvelope(chunk), useBeacon);
-          sentChunks++;
-          chunk = [item];
-          continue;
-        }
+      if (chunk.length && overBatchCap([...chunk, item])) {
+        dispatchBatchPayload(serializeBatchEnvelope(chunk), useBeacon);
+        sentChunks++;
+        chunk = [item];
+      } else {
+        chunk.push(item);
       }
-      chunk.push(item);
     }
-
-    if (chunk.length > 0) {
+    if (chunk.length) {
       dispatchBatchPayload(serializeBatchEnvelope(chunk), useBeacon);
       sentChunks++;
     }
-
     return sentChunks;
   }
 
@@ -6187,7 +6154,7 @@
       return fn();
     } finally {
       batchHoldDepth = Math.max(0, batchHoldDepth - 1);
-      if (batchHoldDepth === 0 && flushOnExit && outboundBatchQueue.length > 0) {
+      if (!batchHoldDepth && flushOnExit && outboundBatchQueue.length) {
         flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
       }
     }
@@ -6196,53 +6163,30 @@
   function bindAnalyticsFlushListeners() {
     if (hasBoundAnalyticsFlushListeners) return;
     hasBoundAnalyticsFlushListeners = true;
-
-    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') {
-          flushAnalyticsBatch({ useBeacon: true });
-        }
-      });
-    }
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('pagehide', () => {
-        flushAnalyticsBatch({ useBeacon: true });
-      });
-    }
+    const flush = () => flushAnalyticsBatch({ useBeacon: true });
+    const doc = D();
+    doc?.addEventListener?.('visibilitychange', () => {
+      if (doc.visibilityState === 'hidden') flush();
+    });
+    W()?.addEventListener?.('pagehide', flush);
   }
 
   function enqueueAnalyticsEvent(payload, { useBeacon = false, forceFlush = false } = {}) {
     if (useBeacon) pendingBatchUseBeacon = true;
-
-    if (outboundBatchQueue.length > 0) {
-      const projected = [...outboundBatchQueue, payload];
-      if (projected.length > BATCH_SERVER_MAX_EVENTS || batchBytes(projected) > BATCH_MAX_BYTES) {
-        flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
-      }
+    if (outboundBatchQueue.length && overBatchCap([...outboundBatchQueue, payload])) {
+      flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
     }
-
     outboundBatchQueue.push(payload);
-
-    if (batchHoldDepth > 0) {
-      if (
-        outboundBatchQueue.length >= BATCH_SERVER_MAX_EVENTS ||
-        batchBytes(outboundBatchQueue) >= BATCH_MAX_BYTES
-      ) {
-        flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
-      }
-      return;
-    }
-
+    const limit = batchHoldDepth > 0 ? BATCH_SERVER_MAX_EVENTS : BATCH_MAX_COUNT;
     if (
-      forceFlush ||
-      outboundBatchQueue.length >= BATCH_MAX_COUNT ||
+      (batchHoldDepth <= 0 && forceFlush) ||
+      outboundBatchQueue.length >= limit ||
       batchBytes(outboundBatchQueue) >= BATCH_MAX_BYTES
     ) {
       flushAnalyticsBatch({ useBeacon: useBeacon || pendingBatchUseBeacon });
       return;
     }
-
-    if (batchFlushTimer === null && typeof setTimeout === 'function') {
+    if (batchHoldDepth <= 0 && batchFlushTimer === null && typeof setTimeout === 'function') {
       batchFlushTimer = setTimeout(() => {
         batchFlushTimer = null;
         flushAnalyticsBatch();
@@ -6293,11 +6237,26 @@
         )
         .slice(-20);
     withBatchHold(() => {
-      for (const it of valid) {
-        const p = it.params && typeof it.params === 'object' ? { ...it.params } : {};
-        if (it.locale) p.locale = it.locale;
-        if (it.display_mode) p.display_mode = it.display_mode;
-        trackEvent(it.eventName, p, it.timestamp);
+      const origin = W()?.location?.origin || '';
+      replayingOffline = true;
+      try {
+        for (const it of valid) {
+          const p = {
+            ...(it.params && typeof it.params === 'object' ? it.params : null),
+            gameId: it.gameId || 'offline',
+            puzzleNum: typeof it.puzzleNum === 'number' ? it.puzzleNum : 0,
+            puzzleId: typeof it.puzzleId === 'number' ? it.puzzleId : 0,
+            isBackInTime: false,
+          };
+          if (it.url || origin) {
+            p.url = it.url || `${origin}${it.locale === 'es' ? '/es' : ''}/offline.html`;
+          }
+          if (it.locale) p.locale = it.locale;
+          if (it.display_mode) p.display_mode = it.display_mode;
+          trackEvent(it.eventName, p, it.timestamp);
+        }
+      } finally {
+        replayingOffline = false;
       }
     });
     return valid.length;
@@ -6329,10 +6288,9 @@
   }
 
   function detachGameStartListeners() {
-    if (typeof document !== 'undefined') {
-      document.removeEventListener?.('click', detectGameStart, true);
-      document.removeEventListener?.('keydown', detectGameStart, true);
-    }
+    const doc = D();
+    doc?.removeEventListener?.('click', detectGameStart, true);
+    doc?.removeEventListener?.('keydown', detectGameStart, true);
   }
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
@@ -6391,7 +6349,10 @@
       trackEvent('game_start', startParams, queuedTimestamp);
     }
 
-    const meta = getActiveGameMetadata();
+    const isOff = replayingOffline;
+    const meta = isOff
+      ? { gameId: 'offline', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
+      : getActiveGameMetadata();
     const { urlSource, utmMedium, utmCampaign, utmContent, utmTerm } = getAttributionContext();
     const shareChannel = params.shareChannel || params.share_channel || '';
     const shareSurface = params.shareSurface || params.share_surface || '';
@@ -6421,7 +6382,7 @@
     const puzzleNum = params.puzzleNum ?? params.puzzle_num ?? meta.puzzleNum;
     const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
 
-    let cleanEventUrl = window.location.href;
+    let cleanEventUrl = (isOff && params.url) || window.location.href;
     try {
       const u = new URL(cleanEventUrl);
       u.searchParams.delete('c');
@@ -6461,7 +6422,7 @@
       utmCampaign,
       utmContent,
       utmTerm,
-      referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
+      referrer: D()?.referrer || '',
       method: params.method || '',
       shareUrl,
       timestamp: queuedTimestamp || new Date().toISOString(),
@@ -6491,11 +6452,8 @@
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
     // already emits an automatic GA4 page_view on every public page load.
-    if (
-      eventName !== 'page_view' &&
-      typeof window !== 'undefined' &&
-      typeof window.gtag === 'function'
-    ) {
+    const gtagFn = W()?.gtag;
+    if (eventName !== 'page_view' && typeof gtagFn === 'function') {
       try {
         const gtagParams = {};
         for (const pair of 'gameId:game_id,puzzleId:puzzle_id,puzzleNum:puzzle_num,won,outcome,locale,display_mode,score,maxScore:max_score,lives,isCorrect:is_correct,isBackInTime:is_back_in_time,trafficSource:traffic_source,method,extraDetails:extra_details,step::0,target::0,isDuplicate:is_duplicate:0,hintType:hint_type:0,hintText:hint_text:0,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
@@ -6510,7 +6468,7 @@
           if (payload[k] !== undefined) gtagParams[k] = payload[k];
         }
         if (useBeacon) gtagParams.transport_type = 'beacon';
-        window.gtag('event', eventName, gtagParams);
+        gtagFn('event', eventName, gtagParams);
       } catch (gtagErr) {
         // Ignore analytics dispatch errors
       }
@@ -6627,7 +6585,7 @@
       return 0;
     }
     const d = getPathname().match(/_d(\d+)\.html$/i);
-    const o = Number(typeof window !== 'undefined' ? window.DAY_OFFSET : NaN);
+    const o = Number(W()?.DAY_OFFSET);
     const cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
     return direction === 'prev' ? cur + 1 : Math.max(0, cur - 1);
   }
@@ -6685,7 +6643,7 @@
 
   function initDelegatedAnalyticsTracking() {
     if (hasBoundDelegatedAnalyticsTracking) return;
-    const doc = typeof document !== 'undefined' ? document : null;
+    const doc = D();
     const delegateRoot = doc?.body?.addEventListener
       ? doc.body
       : doc?.addEventListener
@@ -6705,6 +6663,8 @@
 
         const meta = getActiveGameMetadata();
         const gId = meta.gameId;
+        const trackFrom = (ev, target, extra, rest) =>
+          trackEvent(ev, { from_game: gId, target, extraDetails: extra, ...rest });
         const anchor = findClosestControl(target, 'a[href]');
         if (anchor) {
           if (
@@ -6716,12 +6676,12 @@
           const href = getControlTargetHref(anchor);
           const social = resolveSocialPlatform(href);
           if (social) {
-            return trackEvent('outbound_social_click', {
-              from_game: gId,
-              target: social,
-              method: 'outbound_social',
-              extraDetails: `surface: ${gId} | platform: ${social}`,
-            });
+            return trackFrom(
+              'outbound_social_click',
+              social,
+              `surface: ${gId} | platform: ${social}`,
+              { method: 'outbound_social' }
+            );
           }
 
           if (gId === 'answers') {
@@ -6737,11 +6697,8 @@
             }
             const archiveTarget = resolveArchiveDateSlug(href);
             if (archiveTarget) {
-              return trackEvent('content_cta_click', {
-                from_game: 'answers',
-                target: archiveTarget,
+              return trackFrom('content_cta_click', archiveTarget, `surface: ${surface}`, {
                 method: 'archive_date_nav',
-                extraDetails: `surface: ${surface}`,
               });
             }
           }
@@ -6781,12 +6738,12 @@
           ) {
             const asset = href.split(/[?#]/)[0].split('/').pop() || '';
             if (asset) {
-              return trackEvent('press_kit_download', {
-                from_game: 'marketing',
-                target: asset,
-                method: 'download',
-                extraDetails: `surface: marketing_press_kit | asset: ${asset}`,
-              });
+              return trackFrom(
+                'press_kit_download',
+                asset,
+                `surface: marketing_press_kit | asset: ${asset}`,
+                { method: 'download' }
+              );
             }
           }
 
@@ -6804,12 +6761,12 @@
                 ? 'lobby'
                 : '');
             if (toGame) {
-              return trackEvent('content_cta_click', {
-                from_game: gId,
-                to_game: toGame,
-                target: toGame,
-                extraDetails: `surface: ${gId}_cta${toGame === 'lobby' ? ' | cta: lobby_hero' : ''}`,
-              });
+              return trackFrom(
+                'content_cta_click',
+                toGame,
+                `surface: ${gId}_cta${toGame === 'lobby' ? ' | cta: lobby_hero' : ''}`,
+                { to_game: toGame }
+              );
             }
           }
         }
@@ -7643,6 +7600,38 @@
     initReportBugForm();
   }
 
+  // ── Module: src/footy-ui/js/pwa-prompt-buffer.js ──
+  // Synchronous beforeinstallprompt buffer shared by shell.js, index.js, and pwa.js
+  let prompt = null,
+    win = null;
+  const onPrompt = (e) => {
+    e.preventDefault();
+    prompt = e;
+  };
+  const detach = () => {
+    win?.removeEventListener?.('beforeinstallprompt', onPrompt);
+    win = null;
+  };
+  function ensurePwaPromptBuffer() {
+    if (
+      typeof window === 'undefined' ||
+      !window.addEventListener ||
+      window.__faPwaBuffer ||
+      win === window
+    )
+      return;
+    detach();
+    prompt = null;
+    (win = window).addEventListener('beforeinstallprompt', onPrompt);
+  }
+  function consumeBufferedInstallPrompt() {
+    detach();
+    const p = prompt;
+    prompt = null;
+    return p;
+  }
+  ensurePwaPromptBuffer();
+
   // ── Module: src/footy-ui/js/pwa.js ──
   // PWA Service Worker registration & install prompt UI
 
@@ -7926,6 +7915,14 @@
       buf.onPrompt = null;
       buf.onInstalled = null;
       delete window.__faPwaBuffer;
+    }
+
+    // Detach and drain module-level shell/index prompt buffer if present
+    if (typeof consumeBufferedInstallPrompt === 'function') {
+      const modPrompt = consumeBufferedInstallPrompt();
+      if (!bufferedInstalled && !bufferedPrompt && modPrompt) {
+        bufferedPrompt = modPrompt;
+      }
     }
 
     if (!listenersBound) {
