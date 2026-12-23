@@ -2114,7 +2114,7 @@ function testCanonicalClubAliasesExhaustive() {
     fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
   );
   const groups = cfg.clubs.groups;
-  assert.strictEqual(groups.length, 66, 'Expected 66 club groups in aliases_config.json');
+  assert.strictEqual(groups.length, 68, 'Expected 68 club groups in aliases_config.json');
 
   let aliasCount = 0;
   for (const g of groups) {
@@ -2142,7 +2142,7 @@ function testCanonicalClubAliasesExhaustive() {
       );
     }
   }
-  assert.strictEqual(aliasCount, 105, 'Expected 105 club aliases in aliases_config.json');
+  assert.strictEqual(aliasCount, 104, 'Expected 104 club aliases in aliases_config.json');
 
   // Homonyms remain strictly distinct
   assert.notStrictEqual(
@@ -2152,6 +2152,18 @@ function testCanonicalClubAliasesExhaustive() {
   assert.notStrictEqual(
     CLIENT_NORM.canonicalClub('FC Barcelona'),
     CLIENT_NORM.canonicalClub('Barcelona SC')
+  );
+  assert.notStrictEqual(
+    CLIENT_NORM.canonicalClub('New York'),
+    CLIENT_NORM.canonicalClub('New York City')
+  );
+  assert.notStrictEqual(
+    CLIENT_NORM.canonicalClub('New York Red Bulls'),
+    CLIENT_NORM.canonicalClub('New York City')
+  );
+  assert.notStrictEqual(
+    CLIENT_NORM.canonicalClub('Real Racing Club de Santander'),
+    CLIENT_NORM.canonicalClub('Racing Club')
   );
   assert.strictEqual(sandbox.clubMatchesTheme_('AC Milan', 'Inter Milan'), false);
   assert.strictEqual(sandbox.clubMatchesTheme_('FC Barcelona', 'Barcelona SC'), false);

@@ -2047,6 +2047,108 @@ class TestPuzzleVerifier(unittest.TestCase):
                 errors,
             )
 
+    def test_audit_master_entities_flags_career_db_alias_collision_mangled_names_and_custom_id_drift(
+        self,
+    ):
+        from scripts.alias_utils import is_mangled_club_name, validate_aliases_config
+
+        # Sanity check is_mangled_club_name on valid vs mangled names
+        self.assertTrue(is_mangled_club_name("de Foot Montréal"))
+        self.assertTrue(is_mangled_club_name("du Havre"))
+        self.assertTrue(is_mangled_club_name("Football de Nantes"))
+        self.assertTrue(is_mangled_club_name("Football Groningen"))
+        self.assertFalse(is_mangled_club_name("De Graafschap"))
+        self.assertFalse(is_mangled_club_name("Club de Foot Montréal"))
+        self.assertFalse(is_mangled_club_name("Football Club de Nantes"))
+        self.assertFalse(is_mangled_club_name("Football School"))
+
+        # Synthetic career DB collision (New York City vs New York with disjoint high-roster sets)
+        synthetic_c2e = {
+            "New York City": {f"nycfc_{i}" for i in range(135)},
+            "New York": {f"nyrb_{i}" for i in range(208)} | {"nycfc_0", "nycfc_1"},
+        }
+        poisoned_cfg = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {
+                        "display_name": "New York City",
+                        "aliases": ["New York"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "de Foot Montréal",
+                        "aliases": ["Football Groningen"],
+                        "hidden": False,
+                    },
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+        violations = validate_aliases_config(poisoned_cfg, club_to_entities=synthetic_c2e)
+        codes = {v["code"] for v in violations}
+        self.assertIn("club_career_db_collision", codes, violations)
+        self.assertIn("mangled_club_name", codes, violations)
+
+        # Synthetic all_clubs.json with mangled club names and makeCustomClubId() round-trip drift
+        poisoned_clubs = [
+            {"club_id": 40058, "name": "New York City", "market_value": 10000000},
+            {
+                "club_id": "custom:club:de-foot-montreal",
+                "name": "de Foot Montréal",
+                "market_value": 0,
+            },
+            {
+                "club_id": "custom:club:football-de-nantes",
+                "name": "Football de Nantes",
+                "market_value": 0,
+            },
+            {"club_id": "custom:club:fc-pune-city", "name": "Pune City", "market_value": 10000},
+            {
+                "club_id": "custom:club:de-graafschap",
+                "name": "De Graafschap",
+                "market_value": 10000,
+            },
+        ]
+        with (
+            patch("scripts.verify_daily_puzzles.load_aliases_config", return_value=poisoned_cfg),
+            patch.object(
+                PuzzleVerifier,
+                "_get_career_db_entities",
+                return_value=(synthetic_c2e, {}, {}),
+            ),
+        ):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.all_clubs = poisoned_clubs
+            v.all_players = []
+            v.audit_master_entities()
+            errors = [i for i in v.issues if i.get("severity") == "ERROR"]
+            messages = [i.get("message", "") for i in errors]
+            self.assertTrue(
+                any("merges distinct career rosters" in m and "New York" in m for m in messages),
+                messages,
+            )
+            self.assertTrue(
+                any("mangled/truncated club name 'de Foot Montréal'" in m for m in messages),
+                messages,
+            )
+            self.assertTrue(
+                any("mangled/truncated club name 'Football de Nantes'" in m for m in messages),
+                messages,
+            )
+            self.assertTrue(
+                any(
+                    "fails makeCustomClubId() round-trip" in m and "fc-pune-city" in m
+                    for m in messages
+                ),
+                messages,
+            )
+            self.assertFalse(
+                any("De Graafschap" in m for m in messages),
+                messages,
+            )
+
     def test_player_chain_flags_non_monotonic_pool_and_missing_target(self):
         bad_pc = {
             "target_player": "Lionel Messi",

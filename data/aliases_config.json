@@ -392,9 +392,12 @@
       },
       {
         "display_name": "New York City",
-        "aliases": [
-          "New York"
-        ],
+        "aliases": [],
+        "hidden": false
+      },
+      {
+        "display_name": "New York Red Bulls",
+        "aliases": [],
         "hidden": false
       },
       {
@@ -467,10 +470,15 @@
         "hidden": false
       },
       {
-        "display_name": "Racing",
+        "display_name": "Racing Santander",
         "aliases": [
           "Real Racing Club de Santander"
         ],
+        "hidden": false
+      },
+      {
+        "display_name": "Racing Club",
+        "aliases": [],
         "hidden": false
       },
       {

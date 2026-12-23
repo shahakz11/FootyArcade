@@ -596,7 +596,7 @@ CLUB_CANONICAL_ALIASES = {
     "olympique marseille": "marseille",
     "om": "marseille",
     "new york city": "new york city",
-    "new york": "new york city",
+    "new york red bulls": "new york red bulls",
     "newcastle united": "newcastle united",
     "newcastle": "newcastle united",
     "norwich city": "norwich city",
@@ -613,8 +613,9 @@ CLUB_CANONICAL_ALIASES = {
     "eindhovense voetbalvereniging philips sport vereniging": "psv eindhoven",
     "psv": "psv eindhoven",
     "psv 35": "psv eindhoven",
-    "racing": "racing",
-    "real racing club de santander": "racing",
+    "racing club": "racing club",
+    "racing santander": "racing santander",
+    "real racing club de santander": "racing santander",
     "rb leipzig": "rb leipzig",
     "leipzig": "rb leipzig",
     "rasenballsport leipzig": "rb leipzig",
@@ -1170,6 +1171,27 @@ WOMENS_CLUB_RE = re.compile(
 
 ORPHANED_ALL_PLAYER_GROUP_RE = re.compile(r"\(\s*all\s*\)$", re.IGNORECASE)
 
+# Mangled club name patterns caused by over-aggressive prefix/suffix stripping:
+# - Leading lowercase 'de ' / 'du ' (e.g. 'de Foot Montréal', 'de Lyon')
+# - Mid-string 'Club' stripped after 'Football' (e.g. 'Football de Nantes', 'Football Groningen')
+MANGLED_CLUB_LEADING_PREP_RE = re.compile(r"^(?:de|du)\s+")
+MANGLED_CLUB_FOOTBALL_PREFIX_RE = re.compile(
+    r"^Football\s+(?!Club\b|School\b|Kingz\b|Association\b|Academy\b|United\b|League\b)"
+)
+
+CAREER_DB_ALIAS_MIN_ROSTER = 50
+CAREER_DB_ALIAS_MAX_OVERLAP_RATIO = 0.15
+
+
+def is_mangled_club_name(name):
+    """Returns True if a club name appears truncated by broken prefix/suffix regex stripping."""
+    if not name or not isinstance(name, str):
+        return False
+    s = name.strip()
+    if not s:
+        return False
+    return bool(MANGLED_CLUB_LEADING_PREP_RE.match(s) or MANGLED_CLUB_FOOTBALL_PREFIX_RE.match(s))
+
 
 def is_youth_or_reserve_club_name(name):
     """Returns True if a raw club name represents a youth, reserve, amateur, U19/U21/U23, or B/C/D/II squad."""
@@ -1195,14 +1217,17 @@ def is_womens_club_name(name):
     return bool(WOMENS_CLUB_RE.search(s))
 
 
-def validate_aliases_config(config, all_clubs=None):
+def validate_aliases_config(config, all_clubs=None, club_to_entities=None):
     """
     Validates an aliases config dictionary against the same blocking rules enforced by
     audit_master_entities in scripts/verify_daily_puzzles.py:
       - Club groups:
           * Disallowed youth, reserve, amateur, or women's team names
+          * Mangled club names (leading lowercase 'de '/'du ' or mid-string stripped 'Club')
           * Cross-group normalized alias collisions
           * Aliases colliding with distinct numeric clubs in all_clubs.json (when all_clubs is provided)
+          * High-roster career DB collisions where display_name and alias have large,
+            nearly disjoint player rosters in .player_career_db.pkl (when club_to_entities is provided)
       - Player groups:
           * Orphaned '(All)' display names
           * Cross-group normalized player alias conflicts
@@ -1276,6 +1301,19 @@ def validate_aliases_config(config, all_clubs=None):
                         ),
                     }
                 )
+            elif is_mangled_club_name(candidate):
+                violations.append(
+                    {
+                        "entity_type": "club",
+                        "code": "mangled_club_name",
+                        "group": display,
+                        "alias": candidate,
+                        "message": (
+                            f"Club group '{display}': mangled/truncated club name '{candidate}' "
+                            f"is not allowed"
+                        ),
+                    }
+                )
 
         # 2. Track normalized club aliases across groups
         seen_in_group = set()
@@ -1320,6 +1358,39 @@ def validate_aliases_config(config, all_clubs=None):
                             ),
                         }
                     )
+
+        # 3b. High-roster .player_career_db.pkl alias collisions
+        if isinstance(club_to_entities, dict) and club_to_entities:
+            display_roster = set(club_to_entities.get(display) or ())
+            if len(display_roster) >= CAREER_DB_ALIAS_MIN_ROSTER:
+                for alias_clean in raw_aliases:
+                    if alias_clean == display:
+                        continue
+                    alias_roster = set(club_to_entities.get(alias_clean) or ())
+                    if len(alias_roster) < CAREER_DB_ALIAS_MIN_ROSTER:
+                        continue
+                    overlap = len(display_roster & alias_roster)
+                    min_roster = min(len(display_roster), len(alias_roster))
+                    overlap_ratio = overlap / min_roster if min_roster else 0.0
+                    if overlap_ratio < CAREER_DB_ALIAS_MAX_OVERLAP_RATIO:
+                        violations.append(
+                            {
+                                "entity_type": "club",
+                                "code": "club_career_db_collision",
+                                "group": display,
+                                "alias": alias_clean,
+                                "display_roster_size": len(display_roster),
+                                "alias_roster_size": len(alias_roster),
+                                "overlap": overlap,
+                                "overlap_ratio": round(overlap_ratio, 4),
+                                "message": (
+                                    f"Club group '{display}' ({len(display_roster)} players): "
+                                    f"alias '{alias_clean}' ({len(alias_roster)} players) "
+                                    f"merges distinct career rosters "
+                                    f"(overlap={overlap}/{min_roster}, {overlap_ratio:.1%})"
+                                ),
+                            }
+                        )
 
     for norm, owners in sorted(club_norm_owners.items()):
         if len(owners) > 1:

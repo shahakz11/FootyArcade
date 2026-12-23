@@ -645,6 +645,34 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertEqual(psu.clean_club_name(""), "")
         self.assertEqual(psu.clean_club_name(None), "")
 
+        # Anchored prefix/suffix regexes must preserve 'Club de/du ...' and mid-string 'Club' tokens
+        preserved_names = [
+            "Club de Foot Montréal",
+            "Club de Lyon",
+            "Club du Havre",
+            "Club de Regatas Vasco da Gama",
+            "Club de Fútbol Cruz Azul",
+            "Football Club de Nantes",
+            "Football Club de Metz",
+            "Football Club Groningen",
+            "Football Club Twente",
+            "Football Club Utrecht",
+            "Football Club Cincinnati",
+        ]
+        for raw_club in preserved_names:
+            cleaned = psu.clean_club_name(raw_club)
+            self.assertEqual(
+                cleaned, raw_club, f"clean_club_name mangled {raw_club!r} -> {cleaned!r}"
+            )
+            self.assertFalse(
+                cleaned.startswith("de "), f"Unexpected lowercase 'de ' in {cleaned!r}"
+            )
+            self.assertEqual(
+                tca.strip_club_affixes(raw_club),
+                raw_club,
+                f"strip_club_affixes mangled {raw_club!r}",
+            )
+
     def test_transfermarkt_club_aliases_imports_with_stdlib_only(self):
         real_import = builtins.__import__
 
