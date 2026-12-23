@@ -10693,6 +10693,20 @@
     let target;
     if (isLocalHost && loc?.pathname && loc.pathname.includes('/games/')) {
       target = new URL(loc.pathname, origin);
+      const localParams = loc.search ? new URLSearchParams(loc.search) : null;
+      const resolvedLeague = leagueSlug || normSlug(localParams?.get('league') || '');
+      const rawLocalP = localParams?.get('p');
+      const localP = rawLocalP && /^\d+$/.test(rawLocalP) ? Number(rawLocalP) : 0;
+      const resolvedP = Number.isInteger(puzzleNum) && puzzleNum > 0 ? puzzleNum : localP;
+      if (resolvedLeague) target.searchParams.set('league', resolvedLeague);
+      if (
+        resolvedP > 0 &&
+        (resolvedLeague ||
+          localP > 0 ||
+          (opts.puzzleNum != null && !/_p\d+\.html$/i.test(loc.pathname)))
+      ) {
+        target.searchParams.set('p', String(resolvedP));
+      }
     } else if (gameId && leagueSlug) {
       target = new URL(`${langPrefix}games/${gameId}.html`, origin);
       target.searchParams.set('league', leagueSlug);

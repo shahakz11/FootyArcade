@@ -1,0 +1,696 @@
+"""Playwright E2E tests for multi-player Open Challenge flows (EN & ES).
+
+Verifies real-browser Open Challenge UX across English (/games/...) and Spanish
+(/es/games/...) routes using ``PlaywrightE2ETestCase`` with strict
+``PageErrorGuard`` assertions and mocked GAS route interception:
+- Header trigger (#fa-open-challenge-btn), Create modal validation, local fallback
+  creation, and mocked GAS POST creation.
+- Local league route URL preservation (league & p params alongside oc=<id>).
+- ?oc= and #oc= join hydration, #fa-oc-join-form validation/submission, and
+  end-game FootyModal.show() auto-submit into #fa-modal-open-challenge.
+- Live leaderboard table (.fa-oc-table), deterministic rank ordering,
+  #fa-oc-refresh-btn live updates, and bilingual HOST/YOU & ANFITRIÓN/TÚ badges.
+- Returning-player reload dashboard with .fa-oc-returning-note and invalid /
+  not-found ?oc= links rendering .fa-challenge-banner--invalid.
+"""
+
+from __future__ import annotations
+
+import json
+import unittest
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from playwright.sync_api import Page, Route
+
+from tests._playwright_e2e_helpers import PageErrorGuard, PlaywrightE2ETestCase
+
+MOCK_GAS_API_URL = "https://mock-gas.playmaker.test/exec"
+MOCK_GAS_ROUTE_PATTERN = "https://mock-gas.playmaker.test/**"
+
+_SUPPRESS_MODALS_INIT_SCRIPT = """
+localStorage.setItem('playmaker_cookie_consent', 'denied');
+localStorage.setItem(
+  'fa_cookie_consent_v1',
+  JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
+);
+for (const gid of ['played_with', 'top_transfers', 'more_or_less', 'club_connect', 'teammates']) {
+  localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
+}
+"""
+
+
+class _MockOpenChallengeBackend:
+    """In-memory Google Apps Script mock for deterministic Playwright route tests."""
+
+    def __init__(self) -> None:
+        self.rooms: dict[str, dict[str, Any]] = {}
+        self.requests: list[dict[str, Any]] = []
+        self._counter = 0
+
+    def seed_room(self, room: dict[str, Any]) -> dict[str, Any]:
+        self.rooms[room["id"]] = room
+        return room
+
+    def handle_route(self, route: Route) -> None:
+        request = route.request
+        method = request.method.upper()
+        parsed = urlparse(request.url)
+        query = parse_qs(parsed.query)
+
+        if method == "GET":
+            action = (query.get("action") or [""])[0]
+            challenge_id = (query.get("id") or [""])[0].strip().lower()
+            self.requests.append({"method": "GET", "action": action, "id": challenge_id})
+            if action == "get_open_challenge":
+                room = self.rooms.get(challenge_id)
+                if room:
+                    self._fulfill_json(route, {"status": "success", "challenge": room})
+                else:
+                    self._fulfill_json(
+                        route, {"status": "not_found", "message": "Challenge not found"}
+                    )
+                return
+
+        if method == "POST":
+            raw_body = request.post_data or "{}"
+            try:
+                payload = json.loads(raw_body)
+            except json.JSONDecodeError:
+                payload = {}
+            self.requests.append({"method": "POST", "payload": payload})
+            req_type = payload.get("type")
+
+            if req_type == "create_open_challenge":
+                self._counter += 1
+                challenge_id = f"oc_mock{self._counter:04d}"
+                entries = [payload["initialEntry"]] if payload.get("initialEntry") else []
+                room = {
+                    "id": challenge_id,
+                    "createdAt": "2026-12-23T10:00:00Z",
+                    "gameId": payload.get("gameId", ""),
+                    "puzzleNum": int(payload.get("puzzleNum") or 0),
+                    "leagueSlug": payload.get("leagueSlug", ""),
+                    "creatorName": payload.get("creatorName", ""),
+                    "creatorParticipantId": payload.get("participantId", ""),
+                    "puzzleUrl": payload.get("puzzleUrl", ""),
+                    "lang": payload.get("lang", "en"),
+                    "entries": entries,
+                }
+                self.rooms[challenge_id] = room
+                self._fulfill_json(route, {"status": "success", "challenge": room})
+                return
+
+            if req_type == "submit_open_challenge_entry":
+                challenge_id = str(payload.get("challengeId") or "").strip().lower()
+                room = self.rooms.get(challenge_id)
+                if not room:
+                    self._fulfill_json(
+                        route, {"status": "not_found", "message": "Challenge not found"}
+                    )
+                    return
+                participant_id = payload.get("participantId", "")
+                entries = room.setdefault("entries", [])
+                duplicate = any(e.get("participantId") == participant_id for e in entries)
+                if not duplicate:
+                    entry = {
+                        "participantId": participant_id,
+                        "playerName": payload.get("playerName", ""),
+                        "score": int(payload.get("score", 0)),
+                        "maxScore": int(payload.get("maxScore", 10)),
+                        "lives": int(payload.get("lives", 0)),
+                        "outcome": payload.get("outcome", "win"),
+                        "submittedAt": payload.get("submittedAt", "2026-12-23T10:05:00Z"),
+                    }
+                    if payload.get("solveTimeSec") is not None:
+                        entry["solveTimeSec"] = int(payload["solveTimeSec"])
+                    if payload.get("rarityScore") is not None:
+                        entry["rarityScore"] = int(payload["rarityScore"])
+                    entries.append(entry)
+                self._fulfill_json(
+                    route, {"status": "success", "duplicate": duplicate, "challenge": room}
+                )
+                return
+
+        self._fulfill_json(route, {"status": "error", "message": "Unsupported mock request"})
+
+    @staticmethod
+    def _fulfill_json(route: Route, body: dict[str, Any]) -> None:
+        route.fulfill(
+            status=200,
+            content_type="application/json; charset=utf-8",
+            headers={"Access-Control-Allow-Origin": "*"},
+            body=json.dumps(body),
+        )
+
+
+class TestOpenChallengeE2E(PlaywrightE2ETestCase):
+    """Real-browser Chromium E2E suite for Open Challenge flows."""
+
+    def _open_oc_page(
+        self,
+        *,
+        backend: _MockOpenChallengeBackend | None = None,
+        extra_init_script: str = "",
+    ) -> tuple[Page, PageErrorGuard]:
+        page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
+        init_parts = [_SUPPRESS_MODALS_INIT_SCRIPT]
+        if backend is not None:
+            init_parts.append(
+                f"window.__FA_OPEN_CHALLENGE_API_URL = {json.dumps(MOCK_GAS_API_URL)};"
+            )
+            page.route(MOCK_GAS_ROUTE_PATTERN, backend.handle_route)
+        if extra_init_script:
+            init_parts.append(extra_init_script)
+        page.add_init_script("\n".join(init_parts))
+        return page, guard
+
+    def _show_endgame_modal(
+        self,
+        page: Page,
+        *,
+        score: int,
+        max_score: int,
+        lives: int,
+        won: bool,
+        outcome: str,
+        solve_time_sec: int = 42,
+    ) -> None:
+        page.evaluate(
+            """
+            ({ score, maxScore, lives, won, outcome, solveTimeSec }) => {
+              const meta = window.FootyUI.getActiveGameMetadata();
+              const modal = new window.FootyUI.FootyModal({});
+              modal.show({
+                gameId: meta.gameId,
+                puzzleNum: meta.puzzleNum,
+                won,
+                outcome,
+                score,
+                maxScore,
+                lives,
+                initialLives: 5,
+                solveTimeSec,
+                streak: won ? 1 : 0,
+                skipConfetti: true,
+              });
+            }
+            """,
+            {
+                "score": score,
+                "maxScore": max_score,
+                "lives": lives,
+                "won": won,
+                "outcome": outcome,
+                "solveTimeSec": solve_time_sec,
+            },
+        )
+
+    def test_create_modal_validation_and_local_fallback_en_and_es(self) -> None:
+        """Verify EN/ES Create modal trigger, empty-name validation, and local fallback creation."""
+        cases = [
+            (
+                "en",
+                "/games/played_with.html",
+                "Alex",
+                "Please enter your name",
+                "Open Challenge",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "Sofía",
+                "Escribe tu nombre",
+                "Reto Abierto",
+            ),
+        ]
+
+        for lang, route_path, player_name, expected_err, expected_banner in cases:
+            with self.subTest(lang=lang, route=route_path):
+                # No mock GAS backend registered: default external blocker returns 204,
+                # exercising deterministic local fallback creation cleanly offline.
+                page, guard = self._open_oc_page()
+                page.goto(self.url_for(route_path), wait_until="domcontentloaded")
+
+                trigger = page.locator("#fa-open-challenge-btn")
+                trigger.wait_for(state="visible", timeout=5000)
+                trigger.click()
+
+                modal = page.locator("#fa-open-challenge-modal")
+                modal.wait_for(state="visible", timeout=5000)
+                page.locator("#fa-oc-create-form").wait_for(state="visible", timeout=5000)
+
+                # Empty-name validation
+                name_input = page.locator("#fa-oc-name-input")
+                name_input.fill("   ")
+                page.locator("#fa-oc-submit-create-btn").click()
+
+                err_el = page.locator("#fa-oc-form-error")
+                err_el.wait_for(state="visible", timeout=5000)
+                self.assertIn(expected_err, err_el.inner_text())
+
+                # Valid name triggers local fallback creation and transitions to dashboard
+                name_input.fill(player_name)
+                page.locator("#fa-oc-submit-create-btn").click()
+
+                share_input = page.locator("#fa-oc-share-url-input")
+                share_input.wait_for(state="visible", timeout=5000)
+                share_url = share_input.input_value()
+                parsed = urlparse(share_url)
+                params = parse_qs(parsed.query)
+                self.assertIn("oc", params)
+                self.assertRegex(params["oc"][0], r"^oc_[a-z0-9]{8}$")
+
+                banner = page.locator("#fa-challenge-banner.fa-challenge-banner--open")
+                banner.wait_for(state="visible", timeout=5000)
+                banner_text = banner.inner_text()
+                self.assertIn(expected_banner, banner_text)
+                self.assertIn(player_name, banner_text)
+
+                cached = page.evaluate(
+                    "() => JSON.parse(localStorage.getItem('fa_open_challenges_v1') || '{}')"
+                )
+                created_id = params["oc"][0]
+                self.assertIn(created_id, cached)
+                self.assertTrue(cached[created_id].get("localOnly"))
+
+                self.assert_no_page_errors(guard, context=f"create_fallback_{lang}")
+
+    def test_create_modal_mocked_gas_post_and_local_league_url_preservation(self) -> None:
+        """Verify mocked GAS POST creation and local league/p URL preservation in EN & ES."""
+        cases = [
+            (
+                "en",
+                "/games/club_connect.html?league=premier-league&p=3",
+                "premier-league",
+                3,
+                "Jordan",
+            ),
+            (
+                "es",
+                "/es/games/club_connect.html?league=la-liga&p=2",
+                "la-liga",
+                2,
+                "Mateo",
+            ),
+        ]
+
+        for lang, route_path, expected_league, expected_p, creator_name in cases:
+            with self.subTest(lang=lang, route=route_path):
+                backend = _MockOpenChallengeBackend()
+                page, guard = self._open_oc_page(backend=backend)
+                page.goto(self.url_for(route_path), wait_until="domcontentloaded")
+
+                # Wait until league mode has hydrated active slug & puzzle number
+                page.wait_for_function(
+                    """
+                    (slug) => Boolean(
+                      window.FootyLeagueMode &&
+                      window.FootyLeagueMode.active &&
+                      window.FootyLeagueMode.active.slug === slug
+                    )
+                    """,
+                    arg=expected_league,
+                    timeout=10000,
+                )
+
+                trigger = page.locator("#fa-open-challenge-btn")
+                trigger.wait_for(state="visible", timeout=5000)
+                trigger.click()
+
+                page.locator("#fa-oc-create-form").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-oc-name-input").fill(creator_name)
+                page.locator("#fa-oc-submit-create-btn").click()
+
+                share_input = page.locator("#fa-oc-share-url-input")
+                share_input.wait_for(state="visible", timeout=5000)
+                share_url = share_input.input_value()
+
+                post_reqs = [r for r in backend.requests if r["method"] == "POST"]
+                self.assertEqual(len(post_reqs), 1)
+                payload = post_reqs[0]["payload"]
+                self.assertEqual(payload["type"], "create_open_challenge")
+                self.assertEqual(payload["creatorName"], creator_name)
+                self.assertEqual(payload["gameId"], "club_connect")
+                self.assertEqual(payload["leagueSlug"], expected_league)
+                self.assertEqual(payload["puzzleNum"], expected_p)
+
+                parsed = urlparse(share_url)
+                params = parse_qs(parsed.query)
+                self.assertEqual(parsed.hostname, "127.0.0.1")
+                self.assertEqual(params.get("league"), [expected_league])
+                self.assertEqual(params.get("p"), [str(expected_p)])
+                self.assertEqual(params.get("oc"), ["oc_mock0001"])
+                self.assertNotIn("c", params)
+
+                self.assert_no_page_errors(guard, context=f"create_gas_league_{lang}")
+
+    def test_join_via_query_and_hash_and_endgame_auto_submit_en_and_es(self) -> None:
+        """Verify ?oc= and #oc= join hydration, join form, and end-game auto-submit card."""
+        cases = [
+            (
+                "en",
+                "/games/played_with.html",
+                "query",
+                "oc_joinen01",
+                "HostAlex",
+                "Jamie",
+                "Please enter your name",
+                "Rank #1 of 2",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "hash",
+                "oc_joines01",
+                "HostCarlos",
+                "Lucía",
+                "Escribe tu nombre",
+                "Puesto #1 de 2",
+            ),
+        ]
+
+        for (
+            lang,
+            route_path,
+            param_style,
+            challenge_id,
+            host_name,
+            joiner_name,
+            expected_err,
+            expected_rank_copy,
+        ) in cases:
+            with self.subTest(lang=lang, param_style=param_style):
+                backend = _MockOpenChallengeBackend()
+                backend.seed_room(
+                    {
+                        "id": challenge_id,
+                        "createdAt": "2026-12-23T09:00:00Z",
+                        "gameId": "played_with",
+                        "puzzleNum": 0,
+                        "leagueSlug": "",
+                        "creatorName": host_name,
+                        "creatorParticipantId": "p_host_1",
+                        "lang": lang,
+                        "entries": [
+                            {
+                                "participantId": "p_host_1",
+                                "playerName": host_name,
+                                "score": 4,
+                                "maxScore": 5,
+                                "lives": 3,
+                                "outcome": "win",
+                                "solveTimeSec": 65,
+                                "submittedAt": "2026-12-23T09:05:00Z",
+                            }
+                        ],
+                    }
+                )
+
+                page, guard = self._open_oc_page(backend=backend)
+                sep = "?oc=" if param_style == "query" else "#oc="
+                page.goto(
+                    f"{self.url_for(route_path)}{sep}{challenge_id}", wait_until="domcontentloaded"
+                )
+
+                # Join modal hydrates automatically
+                modal = page.locator("#fa-open-challenge-modal")
+                modal.wait_for(state="visible", timeout=5000)
+                join_form = page.locator("#fa-oc-join-form")
+                join_form.wait_for(state="visible", timeout=5000)
+
+                # Empty-name validation on join form
+                join_input = page.locator("#fa-oc-join-name-input")
+                join_input.fill("")
+                page.locator("#fa-oc-join-submit-btn").click()
+                err_el = page.locator("#fa-oc-form-error")
+                err_el.wait_for(state="visible", timeout=5000)
+                self.assertIn(expected_err, err_el.inner_text())
+
+                # Submit valid join name -> modal closes and banner stays visible
+                join_input.fill(joiner_name)
+                page.locator("#fa-oc-join-submit-btn").click()
+                modal.wait_for(state="hidden", timeout=5000)
+                page.locator("#fa-challenge-banner.fa-challenge-banner--open").wait_for(
+                    state="visible", timeout=5000
+                )
+
+                # Trigger end-game modal -> auto-submits score & renders live rank
+                self._show_endgame_modal(
+                    page,
+                    score=5,
+                    max_score=5,
+                    lives=4,
+                    won=True,
+                    outcome="win",
+                    solve_time_sec=38,
+                )
+
+                oc_card = page.locator("#fa-modal-open-challenge.is-active")
+                oc_card.wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    """
+                    (expectedText) => {
+                      const el = document.getElementById('fa-modal-open-challenge');
+                      return Boolean(el && el.textContent && el.textContent.includes(expectedText));
+                    }
+                    """,
+                    arg=expected_rank_copy,
+                    timeout=5000,
+                )
+
+                submit_posts = [
+                    r
+                    for r in backend.requests
+                    if r["method"] == "POST"
+                    and r["payload"].get("type") == "submit_open_challenge_entry"
+                ]
+                self.assertEqual(len(submit_posts), 1)
+                self.assertEqual(submit_posts[0]["payload"]["playerName"], joiner_name)
+                self.assertEqual(submit_posts[0]["payload"]["score"], 5)
+
+                self.assert_no_page_errors(guard, context=f"join_and_submit_{lang}")
+
+    def test_live_leaderboard_rank_order_refresh_and_bilingual_badges(self) -> None:
+        """Verify .fa-oc-table rank order, #fa-oc-refresh-btn, and HOST/YOU + ANFITRIÓN/TÚ badges."""
+        cases = [
+            ("en", "/games/played_with.html", "oc_boarden1", "HOST", "YOU"),
+            ("es", "/es/games/played_with.html", "oc_boardes1", "ANFITRIÓN", "TÚ"),
+        ]
+
+        for lang, route_path, challenge_id, expected_host_badge, expected_you_badge in cases:
+            with self.subTest(lang=lang):
+                backend = _MockOpenChallengeBackend()
+                backend.seed_room(
+                    {
+                        "id": challenge_id,
+                        "createdAt": "2026-12-23T09:00:00Z",
+                        "gameId": "played_with",
+                        "puzzleNum": 0,
+                        "leagueSlug": "",
+                        "creatorName": "HostPro",
+                        "creatorParticipantId": "p_host_1",
+                        "lang": lang,
+                        "entries": [
+                            {
+                                "participantId": "p_me_1",
+                                "playerName": "PlayerMe",
+                                "score": 4,
+                                "maxScore": 5,
+                                "lives": 3,
+                                "outcome": "win",
+                                "solveTimeSec": 70,
+                                "submittedAt": "2026-12-23T09:10:00Z",
+                            },
+                            {
+                                "participantId": "p_host_1",
+                                "playerName": "HostPro",
+                                "score": 5,
+                                "maxScore": 5,
+                                "lives": 4,
+                                "outcome": "win",
+                                "solveTimeSec": 55,
+                                "submittedAt": "2026-12-23T09:05:00Z",
+                            },
+                        ],
+                    }
+                )
+
+                init_script = f"""
+                localStorage.setItem('fa_oc_participant_id', 'p_me_1');
+                localStorage.setItem(
+                  'fa_oc_joined_{challenge_id}',
+                  JSON.stringify({{
+                    participantId: 'p_me_1',
+                    playerName: 'PlayerMe',
+                    isCreator: false,
+                    submitted: true,
+                    joinedAt: '2026-12-23T09:08:00Z'
+                  }})
+                );
+                """
+                page, guard = self._open_oc_page(backend=backend, extra_init_script=init_script)
+                page.goto(
+                    f"{self.url_for(route_path)}?oc={challenge_id}",
+                    wait_until="domcontentloaded",
+                )
+
+                table = page.locator(".fa-oc-table")
+                table.wait_for(state="visible", timeout=5000)
+
+                rows = page.locator(".fa-oc-table tbody tr")
+                self.assertEqual(rows.count(), 2)
+
+                # Rank 1: HostPro with HOST / ANFITRIÓN badge
+                self.assertIn("HostPro", rows.nth(0).inner_text())
+                self.assertIn("🥇", rows.nth(0).locator(".fa-oc-cell-rank").inner_text())
+                self.assertEqual(
+                    rows.nth(0).locator(".fa-oc-pill--host").inner_text().strip(),
+                    expected_host_badge,
+                )
+
+                # Rank 2: PlayerMe with is-current-player and YOU / TÚ badge
+                self.assertIn("PlayerMe", rows.nth(1).inner_text())
+                self.assertIn("🥈", rows.nth(1).locator(".fa-oc-cell-rank").inner_text())
+                self.assertIn("is-current-player", rows.nth(1).get_attribute("class") or "")
+                self.assertEqual(
+                    rows.nth(1).locator(".fa-oc-pill--you").inner_text().strip(),
+                    expected_you_badge,
+                )
+
+                # Add a faster/higher-lives rival to backend and click #fa-oc-refresh-btn
+                backend.rooms[challenge_id]["entries"].append(
+                    {
+                        "participantId": "p_rival_1",
+                        "playerName": "RivalAce",
+                        "score": 5,
+                        "maxScore": 5,
+                        "lives": 5,
+                        "outcome": "win",
+                        "solveTimeSec": 30,
+                        "submittedAt": "2026-12-23T09:12:00Z",
+                    }
+                )
+                page.locator("#fa-oc-refresh-btn").click()
+                page.wait_for_function(
+                    "() => document.querySelectorAll('.fa-oc-table tbody tr').length === 3",
+                    timeout=5000,
+                )
+
+                self.assertIn("RivalAce", rows.nth(0).inner_text())
+                self.assertIn("🥇", rows.nth(0).locator(".fa-oc-cell-rank").inner_text())
+                self.assertIn("HostPro", rows.nth(1).inner_text())
+                self.assertEqual(
+                    rows.nth(1).locator(".fa-oc-pill--host").inner_text().strip(),
+                    expected_host_badge,
+                )
+                self.assertIn("PlayerMe", rows.nth(2).inner_text())
+                self.assertEqual(
+                    rows.nth(2).locator(".fa-oc-pill--you").inner_text().strip(),
+                    expected_you_badge,
+                )
+
+                self.assert_no_page_errors(guard, context=f"leaderboard_refresh_{lang}")
+
+    def test_returning_player_reload_and_invalid_not_found_banners_en_and_es(self) -> None:
+        """Verify returning-player reload note and invalid/not-found banners in EN & ES."""
+        # Part A: Returning player reload opens dashboard with .fa-oc-returning-note
+        returning_cases = [
+            ("en", "/games/played_with.html", "oc_reten001", "Sam", "Welcome back"),
+            ("es", "/es/games/played_with.html", "oc_retes001", "Elena", "Bienvenido de nuevo"),
+        ]
+
+        for lang, route_path, challenge_id, player_name, expected_note in returning_cases:
+            with self.subTest(part="returning_reload", lang=lang):
+                backend = _MockOpenChallengeBackend()
+                backend.seed_room(
+                    {
+                        "id": challenge_id,
+                        "createdAt": "2026-12-23T09:00:00Z",
+                        "gameId": "played_with",
+                        "puzzleNum": 0,
+                        "leagueSlug": "",
+                        "creatorName": "HostOne",
+                        "creatorParticipantId": "p_host_1",
+                        "lang": lang,
+                        "entries": [
+                            {
+                                "participantId": "p_host_1",
+                                "playerName": "HostOne",
+                                "score": 3,
+                                "maxScore": 5,
+                                "lives": 2,
+                                "outcome": "partial",
+                                "solveTimeSec": 80,
+                                "submittedAt": "2026-12-23T09:02:00Z",
+                            }
+                        ],
+                    }
+                )
+
+                page, guard = self._open_oc_page(backend=backend)
+                page.goto(
+                    f"{self.url_for(route_path)}?oc={challenge_id}",
+                    wait_until="domcontentloaded",
+                )
+
+                # Join & submit score
+                page.locator("#fa-oc-join-form").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-oc-join-name-input").fill(player_name)
+                page.locator("#fa-oc-join-submit-btn").click()
+                page.locator("#fa-open-challenge-modal").wait_for(state="hidden", timeout=5000)
+
+                self._show_endgame_modal(
+                    page,
+                    score=5,
+                    max_score=5,
+                    lives=4,
+                    won=True,
+                    outcome="win",
+                    solve_time_sec=45,
+                )
+                page.wait_for_function(
+                    """
+                    () => {
+                      const el = document.getElementById('fa-modal-open-challenge');
+                      return Boolean(el && el.classList.contains('is-active') && el.textContent.includes('#1'));
+                    }
+                    """,
+                    timeout=5000,
+                )
+
+                # Reload same ?oc= URL -> returning player sees dashboard + .fa-oc-returning-note
+                page.reload(wait_until="domcontentloaded")
+                returning_note = page.locator(".fa-oc-returning-note")
+                returning_note.wait_for(state="visible", timeout=5000)
+                note_text = returning_note.inner_text()
+                self.assertIn(expected_note, note_text)
+                self.assertIn(player_name, note_text)
+                self.assertTrue(page.locator(".fa-oc-table").is_visible())
+
+                self.assert_no_page_errors(guard, context=f"returning_reload_{lang}")
+
+        # Part B: Malformed and not-found ?oc= links render .fa-challenge-banner--invalid
+        invalid_cases = [
+            ("en", "/games/played_with.html?oc=bad!", "malformed", "invalid"),
+            ("es", "/es/games/played_with.html?oc=bad!", "malformed", "válido"),
+            ("en", "/games/played_with.html?oc=oc_missing9", "not_found", "not found"),
+            ("es", "/es/games/played_with.html?oc=oc_missing9", "not_found", "no existe"),
+        ]
+
+        for lang, route_with_query, kind, expected_fragment in invalid_cases:
+            with self.subTest(part="invalid_banner", lang=lang, kind=kind):
+                backend = _MockOpenChallengeBackend()
+                page, guard = self._open_oc_page(backend=backend)
+                page.goto(self.url_for(route_with_query), wait_until="domcontentloaded")
+
+                banner = page.locator("#fa-challenge-banner.fa-challenge-banner--invalid")
+                banner.wait_for(state="visible", timeout=5000)
+                self.assertIn(expected_fragment.lower(), banner.inner_text().lower())
+                self.assertEqual(page.locator("#fa-open-challenge-modal:not(.hidden)").count(), 0)
+
+                self.assert_no_page_errors(guard, context=f"invalid_{kind}_{lang}")
+
+
+if __name__ == "__main__":
+    unittest.main()
