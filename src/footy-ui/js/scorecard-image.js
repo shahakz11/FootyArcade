@@ -1817,6 +1817,264 @@ export function renderOpenChallengeScorecardCanvas(data, canvasFactory) {
   return canvas;
 }
 
+export function buildH2HScorecardPayload({
+  opts = {},
+  meta = {},
+  resolvedGameId,
+  resolvedPuzzleNum,
+  lang = 'en',
+  gameName,
+  leagueName = '',
+  challengeApi = null,
+  defaultPlayerName = '',
+  displayPrefs = null,
+}) {
+  const explicit = opts.h2h && typeof opts.h2h === 'object' ? opts.h2h : null;
+  const isEs = lang === 'es';
+
+  let comparison = explicit?.comparison || (explicit && explicit.verdict ? explicit : null);
+  if (!comparison && challengeApi && opts.score !== undefined) {
+    try {
+      const activeChallenge = challengeApi.getActiveChallenge?.(
+        resolvedGameId,
+        resolvedPuzzleNum,
+        meta?.leagueSlug
+      );
+      if (activeChallenge) {
+        const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+        comparison = challengeApi.compareChallengeResults?.(
+          {
+            gameId: resolvedGameId,
+            score: opts.score,
+            maxScore: opts.maxScore,
+            lives: opts.lives,
+            won: Boolean(opts.won),
+            outcome,
+            rarityScore: opts.rarityScore,
+            solveTimeSec: opts.solveTimeSec,
+          },
+          activeChallenge
+        );
+      }
+    } catch (_) {}
+  }
+
+  if (!comparison && !explicit) return null;
+
+  const formatSideStats = (score, maxScore, lives, outcome) => {
+    if (challengeApi?.formatChallengeStats) {
+      return challengeApi.formatChallengeStats({
+        gameId: comparison?.gameId || resolvedGameId,
+        score,
+        maxScore,
+        lives,
+        outcome,
+        lang,
+      });
+    }
+    const maxVal =
+      Number.isFinite(Number(maxScore)) && Number(maxScore) > 0 ? Number(maxScore) : 10;
+    return {
+      scoreText: `${Number(score) || 0}/${maxVal}`,
+      showLives: lives != null && Number.isFinite(Number(lives)),
+    };
+  };
+
+  if (explicit?.you && explicit?.challenger) {
+    return {
+      gameId: resolvedGameId,
+      gameName,
+      puzzleNum: resolvedPuzzleNum,
+      puzzleLabel: explicit.puzzleLabel || '',
+      leagueName,
+      verdict: explicit.verdict || 'tie',
+      tieBreaker: explicit.tieBreaker || '',
+      you: explicit.you,
+      challenger: explicit.challenger,
+      lang,
+      displayPrefs,
+    };
+  }
+
+  const maxScore = comparison.maxScore ?? opts.maxScore ?? 10;
+  const youFmt = formatSideStats(
+    comparison.playerScore,
+    maxScore,
+    comparison.playerLives,
+    comparison.playerOutcome
+  );
+  const chFmt = formatSideStats(
+    comparison.challengerScore,
+    maxScore,
+    comparison.challengerLives,
+    comparison.challengerOutcome
+  );
+  const myName =
+    explicit?.playerName || comparison.playerName || defaultPlayerName || (isEs ? 'Tú' : 'You');
+
+  return {
+    gameId: resolvedGameId,
+    gameName,
+    puzzleNum: resolvedPuzzleNum,
+    puzzleLabel: explicit?.puzzleLabel || '',
+    leagueName,
+    verdict: comparison.verdict || 'tie',
+    tieBreaker: comparison.tieBreaker || '',
+    you: {
+      name: myName,
+      score: comparison.playerScore,
+      maxScore,
+      scoreText: youFmt.scoreText,
+      lives: comparison.playerLives,
+      showLives: youFmt.showLives,
+      outcome: comparison.playerOutcome,
+      rarityScore: comparison.playerRarity,
+      solveTimeSec: comparison.playerTimeSec,
+    },
+    challenger: {
+      name: comparison.challengerName || '',
+      score: comparison.challengerScore,
+      maxScore,
+      scoreText: chFmt.scoreText,
+      lives: comparison.challengerLives,
+      showLives: chFmt.showLives,
+      outcome: comparison.challengerOutcome,
+      rarityScore: comparison.challengerRarity,
+      solveTimeSec: comparison.challengerTimeSec,
+    },
+    lang,
+    displayPrefs,
+  };
+}
+
+export function buildH2HShareText(h2h, shareUrl, isEs) {
+  const numSuffix = h2h.puzzleNum ? ` #${h2h.puzzleNum}` : '';
+  const chName = h2h.challenger?.name || (isEs ? 'Amigo' : 'Friend');
+  const verdictLine =
+    h2h.verdict === 'tie'
+      ? isEs
+        ? '¡Empate!'
+        : "It's a tie!"
+      : h2h.verdict === 'win'
+        ? h2h.challenger?.name
+          ? isEs
+            ? `¡Superaste a ${chName}!`
+            : `You beat ${chName}!`
+          : isEs
+            ? '¡Ganaste el reto!'
+            : 'You won the challenge!'
+        : h2h.challenger?.name
+          ? isEs
+            ? `¡Gana ${chName}!`
+            : `${chName} wins!`
+          : isEs
+            ? '¡Te superaron!'
+            : 'Challenger wins!';
+  const youName = h2h.you?.name || (isEs ? 'Tú' : 'You');
+  const header = isEs
+    ? `⚽ Playmaker Duelo · ${h2h.gameName}${numSuffix}`
+    : `⚽ Playmaker H2H · ${h2h.gameName}${numSuffix}`;
+  const scoreLine = `${youName}: ${h2h.you?.scoreText || ''} vs ${chName}: ${h2h.challenger?.scoreText || ''}`;
+  return [header, verdictLine, scoreLine, shareUrl ? `🔗 ${shareUrl}` : '']
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function buildOpenChallengeScorecardPayload({
+  opts = {},
+  challenge = {},
+  resolvedGameId,
+  resolvedPuzzleNum,
+  lang = 'en',
+  gameName,
+  leagueName = '',
+  shareUrl = '',
+  challengeApi = null,
+  displayPrefs = null,
+}) {
+  const isEs = lang === 'es';
+  const rawEntries = Array.isArray(opts.ranked)
+    ? opts.ranked
+    : challengeApi?.rankOpenChallengeEntries
+      ? challengeApi.rankOpenChallengeEntries(challenge.entries || [], resolvedGameId)
+      : Array.isArray(challenge.entries)
+        ? challenge.entries.map((e, i) => ({ ...e, rank: e.rank || i + 1 }))
+        : [];
+
+  const myPid = opts.myParticipantId || challengeApi?.getOpenChallengeParticipantId?.() || '';
+  const creatorPid = challenge.creatorParticipantId || '';
+
+  const mappedRows = rawEntries.map((row, idx) => {
+    const rank =
+      Number.isInteger(Number(row.rank)) && Number(row.rank) > 0 ? Number(row.rank) : idx + 1;
+    const fmt = challengeApi?.formatChallengeStats
+      ? challengeApi.formatChallengeStats({
+          gameId: resolvedGameId,
+          score: Number(row.score) || 0,
+          maxScore: Number(row.maxScore) || 10,
+          lives: Number(row.lives) || 0,
+          outcome: row.outcome,
+          lang,
+        })
+      : null;
+    return {
+      rank,
+      playerName: row.playerName || row.name || '',
+      score: Number(row.score) || 0,
+      maxScore: Number(row.maxScore) || 10,
+      scoreText:
+        row.scoreText ||
+        fmt?.scoreText ||
+        `${Number(row.score) || 0}/${Number(row.maxScore) || 10}`,
+      outcome: row.outcome || (row.won ? 'win' : 'loss'),
+      solveTimeSec: Number(row.solveTimeSec) || 0,
+      isCurrentPlayer:
+        typeof row.isCurrentPlayer === 'boolean'
+          ? row.isCurrentPlayer
+          : Boolean(myPid && row.participantId === myPid),
+      isHost:
+        typeof row.isHost === 'boolean'
+          ? row.isHost
+          : Boolean(creatorPid && row.participantId === creatorPid),
+    };
+  });
+
+  const totalPlayers = mappedRows.length;
+  const winCount = mappedRows.filter((r) => r.outcome === 'win').length;
+  const solvedPct = totalPlayers > 0 ? Math.round((winCount / totalPlayers) * 100) : 0;
+  const timed = mappedRows
+    .map((r) => Number(r.solveTimeSec))
+    .filter((t) => Number.isFinite(t) && t > 0);
+  const bestTimeSec = timed.length ? Math.min(...timed) : 0;
+  const currentPlayerRow = mappedRows.find((r) => r.isCurrentPlayer && r.rank > 5) || null;
+  const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
+
+  return {
+    payload: {
+      gameId: resolvedGameId,
+      gameName,
+      puzzleNum: resolvedPuzzleNum,
+      puzzleLabel: opts.puzzleLabel || '',
+      leagueName,
+      creatorName: challenge.creatorName || '',
+      challengeId: challenge.id || '',
+      totalPlayers,
+      solvedPct,
+      bestTimeSec,
+      entries: mappedRows.slice(0, 5),
+      currentPlayerRow,
+      lang,
+      displayPrefs,
+    },
+    title: isEs
+      ? `Playmaker Reto Abierto · ${gameName}${numSuffix}`
+      : `Playmaker Open Challenge · ${gameName}${numSuffix}`,
+    text: isEs
+      ? `🏆 Reto Abierto de Playmaker · ${gameName}${numSuffix}\n¡Únete y mira tu puesto en la tabla!\n🔗 ${shareUrl}`
+      : `🏆 Playmaker Open Challenge · ${gameName}${numSuffix}\nJoin and see where you rank!\n🔗 ${shareUrl}`,
+  };
+}
+
 export async function renderAndShareGameScorecard(data, opts) {
   const canvas = renderGameScorecardCanvas(data, opts?.canvasFactory);
   const blob = await canvasToPngBlob(canvas);
@@ -1856,6 +2114,9 @@ if (typeof globalThis !== 'undefined') {
     renderPassAndPlayScorecardCanvas,
     renderH2HScorecardCanvas,
     renderOpenChallengeScorecardCanvas,
+    buildH2HScorecardPayload,
+    buildH2HShareText,
+    buildOpenChallengeScorecardPayload,
     canvasToPngBlob,
     exportScorecardBlob,
     renderAndShareGameScorecard,
