@@ -93,6 +93,7 @@ jobs:
             tests/test_social_config_and_brand_alignment.py \
             tests/test_social_uploader_utils.py \
             tests/test_stage_hosting_dist.py \
+            tests/test_sync_branch_protection.py \
             tests/test_template_partials_parity.py \
             tests/test_this_and_that_dataset.py \
             tests/test_this_and_that_frontend.py \
@@ -398,3 +399,44 @@ jobs:
             echo "❌ One or more Playwright E2E shards did not succeed (result=${SHARD_RESULT})." >&2
             exit 1
           fi
+
+  ci-gate:
+    name: CI Gate (All Tests & Builds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - python-stdlib-tests
+      - js-tests
+      - css-build-check
+      - video-engine-build
+      - python-pipeline-tests
+      - playwright-e2e-tests
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Verify all CI jobs succeeded
+        env:
+          PYTHON_STDLIB_RESULT: ${{ needs.python-stdlib-tests.result }}
+          JS_TESTS_RESULT: ${{ needs.js-tests.result }}
+          CSS_BUILD_RESULT: ${{ needs.css-build-check.result }}
+          VIDEO_ENGINE_RESULT: ${{ needs.video-engine-build.result }}
+          PYTHON_PIPELINE_RESULT: ${{ needs.python-pipeline-tests.result }}
+          PLAYWRIGHT_E2E_RESULT: ${{ needs.playwright-e2e-tests.result }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for entry in \
+            "python-stdlib-tests:${PYTHON_STDLIB_RESULT}" \
+            "js-tests:${JS_TESTS_RESULT}" \
+            "css-build-check:${CSS_BUILD_RESULT}" \
+            "video-engine-build:${VIDEO_ENGINE_RESULT}" \
+            "python-pipeline-tests:${PYTHON_PIPELINE_RESULT}" \
+            "playwright-e2e-tests:${PLAYWRIGHT_E2E_RESULT}"; do
+            job="${entry%%:*}"
+            result="${entry#*:}"
+            echo "${job}: ${result}"
+            if [ "${result}" != "success" ]; then
+              echo "❌ Upstream CI job '${job}' did not succeed (result=${result})." >&2
+              failed=1
+            fi
+          done
+          exit "${failed}"

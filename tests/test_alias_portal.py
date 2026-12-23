@@ -53,7 +53,7 @@ class TestAliasPortal(unittest.TestCase):
         cls.cfg_path = get_config_path()
         cls.original_content = None
         if os.path.exists(cls.cfg_path):
-            with open(cls.cfg_path, "r", encoding="utf-8") as f:
+            with open(cls.cfg_path, encoding="utf-8") as f:
                 cls.original_content = f.read()
 
         # Seed test catalog with curated test fixtures for sub-second test runs
@@ -547,7 +547,7 @@ class TestAliasPortal(unittest.TestCase):
 
     def test_portal_binds_loopback_only(self):
         portal_path = os.path.join(ROOT_DIR, "scripts", "alias_portal.py")
-        with open(portal_path, "r", encoding="utf-8") as f:
+        with open(portal_path, encoding="utf-8") as f:
             source = f.read()
         self.assertIn('app.run(host="127.0.0.1"', source)
         self.assertNotIn('app.run(host="0.0.0.0"', source)
@@ -562,7 +562,7 @@ class TestAliasPortal(unittest.TestCase):
     def test_post_endpoints_reject_cross_origin_and_text_plain(self):
         before_content = None
         if os.path.exists(self.cfg_path):
-            with open(self.cfg_path, "r", encoding="utf-8") as f:
+            with open(self.cfg_path, encoding="utf-8") as f:
                 before_content = f.read()
 
         payload = json.dumps(
@@ -590,7 +590,7 @@ class TestAliasPortal(unittest.TestCase):
             mock_run.assert_not_called()
 
         if before_content is not None:
-            with open(self.cfg_path, "r", encoding="utf-8") as f:
+            with open(self.cfg_path, encoding="utf-8") as f:
                 self.assertEqual(f.read(), before_content)
 
     def test_post_endpoints_reject_non_json_content_type_with_415(self):
@@ -758,7 +758,7 @@ class TestAliasPortal(unittest.TestCase):
                 self.assertTrue(ok)
 
             compiled_path = os.path.join(out_dir, "xss_test.html")
-            with open(compiled_path, "r", encoding="utf-8") as f:
+            with open(compiled_path, encoding="utf-8") as f:
                 compiled_html = f.read()
 
             match = re.search(
@@ -889,7 +889,7 @@ class TestAliasPortal(unittest.TestCase):
         )
 
         all_clubs_path = os.path.join(ROOT_DIR, "all_clubs.json")
-        with open(all_clubs_path, "r", encoding="utf-8") as f:
+        with open(all_clubs_path, encoding="utf-8") as f:
             all_clubs = json.load(f)
         offending_catalog = []
         for entry in all_clubs:
@@ -907,7 +907,7 @@ class TestAliasPortal(unittest.TestCase):
         )
 
     def test_api_save_config_rejects_youth_club_aliases_with_400(self):
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             before_content = f.read()
 
         # Direct _sanitize_groups validation
@@ -937,7 +937,7 @@ class TestAliasPortal(unittest.TestCase):
         self.assertIn("Benfica S17", body["message"])
 
         # Ensure data/aliases_config.json on disk is unchanged
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             self.assertEqual(f.read(), before_content)
 
     def test_verify_daily_puzzles_audit_master_entities_youth_aliases(self):
@@ -1160,7 +1160,7 @@ class TestAliasPortal(unittest.TestCase):
         self.assertEqual(violations[0]["alias"], "Willem II")
 
     def test_api_save_config_rejects_womens_club_aliases_with_400(self):
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             before_content = f.read()
 
         curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
@@ -1195,11 +1195,11 @@ class TestAliasPortal(unittest.TestCase):
             self.assertIn(expected, body["rejected_aliases"])
         self.assertTrue(any(v["code"] == "womens_club" for v in body["violations"]))
 
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             self.assertEqual(f.read(), before_content)
 
     def test_api_save_config_rejects_cross_group_club_alias_conflict_with_400(self):
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             before_content = f.read()
 
         curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
@@ -1225,11 +1225,11 @@ class TestAliasPortal(unittest.TestCase):
         self.assertIn("shared alias fc", body["message"])
         self.assertTrue(len(body["rejected_aliases"]) >= 1)
 
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             self.assertEqual(f.read(), before_content)
 
     def test_api_save_config_rejects_distinct_numeric_club_collision_with_400(self):
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             before_content = f.read()
 
         curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
@@ -1248,11 +1248,11 @@ class TestAliasPortal(unittest.TestCase):
         self.assertTrue(any(v["code"] == "club_numeric_collision" for v in body["violations"]))
         self.assertIn("distinct numeric club", body["message"])
 
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             self.assertEqual(f.read(), before_content)
 
     def test_api_save_config_rejects_orphaned_all_player_group_with_400(self):
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             before_content = f.read()
 
         curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
@@ -1271,11 +1271,11 @@ class TestAliasPortal(unittest.TestCase):
         self.assertTrue(any(v["code"] == "orphaned_all_player_group" for v in body["violations"]))
         self.assertIn("orphaned '(all)'", body["message"].lower())
 
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             self.assertEqual(f.read(), before_content)
 
     def test_api_save_config_rejects_cross_group_player_alias_conflict_with_400(self):
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             before_content = f.read()
 
         curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
@@ -1301,7 +1301,7 @@ class TestAliasPortal(unittest.TestCase):
         self.assertIn("angel testinho", body["message"])
         self.assertTrue(len(body["rejected_aliases"]) >= 1)
 
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             self.assertEqual(f.read(), before_content)
 
     def test_sanitize_groups_and_save_config_preserve_player_ids(self):
@@ -1397,7 +1397,7 @@ class TestAliasPortal(unittest.TestCase):
         self.assertIn("not found in group", msg)
         self.assertEqual(len(returned_cfg["clubs"]["groups"]), 1)
 
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             before_content = f.read()
 
         # 2. POST /api/alias/separate rejects missing alias -> 400, disk unchanged
@@ -1465,7 +1465,7 @@ class TestAliasPortal(unittest.TestCase):
         )
 
         # Disk must still be completely untouched after all rejected attempts
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             self.assertEqual(f.read(), before_content)
 
         # 6. Valid separation returns sync_status
@@ -1567,7 +1567,7 @@ class TestAliasPortal(unittest.TestCase):
             reset_sync_status()
 
     def test_api_save_config_and_search_input_validation(self):
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             before_content = f.read()
 
         malformed_payloads = [
@@ -1604,7 +1604,7 @@ class TestAliasPortal(unittest.TestCase):
                 res.status_code, 400, f"Expected 400 for malformed payload {payload!r}"
             )
 
-        with open(self.cfg_path, "r", encoding="utf-8") as f:
+        with open(self.cfg_path, encoding="utf-8") as f:
             self.assertEqual(f.read(), before_content)
 
         # Search endpoints must safely handle non-numeric and out-of-range limits
@@ -1664,7 +1664,7 @@ class TestAliasPortal(unittest.TestCase):
         self.assertEqual(errors, [], f"Concurrent save_aliases_config raised errors: {errors}")
         # Verify final file is valid JSON and no leftover .tmp files exist
         final_path = os.path.join(tmpdir, "data", "aliases_config.json")
-        with open(final_path, "r", encoding="utf-8") as f:
+        with open(final_path, encoding="utf-8") as f:
             parsed = json.load(f)
         self.assertEqual(parsed["version"], 1)
         leftover_tmps = [

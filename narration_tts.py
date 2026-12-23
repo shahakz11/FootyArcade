@@ -136,7 +136,7 @@ async def synthesize_text_to_wav(
             return output_wav_path
         else:
             return None
-    except (asyncio.TimeoutError, subprocess.TimeoutExpired) as e:
+    except (TimeoutError, subprocess.TimeoutExpired) as e:
         print(f"⚠️ TTS synthesis timeout for '{text[:30]}...': {e}")
         return None
     except Exception as e:

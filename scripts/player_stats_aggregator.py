@@ -275,7 +275,7 @@ class PlayerStatsAggregator:
         # Check for warm cache first
         if not force_reload and paths.get("cache_json") and os.path.exists(paths["cache_json"]):
             try:
-                with open(paths["cache_json"], "r", encoding="utf-8") as f:
+                with open(paths["cache_json"], encoding="utf-8") as f:
                     cache_payload = json.load(f)
                     self._as_of_date = str(cache_payload.get("as_of_date") or STATS_AS_OF_DATE)
                     self._cached_profiles = {
@@ -297,7 +297,7 @@ class PlayerStatsAggregator:
         # 0. Load all_players.json nationality fallback and Wikidata CC0 backfill cache
         if paths.get("all_players_json") and os.path.exists(paths["all_players_json"]):
             try:
-                with open(paths["all_players_json"], "r", encoding="utf-8") as f:
+                with open(paths["all_players_json"], encoding="utf-8") as f:
                     all_players_rows = json.load(f)
                 if isinstance(all_players_rows, list):
                     for entry in all_players_rows:
@@ -319,7 +319,7 @@ class PlayerStatsAggregator:
 
         if paths.get("wikidata_backfill_json") and os.path.exists(paths["wikidata_backfill_json"]):
             try:
-                with open(paths["wikidata_backfill_json"], "r", encoding="utf-8") as f:
+                with open(paths["wikidata_backfill_json"], encoding="utf-8") as f:
                     wd_payload = json.load(f)
                 for pid_k, rec in (wd_payload.get("players") or {}).items():
                     if str(pid_k).isdigit() and isinstance(rec, dict):
@@ -469,7 +469,7 @@ class PlayerStatsAggregator:
 
         if paths.get("all_clubs_json") and os.path.exists(paths["all_clubs_json"]):
             try:
-                with open(paths["all_clubs_json"], "r", encoding="utf-8") as f:
+                with open(paths["all_clubs_json"], encoding="utf-8") as f:
                     all_clubs_data = json.load(f)
                 if isinstance(all_clubs_data, list):
                     for entry in all_clubs_data:

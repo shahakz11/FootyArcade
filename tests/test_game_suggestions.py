@@ -20,7 +20,7 @@ class TestGameSuggestions(unittest.TestCase):
     def setUp(self):
         self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.games_json_path = os.path.join(self.root_dir, "games.json")
-        with open(self.games_json_path, "r", encoding="utf-8") as f:
+        with open(self.games_json_path, encoding="utf-8") as f:
             self.games = json.load(f)
         self.live_games = [g for g in self.games if g.get("status") != "coming_soon"]
         self.all_game_ids = [g["id"] for g in self.live_games]
@@ -29,7 +29,7 @@ class TestGameSuggestions(unittest.TestCase):
         """Verify all live games are registered in GAMES_REGISTRY inside footy-ui.js."""
         ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
         self.assertTrue(os.path.exists(ui_path))
-        with open(ui_path, "r", encoding="utf-8") as f:
+        with open(ui_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("const GAMES_REGISTRY = [", content)
@@ -45,7 +45,7 @@ class TestGameSuggestions(unittest.TestCase):
     def test_registry_colors_match_games_json(self):
         """Verify accentHex colors in GAMES_REGISTRY match games.json exactly."""
         ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
-        with open(ui_path, "r", encoding="utf-8") as f:
+        with open(ui_path, encoding="utf-8") as f:
             content = f.read()
 
         for game in self.live_games:
@@ -69,7 +69,7 @@ class TestGameSuggestions(unittest.TestCase):
 
         for file_path, array_name in targets:
             self.assertTrue(os.path.exists(file_path), f"Missing {file_path}")
-            with open(file_path, "r", encoding="utf-8") as f:
+            with open(file_path, encoding="utf-8") as f:
                 content = f.read()
 
             array_match = re.search(rf"const\s+{array_name}\s*=\s*\[([\s\S]*?)\];", content)
@@ -123,7 +123,7 @@ class TestGameSuggestions(unittest.TestCase):
         """Verify all necessary suggestion tokens exist in both English and Spanish in footy-i18n.js."""
         i18n_path = os.path.join(self.root_dir, "games", "footy-i18n.js")
         self.assertTrue(os.path.exists(i18n_path))
-        with open(i18n_path, "r", encoding="utf-8") as f:
+        with open(i18n_path, encoding="utf-8") as f:
             content = f.read()
 
         required_keys = [
@@ -163,7 +163,7 @@ class TestGameSuggestions(unittest.TestCase):
             tmpl_path = os.path.join(self.root_dir, "templates", tmpl_file)
             self.assertTrue(os.path.exists(tmpl_path), f"Template {tmpl_file} missing")
 
-            with open(tmpl_path, "r", encoding="utf-8") as f:
+            with open(tmpl_path, encoding="utf-8") as f:
                 content = f.read()
 
             self.assertIn(
@@ -190,7 +190,7 @@ class TestGameSuggestions(unittest.TestCase):
             es_path = os.path.join(self.root_dir, "es", "games", f"{game_id}.html")
 
             if os.path.exists(en_path):
-                with open(en_path, "r", encoding="utf-8") as f:
+                with open(en_path, encoding="utf-8") as f:
                     en_content = f.read()
                 self.assertIn(
                     'id="fa-game-suggestions"',
@@ -204,7 +204,7 @@ class TestGameSuggestions(unittest.TestCase):
                 )
 
             if os.path.exists(es_path):
-                with open(es_path, "r", encoding="utf-8") as f:
+                with open(es_path, encoding="utf-8") as f:
                     es_content = f.read()
                 self.assertIn(
                     'id="fa-game-suggestions"',
@@ -221,7 +221,7 @@ class TestGameSuggestions(unittest.TestCase):
         """Verify CSS classes for the game suggestions component exist in games/footy-ui-deferred.css."""
         css_path = os.path.join(self.root_dir, "games", "footy-ui-deferred.css")
         self.assertTrue(os.path.exists(css_path))
-        with open(css_path, "r", encoding="utf-8") as f:
+        with open(css_path, encoding="utf-8") as f:
             css_content = f.read()
 
         self.assertIn(".fa-suggestions-wrapper", css_content)

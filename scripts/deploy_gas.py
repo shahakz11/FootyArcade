@@ -126,7 +126,7 @@ def validate_clasp_config(clasp_json_path):
     """Ensure gas/.clasp.json exists and targets the Playmaker Apps Script project."""
     if not os.path.exists(clasp_json_path):
         raise RuntimeError(f"gas/.clasp.json missing at {clasp_json_path}!")
-    with open(clasp_json_path, "r", encoding="utf-8") as fh:
+    with open(clasp_json_path, encoding="utf-8") as fh:
         config = json.load(fh)
     script_id = config.get("scriptId")
     if script_id != EXPECTED_SCRIPT_ID:

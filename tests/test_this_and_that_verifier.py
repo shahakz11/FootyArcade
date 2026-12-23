@@ -323,7 +323,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
         self.assertEqual(added, ["Joe Cole", "Michael Carrick"])
 
         # Read back CSV
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(rows[0]["total_answers"], "9")
         final_names = json.loads(rows[0]["answer_names"])
@@ -390,7 +390,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
         self.assertEqual(added, ["Joe Cole"])
 
         # Ensure file content remains untouched
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(rows[0]["total_answers"], "1")
         self.assertEqual(json.loads(rows[0]["answer_names"]), ["Frank Lampard"])
@@ -417,7 +417,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
             }
         ]
         csv_path = self._create_temp_csv(csv_rows)
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             original_contents = f.read()
 
         # Verify atomic_write_csv is invoked on successful update
@@ -443,7 +443,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
                     1, ["Joe Cole"], csv_path=csv_path, catalog=self.mock_catalog, dry_run=False
                 )
 
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             after_error_contents = f.read()
         self.assertEqual(after_error_contents, original_contents)
 
@@ -504,7 +504,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
         self.assertTrue(updated)
         self.assertEqual(added, ["Joe Cole"])
 
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             row = next(csv.DictReader(f))
         self.assertEqual(json.loads(row["answer_names"]), ["Frank Lampard", "Joe Cole"])
         self.assertEqual(json.loads(row["valid_player_ids"]), [3163, 3876])

@@ -136,7 +136,7 @@ def validate_clasp_config(clasp_json_path: str = ROOT_CLASP_JSON) -> dict:
     """Ensure root .clasp.json exists and targets the Outreach Apps Script project."""
     if not os.path.exists(clasp_json_path):
         raise RuntimeError(f"Root .clasp.json missing at {clasp_json_path}!")
-    with open(clasp_json_path, "r", encoding="utf-8") as fh:
+    with open(clasp_json_path, encoding="utf-8") as fh:
         config = json.load(fh)
     script_id = config.get("scriptId")
     if script_id != EXPECTED_SCRIPT_ID:
@@ -157,7 +157,7 @@ def validate_appsscript_manifest(appsscript_json_path: str = APPSSCRIPT_JSON) ->
     """Ensure gas_outreach/appsscript.json exists, parses cleanly, and declares required scopes."""
     if not os.path.exists(appsscript_json_path):
         raise RuntimeError(f"gas_outreach/appsscript.json missing at {appsscript_json_path}!")
-    with open(appsscript_json_path, "r", encoding="utf-8") as fh:
+    with open(appsscript_json_path, encoding="utf-8") as fh:
         manifest = json.load(fh)
     if not isinstance(manifest, dict):
         raise RuntimeError(f"Invalid manifest structure in {appsscript_json_path}")
