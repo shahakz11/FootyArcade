@@ -2088,6 +2088,54 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       );
     }
 
+    // Scoped 7-day past skew exclusively for offline telemetry allowlist events
+    const threeDaysAgo = '2026-04-12T12:00:00.000Z';
+    const sixDaysAgo = '2026-04-09T12:00:00.000Z';
+    const sevenDaysAgo = '2026-04-08T12:00:00.000Z';
+    const eightDaysAgo = '2026-04-07T12:00:00.000Z';
+    const twoDaysAgo = '2026-04-13T12:00:00.000Z';
+    const futureBeyond24h = '2026-04-16T12:00:00.001Z';
+
+    for (const offlineEv of [
+      'offline_fallback_shown',
+      'offline_retry_click',
+      'offline_cached_game_click',
+    ]) {
+      assert.strictEqual(
+        gasContext.resolveEventTimestamp(threeDaysAgo, fixedNow, offlineEv),
+        threeDaysAgo,
+        `${offlineEv} 3-day-old timestamp must be preserved`
+      );
+      assert.strictEqual(
+        gasContext.resolveEventTimestamp(sixDaysAgo, fixedNow, offlineEv),
+        sixDaysAgo,
+        `${offlineEv} 6-day-old timestamp must be preserved`
+      );
+      assert.strictEqual(
+        gasContext.resolveEventTimestamp(sevenDaysAgo, fixedNow, offlineEv),
+        sevenDaysAgo,
+        `${offlineEv} exact 7-day-old timestamp must be preserved`
+      );
+      assert.strictEqual(
+        gasContext.resolveEventTimestamp(eightDaysAgo, fixedNow, offlineEv),
+        serverIso,
+        `${offlineEv} 8-day-old timestamp must be clamped to server time`
+      );
+      assert.strictEqual(
+        gasContext.resolveEventTimestamp(futureBeyond24h, fixedNow, offlineEv),
+        serverIso,
+        `${offlineEv} future timestamp > 24h must still be clamped to server time`
+      );
+    }
+
+    for (const onlineEv of ['page_view', 'game_end', 'guess']) {
+      assert.strictEqual(
+        gasContext.resolveEventTimestamp(twoDaysAgo, fixedNow, onlineEv),
+        serverIso,
+        `Online event ${onlineEv} 2-day-old timestamp must be clamped to server time`
+      );
+    }
+
     // End-to-end doPost test writing to a mock Events sheet
     const appendedRows = [];
     const eventsSheetRows = [headers.slice()];
@@ -5830,6 +5878,10 @@ async function runSupportFormTests() {
         eventName: 'offline_fallback_shown',
         params: { cached_game_count: 2 },
         timestamp: recentTs,
+        gameId: 'offline',
+        puzzleNum: 0,
+        puzzleId: 0,
+        url: 'https://playmaker.best/es/offline.html',
         locale: 'es',
         display_mode: 'standalone',
       },
@@ -5837,16 +5889,24 @@ async function runSupportFormTests() {
         eventName: 'offline_retry_click',
         params: { cached_game_count: 2 },
         timestamp: expiredTs,
+        gameId: 'offline',
+        puzzleNum: 0,
+        puzzleId: 0,
+        url: 'https://playmaker.best/es/offline.html',
         locale: 'es',
         display_mode: 'standalone',
       },
     ]);
 
-    // 22a. Granted + online: replays non-expired entry preserving timestamp/locale/display_mode and clears queue
+    // 22a. Granted + online: replays non-expired entry preserving offline origin metadata
+    // without inheriting active online game page metadata (gameId, puzzleNum, puzzleId, isBackInTime, league_id, url)
     const envOnline = createRuntimeEnv({
-      url: 'https://playmaker.best/games/club_connect.html',
+      url: 'https://playmaker.best/games/club_connect.html?league=premier-league',
       consent: 'granted',
       onLine: true,
+      puzzleNum: 42,
+      puzzleId: 99,
+      isBackInTime: true,
       initialLocalStorage: { playmaker_offline_telemetry_queue: seededQueue },
     });
     const replayedWh = envOnline.fetchCalls.filter(
@@ -5854,6 +5914,12 @@ async function runSupportFormTests() {
     );
     assert.strictEqual(replayedWh.length, 1, 'Online load must replay valid offline event once');
     assert.strictEqual(replayedWh[0].body.timestamp, recentTs);
+    assert.strictEqual(replayedWh[0].body.gameId, 'offline');
+    assert.strictEqual(replayedWh[0].body.puzzleNum, 0);
+    assert.strictEqual(replayedWh[0].body.puzzleId, 0);
+    assert.strictEqual(replayedWh[0].body.isBackInTime, false);
+    assert.strictEqual(replayedWh[0].body.league_id, undefined);
+    assert.strictEqual(replayedWh[0].body.url, 'https://playmaker.best/es/offline.html');
     assert.strictEqual(replayedWh[0].body.locale, 'es');
     assert.strictEqual(replayedWh[0].body.display_mode, 'standalone');
     assert.strictEqual(replayedWh[0].body.cached_game_count, 2);
