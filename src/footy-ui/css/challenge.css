@@ -151,18 +151,20 @@
   letter-spacing: 0.08em;
   color: var(--fa-text-muted);
 }
-#fa-challenge-back-btn {
+.fa-h2h-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+#fa-challenge-back-btn,
+#fa-h2h-image-btn {
   width: 100%;
   min-height: 38px;
-  padding: 0.45rem 0.75rem;
-  border: none;
+  padding: 0.45rem 0.65rem;
   border-radius: 0.625rem;
-  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
-  color: var(--fa-accent-btn-text);
   font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
   font-size: 0.875rem;
   font-weight: 900;
-  font-style: italic;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   display: inline-flex;
@@ -172,13 +174,39 @@
   cursor: pointer;
   transition:
     filter 0.15s ease,
+    background-color 0.15s ease,
     transform 0.12s ease;
 }
-#fa-challenge-back-btn:hover {
+#fa-challenge-back-btn {
+  border: none;
+  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: var(--fa-accent-btn-text);
+  font-style: italic;
+}
+#fa-h2h-image-btn {
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-surface-subtle-bg);
+  color: var(--fa-text-strong);
+}
+#fa-challenge-back-btn:hover,
+#fa-h2h-image-btn:hover {
   filter: brightness(1.08);
 }
-#fa-challenge-back-btn:active {
+#fa-h2h-image-btn:hover {
+  background: var(--fa-surface-subtle-hover-bg);
+}
+#fa-challenge-back-btn:active,
+#fa-h2h-image-btn:active {
   transform: scale(0.98);
+}
+#fa-challenge-back-btn:focus-visible,
+#fa-h2h-image-btn:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline-offset: 2px;
+}
+#fa-h2h-image-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 /* ── Optional Display Name Row in FootyModal ─────────────── */
@@ -303,6 +331,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
 }
+.fa-modal-oc-actions .fa-modal-oc-btn--primary {
+  grid-column: 1 / -1;
+}
 .fa-modal-oc-btn,
 .fa-modal-oc-create-btn {
   display: inline-flex;
@@ -334,6 +365,17 @@
 .fa-modal-oc-btn:hover,
 .fa-modal-oc-create-btn:hover {
   filter: brightness(1.08);
+}
+.fa-modal-oc-btn:focus-visible,
+.fa-modal-oc-create-btn:focus-visible,
+.fa-oc-action-btn:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline-offset: 2px;
+}
+.fa-modal-oc-btn:disabled,
+.fa-oc-action-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 .fa-modal-oc-create-btn {
   width: 100%;
@@ -610,12 +652,12 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
 }
 .fa-oc-share-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.45rem;
 }
 .fa-oc-action-btn {
   gap: 0.35rem;
-  min-height: 36px;
+  min-height: 38px;
   padding: 0.4rem 0.55rem;
   border-radius: 0.6rem;
   border: 1px solid var(--fa-border-default);

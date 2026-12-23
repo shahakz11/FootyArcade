@@ -293,7 +293,10 @@ bootstrapFootyRuntime(
     playSfx,
   },
   [
-    [loadShare, 'share,shareWhatsApp,shareImage,buildShareText,buildShareUrl'],
+    [
+      loadShare,
+      'share,shareWhatsApp,shareImage,shareOpenChallengeImage,buildShareText,buildShareUrl',
+    ],
     [loadVar, 'showFeedback,startVarReview'],
     [
       loadFeedback,

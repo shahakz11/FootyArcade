@@ -10,6 +10,7 @@ import {
   formatSolveTime,
   ICON_EMOJI_EVENTS,
   ICON_CLOSE,
+  ICON_DOWNLOAD,
   ICON_WARNING,
   ICON_LINK,
   ICON_CHAT,
@@ -1608,6 +1609,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
   const bestTimeStr = timed.length ? formatSolveTime(Math.min(...timed)) : '—';
 
   const copyLabel = _ocT('oc_copy_link', 'Copy Link', 'Copiar Enlace');
+  const imageLabel = _ocT('oc_share_image', 'Share Image', 'Compartir Imagen');
   const refreshLabel = _ocT('oc_refresh', 'Refresh', 'Actualizar');
   const playLabel = _ocT('oc_play_now', 'Play Puzzle', 'Jugar Reto');
   const youBadge = _ocT('oc_you_badge', 'YOU', 'TÚ');
@@ -1755,6 +1757,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
       `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(copyLabel)}" />` +
       `<div class="fa-oc-share-actions">` +
       `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
+      `<button id="fa-oc-image-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
       `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
       `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span></button>` +
       `</div>` +
@@ -1771,6 +1774,47 @@ function _renderDashboardView(card, challenge, opts = {}) {
   const copyBtn = _ocQ(card, 'fa-oc-copy-btn');
   if (copyBtn) {
     copyBtn.onclick = () => _ocCopyAndShare(challenge, shareUrl, 'oc_dashboard');
+  }
+
+  const imageBtn = _ocQ(card, 'fa-oc-image-btn');
+  if (imageBtn) {
+    imageBtn.onclick = () => {
+      if (imageBtn.disabled) return;
+      const defaultHtml = imageBtn.innerHTML;
+      const waitLabel = _ocT('img_wait', 'CREATING...', 'CREANDO...');
+      const savedLabel = _ocT('img_saved', 'SAVED!', '¡LISTO!');
+      imageBtn.disabled = true;
+      imageBtn.innerHTML = `${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(waitLabel)}</span>`;
+      Promise.resolve(
+        window.FootyUI?.shareOpenChallengeImage?.({
+          challenge,
+          ranked,
+          myParticipantId,
+          shareUrl,
+          shareSurface: 'oc_dashboard',
+        })
+      )
+        .then((res) => {
+          if (
+            res &&
+            (res.method === 'web_share_image' ||
+              (res.method === 'image_download' && res.downloaded !== false))
+          ) {
+            imageBtn.innerHTML = `${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(savedLabel)}</span>`;
+            setTimeout(() => {
+              imageBtn.innerHTML = defaultHtml;
+              imageBtn.disabled = false;
+            }, 1400);
+          } else {
+            imageBtn.innerHTML = defaultHtml;
+            imageBtn.disabled = false;
+          }
+        })
+        .catch(() => {
+          imageBtn.innerHTML = defaultHtml;
+          imageBtn.disabled = false;
+        });
+    };
   }
 
   const waBtn = _ocQ(card, 'fa-oc-wa-btn');

@@ -117,7 +117,14 @@ import {
   openOpenChallengeModal,
   initOpenChallenge,
 } from './challenge.js';
-import { buildShareUrl, buildShareText, share, shareWhatsApp, shareImage } from './share.js';
+import {
+  buildShareUrl,
+  buildShareText,
+  share,
+  shareWhatsApp,
+  shareImage,
+  shareOpenChallengeImage,
+} from './share.js';
 import { showFeedback, startVarReview } from './var.js';
 import { FootyModal, confirmModal } from './modal.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
@@ -173,6 +180,7 @@ function initFootyUIRuntime(global) {
       share,
       shareWhatsApp,
       shareImage,
+      shareOpenChallengeImage,
       buildShareText,
       buildShareUrl,
       buildEmojiGrid,
