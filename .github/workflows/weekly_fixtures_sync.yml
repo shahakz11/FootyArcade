@@ -90,7 +90,7 @@ jobs:
 
       - name: Regenerate contextual puzzle schedule ledger
         run: |
-          python3 scripts/contextual_puzzle_scheduler.py --generate --days 365
+          python3 scripts/contextual_puzzle_scheduler.py --generate --min-forward-days 365
           python3 scripts/contextual_puzzle_scheduler.py --audit-freeze
 
       - name: Run scheduler and pipeline tests

@@ -16,13 +16,12 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 import fetch_daily
-from tests._playwright_e2e_helpers import PageErrorGuard, install_external_route_blocker
+from tests._playwright_e2e_helpers import create_isolated_page
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIREBASE_JSON_PATH = REPO_ROOT / "firebase.json"
 GAMES_JSON_PATH = REPO_ROOT / "games.json"
 
-LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 COUNTDOWN_RE = re.compile(r"^\d{2}:\d{2}:\d{2}$")
 PUZZLE_JSON_RE = re.compile(r"^/games/puzzles/([a-z0-9_]+)/p(\d+)\.json$")
 
@@ -150,52 +149,11 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             cls.httpd.shutdown()
             cls.httpd.server_close()
 
-    def _new_monitored_page(self, viewport: dict[str, int] | None = None):
-        ctx = self.browser.new_context(
-            viewport=viewport or {"width": 1280, "height": 900},
-            service_workers="block",
-        )
-        ctx.add_init_script(
-            """
-            localStorage.setItem('playmaker_cookie_consent', 'granted');
-            localStorage.setItem(
-                'fa_cookie_consent_v1',
-                JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
-            );
-            localStorage.setItem('footy_v2_played_with_htp_seen', '1');
-            localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
-            """
-        )
-
-        def _block_external(route):
-            hostname = urlsplit(route.request.url).hostname
-            if hostname in LOCAL_HOSTS:
-                route.continue_()
-            else:
-                route.abort()
-
-        ctx.route("**/*", _block_external)
-        page = ctx.new_page()
-
-        page_errors: list[str] = []
-        http_errors: list[tuple[str, int]] = []
-
-        page.on("pageerror", lambda err: page_errors.append(str(err)))
-
-        def _on_response(resp):
-            parts = urlsplit(resp.url)
-            if parts.hostname in LOCAL_HOSTS and resp.status >= 400:
-                http_errors.append((parts.path, resp.status))
-
-        page.on("response", _on_response)
-        self.addCleanup(ctx.close)
-        return page, page_errors, http_errors
-
     def _new_guarded_page(self, viewport: dict[str, int] | None = None):
         """Create an offline-isolated page monitored by PageErrorGuard."""
-        ctx = self.browser.new_context(
+        ctx, page, guard = create_isolated_page(
+            self.browser,
             viewport=viewport or {"width": 1280, "height": 900},
-            service_workers="block",
             accept_downloads=True,
         )
         ctx.add_init_script(
@@ -209,19 +167,8 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
             """
         )
-        page = ctx.new_page()
-        guard = PageErrorGuard(page)
-        install_external_route_blocker(page, guard.blocked_external_requests)
         self.addCleanup(ctx.close)
         return page, guard
-
-    def _assert_clean_session(
-        self, page_errors: list[str], http_errors: list[tuple[str, int]], label: str
-    ) -> None:
-        self.assertEqual(page_errors, [], f"{label} raised browser pageerror(s): {page_errors}")
-        self.assertEqual(
-            http_errors, [], f"{label} returned local HTTP 4xx/5xx response(s): {http_errors}"
-        )
 
     def _wait_for_lobby_cards(self, page, expected_count: int = 12) -> None:
         page.wait_for_function(
@@ -237,7 +184,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         )
         for lang, route, expected_strip_label, expected_showing, expected_href_prefix in cases:
             with self.subTest(lang=lang, route=route):
-                page, page_errors, http_errors = self._new_monitored_page()
+                page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
                 self._wait_for_lobby_cards(page, 12)
 
@@ -291,7 +238,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 t2 = timer.inner_text().strip()
                 self.assertRegex(t2, COUNTDOWN_RE, f"{route} invalid ticked timer format: {t2!r}")
 
-                self._assert_clean_session(page_errors, http_errors, f"fresh hydration {route}")
+                guard.assert_no_errors(f"fresh hydration {route}")
 
     def test_lobby_category_filters_en_and_es(self):
         """Clicking each category pill filters to 3 cards and All restores 12 cards with localized counts."""
@@ -301,7 +248,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         )
         for lang, route, showing_fmt in cases:
             with self.subTest(lang=lang, route=route):
-                page, page_errors, http_errors = self._new_monitored_page()
+                page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
                 self._wait_for_lobby_cards(page, 12)
 
@@ -368,7 +315,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                             f"{route} cards did not all match category {cat}: {dom_check['visibleCats']}",
                         )
 
-                self._assert_clean_session(page_errors, http_errors, f"category filters {route}")
+                guard.assert_no_errors(f"category filters {route}")
 
     def test_lobby_two_player_filter_badges_and_pnp_links_en_and_es(self):
         """2-Player filter chip, 2P card badges, and ?mode=pass-and-play links work in EN and ES lobbies."""
@@ -386,7 +333,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         )
         for lang, route, expected_2p_showing, expected_all_showing in cases:
             with self.subTest(lang=lang, route=route):
-                page, page_errors, http_errors = self._new_monitored_page()
+                page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
                 self._wait_for_lobby_cards(page, 12)
 
@@ -464,9 +411,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     f"{route} restoring All filter must remove mode=pass-and-play from card hrefs: {restored_hrefs}",
                 )
 
-                self._assert_clean_session(
-                    page_errors, http_errors, f"two_player lobby discovery {route}"
-                )
+                guard.assert_no_errors(f"two_player lobby discovery {route}")
 
     def test_lobby_seeded_progress_scorecard_and_unplayed_toggle_en_and_es(self):
         """Seeding 1 won + 1 partial game updates sorting, badges, strip, streak, counters, scorecard, and Unplayed-only."""
@@ -501,7 +446,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         for cfg in cases:
             route = cfg["route"]
             with self.subTest(lang=cfg["lang"], route=route):
-                page, page_errors, http_errors = self._new_monitored_page()
+                page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{route}", wait_until="networkidle")
                 self._wait_for_lobby_cards(page, 12)
 
@@ -593,9 +538,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 self.assertNotIn("top_transfers", remaining_ids)
                 self.assertNotIn("top_scorers", remaining_ids)
 
-                self._assert_clean_session(
-                    page_errors, http_errors, f"seeded state & unplayed toggle {route}"
-                )
+                guard.assert_no_errors(f"seeded state & unplayed toggle {route}")
 
     def test_lobby_filter_focus_live_region_and_ring_clearance_en_and_es(self):
         """Filter chips, unplayed toggle, and reset preserve focus, live-region node identity, and 4px ring clearance."""
@@ -612,7 +555,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         for lang, route, showing_fmt in cases:
             for vp_name, vp in viewports:
                 with self.subTest(lang=lang, route=route, viewport=vp_name):
-                    page, page_errors, http_errors = self._new_monitored_page(viewport=vp)
+                    page, guard = self._new_guarded_page(viewport=vp)
                     page.goto(f"{self.base_url}{route}", wait_until="networkidle")
                     self._wait_for_lobby_cards(page, 12)
 
@@ -776,9 +719,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     self.assertTrue(reset_state["countNodeSame"])
                     self.assertEqual(reset_state["countText"], showing_fmt(12, 12))
 
-                    self._assert_clean_session(
-                        page_errors, http_errors, f"filter focus a11y {route} ({vp_name})"
-                    )
+                    guard.assert_no_errors(f"filter focus a11y {route} ({vp_name})")
 
     def test_lang_switcher_transitions_en_and_es(self):
         """Bidirectional #lang-switcher clicks preserve query/hash, update <html lang>, and re-hydrate challenge banners."""
@@ -825,7 +766,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
         for case in transitions:
             with self.subTest(case=case["name"]):
-                page, page_errors, http_errors = self._new_monitored_page()
+                page, guard = self._new_guarded_page()
                 page.goto(f"{self.base_url}{case['start']}", wait_until="networkidle")
 
                 if case["name"] == "challenge_en_to_es_and_back":
@@ -886,7 +827,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         else:
                             self.assertIn("challenged you", banner_text)
 
-                self._assert_clean_session(page_errors, http_errors, case["name"])
+                guard.assert_no_errors(case["name"])
 
     def test_lobby_stats_modal_lazy_load_and_mobile_drilldown_en_and_es(self):
         """Lobby #lobby-stats-btn lazy-loads stats chunk, drills into a game, and restores focus on mobile."""

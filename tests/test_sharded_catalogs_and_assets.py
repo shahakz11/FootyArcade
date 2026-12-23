@@ -1097,11 +1097,13 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                     f"{rel} has oversized inline script ({len(body.encode('utf-8'))} bytes)",
                 )
 
+        # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) to accommodate the compact
+        # synchronous <head> PWA event buffer shim inlined via games/footy-consent-init.min.js.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            15.5,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.5 KB budget",
+            15.65,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 15.65 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):

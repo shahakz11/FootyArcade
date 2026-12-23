@@ -85,15 +85,15 @@ class TestPlayedWithDateAndSelection(unittest.TestCase):
         self.assertEqual(rps.get_puzzle_day_for_date(target_date), 20)
 
     def test_puzzle_day_cycle_modulo_365(self):
-        """Puzzle cycle repeats cleanly modulo 365."""
+        """Puzzle cycle repeats cleanly modulo 365 when falling back without a ledger override."""
         if rps is None or not hasattr(rps, "get_puzzle_day_for_date"):
             self.skipTest("render_played_with_short.get_puzzle_day_for_date not available")
         launch = datetime.date(2026, 9, 27)
         day_365_date = launch + datetime.timedelta(days=364)
-        self.assertEqual(rps.get_puzzle_day_for_date(day_365_date), 365)
-
         day_366_date = launch + datetime.timedelta(days=365)
-        self.assertEqual(rps.get_puzzle_day_for_date(day_366_date), 1)
+        with patch("scripts.schedule_resolver.load_schedule_ledger", return_value={}):
+            self.assertEqual(rps.get_puzzle_day_for_date(day_365_date), 365)
+            self.assertEqual(rps.get_puzzle_day_for_date(day_366_date), 1)
 
     def test_load_played_with_puzzle_keys_and_contract(self):
         """Verifies load_played_with_puzzle returns the exact contract specified in PROJECT.md."""
