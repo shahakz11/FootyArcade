@@ -44,10 +44,12 @@ from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
     DEFAULT_CAPTION_SAFE_X,
     DEFAULT_CAPTION_SAFE_Y,
+    DEFAULT_NARRATION_TAIL_PAD_SEC,
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
+    compute_effective_duration,
     draw_caption_overlay,
     draw_text_with_outline_and_shadow,
     get_active_caption_text,
@@ -62,6 +64,7 @@ WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
 DURATION_SEC = 7.5
+MAX_DURATION_SEC = 14.0
 MAX_SAFE_WIDTH = 840
 
 CSV_PATH = os.path.join(BASE_DIR, "daily_played_with_games.csv")
@@ -723,7 +726,38 @@ def build_played_with_narration_cues(
     if not teammate_names:
         return []
 
-    cta_ts = max(4.2, float(duration) * 0.72)
+    dur = float(duration)
+    first_group_ts = 1.0
+    second_group_ts = max(3.4, dur * 0.45)
+    cta_ts = max(5.2, dur * 0.72)
+
+    if len(teammate_names) >= 4:
+        group_1 = teammate_names[:3]
+        group_2 = teammate_names[3:]
+        if norm_lang == "es":
+            g1_text = f"Jugué con {', '.join(group_1)}."
+            if len(group_2) >= 2:
+                g2_text = f"Y con {', '.join(group_2[:-1])} y {group_2[-1]}."
+            else:
+                g2_text = f"Y con {group_2[0]}."
+            return [
+                ("¿Quién soy?", 0.15),
+                (g1_text, first_group_ts),
+                (g2_text, second_group_ts),
+                ("¡Deja tu respuesta en comentarios!", cta_ts),
+            ]
+        g1_text = f"I played with {', '.join(group_1)}."
+        if len(group_2) >= 2:
+            g2_text = f"Plus {', '.join(group_2[:-1])} and {group_2[-1]}."
+        else:
+            g2_text = f"Plus {group_2[0]}."
+        return [
+            ("Who am I?", 0.15),
+            (g1_text, first_group_ts),
+            (g2_text, second_group_ts),
+            ("Drop your guess in the comments!", cta_ts),
+        ]
+
     if norm_lang == "es":
         if len(teammate_names) >= 2:
             joined = ", ".join(teammate_names[:-1]) + f" y {teammate_names[-1]}"
@@ -731,7 +765,7 @@ def build_played_with_narration_cues(
             joined = ", ".join(teammate_names)
         return [
             ("¿Quién soy?", 0.15),
-            (f"Jugué con {joined}.", 1.2),
+            (f"Jugué con {joined}.", first_group_ts),
             ("¡Deja tu respuesta en comentarios!", cta_ts),
         ]
 
@@ -741,7 +775,7 @@ def build_played_with_narration_cues(
         joined = ", ".join(teammate_names)
     return [
         ("Who am I?", 0.15),
-        (f"I played with {joined}.", 1.2),
+        (f"I played with {joined}.", first_group_ts),
         ("Drop your guess in the comments!", cta_ts),
     ]
 
@@ -833,12 +867,10 @@ def render_played_with_video(
     - Returns output_path string
     """
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    if duration < 7.0 or duration > 9.0:
+    if duration < 7.0 or duration > MAX_DURATION_SEC:
         raise ValueError(
-            f"Target duration must be strictly between 7.0 and 9.0 seconds, got {duration}"
+            f"Target duration must be strictly between 7.0 and {MAX_DURATION_SEC:.1f} seconds, got {duration}"
         )
-
-    total_frames = int(round(duration * fps))
 
     if not bg_clip or not os.path.exists(bg_clip):
         bg_clip = select_broll_clip(game_id="played_with")
@@ -866,9 +898,6 @@ def render_played_with_video(
     adaptive_size = calculate_adaptive_font_size(
         puzzle_data.get("steps", []), max_width=MAX_SAFE_WIDTH, lang=norm_lang
     )
-    print(
-        f"🎬 Rendering Played With Short [{norm_lang.upper()}] ({total_frames} frames @ {fps}fps, font {adaptive_size}px) -> {output_path}"
-    )
 
     state_cache: dict[Any, Image.Image] = {}
     caption_cache: dict[Any, Image.Image] = {}
@@ -881,8 +910,20 @@ def render_played_with_video(
             rate="+18%",
             bed_volume=0.22,
             loop_bed=True,
+            tail_pad_sec=DEFAULT_NARRATION_TAIL_PAD_SEC,
+            max_duration=MAX_DURATION_SEC,
             ffmpeg_exe=FFMPEG_EXE,
         ) as (resolved_audio, caption_schedule):
+            effective_duration = compute_effective_duration(
+                duration,
+                caption_schedule,
+                tail_pad_sec=DEFAULT_NARRATION_TAIL_PAD_SEC,
+                max_duration=MAX_DURATION_SEC,
+            )
+            total_frames = int(round(effective_duration * fps))
+            print(
+                f"🎬 Rendering Played With Short [{norm_lang.upper()}] ({total_frames} frames @ {fps}fps, {effective_duration:.2f}s, font {adaptive_size}px) -> {output_path}"
+            )
             loop_audio = bool(resolved_audio and resolved_audio == bed_audio)
             cmd = build_rawvideo_pipe_cmd(
                 output_path,
@@ -938,7 +979,10 @@ def main():
     parser.add_argument("--audio", type=str, default=None, help="Path to custom audio track")
     parser.add_argument("--output", type=str, default=None, help="Output MP4 or image file path")
     parser.add_argument(
-        "--duration", type=float, default=DURATION_SEC, help="Video duration in seconds (7.0-9.0)"
+        "--duration",
+        type=float,
+        default=DURATION_SEC,
+        help=f"Video duration in seconds (7.0-{MAX_DURATION_SEC:.1f})",
     )
     parser.add_argument("--fps", type=int, default=FPS, help="Frames per second (default 30)")
     parser.add_argument(

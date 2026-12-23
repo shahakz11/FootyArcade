@@ -1207,6 +1207,11 @@
 
     document.body.appendChild(backdrop);
 
+    track('pass_and_play_setup_open', {
+      game_id: activeAdapter.gameId,
+      league_pack: defaultPackSlug || 'current',
+    });
+
     const p1Input = document.getElementById('fa-pnp-p1-input');
     const p2Input = document.getElementById('fa-pnp-p2-input');
     const packSelect = document.getElementById('fa-pnp-pack-select');
@@ -1701,6 +1706,18 @@
   }
 
   function exitToSolo() {
+    if (matchState) {
+      const p1 = matchState.players?.[0];
+      const p2 = matchState.players?.[1];
+      track('pass_and_play_exit', {
+        game_id: matchState.gameId,
+        league_pack: matchState.packSlug || 'current',
+        round_number: matchState.roundNumber,
+        p1_score: p1 ? p1.score : 0,
+        p2_score: p2 ? p2.score : 0,
+        reason: matchState.ended ? 'post_match' : 'mid_match',
+      });
+    }
     closeSetupModal();
     closeResultModal();
     removeHud();
