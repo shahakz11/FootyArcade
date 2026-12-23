@@ -94,7 +94,7 @@ def load_game_cycle_days(games_json_path=None, games=None):
         if not os.path.exists(path):
             return {}
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 games = json.load(f)
         except Exception:
             return {}
@@ -127,7 +127,7 @@ CATALOG_SPLIT_THRESHOLD = 2000
 def load_inline_consent_init_code(root_dir=ROOT_DIR):
     """Reads games/footy-consent-init.min.js and defensively escapes closing script tags."""
     min_path = os.path.join(root_dir, "games", "footy-consent-init.min.js")
-    with open(min_path, "r", encoding="utf-8") as f:
+    with open(min_path, encoding="utf-8") as f:
         code = f.read().strip()
     return re.sub(r"</(script)", r"<\/\1", code, flags=re.IGNORECASE)
 
@@ -151,7 +151,7 @@ def inject_inline_consent_init(html_text, root_dir=ROOT_DIR):
 def load_inline_route_prefetch_code(root_dir=ROOT_DIR):
     """Reads games/footy-route-prefetch.min.js and defensively escapes closing script tags."""
     min_path = os.path.join(root_dir, "games", "footy-route-prefetch.min.js")
-    with open(min_path, "r", encoding="utf-8") as f:
+    with open(min_path, encoding="utf-8") as f:
         code = f.read().strip()
     return re.sub(r"</(script)", r"<\/\1", code, flags=re.IGNORECASE)
 
@@ -1934,7 +1934,7 @@ def load_schedule_ledger(ledger_path=LEDGER_FILE):
     """Loads pre-computed contextual puzzle schedule ledger if present."""
     if os.path.exists(ledger_path):
         try:
-            with open(ledger_path, "r", encoding="utf-8") as f:
+            with open(ledger_path, encoding="utf-8") as f:
                 return json.load(f)
         except Exception as e:
             print(
@@ -2303,7 +2303,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 1. top_transfers (club) + club_connect
     p = _csv_path("daily_transfer_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("player_name") and not _has_player(r["player_name"]):
                     _record("top_transfers_club", r["player_name"])
@@ -2313,7 +2313,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 2. top_transfers (nationality)
     p = _csv_path("daily_nationality_transfer_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("player_name") and not _has_player(r["player_name"]):
                     _record("top_transfers_nationality", r["player_name"])
@@ -2321,7 +2321,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 3. transfer_destination
     p = _csv_path("daily_destination_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("player_name") and not _has_player(
                     r["player_name"], r.get("player_id"), strict_id=True
@@ -2337,7 +2337,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 4. top_scorers
     p = _csv_path("daily_scorers_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("player_name") and not _has_player(
                     r["player_name"], r.get("player_id"), strict_id=True
@@ -2347,7 +2347,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 5. player_chain
     p = _csv_path("daily_player_chain_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("target_player") and not _has_player(r["target_player"]):
                     _record("player_chain", r["target_player"])
@@ -2358,7 +2358,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 6. passport_fc
     p = _csv_path("daily_passport_fc_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 v_players = json.loads(r.get("valid_players") or "[]")
                 v_ids = json.loads(r.get("valid_player_ids") or "[]")
@@ -2372,7 +2372,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 7. played_with
     p = _csv_path("daily_played_with_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("mystery_player") and not _has_player(
                     r["mystery_player"], r.get("mystery_id"), strict_id=True
@@ -2386,7 +2386,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 8. anyone_but
     p = _csv_path("daily_anyone_but_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("excluded_player") and not _has_player(
                     r["excluded_player"], r.get("excluded_player_id"), strict_id=True
@@ -2402,7 +2402,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 9. this_and_that
     p = _csv_path("daily_this_and_that_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 for ans in json.loads(r.get("answer_names") or "[]"):
                     if ans and not _has_player(ans):
@@ -2411,7 +2411,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 10. linem_up
     p = _csv_path("daily_linem_up_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 for side in ("home_lineup", "away_lineup"):
                     for lp in json.loads(r.get(side) or "[]"):
@@ -2423,7 +2423,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     # 11. teammates
     p = _csv_path("daily_teammates_games.csv")
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("name") and not _has_player(r["name"], r.get("player_id"), strict_id=True):
                     _record("teammates", f"{r['name']} (id={r.get('player_id')})")
@@ -2638,7 +2638,7 @@ def get_static_footy_ui_chunks(root_dir=ROOT_DIR, include_offline_essential=Fals
     entry_path = os.path.join(root_dir, "games", "footy-ui.min.js")
     if not os.path.isfile(entry_path):
         return []
-    with open(entry_path, "r", encoding="utf-8") as f:
+    with open(entry_path, encoding="utf-8") as f:
         entry_text = f.read()
 
     static_entry_re = re.compile(r"""(?:\bfrom|\bimport)\s*["']\./chunks/([^"']+\.js)["']""")
@@ -2663,7 +2663,7 @@ def get_static_footy_ui_chunks(root_dir=ROOT_DIR, include_offline_essential=Fals
         chunk_path = os.path.join(root_dir, "games", "chunks", current)
         if not os.path.isfile(chunk_path):
             continue
-        with open(chunk_path, "r", encoding="utf-8") as f:
+        with open(chunk_path, encoding="utf-8") as f:
             chunk_text = f.read()
         for dep_name in static_chunk_re.findall(chunk_text):
             if dep_name not in visited:
@@ -2805,7 +2805,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
     """Aligns sw.js CACHE_NAME + precached ?v= URLs and homepage asset tags with ASSET_VERSION."""
     sw_path = os.path.join(root_dir, "sw.js")
     if os.path.exists(sw_path):
-        with open(sw_path, "r", encoding="utf-8") as f:
+        with open(sw_path, encoding="utf-8") as f:
             sw_text = f.read()
         sw_updated = re.sub(
             r"(const\s+CACHE_NAME\s*=\s*['\"])playmaker-v\d+(['\"])",
@@ -2870,7 +2870,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
     for rel_page in static_public_pages:
         page_path = os.path.join(root_dir, rel_page)
         if os.path.exists(page_path):
-            with open(page_path, "r", encoding="utf-8") as f:
+            with open(page_path, encoding="utf-8") as f:
                 page_text = f.read()
             page_updated = inject_asset_version(page_text, version)
             page_updated = inject_inline_consent_init(page_updated, root_dir)
@@ -2964,7 +2964,7 @@ def _get_csv_row_index(csv_path, default_day=1):
     grouped = {}
     row_count = 0
     first_row = None
-    with open(abs_path, "r", encoding="utf-8") as f:
+    with open(abs_path, encoding="utf-8") as f:
         for r in csv.DictReader(f):
             if first_row is None:
                 first_row = r
@@ -3897,7 +3897,7 @@ def load_all_games(games_json_path=None):
     )
     if not os.path.exists(resolved_path):
         return []
-    with open(resolved_path, "r", encoding="utf-8") as f:
+    with open(resolved_path, encoding="utf-8") as f:
         data = json.load(f)
     if games_json_path is None:
         _CACHED_ALL_GAMES = data
@@ -4247,7 +4247,7 @@ def _load_partial_file(partial_name, resolved_partials_dir):
     path = os.path.join(resolved_partials_dir, f"{partial_name}.html")
     if not os.path.isfile(path):
         raise FileNotFoundError(f"Template partial not found: {path}")
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         return f.read().rstrip("\n")
 
 
@@ -4369,7 +4369,7 @@ def compile_game(
     if game_data is None:
         return False
 
-    with open(template_path, "r", encoding="utf-8") as f:
+    with open(template_path, encoding="utf-8") as f:
         html = f.read()
 
     html = expand_template_partials(html, game_cfg)
@@ -4680,7 +4680,7 @@ def main():
         print(f"ERROR: {GAMES_JSON} not found.")
         return
 
-    with open(GAMES_JSON, "r", encoding="utf-8") as f:
+    with open(GAMES_JSON, encoding="utf-8") as f:
         all_games = json.load(f)
 
     games = all_games

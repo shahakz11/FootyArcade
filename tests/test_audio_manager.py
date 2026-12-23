@@ -196,7 +196,7 @@ class TestAudioManagerFiltering(unittest.TestCase):
         ]
         for rel_path in renderers:
             full_path = os.path.join(BASE_DIR, rel_path)
-            with open(full_path, "r", encoding="utf-8") as fh:
+            with open(full_path, encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), filename=rel_path)
 
             imported = any(

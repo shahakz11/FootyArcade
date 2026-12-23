@@ -35,6 +35,8 @@ from scripts.jsonld_graph import (
     _load_default_games,
     build_breadcrumb_node,
     build_dataset_node,
+    build_faq_node,
+    build_item_list_node,
     build_org_description,
     build_organization_node,
     build_website_node,
@@ -212,7 +214,7 @@ def build_homepage_faqs(games, lang="en"):
 
 
 def load_games_registry(games_json_path):
-    with open(games_json_path, "r", encoding="utf-8") as f:
+    with open(games_json_path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -1205,20 +1207,7 @@ def _build_game_jsonld_graph(
                     for idx, step in enumerate(steps_src, start=1)
                 ],
             },
-            {
-                "@type": "FAQPage",
-                "mainEntity": [
-                    {
-                        "@type": "Question",
-                        "name": faq["question"],
-                        "acceptedAnswer": {
-                            "@type": "Answer",
-                            "text": faq["answer"],
-                        },
-                    }
-                    for faq in faqs_src
-                ],
-            },
+            build_faq_node(faqs_src),
         ],
     }
 
@@ -1403,7 +1392,7 @@ def load_seo_metadata(root_dir=None, path=None, strict=False):
     if not os.path.exists(seo_path):
         if not strict:
             return {}
-    with open(seo_path, "r", encoding="utf-8") as f:
+    with open(seo_path, encoding="utf-8") as f:
         data = json.load(f)
     if use_default_cache:
         _CACHED_SEO_METADATA = data
@@ -1637,20 +1626,6 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
         )
         list_name = "Playmaker Daily Football Trivia Game Modes"
 
-    item_list_elements = []
-    for idx, g in enumerate(live_games, start=1):
-        gid = g["id"]
-        item_list_elements.append(
-            {
-                "@type": "ListItem",
-                "position": idx,
-                "name": g["name_es"] if is_es else g["name"],
-                "url": f"{SITE_URL}/es/games/{gid}.html"
-                if is_es
-                else f"{SITE_URL}/games/{gid}.html",
-            }
-        )
-
     faqs_src = build_homepage_faqs(games, lang="es" if is_es else "en")
 
     return {
@@ -1680,26 +1655,20 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
                     "priceCurrency": "USD",
                 },
             },
-            {
-                "@type": "ItemList",
-                "name": list_name,
-                "numberOfItems": len(item_list_elements),
-                "itemListElement": item_list_elements,
-            },
-            {
-                "@type": "FAQPage",
-                "mainEntity": [
-                    {
-                        "@type": "Question",
-                        "name": faq["question"],
-                        "acceptedAnswer": {
-                            "@type": "Answer",
-                            "text": faq["answer"],
-                        },
-                    }
-                    for faq in faqs_src
+            build_item_list_node(
+                name=list_name,
+                items=[
+                    (
+                        g["name_es"] if is_es else g["name"],
+                        f"{SITE_URL}/es/games/{g['id']}.html"
+                        if is_es
+                        else f"{SITE_URL}/games/{g['id']}.html",
+                    )
+                    for g in live_games
                 ],
-            },
+                node_id=None,
+            ),
+            build_faq_node(faqs_src),
         ],
     }
 
@@ -2271,7 +2240,7 @@ def _sync_mode_count_copy(content, mode_count, lang="en"):
 
 
 def sync_homepage(games, file_path, lang="en", build_date=None):
-    with open(file_path, "r", encoding="utf-8") as f:
+    with open(file_path, encoding="utf-8") as f:
         content = f.read()
 
     mode_count = len(get_live_games(games))
@@ -2581,7 +2550,7 @@ def _sync_org_description_in_jsonld(
 
 def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=None):
     """Updates the marked footer mode/hub/guide links and canonical JSON-LD in an EN or ES trust page."""
-    with open(file_path, "r", encoding="utf-8") as f:
+    with open(file_path, encoding="utf-8") as f:
         content = f.read()
 
     base_dir = root_dir or _ROOT_DIR
@@ -2632,7 +2601,7 @@ def sync_game_template(
     game_cfg, template_path, games=None, seo_metadata=None, date_modified=None, root_dir=None
 ):
     """Syncs GEO:ARTICLE and GEO:HOWTO_FAQ blocks inside templates/*_template.html from games.json and seo_metadata.json while keeping GEO:JSONLD markers empty."""
-    with open(template_path, "r", encoding="utf-8") as f:
+    with open(template_path, encoding="utf-8") as f:
         content = f.read()
 
     base_dir = root_dir or _ROOT_DIR

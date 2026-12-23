@@ -21,7 +21,7 @@ class TestReducedMotion(unittest.TestCase):
 
     def test_footy_ui_css_reduced_motion_rules(self):
         css_path = os.path.join(self.root_dir, "games", "footy-ui.css")
-        with open(css_path, "r", encoding="utf-8") as f:
+        with open(css_path, encoding="utf-8") as f:
             css = f.read()
 
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
@@ -51,7 +51,7 @@ class TestReducedMotion(unittest.TestCase):
         templates = sorted(glob.glob(os.path.join(self.root_dir, "templates", "*_template.html")))
         self.assertEqual(len(templates), 12, "Expected 12 game templates")
         for tpl in templates:
-            with open(tpl, "r", encoding="utf-8") as f:
+            with open(tpl, encoding="utf-8") as f:
                 content = f.read()
             self.assertNotIn(
                 "scrollIntoView({ behavior: 'smooth'",
@@ -122,7 +122,7 @@ class TestReducedMotion(unittest.TestCase):
 
         css_parts = []
         for rel in ("footy-ui.css", "footy-ui-deferred.css"):
-            with open(os.path.join(self.root_dir, "games", rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(self.root_dir, "games", rel), encoding="utf-8") as f:
                 css_parts.append(f.read())
         css = "\n".join(css_parts)
 
@@ -159,7 +159,7 @@ class TestReducedMotion(unittest.TestCase):
         self.assertGreaterEqual(len(compiled_es), 12)
 
         for path in templates + compiled_en + compiled_es:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 content = f.read()
             rel = os.path.relpath(path, self.root_dir)
             self.assertIsNone(

@@ -46,7 +46,7 @@ from scripts import badge_manager as bm
 class TestRecordRealUiShortStreaming(unittest.TestCase):
     def test_no_frames_list_accumulation_and_streams_via_ffmpeg_pipe(self):
         src_path = os.path.join(BASE_DIR, "record_real_ui_short.py")
-        with open(src_path, "r", encoding="utf-8") as f:
+        with open(src_path, encoding="utf-8") as f:
             src = f.read()
 
         tree = ast.parse(src, filename=src_path)
@@ -367,7 +367,7 @@ class TestPlayedWithAndTeammatesAndArcadeCaching(unittest.TestCase):
 class TestAvatarLayerAndThisAndThatCleanup(unittest.TestCase):
     def test_avatar_layer_uses_offthread_video(self):
         avatar_path = os.path.join(BASE_DIR, "video_engine", "src", "components", "AvatarLayer.tsx")
-        with open(avatar_path, "r", encoding="utf-8") as f:
+        with open(avatar_path, encoding="utf-8") as f:
             src = f.read()
 
         self.assertIn("OffthreadVideo", src)

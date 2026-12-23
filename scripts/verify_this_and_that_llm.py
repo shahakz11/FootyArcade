@@ -112,7 +112,7 @@ def verify_puzzle(
         return "error", [], f"CSV file not found: {csv_path}"
 
     row = None
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for r in reader:
             try:

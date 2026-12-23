@@ -176,7 +176,7 @@ class TestSocialUploaderUtils(unittest.TestCase):
             save_json_file(nested_path, payload)
 
             self.assertTrue(os.path.isfile(nested_path))
-            with open(nested_path, "r", encoding="utf-8") as f:
+            with open(nested_path, encoding="utf-8") as f:
                 raw = f.read()
             self.assertEqual(raw, json.dumps(payload, indent=2))
 
@@ -211,7 +211,7 @@ class TestSocialUploaderUtils(unittest.TestCase):
                 stdout_line,
                 r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] Hello uploader$",
             )
-            with open(log_file, "r", encoding="utf-8") as f:
+            with open(log_file, encoding="utf-8") as f:
                 file_lines = f.read().splitlines()
             self.assertEqual(file_lines, [stdout_line])
 
@@ -399,7 +399,7 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
 
     def test_all_ledger_matchdays_have_hook_es_and_decorate_spanish_cleanly(self):
         ledger_path = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
-        with open(ledger_path, "r", encoding="utf-8") as f:
+        with open(ledger_path, encoding="utf-8") as f:
             ledger = json.load(f)
 
         matchday_entries = [

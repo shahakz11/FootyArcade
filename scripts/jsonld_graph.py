@@ -3,13 +3,19 @@
 scripts/jsonld_graph.py — Shared Canonical JSON-LD Entity Graph Builder
 =======================================================================
 Single source of truth for Playmaker's canonical Schema.org JSON-LD nodes
-across all 62 bilingual English and Spanish pages:
-  - Organization (@id: https://playmaker.best/#organization)
-  - WebSite      (@id: https://playmaker.best/#website)
+across all bilingual English and Spanish pages:
+  - Organization   (@id: https://playmaker.best/#organization)
+  - WebSite        (@id: https://playmaker.best/#website)
   - BreadcrumbList (with optional @id)
+  - Dataset        (@id: https://playmaker.best/#dataset)
+  - CollectionPage (with @id, mainEntity, and breadcrumb references)
+  - ItemList       (with optional @id and 1-based ListItem entries)
+  - Article        (with canonical author/publisher/isPartOf references)
+  - FAQPage        (accepting (question, answer) tuples or dict mappings)
   - Synchronized datePublished / dateModified helpers matching sitemap.xml
 """
 
+from collections.abc import Mapping
 import hashlib
 import json
 import os
@@ -324,7 +330,7 @@ def load_freshness_config(root_dir=None):
         return _CACHED_FRESHNESS_CONFIG
     cfg_path = os.path.join(base_dir, FRESHNESS_CONFIG_REL_PATH)
     if os.path.exists(cfg_path):
-        with open(cfg_path, "r", encoding="utf-8") as f:
+        with open(cfg_path, encoding="utf-8") as f:
             data = json.load(f)
     else:
         data = _DEFAULT_FRESHNESS_CONFIG
@@ -406,7 +412,7 @@ def load_lastmod_manifest(root_dir=None):
     base_dir = root_dir or ROOT_DIR
     manifest_path = os.path.join(base_dir, LASTMOD_MANIFEST_REL_PATH)
     if os.path.exists(manifest_path):
-        with open(manifest_path, "r", encoding="utf-8") as f:
+        with open(manifest_path, encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, dict) and isinstance(data.get("routes"), dict):
             return data
@@ -424,7 +430,7 @@ def save_lastmod_manifest(manifest, root_dir=None):
     }
     serialized = json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"
     if os.path.exists(manifest_path):
-        with open(manifest_path, "r", encoding="utf-8") as f:
+        with open(manifest_path, encoding="utf-8") as f:
             if f.read() == serialized:
                 return manifest_path
     with open(manifest_path, "w", encoding="utf-8") as f:
@@ -469,7 +475,7 @@ def resolve_manifest_lastmod(
     if html_content is None:
         abs_path = os.path.join(base_dir, *route_key.split("/"))
         if os.path.exists(abs_path):
-            with open(abs_path, "r", encoding="utf-8") as f:
+            with open(abs_path, encoding="utf-8") as f:
                 html_content = f.read()
         else:
             return get_manifest_lastmod(route_key, root_dir=base_dir, fallback_date=build_date)
@@ -497,7 +503,7 @@ def _load_default_games():
     if _CACHED_GAMES is None:
         games_path = os.path.join(ROOT_DIR, "games.json")
         if os.path.exists(games_path):
-            with open(games_path, "r", encoding="utf-8") as f:
+            with open(games_path, encoding="utf-8") as f:
                 _CACHED_GAMES = json.load(f)
         else:
             _CACHED_GAMES = []
@@ -698,4 +704,97 @@ def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=Non
         "temporalCoverage": temporal_coverage,
         "dateModified": resolve_date_modified(date_modified),
         "variableMeasured": variables,
+    }
+
+
+def build_collection_page_node(
+    canonical_url,
+    name,
+    description,
+    lang,
+    date_modified,
+    itemlist_id,
+    breadcrumb_id,
+    date_published=DATE_PUBLISHED,
+):
+    """Returns a CollectionPage JSON-LD node with exact canonical key ordering."""
+    return {
+        "@type": "CollectionPage",
+        "@id": canonical_url,
+        "name": name,
+        "description": description,
+        "url": canonical_url,
+        "inLanguage": lang,
+        "datePublished": date_published,
+        "dateModified": date_modified,
+        "isPartOf": {"@id": WEBSITE_ID},
+        "publisher": {"@id": ORG_ID},
+        "mainEntity": {"@id": itemlist_id},
+        "breadcrumb": {"@id": breadcrumb_id},
+    }
+
+
+def build_item_list_node(name, items, node_id=None):
+    """Returns an ItemList JSON-LD node from a sequence of (name, url) pairs."""
+    item_pairs = list(items)
+    node = {"@type": "ItemList"}
+    if node_id:
+        node["@id"] = node_id
+    node["name"] = name
+    node["numberOfItems"] = len(item_pairs)
+    node["itemListElement"] = [
+        {
+            "@type": "ListItem",
+            "position": idx,
+            "name": item_name,
+            "url": item_url,
+        }
+        for idx, (item_name, item_url) in enumerate(item_pairs, start=1)
+    ]
+    return node
+
+
+def build_article_node(
+    canonical_url,
+    headline,
+    description,
+    lang,
+    date_modified,
+    date_published=DATE_PUBLISHED,
+    image=SOCIAL_SHARE_URL,
+):
+    """Returns an Article JSON-LD node with exact canonical key ordering."""
+    return {
+        "@type": "Article",
+        "headline": headline,
+        "description": description,
+        "url": canonical_url,
+        "inLanguage": lang,
+        "datePublished": date_published,
+        "dateModified": date_modified,
+        "image": image,
+        "isPartOf": {"@id": WEBSITE_ID},
+        "author": {"@id": ORG_ID},
+        "publisher": {"@id": ORG_ID},
+    }
+
+
+def build_faq_node(faqs):
+    """Returns an FAQPage JSON-LD node from (question, answer) tuples or {'question', 'answer'} mappings."""
+    entities = []
+    for faq in faqs:
+        if isinstance(faq, Mapping):
+            question, answer = faq["question"], faq["answer"]
+        else:
+            question, answer = faq
+        entities.append(
+            {
+                "@type": "Question",
+                "name": question,
+                "acceptedAnswer": {"@type": "Answer", "text": answer},
+            }
+        )
+    return {
+        "@type": "FAQPage",
+        "mainEntity": entities,
     }
