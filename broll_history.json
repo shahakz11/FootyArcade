@@ -90,10 +90,11 @@
   "_cycle": {
     "cycle_number": 1,
     "used": [
-      "clip_hd_goalkeeper.mp4"
+      "clip_hd_goalkeeper.mp4",
+      "clip_hd_warmup_drill.mp4"
     ],
-    "last_selected": "clip_hd_goalkeeper.mp4",
-    "last_selected_at": "2026-12-23T14:03:52.733725+00:00"
+    "last_selected": "clip_hd_warmup_drill.mp4",
+    "last_selected_at": "2026-12-23T17:03:23.327784+00:00"
   },
   "clip_hd_goalkeeper.mp4": {
     "use_count": 1,
@@ -103,6 +104,17 @@
       {
         "date": "2026-12-23T14:03:52.733725+00:00",
         "game": "played_with"
+      }
+    ]
+  },
+  "clip_hd_warmup_drill.mp4": {
+    "use_count": 1,
+    "last_used": "2026-12-23T17:03:23.327784+00:00",
+    "last_game": "passport_fc",
+    "history": [
+      {
+        "date": "2026-12-23T17:03:23.327784+00:00",
+        "game": "passport_fc"
       }
     ]
   }

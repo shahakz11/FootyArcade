@@ -207,5 +207,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-23_passport_fc": {
+    "game_id": "passport_fc",
+    "date": "2026-12-23",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7722546377573681158",
+    "target_name": "PSV Eindhoven & Curacao",
+    "posted_at": "2026-12-23T17:04:52.997287+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
