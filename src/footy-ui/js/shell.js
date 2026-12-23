@@ -48,6 +48,9 @@ import {
   initLanguageSwitcher,
 } from './analytics.js';
 import { FootyDailyProgress, autoInitSuggestions } from './daily-progress.js';
+import { ensurePwaPromptBuffer } from './pwa-prompt-buffer.js';
+
+ensurePwaPromptBuffer();
 
 if (import.meta.url) {
   runtimeState.entryScriptUrl = import.meta.url;
