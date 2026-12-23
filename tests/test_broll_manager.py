@@ -359,6 +359,99 @@ class TestBrollFullCycleEvenUsage(unittest.TestCase):
                 self.assertEqual(hist["only_clip.mp4"]["use_count"], 3)
                 self.assertEqual(hist["_cycle"]["cycle_number"], 3)
 
+    def test_off_brand_filenames_filtered_out_while_preserving_player_names(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            priv_dir = os.path.join(tmpdir, "private")
+            _create_clips(
+                broll_dir,
+                {
+                    "clip_hd_beach_dribble.mp4": (1080, 1920),
+                    "clip_hd_foosball.mp4": (1080, 1920),
+                    "clip_sand_volley.mp4": (1080, 1920),
+                    "clip_table_football.mp4": (1080, 1920),
+                    "clip_sandro_tonali.mp4": (1080, 1920),
+                    "clip_hd_pitch_aerial.mp4": (1080, 1920),
+                },
+            )
+
+            p1, p2, p3, p4 = self._patch_env(broll_dir, priv_dir)
+            with p1, p2, p3, p4:
+                available = [
+                    os.path.basename(p)
+                    for p in broll_manager.get_all_available_broll(broll_dir=broll_dir)
+                ]
+                self.assertEqual(
+                    sorted(available),
+                    ["clip_hd_pitch_aerial.mp4", "clip_sandro_tonali.mp4"],
+                )
+
+                picks = [
+                    os.path.basename(broll_manager.select_broll_clip(game_id="played_with"))
+                    for _ in range(4)
+                ]
+                for picked in picks:
+                    self.assertIn(picked, {"clip_sandro_tonali.mp4", "clip_hd_pitch_aerial.mp4"})
+
+    def test_hd_footballer_clips_prioritized_ahead_of_generic_pitch_clips_with_full_cycle_rotation(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            priv_dir = os.path.join(tmpdir, "private")
+            _create_clips(
+                broll_dir,
+                {
+                    "clip_kylian_mbappe.mp4": (1080, 1920),
+                    "clip_lamine_yamal.mp4": (720, 1280),
+                    "clip_hd_pitch_aerial.mp4": (1080, 1920),
+                    "clip_hd_goalkeeper.mp4": (1080, 1920),
+                    "clip_totti.mp4": (608, 1080),
+                },
+            )
+
+            p1, p2, p3, p4 = self._patch_env(broll_dir, priv_dir)
+            with p1, p2, p3, p4:
+                self.assertEqual(
+                    broll_manager.classify_broll_clip("clip_kylian_mbappe.mp4"),
+                    broll_manager.BROLL_CATEGORY_FOOTBALLER,
+                )
+                self.assertEqual(
+                    broll_manager.classify_broll_clip("clip_hd_pitch_aerial.mp4"),
+                    broll_manager.BROLL_CATEGORY_GENERIC_PITCH,
+                )
+
+                # Cycle 1: 2 HD footballer clips first, then 2 HD generic pitch clips, then legacy clip
+                cycle1 = [
+                    os.path.basename(broll_manager.select_broll_clip(game_id="played_with"))
+                    for _ in range(5)
+                ]
+                self.assertEqual(
+                    set(cycle1[:2]),
+                    {"clip_kylian_mbappe.mp4", "clip_lamine_yamal.mp4"},
+                )
+                self.assertEqual(
+                    set(cycle1[2:4]),
+                    {"clip_hd_pitch_aerial.mp4", "clip_hd_goalkeeper.mp4"},
+                )
+                self.assertEqual(cycle1[4], "clip_totti.mp4")
+
+                # Cycle 2: again HD footballer clips first, no repeat across cycle boundary
+                cycle2 = [
+                    os.path.basename(broll_manager.select_broll_clip(game_id="passport_fc"))
+                    for _ in range(5)
+                ]
+                self.assertEqual(
+                    set(cycle2[:2]),
+                    {"clip_kylian_mbappe.mp4", "clip_lamine_yamal.mp4"},
+                )
+                self.assertEqual(
+                    set(cycle2[2:4]),
+                    {"clip_hd_pitch_aerial.mp4", "clip_hd_goalkeeper.mp4"},
+                )
+                self.assertEqual(cycle2[4], "clip_totti.mp4")
+                self.assertNotEqual(cycle2[0], cycle1[-1])
+
 
 if __name__ == "__main__":
     unittest.main()

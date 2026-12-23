@@ -35,6 +35,7 @@ from audio_sfx import build_audio_track
 from scripts.alias_utils import normalize_text
 from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import FRAME_HEIGHT, FRAME_WIDTH
+from scripts.video_copy_i18n import get_this_and_that_footer_btn_text
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -59,12 +60,12 @@ UI_COPY: dict[str, dict[str, str]] = {
     "en": {
         "header_prompt": "CAN YOU NAME THE PLAYERS WHO MATCH BOTH?",
         "footer_cta_text": "💬 DROP THE NAMES IN THE COMMENTS 👇",
-        "footer_btn_text": "PLAY FULL PUZZLE AT PLAYMAKER.BEST ⚽",
+        "footer_btn_text": get_this_and_that_footer_btn_text("en"),
     },
     "es": {
         "header_prompt": "¿PUEDES NOMBRAR A LOS JUGADORES QUE CUMPLEN AMBAS?",
         "footer_cta_text": "💬 DEJA LOS NOMBRES EN COMENTARIOS 👇",
-        "footer_btn_text": "JUEGA EL RETO EN PLAYMAKER.BEST ⚽",
+        "footer_btn_text": get_this_and_that_footer_btn_text("es"),
     },
 }
 

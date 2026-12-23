@@ -72,6 +72,24 @@ jobs:
         run: |
           python3 scripts/run_unittest.py --fail-on-skip tests/test_fetch_footballer_broll.py
 
+      - name: Prepare optional yt-dlp cookies file
+        id: ytdlp_cookies
+        if: github.event.inputs.dry_run != 'true'
+        env:
+          YTDLP_COOKIES_B64: ${{ secrets.YTDLP_COOKIES_B64 }}
+        run: |
+          if [ -n "$YTDLP_COOKIES_B64" ]; then
+            COOKIES_PATH="${RUNNER_TEMP}/ytdlp_cookies.txt"
+            umask 077
+            printf '%s' "$YTDLP_COOKIES_B64" | base64 --decode > "$COOKIES_PATH"
+            chmod 600 "$COOKIES_PATH"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Prepared temporary yt-dlp cookies file."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::YTDLP_COOKIES_B64 secret is not configured; yt-dlp will run unauthenticated and may be blocked by YouTube."
+          fi
+
       - name: Fetch and validate watermark-free footballer b-roll clips
         env:
           INPUT_PLAYERS: ${{ github.event.inputs.players }}
@@ -79,6 +97,7 @@ jobs:
           INPUT_MAX_PER_PLAYER: ${{ github.event.inputs.max_per_player }}
           INPUT_MAX_DURATION: ${{ github.event.inputs.max_duration }}
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+          YTDLP_COOKIES_CONFIGURED: ${{ steps.ytdlp_cookies.outputs.configured }}
         run: |
           LIMIT_VAL="${INPUT_LIMIT:-3}"
           if [[ ! "$LIMIT_VAL" =~ ^[0-9]+$ ]] || [ "$LIMIT_VAL" -lt 1 ] || [ "$LIMIT_VAL" -gt 20 ]; then
@@ -118,8 +137,18 @@ jobs:
 
           printf 'Executing:'
           printf ' %q' "${CMD[@]}"
-          printf '\n'
+          if [ "$YTDLP_COOKIES_CONFIGURED" = "true" ] && [ -f "${RUNNER_TEMP}/ytdlp_cookies.txt" ]; then
+            printf ' --cookies [REDACTED_COOKIES_PATH]\n'
+            CMD+=(--cookies "${RUNNER_TEMP}/ytdlp_cookies.txt")
+          else
+            printf '\n'
+          fi
           "${CMD[@]}"
+
+      - name: Clean up temporary yt-dlp cookies file
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/ytdlp_cookies.txt"
 
       - name: Append footballer b-roll audit summary to step summary
         if: always()
@@ -164,6 +193,11 @@ jobs:
                   lines.extend(["", "### Rejected Candidates (first 25)", ""])
                   for item in rejected[:25]:
                       lines.append(f"- {item.get('player')}: {item.get('reason')}")
+              errors = data.get("errors") or []
+              if errors:
+                  lines.extend(["", "### Errors (first 25)", ""])
+                  for err in errors[:25]:
+                      lines.append(f"- {err}")
 
           with open(step_summary_path, "a", encoding="utf-8") as fh:
               fh.write("\n".join(lines) + "\n")

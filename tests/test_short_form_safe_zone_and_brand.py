@@ -300,6 +300,10 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
         import render_arcade_short as arcade
         import render_ugc_short as ugc
         from scripts.render_helpers import fit_text_to_box
+        from scripts.video_copy_i18n import (
+            format_ugc_nationality_prompt_lines,
+            is_ugc_country_entity,
+        )
 
         safe_cx = (SAFE_LEFT + SAFE_RIGHT) // 2
         ugc_max_w = (SAFE_RIGHT - SAFE_LEFT) - 24
@@ -317,7 +321,7 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
                 valid_players = json.loads(row["valid_players"])
                 e1 = clubs[0]
                 e2 = clubs[1] if len(clubs) > 1 else clubs[0]
-                is_country = len(clubs) > 1 and e2 in ugc.COUNTRY_FLAGS
+                is_country = len(clubs) > 1 and is_ugc_country_entity(e2)
                 longest_seed = max(valid_players, key=len) if valid_players else ""
                 if len(f"{e1} & {e2}") > worst_pc_len:
                     worst_pc_len = len(f"{e1} & {e2}")
@@ -331,18 +335,17 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
 
                 for lang in ("en", "es"):
                     if is_country:
+                        line1, line2 = format_ugc_nationality_prompt_lines(e1, e2, lang=lang)
                         prompts = [
                             (
-                                f"Nombra UN jugador de {e2}"
-                                if lang == "es"
-                                else f"Name ONE {e2} player",
+                                line1,
                                 50 if lang == "es" else 54,
                                 "ui",
                                 5,
                                 650,
                             ),
                             (
-                                f"que jugó en {e1}" if lang == "es" else f"who played for {e1}",
+                                line2,
                                 58 if lang == "es" else 62,
                                 "headline",
                                 6,

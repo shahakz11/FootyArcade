@@ -446,7 +446,8 @@ async function runTests() {
     'Offline getTopMatch calls must reuse the exact same getLoadedItems array reference'
   );
 
-  // Repeated offline resolveMatch misses should also be fast and reuse loadedRefBefore
+  // Warm exactListCache once, then measure repeated offline resolveMatch misses
+  assert.strictEqual(await ddOffline.resolveMatch('zznonexistent', { exactOnly: true }), null);
   const tRes0 = performance.now();
   for (let i = 0; i < 20; i++) {
     const r = await ddOffline.resolveMatch('zznonexistent', { exactOnly: true });
