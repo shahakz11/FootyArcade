@@ -49,11 +49,11 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=33"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=33"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=33" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=34"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=34"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=34" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=33"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=34"/>
     </noscript>
     <style>
         :root {
@@ -208,7 +208,7 @@
         {
           "@type": "ItemList",
           "name": "Modos de Trivia de Fútbol para 2 Jugadores (Pasar y Jugar) en Playmaker",
-          "numberOfItems": 6,
+          "numberOfItems": 10,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -219,30 +219,54 @@
             {
               "@type": "ListItem",
               "position": 2,
+              "name": "Destino de Fichaje",
+              "url": "https://playmaker.best/es/games/transfer_destination.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
               "name": "Máximos Goleadores",
               "url": "https://playmaker.best/es/games/top_scorers.html"
             },
             {
               "@type": "ListItem",
-              "position": 3,
+              "position": 4,
+              "name": "Cadena de Jugadores",
+              "url": "https://playmaker.best/es/games/player_chain.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 5,
               "name": "Pasaporte FC",
               "url": "https://playmaker.best/es/games/passport_fc.html"
             },
             {
               "@type": "ListItem",
-              "position": 4,
+              "position": 6,
               "name": "Esto y Aquello",
               "url": "https://playmaker.best/es/games/this_and_that.html"
             },
             {
               "@type": "ListItem",
-              "position": 5,
+              "position": 7,
               "name": "Cualquiera Menos",
               "url": "https://playmaker.best/es/games/anyone_but.html"
             },
             {
               "@type": "ListItem",
-              "position": 6,
+              "position": 8,
+              "name": "Once Inicial",
+              "url": "https://playmaker.best/es/games/linem_up.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 9,
+              "name": "Compañeros",
+              "url": "https://playmaker.best/es/games/teammates.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 10,
               "name": "Más o Menos",
               "url": "https://playmaker.best/es/games/more_or_less.html"
             }
@@ -402,7 +426,7 @@
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">JUEGA LOS 6 MODOS DE PASAR Y JUGAR (2 JUGADORES)</h2>
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">JUEGA LOS 10 MODOS DE PASAR Y JUGAR (2 JUGADORES)</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <a href="/es/games/top_transfers.html?mode=pass-and-play" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
@@ -411,12 +435,26 @@
                     </div>
                     <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-cyan" aria-hidden="true">arrow_forward</span>
                 </a>
+                <a href="/es/games/transfer_destination.html?mode=pass-and-play" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-green">Destino de Fichaje</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas · Pasar y Jugar 2P</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-green" aria-hidden="true">arrow_forward</span>
+                </a>
                 <a href="/es/games/top_scorers.html?mode=pass-and-play" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
                         <span class="block font-headline text-lg italic uppercase truncate fa-accent-amber">Máximos Goleadores</span>
                         <span class="block font-mono text-[11px] text-on-surface-variant">6 Vidas · Pasar y Jugar 2P</span>
                     </div>
                     <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-amber" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/player_chain.html?mode=pass-and-play" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-sky">Cadena de Jugadores</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas · Pasar y Jugar 2P</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-sky" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/es/games/passport_fc.html?mode=pass-and-play" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
@@ -438,6 +476,20 @@
                         <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas · Pasar y Jugar 2P</span>
                     </div>
                     <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-pink" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/linem_up.html?mode=pass-and-play" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-lime">Once Inicial</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas · Pasar y Jugar 2P</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-lime" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/teammates.html?mode=pass-and-play" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-teal">Compañeros</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">Sin límite (10 rondas) · Pasar y Jugar 2P</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-teal" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/es/games/more_or_less.html?mode=pass-and-play" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
@@ -492,7 +544,7 @@
         <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
         <div class="fa-footer-links"><a href="/es/guias/">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-mas-o-menos/">Estrategia Más o Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-destino-de-fichaje/">Estrategia Destino de Fichaje</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-once-inicial/">Estrategia Once Inicial</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/">Estrategia Top Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-conexion-de-clubes/">Estrategia Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cadena-de-jugadores/">Estrategia Cadena de Jugadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-companeros/">Estrategia Compañeros</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-maximos-goleadores/">Estrategia Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-esto-y-aquello/">Estrategia Esto y Aquello</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-jugo-con/">Estrategia Jugó Con</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-pasaporte-fc/">Estrategia Pasaporte FC</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cualquiera-menos/">Estrategia Cualquiera Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a> <span aria-hidden="true">·</span> <a href="/es/guias/trivia-futbol-2-jugadores/">Trivia para 2 Jugadores</a></div>
     </footer>
-    <script src="../../../games/footy-i18n.es.min.js?v=33"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=33"></script>
+    <script src="../../../games/footy-i18n.es.min.js?v=34"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=34"></script>
 </body>
 </html>
