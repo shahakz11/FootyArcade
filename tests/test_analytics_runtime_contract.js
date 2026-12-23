@@ -6486,32 +6486,44 @@ async function runSupportFormTests() {
     );
   }
 
-  // Helper: create a mock GAS doPost VM environment recording setValues, appendRow, Sheets v4 append, and LockService calls
+  // Helper: create a mock GAS doPost VM environment recording setValues, appendRow, Sheets v4 get/append, and LockService calls
   function createGasBatchHarness({
     withLockService = true,
     throwOnSetValues = false,
     withSheetsApi = false,
+    withSheetsGet = withSheetsApi,
     throwOnSheetsAppend = false,
+    throwOnSheetsGet = false,
+    sheetsValuesByRange = null,
     warmCachedHeaders = null,
+    warmFeedbackCachedHeaders = null,
     persistedSpreadsheetId = '',
+    initialSheets = null,
   } = {}) {
     const sheets = {};
     const setValuesCalls = [];
     const appendRowCalls = [];
+    const sheetsGetCalls = [];
     const sheetsAppendCalls = [];
     const lockCalls = [];
     const opOrder = [];
+    const warnLogs = [];
     const cacheStore = new Map();
+    const cacheTtls = new Map();
     if (persistedSpreadsheetId) {
       cacheStore.set('sheet_spreadsheet_id_v1', JSON.stringify({ id: persistedSpreadsheetId }));
     }
     if (Array.isArray(warmCachedHeaders)) {
       cacheStore.set('sheet_headers_v11_events', JSON.stringify(warmCachedHeaders));
     }
+    if (Array.isArray(warmFeedbackCachedHeaders)) {
+      cacheStore.set('sheet_headers_v1_feedback', JSON.stringify(warmFeedbackCachedHeaders));
+    }
     let openByIdCalls = 0;
+    let getDocumentLockCalls = 0;
 
-    function makeSheet(name) {
-      const rows = [];
+    function makeSheet(name, seedRows = []) {
+      const rows = seedRows.map((r) => r.slice());
       return {
         _name: name,
         _rows: rows,
@@ -6520,7 +6532,7 @@ async function runSupportFormTests() {
           opOrder.push('sheet.getLastColumn');
           return rows.length > 0 ? rows[0].length : 0;
         },
-        getRange: (r, c, numRows, numCols) => ({
+        getRange: (r, c, numRows = 1, numCols = 1) => ({
           getValues: () => {
             const out = [];
             for (let i = 0; i < numRows; i++) {
@@ -6528,6 +6540,13 @@ async function runSupportFormTests() {
               out.push(row.slice(c - 1, c - 1 + numCols));
             }
             return out;
+          },
+          setValue(val) {
+            if (!rows[r - 1]) {
+              rows[r - 1] = [];
+            }
+            rows[r - 1][c - 1] = val;
+            return this;
           },
           setValues: (vals) => {
             opOrder.push('sheet.setValues');
@@ -6558,6 +6577,12 @@ async function runSupportFormTests() {
       };
     }
 
+    if (initialSheets && typeof initialSheets === 'object') {
+      for (const [sheetName, seedRows] of Object.entries(initialSheets)) {
+        sheets[sheetName] = makeSheet(sheetName, seedRows);
+      }
+    }
+
     const mockSpreadsheet = {
       getId: () => persistedSpreadsheetId || 'mock-sheet-id',
       getSheetByName: (name) => sheets[name] || null,
@@ -6567,8 +6592,41 @@ async function runSupportFormTests() {
       },
     };
 
+    const mockConsole = {
+      log: (...args) => console.log(...args),
+      error: (...args) => console.error(...args),
+      warn: (...args) => {
+        warnLogs.push(args.map((a) => String(a)).join(' '));
+      },
+    };
+
+    const sheetsValuesMock = {};
+    if (withSheetsApi) {
+      sheetsValuesMock.append = (resource, spreadsheetId, range, options) => {
+        opOrder.push('Sheets.Values.append');
+        if (throwOnSheetsAppend) {
+          throw new Error('Simulated Sheets v4 append failure');
+        }
+        sheetsAppendCalls.push({ resource, spreadsheetId, range, options });
+      };
+      if (withSheetsGet) {
+        sheetsValuesMock.get = (spreadsheetId, range) => {
+          opOrder.push('Sheets.Values.get');
+          sheetsGetCalls.push({ spreadsheetId, range });
+          if (throwOnSheetsGet) {
+            throw new Error('Simulated Sheets v4 get failure');
+          }
+          const vals =
+            sheetsValuesByRange && Object.prototype.hasOwnProperty.call(sheetsValuesByRange, range)
+              ? sheetsValuesByRange[range]
+              : [];
+          return { values: Array.isArray(vals) ? vals.map((r) => r.slice()) : [] };
+        };
+      }
+    }
+
     const sandbox = {
-      console,
+      console: mockConsole,
       Date,
       Math,
       JSON,
@@ -6596,22 +6654,19 @@ async function runSupportFormTests() {
       CacheService: {
         getScriptCache: () => ({
           get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
-          put: (k, v) => cacheStore.set(k, v),
+          put: (k, v, ttl) => {
+            cacheStore.set(k, v);
+            if (ttl !== undefined) {
+              cacheTtls.set(k, ttl);
+            }
+          },
         }),
       },
       ...(withSheetsApi
         ? {
             Sheets: {
               Spreadsheets: {
-                Values: {
-                  append: (resource, spreadsheetId, range, options) => {
-                    opOrder.push('Sheets.Values.append');
-                    if (throwOnSheetsAppend) {
-                      throw new Error('Simulated Sheets v4 append failure');
-                    }
-                    sheetsAppendCalls.push({ resource, spreadsheetId, range, options });
-                  },
-                },
+                Values: sheetsValuesMock,
               },
             },
           }
@@ -6619,18 +6674,21 @@ async function runSupportFormTests() {
       ...(withLockService
         ? {
             LockService: {
-              getDocumentLock: () => ({
-                tryLock: (ms) => {
-                  opOrder.push('LockService.tryLock');
-                  lockCalls.push({ op: 'tryLock', ms });
-                  return true;
-                },
-                waitLock: (ms) => lockCalls.push({ op: 'waitLock', ms }),
-                releaseLock: () => {
-                  opOrder.push('LockService.releaseLock');
-                  lockCalls.push({ op: 'releaseLock' });
-                },
-              }),
+              getDocumentLock: () => {
+                getDocumentLockCalls += 1;
+                return {
+                  tryLock: (ms) => {
+                    opOrder.push('LockService.tryLock');
+                    lockCalls.push({ op: 'tryLock', ms });
+                    return true;
+                  },
+                  waitLock: (ms) => lockCalls.push({ op: 'waitLock', ms }),
+                  releaseLock: () => {
+                    opOrder.push('LockService.releaseLock');
+                    lockCalls.push({ op: 'releaseLock' });
+                  },
+                };
+              },
             },
           }
         : {}),
@@ -6650,11 +6708,15 @@ async function runSupportFormTests() {
       sheets,
       setValuesCalls,
       appendRowCalls,
+      sheetsGetCalls,
       sheetsAppendCalls,
       lockCalls,
       opOrder,
+      warnLogs,
       cacheStore,
+      cacheTtls,
       getOpenByIdCalls: () => openByIdCalls,
+      getDocumentLockCalls: () => getDocumentLockCalls,
     };
   }
 
@@ -7153,6 +7215,11 @@ async function runSupportFormTests() {
     assert.strictEqual(fastRes.status, 'success');
     assert.strictEqual(fastRes.written, 2);
     assert.strictEqual(
+      fastGas.sheetsGetCalls.length,
+      0,
+      'Warm cache hit must make 0 Sheets.Spreadsheets.Values.get calls'
+    );
+    assert.strictEqual(
       fastGas.sheetsAppendCalls.length,
       1,
       'Warm cache hit must append multi-row batch via Sheets.Spreadsheets.Values.append'
@@ -7166,6 +7233,11 @@ async function runSupportFormTests() {
       fastGas.getOpenByIdCalls(),
       0,
       'Warm Sheets v4 batch append must not open SpreadsheetApp'
+    );
+    assert.strictEqual(
+      fastGas.getDocumentLockCalls(),
+      0,
+      'Warm Sheets v4 batch append must not call LockService.getDocumentLock()'
     );
     assert.strictEqual(
       fastGas.lockCalls.length,
@@ -7214,9 +7286,323 @@ async function runSupportFormTests() {
       tryLockIdx < openIdx && openIdx < setValuesIdx && setValuesIdx < releaseIdx,
       `Fallback must acquire DocumentLock before opening sheet/ensureEventsHeaders/setValues and release after (got ${JSON.stringify(fallbackGas.opOrder)})`
     );
+    assert.ok(
+      fallbackGas.warnLogs.some((msg) => msg.includes('Sheets v4 fast batch append failed')),
+      'Fallback on Sheets v4 append error must log a warning'
+    );
+
+    // 27i. Cold-cache analytics_batch with complete Events Row 1 warms cache via 1 Values.get,
+    //      appends via 1 Values.append (0 SpreadsheetApp, 0 DocumentLock), and subsequent batch makes 0 Values.get
+    const coldGas = createGasBatchHarness({
+      withLockService: true,
+      withSheetsApi: true,
+      persistedSpreadsheetId: 'sheet-v4-cold-id',
+      sheetsValuesByRange: {
+        "'Events'!1:1": [warmHeaders],
+      },
+    });
+    assert.strictEqual(
+      coldGas.cacheStore.has('sheet_headers_v11_events'),
+      false,
+      'Precondition: Events header cache must start cold'
+    );
+    const coldRes1 = coldGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'game_start',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+          entry_source: 'daily_hub',
+        },
+        {
+          type: 'event',
+          eventName: 'guess',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+          guess: '=HYPERLINK("http://bad")',
+        },
+      ],
+    });
+    assert.strictEqual(coldRes1.status, 'success');
+    assert.strictEqual(coldRes1.written, 2);
+    assert.strictEqual(
+      coldGas.sheetsGetCalls.length,
+      1,
+      'Cold-cache analytics_batch must call Values.get once'
+    );
+    assert.deepStrictEqual(coldGas.sheetsGetCalls[0], {
+      spreadsheetId: 'sheet-v4-cold-id',
+      range: "'Events'!1:1",
+    });
+    assert.strictEqual(
+      coldGas.sheetsAppendCalls.length,
+      1,
+      'Cold-cache analytics_batch must call Values.append once'
+    );
+    assert.strictEqual(coldGas.sheetsAppendCalls[0].range, "'Events'!A1");
+    assert.strictEqual(coldGas.sheetsAppendCalls[0].options.valueInputOption, 'RAW');
+    assert.strictEqual(coldGas.sheetsAppendCalls[0].options.insertDataOption, 'INSERT_ROWS');
+    assert.strictEqual(coldGas.sheetsAppendCalls[0].resource.values.length, 2);
+    assert.strictEqual(
+      coldGas.sheetsAppendCalls[0].resource.values[0][warmHeaders.indexOf('Entry Source')],
+      'daily_hub'
+    );
+    assert.strictEqual(
+      coldGas.sheetsAppendCalls[0].resource.values[1][warmHeaders.indexOf('Guess')],
+      '\'=HYPERLINK("http://bad")'
+    );
+    assert.strictEqual(
+      coldGas.getOpenByIdCalls(),
+      0,
+      'Cold-cache valid-schema analytics_batch must make 0 SpreadsheetApp calls'
+    );
+    assert.strictEqual(
+      coldGas.getDocumentLockCalls(),
+      0,
+      'Cold-cache valid-schema analytics_batch must make 0 LockService.getDocumentLock() calls'
+    );
+    assert.deepStrictEqual(
+      JSON.parse(coldGas.cacheStore.get('sheet_headers_v11_events')),
+      Array.from(warmHeaders),
+      'Cold-cache warming must repopulate SHEET_HEADERS_CACHE_KEY_EVENTS'
+    );
+    assert.strictEqual(
+      coldGas.cacheTtls.get('sheet_headers_v11_events'),
+      21600,
+      'Cold-cache warming must cache Events headers for 21600s'
+    );
+
+    // Steady-state warm batch immediately after cold warming: 0 Values.get, +1 Values.append, 0 SpreadsheetApp, 0 DocumentLock
+    const coldRes2 = coldGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'game_end',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+          outcome: 'win',
+        },
+      ],
+    });
+    assert.strictEqual(coldRes2.status, 'success');
+    assert.strictEqual(coldRes2.written, 1);
+    assert.strictEqual(
+      coldGas.sheetsGetCalls.length,
+      1,
+      'Steady-state batch after cold-cache warming must make 0 additional Values.get calls'
+    );
+    assert.strictEqual(coldGas.sheetsAppendCalls.length, 2);
+    assert.strictEqual(coldGas.getOpenByIdCalls(), 0);
+    assert.strictEqual(coldGas.getDocumentLockCalls(), 0);
+
+    // 27j. Cold-cache analytics_batch against legacy sheet missing expectedCols:
+    //      must NOT call Values.append; must fall back to SpreadsheetApp + DocumentLock + ensureEventsHeaders() migration
+    const legacyIncompleteHeaders = warmHeaders.slice(0, warmHeaders.length - 2);
+    const legacySchemaGas = createGasBatchHarness({
+      withLockService: true,
+      withSheetsApi: true,
+      persistedSpreadsheetId: 'sheet-v4-legacy-id',
+      sheetsValuesByRange: {
+        "'Events'!1:1": [legacyIncompleteHeaders],
+      },
+      initialSheets: {
+        Events: [legacyIncompleteHeaders],
+      },
+    });
+    const legacySchemaRes = legacySchemaGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'game_end',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+          challenge_id: 'oc_legacy1',
+          entry_source: 'challenge_link',
+        },
+      ],
+    });
+    assert.strictEqual(legacySchemaRes.status, 'success');
+    assert.strictEqual(legacySchemaRes.written, 1);
+    assert.strictEqual(
+      legacySchemaGas.sheetsGetCalls.length,
+      1,
+      'Legacy cold-cache batch should inspect Row 1 via Values.get'
+    );
+    assert.strictEqual(
+      legacySchemaGas.sheetsAppendCalls.length,
+      0,
+      'Legacy cold-cache batch missing expectedCols must NOT call Values.append before migration'
+    );
+    assert.strictEqual(
+      legacySchemaGas.getOpenByIdCalls(),
+      1,
+      'Legacy cold-cache batch must fall back to SpreadsheetApp'
+    );
+    assert.strictEqual(
+      legacySchemaGas.getDocumentLockCalls(),
+      1,
+      'Legacy cold-cache batch fallback must acquire DocumentLock'
+    );
+    assert.strictEqual(
+      legacySchemaGas.setValuesCalls.length,
+      1,
+      'Legacy cold-cache batch fallback must write via setValues()'
+    );
+    assert.strictEqual(
+      legacySchemaGas.sheets.Events._rows[0].length,
+      warmHeaders.length,
+      'Legacy sheet Row 1 must be migrated by ensureEventsHeaders() with missing columns appended'
+    );
+    assert.strictEqual(
+      legacySchemaGas.sheets.Events._rows[1][warmHeaders.indexOf('Challenge ID')],
+      'oc_legacy1'
+    );
+    assert.strictEqual(
+      legacySchemaGas.sheets.Events._rows[1][warmHeaders.indexOf('Entry Source')],
+      'challenge_link'
+    );
+
+    // 27k. Cold-cache Values.get error logs warning and falls back to SpreadsheetApp + DocumentLock without dropping events
+    const getErrGas = createGasBatchHarness({
+      withLockService: true,
+      withSheetsApi: true,
+      throwOnSheetsGet: true,
+      persistedSpreadsheetId: 'sheet-v4-geterr-id',
+    });
+    const getErrRes = getErrGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'page_view',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+        },
+      ],
+    });
+    assert.strictEqual(getErrRes.status, 'success');
+    assert.strictEqual(getErrRes.written, 1);
+    assert.strictEqual(getErrGas.sheetsGetCalls.length, 1);
+    assert.strictEqual(getErrGas.sheetsAppendCalls.length, 0);
+    assert.strictEqual(getErrGas.getOpenByIdCalls(), 1);
+    assert.strictEqual(getErrGas.getDocumentLockCalls(), 1);
+    assert.ok(
+      getErrGas.warnLogs.some((msg) => msg.includes('Sheets v4 header fetch failed')),
+      'Values.get error must log a warning before falling back'
+    );
+
+    // 27l. Single-event type: 'event' and type: 'feedback' share the Sheets v4 helper
+    //      (cold-cache Row 1 warming, steady-state warm append, and error fallback)
+    const feedbackHeaders = legacyGas.sheets.Feedback._rows[0].slice();
+    const singleV4Gas = createGasBatchHarness({
+      withLockService: true,
+      withSheetsApi: true,
+      persistedSpreadsheetId: 'sheet-v4-single-id',
+      sheetsValuesByRange: {
+        "'Events'!1:1": [warmHeaders],
+        "'Feedback'!1:1": [feedbackHeaders],
+      },
+    });
+    const singleColdEventRes = singleV4Gas.post({
+      type: 'event',
+      eventName: 'game_start',
+      gameId: 'top_transfers',
+      url: 'https://playmaker.best/games/top_transfers.html',
+      entry_source: 'direct',
+    });
+    assert.strictEqual(singleColdEventRes.status, 'success');
+    assert.strictEqual(singleV4Gas.sheetsGetCalls.length, 1);
+    assert.strictEqual(singleV4Gas.sheetsGetCalls[0].range, "'Events'!1:1");
+    assert.strictEqual(singleV4Gas.sheetsAppendCalls.length, 1);
+    assert.strictEqual(singleV4Gas.sheetsAppendCalls[0].range, "'Events'!A1");
+    assert.strictEqual(singleV4Gas.getOpenByIdCalls(), 0);
+    assert.strictEqual(singleV4Gas.getDocumentLockCalls(), 0);
+
+    // Second single event hits warm cache (0 additional Values.get)
+    const singleWarmEventRes = singleV4Gas.post({
+      type: 'event',
+      eventName: 'guess',
+      gameId: 'top_transfers',
+      url: 'https://playmaker.best/games/top_transfers.html',
+      guess: '=1+2',
+    });
+    assert.strictEqual(singleWarmEventRes.status, 'success');
+    assert.strictEqual(singleV4Gas.sheetsGetCalls.length, 1);
+    assert.strictEqual(singleV4Gas.sheetsAppendCalls.length, 2);
+    assert.strictEqual(
+      singleV4Gas.sheetsAppendCalls[1].resource.values[0][warmHeaders.indexOf('Guess')],
+      "'=1+2"
+    );
+
+    // Cold-cache single feedback warms Feedback headers via Values.get and appends via Values.append
+    const singleColdFeedbackRes = singleV4Gas.post({
+      type: 'feedback',
+      gameId: 'top_transfers',
+      category: 'bug',
+      message: 'Sheets v4 single feedback test',
+      url: 'https://playmaker.best/games/top_transfers.html',
+    });
+    assert.strictEqual(singleColdFeedbackRes.status, 'success');
+    assert.strictEqual(singleV4Gas.sheetsGetCalls.length, 2);
+    assert.strictEqual(singleV4Gas.sheetsGetCalls[1].range, "'Feedback'!1:1");
+    assert.strictEqual(singleV4Gas.sheetsAppendCalls.length, 3);
+    assert.strictEqual(singleV4Gas.sheetsAppendCalls[2].range, "'Feedback'!A1");
+    assert.strictEqual(singleV4Gas.getOpenByIdCalls(), 0);
+    assert.strictEqual(singleV4Gas.getDocumentLockCalls(), 0);
+    assert.deepStrictEqual(
+      JSON.parse(singleV4Gas.cacheStore.get('sheet_headers_v1_feedback')),
+      Array.from(feedbackHeaders)
+    );
+
+    // Single-event Values.append error falls back cleanly to SpreadsheetApp + appendRow()
+    const singleFallbackGas = createGasBatchHarness({
+      withLockService: true,
+      withSheetsApi: true,
+      throwOnSheetsAppend: true,
+      warmCachedHeaders: warmHeaders,
+      warmFeedbackCachedHeaders: feedbackHeaders,
+      persistedSpreadsheetId: 'sheet-v4-single-fb-id',
+    });
+    const singleEvFbRes = singleFallbackGas.post({
+      type: 'event',
+      eventName: 'page_view',
+      gameId: 'linem_up',
+      url: 'https://playmaker.best/games/linem_up.html',
+    });
+    assert.strictEqual(singleEvFbRes.status, 'success');
+    assert.strictEqual(
+      singleFallbackGas.appendRowCalls.filter(
+        (c) => c.sheet === 'Events' && c.row[0] !== 'Timestamp'
+      ).length,
+      1,
+      'Single event fallback must append 1 row via SpreadsheetApp.appendRow()'
+    );
+    const singleFbRes = singleFallbackGas.post({
+      type: 'feedback',
+      gameId: 'linem_up',
+      category: 'idea',
+      message: 'Fallback feedback',
+      url: 'https://playmaker.best/games/linem_up.html',
+    });
+    assert.strictEqual(singleFbRes.status, 'success');
+    assert.strictEqual(
+      singleFallbackGas.appendRowCalls.filter(
+        (c) => c.sheet === 'Feedback' && c.row[0] !== 'Timestamp'
+      ).length,
+      1,
+      'Single feedback fallback must append 1 row via SpreadsheetApp.appendRow()'
+    );
 
     console.log(
-      '  ✓ Test 27 Passed: google-apps-script.js analytics_batch URL validation, 50-event cap, Sheets v4 fast path, lock-ordered fallback, sanitization, and legacy compatibility'
+      '  ✓ Test 27 Passed: google-apps-script.js analytics_batch URL validation, 50-event cap, unified Sheets v4 fast path + cold-cache warming, lock-ordered fallback, sanitization, and legacy compatibility'
     );
   }
 
