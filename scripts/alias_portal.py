@@ -652,7 +652,7 @@ def get_all_clubs():
         path = os.path.join(ROOT_DIR, "all_clubs.json")
         if os.path.exists(path):
             try:
-                with open(path, "r", encoding="utf-8") as f:
+                with open(path, encoding="utf-8") as f:
                     CACHED_CLUBS = json.load(f)
             except Exception as e:
                 print(f"Error loading all_clubs.json: {e}")
@@ -675,7 +675,7 @@ def get_player_catalog():
     disk_cache = os.path.join(ROOT_DIR, ".player_catalog_cache.json")
     if os.path.exists(disk_cache):
         try:
-            with open(disk_cache, "r", encoding="utf-8") as f:
+            with open(disk_cache, encoding="utf-8") as f:
                 cached_list = json.load(f)
                 seen_curated = set()
                 enriched_catalog = []
@@ -729,7 +729,7 @@ def get_player_catalog():
     hc_data = {}
     if os.path.exists(hc_path):
         try:
-            with open(hc_path, "r", encoding="utf-8") as f:
+            with open(hc_path, encoding="utf-8") as f:
                 hc_data = json.load(f)
         except Exception as e:
             print(f"Error reading historical_careers.json: {e}")
@@ -838,7 +838,7 @@ def get_player_catalog():
     p_path = os.path.join(ROOT_DIR, "all_players.json")
     if os.path.exists(p_path):
         try:
-            with open(p_path, "r", encoding="utf-8") as f:
+            with open(p_path, encoding="utf-8") as f:
                 all_p = json.load(f)
             for p in all_p:
                 if isinstance(p, dict):

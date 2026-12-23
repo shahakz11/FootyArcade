@@ -59,10 +59,73 @@ class TestPlayedWithDateAndSelection(unittest.TestCase):
         """Verifies that calling get_n_minus_2_date() without args defaults to operational today - 2 days."""
         if rps is None or not hasattr(rps, "get_n_minus_2_date"):
             self.skipTest("render_played_with_short.get_n_minus_2_date not available")
-        from scripts.social_uploader_utils import get_operational_date
+        fixed_operational_date = datetime.date(2026, 12, 23)
+        with patch(
+            "scripts.render_helpers.get_operational_date",
+            return_value=fixed_operational_date,
+        ) as mock_get_op_date:
+            result = rps.get_n_minus_2_date()
 
-        expected = get_operational_date() - datetime.timedelta(days=2)
-        self.assertEqual(rps.get_n_minus_2_date(), expected)
+        mock_get_op_date.assert_called_once_with()
+        self.assertEqual(result, datetime.date(2026, 12, 21))
+
+    def test_n_minus_2_date_cross_midnight_asia_jerusalem_window(self):
+        """Verifies get_n_minus_2_date() resolves from Asia/Jerusalem across winter (UTC+2) and DST (UTC+3) boundaries."""
+        if rps is None or not hasattr(rps, "get_n_minus_2_date"):
+            self.skipTest("render_played_with_short.get_n_minus_2_date not available")
+        import types
+
+        import scripts.social_uploader_utils as social_uploader_utils
+
+        cases = [
+            # Winter (IST, UTC+2): 22:30 UTC is already 00:30 next day in Asia/Jerusalem
+            (
+                "winter_post_22_utc",
+                datetime.datetime(2026, 12, 22, 22, 30, tzinfo=datetime.UTC),
+                datetime.date(2026, 12, 21),
+            ),
+            # Winter (IST, UTC+2): 21:30 UTC is still 23:30 same day in Asia/Jerusalem
+            (
+                "winter_pre_22_utc",
+                datetime.datetime(2026, 12, 22, 21, 30, tzinfo=datetime.UTC),
+                datetime.date(2026, 12, 20),
+            ),
+            # DST (IDT, UTC+3): 22:30 UTC is 01:30 next day in Asia/Jerusalem
+            (
+                "dst_post_22_utc",
+                datetime.datetime(2026, 7, 15, 22, 30, tzinfo=datetime.UTC),
+                datetime.date(2026, 7, 14),
+            ),
+            # DST (IDT, UTC+3): 21:30 UTC is already 00:30 next day in Asia/Jerusalem
+            (
+                "dst_21_30_utc",
+                datetime.datetime(2026, 7, 15, 21, 30, tzinfo=datetime.UTC),
+                datetime.date(2026, 7, 14),
+            ),
+        ]
+
+        for label, fixed_utc_now, expected_n_minus_2 in cases:
+            with self.subTest(case=label):
+                seen_tz = []
+
+                class _FixedDateTime(datetime.datetime):
+                    @classmethod
+                    def now(cls, tz=None):
+                        seen_tz.append(tz)
+                        if tz is not None:
+                            return fixed_utc_now.astimezone(tz)
+                        return fixed_utc_now.replace(tzinfo=None)
+
+                fake_datetime_mod = types.SimpleNamespace(
+                    datetime=_FixedDateTime,
+                    date=datetime.date,
+                    timedelta=datetime.timedelta,
+                    timezone=datetime.timezone,
+                    UTC=datetime.UTC,
+                )
+                with patch.object(social_uploader_utils, "datetime", fake_datetime_mod):
+                    self.assertEqual(rps.get_n_minus_2_date(), expected_n_minus_2)
+                self.assertEqual(seen_tz, [social_uploader_utils.PLAYMAKER_TZ])
 
     def test_puzzle_day_for_date_launch_day(self):
         """Launch day 2026-09-27 must map strictly to Day 1."""
@@ -286,7 +349,7 @@ class TestPlayedWithAdaptiveTypography(unittest.TestCase):
     def setUpClass(cls):
         cls.rows = []
         if os.path.exists(CSV_PATH):
-            with open(CSV_PATH, "r", encoding="utf-8") as f:
+            with open(CSV_PATH, encoding="utf-8") as f:
                 cls.rows = list(csv.DictReader(f))
 
     def test_all_1825_clues_fit_within_840px_safe_zone(self):
@@ -505,7 +568,7 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         if rps is None or not hasattr(rps, "calculate_adaptive_font_size"):
             self.skipTest("render_played_with_short not available")
         rows = []
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         by_day = {}
         for r in rows:
@@ -816,7 +879,7 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         import scripts.render_helpers as rh
 
         rows = []
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         by_day = {}
         for r in rows:

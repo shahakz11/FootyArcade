@@ -41,7 +41,7 @@ SOCIAL_ANCHOR_RE = re.compile(
 
 
 def read_file(rel_path: str) -> str:
-    with open(os.path.join(BASE_DIR, rel_path), "r", encoding="utf-8") as f:
+    with open(os.path.join(BASE_DIR, rel_path), encoding="utf-8") as f:
         return f.read()
 
 
@@ -56,7 +56,7 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
 
         offenders = []
         for path in search_paths:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 content = f.read()
             if "border-white/8" in content:
                 offenders.append(os.path.relpath(path, BASE_DIR))
@@ -235,7 +235,7 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
 
         for path in search_paths:
             rel = os.path.relpath(path, BASE_DIR)
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 content = f.read()
             self.assertNotIn(
                 "cdn.tailwindcss.com",
@@ -289,7 +289,7 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
     def test_format_competition_and_match_date_behavior_in_node(self):
         # Collect all slugs present in daily_linem_up_games.csv to guarantee complete coverage
         csv_slugs = set()
-        with open(os.path.join(BASE_DIR, "daily_linem_up_games.csv"), "r", encoding="utf-8") as f:
+        with open(os.path.join(BASE_DIR, "daily_linem_up_games.csv"), encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 if row.get("competition_name"):
                     csv_slugs.add(row["competition_name"].strip())

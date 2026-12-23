@@ -113,7 +113,7 @@ def load_all_players_nationality_maps(
     nat_by_name: dict[str, str] = {}
     if os.path.exists(all_players_path):
         try:
-            with open(all_players_path, "r", encoding="utf-8") as ap_file:
+            with open(all_players_path, encoding="utf-8") as ap_file:
                 data = json.load(ap_file)
             if isinstance(data, list):
                 for ap_row in data:

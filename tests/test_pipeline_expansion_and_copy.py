@@ -50,9 +50,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 ev["date"], forbidden_dates, f"Fabricated 2027 final still present: {ev}"
             )
 
-        with open(
-            os.path.join(ROOT_DIR, "data", "fixtures_calendar.json"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(ROOT_DIR, "data", "fixtures_calendar.json"), encoding="utf-8") as f:
             cal = json.load(f)
         for ev in cal:
             self.assertNotIn(
@@ -119,12 +117,12 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             self.assertIn("/competitions/FL1/matches", mock_open.call_args[0][0].full_url)
             mock_sleep.assert_called_with(6.5)
 
-            with open(raw_cache, "r", encoding="utf-8") as f:
+            with open(raw_cache, encoding="utf-8") as f:
                 updated_raw = json.load(f)
             self.assertIn("FL1", updated_raw)
             self.assertEqual(len(updated_raw["FL1"]["matches"]), 2)
 
-            with open(out_cal, "r", encoding="utf-8") as f:
+            with open(out_cal, encoding="utf-8") as f:
                 saved_cal = json.load(f)
             ligue1_events = [e for e in saved_cal if e["competition"] == "Ligue 1"]
             self.assertEqual(len(ligue1_events), 2)
@@ -133,9 +131,9 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
     def test_linem_up_expanded_quotas_flags_and_autocomplete(self):
         csv_path = os.path.join(ROOT_DIR, "daily_linem_up_games.csv")
         json_path = os.path.join(ROOT_DIR, "data", "daily_linem_up_games.json")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
-        with open(json_path, "r", encoding="utf-8") as f:
+        with open(json_path, encoding="utf-8") as f:
             jrows = json.load(f)
 
         self.assertGreaterEqual(len(rows), 180)
@@ -167,7 +165,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
 
     def test_top_scorers_2025_26_unique_targets_and_clean_clubs(self):
         csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
 
         targets_by_day = {}
@@ -203,7 +201,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         )
 
     def test_games_json_copy_and_cycle_days(self):
-        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
             games = {g["id"]: g for g in json.load(f)}
 
         ts = games["top_scorers"]
@@ -263,7 +261,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             self.assertIn("/competitions/CL/matches", mock_open.call_args[0][0].full_url)
             mock_sleep.assert_called_with(6.5)
 
-            with open(raw_cache, "r", encoding="utf-8") as f:
+            with open(raw_cache, encoding="utf-8") as f:
                 after_ttl = json.load(f)
             self.assertNotEqual(after_ttl["CL"]["fetched_at"], "2020-01-01T00:00:00Z")
 
@@ -286,7 +284,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 self.assertTrue(any(f"/competitions/{comp}/matches" in u for u in fetched_urls))
 
             # 3. Offline error with no API key exits cleanly without corrupting cache
-            with open(raw_cache, "r", encoding="utf-8") as f:
+            with open(raw_cache, encoding="utf-8") as f:
                 before_offline = f.read()
             with (
                 mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
@@ -298,18 +296,17 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                 sync_fixtures_calendar.sync_football_data_api(
                     api_key=None, raw_cache_path=raw_cache, refresh=True
                 )
-            with open(raw_cache, "r", encoding="utf-8") as f:
+            with open(raw_cache, encoding="utf-8") as f:
                 self.assertEqual(f.read(), before_offline)
 
     def test_all_raw_api_clubs_map_to_canonical_all_clubs(self):
         """Every team in data/raw_api/football_data_raw.json must map to an all_clubs.json name."""
-        with open(os.path.join(ROOT_DIR, "all_clubs.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_clubs.json"), encoding="utf-8") as f:
             canonical_names = {
                 c["name"] for c in json.load(f) if isinstance(c, dict) and c.get("name")
             }
         with open(
             os.path.join(ROOT_DIR, "data", "raw_api", "football_data_raw.json"),
-            "r",
             encoding="utf-8",
         ) as f:
             raw_data = json.load(f)
@@ -488,7 +485,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                     6.5,
                 ],
             )
-            with open(raw_cache, "r", encoding="utf-8") as f:
+            with open(raw_cache, encoding="utf-8") as f:
                 updated_raw = json.load(f)
             self.assertNotEqual(updated_raw["CL"]["fetched_at"], "2020-01-01T00:00:00Z")
             self.assertEqual(updated_raw["CL"]["source"], "football-data.org")
@@ -571,12 +568,12 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
                     api_key=None, raw_cache_path=raw_cache, ttl_hours=24, strict_sync=True
                 )
             self.assertEqual(mock_espn.call_count, 2)
-            with open(raw_cache, "r", encoding="utf-8") as f:
+            with open(raw_cache, encoding="utf-8") as f:
                 refreshed = json.load(f)
             self.assertEqual(refreshed["CL"]["source"], "espn")
             self.assertEqual(refreshed["PD"]["source"], "espn")
             self.assertNotEqual(refreshed["PD"]["fetched_at"], "2020-01-01T00:00:00Z")
-            with open(out_cal, "r", encoding="utf-8") as f:
+            with open(out_cal, encoding="utf-8") as f:
                 cal_out = json.load(f)
             self.assertTrue(
                 any(ev.get("clash_name") == "Seville Derby" for ev in cal_out),
@@ -633,7 +630,7 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         """Verify weekly fixtures sync workflow schedules sync, ledger regen, tests, and verifier."""
         wf_path = os.path.join(ROOT_DIR, ".github", "workflows", "weekly_fixtures_sync.yml")
         self.assertTrue(os.path.exists(wf_path), "weekly_fixtures_sync.yml must exist")
-        with open(wf_path, "r", encoding="utf-8") as f:
+        with open(wf_path, encoding="utf-8") as f:
             content = f.read()
         for token in (
             "schedule:",

@@ -27,7 +27,7 @@ def get_transfer_destination_row_count(root_dir: str | None = None) -> int:
     """Returns the verified data row count in daily_destination_games.csv."""
     base_dir = root_dir or _ROOT_DIR
     csv_path = os.path.join(base_dir, "daily_destination_games.csv")
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.reader(f)
         next(reader, None)  # skip header
         return sum(1 for row in reader if any(cell.strip() for cell in row))

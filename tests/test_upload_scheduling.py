@@ -142,7 +142,7 @@ class TestUploadScheduling(unittest.TestCase):
         self.assertTrue(sig.parameters["youtube_audio"].default)
 
         src_path = os.path.join(BASE_DIR, "scripts", "upload_daily_shorts.py")
-        with open(src_path, "r", encoding="utf-8") as fh:
+        with open(src_path, encoding="utf-8") as fh:
             src = fh.read()
         self.assertIn("--youtube-strip-audio", src)
         self.assertIn("--youtube-with-audio", src)

@@ -144,7 +144,7 @@ class TestCIStateBranchSync(unittest.TestCase):
                 set(restored2),
                 {"tiktok_ledger.json", "instagram_ledger.json", "youtube_replies_ledger.json"},
             )
-            with open(os.path.join(private2, "tiktok_ledger.json"), "r", encoding="utf-8") as f:
+            with open(os.path.join(private2, "tiktok_ledger.json"), encoding="utf-8") as f:
                 self.assertEqual(json.load(f), {"2026-10-01_played_with": {"publish_id": "tt_123"}})
             for cred_name in state_sync.FORBIDDEN_CREDENTIAL_FILES:
                 self.assertFalse(os.path.exists(os.path.join(private2, cred_name)))
@@ -576,7 +576,7 @@ class TestSanitizeFailureLogs(unittest.TestCase):
 
             combined = ""
             for path in written:
-                with open(path, "r", encoding="utf-8") as f:
+                with open(path, encoding="utf-8") as f:
                     combined += f.read()
 
             self.assertIn("[REDACTED]", combined)
@@ -600,7 +600,7 @@ class TestGitPushAuth(unittest.TestCase):
         modifying .git/config or passing tokens in CLI arguments.
         """
         token = "ghs_test_secret_token_ABC123"
-        expected_b64 = base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+        expected_b64 = base64.b64encode(f"x-access-token:{token}".encode()).decode("ascii")
         expected_header = f"AUTHORIZATION: basic {expected_b64}"
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -610,7 +610,7 @@ class TestGitPushAuth(unittest.TestCase):
                 cwd=clone_dir,
             )
             config_path = os.path.join(clone_dir, ".git", "config")
-            with open(config_path, "r", encoding="utf-8") as f:
+            with open(config_path, encoding="utf-8") as f:
                 git_config_before = f.read()
 
             private_dir = os.path.join(clone_dir, "private")
@@ -660,7 +660,7 @@ class TestGitPushAuth(unittest.TestCase):
             for args, env in local_calls:
                 self.assertIsNone(env, f"Local git {args[0]} must not receive push auth env")
 
-            with open(config_path, "r", encoding="utf-8") as f:
+            with open(config_path, encoding="utf-8") as f:
                 git_config_after = f.read()
             self.assertEqual(git_config_before, git_config_after)
             self.assertNotIn("extraheader", git_config_after)
@@ -699,7 +699,7 @@ class TestGitPushAuth(unittest.TestCase):
 
     def test_save_state_redacts_token_and_base64_header_on_push_failure(self):
         token = "ghs_super_secret_push_token_789"
-        encoded = base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+        encoded = base64.b64encode(f"x-access-token:{token}".encode()).decode("ascii")
 
         with tempfile.TemporaryDirectory() as tmpdir:
             _bare_dir, clone_dir = _init_bare_and_clone(tmpdir, "fail_runner")
@@ -753,7 +753,7 @@ class TestGitPushAuth(unittest.TestCase):
 class TestWorkflowWiring(unittest.TestCase):
     def test_daily_shorts_workflow_has_state_sync_and_secret_sync(self):
         wf_path = os.path.join(BASE_DIR, ".github", "workflows", "daily_shorts_reels.yml")
-        with open(wf_path, "r", encoding="utf-8") as f:
+        with open(wf_path, encoding="utf-8") as f:
             content = f.read()
 
         jobs_start = content.index("\njobs:\n")
@@ -783,7 +783,7 @@ class TestWorkflowWiring(unittest.TestCase):
         action_path = os.path.join(
             BASE_DIR, ".github", "actions", "restore-social-credentials", "action.yml"
         )
-        with open(action_path, "r", encoding="utf-8") as f:
+        with open(action_path, encoding="utf-8") as f:
             action_content = f.read()
         self.assertIn("scripts/ci_state_sync.py record-tiktok-hash", action_content)
         self.assertIn('if [ -z "$SECRETS_WRITE_TOKEN" ]; then', action_content)
@@ -810,7 +810,7 @@ class TestWorkflowWiring(unittest.TestCase):
 
     def test_auto_reply_workflow_has_state_sync(self):
         wf_path = os.path.join(BASE_DIR, ".github", "workflows", "auto_reply_comments.yml")
-        with open(wf_path, "r", encoding="utf-8") as f:
+        with open(wf_path, encoding="utf-8") as f:
             content = f.read()
 
         jobs_start = content.index("\njobs:\n")
@@ -839,7 +839,7 @@ class TestWorkflowWiring(unittest.TestCase):
         action_path = os.path.join(
             BASE_DIR, ".github", "actions", "restore-social-credentials", "action.yml"
         )
-        with open(action_path, "r", encoding="utf-8") as f:
+        with open(action_path, encoding="utf-8") as f:
             action_content = f.read()
         self.assertIn("INPUT_PLATFORM", action_content)
         self.assertIn("YOUTUBE_TOKEN_JSON", action_content)

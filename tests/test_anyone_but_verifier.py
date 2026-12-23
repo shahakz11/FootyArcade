@@ -181,13 +181,13 @@ class TestAnyoneButVerifier(unittest.TestCase):
 
         # Dry run must not modify CSV
         verify_puzzle(1, fix=True, dry_run=True, catalog=mock_catalog, csv_path=csv_path)
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             dry_rows = list(csv.DictReader(f))
         self.assertEqual(json.loads(dry_rows[0]["answers"]), ["Ederson"])
 
         # Real --fix writes canonical Name and rejects unindexed player
         verify_puzzle(1, fix=True, dry_run=False, catalog=mock_catalog, csv_path=csv_path)
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             fixed_rows = list(csv.DictReader(f))
         answers = json.loads(fixed_rows[0]["answers"])
         self.assertIn("Ángel Di María", answers)
@@ -369,7 +369,7 @@ class TestAnyoneButVerifier(unittest.TestCase):
             csv_path=custom_csv,
         )
         self.assertFalse(all_ok)
-        with open(custom_csv, "r", encoding="utf-8") as f:
+        with open(custom_csv, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(json.loads(rows[0]["answers"]), ["Martin Ødegaard", "Bukayo Saka"])
         self.assertEqual(rows[0]["answer_count"], "2")
