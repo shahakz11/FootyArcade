@@ -21,9 +21,15 @@ import urllib.parse
 import urllib.error
 
 try:
-    from scripts.social_config import build_utm_url, rewrite_utm_params
+    from scripts.social_config import (
+        format_platform_cta_url,
+        strip_playmaker_urls_to_display_domain,
+    )
 except ImportError:
-    from social_config import build_utm_url, rewrite_utm_params
+    from social_config import (
+        format_platform_cta_url,
+        strip_playmaker_urls_to_display_domain,
+    )
 
 try:
     from scripts.social_uploader_utils import (
@@ -649,8 +655,8 @@ def clean_tiktok_caption(caption: str, lang: str = "en") -> str:
     text = "\n".join(line.strip() for line in text.split("\n"))
     text = re.sub(r"\n{3,}", "\n\n", text)
 
-    # Rewrite any Playmaker UTM URLs for TikTok attribution
-    text = rewrite_utm_params(text, source="tiktok", medium="video")
+    # Strip any raw Playmaker URLs (including query params) down to the clean display domain
+    text = strip_playmaker_urls_to_display_domain(text, lang=norm_lang)
 
     # Ensure TikTok specific discovery tags
     if "#fyp" not in text.lower():
@@ -679,13 +685,12 @@ def build_tiktok_caption(
         return clean_tiktok_caption(raw_cap, lang=norm_lang)
     except Exception:
         # Fallback if instagram uploader is not imported
-        play_url = build_utm_url(
-            source="tiktok",
+        play_url = format_platform_cta_url(
+            platform="tiktok",
             medium="video",
             campaign=f"{game_id}_daily",
             game_id=game_id,
             lang=norm_lang,
-            content="es" if norm_lang == "es" else None,
         )
         if norm_lang == "es":
             return clean_tiktok_caption(

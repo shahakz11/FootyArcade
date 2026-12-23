@@ -35,7 +35,7 @@ from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import get_track_display_name
 from scripts.render_helpers import get_n_minus_2_date
 from scripts.schedule_resolver import resolve_game_puzzle_ids
-from scripts.social_config import build_utm_url, rewrite_utm_params
+from scripts.social_config import build_utm_url, format_platform_cta_url
 from scripts.youtube_uploader import (
     upload_short,
     build_default_metadata,
@@ -977,25 +977,48 @@ async def process_all_games(
                         lang=norm_lang,
                         content=utm_content,
                     )
-                    yt_caption_body = rewrite_utm_params(
-                        social_meta.get("caption") or "",
-                        source="youtube",
-                        medium="shorts",
-                        campaign="played_with_daily",
-                    )
                     custom_yt_title = social_meta.get("youtube_title")
+                    played_with_steps = puzzle_data.get("steps") or []
                     if norm_lang == "es":
+                        clue_bullets_es = "\n".join(
+                            f"• Jugué {s['appearances_together']} partidos con {s['teammate_name']}"
+                            for s in played_with_steps
+                            if isinstance(s, dict)
+                            and "appearances_together" in s
+                            and "teammate_name" in s
+                        )
+                        yt_body_es = (
+                            f"Jugué con estos {len(played_with_steps)} compañeros durante mi carrera:\n"
+                            f"{clue_bullets_es}\n\n"
+                            f"¿Puedes adivinar a este futbolista antes de ver los comentarios? 👇 ¡Deja tu respuesta abajo!"
+                            if clue_bullets_es
+                            else "¿Puedes adivinar a este futbolista misterioso con sus 5 compañeros? 👇 ¡Deja tu respuesta abajo!"
+                        )
                         custom_yt_desc = (
                             f"{custom_yt_title}\n\n"
-                            f"{yt_caption_body}\n\n"
+                            f"{yt_body_es}\n\n"
                             f"🎮 Juega los quizzes diarios gratis en Playmaker:\n"
                             f"👉 {yt_played_with_url}\n\n"
                             f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
                         )
                     else:
+                        clue_bullets_en = "\n".join(
+                            f"• I played {s['appearances_together']} games with {s['teammate_name']}"
+                            for s in played_with_steps
+                            if isinstance(s, dict)
+                            and "appearances_together" in s
+                            and "teammate_name" in s
+                        )
+                        yt_body_en = (
+                            f"I played with these {len(played_with_steps)} teammates during my career:\n"
+                            f"{clue_bullets_en}\n\n"
+                            f"Can you name this player before checking the comments? 👇 Drop your shout below!"
+                            if clue_bullets_en
+                            else "Can you name this mystery footballer from his 5 teammates? 👇 Drop your shout below!"
+                        )
                         custom_yt_desc = (
                             f"{custom_yt_title}\n\n"
-                            f"{yt_caption_body}\n\n"
+                            f"{yt_body_en}\n\n"
                             f"🎮 Play today's free daily puzzles on Playmaker:\n"
                             f"👉 {yt_played_with_url}\n\n"
                             f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
@@ -1083,13 +1106,12 @@ async def process_all_games(
                         lang=norm_lang,
                         content=utm_content,
                     )
-                    ig_tat_url = build_utm_url(
-                        source="instagram",
+                    ig_tat_url = format_platform_cta_url(
+                        platform="instagram",
                         medium="reels",
                         campaign="this_and_that_daily",
                         game_id="this_and_that",
                         lang=norm_lang,
-                        content=utm_content,
                     )
                     if norm_lang == "es":
                         stmt_a_es = (
@@ -1191,13 +1213,12 @@ async def process_all_games(
                         lang=norm_lang,
                         content=utm_content,
                     )
-                    ig_linemup_url = build_utm_url(
-                        source="instagram",
+                    ig_linemup_url = format_platform_cta_url(
+                        platform="instagram",
                         medium="reels",
                         campaign="linem_up_daily",
                         game_id="linem_up",
                         lang=norm_lang,
-                        content=utm_content,
                     )
                     if norm_lang == "es":
                         custom_yt_title = f"{clash_name}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts"
@@ -1658,13 +1679,12 @@ async def process_all_games(
                         lang=norm_lang,
                     )
                 else:
-                    fallback_tt_url = build_utm_url(
-                        source="tiktok",
+                    fallback_tt_url = format_platform_cta_url(
+                        platform="tiktok",
                         medium="video",
                         campaign=f"{game_id}_daily",
                         game_id=game_id,
                         lang=norm_lang,
-                        content=utm_content,
                     )
                     if norm_lang == "es":
                         tt_caption = f"Juega hoy {game_name} en {fallback_tt_url} ⚽ #fyp #futbol #triviafutbol"

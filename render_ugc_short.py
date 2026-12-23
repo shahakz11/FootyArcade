@@ -455,18 +455,17 @@ def render_ugc_video(
 
 
 def generate_social_copy(data, lang="en"):
-    """Generates viral Instagram/TikTok captions with UTM-tagged Playmaker URLs."""
-    from scripts.social_config import build_utm_url
+    """Generates viral Instagram/TikTok captions with clean Playmaker domain CTAs."""
+    from scripts.social_config import format_platform_cta_url
 
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     mode = data.get("mode") or "player_chain"
-    play_url = build_utm_url(
-        source="instagram",
+    play_url = format_platform_cta_url(
+        platform="instagram",
         medium="reels",
         campaign=f"{mode}_ugc",
         game_id=mode,
         lang=norm_lang,
-        content="es" if norm_lang == "es" else None,
     )
     if norm_lang == "es":
         if mode == "player_chain":
