@@ -636,6 +636,227 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
         finally:
             context.close()
 
+    def test_pass_and_play_all_modes_daily_rematch_en_and_es(self) -> None:
+        """All 6 Pass & Play modes rematch cleanly from default Current Puzzle in EN and ES with zero 404s or solo storage writes."""
+        pnp_modes = (
+            "this_and_that",
+            "anyone_but",
+            "passport_fc",
+            "top_transfers",
+            "top_scorers",
+            "more_or_less",
+        )
+        htp_init = "".join(
+            f"localStorage.setItem('footy_v2_{mode}_htp_seen', '1');\n" for mode in pnp_modes
+        )
+        locale_cases = (
+            ("en", "games/", "ALEX'S TURN", "SAM'S TURN"),
+            ("es", "es/games/", "TURNO DE ALEX", "TURNO DE SAM"),
+        )
+
+        for locale, prefix, p1_turn_text, p2_turn_text in locale_cases:
+            context, page, guard = create_isolated_page(
+                self.browser,
+                viewport={"width": 1280, "height": 800},
+            )
+            try:
+                context.add_init_script(
+                    COOKIE_CONSENT_INIT_SCRIPT
+                    + f"""
+                    try {{
+                        {htp_init}
+                    }} catch (_) {{}}
+                    """
+                )
+
+                for mode in pnp_modes:
+                    with self.subTest(locale=locale, mode=mode):
+                        page.goto(
+                            self.url_for(f"{prefix}{mode}.html?mode=pass-and-play"),
+                            wait_until="domcontentloaded",
+                        )
+                        expect(page.locator("#fa-pnp-setup-modal")).to_be_visible(timeout=10000)
+                        # Verify default Current Puzzle is selected (packSlug == "")
+                        expect(page.locator("#fa-pnp-pack-select")).to_have_value("", timeout=5000)
+
+                        # Snapshot solo localStorage before starting Pass & Play
+                        ls_before = page.evaluate(
+                            "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+                        )
+
+                        page.locator("#fa-pnp-p1-input").fill("Alex")
+                        page.locator("#fa-pnp-p2-input").fill("Sam")
+                        page.locator("#fa-pnp-start-btn").click()
+                        expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+                        expect(page.locator("#fa-pnp-turn-0")).to_have_text(
+                            p1_turn_text, timeout=5000
+                        )
+
+                        # End round 1 and trigger default Current Puzzle rematch
+                        page.locator("#fa-pnp-end-btn").click()
+                        expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+                        page.locator("#fa-pnp-rematch-btn").click()
+                        expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
+
+                        # Round 2 must advance to Champions League pack cleanly with turn on Sam
+                        expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+                        expect(page.locator("#fa-pnp-turn-1")).to_have_text(
+                            p2_turn_text, timeout=5000
+                        )
+                        expect(page.locator("#fa-pnp-hud")).to_contain_text(
+                            "Champions League", timeout=5000
+                        )
+
+                        # Exit to solo and verify zero localStorage mutations across full lifecycle
+                        page.locator("#fa-pnp-exit-btn").click()
+                        expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
+                        ls_after = page.evaluate(
+                            "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+                        )
+                        self.assertEqual(
+                            ls_after,
+                            ls_before,
+                            f"[{locale}/{mode}] Pass & Play mutated solo localStorage",
+                        )
+
+                guard.assert_no_errors(
+                    context=f"pass_and_play all 6 modes daily rematch [{locale}]"
+                )
+            finally:
+                context.close()
+
+    def test_pass_and_play_league_deeplink_share_and_storage_isolation_en_and_es(self) -> None:
+        """?mode=pass-and-play&league=champions-league deep links, share actions, rematch, and solo storage isolation work in EN and ES."""
+        cases = (
+            (
+                "en",
+                "games/top_transfers.html?mode=pass-and-play&league=champions-league",
+                "top_transfers",
+            ),
+            (
+                "es",
+                "es/games/top_scorers.html?mode=pass-and-play&league=champions-league",
+                "top_scorers",
+            ),
+        )
+
+        for locale, rel_url, mode in cases:
+            with self.subTest(locale=locale, mode=mode):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                )
+                try:
+                    context.add_init_script(
+                        COOKIE_CONSENT_INIT_SCRIPT
+                        + f"""
+                        try {{
+                            localStorage.setItem('footy_v2_{mode}_htp_seen', '1');
+                        }} catch (_) {{}}
+                        window.__faOpenedUrls = [];
+                        window.__faCopiedTexts = [];
+                        window.__faDownloadedFiles = [];
+                        window.open = (url) => {{
+                            window.__faOpenedUrls.push(String(url || ''));
+                            return null;
+                        }};
+                        try {{
+                            Object.defineProperty(navigator, 'clipboard', {{
+                                configurable: true,
+                                value: {{
+                                    writeText: async (text) => {{
+                                        window.__faCopiedTexts.push(String(text || ''));
+                                    }},
+                                }},
+                            }});
+                        }} catch (_) {{}}
+                        const _origClick = HTMLAnchorElement.prototype.click;
+                        HTMLAnchorElement.prototype.click = function (...args) {{
+                            if (this.download) {{
+                                window.__faDownloadedFiles.push(this.download);
+                                return;
+                            }}
+                            return _origClick.apply(this, args);
+                        }};
+                        """
+                    )
+
+                    page.goto(self.url_for(rel_url), wait_until="networkidle")
+                    expect(page.locator("#fa-pnp-setup-modal")).to_be_visible(timeout=10000)
+
+                    # Snapshot localStorage before starting match
+                    ls_before = page.evaluate(
+                        "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+                    )
+
+                    # Select/confirm champions-league pack if setup opened before async league bootstrap
+                    pack_val = page.locator("#fa-pnp-pack-select").input_value()
+                    if pack_val != "champions-league":
+                        page.locator("#fa-pnp-pack-select").select_option("champions-league")
+
+                    page.locator("#fa-pnp-p1-input").fill("Alex")
+                    page.locator("#fa-pnp-p2-input").fill("Sam")
+                    page.locator("#fa-pnp-start-btn").click()
+                    expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-pnp-hud")).to_contain_text(
+                        "Champions League", timeout=5000
+                    )
+
+                    # End match to open result modal and exercise all 3 share actions
+                    page.locator("#fa-pnp-end-btn").click()
+                    expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+
+                    share_btn = page.locator("#fa-pnp-share-btn")
+                    wa_btn = page.locator("#fa-pnp-whatsapp-btn")
+                    save_img_btn = page.locator("#fa-pnp-save-image-btn")
+                    expect(share_btn).to_be_visible(timeout=5000)
+                    expect(wa_btn).to_be_visible(timeout=5000)
+                    expect(save_img_btn).to_be_visible(timeout=5000)
+
+                    share_btn.click()
+                    page.wait_for_function("() => window.__faCopiedTexts.length > 0", timeout=5000)
+                    copied = page.evaluate("() => window.__faCopiedTexts[0] || ''")
+                    self.assertIn("mode=pass-and-play", copied)
+                    self.assertIn("league=champions-league", copied)
+
+                    wa_btn.click()
+                    page.wait_for_function("() => window.__faOpenedUrls.length > 0", timeout=5000)
+                    wa_url = page.evaluate("() => window.__faOpenedUrls[0] || ''")
+                    self.assertIn("api.whatsapp.com/send", wa_url)
+                    self.assertIn("mode%3Dpass-and-play", wa_url)
+                    self.assertIn("league%3Dchampions-league", wa_url)
+
+                    save_img_btn.click()
+                    page.wait_for_function(
+                        "() => window.__faDownloadedFiles.length > 0", timeout=10000
+                    )
+                    expect(save_img_btn).to_be_enabled(timeout=5000)
+
+                    # Rematch within champions-league pack
+                    page.locator("#fa-pnp-rematch-btn").click()
+                    expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
+                    expect(page.locator("#fa-pnp-hud")).to_contain_text(
+                        "Champions League", timeout=5000
+                    )
+
+                    # Exit to solo and assert zero solo localStorage mutations
+                    page.locator("#fa-pnp-exit-btn").click()
+                    expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
+                    ls_after = page.evaluate(
+                        "() => Object.entries(localStorage).sort(([a], [b]) => a.localeCompare(b))"
+                    )
+                    self.assertEqual(
+                        ls_after,
+                        ls_before,
+                        f"[{locale}/{mode}] Pass & Play league/share flow mutated solo localStorage",
+                    )
+
+                    guard.assert_no_errors(
+                        context=f"pass_and_play league deeplink & share [{locale}/{mode}]"
+                    )
+                finally:
+                    context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
