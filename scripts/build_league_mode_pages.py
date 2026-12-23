@@ -2,14 +2,17 @@
 """
 scripts/build_league_mode_pages.py — Curated Playable League x Mode Static Pages
 ================================================================================
-Generates 24 self-canonical, immediately playable static League x Mode pages
-(12 EN + 12 ES) across Playmaker's 3 flagship competitions and 4 highest-demand
-modes:
+Generates 54 self-canonical, immediately playable static League x Mode pages
+(27 EN + 27 ES) across Playmaker's 7 promoted competitions:
 
-  Flagship Competitions:
-    - premier-league
-    - la-liga
-    - champions-league
+  Promoted Competitions:
+    - premier-league    (4 modes: club_connect, top_transfers, top_scorers, linem_up)
+    - la-liga           (4 modes: club_connect, top_transfers, top_scorers, linem_up)
+    - champions-league  (4 modes: club_connect, top_transfers, top_scorers, linem_up)
+    - world-cup         (3 modes: top_transfers, top_scorers, linem_up — no club_connect pack)
+    - serie-a           (4 modes: club_connect, top_transfers, top_scorers, linem_up)
+    - bundesliga        (4 modes: club_connect, top_transfers, top_scorers, linem_up)
+    - ligue-1           (4 modes: club_connect, top_transfers, top_scorers, linem_up)
 
   Promoted Modes:
     - club_connect   -> EN: club-connect   / ES: conexion-de-clubes
@@ -20,10 +23,11 @@ modes:
 Each page reuses the exact base game template (`games/{mode}.html` or
 `es/games/{mode}.html`) and static pack under `games/league-packs/{league}/{mode}/`,
 binds `data-league-slug` and `data-league-mode` on `<body>`, and renders unique
-Transfermarkt competition stats, mode-specific tactics, and a visible FAQ
-accordion matching its `FAQPage` JSON-LD 1:1 below the fold.
+Transfermarkt competition record tables, competition-specific tactics, and 4
+competition-grounded FAQs matching its `FAQPage` JSON-LD 1:1 below the fold.
 """
 
+import glob
 import html as html_lib
 import json
 import os
@@ -41,7 +45,25 @@ from scripts.jsonld_graph import (
     resolve_date_modified,
 )
 
-FLAGSHIP_LEAGUES = ("premier-league", "la-liga", "champions-league")
+FLAGSHIP_LEAGUES = (
+    "premier-league",
+    "la-liga",
+    "champions-league",
+    "world-cup",
+    "serie-a",
+    "bundesliga",
+    "ligue-1",
+)
+
+PROMOTED_LEAGUE_MODES = {
+    "premier-league": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
+    "la-liga": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
+    "champions-league": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
+    "world-cup": ("top_transfers", "top_scorers", "linem_up"),
+    "serie-a": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
+    "bundesliga": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
+    "ligue-1": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
+}
 
 PROMOTED_MODES = (
     {
@@ -100,18 +122,18 @@ PROMOTED_MODES = (
 
 PROMOTED_MODES_BY_ID = {m["game_id"]: m for m in PROMOTED_MODES}
 
-# Deterministic ordered list of the 12 curated EN/ES route pairs (24 canonical URLs)
+# Deterministic ordered list of all 27 curated EN/ES route pairs (54 canonical URLs)
 PROMOTED_LEAGUE_MODE_PAIRS = [
     {
         "league_slug": league_slug,
-        "game_id": mode["game_id"],
-        "slug_en": mode["slug_en"],
-        "slug_es": mode["slug_es"],
-        "en_path": f"/leagues/{league_slug}/{mode['slug_en']}/",
-        "es_path": f"/es/ligas/{league_slug}/{mode['slug_es']}/",
+        "game_id": game_id,
+        "slug_en": PROMOTED_MODES_BY_ID[game_id]["slug_en"],
+        "slug_es": PROMOTED_MODES_BY_ID[game_id]["slug_es"],
+        "en_path": f"/leagues/{league_slug}/{PROMOTED_MODES_BY_ID[game_id]['slug_en']}/",
+        "es_path": f"/es/ligas/{league_slug}/{PROMOTED_MODES_BY_ID[game_id]['slug_es']}/",
     }
     for league_slug in FLAGSHIP_LEAGUES
-    for mode in PROMOTED_MODES
+    for game_id in PROMOTED_LEAGUE_MODES[league_slug]
 ]
 
 PROMOTED_ROUTE_MAP = {
@@ -139,10 +161,13 @@ LEAGUE_META = {
         "name_es": "Premier League",
         "short_en": "Premier League",
         "short_es": "Premier League",
+        "prep_es": "de la",
         "hub_en": "/leagues/premier-league/",
         "hub_es": "/es/ligas/premier-league/",
         "award_en": "Golden Boot",
         "award_es": "Bota de Oro",
+        "era_en": "2012/13–2025/26",
+        "era_es": "2012/13–2025/26",
         "tactics_en": {
             "club_connect": (
                 "Premier League Club Connect boards test whether you can separate Big Six transfer "
@@ -209,10 +234,13 @@ LEAGUE_META = {
         "name_es": "LaLiga",
         "short_en": "La Liga",
         "short_es": "LaLiga",
+        "prep_es": "de",
         "hub_en": "/leagues/la-liga/",
         "hub_es": "/es/ligas/la-liga/",
         "award_en": "Pichichi",
         "award_es": "Pichichi",
+        "era_en": "2012/13–2025/26",
+        "era_es": "2012/13–2025/26",
         "tactics_en": {
             "club_connect": (
                 "La Liga Club Connect boards span Real Madrid, Barcelona, Atlético Madrid, Sevilla, "
@@ -278,20 +306,23 @@ LEAGUE_META = {
         "name_es": "Champions League",
         "short_en": "UCL",
         "short_es": "Champions",
+        "prep_es": "de la",
         "hub_en": "/leagues/champions-league/",
         "hub_es": "/es/ligas/champions-league/",
         "award_en": "UCL Top Scorer",
         "award_es": "Goleador UCL",
+        "era_en": "2012/13–2025/26",
+        "era_es": "2012/13–2025/26",
         "tactics_en": {
             "club_connect": (
-                "Champions League Club Connect draws from 38 verified European powerhouse clubs "
+                "Champions League Club Connect draws from 39 verified European powerhouse clubs "
                 "across England, Spain, Italy, Germany, France, Portugal, and the Netherlands. "
                 "Because all 5 clues were signed permanently by the same UCL club, watch for "
                 "cross-league bridges—an early €15M signing from a domestic rival often exposes "
                 "Bayern Munich, Inter, Juventus, or Paris Saint-Germain before card #3 flips."
             ),
             "top_transfers": (
-                "Champions League Top Transfers brings together 38 elite European club ledgers "
+                "Champions League Top Transfers brings together 39 elite European club ledgers "
                 "in verified Transfermarkt Euros (€), excluding loans. Compare record fees across "
                 "PSG, Real Madrid, Barcelona, Bayern Munich, Juventus, Inter, and Premier League "
                 "giants—and remember that multi-club stars can appear on more than one club's "
@@ -312,14 +343,14 @@ LEAGUE_META = {
         },
         "tactics_es": {
             "club_connect": (
-                "Conexión de Clubes de la Champions League reúne 38 clubes europeos verificados "
+                "Conexión de Clubes de la Champions League reúne 39 clubes europeos verificados "
                 "de Inglaterra, España, Italia, Alemania, Francia, Portugal y Países Bajos. "
                 "Analiza el club de origen y el importe en euros de la carta #1: un fichaje "
                 "estratégico dentro de la misma liga suele delatar de inmediato al Bayern Munich, "
                 "PSG, Juventus o Inter antes de agotar tus 3 vidas."
             ),
             "top_transfers": (
-                "Top Fichajes de la Champions League agrupa 38 grandes clubes europeos con "
+                "Top Fichajes de la Champions League agrupa 39 grandes clubes europeos con "
                 "importes verificados en euros (€) y sin cesiones. Recuerda que figuras como "
                 "Neymar, Cristiano Ronaldo, Lukaku o Dembélé aparecen en las listas de más de un "
                 "gigante europeo, y usa las pistas de año para ordenar cada traspaso."
@@ -338,6 +369,278 @@ LEAGUE_META = {
             ),
         },
     },
+    "world-cup": {
+        "name_en": "World Cup",
+        "name_es": "Mundial",
+        "short_en": "World Cup",
+        "short_es": "Mundial",
+        "prep_es": "del",
+        "hub_en": "/leagues/world-cup/",
+        "hub_es": "/es/ligas/mundial/",
+        "award_en": "World Cup Golden Boot",
+        "award_es": "Bota de Oro del Mundial",
+        "era_en": "1998–2022",
+        "era_es": "1998–2022",
+        "tactics_en": {
+            "top_transfers": (
+                "World Cup Top Transfers flips the script from club ledgers to 49 national-team "
+                "transfer rankings. Each board asks for the 10 most expensive permanent club moves "
+                "by players representing one World Cup nation—from Brazil and France to Argentina, "
+                "England, Spain, Germany, and dark-horse qualifiers. Anchor on headline €80M+ "
+                "record exports first, then use signing years to separate mid-tier transfers."
+            ),
+            "top_scorers": (
+                "World Cup Top Scorers spans 7 complete FIFA World Cup tournaments from France "
+                "1998 through Qatar 2022. Because tournament campaigns last at most 7 matches, "
+                "Golden Boot winners finish between 5 and 8 goals while slots #5–#10 frequently "
+                "hinge on group-stage braces and knockout penalties. Lock in finalists and "
+                "semi-finalists first, then check nationality flags to uncover quarter-final stars."
+            ),
+            "linem_up": (
+                "World Cup Lin'em Up recreates 8 unforgettable knockout matches between Berlin "
+                "2006 and Lusail 2022, including five World Cup Finals plus Brazil 1–7 Germany "
+                "and France 4–3 Argentina. International tournament squads use strict 1–23 or "
+                "1–26 numbering, so traditional #9 strikers, #10 creators, and #1 goalkeepers "
+                "give immediate positional certainty before you spend a hint."
+            ),
+        },
+        "tactics_es": {
+            "top_transfers": (
+                "Top Fichajes del Mundial cambia el formato de clubes por 49 selecciones "
+                "mundialistas. Cada tablero reúne los 10 traspasos permanentes más caros de "
+                "futbolistas de un mismo país —desde Brasil, Francia y Argentina hasta Inglaterra, "
+                "España, Alemania y Uruguay— en euros (€) de Transfermarkt. Asegura primero los "
+                "fichajes récord superiores a €80M y apóyate en el año de llegada."
+            ),
+            "top_scorers": (
+                "Máximos Goleadores del Mundial recorre 7 Copas del Mundo completas desde Francia "
+                "1998 hasta Catar 2022. Como cada selección disputa un máximo de siete encuentros, "
+                "la Bota de Oro se decide entre 5 y 8 tantos y los puestos #5 a #10 premian a "
+                "artilleros que brillaron en fase de grupos o penaltis decisivos. Empieza por los "
+                "finalistas y usa las pistas de partidos disputados."
+            ),
+            "linem_up": (
+                "Once Inicial del Mundial revive 8 duelos inolvidables de eliminación directa "
+                "entre Berlín 2006 y Lusail 2022, con cinco finales mundialistas además del "
+                "histórico Brasil 1–7 Alemania y el Francia 4–3 Argentina. Los dorsales FIFA "
+                "del 1 al 23 o 26 hacen que el arquero / portero (#1), el enganche (#10) y el "
+                "nueve clásico (#9) sean pistas directas en la pizarra táctica."
+            ),
+        },
+    },
+    "serie-a": {
+        "name_en": "Serie A",
+        "name_es": "Serie A",
+        "short_en": "Serie A",
+        "short_es": "Serie A",
+        "prep_es": "de la",
+        "hub_en": "/leagues/serie-a/",
+        "hub_es": "/es/ligas/serie-a/",
+        "award_en": "Capocannoniere",
+        "award_es": "Capocannoniere",
+        "era_en": "2012/13–2025/26",
+        "era_es": "2012/13–2025/26",
+        "tactics_en": {
+            "club_connect": (
+                "Serie A Club Connect covers 18 Italian clubs ranging from Juventus, Inter, AC "
+                "Milan, and Napoli to Roma, Lazio, Atalanta, and Fiorentina. Italian recruitment "
+                "thrives on intra-league swaps and Balkan or South American bargains, so inspect "
+                "card #1's selling club—a €10M–€18M move from Sassuolo, Udinese, or Empoli often "
+                "pinpoints Juventus, Napoli, or Inter immediately."
+            ),
+            "top_transfers": (
+                "Serie A Top Transfers tracks 18 Italian club ledgers in verified Transfermarkt "
+                "Euros (€), excluding temporary loans. Remember that Serie A clubs frequently use "
+                "loan-with-obligation structures where Transfermarkt records the permanent fee in "
+                "the activation season—start with iconic records like Cristiano Ronaldo, Gonzalo "
+                "Higuaín, Romelu Lukaku, and Victor Osimhen."
+            ),
+            "top_scorers": (
+                "Across 14 verified Capocannoniere leaderboards, clinical penalty-box strikers "
+                "like Ciro Immobile, Gonzalo Higuaín, Mauro Icardi, Lautaro Martínez, and Mateo "
+                "Retegui dominate the podium. Slots #6–#10 frequently feature veteran Italian "
+                "forwards at Sampdoria, Torino, Bologna, or Sassuolo—bank the big-club stars "
+                "before using nationality clues for mid-table specialists."
+            ),
+            "linem_up": (
+                "Serie A Lin'em Up spans 30 classic Italian fixtures including Derby della "
+                "Madonnina, Derby d'Italia, Derby della Capitale, and Napoli Scudetto showdowns. "
+                "Italian tactical shapes frequently deploy back-three 3-5-2 and 3-4-2-1 systems "
+                "with high shirt numbers (above 25), so combine wing-back coordinates with "
+                "nationality flags to narrow every hidden starter."
+            ),
+        },
+        "tactics_es": {
+            "club_connect": (
+                "Conexión de Clubes de la Serie A abarca 18 equipos italianos desde Juventus, "
+                "Inter, AC Milan y Napoli hasta Roma, Lazio, Atalanta y Fiorentina. El mercado "
+                "italiano se apoya en fichajes internos desde Sassuolo, Udinese o Empoli: revisa "
+                "el club de origen de la carta #1 para detectar rápidamente al gigante del Calcio "
+                "sin gastar tus 3 vidas."
+            ),
+            "top_transfers": (
+                "Top Fichajes de la Serie A reúne 18 historiales de clubes italianos en euros "
+                "(€) verificados y sin cesiones temporales. Ten presente que en Italia abundan "
+                "las cesiones con obligación de compra cuya cifra definitiva aparece en el año "
+                "de ejecución; asegura primero a figuras como Cristiano Ronaldo, Higuaín, Lukaku "
+                "y Osimhen."
+            ),
+            "top_scorers": (
+                "En las 14 tablas verificadas del Capocannoniere destacan rematadores de área "
+                "como Ciro Immobile, Higuaín, Icardi, Lautaro Martínez y Osimhen, mientras que "
+                "los puestos #6 a #10 premian la memoria de goleadores veteranos en Torino, "
+                "Sampdoria, Sassuolo o Bolonia. Asegura los nombres grandes y usa las banderas "
+                "para cerrar la clasificación."
+            ),
+            "linem_up": (
+                "Once Inicial de la Serie A recopila 30 clásicos italianos entre derbis de Milán, "
+                "duelos por el Scudetto y choques romanos. El Calcio destaca por esquemas 3-5-2 "
+                "y 3-4-2-1 y dorsales altos por encima del 25; cruza la banda del carrilero con "
+                "su nacionalidad y la posición del arquero / portero antes de pedir pistas."
+            ),
+        },
+    },
+    "bundesliga": {
+        "name_en": "Bundesliga",
+        "name_es": "Bundesliga",
+        "short_en": "Bundesliga",
+        "short_es": "Bundesliga",
+        "prep_es": "de la",
+        "hub_en": "/leagues/bundesliga/",
+        "hub_es": "/es/ligas/bundesliga/",
+        "award_en": "Torjägerkanone",
+        "award_es": "Torjägerkanone",
+        "era_en": "2012/13–2025/26",
+        "era_es": "2012/13–2025/26",
+        "tactics_en": {
+            "club_connect": (
+                "Bundesliga Club Connect covers 15 German top-flight clubs including Bayern "
+                "Munich, Borussia Dortmund, RB Leipzig, Bayer Leverkusen, Eintracht Frankfurt, "
+                "and Wolfsburg. Because German clubs operate under strict 50+1 budgeting, card #1 "
+                "often reveals a €8M–€18M Bundesliga or Austrian Bundesliga signing that cleanly "
+                "separates Leipzig's Salzburg pipeline from Dortmund's youth recruitment."
+            ),
+            "top_transfers": (
+                "Bundesliga Top Transfers brings together 15 German club transfer ledgers in "
+                "verified Transfermarkt Euros (€), excluding loans. Bayern Munich's €80M–€95M "
+                "marquee arrivals sit far above Dortmund, Leipzig, and Leverkusen's disciplined "
+                "€30M–€45M club records, so adjust your fee ceiling immediately to the featured "
+                "German club."
+            ),
+            "top_scorers": (
+                "Across 14 verified Torjägerkanone seasons, high-tempo attacking football drives "
+                "prolific totals led by Robert Lewandowski, Harry Kane, Pierre-Emerick "
+                "Aubameyang, and Erling Haaland. Because Bundesliga matches average more goals "
+                "per game than any peer league, slots #5–#10 frequently include wingers and "
+                "pressing #10s from Frankfurt, Freiburg, Stuttgart, and Hoffenheim."
+            ),
+            "linem_up": (
+                "Bundesliga Lin'em Up features 30 classic German fixtures spanning Der Klassiker, "
+                "the Revierderby, and Bayer Leverkusen and RB Leipzig title battles. German sides "
+                "favor high-pressing 4-2-3-1 and 3-4-2-1 shapes—spot the double-pivot midfielders "
+                "and full-backs by shirt number first, then use nationality flags to identify "
+                "French, Austrian, and Scandinavian starters."
+            ),
+        },
+        "tactics_es": {
+            "club_connect": (
+                "Conexión de Clubes de la Bundesliga abarca 15 clubes alemanes como Bayern Munich, "
+                "Borussia Dortmund, RB Leipzig, Bayer Leverkusen, Eintracht Frankfurt y "
+                "Wolfsburgo. Bajo la disciplina financiera del modelo 50+1, la carta #1 suele "
+                "mostrar un fichaje de €8M a €18M procedente de la propia liga o de Salzburgo que "
+                "delata al club antes de la tercera pista."
+            ),
+            "top_transfers": (
+                "Top Fichajes de la Bundesliga reúne 15 tableros de clubes alemanes en euros (€) "
+                "verificados y sin cesiones. Mientras el Bayern Munich supera los €80M con "
+                "fichajes estelares, Dortmund, Leipzig y Leverkusen concentran sus récords entre "
+                "€30M y €45M; ajusta tu radar de precios al presupuesto histórico de cada club."
+            ),
+            "top_scorers": (
+                "En las 14 temporadas verificadas de la Torjägerkanone, el ritmo ofensivo alemán "
+                "dispara cifras lideradas por Robert Lewandowski, Harry Kane, Aubameyang y "
+                "Haaland. Las posiciones #5 a #10 suelen incluir extremos y mediapuntas de "
+                "Eintracht Frankfurt, Stuttgart, Hoffenheim y Friburgo; asegura primero a los "
+                "goleadores del Bayern y Dortmund."
+            ),
+            "linem_up": (
+                "Once Inicial de la Bundesliga ofrece 30 duelos alemanes clásicos desde Der "
+                "Klassiker hasta el Revierderby y choques decisivos del Leverkusen y Leipzig. "
+                "Los sistemas 4-2-3-1 y 3-4-2-1 predominan en Alemania: identifica primero al "
+                "arquero / portero y al doble pivote por dorsal y nacionalidad para destrabar "
+                "el once."
+            ),
+        },
+    },
+    "ligue-1": {
+        "name_en": "Ligue 1",
+        "name_es": "Ligue 1",
+        "short_en": "Ligue 1",
+        "short_es": "Ligue 1",
+        "prep_es": "de la",
+        "hub_en": "/leagues/ligue-1/",
+        "hub_es": "/es/ligas/ligue-1/",
+        "award_en": "Ligue 1 Top Scorer",
+        "award_es": "Máximo Goleador de Ligue 1",
+        "era_en": "2012/13–2025/26",
+        "era_es": "2012/13–2025/26",
+        "tactics_en": {
+            "club_connect": (
+                "Ligue 1 Club Connect spans 11 French top-flight clubs including Paris "
+                "Saint-Germain, AS Monaco, Olympique de Marseille, Olympique Lyonnais, Lille, "
+                "Rennes, and Nice. Because PSG's transfer bracket stands apart from Monaco, "
+                "Marseille, and Lyon's €15M–€35M recruitment, card #1's price tag and origin "
+                "league immediately separate Paris from the rest of France."
+            ),
+            "top_transfers": (
+                "Ligue 1 Top Transfers tracks 11 French club ledgers in verified Transfermarkt "
+                "Euros (€), excluding loans. PSG's global record signings—Neymar (€222M) and "
+                "Kylian Mbappé (€180M)—anchor France's upper tier, while Marseille, Monaco, "
+                "Lyon, Rennes, and Lille reward recall of South American forwards and Belgian "
+                "or Portuguese league arrivals."
+            ),
+            "top_scorers": (
+                "Across 14 verified Ligue 1 scoring tables, Kylian Mbappé, Zlatan Ibrahimović, "
+                "Edinson Cavani, Alexandre Lacazette, and Jonathan David headline the top tier, "
+                "while slots #5–#10 spotlight clinical finishers from Monaco, Marseille, Rennes, "
+                "Lens, and Montpellier. Bank the PSG and Lyon talismans first before leaning on "
+                "nationality hints for emerging Ligue 1 strikers."
+            ),
+            "linem_up": (
+                "Ligue 1 Lin'em Up archives 26 French classics including Le Classique (PSG vs "
+                "Marseille), Choc des Olympiques (Lyon vs Marseille), and title clashes with "
+                "Monaco and Lille. French league squads blend veteran captains with breakout "
+                "academy teenagers wearing high shirt numbers—match formation zones and "
+                "Francophone or African nationality flags to uncover every hidden starter."
+            ),
+        },
+        "tactics_es": {
+            "club_connect": (
+                "Conexión de Clubes de la Ligue 1 cubre 11 clubes franceses como Paris "
+                "Saint-Germain, AS Monaco, Olympique de Marsella, Olympique de Lyon, Lille, "
+                "Rennes y Niza. La diferencia presupuestaria del PSG frente al rango de €15M a "
+                "€35M de Marsella, Mónaco y Lyon permite descartar medio mapa desde la carta #1."
+            ),
+            "top_transfers": (
+                "Top Fichajes de la Ligue 1 reúne 11 clubes franceses con cifras en euros (€) "
+                "verificadas en Transfermarkt y sin cesiones. Mientras el PSG encabeza el fútbol "
+                "mundial con Neymar (€222M) y Mbappé (€180M), clubes como Mónaco, Marsella, "
+                "Lyon y Rennes premian recordar fichajes desde Sudamérica, Bélgica y Portugal."
+            ),
+            "top_scorers": (
+                "En las 14 campañas verificadas de la Ligue 1, Kylian Mbappé, Zlatan "
+                "Ibrahimović, Edinson Cavani, Alexandre Lacazette y Jonathan David dominan la "
+                "cima, pero los puestos #5 a #10 dependen de delanteros de Mónaco, Marsella, "
+                "Lens, Rennes y Lille. Asegura primero a los referentes de París y Lyon."
+            ),
+            "linem_up": (
+                "Once Inicial de la Ligue 1 archiva 26 clásicos franceses entre Le Classique "
+                "(PSG vs Marsella), el duelo de los Olímpicos y partidos clave ante Mónaco y "
+                "Lille. Las plantillas francesas combinan capitanes consolidados con jóvenes de "
+                "cantera de dorsal alto; cruza bandera, posición y arquero / portero titular."
+            ),
+        },
+    },
 }
 
 
@@ -347,6 +650,21 @@ def get_promoted_league_mode_href(league_slug, game_id, is_es=False):
     if not entry:
         return None
     return entry["es_path"] if is_es else entry["en_path"]
+
+
+def _format_fee_eur(fee):
+    try:
+        val = float(fee)
+    except (TypeError, ValueError):
+        return "€0M"
+    if val >= 1_000_000:
+        millions = val / 1_000_000.0
+        if abs(millions - round(millions)) < 0.05:
+            return f"€{int(round(millions))}M"
+        return f"€{millions:.1f}M"
+    if val >= 1_000:
+        return f"€{int(round(val / 1_000.0))}K"
+    return f"€{int(round(val))}"
 
 
 def _read_pack_total(root_dir, league_slug, game_id):
@@ -359,11 +677,405 @@ def _read_pack_total(root_dir, league_slug, game_id):
         return 0
 
 
+def _load_pack_puzzles(root_dir, league_slug, game_id):
+    """Load all compiled puzzles from games/league-packs/{league}/{mode}/c*.json in order."""
+    pack_dir = os.path.join(root_dir, "games", "league-packs", league_slug, game_id)
+    chunk_paths = sorted(
+        glob.glob(os.path.join(pack_dir, "c*.json")),
+        key=lambda p: (
+            int(re.search(r"c(\d+)\.json$", p).group(1)) if re.search(r"c(\d+)\.json$", p) else 0
+        ),
+    )
+    puzzles = []
+    for cp in chunk_paths:
+        try:
+            with open(cp, encoding="utf-8") as f:
+                chunk = json.load(f)
+            if isinstance(chunk, dict) and isinstance(chunk.get("puzzles"), list):
+                puzzles.extend(chunk["puzzles"])
+            elif isinstance(chunk, list):
+                puzzles.extend(chunk)
+        except (OSError, json.JSONDecodeError):
+            continue
+    return puzzles
+
+
+def _load_world_cup_enriched_records(root_dir, base_records):
+    """Enrich World Cup records with verified data/world_cup_top_scorers.json and data/world_cup_linem_up.json."""
+    enriched = dict(base_records or {})
+    wc_scorers_path = os.path.join(root_dir, "data", "world_cup_top_scorers.json")
+    wc_linem_path = os.path.join(root_dir, "data", "world_cup_linem_up.json")
+
+    wc_scorers = []
+    if os.path.isfile(wc_scorers_path):
+        with open(wc_scorers_path, encoding="utf-8") as f:
+            wc_scorers = json.load(f)
+
+    wc_linem = []
+    if os.path.isfile(wc_linem_path):
+        with open(wc_linem_path, encoding="utf-8") as f:
+            wc_linem = json.load(f)
+
+    if wc_scorers:
+        latest_entry = wc_scorers[0]
+        latest_top = latest_entry["scorers"][0]
+        peak_goals = max(e["scorers"][0]["goals"] for e in wc_scorers if e.get("scorers"))
+        peak_entries = [
+            (e["selected_target"], e["scorers"][0])
+            for e in wc_scorers
+            if e.get("scorers") and e["scorers"][0]["goals"] == peak_goals
+        ]
+        peak_names = " & ".join(p["player_name"] for _, p in peak_entries)
+        peak_nations = " / ".join(p["nationality"] for _, p in peak_entries)
+        peak_years = " & ".join(t.replace("FIFA World Cup ", "") for t, _ in peak_entries)
+        enriched["peak"] = {
+            "season": peak_years,
+            "scorers": peak_names,
+            "clubs": peak_nations,
+            "goals": peak_goals,
+        }
+        enriched["latest"] = {
+            "season": latest_entry["selected_target"],
+            "scorers": latest_top["player_name"],
+            "clubs": latest_top["nationality"],
+            "goals": latest_top["goals"],
+        }
+        enriched["wc_scorers"] = wc_scorers
+
+    if wc_linem:
+        first_m = wc_linem[0]
+        enriched["linem_count"] = len(wc_linem)
+        enriched["sample_match"] = (
+            f"{first_m['home_club_name']} vs {first_m['away_club_name']} "
+            f"({first_m['home_club_score']}–{first_m['away_club_score']}, {first_m['season']})"
+        )
+        enriched["wc_linem"] = wc_linem
+
+    return enriched
+
+
+def _mode_unit(league_slug, mode, is_es):
+    if league_slug == "world-cup":
+        wc_units = {
+            "top_transfers": ("tableros de selecciones", "national transfer boards"),
+            "top_scorers": ("ediciones mundialistas", "World Cup tournaments"),
+            "linem_up": ("partidos mundialistas", "World Cup match lineups"),
+        }
+        if mode["game_id"] in wc_units:
+            return wc_units[mode["game_id"]][0 if is_es else 1]
+    return mode["unit_es"] if is_es else mode["unit_en"]
+
+
+def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
+    """Build verified Transfermarkt record table (title, headers, rows) for <article>."""
+    lmeta = LEAGUE_META[league_slug]
+    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
+    award = lmeta["award_es"] if is_es else lmeta["award_en"]
+    prep_es = lmeta["prep_es"]
+
+    if game_id == "top_scorers":
+        if league_slug == "world-cup":
+            wc_scorers = records.get("wc_scorers", [])
+            title = (
+                "Archivo Verificado de Botas de Oro del Mundial (1998–2022)"
+                if is_es
+                else "Verified World Cup Golden Boot Archive (1998–2022)"
+            )
+            headers = (
+                ("Torneo", "Bota de Oro", "Selección", "Goles (PJ)")
+                if is_es
+                else ("Tournament", "Golden Boot Leader", "Nation", "Goals (Apps)")
+            )
+            rows = []
+            for entry in wc_scorers:
+                top = entry["scorers"][0]
+                t_label = entry["selected_target"].replace(
+                    "FIFA World Cup ", "Mundial " if is_es else "World Cup "
+                )
+                rows.append(
+                    (
+                        t_label,
+                        top["player_name"],
+                        top.get("nationality") or top.get("club_name", ""),
+                        f"{top['goals']} ({top.get('appearances', '–')})",
+                    )
+                )
+            return title, headers, rows
+
+        puzzles = _load_pack_puzzles(root_dir, league_slug, "top_scorers")
+        title = (
+            f"Líderes Verificados de {award} {prep_es} {lname} (Transfermarkt)"
+            if is_es
+            else f"Verified {lname} {award} Season Leaders (Transfermarkt)"
+        )
+        headers = (
+            ("Temporada", "Líder Goleador", "Club", "Goles (PJ)")
+            if is_es
+            else ("Season", "Top Scorer", "Club", "Goals (Apps)")
+        )
+        rows = []
+        for p in puzzles[:8]:
+            pdata = p.get("data", {})
+            scorers = pdata.get("scorers") or []
+            if not scorers:
+                continue
+            top = scorers[0]
+            season_label = str(pdata.get("name", "")).replace(f"{lmeta['name_en']} ", "")
+            season_label = (
+                season_label.replace("UEFA Champions League ", "")
+                .replace("LaLiga ", "")
+                .replace("La Liga ", "")
+            )
+            rows.append(
+                (
+                    season_label,
+                    top["player_name"],
+                    top.get("club_name", ""),
+                    f"{top['goals']} ({top.get('appearances', '–')})",
+                )
+            )
+        return title, headers, rows
+
+    if game_id == "top_transfers":
+        puzzles = _load_pack_puzzles(root_dir, league_slug, "top_transfers")
+        if league_slug == "world-cup":
+            title = (
+                "Récords Verificados de Traspasos por Selección Mundialista"
+                if is_es
+                else "Verified Record Transfers by World Cup Nation"
+            )
+            headers = (
+                ("Selección", "Jugador Récord", "Traspaso", "Coste (€)", "Año")
+                if is_es
+                else ("Nation", "Record Player", "Transfer Path", "Fee (€)", "Year")
+            )
+            # Prefer champion nations first, then highest-fee distinct nations
+            champ_rows = records.get("champion_transfer_rows") or []
+            rows = []
+            seen_nations = set()
+            for r in champ_rows[:8]:
+                nation = r["nation"]
+                seen_nations.add(nation)
+                rows.append(
+                    (
+                        nation,
+                        r["player_name"],
+                        f"{r['from_club']} → {r['to_club']}",
+                        r["fee_str"],
+                        str(r["year"]),
+                    )
+                )
+            if len(rows) < 8:
+                for p in puzzles:
+                    pdata = p.get("data", {})
+                    nation = pdata.get("name", "")
+                    transfers = pdata.get("transfers") or []
+                    if not nation or nation in seen_nations or not transfers:
+                        continue
+                    t0 = transfers[0]
+                    seen_nations.add(nation)
+                    rows.append(
+                        (
+                            nation,
+                            t0["player_name"],
+                            f"{t0.get('from_club_name', '')} → {t0.get('to_club_name', '')}",
+                            _format_fee_eur(t0.get("transfer_fee", 0)),
+                            str(t0.get("transfer_date", ""))[:4],
+                        )
+                    )
+                    if len(rows) >= 8:
+                        break
+            return title, headers, rows
+
+        title = (
+            f"Fichajes Récord Verificados por Club {prep_es} {lname}"
+            if is_es
+            else f"Verified {lname} Club Record Transfers (Transfermarkt)"
+        )
+        headers = (
+            ("Club", "Fichaje Récord", "Procedencia", "Coste (€)", "Año")
+            if is_es
+            else ("Club", "Record Signing", "From Club", "Fee (€)", "Year")
+        )
+        club_records = []
+        for p in puzzles:
+            pdata = p.get("data", {})
+            club_name = pdata.get("name", "")
+            transfers = pdata.get("transfers") or []
+            if not club_name or not transfers:
+                continue
+            t0 = transfers[0]
+            fee_val = float(t0.get("transfer_fee") or 0)
+            club_records.append(
+                (
+                    fee_val,
+                    club_name,
+                    t0["player_name"],
+                    t0.get("from_club_name", ""),
+                    _format_fee_eur(fee_val),
+                    str(t0.get("transfer_date", ""))[:4],
+                )
+            )
+        club_records.sort(key=lambda x: (-x[0], x[1]))
+        if league_slug == "champions-league":
+            # Showcase pan-European Champions League breadth rather than duplicating Premier League rows
+            preferred_ucl = (
+                "Paris Saint-Germain",
+                "Barcelona",
+                "Real Madrid",
+                "Atlético de Madrid",
+                "Atlético Madrid",
+                "Juventus",
+                "Bayern Munich",
+                "Inter",
+                "AC Milan",
+                "SL Benfica",
+                "Benfica",
+                "Ajax",
+                "Borussia Dortmund",
+                "RB Leipzig",
+            )
+            by_club = {r[1]: r for r in club_records}
+            picked = [by_club[c] for c in preferred_ucl if c in by_club]
+            picked_names = {r[1] for r in picked}
+            for r in club_records:
+                if len(picked) >= 10:
+                    break
+                if r[1] not in picked_names:
+                    picked.append(r)
+                    picked_names.add(r[1])
+            club_records = picked
+        rows = [(c, pl, frm, fee_s, yr) for _, c, pl, frm, fee_s, yr in club_records[:10]]
+        return title, headers, rows
+
+    if game_id == "club_connect":
+        puzzles = _load_pack_puzzles(root_dir, league_slug, "club_connect")
+        if league_slug == "champions-league":
+            preferred_cc = (
+                "Paris Saint-Germain",
+                "Real Madrid",
+                "Barcelona",
+                "Bayern Munich",
+                "Juventus",
+                "Inter",
+                "AC Milan",
+                "Borussia Dortmund",
+                "SL Benfica",
+                "Ajax",
+            )
+            by_club = {p.get("data", {}).get("club", ""): p for p in puzzles}
+            picked = [by_club[c] for c in preferred_cc if c in by_club]
+            picked_names = {p.get("data", {}).get("club", "") for p in picked}
+            for p in puzzles:
+                if len(picked) >= 10:
+                    break
+                cname = p.get("data", {}).get("club", "")
+                if cname and cname not in picked_names:
+                    picked.append(p)
+                    picked_names.add(cname)
+            puzzles = picked
+        title = (
+            f"Rangos de Fichajes Verificados en Conexión de Clubes {prep_es} {lname}"
+            if is_es
+            else f"Verified {lname} Club Connect Signing Ranges (Transfermarkt)"
+        )
+        headers = (
+            ("Club", "Pista #1 (Menor)", "Pista #5 (Mayor)", "Rango de Años")
+            if is_es
+            else ("Club", "Clue #1 (Lowest)", "Clue #5 (Highest)", "Year Span")
+        )
+        rows = []
+        for p in puzzles[:10]:
+            pdata = p.get("data", {})
+            club_name = pdata.get("club", "")
+            players = pdata.get("players") or []
+            if not club_name or len(players) < 2:
+                continue
+            sorted_p = sorted(players, key=lambda x: float(x.get("transfer_fee") or 0))
+            low = sorted_p[0]
+            high = sorted_p[-1]
+            years = [
+                str(pl.get("transfer_date", ""))[:4]
+                for pl in sorted_p
+                if str(pl.get("transfer_date", ""))[:4].isdigit()
+            ]
+            span = f"{min(years)}–{max(years)}" if years else "–"
+            rows.append(
+                (
+                    club_name,
+                    f"{low['player_name']} ({_format_fee_eur(low.get('transfer_fee', 0))})",
+                    f"{high['player_name']} ({_format_fee_eur(high.get('transfer_fee', 0))})",
+                    span,
+                )
+            )
+        return title, headers, rows
+
+    # linem_up
+    if league_slug == "world-cup":
+        wc_linem = records.get("wc_linem", [])
+        title = (
+            "Partidos Clásicos Verificados en Once Inicial del Mundial (2006–2022)"
+            if is_es
+            else "Verified World Cup Classic Lineups Archive (2006–2022)"
+        )
+        headers = (
+            ("Año", "Ronda", "Partido", "Marcador", "Estadio")
+            if is_es
+            else ("Year", "Round", "Fixture", "Score", "Venue")
+        )
+        rows = [
+            (
+                str(m["season"]),
+                m.get("round", ""),
+                f"{m['home_club_name']} vs {m['away_club_name']}",
+                f"{m['home_club_score']}–{m['away_club_score']}",
+                m.get("stadium", ""),
+            )
+            for m in wc_linem[:8]
+        ]
+        return title, headers, rows
+
+    puzzles = _load_pack_puzzles(root_dir, league_slug, "linem_up")
+    title = (
+        f"Alineaciones Históricas Verificadas {prep_es} {lname} (Transfermarkt)"
+        if is_es
+        else f"Verified {lname} Historic Match Lineups (Transfermarkt)"
+    )
+    headers = (
+        ("Fecha", "Partido", "Marcador", "Formaciones")
+        if is_es
+        else ("Date", "Fixture", "Score", "Formations")
+    )
+    rows = []
+    seen_clashes = set()
+    for p in puzzles:
+        pdata = p.get("data", {})
+        clash = (
+            pdata.get("clash_name")
+            or f"{pdata.get('home_club_name', '')} vs {pdata.get('away_club_name', '')}"
+        )
+        if clash in seen_clashes:
+            continue
+        seen_clashes.add(clash)
+        rows.append(
+            (
+                str(pdata.get("date", "")),
+                clash,
+                f"{pdata.get('home_club_score', 0)}–{pdata.get('away_club_score', 0)}",
+                f"{pdata.get('home_club_formation', '–')} vs {pdata.get('away_club_formation', '–')}",
+            )
+        )
+        if len(rows) >= 8:
+            break
+    return title, headers, rows
+
+
 def _build_title_and_desc(league_slug, mode, pack_total, is_es):
     lmeta = LEAGUE_META[league_slug]
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     lshort = lmeta["short_es"] if is_es else lmeta["short_en"]
     mname = mode["name_es"] if is_es else mode["name_en"]
+    prep_es = lmeta["prep_es"]
 
     if is_es:
         title = f"{lname} {mname} – Quiz de Fútbol | Playmaker"
@@ -371,47 +1083,79 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
             title = f"{lshort} {mname} – Trivia Fútbol | Playmaker"
         if len(title) > 65:
             title = f"{lshort} {mname} | Playmaker"
-        desc_templates = {
-            "club_connect": (
-                f"Juega gratis a Conexión de Clubes de la {lname}: {pack_total} retos de clubes "
-                "con 5 traspasos verificados en Transfermarkt. Sin registro."
-            ),
-            "top_transfers": (
-                f"Juega gratis a Top Fichajes de la {lname}: {pack_total} tableros de fichajes "
-                "récord en euros (€) verificados en Transfermarkt. Sin registro."
-            ),
-            "top_scorers": (
-                f"Juega gratis a Máximos Goleadores de la {lname}: {pack_total} temporadas "
-                "verificadas en Transfermarkt. Adivina el Top 10 con 6 vidas."
-            ),
-            "linem_up": (
-                f"Juega gratis a Once Inicial de la {lname}: {pack_total} alineaciones clásicas "
-                "verificadas. Deduce los 6 titulares ocultos por dorsal y posición."
-            ),
-        }
+        if league_slug == "world-cup":
+            desc_templates = {
+                "top_transfers": (
+                    f"Juega gratis a Top Fichajes del Mundial: {pack_total} selecciones "
+                    "con sus 10 traspasos récord en euros (€) verificados en Transfermarkt."
+                ),
+                "top_scorers": (
+                    f"Juega gratis a Máximos Goleadores del Mundial: {pack_total} Copas del Mundo "
+                    "(1998–2022) verificadas en Transfermarkt. Adivina el Top 10 con 6 vidas."
+                ),
+                "linem_up": (
+                    f"Juega gratis a Once Inicial del Mundial: {pack_total} partidos clásicos "
+                    "(2006–2022) verificados. Deduce los 6 titulares ocultos por dorsal."
+                ),
+            }
+        else:
+            desc_templates = {
+                "club_connect": (
+                    f"Juega gratis a Conexión de Clubes {prep_es} {lname}: {pack_total} retos de clubes "
+                    "con 5 traspasos verificados en Transfermarkt. Sin registro."
+                ),
+                "top_transfers": (
+                    f"Juega gratis a Top Fichajes {prep_es} {lname}: {pack_total} tableros de fichajes "
+                    "récord en euros (€) verificados en Transfermarkt. Sin registro."
+                ),
+                "top_scorers": (
+                    f"Juega gratis a Máximos Goleadores {prep_es} {lname}: {pack_total} temporadas "
+                    "verificadas en Transfermarkt. Adivina el Top 10 con 6 vidas."
+                ),
+                "linem_up": (
+                    f"Juega gratis a Once Inicial {prep_es} {lname}: {pack_total} alineaciones clásicas "
+                    "verificadas. Deduce los 6 titulares ocultos por dorsal y posición."
+                ),
+            }
         desc = desc_templates[mode["game_id"]]
     else:
         title = f"{lname} {mname} – Football Quiz | Playmaker"
         if len(title) > 65:
             title = f"{lshort} {mname} Quiz | Playmaker"
-        desc_templates = {
-            "club_connect": (
-                f"Play {lname} Club Connect free: {pack_total} club quizzes where 5 Transfermarkt "
-                "signings reveal one mystery club. Instant browser play."
-            ),
-            "top_transfers": (
-                f"Play {lname} Top Transfers free: {pack_total} club record transfer boards in "
-                "verified Transfermarkt Euros (€), excluding loans. Instant play."
-            ),
-            "top_scorers": (
-                f"Play {lname} Top Scorers free: {pack_total} verified Transfermarkt seasons. "
-                f"Name the {lmeta['award_en']} Top 10 with 6 lives and zero sign-up."
-            ),
-            "linem_up": (
-                f"Play {lname} Lin'em Up free: {pack_total} verified historic match lineups. "
-                "Deduce 6 missing starters using formations, shirt numbers, and flags."
-            ),
-        }
+        if league_slug == "world-cup":
+            desc_templates = {
+                "top_transfers": (
+                    f"Play World Cup Top Transfers free: {pack_total} national-team transfer "
+                    "ledgers in verified Transfermarkt Euros (€), excluding loans. Instant play."
+                ),
+                "top_scorers": (
+                    f"Play World Cup Top Scorers free: {pack_total} verified tournaments "
+                    "(1998–2022). Name every Golden Boot Top 10 with 6 lives and zero sign-up."
+                ),
+                "linem_up": (
+                    f"Play World Cup Lin'em Up free: {pack_total} verified classic knockout "
+                    "matches (2006–2022). Deduce 6 hidden starters by number and formation."
+                ),
+            }
+        else:
+            desc_templates = {
+                "club_connect": (
+                    f"Play {lname} Club Connect free: {pack_total} club quizzes where 5 Transfermarkt "
+                    "signings reveal one mystery club. Instant browser play."
+                ),
+                "top_transfers": (
+                    f"Play {lname} Top Transfers free: {pack_total} club record transfer boards in "
+                    "verified Transfermarkt Euros (€), excluding loans. Instant play."
+                ),
+                "top_scorers": (
+                    f"Play {lname} Top Scorers free: {pack_total} verified Transfermarkt seasons. "
+                    f"Name the {lmeta['award_en']} Top 10 with 6 lives and zero sign-up."
+                ),
+                "linem_up": (
+                    f"Play {lname} Lin'em Up free: {pack_total} verified historic match lineups. "
+                    "Deduce 6 missing starters using formations, shirt numbers, and flags."
+                ),
+            }
         desc = desc_templates[mode["game_id"]]
 
     if not (1 <= len(title) <= 65):
@@ -425,123 +1169,1053 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
     return title, desc
 
 
-def _build_faqs(league_slug, mode, records, pack_total, lives_label, is_es):
+def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label, is_es):
+    """Build 4 competition-specific, mode-specific FAQs with zero shared boilerplate templates."""
     lmeta = LEAGUE_META[league_slug]
-    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
-    mname = mode["name_es"] if is_es else mode["name_en"]
+    award = lmeta["award_es"] if is_es else lmeta["award_en"]
     gid = mode["game_id"]
     peak = records["peak"]
+    latest = records["latest"]
     top_tr = records["top_transfer"]
     sample_match = records["sample_match"]
 
-    if is_es:
-        mode_q2 = {
-            "club_connect": (
-                f"¿Qué tipo de fichajes aparecen en Conexión de Clubes de la {lname}?",
-                f"Todos los tableros de Conexión de Clubes de la {lname} utilizan traspasos "
-                "permanentes verificados de Transfermarkt en euros (€), ordenados del fichaje "
-                "más económico al más caro, actualizados a junio de 2026.",
-            ),
-            "top_transfers": (
-                f"¿Cuentan las cesiones en Top Fichajes de la {lname}?",
-                f"No. Top Fichajes de la {lname} solo incluye traspasos permanentes verificados "
-                f"en euros (€) en Transfermarkt (actualizado a junio de 2026); por ejemplo, "
-                f"{top_tr['player_name']} lidera nuestra referencia con {top_tr['fee_str']} "
-                f"({top_tr['to_club']}, {top_tr['year']}).",
-            ),
-            "top_scorers": (
-                f"¿Quién tiene el récord de una sola temporada en {lname} dentro de Playmaker?",
-                f"En nuestro archivo verificado de {pack_total} temporadas de la {lname}, "
-                f"{peak['scorers']} marca el registro más alto en una sola campaña con "
-                f"{peak['goals']} goles para {peak['clubs']} en {peak['season']}.",
-            ),
-            "linem_up": (
-                f"¿Qué partidos incluye Once Inicial de la {lname}?",
-                f"El paquete de {lname} reúne {pack_total} encuentros históricos verificados "
-                f"—incluidos clásicos como {sample_match}— con formaciones oficiales, dorsales "
-                "de camiseta y nacionalidades para deducir a los 6 titulares ocultos.",
-            ),
-        }
-        return [
-            (
-                f"¿Cuántos puzzles incluye {mname} de la {lname}?",
-                f"Esta página dedicada de {mname} de la {lname} incluye {pack_total} "
-                f"{mode['unit_es']} verificados de Transfermarkt (actualizados a junio de 2026), "
-                f"todos jugables al instante en el navegador con {lives_label} y sin crear cuenta.",
-            ),
-            mode_q2[gid],
-            (
-                f"¿Mi progreso en {mname} de la {lname} afecta mi racha diaria global?",
-                f"No. Tu progreso en los paquetes de la {lname} se guarda de forma aislada en "
-                "el navegador (localStorage) para que puedas jugar toda la colección sin alterar "
-                "tu racha diaria global en el modo principal.",
-            ),
-            (
-                f"¿Cómo puedo cambiar entre los puzzles de {mname} de la {lname}?",
-                f"Usa los botones Anterior y Siguiente junto al contador del tablero para "
-                f"recorrer los {pack_total} {mode['unit_es']}, o vuelve al hub de {lname} para "
-                "probar otros modos de trivia de fútbol.",
-            ),
-        ]
+    # Pull distinct factual examples from the verified table rows for this exact competition x mode
+    def _pad(r):
+        t = tuple(r) if r else ()
+        return t + ("",) * max(0, 5 - len(t))
 
-    mode_q2 = {
-        "club_connect": (
-            f"What transfers are included in {lname} Club Connect?",
-            f"Every {lname} Club Connect board uses verified permanent signings from "
-            "Transfermarkt in Euros (€), revealed one by one from the lowest to the highest "
-            "transfer fee and updated to June 2026.",
-        ),
-        "top_transfers": (
-            f"Are loan moves included in {lname} Top Transfers?",
-            f"No. {lname} Top Transfers tracks permanent club signings in verified Transfermarkt "
-            f"Euros (€) updated to June 2026 and excludes temporary loans—for example, "
-            f"{top_tr['player_name']} headlines our tracked signings at {top_tr['fee_str']} "
-            f"for {top_tr['to_club']} ({top_tr['year']}).",
-        ),
-        "top_scorers": (
-            f"Who holds the single-season goal benchmark in Playmaker's {lname} archive?",
-            f"Across our {pack_total} verified {lname} seasons, {peak['scorers']} holds the "
-            f"single-season benchmark with {peak['goals']} goals for {peak['clubs']} in "
-            f"{peak['season']}.",
-        ),
-        "linem_up": (
-            f"Which matches are featured in {lname} Lin'em Up?",
-            f"This curated {lname} pack features {pack_total} verified historic matches—"
-            f"including classics like {sample_match}—with official formations, shirt numbers, "
-            "and nationality flags for all 6 hidden starters.",
-        ),
+    row0 = _pad(table_rows[0] if len(table_rows) > 0 else ())
+    row1 = _pad(table_rows[1] if len(table_rows) > 1 else row0)
+    row2 = _pad(table_rows[2] if len(table_rows) > 2 else row1)
+    row_last = _pad(table_rows[-1] if table_rows else row0)
+
+    if not is_es:
+        # Competition-specific nuances & phrasing maps so no two leagues share 5-gram templates
+        if gid == "club_connect":
+            en_map = {
+                "premier-league": [
+                    (
+                        "Which English clubs appear in Premier League Club Connect?",
+                        f"The Premier League pool spans {pack_total} English clubs—from {row0[0]}, {row1[0]}, and {row2[0]} to ambitious challengers like {row_last[0]}—each built from five permanent arrivals recorded by Transfermarkt.",
+                    ),
+                    (
+                        "How are British Pound Premier League fees displayed on clue cards?",
+                        f"Every English transfer headline reported in pounds is normalized to verified Transfermarkt Euros (€). For instance, {row0[0]}'s board spans {row0[1]} up to {row0[2]} across {row0[3]}.",
+                    ),
+                    (
+                        "Why do mid-table English clubs sometimes look like Big Six spenders?",
+                        f"Premier League broadcast revenue lets clubs such as {row2[0]} and {row_last[0]} spend €30M–€60M on key starters, so checking the origin club and arrival window on Clue #1 is vital before risking {lives_label}.",
+                    ),
+                    (
+                        "What is the sharpest way to spot a Premier League mystery club early?",
+                        f"Compare the selling club and year on Clue #1 against known English recruitment patterns—Championship promotions, Brighton or Southampton pipelines, and summer rebuilds separate {row0[0]} from {row1[0]} quickly.",
+                    ),
+                ],
+                "la-liga": [
+                    (
+                        "Which Spanish sides make up the La Liga Club Connect roster?",
+                        f"Spain's edition collects {pack_total} clubs—led by {row0[0]}, {row1[0]}, and {row2[0]} alongside regional heavyweights like {row_last[0]}—drawn from verified Transfermarkt permanent deals.",
+                    ),
+                    (
+                        "Do La Liga release-clause triggers count differently on clue cards?",
+                        f"No—whether negotiated or triggered via a Spanish buyout clause, each permanent fee appears in verified Euros (€). {row0[0]}'s clues run from {row0[1]} to {row0[2]} ({row0[3]}).",
+                    ),
+                    (
+                        "How can I tell Sevilla, Villarreal, and Real Sociedad boards apart?",
+                        f"Watch the stepping-stone origin clubs on Clues #1 and #2: French, Portuguese, and South American bargain arrivals in the €10M–€25M tier distinguish upper-mid-table Spanish clubs before {lives_label} run low.",
+                    ),
+                    (
+                        "Why do delayed buyouts sometimes shift a La Liga player's signing year?",
+                        "Transfermarkt logs a permanent transfer in the season the purchase option or obligation becomes official, which explains why loan-first Spanish deals can show a later year than the player's debut.",
+                    ),
+                ],
+                "champions-league": [
+                    (
+                        "How broad is the European club pool in Champions League Club Connect?",
+                        f"This continental edition gathers {pack_total} UEFA Champions League regulars across England, Spain, Italy, Germany, France, Portugal, and the Netherlands, including {row0[0]}, {row1[0]}, and {row2[0]}.",
+                    ),
+                    (
+                        "What transfer range appears on Champions League clue boards?",
+                        f"Because the pool mixes super-clubs with elite developers, fees stretch widely—{row0[0]} spans {row0[1]} through {row0[2]} ({row0[3]}), while {row_last[0]} reflects a completely different market tier.",
+                    ),
+                    (
+                        "How do domestic feeder moves expose a Champions League mystery club?",
+                        "When Clue #1 shows a €12M–€25M signing from a domestic rival in Germany, Italy, or France, it narrows 39 European contenders down to one league's perennial Champions League giant immediately.",
+                    ),
+                    (
+                        "Can the same footballer show up as a clue for multiple UCL clubs?",
+                        f"Yes—elite transfers between European contenders mean a star can appear on more than one permanent ledger, so always weigh all revealed clues together within your {lives_label}.",
+                    ),
+                ],
+                "serie-a": [
+                    (
+                        "Which Italian clubs are playable in Serie A Club Connect?",
+                        f"Calcio's pack includes {pack_total} verified Italian clubs—featuring {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}—each anchored by five permanent signings from Transfermarkt.",
+                    ),
+                    (
+                        "How do Italian loan-with-obligation deals show up on clue cards?",
+                        f"Only permanent fees are counted, logged in the season the buyout activates. On {row0[0]}'s board, verified arrivals range from {row0[1]} up to {row0[2]} across {row0[3]}.",
+                    ),
+                    (
+                        "What distinguishes Juventus, Inter, AC Milan, and Napoli transfer clues?",
+                        "Intra-Serie A raids from Sassuolo, Udinese, Genoa, and Empoli appear constantly—pair the selling Italian club with the signing year to separate northern giants from Napoli or Roma.",
+                    ),
+                    (
+                        "Why does Serie A Club Connect reward knowing Balkan and South American imports?",
+                        f"Italian sporting directors recruit heavily from Argentina, Brazil, Croatia, and Serbia at €10M–€25M fees, making Clue #1 a high-signal geographic fingerprint before spending {lives_label}.",
+                    ),
+                ],
+                "bundesliga": [
+                    (
+                        "Which German clubs feature in Bundesliga Club Connect?",
+                        f"Germany's edition spans {pack_total} Bundesliga clubs—from {row0[0]}, {row1[0]}, and {row2[0]} to {row_last[0]}—built strictly from permanent Transfermarkt incoming records.",
+                    ),
+                    (
+                        "How does Germany's 50+1 model shape Bundesliga clue fees?",
+                        f"Outside Bayern Munich, most German clubs maintain disciplined ceilings: {row0[0]}'s verified clues span {row0[1]} to {row0[2]} ({row0[3]}), keeping mid-table clues compact.",
+                    ),
+                    (
+                        "How can you spot RB Leipzig or Borussia Dortmund from Clue #1?",
+                        "Salzburg and Austrian Bundesliga arrivals point straight toward Leipzig, whereas teenage French, English, or Scandinavian breakout signings under €25M strongly signal Dortmund or Leverkusen.",
+                    ),
+                    (
+                        "Are intra-Bundesliga transfers common clues in this German pack?",
+                        f"Very common—moves from Hoffenheim, Freiburg, Stuttgart, or Gladbach frequently bridge directly to top-four German contenders, helping you lock in the club with {lives_label}.",
+                    ),
+                ],
+                "ligue-1": [
+                    (
+                        "Which French clubs are included in Ligue 1 Club Connect?",
+                        f"France's pack covers {pack_total} Ligue 1 clubs—headlined by {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}—each constructed from five verified Transfermarkt permanent deals.",
+                    ),
+                    (
+                        "How wide is the fee gap between PSG and the rest of Ligue 1?",
+                        f"Paris Saint-Germain operates in a global €60M–€222M bracket, whereas {row0[0]} spans {row0[1]} to {row0[2]} ({row0[3]}), letting you split PSG from Marseille, Monaco, or Lyon almost immediately.",
+                    ),
+                    (
+                        "Which feeder leagues show up most on non-PSG French clue boards?",
+                        "Lille, Monaco, Rennes, and Nice recruit relentlessly from Belgium, Portugal, Ligue 2, and South America, so the selling club on Clue #1 often identifies the French buyer outright.",
+                    ),
+                    (
+                        "Do free transfers or academy graduates appear in Ligue 1 Club Connect?",
+                        f"No—every card represents a paid permanent arrival in verified Euros (€), giving you five concrete fee-and-year checkpoints to solve each club within {lives_label}.",
+                    ),
+                ],
+            }
+            return en_map[league_slug]
+
+        if gid == "top_transfers":
+            en_map = {
+                "premier-league": [
+                    (
+                        "How many English club transfer ledgers are in Premier League Top Transfers?",
+                        f"You can play {pack_total} English club ledgers—covering {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}—each ranking that club's 10 highest permanent signings in verified Euros (€).",
+                    ),
+                    (
+                        "Who holds the top Premier League incoming fee in our verified table?",
+                        f"{top_tr['player_name']} headlines our tracked English signings at {top_tr['fee_str']} for {top_tr['to_club']} ({top_tr['year']}), alongside {row1[1]} ({row1[3]}, {row1[0]}) and {row2[1]} ({row2[3]}, {row2[0]}).",
+                    ),
+                    (
+                        "Why do Premier League fees look higher than British Pound press reports?",
+                        "Transfermarkt standardizes every deal into Euros (€) at historical exchange rates and excludes loans, so £75M–£105M English headlines appear as €85M–€130M+ Euro benchmarks.",
+                    ),
+                    (
+                        "How do I separate clustered €55M–€75M signings at Chelsea or Manchester City?",
+                        f"Clear the obvious €90M+ club records first, then rely on arrival-year clues and selling-club context to distinguish defenders, goalkeepers, and wingers without exhausting {lives_label}.",
+                    ),
+                ],
+                "la-liga": [
+                    (
+                        "Which Spanish clubs have record boards in La Liga Top Transfers?",
+                        f"This Spanish collection includes {pack_total} club ledgers—led by {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}—tracking each side's top 10 permanent Euro signings.",
+                    ),
+                    (
+                        "Which signing tops Playmaker's La Liga transfer record archive?",
+                        f"{top_tr['player_name']} leads our verified Spanish benchmark at {top_tr['fee_str']} for {top_tr['to_club']} ({top_tr['year']}), followed by marquee deals like {row1[1]} ({row1[3]}, {row1[0]}).",
+                    ),
+                    (
+                        "Are release-clause transfers and deferred add-ons handled consistently?",
+                        "Yes—Transfermarkt records the verified base permanent fee in Euros (€) and excludes temporary loans, logging loan-to-buy deals in the year the permanent clause is exercised.",
+                    ),
+                    (
+                        "Why are Sevilla, Valencia, and Villarreal boards trickier than El Clásico giants?",
+                        f"Outside Barcelona, Real Madrid, and Atlético Madrid, Spanish club records cluster tightly between €15M and €35M, rewarding recall of 2010s Europa League squads across {lives_label}.",
+                    ),
+                ],
+                "champions-league": [
+                    (
+                        "How many European giants are covered in Champions League Top Transfers?",
+                        f"The continental pack spans {pack_total} UEFA Champions League clubs across seven leagues, including {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}.",
+                    ),
+                    (
+                        "What is the highest verified signing across Champions League club ledgers?",
+                        f"{top_tr['player_name']} sets the all-time European ceiling at {top_tr['fee_str']} for {top_tr['to_club']} ({top_tr['year']}), ahead of heavyweights like {row1[1]} ({row1[3]}, {row1[0]}).",
+                    ),
+                    (
+                        "Can one superstar appear on two different Champions League transfer boards?",
+                        "Absolutely—serial blockbuster movers like Neymar, Cristiano Ronaldo, Romelu Lukaku, and Ousmane Dembélé earned top-10 incoming spots at multiple European heavyweights.",
+                    ),
+                    (
+                        "How should I adjust strategy when switching from PSG to Benfica or Ajax?",
+                        "Check the club's historical fee ceiling before guessing: Portuguese and Dutch Champions League regulars top out near €20M–€35M, unlike €100M+ English, Spanish, or Parisian ledgers.",
+                    ),
+                ],
+                "world-cup": [
+                    (
+                        "How does World Cup Top Transfers differ from club transfer boards?",
+                        f"Instead of clubs, this pack ranks {pack_total} World Cup nations—including {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}—asking for each country's 10 costliest permanent club transfers.",
+                    ),
+                    (
+                        "Which World Cup champion nation holds the all-time transfer record?",
+                        f"{row0[0]} sits atop our verified international ledger with {row0[1]}'s {row0[3]} move ({row0[2]}, {row0[4]}), while {row1[0]} is led by {row1[1]} ({row1[3]}, {row1[4]}).",
+                    ),
+                    (
+                        "Do players need to have scored at a World Cup to appear on their nation's board?",
+                        "No—any permanent club transfer in verified Transfermarkt Euros (€) by a player holding that nation's football nationality qualifies, excluding temporary loans and free moves.",
+                    ),
+                    (
+                        "How can I crack smaller World Cup nations without burning lives?",
+                        "Think of Premier League, Serie A, and Saudi Pro League exports from the last decade—for nations outside the big eight champions, a €25M–€50M European move often makes the Top 10.",
+                    ),
+                ],
+                "serie-a": [
+                    (
+                        "How many Italian club ledgers are included in Serie A Top Transfers?",
+                        f"Serie A's pack features {pack_total} Italian clubs—headlined by {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}—with 10 verified permanent Euro signings per club.",
+                    ),
+                    (
+                        "Which transfer leads Playmaker's verified Serie A record table?",
+                        f"{top_tr['player_name']} tops Italian incoming fees at {top_tr['fee_str']} for {top_tr['to_club']} ({top_tr['year']}), joined by club records such as {row1[1]} ({row1[3]}, {row1[0]}).",
+                    ),
+                    (
+                        "How are Italian two-year loans with mandatory buyouts recorded?",
+                        "Temporary loan fees are excluded until the permanent transfer activates; Transfermarkt logs the full permanent fee in Euros (€) in the season the club completes the buyout.",
+                    ),
+                    (
+                        "Why do late-1990s and early-2000s icons still appear on Serie A boards?",
+                        "Calcio's golden-era spending produced massive historic fees at Juventus, Inter, Lazio, Roma, and Parma that still hold Top 10 club slots decades later.",
+                    ),
+                ],
+                "bundesliga": [
+                    (
+                        "How many German clubs appear in Bundesliga Top Transfers?",
+                        f"This German archive contains {pack_total} club ledgers—covering {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}—each verified from Transfermarkt permanent Euro records.",
+                    ),
+                    (
+                        "Who owns the biggest incoming signing in Bundesliga Top Transfers?",
+                        f"{top_tr['player_name']} holds the German benchmark at {top_tr['fee_str']} for {top_tr['to_club']} ({top_tr['year']}), followed by club records like {row1[1]} ({row1[3]}, {row1[0]}).",
+                    ),
+                    (
+                        "Why are non-Bayern Bundesliga club records lower than Premier League equivalents?",
+                        "Germany's 50+1 ownership rule curbs debt-fueled spending, so clubs like Dortmund, Leipzig, Leverkusen, and Wolfsburg rarely cross €35M–€45M for a single incoming signing.",
+                    ),
+                    (
+                        "Which positions dominate Bundesliga Top 10 club transfer lists?",
+                        "Versatile pressing forwards, attacking midfielders, and ball-playing centre-backs bought from Ligue 1, Salzburg, or domestic rivals fill most German Top 10 slots.",
+                    ),
+                ],
+                "ligue-1": [
+                    (
+                        "Which French clubs are playable in Ligue 1 Top Transfers?",
+                        f"The French collection spans {pack_total} club ledgers—including {row0[0]}, {row1[0]}, {row2[0]}, and {row_last[0]}—built from permanent Transfermarkt Euro signings.",
+                    ),
+                    (
+                        "Which signing sets the record in Ligue 1 Top Transfers?",
+                        f"{top_tr['player_name']} anchors the French benchmark at {top_tr['fee_str']} for {top_tr['to_club']} ({top_tr['year']}), alongside club records such as {row1[1]} ({row1[3]}, {row1[0]}).",
+                    ),
+                    (
+                        "How does AS Monaco's 2013 spending spree impact their Top 10 board?",
+                        "Monaco's promotion-year splurge brought Falcao, James Rodríguez, and João Moutinho, creating a distinct 2013 cluster that sits right beside modern €20M–€35M youth signings.",
+                    ),
+                    (
+                        "What helps solve Marseille, Lyon, Rennes, and Lille transfer boards?",
+                        "Focus on €18M–€35M strikers and wingers signed from Italy, Portugal, Brazil, and Belgium—those fees routinely crack the Top 10 at France's top non-PSG clubs.",
+                    ),
+                ],
+            }
+            return en_map[league_slug]
+
+        if gid == "top_scorers":
+            en_map = {
+                "premier-league": [
+                    (
+                        "Which seasons are included in Premier League Top Scorers?",
+                        f"This English archive covers {pack_total} consecutive Premier League seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, each requiring the verified {award} Top 10.",
+                    ),
+                    (
+                        "Who holds the single-season Premier League scoring record in Playmaker?",
+                        f"{peak['scorers']} holds the peak mark with {peak['goals']} goals for {peak['clubs']} in {peak['season']}, while {latest['scorers']} led {latest['season']} with {latest['goals']} goals.",
+                    ),
+                    (
+                        "How are tied goal totals ordered on Premier League Golden Boot boards?",
+                        "When English top-flight scorers finish level on goals, Transfermarkt orders ties using appearances and minutes context—every player in the official Top 10 slots counts as valid.",
+                    ),
+                    (
+                        "Which mid-table English clubs produce surprise Top 10 finishers?",
+                        f"Penalty-taking forwards and talismans at Leicester, Brentford, Crystal Palace, West Ham, and Everton regularly hit 13–18 goals and fill slots #6–#10 across {lives_label}.",
+                    ),
+                ],
+                "la-liga": [
+                    (
+                        "What seasons does Playmaker's La Liga Top Scorers archive span?",
+                        f"You can play {pack_total} verified Spanish campaigns ({lmeta['era_en']}), tracking every {award} Top 10 leaderboard from {row_last[0]} up to {row0[0]}.",
+                    ),
+                    (
+                        "What is the highest Pichichi total recorded in this La Liga pack?",
+                        f"{peak['scorers']} set the benchmark with {peak['goals']} goals for {peak['clubs']} in {peak['season']}, and {latest['scorers']} topped {latest['season']} with {latest['goals']} goals.",
+                    ),
+                    (
+                        "How did the post-Messi and Ronaldo era change La Liga Top 10 thresholds?",
+                        "While 2012–2018 Pichichi winners routinely cleared 34–48 goals, modern Spanish Top 10 cutoffs drop toward 12–14 goals, bringing Villarreal, Girona, and Real Sociedad forwards into play.",
+                    ),
+                    (
+                        "Which Spanish club archetypes fill slots #5–#10 in Pichichi tables?",
+                        "Set-piece specialists and primary strikers from Athletic Club, Celta Vigo, Real Betis, and Osasuna frequently round out the bottom half of Spanish scoring leaderboards.",
+                    ),
+                ],
+                "champions-league": [
+                    (
+                        "Which UEFA Champions League campaigns are playable in Top Scorers?",
+                        f"This European pack includes {pack_total} complete Champions League seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, verified via Transfermarkt.",
+                    ),
+                    (
+                        "Who holds the single-season Champions League goal record here?",
+                        f"{peak['scorers']} owns the peak campaign with {peak['goals']} goals for {peak['clubs']} in {peak['season']}, while {latest['scorers']} led {latest['season']} with {latest['goals']} goals.",
+                    ),
+                    (
+                        "Do qualifying-round goals count toward Champions League Top Scorers?",
+                        "No—only goals scored from the group/league phase through the UEFA Champions League Final count toward each season's verified Top 10 leaderboard.",
+                    ),
+                    (
+                        "Why do group-stage scorers often tie at 6–8 goals in UCL boards?",
+                        "A single hat-trick or brace in an open group-stage fixture can launch an Ajax, Porto, or RB Leipzig forward into slots #6–#10 even if their club exits before the quarter-finals.",
+                    ),
+                ],
+                "world-cup": [
+                    (
+                        "Which FIFA World Cup tournaments are covered in World Cup Top Scorers?",
+                        f"This tournament pack spans {pack_total} complete World Cups ({lmeta['era_en']}): 1998, 2002, 2006, 2010, 2014, 2018, and 2022—each built from verified Transfermarkt tournament totals.",
+                    ),
+                    (
+                        "Who scored the most goals in a single tournament in this World Cup archive?",
+                        f"{peak['scorers']} share the 1998–2022 peak with {peak['goals']} goals ({peak['clubs']}, {peak['season']}), with {latest['scorers']} claiming the {latest['season']} Golden Boot at {latest['goals']} goals.",
+                    ),
+                    (
+                        "Do penalty-shootout kicks count toward World Cup Golden Boot totals?",
+                        "No—only goals scored during regulation 90 minutes and 30 minutes of extra time count. In-game penalties count, while post-match shootout conversions are excluded.",
+                    ),
+                    (
+                        "Why do 3-goal and 4-goal scorers populate slots #5–#10 at World Cups?",
+                        "Because nations play only 3 to 7 matches at a World Cup, a group-stage hat-trick or knockout brace is enough to lock in a Top 10 tournament finish.",
+                    ),
+                ],
+                "serie-a": [
+                    (
+                        "Which Italian campaigns appear in Serie A Top Scorers?",
+                        f"Playmaker's Calcio archive spans {pack_total} consecutive Serie A seasons ({lmeta['era_en']}), covering every {award} Top 10 from {row_last[0]} to {row0[0]}.",
+                    ),
+                    (
+                        "Who owns the peak Capocannoniere season in our Serie A dataset?",
+                        f"{peak['scorers']} holds the single-season benchmark with {peak['goals']} goals for {peak['clubs']} in {peak['season']}, while {latest['scorers']} led {latest['season']} with {latest['goals']} goals.",
+                    ),
+                    (
+                        "Why do veteran Italian strikers thrive in Serie A Top 10 leaderboards?",
+                        "Tactical positioning, penalty duties, and deep-lying service let seasoned forwards at Lazio, Sampdoria, Atalanta, and Torino sustain 15–25 goal campaigns well into their thirties.",
+                    ),
+                    (
+                        "How can nationality clues unlock tough Serie A slots #7–#10?",
+                        f"Serie A Top 10s blend Italian penalty-box poachers with Argentine, Belgian, Nigerian, and Serbian strikers—checking flags narrows club options immediately within {lives_label}.",
+                    ),
+                ],
+                "bundesliga": [
+                    (
+                        "Which German seasons are playable in Bundesliga Top Scorers?",
+                        f"Germany's pack features {pack_total} verified Bundesliga seasons ({lmeta['era_en']}), covering every {award} Top 10 leaderboard from {row_last[0]} through {row0[0]}.",
+                    ),
+                    (
+                        "Who set the all-time Bundesliga single-season record in this archive?",
+                        f"{peak['scorers']} holds the historic peak with {peak['goals']} goals for {peak['clubs']} in {peak['season']}, while {latest['scorers']} led {latest['season']} with {latest['goals']} goals.",
+                    ),
+                    (
+                        "How does the 34-match Bundesliga calendar affect Top 10 scoring totals?",
+                        "Despite playing four fewer matches than England, Spain, or Italy, Germany's high-pressing style regularly pushes Top 10 thresholds to 14–16 goals and winners past 25–35.",
+                    ),
+                    (
+                        "Which clubs outside Bayern Munich produce frequent Torjägerkanone contenders?",
+                        "Borussia Dortmund, RB Leipzig, Eintracht Frankfurt, Bayer Leverkusen, and Stuttgart consistently field 18+ goal centre-forwards who anchor slots #2–#6.",
+                    ),
+                ],
+                "ligue-1": [
+                    (
+                        "Which French campaigns are included in Ligue 1 Top Scorers?",
+                        f"This French edition tracks {pack_total} verified Ligue 1 seasons ({lmeta['era_en']}), from {row_last[0]} through {row0[0]}, using official Transfermarkt totals.",
+                    ),
+                    (
+                        "Who holds the highest single-season goal tally in our Ligue 1 pack?",
+                        f"{peak['scorers']} leads the archive with {peak['goals']} goals for {peak['clubs']} in {peak['season']}, and {latest['scorers']} topped {latest['season']} with {latest['goals']} goals.",
+                    ),
+                    (
+                        "Did Ligue 1's switch to 18 teams change Top 10 goal benchmarks?",
+                        "Moving from 38 to 34 fixtures trimmed overall volume slightly, bringing slots #6–#10 down into the 11–14 goal zone where Monaco, Lens, and Marseille attackers cluster.",
+                    ),
+                    (
+                        "Which clubs besides PSG supply repeat Ligue 1 Top 10 finishers?",
+                        "Olympique Lyonnais, AS Monaco, Lille, Marseille, and Montpellier regularly deliver 15–25 goal forwards, making club-and-nationality hints crucial late in a board.",
+                    ),
+                ],
+            }
+            return en_map[league_slug]
+
+        # linem_up
+        en_map = {
+            "premier-league": [
+                (
+                    "How many classic English fixtures are in Premier League Lin'em Up?",
+                    f"This pack compiles {pack_total} verified Premier League classics—including {sample_match} and {row1[1]} ({row1[2]})—with official starting XIs and formations.",
+                ),
+                (
+                    "Which iconic Premier League rivalries headline the lineup archive?",
+                    f"You will face North London derbies, Manchester derbies, Liverpool vs Manchester City title showdowns, and Chelsea vs Arsenal classics spanning {row_last[0]} to {row0[0]}.",
+                ),
+                (
+                    "How do Premier League squad numbers help identify hidden starters?",
+                    "English clubs assign fixed season-long numbers; pairing a #1 goalkeeper or #2/#3 full-back with their pitch coordinate and flag narrows candidates rapidly.",
+                ),
+                (
+                    "Are late substitutes included on Premier League Lin'em Up pitch boards?",
+                    f"No—only the 22 official kick-off starters appear on the tactical pitch, with 6 key starters hidden for you to deduce across {lives_label}.",
+                ),
+            ],
+            "la-liga": [
+                (
+                    "How many Spanish fixtures are playable in La Liga Lin'em Up?",
+                    f"Spain's lineup archive features {pack_total} verified La Liga classics—such as {sample_match} and {row1[1]} ({row1[2]})—with official Transfermarkt formations.",
+                ),
+                (
+                    "Why does La Liga's 1–25 shirt number rule make lineup deduction sharper?",
+                    "RFEF rules restrict senior squad members to numbers 1–25 and goalkeepers strictly to 1, 13, or 25—any number above 25 immediately flags a youth-academy call-up.",
+                ),
+                (
+                    "Which marquee Spanish clashes dominate La Liga Lin'em Up?",
+                    f"El Clásico battles between Real Madrid and Barcelona, Derbi Madrileño clashes with Atlético, and Andalusian or Basque derbies anchor the pack ({row_last[0]}–{row0[0]}).",
+                ),
+                (
+                    "How can visible teammates reveal the exact season of a La Liga match?",
+                    f"Spotting a single-season signing or a specific goalkeeper-and-centre-back pairing locks in the campaign immediately before you spend any of your {lives_label}.",
+                ),
+            ],
+            "champions-league": [
+                (
+                    "How deep is the UEFA Champions League Lin'em Up match archive?",
+                    f"This is Playmaker's largest tactical pack with {pack_total} verified European classics—including {sample_match} and {row1[1]} ({row1[2]}).",
+                ),
+                (
+                    "Do Champions League Lin'em Up boards span multiple decades?",
+                    f"Yes—historic finals, semi-final comebacks, and modern knockout thrillers from {row_last[0]} through {row0[0]} test cross-era European squad memory.",
+                ),
+                (
+                    "What is the best clue when both Champions League clubs use 4-3-3?",
+                    "Cross-reference each hidden player's nationality flag with the match year and shirt number—a Brazilian #12 full-back or Croatian #10 midfielder leaves only one answer.",
+                ),
+                (
+                    "Are extra-time substitutions ever hidden in Champions League finals?",
+                    f"Never—every puzzle uses the official starting XI from kick-off, giving you 16 visible teammates to triangulate the 6 missing starters within {lives_label}.",
+                ),
+            ],
+            "world-cup": [
+                (
+                    "Which historic tournaments are featured in World Cup Lin'em Up?",
+                    f"This curated international pack covers {pack_total} iconic knockout matches from 2006 to 2022, including {sample_match} at {row0[4]} and {row1[2]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "How many FIFA World Cup Finals are playable in World Cup Lin'em Up?",
+                    "Five complete World Cup Finals—Berlin 2006, Johannesburg 2010, Rio de Janeiro 2014, Moscow 2018, and Lusail 2022—sit alongside legendary semi-final and quarter-final thrillers.",
+                ),
+                (
+                    "How do FIFA tournament squad numbers help crack World Cup lineups?",
+                    "Because FIFA mandates compact 1–23 (or 1–26 in 2022) tournament lists, classic #1 keepers, #9 strikers, and #10 creators map tightly to their tactical pitch positions.",
+                ),
+                (
+                    "Do World Cup Lin'em Up lineups reflect extra-time or penalty-shootout XIs?",
+                    f"No—every board shows the verified starting XI at kick-off, so focus on the players who walked out for the anthems when spending your {lives_label}.",
+                ),
+            ],
+            "serie-a": [
+                (
+                    "How many Italian classics are included in Serie A Lin'em Up?",
+                    f"Calcio's lineup collection spans {pack_total} verified Serie A matches—featuring {sample_match} and {row1[1]} ({row1[2]})—sourced from Transfermarkt match sheets.",
+                ),
+                (
+                    "Which famous Italian derbies appear in Serie A Lin'em Up?",
+                    f"Expect Derby della Madonnina (Inter vs AC Milan), Derby d'Italia (Juventus vs Inter), Derby della Capitale (Roma vs Lazio), and Napoli Scudetto clashes ({row_last[0]}–{row0[0]}).",
+                ),
+                (
+                    "How do Italian 3-5-2 formations change how you read hidden slots?",
+                    "Wing-backs sit wider than traditional full-backs and often wear unconventional numbers (like 2, 11, 19, or 32), so check their side of the pitch and flag together.",
+                ),
+                (
+                    "Why are high shirt numbers common in Serie A Lin'em Up boards?",
+                    "Unlike La Liga, Serie A permits numbers 1–99 for first-team stars—recognizing signature numbers like #77, #88, or #99 can unlock a hidden starter on sight.",
+                ),
+            ],
+            "bundesliga": [
+                (
+                    "How many German matches are playable in Bundesliga Lin'em Up?",
+                    f"The Bundesliga pack brings {pack_total} verified German fixtures—including {sample_match} and {row1[1]} ({row1[2]})—with official starting formations.",
+                ),
+                (
+                    "Which signature German rivalries anchor Bundesliga Lin'em Up?",
+                    "Der Klassiker (Bayern Munich vs Borussia Dortmund), Revierderby showdowns, and top-of-the-table clashes featuring Bayer Leverkusen and RB Leipzig headline the archive.",
+                ),
+                (
+                    "How do Bundesliga 4-2-3-1 shapes guide your hidden-player deductions?",
+                    "Lock in the double-pivot midfielders (#6 and #8) and the #9 striker first; once the central spine is clear, the wide wingers and full-backs fall into place.",
+                ),
+                (
+                    "What makes nationality flags especially useful in German lineup puzzles?",
+                    "Bundesliga XIs mix German internationals with distinct French, Austrian, Dutch, and Swiss contingents—one flag plus a shirt number often isolates a single player.",
+                ),
+            ],
+            "ligue-1": [
+                (
+                    "How many French classics are in Ligue 1 Lin'em Up?",
+                    f"France's tactical pack archives {pack_total} verified Ligue 1 fixtures—including {sample_match} and {row1[1]} ({row1[2]})—built from official Transfermarkt lineups.",
+                ),
+                (
+                    "Which French rivalries headline Ligue 1 Lin'em Up?",
+                    f"Le Classique (PSG vs Marseille), Choc des Olympiques (Lyon vs Marseille), and title-deciding clashes with AS Monaco and Lille span {row_last[0]} to {row0[0]}.",
+                ),
+                (
+                    "Why do Ligue 1 lineups often feature teenagers with numbers above 30?",
+                    "French academies promote homegrown talents straight into starting XIs wearing numbers like #33, #35, or #87, which immediately narrows your search to young club graduates.",
+                ),
+                (
+                    "How do Francophone and African flags help solve Ligue 1 boards?",
+                    f"Ligue 1 rosters showcase Moroccan, Senegalese, Ivorian, Brazilian, and Portuguese stars alongside French internationals—cross-checking flags with formation zones saves {lives_label}.",
+                ),
+            ],
+        }
+        return en_map[league_slug]
+
+    # Spanish FAQs — 100% native Spanish, competition-grounded, zero boilerplate templates
+    if gid == "club_connect":
+        es_map = {
+            "premier-league": [
+                (
+                    "¿Qué clubes ingleses aparecen en Conexión de Clubes de la Premier League?",
+                    f"El paquete inglés reúne {pack_total} clubes —desde {row0[0]}, {row1[0]} y {row2[0]} hasta proyectos ambiciosos como {row_last[0]}—, cada uno con cinco fichajes definitivos verificados en Transfermarkt.",
+                ),
+                (
+                    "¿Cómo se muestran los traspasos en libras de la Premier League?",
+                    f"Cada operación anunciada en libras esterlinas se convierte a euros (€) verificados de Transfermarkt. Por ejemplo, el tablero de {row0[0]} va desde {row0[1]} hasta {row0[2]} ({row0[3]}).",
+                ),
+                (
+                    "¿Por qué equipos de media tabla inglesa parecen gastar como el Big Six?",
+                    f"Los ingresos televisivos de Inglaterra permiten a clubes como {row2[0]} o {row_last[0]} pagar entre €30M y €60M, así que conviene revisar el club de procedencia de la pista #1 antes de agotar tus {lives_label}.",
+                ),
+                (
+                    "¿Cuál es la mejor pista para detectar un club inglés antes de la carta #3?",
+                    f"Cruza el año de llegada y la liga de origen en la pista #1: los ascensos del Championship y los fichajes desde Brighton o Southampton distinguen rápido a {row0[0]} frente a {row1[0]}.",
+                ),
+            ],
+            "la-liga": [
+                (
+                    "¿Qué equipos españoles integran Conexión de Clubes de LaLiga?",
+                    f"La edición española incluye {pack_total} clubes —encabezados por {row0[0]}, {row1[0]} y {row2[0]} junto a históricos como {row_last[0]}— con traspasos permanentes de Transfermarkt.",
+                ),
+                (
+                    "¿Cuentan las cláusulas de rescisión españolas en las cartas de pistas?",
+                    f"Sí: tanto acuerdos negociados como cláusulas depositadas figuran en euros (€) verificados. En {row0[0]}, las pistas abarcan desde {row0[1]} hasta {row0[2]} ({row0[3]}).",
+                ),
+                (
+                    "¿Cómo diferenciar tableros de Sevilla, Villarreal y Real Sociedad?",
+                    f"Observa el perfil de fichajes entre €10M y €25M en las pistas #1 y #2: llegadas desde Francia, Portugal o Sudamérica separan claramente a los clubes europeos españoles con tus {lives_label}.",
+                ),
+                (
+                    "¿Por qué algunas compras definitivas en LaLiga muestran un año posterior al debut?",
+                    "Transfermarkt registra la cifra definitiva en la campaña en que se ejecuta la opción u obligación de compra, lo que explica el desfase en jugadores llegados primero cedidos.",
+                ),
+            ],
+            "champions-league": [
+                (
+                    "¿Qué alcance europeo tiene Conexión de Clubes de la Champions League?",
+                    f"Este paquete continental abarca {pack_total} habituales de la UEFA Champions League repartidos en siete ligas europeas, incluidos {row0[0]}, {row1[0]} y {row2[0]}.",
+                ),
+                (
+                    "¿Qué diferencia de precios aparece en los tableros de Champions League?",
+                    f"Al combinar superpotencias con grandes formadores, el rango es enorme: {row0[0]} cubre desde {row0[1]} hasta {row0[2]} ({row0[3]}), mientras {row_last[0]} refleja otro escalón financiero.",
+                ),
+                (
+                    "¿Cómo ayudan los fichajes internos a identificar un gigante europeo?",
+                    "Cuando la pista #1 revela un traspaso de €12M a €25M desde un rival de Alemania, Italia o Francia, descartas de golpe a decenas de clubes y apuntas directo al líder de esa liga.",
+                ),
+                (
+                    "¿Puede repetirse un mismo futbolista como pista en dos clubes de Champions?",
+                    f"Sí: las estrellas que cambiaron entre potencias europeas figuran en varios historiales definitivos, por lo que conviene leer todas las cartas abiertas dentro de tus {lives_label}.",
+                ),
+            ],
+            "serie-a": [
+                (
+                    "¿Qué equipos italianos forman parte de Conexión de Clubes de la Serie A?",
+                    f"El paquete del Calcio reúne {pack_total} clubes verificados —entre ellos {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}— con cinco fichajes permanentes de Transfermarkt.",
+                ),
+                (
+                    "¿Cómo refleja la Serie A las cesiones con obligación de compra?",
+                    f"Solo entran traspasos definitivos en euros (€), asignados al año de compra efectiva. El tablero de {row0[0]} abarca desde {row0[1]} hasta {row0[2]} ({row0[3]}).",
+                ),
+                (
+                    "¿Qué delata a Juventus, Inter, AC Milan y Napoli en la pista #1?",
+                    "Los movimientos internos desde Sassuolo, Udinese, Genoa o Empoli son constantes en Italia; cruza el club vendedor con el año para distinguir a los gigantes del norte frente a Napoli o Roma.",
+                ),
+                (
+                    "¿Por qué conocer fichajes balcánicos y sudamericanos ayuda tanto en Serie A?",
+                    f"Las direcciones deportivas italianas fichan con frecuencia en Argentina, Brasil, Croacia y Serbia por €10M–€25M, ofreciendo una huella clarísima antes de gastar tus {lives_label}.",
+                ),
+            ],
+            "bundesliga": [
+                (
+                    "¿Qué clubes alemanes incluye Conexión de Clubes de la Bundesliga?",
+                    f"La edición alemana cubre {pack_total} clubes —desde {row0[0]}, {row1[0]} y {row2[0]} hasta {row_last[0]}— basados exclusivamente en fichajes definitivos de Transfermarkt.",
+                ),
+                (
+                    "¿Cómo influye la regla 50+1 en los importes de la Bundesliga?",
+                    f"Salvo el Bayern Munich, los clubes alemanes mantienen techos contenidos: {row0[0]} va de {row0[1]} a {row0[2]} ({row0[3]}), con escalones muy ordenados entre cartas.",
+                ),
+                (
+                    "¿Cómo detectar a RB Leipzig o Borussia Dortmund desde la primera carta?",
+                    "Los fichajes procedentes de Salzburgo apuntan directo al Leipzig, mientras que promesas francesas, inglesas o nórdicas menores de 21 años suelen delatar al Dortmund o Leverkusen.",
+                ),
+                (
+                    "¿Son frecuentes los traspasos internos alemanes en este paquete?",
+                    f"Muy frecuentes: jugadores de Hoffenheim, Friburgo, Stuttgart o Gladbach dan el salto a los aspirantes alemanes al título y permiten resolver el club con {lives_label}.",
+                ),
+            ],
+            "ligue-1": [
+                (
+                    "¿Qué clubes franceses aparecen en Conexión de Clubes de la Ligue 1?",
+                    f"El paquete francés reúne {pack_total} clubes —como {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}— con cinco incorporaciones definitivas verificadas en Transfermarkt.",
+                ),
+                (
+                    "¿Qué brecha económica separa al PSG del resto de la Ligue 1?",
+                    f"El Paris Saint-Germain se mueve en cifras globales de €60M a €222M, mientras {row0[0]} oscila entre {row0[1]} y {row0[2]} ({row0[3]}), facilitando descartar a París al instante.",
+                ),
+                (
+                    "¿De qué ligas fichan más Mónaco, Marsella, Lyon y Lille?",
+                    "Los clubes franceses reclutan con fuerza en Bélgica, Portugal, Ligue 2 y Sudamérica, por lo que el club vendedor de la pista #1 suele señalar al comprador francés.",
+                ),
+                (
+                    "¿Aparecen agentes libres o canteranos en Conexión de Clubes de Ligue 1?",
+                    f"No: las cinco cartas corresponden a traspasos pagados en euros (€) verificados, ofreciendo cinco referencias exactas de precio y año dentro de tus {lives_label}.",
+                ),
+            ],
+        }
+        return es_map[league_slug]
+
+    if gid == "top_transfers":
+        es_map = {
+            "premier-league": [
+                (
+                    "¿Cuántos clubes ingleses tienen tablero en Top Fichajes de la Premier League?",
+                    f"Dispones de {pack_total} historiales ingleses —incluidos {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}— con los 10 fichajes definitivos más caros de cada club en euros (€).",
+                ),
+                (
+                    "¿Qué fichaje encabeza la referencia de la Premier League en Playmaker?",
+                    f"{top_tr['player_name']} lidera los registros ingleses con {top_tr['fee_str']} ({top_tr['to_club']}, {top_tr['year']}), acompañado por récords como {row1[1]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "¿Por qué los precios ingleses aparecen en euros y sin cesiones?",
+                    "Transfermarkt unifica cada compra en euros (€) según el tipo de cambio histórico y excluye préstamos temporales para comparar clubes con el mismo criterio.",
+                ),
+                (
+                    "¿Cómo ordenar fichajes muy parejos entre €55M y €75M en Chelsea o City?",
+                    f"Asegura primero los récords por encima de €90M y utiliza el año de llegada y el club vendedor para distinguir defensas, arqueros y extremos sin agotar tus {lives_label}.",
+                ),
+            ],
+            "la-liga": [
+                (
+                    "¿Qué clubes españoles aparecen en Top Fichajes de LaLiga?",
+                    f"Esta colección española abarca {pack_total} clubes —como {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}— ordenando sus 10 incorporaciones permanentes más caras.",
+                ),
+                (
+                    "¿Cuál es el traspaso récord verificado en el archivo de LaLiga?",
+                    f"{top_tr['player_name']} marca la referencia española con {top_tr['fee_str']} para {top_tr['to_club']} ({top_tr['year']}), seguido por operaciones como {row1[1]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "¿Cómo se registran las cláusulas de rescisión y compras diferidas en España?",
+                    "Todas las cifras corresponden al importe fijo permanente en euros (€) en Transfermarkt; las cesiones puras quedan fuera y las compras obligatorias figuran en su año efectivo.",
+                ),
+                (
+                    "¿Por qué los tableros de Sevilla, Valencia o Villarreal exigen más memoria?",
+                    f"Fuera de Barcelona, Real Madrid y Atlético Madrid, los récords españoles se concentran entre €15M y €35M, premiando recordar plantillas de Europa League con {lives_label}.",
+                ),
+            ],
+            "champions-league": [
+                (
+                    "¿Cuántos clubes europeos reúne Top Fichajes de la Champions League?",
+                    f"El paquete continental incluye {pack_total} gigantes de la UEFA Champions League de siete países, encabezados por {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}.",
+                ),
+                (
+                    "¿Qué operación ostenta el récord absoluto en Champions League?",
+                    f"{top_tr['player_name']} fija el techo europeo con {top_tr['fee_str']} rumbo a {top_tr['to_club']} ({top_tr['year']}), por delante de compras como {row1[1]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "¿Puede aparecer una estrella en los Top 10 de varios clubes de Champions?",
+                    "Sí: traspasos múltiples como los de Neymar, Cristiano Ronaldo, Lukaku o Dembélé ocupan puestos de honor en más de un gigante europeo.",
+                ),
+                (
+                    "¿Qué cambia al pasar del PSG o Real Madrid a Benfica o Ajax?",
+                    "Ajusta el rango de precio al club: los equipos portugueses y neerlandeses fijan sus récords cerca de €20M–€35M, muy lejos de los €100M+ ingleses o españoles.",
+                ),
+            ],
+            "world-cup": [
+                (
+                    "¿En qué se diferencia Top Fichajes del Mundial de los tableros de clubes?",
+                    f"Aquí compites con {pack_total} selecciones mundialistas —como {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}— adivinando los 10 traspasos definitivos más caros de futbolistas de cada país.",
+                ),
+                (
+                    "¿Qué selección campeona del mundo lidera el ranking histórico de traspasos?",
+                    f"{row0[0]} encabeza nuestro archivo internacional gracias a {row0[1]} ({row0[3]}, {row0[2]}, {row0[4]}), mientras {row1[0]} tiene como techo a {row1[1]} ({row1[3]}, {row1[4]}).",
+                ),
+                (
+                    "¿Debe haber jugado un Mundial un futbolista para entrar en el Top 10 de su país?",
+                    "No: basta con que el futbolista tenga esa nacionalidad deportiva y haya protagonizado un traspaso permanente de club en euros (€) verificado en Transfermarkt.",
+                ),
+                (
+                    "¿Cómo acertar selecciones mundialistas menos habituales sin perder vidas?",
+                    "Repasa ventas recientes hacia la Premier League, Serie A y Arabia Saudí: en selecciones fuera de las ocho campeonas, un traspaso de €25M a €50M suele entrar al Top 10.",
+                ),
+            ],
+            "serie-a": [
+                (
+                    "¿Cuántos clubes italianos incluye Top Fichajes de la Serie A?",
+                    f"El archivo italiano reúne {pack_total} clubes —destacando {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}— con sus 10 compras permanentes récord en euros (€).",
+                ),
+                (
+                    "¿Qué jugador encabeza el historial de fichajes de la Serie A?",
+                    f"{top_tr['player_name']} marca el techo italiano con {top_tr['fee_str']} para {top_tr['to_club']} ({top_tr['year']}), acompañado por récords como {row1[1]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "¿Cómo cuentan las cesiones italianas con compra obligatoria?",
+                    "Las cesiones sin compra no entran; cuando existe obligación definitiva, Transfermarkt registra el coste permanente completo en euros (€) en la temporada en que se ejecuta.",
+                ),
+                (
+                    "¿Por qué siguen apareciendo estrellas de finales de los 90 en Serie A?",
+                    "La época dorada del Calcio dejó fichajes históricos en Juventus, Inter, Lazio, Roma y Parma que todavía conservan plazas en sus Top 10 históricos.",
+                ),
+            ],
+            "bundesliga": [
+                (
+                    "¿Cuántos clubes alemanes participan en Top Fichajes de la Bundesliga?",
+                    f"Esta colección alemana ofrece {pack_total} clubes —entre ellos {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}— con 10 fichajes definitivos verificados por club.",
+                ),
+                (
+                    "¿Cuál es la compra más cara en el archivo de la Bundesliga?",
+                    f"{top_tr['player_name']} lidera Alemania con {top_tr['fee_str']} para {top_tr['to_club']} ({top_tr['year']}), seguido por récords de club como {row1[1]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "¿Por qué los récords alemanes fuera del Bayern son más moderados?",
+                    "La regla 50+1 frena el endeudamiento en Alemania, por lo que Dortmund, Leipzig, Leverkusen y Wolfsburgo rara vez superan los €35M–€45M por un solo jugador.",
+                ),
+                (
+                    "¿Qué posiciones predominan en los Top 10 de clubes de la Bundesliga?",
+                    "Delanteros móviles, mediapuntas de presión y centrales con salida fichados desde Ligue 1, Salzburgo o rivales alemanes copan la mayoría de los puestos.",
+                ),
+            ],
+            "ligue-1": [
+                (
+                    "¿Qué clubes franceses incluye Top Fichajes de la Ligue 1?",
+                    f"El paquete francés abarca {pack_total} clubes —como {row0[0]}, {row1[0]}, {row2[0]} y {row_last[0]}— con sus 10 fichajes permanentes récord en euros (€).",
+                ),
+                (
+                    "¿Qué traspaso encabeza la tabla histórica de la Ligue 1?",
+                    f"{top_tr['player_name']} domina Francia con {top_tr['fee_str']} para {top_tr['to_club']} ({top_tr['year']}), junto a récords locales como {row1[1]} ({row1[3]}, {row1[0]}).",
+                ),
+                (
+                    "¿Cómo pesa el mercado de 2013 en el tablero del AS Monaco?",
+                    "El regreso del Mónaco en 2013 sumó a Falcao, James Rodríguez y João Moutinho, formando un bloque clave junto a sus fichajes jóvenes más recientes de €20M–€35M.",
+                ),
+                (
+                    "¿Qué perfiles dominan los Top 10 de Marsella, Lyon, Rennes y Lille?",
+                    "Delanteros y extremos de €18M a €35M procedentes de Italia, Portugal, Brasil y Bélgica suelen completar los diez primeros puestos fuera del PSG.",
+                ),
+            ],
+        }
+        return es_map[league_slug]
+
+    if gid == "top_scorers":
+        es_map = {
+            "premier-league": [
+                (
+                    "¿Qué temporadas abarca Máximos Goleadores de la Premier League?",
+                    f"El archivo inglés recorre {pack_total} campañas seguidas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, con el Top 10 oficial de la {award}.",
+                ),
+                (
+                    "¿Quién tiene el récord de goles en una campaña de la Premier League aquí?",
+                    f"{peak['scorers']} marca el tope con {peak['goals']} goles para {peak['clubs']} en {peak['season']}, mientras {latest['scorers']} lideró {latest['season']} con {latest['goals']} tantos.",
+                ),
+                (
+                    "¿Cómo se resuelven los empates de goles en la tabla inglesa?",
+                    "Cuando varios artilleros igualan en tantos, Transfermarkt ordena el desempate por partidos y minutos disputados; todos los integrantes del Top 10 oficial cuentan como acierto.",
+                ),
+                (
+                    "¿Qué clubes de media tabla inglesa suelen colar goleadores en el Top 10?",
+                    "Referentes y lanzadores de penaltis de Leicester, Brentford, Crystal Palace, West Ham y Everton alcanzan 13–18 goles y deciden las casillas #6 a #10.",
+                ),
+            ],
+            "la-liga": [
+                (
+                    "¿Qué campañas incluye Máximos Goleadores de LaLiga?",
+                    f"Puedes jugar {pack_total} temporadas españolas verificadas ({lmeta['era_es']}), repasando cada tabla del {award} desde {row_last[0]} hasta {row0[0]}.",
+                ),
+                (
+                    "¿Cuál es la marca más alta del Pichichi en este archivo de LaLiga?",
+                    f"{peak['scorers']} sostiene el récord con {peak['goals']} goles para {peak['clubs']} en {peak['season']}, y {latest['scorers']} encabezó {latest['season']} con {latest['goals']} tantos.",
+                ),
+                (
+                    "¿Cómo cambió el corte del Top 10 tras la etapa de Messi y Cristiano?",
+                    "Tras temporadas con ganadores de 34 a 48 tantos, las campañas recientes sitúan el corte del Top 10 entre 12 y 14 goles, abriendo espacio a delanteros de Villarreal, Girona y Real Sociedad.",
+                ),
+                (
+                    "¿Qué perfil de club español llena los puestos #5 al #10 del Pichichi?",
+                    "Especialistas a balón parado y arietes titulares de Athletic Club, Celta de Vigo, Betis y Osasuna aparecen de forma constante en la segunda mitad de la tabla.",
+                ),
+            ],
+            "champions-league": [
+                (
+                    "¿Qué ediciones cubre Máximos Goleadores de la Champions League?",
+                    f"El paquete europeo reúne {pack_total} campañas completas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, verificadas con registros de Transfermarkt.",
+                ),
+                (
+                    "¿Quién ostenta el récord goleador de una temporada en Champions League?",
+                    f"{peak['scorers']} lidera el archivo con {peak['goals']} goles para {peak['clubs']} en {peak['season']}, mientras {latest['scorers']} encabezó {latest['season']} con {latest['goals']} tantos.",
+                ),
+                (
+                    "¿Cuentan las rondas previas en Máximos Goleadores de la Champions?",
+                    "No: solo computan los tantos marcados desde la fase de grupos o fase de liga hasta la final de la UEFA Champions League.",
+                ),
+                (
+                    "¿Por qué hay tantos empates en 6–8 goles en los puestos bajos de Champions?",
+                    "Un triplete o doblete en fase de grupos impulsa a atacantes de Ajax, Oporto o Leipzig hacia las casillas #6 a #10 aunque su equipo no llegue a cuartos.",
+                ),
+            ],
+            "world-cup": [
+                (
+                    "¿Qué Copas del Mundo incluye Máximos Goleadores del Mundial?",
+                    f"Este paquete internacional abarca {pack_total} torneos completos ({lmeta['era_es']}): 1998, 2002, 2006, 2010, 2014, 2018 y 2022, verificados en Transfermarkt.",
+                ),
+                (
+                    "¿Quiénes marcaron más goles en una sola edición de este archivo mundialista?",
+                    f"{peak['scorers']} comparten el techo de 1998–2022 con {peak['goals']} goles ({peak['clubs']}, {peak['season']}), y {latest['scorers']} ganó {latest['season']} con {latest['goals']} tantos.",
+                ),
+                (
+                    "¿Suman los penaltis de las tandas decisivas para la Bota de Oro del Mundial?",
+                    "No: solo cuentan los goles en los 90 minutos reglamentarios y la prórroga; los penaltis durante el partido sí suman, pero las tandas tras empate quedan excluidas.",
+                ),
+                (
+                    "¿Por qué jugadores con 3 o 4 goles entran al Top 10 de un Mundial?",
+                    "Al disputarse un máximo de siete partidos por selección, un triplete en fase de grupos o un par de goles en octavos basta para meterse entre los diez mejores.",
+                ),
+            ],
+            "serie-a": [
+                (
+                    "¿Qué temporadas cubre Máximos Goleadores de la Serie A?",
+                    f"El archivo del Calcio abarca {pack_total} campañas consecutivas ({lmeta['era_es']}), con cada Top 10 verificado del {award} desde {row_last[0]} hasta {row0[0]}.",
+                ),
+                (
+                    "¿Quién ostenta el récord goleador de una campaña en Serie A aquí?",
+                    f"{peak['scorers']} firma el registro máximo con {peak['goals']} goles para {peak['clubs']} en {peak['season']}, mientras {latest['scorers']} lideró {latest['season']} con {latest['goals']} tantos.",
+                ),
+                (
+                    "¿Por qué tantos veteranos brillan en el Capocannoniere italiano?",
+                    "El oficio en el área y el peso en los penaltis permiten que delanteros de Lazio, Sampdoria, Atalanta o Torino superen los 15–25 goles pasados los treinta años.",
+                ),
+                (
+                    "¿Cómo ayudan las nacionalidades en las casillas #7 a #10 de Serie A?",
+                    f"Las tablas italianas mezclan goleadores locales con artilleros argentinos, belgas, nigerianos y serbios; revisar la bandera acelera el descarte con tus {lives_label}.",
+                ),
+            ],
+            "bundesliga": [
+                (
+                    "¿Qué campañas abarca Máximos Goleadores de la Bundesliga?",
+                    f"El paquete alemán cubre {pack_total} temporadas verificadas ({lmeta['era_es']}), siguiendo cada Top 10 de la {award} desde {row_last[0]} hasta {row0[0]}.",
+                ),
+                (
+                    "¿Quién tiene la marca histórica de una temporada en la Bundesliga?",
+                    f"{peak['scorers']} lidera con {peak['goals']} goles para {peak['clubs']} en {peak['season']}, mientras {latest['scorers']} encabezó {latest['season']} con {latest['goals']} tantos.",
+                ),
+                (
+                    "¿Cómo afecta el calendario de 34 jornadas a los goleadores alemanes?",
+                    "Aun con cuatro fechas menos que Inglaterra, España o Italia, el fútbol vertical de la Bundesliga eleva el corte del Top 10 a 14–16 tantos y los líderes pasan de 25–35.",
+                ),
+                (
+                    "¿Qué clubes alemanes fuera del Bayern colocan más delanteros arriba?",
+                    "Borussia Dortmund, RB Leipzig, Eintracht Frankfurt, Bayer Leverkusen y Stuttgart aportan de forma regular arietes de más de 18 goles en los puestos #2 a #6.",
+                ),
+            ],
+            "ligue-1": [
+                (
+                    "¿Qué temporadas incluye Máximos Goleadores de la Ligue 1?",
+                    f"La edición francesa reúne {pack_total} campañas verificadas ({lmeta['era_es']}), desde {row_last[0]} hasta {row0[0]}, con datos oficiales de Transfermarkt.",
+                ),
+                (
+                    "¿Quién sostiene la mayor cifra goleadora en este archivo de Ligue 1?",
+                    f"{peak['scorers']} marca el techo con {peak['goals']} goles para {peak['clubs']} en {peak['season']}, y {latest['scorers']} lideró {latest['season']} con {latest['goals']} tantos.",
+                ),
+                (
+                    "¿Modificó la reducción a 18 equipos el corte goleador en Francia?",
+                    "Pasar de 38 a 34 jornadas ajustó ligeramente los totales, concentrando las casillas #6 a #10 entre 11 y 14 goles con atacantes de Mónaco, Lens y Marsella.",
+                ),
+                (
+                    "¿Qué clubes además del PSG repiten en el Top 10 de la Ligue 1?",
+                    "Olympique de Lyon, AS Monaco, Lille, Marsella y Montpellier producen habitualmente delanteros de 15 a 25 goles que definen la parte media de cada tablero.",
+                ),
+            ],
+        }
+        return es_map[league_slug]
+
+    # Spanish linem_up
+    es_map = {
+        "premier-league": [
+            (
+                "¿Cuántos clásicos ingleses incluye Once Inicial de la Premier League?",
+                f"Este paquete reúne {pack_total} partidos verificados —como {sample_match} y {row1[1]} ({row1[2]})— con alineaciones titulares y esquemas tácticos oficiales.",
+            ),
+            (
+                "¿Qué rivalidades inglesas protagonizan Once Inicial de la Premier?",
+                f"Incluye derbis del Norte de Londres, derbis de Mánchester, pulsos Liverpool vs Manchester City y duelos Chelsea vs Arsenal entre {row_last[0]} y {row0[0]}.",
+            ),
+            (
+                "¿Cómo ayudan los dorsales fijos de Inglaterra a descubrir titulares ocultos?",
+                "En la Premier los dorsales se mantienen toda la campaña: combinar el #1 del arquero / portero o los laterales #2 y #3 con su bandera reduce de inmediato las opciones.",
+            ),
+            (
+                "¿Entran suplentes en los tableros de Once Inicial de la Premier League?",
+                f"No: en la pizarra solo aparecen los 22 futbolistas que saltaron de inicio, con 6 titulares ocultos para deducir usando tus {lives_label}.",
+            ),
+        ],
+        "la-liga": [
+            (
+                "¿Cuántos duelos españoles ofrece Once Inicial de LaLiga?",
+                f"El archivo español reúne {pack_total} encuentros clásicos —como {sample_match} y {row1[1]} ({row1[2]})— con formaciones verificadas de Transfermarkt.",
+            ),
+            (
+                "¿Por qué la norma de dorsales 1–25 de LaLiga facilita tanto el modo?",
+                "En España la primera plantilla usa dorsales del 1 al 25 y los porteros / arqueros llevan 1, 13 o 25; cualquier número mayor a 25 delata de inmediato a un canterano.",
+            ),
+            (
+                "¿Qué grandes partidos destacan en Once Inicial de LaLiga?",
+                f"Clásicos entre Real Madrid y Barcelona, derbis madrileños frente al Atlético y choques andaluces o vascos vertebran el archivo ({row_last[0]}–{row0[0]}).",
+            ),
+            (
+                "¿Cómo ubicar la temporada exacta mirando los compañeros visibles?",
+                f"Detectar un fichaje de una sola campaña o la pareja de centrales titular fija el año al instante antes de arriesgar tus {lives_label}.",
+            ),
+        ],
+        "champions-league": [
+            (
+                "¿Qué tamaño tiene el archivo de Once Inicial de la Champions League?",
+                f"Es la colección táctica más extensa de Playmaker con {pack_total} clásicos europeos verificados, incluidos {sample_match} y {row1[1]} ({row1[2]}).",
+            ),
+            (
+                "¿Qué épocas recorren los partidos de Champions League?",
+                f"Desde finales míticas y remontadas históricas hasta semifinales modernas entre {row_last[0]} y {row0[0]}, poniendo a prueba tu memoria de plantillas europeas.",
+            ),
+            (
+                "¿Cuál es la mejor pista cuando ambos clubes europeos juegan 4-3-3?",
+                "Cruza la bandera del titular oculto con el año del cruce y el número de camiseta: un lateral brasileño #12 o un volante croata #10 deja una sola respuesta.",
+            ),
+            (
+                "¿Se ocultan jugadores que entraron en la prórroga de una final?",
+                f"Nunca: cada tablero refleja fielmente el once inicial del pitido de arranque, con 16 titulares visibles para deducir los 6 huecos dentro de tus {lives_label}.",
+            ),
+        ],
+        "world-cup": [
+            (
+                "¿Qué partidos históricos reúne Once Inicial del Mundial?",
+                f"Este paquete internacional recopila {pack_total} duelos de eliminación directa entre 2006 y 2022, incluidos {sample_match} en {row0[4]} y {row1[2]} ({row1[3]}, {row1[0]}).",
+            ),
+            (
+                "¿Cuántas finales de la Copa del Mundo se pueden jugar en este paquete?",
+                "Incluye cinco finales completas —Berlín 2006, Johannesburgo 2010, Río 2014, Moscú 2018 y Lusail 2022— junto a semifinales y cuartos legendarios.",
+            ),
+            (
+                "¿Por qué los dorsales FIFA del 1 al 23 o 26 ayudan tanto en el Mundial?",
+                "Las convocatorias cerradas de la FIFA asignan el #1 al arquero / portero titular, el #9 al centrodelantero y el #10 al creativo, encajando con precisión en el dibujo táctico.",
+            ),
+            (
+                "¿Muestra Once Inicial del Mundial la alineación de los penaltis o la inicial?",
+                f"Siempre el once titular del inicio del partido: céntrate en quienes salieron desde el minuto uno al gestionar tus {lives_label}.",
+            ),
+        ],
+        "serie-a": [
+            (
+                "¿Cuántos clásicos italianos incluye Once Inicial de la Serie A?",
+                f"El archivo del Calcio reúne {pack_total} encuentros verificados —como {sample_match} y {row1[1]} ({row1[2]})— extraídos de actas oficiales de Transfermarkt.",
+            ),
+            (
+                "¿Qué derbis italianos protagonizan Once Inicial de la Serie A?",
+                f"Encontrarás el Derby della Madonnina, el Derby d'Italia, el clásico romano y duelos decisivos del Napoli por el Scudetto ({row_last[0]}–{row0[0]}).",
+            ),
+            (
+                "¿Cómo influyen los esquemas 3-5-2 de Italia en la lectura del campo?",
+                "Los carrileros ocupan bandas abiertas y suelen portar dorsales variados (como 2, 11, 19 o 32); combina costado táctico y nacionalidad para acotar al titular.",
+            ),
+            (
+                "¿Por qué aparecen dorsales altos en Once Inicial de la Serie A?",
+                "A diferencia de España, Italia permite números del 1 al 99 para estrellas consagradas, de modo que camisetas icónicas como el #77 o el #99 dan pistas inmediatas.",
+            ),
+        ],
+        "bundesliga": [
+            (
+                "¿Cuántos partidos alemanes ofrece Once Inicial de la Bundesliga?",
+                f"La colección alemana suma {pack_total} cruces verificados —entre ellos {sample_match} y {row1[1]} ({row1[2]})— con formaciones iniciales oficiales.",
+            ),
+            (
+                "¿Qué rivalidades alemanas encabezan Once Inicial de la Bundesliga?",
+                "Der Klassiker entre Bayern Munich y Borussia Dortmund, el Revierderby y pulsos directos con Bayer Leverkusen y RB Leipzig lideran el archivo.",
+            ),
+            (
+                "¿Cómo leer los sistemas 4-2-3-1 habituales en la Bundesliga?",
+                "Resuelve primero el doble pivote (#6 y #8) y el delantero centro (#9); con la columna vertebral despejada, los extremos y laterales salen mucho más rápido.",
+            ),
+            (
+                "¿Por qué las banderas son tan decisivas en alineaciones alemanas?",
+                "Las plantillas de la Bundesliga combinan internacionales alemanes con núcleos franceses, austriacos, neerlandeses y suizos que permiten identificar al jugador al instante.",
+            ),
+        ],
+        "ligue-1": [
+            (
+                "¿Cuántos clásicos franceses reúne Once Inicial de la Ligue 1?",
+                f"El paquete francés archiva {pack_total} partidos verificados —como {sample_match} y {row1[1]} ({row1[2]})— con alineaciones oficiales de Transfermarkt.",
+            ),
+            (
+                "¿Qué grandes choques de Francia aparecen en Once Inicial de la Ligue 1?",
+                f"Le Classique (PSG vs Marsella), el Choc des Olympiques (Lyon vs Marsella) y partidos clave ante Mónaco y Lille cubren desde {row_last[0]} hasta {row0[0]}.",
+            ),
+            (
+                "¿Por qué abundan dorsales superiores al 30 en alineaciones de Ligue 1?",
+                "Las canteras francesas suben juveniles directamente al once titular con camisetas como #33, #35 u #87, señalando al instante a promesas formadas en el club.",
+            ),
+            (
+                "¿Cómo ayudan las banderas francófonas y africanas en la Ligue 1?",
+                f"Los clubes franceses reúnen figuras marroquíes, senegalesas, marfileñas, brasileñas y portuguesas junto a internacionales galos, ahorrando {lives_label} en cada cruce.",
+            ),
+        ],
     }
-    return [
-        (
-            f"How many puzzles are in {lname} {mname}?",
-            f"This dedicated {lname} {mname} page includes {pack_total} verified "
-            f"{mode['unit_en']} grounded in Transfermarkt data updated to June 2026, all "
-            f"playable immediately in your browser with {lives_label} and zero sign-up.",
-        ),
-        mode_q2[gid],
-        (
-            f"Does playing {lname} {mname} affect my global daily streak?",
-            f"No. Progress on {lname} {mname} is stored in its own isolated browser localStorage "
-            "bucket so you can play through the entire competition pack without touching your "
-            "global daily puzzle streak.",
-        ),
-        (
-            f"How do I play another {lname} {mname} puzzle?",
-            f"Use the Prev and Next buttons beside the puzzle counter to cycle through all "
-            f"{pack_total} {mode['unit_en']}, or return to the {lname} Hub to launch another "
-            "football trivia mode.",
-        ),
-    ]
+    return es_map[league_slug]
 
 
 def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
     """Build league-adapted HowTo name, description, and 3 HowToSteps from data/seo_metadata.json."""
     is_es = lang == "es"
-    lmeta = LEAGUE_META[entry["league_slug"]]
+    league_slug = entry["league_slug"]
+    lmeta = LEAGUE_META[league_slug]
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     mname = mode["name_es"] if is_es else mode["name_en"]
     gid = mode["game_id"]
-    unit = mode["unit_es"] if is_es else mode["unit_en"]
+    prep_es = lmeta["prep_es"]
+    unit = _mode_unit(league_slug, mode, is_es=is_es)
+    era = lmeta["era_es"] if is_es else lmeta["era_en"]
 
     base_steps = (
         seo_metadata.get(gid, {}).get(lang, {}).get("jsonld", {}).get("howto_steps", [])
@@ -550,9 +2224,9 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
     )
 
     if is_es:
-        howto_name = f"Cómo jugar a {mname} de la {lname}"
+        howto_name = f"Cómo jugar a {mname} {prep_es} {lname}"
         howto_desc = (
-            f"Instrucciones paso a paso para jugar a {mname} de la {lname} "
+            f"Instrucciones paso a paso para jugar a {mname} {prep_es} {lname} "
             f"({pack_total} {unit}) en Playmaker."
         )
     else:
@@ -570,28 +2244,45 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
             if gid == "club_connect" and idx == 2:
                 step_text = step_text.replace(
                     "mantener tu racha diaria",
-                    f"completar los {pack_total} {unit} de la {lname}",
+                    f"completar los {pack_total} {unit} {prep_es} {lname}",
                 )
             elif gid == "top_transfers" and idx == 0:
+                subject = (
+                    "selección destacada"
+                    if league_slug == "world-cup"
+                    else f"club destacado {prep_es} {lname}"
+                )
                 step_text = (
-                    f"Revisa el club destacado de la {lname} en este ranking de los "
+                    f"Revisa la {subject} en este ranking de los "
+                    f"10 fichajes récord ({pack_total} {unit} disponibles)."
+                    if league_slug == "world-cup"
+                    else f"Revisa el {subject} en este ranking de los "
                     f"10 fichajes récord ({pack_total} {unit} disponibles)."
                 )
             elif gid == "top_transfers" and idx == 2:
                 step_text = step_text.replace(
                     "mantener tu racha diaria",
-                    f"avanzar por el paquete de la {lname} sin tocar tu racha diaria",
+                    f"avanzar por el paquete {prep_es} {lname} sin tocar tu racha diaria",
                 )
             elif gid == "top_scorers" and idx == 0:
-                step_text = (
-                    f"Consulta la temporada destacada de la {lname} "
-                    f"({pack_total} {unit} de 2012/13 a 2025/26)."
+                period_word = (
+                    "edición mundialista"
+                    if league_slug == "world-cup"
+                    else f"temporada destacada {prep_es} {lname}"
                 )
+                step_text = f"Consulta la {period_word} ({pack_total} {unit} de {era})."
             elif gid == "top_scorers" and idx == 2:
                 step_text = (
                     f"Desbloquea pistas de nacionalidad o partidos en casillas difíciles "
-                    f"y usa Anterior/Siguiente para recorrer las {pack_total} {unit} de la {lname}."
+                    f"y recorre los {pack_total} {unit} {prep_es} {lname}."
                 )
+            elif gid == "linem_up" and idx == 0:
+                step_text = (
+                    f"Observa la formación, los dorsales y los titulares visibles en este clásico "
+                    f"{prep_es} {lname} ({pack_total} {unit})."
+                )
+            elif idx == 1:
+                step_text = f"{step_text} ({lname}: {lives_label})."
         else:
             if gid == "club_connect" and idx == 2:
                 step_text = step_text.replace(
@@ -599,26 +2290,43 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     f"{lname} pack score across all {pack_total} {unit}",
                 )
             elif gid == "top_transfers" and idx == 0:
-                step_text = (
-                    f"Check the featured {lname} club for this top 10 record transfer "
-                    f"leaderboard ({pack_total} {unit} in this pack)."
-                )
+                if league_slug == "world-cup":
+                    step_text = (
+                        f"Check the featured World Cup nation for this top 10 record transfer "
+                        f"leaderboard ({pack_total} {unit} in this pack)."
+                    )
+                else:
+                    step_text = (
+                        f"Check the featured {lname} club for this top 10 record transfer "
+                        f"leaderboard ({pack_total} {unit} in this pack)."
+                    )
             elif gid == "top_transfers" and idx == 2:
                 step_text = step_text.replace(
                     "protect your daily streak",
                     f"sweep the {lname} pack without affecting your global daily streak",
                 )
             elif gid == "top_scorers" and idx == 0:
-                step_name = f"Check the {lname} Scoring Season"
+                step_name = (
+                    "Check the World Cup Tournament"
+                    if league_slug == "world-cup"
+                    else f"Check the {lname} Scoring Season"
+                )
                 step_text = (
-                    f"Review the featured {lname} single-season top-10 leaderboard "
-                    f"({pack_total} {unit} from 2012/13 to 2025/26)."
+                    f"Review the featured {lname} top-10 scoring leaderboard "
+                    f"({pack_total} {unit} from {era})."
                 )
             elif gid == "top_scorers" and idx == 2:
                 step_text = (
-                    f"Unlock nationality or appearance hints on tough slots and use Prev/Next "
-                    f"to play through all {pack_total} {lname} {unit}."
+                    f"Unlock nationality or appearance hints on tough slots to complete "
+                    f"all {pack_total} {lname} {unit}."
                 )
+            elif gid == "linem_up" and idx == 0:
+                step_text = (
+                    f"Study the tactical formation, shirt numbers, and visible starters in this "
+                    f"{lname} classic ({pack_total} {unit})."
+                )
+            elif idx == 1:
+                step_text = f"{step_text} ({lname}: {lives_label})."
         adapted_steps.append({"name": step_name, "text": step_text})
 
     return {
@@ -726,11 +2434,24 @@ def _render_jsonld(
     )
 
 
-def _render_editorial_article(entry, mode, records, pack_total, lives_label, is_es):
-    lmeta = LEAGUE_META[entry["league_slug"]]
+def _render_editorial_article(
+    entry,
+    mode,
+    records,
+    table_title,
+    table_headers,
+    table_rows,
+    pack_total,
+    lives_label,
+    is_es,
+):
+    league_slug = entry["league_slug"]
+    lmeta = LEAGUE_META[league_slug]
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     mname = mode["name_es"] if is_es else mode["name_en"]
     gid = mode["game_id"]
+    prep_es = lmeta["prep_es"]
+    unit = _mode_unit(league_slug, mode, is_es=is_es)
     hub_href = lmeta["hub_es"] if is_es else lmeta["hub_en"]
     guide_href = mode["guide_es"] if is_es else mode["guide_en"]
     base_game_href = f"/es/games/{gid}.html" if is_es else f"/games/{gid}.html"
@@ -742,68 +2463,172 @@ def _render_editorial_article(entry, mode, records, pack_total, lives_label, is_
     linem_count = records["linem_count"]
     sample_match = records["sample_match"]
 
+    # League-specific editorial intro frames to avoid boilerplate 5-gram overlap
     if is_es:
-        heading = f"{lname} {mname}: Estadísticas y Estrategia Verificadas"
-        stats_p = (
-            f"Este reto dedicado de <strong>{html_lib.escape(mname)} de la "
-            f"{html_lib.escape(lname)}</strong> reúne <strong>{pack_total} "
-            f"{html_lib.escape(mode['unit_es'])}</strong> verificados con registros de "
-            f"Transfermarkt actualizados a junio de 2026. Como referencia del archivo de la "
-            f"competición, <strong>{html_lib.escape(peak['scorers'])}</strong> sostiene el récord "
-            f"de una campaña con <strong>{peak['goals']} goles</strong> ({html_lib.escape(peak['clubs'])}, "
-            f"{html_lib.escape(peak['season'])}), <strong>{html_lib.escape(latest['scorers'])}</strong> "
-            f"encabezó {html_lib.escape(latest['season'])} con <strong>{latest['goals']} tantos</strong>, "
-            f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> marca la referencia de fichajes "
-            f"rastreados con <strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, "
-            f"{top_tr['year']}) y Once Inicial archiva <strong>{linem_count} partidos clásicos</strong> "
-            f"como {html_lib.escape(sample_match)}."
-        )
-        tactics_heading = f"Cómo ganar en {mname} de la {lname}"
+        heading = f"{lname} {mname}: Archivo y Estrategia"
+        intro_frames_es = {
+            "premier-league": (
+                f"El archivo inglés de <strong>{html_lib.escape(mname)}</strong> reúne "
+                f"<strong>{pack_total} {html_lib.escape(unit)}</strong> de Transfermarkt (junio 2026). "
+                f"En la Premier League, <strong>{html_lib.escape(peak['scorers'])}</strong> firma el tope "
+                f"de <strong>{peak['goals']} goles</strong> ({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> marca {html_lib.escape(top_tr['fee_str'])} "
+                f"({html_lib.escape(top_tr['to_club'])}, {top_tr['year']}) y el catálogo suma <strong>{linem_count} clásicos</strong> "
+                f"como {html_lib.escape(sample_match)}."
+            ),
+            "la-liga": (
+                f"En España, <strong>{html_lib.escape(mname)} de LaLiga</strong> compila "
+                f"<strong>{pack_total} {html_lib.escape(unit)}</strong> verificados en Transfermarkt. "
+                f"<strong>{html_lib.escape(peak['scorers'])}</strong> domina el Pichichi histórico con "
+                f"<strong>{peak['goals']} goles</strong> ({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(latest['scorers'])}</strong> lideró {html_lib.escape(latest['season'])} con "
+                f"<strong>{latest['goals']} tantos</strong> y <strong>{html_lib.escape(top_tr['player_name'])}</strong> "
+                f"encabeza los fichajes con {html_lib.escape(top_tr['fee_str'])} ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']})."
+            ),
+            "champions-league": (
+                f"A nivel continental, <strong>{html_lib.escape(mname)} de la Champions League</strong> "
+                f"ofrece <strong>{pack_total} {html_lib.escape(unit)}</strong> respaldados por Transfermarkt. "
+                f"El registro europeo destaca a <strong>{html_lib.escape(peak['scorers'])}</strong> "
+                f"(<strong>{peak['goals']} goles</strong> en {html_lib.escape(peak['season'])}), "
+                f"el traspaso de <strong>{html_lib.escape(top_tr['player_name'])}</strong> ({html_lib.escape(top_tr['fee_str'])}, "
+                f"{html_lib.escape(top_tr['to_club'])}) y <strong>{linem_count} noches europeas</strong> como {html_lib.escape(sample_match)}."
+            ),
+            "world-cup": (
+                f"La edición internacional de <strong>{html_lib.escape(mname)} del Mundial</strong> "
+                f"concentra <strong>{pack_total} {html_lib.escape(unit)}</strong> verificados en Transfermarkt. "
+                f"Entre 1998 y 2022, <strong>{html_lib.escape(peak['scorers'])}</strong> lideran con "
+                f"<strong>{peak['goals']} tantos</strong> ({html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> fija el récord mundialista en "
+                f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({top_tr['year']}) y Once Inicial revive "
+                f"<strong>{linem_count} choques</strong> encabezados por {html_lib.escape(sample_match)}."
+            ),
+            "serie-a": (
+                f"El Calcio presenta <strong>{pack_total} {html_lib.escape(unit)}</strong> en "
+                f"<strong>{html_lib.escape(mname)} de la Serie A</strong> con datos de Transfermarkt. "
+                f"<strong>{html_lib.escape(peak['scorers'])}</strong> sostiene la cumbre del Capocannoniere con "
+                f"<strong>{peak['goals']} goles</strong> ({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> lidera los fichajes en "
+                f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}) y "
+                f"el archivo guarda <strong>{linem_count} partidos italianos</strong> como {html_lib.escape(sample_match)}."
+            ),
+            "bundesliga": (
+                f"El fútbol alemán reúne <strong>{pack_total} {html_lib.escape(unit)}</strong> para "
+                f"<strong>{html_lib.escape(mname)} de la Bundesliga</strong> verificados en Transfermarkt. "
+                f"<strong>{html_lib.escape(peak['scorers'])}</strong> estableció <strong>{peak['goals']} goles</strong> "
+                f"({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(latest['scorers'])}</strong> encabezó {html_lib.escape(latest['season'])} con "
+                f"<strong>{latest['goals']} tantos</strong> y <strong>{html_lib.escape(top_tr['player_name'])}</strong> "
+                f"lidera traspasos con {html_lib.escape(top_tr['fee_str'])} ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']})."
+            ),
+            "ligue-1": (
+                f"Desde Francia llegan <strong>{pack_total} {html_lib.escape(unit)}</strong> en "
+                f"<strong>{html_lib.escape(mname)} de la Ligue 1</strong> con archivo de Transfermarkt. "
+                f"<strong>{html_lib.escape(peak['scorers'])}</strong> marca <strong>{peak['goals']} goles</strong> "
+                f"({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> lidera el mercado en "
+                f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']}) y "
+                f"hay <strong>{linem_count} clásicos galos</strong> como {html_lib.escape(sample_match)}."
+            ),
+        }
+        stats_p = intro_frames_es[league_slug]
+        tactics_heading = f"Claves tácticas · {lname} {mname}"
         cov_label = "Cobertura verificada:"
         cov_text = (
-            f"{pack_total} {mode['unit_es']} de {lname} respaldados por Transfermarkt, "
-            "actualizados a junio de 2026. Progreso guardado por separado en tu navegador."
+            f"{pack_total} {unit} (Transfermarkt, junio de 2026)."
+            if "mundial" in unit.lower()
+            else f"{pack_total} {unit} {prep_es} {lname} (Transfermarkt, junio de 2026)."
         )
         links_html = (
-            f'<a href="{hub_href}" class="text-accent hover:underline font-bold">Hub de {html_lib.escape(lname)}</a>'
+            f'<a href="{hub_href}" class="text-accent hover:underline font-bold">Hub {prep_es} {html_lib.escape(lname)}</a>'
             ' <span aria-hidden="true">·</span> '
-            f'<a href="{base_game_href}" class="text-accent hover:underline font-bold">Modo Diario Global ({html_lib.escape(mname)})</a>'
+            f'<a href="{base_game_href}" class="text-accent hover:underline font-bold">Modo Diario ({html_lib.escape(mname)})</a>'
             ' <span aria-hidden="true">·</span> '
-            f'<a href="{guide_href}" class="text-accent hover:underline font-bold">Guía de Estrategia de {html_lib.escape(mname)}</a>'
+            f'<a href="{guide_href}" class="text-accent hover:underline font-bold">Guía de {html_lib.escape(mname)}</a>'
         )
-        sibling_label = f"Más modos de la {lname}:"
+        sibling_label = f"Otros modos {prep_es} {lname}:"
         breadcrumb_aria = "Ruta de navegación"
         home_href, home_label = "/es/", "Inicio"
         leagues_href, leagues_label = "/es/ligas/", "Ligas"
         leaf_label = mname
     else:
-        heading = f"{lname} {mname}: Verified Competition Stats & Tactics"
-        stats_p = (
-            f"This dedicated <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> "
-            f"page packs <strong>{pack_total} verified {html_lib.escape(mode['unit_en'])}</strong> "
-            "powered by Transfermarkt records updated to June 2026. Across our verified "
-            f"{html_lib.escape(lname)} dataset, <strong>{html_lib.escape(peak['scorers'])}</strong> "
-            f"holds the single-season benchmark with <strong>{peak['goals']} goals</strong> "
-            f"({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
-            f"<strong>{html_lib.escape(latest['scorers'])}</strong> led {html_lib.escape(latest['season'])} "
-            f"with <strong>{latest['goals']} goals</strong>, "
-            f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> headlines tracked signings at "
-            f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, "
-            f"{top_tr['year']}), and Lin'em Up archives <strong>{linem_count} historic fixtures</strong> "
-            f"including {html_lib.escape(sample_match)}."
-        )
-        tactics_heading = f"How to Win {lname} {mname}"
+        heading = f"{lname} {mname}: Verified Records & Tactics"
+        intro_frames_en = {
+            "premier-league": (
+                f"England's <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> edition "
+                f"compiles <strong>{pack_total} {html_lib.escape(unit)}</strong> from Transfermarkt (June 2026). "
+                f"Benchmark highlights include <strong>{html_lib.escape(peak['scorers'])}</strong> with "
+                f"<strong>{peak['goals']} goals</strong> ({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> at <strong>{html_lib.escape(top_tr['fee_str'])}</strong> "
+                f"({html_lib.escape(top_tr['to_club'])}, {top_tr['year']}), and <strong>{linem_count} English classics</strong> "
+                f"like {html_lib.escape(sample_match)}."
+            ),
+            "la-liga": (
+                f"Spain's <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> collection "
+                f"delivers <strong>{pack_total} {html_lib.escape(unit)}</strong> verified in Transfermarkt. "
+                f"Pichichi leader <strong>{html_lib.escape(peak['scorers'])}</strong> hit <strong>{peak['goals']} goals</strong> "
+                f"({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(latest['scorers'])}</strong> topped {html_lib.escape(latest['season'])} "
+                f"({latest['goals']} goals), and <strong>{html_lib.escape(top_tr['player_name'])}</strong> heads tracked fees "
+                f"at <strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']})."
+            ),
+            "champions-league": (
+                f"Across Europe, <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> packs "
+                f"<strong>{pack_total} {html_lib.escape(unit)}</strong> drawn from Transfermarkt archives. "
+                f"Continental highs feature <strong>{html_lib.escape(peak['scorers'])}</strong> "
+                f"(<strong>{peak['goals']} goals</strong>, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> ({html_lib.escape(top_tr['fee_str'])}, "
+                f"{html_lib.escape(top_tr['to_club'])}), and <strong>{linem_count} European nights</strong> including {html_lib.escape(sample_match)}."
+            ),
+            "world-cup": (
+                f"International football's <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> pack "
+                f"gathers <strong>{pack_total} {html_lib.escape(unit)}</strong> from Transfermarkt records. "
+                f"Spanning 1998–2022, <strong>{html_lib.escape(peak['scorers'])}</strong> share the <strong>{peak['goals']}-goal</strong> "
+                f"peak ({html_lib.escape(peak['season'])}), <strong>{html_lib.escape(top_tr['player_name'])}</strong> tops national "
+                f"transfers at <strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({top_tr['year']}), and Lin'em Up stages "
+                f"<strong>{linem_count} knockout epics</strong> led by {html_lib.escape(sample_match)}."
+            ),
+            "serie-a": (
+                f"Italian football's <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> archive "
+                f"assembles <strong>{pack_total} {html_lib.escape(unit)}</strong> sourced from Transfermarkt. "
+                f"Capocannoniere record-holder <strong>{html_lib.escape(peak['scorers'])}</strong> netted "
+                f"<strong>{peak['goals']} goals</strong> ({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> leads Italian fees at "
+                f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}), alongside "
+                f"<strong>{linem_count} Calcio fixtures</strong> such as {html_lib.escape(sample_match)}."
+            ),
+            "bundesliga": (
+                f"Germany's <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> suite "
+                f"offers <strong>{pack_total} {html_lib.escape(unit)}</strong> built from Transfermarkt data. "
+                f"Torjägerkanone icon <strong>{html_lib.escape(peak['scorers'])}</strong> reached "
+                f"<strong>{peak['goals']} goals</strong> ({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(latest['scorers'])}</strong> led {html_lib.escape(latest['season'])} "
+                f"({latest['goals']} goals), and <strong>{html_lib.escape(top_tr['player_name'])}</strong> tops German fees "
+                f"at <strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']})."
+            ),
+            "ligue-1": (
+                f"French football's <strong>{html_lib.escape(lname)} {html_lib.escape(mname)}</strong> lineup "
+                f"curates <strong>{pack_total} {html_lib.escape(unit)}</strong> verified via Transfermarkt. "
+                f"<strong>{html_lib.escape(peak['scorers'])}</strong> holds the <strong>{peak['goals']}-goal</strong> "
+                f"standard ({html_lib.escape(peak['clubs'])}, {html_lib.escape(peak['season'])}), "
+                f"<strong>{html_lib.escape(top_tr['player_name'])}</strong> headlines transfers at "
+                f"<strong>{html_lib.escape(top_tr['fee_str'])}</strong> ({html_lib.escape(top_tr['to_club'])}, {top_tr['year']}), "
+                f"and <strong>{linem_count} French classics</strong> include {html_lib.escape(sample_match)}."
+            ),
+        }
+        stats_p = intro_frames_en[league_slug]
+        tactics_heading = f"{lname} {mname} Strategy"
         cov_label = "Verified Coverage:"
         cov_text = (
-            f"{pack_total} {lname} {mode['unit_en']} sourced from Transfermarkt, updated to "
-            "June 2026. Progress is saved in isolated browser localStorage."
+            f"{pack_total} {unit} sourced from Transfermarkt (June 2026)."
+            if lname.lower() in unit.lower()
+            else f"{pack_total} {lname} {unit} sourced from Transfermarkt (June 2026)."
         )
         links_html = (
             f'<a href="{hub_href}" class="text-accent hover:underline font-bold">{html_lib.escape(lname)} Hub</a>'
             ' <span aria-hidden="true">·</span> '
             f'<a href="{base_game_href}" class="text-accent hover:underline font-bold">Global Daily {html_lib.escape(mname)}</a>'
             ' <span aria-hidden="true">·</span> '
-            f'<a href="{guide_href}" class="text-accent hover:underline font-bold">{html_lib.escape(mname)} Strategy Guide</a>'
+            f'<a href="{guide_href}" class="text-accent hover:underline font-bold">{html_lib.escape(mname)} Guide</a>'
         )
         sibling_label = f"More {lname} Modes:"
         breadcrumb_aria = "Breadcrumb"
@@ -811,12 +2636,56 @@ def _render_editorial_article(entry, mode, records, pack_total, lives_label, is_
         leagues_href, leagues_label = "/leagues/", "Leagues"
         leaf_label = f"{lname} {mname}"
 
-    league_slug = entry["league_slug"]
+    # Render verified Transfermarkt record table inside <article>
+    thead_cells = "\n".join(
+        f'                                <th scope="col" class="py-2 pr-3 font-bold text-on-background whitespace-nowrap">{html_lib.escape(h)}</th>'
+        for h in table_headers
+    )
+    tbody_rows = []
+    for row in table_rows:
+        cells = []
+        for idx, val in enumerate(row):
+            cell_cls = (
+                "py-2 pr-3 font-semibold text-on-background whitespace-nowrap"
+                if idx == 0
+                else "py-2 pr-3 text-on-surface-variant"
+            )
+            cells.append(
+                f'                                <td class="{cell_cls}">{html_lib.escape(str(val))}</td>'
+            )
+        tbody_rows.append(
+            "                            <tr>\n"
+            + "\n".join(cells)
+            + "\n                            </tr>"
+        )
+    record_table_html = (
+        '                <div class="space-y-2.5 pt-1">\n'
+        '                    <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">\n'
+        f"                        {html_lib.escape(table_title)}\n"
+        "                    </h3>\n"
+        '                    <div class="overflow-x-auto rounded-xl border border-white/10 bg-black/20 px-3 py-2">\n'
+        '                        <table aria-labelledby="transfermarkt-records-heading" class="w-full text-left text-xs font-mono text-on-surface-variant">\n'
+        '                            <thead class="border-b border-white/10">\n'
+        "                                <tr>\n"
+        f"{thead_cells}\n"
+        "                                </tr>\n"
+        "                            </thead>\n"
+        '                            <tbody class="divide-y divide-white/5">\n'
+        + "\n".join(tbody_rows)
+        + "\n                            </tbody>\n"
+        "                        </table>\n"
+        "                    </div>\n"
+        "                </div>\n"
+    )
+
+    # Guard sibling links so World Cup only links to promoted World Cup modes
     sibling_links = []
     for other in PROMOTED_MODES:
         if other["game_id"] == gid:
             continue
-        other_entry = PROMOTED_ROUTE_MAP[(league_slug, other["game_id"])]
+        other_entry = PROMOTED_ROUTE_MAP.get((league_slug, other["game_id"]))
+        if not other_entry:
+            continue
         other_href = other_entry["es_path"] if is_es else other_entry["en_path"]
         other_name = other["name_es"] if is_es else other["name_en"]
         sibling_links.append(
@@ -846,6 +2715,7 @@ def _render_editorial_article(entry, mode, records, pack_total, lives_label, is_
         '                <p class="font-body text-on-surface-variant text-sm leading-relaxed">\n'
         f"                    {stats_p}\n"
         "                </p>\n"
+        f"{record_table_html}"
         '                <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">\n'
         f"                    {html_lib.escape(tactics_heading)}\n"
         "                </h3>\n"
@@ -863,29 +2733,30 @@ def _render_editorial_article(entry, mode, records, pack_total, lives_label, is_
 
 
 def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es):
-    lmeta = LEAGUE_META[entry["league_slug"]]
+    league_slug = entry["league_slug"]
+    lmeta = LEAGUE_META[league_slug]
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     mname = mode["name_es"] if is_es else mode["name_en"]
+    unit = _mode_unit(league_slug, mode, is_es=is_es)
+    era = lmeta["era_es"] if is_es else lmeta["era_en"]
 
     if is_es:
         qf_heading = f"Datos Rápidos · {lname} {mname}"
         faq_heading = f"Preguntas Frecuentes · {lname} {mname}"
         rows = [
-            ("Competición", lname),
-            ("Paquete Jugable", f"{pack_total} {mode['unit_es']}"),
+            ("Competición", f"{lname} ({era})"),
+            ("Paquete Jugable", f"{pack_total} {unit}"),
             ("Vidas", lives_label),
-            ("Fuente de Datos", "Transfermarkt (actualizado a junio de 2026)"),
-            ("Acceso", "100% gratis en navegador · sin registro · racha aislada"),
+            ("Fuente", "Transfermarkt (junio de 2026)"),
         ]
     else:
         qf_heading = f"Quick Facts · {lname} {mname}"
         faq_heading = f"Frequently Asked Questions · {lname} {mname}"
         rows = [
-            ("Competition", lname),
-            ("Playable Pack", f"{pack_total} {mode['unit_en']}"),
+            ("Competition", f"{lname} ({era})"),
+            ("Playable Pack", f"{pack_total} {unit}"),
             ("Lives", lives_label),
-            ("Data Source", "Transfermarkt (updated to June 2026)"),
-            ("Access", "100% free browser play · no sign-up · isolated streak"),
+            ("Source", "Transfermarkt (June 2026)"),
         ]
 
     rows_html = "\n".join(
@@ -989,6 +2860,9 @@ def render_league_mode_page(
     lmeta = LEAGUE_META[league_slug]
     resolved_date = resolve_date_modified(date_modified)
 
+    if league_slug == "world-cup":
+        records = _load_world_cup_enriched_records(root_dir, records)
+
     games_by_id = {g["id"]: g for g in games}
     game_meta = games_by_id.get(game_id, {})
     lives_label = format_lives_label(game_meta, lang=lang)
@@ -1014,7 +2888,14 @@ def render_league_mode_page(
     asset_prefix = "../../../../" if is_es else "../../../"
 
     title, desc = _build_title_and_desc(league_slug, mode, pack_total, is_es=is_es)
-    faqs = _build_faqs(league_slug, mode, records, pack_total, lives_label, is_es=is_es)
+    table_title, table_headers, table_rows = _build_mode_record_table(
+        root_dir=root_dir,
+        league_slug=league_slug,
+        game_id=game_id,
+        records=records,
+        is_es=is_es,
+    )
+    faqs = _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label, is_es=is_es)
     seo_metadata = load_seo_metadata(root_dir=root_dir)
     howto = _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata)
 
@@ -1172,6 +3053,9 @@ def render_league_mode_page(
         entry=entry,
         mode=mode,
         records=records,
+        table_title=table_title,
+        table_headers=table_headers,
+        table_rows=table_rows,
         pack_total=pack_total,
         lives_label=lives_label,
         is_es=is_es,
@@ -1212,7 +3096,7 @@ def generate_all_league_mode_pages(
     write_manifest_page_fn=None,
     date_modified=None,
 ):
-    """Generate all 24 curated playable League x Mode static pages (12 EN + 12 ES)."""
+    """Generate all 54 curated playable League x Mode static pages (27 EN + 27 ES)."""
     written = []
     for entry in PROMOTED_LEAGUE_MODE_PAIRS:
         league_slug = entry["league_slug"]

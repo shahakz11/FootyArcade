@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (128 canonical EN/ES URLs: 114 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (158 canonical EN/ES URLs: 144 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Daily Schedule & Archive:** All 12 daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.
 - **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at 00:00 UTC; underlying Transfermarkt dataset snapshot covers records through June 2026 (junio de 2026) for 11 modes and September 2025 (septiembre de 2025) for More or Less / Más o Menos (editorial review: December 2026 / diciembre de 2026).
@@ -53,7 +53,7 @@
 - **Football Trivia Bank / Banco de Preguntas de Trivia:** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ — Curated evergreen football trivia Q&A bank grounded in verified Transfermarkt transfer, goalscoring, and appearance records.
 - **Yesterday's Answers & 7-Day Archive / Respuestas de Ayer:** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ — Daily updated recap of yesterday's verified Playmaker puzzle answers and direct links to the 7-day playable archive.
 
-## Curated Playable League x Mode Pages (12 Bilingual Pairs)
+## Curated Playable League x Mode Pages (27 Bilingual Pairs)
 
 - **Premier League Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/premier-league/club-connect/ | https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/
 - **Premier League Top Transfers / Top Fichajes:** https://playmaker.best/leagues/premier-league/top-transfers/ | https://playmaker.best/es/ligas/premier-league/top-fichajes/
@@ -67,6 +67,21 @@
 - **Champions League Top Transfers / Top Fichajes:** https://playmaker.best/leagues/champions-league/top-transfers/ | https://playmaker.best/es/ligas/champions-league/top-fichajes/
 - **Champions League Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/champions-league/top-scorers/ | https://playmaker.best/es/ligas/champions-league/maximos-goleadores/
 - **Champions League Lin'em Up / Once Inicial:** https://playmaker.best/leagues/champions-league/linem-up/ | https://playmaker.best/es/ligas/champions-league/once-inicial/
+- **World Cup Top Transfers / Top Fichajes del Mundial:** https://playmaker.best/leagues/world-cup/top-transfers/ | https://playmaker.best/es/ligas/world-cup/top-fichajes/
+- **World Cup Top Scorers / Máximos Goleadores del Mundial:** https://playmaker.best/leagues/world-cup/top-scorers/ | https://playmaker.best/es/ligas/world-cup/maximos-goleadores/
+- **World Cup Lin'em Up / Once Inicial del Mundial:** https://playmaker.best/leagues/world-cup/linem-up/ | https://playmaker.best/es/ligas/world-cup/once-inicial/
+- **Serie A Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/serie-a/club-connect/ | https://playmaker.best/es/ligas/serie-a/conexion-de-clubes/
+- **Serie A Top Transfers / Top Fichajes:** https://playmaker.best/leagues/serie-a/top-transfers/ | https://playmaker.best/es/ligas/serie-a/top-fichajes/
+- **Serie A Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/serie-a/top-scorers/ | https://playmaker.best/es/ligas/serie-a/maximos-goleadores/
+- **Serie A Lin'em Up / Once Inicial:** https://playmaker.best/leagues/serie-a/linem-up/ | https://playmaker.best/es/ligas/serie-a/once-inicial/
+- **Bundesliga Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/bundesliga/club-connect/ | https://playmaker.best/es/ligas/bundesliga/conexion-de-clubes/
+- **Bundesliga Top Transfers / Top Fichajes:** https://playmaker.best/leagues/bundesliga/top-transfers/ | https://playmaker.best/es/ligas/bundesliga/top-fichajes/
+- **Bundesliga Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/bundesliga/top-scorers/ | https://playmaker.best/es/ligas/bundesliga/maximos-goleadores/
+- **Bundesliga Lin'em Up / Once Inicial:** https://playmaker.best/leagues/bundesliga/linem-up/ | https://playmaker.best/es/ligas/bundesliga/once-inicial/
+- **Ligue 1 Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/ligue-1/club-connect/ | https://playmaker.best/es/ligas/ligue-1/conexion-de-clubes/
+- **Ligue 1 Top Transfers / Top Fichajes:** https://playmaker.best/leagues/ligue-1/top-transfers/ | https://playmaker.best/es/ligas/ligue-1/top-fichajes/
+- **Ligue 1 Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/ligue-1/top-scorers/ | https://playmaker.best/es/ligas/ligue-1/maximos-goleadores/
+- **Ligue 1 Lin'em Up / Once Inicial:** https://playmaker.best/leagues/ligue-1/linem-up/ | https://playmaker.best/es/ligas/ligue-1/once-inicial/
 
 ## Rolling 7-Day Dated Answer Archives (7 Bilingual Pairs)
 

@@ -307,8 +307,17 @@ class TestContentHubsAndGuides(unittest.TestCase):
                             f"{rel_path} missing verified World Cup dataset marker {marker}",
                         )
                     game_prefix = "/es/games/" if lang == "es" else "/games/"
+                    wc_top_transfers_href = (
+                        "/es/ligas/world-cup/top-fichajes/"
+                        if lang == "es"
+                        else "/leagues/world-cup/top-transfers/"
+                    )
+                    self.assertIn(
+                        f'href="{wc_top_transfers_href}"',
+                        html,
+                        f"{rel_path} missing promoted canonical link to {wc_top_transfers_href}",
+                    )
                     for mode in (
-                        "top_transfers.html",
                         "passport_fc.html",
                         "transfer_destination.html",
                         "this_and_that.html",
@@ -534,7 +543,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 128, f"Expected 128 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 158, f"Expected 158 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -1444,13 +1453,22 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     f"{rel_path} visible How-To step texts must match JSON-LD 1:1",
                 )
 
-                # 4. Sibling mode cross-links (other 3 promoted modes in same league & language)
+                # 4. Sibling mode cross-links (other promoted modes in same league & language)
                 for other_mode in build_league_mode_pages.PROMOTED_MODES:
                     if other_mode["game_id"] == game_id:
                         continue
-                    other_entry = build_league_mode_pages.PROMOTED_ROUTE_MAP[
+                    other_entry = build_league_mode_pages.PROMOTED_ROUTE_MAP.get(
                         (league_slug, other_mode["game_id"])
-                    ]
+                    )
+                    if not other_entry:
+                        # Unpromoted mode (e.g. world-cup club_connect) must not appear as a sibling link
+                        forbidden_slug = other_mode["slug_es"] if is_es else other_mode["slug_en"]
+                        self.assertNotIn(
+                            f"/{league_slug}/{forbidden_slug}/",
+                            page_html,
+                            f"{rel_path} must not link to unpromoted mode {forbidden_slug}",
+                        )
+                        continue
                     other_href = other_entry["es_path"] if is_es else other_entry["en_path"]
                     self.assertIn(
                         f'href="{other_href}"',
@@ -1555,6 +1573,51 @@ class TestContentHubsAndGuides(unittest.TestCase):
         self.assertIn("120-URL", geo_md)
         self.assertNotIn("62 canonical URLs", geo_md)
         self.assertNotIn("62-URL", geo_md)
+
+    def test_league_mode_54_pages_uniqueness_below_40_percent(self) -> None:
+        """All 54 promoted League x Mode pages must have <40% pairwise 5-gram Jaccard overlap within each mode/lang."""
+        from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
+
+        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 27)
+        by_lang_mode: dict[tuple[str, str], list[tuple[str, set[tuple[str, ...]]]]] = {}
+
+        def _extract_main_5grams(rel_path: str) -> set[tuple[str, ...]]:
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            m = re.search(r"<main\b[^>]*>(.*?)</main>", html, flags=re.S | re.I)
+            self.assertIsNotNone(m, f"{rel_path} missing <main>")
+            body = m.group(1)
+            body = re.sub(r"<script\b[^>]*>.*?</script>", " ", body, flags=re.S | re.I)
+            body = re.sub(r"<style\b[^>]*>.*?</style>", " ", body, flags=re.S | re.I)
+            text = re.sub(r"<[^>]+>", " ", body)
+            tokens = re.findall(r"[a-z0-9áéíóúüñ]+", text.lower())
+            return {tuple(tokens[i : i + 5]) for i in range(max(0, len(tokens) - 4))}
+
+        for _label, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
+            en_parts = en_path.strip("/").split("/")
+            league_slug, mode_slug = en_parts[1], en_parts[2]
+            en_rel = en_path.strip("/") + "/index.html"
+            es_rel = es_path.strip("/") + "/index.html"
+            self.assertTrue((REPO_ROOT / en_rel).is_file(), f"Missing {en_rel}")
+            self.assertTrue((REPO_ROOT / es_rel).is_file(), f"Missing {es_rel}")
+            by_lang_mode.setdefault(("en", mode_slug), []).append(
+                (league_slug, _extract_main_5grams(en_rel))
+            )
+            by_lang_mode.setdefault(("es", mode_slug), []).append(
+                (league_slug, _extract_main_5grams(es_rel))
+            )
+
+        for (lang, mode_slug), entries in by_lang_mode.items():
+            for i in range(len(entries)):
+                for j in range(i + 1, len(entries)):
+                    league_a, grams_a = entries[i]
+                    league_b, grams_b = entries[j]
+                    union = grams_a | grams_b
+                    jaccard = (len(grams_a & grams_b) / len(union)) if union else 0.0
+                    self.assertLess(
+                        jaccard,
+                        0.40,
+                        f"{lang}/{mode_slug} {league_a} vs {league_b} 5-gram Jaccard {jaccard:.1%} >= 40%",
+                    )
 
 
 class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
@@ -1722,7 +1785,8 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         import html as html_lib
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 12)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 27)
+        self.assertNotIn(("world-cup", "club_connect"), build_league_mode_pages.PROMOTED_ROUTE_MAP)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
             game_id = entry["game_id"]

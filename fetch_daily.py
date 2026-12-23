@@ -47,7 +47,11 @@ from scripts.alias_utils import (
     normalize_entity_id,
     normalize_search_text,
 )
-from scripts.jsonld_graph import get_manifest_lastmod, get_stable_file_lastmod
+from scripts.jsonld_graph import (
+    CURATED_LEAGUE_MODE_ROUTES,
+    get_manifest_lastmod,
+    get_stable_file_lastmod,
+)
 from scripts.name_normalization import (
     dedupe_canonical_names,
     dedupe_canonical_records,
@@ -4006,77 +4010,9 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             "monthly",
             "0.85",
         ),
-        (
-            "leagues/premier-league/club-connect/",
-            "es/ligas/premier-league/conexion-de-clubes/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/premier-league/top-transfers/",
-            "es/ligas/premier-league/top-fichajes/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/premier-league/top-scorers/",
-            "es/ligas/premier-league/maximos-goleadores/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/premier-league/linem-up/",
-            "es/ligas/premier-league/once-inicial/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/la-liga/club-connect/",
-            "es/ligas/la-liga/conexion-de-clubes/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/la-liga/top-transfers/",
-            "es/ligas/la-liga/top-fichajes/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/la-liga/top-scorers/",
-            "es/ligas/la-liga/maximos-goleadores/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/la-liga/linem-up/",
-            "es/ligas/la-liga/once-inicial/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/champions-league/club-connect/",
-            "es/ligas/champions-league/conexion-de-clubes/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/champions-league/top-transfers/",
-            "es/ligas/champions-league/top-fichajes/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/champions-league/top-scorers/",
-            "es/ligas/champions-league/maximos-goleadores/",
-            "weekly",
-            "0.85",
-        ),
-        (
-            "leagues/champions-league/linem-up/",
-            "es/ligas/champions-league/once-inicial/",
-            "weekly",
-            "0.85",
+        *(
+            (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
+            for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES
         ),
         ("trivia/", "es/trivia/", "weekly", "0.85"),
         ("answers/", "es/respuestas/", "daily", "0.85"),

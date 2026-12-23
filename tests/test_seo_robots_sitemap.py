@@ -737,18 +737,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/guides/passport-fc-strategy/",
             "https://playmaker.best/guides/anyone-but-strategy/",
             "https://playmaker.best/guides/daily-football-trivia-alternatives/",
-            "https://playmaker.best/leagues/premier-league/club-connect/",
-            "https://playmaker.best/leagues/premier-league/top-transfers/",
-            "https://playmaker.best/leagues/premier-league/top-scorers/",
-            "https://playmaker.best/leagues/premier-league/linem-up/",
-            "https://playmaker.best/leagues/la-liga/club-connect/",
-            "https://playmaker.best/leagues/la-liga/top-transfers/",
-            "https://playmaker.best/leagues/la-liga/top-scorers/",
-            "https://playmaker.best/leagues/la-liga/linem-up/",
-            "https://playmaker.best/leagues/champions-league/club-connect/",
-            "https://playmaker.best/leagues/champions-league/top-transfers/",
-            "https://playmaker.best/leagues/champions-league/top-scorers/",
-            "https://playmaker.best/leagues/champions-league/linem-up/",
+            *(
+                f"https://playmaker.best{en_path}"
+                for _, en_path, _ in __import__(
+                    "scripts.jsonld_graph", fromlist=["CURATED_LEAGUE_MODE_ROUTES"]
+                ).CURATED_LEAGUE_MODE_ROUTES
+            ),
             "https://playmaker.best/trivia/",
             "https://playmaker.best/answers/",
         ]
@@ -778,18 +772,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/guias/estrategia-pasaporte-fc/",
             "https://playmaker.best/es/guias/estrategia-cualquiera-menos/",
             "https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/",
-            "https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/",
-            "https://playmaker.best/es/ligas/premier-league/top-fichajes/",
-            "https://playmaker.best/es/ligas/premier-league/maximos-goleadores/",
-            "https://playmaker.best/es/ligas/premier-league/once-inicial/",
-            "https://playmaker.best/es/ligas/la-liga/conexion-de-clubes/",
-            "https://playmaker.best/es/ligas/la-liga/top-fichajes/",
-            "https://playmaker.best/es/ligas/la-liga/maximos-goleadores/",
-            "https://playmaker.best/es/ligas/la-liga/once-inicial/",
-            "https://playmaker.best/es/ligas/champions-league/conexion-de-clubes/",
-            "https://playmaker.best/es/ligas/champions-league/top-fichajes/",
-            "https://playmaker.best/es/ligas/champions-league/maximos-goleadores/",
-            "https://playmaker.best/es/ligas/champions-league/once-inicial/",
+            *(
+                f"https://playmaker.best{es_path}"
+                for _, _, es_path in __import__(
+                    "scripts.jsonld_graph", fromlist=["CURATED_LEAGUE_MODE_ROUTES"]
+                ).CURATED_LEAGUE_MODE_ROUTES
+            ),
             "https://playmaker.best/es/trivia/",
             "https://playmaker.best/es/respuestas/",
         ]
@@ -1176,8 +1164,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
             len(url_nodes),
-            128,
-            f"Expected 128 canonical URLs in sitemap.xml, found {len(url_nodes)}",
+            158,
+            f"Expected 158 canonical URLs in sitemap.xml, found {len(url_nodes)}",
         )
 
         for node in url_nodes:
@@ -1610,7 +1598,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 128)
+        self.assertEqual(len(url_nodes), 158)
 
         locs = []
         for node in url_nodes:
@@ -2027,8 +2015,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            86,
-            f"Expected exactly 86 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            116,
+            f"Expected exactly 116 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -2087,7 +2075,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in tree.getroot().findall("sm:url", ns)
             }
-            self.assertEqual(len(future_locs), 128)
+            self.assertEqual(len(future_locs), 158)
 
             future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
             future_dated_urls = {}
@@ -2166,7 +2154,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             n.findtext("sm:loc", default="", namespaces=ns).strip()
             for n in tree.getroot().findall("sm:url", ns)
         ]
-        self.assertEqual(len(locs), 128, f"Expected 128 canonical sitemap URLs, got {len(locs)}")
+        self.assertEqual(len(locs), 158, f"Expected 158 canonical sitemap URLs, got {len(locs)}")
 
         verified_images = {}
         max_bytes = 150 * 1024
@@ -2304,6 +2292,97 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertNotIn('alt="Challenger player portrait"', es_mol_html)
         self.assertIn('alt="Retrato del jugador base"', es_mol_html)
         self.assertIn('alt="Retrato del jugador retador"', es_mol_html)
+
+    def test_league_mode_54_pages_uniqueness_and_record_tables(self):
+        """Enforce 54 canonical League x Mode pages, unique metadata, Transfermarkt tables, and <40% 5-gram overlap."""
+        from scripts import build_league_mode_pages
+
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 27)
+        self.assertNotIn(
+            ("world-cup", "club_connect"),
+            build_league_mode_pages.PROMOTED_ROUTE_MAP,
+            "World Cup must not promote club_connect",
+        )
+
+        def _visible_main_shingles(html_str):
+            m = re.search(r"<main\b[^>]*>(.*?)</main>", html_str, flags=re.S | re.I)
+            chunk = m.group(1) if m else html_str
+            chunk = re.sub(r"<script\b[^>]*>.*?</script>", " ", chunk, flags=re.S | re.I)
+            chunk = re.sub(r"<style\b[^>]*>.*?</style>", " ", chunk, flags=re.S | re.I)
+            chunk = re.sub(r"<[^>]+>", " ", chunk)
+            tokens = re.findall(r"[a-z0-9áéíóúüñ]+", html_lib.unescape(chunk).lower())
+            return {tuple(tokens[i : i + 5]) for i in range(max(0, len(tokens) - 4))}
+
+        seen_titles = {}
+        seen_descs = {}
+        shingles_by_group = {}
+
+        for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
+            league_slug = entry["league_slug"]
+            game_id = entry["game_id"]
+            for lang, rel_path in (("en", entry["en_path"]), ("es", entry["es_path"])):
+                page_path = os.path.join(self.root_dir, rel_path.lstrip("/"), "index.html")
+                self.assertTrue(os.path.isfile(page_path), f"Missing {rel_path}")
+                with open(page_path, "r", encoding="utf-8") as f:
+                    content = f.read()
+
+                title_m = re.search(r"<title>(.*?)</title>", content, flags=re.S)
+                self.assertIsNotNone(title_m, f"Missing <title> in {rel_path}")
+                title_val = html_lib.unescape(title_m.group(1)).strip()
+                self.assertNotIn(
+                    title_val,
+                    seen_titles,
+                    f"Duplicate <title> on {rel_path} and {seen_titles.get(title_val)}: {title_val}",
+                )
+                seen_titles[title_val] = rel_path
+
+                desc_m = re.search(r'<meta\s+name="description"\s+content="([^"]*)"', content)
+                self.assertIsNotNone(desc_m, f"Missing meta description in {rel_path}")
+                desc_val = html_lib.unescape(desc_m.group(1)).strip()
+                self.assertNotIn(
+                    desc_val,
+                    seen_descs,
+                    f"Duplicate meta description on {rel_path} and {seen_descs.get(desc_val)}",
+                )
+                seen_descs[desc_val] = rel_path
+
+                # Verify below-the-fold Transfermarkt record table inside <article>
+                art_m = re.search(r"<article\b[^>]*>(.*?)</article>", content, flags=re.S)
+                self.assertIsNotNone(art_m, f"Missing <article> in {rel_path}")
+                self.assertIn(
+                    'id="transfermarkt-records-heading"',
+                    art_m.group(1),
+                    f"{rel_path} missing Transfermarkt record table heading inside <article>",
+                )
+                tbody_m = re.search(r"<tbody\b[^>]*>(.*?)</tbody>", art_m.group(1), flags=re.S)
+                self.assertIsNotNone(tbody_m, f"{rel_path} missing record table <tbody>")
+                row_count = len(re.findall(r"<tr\b", tbody_m.group(1)))
+                self.assertGreaterEqual(
+                    row_count,
+                    7,
+                    f"{rel_path} Transfermarkt record table must have >= 7 rows, got {row_count}",
+                )
+
+                shingles_by_group.setdefault((lang, game_id), {})[league_slug] = (
+                    _visible_main_shingles(content)
+                )
+
+        self.assertEqual(len(seen_titles), 54)
+        self.assertEqual(len(seen_descs), 54)
+
+        for (lang, game_id), league_map in shingles_by_group.items():
+            leagues = sorted(league_map.keys())
+            for i in range(len(leagues)):
+                for j in range(i + 1, len(leagues)):
+                    l1, l2 = leagues[i], leagues[j]
+                    s1, s2 = league_map[l1], league_map[l2]
+                    jaccard = len(s1 & s2) / len(s1 | s2) if (s1 or s2) else 0.0
+                    self.assertLess(
+                        jaccard,
+                        0.40,
+                        f"Pairwise 5-gram overlap >= 40% ({jaccard * 100:.1f}%) for "
+                        f"{lang}/{game_id}: {l1} vs {l2}",
+                    )
 
 
 class TestSocialSharePngHelper(unittest.TestCase):
