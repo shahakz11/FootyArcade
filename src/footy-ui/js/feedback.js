@@ -457,8 +457,8 @@ export function initContactForm() {
   const qPuzzle = params.get('puzzle') || '';
   selectIfValid(categoryEl, params.get('category') || '');
 
-  const okCls = ['text-accent', 'border-accent/40', 'bg-accent/10'];
-  const errCls = ['text-red-400', 'border-red-400/40', 'bg-red-500/10'];
+  const okCls = ['fa-support-status--ok'];
+  const errCls = ['fa-support-status--error'];
   const showStatus = (msg, isError) => {
     if (!statusEl) return;
     statusEl.textContent = msg;
@@ -475,6 +475,26 @@ export function initContactForm() {
       statusEl.classList.add('hidden');
     }
   };
+  const setMessageInvalid = (isInvalid) => {
+    if (!messageEl) return;
+    if (isInvalid) {
+      messageEl.setAttribute?.('aria-invalid', 'true');
+      messageEl.setAttribute?.('aria-describedby', 'contact-status');
+    } else {
+      messageEl.removeAttribute?.('aria-invalid');
+      messageEl.removeAttribute?.('aria-describedby');
+    }
+  };
+
+  messageEl?.addEventListener?.('input', () => {
+    if (String(messageEl.value || '').trim()) {
+      setMessageInvalid(false);
+    }
+  });
+  form.addEventListener?.('reset', () => {
+    setMessageInvalid(false);
+    hideStatus();
+  });
 
   const submitLabelEl = submitBtn?.querySelector?.('span:not([aria-hidden="true"])') || submitBtn;
   const defaultSubmitLabel =
@@ -497,9 +517,11 @@ export function initContactForm() {
     const message = String(messageEl?.value || '').trim();
     if (!message) {
       showStatus(emptyMsg, true);
+      setMessageInvalid(true);
       messageEl?.focus?.();
       return;
     }
+    setMessageInvalid(false);
     hideStatus();
     if (submitBtn) submitBtn.disabled = true;
     if (submitLabelEl) submitLabelEl.textContent = submittingLabel;
@@ -603,9 +625,7 @@ export function initReportBugForm() {
     if (!statusEl) return;
     statusEl.textContent = text;
     statusEl.className = `rounded-xl p-3 text-xs font-mono border ${
-      ok
-        ? 'bg-accent/10 border-accent/40 text-accent'
-        : 'bg-red-500/10 border-red-500/40 text-red-300'
+      ok ? 'fa-support-status--ok' : 'fa-support-status--error'
     }`;
   };
 

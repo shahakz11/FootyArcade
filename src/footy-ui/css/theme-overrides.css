@@ -171,6 +171,10 @@
   color: var(--fa-error-hex);
 }
 
+:root[data-theme='light'] :is(.text-red-300, .text-red-400) {
+  color: var(--fa-error-hex);
+}
+
 :root[data-theme='light'] :is(.text-amber-300, .text-amber-400, .text-\[\#f59e0b\]) {
   color: var(--fa-partial-text);
 }

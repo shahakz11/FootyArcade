@@ -1243,7 +1243,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                 html = f.read()
 
             for tag, field_id, extra_check in (
-                ("select", "contact-category", 'style="color-scheme: dark;"'),
+                ("select", "contact-category", None),
                 ("input", "contact-email", None),
                 ("textarea", "contact-message", "resize-y"),
             ):
@@ -2653,6 +2653,40 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         ) as f:
             feedback_js = f.read()
         self.assertNotIn('style="color-scheme: dark;"', feedback_js)
+        self.assertNotIn("text-red-300", feedback_js)
+        self.assertNotIn("text-red-400", feedback_js)
+        self.assertIn("fa-support-status--error", feedback_js)
+        self.assertIn("fa-support-status--ok", feedback_js)
+
+        for support_rel in (
+            "contact.html",
+            os.path.join("es", "contact.html"),
+            "report-bug.html",
+            os.path.join("es", "report-bug.html"),
+        ):
+            with open(os.path.join(PROJECT_ROOT, support_rel), encoding="utf-8") as f:
+                support_html = f.read()
+            self.assertNotIn(
+                'style="color-scheme: dark;"',
+                support_html,
+                f"Found inline dark color-scheme on <select> in {support_rel}",
+            )
+
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "feedback-and-focus.css"),
+            encoding="utf-8",
+        ) as f:
+            feedback_css = f.read()
+        self.assertIn(".fa-support-status--ok", feedback_css)
+        self.assertIn(".fa-support-status--error", feedback_css)
+        self.assertIn("var(--fa-error-banner-text)", feedback_css)
+
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "theme-overrides.css"),
+            encoding="utf-8",
+        ) as f:
+            theme_overrides_css = f.read()
+        self.assertIn(":is(.text-red-300, .text-red-400)", theme_overrides_css)
 
         with open(
             os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "accessibility-and-reflow.css"),

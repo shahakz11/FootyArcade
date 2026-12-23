@@ -642,13 +642,15 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
 
         # Critical CSS budget & modal-split regression guardrail
-        # (gzip9 cap raised from 11,000 B to 11,500 B for .fa-dropdown-clear-btn styles in PR #532)
+        # (gzip9 cap raised from 11,000 B to 11,500 B for .fa-dropdown-clear-btn styles in PR #532;
+        # raw cap raised from 56,000 B to 57,000 B for .fa-skip-link styles in PR #650 plus
+        # high-contrast --fa-error-banner-* tokens and .fa-support-status--{ok,error} in PR #653)
         critical_raw_bytes = len(min_css.encode("utf-8"))
         critical_gz_bytes = len(gzip.compress(min_css.encode("utf-8"), compresslevel=9))
         self.assertLess(
             critical_raw_bytes,
-            56000,
-            f"Critical games/footy-ui.min.css raw size exceeded 56,000 B budget: {critical_raw_bytes} B",
+            57000,
+            f"Critical games/footy-ui.min.css raw size exceeded 57,000 B budget: {critical_raw_bytes} B",
         )
         self.assertLess(
             critical_gz_bytes,

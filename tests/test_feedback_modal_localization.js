@@ -519,6 +519,14 @@ async function runTests() {
       'Preview mode: reports are only sent to the live sheet from playmaker.best.',
       'Simulated bug report should display previewNotice'
     );
+    assert.ok(
+      statusEl.classList.contains('fa-support-status--ok'),
+      'Simulated bug report status should use semantic ok class'
+    );
+    assert.ok(
+      !statusEl.className.includes('text-red-300'),
+      'Report bug status must not use hardcoded text-red-300'
+    );
     const feedbackEvents = gtagEvents.filter(
       (args) => args[0] === 'event' && args[1] === 'feedback_submit'
     );
@@ -533,8 +541,153 @@ async function runTests() {
       'Simulated bug report must preserve message field'
     );
     assert.strictEqual(guessEl.value, 'Messi', 'Simulated bug report must preserve guess field');
+
+    // Network failure applies semantic error banner class and preserves typed message
+    FootyUI.submitFeedbackPayload = () => Promise.reject(new Error('Network down'));
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.ok(
+      statusEl.classList.contains('fa-support-status--error'),
+      'Failed bug report status should use semantic error class'
+    );
+    assert.ok(
+      !statusEl.classList.contains('fa-support-status--ok'),
+      'Failed bug report status should not keep ok class'
+    );
+    assert.ok(
+      !statusEl.className.includes('text-red-300'),
+      'Failed bug report status must not use hardcoded text-red-300'
+    );
+    assert.strictEqual(
+      messageEl.value,
+      'Simulated bug report details',
+      'Failed bug report must preserve message field'
+    );
     console.log(
-      '✓ 7. initReportBugForm shows previewNotice, suppresses feedback_submit, and preserves fields for simulated responses'
+      '✓ 7. initReportBugForm uses semantic status classes, suppresses feedback_submit for simulated responses, and preserves fields on error'
+    );
+  }
+
+  // 8. initContactForm sets/clears aria-invalid & aria-describedby and uses semantic status classes
+  {
+    const { doc, FootyUI } = createHarness({
+      lang: 'en',
+      hostname: 'playmaker.best',
+      pathname: '/contact.html',
+      withI18n: true,
+    });
+
+    const form = doc.createElement('form');
+    form.setAttribute('id', 'contact-form');
+    form.dataset = {};
+    const categoryEl = doc.createElement('select');
+    categoryEl.setAttribute('id', 'contact-category');
+    categoryEl.value = 'General Contact';
+    const emailEl = doc.createElement('input');
+    emailEl.setAttribute('id', 'contact-email');
+    const messageEl = doc.createElement('textarea');
+    messageEl.setAttribute('id', 'contact-message');
+    messageEl.value = '   ';
+    const statusEl = doc.createElement('div');
+    statusEl.setAttribute('id', 'contact-status');
+    statusEl.classList.add('hidden');
+    statusEl.setAttribute('role', 'status');
+    statusEl.setAttribute('aria-live', 'polite');
+    const submitBtn = doc.createElement('button');
+    submitBtn.setAttribute('id', 'contact-submit');
+    submitBtn.textContent = 'Send Message';
+    [categoryEl, emailEl, messageEl, statusEl, submitBtn].forEach((child) =>
+      form.appendChild(child)
+    );
+    doc.body.appendChild(form);
+
+    FootyUI.submitFeedbackPayload = () => Promise.resolve({ ok: true });
+    FootyUI.initContactForm();
+
+    // Empty submission sets aria-invalid, aria-describedby, focus, and semantic error class
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.strictEqual(
+      messageEl.getAttribute('aria-invalid'),
+      'true',
+      'Empty contact submit must set aria-invalid="true" on #contact-message'
+    );
+    assert.strictEqual(
+      messageEl.getAttribute('aria-describedby'),
+      'contact-status',
+      'Empty contact submit must set aria-describedby="contact-status" on #contact-message'
+    );
+    assert.strictEqual(
+      doc.activeElement,
+      messageEl,
+      'Empty contact submit must focus #contact-message'
+    );
+    assert.ok(
+      !statusEl.classList.contains('hidden'),
+      'Empty contact submit must reveal #contact-status'
+    );
+    assert.ok(
+      statusEl.classList.contains('fa-support-status--error'),
+      'Empty contact submit must apply .fa-support-status--error'
+    );
+    assert.ok(
+      !statusEl.className.includes('text-red-400'),
+      'Contact error banner must not use hardcoded text-red-400'
+    );
+    assert.strictEqual(statusEl.getAttribute('role'), 'status');
+    assert.strictEqual(statusEl.getAttribute('aria-live'), 'polite');
+
+    // Typing whitespace keeps invalid state; typing non-empty text clears ARIA attributes
+    messageEl.value = '   ';
+    messageEl._dispatch('input');
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), 'true');
+
+    messageEl.value = 'Hello Playmaker';
+    messageEl._dispatch('input');
+    assert.strictEqual(
+      messageEl.getAttribute('aria-invalid'),
+      null,
+      'Typing non-empty text must remove aria-invalid'
+    );
+    assert.strictEqual(
+      messageEl.getAttribute('aria-describedby'),
+      null,
+      'Typing non-empty text must remove aria-describedby'
+    );
+
+    // Valid submission clears ARIA attributes and applies semantic ok class
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), null);
+    assert.strictEqual(messageEl.getAttribute('aria-describedby'), null);
+    assert.ok(
+      statusEl.classList.contains('fa-support-status--ok'),
+      'Successful contact submit must apply .fa-support-status--ok'
+    );
+    assert.ok(!statusEl.classList.contains('fa-support-status--error'));
+
+    // Empty submit again followed by form reset clears ARIA attributes and hides status
+    messageEl.value = '';
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), 'true');
+    assert.strictEqual(messageEl.getAttribute('aria-describedby'), 'contact-status');
+
+    form._dispatch('reset');
+    assert.strictEqual(
+      messageEl.getAttribute('aria-invalid'),
+      null,
+      'Form reset must remove aria-invalid'
+    );
+    assert.strictEqual(
+      messageEl.getAttribute('aria-describedby'),
+      null,
+      'Form reset must remove aria-describedby'
+    );
+    assert.ok(statusEl.classList.contains('hidden'), 'Form reset must hide #contact-status');
+    console.log(
+      '✓ 8. initContactForm synchronizes aria-invalid/aria-describedby and semantic status banner classes'
     );
   }
 
