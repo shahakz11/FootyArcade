@@ -162,7 +162,13 @@ class TestTextSpacing(unittest.TestCase):
         # Requirement 2: Lobby card descriptions
         lobby_js = read_file("games/footy-lobby.js")
         self.assertNotIn("line-clamp-3", lobby_js)
-        self.assertGreaterEqual(lobby_js.count("fa-wrap-card-copy"), 2)
+        self.assertGreaterEqual(lobby_js.count("fa-wrap-card-copy"), 1)
+        # Every rendered card description uses fa-wrap-card-copy (fallback cards delegate to buildGameCard).
+        self.assertRegex(
+            lobby_js,
+            r'class="[^"]*\bfa-wrap-card-copy\b[^"]*">\$\{game\.description\}</p>',
+        )
+        self.assertIn("buildGameCard(localizeGame(rawGame, lang), lang, copy)", lobby_js)
 
         # Requirement 3: Line 'Em Up template + engine
         linem_up = read_file("templates/linem_up_template.html") + read_file(

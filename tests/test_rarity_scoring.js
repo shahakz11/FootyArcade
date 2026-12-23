@@ -761,6 +761,88 @@ function getAllText(el) {
   assert.strictEqual(bmDiffBuckets.mostPopular.weight, 90);
   assert.strictEqual(bmDiffBuckets.rarestPossible.name, 'Goncalo Guedes');
   assert.strictEqual(bmDiffBuckets.rarestPossible.weight, 10);
+
+  // 7d. createRarityLookup & lookupPlayerRarityWeight WeakMap memoization & cache invalidation
+  let lookupReads = 0;
+  const rawLookupPool = ['Goncalo Guedes', 'Nani', 'Ruben Vezo'];
+  const proxiedLookupPool = new Proxy(rawLookupPool, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string' && /^\d+$/.test(prop)) lookupReads++;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  const lookupBucketsCopy = buckets.slice();
+  const l1 = kit.createRarityLookup(proxiedLookupPool, '840', lookupBucketsCopy);
+  assert.strictEqual(lookupReads, 3, 'First createRarityLookup call must scan candidates once');
+  assert.strictEqual(l1('Goncalo Guedes'), 85);
+  assert.strictEqual(l1('ruben vezo'), 5);
+
+  const l2 = kit.createRarityLookup(proxiedLookupPool, '840', lookupBucketsCopy);
+  const l3 = kit.createRarityLookup(proxiedLookupPool, '840', buckets.slice());
+  assert.strictEqual(l2, l1, 'Repeat createRarityLookup must return memoized lookup function');
+  assert.strictEqual(l3, l1, 'Equivalent buckets values must hit memoized lookup cache');
+  assert.strictEqual(
+    kit.lookupPlayerRarityWeight('Nani', proxiedLookupPool, '840', lookupBucketsCopy),
+    35
+  );
+  assert.strictEqual(
+    kit.lookupPlayerRarityWeight('ruben vezo', proxiedLookupPool, '840', buckets.slice()),
+    5
+  );
+  assert.strictEqual(
+    lookupReads,
+    3,
+    'Repeat createRarityLookup and lookupPlayerRarityWeight calls must not re-scan candidates'
+  );
+  assert.deepStrictEqual(lookupBucketsCopy, buckets, 'Caller buckets must not be mutated');
+
+  // Different weightStr invalidates cache key
+  const lDiffWeights = kit.createRarityLookup(proxiedLookupPool, '048', lookupBucketsCopy);
+  assert.strictEqual(lookupReads, 6, 'Different weightStr must trigger a fresh lookup scan');
+  assert.strictEqual(lDiffWeights('Goncalo Guedes'), 5);
+  assert.strictEqual(lDiffWeights('Ruben Vezo'), 85);
+
+  // Different buckets values invalidate cache key
+  const lDiffBuckets = kit.createRarityLookup(proxiedLookupPool, '840', altBuckets);
+  assert.strictEqual(lookupReads, 9, 'Different buckets must trigger a fresh lookup scan');
+  assert.strictEqual(lDiffBuckets('Goncalo Guedes'), 10);
+  assert.strictEqual(lDiffBuckets('Ruben Vezo'), 90);
+
+  // Different normFn invalidates middle WeakMap key
+  const customNorm = (s) =>
+    String(s || '')
+      .toUpperCase()
+      .replace(/\s+/g, '_');
+  const lCustomNorm = kit.createRarityLookup(
+    proxiedLookupPool,
+    '840',
+    lookupBucketsCopy,
+    customNorm
+  );
+  assert.strictEqual(lookupReads, 12, 'Custom normFn must trigger a fresh lookup scan');
+  assert.strictEqual(lCustomNorm('GONCALO_GUEDES'), 85);
+  assert.strictEqual(
+    kit.lookupPlayerRarityWeight(
+      'RUBEN_VEZO',
+      proxiedLookupPool,
+      '840',
+      lookupBucketsCopy,
+      customNorm
+    ),
+    5
+  );
+  assert.strictEqual(lookupReads, 12, 'Repeat call with same custom normFn must hit cache');
+
+  // Changing candidates.length invalidates cache key
+  rawLookupPool.push('Diogo Jota');
+  const lLonger = kit.createRarityLookup(proxiedLookupPool, '8409', lookupBucketsCopy);
+  assert.strictEqual(lookupReads, 16, 'Changing candidates.length must trigger a fresh scan');
+  assert.strictEqual(lLonger('Diogo Jota'), 95);
+  assert.strictEqual(
+    kit.lookupPlayerRarityWeight('Diogo Jota', proxiedLookupPool, '8409', lookupBucketsCopy),
+    95
+  );
+  assert.strictEqual(lookupReads, 16, 'Repeat call after length change must hit cache');
 }
 
 console.log('test_rarity_scoring.js: all assertions passed');

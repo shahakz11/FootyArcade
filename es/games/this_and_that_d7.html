@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=27"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=27"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-BXLXEEPR.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-NE6UOO2Y.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=27" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=28"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=28"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-NJ3UISS2.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-UP5QNLIC.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=28" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=27"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=28"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -514,6 +514,8 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 <div class="fa-suggestions-back">
 <a href="../">← Volver a Playmaker</a>
 <span aria-hidden="true"> · </span>
+<a href="/es/guias/estrategia-esto-y-aquello/">Guía de Estrategia Esto y Aquello</a>
+<span aria-hidden="true"> · </span>
 <a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a>
 </div>
 </section>
@@ -620,6 +622,14 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 <span aria-hidden="true">·</span>
 <a href="/es/guias/estrategia-maximos-goleadores/" class="hover:underline hover:text-accent transition-colors">Estrategia Máximos Goleadores</a>
 <span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-esto-y-aquello/" class="hover:underline hover:text-accent transition-colors">Estrategia Esto y Aquello</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-jugo-con/" class="hover:underline hover:text-accent transition-colors">Estrategia Jugó Con</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-pasaporte-fc/" class="hover:underline hover:text-accent transition-colors">Estrategia Pasaporte FC</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/estrategia-cualquiera-menos/" class="hover:underline hover:text-accent transition-colors">Estrategia Cualquiera Menos</a>
+<span aria-hidden="true">·</span>
 <a href="/es/guias/alternativas-trivia-futbol-diaria/" class="hover:underline hover:text-accent transition-colors">Alternativas de Trivia Diaria</a>
 </div>
 <!-- GEO:GAME_FOOTER_LINKS_END -->
@@ -702,9 +712,9 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=27"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=27"></script>
-<script defer src="../../games/footy-permalink.min.js?v=27"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=28"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=28"></script>
+<script defer src="../../games/footy-permalink.min.js?v=28"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_nation", "statement_a": "Played for Celtic", "statement_b": "Represented Netherlands internationally", "statement_a_es": "Jugó en el Celtic", "statement_b_es": "Representó a Países Bajos a nivel internacional", "total_answers": 9, "answer_names": ["Virgil van Dijk", "Pierre van Hooijdonk", "Jeremie Frimpong", "Edson Braafheid", "Glenn Loovens", "Jos Hooiveld", "Dorus de Vries", "Jan Vennegoor of Hesselink", "Bobby Petta"], "answer_details": [{"name": "Virgil van Dijk", "nationality": "Netherlands", "position": "Defender", "market_value": 100000000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional", "player_id": 139208}, {"name": "Pierre van Hooijdonk", "nationality": "Netherlands", "position": "Attack", "market_value": 80000000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional", "player_id": 3520}, {"name": "Jeremie Frimpong", "nationality": "Netherlands", "position": "Defender", "market_value": 50000000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional", "player_id": 484547}, {"name": "Edson Braafheid", "nationality": "Netherlands", "position": "Defender", "market_value": 3500000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional", "player_id": 16731}, {"name": "Glenn Loovens", "nationality": "Netherlands", "position": "Defender", "market_value": 3250000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional", "player_id": 4371}, {"name": "Jos Hooiveld", "nationality": "Netherlands", "position": "Defender", "market_value": 2000000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional", "player_id": 4624}, {"name": "Dorus de Vries", "nationality": "Netherlands", "position": "Goalkeeper", "market_value": 750000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional", "player_id": 6404}, {"name": "Jan Vennegoor of Hesselink", "nationality": "Netherlands", "position": "Attack", "market_value": 0, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional", "player_id": 4362}, {"name": "Bobby Petta", "nationality": "Netherlands", "position": "Midfield", "market_value": 0, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional", "player_id": 3335}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "888555455", "valid_player_ids": [139208, 3520, 484547, 16731, 4371, 4624, 6404, 4362, 3335]};
@@ -717,7 +727,7 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
         const DAY_OFFSET       = 7;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=27"></script>
-<script defer src="../../games/engines/this_and_that.min.js?v=27"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=28"></script>
+<script defer src="../../games/engines/this_and_that.min.js?v=28"></script>
 </body>
 </html>
