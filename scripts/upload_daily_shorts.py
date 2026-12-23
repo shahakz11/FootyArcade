@@ -33,7 +33,6 @@ from render_ugc_short import (
 )
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import get_track_display_name
-from scripts.i18n_es import translate_nationality_es
 from scripts.render_helpers import get_n_minus_2_date
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_config import build_utm_url, rewrite_utm_params
@@ -1361,33 +1360,34 @@ async def process_all_games(
                         audio_track_title = "Trending Football Beat"
                     custom_ig_caption = generate_ugc_caption(ugc_data, lang=norm_lang)
 
+                    from scripts.video_copy_i18n import (
+                        format_ugc_youtube_description,
+                        format_ugc_youtube_title,
+                    )
+
+                    is_nat = ugc_data["mode"] == "passport_fc" or bool(ugc_data.get("is_country"))
+                    custom_yt_title = format_ugc_youtube_title(
+                        ugc_data["entity_1"],
+                        ugc_data["entity_2"],
+                        is_nationality=is_nat,
+                        lang=norm_lang,
+                    )
                     if norm_lang == "es":
-                        if ugc_data["mode"] == "passport_fc" or ugc_data.get("is_country"):
-                            nat_es = translate_nationality_es(ugc_data["entity_2"])
-                            custom_yt_title = f"Nombra UN jugador de {nat_es} en {ugc_data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
-                        else:
-                            custom_yt_title = f"Nombra UN jugador de {ugc_data['entity_1']} y {ugc_data['entity_2']} (Nadie más lo dirá) ⚽️ #Shorts"
-                            yt_player_chain_url = build_utm_url(
-                                source="youtube",
-                                medium="shorts",
-                                campaign=f"{game_id}_daily",
-                                game_id=game_id,
-                                lang=norm_lang,
-                                content=utm_content,
-                            )
-                            custom_yt_desc = (
-                                f"Nombra UN jugador que jugó en AMBOS {ugc_data['entity_1']} y {ugc_data['entity_2']} "
-                                f"que NADIE MÁS dirá en los comentarios.\n\n"
-                                f"Deja el tuyo abajo 👇⚽️\n\n"
-                                f"🎮 Juega el reto diario gratis (sin descargas ni registro):\n"
-                                f"👉 {yt_player_chain_url}\n\n"
-                                f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
-                            )
-                    else:
-                        if ugc_data["mode"] == "passport_fc" or ugc_data.get("is_country"):
-                            custom_yt_title = f"Name ONE {ugc_data['entity_2']} player for {ugc_data['entity_1']} (No one else will say) ⚽️ #Shorts"
-                        else:
-                            custom_yt_title = f"Name ONE player for {ugc_data['entity_1']} & {ugc_data['entity_2']} (No one else will say) ⚽️ #Shorts"
+                        yt_ugc_url = build_utm_url(
+                            source="youtube",
+                            medium="shorts",
+                            campaign=f"{game_id}_daily",
+                            game_id=game_id,
+                            lang=norm_lang,
+                            content=utm_content,
+                        )
+                        custom_yt_desc = format_ugc_youtube_description(
+                            ugc_data["entity_1"],
+                            ugc_data["entity_2"],
+                            is_nationality=is_nat,
+                            play_url=yt_ugc_url,
+                            lang=norm_lang,
+                        )
                 else:
                     render_res = await record_short_video(
                         game_id=game_id,
