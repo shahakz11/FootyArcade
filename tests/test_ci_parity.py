@@ -29,6 +29,7 @@ DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
 AUTO_REPLY_WORKFLOW_PATH = WORKFLOWS_DIR / "auto_reply_comments.yml"
 WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
 SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_approved_overrides.yml"
+SYNC_AUTOMATION_PR_ACTION_PATH = ACTIONS_DIR / "sync-automation-pr" / "action.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
 ESLINT_CONFIG_PATH = REPO_ROOT / "eslint.config.mjs"
@@ -2735,6 +2736,148 @@ updates:
         self.assertNotIn(("pip", "/"), pairs)
         self.assertNotIn(("npm", "/video_engine"), pairs)
 
+    def test_sync_automation_pr_action_hardens_tokens_lease_and_pr_body(self):
+        self.assertTrue(
+            SYNC_AUTOMATION_PR_ACTION_PATH.is_file(),
+            ".github/actions/sync-automation-pr/action.yml must exist",
+        )
+        action_text = SYNC_AUTOMATION_PR_ACTION_PATH.read_text(encoding="utf-8")
+
+        self.assertIn("using: composite", action_text)
+        for required_input in (
+            "branch:",
+            "add-paths:",
+            "commit-message:",
+            "pr-title:",
+            "pr-body-file:",
+            "base-branch:",
+            "pr-auto-update-token:",
+            "default-github-token:",
+        ):
+            self.assertIn(
+                required_input,
+                action_text,
+                f"sync-automation-pr action must declare input {required_input!r}",
+            )
+
+        # Every input must be bound via step env, not interpolated directly in run
+        run_marker = "\n      run: |"
+        self.assertIn(run_marker, action_text)
+        env_and_before, run_block = action_text.split(run_marker, 1)
+        for env_binding in (
+            "BRANCH: ${{ inputs.branch }}",
+            "ADD_PATHS: ${{ inputs.add-paths }}",
+            "COMMIT_MESSAGE: ${{ inputs.commit-message }}",
+            "PR_TITLE: ${{ inputs.pr-title }}",
+            "PR_BODY_FILE: ${{ inputs.pr-body-file }}",
+            "BASE_BRANCH: ${{ inputs.base-branch }}",
+            "PR_AUTO_UPDATE_TOKEN: ${{ inputs.pr-auto-update-token }}",
+            "DEFAULT_GITHUB_TOKEN: ${{ inputs.default-github-token }}",
+        ):
+            self.assertIn(
+                env_binding,
+                env_and_before,
+                f"sync-automation-pr action must bind {env_binding!r} via step env",
+            )
+        self.assertNotIn(
+            "${{ inputs.",
+            run_block,
+            "sync-automation-pr action must not interpolate ${{ inputs.* }} directly inside run",
+        )
+
+        # Prefer PR_AUTO_UPDATE_TOKEN with GITHUB_TOKEN fallback + ::warning::
+        self.assertRegex(
+            run_block,
+            r'if \[ -n "\$PR_AUTO_UPDATE_TOKEN" \]; then\s+export GH_TOKEN="\$PR_AUTO_UPDATE_TOKEN"',
+            "sync-automation-pr action must prefer PR_AUTO_UPDATE_TOKEN for GH_TOKEN",
+        )
+        self.assertRegex(
+            run_block,
+            r'export GH_TOKEN="\$DEFAULT_GITHUB_TOKEN"\s+echo "::warning::',
+            "sync-automation-pr action must emit a ::warning:: when falling back to GITHUB_TOKEN",
+        )
+
+        # Bot git identity, branch reset, safe pathspec staging (no eval), and commit
+        self.assertIn('git config user.name "github-actions[bot]"', run_block)
+        self.assertIn(
+            'git config user.email "41898282+github-actions[bot]@users.noreply.github.com"',
+            run_block,
+        )
+        self.assertIn('git checkout -B "$BRANCH"', run_block)
+        self.assertIn('git add -- "${PATHSPECS[@]}"', run_block)
+        self.assertNotRegex(
+            run_block,
+            r"\beval\b",
+            "sync-automation-pr action must not use eval when staging pathspecs",
+        )
+        self.assertIn('git commit -m "$COMMIT_MESSAGE"', run_block)
+
+        # Resolve remote SHA and fetch remote branch with ephemeral auth header before --force-with-lease
+        auth_prefix = (
+            r"GIT_CONFIG_COUNT=1\s+\\\s+"
+            r'GIT_CONFIG_KEY_0="http\.https://github\.com/\.extraheader"\s+\\\s+'
+            r'GIT_CONFIG_VALUE_0="\$AUTH_HEADER"\s+\\\s+'
+        )
+        ls_remote_match = re.search(
+            auth_prefix + r'git ls-remote --heads origin "refs/heads/\$BRANCH"',
+            run_block,
+        )
+        self.assertIsNotNone(
+            ls_remote_match,
+            "sync-automation-pr action must query remote branch SHA with ephemeral GIT_CONFIG_* auth",
+        )
+        fetch_match = re.search(
+            auth_prefix
+            + r'git fetch --no-tags --depth=1 origin "\+refs/heads/\$BRANCH:refs/remotes/origin/\$BRANCH"',
+            run_block,
+        )
+        self.assertIsNotNone(
+            fetch_match,
+            "sync-automation-pr action must fetch the remote sync branch ref with --no-tags --depth=1 and ephemeral GIT_CONFIG_* auth",
+        )
+        push_match = re.search(
+            auth_prefix
+            + r'git push --force-with-lease="refs/heads/\$BRANCH:\$REMOTE_SHA" origin "\$BRANCH"',
+            run_block,
+        )
+        self.assertIsNotNone(
+            push_match,
+            "sync-automation-pr action must push with explicit --force-with-lease ref and REMOTE_SHA",
+        )
+        self.assertNotIn(
+            'git push --force-with-lease origin "$BRANCH"',
+            run_block,
+            "sync-automation-pr action must not use bare --force-with-lease without explicit REMOTE_SHA",
+        )
+        assert ls_remote_match is not None and fetch_match is not None and push_match is not None
+        self.assertLess(
+            ls_remote_match.start(),
+            fetch_match.start(),
+            "git ls-remote must run before git fetch",
+        )
+        self.assertLess(
+            fetch_match.start(),
+            push_match.start(),
+            "git fetch must run before git push --force-with-lease",
+        )
+
+        # PR body uses --body-file for both edit and create and never passes literal \n in --body
+        self.assertNotRegex(
+            run_block,
+            r"--body\s+\"[^\"]*\\n",
+            "sync-automation-pr action must not pass literal \\n escape sequences in --body",
+        )
+        self.assertRegex(
+            run_block,
+            r'gh pr edit\b[^\n]*--body-file "\$PR_BODY_FILE"',
+            "gh pr edit must refresh existing PR descriptions via --body-file",
+        )
+        self.assertRegex(
+            run_block,
+            r'gh pr create\b[\s\S]*--body-file "\$PR_BODY_FILE"',
+            "gh pr create must pass the multiline description via --body-file",
+        )
+
     def test_weekly_fixtures_sync_hardens_git_push_token_and_pr_body(self):
         self.assertTrue(
             WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH.is_file(),
@@ -2759,86 +2902,49 @@ updates:
             "weekly_fixtures_sync.yml must keep persist-credentials: false on actions/checkout",
         )
 
-        # Inspect the commit and PR step
+        # PR body preparation step must use a quoted heredoc with no literal \n in --body
+        prep_marker = "- name: Prepare weekly fixtures PR body"
         step_marker = "- name: Commit and open pull request when data files changed"
+        self.assertIn(prep_marker, workflow_text)
         self.assertIn(step_marker, workflow_text)
-        step_block = workflow_text[workflow_text.index(step_marker) :]
-
-        # Prefer PR_AUTO_UPDATE_TOKEN with GITHUB_TOKEN fallback + ::warning::
-        self.assertIn("PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}", step_block)
-        self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
-        self.assertRegex(
-            step_block,
-            r'if \[ -n "\$PR_AUTO_UPDATE_TOKEN" \]; then\s+export GH_TOKEN="\$PR_AUTO_UPDATE_TOKEN"',
-            "weekly_fixtures_sync.yml must prefer PR_AUTO_UPDATE_TOKEN for GH_TOKEN",
-        )
-        self.assertRegex(
-            step_block,
-            r'export GH_TOKEN="\$DEFAULT_GITHUB_TOKEN"\s+echo "::warning::',
-            "weekly_fixtures_sync.yml must emit a ::warning:: when falling back to GITHUB_TOKEN",
-        )
-
-        # Resolve remote SHA and fetch remote branch with ephemeral auth header before --force-with-lease
-        auth_prefix = (
-            r"GIT_CONFIG_COUNT=1\s+\\\s+"
-            r'GIT_CONFIG_KEY_0="http\.https://github\.com/\.extraheader"\s+\\\s+'
-            r'GIT_CONFIG_VALUE_0="\$AUTH_HEADER"\s+\\\s+'
-        )
-        ls_remote_match = re.search(
-            auth_prefix + r'git ls-remote --heads origin "refs/heads/\$BRANCH"',
-            step_block,
-        )
-        self.assertIsNotNone(
-            ls_remote_match,
-            "weekly_fixtures_sync.yml must query remote branch SHA with ephemeral GIT_CONFIG_* auth",
-        )
-        fetch_match = re.search(
-            auth_prefix
-            + r'git fetch\b[^\n]*origin[^\n]*"\+?refs/heads/\$BRANCH:refs/remotes/origin/\$BRANCH"',
-            step_block,
-        )
-        self.assertIsNotNone(
-            fetch_match,
-            "weekly_fixtures_sync.yml must fetch the remote sync branch ref with ephemeral GIT_CONFIG_* auth",
-        )
-        push_match = re.search(
-            auth_prefix
-            + r'git push --force-with-lease="refs/heads/\$BRANCH:\$REMOTE_SHA" origin "\$BRANCH"',
-            step_block,
-        )
-        self.assertIsNotNone(
-            push_match,
-            "weekly_fixtures_sync.yml must push with explicit --force-with-lease ref and REMOTE_SHA",
-        )
-        assert ls_remote_match is not None and fetch_match is not None and push_match is not None
+        prep_start = workflow_text.index(prep_marker)
+        step_start = workflow_text.index(step_marker)
         self.assertLess(
-            ls_remote_match.start(),
-            fetch_match.start(),
-            "git ls-remote must run before git fetch",
+            prep_start,
+            step_start,
+            "weekly_fixtures_sync.yml must prepare the PR body before calling sync-automation-pr",
         )
-        self.assertLess(
-            fetch_match.start(),
-            push_match.start(),
-            "git fetch must run before git push --force-with-lease",
-        )
+        prep_block = workflow_text[prep_start:step_start]
+        step_block = workflow_text[step_start:]
 
-        # PR body must use a quoted heredoc / --body-file with no literal \n in --body
+        self.assertIn("if: steps.changes.outputs.has_changes == 'true'", prep_block)
+        self.assertIn("<<'EOF'", prep_block, "weekly_fixtures_sync.yml must use a quoted heredoc")
+        self.assertIn("/tmp/weekly_fixtures_pr_body.md", prep_block)
         self.assertNotRegex(
-            step_block,
+            workflow_text,
             r"--body\s+\"[^\"]*\\n",
             "weekly_fixtures_sync.yml must not pass literal \\n escape sequences in --body",
         )
-        self.assertIn("<<'EOF'", step_block, "weekly_fixtures_sync.yml must use a quoted heredoc")
-        self.assertRegex(
-            step_block,
-            r"gh pr create\b[\s\S]*--body-file\s+",
-            "gh pr create must pass the multiline description via --body-file",
-        )
-        self.assertRegex(
-            step_block,
-            r"gh pr edit\b[\s\S]*--body-file\s+",
-            "gh pr edit must refresh existing PR descriptions via --body-file",
-        )
+
+        # Commit and PR step must delegate to ./.github/actions/sync-automation-pr with expected inputs
+        self.assertIn("if: steps.changes.outputs.has_changes == 'true'", step_block)
+        self.assertIn("uses: ./.github/actions/sync-automation-pr", step_block)
+        for expected_input in (
+            "branch: chore/weekly-fixtures-sync",
+            "add-paths: 'data/raw_api/football_data_raw.json data/fixtures_calendar.json data/puzzle_schedule_ledger.json'",
+            "commit-message: 'chore(fixtures): weekly fixture calendar and schedule ledger sync'",
+            "pr-title: 'chore(fixtures): weekly fixture calendar & schedule ledger sync'",
+            "pr-body-file: /tmp/weekly_fixtures_pr_body.md",
+            "pr-auto-update-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}",
+            "default-github-token: ${{ secrets.GITHUB_TOKEN }}",
+        ):
+            self.assertIn(
+                expected_input,
+                step_block,
+                f"weekly_fixtures_sync.yml must pass {expected_input!r} to sync-automation-pr",
+            )
+        self.assertNotIn("git push --force-with-lease", step_block)
+        self.assertNotIn("gh pr create", step_block)
 
     def test_sync_approved_overrides_hardens_triggers_tokens_lease_and_fail_closed(self):
         self.assertTrue(
@@ -2896,86 +3002,49 @@ updates:
             "sync-approved-overrides must not exit 0 when ADMIN_API_TOKEN is missing",
         )
 
-        # Inspect the commit and PR step
+        # Inspect the preparation and commit/PR steps
+        prep_marker = "- name: Prepare override PR body and clean non-override files"
         step_marker = "- name: Commit and open or update Pull Request"
+        self.assertIn(prep_marker, sync_job_block)
         self.assertIn(step_marker, sync_job_block)
-        step_block = sync_job_block[sync_job_block.index(step_marker) :]
+        prep_start = sync_job_block.index(prep_marker)
+        step_start = sync_job_block.index(step_marker)
+        self.assertLess(
+            prep_start,
+            step_start,
+            "sync_approved_overrides.yml must prepare the override PR body before calling sync-automation-pr",
+        )
+        prep_block = sync_job_block[prep_start:step_start]
+        step_block = sync_job_block[step_start:]
 
-        # Prefer PR_AUTO_UPDATE_TOKEN with GITHUB_TOKEN fallback + ::warning::
-        self.assertIn("PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}", step_block)
-        self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
+        self.assertIn("if: steps.changes.outputs.has_changes == 'true'", prep_block)
+        self.assertIn(
+            "git checkout -- games/ es/games/ sitemap.xml 2>/dev/null || true", prep_block
+        )
+        self.assertIn("OVERRIDE_SYNC_MANIFEST_START", prep_block)
+        self.assertIn("REVIEW_SYNC_MANIFEST_START", prep_block)
+        self.assertIn("/tmp/override_pr_body.md", prep_block)
+
+        # Commit and PR step must delegate to ./.github/actions/sync-automation-pr with expected inputs
+        self.assertIn("if: steps.changes.outputs.has_changes == 'true'", step_block)
+        self.assertIn("uses: ./.github/actions/sync-automation-pr", step_block)
         self.assertNotIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
-        self.assertRegex(
-            step_block,
-            r'if \[ -n "\$PR_AUTO_UPDATE_TOKEN" \]; then\s+export GH_TOKEN="\$PR_AUTO_UPDATE_TOKEN"',
-            "sync_approved_overrides.yml must prefer PR_AUTO_UPDATE_TOKEN for GH_TOKEN",
-        )
-        self.assertRegex(
-            step_block,
-            r'export GH_TOKEN="\$DEFAULT_GITHUB_TOKEN"\s+echo "::warning::',
-            "sync_approved_overrides.yml must emit a ::warning:: when falling back to GITHUB_TOKEN",
-        )
-
-        # Resolve remote SHA and fetch remote branch with ephemeral auth header before --force-with-lease
-        auth_prefix = (
-            r"GIT_CONFIG_COUNT=1\s+\\\s+"
-            r'GIT_CONFIG_KEY_0="http\.https://github\.com/\.extraheader"\s+\\\s+'
-            r'GIT_CONFIG_VALUE_0="\$AUTH_HEADER"\s+\\\s+'
-        )
-        ls_remote_match = re.search(
-            auth_prefix + r'git ls-remote --heads origin "refs/heads/\$BRANCH"',
-            step_block,
-        )
-        self.assertIsNotNone(
-            ls_remote_match,
-            "sync_approved_overrides.yml must query remote branch SHA with ephemeral GIT_CONFIG_* auth",
-        )
-        fetch_match = re.search(
-            auth_prefix
-            + r'git fetch --no-tags --depth=1 origin "\+refs/heads/\$BRANCH:refs/remotes/origin/\$BRANCH"',
-            step_block,
-        )
-        self.assertIsNotNone(
-            fetch_match,
-            "sync_approved_overrides.yml must fetch the remote sync branch ref with --no-tags --depth=1 and ephemeral GIT_CONFIG_* auth",
-        )
-        push_match = re.search(
-            auth_prefix
-            + r'git push --force-with-lease="refs/heads/\$BRANCH:\$REMOTE_SHA" origin "\$BRANCH"',
-            step_block,
-        )
-        self.assertIsNotNone(
-            push_match,
-            "sync_approved_overrides.yml must push with explicit --force-with-lease ref and REMOTE_SHA",
-        )
-        self.assertNotIn(
-            'git push --force-with-lease origin "$BRANCH"',
-            step_block,
-            "sync_approved_overrides.yml must not use bare --force-with-lease without explicit REMOTE_SHA",
-        )
-        assert ls_remote_match is not None and fetch_match is not None and push_match is not None
-        self.assertLess(
-            ls_remote_match.start(),
-            fetch_match.start(),
-            "git ls-remote must run before git fetch",
-        )
-        self.assertLess(
-            fetch_match.start(),
-            push_match.start(),
-            "git fetch must run before git push --force-with-lease",
-        )
-
-        # PR body uses --body-file for both edit and create
-        self.assertRegex(
-            step_block,
-            r"gh pr create\b[\s\S]*--body-file\s+",
-            "gh pr create must pass the description via --body-file",
-        )
-        self.assertRegex(
-            step_block,
-            r"gh pr edit\b[\s\S]*--body-file\s+",
-            "gh pr edit must refresh existing PR descriptions via --body-file",
-        )
+        for expected_input in (
+            "branch: chore/sync-approved-overrides",
+            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json'",
+            "commit-message: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs'",
+            "pr-title: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews'",
+            "pr-body-file: /tmp/override_pr_body.md",
+            "pr-auto-update-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}",
+            "default-github-token: ${{ secrets.GITHUB_TOKEN }}",
+        ):
+            self.assertIn(
+                expected_input,
+                step_block,
+                f"sync_approved_overrides.yml must pass {expected_input!r} to sync-automation-pr",
+            )
+        self.assertNotIn("git push --force-with-lease", step_block)
+        self.assertNotIn("gh pr create", step_block)
 
         # mark-overrides-applied must enforce same-repository merge guard
         self.assertIn(

@@ -108,47 +108,11 @@ jobs:
         run: |
           python3 scripts/verify_ci.py
 
-      - name: Commit and open or update Pull Request
+      - name: Prepare override PR body and clean non-override files
         if: steps.changes.outputs.has_changes == 'true'
-        env:
-          PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
-          DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -n "$PR_AUTO_UPDATE_TOKEN" ]; then
-            export GH_TOKEN="$PR_AUTO_UPDATE_TOKEN"
-          else
-            export GH_TOKEN="$DEFAULT_GITHUB_TOKEN"
-            echo "::warning::PR_AUTO_UPDATE_TOKEN is not configured; falling back to GITHUB_TOKEN. Pull request CI checks (ci.yml, deploy.yml, and lint.yml) will not trigger until PR_AUTO_UPDATE_TOKEN is configured."
-          fi
-
-          BRANCH="chore/sync-approved-overrides"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
           # Keep the PR focused solely on the updated daily_*_games.csv and override ledger files
           git checkout -- games/ es/games/ sitemap.xml 2>/dev/null || true
-
-          git checkout -B "$BRANCH"
-          git add -- daily_*_games.csv data/approved_override_ledger.json
-          git commit -m "chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs"
-
-          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-          REMOTE_SHA="$(
-            GIT_CONFIG_COUNT=1 \
-            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-              git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{print $1}'
-          )"
-          if [ -n "$REMOTE_SHA" ]; then
-            GIT_CONFIG_COUNT=1 \
-            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-              git fetch --no-tags --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
-          fi
-          GIT_CONFIG_COUNT=1 \
-          GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-          GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-            git push --force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA" origin "$BRANCH"
 
           python3 - <<'PY'
           import json
@@ -207,17 +171,17 @@ jobs:
           Path("/tmp/override_pr_body.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
           PY
 
-          EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
-          if [ -n "$EXISTING_PR" ]; then
-            gh pr edit "$EXISTING_PR" --body-file /tmp/override_pr_body.md
-            echo "Updated existing pull request #${EXISTING_PR} on branch ${BRANCH}."
-          else
-            gh pr create \
-              --base main \
-              --head "$BRANCH" \
-              --title "chore(overrides): sync human-approved AI VAR overrides & puzzle reviews" \
-              --body-file /tmp/override_pr_body.md
-          fi
+      - name: Commit and open or update Pull Request
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: ./.github/actions/sync-automation-pr
+        with:
+          branch: chore/sync-approved-overrides
+          add-paths: 'daily_*_games.csv data/approved_override_ledger.json'
+          commit-message: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs'
+          pr-title: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews'
+          pr-body-file: /tmp/override_pr_body.md
+          pr-auto-update-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+          default-github-token: ${{ secrets.GITHUB_TOKEN }}
 
   mark-overrides-applied:
     name: Stamp Applied Date After PR Merge
