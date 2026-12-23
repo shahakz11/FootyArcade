@@ -1,13 +1,14 @@
 // Pure stateless URL challenge payload codec and display-name storage helpers
 
-export const CHALLENGE_SCHEMA_VERSION = 1;
+export const CHALLENGE_SCHEMA_VERSION = 2;
 export const CHALLENGE_NAME_STORAGE_KEY = 'fa_challenge_name';
 const MAX_CHALLENGE_NAME_LEN = 16;
-const MAX_ENCODED_LEN = 200;
+const MAX_ENCODED_LEN = 220;
 const MAX_REASONABLE_SCORE = 100;
 const MAX_REASONABLE_LIVES = 20;
 const MAX_REASONABLE_RARITY = 10000;
 const MAX_REASONABLE_TIME_SEC = 86400;
+const MAX_REASONABLE_PUZZLE_NUM = 100000;
 const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
 const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
@@ -97,6 +98,8 @@ export const isValidStats = (s, m, l) =>
 
 const isValidRarity = (r) => Number.isInteger(r) && r >= 0 && r <= MAX_REASONABLE_RARITY;
 const isValidTimeSec = (t) => Number.isInteger(t) && t >= 1 && t <= MAX_REASONABLE_TIME_SEC;
+const isValidGameId = (g) => typeof g === 'string' && /^[a-z0-9_]{2,32}$/.test(g);
+const isValidPuzzleNum = (p) => Number.isInteger(p) && p >= 1 && p <= MAX_REASONABLE_PUZZLE_NUM;
 
 export function encodeChallengePayload(payload) {
   if (!payload || typeof payload !== 'object') return '';
@@ -119,6 +122,16 @@ export function encodeChallengePayload(payload) {
     const t = Math.round(Number(rawTime));
     if (isValidTimeSec(t)) compact.t = t;
   }
+  const rawGameId = payload.gameId ?? payload.g;
+  if (rawGameId != null && rawGameId !== '') {
+    const g = String(rawGameId).trim().toLowerCase();
+    if (isValidGameId(g)) compact.g = g;
+  }
+  const rawPuzzle = payload.puzzleNum ?? payload.p;
+  if (rawPuzzle != null && rawPuzzle !== '') {
+    const p = Number(rawPuzzle);
+    if (isValidPuzzleNum(p)) compact.p = p;
+  }
   try {
     return toBase64Url(JSON.stringify(compact));
   } catch (_) {
@@ -135,22 +148,25 @@ export function decodeChallengePayload(encoded) {
   } catch (_) {
     return null;
   }
+  const isSupportedVersion = parsed?.v === 1 || parsed?.v === CHALLENGE_SCHEMA_VERSION;
   const outcome =
     parsed &&
     typeof parsed === 'object' &&
     !Array.isArray(parsed) &&
-    parsed.v === CHALLENGE_SCHEMA_VERSION &&
+    isSupportedVersion &&
     isValidStats(parsed.s, parsed.m, parsed.l) &&
     (parsed.n === undefined || typeof parsed.n === 'string') &&
     (parsed.r === undefined || isValidRarity(parsed.r)) &&
     (parsed.t === undefined || isValidTimeSec(parsed.t)) &&
+    (parsed.g === undefined || isValidGameId(parsed.g)) &&
+    (parsed.p === undefined || isValidPuzzleNum(parsed.p)) &&
     typeof parsed.o === 'string'
       ? CODE_TO_OUTCOME[parsed.o]
       : null;
   if (!outcome) return null;
 
   const decoded = {
-    version: CHALLENGE_SCHEMA_VERSION,
+    version: parsed.v,
     score: parsed.s,
     maxScore: parsed.m,
     lives: parsed.l,
@@ -159,5 +175,7 @@ export function decodeChallengePayload(encoded) {
   };
   if (parsed.r !== undefined) decoded.rarityScore = parsed.r;
   if (parsed.t !== undefined) decoded.solveTimeSec = parsed.t;
+  if (parsed.g !== undefined) decoded.gameId = parsed.g;
+  if (parsed.p !== undefined) decoded.puzzleNum = parsed.p;
   return decoded;
 }
