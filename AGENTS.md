@@ -48,7 +48,7 @@ This repository contains **two separate** clasp configurations:
 
 ### CI `CLASPRC_JSON` Secret Setup & Stateful Push Detection
 
-`.github/workflows/deploy.yml` automatically deploys Apps Script ahead of Firebase Hosting whenever a push to `main` modifies `google-apps-script.js`, `gas/**`, or `scripts/deploy_gas.py`, or when triggered manually via `workflow_dispatch` with `deploy_gas: true` (midnight cronjob dispatches omit inputs, so `deploy_gas` defaults to `false`; `pull_request` and `schedule` runs always evaluate `deploy_gas=false`).
+`.github/workflows/deploy.yml` automatically deploys Apps Script ahead of Firebase Hosting whenever a `push` to `main` or scheduled (`schedule`) run detects changes to `google-apps-script.js`, `gas/**`, or `scripts/deploy_gas.py` since the last successful deploy commit, or when triggered manually via `workflow_dispatch` with `deploy_gas: true` (midnight cronjob dispatches omit inputs, so `deploy_gas` defaults to `false`; `pull_request` runs always evaluate `deploy_gas=false`).
 
 How `detect_changes` stays resilient across rapid merges and cancelled push runs:
 - Checks out full git history (`fetch-depth: 0`) with job-scoped read-only `actions: read` alongside `contents: read` (top-level workflow permissions remain `contents: read`).
@@ -75,7 +75,7 @@ To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
 
 ## Pre-Commit, Linting, Formatting & Typechecking
 
-All Python, JavaScript, TypeScript, CSS source files, shell scripts (`.command`/`.sh`), and GitHub Actions workflow files (plus structural YAML/JSON/AST/merge-conflict/whitespace hygiene) are checked locally via `pre-commit` and enforced in strict mode on every pull request by `.github/workflows/lint.yml` (`python`, `javascript`, `typescript`, and `repo-hygiene` jobs), and on every push to `main` and manual deploy via the `lint_gate` reusable workflow call inside `.github/workflows/deploy.yml`.
+All Python, JavaScript, TypeScript, CSS source files, shell scripts (`.command`/`.sh`), and GitHub Actions workflow files (plus structural YAML/JSON/AST/merge-conflict/whitespace hygiene) are checked locally via `pre-commit` and enforced in strict mode on every pull request by `.github/workflows/lint.yml` (`python`, `javascript`, `typescript`, and `repo-hygiene` jobs), and on every push to `main`, scheduled deploy, and manual deploy via the `lint_gate` reusable workflow call inside `.github/workflows/deploy.yml`.
 
 ### One-Time Setup
 
@@ -131,7 +131,7 @@ Requires **Python 3.13** (pinned in `.python-version`, standard library only for
 `.github/workflows/deploy.yml` acts as the single atomic release gate on `main` by invoking `.github/workflows/ci.yml` (`ci_gate`) and `.github/workflows/lint.yml` (`lint_gate`) as reusable workflows (`workflow_call`):
 
 - **`push` to `main` & manual `workflow_dispatch`**: `deploy.yml` runs `ci_gate` and `lint_gate` in parallel with `detect_changes`, `compile_and_stage`, `attest_site`, `verify_daily_puzzles`, and `verify_puzzle_integrity`. Production release jobs (`deploy_gas`, `deploy_gas_outreach`, and `deploy`) require both `needs.ci_gate.result == 'success'` and `needs.lint_gate.result == 'success'` (in addition to `!cancelled()` and all internal stage gates), blocking any failing or cancelled commit from shipping to Firebase Hosting or Google Apps Script. Because `ci.yml` and `lint.yml` no longer declare a standalone `push` trigger, each push to `main` executes the full CI and lint suites once inside the unified deploy graph.
-- **Scheduled daily rollover (`schedule`, `00:02 UTC`)**: `ci_gate` and `lint_gate` are skipped on already-verified `main` commits, while `compile_and_stage`, `attest_site`, `verify_daily_puzzles`, `verify_puzzle_integrity`, and `detect_changes` still run and gate `deploy` (which allows `skipped` results for `ci_gate`/`lint_gate` exclusively when `github.event_name == 'schedule'`).
+- **Scheduled daily rollover (`schedule`, `00:02 UTC`)**: Executes `ci_gate`, `lint_gate`, `compile_and_stage`, `attest_site`, `verify_daily_puzzles`, `verify_puzzle_integrity`, and stateful Apps Script change detection (`detect_changes`, diffing against the last successful deploy commit). Production release jobs (`deploy_gas`, `deploy_gas_outreach`, and `deploy`) strictly require both `needs.ci_gate.result == 'success'` and `needs.lint_gate.result == 'success'` (with no skipped-gate bypass), shipping any pending Apps Script changes ahead of Firebase Hosting only when `main` is green.
 - **Pull requests targeting `main` (`pull_request`)**: `.github/workflows/ci.yml`, `.github/workflows/lint.yml`, and the dry-run verification jobs in `.github/workflows/deploy.yml` run independently in parallel with all existing check names unchanged; `ci_gate`, `lint_gate`, `attest_site`, `deploy_gas`, `deploy_gas_outreach`, and `deploy` do not execute on PRs.
 
 Run the full blocking deploy-gate pull-request verification suite locally:
@@ -163,7 +163,7 @@ Notes:
 
 ### Parallel Test & Build CI Suite (`.github/workflows/ci.yml`)
 
-`.github/workflows/ci.yml` runs on every `pull_request` to `main`, via manual `workflow_dispatch`, and as the `ci_gate` reusable workflow (`workflow_call`) inside `.github/workflows/deploy.yml` on `push` to `main` and manual deploys:
+`.github/workflows/ci.yml` runs on every `pull_request` to `main`, via manual `workflow_dispatch`, and as the `ci_gate` reusable workflow (`workflow_call`) inside `.github/workflows/deploy.yml` on `push` to `main`, scheduled deploys, and manual deploys:
 
 1. **JavaScript Tests (`js-tests`)** — Node.js 22, zero dependencies:
    ```bash
