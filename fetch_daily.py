@@ -3128,8 +3128,8 @@ def load_top_scorers(puzzle_num):
                 "player_id": player_id,
                 "player_name": r.get("player_name", ""),
                 "club_name": r.get("club_name", ""),
-                "goals": int(float(r.get("goals", "0"))),
-                "appearances": int(float(r.get("appearances", "0"))),
+                "goals": int(float((r.get("goals") or "").strip() or "0")),
+                "appearances": int(float((r.get("appearances") or "").strip() or "0")),
                 "nationality": r.get("nationality", ""),
             }
         )
