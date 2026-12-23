@@ -2301,23 +2301,24 @@
     utmTerm: '',
   });
 
-  function readRawChallengeParam(loc = typeof window !== 'undefined' ? window.location : null) {
+  const readRawParam = (
+    key,
+    hashFirst,
+    loc = typeof window !== 'undefined' ? window.location : null
+  ) => {
     try {
-      const getC = (s) => new URLSearchParams(s || '').get('c');
-      return loc ? (getC((loc.hash || '').replace(/^#/, '')) ?? getC(loc.search)) : null;
+      if (!loc) return null;
+      const g = (s) => new URLSearchParams(s || '').get(key);
+      const h = (loc.hash || '').replace(/^#/, '');
+      return hashFirst ? (g(h) ?? g(loc.search)) : (g(loc.search) ?? g(h));
     } catch (_) {
       return null;
     }
-  }
+  };
 
-  function readRawOpenChallengeParam(loc = typeof window !== 'undefined' ? window.location : null) {
-    try {
-      const getOc = (s) => new URLSearchParams(s || '').get('oc');
-      return loc ? (getOc(loc.search) ?? getOc((loc.hash || '').replace(/^#/, ''))) : null;
-    } catch (_) {
-      return null;
-    }
-  }
+  const readRawChallengeParam = (loc) => readRawParam('c', true, loc);
+
+  const readRawOpenChallengeParam = (loc) => readRawParam('oc', false, loc);
 
   /**
    * Captures and returns non-identifying landing campaign attribution
@@ -2347,16 +2348,25 @@
 
       const prevStoredSource = readAttributionStorage('fa_url_source');
       const refSource = resolveReferrerSource();
-      const rawC =
-        !explicitUrlSource && !prevStoredSource && !refSource ? readRawChallengeParam() : '';
-      const hasChallengeFallback = Boolean(
-        typeof rawC === 'string' && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
-      );
-      const urlSource =
-        explicitUrlSource ||
-        prevStoredSource ||
-        refSource ||
-        (hasChallengeFallback ? 'challenge_link' : '');
+      let urlSource = explicitUrlSource || prevStoredSource || refSource;
+      let isChallengeFallback = false;
+      if (!urlSource) {
+        const rawC = readRawChallengeParam();
+        if (
+          typeof rawC === 'string' &&
+          rawC.length % 4 !== 1 &&
+          /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
+        ) {
+          urlSource = 'challenge_link';
+          isChallengeFallback = true;
+        } else {
+          const rawOc = readRawOpenChallengeParam();
+          if (typeof rawOc === 'string' && /^[a-z0-9_-]{6,24}$/i.test(rawOc.trim())) {
+            urlSource = 'open_challenge_link';
+            isChallengeFallback = true;
+          }
+        }
+      }
       if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
 
       const sourceChanged = Boolean(
@@ -2377,7 +2387,7 @@
 
       const resolvedMedium =
         g('utm_medium') ||
-        (hasChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
+        (isChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
 
       return {
         urlSource,
@@ -2620,10 +2630,12 @@
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
-    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
+    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
       ','
     )
   );
+  const isProtectedPreConsent = (e) =>
+    PROTECTED_PRE_CONSENT_EVENTS.has(e) || String(e || '').startsWith('open_challenge_');
   const BATCH_MAX_COUNT = 10;
   const BATCH_FLUSH_DELAY_MS = 5000;
   const BATCH_MAX_BYTES = 50000;
@@ -2643,18 +2655,32 @@
     let bytes = 0;
     for (let i = 0; i < str.length; i++) {
       const code = str.charCodeAt(i);
-      if (code < 0x80) {
-        bytes += 1;
-      } else if (code < 0x800) {
-        bytes += 2;
-      } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
-        bytes += 4;
-        i++;
-      } else {
-        bytes += 3;
-      }
+      bytes +=
+        code < 0x80
+          ? 1
+          : code < 0x800
+            ? 2
+            : code >= 0xd800 && code <= 0xdbff && i + 1 < str.length
+              ? (i++, 4)
+              : 3;
     }
     return bytes;
+  }
+
+  const batchBytes = (events) => getUtf8ByteLength(serializeBatchEnvelope(events));
+
+  function canDispatchAnalytics() {
+    if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
+    if (typeof window !== 'undefined' && window.location) {
+      const { hostname: host, pathname: path } = window.location;
+      if (
+        !PROD_HOST_RE.test(host) ||
+        path.includes('/templates/') ||
+        path.endsWith('_template.html')
+      )
+        return false;
+    }
+    return true;
   }
 
   function serializeBatchEnvelope(events) {
@@ -2710,28 +2736,13 @@
     const useBeacon = Boolean(options?.useBeacon || pendingBatchUseBeacon);
     pendingBatchUseBeacon = false;
 
-    if (FootyConsent.getConsent() !== 'granted') {
-      outboundBatchQueue.length = 0;
-      return 0;
-    }
     if (
+      FootyConsent.getConsent() !== 'granted' ||
       !outboundBatchQueue.length ||
-      !FEEDBACK_WEBHOOK_URL ||
-      FEEDBACK_WEBHOOK_URL.includes('XXXX')
+      !canDispatchAnalytics()
     ) {
       outboundBatchQueue.length = 0;
       return 0;
-    }
-    if (typeof window !== 'undefined' && window.location) {
-      const { hostname: host, pathname: path } = window.location;
-      if (
-        !PROD_HOST_RE.test(host) ||
-        path.includes('/templates/') ||
-        path.endsWith('_template.html')
-      ) {
-        outboundBatchQueue.length = 0;
-        return 0;
-      }
     }
 
     const pending = outboundBatchQueue.splice(0, outboundBatchQueue.length);
@@ -2741,10 +2752,7 @@
     for (const item of pending) {
       if (chunk.length > 0) {
         const candidate = [...chunk, item];
-        if (
-          candidate.length > BATCH_SERVER_MAX_EVENTS ||
-          getUtf8ByteLength(serializeBatchEnvelope(candidate)) > BATCH_MAX_BYTES
-        ) {
+        if (candidate.length > BATCH_SERVER_MAX_EVENTS || batchBytes(candidate) > BATCH_MAX_BYTES) {
           dispatchBatchPayload(serializeBatchEnvelope(chunk), useBeacon);
           sentChunks++;
           chunk = [item];
@@ -2797,10 +2805,7 @@
 
     if (outboundBatchQueue.length > 0) {
       const projected = [...outboundBatchQueue, payload];
-      if (
-        projected.length > BATCH_SERVER_MAX_EVENTS ||
-        getUtf8ByteLength(serializeBatchEnvelope(projected)) > BATCH_MAX_BYTES
-      ) {
+      if (projected.length > BATCH_SERVER_MAX_EVENTS || batchBytes(projected) > BATCH_MAX_BYTES) {
         flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
       }
     }
@@ -2810,7 +2815,7 @@
     if (batchHoldDepth > 0) {
       if (
         outboundBatchQueue.length >= BATCH_SERVER_MAX_EVENTS ||
-        getUtf8ByteLength(serializeBatchEnvelope(outboundBatchQueue)) >= BATCH_MAX_BYTES
+        batchBytes(outboundBatchQueue) >= BATCH_MAX_BYTES
       ) {
         flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
       }
@@ -2820,7 +2825,7 @@
     if (
       forceFlush ||
       outboundBatchQueue.length >= BATCH_MAX_COUNT ||
-      getUtf8ByteLength(serializeBatchEnvelope(outboundBatchQueue)) >= BATCH_MAX_BYTES
+      batchBytes(outboundBatchQueue) >= BATCH_MAX_BYTES
     ) {
       flushAnalyticsBatch({ useBeacon: useBeacon || pendingBatchUseBeacon });
       return;
@@ -2936,10 +2941,8 @@
         if (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) return;
         if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
         if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
-          if (!PROTECTED_PRE_CONSENT_EVENTS.has(eventName)) return;
-          const i = preConsentQueue.findIndex(
-            (q) => !PROTECTED_PRE_CONSENT_EVENTS.has(q.eventName)
-          );
+          if (!isProtectedPreConsent(eventName)) return;
+          const i = preConsentQueue.findIndex((q) => !isProtectedPreConsent(q.eventName));
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
@@ -2954,21 +2957,9 @@
       return;
     }
 
-    if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
-      return;
-    }
+    if (!canDispatchAnalytics()) return;
 
     params = params && typeof params === 'object' ? params : {};
-
-    if (typeof window !== 'undefined' && window.location) {
-      const { hostname: host, pathname: path } = window.location;
-      if (
-        !PROD_HOST_RE.test(host) ||
-        path.includes('/templates/') ||
-        path.endsWith('_template.html')
-      )
-        return;
-    }
 
     if (eventName === 'page_view') {
       if (runtimeState.hasTrackedPageView) return;
@@ -3066,7 +3057,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;

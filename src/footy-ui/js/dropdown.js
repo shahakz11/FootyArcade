@@ -1,5 +1,14 @@
 // Unified accessible autocomplete combobox component
-import { $id, $el, isSpanishLocale, prefersReducedMotion, _tKey } from './core.js';
+import {
+  $id,
+  $el,
+  isSpanishLocale,
+  prefersReducedMotion,
+  _tKey,
+  faIconSvg,
+  ICON_CLOSE,
+  ICON_WARNING,
+} from './core.js';
 import { showGuessError } from './accessibility.js';
 import {
   FAST_DIACRITIC_MAP,
@@ -14,10 +23,12 @@ const getNat = (p) =>
   (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
 const getPos = (p) => (p && (p.Position || p.position)) || '';
 
+const ALL_SUFFIX_RE = /\(\s*all\s*\)$/i;
+
 export function formatPlayerBadge(p) {
   if (!p || typeof p !== 'object') return '';
   const name = p.Name || p.name || p.player_name || '';
-  if (name && /\(\s*all\s*\)$/i.test(name)) return '';
+  if (name && ALL_SUFFIX_RE.test(name)) return '';
   const rawNat = getNat(p);
   const rawPos = getPos(p);
   const i18n = typeof FootyI18n !== 'undefined' ? FootyI18n : null;
@@ -97,18 +108,6 @@ export function FootyDropdown(cfg) {
     else el?.setAttribute?.(name, '');
   }
 
-  function i18nText(key, params, fallback) {
-    const translated = typeof FootyI18n !== 'undefined' && FootyI18n.t?.(key, params);
-    if (translated && translated !== key) return translated;
-    if (params && typeof params === 'object') {
-      return Object.keys(params).reduce(
-        (str, k) => str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k])),
-        fallback
-      );
-    }
-    return fallback;
-  }
-
   const placeholderText = input.getAttribute?.('placeholder') || input.placeholder || '';
   const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
 
@@ -136,9 +135,10 @@ export function FootyDropdown(cfg) {
   if (!hasProgrammaticLabel) {
     const fallbackName =
       placeholderText.replace(/\.+$/, '').trim() ||
-      (isClubDropdown
-        ? i18nText('label_guess_club', null, 'Guess club')
-        : i18nText('label_guess_player', null, 'Guess player'));
+      _tKey(
+        isClubDropdown ? 'label_guess_club' : 'label_guess_player',
+        `Guess ${isClubDropdown ? 'club' : 'player'}`
+      );
     input.setAttribute('aria-label', fallbackName);
   }
 
@@ -164,9 +164,10 @@ export function FootyDropdown(cfg) {
   const listboxLabel =
     cfg.listboxLabel ||
     existingListAriaLabel ||
-    (isClubDropdown
-      ? i18nText('listbox_matching_clubs', null, 'Matching clubs')
-      : i18nText('listbox_matching_players', null, 'Matching players'));
+    _tKey(
+      isClubDropdown ? 'listbox_matching_clubs' : 'listbox_matching_players',
+      `Matching ${isClubDropdown ? 'clubs' : 'players'}`
+    );
   listboxEl.setAttribute('aria-label', listboxLabel);
 
   const feedbackEl = ensureChild(feedbackId, 'fa-dropdown-feedback hidden');
@@ -188,7 +189,7 @@ export function FootyDropdown(cfg) {
   // Inline clear button inside input's relative wrapper (guarded for headless tests without parentNode)
   const clearBtnId = `${cfg.inputId}-clear-btn`;
   let clearBtn = null;
-  const clearBtnLabel = () => i18nText('clear_search_aria', null, 'Clear search');
+  const clearBtnLabel = () => _tKey('clear_search_aria', 'Clear search');
   const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
 
   function syncClearButton() {
@@ -220,18 +221,10 @@ export function FootyDropdown(cfg) {
     if (!clearBtn) {
       clearBtn = $el('button');
       clearBtn.id = clearBtnId;
-      clearBtn.type = 'button';
-      clearBtn.setAttribute('type', 'button');
       clearBtn.className = 'fa-dropdown-clear-btn hidden';
-      clearBtn.setAttribute('aria-label', clearBtnLabel());
-      clearBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+      clearBtn.innerHTML = faIconSvg(ICON_CLOSE, 16, '', '', 2.2);
       clearBtnParent.appendChild(clearBtn);
     } else {
-      clearBtn.id = clearBtnId;
-      clearBtn.type = 'button';
-      clearBtn.setAttribute('type', 'button');
-      clearBtn.setAttribute('aria-label', clearBtnLabel());
       if (clearBtn._faOnMouseDown) {
         clearBtn.removeEventListener?.('mousedown', clearBtn._faOnMouseDown);
       }
@@ -239,6 +232,9 @@ export function FootyDropdown(cfg) {
         clearBtn.removeEventListener?.('click', clearBtn._faOnClick);
       }
     }
+    clearBtn.type = 'button';
+    clearBtn.setAttribute('type', 'button');
+    clearBtn.setAttribute('aria-label', clearBtnLabel());
     clearBtn._faOnMouseDown = handleClearMouseDown;
     clearBtn._faOnClick = handleClearClick;
     clearBtn.addEventListener('mousedown', handleClearMouseDown);
@@ -429,27 +425,33 @@ export function FootyDropdown(cfg) {
     clearTimeout(statusTimer);
   }
 
-  function showLoading() {
-    listboxEl.innerHTML = '';
+  function showFeedbackOnly(row, announceMsg) {
     listboxEl.classList.add('hidden');
-    feedbackEl.innerHTML = '';
-    activeIndex = -1;
-    currentItems = [];
-    removeAttr(input, 'aria-activedescendant');
-    const row = $el('div');
-    row.className = 'fa-dropdown-loading';
-    row.setAttribute('role', 'status');
-    row.setAttribute('aria-live', 'polite');
-    row.textContent = i18nText(
-      'searching',
-      null,
-      isSpanishLocale() ? 'Buscando...' : 'Searching...'
-    );
     feedbackEl.appendChild(row);
     feedbackEl.classList.remove('hidden');
     list.classList.remove('hidden');
     positionList();
     input.setAttribute('aria-expanded', 'false');
+    if (announceMsg) announceStatus(announceMsg);
+  }
+
+  const mkEl = (tag, cls) => {
+    const e = $el(tag);
+    if (cls) e.className = cls;
+    return e;
+  };
+
+  function showLoading() {
+    listboxEl.innerHTML = '';
+    feedbackEl.innerHTML = '';
+    activeIndex = -1;
+    currentItems = [];
+    removeAttr(input, 'aria-activedescendant');
+    const row = mkEl('div', 'fa-dropdown-loading');
+    row.setAttribute('role', 'status');
+    row.setAttribute('aria-live', 'polite');
+    row.textContent = _tKey('searching', isSpanishLocale() ? 'Buscando...' : 'Searching...');
+    showFeedbackOnly(row);
   }
 
   function indexItem(item, rank) {
@@ -729,6 +731,15 @@ export function FootyDropdown(cfg) {
       const value = isObj ? item._v : 0;
       const itemRank = isObj && typeof item._r === 'number' ? item._r : rank;
 
+      const matchTier = (norm, ws) =>
+        norm === normQ || ws.indexOf(normQ) !== -1
+          ? 1
+          : norm.startsWith(normQ) || ws.some((w) => w.startsWith(normQ))
+            ? 2
+            : norm.includes(normQ)
+              ? 3
+              : 99;
+
       let matches = normCleanLabel.includes(normQ) || normLabel.includes(normQ);
       let matchedAlias = null;
       let bestAliasTier = 99;
@@ -736,44 +747,21 @@ export function FootyDropdown(cfg) {
       if (aliases) {
         for (let j = 0; j < aliases.length; j++) {
           const al = aliases[j];
-          const normA = al.norm;
-          let currentAliasTier = 99;
-          if (normA === normQ || al.words.indexOf(normQ) !== -1) {
-            currentAliasTier = 1;
-          } else if (normA.startsWith(normQ) || al.words.some((w) => w.startsWith(normQ))) {
-            currentAliasTier = 2;
-          } else if (normA.includes(normQ)) {
-            currentAliasTier = 3;
-          }
-
-          if (currentAliasTier < 99) {
+          const t = matchTier(al.norm, al.words);
+          if (t < 99) {
             matches = true;
-            if (currentAliasTier < bestAliasTier) {
-              bestAliasTier = currentAliasTier;
+            if (t < bestAliasTier) {
+              bestAliasTier = t;
               matchedAlias = al.raw;
             }
           }
         }
       }
 
-      if (!matches && cfg.filterFn) {
-        matches = cfg.filterFn(item, query);
-      }
-
+      if (!matches && cfg.filterFn) matches = cfg.filterFn(item, query);
       if (!matches) return;
 
-      let tier = 4;
-      if (normCleanLabel === normQ || words.indexOf(normQ) !== -1) {
-        tier = 1;
-      } else if (normCleanLabel.startsWith(normQ) || words.some((w) => w.startsWith(normQ))) {
-        tier = 2;
-      } else if (normCleanLabel.includes(normQ)) {
-        tier = 3;
-      }
-
-      if (bestAliasTier < tier) {
-        tier = bestAliasTier;
-      }
+      const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
 
       const entry = {
         item,
@@ -804,25 +792,17 @@ export function FootyDropdown(cfg) {
         const dataLen = data.length;
         const poolIdx = getPoolIndex(data);
 
+        const bucket = poolIdx.b.get(prefixKey);
+        if (bucket) {
+          for (let i = 0; i < bucket.length; i++) evaluateItem(bucket[i], bucket[i]._r);
+        }
+
         if (poolIdx.d) {
-          const bucket = poolIdx.b.get(prefixKey);
-          if (bucket) {
-            for (let i = 0; i < bucket.length; i++) {
-              evaluateItem(bucket[i], bucket[i]._r);
-            }
-          }
           substringFallbackPools.push({ data, bucket, limit: dataLen });
         } else {
           // Cold first-keystroke before idle indexing completes:
-          // 1) Evaluate items already indexed in the matching prefix bucket
           if (tColdStart === 0) tColdStart = nowMs();
           const prevIndexedCount = poolIdx.n;
-          const bucket = poolIdx.b.get(prefixKey);
-          if (bucket) {
-            for (let i = 0; i < bucket.length; i++) {
-              evaluateItem(bucket[i], bucket[i]._r);
-            }
-          }
           if (dataLen > syncThreshold && nowMs() - tColdStart >= 6) {
             coldBudgetExhausted = true;
           }
@@ -1137,30 +1117,24 @@ export function FootyDropdown(cfg) {
   }
 
   function buildErrorRow(message, isFooter) {
-    const row = $el('div');
-    row.className = isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error';
+    const row = mkEl('div', isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error');
     row.setAttribute('data-fa-dropdown-error', isFooter ? 'partial' : 'empty');
 
-    const content = $el('div');
-    content.className = 'fa-dropdown-error-content';
+    const content = mkEl('div', 'fa-dropdown-error-content');
 
-    const icon = $el('span');
-    icon.className = 'fa-dropdown-error-icon';
+    const icon = mkEl('span', 'fa-dropdown-error-icon');
     icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>';
+    icon.innerHTML = faIconSvg(ICON_WARNING, 16, '', '', 2.2);
     content.appendChild(icon);
 
-    const text = $el('span');
-    text.className = 'fa-dropdown-error-text';
+    const text = mkEl('span', 'fa-dropdown-error-text');
     text.textContent = message;
     content.appendChild(text);
 
-    const retryBtn = $el('button');
+    const retryBtn = mkEl('button', 'fa-dropdown-retry-btn');
     retryBtn.type = 'button';
     retryBtn.setAttribute('type', 'button');
-    retryBtn.className = 'fa-dropdown-retry-btn';
-    retryBtn.textContent = i18nText('catalog_retry', null, 'Retry');
+    retryBtn.textContent = _tKey('catalog_retry', 'Retry');
     retryBtn.addEventListener('click', (e) => {
       e?.preventDefault?.();
       e?.stopPropagation?.();
@@ -1192,43 +1166,26 @@ export function FootyDropdown(cfg) {
 
     if (!items.length) {
       if (fetchError) {
-        const errMsg = i18nText(
+        const errMsg = _tKey(
           isClubDropdown ? 'catalog_error_clubs' : 'catalog_error_players',
-          null,
           `Could not load ${isClubDropdown ? 'club' : 'player'} list. Check your connection.`
         );
-        listboxEl.classList.add('hidden');
-        feedbackEl.appendChild(buildErrorRow(errMsg, false));
-        feedbackEl.classList.remove('hidden');
-        list.classList.remove('hidden');
-        positionList();
-        input.setAttribute('aria-expanded', 'false');
-        announceStatus(errMsg);
+        showFeedbackOnly(buildErrorRow(errMsg, false), errMsg);
         return;
       }
       const trimmedQuery = String(typeof query === 'string' ? query : input.value || '').trim();
       if (trimmedQuery.length >= getMinQueryLength()) {
-        const emptyMsg = i18nText(
+        const emptyMsg = _tKey(
           isClubDropdown ? 'no_matches_club' : 'no_matches',
-          null,
           `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
         );
-        const row = $el('div');
-        row.className = 'fa-dropdown-empty';
+        const row = mkEl('div', 'fa-dropdown-empty');
         row.textContent = emptyMsg;
-        listboxEl.classList.add('hidden');
-        feedbackEl.appendChild(row);
-        feedbackEl.classList.remove('hidden');
-        list.classList.remove('hidden');
-        positionList();
-        input.setAttribute('aria-expanded', 'false');
-        announceStatus(emptyMsg);
+        showFeedbackOnly(row, emptyMsg);
         return;
       }
       closeList(false);
-      if (statusEl) {
-        statusEl.textContent = '';
-      }
+      if (statusEl) statusEl.textContent = '';
       return;
     }
 
@@ -1239,16 +1196,14 @@ export function FootyDropdown(cfg) {
     const target = frag || listboxEl;
     const activeQuery = typeof query === 'string' ? query : (input.value || '').trim();
 
-    const alreadyUsedLabel = i18nText(
+    const alreadyUsedLabel = _tKey(
       'badge_already_used',
-      null,
       isSpanishLocale() ? 'Ya usado' : 'Already Used'
     );
 
     items.forEach((item, idx) => {
       const used = isItemUsed(item);
-      const row = $el('div');
-      row.className = used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row';
+      const row = mkEl('div', used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row');
       row.id = `${cfg.listId}-row-${idx}`;
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', 'false');
@@ -1267,9 +1222,9 @@ export function FootyDropdown(cfg) {
         const badgeText = effectiveBadgeFn(item);
         const isAllAlias =
           item &&
-          (/\(\s*all\s*\)$/i.test(itemLabel) ||
+          (ALL_SUFFIX_RE.test(itemLabel) ||
             (typeof item === 'object' &&
-              (/\(\s*all\s*\)$/i.test(item.Name || item.name || item.player_name || '') ||
+              (ALL_SUFFIX_RE.test(item.Name || item.name || item.player_name || '') ||
                 (!getPos(item) && !getNat(item)))));
         if (badgeText && !isAllAlias) {
           const disambig =
@@ -1280,16 +1235,14 @@ export function FootyDropdown(cfg) {
             disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
               ? `${badgeText} · ${disambig}`
               : badgeText;
-          const badge = $el('span');
-          badge.className = 'fa-row-badge';
+          const badge = mkEl('span', 'fa-row-badge');
           badge.textContent = fullBadgeText;
           row.appendChild(badge);
         }
       }
 
       if (used) {
-        const usedBadge = $el('span');
-        usedBadge.className = 'fa-row-badge fa-row-badge-used';
+        const usedBadge = mkEl('span', 'fa-row-badge fa-row-badge-used');
         usedBadge.textContent = alreadyUsedLabel;
         row.appendChild(usedBadge);
       }
@@ -1306,7 +1259,7 @@ export function FootyDropdown(cfg) {
     listboxEl.classList.remove('hidden');
 
     const partialMsg = fetchError
-      ? i18nText('catalog_partial_offline', null, 'Offline — showing cached results.')
+      ? _tKey('catalog_partial_offline', 'Offline — showing cached results.')
       : '';
     if (fetchError) {
       feedbackEl.appendChild(buildErrorRow(partialMsg, true));
@@ -1325,12 +1278,10 @@ export function FootyDropdown(cfg) {
     input.setAttribute('aria-expanded', 'true');
     const countMsg =
       items.length === 1
-        ? i18nText('results_available_one', null, '1 result available')
-        : i18nText(
-            'results_available_many',
-            { count: items.length },
-            `${items.length} results available`
-          );
+        ? _tKey('results_available_one', '1 result available')
+        : _tKey('results_available_many', `${items.length} results available`, {
+            count: items.length,
+          });
     announceStatus(fetchError ? `${countMsg}. ${partialMsg}` : countMsg);
   }
 
@@ -1443,7 +1394,7 @@ export function FootyDropdown(cfg) {
 
     return fetchPromise
       .then((res) => {
-        const failed = !(res && res.ok);
+        const failed = !res?.ok;
         return finishFetch(failed, failed ? FootyCatalog.getLoadedItems(catalogType) : res.items);
       })
       .catch(() => finishFetch(true, FootyCatalog.getLoadedItems(catalogType)));
@@ -1482,6 +1433,11 @@ export function FootyDropdown(cfg) {
     }, delay);
   });
 
+  const getTargetIdx = () =>
+    activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
+      ? activeIndex
+      : findFirstSelectableIndex();
+
   input.addEventListener('keydown', (e) => {
     if (list.classList.contains('hidden')) {
       if (
@@ -1495,7 +1451,6 @@ export function FootyDropdown(cfg) {
         $id('error-message')?.classList.add('hidden');
         input.focus?.();
       }
-      // No dropdown open — Enter submits directly
       return;
     }
     if (!currentItems.length) {
@@ -1507,33 +1462,20 @@ export function FootyDropdown(cfg) {
       }
       return;
     }
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      const start = activeIndex < 0 ? 0 : (activeIndex + 1) % currentItems.length;
-      activeIndex = findNextSelectableIndex(start, 1);
-      highlight(activeIndex);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      const start =
-        activeIndex < 0
-          ? currentItems.length - 1
-          : (activeIndex - 1 + currentItems.length) % currentItems.length;
-      activeIndex = findNextSelectableIndex(start, -1);
+      const delta = e.key === 'ArrowDown' ? 1 : -1;
+      const len = currentItems.length;
+      const start = activeIndex < 0 ? (delta > 0 ? 0 : len - 1) : (activeIndex + delta + len) % len;
+      activeIndex = findNextSelectableIndex(start, delta);
       highlight(activeIndex);
     } else if (e.key === 'Enter') {
-      const targetIdx =
-        activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
-          ? activeIndex
-          : findFirstSelectableIndex();
+      const targetIdx = getTargetIdx();
       e.preventDefault();
-      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      if (targetIdx >= 0) {
-        select(currentItems[targetIdx]);
-      }
+      e.stopImmediatePropagation?.();
+      if (targetIdx >= 0) select(currentItems[targetIdx]);
     } else if (e.key === 'Tab') {
-      if (!lastFetchError) {
-        closeList(false);
-      }
+      if (!lastFetchError) closeList(false);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       closeList(false);
@@ -1546,10 +1488,7 @@ export function FootyDropdown(cfg) {
   // Public method — select highlighted item, or fall back to top selectable result
   this.selectHighlightedOrTop = () => {
     if (!currentItems.length) return null;
-    const targetIdx =
-      activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
-        ? activeIndex
-        : findFirstSelectableIndex();
+    const targetIdx = getTargetIdx();
     if (targetIdx < 0) return null;
     const item = currentItems[targetIdx];
     select(item);
@@ -1581,7 +1520,7 @@ export function FootyDropdown(cfg) {
       lastFetchError = false;
       return null;
     }
-    const exactOnly = Boolean(opts && opts.exactOnly);
+    const exactOnly = Boolean(opts?.exactOnly);
     const matchFn = catalogType === 'clubs' ? isClubMatch : isPlayerMatch;
 
     if (selectedItem && matchFn(selectedItem, q)) {
@@ -1610,11 +1549,11 @@ export function FootyDropdown(cfg) {
         remoteSource = cached;
       } else {
         const res = await FootyCatalog.loadQueryResult(catalogType, q);
-        const failed = !(res && res.ok);
+        const failed = !res?.ok;
         lastFetchError = failed;
         remoteSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
       }
-      if (Array.isArray(remoteSource) && remoteSource.length > 0) {
+      if (Array.isArray(remoteSource) && remoteSource.length) {
         const remoteExact = findExact(remoteSource);
         if (remoteExact) return remoteExact;
       }
@@ -1623,8 +1562,7 @@ export function FootyDropdown(cfg) {
     }
 
     if (exactOnly) return null;
-    const ranked = searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000);
-    return ranked.length > 0 ? ranked[0] : null;
+    return searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000)[0] || null;
   };
 
   // Public method — get current matching items
@@ -1666,13 +1604,17 @@ export function FootyDropdown(cfg) {
     handleViewportScroll();
   };
   const vv = typeof window !== 'undefined' && window.visualViewport;
-  if (vv?.addEventListener) {
-    vv.addEventListener('resize', handleViewportResize);
-    vv.addEventListener('scroll', handleViewportScroll);
-  } else {
-    window?.addEventListener?.('resize', handleViewportResize);
-  }
-  window?.addEventListener?.('scroll', handleViewportScroll, { passive: true });
+  const toggleViewportListeners = (on) => {
+    const m = on ? 'addEventListener' : 'removeEventListener';
+    if (vv?.addEventListener) {
+      vv[m]?.('resize', handleViewportResize);
+      vv[m]?.('scroll', handleViewportScroll);
+    } else {
+      window?.[m]?.('resize', handleViewportResize);
+    }
+    window?.[m]?.('scroll', handleViewportScroll, on ? { passive: true } : undefined);
+    document[m]?.('click', handleDocumentClick);
+  };
 
   const handleDocumentClick = (e) => {
     if (
@@ -1682,7 +1624,7 @@ export function FootyDropdown(cfg) {
     )
       closeList(false);
   };
-  document.addEventListener('click', handleDocumentClick);
+  toggleViewportListeners(true);
 
   // Public method — tear down listeners, timers, and pending animation frames
   this.destroy = () => {
@@ -1700,44 +1642,27 @@ export function FootyDropdown(cfg) {
       localPoolIndex.cancel();
       localPoolIndex = null;
     }
-    if (vv?.addEventListener) {
-      vv.removeEventListener?.('resize', handleViewportResize);
-      vv.removeEventListener?.('scroll', handleViewportScroll);
-    } else {
-      window?.removeEventListener?.('resize', handleViewportResize);
-    }
-    window?.removeEventListener?.('scroll', handleViewportScroll);
-    document.removeEventListener?.('click', handleDocumentClick);
+    toggleViewportListeners(false);
   };
 }
 
 export function reportCatalogError(dropdown, opts = {}) {
-  const isFetchErr = Boolean(
-    dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-  );
+  const isFetchErr = Boolean(dropdown?.hasFetchError?.());
   const errEl =
     typeof opts.errorEl === 'string' ? $id(opts.errorEl) : opts.errorEl || $id('error-message');
-  if (errEl && errEl.dataset && !errEl.dataset.defaultMsg && errEl.textContent) {
+  if (errEl?.dataset && !errEl.dataset.defaultMsg && errEl.textContent) {
     errEl.dataset.defaultMsg = errEl.textContent.trim();
   }
   const isClub = opts.entity === 'clubs' || opts.entity === 'club';
-  let msg;
-  if (isFetchErr) {
-    const key = isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players';
-    const fallback = isSpanishLocale()
-      ? isClub
-        ? 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-      : isClub
-        ? 'Could not verify club — connection issue. Check your connection and try again.'
-        : 'Could not verify player — connection issue. Check your connection and try again.';
-    msg = _tKey(key, fallback);
-  } else {
-    msg = opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
-  }
+  const msg = isFetchErr
+    ? _tKey(
+        isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players',
+        isSpanishLocale()
+          ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
+          : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
+      )
+    : opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
   showGuessError(msg, errEl);
-  if (opts.clearSelection !== false && dropdown && typeof dropdown.clearSelection === 'function') {
-    dropdown.clearSelection();
-  }
+  if (opts.clearSelection !== false) dropdown?.clearSelection?.();
   return isFetchErr;
 }

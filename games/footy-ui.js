@@ -1355,13 +1355,11 @@
     const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
     const FOOTY_UI_SCRIPT_RE = /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/;
     const FOOTY_UI_PATH_RE = /\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/;
-    const initialScriptSrc =
-      typeof document !== 'undefined' &&
-      document.currentScript &&
-      document.currentScript.src &&
-      FOOTY_UI_SCRIPT_RE.test(document.currentScript.src)
-        ? document.currentScript.src
-        : '';
+    const curScriptSrc = () => {
+      const s = typeof document !== 'undefined' && document.currentScript?.src;
+      return s && FOOTY_UI_SCRIPT_RE.test(s) ? s : '';
+    };
+    const initialScriptSrc = curScriptSrc();
     let resolvedConfig = null;
 
     function getConfig() {
@@ -1369,21 +1367,14 @@
       let baseUrl = '../games/catalog';
       let version = '';
       try {
-        let scriptSrc = initialScriptSrc;
-        if (!scriptSrc && typeof document !== 'undefined') {
-          const curSrc =
-            document.currentScript && document.currentScript.src ? document.currentScript.src : '';
-          if (curSrc && FOOTY_UI_SCRIPT_RE.test(curSrc)) {
-            scriptSrc = curSrc;
-          } else if (document.scripts && document.scripts.length) {
-            for (let i = document.scripts.length - 1; i >= 0; i--) {
-              const src = document.scripts[i].getAttribute
-                ? document.scripts[i].getAttribute('src') || document.scripts[i].src || ''
-                : document.scripts[i].src || '';
-              if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
-                scriptSrc = src;
-                break;
-              }
+        let scriptSrc = initialScriptSrc || curScriptSrc();
+        if (!scriptSrc && typeof document !== 'undefined' && document.scripts?.length) {
+          for (let i = document.scripts.length - 1; i >= 0; i--) {
+            const el = document.scripts[i];
+            const src = el.getAttribute?.('src') || el.src || '';
+            if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
+              scriptSrc = src;
+              break;
             }
           }
         }
@@ -1446,23 +1437,18 @@
       const p2 = tok.slice(0, 2);
       if (!/^[a-z]{2}$/.test(p2)) return '_other';
 
-      const split2 = manifest ? toPrefixSet(manifest.split2) : null;
-      if (!split2 || !split2.has(p2)) return p2;
-
-      if (tok.length === 2) {
-        return tokIdx < rawWords.length - 1 ? `${p2}_` : p2;
+      let prefix = p2;
+      for (const [len, splitKey] of [
+        [2, 'split2'],
+        [3, 'split3'],
+      ]) {
+        const splitSet = manifest ? toPrefixSet(manifest[splitKey]) : null;
+        if (!splitSet || !splitSet.has(prefix)) return prefix;
+        if (tok.length === len) return tokIdx < rawWords.length - 1 ? `${prefix}_` : prefix;
+        const ch = tok.charAt(len);
+        prefix += /^[a-z]$/.test(ch) ? ch : '_';
       }
-      const c3 = tok.charAt(2);
-      const p3 = p2 + (/^[a-z]$/.test(c3) ? c3 : '_');
-
-      const split3 = manifest ? toPrefixSet(manifest.split3) : null;
-      if (!split3 || !split3.has(p3)) return p3;
-
-      if (tok.length === 3) {
-        return tokIdx < rawWords.length - 1 ? `${p3}_` : p3;
-      }
-      const c4 = tok.charAt(3);
-      return p3 + (/^[a-z]$/.test(c4) ? c4 : '_');
+      return prefix;
     }
 
     function isSplitPrefix(entityType, query) {
@@ -1531,29 +1517,29 @@
       Array.isArray(rows) ? rows.map((r) => unpackTuple(entityType, r)) : [];
 
     async function fetchJson(url) {
-      if (typeof fetch !== 'function') return { ok: false, notFound: false, data: [] };
+      const err = { ok: false, notFound: false, data: [] };
+      if (typeof fetch !== 'function') return err;
       try {
         const res = await fetch(url);
         if (res.status === 404) return { ok: true, notFound: true, data: [] };
-        if (!res.ok) return { ok: false, notFound: false, data: [] };
-        return { ok: true, notFound: false, data: await res.json() };
-      } catch (e) {
-        return { ok: false, notFound: false, data: [] };
+        return res.ok ? { ok: true, notFound: false, data: await res.json() } : err;
+      } catch (_) {
+        return err;
       }
     }
 
+    const okResult = (items, cached, notFound = false) => ({ ok: true, notFound, items, cached });
+
     async function loadSeedResult(entityType) {
       const type = normType(entityType);
-      if (seedCache[type] !== null) {
-        return { ok: true, notFound: false, items: seedCache[type], cached: true };
-      }
+      if (seedCache[type] !== null) return okResult(seedCache[type], true);
       if (seedInflight[type]) return seedInflight[type];
       const p = fetchJson(buildUrl(type, '_seed')).then((res) => {
         seedInflight[type] = null;
         if (!res.ok) return failResult();
         const items = unpackList(type, res.data);
         seedCache[type] = items;
-        return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+        return okResult(items, false, Boolean(res.notFound));
       });
       seedInflight[type] = p;
       return p;
@@ -1566,9 +1552,7 @@
     async function loadShardResult(entityType, prefix) {
       const type = normType(entityType);
       if (!prefix) return loadSeedResult(type);
-      if (shardCache[type].has(prefix)) {
-        return { ok: true, notFound: false, items: shardCache[type].get(prefix), cached: true };
-      }
+      if (shardCache[type].has(prefix)) return okResult(shardCache[type].get(prefix), true);
       if (inflight[type].has(prefix)) return inflight[type].get(prefix);
 
       const p = fetchJson(buildUrl(type, prefix)).then((res) => {
@@ -1576,7 +1560,7 @@
         if (!res.ok) return failResult();
         const items = unpackList(type, res.data);
         shardCache[type].set(prefix, items);
-        return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+        return okResult(items, false, Boolean(res.notFound));
       });
       inflight[type].set(prefix, p);
       return p;
@@ -2505,10 +2489,12 @@
     (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
   const getPos = (p) => (p && (p.Position || p.position)) || '';
 
+  const ALL_SUFFIX_RE = /\(\s*all\s*\)$/i;
+
   function formatPlayerBadge(p) {
     if (!p || typeof p !== 'object') return '';
     const name = p.Name || p.name || p.player_name || '';
-    if (name && /\(\s*all\s*\)$/i.test(name)) return '';
+    if (name && ALL_SUFFIX_RE.test(name)) return '';
     const rawNat = getNat(p);
     const rawPos = getPos(p);
     const i18n = typeof FootyI18n !== 'undefined' ? FootyI18n : null;
@@ -2588,18 +2574,6 @@
       else el?.setAttribute?.(name, '');
     }
 
-    function i18nText(key, params, fallback) {
-      const translated = typeof FootyI18n !== 'undefined' && FootyI18n.t?.(key, params);
-      if (translated && translated !== key) return translated;
-      if (params && typeof params === 'object') {
-        return Object.keys(params).reduce(
-          (str, k) => str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k])),
-          fallback
-        );
-      }
-      return fallback;
-    }
-
     const placeholderText = input.getAttribute?.('placeholder') || input.placeholder || '';
     const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
 
@@ -2627,9 +2601,10 @@
     if (!hasProgrammaticLabel) {
       const fallbackName =
         placeholderText.replace(/\.+$/, '').trim() ||
-        (isClubDropdown
-          ? i18nText('label_guess_club', null, 'Guess club')
-          : i18nText('label_guess_player', null, 'Guess player'));
+        _tKey(
+          isClubDropdown ? 'label_guess_club' : 'label_guess_player',
+          `Guess ${isClubDropdown ? 'club' : 'player'}`
+        );
       input.setAttribute('aria-label', fallbackName);
     }
 
@@ -2655,9 +2630,10 @@
     const listboxLabel =
       cfg.listboxLabel ||
       existingListAriaLabel ||
-      (isClubDropdown
-        ? i18nText('listbox_matching_clubs', null, 'Matching clubs')
-        : i18nText('listbox_matching_players', null, 'Matching players'));
+      _tKey(
+        isClubDropdown ? 'listbox_matching_clubs' : 'listbox_matching_players',
+        `Matching ${isClubDropdown ? 'clubs' : 'players'}`
+      );
     listboxEl.setAttribute('aria-label', listboxLabel);
 
     const feedbackEl = ensureChild(feedbackId, 'fa-dropdown-feedback hidden');
@@ -2679,7 +2655,7 @@
     // Inline clear button inside input's relative wrapper (guarded for headless tests without parentNode)
     const clearBtnId = `${cfg.inputId}-clear-btn`;
     let clearBtn = null;
-    const clearBtnLabel = () => i18nText('clear_search_aria', null, 'Clear search');
+    const clearBtnLabel = () => _tKey('clear_search_aria', 'Clear search');
     const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
 
     function syncClearButton() {
@@ -2711,18 +2687,10 @@
       if (!clearBtn) {
         clearBtn = $el('button');
         clearBtn.id = clearBtnId;
-        clearBtn.type = 'button';
-        clearBtn.setAttribute('type', 'button');
         clearBtn.className = 'fa-dropdown-clear-btn hidden';
-        clearBtn.setAttribute('aria-label', clearBtnLabel());
-        clearBtn.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+        clearBtn.innerHTML = faIconSvg(ICON_CLOSE, 16, '', '', 2.2);
         clearBtnParent.appendChild(clearBtn);
       } else {
-        clearBtn.id = clearBtnId;
-        clearBtn.type = 'button';
-        clearBtn.setAttribute('type', 'button');
-        clearBtn.setAttribute('aria-label', clearBtnLabel());
         if (clearBtn._faOnMouseDown) {
           clearBtn.removeEventListener?.('mousedown', clearBtn._faOnMouseDown);
         }
@@ -2730,6 +2698,9 @@
           clearBtn.removeEventListener?.('click', clearBtn._faOnClick);
         }
       }
+      clearBtn.type = 'button';
+      clearBtn.setAttribute('type', 'button');
+      clearBtn.setAttribute('aria-label', clearBtnLabel());
       clearBtn._faOnMouseDown = handleClearMouseDown;
       clearBtn._faOnClick = handleClearClick;
       clearBtn.addEventListener('mousedown', handleClearMouseDown);
@@ -2920,27 +2891,33 @@
       clearTimeout(statusTimer);
     }
 
-    function showLoading() {
-      listboxEl.innerHTML = '';
+    function showFeedbackOnly(row, announceMsg) {
       listboxEl.classList.add('hidden');
-      feedbackEl.innerHTML = '';
-      activeIndex = -1;
-      currentItems = [];
-      removeAttr(input, 'aria-activedescendant');
-      const row = $el('div');
-      row.className = 'fa-dropdown-loading';
-      row.setAttribute('role', 'status');
-      row.setAttribute('aria-live', 'polite');
-      row.textContent = i18nText(
-        'searching',
-        null,
-        isSpanishLocale() ? 'Buscando...' : 'Searching...'
-      );
       feedbackEl.appendChild(row);
       feedbackEl.classList.remove('hidden');
       list.classList.remove('hidden');
       positionList();
       input.setAttribute('aria-expanded', 'false');
+      if (announceMsg) announceStatus(announceMsg);
+    }
+
+    const mkEl = (tag, cls) => {
+      const e = $el(tag);
+      if (cls) e.className = cls;
+      return e;
+    };
+
+    function showLoading() {
+      listboxEl.innerHTML = '';
+      feedbackEl.innerHTML = '';
+      activeIndex = -1;
+      currentItems = [];
+      removeAttr(input, 'aria-activedescendant');
+      const row = mkEl('div', 'fa-dropdown-loading');
+      row.setAttribute('role', 'status');
+      row.setAttribute('aria-live', 'polite');
+      row.textContent = _tKey('searching', isSpanishLocale() ? 'Buscando...' : 'Searching...');
+      showFeedbackOnly(row);
     }
 
     function indexItem(item, rank) {
@@ -3220,6 +3197,15 @@
         const value = isObj ? item._v : 0;
         const itemRank = isObj && typeof item._r === 'number' ? item._r : rank;
 
+        const matchTier = (norm, ws) =>
+          norm === normQ || ws.indexOf(normQ) !== -1
+            ? 1
+            : norm.startsWith(normQ) || ws.some((w) => w.startsWith(normQ))
+              ? 2
+              : norm.includes(normQ)
+                ? 3
+                : 99;
+
         let matches = normCleanLabel.includes(normQ) || normLabel.includes(normQ);
         let matchedAlias = null;
         let bestAliasTier = 99;
@@ -3227,44 +3213,21 @@
         if (aliases) {
           for (let j = 0; j < aliases.length; j++) {
             const al = aliases[j];
-            const normA = al.norm;
-            let currentAliasTier = 99;
-            if (normA === normQ || al.words.indexOf(normQ) !== -1) {
-              currentAliasTier = 1;
-            } else if (normA.startsWith(normQ) || al.words.some((w) => w.startsWith(normQ))) {
-              currentAliasTier = 2;
-            } else if (normA.includes(normQ)) {
-              currentAliasTier = 3;
-            }
-
-            if (currentAliasTier < 99) {
+            const t = matchTier(al.norm, al.words);
+            if (t < 99) {
               matches = true;
-              if (currentAliasTier < bestAliasTier) {
-                bestAliasTier = currentAliasTier;
+              if (t < bestAliasTier) {
+                bestAliasTier = t;
                 matchedAlias = al.raw;
               }
             }
           }
         }
 
-        if (!matches && cfg.filterFn) {
-          matches = cfg.filterFn(item, query);
-        }
-
+        if (!matches && cfg.filterFn) matches = cfg.filterFn(item, query);
         if (!matches) return;
 
-        let tier = 4;
-        if (normCleanLabel === normQ || words.indexOf(normQ) !== -1) {
-          tier = 1;
-        } else if (normCleanLabel.startsWith(normQ) || words.some((w) => w.startsWith(normQ))) {
-          tier = 2;
-        } else if (normCleanLabel.includes(normQ)) {
-          tier = 3;
-        }
-
-        if (bestAliasTier < tier) {
-          tier = bestAliasTier;
-        }
+        const tier = Math.min(matchTier(normCleanLabel, words), bestAliasTier, 4);
 
         const entry = {
           item,
@@ -3295,25 +3258,17 @@
           const dataLen = data.length;
           const poolIdx = getPoolIndex(data);
 
+          const bucket = poolIdx.b.get(prefixKey);
+          if (bucket) {
+            for (let i = 0; i < bucket.length; i++) evaluateItem(bucket[i], bucket[i]._r);
+          }
+
           if (poolIdx.d) {
-            const bucket = poolIdx.b.get(prefixKey);
-            if (bucket) {
-              for (let i = 0; i < bucket.length; i++) {
-                evaluateItem(bucket[i], bucket[i]._r);
-              }
-            }
             substringFallbackPools.push({ data, bucket, limit: dataLen });
           } else {
             // Cold first-keystroke before idle indexing completes:
-            // 1) Evaluate items already indexed in the matching prefix bucket
             if (tColdStart === 0) tColdStart = nowMs();
             const prevIndexedCount = poolIdx.n;
-            const bucket = poolIdx.b.get(prefixKey);
-            if (bucket) {
-              for (let i = 0; i < bucket.length; i++) {
-                evaluateItem(bucket[i], bucket[i]._r);
-              }
-            }
             if (dataLen > syncThreshold && nowMs() - tColdStart >= 6) {
               coldBudgetExhausted = true;
             }
@@ -3632,30 +3587,24 @@
     }
 
     function buildErrorRow(message, isFooter) {
-      const row = $el('div');
-      row.className = isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error';
+      const row = mkEl('div', isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error');
       row.setAttribute('data-fa-dropdown-error', isFooter ? 'partial' : 'empty');
 
-      const content = $el('div');
-      content.className = 'fa-dropdown-error-content';
+      const content = mkEl('div', 'fa-dropdown-error-content');
 
-      const icon = $el('span');
-      icon.className = 'fa-dropdown-error-icon';
+      const icon = mkEl('span', 'fa-dropdown-error-icon');
       icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>';
+      icon.innerHTML = faIconSvg(ICON_WARNING, 16, '', '', 2.2);
       content.appendChild(icon);
 
-      const text = $el('span');
-      text.className = 'fa-dropdown-error-text';
+      const text = mkEl('span', 'fa-dropdown-error-text');
       text.textContent = message;
       content.appendChild(text);
 
-      const retryBtn = $el('button');
+      const retryBtn = mkEl('button', 'fa-dropdown-retry-btn');
       retryBtn.type = 'button';
       retryBtn.setAttribute('type', 'button');
-      retryBtn.className = 'fa-dropdown-retry-btn';
-      retryBtn.textContent = i18nText('catalog_retry', null, 'Retry');
+      retryBtn.textContent = _tKey('catalog_retry', 'Retry');
       retryBtn.addEventListener('click', (e) => {
         e?.preventDefault?.();
         e?.stopPropagation?.();
@@ -3687,43 +3636,26 @@
 
       if (!items.length) {
         if (fetchError) {
-          const errMsg = i18nText(
+          const errMsg = _tKey(
             isClubDropdown ? 'catalog_error_clubs' : 'catalog_error_players',
-            null,
             `Could not load ${isClubDropdown ? 'club' : 'player'} list. Check your connection.`
           );
-          listboxEl.classList.add('hidden');
-          feedbackEl.appendChild(buildErrorRow(errMsg, false));
-          feedbackEl.classList.remove('hidden');
-          list.classList.remove('hidden');
-          positionList();
-          input.setAttribute('aria-expanded', 'false');
-          announceStatus(errMsg);
+          showFeedbackOnly(buildErrorRow(errMsg, false), errMsg);
           return;
         }
         const trimmedQuery = String(typeof query === 'string' ? query : input.value || '').trim();
         if (trimmedQuery.length >= getMinQueryLength()) {
-          const emptyMsg = i18nText(
+          const emptyMsg = _tKey(
             isClubDropdown ? 'no_matches_club' : 'no_matches',
-            null,
             `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
           );
-          const row = $el('div');
-          row.className = 'fa-dropdown-empty';
+          const row = mkEl('div', 'fa-dropdown-empty');
           row.textContent = emptyMsg;
-          listboxEl.classList.add('hidden');
-          feedbackEl.appendChild(row);
-          feedbackEl.classList.remove('hidden');
-          list.classList.remove('hidden');
-          positionList();
-          input.setAttribute('aria-expanded', 'false');
-          announceStatus(emptyMsg);
+          showFeedbackOnly(row, emptyMsg);
           return;
         }
         closeList(false);
-        if (statusEl) {
-          statusEl.textContent = '';
-        }
+        if (statusEl) statusEl.textContent = '';
         return;
       }
 
@@ -3734,16 +3666,14 @@
       const target = frag || listboxEl;
       const activeQuery = typeof query === 'string' ? query : (input.value || '').trim();
 
-      const alreadyUsedLabel = i18nText(
+      const alreadyUsedLabel = _tKey(
         'badge_already_used',
-        null,
         isSpanishLocale() ? 'Ya usado' : 'Already Used'
       );
 
       items.forEach((item, idx) => {
         const used = isItemUsed(item);
-        const row = $el('div');
-        row.className = used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row';
+        const row = mkEl('div', used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row');
         row.id = `${cfg.listId}-row-${idx}`;
         row.setAttribute('role', 'option');
         row.setAttribute('aria-selected', 'false');
@@ -3762,9 +3692,9 @@
           const badgeText = effectiveBadgeFn(item);
           const isAllAlias =
             item &&
-            (/\(\s*all\s*\)$/i.test(itemLabel) ||
+            (ALL_SUFFIX_RE.test(itemLabel) ||
               (typeof item === 'object' &&
-                (/\(\s*all\s*\)$/i.test(item.Name || item.name || item.player_name || '') ||
+                (ALL_SUFFIX_RE.test(item.Name || item.name || item.player_name || '') ||
                   (!getPos(item) && !getNat(item)))));
           if (badgeText && !isAllAlias) {
             const disambig =
@@ -3775,16 +3705,14 @@
               disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
                 ? `${badgeText} · ${disambig}`
                 : badgeText;
-            const badge = $el('span');
-            badge.className = 'fa-row-badge';
+            const badge = mkEl('span', 'fa-row-badge');
             badge.textContent = fullBadgeText;
             row.appendChild(badge);
           }
         }
 
         if (used) {
-          const usedBadge = $el('span');
-          usedBadge.className = 'fa-row-badge fa-row-badge-used';
+          const usedBadge = mkEl('span', 'fa-row-badge fa-row-badge-used');
           usedBadge.textContent = alreadyUsedLabel;
           row.appendChild(usedBadge);
         }
@@ -3801,7 +3729,7 @@
       listboxEl.classList.remove('hidden');
 
       const partialMsg = fetchError
-        ? i18nText('catalog_partial_offline', null, 'Offline — showing cached results.')
+        ? _tKey('catalog_partial_offline', 'Offline — showing cached results.')
         : '';
       if (fetchError) {
         feedbackEl.appendChild(buildErrorRow(partialMsg, true));
@@ -3820,12 +3748,10 @@
       input.setAttribute('aria-expanded', 'true');
       const countMsg =
         items.length === 1
-          ? i18nText('results_available_one', null, '1 result available')
-          : i18nText(
-              'results_available_many',
-              { count: items.length },
-              `${items.length} results available`
-            );
+          ? _tKey('results_available_one', '1 result available')
+          : _tKey('results_available_many', `${items.length} results available`, {
+              count: items.length,
+            });
       announceStatus(fetchError ? `${countMsg}. ${partialMsg}` : countMsg);
     }
 
@@ -3941,7 +3867,7 @@
 
       return fetchPromise
         .then((res) => {
-          const failed = !(res && res.ok);
+          const failed = !res?.ok;
           return finishFetch(failed, failed ? FootyCatalog.getLoadedItems(catalogType) : res.items);
         })
         .catch(() => finishFetch(true, FootyCatalog.getLoadedItems(catalogType)));
@@ -3980,6 +3906,11 @@
       }, delay);
     });
 
+    const getTargetIdx = () =>
+      activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
+        ? activeIndex
+        : findFirstSelectableIndex();
+
     input.addEventListener('keydown', (e) => {
       if (list.classList.contains('hidden')) {
         if (
@@ -3993,7 +3924,6 @@
           $id('error-message')?.classList.add('hidden');
           input.focus?.();
         }
-        // No dropdown open — Enter submits directly
         return;
       }
       if (!currentItems.length) {
@@ -4005,33 +3935,21 @@
         }
         return;
       }
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        const start = activeIndex < 0 ? 0 : (activeIndex + 1) % currentItems.length;
-        activeIndex = findNextSelectableIndex(start, 1);
-        highlight(activeIndex);
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
+        const delta = e.key === 'ArrowDown' ? 1 : -1;
+        const len = currentItems.length;
         const start =
-          activeIndex < 0
-            ? currentItems.length - 1
-            : (activeIndex - 1 + currentItems.length) % currentItems.length;
-        activeIndex = findNextSelectableIndex(start, -1);
+          activeIndex < 0 ? (delta > 0 ? 0 : len - 1) : (activeIndex + delta + len) % len;
+        activeIndex = findNextSelectableIndex(start, delta);
         highlight(activeIndex);
       } else if (e.key === 'Enter') {
-        const targetIdx =
-          activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
-            ? activeIndex
-            : findFirstSelectableIndex();
+        const targetIdx = getTargetIdx();
         e.preventDefault();
-        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-        if (targetIdx >= 0) {
-          select(currentItems[targetIdx]);
-        }
+        e.stopImmediatePropagation?.();
+        if (targetIdx >= 0) select(currentItems[targetIdx]);
       } else if (e.key === 'Tab') {
-        if (!lastFetchError) {
-          closeList(false);
-        }
+        if (!lastFetchError) closeList(false);
       } else if (e.key === 'Escape') {
         e.preventDefault();
         closeList(false);
@@ -4044,10 +3962,7 @@
     // Public method — select highlighted item, or fall back to top selectable result
     this.selectHighlightedOrTop = () => {
       if (!currentItems.length) return null;
-      const targetIdx =
-        activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
-          ? activeIndex
-          : findFirstSelectableIndex();
+      const targetIdx = getTargetIdx();
       if (targetIdx < 0) return null;
       const item = currentItems[targetIdx];
       select(item);
@@ -4079,7 +3994,7 @@
         lastFetchError = false;
         return null;
       }
-      const exactOnly = Boolean(opts && opts.exactOnly);
+      const exactOnly = Boolean(opts?.exactOnly);
       const matchFn = catalogType === 'clubs' ? isClubMatch : isPlayerMatch;
 
       if (selectedItem && matchFn(selectedItem, q)) {
@@ -4108,11 +4023,11 @@
           remoteSource = cached;
         } else {
           const res = await FootyCatalog.loadQueryResult(catalogType, q);
-          const failed = !(res && res.ok);
+          const failed = !res?.ok;
           lastFetchError = failed;
           remoteSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
         }
-        if (Array.isArray(remoteSource) && remoteSource.length > 0) {
+        if (Array.isArray(remoteSource) && remoteSource.length) {
           const remoteExact = findExact(remoteSource);
           if (remoteExact) return remoteExact;
         }
@@ -4121,8 +4036,7 @@
       }
 
       if (exactOnly) return null;
-      const ranked = searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000);
-      return ranked.length > 0 ? ranked[0] : null;
+      return searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000)[0] || null;
     };
 
     // Public method — get current matching items
@@ -4164,13 +4078,17 @@
       handleViewportScroll();
     };
     const vv = typeof window !== 'undefined' && window.visualViewport;
-    if (vv?.addEventListener) {
-      vv.addEventListener('resize', handleViewportResize);
-      vv.addEventListener('scroll', handleViewportScroll);
-    } else {
-      window?.addEventListener?.('resize', handleViewportResize);
-    }
-    window?.addEventListener?.('scroll', handleViewportScroll, { passive: true });
+    const toggleViewportListeners = (on) => {
+      const m = on ? 'addEventListener' : 'removeEventListener';
+      if (vv?.addEventListener) {
+        vv[m]?.('resize', handleViewportResize);
+        vv[m]?.('scroll', handleViewportScroll);
+      } else {
+        window?.[m]?.('resize', handleViewportResize);
+      }
+      window?.[m]?.('scroll', handleViewportScroll, on ? { passive: true } : undefined);
+      document[m]?.('click', handleDocumentClick);
+    };
 
     const handleDocumentClick = (e) => {
       if (
@@ -4180,7 +4098,7 @@
       )
         closeList(false);
     };
-    document.addEventListener('click', handleDocumentClick);
+    toggleViewportListeners(true);
 
     // Public method — tear down listeners, timers, and pending animation frames
     this.destroy = () => {
@@ -4198,49 +4116,28 @@
         localPoolIndex.cancel();
         localPoolIndex = null;
       }
-      if (vv?.addEventListener) {
-        vv.removeEventListener?.('resize', handleViewportResize);
-        vv.removeEventListener?.('scroll', handleViewportScroll);
-      } else {
-        window?.removeEventListener?.('resize', handleViewportResize);
-      }
-      window?.removeEventListener?.('scroll', handleViewportScroll);
-      document.removeEventListener?.('click', handleDocumentClick);
+      toggleViewportListeners(false);
     };
   }
 
   function reportCatalogError(dropdown, opts = {}) {
-    const isFetchErr = Boolean(
-      dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-    );
+    const isFetchErr = Boolean(dropdown?.hasFetchError?.());
     const errEl =
       typeof opts.errorEl === 'string' ? $id(opts.errorEl) : opts.errorEl || $id('error-message');
-    if (errEl && errEl.dataset && !errEl.dataset.defaultMsg && errEl.textContent) {
+    if (errEl?.dataset && !errEl.dataset.defaultMsg && errEl.textContent) {
       errEl.dataset.defaultMsg = errEl.textContent.trim();
     }
     const isClub = opts.entity === 'clubs' || opts.entity === 'club';
-    let msg;
-    if (isFetchErr) {
-      const key = isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players';
-      const fallback = isSpanishLocale()
-        ? isClub
-          ? 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-          : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-        : isClub
-          ? 'Could not verify club — connection issue. Check your connection and try again.'
-          : 'Could not verify player — connection issue. Check your connection and try again.';
-      msg = _tKey(key, fallback);
-    } else {
-      msg = opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
-    }
+    const msg = isFetchErr
+      ? _tKey(
+          isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players',
+          isSpanishLocale()
+            ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
+            : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
+        )
+      : opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
     showGuessError(msg, errEl);
-    if (
-      opts.clearSelection !== false &&
-      dropdown &&
-      typeof dropdown.clearSelection === 'function'
-    ) {
-      dropdown.clearSelection();
-    }
+    if (opts.clearSelection !== false) dropdown?.clearSelection?.();
     return isFetchErr;
   }
 
@@ -4339,11 +4236,10 @@
         extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
       });
       if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-        const toastMsg = _tKey(
-          'toast_life_added',
-          isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
+        toast(
+          _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
+          'success'
         );
-        toast(toastMsg, 'success');
       }
     };
     this.lose = (n = 1, opts) => {
@@ -4455,15 +4351,14 @@
     };
     const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
       if (isOver(isGameOver)) return false;
-      if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) {
+      if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep())
         return false;
-      }
       if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
         return false;
       const out = isFn(onApprove) ? onApprove(res) : true;
       if (out === false) return false;
       clearPendingLoss();
-      return out === undefined ? true : !!out;
+      return out === undefined || !!out;
     };
     const handleRejection = (delayMs = 1000) => {
       if (!isOver() && getLc()?.isDead?.()) schedulePendingLoss(toMs(delayMs, 1000));
@@ -4830,29 +4725,28 @@
         : getActiveGameMetadata().puzzleNum;
     const links = [];
     for (let d = 1; d <= maxDays; d++) {
-      if (resolvedPuzzleNum > 0) {
-        const targetPuzzleNum = resolvedPuzzleNum - d;
-        if (targetPuzzleNum < 1) break;
-        links.push({
-          label: _tKey(
-            'puzzle_pill',
-            `Puzzle #${targetPuzzleNum}`,
-            { num: targetPuzzleNum },
-            isEs ? 'es' : 'en'
-          ),
-          href: `${gameId}_p${targetPuzzleNum}.html`,
-          gameId,
-          daysAgo: d,
-        });
-      } else {
-        links.push({
-          label:
-            d === 1 ? (isEs ? 'Ayer' : 'Yesterday') : isEs ? `Hace ${d} días` : `${d} days ago`,
-          href: `${gameId}_d${d}.html`,
-          gameId,
-          daysAgo: d,
-        });
-      }
+      const isDay = !(resolvedPuzzleNum > 0);
+      const targetPuzzleNum = resolvedPuzzleNum - d;
+      if (!isDay && targetPuzzleNum < 1) break;
+      links.push({
+        label: isDay
+          ? d === 1
+            ? isEs
+              ? 'Ayer'
+              : 'Yesterday'
+            : isEs
+              ? `Hace ${d} días`
+              : `${d} days ago`
+          : _tKey(
+              'puzzle_pill',
+              `Puzzle #${targetPuzzleNum}`,
+              { num: targetPuzzleNum },
+              isEs ? 'es' : 'en'
+            ),
+        href: `${gameId}_${isDay ? 'd' + d : 'p' + targetPuzzleNum}.html`,
+        gameId,
+        daysAgo: d,
+      });
     }
     return links;
   }
@@ -5817,23 +5711,24 @@
     utmTerm: '',
   });
 
-  function readRawChallengeParam(loc = typeof window !== 'undefined' ? window.location : null) {
+  const readRawParam = (
+    key,
+    hashFirst,
+    loc = typeof window !== 'undefined' ? window.location : null
+  ) => {
     try {
-      const getC = (s) => new URLSearchParams(s || '').get('c');
-      return loc ? (getC((loc.hash || '').replace(/^#/, '')) ?? getC(loc.search)) : null;
+      if (!loc) return null;
+      const g = (s) => new URLSearchParams(s || '').get(key);
+      const h = (loc.hash || '').replace(/^#/, '');
+      return hashFirst ? (g(h) ?? g(loc.search)) : (g(loc.search) ?? g(h));
     } catch (_) {
       return null;
     }
-  }
+  };
 
-  function readRawOpenChallengeParam(loc = typeof window !== 'undefined' ? window.location : null) {
-    try {
-      const getOc = (s) => new URLSearchParams(s || '').get('oc');
-      return loc ? (getOc(loc.search) ?? getOc((loc.hash || '').replace(/^#/, ''))) : null;
-    } catch (_) {
-      return null;
-    }
-  }
+  const readRawChallengeParam = (loc) => readRawParam('c', true, loc);
+
+  const readRawOpenChallengeParam = (loc) => readRawParam('oc', false, loc);
 
   /**
    * Captures and returns non-identifying landing campaign attribution
@@ -5863,16 +5758,25 @@
 
       const prevStoredSource = readAttributionStorage('fa_url_source');
       const refSource = resolveReferrerSource();
-      const rawC =
-        !explicitUrlSource && !prevStoredSource && !refSource ? readRawChallengeParam() : '';
-      const hasChallengeFallback = Boolean(
-        typeof rawC === 'string' && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
-      );
-      const urlSource =
-        explicitUrlSource ||
-        prevStoredSource ||
-        refSource ||
-        (hasChallengeFallback ? 'challenge_link' : '');
+      let urlSource = explicitUrlSource || prevStoredSource || refSource;
+      let isChallengeFallback = false;
+      if (!urlSource) {
+        const rawC = readRawChallengeParam();
+        if (
+          typeof rawC === 'string' &&
+          rawC.length % 4 !== 1 &&
+          /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
+        ) {
+          urlSource = 'challenge_link';
+          isChallengeFallback = true;
+        } else {
+          const rawOc = readRawOpenChallengeParam();
+          if (typeof rawOc === 'string' && /^[a-z0-9_-]{6,24}$/i.test(rawOc.trim())) {
+            urlSource = 'open_challenge_link';
+            isChallengeFallback = true;
+          }
+        }
+      }
       if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
 
       const sourceChanged = Boolean(
@@ -5893,7 +5797,7 @@
 
       const resolvedMedium =
         g('utm_medium') ||
-        (hasChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
+        (isChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
 
       return {
         urlSource,
@@ -6136,10 +6040,12 @@
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
-    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
+    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
       ','
     )
   );
+  const isProtectedPreConsent = (e) =>
+    PROTECTED_PRE_CONSENT_EVENTS.has(e) || String(e || '').startsWith('open_challenge_');
   const BATCH_MAX_COUNT = 10;
   const BATCH_FLUSH_DELAY_MS = 5000;
   const BATCH_MAX_BYTES = 50000;
@@ -6159,18 +6065,32 @@
     let bytes = 0;
     for (let i = 0; i < str.length; i++) {
       const code = str.charCodeAt(i);
-      if (code < 0x80) {
-        bytes += 1;
-      } else if (code < 0x800) {
-        bytes += 2;
-      } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
-        bytes += 4;
-        i++;
-      } else {
-        bytes += 3;
-      }
+      bytes +=
+        code < 0x80
+          ? 1
+          : code < 0x800
+            ? 2
+            : code >= 0xd800 && code <= 0xdbff && i + 1 < str.length
+              ? (i++, 4)
+              : 3;
     }
     return bytes;
+  }
+
+  const batchBytes = (events) => getUtf8ByteLength(serializeBatchEnvelope(events));
+
+  function canDispatchAnalytics() {
+    if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
+    if (typeof window !== 'undefined' && window.location) {
+      const { hostname: host, pathname: path } = window.location;
+      if (
+        !PROD_HOST_RE.test(host) ||
+        path.includes('/templates/') ||
+        path.endsWith('_template.html')
+      )
+        return false;
+    }
+    return true;
   }
 
   function serializeBatchEnvelope(events) {
@@ -6226,28 +6146,13 @@
     const useBeacon = Boolean(options?.useBeacon || pendingBatchUseBeacon);
     pendingBatchUseBeacon = false;
 
-    if (FootyConsent.getConsent() !== 'granted') {
-      outboundBatchQueue.length = 0;
-      return 0;
-    }
     if (
+      FootyConsent.getConsent() !== 'granted' ||
       !outboundBatchQueue.length ||
-      !FEEDBACK_WEBHOOK_URL ||
-      FEEDBACK_WEBHOOK_URL.includes('XXXX')
+      !canDispatchAnalytics()
     ) {
       outboundBatchQueue.length = 0;
       return 0;
-    }
-    if (typeof window !== 'undefined' && window.location) {
-      const { hostname: host, pathname: path } = window.location;
-      if (
-        !PROD_HOST_RE.test(host) ||
-        path.includes('/templates/') ||
-        path.endsWith('_template.html')
-      ) {
-        outboundBatchQueue.length = 0;
-        return 0;
-      }
     }
 
     const pending = outboundBatchQueue.splice(0, outboundBatchQueue.length);
@@ -6257,10 +6162,7 @@
     for (const item of pending) {
       if (chunk.length > 0) {
         const candidate = [...chunk, item];
-        if (
-          candidate.length > BATCH_SERVER_MAX_EVENTS ||
-          getUtf8ByteLength(serializeBatchEnvelope(candidate)) > BATCH_MAX_BYTES
-        ) {
+        if (candidate.length > BATCH_SERVER_MAX_EVENTS || batchBytes(candidate) > BATCH_MAX_BYTES) {
           dispatchBatchPayload(serializeBatchEnvelope(chunk), useBeacon);
           sentChunks++;
           chunk = [item];
@@ -6313,10 +6215,7 @@
 
     if (outboundBatchQueue.length > 0) {
       const projected = [...outboundBatchQueue, payload];
-      if (
-        projected.length > BATCH_SERVER_MAX_EVENTS ||
-        getUtf8ByteLength(serializeBatchEnvelope(projected)) > BATCH_MAX_BYTES
-      ) {
+      if (projected.length > BATCH_SERVER_MAX_EVENTS || batchBytes(projected) > BATCH_MAX_BYTES) {
         flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
       }
     }
@@ -6326,7 +6225,7 @@
     if (batchHoldDepth > 0) {
       if (
         outboundBatchQueue.length >= BATCH_SERVER_MAX_EVENTS ||
-        getUtf8ByteLength(serializeBatchEnvelope(outboundBatchQueue)) >= BATCH_MAX_BYTES
+        batchBytes(outboundBatchQueue) >= BATCH_MAX_BYTES
       ) {
         flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
       }
@@ -6336,7 +6235,7 @@
     if (
       forceFlush ||
       outboundBatchQueue.length >= BATCH_MAX_COUNT ||
-      getUtf8ByteLength(serializeBatchEnvelope(outboundBatchQueue)) >= BATCH_MAX_BYTES
+      batchBytes(outboundBatchQueue) >= BATCH_MAX_BYTES
     ) {
       flushAnalyticsBatch({ useBeacon: useBeacon || pendingBatchUseBeacon });
       return;
@@ -6452,10 +6351,8 @@
         if (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) return;
         if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
         if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
-          if (!PROTECTED_PRE_CONSENT_EVENTS.has(eventName)) return;
-          const i = preConsentQueue.findIndex(
-            (q) => !PROTECTED_PRE_CONSENT_EVENTS.has(q.eventName)
-          );
+          if (!isProtectedPreConsent(eventName)) return;
+          const i = preConsentQueue.findIndex((q) => !isProtectedPreConsent(q.eventName));
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
@@ -6470,21 +6367,9 @@
       return;
     }
 
-    if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
-      return;
-    }
+    if (!canDispatchAnalytics()) return;
 
     params = params && typeof params === 'object' ? params : {};
-
-    if (typeof window !== 'undefined' && window.location) {
-      const { hostname: host, pathname: path } = window.location;
-      if (
-        !PROD_HOST_RE.test(host) ||
-        path.includes('/templates/') ||
-        path.endsWith('_template.html')
-      )
-        return;
-    }
 
     if (eventName === 'page_view') {
       if (runtimeState.hasTrackedPageView) return;
@@ -6582,7 +6467,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -10955,6 +10840,75 @@
     return entry;
   }
 
+  const _ocQ = (root, id) => root.querySelector?.(`#${id}`) || $id(id);
+
+  const _ocT = (k, en, es, v) => {
+    const isEs = isSpanishLocale();
+    return _tKey(k, isEs ? es : en, v || {}, isEs ? 'es' : 'en');
+  };
+
+  const _ocCopyFailMsg = () =>
+    _ocT(
+      'oc_copy_failed',
+      'Could not copy link automatically.',
+      'No se pudo copiar el enlace automáticamente.'
+    );
+
+  function _ocEntryEventFields(id, entry, baseDetails) {
+    const details = [`challenge_id: ${id}`, ...(baseDetails || [])];
+    const fields = { challenge_id: id };
+    if (entry?.solveTimeSec != null) {
+      fields.solve_time_sec = entry.solveTimeSec;
+      details.push(`solve_time_sec: ${entry.solveTimeSec}`);
+    }
+    if (entry?.rarityScore != null) {
+      fields.rarity_score = entry.rarityScore;
+      details.push(`rarity_score: ${entry.rarityScore}`);
+    }
+    fields.extraDetails = details.join(' | ');
+    return fields;
+  }
+
+  function _ocTrackShare(challenge, shareSurface, method, shareChannel, shareUrl) {
+    trackEvent('open_challenge_shared', {
+      gameId: challenge.gameId,
+      puzzleNum: challenge.puzzleNum,
+      challenge_id: challenge.id,
+      method,
+      share_channel: shareChannel,
+      share_surface: shareSurface,
+      shareUrl,
+      extraDetails: `challenge_id: ${challenge.id} | share_channel: ${shareChannel} | share_surface: ${shareSurface}`,
+    });
+  }
+
+  const getOpenChallengeCopyToast = (copied) =>
+    copied
+      ? _ocT('oc_link_copied', 'Challenge link copied!', '¡Enlace del reto copiado!')
+      : _ocCopyFailMsg();
+
+  function _ocCopyAndShare(challenge, shareUrl, shareSurface) {
+    copyTextToClipboard(shareUrl).then((copied) => {
+      if (copied) _ocTrackShare(challenge, shareSurface, 'clipboard', 'copy_link', shareUrl);
+      toast(getOpenChallengeCopyToast(copied));
+    });
+  }
+
+  async function _ocPost(body) {
+    const apiUrl = _getOpenChallengeApiUrl();
+    if (typeof fetch !== 'function' || !apiUrl || apiUrl.includes('XXXX')) return null;
+    try {
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body),
+      });
+      return res?.ok ? await res.json() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function createOpenChallenge(opts = {}) {
     const creatorName = sanitizeChallengeName(opts.creatorName || opts.name || getChallengeName());
     if (!creatorName) {
@@ -10972,7 +10926,6 @@
       ? _normalizeEntryPayload(opts.initialEntry, creatorName, participantId)
       : null;
 
-    const apiUrl = _getOpenChallengeApiUrl();
     const requestBody = {
       type: 'create_open_challenge',
       creatorName,
@@ -10987,20 +10940,9 @@
 
     let challenge = null;
     let localFallback = false;
-    if (typeof fetch === 'function' && apiUrl && !apiUrl.includes('XXXX')) {
-      try {
-        const res = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(requestBody),
-        });
-        if (res?.ok) {
-          const data = await res.json();
-          if (data?.status === 'success' && data.challenge?.id) {
-            challenge = data.challenge;
-          }
-        }
-      } catch (_) {}
+    const data = await _ocPost(requestBody);
+    if (data?.status === 'success' && data.challenge?.id) {
+      challenge = data.challenge;
     }
 
     if (!challenge) {
@@ -11034,7 +10976,10 @@
     trackEvent('open_challenge_created', {
       gameId,
       puzzleNum,
-      extraDetails: `has_initial_entry: ${Boolean(initialEntry)} | local_fallback: ${localFallback}`,
+      ..._ocEntryEventFields(challenge.id, initialEntry, [
+        `has_initial_entry: ${Boolean(initialEntry)}`,
+        `local_fallback: ${localFallback}`,
+      ]),
     });
 
     return {
@@ -11079,12 +11024,47 @@
     return { status: 'not_found', message: 'Challenge not found' };
   }
 
+  function _getCachedOc(id) {
+    return (
+      (runtimeState.activeOpenChallenge?.id === id ? runtimeState.activeOpenChallenge : null) ||
+      _readOpenChallengeCache()[id] ||
+      null
+    );
+  }
+
+  function hasSubmittedOpenChallenge(challengeId) {
+    const id = normalizeOpenChallengeId(challengeId);
+    if (!id) return false;
+    const joined = _readJoinedOpenChallenge(id);
+    const participantId = joined?.participantId || getOpenChallengeParticipantId();
+    if (joined?.submitted) return true;
+    const cached = _getCachedOc(id);
+    return Boolean(
+      Array.isArray(cached?.entries) &&
+      cached.entries.some((e) => e.participantId === participantId)
+    );
+  }
+
   async function submitOpenChallengeEntry(challengeId, rawEntry) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return { status: 'error', message: 'Invalid challenge ID' };
 
     const joined = _readJoinedOpenChallenge(id);
     const participantId = joined?.participantId || getOpenChallengeParticipantId();
+    const cachedBefore = _getCachedOc(id);
+    const existingCachedEntry = Array.isArray(cachedBefore?.entries)
+      ? cachedBefore.entries.find((e) => e.participantId === participantId) || null
+      : null;
+    if (cachedBefore && (joined?.submitted || existingCachedEntry)) {
+      runtimeState.activeOpenChallenge = cachedBefore;
+      return {
+        status: 'success',
+        duplicate: true,
+        entry: existingCachedEntry,
+        challenge: cachedBefore,
+      };
+    }
+
     const playerName = sanitizeChallengeName(
       rawEntry?.playerName || rawEntry?.name || joined?.playerName || getChallengeName()
     );
@@ -11093,34 +11073,20 @@
     const entry = _normalizeEntryPayload(rawEntry, playerName, participantId);
     if (!entry) return { status: 'error', message: 'Invalid score payload' };
 
-    const apiUrl = _getOpenChallengeApiUrl();
     let challenge = null;
     let duplicate = false;
-    if (typeof fetch === 'function' && apiUrl && !apiUrl.includes('XXXX')) {
-      try {
-        const res = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(
-            Object.assign({ type: 'submit_open_challenge_entry', challengeId: id }, entry)
-          ),
-        });
-        if (res?.ok) {
-          const data = await res.json();
-          if (data?.status === 'success' && data.challenge?.id) {
-            challenge = data.challenge;
-            duplicate = Boolean(data.duplicate);
-          } else if (data?.status === 'not_found') {
-            return { status: 'not_found', message: data.message || 'Challenge not found' };
-          }
-        }
-      } catch (_) {}
+    const data = await _ocPost(
+      Object.assign({ type: 'submit_open_challenge_entry', challengeId: id }, entry)
+    );
+    if (data?.status === 'success' && data.challenge?.id) {
+      challenge = data.challenge;
+      duplicate = Boolean(data.duplicate);
+    } else if (data?.status === 'not_found') {
+      return { status: 'not_found', message: data.message || 'Challenge not found' };
     }
 
     if (!challenge) {
-      const cached =
-        (runtimeState.activeOpenChallenge?.id === id ? runtimeState.activeOpenChallenge : null) ||
-        _readOpenChallengeCache()[id];
+      const cached = cachedBefore;
       if (!cached) return { status: 'not_found', message: 'Challenge not found' };
       const entries = Array.isArray(cached.entries) ? cached.entries.slice() : [];
       const existing = entries.find((e) => e.participantId === participantId);
@@ -11150,6 +11116,7 @@
         maxScore: entry.maxScore,
         lives: entry.lives,
         outcome: entry.outcome,
+        ..._ocEntryEventFields(challenge.id, entry),
       });
     }
     return { status: 'success', duplicate, entry, challenge };
@@ -11180,7 +11147,7 @@
     return null;
   }
 
-  function _copyTextToClipboard(text) {
+  function copyTextToClipboard(text) {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       return navigator.clipboard.writeText(text).then(
         () => true,
@@ -11214,40 +11181,25 @@
     if (!mount) return null;
 
     const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
     const count = Array.isArray(challenge.entries) ? challenge.entries.length : 0;
     const safeCreator = escapeStatsHtml(challenge.creatorName || (isEs ? 'Amigo' : 'Friend'));
     const text =
       count > 0
-        ? _tKey(
+        ? _ocT(
             'oc_banner_active',
-            isEs
-              ? `Reto Abierto · ${safeCreator} · ${count} jugaron`
-              : `Open Challenge · ${safeCreator} · ${count} played`,
-            { creator: safeCreator, count },
-            lang
+            `Open Challenge · ${safeCreator} · ${count} played`,
+            `Reto Abierto · ${safeCreator} · ${count} jugaron`,
+            { creator: safeCreator, count }
           )
-        : _tKey(
+        : _ocT(
             'oc_banner_waiting',
-            isEs
-              ? `Reto Abierto · ${safeCreator} · Esperando puntuaciones`
-              : `Open Challenge · ${safeCreator} · Waiting for scores`,
-            { creator: safeCreator },
-            lang
+            `Open Challenge · ${safeCreator} · Waiting for scores`,
+            `Reto Abierto · ${safeCreator} · Esperando puntuaciones`,
+            { creator: safeCreator }
           );
-    const boardLabel = _tKey(
-      'oc_view_board',
-      isEs ? 'Ver Clasificación' : 'View Leaderboard',
-      {},
-      lang
-    );
-    const copyLabel = _tKey('oc_copy_link', isEs ? 'Copiar Enlace' : 'Copy Link', {}, lang);
-    const dismissLabel = _tKey(
-      'challenge_dismiss_aria',
-      isEs ? 'Ocultar reto' : 'Dismiss challenge',
-      {},
-      lang
-    );
+    const boardLabel = _ocT('oc_view_board', 'View Leaderboard', 'Ver Clasificación');
+    const copyLabel = _ocT('oc_copy_link', 'Copy Link', 'Copiar Enlace');
+    const dismissLabel = _ocT('challenge_dismiss_aria', 'Dismiss challenge', 'Ocultar reto');
 
     let banner = $id('fa-challenge-banner');
     if (!banner) {
@@ -11258,10 +11210,7 @@
     banner.classList?.remove('hidden', 'fa-challenge-banner--invalid');
     banner.classList?.add('fa-challenge-banner--open');
     banner.setAttribute?.('role', 'region');
-    banner.setAttribute?.(
-      'aria-label',
-      _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge', {}, lang)
-    );
+    banner.setAttribute?.('aria-label', _ocT('oc_title', 'Open Challenge', 'Reto Abierto'));
     banner.innerHTML =
       `<div class="fa-challenge-banner-body">` +
       `${faIconSvg(ICON_EMOJI_EVENTS, 18, 'fa-challenge-banner-icon shrink-0')}` +
@@ -11273,30 +11222,21 @@
       `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}">${faIconSvg(ICON_CLOSE, 18)}</button>` +
       `</div>`;
 
-    const boardBtn =
-      $id('fa-oc-banner-board-btn') || banner.querySelector?.('#fa-oc-banner-board-btn');
+    const boardBtn = _ocQ(banner, 'fa-oc-banner-board-btn');
     if (boardBtn) {
-      boardBtn.onclick = () => openOpenChallengeModal({ mode: 'dashboard', triggerEl: boardBtn });
-    }
-    const copyBtn =
-      $id('fa-oc-banner-copy-btn') || banner.querySelector?.('#fa-oc-banner-copy-btn');
-    if (copyBtn) {
-      copyBtn.onclick = () => {
-        const shareUrl = buildOpenChallengeUrl(challenge.id, challenge);
-        _copyTextToClipboard(shareUrl).then(() => {
-          toast(
-            _tKey(
-              'oc_link_copied',
-              isEs ? '¡Enlace del reto copiado!' : 'Challenge link copied!',
-              {},
-              lang
-            )
-          );
+      boardBtn.onclick = () =>
+        openOpenChallengeModal({
+          mode: 'dashboard',
+          triggerEl: boardBtn,
+          shareSurface: 'oc_banner',
         });
-      };
     }
-    const dismissBtn =
-      $id('fa-challenge-dismiss-btn') || banner.querySelector?.('#fa-challenge-dismiss-btn');
+    const copyBtn = _ocQ(banner, 'fa-oc-banner-copy-btn');
+    if (copyBtn) {
+      copyBtn.onclick = () =>
+        _ocCopyAndShare(challenge, buildOpenChallengeUrl(challenge.id, challenge), 'oc_banner');
+    }
+    const dismissBtn = _ocQ(banner, 'fa-challenge-dismiss-btn');
     if (dismissBtn) {
       dismissBtn.onclick = () => {
         banner.remove ? banner.remove() : banner.classList?.add('hidden');
@@ -11330,7 +11270,8 @@
     FootyDialog.close(modal);
   }
 
-  function _renderOpenChallengeHeader(title, subtitle, closeAria) {
+  function _renderOpenChallengeHeader(title, subtitle) {
+    const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
     return (
       `<div class="fa-oc-header">` +
       `<div class="fa-oc-header-copy">` +
@@ -11342,100 +11283,82 @@
     );
   }
 
-  function _resolvePuzzleSubtitle(gameId, puzzleNum, creatorName, isEs) {
+  function _resolvePuzzleSubtitle(gameId, puzzleNum, creatorName) {
     const gameName = getGameDisplayName ? getGameDisplayName(gameId) : gameId || 'Playmaker';
     const base = puzzleNum > 0 ? `${gameName} #${puzzleNum}` : gameName;
     if (!creatorName) return base;
-    const createdBy = _tKey(
-      'oc_created_by',
-      isEs ? `Creado por ${creatorName}` : `Created by ${creatorName}`,
-      { name: creatorName },
-      isEs ? 'es' : 'en'
+    return `${base} · ${_ocT('oc_created_by', `Created by ${creatorName}`, `Creado por ${creatorName}`, { name: creatorName })}`;
+  }
+
+  function _readValidatedOcName(input, errEl) {
+    const cleaned = sanitizeChallengeName(input?.value || '');
+    if (!cleaned) {
+      if (errEl) {
+        errEl.textContent = _ocT(
+          'oc_name_required',
+          'Please enter your name to continue.',
+          'Escribe tu nombre para continuar.'
+        );
+        errEl.classList?.remove('hidden');
+      }
+      input?.focus?.();
+      return '';
+    }
+    errEl?.classList?.add('hidden');
+    return cleaned;
+  }
+
+  function _renderOcNameFields(inputId) {
+    const nameLabel = _ocT('oc_name_label', 'Your display name', 'Tu nombre');
+    const namePh = _ocT(
+      'oc_name_placeholder',
+      'Enter your name (max 16)',
+      'Escribe tu nombre (máx. 16)'
     );
-    return `${base} · ${createdBy}`;
+    return (
+      `<label for="${inputId}" class="fa-oc-label">${escapeStatsHtml(nameLabel)}</label>` +
+      `<input id="${inputId}" class="fa-oc-input" type="text" maxlength="16" autocomplete="nickname" value="${escapeStatsHtml(getChallengeName())}" placeholder="${escapeStatsHtml(namePh)}" required />` +
+      `<p id="fa-oc-form-error" class="fa-oc-error hidden" role="alert"></p>`
+    );
   }
 
   function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry }) {
-    const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
-    const title = _tKey(
-      'oc_create_heading',
-      isEs ? 'Crear Reto Abierto' : 'Create Open Challenge',
-      {},
-      lang
-    );
-    const sub = _resolvePuzzleSubtitle(gameId, puzzleNum, '', isEs);
-    const closeAria = _tKey(
-      'oc_close_aria',
-      isEs ? 'Cerrar Reto Abierto' : 'Close Open Challenge',
-      {},
-      lang
-    );
-    const desc = _tKey(
+    const lang = isSpanishLocale() ? 'es' : 'en';
+    const title = _ocT('oc_create_heading', 'Create Open Challenge', 'Crear Reto Abierto');
+    const sub = _resolvePuzzleSubtitle(gameId, puzzleNum, '');
+    const desc = _ocT(
       'oc_create_sub',
-      isEs
-        ? 'Comparte un enlace para que cualquier número de amigos jueguen este mismo reto y comparen su clasificación en vivo.'
-        : 'Share one link so any number of friends can play this exact puzzle and compare rankings live.',
-      {},
-      lang
+      'Share one link so any number of friends can play this exact puzzle and compare rankings live.',
+      'Comparte un enlace para que cualquier número de amigos jueguen este mismo reto y comparen su clasificación en vivo.'
     );
-    const nameLabel = _tKey('oc_name_label', isEs ? 'Tu nombre' : 'Your display name', {}, lang);
-    const namePh = _tKey(
-      'oc_name_placeholder',
-      isEs ? 'Escribe tu nombre (máx. 16)' : 'Enter your name (max 16)',
-      {},
-      lang
-    );
-    const cta = _tKey(
-      'oc_create_cta',
-      isEs ? 'Crear y Copiar Enlace' : 'Create & Copy Link',
-      {},
-      lang
-    );
-    const savedName = getChallengeName();
+    const cta = _ocT('oc_create_cta', 'Create & Copy Link', 'Crear y Copiar Enlace');
 
     card.innerHTML =
-      _renderOpenChallengeHeader(title, sub, closeAria) +
+      _renderOpenChallengeHeader(title, sub) +
       `<div class="fa-oc-body">` +
       `<p class="fa-oc-desc">${escapeStatsHtml(desc)}</p>` +
       `<form id="fa-oc-create-form" class="fa-oc-form" novalidate>` +
-      `<label for="fa-oc-name-input" class="fa-oc-label">${escapeStatsHtml(nameLabel)}</label>` +
-      `<input id="fa-oc-name-input" class="fa-oc-input" type="text" maxlength="16" autocomplete="nickname" value="${escapeStatsHtml(savedName)}" placeholder="${escapeStatsHtml(namePh)}" required />` +
-      `<p id="fa-oc-form-error" class="fa-oc-error hidden" role="alert"></p>` +
+      _renderOcNameFields('fa-oc-name-input') +
       `<button id="fa-oc-submit-create-btn" type="submit" class="fa-oc-primary-btn">${faIconSvg(ICON_EMOJI_EVENTS, 17)}<span>${escapeStatsHtml(cta)}</span></button>` +
       `</form>` +
       `</div>`;
 
-    const closeBtn = card.querySelector?.('#fa-oc-close-btn') || $id('fa-oc-close-btn');
+    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
     if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
 
-    const form = card.querySelector?.('#fa-oc-create-form') || $id('fa-oc-create-form');
-    const input = card.querySelector?.('#fa-oc-name-input') || $id('fa-oc-name-input');
-    const errEl = card.querySelector?.('#fa-oc-form-error') || $id('fa-oc-form-error');
-    const submitBtn =
-      card.querySelector?.('#fa-oc-submit-create-btn') || $id('fa-oc-submit-create-btn');
+    const form = _ocQ(card, 'fa-oc-create-form');
+    const input = _ocQ(card, 'fa-oc-name-input');
+    const errEl = _ocQ(card, 'fa-oc-form-error');
+    const submitBtn = _ocQ(card, 'fa-oc-submit-create-btn');
 
     if (form) {
       form.onsubmit = async (e) => {
         e?.preventDefault?.();
-        const cleaned = sanitizeChallengeName(input?.value || '');
-        if (!cleaned) {
-          if (errEl) {
-            errEl.textContent = _tKey(
-              'oc_name_required',
-              isEs ? 'Escribe tu nombre para continuar.' : 'Please enter your name to continue.',
-              {},
-              lang
-            );
-            errEl.classList?.remove('hidden');
-          }
-          input?.focus?.();
-          return;
-        }
-        errEl?.classList?.add('hidden');
+        const cleaned = _readValidatedOcName(input, errEl);
+        if (!cleaned) return;
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.innerHTML = `<span>${escapeStatsHtml(_tKey('oc_creating', isEs ? 'Creando...' : 'Creating...', {}, lang))}</span>`;
+          submitBtn.innerHTML = `<span>${escapeStatsHtml(_ocT('oc_creating', 'Creating...', 'Creando...'))}</span>`;
         }
         const resolvedInitial = initialEntry || runtimeState.lastEndGameOpts || null;
         const res = await createOpenChallenge({
@@ -11447,19 +11370,21 @@
           initialEntry: resolvedInitial,
         });
         if (res?.status === 'success' && res.challenge) {
-          await _copyTextToClipboard(res.url);
+          const copied = await copyTextToClipboard(res.url);
           toast(
-            _tKey(
-              'oc_created_toast',
-              isEs
-                ? '¡Enlace de Reto Abierto copiado! Compártelo con tus amigos.'
-                : 'Open Challenge link copied! Share it with friends.',
-              {},
-              lang
-            )
+            copied
+              ? _ocT(
+                  'oc_created_toast',
+                  'Open Challenge link copied! Share it with friends.',
+                  '¡Enlace de Reto Abierto copiado! Compártelo con tus amigos.'
+                )
+              : _ocCopyFailMsg()
           );
           renderOpenChallengeBanner(res.challenge);
-          _renderDashboardView(card, res.challenge, { justCreated: true });
+          _renderDashboardView(card, res.challenge, {
+            justCreated: true,
+            shareSurface: 'oc_create_complete',
+          });
         } else if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.innerHTML = `${faIconSvg(ICON_EMOJI_EVENTS, 17)}<span>${escapeStatsHtml(cta)}</span>`;
@@ -11470,111 +11395,68 @@
 
   function _renderJoinView(card, challenge) {
     const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
-    const title = _tKey(
-      'oc_join_heading',
-      isEs ? 'Unirse al Reto Abierto' : 'Join Open Challenge',
-      {},
-      lang
-    );
+    const title = _ocT('oc_join_heading', 'Join Open Challenge', 'Unirse al Reto Abierto');
     const sub = _resolvePuzzleSubtitle(
       challenge.gameId,
       challenge.puzzleNum,
-      challenge.creatorName,
-      isEs
-    );
-    const closeAria = _tKey(
-      'oc_close_aria',
-      isEs ? 'Cerrar Reto Abierto' : 'Close Open Challenge',
-      {},
-      lang
+      challenge.creatorName
     );
     const safeCreator = escapeStatsHtml(challenge.creatorName || (isEs ? 'Un amigo' : 'A friend'));
-    const invitedCopy = _tKey(
+    const invitedCopy = _ocT(
       'oc_join_invited_by',
-      isEs
-        ? `${safeCreator} te invitó a este Reto Abierto`
-        : `${safeCreator} invited you to this Open Challenge`,
-      { name: safeCreator },
-      lang
+      `${safeCreator} invited you to this Open Challenge`,
+      `${safeCreator} te invitó a este Reto Abierto`,
+      { name: safeCreator }
     );
     const count = Array.isArray(challenge.entries) ? challenge.entries.length : 0;
     const countBadge =
       count === 0
-        ? _tKey(
+        ? _ocT(
             'oc_join_zero_players',
-            isEs ? '¡Sé el primero en registrar tu puntuación!' : 'Be the first to set a score!',
-            {},
-            lang
+            'Be the first to set a score!',
+            '¡Sé el primero en registrar tu puntuación!'
           )
         : count === 1
-          ? _tKey('oc_join_one_player', isEs ? '1 jugador terminó' : '1 player finished', {}, lang)
-          : _tKey(
+          ? _ocT('oc_join_one_player', '1 player finished', '1 jugador terminó')
+          : _ocT(
               'oc_join_players_count',
-              isEs ? `${count} jugadores terminaron` : `${count} players finished`,
-              { count },
-              lang
+              `${count} players finished`,
+              `${count} jugadores terminaron`,
+              { count }
             );
-    const nameLabel = _tKey('oc_name_label', isEs ? 'Tu nombre' : 'Your display name', {}, lang);
-    const namePh = _tKey(
-      'oc_name_placeholder',
-      isEs ? 'Escribe tu nombre (máx. 16)' : 'Enter your name (max 16)',
-      {},
-      lang
-    );
-    const joinCta = _tKey('oc_join_cta', isEs ? 'Unirme y Jugar' : 'Join & Play', {}, lang);
-    const boardCta = _tKey(
-      'oc_view_board',
-      isEs ? 'Ver Clasificación' : 'View Leaderboard',
-      {},
-      lang
-    );
-    const savedName = getChallengeName();
+    const joinCta = _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar');
+    const boardCta = _ocT('oc_view_board', 'View Leaderboard', 'Ver Clasificación');
 
     card.innerHTML =
-      _renderOpenChallengeHeader(title, sub, closeAria) +
+      _renderOpenChallengeHeader(title, sub) +
       `<div class="fa-oc-body">` +
       `<div class="fa-oc-invite-pill">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${invitedCopy}</span></div>` +
       `<p class="fa-oc-count-meta">${escapeStatsHtml(countBadge)}</p>` +
       `<form id="fa-oc-join-form" class="fa-oc-form" novalidate>` +
-      `<label for="fa-oc-join-name-input" class="fa-oc-label">${escapeStatsHtml(nameLabel)}</label>` +
-      `<input id="fa-oc-join-name-input" class="fa-oc-input" type="text" maxlength="16" autocomplete="nickname" value="${escapeStatsHtml(savedName)}" placeholder="${escapeStatsHtml(namePh)}" required />` +
-      `<p id="fa-oc-form-error" class="fa-oc-error hidden" role="alert"></p>` +
+      _renderOcNameFields('fa-oc-join-name-input') +
       `<button id="fa-oc-join-submit-btn" type="submit" class="fa-oc-primary-btn">${escapeStatsHtml(joinCta)}</button>` +
       `<button id="fa-oc-peek-board-btn" type="button" class="fa-oc-secondary-btn">${faIconSvg(ICON_LEADERBOARD, 16)}<span>${escapeStatsHtml(boardCta)}</span></button>` +
       `</form>` +
       `</div>`;
 
-    const closeBtn = card.querySelector?.('#fa-oc-close-btn') || $id('fa-oc-close-btn');
+    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
     if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
 
-    const form = card.querySelector?.('#fa-oc-join-form') || $id('fa-oc-join-form');
-    const input = card.querySelector?.('#fa-oc-join-name-input') || $id('fa-oc-join-name-input');
-    const errEl = card.querySelector?.('#fa-oc-form-error') || $id('fa-oc-form-error');
-    const peekBtn = card.querySelector?.('#fa-oc-peek-board-btn') || $id('fa-oc-peek-board-btn');
+    const form = _ocQ(card, 'fa-oc-join-form');
+    const input = _ocQ(card, 'fa-oc-join-name-input');
+    const errEl = _ocQ(card, 'fa-oc-form-error');
+    const peekBtn = _ocQ(card, 'fa-oc-peek-board-btn');
 
     if (peekBtn) {
-      peekBtn.onclick = () => _renderDashboardView(card, challenge, {});
+      peekBtn.onclick = () =>
+        _renderDashboardView(card, challenge, { shareSurface: 'oc_join_peek' });
     }
 
     if (form) {
       form.onsubmit = async (e) => {
         e?.preventDefault?.();
-        const cleaned = sanitizeChallengeName(input?.value || '');
-        if (!cleaned) {
-          if (errEl) {
-            errEl.textContent = _tKey(
-              'oc_name_required',
-              isEs ? 'Escribe tu nombre para continuar.' : 'Please enter your name to continue.',
-              {},
-              lang
-            );
-            errEl.classList?.remove('hidden');
-          }
-          input?.focus?.();
-          return;
-        }
-        errEl?.classList?.add('hidden');
+        const cleaned = _readValidatedOcName(input, errEl);
+        if (!cleaned) return;
         setChallengeName(cleaned);
         const participantId = getOpenChallengeParticipantId();
         _writeJoinedOpenChallenge(challenge.id, {
@@ -11592,15 +11474,25 @@
         );
         runtimeState.activeOpenChallenge = challenge;
 
+        const hasCompletedGame = Boolean(
+          runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
+        );
+        trackEvent('open_challenge_joined', {
+          gameId: challenge.gameId,
+          puzzleNum: challenge.puzzleNum,
+          challenge_id: challenge.id,
+          extraDetails: `challenge_id: ${challenge.id} | auto_submit: ${hasCompletedGame}`,
+        });
+
         // If this device already completed the puzzle before joining, submit immediately and show dashboard
-        if (runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined) {
+        if (hasCompletedGame) {
           const subRes = await submitOpenChallengeEntry(
             challenge.id,
             Object.assign({}, runtimeState.lastEndGameOpts, { playerName: cleaned })
           );
           const updated = subRes?.challenge || challenge;
           renderOpenChallengeBanner(updated);
-          _renderDashboardView(card, updated, {});
+          _renderDashboardView(card, updated, { shareSurface: 'oc_join_submit' });
           return;
         }
 
@@ -11611,20 +11503,28 @@
   }
 
   function _renderDashboardView(card, challenge, opts = {}) {
-    const isEs = isSpanishLocale();
-    const lang = isEs ? 'es' : 'en';
-    const title = _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge', {}, lang);
+    const shareSurface =
+      opts.shareSurface ||
+      (opts.isRefresh
+        ? 'oc_dashboard_refresh'
+        : opts.justCreated
+          ? 'oc_create_complete'
+          : opts.returning
+            ? 'oc_returning_link'
+            : 'oc_dashboard');
+    const isRefresh = Boolean(opts.isRefresh);
+    trackEvent('open_challenge_leaderboard_viewed', {
+      gameId: challenge.gameId,
+      puzzleNum: challenge.puzzleNum,
+      challenge_id: challenge.id,
+      share_surface: shareSurface,
+      extraDetails: `challenge_id: ${challenge.id} | share_surface: ${shareSurface} | is_refresh: ${isRefresh}`,
+    });
+    const title = _ocT('oc_title', 'Open Challenge', 'Reto Abierto');
     const sub = _resolvePuzzleSubtitle(
       challenge.gameId,
       challenge.puzzleNum,
-      challenge.creatorName,
-      isEs
-    );
-    const closeAria = _tKey(
-      'oc_close_aria',
-      isEs ? 'Cerrar Reto Abierto' : 'Close Open Challenge',
-      {},
-      lang
+      challenge.creatorName
     );
     const shareUrl = buildOpenChallengeUrl(challenge.id, challenge);
     const mode = getChallengeModeMeta(challenge.gameId);
@@ -11641,44 +11541,34 @@
       .filter((t) => Number.isFinite(t) && t > 0);
     const bestTimeStr = timed.length ? formatSolveTime(Math.min(...timed)) : '—';
 
-    const copyLabel = _tKey('oc_copy_link', isEs ? 'Copiar Enlace' : 'Copy Link', {}, lang);
-    const refreshLabel = _tKey('oc_refresh', isEs ? 'Actualizar' : 'Refresh', {}, lang);
-    const playLabel = _tKey('oc_play_now', isEs ? 'Jugar Reto' : 'Play Puzzle', {}, lang);
-    const youBadge = _tKey('oc_you_badge', isEs ? 'TÚ' : 'YOU', {}, lang);
-    const hostBadge = _tKey('oc_host_badge', isEs ? 'ANFITRIÓN' : 'HOST', {}, lang);
+    const copyLabel = _ocT('oc_copy_link', 'Copy Link', 'Copiar Enlace');
+    const refreshLabel = _ocT('oc_refresh', 'Refresh', 'Actualizar');
+    const playLabel = _ocT('oc_play_now', 'Play Puzzle', 'Jugar Reto');
+    const youBadge = _ocT('oc_you_badge', 'YOU', 'TÚ');
+    const hostBadge = _ocT('oc_host_badge', 'HOST', 'ANFITRIÓN');
     const tieNote = mode.lowerIsBetter
-      ? _tKey(
+      ? _ocT(
           'oc_tiebreak_note_lower',
-          isEs
-            ? 'Orden: Victoria → Menos pistas → Vidas → Rareza → Tiempo'
-            : 'Ranked by: Win → Fewest clues → Lives → Rarity → Time',
-          {},
-          lang
+          'Ranked by: Win → Fewest clues → Lives → Rarity → Time',
+          'Orden: Victoria → Menos pistas → Vidas → Rareza → Tiempo'
         )
-      : _tKey(
+      : _ocT(
           'oc_tiebreak_note',
-          isEs
-            ? 'Orden: Puntuación → Vidas → Rareza → Tiempo'
-            : 'Ranked by: Score → Lives left → Rarity → Solve time',
-          {},
-          lang
+          'Ranked by: Score → Lives left → Rarity → Solve time',
+          'Orden: Puntuación → Vidas → Rareza → Tiempo'
         );
 
     let boardHtml;
     if (ranked.length === 0) {
-      const emptyTitle = _tKey(
+      const emptyTitle = _ocT(
         'oc_empty_title',
-        isEs ? 'Esperando la primera puntuación' : 'Waiting for the first score',
-        {},
-        lang
+        'Waiting for the first score',
+        'Esperando la primera puntuación'
       );
-      const emptyDesc = _tKey(
+      const emptyDesc = _ocT(
         'oc_empty_desc',
-        isEs
-          ? 'Completa el reto o comparte el enlace para que tus amigos se unan y compitan.'
-          : 'Finish the puzzle or share the link so friends can join and post their scores.',
-        {},
-        lang
+        'Finish the puzzle or share the link so friends can join and post their scores.',
+        'Completa el reto o comparte el enlace para que tus amigos se unan y compitan.'
       );
       boardHtml =
         `<div class="fa-oc-empty">` +
@@ -11700,7 +11590,7 @@
             maxScore: Number.isFinite(Number(row.maxScore)) ? Number(row.maxScore) : 0,
             lives: Number.isFinite(Number(row.lives)) ? Number(row.lives) : 0,
             outcome: row.outcome,
-            lang,
+            lang: isSpanishLocale() ? 'es' : 'en',
           });
           const medal =
             row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `#${row.rank}`;
@@ -11733,18 +11623,18 @@
 
       const waitingBanner =
         ranked.length === 1
-          ? `<div class="fa-oc-waiting-note">${escapeStatsHtml(_tKey('oc_waiting_friends', isEs ? '¡Ya estás en la tabla! Comparte el enlace para invitar amigos y actualiza para ver los resultados en vivo.' : 'You’re on the board! Share the link to invite friends and refresh for live rankings.', {}, lang))}</div>`
+          ? `<div class="fa-oc-waiting-note">${escapeStatsHtml(_ocT('oc_waiting_friends', 'You’re on the board! Share the link to invite friends and refresh for live rankings.', '¡Ya estás en la tabla! Comparte el enlace para invitar amigos y actualiza para ver los resultados en vivo.'))}</div>`
           : '';
 
       boardHtml =
         `<div class="fa-oc-table-wrap">` +
         `<table class="fa-oc-table" aria-label="${escapeStatsHtml(title)}">` +
         `<thead><tr>` +
-        `<th scope="col">${escapeStatsHtml(_tKey('oc_col_rank', '#', {}, lang))}</th>` +
-        `<th scope="col">${escapeStatsHtml(_tKey('oc_col_player', isEs ? 'Jugador' : 'Player', {}, lang))}</th>` +
-        `<th scope="col">${escapeStatsHtml(_tKey('oc_col_score', isEs ? 'Resultado' : 'Result', {}, lang))}</th>` +
-        `${mode.hasLives ? `<th scope="col">${escapeStatsHtml(_tKey('oc_col_lives', isEs ? 'Vidas' : 'Lives', {}, lang))}</th>` : ''}` +
-        `<th scope="col">${escapeStatsHtml(_tKey('oc_col_time', isEs ? 'Tiempo' : 'Time', {}, lang))}</th>` +
+        `<th scope="col">${escapeStatsHtml(_ocT('oc_col_rank', '#', '#'))}</th>` +
+        `<th scope="col">${escapeStatsHtml(_ocT('oc_col_player', 'Player', 'Jugador'))}</th>` +
+        `<th scope="col">${escapeStatsHtml(_ocT('oc_col_score', 'Result', 'Resultado'))}</th>` +
+        `${mode.hasLives ? `<th scope="col">${escapeStatsHtml(_ocT('oc_col_lives', 'Lives', 'Vidas'))}</th>` : ''}` +
+        `<th scope="col">${escapeStatsHtml(_ocT('oc_col_time', 'Time', 'Tiempo'))}</th>` +
         `</tr></thead>` +
         `<tbody>${rowsHtml}</tbody>` +
         `</table>` +
@@ -11755,16 +11645,16 @@
 
     const returningBanner =
       opts.returning && myEntry
-        ? `<div class="fa-oc-returning-note">${escapeStatsHtml(_tKey('oc_returning_notice', isEs ? `¡Bienvenido de nuevo, ${myEntry.playerName}! Tu resultado ya está guardado en esta clasificación.` : `Welcome back, ${myEntry.playerName}! Your result is already recorded on this leaderboard.`, { name: myEntry.playerName }, lang))}</div>`
+        ? `<div class="fa-oc-returning-note">${escapeStatsHtml(_ocT('oc_returning_notice', `Welcome back, ${myEntry.playerName}! Your result is already recorded on this leaderboard.`, `¡Bienvenido de nuevo, ${myEntry.playerName}! Tu resultado ya está guardado en esta clasificación.`, { name: myEntry.playerName }))}</div>`
         : '';
 
     const needsPlayCta = !myEntry && ranked.length > 0;
     const playCtaHtml = needsPlayCta
-      ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _tKey('oc_join_cta', isEs ? 'Unirme y Jugar' : 'Join & Play', {}, lang))}</button>`
+      ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
       : '';
 
     card.innerHTML =
-      _renderOpenChallengeHeader(title, sub, closeAria) +
+      _renderOpenChallengeHeader(title, sub) +
       `<div class="fa-oc-body">` +
       returningBanner +
       `<div class="fa-oc-share-bar">` +
@@ -11776,46 +11666,34 @@
       `</div>` +
       `</div>` +
       `<div class="fa-oc-summary-strip">` +
-      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_tKey('oc_stat_players', isEs ? 'Jugadores' : 'Players', {}, lang))}</span></div>` +
-      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_tKey('oc_stat_solved', isEs ? 'Resueltos' : 'Solved', {}, lang))}</span></div>` +
-      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_tKey('oc_stat_best_time', isEs ? 'Mejor Tiempo' : 'Best Time', {}, lang))}</span></div>` +
+      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_players', 'Players', 'Jugadores'))}</span></div>` +
+      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_solved', 'Solved', 'Resueltos'))}</span></div>` +
+      `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_best_time', 'Best Time', 'Mejor Tiempo'))}</span></div>` +
       `</div>` +
       boardHtml +
       playCtaHtml +
       `</div>`;
 
-    const closeBtn = card.querySelector?.('#fa-oc-close-btn') || $id('fa-oc-close-btn');
+    const closeBtn = _ocQ(card, 'fa-oc-close-btn');
     if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
 
-    const copyBtn = card.querySelector?.('#fa-oc-copy-btn') || $id('fa-oc-copy-btn');
+    const copyBtn = _ocQ(card, 'fa-oc-copy-btn');
     if (copyBtn) {
-      copyBtn.onclick = () => {
-        _copyTextToClipboard(shareUrl).then(() => {
-          toast(
-            _tKey(
-              'oc_link_copied',
-              isEs ? '¡Enlace del reto copiado!' : 'Challenge link copied!',
-              {},
-              lang
-            )
-          );
-        });
-      };
+      copyBtn.onclick = () => _ocCopyAndShare(challenge, shareUrl, 'oc_dashboard');
     }
 
-    const waBtn = card.querySelector?.('#fa-oc-wa-btn') || $id('fa-oc-wa-btn');
+    const waBtn = _ocQ(card, 'fa-oc-wa-btn');
     if (waBtn) {
       waBtn.onclick = () => {
+        _ocTrackShare(challenge, 'oc_dashboard', 'whatsapp', 'whatsapp', shareUrl);
         const gameName = getGameDisplayName
           ? getGameDisplayName(challenge.gameId)
           : challenge.gameId;
-        const msg = _tKey(
+        const msg = _ocT(
           'oc_share_wa_text',
-          isEs
-            ? `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameName} #${challenge.puzzleNum})! Juega el mismo reto y mira tu puesto: ${shareUrl}`
-            : `⚽ Join my Playmaker Open Challenge (${gameName} #${challenge.puzzleNum})! Play the exact same puzzle and see where you rank: ${shareUrl}`,
-          { game: gameName, num: challenge.puzzleNum, url: shareUrl },
-          lang
+          `⚽ Join my Playmaker Open Challenge (${gameName} #${challenge.puzzleNum})! Play the exact same puzzle and see where you rank: ${shareUrl}`,
+          `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameName} #${challenge.puzzleNum})! Juega el mismo reto y mira tu puesto: ${shareUrl}`,
+          { game: gameName, num: challenge.puzzleNum, url: shareUrl }
         );
         window.open?.(
           `https://wa.me/?text=${encodeURIComponent(msg)}`,
@@ -11825,17 +11703,20 @@
       };
     }
 
-    const refreshBtn = card.querySelector?.('#fa-oc-refresh-btn') || $id('fa-oc-refresh-btn');
+    const refreshBtn = _ocQ(card, 'fa-oc-refresh-btn');
     if (refreshBtn) {
       refreshBtn.onclick = async () => {
         refreshBtn.disabled = true;
-        refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(_tKey('oc_refreshing', isEs ? 'Actualizando...' : 'Refreshing...', {}, lang))}</span>`;
+        refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(_ocT('oc_refreshing', 'Refreshing...', 'Actualizando...'))}</span>`;
         const res = await fetchOpenChallenge(challenge.id);
         if (res?.status === 'success' && res.challenge) {
           runtimeState.activeOpenChallenge = res.challenge;
           renderOpenChallengeBanner(res.challenge);
-          _renderDashboardView(card, res.challenge, {});
-          toast(_tKey('oc_updated_now', isEs ? 'Actualizado ahora' : 'Updated just now', {}, lang));
+          _renderDashboardView(card, res.challenge, {
+            shareSurface: 'oc_dashboard_refresh',
+            isRefresh: true,
+          });
+          toast(_ocT('oc_updated_now', 'Updated just now', 'Actualizado ahora'));
         } else {
           refreshBtn.disabled = false;
           refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span>`;
@@ -11843,7 +11724,7 @@
       };
     }
 
-    const playNowBtn = card.querySelector?.('#fa-oc-play-now-btn') || $id('fa-oc-play-now-btn');
+    const playNowBtn = _ocQ(card, 'fa-oc-play-now-btn');
     if (playNowBtn) {
       playNowBtn.onclick = () => {
         if (!joined?.playerName) {
@@ -11875,7 +11756,11 @@
     if (mode === 'join' && active) {
       _renderJoinView(card, active);
     } else if (mode === 'dashboard' && active) {
-      _renderDashboardView(card, active, { returning: Boolean(opts.returning) });
+      _renderDashboardView(card, active, {
+        returning: Boolean(opts.returning),
+        shareSurface: opts.shareSurface || 'header_btn',
+        isRefresh: Boolean(opts.isRefresh),
+      });
     } else {
       _renderCreateView(card, {
         gameId,
@@ -11910,22 +11795,29 @@
     if (rawOc !== null) {
       const id = normalizeOpenChallengeId(rawOc);
       if (!id) {
+        trackEvent('challenge_link_invalid', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          extraDetails: 'reason: malformed_id | link_type: open_challenge',
+        });
         renderInvalidChallengeBanner();
         return null;
       }
       const res = await fetchOpenChallenge(id);
       if (res?.status !== 'success' || !res.challenge) {
-        const isEs = isSpanishLocale();
+        trackEvent('challenge_link_invalid', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          challenge_id: id,
+          extraDetails: `challenge_id: ${id} | reason: not_found | link_type: open_challenge`,
+        });
         const banner = renderInvalidChallengeBanner();
         const textEl = banner?.querySelector?.('.fa-challenge-banner-text');
         if (textEl) {
-          textEl.textContent = _tKey(
+          textEl.textContent = _ocT(
             'oc_not_found',
-            isEs
-              ? 'Este enlace de Reto Abierto no existe o caducó — ¡juega en solitario!'
-              : 'This Open Challenge link was not found or has expired — play solo instead!',
-            {},
-            isEs ? 'es' : 'en'
+            'This Open Challenge link was not found or has expired — play solo instead!',
+            'Este enlace de Reto Abierto no existe o caducó — ¡juega en solitario!'
           );
         }
         return null;
@@ -11944,8 +11836,20 @@
           challenge.entries.some((e) => e.participantId === participantId))
       );
 
+      trackEvent('open_challenge_opened', {
+        gameId: challenge.gameId || meta.gameId,
+        puzzleNum: challenge.puzzleNum || meta.puzzleNum,
+        challenge_id: challenge.id,
+        extraDetails: `challenge_id: ${challenge.id} | already_submitted: ${alreadySubmitted} | has_joined_name: ${Boolean(joined?.playerName)}`,
+      });
+
       if (alreadySubmitted) {
-        openOpenChallengeModal({ mode: 'dashboard', challenge, returning: true });
+        openOpenChallengeModal({
+          mode: 'dashboard',
+          challenge,
+          returning: true,
+          shareSurface: 'oc_returning_link',
+        });
       } else if (!joined?.playerName) {
         openOpenChallengeModal({ mode: 'join', challenge });
       }
@@ -15701,6 +15605,7 @@
                   mode: 'dashboard',
                   challenge: runtimeState.activeOpenChallenge || challenge,
                   triggerEl: viewBtn,
+                  shareSurface: 'end_modal',
                 });
               };
             }
@@ -15708,22 +15613,29 @@
             if (copyBtn) {
               copyBtn.onclick = () => {
                 const shareUrl = challengeApi.buildOpenChallengeUrl(challenge.id, challenge);
-                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                  navigator.clipboard.writeText(shareUrl).catch(() => {});
-                }
-                window.FootyUI?.toast?.(
-                  uiT(
-                    'oc_link_copied',
-                    isEs ? '¡Enlace del reto copiado!' : 'Challenge link copied!'
-                  )
-                );
+                Promise.resolve(challengeApi.copyTextToClipboard?.(shareUrl)).then((copied) => {
+                  if (copied) {
+                    trackEvent('open_challenge_shared', {
+                      gameId: challenge.gameId || activeGameId,
+                      puzzleNum: challenge.puzzleNum || resolvedPuzzleNum,
+                      challenge_id: challenge.id,
+                      method: 'clipboard',
+                      share_channel: 'copy_link',
+                      share_surface: 'end_modal',
+                      shareUrl,
+                      extraDetails: `challenge_id: ${challenge.id} | share_channel: copy_link | share_surface: end_modal`,
+                    });
+                  }
+                  window.FootyUI?.toast?.(challengeApi.getOpenChallengeCopyToast?.(copied));
+                });
               };
             }
           };
 
           if (activeOc) {
             drawActiveCard(activeOc);
-            if (opts.score !== undefined) {
+            const alreadySubmitted = Boolean(challengeApi.hasSubmittedOpenChallenge?.(activeOc.id));
+            if (opts.score !== undefined && !(isRestore && alreadySubmitted)) {
               const entryPayload = {
                 score: opts.score,
                 maxScore: opts.maxScore ?? 10,
@@ -16253,6 +16165,9 @@
       createOpenChallenge,
       fetchOpenChallenge,
       submitOpenChallengeEntry,
+      hasSubmittedOpenChallenge,
+      copyTextToClipboard,
+      getOpenChallengeCopyToast,
       getActiveOpenChallenge,
       renderOpenChallengeBanner,
       openOpenChallengeModal,
@@ -16442,7 +16357,7 @@
             _tKey('oc_btn_aria', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
             _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge'),
             ICON_EMOJI_EVENTS,
-            (b) => openOpenChallengeModal({ triggerEl: b })
+            (b) => openOpenChallengeModal({ triggerEl: b, shareSurface: 'header_btn' })
           );
           ocHtpBtn.parentNode.insertBefore(ocBtn, ocHtpBtn.nextSibling || null);
         }

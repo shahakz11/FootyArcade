@@ -242,6 +242,10 @@ function createMockElement(id = '', tagName = 'div') {
       if (!listeners[ev]) listeners[ev] = [];
       listeners[ev].push(fn);
     },
+    click() {
+      if (typeof el.onclick === 'function') el.onclick({ target: el, preventDefault() {} });
+      for (const fn of (listeners.click || []).slice()) fn({ target: el, preventDefault() {} });
+    },
     removeEventListener() {},
     querySelector(sel) {
       if (!sel) return null;
@@ -400,9 +404,9 @@ function createClientEnv({
     Error,
     encodeURIComponent,
     decodeURIComponent,
-    setTimeout: (fn) => {
+    setTimeout: (fn, ms) => {
       fn();
-      return 0;
+      return ms === 5000 ? null : 0;
     },
     clearTimeout: () => {},
     setInterval: () => 0,
@@ -908,6 +912,354 @@ function createClientEnv({
     esEnv.FootyUI.openOpenChallengeModal({ mode: 'create' });
     const esCard = esEnv.document.getElementById('fa-oc-card');
     assert.ok(esCard.innerHTML.includes('Crear Reto Abierto'), 'Spanish modal renders ES title');
+  });
+
+  await test('Client UI: all 7 Open Challenge funnel events fire with tiebreaker & surface metadata', async () => {
+    const gas = createGasSandbox();
+    const webhookEvents = [];
+    const gtagEvents = [];
+
+    const makeTrackingEnv = ({ url, localStore = {}, fetchExtra = null }) => {
+      const env = createClientEnv({
+        url,
+        localStore: Object.assign({ playmaker_cookie_consent: 'granted' }, localStore),
+        fetchImpl: (fetchUrl, opts) => {
+          if (opts && opts.method === 'POST') {
+            const parsed = JSON.parse(opts.body);
+            if (parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              webhookEvents.push(...parsed.events);
+              return Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'success' }),
+              });
+            }
+            if (parsed.type === 'event') {
+              webhookEvents.push(parsed);
+              return Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'success' }),
+              });
+            }
+            if (fetchExtra) {
+              const extra = fetchExtra(fetchUrl, opts, parsed);
+              if (extra) return extra;
+            }
+            const res = gas.post(parsed);
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+          }
+          const u = new URL(fetchUrl);
+          const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        },
+      });
+      env.window.gtag = (cmd, name, params) => {
+        if (cmd === 'event') gtagEvents.push({ name, params });
+      };
+      return env;
+    };
+
+    // 1. Create with initial entry (solveTimeSec + rarityScore) -> open_challenge_created
+    const hostEnv = makeTrackingEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+    });
+    const created = await hostEnv.FootyUI.createOpenChallenge({
+      creatorName: 'HostOne',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: {
+        score: 9,
+        maxScore: 10,
+        lives: 4,
+        outcome: 'partial',
+        solveTimeSec: 72,
+        rarityScore: 84,
+      },
+    });
+    const ocId = created.challenge.id;
+    const createdEv = webhookEvents.find((e) => e.eventName === 'open_challenge_created');
+    assert.ok(createdEv, 'open_challenge_created must fire');
+    assert.strictEqual(createdEv.challenge_id, ocId);
+    assert.strictEqual(createdEv.solve_time_sec, 72);
+    assert.strictEqual(createdEv.rarity_score, 84);
+    assert.ok(createdEv.extraDetails.includes(`challenge_id: ${ocId}`));
+    assert.ok(createdEv.extraDetails.includes('solve_time_sec: 72'));
+    assert.ok(createdEv.extraDetails.includes('rarity_score: 84'));
+
+    // 2. Invalid malformed_id & not_found -> challenge_link_invalid
+    const malformedEnv = makeTrackingEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=bad!',
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.ok(malformedEnv.document.getElementById('fa-challenge-banner'));
+    const malformedEv = webhookEvents.find(
+      (e) =>
+        e.eventName === 'challenge_link_invalid' && e.extraDetails.includes('reason: malformed_id')
+    );
+    assert.ok(malformedEv, 'challenge_link_invalid (malformed_id) must fire');
+
+    makeTrackingEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=oc_missing99',
+    });
+    await new Promise((r) => setImmediate(r));
+    const notFoundEv = webhookEvents.find(
+      (e) =>
+        e.eventName === 'challenge_link_invalid' &&
+        e.challenge_id === 'oc_missing99' &&
+        e.extraDetails.includes('reason: not_found')
+    );
+    assert.ok(notFoundEv, 'challenge_link_invalid (not_found) must fire');
+
+    // 3. Friend opens valid ?oc= link -> open_challenge_opened, peek board, join, complete, share
+    const friendEnv = makeTrackingEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: { fa_oc_participant_id: 'p_friend_two_99' },
+    });
+    await new Promise((r) => setImmediate(r));
+    const openedEv = webhookEvents.find(
+      (e) => e.eventName === 'open_challenge_opened' && e.challenge_id === ocId
+    );
+    assert.ok(openedEv, 'open_challenge_opened must fire');
+    assert.ok(openedEv.extraDetails.includes('already_submitted: false'));
+
+    // Join form submit -> open_challenge_joined
+    const joinInput = friendEnv.document.getElementById('fa-oc-join-name-input');
+    const joinForm = friendEnv.document.getElementById('fa-oc-join-form');
+    joinInput.value = 'GuestTwo';
+    await joinForm.onsubmit({ preventDefault() {} });
+    const joinedEv = webhookEvents.find(
+      (e) => e.eventName === 'open_challenge_joined' && e.challenge_id === ocId
+    );
+    assert.ok(joinedEv, 'open_challenge_joined must fire');
+
+    // Banner copy button -> open_challenge_shared (oc_banner)
+    const bannerCopyBtn = friendEnv.document.getElementById('fa-oc-banner-copy-btn');
+    bannerCopyBtn.onclick();
+    await new Promise((r) => setImmediate(r));
+    assert.ok(
+      webhookEvents.some(
+        (e) =>
+          e.eventName === 'open_challenge_shared' &&
+          e.challenge_id === ocId &&
+          e.method === 'clipboard' &&
+          e.shareChannel === 'copy_link' &&
+          e.share_surface === 'oc_banner'
+      ),
+      'open_challenge_shared must fire from banner copy button'
+    );
+
+    // Complete puzzle -> open_challenge_completed with tiebreaker fields
+    const modal = new friendEnv.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      solveTimeSec: 54,
+      rarityScore: 91,
+    });
+    await new Promise((r) => setImmediate(r));
+
+    const completedEv = webhookEvents.find(
+      (e) => e.eventName === 'open_challenge_completed' && e.challenge_id === ocId
+    );
+    assert.ok(completedEv, 'open_challenge_completed must fire');
+    assert.strictEqual(completedEv.solve_time_sec, 54);
+    assert.strictEqual(completedEv.rarity_score, 91);
+    assert.ok(completedEv.extraDetails.includes(`challenge_id: ${ocId}`));
+    assert.ok(completedEv.extraDetails.includes('solve_time_sec: 54'));
+    assert.ok(completedEv.extraDetails.includes('rarity_score: 91'));
+
+    // End-game modal view board + copy -> open_challenge_leaderboard_viewed & open_challenge_shared
+    friendEnv.document.getElementById('fa-open-challenge-copy-link-btn').onclick();
+    await new Promise((r) => setImmediate(r));
+    assert.ok(
+      webhookEvents.some(
+        (e) =>
+          e.eventName === 'open_challenge_shared' &&
+          e.challenge_id === ocId &&
+          e.share_surface === 'end_modal'
+      ),
+      'open_challenge_shared must fire from end-game modal copy button'
+    );
+
+    friendEnv.document.getElementById('fa-open-challenge-view-board-btn').onclick();
+    assert.ok(
+      webhookEvents.some(
+        (e) =>
+          e.eventName === 'open_challenge_leaderboard_viewed' &&
+          e.challenge_id === ocId &&
+          e.share_surface === 'end_modal' &&
+          e.extraDetails.includes('is_refresh: false')
+      ),
+      'open_challenge_leaderboard_viewed must fire from end-game modal'
+    );
+
+    // Dashboard WhatsApp share & Refresh
+    friendEnv.document.getElementById('fa-oc-wa-btn').onclick();
+    assert.ok(
+      webhookEvents.some(
+        (e) =>
+          e.eventName === 'open_challenge_shared' &&
+          e.challenge_id === ocId &&
+          e.method === 'whatsapp' &&
+          e.shareChannel === 'whatsapp' &&
+          e.share_surface === 'oc_dashboard'
+      ),
+      'open_challenge_shared must fire for WhatsApp share'
+    );
+
+    await friendEnv.document.getElementById('fa-oc-refresh-btn').onclick();
+    assert.ok(
+      webhookEvents.some(
+        (e) =>
+          e.eventName === 'open_challenge_leaderboard_viewed' &&
+          e.challenge_id === ocId &&
+          e.share_surface === 'oc_dashboard_refresh' &&
+          e.extraDetails.includes('is_refresh: true')
+      ),
+      'open_challenge_leaderboard_viewed must fire on dashboard refresh with is_refresh: true'
+    );
+
+    // Header button -> open_challenge_leaderboard_viewed with header_btn
+    friendEnv.document.getElementById('fa-open-challenge-btn').click();
+    assert.ok(
+      webhookEvents.some(
+        (e) =>
+          e.eventName === 'open_challenge_leaderboard_viewed' &&
+          e.challenge_id === ocId &&
+          e.share_surface === 'header_btn'
+      ),
+      'open_challenge_leaderboard_viewed must fire from header button'
+    );
+
+    // GA4 gtag forwarding includes challenge_id and solve_time_sec
+    const gtagCompleted = gtagEvents.find((e) => e.name === 'open_challenge_completed');
+    assert.ok(gtagCompleted, 'gtag must receive open_challenge_completed');
+    assert.strictEqual(gtagCompleted.params.challenge_id, ocId);
+    assert.strictEqual(gtagCompleted.params.solve_time_sec, 54);
+    assert.strictEqual(gtagCompleted.params.rarity_score, 91);
+  });
+
+  await test('Client UI: modal restore skips duplicate submit_open_challenge_entry POST and clipboard falls back cleanly', async () => {
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'HostBob',
+      participantId: 'p_host_bob',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    const ocId = created.challenge.id;
+    let submitPostCount = 0;
+
+    const env = createClientEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const parsed = JSON.parse(opts.body);
+          if (parsed.type === 'submit_open_challenge_entry') submitPostCount += 1;
+          const res = gas.post(parsed);
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+
+    env.document.getElementById('fa-oc-join-name-input').value = 'Restorer';
+    await env.document.getElementById('fa-oc-join-form').onsubmit({ preventDefault() {} });
+
+    const modal = new env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+
+    // First completion submits exactly once
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 4,
+      solveTimeSec: 48,
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(submitPostCount, 1, 'Initial completion should POST once');
+
+    // Modal restore emits ZERO additional POSTs
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 4,
+      solveTimeSec: 48,
+      isRestore: true,
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(submitPostCount, 1, 'Restored modal must emit zero duplicate POSTs');
+
+    // Direct duplicate submitOpenChallengeEntry also short-circuits before fetch
+    const dupRes = await env.FootyUI.submitOpenChallengeEntry(ocId, {
+      score: 10,
+      maxScore: 10,
+      lives: 4,
+      won: true,
+    });
+    assert.strictEqual(dupRes.duplicate, true);
+    assert.strictEqual(
+      submitPostCount,
+      1,
+      'Direct duplicate submit must short-circuit without POST'
+    );
+
+    // Clipboard fallback: navigator.clipboard.writeText rejects -> execCommand('copy') succeeds
+    const toasts = [];
+    env.FootyUI.toast = (msg) => toasts.push(msg);
+    let execCommandCalls = 0;
+    env.window.navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
+    env.document.execCommand = (cmd) => {
+      if (cmd === 'copy') execCommandCalls += 1;
+      return true;
+    };
+    const origCreateEl = env.document.createElement;
+    env.document.createElement = (tag) => {
+      const el = origCreateEl(tag);
+      el.select = () => {};
+      return el;
+    };
+
+    env.document.getElementById('fa-open-challenge-copy-link-btn').onclick();
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(execCommandCalls, 1, 'Modal copy must fall back to execCommand("copy")');
+    assert.strictEqual(toasts[toasts.length - 1], 'Challenge link copied!');
+
+    // Both clipboard and execCommand fail -> suppress success toast, show failure toast
+    env.document.execCommand = () => false;
+    env.document.getElementById('fa-open-challenge-copy-link-btn').onclick();
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      toasts[toasts.length - 1],
+      'Could not copy link automatically.',
+      'Copy failure must suppress success toast and show failure message'
+    );
   });
 
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);

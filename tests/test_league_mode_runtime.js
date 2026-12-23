@@ -3910,5 +3910,58 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.strictEqual(pvEvents[0].params.league_id, '');
   }
 
+  // 41. League Mode boot and fallbackToDaily call initOpenChallenge() after initChallenge()
+  {
+    // 41a. League Mode boot with ?league=premier-league&p=1&oc=oc_ab12cd34
+    const callOrder = [];
+    const { sandbox } = createSandbox({
+      pathname: '/games/top_transfers.html',
+      search: '?league=premier-league&p=1&oc=oc_ab12cd34',
+      fetchImpl: makeChunkedPackResponder({
+        league: 'premier-league',
+        name_en: 'Premier League',
+        name_es: 'Premier League',
+        hub_en: '/leagues/premier-league.html',
+        hub_es: '/es/leagues/premier-league.html',
+        game_id: 'top_transfers',
+        puzzles: [{ id: 'pl_tt_1', data: { test: true } }],
+      }),
+    });
+    sandbox.FootyUI.initChallenge = () => callOrder.push('initChallenge');
+    sandbox.FootyUI.initOpenChallenge = () => callOrder.push('initOpenChallenge');
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_transfers', embeddedData: { daily: true }, embeddedPuzzleNum: 10 },
+      () => {}
+    );
+    assert.deepStrictEqual(
+      callOrder,
+      ['initChallenge', 'initOpenChallenge'],
+      'League Mode boot must call initOpenChallenge immediately after initChallenge'
+    );
+
+    // 41b. fallbackToDaily with ?league=premier-league&oc=oc_ab12cd34 preserves ?oc= and calls initOpenChallenge
+    const fallbackOrder = [];
+    const fb = createSandbox({
+      pathname: '/games/top_transfers.html',
+      search: '?league=premier-league&p=1&oc=oc_ab12cd34',
+    });
+    fb.sandbox.fetch = undefined;
+    fb.sandbox.FootyUI.initChallenge = () => fallbackOrder.push('initChallenge');
+    fb.sandbox.FootyUI.initOpenChallenge = () => fallbackOrder.push('initOpenChallenge');
+    fb.sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_transfers', embeddedData: { daily: true }, embeddedPuzzleNum: 10 },
+      () => {}
+    );
+    assert.deepStrictEqual(
+      fallbackOrder,
+      ['initChallenge', 'initOpenChallenge'],
+      'fallbackToDaily must call initOpenChallenge immediately after initChallenge'
+    );
+    assert.ok(
+      fb.replaceStateCalls.some((u) => u.includes('oc=oc_ab12cd34') && !u.includes('league=')),
+      'fallbackToDaily must strip league params while preserving ?oc= for daily Open Challenge'
+    );
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();
