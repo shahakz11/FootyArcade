@@ -299,7 +299,7 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
             self.assertEqual(res.returncode, 0, f"CLI execution failed: {res.stderr}")
             self.assertTrue(os.path.exists(tmp_path))
 
-            with open(tmp_path, "r", encoding="utf-8") as f:
+            with open(tmp_path, encoding="utf-8") as f:
                 data = json.load(f)
             self.assertEqual(data["game_day"], 1)
             self.assertEqual(len(data["rounds"]), 8)

@@ -22,7 +22,7 @@ class TestLinemUpDataset(unittest.TestCase):
         self.assertTrue(os.path.exists(JSON_PATH), "data/daily_linem_up_games.json missing")
 
     def test_csv_volume_and_headers(self):
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             reader = csv.DictReader(f)
             rows = list(reader)
 
@@ -58,7 +58,7 @@ class TestLinemUpDataset(unittest.TestCase):
             self.assertIn(col, reader.fieldnames, f"Missing required column: {col}")
 
     def test_lineup_and_missing_invariants(self):
-        with open(CSV_PATH, "r", encoding="utf-8") as f:
+        with open(CSV_PATH, encoding="utf-8") as f:
             reader = csv.DictReader(f)
             for row in reader:
                 day = row["game_day"]
@@ -154,7 +154,7 @@ class TestLinemUpDataset(unittest.TestCase):
         badges_dir = os.path.join(BASE_DIR, "assets", "badges")
         existing_badges = {f for f in os.listdir(badges_dir) if f.endswith(".png")}
 
-        with open(JSON_PATH, "r", encoding="utf-8") as f:
+        with open(JSON_PATH, encoding="utf-8") as f:
             games = json.load(f)
 
         for game in games:

@@ -8,7 +8,7 @@ class TestPassportFcPoolVisibility(unittest.TestCase):
     def test_passport_fc_template_pool_visibility_gating(self):
         """Verify src/engines/passport_fc.js conceals pool counts during active gameplay."""
         engine_path = os.path.join(REPO_ROOT, "src", "engines", "passport_fc.js")
-        with open(engine_path, "r", encoding="utf-8") as f:
+        with open(engine_path, encoding="utf-8") as f:
             content = f.read()
 
         # Verify poolText is gated behind gameOver
@@ -29,7 +29,7 @@ class TestPassportFcPoolVisibility(unittest.TestCase):
     def test_fetch_daily_spanish_replacements(self):
         """Verify games/footy-i18n.js contains EN and ES translations for Passport FC active ladder labels."""
         i18n_path = os.path.join(REPO_ROOT, "games", "footy-i18n.js")
-        with open(i18n_path, "r", encoding="utf-8") as f:
+        with open(i18n_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("Stamp #{num}", content)
@@ -43,12 +43,12 @@ class TestPassportFcPoolVisibility(unittest.TestCase):
         es_game_path = os.path.join(REPO_ROOT, "es", "games", "passport_fc.html")
 
         if os.path.exists(en_game_path):
-            with open(en_game_path, "r", encoding="utf-8") as f:
+            with open(en_game_path, encoding="utf-8") as f:
                 en_content = f.read()
             self.assertIn("engines/passport_fc.min.js?v=", en_content)
 
         if os.path.exists(es_game_path):
-            with open(es_game_path, "r", encoding="utf-8") as f:
+            with open(es_game_path, encoding="utf-8") as f:
                 es_content = f.read()
             self.assertIn("engines/passport_fc.min.js?v=", es_content)
 

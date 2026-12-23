@@ -125,7 +125,7 @@ def load_alias_mapping():
     _ALIAS_MAP = {}
     if os.path.exists(ALIASES_PATH):
         try:
-            with open(ALIASES_PATH, "r", encoding="utf-8") as f:
+            with open(ALIASES_PATH, encoding="utf-8") as f:
                 data = json.load(f)
             groups = data.get("clubs", {}).get("groups", [])
             for g in groups:
@@ -176,7 +176,7 @@ def load_crest_url_database():
     # 2. Extract from football_data_raw.json
     if os.path.exists(RAW_DATA_PATH):
         try:
-            with open(RAW_DATA_PATH, "r", encoding="utf-8") as f:
+            with open(RAW_DATA_PATH, encoding="utf-8") as f:
                 raw = json.load(f)
             if isinstance(raw, dict):
                 for comp, cdata in raw.items():
