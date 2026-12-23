@@ -2850,17 +2850,19 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       fetchImpl: async (url) => responder(url),
     });
 
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
     const originalLeaguePayload = JSON.stringify({
       played: 3,
       won: 3,
       streak: 3,
       bestStreak: 3,
-      lastPlayedDate: '2026-12-20',
+      lastPlayedDate: yesterday,
       lastPuzzleNum: 3,
       history: {
-        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
-        2: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
-        3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
+        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterday },
+        2: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterday },
+        3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterday },
       },
     });
     const originalDailyPayload = JSON.stringify({
@@ -2868,10 +2870,10 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       won: 6,
       streak: 4,
       bestStreak: 6,
-      lastPlayedDate: '2026-12-21',
+      lastPlayedDate: today,
       lastPuzzleNum: 42,
       history: {
-        42: { won: true, outcome: 'win', score: 9, maxScore: 10, date: '2026-12-21' },
+        42: { won: true, outcome: 'win', score: 9, maxScore: 10, date: today },
       },
     });
     store['footy_v2_top_scorers_league_premier-league'] = originalLeaguePayload;
