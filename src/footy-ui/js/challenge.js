@@ -628,11 +628,14 @@ export function initChallenge() {
     if (!isSameAsStored) {
       const r = decoded.rarityScore;
       const hasR = Number.isFinite(r);
+      const t = decoded.solveTimeSec;
+      const hasT = Number.isFinite(t) && t > 0;
       trackEvent('challenge_link_opened', {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
         ...(hasR && { challenger_rarity: r }),
-        extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}${hasR ? ` | challenger_rarity: ${r}` : ''}`,
+        challenger_solve_time_sec: hasT ? t : undefined,
+        extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}${hasR ? ` | challenger_rarity: ${r}` : ''}${hasT ? ` | challenger_solve_time_sec: ${t}` : ''}`,
       });
     }
     return record;

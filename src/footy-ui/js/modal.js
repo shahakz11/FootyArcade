@@ -246,6 +246,35 @@ export function FootyModal(cfg, facade) {
       (!activeGameId || !leagueApi.active.gameId || leagueApi.active.gameId === activeGameId)
         ? leagueApi.active
         : null;
+    const resolvedPuzzleNum =
+      typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
+    const rawSolveTime =
+      opts.solveTimeSec ??
+      (!isRestore
+        ? (host?._solveTimer?.getFinalSec?.() ?? self._solveTimer?.getFinalSec?.())
+        : null);
+    let resolvedSolveTimeSec =
+      Number.isFinite(Number(rawSolveTime)) && Number(rawSolveTime) > 0
+        ? Math.round(Number(rawSolveTime))
+        : null;
+    if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
+      try {
+        const st = new FootyStorage(activeGameId);
+        const stored =
+          (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
+          st.getTodayResult();
+        if (
+          stored &&
+          Number.isFinite(Number(stored.solveTimeSec)) &&
+          Number(stored.solveTimeSec) > 0
+        ) {
+          resolvedSolveTimeSec = Math.round(Number(stored.solveTimeSec));
+        }
+      } catch (_) {}
+    }
+    if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
+      opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
+    }
     if (!isRestore && !hasTrackedGameEnd) {
       hasTrackedGameEnd = true;
       playSfx(outcome);
@@ -315,6 +344,7 @@ export function FootyModal(cfg, facade) {
         streak: streakValue,
         daily_completed: dailyCompleted,
         is_returning_player: isReturningPlayer,
+        solve_time_sec: resolvedSolveTimeSec !== null ? resolvedSolveTimeSec : undefined,
         extraDetails: opts.title,
         ...extractRarityEventFields(opts),
       });
@@ -383,35 +413,6 @@ export function FootyModal(cfg, facade) {
     }
     if (msgEl) {
       msgEl.textContent = resolvedMsg;
-    }
-    const resolvedPuzzleNum =
-      typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
-    const rawSolveTime =
-      opts.solveTimeSec ??
-      (!isRestore
-        ? (host?._solveTimer?.getFinalSec?.() ?? self._solveTimer?.getFinalSec?.())
-        : null);
-    let resolvedSolveTimeSec =
-      Number.isFinite(Number(rawSolveTime)) && Number(rawSolveTime) > 0
-        ? Math.round(Number(rawSolveTime))
-        : null;
-    if (resolvedSolveTimeSec === null && activeGameId && activeGameId !== 'lobby') {
-      try {
-        const st = new FootyStorage(activeGameId);
-        const stored =
-          (resolvedPuzzleNum > 0 ? st.getPuzzleResult(resolvedPuzzleNum, isArchivePath) : null) ||
-          st.getTodayResult();
-        if (
-          stored &&
-          Number.isFinite(Number(stored.solveTimeSec)) &&
-          Number(stored.solveTimeSec) > 0
-        ) {
-          resolvedSolveTimeSec = Math.round(Number(stored.solveTimeSec));
-        }
-      } catch (_) {}
-    }
-    if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
-      opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
     }
 
     if (scoreEl) {
@@ -844,6 +845,14 @@ export function FootyModal(cfg, facade) {
 
           if (!isRestore && !hasTrackedChallengeEnd) {
             hasTrackedChallengeEnd = true;
+            const playerSolveTimeSec =
+              Number.isFinite(comparison.playerTimeSec) && comparison.playerTimeSec > 0
+                ? comparison.playerTimeSec
+                : resolvedSolveTimeSec;
+            const challengerSolveTimeSec =
+              Number.isFinite(comparison.challengerTimeSec) && comparison.challengerTimeSec > 0
+                ? comparison.challengerTimeSec
+                : null;
             trackEvent('challenge_completed', {
               gameId: activeGameId,
               puzzleNum: resolvedPuzzleNum,
@@ -855,6 +864,9 @@ export function FootyModal(cfg, facade) {
               challenge_result: comparison.verdict,
               tie_breaker: comparison.tieBreaker,
               challenger_rarity: comparison.challengerRarity,
+              solve_time_sec: playerSolveTimeSec !== null ? playerSolveTimeSec : undefined,
+              challenger_solve_time_sec:
+                challengerSolveTimeSec !== null ? challengerSolveTimeSec : undefined,
               ...extractRarityEventFields(opts),
             });
           }

@@ -37,7 +37,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v10_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v11_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -665,6 +665,21 @@ function buildEventsRow(headers, payload, timestamp) {
   return headers.map((header) => {
     const h = (header || '').toString().trim().toLowerCase();
     if (h.includes('back')) return payload.isBackInTime !== undefined ? payload.isBackInTime : '';
+    if (h === 'solve time sec' || h === 'solve_time_sec') {
+      return payload.solve_time_sec !== undefined && payload.solve_time_sec !== null
+        ? payload.solve_time_sec
+        : payload.solveTimeSec !== undefined && payload.solveTimeSec !== null
+          ? payload.solveTimeSec
+          : '';
+    }
+    if (h === 'challenger solve time sec' || h === 'challenger_solve_time_sec') {
+      return payload.challenger_solve_time_sec !== undefined &&
+        payload.challenger_solve_time_sec !== null
+        ? payload.challenger_solve_time_sec
+        : payload.challengerSolveTimeSec !== undefined && payload.challengerSolveTimeSec !== null
+          ? payload.challengerSolveTimeSec
+          : '';
+    }
     if (h.includes('time') || h.includes('date')) return timestamp;
     if (h.includes('event')) return payload.eventName || '';
     if (h === 'from game' || h === 'from_game') {
@@ -672,6 +687,13 @@ function buildEventsRow(headers, payload, timestamp) {
     }
     if (h === 'to game' || h === 'to_game') {
       return payload.to_game !== undefined && payload.to_game !== null ? payload.to_game : '';
+    }
+    if (h === 'cached game count' || h === 'cached_game_count') {
+      return payload.cached_game_count !== undefined && payload.cached_game_count !== null
+        ? payload.cached_game_count
+        : payload.cachedGameCount !== undefined && payload.cachedGameCount !== null
+          ? payload.cachedGameCount
+          : '';
     }
     if (h.includes('game')) return payload.gameId || '';
     if (h.includes('puzzle id') || h === 'puzzle_id' || h === 'puzzle id') {
@@ -713,6 +735,13 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.livesLeft
           : '';
     if (h === 'won') return payload.won !== undefined ? payload.won : '';
+    if (h === 'outcome reason' || h === 'outcome_reason') {
+      return payload.outcome_reason !== undefined && payload.outcome_reason !== null
+        ? payload.outcome_reason
+        : payload.outcomeReason !== undefined && payload.outcomeReason !== null
+          ? payload.outcomeReason
+          : '';
+    }
     if (h === 'outcome' || h.includes('outcome'))
       return payload.outcome !== undefined ? payload.outcome : '';
     if (h === 'source locale' || h === 'source_locale') {
@@ -852,6 +881,44 @@ function buildEventsRow(headers, payload, timestamp) {
       return payload.round_number !== undefined && payload.round_number !== null
         ? payload.round_number
         : '';
+    }
+    if (h === 'is replay' || h === 'is_replay') {
+      return payload.is_replay !== undefined && payload.is_replay !== null
+        ? payload.is_replay
+        : payload.isReplay !== undefined && payload.isReplay !== null
+          ? payload.isReplay
+          : '';
+    }
+    if (h === 'tie breaker' || h === 'tie_breaker') {
+      return payload.tie_breaker !== undefined && payload.tie_breaker !== null
+        ? payload.tie_breaker
+        : payload.tieBreaker !== undefined && payload.tieBreaker !== null
+          ? payload.tieBreaker
+          : '';
+    }
+    if (h === 'challenger rarity' || h === 'challenger_rarity') {
+      return payload.challenger_rarity !== undefined && payload.challenger_rarity !== null
+        ? payload.challenger_rarity
+        : payload.challengerRarity !== undefined && payload.challengerRarity !== null
+          ? payload.challengerRarity
+          : '';
+    }
+    if (h === 'platform') {
+      return payload.platform !== undefined && payload.platform !== null ? payload.platform : '';
+    }
+    if (h === 'install method' || h === 'install_method') {
+      return payload.install_method !== undefined && payload.install_method !== null
+        ? payload.install_method
+        : payload.installMethod !== undefined && payload.installMethod !== null
+          ? payload.installMethod
+          : '';
+    }
+    if (h === 'challenge id' || h === 'challenge_id') {
+      return payload.challenge_id !== undefined && payload.challenge_id !== null
+        ? payload.challenge_id
+        : payload.challengeId !== undefined && payload.challengeId !== null
+          ? payload.challengeId
+          : '';
     }
     if (h.includes('detail') || h.includes('extra')) return payload.extraDetails || '';
     if (h.includes('utm medium') || h === 'utm_medium' || h === 'medium') {
@@ -1056,10 +1123,24 @@ function ensureEventsHeaders(sheet) {
       'P2 Score',
       'Reason',
       'Round Number',
+      'Solve Time Sec',
+      'Challenger Solve Time Sec',
+      'Is Replay',
+      'Tie Breaker',
+      'Challenger Rarity',
+      'Outcome Reason',
+      'Platform',
+      'Install Method',
+      'Cached Game Count',
+      'Challenge ID',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
-      { name: 'Outcome', includes: ['outcome'] },
+      {
+        name: 'Outcome',
+        includes: ['outcome'],
+        excludeExact: ['outcome reason', 'outcome_reason'],
+      },
       {
         name: 'Locale',
         exact: ['lang'],
@@ -1119,6 +1200,19 @@ function ensureEventsHeaders(sheet) {
       { name: 'P2 Score', exact: ['p2 score', 'p2_score'] },
       { name: 'Reason', exact: ['reason'] },
       { name: 'Round Number', exact: ['round number', 'round_number'] },
+      { name: 'Solve Time Sec', exact: ['solve time sec', 'solve_time_sec'] },
+      {
+        name: 'Challenger Solve Time Sec',
+        exact: ['challenger solve time sec', 'challenger_solve_time_sec'],
+      },
+      { name: 'Is Replay', exact: ['is replay', 'is_replay'] },
+      { name: 'Tie Breaker', exact: ['tie breaker', 'tie_breaker'] },
+      { name: 'Challenger Rarity', exact: ['challenger rarity', 'challenger_rarity'] },
+      { name: 'Outcome Reason', exact: ['outcome reason', 'outcome_reason'] },
+      { name: 'Platform', exact: ['platform'] },
+      { name: 'Install Method', exact: ['install method', 'install_method'] },
+      { name: 'Cached Game Count', exact: ['cached game count', 'cached_game_count'] },
+      { name: 'Challenge ID', exact: ['challenge id', 'challenge_id'] },
     ],
   });
 }
@@ -1791,16 +1885,37 @@ function handleAnalyticsBatch_(payload) {
   }
 
   const now = new Date();
-  const doc = getActiveSpreadsheetAndPersistId_();
-  let sheet = doc.getSheetByName('Events');
-  if (!sheet) {
-    sheet = doc.insertSheet('Events');
+  const hasSheetsValuesAppend = Boolean(
+    typeof Sheets !== 'undefined' &&
+    Sheets &&
+    Sheets.Spreadsheets &&
+    Sheets.Spreadsheets.Values &&
+    typeof Sheets.Spreadsheets.Values.append === 'function'
+  );
+  const persistedSpreadsheetId = hasSheetsValuesAppend ? getPersistedSpreadsheetId_() : '';
+  if (hasSheetsValuesAppend && persistedSpreadsheetId) {
+    const cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_EVENTS);
+    if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
+      try {
+        const fastRows = validEvents.map((item) => {
+          const eventTimestamp = resolveEventTimestamp(item.timestamp, now);
+          return sanitizeRow(buildEventsRow(cachedHeaders, item, eventTimestamp));
+        });
+        Sheets.Spreadsheets.Values.append(
+          { values: fastRows },
+          persistedSpreadsheetId,
+          "'Events'!A1",
+          { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+        );
+        return jsonResponse_({ status: 'success', written: fastRows.length });
+      } catch (sheetsFastErr) {
+        console.warn(
+          'Sheets v4 fast batch append failed for Events; falling back to SpreadsheetApp:',
+          sheetsFastErr
+        );
+      }
+    }
   }
-  const eventHeaders = ensureEventsHeaders(sheet);
-  const rows = validEvents.map((item) => {
-    const eventTimestamp = resolveEventTimestamp(item.timestamp, now);
-    return sanitizeRow(buildEventsRow(eventHeaders, item, eventTimestamp));
-  });
 
   let docLock = null;
   let lockAcquired = false;
@@ -1818,8 +1933,19 @@ function handleAnalyticsBatch_(payload) {
         }
       }
     }
+    const doc = getActiveSpreadsheetAndPersistId_();
+    let sheet = doc.getSheetByName('Events');
+    if (!sheet) {
+      sheet = doc.insertSheet('Events');
+    }
+    const eventHeaders = ensureEventsHeaders(sheet);
+    const rows = validEvents.map((item) => {
+      const eventTimestamp = resolveEventTimestamp(item.timestamp, now);
+      return sanitizeRow(buildEventsRow(eventHeaders, item, eventTimestamp));
+    });
     const startRow = sheet.getLastRow() + 1;
     sheet.getRange(startRow, 1, rows.length, eventHeaders.length).setValues(rows);
+    return jsonResponse_({ status: 'success', written: rows.length });
   } finally {
     if (docLock && lockAcquired && typeof docLock.releaseLock === 'function') {
       try {
@@ -1829,8 +1955,6 @@ function handleAnalyticsBatch_(payload) {
       }
     }
   }
-
-  return jsonResponse_({ status: 'success', written: rows.length });
 }
 
 function doPost(e) {

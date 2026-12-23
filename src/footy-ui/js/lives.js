@@ -707,7 +707,7 @@ export function shakeElement(elOrId, durationMs = 400) {
   setTimeout(() => el.classList.remove('animate-shake'), durationMs);
 }
 
-const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback)|stats)-modal$/;
+const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
 
 export function createSolveTimer(opts = {}) {
   const asFn = (v) => (typeof v === 'function' ? v : null);

@@ -77,6 +77,7 @@ function createRuntimeEnv({
   onLine = true,
   initialLocalStorage = {},
   rawBatch = false,
+  extraElements = {},
 } = {}) {
   const parsedUrl = new URL(url);
   const isEs = parsedUrl.pathname === '/es' || parsedUrl.pathname.startsWith('/es/');
@@ -112,6 +113,7 @@ function createRuntimeEnv({
     createElement: (tag) => createMockElement('', tag),
     getElementById: (id) => {
       if (id === 'puzzle-badge') return badgeEl;
+      if (extraElements[id]) return extraElements[id];
       return null;
     },
     querySelector: () => null,
@@ -1126,15 +1128,28 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Reason',
     'Round Number',
   ];
-  const expectedAll58Headers = [...expectedLegacy51Headers, ...expectedNew7PassAndPlayHeaders];
+  const expectedLegacy58Headers = [...expectedLegacy51Headers, ...expectedNew7PassAndPlayHeaders];
+  const expectedNew10TelemetrySyncHeaders = [
+    'Solve Time Sec',
+    'Challenger Solve Time Sec',
+    'Is Replay',
+    'Tie Breaker',
+    'Challenger Rarity',
+    'Outcome Reason',
+    'Platform',
+    'Install Method',
+    'Cached Game Count',
+    'Challenge ID',
+  ];
+  const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v10_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v10_events'
+    'sheet_headers_v11_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v11_events'
   );
 
-  // 4a. Empty sheet -> creates all 58 headers in order and caches under sheet_headers_v10_events
+  // 4a. Empty sheet -> creates all 68 headers in order and caches under sheet_headers_v11_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1160,13 +1175,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll58Headers,
-    'ensureEventsHeaders on empty sheet must create all 58 headers in exact order'
+    expectedAll68Headers,
+    'ensureEventsHeaders on empty sheet must create all 68 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v10_events')),
-    expectedAll58Headers,
-    'ensureEventsHeaders must cache all 58 headers under sheet_headers_v10_events'
+    JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+    expectedAll68Headers,
+    'ensureEventsHeaders must cache all 68 headers under sheet_headers_v11_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1461,14 +1476,15 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew3RarityHeaders,
         'Display Mode',
         ...expectedNew7PassAndPlayHeaders,
+        ...expectedNew10TelemetrySyncHeaders,
       ],
-      'Legacy 33-column sheet must append new columns in positions 34..58'
+      'Legacy 33-column sheet must append new columns in positions 34..68'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
-      expectedAll58Headers,
-      'Migrated 58 headers must be cached under sheet_headers_v10_events'
+      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      expectedAll68Headers,
+      'Migrated 68 headers must be cached under sheet_headers_v11_events'
     );
   }
 
@@ -1517,14 +1533,15 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew3RarityHeaders,
         'Display Mode',
         ...expectedNew7PassAndPlayHeaders,
+        ...expectedNew10TelemetrySyncHeaders,
       ],
-      'Legacy 39-column sheet must append Challenge Result, League ID, telemetry, UTM, rarity, Display Mode, and Pass & Play columns'
+      'Legacy 39-column sheet must append Challenge Result, League ID, telemetry, UTM, rarity, Display Mode, Pass & Play, and telemetry sync columns'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
-      expectedAll58Headers,
-      'Migrated 58 headers from 39-col sheet must be cached under sheet_headers_v10_events'
+      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      expectedAll68Headers,
+      'Migrated 68 headers from 39-col sheet must be cached under sheet_headers_v11_events'
     );
   }
 
@@ -1565,14 +1582,19 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(
       addedCols,
-      [...expectedNew3RarityHeaders, 'Display Mode', ...expectedNew7PassAndPlayHeaders],
-      'Legacy 47-column sheet must append Rarity Score, Rarity Tier, Rarest Pick, Display Mode, and Pass & Play columns'
+      [
+        ...expectedNew3RarityHeaders,
+        'Display Mode',
+        ...expectedNew7PassAndPlayHeaders,
+        ...expectedNew10TelemetrySyncHeaders,
+      ],
+      'Legacy 47-column sheet must append Rarity Score, Rarity Tier, Rarest Pick, Display Mode, Pass & Play, and telemetry sync columns'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
-      expectedAll58Headers,
-      'Migrated 58 headers from 47-col sheet must be cached under sheet_headers_v10_events'
+      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      expectedAll68Headers,
+      'Migrated 68 headers from 47-col sheet must be cached under sheet_headers_v11_events'
     );
   }
 
@@ -1611,11 +1633,15 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       expectedLegacy50Headers,
       'Legacy columns 1..50 must remain untouched'
     );
-    assert.deepStrictEqual(addedCols, ['Display Mode', ...expectedNew7PassAndPlayHeaders]);
-    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
+    assert.deepStrictEqual(addedCols, [
+      'Display Mode',
+      ...expectedNew7PassAndPlayHeaders,
+      ...expectedNew10TelemetrySyncHeaders,
+    ]);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
-      expectedAll58Headers
+      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      expectedAll68Headers
     );
 
     const dmRow = gasContext.buildEventsRow(
@@ -1662,11 +1688,14 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       expectedLegacy51Headers,
       'Legacy columns 1..51 must remain untouched'
     );
-    assert.deepStrictEqual(addedCols, expectedNew7PassAndPlayHeaders);
-    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
+    assert.deepStrictEqual(addedCols, [
+      ...expectedNew7PassAndPlayHeaders,
+      ...expectedNew10TelemetrySyncHeaders,
+    ]);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v10_events')),
-      expectedAll58Headers
+      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      expectedAll68Headers
     );
 
     const pnpRow = gasContext.sanitizeRow(
@@ -1737,6 +1766,168 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
+  // 4d1b4. Legacy 58-column sheet with warm v10 cache -> appends 10 telemetry sync columns in positions 59..68 without collisions or shifting
+  cacheStore.clear();
+  cacheStore.set('sheet_headers_v10_events', JSON.stringify(expectedLegacy58Headers));
+  {
+    const sheetHeaders = expectedLegacy58Headers.slice();
+    const addedCols = [];
+    const mock58ColSheet = {
+      getLastColumn: () => sheetHeaders.length + addedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [sheetHeaders.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedCols.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    const migrated = gasContext.ensureEventsHeaders(mock58ColSheet);
+    assert.deepStrictEqual(
+      Array.from(migrated.slice(0, 58)),
+      expectedLegacy58Headers,
+      'Legacy columns 1..58 must remain untouched'
+    );
+    assert.deepStrictEqual(addedCols, expectedNew10TelemetrySyncHeaders);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      expectedAll68Headers
+    );
+
+    // Collision & falsy preservation verification
+    const fullRow = gasContext.sanitizeRow(
+      gasContext.buildEventsRow(
+        migrated,
+        {
+          eventName: 'challenge_completed',
+          gameId: 'top_transfers',
+          outcome: 'win',
+          outcome_reason: 'lives_exhausted',
+          solve_time_sec: 47,
+          challenger_solve_time_sec: 63,
+          is_replay: false,
+          tie_breaker: 'solve_time',
+          challenger_rarity: 0,
+          platform: 'ios',
+          install_method: 'prompt',
+          cached_game_count: 0,
+          challenge_id: 'oc_1234abcd',
+        },
+        ts
+      )
+    );
+    assert.strictEqual(fullRow[migrated.indexOf('Timestamp')], ts);
+    assert.strictEqual(fullRow[migrated.indexOf('Game ID')], 'top_transfers');
+    assert.strictEqual(fullRow[migrated.indexOf('Outcome')], 'win');
+    assert.strictEqual(fullRow[migrated.indexOf('Solve Time Sec')], 47);
+    assert.strictEqual(fullRow[migrated.indexOf('Challenger Solve Time Sec')], 63);
+    assert.strictEqual(
+      fullRow[migrated.indexOf('Is Replay')],
+      false,
+      'is_replay false must not be coerced to ""'
+    );
+    assert.strictEqual(fullRow[migrated.indexOf('Tie Breaker')], 'solve_time');
+    assert.strictEqual(
+      fullRow[migrated.indexOf('Challenger Rarity')],
+      0,
+      'challenger_rarity 0 must not be coerced to ""'
+    );
+    assert.strictEqual(fullRow[migrated.indexOf('Outcome Reason')], 'lives_exhausted');
+    assert.strictEqual(fullRow[migrated.indexOf('Platform')], 'ios');
+    assert.strictEqual(fullRow[migrated.indexOf('Install Method')], 'prompt');
+    assert.strictEqual(
+      fullRow[migrated.indexOf('Cached Game Count')],
+      0,
+      'cached_game_count 0 must not be coerced to ""'
+    );
+    assert.strictEqual(fullRow[migrated.indexOf('Challenge ID')], 'oc_1234abcd');
+
+    // Empty new fields must NOT capture Timestamp, Game ID, or Outcome
+    const minimalRow = gasContext.buildEventsRow(
+      migrated,
+      {
+        eventName: 'game_end',
+        gameId: 'linem_up',
+        outcome: 'loss',
+      },
+      ts
+    );
+    assert.strictEqual(minimalRow[migrated.indexOf('Timestamp')], ts);
+    assert.strictEqual(minimalRow[migrated.indexOf('Game ID')], 'linem_up');
+    assert.strictEqual(minimalRow[migrated.indexOf('Outcome')], 'loss');
+    assert.strictEqual(
+      minimalRow[migrated.indexOf('Solve Time Sec')],
+      '',
+      'Solve Time Sec must not capture Timestamp'
+    );
+    assert.strictEqual(
+      minimalRow[migrated.indexOf('Challenger Solve Time Sec')],
+      '',
+      'Challenger Solve Time Sec must not capture Timestamp'
+    );
+    assert.strictEqual(
+      minimalRow[migrated.indexOf('Cached Game Count')],
+      '',
+      'Cached Game Count must not capture Game ID'
+    );
+    assert.strictEqual(
+      minimalRow[migrated.indexOf('Outcome Reason')],
+      '',
+      'Outcome Reason must not capture Outcome'
+    );
+
+    // ensureEventsHeaders collision guard: Outcome Reason alone must NOT satisfy Outcome
+    cacheStore.clear();
+    const outcomeReasonOnlyHeaders = ['Timestamp', 'Event Name', 'Game ID', 'Outcome Reason'];
+    const addedForOutcomeGuard = [];
+    const mockOutcomeGuardSheet = {
+      getLastColumn: () => outcomeReasonOnlyHeaders.length + addedForOutcomeGuard.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [outcomeReasonOnlyHeaders.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedForOutcomeGuard.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    gasContext.ensureEventsHeaders(mockOutcomeGuardSheet);
+    assert.ok(
+      addedForOutcomeGuard.includes('Outcome'),
+      'ensureEventsHeaders must still append Outcome when only Outcome Reason exists'
+    );
+    assert.ok(
+      !addedForOutcomeGuard.includes('Outcome Reason'),
+      'ensureEventsHeaders must not duplicate existing Outcome Reason'
+    );
+  }
+
   // 4d1c. buildEventsRow maps rarity_score, rarity_tier, and rarest_pick without shifting existing columns
   {
     const rarityRow = gasContext.sanitizeRow(
@@ -1801,13 +1992,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v10_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v11_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v10_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v11_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
-    const mockStaleV10Sheet = {
+    const mockStaleV11Sheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1830,7 +2021,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mockStaleV10Sheet);
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV11Sheet);
     assert.deepStrictEqual(
       addedCols,
       [
@@ -1843,10 +2034,11 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew3RarityHeaders,
         'Display Mode',
         ...expectedNew7PassAndPlayHeaders,
+        ...expectedNew10TelemetrySyncHeaders,
       ],
-      'Stale v10 cache missing expected columns must not short-circuit migration'
+      'Stale v11 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll58Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
   }
 
   // 4e3. buildEventsRow preserves falsy false/0 for is_auto_open and duration_ms, and maps setting and value
@@ -6227,12 +6419,28 @@ async function runSupportFormTests() {
     );
   }
 
-  // Helper: create a mock GAS doPost VM environment recording setValues, appendRow, and LockService calls
-  function createGasBatchHarness({ withLockService = true, throwOnSetValues = false } = {}) {
+  // Helper: create a mock GAS doPost VM environment recording setValues, appendRow, Sheets v4 append, and LockService calls
+  function createGasBatchHarness({
+    withLockService = true,
+    throwOnSetValues = false,
+    withSheetsApi = false,
+    throwOnSheetsAppend = false,
+    warmCachedHeaders = null,
+    persistedSpreadsheetId = '',
+  } = {}) {
     const sheets = {};
     const setValuesCalls = [];
     const appendRowCalls = [];
+    const sheetsAppendCalls = [];
     const lockCalls = [];
+    const opOrder = [];
+    const cacheStore = new Map();
+    if (persistedSpreadsheetId) {
+      cacheStore.set('sheet_spreadsheet_id_v1', JSON.stringify({ id: persistedSpreadsheetId }));
+    }
+    if (Array.isArray(warmCachedHeaders)) {
+      cacheStore.set('sheet_headers_v11_events', JSON.stringify(warmCachedHeaders));
+    }
     let openByIdCalls = 0;
 
     function makeSheet(name) {
@@ -6241,7 +6449,10 @@ async function runSupportFormTests() {
         _name: name,
         _rows: rows,
         getLastRow: () => rows.length,
-        getLastColumn: () => (rows.length > 0 ? rows[0].length : 0),
+        getLastColumn: () => {
+          opOrder.push('sheet.getLastColumn');
+          return rows.length > 0 ? rows[0].length : 0;
+        },
         getRange: (r, c, numRows, numCols) => ({
           getValues: () => {
             const out = [];
@@ -6252,6 +6463,7 @@ async function runSupportFormTests() {
             return out;
           },
           setValues: (vals) => {
+            opOrder.push('sheet.setValues');
             if (throwOnSetValues && r > 1) {
               throw new Error('Simulated setValues failure');
             }
@@ -6272,6 +6484,7 @@ async function runSupportFormTests() {
         }),
         setFrozenRows: () => {},
         appendRow: (row) => {
+          opOrder.push('sheet.appendRow');
           appendRowCalls.push({ sheet: name, row });
           rows.push(row.slice());
         },
@@ -6279,7 +6492,7 @@ async function runSupportFormTests() {
     }
 
     const mockSpreadsheet = {
-      getId: () => 'mock-sheet-id',
+      getId: () => persistedSpreadsheetId || 'mock-sheet-id',
       getSheetByName: (name) => sheets[name] || null,
       insertSheet: (name) => {
         sheets[name] = makeSheet(name);
@@ -6294,10 +6507,12 @@ async function runSupportFormTests() {
       JSON,
       SpreadsheetApp: {
         getActiveSpreadsheet: () => {
+          opOrder.push('SpreadsheetApp.open');
           openByIdCalls += 1;
           return mockSpreadsheet;
         },
         openById: () => {
+          opOrder.push('SpreadsheetApp.open');
           openByIdCalls += 1;
           return mockSpreadsheet;
         },
@@ -6312,25 +6527,53 @@ async function runSupportFormTests() {
         }),
       },
       CacheService: {
-        getScriptCache: () => ({ get: () => null, put: () => {} }),
+        getScriptCache: () => ({
+          get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+          put: (k, v) => cacheStore.set(k, v),
+        }),
       },
+      ...(withSheetsApi
+        ? {
+            Sheets: {
+              Spreadsheets: {
+                Values: {
+                  append: (resource, spreadsheetId, range, options) => {
+                    opOrder.push('Sheets.Values.append');
+                    if (throwOnSheetsAppend) {
+                      throw new Error('Simulated Sheets v4 append failure');
+                    }
+                    sheetsAppendCalls.push({ resource, spreadsheetId, range, options });
+                  },
+                },
+              },
+            },
+          }
+        : {}),
       ...(withLockService
         ? {
             LockService: {
               getDocumentLock: () => ({
                 tryLock: (ms) => {
+                  opOrder.push('LockService.tryLock');
                   lockCalls.push({ op: 'tryLock', ms });
                   return true;
                 },
                 waitLock: (ms) => lockCalls.push({ op: 'waitLock', ms }),
-                releaseLock: () => lockCalls.push({ op: 'releaseLock' }),
+                releaseLock: () => {
+                  opOrder.push('LockService.releaseLock');
+                  lockCalls.push({ op: 'releaseLock' });
+                },
               }),
             },
           }
         : {}),
     };
     const ctx = vm.createContext(sandbox);
-    vm.runInContext(GAS_CODE + '\nthis.doPost = doPost;', ctx);
+    vm.runInContext(
+      GAS_CODE +
+        '\nthis.doPost = doPost;\nthis.ensureEventsHeaders = ensureEventsHeaders;\nthis.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
+      ctx
+    );
 
     return {
       post(payloadObj) {
@@ -6340,7 +6583,10 @@ async function runSupportFormTests() {
       sheets,
       setValuesCalls,
       appendRowCalls,
+      sheetsAppendCalls,
       lockCalls,
+      opOrder,
+      cacheStore,
       getOpenByIdCalls: () => openByIdCalls,
     };
   }
@@ -6801,8 +7047,109 @@ async function runSupportFormTests() {
       'Legacy feedback payload must still append 1 row to Feedback sheet'
     );
 
+    // 27g. Sheets API v4 fast batch append on warm header cache (no SpreadsheetApp open, no DocumentLock)
+    const warmHeaders = gas.sheets.Events._rows[0].slice();
+    const fastGas = createGasBatchHarness({
+      withLockService: true,
+      withSheetsApi: true,
+      warmCachedHeaders: warmHeaders,
+      persistedSpreadsheetId: 'sheet-v4-fast-id',
+    });
+    const fastRes = fastGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'game_end',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+          outcome: 'win',
+          outcome_reason: 'all_correct',
+          solve_time_sec: 54,
+          is_replay: false,
+          cached_game_count: 0,
+          guess: '=1+1',
+        },
+        {
+          type: 'event',
+          eventName: 'challenge_completed',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+          outcome: 'win',
+          solve_time_sec: 54,
+          challenger_solve_time_sec: 72,
+          tie_breaker: 'solve_time',
+        },
+      ],
+    });
+    assert.strictEqual(fastRes.status, 'success');
+    assert.strictEqual(fastRes.written, 2);
+    assert.strictEqual(
+      fastGas.sheetsAppendCalls.length,
+      1,
+      'Warm cache hit must append multi-row batch via Sheets.Spreadsheets.Values.append'
+    );
+    assert.strictEqual(fastGas.sheetsAppendCalls[0].spreadsheetId, 'sheet-v4-fast-id');
+    assert.strictEqual(fastGas.sheetsAppendCalls[0].range, "'Events'!A1");
+    assert.strictEqual(fastGas.sheetsAppendCalls[0].options.valueInputOption, 'RAW');
+    assert.strictEqual(fastGas.sheetsAppendCalls[0].options.insertDataOption, 'INSERT_ROWS');
+    assert.strictEqual(fastGas.sheetsAppendCalls[0].resource.values.length, 2);
+    assert.strictEqual(
+      fastGas.getOpenByIdCalls(),
+      0,
+      'Warm Sheets v4 batch append must not open SpreadsheetApp'
+    );
+    assert.strictEqual(
+      fastGas.lockCalls.length,
+      0,
+      'Warm Sheets v4 batch append must not acquire DocumentLock'
+    );
+    const fastRow0 = fastGas.sheetsAppendCalls[0].resource.values[0];
+    const fastRow1 = fastGas.sheetsAppendCalls[0].resource.values[1];
+    assert.strictEqual(fastRow0[warmHeaders.indexOf('Solve Time Sec')], 54);
+    assert.strictEqual(fastRow0[warmHeaders.indexOf('Outcome Reason')], 'all_correct');
+    assert.strictEqual(fastRow0[warmHeaders.indexOf('Is Replay')], false);
+    assert.strictEqual(fastRow0[warmHeaders.indexOf('Cached Game Count')], 0);
+    assert.strictEqual(fastRow0[warmHeaders.indexOf('Guess')], "'=1+1");
+    assert.strictEqual(fastRow1[warmHeaders.indexOf('Challenger Solve Time Sec')], 72);
+    assert.strictEqual(fastRow1[warmHeaders.indexOf('Tie Breaker')], 'solve_time');
+
+    // 27h. Fallback on Sheets v4 error acquires DocumentLock BEFORE ensureEventsHeaders and setValues
+    const fallbackGas = createGasBatchHarness({
+      withLockService: true,
+      withSheetsApi: true,
+      throwOnSheetsAppend: true,
+      warmCachedHeaders: warmHeaders,
+      persistedSpreadsheetId: 'sheet-v4-fallback-id',
+    });
+    const fbRes = fallbackGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'game_end',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+          solve_time_sec: 33,
+        },
+      ],
+    });
+    assert.strictEqual(fbRes.status, 'success');
+    assert.strictEqual(fbRes.written, 1);
+    const tryLockIdx = fallbackGas.opOrder.indexOf('LockService.tryLock');
+    const openIdx = fallbackGas.opOrder.indexOf('SpreadsheetApp.open');
+    const setValuesIdx = fallbackGas.opOrder.indexOf('sheet.setValues');
+    const releaseIdx = fallbackGas.opOrder.indexOf('LockService.releaseLock');
+    assert.ok(tryLockIdx !== -1, 'Fallback must call DocumentLock.tryLock');
+    assert.ok(
+      tryLockIdx < openIdx && openIdx < setValuesIdx && setValuesIdx < releaseIdx,
+      `Fallback must acquire DocumentLock before opening sheet/ensureEventsHeaders/setValues and release after (got ${JSON.stringify(fallbackGas.opOrder)})`
+    );
+
     console.log(
-      '  ✓ Test 27 Passed: google-apps-script.js analytics_batch URL validation, 50-event cap, LockService guard/fallback, sanitization, and legacy single-event/feedback compatibility'
+      '  ✓ Test 27 Passed: google-apps-script.js analytics_batch URL validation, 50-event cap, Sheets v4 fast path, lock-ordered fallback, sanitization, and legacy compatibility'
     );
   }
 
@@ -7085,6 +7432,133 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 29 Passed: ?oc= dark-social attribution, pre-consent protection for all 7 Open Challenge events, and challenge_id/solve_time_sec GA4 forwarding'
+    );
+  }
+
+  // ── Test 30: solve_time_sec & challenger_solve_time_sec on game_end, challenge_completed, and challenge_link_opened ──
+  {
+    // 30a. game_end receives solve_time_sec from opts.solveTimeSec, active _solveTimer, and stored puzzle result
+    const makeModalEnv = (url = 'https://playmaker.best/games/linem_up.html') => {
+      const modalEl = createMockElement('game-over-modal', 'DIV');
+      const cardEl = createMockElement('modal-card', 'DIV');
+      cardEl.classList.add('fa-modal-card');
+      modalEl.appendChild(cardEl);
+      modalEl.firstElementChild = cardEl;
+      modalEl.querySelector = (sel) => (sel === '.fa-modal-card' ? cardEl : null);
+      const h2hEl = createMockElement('fa-modal-h2h', 'DIV');
+      cardEl.appendChild(h2hEl);
+      return createRuntimeEnv({
+        url,
+        consent: 'granted',
+        extraElements: {
+          'game-over-modal': modalEl,
+          'modal-icon': createMockElement('modal-icon', 'SPAN'),
+          'modal-title': createMockElement('modal-title', 'H2'),
+          'modal-message': createMockElement('modal-message', 'P'),
+          'modal-score': createMockElement('modal-score', 'SPAN'),
+          'modal-streak': createMockElement('modal-streak', 'SPAN'),
+          'fa-modal-h2h': h2hEl,
+        },
+      });
+    };
+
+    // From opts.solveTimeSec
+    {
+      const env = makeModalEnv();
+      const modal = new env.FootyUI.FootyModal({ modalId: 'game-over-modal' });
+      modal.show({ won: true, score: 11, maxScore: 11, lives: 3, streak: 2, solveTimeSec: 64 });
+      const ge = env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+      assert.ok(ge, 'game_end must be emitted');
+      assert.strictEqual(ge.body.solve_time_sec, 64);
+      const gtagGe = env.gtagCalls.find((a) => a[0] === 'event' && a[1] === 'game_end');
+      assert.strictEqual(gtagGe[2].solve_time_sec, 64);
+    }
+
+    // From active _solveTimer.getFinalSec()
+    {
+      const env = makeModalEnv();
+      const modal = new env.FootyUI.FootyModal({ modalId: 'game-over-modal' });
+      modal._solveTimer = { getFinalSec: () => 88 };
+      modal.show({ won: true, score: 11, maxScore: 11, lives: 3, streak: 2 });
+      const ge = env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+      assert.ok(ge, 'game_end must be emitted with _solveTimer');
+      assert.strictEqual(ge.body.solve_time_sec, 88);
+    }
+
+    // From stored puzzle result
+    {
+      const env = makeModalEnv();
+      const st = new env.FootyUI.FootyStorage('linem_up');
+      st.recordResult(42, true, 11, 11, false, 'win', { solveTimeSec: 105 });
+      const modal = new env.FootyUI.FootyModal({ modalId: 'game-over-modal' });
+      modal.show({ won: true, puzzleNum: 42, score: 11, maxScore: 11, lives: 3, streak: 2 });
+      const ge = env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+      assert.ok(ge, 'game_end must be emitted with stored solveTimeSec');
+      assert.strictEqual(ge.body.solve_time_sec, 105);
+    }
+
+    // 30b. challenge_link_opened and challenge_completed forward solve_time_sec & challenger_solve_time_sec
+    {
+      const baseEnv = makeModalEnv();
+      const encoded = baseEnv.FootyUI.encodeChallengePayload({
+        score: 11,
+        maxScore: 11,
+        lives: 3,
+        outcome: 'win',
+        name: 'Leo',
+        solveTimeSec: 71,
+      });
+      const modalEl = createMockElement('game-over-modal', 'DIV');
+      const cardEl = createMockElement('modal-card', 'DIV');
+      cardEl.classList.add('fa-modal-card');
+      modalEl.appendChild(cardEl);
+      modalEl.firstElementChild = cardEl;
+      modalEl.querySelector = (sel) => (sel === '.fa-modal-card' ? cardEl : null);
+      const h2hEl = createMockElement('fa-modal-h2h', 'DIV');
+      cardEl.appendChild(h2hEl);
+      const env = createRuntimeEnv({
+        url: `https://playmaker.best/games/linem_up.html?c=${encodeURIComponent(encoded)}`,
+        consent: 'granted',
+        extraElements: {
+          'game-over-modal': modalEl,
+          'modal-icon': createMockElement('modal-icon', 'SPAN'),
+          'modal-title': createMockElement('modal-title', 'H2'),
+          'modal-message': createMockElement('modal-message', 'P'),
+          'modal-score': createMockElement('modal-score', 'SPAN'),
+          'modal-streak': createMockElement('modal-streak', 'SPAN'),
+          'fa-modal-h2h': h2hEl,
+        },
+      });
+      env.FootyUI.initChallenge();
+      const opened = env.fetchCalls.find(
+        (c) => c.body && c.body.eventName === 'challenge_link_opened'
+      );
+      assert.ok(opened, 'challenge_link_opened must be emitted');
+      assert.strictEqual(opened.body.challenger_solve_time_sec, 71);
+      const gtagOpened = env.gtagCalls.find(
+        (a) => a[0] === 'event' && a[1] === 'challenge_link_opened'
+      );
+      assert.strictEqual(gtagOpened[2].challenger_solve_time_sec, 71);
+
+      const modal = new env.FootyUI.FootyModal({ modalId: 'game-over-modal' });
+      modal.show({ won: true, score: 11, maxScore: 11, lives: 3, streak: 1, solveTimeSec: 52 });
+      await new Promise((r) => setImmediate(r));
+      env.FootyUI.flushAnalyticsBatch();
+      const completed = env.fetchCalls.find(
+        (c) => c.body && c.body.eventName === 'challenge_completed'
+      );
+      assert.ok(completed, 'challenge_completed must be emitted');
+      assert.strictEqual(completed.body.solve_time_sec, 52);
+      assert.strictEqual(completed.body.challenger_solve_time_sec, 71);
+      const gtagCompleted = env.gtagCalls.find(
+        (a) => a[0] === 'event' && a[1] === 'challenge_completed'
+      );
+      assert.strictEqual(gtagCompleted[2].solve_time_sec, 52);
+      assert.strictEqual(gtagCompleted[2].challenger_solve_time_sec, 71);
+    }
+
+    console.log(
+      '  ✓ Test 30 Passed: solve_time_sec and challenger_solve_time_sec emitted on game_end, challenge_completed, and challenge_link_opened'
     );
   }
 
