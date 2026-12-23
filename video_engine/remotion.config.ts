@@ -1,10 +1,5 @@
 import { Config } from '@remotion/cli/config';
-import { enableTailwind } from '@remotion/tailwind';
 import fs from 'fs';
-
-Config.overrideWebpackConfig((currentConfiguration) => {
-  return enableTailwind(currentConfiguration);
-});
 
 Config.overrideWidth(1080);
 Config.overrideHeight(1920);
