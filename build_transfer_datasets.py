@@ -437,7 +437,7 @@ def _load_canonical_transfer_maps(all_clubs_path=None, all_players_path=None):
     club_alias_to_primary = {}
     club_norm_to_primary = {}
     if os.path.exists(all_clubs_path):
-        with open(all_clubs_path, "r", encoding="utf-8") as f:
+        with open(all_clubs_path, encoding="utf-8") as f:
             clubs_raw = json.load(f)
         # Prefer higher market_value entries when aliases collide
         clubs_sorted = sorted(
@@ -466,7 +466,7 @@ def _load_canonical_transfer_maps(all_clubs_path=None, all_players_path=None):
     player_exact_names = set()
     player_alias_to_primary = {}
     if os.path.exists(all_players_path):
-        with open(all_players_path, "r", encoding="utf-8") as f:
+        with open(all_players_path, encoding="utf-8") as f:
             players_raw = json.load(f)
         players_sorted = sorted(
             [p for p in players_raw if isinstance(p, dict) and p.get("Name")],
@@ -498,7 +498,7 @@ def get_transfer_dataset_cutoff_date(freshness_config_path=None):
         freshness_config_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "data", "freshness_config.json"
         )
-    with open(freshness_config_path, "r", encoding="utf-8") as f:
+    with open(freshness_config_path, encoding="utf-8") as f:
         cfg = json.load(f)
     iso_date = str(cfg["dataset_cutoff"]["default"]["iso_date"]).strip()
     parts = iso_date.split("-")
@@ -671,7 +671,7 @@ def canonicalize_existing_transfer_csv(csv_path, all_clubs_path=None, all_player
         raw_bytes = raw_f.read()
     lineterminator = "\r\n" if b"\r\n" in raw_bytes else "\n"
 
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         rows = list(reader)
@@ -1447,7 +1447,7 @@ def main():
 
     known_clubs_norm = set()
     if os.path.exists("all_clubs.json"):
-        with open("all_clubs.json", "r", encoding="utf-8") as f_cl:
+        with open("all_clubs.json", encoding="utf-8") as f_cl:
             for item in json.load(f_cl):
                 if isinstance(item, dict):
                     if item.get("name"):
@@ -1983,7 +1983,7 @@ def main():
 
     if os.path.exists("all_clubs.json"):
         try:
-            with open("all_clubs.json", "r", encoding="utf-8") as f_old:
+            with open("all_clubs.json", encoding="utf-8") as f_old:
                 for item in json.load(f_old):
                     if isinstance(item, dict):
                         _register_club(item.get("name") or item.get("Name"), item.get("club_id"))

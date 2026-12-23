@@ -26,7 +26,7 @@ def load_broll_history():
     """Loads B-roll usage history, returning {} on missing, invalid, or non-dict JSON."""
     if os.path.exists(HISTORY_FILE):
         try:
-            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+            with open(HISTORY_FILE, encoding="utf-8") as f:
                 data = json.load(f)
             return data if isinstance(data, dict) else {}
         except Exception:

@@ -280,7 +280,7 @@ class PlayerStatsAggregator:
         # Check for warm cache first
         if not force_reload and paths.get("cache_json") and os.path.exists(paths["cache_json"]):
             try:
-                with open(paths["cache_json"], "r", encoding="utf-8") as f:
+                with open(paths["cache_json"], encoding="utf-8") as f:
                     cache_payload = json.load(f)
                     self._as_of_date = str(cache_payload.get("as_of_date") or STATS_AS_OF_DATE)
                     self._cached_profiles = {
@@ -302,7 +302,7 @@ class PlayerStatsAggregator:
         # 0. Load all_players.json nationality fallback and Wikidata CC0 backfill cache
         if paths.get("all_players_json") and os.path.exists(paths["all_players_json"]):
             try:
-                with open(paths["all_players_json"], "r", encoding="utf-8") as f:
+                with open(paths["all_players_json"], encoding="utf-8") as f:
                     all_players_rows = json.load(f)
                 if isinstance(all_players_rows, list):
                     for entry in all_players_rows:
@@ -326,7 +326,7 @@ class PlayerStatsAggregator:
 
         if paths.get("wikidata_backfill_json") and os.path.exists(paths["wikidata_backfill_json"]):
             try:
-                with open(paths["wikidata_backfill_json"], "r", encoding="utf-8") as f:
+                with open(paths["wikidata_backfill_json"], encoding="utf-8") as f:
                     wd_payload = json.load(f)
                 for pid_k, rec in (wd_payload.get("players") or {}).items():
                     if str(pid_k).isdigit() and isinstance(rec, dict):
@@ -476,7 +476,7 @@ class PlayerStatsAggregator:
 
         if paths.get("all_clubs_json") and os.path.exists(paths["all_clubs_json"]):
             try:
-                with open(paths["all_clubs_json"], "r", encoding="utf-8") as f:
+                with open(paths["all_clubs_json"], encoding="utf-8") as f:
                     all_clubs_data = json.load(f)
                 if isinstance(all_clubs_data, list):
                     for entry in all_clubs_data:
@@ -1122,14 +1122,14 @@ def reconcile_summary_with_appearances(
     """
     import csv as _csv
 
-    with open(summary_path, "r", encoding="utf-8") as f:
+    with open(summary_path, encoding="utf-8") as f:
         payload = json.load(f)
     profiles: dict[str, dict] = payload.get("profiles") or {}
 
     # 1. Load canonical display names from all_players.json by numeric player_id
     canonical_names: dict[str, str] = {}
     if all_players_json_path and os.path.exists(all_players_json_path):
-        with open(all_players_json_path, "r", encoding="utf-8") as f:
+        with open(all_players_json_path, encoding="utf-8") as f:
             for entry in json.load(f):
                 if not isinstance(entry, dict):
                     continue
@@ -1142,14 +1142,14 @@ def reconcile_summary_with_appearances(
     # 2. Load club_id -> name lookup to preserve youth/reserve/B-team exclusion filters
     club_id_to_name: dict[int, str] = {}
     if clubs_csv_path and os.path.exists(clubs_csv_path):
-        with open(clubs_csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(clubs_csv_path, encoding="utf-8", newline="") as f:
             for row in _csv.DictReader(f):
                 raw_cid = str(row.get("club_id") or "").strip()
                 cname = str(row.get("name") or "").strip()
                 if raw_cid.isdigit() and cname:
                     club_id_to_name[int(raw_cid)] = cname
     if all_clubs_json_path and os.path.exists(all_clubs_json_path):
-        with open(all_clubs_json_path, "r", encoding="utf-8") as f:
+        with open(all_clubs_json_path, encoding="utf-8") as f:
             for entry in json.load(f):
                 if not isinstance(entry, dict):
                     continue
@@ -1173,7 +1173,7 @@ def reconcile_summary_with_appearances(
     dc_post: dict[str, list[float]] = {}
     post_clubs: dict[str, list[str]] = defaultdict(list)
 
-    with open(appearances_csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(appearances_csv_path, encoding="utf-8", newline="") as f:
         for row in _csv.DictReader(f):
             pid_s = str(row.get("player_id") or "").strip()
             if not pid_s or pid_s not in profiles:

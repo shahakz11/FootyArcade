@@ -376,7 +376,7 @@ def generate_more_or_less_puzzle_from_pool(
     if len(pool) < int(rounds) + 1:
         raise ValueError(f"pool must contain at least {int(rounds) + 1} profiles, got {len(pool)}")
 
-    digest = hashlib.sha256(f"{seed_prefix}:day:{int(puzzle_num)}".encode("utf-8"))
+    digest = hashlib.sha256(f"{seed_prefix}:day:{int(puzzle_num)}".encode())
     rng = random.Random(int.from_bytes(digest.digest()[:8], "big"))
 
     chain: list[dict[str, Any]] = []

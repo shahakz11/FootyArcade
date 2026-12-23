@@ -548,7 +548,7 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with open(SUMMARY_JSON_PATH, "r", encoding="utf-8") as f:
+        with open(SUMMARY_JSON_PATH, encoding="utf-8") as f:
             cls.payload = json.load(f)
         cls.profiles = cls.payload["profiles"]
 
@@ -830,7 +830,7 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
 
         # 1. Committed summary must have 0 canonical name drifts against all_players.json
         all_players_path = os.path.join(REPO_ROOT, "all_players.json")
-        with open(all_players_path, "r", encoding="utf-8") as f:
+        with open(all_players_path, encoding="utf-8") as f:
             all_players = json.load(f)
         canonical_by_pid = {
             str(p["player_id"]): p["Name"]
@@ -856,7 +856,7 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
         # 2. Committed summary must have 0 goal or appearance inversions vs daily_scorers_games.csv
         scorers_csv = os.path.join(REPO_ROOT, "daily_scorers_games.csv")
         inversions = []
-        with open(scorers_csv, "r", encoding="utf-8") as f:
+        with open(scorers_csv, encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 pid = str(row.get("player_id") or "").strip()
                 if pid not in self.profiles:

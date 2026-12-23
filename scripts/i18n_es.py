@@ -18,7 +18,7 @@ GLOSSARY_PATH = os.path.join(_ROOT_DIR, "data", "i18n_es_glossary.json")
 
 
 def load_es_glossary(path: str = GLOSSARY_PATH) -> dict:
-    with open(path, "r", encoding="utf-8") as fh:
+    with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 
 

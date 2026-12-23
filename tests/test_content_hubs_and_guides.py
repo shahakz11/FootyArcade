@@ -282,7 +282,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
                         self.assertIn(
                             nation, html, f"{rel_path} missing World Cup champion nation {nation}"
                         )
-                    with open(REPO_ROOT / "games.json", "r", encoding="utf-8") as _fg:
+                    with open(REPO_ROOT / "games.json", encoding="utf-8") as _fg:
                         _cycle_by_id = {
                             g["id"]: int(g.get("cycleDays", 180)) for g in json.load(_fg)
                         }
@@ -1689,9 +1689,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         """Verify zero 'verified verified' copy duplicates and Transfer Destination guides match daily_destination_games.csv."""
         import csv
 
-        with open(
-            REPO_ROOT / "daily_destination_games.csv", "r", encoding="utf-8", newline=""
-        ) as f:
+        with open(REPO_ROOT / "daily_destination_games.csv", encoding="utf-8", newline="") as f:
             reader = csv.reader(f)
             next(reader, None)
             csv_rows = sum(1 for row in reader if any(cell.strip() for cell in row))

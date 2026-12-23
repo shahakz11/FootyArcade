@@ -132,7 +132,7 @@ def extract_icons_from_text(content: str) -> set[str]:
 
 def extract_icons_from_games_json(games_json_path: str) -> set[str]:
     """Extract all `icon` fields from games.json."""
-    with open(games_json_path, "r", encoding="utf-8") as fh:
+    with open(games_json_path, encoding="utf-8") as fh:
         games = json.load(fh)
     return {
         g["icon"].strip()
@@ -154,7 +154,7 @@ def collect_referenced_icons(root_dir: str = ROOT_DIR) -> set[str]:
     )
 
     for fpath in source_files:
-        with open(fpath, "r", encoding="utf-8") as fh:
+        with open(fpath, encoding="utf-8") as fh:
             icons.update(extract_icons_from_text(fh.read()))
 
     games_json_path = os.path.join(root_dir, "games.json")
@@ -277,7 +277,7 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
 
         with open(font_path, "rb") as fh:
             font_bytes = fh.read()
-        with open(manifest_path, "r", encoding="utf-8") as fh:
+        with open(manifest_path, encoding="utf-8") as fh:
             manifest = json.load(fh)
 
         # Keep subsetted WOFF2 compact (< 20 KB)
@@ -300,7 +300,7 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
             os.path.join("src", "footy-ui", "css", "tokens-and-base.css"),
             os.path.join("games", "footy-ui.min.css"),
         ):
-            css_text = open(os.path.join(ROOT_DIR, rel_css), "r", encoding="utf-8").read()
+            css_text = open(os.path.join(ROOT_DIR, rel_css), encoding="utf-8").read()
             self.assertIn(
                 "Material Symbols Outlined", css_text, f"Missing font-family in {rel_css}"
             )
@@ -326,7 +326,7 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
         all_errors: list[str] = []
         for fpath in static_paths + template_paths + en_game_paths + es_game_paths:
             rel_path = os.path.relpath(fpath, ROOT_DIR)
-            with open(fpath, "r", encoding="utf-8") as fh:
+            with open(fpath, encoding="utf-8") as fh:
                 html = fh.read()
             all_errors.extend(validate_no_external_material_symbols_links(html, label=rel_path))
 
