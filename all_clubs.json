@@ -1880,11 +1880,6 @@
     "market_value": 26527500
   },
   {
-    "club_id": "custom:club:racing-club",
-    "name": "Racing Club",
-    "market_value": 26342300
-  },
-  {
     "club_id": 1245,
     "name": "KAS Eupen",
     "market_value": 26334500
@@ -2943,9 +2938,6 @@
   {
     "club_id": 40058,
     "name": "New York City",
-    "aliases": [
-      "New York"
-    ],
     "market_value": 10664200
   },
   {
@@ -3913,8 +3905,8 @@
   },
   {
     "club_id": 1444,
-    "name": "Racing",
-    "market_value": 3715000
+    "name": "Racing Club",
+    "market_value": 26342300
   },
   {
     "club_id": "custom:club:acsm-politehnica-iasi",
@@ -9914,7 +9906,7 @@
     "market_value": 10000
   },
   {
-    "club_id": "custom:club:fc-pune-city",
+    "club_id": "custom:club:pune-city",
     "name": "Pune City",
     "aliases": [
       "FC Pune City"
@@ -47042,7 +47034,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:ac-chisinau",
+    "club_id": "custom:club:chisinau",
     "name": "Chisinau",
     "aliases": [
       "Ac. Chisinau"
@@ -53776,8 +53768,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-bangui",
-    "name": "de Bangui",
+    "club_id": "custom:club:club-de-bangui",
+    "name": "Club de Bangui",
     "market_value": 0
   },
   {
@@ -53796,43 +53788,43 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-foot-montreal",
-    "name": "de Foot Montréal",
+    "club_id": "custom:club:club-de-foot-montreal",
+    "name": "Club de Foot Montréal",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-futbol-america-s-a-de-c-v",
-    "name": "de Futbol América S. A. de C. V",
+    "club_id": "custom:club:club-de-futbol-america-s-a-de-c-v",
+    "name": "Club de Futbol América S. A. de C. V",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-futbol-puebla-de-la-franja",
-    "name": "de Futbol Puebla de La Franja",
+    "club_id": "custom:club:club-de-futbol-puebla-de-la-franja",
+    "name": "Club de Futbol Puebla de La Franja",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-futbol-rojinegros-s-a-de-c-v",
-    "name": "de Futbol Rojinegros S.A. de C.V",
+    "club_id": "custom:club:club-de-futbol-rojinegros-s-a-de-c-v",
+    "name": "Club de Futbol Rojinegros S.A. de C.V",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-futbol-cruz-azul-s-a-de-c-v",
-    "name": "de Fútbol Cruz Azul S.A. de C.V",
+    "club_id": "custom:club:club-de-futbol-cruz-azul-s-a-de-c-v",
+    "name": "Club de Fútbol Cruz Azul S.A. de C.V",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-futbol-monterrey-rayados-a-c",
-    "name": "de Fútbol Monterrey Rayados A.C",
+    "club_id": "custom:club:club-de-futbol-monterrey-rayados-a-c",
+    "name": "Club de Fútbol Monterrey Rayados A.C",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-gimnasia-y-esgrima-la-plata",
-    "name": "de Gimnasia y Esgrima La Plata",
+    "club_id": "custom:club:club-de-gimnasia-y-esgrima-la-plata",
+    "name": "Club de Gimnasia y Esgrima La Plata",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-goa",
-    "name": "de Goa",
+    "club_id": "custom:club:club-de-goa",
+    "name": "Club de Goa",
     "market_value": 0
   },
   {
@@ -53856,13 +53848,13 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-l-esterel",
-    "name": "de l'Estérel",
+    "club_id": "custom:club:club-de-l-esterel",
+    "name": "Club de l'Estérel",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-la-baie",
-    "name": "de la Baie",
+    "club_id": "custom:club:club-de-la-baie",
+    "name": "Club de la Baie",
     "market_value": 0
   },
   {
@@ -53871,8 +53863,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-lyon",
-    "name": "de Lyon",
+    "club_id": "custom:club:club-de-lyon",
+    "name": "Club de Lyon",
     "market_value": 0
   },
   {
@@ -53901,18 +53893,18 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-regatas",
-    "name": "de Regatas",
+    "club_id": "custom:club:club-de-regatas",
+    "name": "Club de Regatas",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-regatas-vasco-da-gama",
-    "name": "de Regatas Vasco da Gama",
+    "club_id": "custom:club:club-de-regatas-vasco-da-gama",
+    "name": "Club de Regatas Vasco da Gama",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-rissi",
-    "name": "de Rissi",
+    "club_id": "custom:club:club-de-rissi",
+    "name": "Club de Rissi",
     "market_value": 0
   },
   {
@@ -53931,8 +53923,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-trelew",
-    "name": "de Trelew",
+    "club_id": "custom:club:club-de-trelew",
+    "name": "Club de Trelew",
     "market_value": 0
   },
   {
@@ -53946,8 +53938,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:de-valleivogels",
-    "name": "de Valleivogels",
+    "club_id": "custom:club:club-de-valleivogels",
+    "name": "Club de Valleivogels",
     "market_value": 0
   },
   {
@@ -68532,33 +68524,33 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-anyang",
-    "name": "Football Anyang",
+    "club_id": "custom:club:football-club-anyang",
+    "name": "Football Club Anyang",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-cincinnati",
-    "name": "Football Cincinnati",
+    "club_id": "custom:club:football-club-cincinnati",
+    "name": "Football Club Cincinnati",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-de-metz",
-    "name": "Football de Metz",
+    "club_id": "custom:club:football-club-de-metz",
+    "name": "Football Club de Metz",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-de-nantes",
-    "name": "Football de Nantes",
+    "club_id": "custom:club:football-club-de-nantes",
+    "name": "Football Club de Nantes",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-estrela-da-amadora",
-    "name": "Football Estrela da Amadora",
+    "club_id": "custom:club:football-club-estrela-da-amadora",
+    "name": "Football Club Estrela da Amadora",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-groningen",
-    "name": "Football Groningen",
+    "club_id": "custom:club:football-club-groningen",
+    "name": "Football Club Groningen",
     "market_value": 0
   },
   {
@@ -68567,28 +68559,28 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-kobenhavn",
-    "name": "Football København",
+    "club_id": "custom:club:football-club-kobenhavn",
+    "name": "Football Club København",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-lausanne-sport",
-    "name": "Football Lausanne-Sport",
+    "club_id": "custom:club:football-club-lausanne-sport",
+    "name": "Football Club Lausanne-Sport",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-lorient-bretagne-sud",
-    "name": "Football Lorient-Bretagne Sud",
+    "club_id": "custom:club:football-club-lorient-bretagne-sud",
+    "name": "Football Club Lorient-Bretagne Sud",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-mito-hollyhock",
-    "name": "Football Mito HollyHock",
+    "club_id": "custom:club:football-club-mito-hollyhock",
+    "name": "Football Club Mito HollyHock",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-pohang-steelers",
-    "name": "Football Pohang Steelers",
+    "club_id": "custom:club:football-club-pohang-steelers",
+    "name": "Football Club Pohang Steelers",
     "market_value": 0
   },
   {
@@ -68597,23 +68589,23 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-seoul",
-    "name": "Football Seoul",
+    "club_id": "custom:club:football-club-seoul",
+    "name": "Football Club Seoul",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-twente",
-    "name": "Football Twente",
+    "club_id": "custom:club:football-club-twente",
+    "name": "Football Club Twente",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-utrecht",
-    "name": "Football Utrecht",
+    "club_id": "custom:club:football-club-utrecht",
+    "name": "Football Club Utrecht",
     "market_value": 0
   },
   {
-    "club_id": "custom:club:football-volendam",
-    "name": "Football Volendam",
+    "club_id": "custom:club:football-club-volendam",
+    "name": "Football Club Volendam",
     "market_value": 0
   },
   {
@@ -105282,7 +105274,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:fc-limonest",
+    "club_id": "custom:club:limonest",
     "name": "Limonest",
     "aliases": [
       "FC Limonest"
@@ -179057,7 +179049,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:sl-trebic",
+    "club_id": "custom:club:trebic",
     "name": "Trebic",
     "aliases": [
       "Sl. Trebic"
@@ -196828,7 +196820,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:fussballclub-winterthur",
+    "club_id": "custom:club:winterthur",
     "name": "Winterthur",
     "aliases": [
       "Fussballclub Winterthur"
@@ -197571,7 +197563,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:sl-wroclaw",
+    "club_id": "custom:club:wroclaw",
     "name": "Wroclaw",
     "aliases": [
       "Sl. Wroclaw"
@@ -200833,7 +200825,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:ac-zimbru",
+    "club_id": "custom:club:zimbru",
     "name": "Zimbru",
     "aliases": [
       "Ac. Zimbru"
@@ -202523,6 +202515,14 @@
   {
     "club_id": "custom:club:onisilos",
     "name": "ΚΝ Onisilos",
+    "market_value": 0
+  },
+  {
+    "club_id": "custom:club:racing-santander",
+    "name": "Racing Santander",
+    "aliases": [
+      "Real Racing Club de Santander"
+    ],
     "market_value": 0
   }
 ]

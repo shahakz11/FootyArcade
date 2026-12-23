@@ -5231,13 +5231,14 @@ const VAR_CLUB_ALIASES_ = (() => {
     'lyngby|lyngby bk|lyngby boldklub;lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
     'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
     'manchester city|man city;manchester united|man united|man utd;' +
-    'marseille|olympique de marseille|olympique marseille|om;new york city|new york;' +
-    'newcastle united|newcastle;norwich city|norwich;' +
+    'marseille|olympique de marseille|olympique marseille|om;new york city;' +
+    'new york red bulls;newcastle united|newcastle;norwich city|norwich;' +
     'nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
     'paris saint germain|paris sg|psg;' +
     'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
     'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg;' +
-    'racing|real racing club de santander;rb leipzig|leipzig|rasenballsport leipzig;' +
+    'racing club;racing santander|real racing club de santander;' +
+    'rb leipzig|leipzig|rasenballsport leipzig;' +
     'real betis|betis|real betis balompie|real betis balompie s a d;' +
     'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
     'red bull salzburg|rb salzburg|salzburg;sabah|sabah fk;' +
