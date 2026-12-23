@@ -35,9 +35,9 @@ from scripts.name_normalization import INVISIBLE_CHARS_RE
 class TestCanonicalEntityIds(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
             cls.all_players = json.load(f)
-        with open(os.path.join(ROOT_DIR, "all_clubs.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "all_clubs.json"), encoding="utf-8") as f:
             cls.all_clubs = json.load(f)
 
     def test_all_players_have_unique_non_null_ids(self):
@@ -119,7 +119,7 @@ class TestCanonicalEntityIds(unittest.TestCase):
         self.assertIn("Gabriel", g.get("Aliases", []))
 
         with open(
-            os.path.join(ROOT_DIR, "games", "catalog", "players", "ga.json"), "r", encoding="utf-8"
+            os.path.join(ROOT_DIR, "games", "catalog", "players", "ga.json"), encoding="utf-8"
         ) as f:
             ga_rows = json.load(f)
         ga_435338 = [r for r in ga_rows if len(r) > 4 and r[4] == 435338]
@@ -135,7 +135,7 @@ class TestCanonicalEntityIds(unittest.TestCase):
             "games/passport_fc.html",
             "es/games/passport_fc.html",
         ]:
-            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
                 html = f.read()
             self.assertNotIn(
                 "Position: 'Player'", html, f"{rel} still injects placeholder Position: 'Player'"
@@ -390,9 +390,7 @@ console.log('NODE_CANONICAL_ENTITY_IDS_PASS');
         self.assertEqual(by_canon[canonicalize_club_key("Sporting CP")]["club_id"], 336)
 
         # Verify 0 numeric club_id conflicts & 0 drifted names in daily_destination_games.csv
-        with open(
-            os.path.join(ROOT_DIR, "daily_destination_games.csv"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(ROOT_DIR, "daily_destination_games.csv"), encoding="utf-8") as f:
             dest_rows = list(csv.DictReader(f))
         self.assertGreaterEqual(len(dest_rows), 1000)
         for r in dest_rows:
@@ -417,7 +415,7 @@ console.log('NODE_CANONICAL_ENTITY_IDS_PASS');
             ("daily_transfer_games.csv", ("from_club_name", "to_club_name", "selected_club")),
             ("daily_passport_fc_games.csv", ("club",)),
         ):
-            with open(os.path.join(ROOT_DIR, fname), "r", encoding="utf-8") as f:
+            with open(os.path.join(ROOT_DIR, fname), encoding="utf-8") as f:
                 for r in csv.DictReader(f):
                     for col in cols:
                         nm = (r.get(col) or "").strip()
@@ -643,7 +641,7 @@ console.log(JSON.stringify({ aliases: FootyUI.CLUB_ALIASES, results }));
         self.assertEqual(payload["results"]["New York City"], "new york city")
 
     def test_historical_careers_clubs_100_percent_resolved_in_all_clubs(self):
-        with open(os.path.join(ROOT_DIR, "historical_careers.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "historical_careers.json"), encoding="utf-8") as f:
             historical = json.load(f)
 
         by_norm = {}
@@ -960,7 +958,7 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
         for fname in os.listdir(shard_dir):
             if not fname.endswith(".json") or fname.startswith("_"):
                 continue
-            with open(os.path.join(shard_dir, fname), "r", encoding="utf-8") as f:
+            with open(os.path.join(shard_dir, fname), encoding="utf-8") as f:
                 for row in json.load(f):
                     has_explicit = (
                         len(row) > 4
@@ -979,7 +977,7 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
                     shard_ids.add(str(pid))
 
         # 1. Top Scorers (all 3,600 rows / 360 days)
-        with open(os.path.join(ROOT_DIR, "daily_scorers_games.csv"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "daily_scorers_games.csv"), encoding="utf-8") as f:
             scorers_rows = list(csv.DictReader(f))
         self.assertEqual(len(scorers_rows), 3600)
         for r in scorers_rows:
@@ -1002,7 +1000,7 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
             self.assertIn(key_pid, shard_ids)
 
         # 2. Teammates (main + nested teammates)
-        with open(os.path.join(ROOT_DIR, "daily_teammates_games.csv"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "daily_teammates_games.csv"), encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 mpid = normalize_entity_id(r.get("player_id"))
                 self.assertTrue(is_numeric_entity_id(mpid), f"Non-numeric Teammates main ID: {r}")
@@ -1017,9 +1015,7 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
                     self.assertIn(str(tpid), shard_ids)
 
         # 3. Played With (mystery + teammates)
-        with open(
-            os.path.join(ROOT_DIR, "daily_played_with_games.csv"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(ROOT_DIR, "daily_played_with_games.csv"), encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 for col in ("mystery_id", "teammate_id"):
                     pid = normalize_entity_id(r.get(col))
@@ -1030,9 +1026,7 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
                     self.assertIn(str(pid), shard_ids)
 
         # 4. Transfer Destination
-        with open(
-            os.path.join(ROOT_DIR, "daily_destination_games.csv"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(ROOT_DIR, "daily_destination_games.csv"), encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pid = normalize_entity_id(r.get("player_id"))
                 self.assertTrue(
@@ -1042,7 +1036,7 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
                 self.assertIn(str(pid), shard_ids)
 
         # 5. Anyone But (all 1,080 rows across Days 1..360 have non-zero catalog IDs)
-        with open(os.path.join(ROOT_DIR, "daily_anyone_but_games.csv"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "daily_anyone_but_games.csv"), encoding="utf-8") as f:
             ab_rows = list(csv.DictReader(f))
         self.assertEqual(len(ab_rows), 1080)
         for r in ab_rows:
@@ -1108,7 +1102,7 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
         )
 
     def test_legend_crosswalk_present_unique_and_zero_hijacked_legends(self):
-        with open(os.path.join(ROOT_DIR, "historical_careers.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "historical_careers.json"), encoding="utf-8") as f:
             legends = json.load(f)
         self.assertGreaterEqual(len(legends), 500)
 
@@ -1221,9 +1215,7 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
     def test_honours_registry_zero_non_p2446_numeric_and_no_50m_bypass(self):
         from scripts.sync_honours_registry import CatalogResolver
 
-        with open(
-            os.path.join(ROOT_DIR, "data", "honours_registry.json"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(ROOT_DIR, "data", "honours_registry.json"), encoding="utf-8") as f:
             reg = json.load(f)
         for hdata in reg.get("honours", []):
             hid = hdata.get("id")

@@ -79,7 +79,7 @@ def _load_local_transfermarkt_club_ids(base_dir):
     clubs_csv = resolve_kaggle_dataset_file("davidcariboo/player-scores", "clubs.csv")
     if clubs_csv:
         try:
-            with open(clubs_csv, "r", encoding="utf-8") as f:
+            with open(clubs_csv, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     _reg_authoritative(row.get("club_id"), row.get("name"))
         except Exception:
@@ -89,7 +89,7 @@ def _load_local_transfermarkt_club_ids(base_dir):
     lu_path = os.path.join(base_dir, "daily_linem_up_games.csv")
     if os.path.exists(lu_path):
         try:
-            with open(lu_path, "r", encoding="utf-8") as f:
+            with open(lu_path, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     _reg_authoritative(row.get("home_club_id"), row.get("home_club_name"))
                     _reg_authoritative(row.get("away_club_id"), row.get("away_club_name"))
@@ -101,7 +101,7 @@ def _load_local_transfermarkt_club_ids(base_dir):
     dest_path = os.path.join(base_dir, "daily_destination_games.csv")
     if os.path.exists(dest_path):
         try:
-            with open(dest_path, "r", encoding="utf-8") as f:
+            with open(dest_path, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     for id_col, name_col in (
                         ("from_club_id", "from_club_name"),
@@ -144,7 +144,7 @@ def main():
     print(f"Loading existing all_clubs.json from {all_clubs_path}...")
     existing_clubs = []
     if os.path.exists(all_clubs_path):
-        with open(all_clubs_path, "r", encoding="utf-8") as f:
+        with open(all_clubs_path, encoding="utf-8") as f:
             raw_data = json.load(f)
             for item in raw_data:
                 if isinstance(item, dict):

@@ -17,10 +17,18 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.run_unittest import normalize_target, run_targets, should_fail_on_skip
+from scripts.sync_branch_protection import (
+    GITHUB_ACTIONS_INTEGRATION_ID,
+    extract_job_name,
+    load_ruleset_spec,
+    validate_ruleset_spec,
+)
 from scripts.verify_ci import REPO_ROOT, STAGES, Check, build_command, run_stages
 
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 ACTIONS_DIR = REPO_ROOT / ".github" / "actions"
+RULESETS_DIR = REPO_ROOT / ".github" / "rulesets"
+MAIN_RULESET_PATH = RULESETS_DIR / "main-branch-protection.json"
 DEPENDABOT_CONFIG_PATH = REPO_ROOT / ".github" / "dependabot.yml"
 DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
@@ -60,6 +68,7 @@ EXPECTED_CI_JOBS = (
     "python-pipeline-tests",
     "playwright-e2e-shard",
     "playwright-e2e-tests",
+    "ci-gate",
 )
 
 EXPECTED_LINT_JOBS = (
@@ -67,6 +76,7 @@ EXPECTED_LINT_JOBS = (
     "javascript",
     "typescript",
     "repo-hygiene",
+    "lint-gate",
 )
 
 _BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\s*(?:#.*)?$")
@@ -1798,10 +1808,11 @@ jobs:
             f".github/workflows/lint.yml must define jobs {EXPECTED_LINT_JOBS!r}",
         )
         for job_id in EXPECTED_LINT_JOBS:
+            expected_timeout = 5 if job_id == "lint-gate" else 10
             self.assertEqual(
                 jobs[job_id],
-                10,
-                f".github/workflows/lint.yml job {job_id!r} must set timeout-minutes: 10",
+                expected_timeout,
+                f".github/workflows/lint.yml job {job_id!r} must set timeout-minutes: {expected_timeout}",
             )
         self.assertIn("  workflow_dispatch:", lint_text)
         self.assertNotIn("cache: 'pip'", lint_text)
@@ -1819,8 +1830,7 @@ jobs:
             python_block,
         )
 
-        hygiene_start = lint_text.index("  repo-hygiene:")
-        hygiene_block = lint_text[hygiene_start:]
+        hygiene_block = lint_blocks["repo-hygiene"]
         self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
         self.assertIn("git ls-files '*.command' '*.sh'", hygiene_block)
         self.assertIn("bash -n", hygiene_block)
@@ -3668,6 +3678,244 @@ updates:
                 encoding="utf-8",
             )
             self.assertEqual(_find_e2e_runtime_guard_violations([valid_local_abort]), [])
+
+    @staticmethod
+    def _extract_job_needs_set(job_block: str) -> set[str]:
+        inline_match = re.search(r"(?m)^    needs:\s*\[([^\]]+)\]\s*$", job_block)
+        if inline_match:
+            return {item.strip() for item in inline_match.group(1).split(",") if item.strip()}
+        scalar_match = re.search(r"(?m)^    needs:\s*([A-Za-z0-9_-]+)\s*$", job_block)
+        if scalar_match:
+            return {scalar_match.group(1)}
+        block_match = re.search(
+            r"(?m)^    needs:[ \t]*\n((?:      -[ \t]*[A-Za-z0-9_-]+[ \t]*(?:\n|$))+)",
+            job_block,
+        )
+        if block_match is None:
+            return set()
+        return set(re.findall(r"(?m)^      -[ \t]*([A-Za-z0-9_-]+)[ \t]*$", block_match.group(1)))
+
+    @classmethod
+    def _find_workflow_aggregator_violations(
+        cls,
+        workflow_name: str,
+        workflow_text: str,
+        aggregator_job_id: str,
+        expected_aggregator_name: str,
+        *,
+        excluded_jobs: set[str] | None = None,
+        require_pr_event_guard: bool = False,
+    ) -> list[str]:
+        violations: list[str] = []
+        blocks = _parse_workflow_job_blocks(workflow_text)
+        if aggregator_job_id not in blocks:
+            return [f"{workflow_name} is missing aggregator job {aggregator_job_id!r}"]
+
+        agg_block = blocks[aggregator_job_id]
+        actual_name = extract_job_name(workflow_text, aggregator_job_id)
+        if actual_name != expected_aggregator_name:
+            violations.append(
+                f"{workflow_name} aggregator job {aggregator_job_id!r} has name "
+                f"{actual_name!r}, expected {expected_aggregator_name!r}"
+            )
+
+        timeouts = _parse_workflow_job_timeouts(workflow_text)
+        if timeouts.get(aggregator_job_id) != 5:
+            violations.append(
+                f"{workflow_name} aggregator job {aggregator_job_id!r} must set timeout-minutes: 5 "
+                f"(got {timeouts.get(aggregator_job_id)!r})"
+            )
+
+        expected_if = (
+            "if: ${{ !cancelled() && github.event_name == 'pull_request' }}"
+            if require_pr_event_guard
+            else "if: ${{ !cancelled() }}"
+        )
+        if expected_if not in agg_block:
+            violations.append(
+                f"{workflow_name} aggregator job {aggregator_job_id!r} must declare {expected_if!r}"
+            )
+        if "always()" in agg_block:
+            violations.append(
+                f"{workflow_name} aggregator job {aggregator_job_id!r} must not use always()"
+            )
+
+        for forbidden_token in ("actions/checkout@", "pip install", "npm ci", "npm install"):
+            if forbidden_token in agg_block:
+                violations.append(
+                    f"{workflow_name} aggregator job {aggregator_job_id!r} must stay lightweight "
+                    f"and avoid {forbidden_token!r}"
+                )
+
+        excluded = set(excluded_jobs or set()) | {aggregator_job_id}
+        expected_upstream: set[str] = set()
+        for job_id, job_block in blocks.items():
+            if job_id in excluded:
+                continue
+            if require_pr_event_guard:
+                # Skip jobs explicitly restricted to non-pull_request events in deploy.yml
+                if (
+                    "github.event_name != 'pull_request'" in job_block
+                    or "github.event_name == 'push' || github.event_name == 'workflow_dispatch'"
+                    in job_block
+                ):
+                    continue
+            expected_upstream.add(job_id)
+
+        actual_needs = cls._extract_job_needs_set(agg_block)
+        missing_needs = sorted(expected_upstream - actual_needs)
+        if missing_needs:
+            violations.append(
+                f"{workflow_name} aggregator job {aggregator_job_id!r} omits verification job(s) "
+                f"from needs: {missing_needs}"
+            )
+
+        unknown_needs = sorted(actual_needs - set(blocks.keys()))
+        if unknown_needs:
+            violations.append(
+                f"{workflow_name} aggregator job {aggregator_job_id!r} references unknown job(s) "
+                f"in needs: {unknown_needs}"
+            )
+
+        for upstream in sorted(expected_upstream):
+            if f"needs.{upstream}.result" not in agg_block:
+                violations.append(
+                    f"{workflow_name} aggregator job {aggregator_job_id!r} does not inspect "
+                    f"needs.{upstream}.result"
+                )
+
+        if '!= "success"' not in agg_block and "!= 'success'" not in agg_block:
+            violations.append(
+                f"{workflow_name} aggregator job {aggregator_job_id!r} must fail unless every "
+                "upstream result is 'success'"
+            )
+
+        return violations
+
+    def test_workflow_aggregators_and_main_ruleset_parity(self):
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        lint_text = LINT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        violations: list[str] = []
+        violations.extend(
+            self._find_workflow_aggregator_violations(
+                "ci.yml",
+                ci_text,
+                "ci-gate",
+                "CI Gate (All Tests & Builds)",
+                excluded_jobs={"playwright-e2e-shard"},
+            )
+        )
+        violations.extend(
+            self._find_workflow_aggregator_violations(
+                "lint.yml",
+                lint_text,
+                "lint-gate",
+                "Lint Gate (All Checks)",
+            )
+        )
+        violations.extend(
+            self._find_workflow_aggregator_violations(
+                "deploy.yml",
+                deploy_text,
+                "deploy-pr-gate",
+                "Deploy PR Verification Gate",
+                require_pr_event_guard=True,
+            )
+        )
+        self.assertEqual(
+            violations,
+            [],
+            "Workflow aggregator parity violations:\n" + "\n".join(violations),
+        )
+
+        self.assertTrue(
+            MAIN_RULESET_PATH.is_file(),
+            ".github/rulesets/main-branch-protection.json must exist",
+        )
+        ruleset_spec = load_ruleset_spec(MAIN_RULESET_PATH)
+        expected_aggregator_names = [
+            "CI Gate (All Tests & Builds)",
+            "Lint Gate (All Checks)",
+            "Deploy PR Verification Gate",
+        ]
+        self.assertEqual(
+            validate_ruleset_spec(ruleset_spec, expected_contexts=expected_aggregator_names),
+            [],
+        )
+        status_rule = ruleset_spec["rules"][0]["parameters"]
+        self.assertTrue(status_rule["strict_required_status_checks_policy"])
+        self.assertEqual(
+            [c["context"] for c in status_rule["required_status_checks"]],
+            expected_aggregator_names,
+        )
+        self.assertTrue(
+            all(
+                c["integration_id"] == GITHUB_ACTIONS_INTEGRATION_ID
+                for c in status_rule["required_status_checks"]
+            )
+        )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (
+            *expected_aggregator_names,
+            ".github/rulesets/main-branch-protection.json",
+            "scripts/sync_branch_protection.py --validate",
+            "scripts/sync_branch_protection.py --diff",
+            "scripts/sync_branch_protection.py --apply",
+            "gh api",
+        ):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} for branch protection ruleset parity",
+            )
+
+    def test_workflow_aggregator_parity_rejects_omitted_new_jobs(self):
+        new_job_snippet = (
+            "\n  unwired-new-check:\n"
+            "    name: Unwired New Check\n"
+            "    runs-on: ubuntu-latest\n"
+            "    timeout-minutes: 5\n"
+            "    steps:\n"
+            "      - run: echo ok\n"
+        )
+
+        ci_violations = self._find_workflow_aggregator_violations(
+            "ci.yml",
+            CI_WORKFLOW_PATH.read_text(encoding="utf-8") + new_job_snippet,
+            "ci-gate",
+            "CI Gate (All Tests & Builds)",
+            excluded_jobs={"playwright-e2e-shard"},
+        )
+        self.assertTrue(
+            any("unwired-new-check" in v for v in ci_violations),
+            f"Expected ci.yml aggregator check to reject omitted job, got: {ci_violations}",
+        )
+
+        lint_violations = self._find_workflow_aggregator_violations(
+            "lint.yml",
+            LINT_WORKFLOW_PATH.read_text(encoding="utf-8") + new_job_snippet,
+            "lint-gate",
+            "Lint Gate (All Checks)",
+        )
+        self.assertTrue(
+            any("unwired-new-check" in v for v in lint_violations),
+            f"Expected lint.yml aggregator check to reject omitted job, got: {lint_violations}",
+        )
+
+        deploy_violations = self._find_workflow_aggregator_violations(
+            "deploy.yml",
+            DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8") + new_job_snippet,
+            "deploy-pr-gate",
+            "Deploy PR Verification Gate",
+            require_pr_event_guard=True,
+        )
+        self.assertTrue(
+            any("unwired-new-check" in v for v in deploy_violations),
+            f"Expected deploy.yml aggregator check to reject omitted job, got: {deploy_violations}",
+        )
 
 
 if __name__ == "__main__":

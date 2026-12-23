@@ -26,7 +26,7 @@ class TestMoreOrLessGenerator(unittest.TestCase):
 
     def test_consecutive_pairs_have_distinct_players_stats_and_unequal_values(self):
         stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
-        with open(stats_path, "r", encoding="utf-8") as f:
+        with open(stats_path, encoding="utf-8") as f:
             profiles = json.load(f)["profiles"]
 
         for day in range(1, 35):
@@ -80,9 +80,9 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         self.assertTrue(os.path.isfile(en_page), "Missing compiled games/more_or_less.html")
         self.assertTrue(os.path.isfile(es_page), "Missing compiled es/games/more_or_less.html")
 
-        with open(en_page, "r", encoding="utf-8") as f:
+        with open(en_page, encoding="utf-8") as f:
             en_html = f.read()
-        with open(es_page, "r", encoding="utf-8") as f:
+        with open(es_page, encoding="utf-8") as f:
             es_html = f.read()
 
         self.assertIn("DAILY_MOREORLESS_GAME", en_html)
@@ -95,12 +95,12 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         self.assertIn("Rendirse", es_html)
 
         tpl_path = os.path.join(ROOT_DIR, "templates", "more_or_less_template.html")
-        with open(tpl_path, "r", encoding="utf-8") as f:
+        with open(tpl_path, encoding="utf-8") as f:
             tpl_html = f.read()
         self.assertIn('id="give-up-btn"', tpl_html)
 
         engine_src = os.path.join(ROOT_DIR, "src", "engines", "more_or_less.js")
-        with open(engine_src, "r", encoding="utf-8") as f:
+        with open(engine_src, encoding="utf-8") as f:
             engine_js = f.read()
         self.assertNotIn("FootyShare", engine_js)
         self.assertIn("buildShareOpts", engine_js)
@@ -108,7 +108,7 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         self.assertIn("buildBackInTimeLinks", engine_js)
         self.assertIn("bindGiveUpButton", engine_js)
 
-        with open(os.path.join(ROOT_DIR, "sitemap.xml"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "sitemap.xml"), encoding="utf-8") as f:
             sitemap = f.read()
         self.assertIn("https://playmaker.best/games/more_or_less.html", sitemap)
         self.assertIn("https://playmaker.best/es/games/more_or_less.html", sitemap)
@@ -118,7 +118,7 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         from collections import Counter
 
         stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
-        with open(stats_path, "r", encoding="utf-8") as f:
+        with open(stats_path, encoding="utf-8") as f:
             summary_payload = json.load(f)
 
         self.assertEqual(summary_payload.get("as_of_date"), "2025-09-30")
@@ -151,7 +151,7 @@ class TestMoreOrLessGenerator(unittest.TestCase):
                         f"Day {day}: homonym {node['name']} ({node['player_id']}) missing disambiguation",
                     )
 
-        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         mol_cfg = next(g for g in games if g["id"] == "more_or_less")
         self.assertEqual(mol_cfg["freshnessDate"], "September 2025")
@@ -188,7 +188,7 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         import re
 
         stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
-        with open(stats_path, "r", encoding="utf-8") as f:
+        with open(stats_path, encoding="utf-8") as f:
             profiles = json.load(f)["profiles"]
 
         # 1. Every profile in player_career_stats_summary.json has a verified portrait URL
@@ -230,7 +230,7 @@ class TestMoreOrLessGenerator(unittest.TestCase):
             os.path.join("templates", "more_or_less_template.html"),
         ):
             full_path = os.path.join(ROOT_DIR, rel_path)
-            with open(full_path, "r", encoding="utf-8") as f:
+            with open(full_path, encoding="utf-8") as f:
                 html = f.read()
             m = re.search(r"const DAILY_MOREORLESS_GAME\s*=\s*(\{.*?\});", html, flags=re.DOTALL)
             self.assertIsNotNone(m, f"{rel_path} missing DAILY_MOREORLESS_GAME payload")

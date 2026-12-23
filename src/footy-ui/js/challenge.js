@@ -736,15 +736,6 @@ export function rankOpenChallengeEntries(entries, gameId = '') {
   });
 }
 
-function _generateLocalOpenChallengeId() {
-  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-  let suffix = '';
-  for (let i = 0; i < 8; i++) {
-    suffix += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return 'oc_' + suffix;
-}
-
 function _normalizeEntryPayload(raw, playerName, participantId) {
   if (!raw || typeof raw !== 'object') return null;
   const maxScore = Number(raw.maxScore ?? 10);
@@ -789,6 +780,20 @@ const _ocCopyFailMsg = () =>
     'oc_copy_failed',
     'Could not copy link automatically.',
     'No se pudo copiar el enlace automáticamente.'
+  );
+
+const _ocCreateFailMsg = () =>
+  _ocT(
+    'oc_create_failed',
+    "Couldn't create your Open Challenge right now. Check your connection and try again.",
+    'No pudimos crear tu Reto Abierto ahora mismo. Comprueba tu conexión e inténtalo de nuevo.'
+  );
+
+const _ocSubmitUnsyncedMsg = () =>
+  _ocT(
+    'oc_submit_unsynced',
+    "Score saved on this device, but couldn't sync to the live leaderboard right now.",
+    'Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.'
   );
 
 function _ocEntryEventFields(id, entry, baseDetails) {
@@ -875,29 +880,11 @@ export async function createOpenChallenge(opts = {}) {
     ...(initialEntry ? { initialEntry } : {}),
   };
 
-  let challenge = null;
-  let localFallback = false;
   const data = await _ocPost(requestBody);
-  if (data?.status === 'success' && data.challenge?.id) {
-    challenge = data.challenge;
+  if (data?.status !== 'success' || !data.challenge?.id) {
+    return { status: 'error', message: _ocCreateFailMsg() };
   }
-
-  if (!challenge) {
-    localFallback = true;
-    challenge = {
-      id: _generateLocalOpenChallengeId(),
-      createdAt: new Date().toISOString(),
-      gameId,
-      puzzleNum,
-      leagueSlug,
-      creatorName,
-      creatorParticipantId: participantId,
-      puzzleUrl: requestBody.puzzleUrl,
-      lang,
-      entries: initialEntry ? [initialEntry] : [],
-      localOnly: true,
-    };
-  }
+  const challenge = data.challenge;
 
   _writeOpenChallengeCache(challenge);
   _writeJoinedOpenChallenge(challenge.id, {
@@ -915,7 +902,7 @@ export async function createOpenChallenge(opts = {}) {
     puzzleNum,
     ..._ocEntryEventFields(challenge.id, initialEntry, [
       `has_initial_entry: ${Boolean(initialEntry)}`,
-      `local_fallback: ${localFallback}`,
+      'local_fallback: false',
     ]),
   });
 
@@ -923,7 +910,7 @@ export async function createOpenChallenge(opts = {}) {
     status: 'success',
     challenge,
     url: buildOpenChallengeUrl(challenge.id, { gameId, puzzleNum, leagueSlug, lang }),
-    localFallback,
+    localFallback: false,
   };
 }
 
@@ -956,9 +943,17 @@ export async function fetchOpenChallenge(challengeId) {
 
   const cached = _readOpenChallengeCache()[id];
   if (cached && cached.id === id) {
-    return { status: 'success', challenge: cached, fromCache: true };
+    return { status: 'success', challenge: cached, fromCache: true, networkError: true };
   }
-  return { status: 'not_found', message: 'Challenge not found' };
+  return {
+    status: 'error',
+    networkError: true,
+    message: _ocT(
+      'oc_fetch_failed',
+      "Couldn't load this Open Challenge right now. Please try again.",
+      'No pudimos cargar este Reto Abierto ahora mismo. Inténtalo de nuevo.'
+    ),
+  };
 }
 
 function _getCachedOc(id) {
@@ -1011,6 +1006,7 @@ export async function submitOpenChallengeEntry(challengeId, rawEntry) {
 
   let challenge = null;
   let duplicate = false;
+  let synced = true;
   const data = await _ocPost(
     Object.assign({ type: 'submit_open_challenge_entry', challengeId: id }, entry)
   );
@@ -1022,8 +1018,9 @@ export async function submitOpenChallengeEntry(challengeId, rawEntry) {
   }
 
   if (!challenge) {
+    synced = false;
     const cached = cachedBefore;
-    if (!cached) return { status: 'not_found', message: 'Challenge not found' };
+    if (!cached) return { status: 'error', synced: false, message: 'Challenge not found' };
     const entries = Array.isArray(cached.entries) ? cached.entries.slice() : [];
     const existing = entries.find((e) => e.participantId === participantId);
     if (existing) {
@@ -1055,7 +1052,7 @@ export async function submitOpenChallengeEntry(challengeId, rawEntry) {
       ..._ocEntryEventFields(challenge.id, entry),
     });
   }
-  return { status: 'success', duplicate, entry, challenge };
+  return { status: 'success', duplicate, entry, challenge, synced, localFallback: !synced };
 }
 
 export function getActiveOpenChallenge(gameId, puzzleNum, leagueSlug) {
@@ -1318,9 +1315,16 @@ function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry }
           justCreated: true,
           shareSurface: 'oc_create_complete',
         });
-      } else if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = `${faIconSvg(ICON_EMOJI_EVENTS, 17)}<span>${escapeStatsHtml(cta)}</span>`;
+      } else {
+        if (errEl) {
+          errEl.textContent = res?.message || _ocCreateFailMsg();
+          errEl.classList?.remove('hidden');
+        }
+        if (submitBtn) {
+          const retryCta = _ocT('oc_retry_cta', 'Try Again', 'Reintentar');
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 17)}<span>${escapeStatsHtml(retryCta)}</span>`;
+        }
       }
     };
   }
@@ -1416,6 +1420,9 @@ function _renderJoinView(card, challenge) {
           challenge.id,
           Object.assign({}, runtimeState.lastEndGameOpts, { playerName: cleaned })
         );
+        if (subRes?.synced === false || subRes?.localFallback) {
+          toast(_ocSubmitUnsyncedMsg(), 'error');
+        }
         const updated = subRes?.challenge || challenge;
         renderOpenChallengeBanner(updated);
         _renderDashboardView(card, updated, { shareSurface: 'oc_join_submit' });
@@ -1667,7 +1674,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
       refreshBtn.disabled = true;
       refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(_ocT('oc_refreshing', 'Refreshing...', 'Actualizando...'))}</span>`;
       const res = await fetchOpenChallenge(challenge.id);
-      if (res?.status === 'success' && res.challenge) {
+      if (res?.status === 'success' && res.challenge && !res.fromCache) {
         runtimeState.activeOpenChallenge = res.challenge;
         renderOpenChallengeBanner(res.challenge);
         _renderDashboardView(card, res.challenge, {
@@ -1678,6 +1685,20 @@ function _renderDashboardView(card, challenge, opts = {}) {
       } else {
         refreshBtn.disabled = false;
         refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span>`;
+        toast(
+          res?.fromCache
+            ? _ocT(
+                'oc_refresh_cached_error',
+                "Couldn't refresh live rankings. Showing last saved standings.",
+                'No se pudo actualizar la clasificación en vivo. Mostrando los últimos resultados guardados.'
+              )
+            : _ocT(
+                'oc_refresh_error',
+                "Couldn't refresh live rankings right now. Please try again.",
+                'No se pudo actualizar la clasificación en vivo ahora mismo. Inténtalo de nuevo.'
+              ),
+          'error'
+        );
       }
     };
   }
@@ -1763,20 +1784,28 @@ export async function initOpenChallenge() {
     }
     const res = await fetchOpenChallenge(id);
     if (res?.status !== 'success' || !res.challenge) {
+      const reason = res?.status === 'error' ? 'network_error' : 'not_found';
       trackEvent('challenge_link_invalid', {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
         challenge_id: id,
-        extraDetails: `challenge_id: ${id} | reason: not_found | link_type: open_challenge`,
+        extraDetails: `challenge_id: ${id} | reason: ${reason} | link_type: open_challenge`,
       });
       const banner = renderInvalidChallengeBanner();
       const textEl = banner?.querySelector?.('.fa-challenge-banner-text');
       if (textEl) {
-        textEl.textContent = _ocT(
-          'oc_not_found',
-          'This Open Challenge link was not found or has expired — play solo instead!',
-          'Este enlace de Reto Abierto no existe o caducó — ¡juega en solitario!'
-        );
+        textEl.textContent =
+          res?.status === 'error'
+            ? _ocT(
+                'oc_load_error_banner',
+                "Couldn't load this Open Challenge right now — check your connection or play solo.",
+                'No pudimos cargar este Reto Abierto ahora mismo — comprueba tu conexión o juega en solitario.'
+              )
+            : _ocT(
+                'oc_not_found',
+                'This Open Challenge link was not found or has expired — play solo instead!',
+                'Este enlace de Reto Abierto no existe o caducó — ¡juega en solitario!'
+              );
       }
       return null;
     }

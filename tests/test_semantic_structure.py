@@ -196,7 +196,7 @@ class SemanticHTMLInspector(HTMLParser):
 
 def inspect_file(rel_path):
     abs_path = os.path.join(ROOT_DIR, rel_path)
-    with open(abs_path, "r", encoding="utf-8") as f:
+    with open(abs_path, encoding="utf-8") as f:
         content = f.read()
     if rel_path.startswith("templates/") and rel_path.endswith("_template.html"):
         import fetch_daily
@@ -211,7 +211,7 @@ def inspect_file(rel_path):
 class TestSemanticStructure(unittest.TestCase):
     def test_cookie_banner_landmark_and_heading_in_footy_ui(self):
         ui_path = os.path.join(ROOT_DIR, "games", "footy-ui.js")
-        with open(ui_path, "r", encoding="utf-8") as f:
+        with open(ui_path, encoding="utf-8") as f:
             js = f.read()
 
         self.assertIn("banner.setAttribute('role', 'region')", js)
@@ -229,7 +229,7 @@ class TestSemanticStructure(unittest.TestCase):
 
     def test_feedback_and_confirm_modals_use_h2_headings(self):
         ui_path = os.path.join(ROOT_DIR, "games", "footy-ui.js")
-        with open(ui_path, "r", encoding="utf-8") as f:
+        with open(ui_path, encoding="utf-8") as f:
             js = f.read()
 
         self.assertIn("modal.setAttribute('aria-labelledby', 'fa-feedback-title')", js)

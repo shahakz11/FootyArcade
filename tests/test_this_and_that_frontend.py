@@ -24,15 +24,15 @@ class TestThisAndThatFrontend(unittest.TestCase):
         self.engine_path = os.path.join(PROJECT_ROOT, "src", "engines", "this_and_that.js")
         self.footy_ui_path = os.path.join(PROJECT_ROOT, "games", "footy-ui.js")
 
-        with open(self.template_path, "r", encoding="utf-8") as f:
+        with open(self.template_path, encoding="utf-8") as f:
             import fetch_daily
 
             tpl_html = fetch_daily.expand_template_partials(f.read(), {"id": "this_and_that"})
-        with open(self.engine_path, "r", encoding="utf-8") as f:
+        with open(self.engine_path, encoding="utf-8") as f:
             self.engine_js = f.read()
         self.template_html = tpl_html + "\n" + self.engine_js
 
-        with open(self.footy_ui_path, "r", encoding="utf-8") as f:
+        with open(self.footy_ui_path, encoding="utf-8") as f:
             self.footy_ui_js = f.read()
 
     def test_footy_lives_and_wrong_guesses_aliases(self):
@@ -75,7 +75,7 @@ class TestThisAndThatFrontend(unittest.TestCase):
             "games",
             "footy-engine-kit.js",
         )
-        with open(kit_path, "r", encoding="utf-8") as f:
+        with open(kit_path, encoding="utf-8") as f:
             kit_src = f.read()
         self.assertIn(".saveInProgress(", kit_src)
         self.assertIn(".getInProgress(", kit_src)
@@ -91,7 +91,7 @@ class TestThisAndThatFrontend(unittest.TestCase):
             "games",
             "footy-engine-kit.js",
         )
-        with open(kit_path, "r", encoding="utf-8") as f:
+        with open(kit_path, encoding="utf-8") as f:
             self.assertIn("FootyUI.initDayNavigation(", f.read())
 
         import subprocess
@@ -252,9 +252,9 @@ console.log('DAY1_NAV_PASS');
         """Verify compiled EN and ES This & That pages load versioned external engine with localized error message."""
         en_path = os.path.join(PROJECT_ROOT, "games", "this_and_that.html")
         es_path = os.path.join(PROJECT_ROOT, "es", "games", "this_and_that.html")
-        with open(en_path, "r", encoding="utf-8") as f:
+        with open(en_path, encoding="utf-8") as f:
             en_html = f.read()
-        with open(es_path, "r", encoding="utf-8") as f:
+        with open(es_path, encoding="utf-8") as f:
             es_html = f.read()
 
         for label, html in [("EN", en_html), ("ES", es_html)]:
