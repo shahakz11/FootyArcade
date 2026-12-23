@@ -40,7 +40,7 @@ def _active_games() -> list[dict]:
 
 
 class TestDeployWorkflowSchedule(unittest.TestCase):
-    def test_deploy_workflow_has_utc_cron_concurrency_and_skips_deploy_gas(self):
+    def test_deploy_workflow_has_utc_cron_concurrency_and_stateful_deploy_gas(self):
         workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
 
         # 1. Midnight UTC schedule trigger (00:02 UTC daily)
@@ -56,19 +56,58 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
             workflow_text,
         )
 
-        # 3. detect_changes delegates to scripts/deploy_gas.py --detect-changes and skips schedule
+        # 3. detect_changes delegates to scripts/deploy_gas.py --detect-changes for stateful schedule detection
         detect_start = workflow_text.index("\n  detect_changes:")
         detect_end = workflow_text.index("\n  deploy_gas:", detect_start)
         detect_block = workflow_text[detect_start:detect_end]
         self.assertIn("python3 scripts/deploy_gas.py --detect-changes", detect_block)
         self.assertNotIn('"$EVENT_NAME" = "schedule"', detect_block)
-        should_deploy, changed_files, _source = deploy_gas.detect_gas_changes(
-            event_name="schedule",
-            current_sha="HEAD",
-            before_sha="",
-        )
+
+        # Unchanged Apps Script files on schedule -> should_deploy is False
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.resolve_push_base_sha",
+                return_value=("abc1234", "last_successful_deploy"),
+            ) as mock_resolve_base,
+            mock.patch(
+                "scripts.clasp_deploy_utils.list_changed_paths",
+                return_value=[],
+            ) as mock_list_changed,
+        ):
+            should_deploy, changed_files, source = deploy_gas.detect_gas_changes(
+                event_name="schedule",
+                current_sha="HEAD",
+                before_sha="",
+            )
         self.assertFalse(should_deploy)
         self.assertEqual(changed_files, [])
+        self.assertEqual(source, "last_successful_deploy")
+        mock_resolve_base.assert_called_once()
+        mock_list_changed.assert_called_once()
+        self.assertEqual(mock_list_changed.call_args.kwargs["base_sha"], "abc1234")
+
+        # Changed Apps Script files on schedule -> should_deploy is True
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.resolve_push_base_sha",
+                return_value=("abc1234", "last_successful_deploy"),
+            ) as mock_resolve_base,
+            mock.patch(
+                "scripts.clasp_deploy_utils.list_changed_paths",
+                return_value=["google-apps-script.js"],
+            ) as mock_list_changed,
+        ):
+            should_deploy, changed_files, source = deploy_gas.detect_gas_changes(
+                event_name="schedule",
+                current_sha="HEAD",
+                before_sha="",
+            )
+        self.assertTrue(should_deploy)
+        self.assertEqual(changed_files, ["google-apps-script.js"])
+        self.assertEqual(source, "last_successful_deploy")
+        mock_resolve_base.assert_called_once()
+        mock_list_changed.assert_called_once()
+        self.assertEqual(mock_list_changed.call_args.kwargs["base_sha"], "abc1234")
 
         # 4. deploy_gas job only runs when detect_changes outputs deploy_gas == 'true'
         deploy_gas_start = detect_end
