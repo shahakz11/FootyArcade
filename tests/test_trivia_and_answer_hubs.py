@@ -1178,7 +1178,7 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
         diff_nats = [en for en, es in i18n_es.NATIONALITIES_ES.items() if en != es]
         nat_union = "|".join(re.escape(n) for n in sorted(diff_nats, key=len, reverse=True))
         nat_context_re = re.compile(
-            rf"(?:\((?:{nat_union}),\s|\bde (?:{nat_union})(?![A-Za-zÀ-ÿ])|— (?:{nat_union}) \(|\((?:{nat_union}) — |(?:^|→ )(?:{nat_union})(?: →|$))"
+            rf"(?:\((?:{nat_union}),\s|\bde (?:{nat_union})(?![A-Za-zÀ-ÿ])|— (?:{nat_union}) \((?!\d+\s+partidos juntos\))|\((?:{nat_union}) — |(?:^|→ )(?:{nat_union})(?: →|$))"
         )
 
         for rel_path in es_pages:
@@ -1195,8 +1195,10 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                     f"{rel_path} leaked untranslated English copy matching {pat!r}",
                 )
 
-            # Allow known proper-noun stadium names like "Stade de France"
-            vis_no_proper_nouns = vis.replace("Stade de France", "")
+            # Allow known proper-noun stadium/club names (e.g. "Stade de France", AS Monaco in club chains)
+            vis_no_proper_nouns = vis.replace("Stade de France", "").replace(
+                "→ Monaco →", "→ [club] →"
+            )
             m = nat_context_re.search(vis_no_proper_nouns)
             self.assertIsNone(
                 m,
