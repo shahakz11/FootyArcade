@@ -132,8 +132,6 @@ export type LineUpVideoPayload = {
   outroCta?: OutroCTA;
   music_track?: string;
   musicTrack?: string;
-  narration_audio?: string;
-  narrationAudio?: string;
   captions?: CaptionCue[];
 };
 
@@ -224,11 +222,6 @@ export const DEFAULT_MUSIC_TRACK = 'assets/audio/brazilian_phonk_drift.wav';
 export function getMusicTrack(payload: LineUpVideoPayload): string {
   const raw = (payload.musicTrack || payload.music_track || '').trim().replace(/^\/+/, '');
   return raw || DEFAULT_MUSIC_TRACK;
-}
-
-export function getNarrationAudio(payload: LineUpVideoPayload): string | undefined {
-  const raw = (payload.narrationAudio || payload.narration_audio || '').trim().replace(/^\/+/, '');
-  return raw || undefined;
 }
 
 export function getCaptions(payload: LineUpVideoPayload): CaptionCue[] {

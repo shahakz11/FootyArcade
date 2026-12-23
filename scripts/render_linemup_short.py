@@ -26,14 +26,12 @@ from collections import deque
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -45,8 +43,6 @@ if str(WORKSPACE_ROOT) not in sys.path:
 from scripts.render_helpers import (
     DEFAULT_LOUDNORM_FILTER,
     FFMPEG_EXE,
-    build_speech_ducking_filter_complex,
-    prepare_narrated_audio_and_captions,
 )
 
 VIDEO_ENGINE_DIR = WORKSPACE_ROOT / "video_engine"
@@ -652,153 +648,34 @@ def select_linemup_music_track(workspace_root: Path = WORKSPACE_ROOT) -> str:
     return DEFAULT_LINEMUP_MUSIC_TRACK
 
 
-def build_linemup_narration_cues(
-    payload: dict[str, Any],
-    lang: str = "en",
-) -> list[tuple[str, float]]:
-    """
-    Builds reveal-synced bilingual narration cues from Line'm Up payload rounds:
-    - Concise intro hook that finishes before Round 1
-    - Per round: a short matchup prompt near `start_sec` (before `decision_sec`)
-      and a separate winner reveal cue anchored at `decision_sec`
-    - Concise outro CTA anchored at `outro_cta.start_sec` so it finishes before `duration_sec`
-    """
-    norm_lang = _normalize_lang(lang)
-    duration_sec = float(payload.get("duration_sec") or payload.get("durationSec") or 32.0)
-    rounds = payload.get("rounds") or []
-
-    if norm_lang == "es":
-        cues: list[tuple[str, float]] = [("Once combinado: ¿quién entra?", 0.1)]
-    else:
-        cues = [("Combined XI: who makes it?", 0.1)]
-
-    last_round_end = 2.0
-    for rnd in rounds:
-        start_val = rnd.get("start_sec")
-        if start_val is None:
-            start_val = rnd.get("startSec")
-        if start_val is None:
-            continue
-        start_sec = float(start_val)
-
-        decision_val = rnd.get("decision_sec")
-        if decision_val is None:
-            decision_val = rnd.get("decisionSec")
-        decision_sec = float(decision_val) if decision_val is not None else start_sec + 1.2
-
-        end_val = rnd.get("end_sec")
-        if end_val is None:
-            end_val = rnd.get("endSec")
-        if end_val is not None:
-            last_round_end = max(last_round_end, float(end_val))
-
-        left_obj = rnd.get("player_left") or rnd.get("playerLeft") or {}
-        right_obj = rnd.get("player_right") or rnd.get("playerRight") or {}
-        decision_obj = rnd.get("decision") or {}
-        left_name = str(left_obj.get("name") or left_obj.get("playerName") or "").strip()
-        right_name = str(right_obj.get("name") or right_obj.get("playerName") or "").strip()
-        winner = str(
-            decision_obj.get("winning_player_name") or decision_obj.get("winningPlayerName") or ""
-        ).strip()
-        if not left_name or not right_name:
-            continue
-
-        prompt_ts = round(max(0.2, start_sec + 0.05), 2)
-        prompt_text = (
-            f"¿{left_name} o {right_name}?"
-            if norm_lang == "es"
-            else f"{left_name} or {right_name}?"
-        )
-        cues.append((prompt_text, prompt_ts))
-
-        if winner:
-            winner_ts = round(max(decision_sec, prompt_ts + 0.2), 2)
-            winner_text = f"¡{winner}!" if norm_lang == "es" else f"{winner}!"
-            cues.append((winner_text, winner_ts))
-
-    outro_obj = payload.get("outro_cta") or payload.get("outroCta") or {}
-    outro_start_val = outro_obj.get("start_sec")
-    if outro_start_val is None:
-        outro_start_val = outro_obj.get("startSec")
-    outro_start = float(outro_start_val) if outro_start_val is not None else last_round_end
-    cta_ts = round(max(2.0, min(outro_start + 0.1, max(2.0, duration_sec - 2.0))), 2)
-    cta_text = (
-        "¡Deja tu once en comentarios!" if norm_lang == "es" else "Drop your XI in the comments!"
-    )
-    cues.append((cta_text, cta_ts))
-    return cues
-
-
 def build_linemup_postprocess_cmd(
     input_mp4: str | Path,
     output_mp4: str | Path,
     *,
-    narration_wav: str | Path | None = None,
-    bed_volume: float = 0.25,
-    voice_volume: float = 1.0,
     ffmpeg_exe: str | None = None,
 ) -> list[str]:
     """
-    Constructs the fast audio-only FFmpeg loudness normalization (and optional sidechain-ducked
-    narration mix) command for Line'm Up:
+    Constructs the fast audio-only FFmpeg loudness normalization command for Line'm Up:
     - Copies the Remotion H.264 video stream without re-encoding (`-c:v copy`)
-    - When `narration_wav` is provided, ducks the input audio bed under narration via the shared
-      `build_speech_ducking_filter_complex` (`asplit=2`, `sidechaincompress`, `amix` with
-      `normalize=0`, `alimiter`) before `DEFAULT_LOUDNORM_FILTER`
-    - Otherwise normalizes integrated loudness directly with DEFAULT_LOUDNORM_FILTER (-14 LUFS)
+    - Normalizes integrated loudness directly with DEFAULT_LOUDNORM_FILTER (-14 LUFS)
     """
-    cmd: list[str] = [ffmpeg_exe or FFMPEG_EXE, "-y", "-i", str(input_mp4)]
-    if narration_wav:
-        filter_complex = build_speech_ducking_filter_complex(
-            voice_input="1:a",
-            bed_input="0:a",
-            voice_volume=voice_volume,
-            bed_volume=bed_volume,
-            duration_mode="first",
-            bed_first=True,
-            post_filter=DEFAULT_LOUDNORM_FILTER,
-            output_label="aout",
-        )
-        cmd.extend(
-            [
-                "-i",
-                str(narration_wav),
-                "-c:v",
-                "copy",
-                "-filter_complex",
-                filter_complex,
-                "-map",
-                "0:v:0",
-                "-map",
-                "[aout]",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-movflags",
-                "+faststart",
-                "-shortest",
-                str(output_mp4),
-            ]
-        )
-        return cmd
-
-    cmd.extend(
-        [
-            "-c:v",
-            "copy",
-            "-af",
-            DEFAULT_LOUDNORM_FILTER,
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-movflags",
-            "+faststart",
-            str(output_mp4),
-        ]
-    )
-    return cmd
+    return [
+        ffmpeg_exe or FFMPEG_EXE,
+        "-y",
+        "-i",
+        str(input_mp4),
+        "-c:v",
+        "copy",
+        "-af",
+        DEFAULT_LOUDNORM_FILTER,
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-movflags",
+        "+faststart",
+        str(output_mp4),
+    ]
 
 
 def postprocess_linemup_video(
@@ -880,7 +757,6 @@ def render_linemup_short(
     delay_render_timeout_ms: int | None = DEFAULT_DELAY_RENDER_TIMEOUT_MS,
     log_path: str | Path | None = None,
     diagnostics: dict[str, Any] | None = None,
-    narration_preparer: Any | None = None,
     postprocess_runner: Any | None = None,
 ) -> int:
     """
@@ -1008,15 +884,11 @@ def render_linemup_short(
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # 7. Pre-Render Narration Synthesis, Caption Timeline, Music Rotation & Staging
+    # 7. Pre-Render Music Rotation & Runtime Props Staging
     video_engine_dir = (workspace_root / "video_engine").resolve()
-    duration_sec = float(payload.get("duration_sec") or payload.get("durationSec") or 32.0)
-    cues = build_linemup_narration_cues(payload, lang=norm_lang)
     music_track = str(
         payload.get("musicTrack") or payload.get("music_track") or ""
     ).strip() or select_linemup_music_track(workspace_root=workspace_root)
-    preparer = narration_preparer or prepare_narrated_audio_and_captions
-    staged_wav_paths: list[Path] = []
     resolved_log_path = resolve_diagnostic_log_path(log_path=log_path)
     candidate_bundle = video_engine_dir / "build"
     active_bundle_dir = candidate_bundle if (candidate_bundle / "index.html").is_file() else None
@@ -1024,89 +896,53 @@ def render_linemup_short(
     t_render_start = time.time()
     try:
         with tempfile.TemporaryDirectory(prefix="linemup_props_") as props_temp_dir:
-            with preparer(
-                cues,
-                duration_sec,
-                bed_audio_path=None,
-                lang=norm_lang,
-                rate="+24%",
-            ) as (narration_wav, caption_schedule):
-                if (
-                    not narration_wav
-                    or not Path(narration_wav).exists()
-                    or Path(narration_wav).stat().st_size == 0
-                ):
-                    msg = (
-                        f"Narration TTS synthesis failed for day {resolved_day} (lang={norm_lang})"
-                    )
-                    sys.stderr.write(f"Error: {msg}\n")
-                    _record_diag("failed", failure_reason=msg, exit_code=1)
-                    return 1
+            runtime_payload = dict(payload)
+            runtime_payload["lang"] = norm_lang
+            runtime_payload["music_track"] = music_track
+            runtime_payload["musicTrack"] = music_track
 
-                staged_wav_name = f"_tmp_linemup_narration_{os.getpid()}_{uuid.uuid4().hex[:8]}.wav"
-                public_dir = video_engine_dir / "public"
-                public_dir.mkdir(parents=True, exist_ok=True)
-                public_wav_path = public_dir / staged_wav_name
-                shutil.copy2(narration_wav, public_wav_path)
-                staged_wav_paths.append(public_wav_path)
+            staged_props_path = Path(props_temp_dir) / "linemup_runtime_props.json"
+            staged_props_path.write_text(
+                json.dumps(runtime_payload, ensure_ascii=False),
+                encoding="utf-8",
+            )
 
-                if active_bundle_dir is not None:
-                    bundle_public_dir = active_bundle_dir / "public"
-                    if bundle_public_dir.is_dir():
-                        bundle_wav_path = bundle_public_dir / staged_wav_name
-                        shutil.copy2(narration_wav, bundle_wav_path)
-                        staged_wav_paths.append(bundle_wav_path)
+            # Construct Remotion Command
+            cmd = build_remotion_command(
+                output_path=out_path,
+                payload_path=staged_props_path,
+                hardware_accel=hardware_accel,
+                overwrite=overwrite,
+                extra_args=resolved_extra_args or None,
+                gl=gl,
+                concurrency=concurrency,
+                image_format=image_format,
+                x264_preset=x264_preset,
+                delay_render_timeout_ms=delay_render_timeout_ms,
+                bundle_dir=active_bundle_dir,
+            )
 
-                runtime_payload = dict(payload)
-                runtime_payload["lang"] = norm_lang
-                runtime_payload["music_track"] = music_track
-                runtime_payload["musicTrack"] = music_track
-                runtime_payload["narration_audio"] = staged_wav_name
-                runtime_payload["narrationAudio"] = staged_wav_name
-                runtime_payload["captions"] = list(caption_schedule or [])
+            print(f"[RENDER START] Launching Remotion CLI render for Day {resolved_day}...")
+            print(f"  Output:  {out_path}")
+            print(f"  Props:   {staged_props_path}")
+            print(f"  Music:   {music_track}")
+            if active_bundle_dir is not None:
+                print(f"  Bundle:  {active_bundle_dir}")
+            print(f"  Timeout: {timeout}s")
+            if resolved_log_path:
+                print(f"  Log:     {resolved_log_path}")
+            print(f"  Command: {' '.join(cmd)}")
+            sys.stdout.flush()
 
-                staged_props_path = Path(props_temp_dir) / "linemup_runtime_props.json"
-                staged_props_path.write_text(
-                    json.dumps(runtime_payload, ensure_ascii=False),
-                    encoding="utf-8",
-                )
-
-                # Construct Remotion Command
-                cmd = build_remotion_command(
-                    output_path=out_path,
-                    payload_path=staged_props_path,
-                    hardware_accel=hardware_accel,
-                    overwrite=overwrite,
-                    extra_args=resolved_extra_args or None,
-                    gl=gl,
-                    concurrency=concurrency,
-                    image_format=image_format,
-                    x264_preset=x264_preset,
-                    delay_render_timeout_ms=delay_render_timeout_ms,
-                    bundle_dir=active_bundle_dir,
-                )
-
-                print(f"[RENDER START] Launching Remotion CLI render for Day {resolved_day}...")
-                print(f"  Output:  {out_path}")
-                print(f"  Props:   {staged_props_path}")
-                print(f"  Music:   {music_track}")
-                if active_bundle_dir is not None:
-                    print(f"  Bundle:  {active_bundle_dir}")
-                print(f"  Timeout: {timeout}s")
-                if resolved_log_path:
-                    print(f"  Log:     {resolved_log_path}")
-                print(f"  Command: {' '.join(cmd)}")
-                sys.stdout.flush()
-
-                # 8. Execute Render
-                t_render_start = time.time()
-                code, stdout, stderr, duration = execute_remotion_render(
-                    cmd=cmd,
-                    cwd=video_engine_dir,
-                    timeout=timeout,
-                    runner=render_runner,
-                    log_path=resolved_log_path,
-                )
+            # 8. Execute Render
+            t_render_start = time.time()
+            code, stdout, stderr, duration = execute_remotion_render(
+                cmd=cmd,
+                cwd=video_engine_dir,
+                timeout=timeout,
+                runner=render_runner,
+                log_path=resolved_log_path,
+            )
     except subprocess.TimeoutExpired as exc:
         elapsed = time.time() - t_render_start
         combined_output = "\n".join(
@@ -1153,13 +989,6 @@ def render_linemup_short(
             elapsed_sec=round(elapsed, 1),
         )
         return 1
-    finally:
-        for staged_wav in staged_wav_paths:
-            if staged_wav.exists():
-                try:
-                    staged_wav.unlink()
-                except OSError:
-                    pass
 
     if code != 0:
         combined_output = "\n".join(part for part in (stderr, stdout) if part)

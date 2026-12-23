@@ -382,22 +382,15 @@ class TestCareerFlightShort(unittest.TestCase):
         self.assertIn("-movflags", cmd)
         self.assertEqual(cmd[cmd.index("-movflags") + 1], "+faststart")
 
-    def test_career_flight_bilingual_narration_cues_and_caption_outro_cache_bypass(self):
-        """Verifies bilingual narration cues and that outro frames re-composite when captions change."""
+    def test_career_flight_caption_outro_cache_bypass_and_no_narration(self):
+        """Verifies outro frames re-composite when captions change and career flight has no narration helper."""
         from PIL import Image
         import render_career_flight_short as rcf
 
+        self.assertFalse(hasattr(rcf, "build_career_flight_narration_cues"))
+
         puzzle = load_destination_puzzle(puzzle_num_override=10)
         tl = build_video_timeline(puzzle)
-
-        en_cues = rcf.build_career_flight_narration_cues(puzzle, tl, lang="en")
-        es_cues = rcf.build_career_flight_narration_cues(puzzle, tl, lang="es")
-        self.assertGreaterEqual(len(en_cues), 3)
-        self.assertEqual(len(en_cues), len(es_cues))
-        self.assertIn("Danilo", en_cues[0][0])
-        self.assertIn("Danilo", es_cues[0][0])
-        self.assertIn("comments", en_cues[-1][0].lower())
-        self.assertIn("comentarios", es_cues[-1][0].lower())
 
         globe = GlobeRenderer()
         airplane = Image.open(AIRPLANE_PATH).convert("RGBA")

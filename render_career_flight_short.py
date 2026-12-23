@@ -60,11 +60,9 @@ from scripts.render_helpers import (
     draw_caption_overlay,
     draw_fitted_text,
     fit_text_to_box,
-    get_active_caption_text,
     get_font,
     get_n_minus_2_date,
     open_rawvideo_ffmpeg_pipe,
-    prepare_narrated_audio_and_captions,
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_uploader_utils import get_operational_date
@@ -890,62 +888,6 @@ def synthesize_career_audio(timeline, output_wav_path, music_bed_path=None, musi
     return output_wav_path
 
 
-def build_career_flight_narration_cues(
-    puzzle_data: dict,
-    timeline: dict,
-    lang: str = "en",
-) -> list[tuple[str, float]]:
-    """Builds concise bilingual narration cues (intro hook, key transfer stops, comment CTA)."""
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    player_name = str(puzzle_data.get("player_name") or "").strip()
-    legs = timeline.get("legs") or puzzle_data.get("legs") or []
-    intro_dur = float(timeline.get("intro_frames", 0)) / float(FPS)
-    leg_dur = float(timeline.get("leg_duration", 3.0))
-    total_dur = float(timeline.get("total_duration", 18.0))
-    outro_dur = float(timeline.get("outro_frames", 0)) / float(FPS)
-    outro_start = max(intro_dur, total_dur - outro_dur)
-
-    if norm_lang == "es":
-        intro_text = (
-            f"¡Sigue la carrera de {player_name} por el mundo!"
-            if player_name
-            else "¡Sigue esta carrera por el mundo!"
-        )
-        cta_text = "¡Puntúa esta carrera del 1 al 10 en comentarios!"
-    else:
-        intro_text = (
-            f"Follow {player_name}'s career across the globe!"
-            if player_name
-            else "Follow this career across the globe!"
-        )
-        cta_text = "Rate this career out of 10 in the comments!"
-
-    cues: list[tuple[str, float]] = [(intro_text, 0.2)]
-
-    # Select up to 4 representative transfer stops evenly across the journey
-    num_legs = len(legs)
-    if num_legs <= 4:
-        selected_indices = list(range(num_legs))
-    else:
-        selected_indices = sorted({round(i * (num_legs - 1) / 3.0) for i in range(4)})
-
-    for idx in selected_indices:
-        leg = legs[idx]
-        from_club = str(leg.get("from_club") or "").strip()
-        to_club = str(leg.get("to_club") or "").strip()
-        if not from_club or not to_club:
-            continue
-        ts = intro_dur + idx * leg_dur + 0.15
-        if norm_lang == "es":
-            cue_text = f"De {from_club} a {to_club}."
-        else:
-            cue_text = f"{from_club} to {to_club}."
-        cues.append((cue_text, ts))
-
-    cues.append((cta_text, outro_start + 0.15))
-    return cues
-
-
 # ─────────────────────────────────────────────────────────────
 # Frame Compositor
 # ─────────────────────────────────────────────────────────────
@@ -1643,7 +1585,7 @@ def render_career_flight_video(
         print(f"✓ Saved preview frame to {preview_out}")
         return preview_out
 
-    # 1. Synthesize Curated Music Bed + Procedural SFX + Bilingual Edge-TTS Narration (sidechain-ducked)
+    # 1. Synthesize Curated Music Bed + Procedural SFX
     with tempfile.TemporaryDirectory(prefix="career_flight_") as temp_dir:
         music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
         if music_bed is None:
@@ -1653,66 +1595,45 @@ def render_career_flight_video(
         print("🎵 Synthesizing dynamic sports audio track...")
         synthesize_career_audio(timeline, audio_wav, music_bed_path=music_bed)
 
-        narration_cues = build_career_flight_narration_cues(puzzle_data, timeline, lang=norm_lang)
-        with prepare_narrated_audio_and_captions(
-            narration_cues,
-            timeline["total_duration"],
-            bed_audio_path=audio_wav,
-            lang=norm_lang,
-            rate="+20%",
-            bed_volume=0.28,
-            loop_bed=False,
+        # 2. Pipe Video Frames Directly to FFmpeg
+        print(f"🎬 Encoding video frames with FFmpeg to {output_path}...")
+        ffmpeg_cmd = build_rawvideo_pipe_cmd(
+            output_path,
+            width=WIDTH,
+            height=HEIGHT,
+            fps=FPS,
+            audio_input=audio_wav,
+            faststart=True,
             ffmpeg_exe=FFMPEG_EXE,
-        ) as (resolved_audio, caption_schedule):
-            # 2. Pipe Video Frames Directly to FFmpeg
-            print(f"🎬 Encoding video frames with FFmpeg to {output_path}...")
-            ffmpeg_cmd = build_rawvideo_pipe_cmd(
-                output_path,
-                width=WIDTH,
-                height=HEIGHT,
-                fps=FPS,
-                audio_input=resolved_audio,
-                faststart=True,
-                ffmpeg_exe=FFMPEG_EXE,
-            )
+        )
 
-            render_cache = {}
-            caption_cache = {}
-            outro_start_idx = timeline["total_frames"] - timeline["outro_frames"]
-            outro_bytes = None
-            outro_cache_caption = None
-            with open_rawvideo_ffmpeg_pipe(ffmpeg_cmd) as pipe_stdin:
-                for f_idx in range(timeline["total_frames"]):
-                    active_caption = get_active_caption_text(caption_schedule, f_idx / float(FPS))
-                    if (
-                        f_idx >= outro_start_idx
-                        and outro_bytes is not None
-                        and active_caption == outro_cache_caption
-                    ):
-                        pipe_stdin.write(outro_bytes)
-                    else:
-                        frame_img = render_flight_frame(
-                            f_idx,
-                            timeline,
-                            puzzle_data,
-                            globe_renderer,
-                            airplane_sprite,
-                            player_portrait_img,
-                            car_sprite=car_sprite,
-                            lang=norm_lang,
-                            render_cache=render_cache,
-                            caption_text=active_caption,
-                            caption_cache=caption_cache,
-                        )
-                        frame_bytes = frame_img.tobytes()
-                        if f_idx >= outro_start_idx:
-                            outro_bytes = frame_bytes
-                            outro_cache_caption = active_caption
-                        pipe_stdin.write(frame_bytes)
+        render_cache = {}
+        outro_start_idx = timeline["total_frames"] - timeline["outro_frames"]
+        outro_bytes = None
+        with open_rawvideo_ffmpeg_pipe(ffmpeg_cmd) as pipe_stdin:
+            for f_idx in range(timeline["total_frames"]):
+                if f_idx >= outro_start_idx and outro_bytes is not None:
+                    pipe_stdin.write(outro_bytes)
+                else:
+                    frame_img = render_flight_frame(
+                        f_idx,
+                        timeline,
+                        puzzle_data,
+                        globe_renderer,
+                        airplane_sprite,
+                        player_portrait_img,
+                        car_sprite=car_sprite,
+                        lang=norm_lang,
+                        render_cache=render_cache,
+                    )
+                    frame_bytes = frame_img.tobytes()
+                    if f_idx >= outro_start_idx:
+                        outro_bytes = frame_bytes
+                    pipe_stdin.write(frame_bytes)
 
-                    if (f_idx + 1) % 60 == 0 or f_idx == timeline["total_frames"] - 1:
-                        pct = ((f_idx + 1) / float(timeline["total_frames"])) * 100.0
-                        print(f"   Rendering: {f_idx + 1}/{timeline['total_frames']} ({pct:.1f}%)")
+                if (f_idx + 1) % 60 == 0 or f_idx == timeline["total_frames"] - 1:
+                    pct = ((f_idx + 1) / float(timeline["total_frames"])) * 100.0
+                    print(f"   Rendering: {f_idx + 1}/{timeline['total_frames']} ({pct:.1f}%)")
 
     print(
         f"✅ Successfully rendered career flight short: {output_path} ({os.path.getsize(output_path):,} bytes)"

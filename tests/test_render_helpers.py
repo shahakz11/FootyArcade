@@ -388,7 +388,7 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
                 isinstance(loop_kw.value, ast.Constant) and loop_kw.value.value is True,
                 "render_ugc_short.py must guard loop_audio rather than hardcoding loop_audio=True",
             )
-        self.assertIn("resolved_audio == bed_audio", source)
+        self.assertIn("loop_audio=bool(bed_audio)", source)
 
     def test_build_rawvideo_pipe_cmd_with_audio(self):
         cmd = rh.build_rawvideo_pipe_cmd(
@@ -751,145 +751,8 @@ class TestNoDuplicateDefinitionsInRenderScripts(unittest.TestCase):
                     )
 
 
-class TestSharedNarrationAndAssHelpers(unittest.TestCase):
-    def test_prepare_narrated_audio_and_captions_mixes_and_cleans_up_temp_wavs(self):
-        with tempfile.TemporaryDirectory() as outer_dir:
-            bed_wav = os.path.join(outer_dir, "bed.wav")
-            with open(bed_wav, "wb") as fh:
-                fh.write(b"RIFFbed")
-
-            async def _fake_gen(cues, duration, out_wav, **kwargs):
-                with open(out_wav, "wb") as fh:
-                    fh.write(b"RIFFnarr")
-                timeline = [
-                    {
-                        "wav_path": f"/tmp/clip_{i}.wav",
-                        "requested_start": ts,
-                        "start": ts,
-                        "end": ts + 1.4,
-                        "duration": 1.4,
-                    }
-                    for i, (_txt, ts) in enumerate(cues)
-                ]
-                return out_wav, timeline
-
-            def _fake_run(cmd, **kwargs):
-                out_path = cmd[-1]
-                with open(out_path, "wb") as fh:
-                    fh.write(b"RIFFmixed")
-                joined = " ".join(cmd)
-                self.assertIn("asplit=2", joined)
-                self.assertIn("sidechaincompress", joined)
-                self.assertIn("amix=inputs=2", joined)
-                self.assertIn("normalize=0", joined)
-                self.assertIn("dropout_transition=0", joined)
-                self.assertIn("alimiter", joined)
-                return SimpleNamespace(returncode=0)
-
-            yielded_audio_path = None
-            with (
-                patch("narration_tts.generate_narration_audio_track", side_effect=_fake_gen),
-                patch.object(rh.subprocess, "run", side_effect=_fake_run),
-            ):
-                with rh.prepare_narrated_audio_and_captions(
-                    [("Who am I?", 0.2), ("Drop your guess!", 3.0)],
-                    7.5,
-                    bed_audio_path=bed_wav,
-                    lang="en",
-                ) as (audio_path, schedule):
-                    yielded_audio_path = audio_path
-                    self.assertIsNotNone(audio_path)
-                    self.assertTrue(os.path.exists(audio_path))
-                    self.assertNotEqual(audio_path, bed_wav)
-                    self.assertEqual(len(schedule), 2)
-                    self.assertEqual(schedule[0]["text"], "Who am I?")
-                    self.assertEqual(schedule[1]["text"], "Drop your guess!")
-
-            # Temp WAV and directory must be cleaned up on exit
-            self.assertFalse(os.path.exists(yielded_audio_path))
-            self.assertFalse(os.path.exists(os.path.dirname(yielded_audio_path)))
-
-    def test_prepare_narrated_audio_degrades_gracefully_offline(self):
-        with tempfile.TemporaryDirectory() as outer_dir:
-            bed_wav = os.path.join(outer_dir, "bed.wav")
-            with open(bed_wav, "wb") as fh:
-                fh.write(b"RIFFbed")
-
-            async def _boom(*args, **kwargs):
-                raise RuntimeError("offline edge-tts timeout")
-
-            with patch("narration_tts.generate_narration_audio_track", side_effect=_boom):
-                with rh.prepare_narrated_audio_and_captions(
-                    [("Hook", 0.2)],
-                    7.0,
-                    bed_audio_path=bed_wav,
-                    lang="es",
-                ) as (audio_path, schedule):
-                    self.assertEqual(audio_path, bed_wav)
-                    self.assertEqual(schedule, [])
-
-    def test_prepare_narrated_audio_extends_duration_from_timeline_with_ceiling(self):
-        self.assertEqual(rh.compute_effective_duration(7.5, []), 7.5)
-        self.assertAlmostEqual(
-            rh.compute_effective_duration(
-                7.5, [{"start": 0.15, "end": 11.71}], tail_pad_sec=0.4, max_duration=14.0
-            ),
-            12.11,
-            places=2,
-        )
-        self.assertAlmostEqual(
-            rh.compute_effective_duration(
-                7.5, [{"start": 0.15, "end": 15.0}], tail_pad_sec=0.4, max_duration=14.0
-            ),
-            14.0,
-            places=2,
-        )
-
-        with tempfile.TemporaryDirectory() as outer_dir:
-            bed_wav = os.path.join(outer_dir, "bed.wav")
-            with open(bed_wav, "wb") as fh:
-                fh.write(b"RIFFbed")
-
-            async def _fake_gen(cues, duration, out_wav, **kwargs):
-                with open(out_wav, "wb") as fh:
-                    fh.write(b"RIFFnarr")
-                return out_wav, [
-                    {
-                        "wav_path": "/tmp/clip_0.wav",
-                        "requested_start": 0.15,
-                        "start": 0.15,
-                        "end": 10.6,
-                        "duration": 10.45,
-                    }
-                ]
-
-            captured_mix_durations = []
-
-            def _fake_mix(narration_wav, bed_path, out_wav, duration, **kwargs):
-                captured_mix_durations.append(duration)
-                with open(out_wav, "wb") as fh:
-                    fh.write(b"RIFFmixed")
-                return out_wav
-
-            with (
-                patch("narration_tts.generate_narration_audio_track", side_effect=_fake_gen),
-                patch.object(rh, "mix_narration_over_bed", side_effect=_fake_mix),
-            ):
-                with rh.prepare_narrated_audio_and_captions(
-                    [("Long cue", 0.15)],
-                    7.5,
-                    bed_audio_path=bed_wav,
-                    lang="en",
-                    tail_pad_sec=0.4,
-                    max_duration=14.0,
-                ) as (audio_path, schedule):
-                    self.assertNotEqual(audio_path, bed_wav)
-                    self.assertEqual(len(schedule), 1)
-
-            self.assertEqual(len(captured_mix_durations), 1)
-            self.assertAlmostEqual(captured_mix_durations[0], 11.0, places=2)
-
-    def test_render_ugc_video_loop_audio_guard_and_extended_frames(self):
+class TestSharedCaptionAndUgcBedAudioHelpers(unittest.TestCase):
+    def test_render_ugc_video_loop_audio_guard(self):
         from contextlib import contextmanager
         from unittest.mock import MagicMock
         import numpy as np
@@ -906,8 +769,7 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             bg_file = os.path.join(td, "bg.mp4")
             bed_file = os.path.join(td, "bed.wav")
-            mixed_file = os.path.join(td, "mixed.wav")
-            for p in (bg_file, bed_file, mixed_file):
+            for p in (bg_file, bed_file):
                 with open(p, "wb") as fh:
                     fh.write(b"data")
 
@@ -915,13 +777,8 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
             fake_cap.isOpened.return_value = True
             fake_cap.read.return_value = (True, np.zeros((100, 100, 3), dtype=np.uint8))
 
-            # 1) Mixed narration WAV -> loop_audio=False and extended total_frames
             captured_loop_flags = []
             captured_writes = []
-
-            @contextmanager
-            def _fake_prepare_mixed(cues, duration, **kwargs):
-                yield mixed_file, [{"start": 0.15, "end": 8.6, "text": cues[0][0]}]
 
             @contextmanager
             def _fake_pipe(cmd):
@@ -933,47 +790,15 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
                 captured_loop_flags.append(kwargs.get("loop_audio"))
                 return ["ffmpeg", "out.mp4"]
 
+            # 1) With bed audio -> loop_audio=True and base total_frames
             with (
                 patch.object(rugc.cv2, "VideoCapture", return_value=fake_cap),
-                patch.object(
-                    rugc, "prepare_narrated_audio_and_captions", side_effect=_fake_prepare_mixed
-                ),
                 patch.object(rugc, "build_rawvideo_pipe_cmd", side_effect=_capture_build_cmd),
                 patch.object(rugc, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
             ):
                 rugc.render_ugc_video(
                     ugc_data,
-                    os.path.join(td, "ugc_mixed.mp4"),
-                    bg_video_path=bg_file,
-                    audio_path=bed_file,
-                    duration=7.0,
-                    fps=10,
-                    lang="en",
-                )
-
-            self.assertEqual(captured_loop_flags, [False])
-            # 8.6 + 0.4 = 9.0s -> 90 frames at 10fps
-            self.assertEqual(captured_writes, [90])
-
-            # 2) Fallback to bed_audio -> loop_audio=True and base total_frames
-            captured_loop_flags.clear()
-            captured_writes.clear()
-
-            @contextmanager
-            def _fake_prepare_fallback(cues, duration, **kwargs):
-                yield bed_file, []
-
-            with (
-                patch.object(rugc.cv2, "VideoCapture", return_value=fake_cap),
-                patch.object(
-                    rugc, "prepare_narrated_audio_and_captions", side_effect=_fake_prepare_fallback
-                ),
-                patch.object(rugc, "build_rawvideo_pipe_cmd", side_effect=_capture_build_cmd),
-                patch.object(rugc, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
-            ):
-                rugc.render_ugc_video(
-                    ugc_data,
-                    os.path.join(td, "ugc_fallback.mp4"),
+                    os.path.join(td, "ugc_bed.mp4"),
                     bg_video_path=bg_file,
                     audio_path=bed_file,
                     duration=7.0,
@@ -982,6 +807,29 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
                 )
 
             self.assertEqual(captured_loop_flags, [True])
+            self.assertEqual(captured_writes, [70])
+
+            # 2) Without bed audio -> loop_audio=False and base total_frames
+            captured_loop_flags.clear()
+            captured_writes.clear()
+
+            with (
+                patch.object(rugc.cv2, "VideoCapture", return_value=fake_cap),
+                patch.object(rugc, "select_audio_track", return_value=None),
+                patch.object(rugc, "build_rawvideo_pipe_cmd", side_effect=_capture_build_cmd),
+                patch.object(rugc, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
+            ):
+                rugc.render_ugc_video(
+                    ugc_data,
+                    os.path.join(td, "ugc_no_audio.mp4"),
+                    bg_video_path=bg_file,
+                    audio_path=None,
+                    duration=7.0,
+                    fps=10,
+                    lang="en",
+                )
+
+            self.assertEqual(captured_loop_flags, [False])
             self.assertEqual(captured_writes, [70])
 
     def test_build_ass_subtitles_from_schedule_respects_safe_zone(self):
@@ -999,39 +847,6 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
             self.assertIn("Casillas or Courtois? Courtois!", content)
             # MarginL = 60, MarginR = 1080 - 910 = 170, MarginV = 1920 - 1510 = 410
             self.assertIn(",60,170,410,1", content)
-
-    def test_ugc_narration_cues_bilingual_and_caption_overlay(self):
-        import render_ugc_short as rugc
-
-        pc_data = {
-            "mode": "player_chain",
-            "entity_1": "Real Madrid",
-            "entity_2": "Chelsea",
-            "is_country": False,
-            "seed_player": "Eden Hazard",
-        }
-        en_cues = rugc.build_ugc_narration_cues(pc_data, duration=7.0, lang="en")
-        es_cues = rugc.build_ugc_narration_cues(pc_data, duration=7.0, lang="es")
-        self.assertEqual(len(en_cues), 3)
-        self.assertEqual(len(es_cues), 3)
-        self.assertIn("Real Madrid", en_cues[0][0])
-        self.assertIn("Eden Hazard", en_cues[1][0])
-        self.assertIn("comments", en_cues[2][0].lower())
-        self.assertIn("comentarios", es_cues[2][0].lower())
-
-        pf_data = {
-            "mode": "passport_fc",
-            "entity_1": "Barcelona",
-            "entity_2": "Brazil",
-            "seed_player": "Neymar",
-        }
-        pf_en = rugc.build_ugc_narration_cues(pf_data, duration=7.0, lang="en")
-        pf_es = rugc.build_ugc_narration_cues(pf_data, duration=7.0, lang="es")
-        self.assertIn("Brazil", pf_en[0][0])
-        self.assertIn("Barcelona", pf_en[0][0])
-        self.assertIn("Brasil", pf_es[0][0])
-        self.assertNotIn("Brazil", pf_es[0][0])
-        self.assertIn("Barcelona", pf_es[0][0])
 
 
 class TestFitTextToBox(unittest.TestCase):
@@ -1121,134 +936,6 @@ class TestFitTextToBox(unittest.TestCase):
         self.assertGreater(len(xs), 0)
         self.assertGreaterEqual(int(xs.min()), SAFE_LEFT)
         self.assertLessEqual(int(xs.max()), SAFE_RIGHT)
-
-
-class TestSpeechDuckingFilterAndRealFfmpegMix(unittest.TestCase):
-    def test_build_speech_ducking_filter_complex_defaults_and_bed_first(self):
-        fc = rh.build_speech_ducking_filter_complex(
-            voice_input="0:a",
-            bed_input="1:a",
-            voice_volume=1.0,
-            bed_volume=0.22,
-            duration_mode="longest",
-            post_filter="atrim=0:10.00",
-            output_label="a",
-        )
-        self.assertIn("[0:a]volume=1.00,asplit=2[v_mix][v_sc];", fc)
-        self.assertIn("[1:a]volume=0.22[bed_in];", fc)
-        self.assertIn(
-            "[bed_in][v_sc]sidechaincompress="
-            "threshold=0.02:ratio=6:attack=25:release=180:knee=2.82843:detection=rms:makeup=1[bed_ducked];",
-            fc,
-        )
-        self.assertIn(
-            "[v_mix][bed_ducked]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0,"
-            "alimiter=limit=0.95:attack=5:release=50:level=disabled,atrim=0:10.00[a]",
-            fc,
-        )
-
-        fc_bed_first = rh.build_speech_ducking_filter_complex(
-            voice_input="1:a",
-            bed_input="0:a",
-            duration_mode="first",
-            bed_first=True,
-            post_filter=rh.DEFAULT_LOUDNORM_FILTER,
-            output_label="aout",
-        )
-        self.assertIn(
-            "[bed_ducked][v_mix]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,",
-            fc_bed_first,
-        )
-        self.assertIn(rh.DEFAULT_LOUDNORM_FILTER, fc_bed_first)
-        self.assertTrue(fc_bed_first.endswith("[aout]"))
-
-    def test_mix_narration_over_bed_real_ffmpeg_steady_rms_ducking_and_no_clipping(self):
-        import math
-        import shutil
-        import numpy as np
-        from scipy.io import wavfile
-
-        ffmpeg_exe = rh.get_ffmpeg_exe()
-        if not (os.path.exists(ffmpeg_exe) or shutil.which(ffmpeg_exe)):
-            self.skipTest("FFmpeg executable not available")
-
-        sr = 44100
-        with tempfile.TemporaryDirectory() as tmpdir:
-            # 1) Narration (4.0s continuous 440Hz tone) over shorter bed (2.0s 1000Hz tone, loop_bed=False)
-            t_narr = np.linspace(0.0, 4.0, sr * 4, endpoint=False, dtype=np.float32)
-            narr_sig = 0.35 * np.sin(2.0 * np.pi * 440.0 * t_narr)
-            narr_wav = os.path.join(tmpdir, "narr.wav")
-            wavfile.write(narr_wav, sr, (narr_sig * 32767).astype(np.int16))
-
-            t_bed = np.linspace(0.0, 2.0, sr * 2, endpoint=False, dtype=np.float32)
-            bed_sig = 0.60 * np.sin(2.0 * np.pi * 1000.0 * t_bed)
-            bed_wav = os.path.join(tmpdir, "bed.wav")
-            wavfile.write(bed_wav, sr, (bed_sig * 32767).astype(np.int16))
-
-            mixed_wav = os.path.join(tmpdir, "mixed.wav")
-            out = rh.mix_narration_over_bed(
-                narr_wav,
-                bed_wav,
-                mixed_wav,
-                duration=4.0,
-                bed_volume=0.30,
-                voice_volume=1.0,
-                loop_bed=False,
-                ffmpeg_exe=ffmpeg_exe,
-            )
-            self.assertEqual(out, mixed_wav)
-            out_sr, out_pcm = wavfile.read(mixed_wav)
-            self.assertEqual(out_sr, sr)
-            mono = (
-                np.mean(out_pcm.astype(np.float32), axis=1) / 32768.0
-                if out_pcm.ndim > 1
-                else out_pcm.astype(np.float32) / 32768.0
-            )
-
-            # Zero hard clipping above 0 dBFS (alimiter caps <= 0.95)
-            peak = float(np.max(np.abs(mono)))
-            self.assertLessEqual(peak, 0.98)
-
-            # Compare RMS during bed+speech (0.5s..1.5s) vs narration-only after bed ends (2.5s..3.5s)
-            seg_both = mono[int(0.5 * sr) : int(1.5 * sr)]
-            seg_after = mono[int(2.5 * sr) : int(3.5 * sr)]
-            rms_both = float(np.sqrt(np.mean(seg_both**2)))
-            rms_after = float(np.sqrt(np.mean(seg_after**2)))
-            db_diff = abs(20.0 * math.log10(max(rms_both, 1e-9) / max(rms_after, 1e-9)))
-            self.assertLessEqual(
-                db_diff,
-                0.5,
-                f"Narration RMS jumped by {db_diff:.2f} dB when bed ended (expected <= 0.5 dB)",
-            )
-
-            # 2) Loud speech + loud bed peak headroom check (alimiter prevents hard clipping)
-            hot_narr_wav = os.path.join(tmpdir, "hot_narr.wav")
-            hot_bed_wav = os.path.join(tmpdir, "hot_bed.wav")
-            hot_mixed_wav = os.path.join(tmpdir, "hot_mixed.wav")
-            t_short = np.linspace(0.0, 1.5, int(sr * 1.5), endpoint=False, dtype=np.float32)
-            wavfile.write(
-                hot_narr_wav,
-                sr,
-                (0.85 * np.sin(2.0 * np.pi * 440.0 * t_short) * 32767).astype(np.int16),
-            )
-            wavfile.write(
-                hot_bed_wav,
-                sr,
-                (0.85 * np.sin(2.0 * np.pi * 440.0 * t_short) * 32767).astype(np.int16),
-            )
-            rh.mix_narration_over_bed(
-                hot_narr_wav,
-                hot_bed_wav,
-                hot_mixed_wav,
-                duration=1.5,
-                bed_volume=0.80,
-                voice_volume=1.0,
-                loop_bed=False,
-                ffmpeg_exe=ffmpeg_exe,
-            )
-            _, hot_pcm = wavfile.read(hot_mixed_wav)
-            hot_peak = float(np.max(np.abs(hot_pcm.astype(np.float32) / 32768.0)))
-            self.assertLessEqual(hot_peak, 0.98)
 
 
 class TestCuratedMusicBedIntegration(unittest.TestCase):

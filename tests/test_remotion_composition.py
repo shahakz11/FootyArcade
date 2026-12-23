@@ -418,18 +418,18 @@ class TestRemotionComposition(unittest.TestCase):
         self.assertNotIn("{player.ageAtMatch}y", card_code)
         self.assertIn("Valor Máximo", card_code)
 
-        # AudioMixer reads rotated musicTrack and narrationAudio from props with default fallback
+        # AudioMixer reads rotated musicTrack from props with default fallback (no narrationAudio)
         self.assertIn("musicTrack", audio_code)
-        self.assertIn("narrationAudio", audio_code)
+        self.assertNotIn("narrationAudio", audio_code)
         self.assertIn("DEFAULT_MUSIC_TRACK", audio_code)
         self.assertNotIn("staticFile('assets/audio/brazilian_phonk_drift.wav')", audio_code)
         self.assertIn("DEFAULT_MUSIC_TRACK = 'assets/audio/brazilian_phonk_drift.wav'", types_code)
 
-        # LineMUpComposition renders safe-zone captions from props and passes audio props
+        # LineMUpComposition renders safe-zone captions from props and passes musicTrack without narrationAudio
         self.assertIn("getCaptions", comp_code)
         self.assertIn("activeCaption", comp_code)
         self.assertIn("musicTrack={musicTrack}", comp_code)
-        self.assertIn("narrationAudio={narrationAudio}", comp_code)
+        self.assertNotIn("narrationAudio", comp_code)
 
 
 if __name__ == "__main__":

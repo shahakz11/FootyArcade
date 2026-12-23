@@ -11,7 +11,6 @@ import {
   getDecisionSide,
   getHomeClub,
   getMusicTrack,
-  getNarrationAudio,
   getOutroCta,
   getPlayerLeft,
   getPlayerRight,
@@ -38,7 +37,6 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const awayClub = getAwayClub(props);
   const outroCta = getOutroCta(props);
   const musicTrack = getMusicTrack(props);
-  const narrationAudio = getNarrationAudio(props);
   const captions = getCaptions(props);
   const activeCaption = captions.find(
     (cue) => currentTimeSec >= cue.start && currentTimeSec < cue.end
@@ -443,12 +441,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
       )}
 
       {/* Layer 5: Unified Audio Mix (Z: 50) */}
-      <AudioMixer
-        rounds={rounds}
-        totalDurationFrames={durationInFrames}
-        musicTrack={musicTrack}
-        narrationAudio={narrationAudio}
-      />
+      <AudioMixer rounds={rounds} totalDurationFrames={durationInFrames} musicTrack={musicTrack} />
     </AbsoluteFill>
   );
 };

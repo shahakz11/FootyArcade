@@ -6,7 +6,6 @@ Hermetic unit & integration tests for render_teammates_short.py.
 Uses mock puzzle data and offline placeholder portraits so tests run fast without network.
 """
 
-import asyncio
 import os
 import sys
 import csv
@@ -15,10 +14,7 @@ import shutil
 import tempfile
 import unittest
 import subprocess
-from unittest.mock import AsyncMock, patch
 
-import numpy as np
-import scipy.io.wavfile as wavfile
 from PIL import Image
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -171,68 +167,6 @@ class TestTeammatesShortUnit(unittest.TestCase):
         )
         self.assertEqual(frame_with_cap.size, (1080, 1920))
 
-    def test_synthesize_teammates_voice_uses_pre_synthesize_and_wires_captions(self):
-        sample = make_sample_puzzle(puzzle_num=1)
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-
-            async def _fake_pre_synth(script_dict, temp_dir, **kwargs):
-                out = {}
-                for key, text in script_dict.items():
-                    wav_p = os.path.join(temp_dir, f"cue_{key}.wav")
-                    samples = np.full(int(44100 * 0.35), 4000, dtype=np.int16)
-                    wavfile.write(wav_p, 44100, samples)
-                    out[key] = {"text": text, "wav_path": wav_p, "duration": 0.35}
-                return out
-
-            with patch.object(
-                rts, "pre_synthesize_voice_script", new=AsyncMock(side_effect=_fake_pre_synth)
-            ) as mock_pre:
-                voice_wav, caption_schedule = asyncio.run(
-                    rts._synthesize_teammates_voice(
-                        sample, round_num=5, duration=2.0, temp_dir=tmpdir
-                    )
-                )
-
-            mock_pre.assert_awaited_once()
-            self.assertIsNotNone(voice_wav)
-            self.assertTrue(os.path.exists(voice_wav))
-            self.assertEqual(len(caption_schedule), 3)
-            self.assertEqual([c["key"] for c in caption_schedule], ["intro", "clue", "reveal"])
-            self.assertIn("Gareth Bale", caption_schedule[0]["text"])
-            self.assertIn("Luka Modrić", caption_schedule[2]["text"])
-
-            # Verify render_teammates_video forwards active caption cues into render_teammates_frame
-            seen_captions = []
-            real_render_frame = rts.render_teammates_frame
-
-            def _spy_render_frame(*args, **kwargs):
-                seen_captions.append(kwargs.get("caption_text"))
-                return real_render_frame(*args, **kwargs)
-
-            out_mp4 = os.path.join(tmpdir, "captioned_teammates.mp4")
-            with (
-                patch.object(
-                    rts, "pre_synthesize_voice_script", new=AsyncMock(side_effect=_fake_pre_synth)
-                ),
-                patch.object(rts, "render_teammates_frame", side_effect=_spy_render_frame),
-            ):
-                rts.render_teammates_video(
-                    puzzle_data=sample,
-                    output_path=out_mp4,
-                    round_num=5,
-                    bg_clip="",
-                    duration=2.0,
-                    fps=15,
-                    no_tts=False,
-                    offline_portrait=True,
-                )
-
-            non_empty_captions = [c for c in seen_captions if c]
-            self.assertGreater(len(non_empty_captions), 0)
-            self.assertTrue(any("Gareth Bale" in c for c in non_empty_captions))
-            self.assertTrue(any("Luka Modrić" in c for c in non_empty_captions))
-
 
 class TestTeammatesShortRenderMP4(unittest.TestCase):
     def test_render_mp4_hermetic_and_ffprobe(self):
@@ -246,7 +180,6 @@ class TestTeammatesShortRenderMP4(unittest.TestCase):
                 bg_clip="",
                 duration=1.5,
                 fps=30,
-                no_tts=True,
                 offline_portrait=True,
             )
             self.assertEqual(result, out_mp4)

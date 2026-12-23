@@ -139,8 +139,7 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
             self.assertIn(f"fonts/{font_filename}", css)
 
     def test_tight_header_stadium_html_brand_and_safe_zone(self):
-        from scripts.render_helpers import render_caption_overlay
-        import render_this_and_that_final_video as tat
+        from scripts.render_helpers import DEFAULT_CAPTION_SAFE_Y, render_caption_overlay
 
         html = (REPO_ROOT / "tight_header_stadium.html").read_text(encoding="utf-8")
         self.assertNotIn("fonts.googleapis.com", html)
@@ -188,7 +187,7 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
                 width=FRAME_WIDTH,
                 height=FRAME_HEIGHT,
                 safe_x=DEFAULT_CAPTION_SAFE_X,
-                safe_y=tat.CAPTION_SAFE_Y,
+                safe_y=DEFAULT_CAPTION_SAFE_Y,
             )
             alpha = np.asarray(pill)[:, :, 3]
             ys, xs = np.where(alpha > 20)

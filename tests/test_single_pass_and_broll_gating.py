@@ -782,7 +782,6 @@ class TestSinglePassRendererContracts(unittest.TestCase):
                 bg_clip="",
                 duration=1.0,
                 fps=30,
-                no_tts=True,
                 offline_portrait=True,
             )
             self.assertTrue(os.path.exists(tm_out))
