@@ -25,6 +25,10 @@ const vm = require('vm');
 const REPO_ROOT = path.resolve(__dirname, '..');
 const PWA_SOURCE_PATH = path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'pwa.js');
 const PWA_RAW_CODE = fs.readFileSync(PWA_SOURCE_PATH, 'utf8');
+const CONSENT_INIT_PATH = path.join(REPO_ROOT, 'games', 'footy-consent-init.js');
+const CONSENT_INIT_CODE = fs.readFileSync(CONSENT_INIT_PATH, 'utf8');
+const CONSENT_INIT_MIN_PATH = path.join(REPO_ROOT, 'games', 'footy-consent-init.min.js');
+const CONSENT_INIT_MIN_CODE = fs.readFileSync(CONSENT_INIT_MIN_PATH, 'utf8');
 
 function transformPwaModuleForVm(source) {
   // Strip ES module imports and convert exported functions into plain declarations returned at the end.
@@ -47,6 +51,9 @@ function createPwaVmHarness(options = {}) {
     swRegisterError = null,
     initialStorage = {},
     nowMs = 1_750_000_000_000,
+    deferredCssMedia = null,
+    runHeadShim = false,
+    useMinifiedHeadShim = false,
   } = options;
 
   let currentNow = nowMs;
@@ -68,8 +75,26 @@ function createPwaVmHarness(options = {}) {
   const swRegistrations = [];
   const windowListeners = {};
   const timeouts = [];
+  const clearedTimeouts = new Set();
   const bodyChildren = [];
   const virtualElements = new Map();
+  let deferredCssLink = null;
+  if (deferredCssMedia !== null) {
+    deferredCssLink = makeElement('link');
+    deferredCssLink.rel = 'stylesheet';
+    deferredCssLink.href = 'games/footy-ui-deferred.min.css?v=26';
+    deferredCssLink.media = deferredCssMedia;
+    deferredCssLink.getAttribute = (attr) => {
+      if (attr === 'media') return deferredCssLink.media;
+      if (attr === 'href') return deferredCssLink.href;
+      if (attr === 'rel') return deferredCssLink.rel;
+      return null;
+    };
+    deferredCssLink.removeEventListener = (type, fn) => {
+      if (!deferredCssLink.listeners[type]) return;
+      deferredCssLink.listeners[type] = deferredCssLink.listeners[type].filter((e) => e.fn !== fn);
+    };
+  }
 
   function makeElement(tag, id = '') {
     const el = {
@@ -142,6 +167,12 @@ function createPwaVmHarness(options = {}) {
       if (direct) return direct;
       return virtualElements.get(id) || null;
     },
+    querySelector(sel) {
+      if (deferredCssLink && typeof sel === 'string' && sel.includes('footy-ui-deferred.min.css')) {
+        return deferredCssLink;
+      }
+      return null;
+    },
   };
 
   const nav = {
@@ -161,9 +192,14 @@ function createPwaVmHarness(options = {}) {
     };
   }
 
-  const MockDate = {
-    now: () => currentNow,
-  };
+  class MockDate extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [currentNow]));
+    }
+    static now() {
+      return currentNow;
+    }
+  }
 
   const moduleExports = {};
   const sandbox = {
@@ -177,8 +213,12 @@ function createPwaVmHarness(options = {}) {
       log() {},
     },
     setTimeout(fn, delay) {
-      timeouts.push({ fn, delay });
-      return timeouts.length;
+      const id = timeouts.length + 1;
+      timeouts.push({ id, fn, delay });
+      return id;
+    },
+    clearTimeout(id) {
+      clearedTimeouts.add(id);
     },
     document: doc,
     navigator: nav,
@@ -241,7 +281,25 @@ function createPwaVmHarness(options = {}) {
   sandbox.window = sandbox;
   sandbox.self = sandbox;
 
-  vm.runInNewContext(PWA_VM_CODE, sandbox, { filename: 'src/footy-ui/js/pwa.js' });
+  const vmContext = vm.createContext(sandbox);
+  if (runHeadShim) {
+    const shimCode = useMinifiedHeadShim ? CONSENT_INIT_MIN_CODE : CONSENT_INIT_CODE;
+    vm.runInContext(shimCode, vmContext, {
+      filename: useMinifiedHeadShim
+        ? 'games/footy-consent-init.min.js'
+        : 'games/footy-consent-init.js',
+    });
+  }
+
+  let pwaLoaded = false;
+  function loadPwaModule() {
+    if (pwaLoaded) return;
+    pwaLoaded = true;
+    vm.runInContext(PWA_VM_CODE, vmContext, { filename: 'src/footy-ui/js/pwa.js' });
+  }
+  if (!runHeadShim) {
+    loadPwaModule();
+  }
 
   function dispatchWindowEvent(type, evt = {}) {
     const list = windowListeners[type] ? [...windowListeners[type]] : [];
@@ -255,16 +313,20 @@ function createPwaVmHarness(options = {}) {
 
   return {
     exports: moduleExports,
+    sandbox,
     doc,
+    deferredCssLink,
     localStorage,
     store,
     swRegistrations,
     windowListeners,
     timeouts,
+    clearedTimeouts,
     trackedEvents,
     toastMessages,
     dialogOpens,
     dialogCloses,
+    loadPwaModule,
     dispatchWindowEvent,
     setNow(ms) {
       currentNow = ms;
@@ -614,6 +676,249 @@ async function runTests() {
     h.dispatchWindowEvent('appinstalled');
     assert.strictEqual(h.trackedEvents.filter((e) => e.name === 'pwa_installed_success').length, 2);
     console.log('✓ 6. pwa.js removes banner and tracks analytics on appinstalled');
+  }
+
+  // 7. Synchronous <head> shim captures early beforeinstallprompt and hands off to initPWAInstall()
+  for (const [label, useMinifiedHeadShim] of [
+    ['source footy-consent-init.js', false],
+    ['minified footy-consent-init.min.js', true],
+  ]) {
+    const h = createPwaVmHarness({
+      readyState: 'complete',
+      runHeadShim: true,
+      useMinifiedHeadShim,
+    });
+    assert.ok(h.sandbox.__faPwaBuffer, `${label} must create window.__faPwaBuffer`);
+    assert.strictEqual((h.windowListeners.beforeinstallprompt || []).length, 1);
+    assert.strictEqual((h.windowListeners.appinstalled || []).length, 1);
+
+    let prevented = false;
+    let promptCalls = 0;
+    const earlyEvent = {
+      preventDefault() {
+        prevented = true;
+      },
+      prompt() {
+        promptCalls += 1;
+      },
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    };
+
+    // Dispatch before pwa.js is even loaded/evaluated
+    h.dispatchWindowEvent('beforeinstallprompt', earlyEvent);
+    assert.strictEqual(prevented, true, `${label} shim must call preventDefault() synchronously`);
+    assert.strictEqual(
+      h.sandbox.__faPwaBuffer.prompt,
+      earlyEvent,
+      `${label} shim must store early beforeinstallprompt event`
+    );
+    assert.strictEqual(h.doc.getElementById('fa-pwa-banner-wrap'), null);
+
+    // Lazy load pwa.js and run initPWAInstall()
+    h.loadPwaModule();
+    h.exports.initPWAInstall(true);
+
+    // Shim listeners detached and replaced by single permanent listeners
+    assert.strictEqual(h.sandbox.__faPwaBuffer, undefined, 'Buffer must be cleaned up on handoff');
+    assert.strictEqual(
+      (h.windowListeners.beforeinstallprompt || []).length,
+      1,
+      'Must have exactly 1 beforeinstallprompt listener after handoff'
+    );
+    assert.strictEqual(
+      (h.windowListeners.appinstalled || []).length,
+      1,
+      'Must have exactly 1 appinstalled listener after handoff'
+    );
+
+    // Banner rendered and analytics tracked once
+    assert.ok(
+      h.doc.getElementById('fa-pwa-banner-wrap'),
+      `${label}: Banner must render after initPWAInstall() drains buffered prompt`
+    );
+    assert.strictEqual(
+      h.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
+      1,
+      'pwa_banner_shown must be tracked once'
+    );
+
+    // Clicking Install triggers prompt() on the buffered event
+    await h.doc.getElementById('fa-pwa-btn-install').click();
+    assert.strictEqual(promptCalls, 1, 'Clicking Install must invoke buffered event.prompt()');
+    assert.strictEqual(h.doc.getElementById('fa-pwa-banner-wrap'), null);
+
+    // Calling initPWAInstall() a second time must not attach duplicate listeners or re-drain
+    h.exports.initPWAInstall(true);
+    assert.strictEqual((h.windowListeners.beforeinstallprompt || []).length, 1);
+    assert.strictEqual((h.windowListeners.appinstalled || []).length, 1);
+
+    // Post-handoff events fire once with no duplicates
+    let postPrevented = 0;
+    h.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {
+        postPrevented += 1;
+      },
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    assert.strictEqual(postPrevented, 1, 'Post-handoff beforeinstallprompt must fire once');
+    assert.strictEqual(h.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length, 2);
+
+    h.dispatchWindowEvent('appinstalled');
+    assert.strictEqual(
+      h.trackedEvents.filter((e) => e.name === 'pwa_installed_success').length,
+      1,
+      'Post-handoff appinstalled must track pwa_installed_success once'
+    );
+    assert.strictEqual(h.doc.getElementById('fa-pwa-banner-wrap'), null);
+  }
+  console.log(
+    '✓ 7. Head event buffer shim captures early beforeinstallprompt, hands off cleanly, and avoids duplicate listeners'
+  );
+
+  // 8. Synchronous <head> shim captures early appinstalled (clearing any buffered prompt)
+  {
+    const h = createPwaVmHarness({
+      readyState: 'complete',
+      runHeadShim: true,
+      useMinifiedHeadShim: true,
+    });
+    h.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {},
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    assert.ok(h.sandbox.__faPwaBuffer.prompt, 'Prompt buffered prior to early appinstalled');
+
+    h.dispatchWindowEvent('appinstalled');
+    assert.strictEqual(h.sandbox.__faPwaBuffer.installed, true);
+    assert.strictEqual(
+      h.sandbox.__faPwaBuffer.prompt,
+      null,
+      'Early appinstalled must clear any buffered beforeinstallprompt event'
+    );
+
+    h.loadPwaModule();
+    h.exports.initPWAInstall(true);
+
+    assert.strictEqual(h.sandbox.__faPwaBuffer, undefined);
+    assert.strictEqual(
+      h.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'Early appinstalled must suppress banner rendering after handoff'
+    );
+    assert.strictEqual(
+      h.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
+      0,
+      'Early appinstalled must not track pwa_banner_shown'
+    );
+    assert.strictEqual(
+      h.trackedEvents.filter((e) => e.name === 'pwa_installed_success').length,
+      1,
+      'Early appinstalled must track pwa_installed_success exactly once after handoff'
+    );
+    console.log(
+      '✓ 8. Head event buffer shim drains early appinstalled once and suppresses stale banner'
+    );
+  }
+
+  // 9. renderPWABanner() waits for footy-ui-deferred.min.css to switch from media="print" to media="all"
+  {
+    // 9a: Stylesheet loads and switches to media="all"
+    const hLoad = createPwaVmHarness({
+      readyState: 'complete',
+      deferredCssMedia: 'print',
+    });
+    hLoad.exports.initPWAInstall(true);
+    hLoad.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {},
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    assert.strictEqual(
+      hLoad.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'Banner must not append while footy-ui-deferred.min.css still has media="print"'
+    );
+    assert.strictEqual(
+      hLoad.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
+      0,
+      'pwa_banner_shown must not fire before banner mounts'
+    );
+    const fallbackTimer = hLoad.timeouts.find((t) => t.delay > 0 && t.delay <= 2000);
+    assert.ok(
+      fallbackTimer,
+      'Must schedule bounded fallback timeout while waiting for deferred CSS'
+    );
+
+    // Simulate stylesheet finishing load (onload="this.media='all'")
+    hLoad.deferredCssLink.media = 'all';
+    await hLoad.deferredCssLink.dispatch('load');
+    assert.ok(
+      hLoad.doc.getElementById('fa-pwa-banner-wrap'),
+      'Banner must mount immediately when deferred CSS load event fires'
+    );
+    assert.strictEqual(
+      hLoad.clearedTimeouts.has(fallbackTimer.id),
+      true,
+      'Fallback timeout must be cleared when deferred CSS finishes loading'
+    );
+    assert.strictEqual(hLoad.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length, 1);
+
+    // 9b: Stylesheet fails to load -> fallback timeout mounts banner cleanly
+    const hTimeout = createPwaVmHarness({
+      readyState: 'complete',
+      deferredCssMedia: 'print',
+    });
+    hTimeout.exports.initPWAInstall(true);
+    hTimeout.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {},
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    assert.strictEqual(hTimeout.doc.getElementById('fa-pwa-banner-wrap'), null);
+    const fb = hTimeout.timeouts.find((t) => t.delay > 0 && t.delay <= 2000);
+    assert.ok(fb, 'Fallback timeout must be scheduled');
+    fb.fn();
+    assert.ok(
+      hTimeout.doc.getElementById('fa-pwa-banner-wrap'),
+      'Banner must mount after fallback timeout if deferred CSS fails to load'
+    );
+    assert.strictEqual(
+      hTimeout.trackedEvents.filter((e) => e.name === 'pwa_banner_shown').length,
+      1
+    );
+
+    // 9c: appinstalled fires while waiting for deferred CSS -> cancels pending mount
+    const hCancel = createPwaVmHarness({
+      readyState: 'complete',
+      deferredCssMedia: 'print',
+    });
+    hCancel.exports.initPWAInstall(true);
+    hCancel.dispatchWindowEvent('beforeinstallprompt', {
+      preventDefault() {},
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    });
+    assert.strictEqual(hCancel.doc.getElementById('fa-pwa-banner-wrap'), null);
+    const cancelTimer = hCancel.timeouts.find((t) => t.delay > 0 && t.delay <= 2000);
+    hCancel.dispatchWindowEvent('appinstalled');
+    assert.strictEqual(
+      hCancel.clearedTimeouts.has(cancelTimer.id),
+      true,
+      'appinstalled must cancel pending deferred-CSS banner timer'
+    );
+    hCancel.deferredCssLink.media = 'all';
+    await hCancel.deferredCssLink.dispatch('load');
+    cancelTimer.fn();
+    assert.strictEqual(
+      hCancel.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'Cancelled pending banner must not mount after appinstalled'
+    );
+    console.log(
+      '✓ 9. renderPWABanner() waits for footy-ui-deferred.min.css activation with fallback timeout and cancellation'
+    );
   }
 
   console.log('\nAll PWA install lifecycle tests passed.');

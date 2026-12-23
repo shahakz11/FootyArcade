@@ -9,10 +9,19 @@ Used by:
   - fetch_daily.py (daily games HTML compilation)
 """
 
+import contextlib
+import hashlib
 import os
 import json
 import re
+import tempfile
+import threading
 import unicodedata
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX platforms
+    fcntl = None
 
 try:
     from scripts.nationality_utils import normalize_nationality
@@ -877,25 +886,83 @@ def load_aliases_config(root_dir=None):
         return default_cfg
 
 
+_ALIASES_CONFIG_THREAD_LOCK = threading.RLock()
+_ALIASES_CONFIG_LOCK_STATE = threading.local()
+
+
+@contextlib.contextmanager
+def aliases_config_lock(root_dir=None):
+    """
+    Reentrant thread + cross-process lock serializing reads/writes of aliases_config.json.
+    Uses a lock file in the system temp directory keyed by the canonical target path so the
+    repository working tree stays clean.
+    """
+    path = get_config_path(root_dir, for_writing=True)
+    lock_key = hashlib.sha256(os.path.realpath(path).encode("utf-8")).hexdigest()[:16]
+    lock_path = os.path.join(tempfile.gettempdir(), f"footyarcade_aliases_config_{lock_key}.lock")
+    with _ALIASES_CONFIG_THREAD_LOCK:
+        held = getattr(_ALIASES_CONFIG_LOCK_STATE, "held_paths", None)
+        if held is None:
+            held = set()
+            _ALIASES_CONFIG_LOCK_STATE.held_paths = held
+        already_held = lock_path in held
+        lock_file = None
+        try:
+            if not already_held:
+                if fcntl is not None:
+                    lock_file = open(lock_path, "a+", encoding="utf-8")
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+                held.add(lock_path)
+            yield
+        finally:
+            if not already_held:
+                held.discard(lock_path)
+                if lock_file is not None:
+                    try:
+                        fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+                    finally:
+                        lock_file.close()
+
+
 def save_aliases_config(config, root_dir=None):
     """
     Atomically save aliases_config.json to data/aliases_config.json.
     """
     path = get_config_path(root_dir, for_writing=True)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp_path = path + ".tmp"
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(config, f, indent=2, ensure_ascii=False)
-    os.replace(tmp_path, path)
-    try:
-        from scripts.player_catalog_cache import evict_json_cache_path
-    except ImportError:
+    config_dir = os.path.dirname(path)
+    os.makedirs(config_dir, exist_ok=True)
+    with aliases_config_lock(root_dir):
+        tmp_path = None
         try:
-            from player_catalog_cache import evict_json_cache_path
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=config_dir,
+                prefix=".aliases_config_",
+                suffix=".tmp",
+                delete=False,
+            ) as f:
+                tmp_path = f.name
+                json.dump(config, f, indent=2, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_path, path)
+            tmp_path = None
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+        try:
+            from scripts.player_catalog_cache import evict_json_cache_path
         except ImportError:
-            evict_json_cache_path = None
-    if evict_json_cache_path is not None:
-        evict_json_cache_path(path)
+            try:
+                from player_catalog_cache import evict_json_cache_path
+            except ImportError:
+                evict_json_cache_path = None
+        if evict_json_cache_path is not None:
+            evict_json_cache_path(path)
     return True
 
 

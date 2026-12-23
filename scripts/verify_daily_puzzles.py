@@ -2822,7 +2822,15 @@ class PuzzleVerifier:
             fee = float(tr.get("transfer_fee", 0) or 0)
             date = tr.get("transfer_date", "")
             date_iso = str(date or "").strip()[:10]
-            if self._transfer_cutoff_date and date_iso and date_iso > self._transfer_cutoff_date:
+            is_override = self._is_approved_override(
+                "top_transfers", puzzle_num, "transfers", p_name
+            )
+            if (
+                self._transfer_cutoff_date
+                and date_iso
+                and date_iso > self._transfer_cutoff_date
+                and not is_override
+            ):
                 self.log_issue(
                     "top_transfers",
                     puzzle_num,
@@ -2855,7 +2863,7 @@ class PuzzleVerifier:
                     )
                 elif mode == "nationality" and name:
                     p_nats = self.player_exact_nationalities.get(p_name, set())
-                    if name not in p_nats:
+                    if name not in p_nats and not is_override:
                         self.log_issue(
                             "top_transfers",
                             puzzle_num,
@@ -2866,7 +2874,7 @@ class PuzzleVerifier:
                             p_name,
                         )
 
-            if fc:
+            if fc and not (is_override and fc == "Unknown"):
                 self.ensure_club_exists(fc, "top_transfers", puzzle_num)
                 if self.club_primary_names and fc not in self.club_primary_names:
                     self.log_issue(
@@ -2877,7 +2885,7 @@ class PuzzleVerifier:
                         "club",
                         fc,
                     )
-            if tc:
+            if tc and not (is_override and tc == "Unknown"):
                 self.ensure_club_exists(tc, "top_transfers", puzzle_num)
                 if self.club_primary_names and tc not in self.club_primary_names:
                     self.log_issue(
@@ -3120,11 +3128,13 @@ class PuzzleVerifier:
             goals = int(raw_goals) if raw_goals not in (None, "") else 0
             apps = int(raw_apps) if raw_apps not in (None, "") else 0
             nat = sc.get("nationality", "")
+            is_override = self._is_approved_override("top_scorers", puzzle_num, "scorers", p_name)
 
-            if goals > apps:
-                rows_goals_gt_apps += 1
-            if goals >= apps:
-                rows_goals_ge_apps += 1
+            if not (is_override and apps == 0):
+                if goals > apps:
+                    rows_goals_gt_apps += 1
+                if goals >= apps:
+                    rows_goals_ge_apps += 1
 
             total_goals += goals
             total_apps += apps
@@ -3176,7 +3186,7 @@ class PuzzleVerifier:
                     row_nat = normalize_nationality(nat) if nat else ""
                     cat_nat_raw = str(cat_player.get("Nationality") or "").strip()
                     cat_nat = normalize_nationality(cat_nat_raw) if cat_nat_raw else ""
-                    if row_nat and cat_nat and row_nat != cat_nat:
+                    if row_nat and cat_nat and row_nat != cat_nat and not is_override:
                         self.log_issue(
                             "top_scorers",
                             puzzle_num,
@@ -3216,7 +3226,7 @@ class PuzzleVerifier:
                     "player",
                     p_name,
                 )
-            if apps == 0 and goals > 0:
+            if apps == 0 and goals > 0 and not is_override:
                 self.log_issue(
                     "top_scorers",
                     puzzle_num,
@@ -3236,7 +3246,7 @@ class PuzzleVerifier:
                     p_name,
                 )
 
-            if club:
+            if club and not (is_override and club == "Unknown"):
                 self.ensure_club_exists(club, "top_scorers", puzzle_num)
 
             summary_lines.append(f"- {p_name} ({club}, {nat}) — Goals: {goals}, Apps: {apps}")
@@ -3585,6 +3595,7 @@ class PuzzleVerifier:
                     prev_valid_id_keys = None
                 else:
                     valid_id_keys = set()
+                    step_id_to_names = {}
                     canonical_countries = get_canonical_nationalities(root_dir=PROJECT_ROOT)
                     country_constraints = [
                         c for c in active_clubs if c in canonical_countries and c != "Monaco"
@@ -3597,7 +3608,14 @@ class PuzzleVerifier:
                         if vpid is not None and str(vpid).strip():
                             vpid_key = str(vpid).strip()
                             valid_id_keys.add(vpid_key)
-                            if country_constraints and vpid_key in pid_to_nat:
+                            step_id_to_names.setdefault(vpid_key, []).append(vp)
+                            if (
+                                country_constraints
+                                and vpid_key in pid_to_nat
+                                and not self._is_approved_override(
+                                    "player_chain", puzzle_num, f"step:{s_num}", vp
+                                )
+                            ):
                                 p_nat = pid_to_nat[vpid_key]
                                 for ct in country_constraints:
                                     if not is_entity_allowed_for_country(
@@ -3633,13 +3651,23 @@ class PuzzleVerifier:
                     if prev_valid_id_keys is not None and not valid_id_keys.issubset(
                         prev_valid_id_keys
                     ):
-                        added_ids = sorted(valid_id_keys - prev_valid_id_keys)
-                        self.log_issue(
-                            "player_chain",
-                            puzzle_num,
-                            "ERROR",
-                            f"Step {s_num} breaks valid_player_ids subset monotonicity: player_ids not in previous step: {added_ids[:5]}",
+                        added_ids = sorted(
+                            aid
+                            for aid in (valid_id_keys - prev_valid_id_keys)
+                            if not any(
+                                self._is_approved_override(
+                                    "player_chain", puzzle_num, f"step:{s_num}", nm
+                                )
+                                for nm in step_id_to_names.get(aid, ())
+                            )
                         )
+                        if added_ids:
+                            self.log_issue(
+                                "player_chain",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} breaks valid_player_ids subset monotonicity: player_ids not in previous step: {added_ids[:5]}",
+                            )
                     prev_valid_id_keys = valid_id_keys
                 if target_norm and target_norm not in valid_norms:
                     self.log_issue(
@@ -3660,13 +3688,20 @@ class PuzzleVerifier:
                         target,
                     )
                 if prev_valid_set is not None and not valid_set.issubset(prev_valid_set):
-                    added_players = sorted(valid_set - prev_valid_set)
-                    self.log_issue(
-                        "player_chain",
-                        puzzle_num,
-                        "ERROR",
-                        f"Step {s_num} breaks subset monotonicity: players not in previous step: {added_players[:5]}",
+                    added_players = sorted(
+                        ap
+                        for ap in (valid_set - prev_valid_set)
+                        if not self._is_approved_override(
+                            "player_chain", puzzle_num, f"step:{s_num}", ap
+                        )
                     )
+                    if added_players:
+                        self.log_issue(
+                            "player_chain",
+                            puzzle_num,
+                            "ERROR",
+                            f"Step {s_num} breaks subset monotonicity: players not in previous step: {added_players[:5]}",
+                        )
                 prev_valid_set = valid_set
             prev_valid_len = len(valid) if isinstance(valid, list) else 0
 
@@ -3826,7 +3861,15 @@ class PuzzleVerifier:
                         seen_step_pids.add(pid_key)
 
                         actual_pid_nat = pid_to_nat.get(pid_key)
-                        if norm_nat and actual_pid_nat and actual_pid_nat != norm_nat:
+                        is_override = self._is_approved_override(
+                            "passport_fc", puzzle_num, f"step:{s_num}", vp
+                        )
+                        if (
+                            norm_nat
+                            and actual_pid_nat
+                            and actual_pid_nat != norm_nat
+                            and not is_override
+                        ):
                             self.log_issue(
                                 "passport_fc",
                                 puzzle_num,
@@ -3846,6 +3889,7 @@ class PuzzleVerifier:
                             club_key
                             and len(homonym_ids) > 1
                             and club_key not in entity_to_clubs.get(pid_key, set())
+                            and not is_override
                         ):
                             self.log_issue(
                                 "passport_fc",
@@ -3868,7 +3912,13 @@ class PuzzleVerifier:
                             "player",
                             vp,
                         )
-                    elif norm_nat and norm_nat not in self.player_exact_nationalities[vp]:
+                    elif (
+                        norm_nat
+                        and norm_nat not in self.player_exact_nationalities[vp]
+                        and not self._is_approved_override(
+                            "passport_fc", puzzle_num, f"step:{s_num}", vp
+                        )
+                    ):
                         actual_nats = sorted(self.player_exact_nationalities[vp])
                         self.log_issue(
                             "passport_fc",
@@ -6898,6 +6948,86 @@ def _sync_pool_player_ids(
     row[id_col] = json.dumps(synced_ids, ensure_ascii=False)
 
 
+def _dedupe_pool_entries_with_ids(row, fieldnames, id_col, existing_names, add_name, add_pid):
+    """
+    (player_id, normalized_name)-aware pool deduplication for VAR overrides.
+    Preserves existing distinct-ID homonyms and appends `add_name` when its resolved
+    player_id is absent from existing IDs (falling back to normalized-name dedupe when
+    no ID column exists or no ID can be resolved).
+    Returns (deduped_names, deduped_ids_or_None).
+    """
+    id_col_present = bool(id_col and id_col in fieldnames)
+    existing_ids = []
+    if id_col_present:
+        try:
+            parsed_ids = json.loads(row.get(id_col, "[]") or "[]")
+            if isinstance(parsed_ids, list):
+                existing_ids = parsed_ids
+        except Exception:
+            existing_ids = []
+
+    seen_keys = set()
+    seen_norms = set()
+    deduped_names = []
+    deduped_ids = []
+
+    def _clean_name(raw):
+        text = INVISIBLE_UNICODE_RE.sub("", str(raw or "")).strip()
+        return text
+
+    for idx, raw_name in enumerate(existing_names or []):
+        clean = _clean_name(raw_name)
+        if not clean:
+            continue
+        norm_name = normalize_str(clean)
+        if not norm_name:
+            continue
+        pid = None
+        if id_col_present:
+            raw_id = existing_ids[idx] if idx < len(existing_ids) else None
+            pid = normalize_entity_id(raw_id)
+            if pid is None:
+                pid = normalize_entity_id(_resolve_catalog_player_id(clean))
+        key = ("id", str(pid)) if (id_col_present and pid is not None) else ("name", norm_name)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        seen_norms.add(norm_name)
+        deduped_names.append(clean)
+        if id_col_present:
+            deduped_ids.append(pid)
+
+    clean_add = _clean_name(add_name)
+    norm_add = normalize_str(clean_add) if clean_add else ""
+    if clean_add and norm_add:
+        norm_add_pid = normalize_entity_id(add_pid) if id_col_present else None
+        if id_col_present and norm_add_pid is not None:
+            add_key = ("id", str(norm_add_pid))
+            if add_key not in seen_keys:
+                seen_keys.add(add_key)
+                seen_norms.add(norm_add)
+                deduped_names.append(clean_add)
+                deduped_ids.append(norm_add_pid)
+        else:
+            if norm_add not in seen_norms:
+                seen_keys.add(("name", norm_add))
+                seen_norms.add(norm_add)
+                deduped_names.append(clean_add)
+                if id_col_present:
+                    deduped_ids.append(None)
+
+    return deduped_names, (deduped_ids if id_col_present else None)
+
+
+def _canonicalize_override_club(raw_club, fallback="Unknown"):
+    """Canonicalizes an override club string via _resolve_verified_club_name, defaulting to fallback when absent."""
+    cleaned = str(raw_club or "").strip()
+    if not cleaned:
+        return fallback
+    resolved = _resolve_verified_club_name(cleaned)
+    return resolved or cleaned
+
+
 _POOL_FIELD_TO_ID_COL = {
     ("this_and_that", "answer_names"): "valid_player_ids",
     ("player_chain", "valid_players"): "valid_player_ids",
@@ -7761,10 +7891,6 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
     raw_item_pid = str(item.get("player_id") or "").strip()
     if raw_item_pid == "0":
         raw_item_pid = ""
-    explicit_pool_ids = None
-    if raw_item_pid:
-        parsed_pid = int(raw_item_pid) if re.fullmatch(r"\d+", raw_item_pid) else raw_item_pid
-        explicit_pool_ids = {norm_target: parsed_pid}
 
     row_changed = False
     ledger_slots = []
@@ -7807,7 +7933,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             else:
                 transfer_date = "2020-07-01"
 
-            from_club = str(item.get("from_club") or "").strip() or "Unknown"
+            from_club = _canonicalize_override_club(item.get("from_club"), fallback="Unknown")
             new_row = {col: "" for col in fieldnames}
             new_row["game_day"] = str(pnum)
             new_row["player_name"] = player_name
@@ -7817,9 +7943,9 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             if "selected_club" in fieldnames:
                 selected_club = str(template_row.get("selected_club") or "").strip()
                 new_row["selected_club"] = selected_club
-                new_row["to_club_name"] = (
-                    str(item.get("to_club") or item.get("club") or selected_club).strip()
-                    or selected_club
+                new_row["to_club_name"] = _canonicalize_override_club(
+                    item.get("to_club") or item.get("club"),
+                    fallback=selected_club or "Unknown",
                 )
             else:
                 selected_nat = str(template_row.get("selected_nationality") or "").strip()
@@ -7828,8 +7954,9 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                     new_row["nationality_name"] = (
                         str(item.get("nationality") or selected_nat).strip() or selected_nat
                     )
-                new_row["to_club_name"] = (
-                    str(item.get("to_club") or item.get("club") or "").strip() or "Unknown"
+                new_row["to_club_name"] = _canonicalize_override_club(
+                    item.get("to_club") or item.get("club"),
+                    fallback="Unknown",
                 )
             if "player_id" in fieldnames:
                 resolved_pid = _resolve_override_player_id(item, player_name)
@@ -7872,15 +7999,13 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                 new_row["selected_target"] = template_row.get("selected_target", "")
             new_row["player_name"] = player_name
             if "club_name" in fieldnames:
-                new_row["club_name"] = (
-                    str(
-                        item.get("club") or item.get("to_club") or item.get("from_club") or ""
-                    ).strip()
-                    or "Unknown"
+                new_row["club_name"] = _canonicalize_override_club(
+                    item.get("club") or item.get("to_club") or item.get("from_club"),
+                    fallback="Unknown",
                 )
             new_row["goals"] = str(goals_val)
             if "appearances" in fieldnames:
-                new_row["appearances"] = str(item.get("appearances") or "").strip()
+                new_row["appearances"] = str(item.get("appearances") or "").strip() or "0"
             if "nationality" in fieldnames:
                 new_row["nationality"] = str(item.get("nationality") or "").strip()
             if "player_id" in fieldnames:
@@ -7898,38 +8023,58 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
         if step_num is None:
             return False, f"Missing required step_number for [{gid} #{pnum}] '{player_name}'"
 
-        step_indices = [
+        exact_step_indices = [
             idx
             for idx in day_indices
             if _parse_positive_int(rows[idx].get("step_number")) == step_num
         ]
-        if not step_indices:
+        if not exact_step_indices:
             return False, f"No row found for [{gid} #{pnum}] step {step_num}"
 
-        ledger_slots = [f"step:{step_num}"]
+        if gid == "player_chain":
+            target_step_pairs = sorted(
+                (
+                    (_parse_positive_int(rows[idx].get("step_number")), idx)
+                    for idx in day_indices
+                    if _parse_positive_int(rows[idx].get("step_number")) is not None
+                    and 1 <= _parse_positive_int(rows[idx].get("step_number")) <= step_num
+                ),
+                key=lambda pair: pair[0],
+            )
+            step_indices = [idx for _, idx in target_step_pairs]
+            ledger_slots = [f"step:{s}" for s in range(1, step_num + 1)]
+        else:
+            step_indices = exact_step_indices
+            ledger_slots = [f"step:{step_num}"]
+
+        resolved_pid = _resolve_override_player_id(item, player_name)
+        if resolved_pid is not None and not ledger_player_id:
+            ledger_player_id = str(resolved_pid).strip()
+
         for idx in step_indices:
             r = rows[idx]
+            row_step = _parse_positive_int(r.get("step_number")) or step_num
             try:
                 existing_list = json.loads(r.get("valid_players", "[]"))
                 if not isinstance(existing_list, list):
-                    return False, f"Malformed valid_players list in [{gid} #{pnum}] step {step_num}"
+                    return False, f"Malformed valid_players list in [{gid} #{pnum}] step {row_step}"
             except Exception:
-                return False, f"Malformed JSON in valid_players for [{gid} #{pnum}] step {step_num}"
+                return False, f"Malformed JSON in valid_players for [{gid} #{pnum}] step {row_step}"
 
             prev_valid_players = r.get("valid_players", "")
             prev_valid_ids = r.get("valid_player_ids", "")
             prev_pool_size = r.get("pool_size", "")
-            new_list = _dedupe_canonical_names(existing_list + [player_name])
+            new_list, new_ids = _dedupe_pool_entries_with_ids(
+                r,
+                fieldnames,
+                "valid_player_ids",
+                existing_list,
+                player_name,
+                resolved_pid,
+            )
             r["valid_players"] = json.dumps(new_list, ensure_ascii=False)
-            if gid in ("player_chain", "passport_fc"):
-                _sync_pool_player_ids(
-                    r,
-                    fieldnames,
-                    "valid_player_ids",
-                    existing_list,
-                    new_list,
-                    explicit_ids=explicit_pool_ids,
-                )
+            if new_ids is not None:
+                r["valid_player_ids"] = json.dumps(new_ids, ensure_ascii=False)
             if gid == "passport_fc" and "pool_size" in fieldnames:
                 r["pool_size"] = str(len(new_list))
             if (
@@ -7941,6 +8086,11 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
 
     elif gid == "this_and_that":
         ledger_slots = ["answer_names"]
+        resolved_pid = _resolve_override_player_id(item, player_name)
+        if resolved_pid is not None and not ledger_player_id:
+            ledger_player_id = str(resolved_pid).strip()
+        norm_resolved_pid = normalize_entity_id(resolved_pid)
+
         for idx in day_indices:
             r = rows[idx]
             try:
@@ -7950,7 +8100,14 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             except Exception:
                 return False, f"Malformed JSON in answer_names for [{gid} #{pnum}]"
 
-            new_list = _dedupe_canonical_names(existing_list + [player_name])
+            new_list, new_ids = _dedupe_pool_entries_with_ids(
+                r,
+                fieldnames,
+                "valid_player_ids",
+                existing_list,
+                player_name,
+                resolved_pid,
+            )
             if not (4 <= len(new_list) <= 9):
                 return (
                     False,
@@ -7961,19 +8118,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             prev_total = r.get("total_answers", "")
             prev_details = r.get("answer_details", "")
             r["answer_names"] = json.dumps(new_list, ensure_ascii=False)
-            resolved_pid = _resolve_override_player_id(item, player_name)
-            if resolved_pid is not None and not ledger_player_id:
-                ledger_player_id = str(resolved_pid).strip()
-            extra_id_map = {norm_target: resolved_pid} if resolved_pid is not None else None
-            _sync_pool_player_ids(
-                r,
-                fieldnames,
-                "valid_player_ids",
-                existing_list,
-                new_list,
-                extra_name_to_id=extra_id_map,
-                explicit_ids=explicit_pool_ids,
-            )
+            if new_ids is not None:
+                r["valid_player_ids"] = json.dumps(new_ids, ensure_ascii=False)
             if "total_answers" in fieldnames:
                 r["total_answers"] = str(len(new_list))
             if "answer_details" in fieldnames and r.get("answer_details"):
@@ -7982,7 +8128,18 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                     if isinstance(details, list):
                         has_detail = any(
                             isinstance(d, dict)
-                            and normalize_str(str(d.get("name", ""))) == norm_target
+                            and (
+                                (
+                                    norm_resolved_pid is not None
+                                    and d.get("player_id") is not None
+                                    and str(normalize_entity_id(d.get("player_id")))
+                                    == str(norm_resolved_pid)
+                                )
+                                or (
+                                    (norm_resolved_pid is None or d.get("player_id") is None)
+                                    and normalize_str(str(d.get("name", ""))) == norm_target
+                                )
+                            )
                             for d in details
                         )
                         if not has_detail:
@@ -8057,6 +8214,10 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             )
 
         ledger_slots = [f"table:{tnum}" for tnum in target_tables]
+        resolved_pid = _resolve_override_player_id(item, player_name)
+        if resolved_pid is not None and not ledger_player_id:
+            ledger_player_id = str(resolved_pid).strip()
+
         for tnum in target_tables:
             r = rows[table_row_map[tnum]]
             try:
@@ -8069,16 +8230,17 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             prev_answers = r.get("answers", "")
             prev_answer_ids = r.get("answer_player_ids", "")
             prev_count = r.get("answer_count", "")
-            new_list = _dedupe_canonical_names(existing_list + [player_name])
-            r["answers"] = json.dumps(new_list, ensure_ascii=False)
-            _sync_pool_player_ids(
+            new_list, new_ids = _dedupe_pool_entries_with_ids(
                 r,
                 fieldnames,
                 "answer_player_ids",
                 existing_list,
-                new_list,
-                explicit_ids=explicit_pool_ids,
+                player_name,
+                resolved_pid,
             )
+            r["answers"] = json.dumps(new_list, ensure_ascii=False)
+            if new_ids is not None:
+                r["answer_player_ids"] = json.dumps(new_ids, ensure_ascii=False)
             if "answer_count" in fieldnames:
                 r["answer_count"] = str(len(new_list))
             if (
@@ -8193,20 +8355,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             entry["rowIndex"] = item.get("rowIndex")
         ledger_entries.append(entry)
 
-    _atomic_write_csv(csv_path, fieldnames, rows)
-    ledger_changed, original_ledger_bytes = record_approved_override_ledger_entries(
-        ledger_entries, ledger_path=effective_ledger_path
-    )
-
-    check_verifier = PuzzleVerifier(
-        fix_mode=False,
-        dry_run=True,
-        check_pool_parity=False,
-        override_ledger_path=effective_ledger_path,
-    )
-    check_verifier.run_deterministic_audit(gid, pnum)
-    errors = [i for i in check_verifier.issues if i["severity"] == "ERROR"]
-    if errors:
+    def _rollback_override_writes():
         _atomic_write_bytes(csv_path, original_bytes)
         if ledger_changed:
             if original_ledger_bytes is None:
@@ -8217,6 +8366,31 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                         pass
             else:
                 _atomic_write_bytes(effective_ledger_path, original_ledger_bytes)
+
+    _atomic_write_csv(csv_path, fieldnames, rows)
+    ledger_changed = False
+    original_ledger_bytes = None
+    try:
+        ledger_changed, original_ledger_bytes = record_approved_override_ledger_entries(
+            ledger_entries, ledger_path=effective_ledger_path
+        )
+        check_verifier = PuzzleVerifier(
+            fix_mode=False,
+            dry_run=True,
+            check_pool_parity=False,
+            override_ledger_path=effective_ledger_path,
+        )
+        check_verifier.run_deterministic_audit(gid, pnum)
+        errors = [i for i in check_verifier.issues if i["severity"] == "ERROR"]
+    except Exception as exc:
+        _rollback_override_writes()
+        return (
+            False,
+            f"Deterministic re-validation crashed after override (rolled back): {type(exc).__name__}: {exc}",
+        )
+
+    if errors:
+        _rollback_override_writes()
         return (
             False,
             f"Deterministic re-validation failed after override (rolled back): {errors[0]['message']}",
