@@ -21,7 +21,7 @@ class TestShortVideoTiming(unittest.TestCase):
         )
 
         for req_file in ("requirements.in", "requirements.txt"):
-            content = open(os.path.join(REPO_ROOT, req_file), "r", encoding="utf-8").read().lower()
+            content = open(os.path.join(REPO_ROOT, req_file), encoding="utf-8").read().lower()
             self.assertNotIn("edge-tts", content, f"{req_file} must not depend on edge-tts")
 
         video_py_files = [
@@ -38,7 +38,7 @@ class TestShortVideoTiming(unittest.TestCase):
         ]
         for rel_path in video_py_files:
             full_path = os.path.join(REPO_ROOT, rel_path)
-            source = open(full_path, "r", encoding="utf-8").read()
+            source = open(full_path, encoding="utf-8").read()
             tree = ast.parse(source, filename=rel_path)
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
@@ -75,7 +75,7 @@ class TestShortVideoTiming(unittest.TestCase):
             "video_engine/src/LineMUpComposition.tsx",
         ]
         for rel_path in remotion_files:
-            source = open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8").read()
+            source = open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8").read()
             self.assertNotIn("narrationAudio", source, rel_path)
             self.assertNotIn("narration_audio", source, rel_path)
             self.assertNotIn("CaptionCue", source, rel_path)

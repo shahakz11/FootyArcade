@@ -356,7 +356,7 @@ class TestCareerFlightShort(unittest.TestCase):
         from scripts.render_helpers import build_rawvideo_pipe_cmd
 
         src_path = os.path.join(BASE_DIR, "render_career_flight_short.py")
-        with open(src_path, "r", encoding="utf-8") as f:
+        with open(src_path, encoding="utf-8") as f:
             tree = ast.parse(f.read(), filename=src_path)
 
         pipe_calls = [

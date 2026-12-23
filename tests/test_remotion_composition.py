@@ -28,7 +28,7 @@ class TestRemotionComposition(unittest.TestCase):
         pkg_json_path = VIDEO_ENGINE_DIR / "package.json"
         self.assertTrue(pkg_json_path.exists(), "video_engine/package.json must exist")
 
-        with open(pkg_json_path, "r", encoding="utf-8") as f:
+        with open(pkg_json_path, encoding="utf-8") as f:
             pkg_data = json.load(f)
 
         deps = pkg_data.get("dependencies", {})
@@ -314,7 +314,7 @@ class TestRemotionComposition(unittest.TestCase):
     def test_08_dynamic_round_count_and_broken_portrait_fallback(self):
         """Verify a 5-round payload with a local cached portrait and broken portrait URL renders cleanly."""
         day1_path = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
-        with open(day1_path, "r", encoding="utf-8") as f:
+        with open(day1_path, encoding="utf-8") as f:
             payload = json.load(f)
 
         payload["rounds"] = payload["rounds"][:5]

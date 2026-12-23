@@ -252,12 +252,10 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         carousel = (REPO_ROOT / "templates/carousel/h2h_carousel_template.html").read_text(
             encoding="utf-8"
         )
-        tw_config = (REPO_ROOT / "video_engine/tailwind.config.js").read_text(encoding="utf-8")
+        theme_ts = (REPO_ROOT / "video_engine/src/theme.ts").read_text(encoding="utf-8")
         for token in ("Anton", "Space Grotesk", "Archivo Narrow", "#39FF14", "#0E0E0E", "#131313"):
             self.assertIn(token, carousel, f"Missing token {token!r} in h2h_carousel_template.html")
-            self.assertIn(
-                token, tw_config, f"Missing token {token!r} in video_engine/tailwind.config.js"
-            )
+            self.assertIn(token, theme_ts, f"Missing token {token!r} in video_engine/src/theme.ts")
 
     def test_marketing_en_and_es_pages_showcase_all_active_modes_and_metadata(self):
         active_games = social_config.load_active_games()

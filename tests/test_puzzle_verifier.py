@@ -114,7 +114,7 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         ledger = load_schedule_ledger()
         today_d = datetime.now(UTC).date()
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         for g in games:
             gid = g["id"]
@@ -176,7 +176,7 @@ class TestPuzzleVerifier(unittest.TestCase):
 
     def test_all_ten_modes_covered_and_clean_on_offsets_0_to_7(self):
         verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         registered_ids = [g["id"] for g in games]
         self.assertEqual(set(registered_ids), set(ALL_TEN_MODES))
@@ -500,7 +500,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             writer.writerow(initial_row)
 
         def fake_load_tat(pnum):
-            with open(tmp_csv, "r", encoding="utf-8") as f:
+            with open(tmp_csv, encoding="utf-8") as f:
                 for r in csv.DictReader(f):
                     if int(r["game_day"]) == pnum:
                         names = json.loads(r["answer_names"])
@@ -602,7 +602,7 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual(post_requests[1]["gameId"], "this_and_that")
         self.assertEqual(post_requests[1]["puzzleNum"], 1)
 
-        with open(tmp_csv, "r", encoding="utf-8") as f:
+        with open(tmp_csv, encoding="utf-8") as f:
             updated_rows = list(csv.DictReader(f))
         self.assertEqual(updated_rows[0]["total_answers"], "5")
         self.assertIn("Ronaldinho", json.loads(updated_rows[0]["answer_names"]))
@@ -684,7 +684,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             writer.writerow(initial_row)
 
         def fake_load_tat(pnum):
-            with open(tmp_csv, "r", encoding="utf-8") as f:
+            with open(tmp_csv, encoding="utf-8") as f:
                 for r in csv.DictReader(f):
                     if int(r["game_day"]) == pnum:
                         names = json.loads(r["answer_names"])
@@ -719,7 +719,7 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         self.assertFalse(ok)
         self.assertIn("rolled back", msg.lower())
-        with open(tmp_csv, "r", encoding="utf-8") as f:
+        with open(tmp_csv, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(json.loads(rows[0]["answer_names"]), ["Lionel Messi", "Neymar"])
 
@@ -829,7 +829,7 @@ class TestPuzzleVerifier(unittest.TestCase):
 
     def test_anyone_but_auditor_passes_all_cycle_days(self):
         """All Anyone But puzzles (1..cycleDays) pass deterministic Tier 1 audit_anyone_but() with 0 errors."""
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = {g["id"]: g for g in json.load(f)}
         cycle_days = int(games["anyone_but"]["cycleDays"])
         v = PuzzleVerifier(fix_mode=False, dry_run=True)
@@ -1723,7 +1723,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             1,
             f"Expected exactly 1 batched CSV write, got {mock_write.call_count}",
         )
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows_by_step = {
                 int(r["step_number"]): json.loads(r["valid_players"]) for r in csv.DictReader(f)
             }
@@ -3123,12 +3123,12 @@ class TestPuzzleVerifier(unittest.TestCase):
             self.assertEqual(req_body["adminToken"], "test-override-admin")
 
         # Verify all 6 CSVs were updated accurately and scoped strictly
-        with open(tt_csv, "r", encoding="utf-8") as f:
+        with open(tt_csv, encoding="utf-8") as f:
             tt_rows = list(csv.DictReader(f))
         self.assertEqual(len(tt_rows), 10)
         self.assertEqual(tt_rows[0]["player_name"], "Declan Rice")
 
-        with open(ts_csv, "r", encoding="utf-8") as f:
+        with open(ts_csv, encoding="utf-8") as f:
             ts_rows = list(csv.DictReader(f))
         self.assertEqual(len(ts_rows), 10)
         self.assertEqual(ts_rows[0]["player_name"], "Erling Haaland")
@@ -3138,7 +3138,7 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual(ts_rows[0]["player_id"], "418560")
         self.assertFalse(any(r["player_name"] == "League Mode Player" for r in ts_rows))
 
-        with open(pf_csv, "r", encoding="utf-8") as f:
+        with open(pf_csv, encoding="utf-8") as f:
             pf_rows = list(csv.DictReader(f))
         self.assertNotIn("Javier Saviola", json.loads(pf_rows[0]["valid_players"]))
         self.assertIn("Javier Saviola", json.loads(pf_rows[1]["valid_players"]))
@@ -3146,18 +3146,18 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertNotIn("Unscoped Player", json.loads(pf_rows[0]["valid_players"]))
         self.assertNotIn("Unscoped Player", json.loads(pf_rows[1]["valid_players"]))
 
-        with open(pc_csv, "r", encoding="utf-8") as f:
+        with open(pc_csv, encoding="utf-8") as f:
             pc_rows = list(csv.DictReader(f))
         self.assertIn("Esteban Cambiasso", json.loads(pc_rows[0]["valid_players"]))
         self.assertIn("Esteban Cambiasso", json.loads(pc_rows[1]["valid_players"]))
 
-        with open(tat_csv, "r", encoding="utf-8") as f:
+        with open(tat_csv, encoding="utf-8") as f:
             tat_rows = list(csv.DictReader(f))
         self.assertEqual(tat_rows[0]["total_answers"], "5")
         self.assertIn("Ronaldinho", json.loads(tat_rows[0]["answer_names"]))
         self.assertNotIn("Already Applied Player", json.loads(tat_rows[0]["answer_names"]))
 
-        with open(ab_csv, "r", encoding="utf-8") as f:
+        with open(ab_csv, encoding="utf-8") as f:
             ab_rows = list(csv.DictReader(f))
         self.assertNotIn("Ederson", json.loads(ab_rows[0]["answers"]))
         self.assertIn("Ederson", json.loads(ab_rows[1]["answers"]))
@@ -3315,7 +3315,7 @@ class TestPuzzleVerifier(unittest.TestCase):
                 recompile=False,
             )
             self.assertTrue(ok_cc, msg_cc)
-            with open(cc_csv, "r", encoding="utf-8") as f:
+            with open(cc_csv, encoding="utf-8") as f:
                 cc_rows = list(csv.DictReader(f))
             self.assertEqual(json.loads(cc_rows[0]["accepted_clubs"]), ["Chelsea"])
 
@@ -3344,7 +3344,7 @@ class TestPuzzleVerifier(unittest.TestCase):
                 recompile=False,
             )
             self.assertTrue(ok_td, msg_td)
-            with open(td_csv, "r", encoding="utf-8") as f:
+            with open(td_csv, encoding="utf-8") as f:
                 td_rows = list(csv.DictReader(f))
             self.assertEqual(td_rows[0]["accepted_clubs"], "")
             self.assertEqual(json.loads(td_rows[1]["accepted_clubs"]), ["Arsenal"])
@@ -3639,7 +3639,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             execute_tier2_tasks(v, game_meta, max_workers=2, dry_run=False, fix_mode=True)
 
         self.assertEqual(mock_write.call_count, 1)
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         updated_names = json.loads(rows[0]["answer_names"])
         self.assertEqual(len(updated_names), 9)
@@ -4503,7 +4503,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 [(1, 2, ["Joe Cole"])], csv_path=pc_csv, catalog=catalog_lookup
             )
         )
-        with open(pc_csv, "r", encoding="utf-8") as f:
+        with open(pc_csv, encoding="utf-8") as f:
             pc_rows = list(csv.DictReader(f))
         step2_names = json.loads(pc_rows[1]["valid_players"])
         step2_ids = json.loads(pc_rows[1]["valid_player_ids"])
@@ -4545,7 +4545,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 [(1, 1, ["Angel Di Maria"])], csv_path=ab_csv, catalog=catalog_lookup
             )
         )
-        with open(ab_csv, "r", encoding="utf-8") as f:
+        with open(ab_csv, encoding="utf-8") as f:
             ab_rows = list(csv.DictReader(f))
         ab_names = json.loads(ab_rows[0]["answers"])
         ab_ids = json.loads(ab_rows[0]["answer_player_ids"])
@@ -4604,7 +4604,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 [(1, ["Joe Cole"])], csv_path=tat_csv, catalog_lookup=catalog_lookup
             )
         )
-        with open(tat_csv, "r", encoding="utf-8") as f:
+        with open(tat_csv, encoding="utf-8") as f:
             tat_rows = list(csv.DictReader(f))
         tat_names = json.loads(tat_rows[0]["answer_names"])
         tat_ids = json.loads(tat_rows[0]["valid_player_ids"])
@@ -5006,14 +5006,14 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         self.assertIs(GAME_CSV_SCHEMAS["anyone_but"]["csv_resolver"], orig_ab_resolver)
         self.assertIs(GAME_CSV_SCHEMAS["passport_fc"]["csv_resolver"], orig_pfc_resolver)
 
-        with open(ab_csv, "r", encoding="utf-8") as f:
+        with open(ab_csv, encoding="utf-8") as f:
             ab_rows = list(csv.DictReader(f))
         self.assertEqual(json.loads(ab_rows[0]["answers"]), ["Ederson"])
         self.assertEqual(ab_rows[0]["answer_count"], "1")
         self.assertEqual(json.loads(ab_rows[1]["answers"]), ["Rodri", "Kevin De Bruyne"])
         self.assertEqual(ab_rows[1]["answer_count"], "2")
 
-        with open(pfc_csv, "r", encoding="utf-8") as f:
+        with open(pfc_csv, encoding="utf-8") as f:
             pfc_rows = list(csv.DictReader(f))
         self.assertEqual(json.loads(pfc_rows[0]["valid_players"]), ["Ederson"])
         self.assertEqual(json.loads(pfc_rows[1]["valid_players"]), ["Rodri"])
@@ -5076,7 +5076,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
 
         self.assertEqual(applied, 1)
         mock_mark.assert_not_called()
-        with open(manifest_path, "r", encoding="utf-8") as f:
+        with open(manifest_path, encoding="utf-8") as f:
             written = json.load(f)
         self.assertEqual(len(written), 1)
         self.assertEqual(written[0]["rowIndex"], 7)
@@ -5177,7 +5177,6 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
     def test_ci_workflows_wire_review_sync_and_3_day_lookahead(self):
         sync_wf = open(
             os.path.join(PROJECT_ROOT, ".github", "workflows", "sync_approved_overrides.yml"),
-            "r",
             encoding="utf-8",
         ).read()
         self.assertIn("--sync-overrides-only", sync_wf)
@@ -5187,7 +5186,6 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
 
         deploy_wf = open(
             os.path.join(PROJECT_ROOT, ".github", "workflows", "deploy.yml"),
-            "r",
             encoding="utf-8",
         ).read()
         self.assertIn("verify_daily_puzzles.py --offsets 1-3 --no-fix --report-sheet", deploy_wf)
@@ -5546,7 +5544,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
 
         # Copy puzzle #1 from live daily_scorers_games.csv into a temp CSV
         ts_csv = os.path.join(tmpdir, "daily_scorers_games.csv")
-        with open("daily_scorers_games.csv", "r", encoding="utf-8") as src:
+        with open("daily_scorers_games.csv", encoding="utf-8") as src:
             reader = csv.DictReader(src)
             fieldnames = list(reader.fieldnames or [])
             day1_rows = [r for r in reader if r.get("game_day") == "1"]
@@ -5570,7 +5568,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             with patch(
                 "fetch_daily._get_csv_row_index",
                 side_effect=lambda _p: {
-                    "rows_by_day": {1: list(csv.DictReader(open(ts_csv, "r", encoding="utf-8")))}
+                    "rows_by_day": {1: list(csv.DictReader(open(ts_csv, encoding="utf-8")))}
                 },
             ):
                 return load_top_scorers(puzzle_num)
@@ -5596,7 +5594,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             )
 
         self.assertTrue(ok, msg)
-        with open(ts_csv, "r", encoding="utf-8") as f:
+        with open(ts_csv, encoding="utf-8") as f:
             updated_rows = list(csv.DictReader(f))
         self.assertEqual(updated_rows[0]["player_name"], override_name)
         self.assertEqual(updated_rows[0]["appearances"], "0")
@@ -5623,7 +5621,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
 
         # 1. passport_fc #7 step 1 (real 136-player pool with 2x Rui Costa + 2x Nuno Santos)
         pf_csv = os.path.join(tmpdir, "daily_passport_fc_games.csv")
-        with open("daily_passport_fc_games.csv", "r", encoding="utf-8") as src:
+        with open("daily_passport_fc_games.csv", encoding="utf-8") as src:
             reader = csv.DictReader(src)
             pf_fields = list(reader.fieldnames or [])
             pf_day7 = [r for r in reader if r.get("game_day") == "7"]
@@ -5829,7 +5827,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             )
             self.assertTrue(ok_ab, msg_ab)
 
-        with open(pf_csv, "r", encoding="utf-8") as f:
+        with open(pf_csv, encoding="utf-8") as f:
             pf_s1 = next(r for r in csv.DictReader(f) if r["step_number"] == "1")
         pf_players = json.loads(pf_s1["valid_players"])
         pf_ids = json.loads(pf_s1["valid_player_ids"])
@@ -5840,12 +5838,12 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         self.assertEqual(pf_players.count("Nuno Santos"), 2)
         self.assertIn(999001, pf_ids)
 
-        with open(pc_csv, "r", encoding="utf-8") as f:
+        with open(pc_csv, encoding="utf-8") as f:
             pc_r = next(csv.DictReader(f))
         self.assertEqual(json.loads(pc_r["valid_players"]), ["Rui Costa", "Rui Costa", "Rui Costa"])
         self.assertEqual(json.loads(pc_r["valid_player_ids"]), [451858, 3624, 999001])
 
-        with open(tat_csv, "r", encoding="utf-8") as f:
+        with open(tat_csv, encoding="utf-8") as f:
             tat_r = next(csv.DictReader(f))
         self.assertEqual(len(json.loads(tat_r["answer_names"])), 5)
         self.assertEqual(
@@ -5853,7 +5851,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         )
         self.assertEqual(len(json.loads(tat_r["answer_details"])), 5)
 
-        with open(ab_csv, "r", encoding="utf-8") as f:
+        with open(ab_csv, encoding="utf-8") as f:
             ab_r = next(csv.DictReader(f))
         self.assertEqual(json.loads(ab_r["answers"]), ["Rui Costa", "Rui Costa", "Rui Costa"])
         self.assertEqual(json.loads(ab_r["answer_player_ids"]), [451858, 3624, 999001])
@@ -5869,7 +5867,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
 
         pc_csv = os.path.join(tmpdir, "daily_player_chain_games.csv")
-        with open("daily_player_chain_games.csv", "r", encoding="utf-8") as src:
+        with open("daily_player_chain_games.csv", encoding="utf-8") as src:
             reader = csv.DictReader(src)
             pc_fields = list(reader.fieldnames or [])
             day1_rows = [r for r in reader if r.get("game_day") == "1"]
@@ -5892,7 +5890,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             with patch(
                 "fetch_daily._get_csv_row_index",
                 side_effect=lambda _p: {
-                    "rows_by_day": {1: list(csv.DictReader(open(pc_csv, "r", encoding="utf-8")))}
+                    "rows_by_day": {1: list(csv.DictReader(open(pc_csv, encoding="utf-8")))}
                 },
             ):
                 return load_player_chain(puzzle_num)
@@ -5915,7 +5913,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             )
 
         self.assertTrue(ok, msg)
-        with open(pc_csv, "r", encoding="utf-8") as f:
+        with open(pc_csv, encoding="utf-8") as f:
             updated = list(csv.DictReader(f))
         by_step = {int(r["step_number"]): r for r in updated}
         self.assertIn(candidate[0], json.loads(by_step[1]["valid_players"]))
@@ -5923,7 +5921,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         if 3 in by_step:
             self.assertNotIn(candidate[0], json.loads(by_step[3]["valid_players"]))
 
-        with open(ledger_path, "r", encoding="utf-8") as f:
+        with open(ledger_path, encoding="utf-8") as f:
             ledger_data = json.load(f)
         slots = {e["target_slot"] for e in ledger_data.get("entries", [])}
         self.assertEqual(slots, {"step:1", "step:2"})
@@ -5941,7 +5939,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
 
         # 1. top_transfers: canonicalize "PSG" -> "Paris Saint-Germain" and allow post-cutoff 2026 date
         tt_csv = os.path.join(tmpdir, "daily_transfer_games.csv")
-        with open("daily_transfer_games.csv", "r", encoding="utf-8") as src:
+        with open("daily_transfer_games.csv", encoding="utf-8") as src:
             reader = csv.DictReader(src)
             tt_fields = list(reader.fieldnames or [])
             tt_day1 = [r for r in reader if r.get("game_day") == "1"]
@@ -5959,7 +5957,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             with patch(
                 "fetch_daily._get_csv_row_index",
                 side_effect=lambda _p: {
-                    "rows_by_day": {1: list(csv.DictReader(open(tt_csv, "r", encoding="utf-8")))}
+                    "rows_by_day": {1: list(csv.DictReader(open(tt_csv, encoding="utf-8")))}
                 },
             ):
                 return load_top_transfers(puzzle_num)
@@ -5984,7 +5982,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 ledger_path=ledger_path,
             )
         self.assertTrue(ok_tt, msg_tt)
-        with open(tt_csv, "r", encoding="utf-8") as f:
+        with open(tt_csv, encoding="utf-8") as f:
             tt_updated = list(csv.DictReader(f))
         self.assertEqual(tt_updated[0]["from_club_name"], "Paris Saint-Germain")
 
@@ -6288,7 +6286,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             f for f in os.listdir(os.path.join(tmpdir, "reports")) if f.endswith(".json")
         ]
         self.assertEqual(len(report_files), 1)
-        with open(os.path.join(tmpdir, "reports", report_files[0]), "r", encoding="utf-8") as rf:
+        with open(os.path.join(tmpdir, "reports", report_files[0]), encoding="utf-8") as rf:
             report_json = json.load(rf)
         self.assertEqual(report_json.get("aiErrorCount"), 1)
         self.assertEqual(report_json.get("aiSkippedCount"), 1)
@@ -6358,7 +6356,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             writer.writerow(_make_row(2, base_players[:2]))  # 2 answers -> adding 3rd fails [4, 9]
 
         def fake_load_tat(pnum):
-            with open(tmp_csv, "r", encoding="utf-8") as f:
+            with open(tmp_csv, encoding="utf-8") as f:
                 for r in csv.DictReader(f):
                     if int(r["game_day"]) == pnum:
                         names = json.loads(r["answer_names"])
@@ -6396,7 +6394,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             )
             self.assertTrue(ok9, msg9)
 
-            with open(tmp_csv, "r", encoding="utf-8") as f:
+            with open(tmp_csv, encoding="utf-8") as f:
                 rows_after_9 = list(csv.DictReader(f))
             names9 = json.loads(rows_after_9[0]["answer_names"])
             pids9 = json.loads(rows_after_9[0]["valid_player_ids"])
@@ -6423,7 +6421,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             self.assertFalse(ok10)
             self.assertIn("maximum size (9)", msg10)
 
-            with open(tmp_csv, "r", encoding="utf-8") as f:
+            with open(tmp_csv, encoding="utf-8") as f:
                 rows_after_10 = list(csv.DictReader(f))
             self.assertEqual(len(json.loads(rows_after_10[0]["answer_names"])), 9)
             self.assertEqual(len(json.loads(rows_after_10[0]["answer_details"])), 9)
@@ -6441,7 +6439,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             )
             self.assertFalse(ok_low)
             self.assertIn("outside allowed [4, 9] range", msg_low)
-            with open(tmp_csv, "r", encoding="utf-8") as f:
+            with open(tmp_csv, encoding="utf-8") as f:
                 rows_after_low = list(csv.DictReader(f))
             self.assertEqual(len(json.loads(rows_after_low[1]["answer_names"])), 2)
 
@@ -6613,6 +6611,141 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             any("mystery_origin.png" in msg and "bayer_leverkusen.png" in msg for msg in lu_errors),
             f"Expected resolvable mystery_origin.png error in audit_linem_up, got: {lu_errors}",
         )
+
+    def test_audit_master_entities_rejects_unverified_ballon_dor_and_coverage_mismatch(self):
+        """audit_master_entities rejects false Ballon d'Or entries (e.g. Harry Kane) and coverage window drift."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            hr_path = os.path.join(tmpdir, "honours_registry.json")
+            synthetic_registry = {
+                "schema_version": 1,
+                "coverage_window": "1990–2026 (plus historic Ballon d'Or legends 1956–2025)",
+                "honours": [
+                    {
+                        "id": "ballon_dor",
+                        "coverage": "1956–2026 Ballon d'Or winners (historic legends through 2026)",
+                        "coverage_es": "Ganadores del Balón de Oro 1956–2026 (leyendas históricas hasta 2026)",
+                        "players": ["Lionel Messi", "Harry Kane"],
+                        "entries": [
+                            {
+                                "canonical_name": "Lionel Messi",
+                                "player_id": 28003,
+                                "wikidata_qid": "Q615",
+                                "match_method": "p2446_transfermarkt_id",
+                            },
+                            {
+                                "canonical_name": "Harry Kane",
+                                "player_id": 132098,
+                                "wikidata_qid": "Q969725",
+                                "match_method": "p2446_transfermarkt_id",
+                            },
+                        ],
+                    }
+                ],
+            }
+            with open(hr_path, "w", encoding="utf-8") as f:
+                json.dump(synthetic_registry, f)
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.all_players = [
+                {
+                    "player_id": 28003,
+                    "Name": "Lionel Messi",
+                    "Nationality": "Argentina",
+                    "Position": "Attack",
+                    "MarketValue": 180000000,
+                },
+                {
+                    "player_id": 132098,
+                    "Name": "Harry Kane",
+                    "Nationality": "England",
+                    "Position": "Attack",
+                    "MarketValue": 150000000,
+                },
+            ]
+            verifier.all_clubs = []
+            verifier._honours_registry_path = hr_path
+            verifier.audit_master_entities()
+
+            errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("Harry Kane" in msg and "unverified Ballon d'Or" in msg for msg in errors),
+                f"Expected unverified Ballon d'Or error for Harry Kane, got: {errors}",
+            )
+            self.assertTrue(
+                any("coverage window mismatch" in msg for msg in errors),
+                f"Expected coverage window mismatch error, got: {errors}",
+            )
+
+    def test_audit_supporting_datasets_catches_historical_careers_nationality_contradiction(self):
+        """audit_supporting_datasets fails when historical_careers.json and all_players.json disagree on nationality."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+            os.symlink(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(tmpdir, "data", "nationality_taxonomy.json"),
+            )
+            hc_path = os.path.join(tmpdir, "historical_careers.json")
+            with open(hc_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "Neven Subotic": {
+                            "nationality": "Serbia",
+                            "position": "Defender",
+                            "clubs": ["Borussia Dortmund"],
+                            "player_id": 40995,
+                        }
+                    },
+                    f,
+                )
+
+            # 1. Contradiction: all_players.json says Germany while historical_careers.json says Serbia
+            verifier_bad = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier_bad.all_players = [
+                {
+                    "player_id": 40995,
+                    "Name": "Neven Subotic",
+                    "Nationality": "Germany",
+                    "Position": "Defender",
+                    "MarketValue": 80000000,
+                }
+            ]
+            verifier_bad.player_set = {"neven subotic"}
+            verifier_bad.audit_supporting_datasets(root_dir=tmpdir)
+            bad_errors = [
+                i["message"]
+                for i in verifier_bad.issues
+                if i["severity"] == "ERROR" and i["game_id"] == "historical_careers"
+            ]
+            self.assertTrue(
+                any(
+                    "40995" in msg
+                    and "Nationality contradiction" in msg
+                    and "'Serbia'" in msg
+                    and "'Germany'" in msg
+                    for msg in bad_errors
+                ),
+                f"Expected nationality contradiction error for Neven Subotic (40995), got: {bad_errors}",
+            )
+
+            # 2. Parity: both files agree on Serbia -> 0 historical_careers errors
+            verifier_ok = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier_ok.all_players = [
+                {
+                    "player_id": 40995,
+                    "Name": "Neven Subotic",
+                    "Nationality": "Serbia",
+                    "Position": "Defender",
+                    "MarketValue": 80000000,
+                }
+            ]
+            verifier_ok.player_set = {"neven subotic"}
+            verifier_ok.audit_supporting_datasets(root_dir=tmpdir)
+            ok_errors = [
+                i["message"]
+                for i in verifier_ok.issues
+                if i["severity"] == "ERROR" and i["game_id"] == "historical_careers"
+            ]
+            self.assertEqual(ok_errors, [])
 
 
 if __name__ == "__main__":

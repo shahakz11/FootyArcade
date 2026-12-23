@@ -220,7 +220,7 @@ def resolve_day_from_match_id(
     if not games_file.exists():
         raise FileNotFoundError(f"Games catalog file not found at: {games_file}")
 
-    with open(games_file, "r", encoding="utf-8") as f:
+    with open(games_file, encoding="utf-8") as f:
         games = json.load(f)
 
     for g in games:
@@ -284,7 +284,7 @@ def get_or_extract_payload(
         if not path.exists():
             raise FileNotFoundError(f"Specified props file does not exist: {path}")
 
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             payload = json.load(f)
 
         verify_payload_schema(payload)
@@ -298,7 +298,7 @@ def get_or_extract_payload(
 
     if payload_path.exists() and not overwrite:
         try:
-            with open(payload_path, "r", encoding="utf-8") as f:
+            with open(payload_path, encoding="utf-8") as f:
                 payload = json.load(f)
             verify_payload_schema(payload)
             if norm_lang == "en" or payload.get("lang") == norm_lang:
@@ -344,7 +344,7 @@ def get_or_extract_payload(
             raise RuntimeError(
                 f"Failed to extract payload for day {day} (exit={res.returncode}): {err_detail}"
             )
-        with open(payload_path, "r", encoding="utf-8") as f:
+        with open(payload_path, encoding="utf-8") as f:
             payload = json.load(f)
 
     verify_payload_schema(payload)

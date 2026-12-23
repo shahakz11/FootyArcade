@@ -451,7 +451,7 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
             import json
 
             json_path = os.path.join(BASE_DIR, "data", "daily_linem_up_games.json")
-            with open(json_path, "r", encoding="utf-8") as f:
+            with open(json_path, encoding="utf-8") as f:
                 games_list = json.load(f)
             game_day = _resolve_short_game_day("linem_up", day=day, date_override=date_str)
             game_day_cycled = ((game_day - 1) % len(games_list)) + 1
@@ -477,7 +477,7 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
     if not os.path.exists(html_path):
         return ""
     try:
-        with open(html_path, "r", encoding="utf-8") as f:
+        with open(html_path, encoding="utf-8") as f:
             html = f.read()
         var_map = {
             "top_transfers": r"const\s+DAILY_TRANSFER_GAME\s*=\s*(\{[\s\S]*?\});",
@@ -1170,7 +1170,6 @@ async def process_all_games(
                 elif game_id == "linem_up":
                     with open(
                         os.path.join(BASE_DIR, "data", "daily_linem_up_games.json"),
-                        "r",
                         encoding="utf-8",
                     ) as f:
                         games_list = json.load(f)

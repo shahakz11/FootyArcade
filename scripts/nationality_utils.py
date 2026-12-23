@@ -114,7 +114,7 @@ def _build_index(root_dir=None):
         if cached is not None and cached[0] == cache_key:
             return cached[1]
 
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         data = json.load(f)
 
     nations = data.get("nations", [])
