@@ -1620,6 +1620,7 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
             {
                 "@type": "WebApplication",
                 "name": "Playmaker",
+                "description": website_desc,
                 "url": hub_url,
                 "applicationCategory": "GameApplication",
                 "operatingSystem": "Web",
@@ -1805,6 +1806,230 @@ def render_homepage_faqs(games, lang="en", indent="        "):
     return _indent_block(raw, indent)
 
 
+# Canonical registry of all 12 mode strategy guides aligned with games.json.
+# Each entry defines (href, footer_label, guide_label) per locale so sitewide
+# footers and in-game strategy links share a single source of truth.
+MODE_STRATEGY_GUIDE_REGISTRY = (
+    (
+        "more_or_less",
+        {
+            "en": (
+                "/guides/more-or-less-strategy/",
+                "More or Less Strategy",
+                "More or Less Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-mas-o-menos/",
+                "Estrategia Más o Menos",
+                "Guía de Estrategia Más o Menos",
+            ),
+        },
+    ),
+    (
+        "transfer_destination",
+        {
+            "en": (
+                "/guides/transfer-destination-strategy/",
+                "Transfer Destination Strategy",
+                "Transfer Destination Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-destino-de-fichaje/",
+                "Estrategia Destino de Fichaje",
+                "Guía de Estrategia Destino de Fichaje",
+            ),
+        },
+    ),
+    (
+        "linem_up",
+        {
+            "en": (
+                "/guides/linem-up-strategy/",
+                "Lin'em Up Strategy",
+                "Lin'em Up Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-once-inicial/",
+                "Estrategia Once Inicial",
+                "Guía de Estrategia Once Inicial",
+            ),
+        },
+    ),
+    (
+        "top_transfers",
+        {
+            "en": (
+                "/guides/top-transfers-strategy/",
+                "Top Transfers Strategy",
+                "Top Transfers Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-top-fichajes/",
+                "Estrategia Top Fichajes",
+                "Guía de Estrategia Top Fichajes",
+            ),
+        },
+    ),
+    (
+        "club_connect",
+        {
+            "en": (
+                "/guides/club-connect-strategy/",
+                "Club Connect Strategy",
+                "Club Connect Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-conexion-de-clubes/",
+                "Estrategia Conexión de Clubes",
+                "Guía de Estrategia Conexión de Clubes",
+            ),
+        },
+    ),
+    (
+        "player_chain",
+        {
+            "en": (
+                "/guides/player-chain-strategy/",
+                "Player Chain Strategy",
+                "Player Chain Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-cadena-de-jugadores/",
+                "Estrategia Cadena de Jugadores",
+                "Guía de Estrategia Cadena de Jugadores",
+            ),
+        },
+    ),
+    (
+        "teammates",
+        {
+            "en": (
+                "/guides/teammates-strategy/",
+                "Teammates Strategy",
+                "Teammates Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-companeros/",
+                "Estrategia Compañeros",
+                "Guía de Estrategia Compañeros",
+            ),
+        },
+    ),
+    (
+        "top_scorers",
+        {
+            "en": (
+                "/guides/top-scorers-strategy/",
+                "Top Scorers Strategy",
+                "Top Scorers Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-maximos-goleadores/",
+                "Estrategia Máximos Goleadores",
+                "Guía de Estrategia Máximos Goleadores",
+            ),
+        },
+    ),
+    (
+        "this_and_that",
+        {
+            "en": (
+                "/guides/this-and-that-strategy/",
+                "This & That Strategy",
+                "This & That Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-esto-y-aquello/",
+                "Estrategia Esto y Aquello",
+                "Guía de Estrategia Esto y Aquello",
+            ),
+        },
+    ),
+    (
+        "played_with",
+        {
+            "en": (
+                "/guides/played-with-strategy/",
+                "Played With Strategy",
+                "Played With Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-jugo-con/",
+                "Estrategia Jugó Con",
+                "Guía de Estrategia Jugó Con",
+            ),
+        },
+    ),
+    (
+        "passport_fc",
+        {
+            "en": (
+                "/guides/passport-fc-strategy/",
+                "Passport FC Strategy",
+                "Passport FC Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-pasaporte-fc/",
+                "Estrategia Pasaporte FC",
+                "Guía de Estrategia Pasaporte FC",
+            ),
+        },
+    ),
+    (
+        "anyone_but",
+        {
+            "en": (
+                "/guides/anyone-but-strategy/",
+                "Anyone But Strategy",
+                "Anyone But Strategy Guide",
+            ),
+            "es": (
+                "/es/guias/estrategia-cualquiera-menos/",
+                "Estrategia Cualquiera Menos",
+                "Guía de Estrategia Cualquiera Menos",
+            ),
+        },
+    ),
+)
+
+MODE_STRATEGY_GUIDES = {
+    game_id: {
+        "en": (locales["en"][0], locales["en"][2]),
+        "es": (locales["es"][0], locales["es"][2]),
+    }
+    for game_id, locales in MODE_STRATEGY_GUIDE_REGISTRY
+}
+
+
+def get_footer_guide_links(lang="en"):
+    """Returns canonical sitewide footer guide links (editorial + all 12 mode strategy guides + alternatives)."""
+    lang_key = "es" if lang == "es" else "en"
+    if lang_key == "es":
+        prefix = [
+            ("/es/guias/", "Todas las Guías"),
+            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
+            ("/es/guias/como-jugar/", "Cómo Jugar"),
+            ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
+        ]
+        suffix = [
+            ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
+        ]
+    else:
+        prefix = [
+            ("/guides/", "All Guides"),
+            ("/guides/football-wordle-games/", "Football Wordle Guide"),
+            ("/guides/how-to-play/", "How to Play"),
+            ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
+        ]
+        suffix = [
+            ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
+        ]
+    mode_links = [
+        (locales[lang_key][0], locales[lang_key][1]) for _, locales in MODE_STRATEGY_GUIDE_REGISTRY
+    ]
+    return prefix + mode_links + suffix
+
+
 FOOTER_HUB_LINKS = {
     "en": [
         ("/leagues/", "All Leagues"),
@@ -1817,19 +2042,7 @@ FOOTER_HUB_LINKS = {
         ("/leagues/world-cup/", "World Cup Trivia"),
         ("/trivia/", "Football Trivia Bank"),
         ("/answers/", "Yesterday's Answers"),
-        ("/guides/", "All Guides"),
-        ("/guides/football-wordle-games/", "Football Wordle Guide"),
-        ("/guides/how-to-play/", "How to Play"),
-        ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
-        ("/guides/more-or-less-strategy/", "More or Less Strategy"),
-        ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy"),
-        ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
-        ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
-        ("/guides/club-connect-strategy/", "Club Connect Strategy"),
-        ("/guides/player-chain-strategy/", "Player Chain Strategy"),
-        ("/guides/teammates-strategy/", "Teammates Strategy"),
-        ("/guides/top-scorers-strategy/", "Top Scorers Strategy"),
-        ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
+        *get_footer_guide_links("en"),
     ],
     "es": [
         ("/es/ligas/", "Todas las Ligas"),
@@ -1842,64 +2055,8 @@ FOOTER_HUB_LINKS = {
         ("/es/ligas/mundial/", "Mundial"),
         ("/es/trivia/", "Preguntas de Trivia"),
         ("/es/respuestas/", "Respuestas de Ayer"),
-        ("/es/guias/", "Todas las Guías"),
-        ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
-        ("/es/guias/como-jugar/", "Cómo Jugar"),
-        ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
-        ("/es/guias/estrategia-mas-o-menos/", "Estrategia Más o Menos"),
-        ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje"),
-        ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
-        ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
-        ("/es/guias/estrategia-conexion-de-clubes/", "Estrategia Conexión de Clubes"),
-        ("/es/guias/estrategia-cadena-de-jugadores/", "Estrategia Cadena de Jugadores"),
-        ("/es/guias/estrategia-companeros/", "Estrategia Compañeros"),
-        ("/es/guias/estrategia-maximos-goleadores/", "Estrategia Máximos Goleadores"),
-        ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
+        *get_footer_guide_links("es"),
     ],
-}
-
-MODE_STRATEGY_GUIDES = {
-    "more_or_less": {
-        "en": ("/guides/more-or-less-strategy/", "More or Less Strategy Guide"),
-        "es": ("/es/guias/estrategia-mas-o-menos/", "Guía de Estrategia Más o Menos"),
-    },
-    "transfer_destination": {
-        "en": ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy Guide"),
-        "es": (
-            "/es/guias/estrategia-destino-de-fichaje/",
-            "Guía de Estrategia Destino de Fichaje",
-        ),
-    },
-    "linem_up": {
-        "en": ("/guides/linem-up-strategy/", "Lin'em Up Strategy Guide"),
-        "es": ("/es/guias/estrategia-once-inicial/", "Guía de Estrategia Once Inicial"),
-    },
-    "top_transfers": {
-        "en": ("/guides/top-transfers-strategy/", "Top Transfers Strategy Guide"),
-        "es": ("/es/guias/estrategia-top-fichajes/", "Guía de Estrategia Top Fichajes"),
-    },
-    "club_connect": {
-        "en": ("/guides/club-connect-strategy/", "Club Connect Strategy Guide"),
-        "es": ("/es/guias/estrategia-conexion-de-clubes/", "Guía de Estrategia Conexión de Clubes"),
-    },
-    "player_chain": {
-        "en": ("/guides/player-chain-strategy/", "Player Chain Strategy Guide"),
-        "es": (
-            "/es/guias/estrategia-cadena-de-jugadores/",
-            "Guía de Estrategia Cadena de Jugadores",
-        ),
-    },
-    "teammates": {
-        "en": ("/guides/teammates-strategy/", "Teammates Strategy Guide"),
-        "es": ("/es/guias/estrategia-companeros/", "Guía de Estrategia Compañeros"),
-    },
-    "top_scorers": {
-        "en": ("/guides/top-scorers-strategy/", "Top Scorers Strategy Guide"),
-        "es": (
-            "/es/guias/estrategia-maximos-goleadores/",
-            "Guía de Estrategia Máximos Goleadores",
-        ),
-    },
 }
 
 PROMOTED_MODE_LEAGUE_LINKS = {
