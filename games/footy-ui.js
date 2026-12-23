@@ -776,7 +776,7 @@
       'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;arsenal|arsenal fc;' +
       'as monaco|association sportive de monaco|monaco;as roma|roma;aston villa;' +
       'atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-      'atletico madrid|atleti|atletico|atletico de madrid;' +
+      'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
       'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
       'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
       'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -787,12 +787,14 @@
       'brighton and hove albion|brighton|brighton hove albion;cardiff city|cardiff;' +
       'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
       'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|club brugge kv;' +
+      'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
       'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
       'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
       'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
       'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
-      'feyenoord rotterdam|feyenoord;fulham|fulham fc;galatasaray|galatasaray sk;' +
-      'hacken|bk hacken;hull city|hull;inter miami|inter miami cf;' +
+      'feyenoord rotterdam|feyenoord;fulham|fulham fc;' +
+      'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
+      'galatasaray|galatasaray sk;hacken|bk hacken;hull city|hull;inter miami|inter miami cf;' +
       'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
       'ipswich town|ipswich;juventus|juve|juve e|juventus fc;lask|lask linz;leeds united|leeds;' +
       'leicester city|leicester|leicester sa;lens|racing club de lens;' +
@@ -805,20 +807,23 @@
       'nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
       'paris saint germain|paris sg|psg;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
+      'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg;' +
       'racing|real racing club de santander;rb leipzig|leipzig|rasenballsport leipzig;' +
       'real betis|betis|real betis balompie|real betis balompie s a d;' +
       'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
       'red bull salzburg|rb salzburg|salzburg;sabah|sabah fk;' +
       'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
-      'sevilla|sevilla fc|sevilla s a d;sl benfica|benfica;' +
-      'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
-      'ssc napoli|napoli;stade rennais|rennes|stade rennais fc;swansea city|swansea;' +
+      'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
+      'sl benfica|benfica;sporting cp|sporting|sporting lisbon;' +
+      'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+      'stade rennais|rennes|stade rennais fc;swansea city|swansea;' +
       'tottenham hotspur|spurs|tottenham;' +
       'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
       'u catolica|universidad catolica;valencia|valencia cf|valencia s a d;' +
       'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;viking fotballklubb|viking fk;' +
-      'villarreal|villarreal cf;west ham united|west ham;' +
-      'wolverhampton wanderers|wolverhampton|wolves',
+      'villarreal|villarreal cf;' +
+      'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
+      'west ham united|west ham;wolverhampton wanderers|wolverhampton|wolves',
     true
   );
   // END GENERATED: CLUB_ALIASES
@@ -853,14 +858,29 @@
   }
 
   function evidenceMentionsClub(evidenceText, requiredClub) {
-    const e = normalizeStr(evidenceText);
-    const c = normalizeStr(requiredClub);
+    const e = normalizeStr(evidenceText)
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const c = normalizeStr(requiredClub)
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!e || !c) return false;
     const target = canonicalClub(requiredClub);
     let pad = ` ${e} `;
+    const abbrevMatch = !CLUB_ALIASES[c]
+      ? c.match(/^([a-z]|atl|bor|dep|din|germ|indep|ph|vit)\s+([a-z]{2,}(?:\s+[a-z]{2,})?)$/)
+      : null;
+    const abbrevPrefix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[1] : '';
+    const abbrevSuffix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[2] : '';
     const keys = Object.keys(CLUB_ALIASES);
     const comp = keys.filter(
-      (k) => k.includes(' ') && CLUB_ALIASES[k] !== target && pad.includes(` ${k} `)
+      (k) =>
+        k.includes(' ') &&
+        CLUB_ALIASES[k] !== target &&
+        !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
+        pad.includes(` ${k} `)
     );
     comp.sort((a, b) => b.length - a.length);
     for (const k of comp) pad = pad.split(` ${k} `).join(' ');
@@ -881,8 +901,7 @@
       }
     }
     if (cands.some((k) => pad.includes(` ${k} `))) return true;
-    const m = c.match(/^(?:[a-z]|atl|vit|indep|ph)\s+([a-z]{5,}(?:\s+[a-z]{2,})?)$/);
-    return Boolean(m && pad.includes(` ${m[1]}`));
+    return Boolean(abbrevSuffix && pad.includes(` ${abbrevSuffix}`));
   }
 
   const _extractId = (obj, key) => {
@@ -6111,6 +6130,23 @@
     'extra_life',
     'game_end',
   ]);
+  const SOLO_GAMEPLAY_EVENTS = new Set([
+    'game_start',
+    'guess',
+    'hint',
+    'skip',
+    'give_up',
+    'extra_life',
+    'game_end',
+  ]);
+
+  function isPassAndPlayActive() {
+    try {
+      return Boolean(typeof window !== 'undefined' && window.FootyPassAndPlay?.isActive?.());
+    } catch (_) {
+      return false;
+    }
+  }
   const NAVIGATION_EVENTS = new Set(
     'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
       ','
@@ -6418,6 +6454,9 @@
   }
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+    if (SOLO_GAMEPLAY_EVENTS.has(eventName) && isPassAndPlayActive()) {
+      return;
+    }
     const cloneParams = () => (params && typeof params === 'object' ? { ...params } : {});
     if (heldEvents) {
       heldEvents.push([eventName, cloneParams(), queuedTimestamp]);
@@ -6561,7 +6600,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -6617,6 +6656,7 @@
 
   // Auto game start detection
   function detectGameStart(e) {
+    if (isPassAndPlayActive()) return;
     if (runtimeState.hasTrackedGameStart) {
       detachGameStartListeners();
       return;
@@ -7703,7 +7743,7 @@
           isBackInTime,
           guess: String(guessEl?.value || '').trim(),
         });
-        if (res?.skipped) {
+        if (res?.skipped || res?.simulated) {
           showStatus(previewNotice, true);
         } else {
           showStatus(successMsg, true);
@@ -8844,8 +8884,8 @@
     return entry.won ? '100%' : 'missed';
   }
 
-  function computeGameStatsData(gameId) {
-    const storage = new FootyStorage(gameId);
+  function computeGameStatsData(gameId, storageOpts) {
+    const storage = new FootyStorage(gameId, storageOpts);
     const stats = storage.getStats();
     const played = Number(stats.played) || 0;
     const won = Number(stats.won) || 0;
@@ -8957,7 +8997,7 @@
     const games = GAMES_REGISTRY.map((regEntry) => {
       const storage = new FootyStorage(regEntry.id, { dailyOnly: true });
       rawRecords.push(storage.getStats());
-      const data = computeGameStatsData(regEntry.id);
+      const data = computeGameStatsData(regEntry.id, { dailyOnly: true });
       totalPlayed += data.played;
       totalWon += data.won;
       if (data.bestStreak > bestGameStreak) bestGameStreak = data.bestStreak;
@@ -9100,7 +9140,7 @@
         `<h3 class="font-headline fa-lobby-stats-empty-title">${escapeStatsHtml(emptyTitle)}</h3>` +
         `<p class="fa-lobby-stats-empty-desc">${escapeStatsHtml(emptyDesc)}</p>` +
         (firstGame
-          ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
+          ? `<a href="${escapeStatsHtml(firstGame.href)}" class="font-headline fa-stats-share-btn fa-lobby-stats-cta" id="stats-lobby-start-btn" data-lobby-cta-game="${escapeStatsHtml(firstGame.id)}" data-lobby-cta-surface="empty_state"><span>${escapeStatsHtml(startFirstLabel)}</span><span aria-hidden="true">→</span></a>`
           : '') +
         `</div>`
       );
@@ -9144,7 +9184,7 @@
 
     const playActionHtml =
       game.status === 'unplayed' || game.status === 'in_progress'
-        ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+        ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-detail-play-btn" data-lobby-cta-game="${escapeStatsHtml(game.id)}" data-lobby-cta-surface="detail">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
         : '';
 
     return (
@@ -9220,7 +9260,7 @@
         const streakCls = d.streak > 0 ? 'fa-lobby-row-streak is-active' : 'fa-lobby-row-streak';
         const rightActionHtml =
           game.status === 'unplayed'
-            ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-stats-play-link" aria-label="${escapeStatsHtml(`${playNowLabel} ${game.name}`)}">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
+            ? `<a href="${escapeStatsHtml(game.href)}" class="fa-lobby-stats-play-link" data-lobby-cta-game="${escapeStatsHtml(game.id)}" data-lobby-cta-surface="row" aria-label="${escapeStatsHtml(`${playNowLabel} ${game.name}`)}">${escapeStatsHtml(playNowLabel)} <span aria-hidden="true">→</span></a>`
             : `<span class="fa-lobby-status-pill ${statusMeta.cls}">${escapeStatsHtml(statusMeta.label)}</span>`;
 
         return (
@@ -9312,6 +9352,22 @@
       if (!btn) return;
       const gid = btn.getAttribute('data-lobby-game-id');
       if (gid) selectGame(gid);
+    });
+
+    const bodyEl = $id('stats-lobby-body') || modal.querySelector?.('#stats-lobby-body');
+    bodyEl?.addEventListener?.('click', (e) => {
+      const ctaLink = e?.target?.closest?.('a[data-lobby-cta-game]');
+      if (!ctaLink) return;
+      const toGame = ctaLink.getAttribute('data-lobby-cta-game');
+      if (!toGame) return;
+      const surface = ctaLink.getAttribute('data-lobby-cta-surface') || 'modal';
+      trackEvent('stats_modal_game_click', {
+        game_id: 'lobby',
+        from_game: 'lobby',
+        to_game: toGame,
+        useBeacon: true,
+        extraDetails: `surface: ${surface}`,
+      });
     });
 
     // Expose lightweight hooks on modal for keyboard/unit-test drill-down verification
@@ -10400,10 +10456,25 @@
 
   function dismissChallengeBanner() {
     const b = $id('fa-challenge-banner');
-    if (b) b.remove ? b.remove() : b.classList?.add('hidden');
+    const wasInvalidBanner = Boolean(
+      b && !b.classList?.contains('hidden') && b.classList?.contains('fa-challenge-banner--invalid')
+    );
+    if (b) {
+      if (wasInvalidBanner) b.classList?.remove('fa-challenge-banner--invalid');
+      b.remove ? b.remove() : b.classList?.add('hidden');
+    }
     const active = runtimeState.activeChallenge;
-    if (!active) return;
     const meta = getActiveGameMetadata();
+    if (!active) {
+      if (wasInvalidBanner) {
+        trackEvent('challenge_banner_dismissed', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          extraDetails: 'invalid: true',
+        });
+      }
+      return;
+    }
     const slug = normSlug(meta.leagueSlug);
     const mGid = meta.gameId && meta.gameId !== 'lobby' ? meta.gameId : active.gameId;
     if (!matchesScope(active, mGid, meta.puzzleNum, slug)) return;
@@ -16263,7 +16334,7 @@
       trackEvent,
       trackOutreachReferralLanding,
       trackGuess: (params) => {
-        if (params?.isCorrect && !params?.isDuplicate) playSfx('correct');
+        if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
         return trackEvent('guess', params);
       },
       trackHint: _te('hint'),

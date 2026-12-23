@@ -227,17 +227,19 @@ class TestShortsScheduleParity(unittest.TestCase):
         self.assertEqual((chrono, content), (5, 5))
 
     def test_ugc_short_uses_operational_date_across_timezone_boundary(self):
-        """render_ugc_short.get_today_puzzle_day uses PLAYMAKER_TZ during the 21:00-23:59 UTC window."""
+        """render_ugc_short.get_today_puzzle_day uses PLAYMAKER_TZ (Asia/Jerusalem) during the 21:00-23:59 UTC window."""
+        # 2026-12-19 23:30 UTC is 2026-12-20 01:30 in Asia/Jerusalem (UTC+2)
+        utc_2330 = datetime.datetime(2026, 12, 19, 23, 30, 0, tzinfo=datetime.UTC)
 
         class _FakeDateTime(datetime.datetime):
             @classmethod
             def now(cls, tz=None):
-                utc_dt = cls(2026, 12, 19, 22, 30, 0, tzinfo=datetime.UTC)
                 if tz is not None:
-                    return utc_dt.astimezone(tz)
-                return cls(2026, 12, 19, 22, 30, 0)
+                    return utc_2330.astimezone(tz)
+                return utc_2330.replace(tzinfo=None)
 
         with patch.object(suu.datetime, "datetime", _FakeDateTime):
+            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 12, 20))
             self.assertEqual(
                 rugc.get_today_puzzle_day("passport_fc"),
                 _expected_from_fetch_daily(
@@ -451,6 +453,7 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
             # Ledger override on 2026-12-20 -> Day 49
             (datetime.date(2026, 12, 20), 49, False),
             # Cycle wrap after 2027-10-28 (launch 2026-11-02, cycleDays 360): 2027-10-29 -> Day 2
+            # Isolated from the rolling schedule ledger to verify modulo-360 fallback.
             (datetime.date(2027, 10, 29), 2, True),
             # Pre-launch date -> resolve_game_puzzle_ids returns (None, None) -> fallback Day 1
             (datetime.date(2026, 11, 1), 1, False),
@@ -465,13 +468,13 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
                 captured["output_mp4"] = output_mp4
                 return output_mp4
 
-            ledger_patch = (
+            ledger_ctx = (
                 patch("scripts.schedule_resolver.load_schedule_ledger", return_value={})
                 if isolate_ledger
                 else contextlib.nullcontext()
             )
             with (
-                ledger_patch,
+                ledger_ctx,
                 patch.object(rru, "acquire_recording_lock", return_value=None),
                 patch.object(rru, "release_recording_lock", return_value=None),
                 patch.object(rru, "get_operational_date", return_value=op_date),

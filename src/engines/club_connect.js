@@ -367,12 +367,14 @@ FootyUI.bootGamePermalink(
         hintBtn.setAttribute('aria-label', hintAria);
       }
 
+      // Update revealedCount synchronously so in-progress persistence captures unlocked cards
+      revealedCount = Math.max(revealedCount, index + 1);
+
       // Flip card
       setTimeout(
         () => {
           inner.classList.add('flipped');
           wrapper.classList.remove('card-current');
-          revealedCount++;
           const nextWrapper = document.getElementById(`card-wrapper-${index + 1}`);
           if (nextWrapper) nextWrapper.classList.add('card-current');
         },
@@ -596,15 +598,18 @@ FootyUI.bootGamePermalink(
       if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
 
+      // Score = number of cards needed (1 = perfect, 5 = barely got it / gave up)
+      // Capture before revealing remaining cards for the end-of-game board.
+      const cardsNeeded = Math.max(1, revealedCount);
+
       // Reveal all remaining cards
       for (let i = revealedCount; i < totalPlayers; i++) revealCard(i);
       setTimeout(() => markAnswerCards(won ? 'won' : 'lost'), 600);
 
       document.getElementById('fa-guess-panel').style.display = 'none';
 
-      // Score = number of cards needed (1 = perfect, 5 = barely got it / gave up)
       // For losses score = totalPlayers (all revealed, still wrong)
-      const score = won ? revealedCount : totalPlayers;
+      const score = won ? cardsNeeded : totalPlayers;
       const livesLeft = livesCtrl ? livesCtrl.get() : 0;
       const resolvedReason = !won ? reason || (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null;
 

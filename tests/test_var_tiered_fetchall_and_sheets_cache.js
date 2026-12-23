@@ -716,8 +716,8 @@ function runTests() {
       );
     }
 
-    // 3b. Free-tier grounded HTTP 429 (limit: 0) short-circuits remaining grounded steps with 0 sleep
-    // and immediately succeeds via ungrounded generateContent well within VAR_DEADLINE_MS
+    // 3b. Per-model free-tier HTTP 429 (bare limit: 0 without grounding error phrase) advances to next
+    // grounded model with 0 sleep and does NOT write a key-wide grounding cooldown
     {
       const freeTierClock = { now: 1500000 };
       const varSheet = createTrackedSheet([]);
@@ -736,17 +736,19 @@ function runTests() {
               { 'Retry-After': '15' }
             );
           }
-          assert.strictEqual(callNum, 2, 'Must jump straight to ungrounded gemini-3.5-flash-lite');
-          assert(url.includes('gemini-3.5-flash-lite:generateContent'));
-          assert.strictEqual(body.tools, undefined, 'Ungrounded fallback must omit tools');
           assert.strictEqual(
-            body.generationConfig.responseMimeType,
-            'application/json',
-            'Ungrounded fallback must request application/json'
+            callNum,
+            2,
+            'Must advance to next grounded model gemini-3.1-flash-lite'
+          );
+          assert(url.includes('gemini-3.1-flash-lite:generateContent'));
+          assert(
+            Array.isArray(body.tools) && body.tools[0].googleSearch,
+            'Per-model bare limit: 0 must keep googleSearch enabled for subsequent grounded models'
           );
           return makeGeminiOkResponse({
             accepted: true,
-            reason: 'Verified via ungrounded free-tier fallback.',
+            reason: 'Verified via secondary grounded model.',
             goals: 15,
             stat: '15 Goals',
           });
@@ -766,13 +768,19 @@ function runTests() {
       assert.strictEqual(
         freeEnv.fetchCalls.length,
         2,
-        'Free-tier limit: 0 grounded 429 must short-circuit to ungrounded on attempt 2'
+        'Per-model limit: 0 grounded 429 must advance to next grounded model on attempt 2'
       );
       assert.strictEqual(
         freeEnv.sleepCalls.length,
         0,
-        'Free-tier limit: 0 grounded 429 must not sleep before ungrounded fallback'
+        'Per-model limit: 0 grounded 429 must not sleep before next model'
       );
+      for (const k of freeEnv.mockCache.store.keys()) {
+        assert(
+          !k.startsWith('var_grounding_unavail_v1_'),
+          `Per-model bare limit: 0 must not write key-wide grounding cooldown, found ${k}`
+        );
+      }
       const timingLog = freeEnv.logs
         .map((l) => {
           try {
@@ -782,16 +790,16 @@ function runTests() {
           }
         })
         .find((o) => o && o.event === 'var_check_timing');
-      assert(timingLog, 'Expected timing log for free-tier ungrounded recovery');
-      assert.strictEqual(timingLog.modelUsed, 'gemini-3.5-flash-lite (Ungrounded)');
+      assert(timingLog, 'Expected timing log for secondary grounded model recovery');
+      assert.strictEqual(timingLog.modelUsed, 'gemini-3.1-flash-lite (Search Grounded)');
       assert.strictEqual(timingLog.tierUsed, 2);
       assert(
         timingLog.totalElapsedMs < 5000,
-        `Free-tier ungrounded recovery must stay fast, got ${timingLog.totalElapsedMs}ms`
+        `Secondary grounded recovery must stay fast, got ${timingLog.totalElapsedMs}ms`
       );
       assert(
         String(varSheet._rows[1][22]).includes('gemini-3.5-flash-lite (search=true) HTTP 429'),
-        'VAR Reviews error column should record the grounded 429 before ungrounded recovery'
+        'VAR Reviews error column should record the grounded 429 before secondary recovery'
       );
     }
 
@@ -899,8 +907,8 @@ function runTests() {
             error: '',
           }
         ),
-        true,
-        'Explicit limit: 0 429 must match isSearchGroundingUnavailableError_'
+        false,
+        'Bare per-model limit: 0 429 (without grounding phrase) must NOT match isSearchGroundingUnavailableError_'
       );
       assert.strictEqual(
         genericCheckEnv.sandbox.isSearchGroundingUnavailableError_(

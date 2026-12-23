@@ -95,6 +95,8 @@ jobs:
 
       - name: Install Video Engine Dependencies
         uses: ./.github/actions/setup-video-engine
+        with:
+          build: 'true'
 
       - name: Restore Automation State
         run: |

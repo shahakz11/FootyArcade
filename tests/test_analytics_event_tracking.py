@@ -320,6 +320,13 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Rarity Tier",
             "Rarest Pick",
             "Display Mode",
+            "League Pack",
+            "Lives Per Player",
+            "Winner",
+            "P1 Score",
+            "P2 Score",
+            "Reason",
+            "Round Number",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -333,7 +340,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v9_events", gas_content)
+        self.assertIn("sheet_headers_v10_events", gas_content)
         self.assertIn("payload.display_mode", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
@@ -370,6 +377,13 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.rarity_score",
             "payload.rarity_tier",
             "payload.rarest_pick",
+            "payload.league_pack",
+            "payload.lives_per_player",
+            "payload.winner",
+            "payload.p1_score",
+            "payload.p2_score",
+            "payload.reason",
+            "payload.round_number",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 

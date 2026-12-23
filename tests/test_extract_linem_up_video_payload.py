@@ -486,6 +486,71 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
             self.assertEqual(fallback_count, 1)
             self.assertEqual(cached_count, 15)
 
+    def test_spanish_payload_localization_has_zero_english_labels_or_decisions(self):
+        """Verifies lang='es' emits localized round labels, missing-starter tags, criteria, and stat margins."""
+        forbidden_english = (
+            "BATTLE",
+            "SHOWDOWN",
+            "CLASH",
+            "ANCHOR",
+            "CREATOR",
+            "MAESTRO",
+            "ENGINE",
+            "DEFENSIVE ROCK",
+            "(MISSING)",
+            "Career Peak",
+            "peak value",
+            "career G+A",
+            "career apps",
+            "Home Ground Advantage",
+            "Equal career stats",
+        )
+        for day in range(1, 6):
+            payload = self.extractor.extract_payload(game_day=day, lang="es")
+            self.assertEqual(payload["lang"], "es")
+            self.assertGreaterEqual(payload["outro_cta"]["duration_sec"], 3.4)
+            for r in payload["rounds"]:
+                label = r["round_label"]
+                criterion = r["decision"]["criterion"]
+                margin = r["decision"]["stat_margin"]
+                for token in forbidden_english:
+                    self.assertNotIn(token, label, f"Day {day} ES round_label leaked: {label}")
+                    self.assertNotIn(
+                        token, criterion, f"Day {day} ES criterion leaked: {criterion}"
+                    )
+                    self.assertNotIn(token, margin, f"Day {day} ES stat_margin leaked: {margin}")
+
+        # Verify missing-starter tag and all tie-breaker branches localize in Spanish
+        dummy_left = {
+            "player_id": 1,
+            "name": "Player A",
+            "position": "Right-Back",
+            "zone": "DEF",
+            "is_hidden_starter": True,
+            "peak_market_value": 10_000_000,
+            "career_goals": 5,
+            "career_assists": 5,
+            "career_apps": 100,
+        }
+        dummy_right = {
+            "player_id": 2,
+            "name": "Player B",
+            "position": "Right-Back",
+            "zone": "DEF",
+            "is_hidden_starter": False,
+            "peak_market_value": 10_000_000,
+            "career_goals": 5,
+            "career_assists": 5,
+            "career_apps": 100,
+        }
+        es_label, zone = self.extractor._determine_round_label(dummy_left, dummy_right, lang="es")
+        self.assertEqual(zone, "DEF")
+        self.assertEqual(es_label, "DUELO DE LATERALES DERECHOS (OCULTO)")
+
+        es_tie = self.extractor._calculate_decision(dummy_left, dummy_right, lang="es")
+        self.assertEqual(es_tie["criterion"], "Ventaja de Local")
+        self.assertEqual(es_tie["stat_margin"], "Estadísticas empatadas")
+
 
 if __name__ == "__main__":
     unittest.main()

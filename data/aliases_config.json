@@ -326,7 +326,8 @@
         "aliases": [
           "Atlético de Madrid",
           "Atlético",
-          "Atléti"
+          "Atléti",
+          "Atl. Madrid"
         ],
         "hidden": false
       },
@@ -498,6 +499,53 @@
         "display_name": "Häcken",
         "aliases": [
           "BK Häcken"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Dep. La Coruña",
+        "aliases": [
+          "Deportivo La Coruña",
+          "Deportivo de La Coruña",
+          "RC Deportivo La Coruña",
+          "RC Deportivo de La Coruña"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "R. Strasbourg",
+        "aliases": [
+          "RC Strasbourg",
+          "Strasbourg",
+          "RC Strasbourg Alsace",
+          "Racing Club de Strasbourg",
+          "Racing Strasbourg"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "G. Bordeaux",
+        "aliases": [
+          "Girondins de Bordeaux",
+          "FC Girondins de Bordeaux",
+          "Girondins Bordeaux"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Shakhtar D.",
+        "aliases": [
+          "Shakhtar Donetsk",
+          "FC Shakhtar Donetsk"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Vit. Guimarães",
+        "aliases": [
+          "Vitória Guimarães",
+          "Vitória SC",
+          "Vitória de Guimarães"
         ],
         "hidden": false
       }
