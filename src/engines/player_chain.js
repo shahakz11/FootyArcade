@@ -869,7 +869,7 @@ FootyUI.bootGamePermalink(
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: '#38bdf8',
-      defaultLives: INITIAL_LIVES,
+      initialLives: INITIAL_LIVES,
       anchorSelector: '#fa-guess-panel',
       getPuzzleNum: () => puzzleNum,
       getMaxBackDays: () => maxBackDays,
@@ -1228,12 +1228,6 @@ FootyUI.bootGamePermalink(
             badgeText = FootyI18n.t('pc_badge_skipped', 'SKIPPED');
           }
 
-          const pnpOwnerCls =
-            (isSolved || isInstant) && rec && rec.pnpOwner
-              ? rec.pnpOwner.index === 0
-                ? ' fa-pnp-claimed-p1'
-                : ' fa-pnp-claimed-p2'
-              : '';
           const pnpOwnerHtml =
             (isSolved || isInstant) &&
             rec &&
@@ -1241,7 +1235,11 @@ FootyUI.bootGamePermalink(
             window.FootyPassAndPlay?.renderOwnerBadgeHtml
               ? `${window.FootyPassAndPlay.renderOwnerBadgeHtml(rec.pnpOwner)} `
               : '';
-          nodeEl.className = `rounded-2xl border p-3.5 transition-all duration-300 relative ${borderClass}${pnpOwnerCls}`;
+          nodeEl.className = `rounded-2xl border p-3.5 transition-all duration-300 relative ${borderClass}`;
+          FootyEngineKit.applySlotOwnerClass?.(
+            nodeEl,
+            (isSolved || isInstant) && rec ? rec.pnpOwner : null
+          );
 
           const clubChipsHtml = step.active_clubs
             .map((c) => {
