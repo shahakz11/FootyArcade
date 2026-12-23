@@ -16,12 +16,6 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - optional in non-browser pipeline tests
     async_playwright = None
 from audio_sfx import build_audio_track, mux_audio_to_video
-from narration_tts import (
-    DEFAULT_MIN_CUE_GAP_SEC,
-    get_game_voice_script,
-    pre_synthesize_voice_script,
-    generate_narration_audio_track_from_cues,
-)
 from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import (
     FRAME_HEIGHT,
@@ -38,10 +32,7 @@ from scripts.brand_tokens import (
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
-    composite_caption_on_bgr_frame,
-    get_active_caption_text,
     open_rawvideo_ffmpeg_pipe,
-    render_caption_overlay,
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_uploader_utils import get_operational_date
@@ -119,48 +110,6 @@ def _decode_png_to_bgr_bytes(png_bytes, width, height):
     if frame.shape[1] != width or frame.shape[0] != height:
         frame = cv2.resize(frame, (width, height))
     return np.ascontiguousarray(frame).tobytes()
-
-
-def get_ui_recorder_cue_keys(game_id):
-    """Returns the exact voice cue keys triggered by record_real_ui_short.py for game_id."""
-    if game_id in ("top_transfers", "top_scorers"):
-        return (
-            "intro",
-            "guess_5",
-            "guess_5_reveal",
-            "guess_2",
-            "guess_2_reveal",
-            "cliffhanger",
-        )
-    if game_id == "club_connect":
-        return ("intro", "clue_1", "clue_2", "cliffhanger")
-    if game_id in ("transfer_destination", "player_chain", "passport_fc"):
-        return (
-            "intro",
-            "step_1",
-            "step_1_reveal",
-            "step_2",
-            "step_2_reveal",
-            "cliffhanger",
-        )
-    return ("intro", "cliffhanger")
-
-
-def filter_voice_script_for_ui_recorder(game_id, voice_script):
-    """Filters a game voice script down to only the cue keys actually triggered by the UI recorder."""
-    allowed_keys = set(get_ui_recorder_cue_keys(game_id))
-    return {k: v for k, v in voice_script.items() if k in allowed_keys}
-
-
-def compute_hold_frames_for_cue(
-    min_frames, cue_duration_sec, fps=30, gap_sec=DEFAULT_MIN_CUE_GAP_SEC
-):
-    """Computes capture_hold frame count so visuals stay aligned with non-overlapping cue audio."""
-    base_frames = max(0, int(min_frames))
-    if not cue_duration_sec or cue_duration_sec <= 0:
-        return base_frames
-    needed_frames = int(math.ceil((float(cue_duration_sec) + max(0.0, float(gap_sec))) * fps))
-    return max(base_frames, needed_frames)
 
 
 async def record_short_video(
@@ -431,22 +380,10 @@ async def record_short_video(
             frame_count = 0
             audio_events = []
             pipe_stdin = None
-            caption_schedule = []
-            caption_overlays = {}
 
             def add_frame(png_bytes):
                 nonlocal frame_count
                 raw_bytes = _decode_png_to_bgr_bytes(png_bytes, WIDTH, HEIGHT)
-                active_caption = get_active_caption_text(caption_schedule, frame_count / FPS)
-                if active_caption:
-                    overlay = caption_overlays.get(active_caption)
-                    if overlay is not None:
-                        base_bgr = np.frombuffer(raw_bytes, dtype=np.uint8).reshape(
-                            (HEIGHT, WIDTH, 3)
-                        )
-                        raw_bytes = np.ascontiguousarray(
-                            composite_caption_on_bgr_frame(base_bgr, overlay)
-                        ).tobytes()
                 pipe_stdin.write(raw_bytes)
                 frame_count += 1
 
@@ -456,31 +393,8 @@ async def record_short_video(
                     return
                 png_bytes = await page.screenshot(type="png", full_page=False, timeout=10000)
                 raw_bytes = _decode_png_to_bgr_bytes(png_bytes, WIDTH, HEIGHT)
-                if not caption_schedule:
-                    for _ in range(num_frames):
-                        pipe_stdin.write(raw_bytes)
-                        frame_count += 1
-                    return
-
-                base_bgr = None
-                hold_cache = {None: raw_bytes}
                 for _ in range(num_frames):
-                    active_caption = get_active_caption_text(caption_schedule, frame_count / FPS)
-                    frame_bytes = hold_cache.get(active_caption)
-                    if frame_bytes is None:
-                        overlay = caption_overlays.get(active_caption)
-                        if overlay is not None:
-                            if base_bgr is None:
-                                base_bgr = np.frombuffer(raw_bytes, dtype=np.uint8).reshape(
-                                    (HEIGHT, WIDTH, 3)
-                                )
-                            frame_bytes = np.ascontiguousarray(
-                                composite_caption_on_bgr_frame(base_bgr, overlay)
-                            ).tobytes()
-                        else:
-                            frame_bytes = raw_bytes
-                        hold_cache[active_caption] = frame_bytes
-                    pipe_stdin.write(frame_bytes)
+                    pipe_stdin.write(raw_bytes)
                     frame_count += 1
 
             async def set_timer_visible(visible=True):
@@ -672,70 +586,14 @@ async def record_short_video(
                 except Exception as e:
                     print(f"⚠️ Error extracting passport extra_data: {e}")
 
-            # Pre-synthesize only the voice clips triggered by the UI recorder (skipping unused cues like outro)
-            full_voice_script = get_game_voice_script(
-                game_id, target_name, extra_data=extra_data, lang=norm_lang
-            )
-            voice_script = filter_voice_script_for_ui_recorder(game_id, full_voice_script)
-            cue_placements = []
-
             with tempfile.TemporaryDirectory(
                 prefix=f"ui_short_{game_id}_{os.getpid()}_"
             ) as render_temp_dir:
-                voice_temp_dir = os.path.join(render_temp_dir, "voice_cues")
-                os.makedirs(voice_temp_dir, exist_ok=True)
                 raw_video_path = os.path.join(render_temp_dir, "raw_video.mp4")
                 wav_track_path = os.path.join(render_temp_dir, "master_audio.wav")
-                voice_wav_path = os.path.join(render_temp_dir, "voice.wav")
 
-                print("🎙️ Pre-synthesizing dynamic commentary cues...")
-                synthesized_cues = await pre_synthesize_voice_script(
-                    voice_script, voice_temp_dir, lang=norm_lang
-                )
-                for k, info in synthesized_cues.items():
-                    print(f'   [{k}]: "{info["text"]}" ({info["duration"]:.2f}s)')
-                    txt = info.get("text", "")
-                    if txt and txt not in caption_overlays:
-                        caption_overlays[txt] = render_caption_overlay(
-                            txt,
-                            width=WIDTH,
-                            height=HEIGHT,
-                        )
-
-                last_caption_end_sec = None
-
-                def trigger_voice_cue(cue_key):
-                    """Triggers synthesized voice cue at current timestamp and returns its duration."""
-                    nonlocal last_caption_end_sec
-                    if cue_key and cue_key in synthesized_cues:
-                        info = synthesized_cues[cue_key]
-                        if info.get("wav_path") and os.path.exists(info["wav_path"]):
-                            t_sec = frame_count / FPS
-                            dur = float(info.get("duration", 0.0))
-                            cue_placements.append((info["wav_path"], t_sec))
-                            start_sec = (
-                                t_sec
-                                if last_caption_end_sec is None
-                                else max(t_sec, last_caption_end_sec + DEFAULT_MIN_CUE_GAP_SEC)
-                            )
-                            end_sec = start_sec + dur
-                            last_caption_end_sec = end_sec
-                            cue_text = info.get("text", "")
-                            if cue_text:
-                                caption_schedule.append(
-                                    {"start": start_sec, "end": end_sec, "text": cue_text}
-                                )
-                            return dur
-                    return 0.0
-
-                async def make_guess(
-                    name, is_correct=True, do_countdown=True, cue_key=None, reveal_cue_key=None
-                ):
-                    # 1. Announce spoiler-free clue before countdown
-                    clue_start_frame = frame_count
-                    clue_dur = trigger_voice_cue(cue_key) if cue_key else 0.0
-
-                    # 2. Visual countdown widget
+                async def make_guess(name, is_correct=True, do_countdown=True):
+                    # 1. Visual countdown widget
                     if do_countdown:
                         await run_countdown(3)
 
@@ -779,35 +637,17 @@ async def record_short_video(
                     await capture_hold(2)
                     await page.click("#submit-btn")
 
-                    # Ensure pre-countdown clue finishes before triggering reveal narration
-                    if clue_dur > 0:
-                        clue_end_frame = clue_start_frame + compute_hold_frames_for_cue(
-                            0, clue_dur, fps=FPS
-                        )
-                        if frame_count < clue_end_frame:
-                            await capture_hold(clue_end_frame - frame_count)
-
                     # Emit audio SFX event for correct / wrong answer
                     current_t = frame_count / FPS
                     audio_events.append(("correct" if is_correct else "wrong", current_t))
 
-                    # 3. Trigger answer reveal cue ONLY after countdown finishes and guess submits
-                    resolved_reveal_key = reveal_cue_key
-                    if not resolved_reveal_key and cue_key:
-                        candidate_reveal = f"{cue_key}_reveal"
-                        if candidate_reveal in synthesized_cues:
-                            resolved_reveal_key = candidate_reveal
-                    reveal_dur = (
-                        trigger_voice_cue(resolved_reveal_key) if resolved_reveal_key else 0.0
-                    )
-
-                    # Display prominent centered modal feedback overlay (dynamically padded for reveal cue)
+                    # Display prominent centered modal feedback overlay
                     if is_es:
                         sub_title = "¡GRAN ACIERTO!" if is_correct else "¡NO ESTÁ EN LA LISTA!"
                     else:
                         sub_title = "GREAT GUESS!" if is_correct else "NOT ON THE LIST!"
                     await show_middle_feedback(is_correct=is_correct, message=sub_title)
-                    await capture_hold(compute_hold_frames_for_cue(22, reveal_dur, fps=FPS))
+                    await capture_hold(22)
                     await hide_middle_feedback()
                     await capture_hold(6)  # 0.2s transition hold
 
@@ -825,9 +665,8 @@ async def record_short_video(
 
                 try:
                     with open_rawvideo_ffmpeg_pipe(ffmpeg_cmd) as pipe_stdin:
-                        # Intro stage (dynamically padded to fit full intro hook narration without overlap)
-                        intro_dur = trigger_voice_cue("intro")
-                        await capture_hold(compute_hold_frames_for_cue(45, intro_dur, fps=FPS))
+                        # Intro stage (1.5s hold)
+                        await capture_hold(45)
 
                         # ----------------------------------------------------
                         # Game-Specific Automation Logic (2-Clue Lightning Format)
@@ -854,11 +693,9 @@ async def record_short_video(
                                     wrong_club,
                                     is_correct=False,
                                     do_countdown=True,
-                                    cue_key=f"clue_{idx}",
                                 )
 
-                            cliff_dur = trigger_voice_cue("cliffhanger")
-                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                            await capture_hold(120)
 
                         elif game_id == "top_transfers":
                             top5 = extra_data.get("transfers", [])[:5]
@@ -870,8 +707,6 @@ async def record_short_video(
                                     p5_name,
                                     is_correct=True,
                                     do_countdown=True,
-                                    cue_key="guess_5",
-                                    reveal_cue_key="guess_5_reveal",
                                 )
 
                             if len(top5) > 1:
@@ -881,8 +716,6 @@ async def record_short_video(
                                     p2_name,
                                     is_correct=True,
                                     do_countdown=True,
-                                    cue_key="guess_2",
-                                    reveal_cue_key="guess_2_reveal",
                                 )
 
                             await page.evaluate("""
@@ -894,8 +727,7 @@ async def record_short_video(
                                     tbody.children[2].style.opacity = "0.4";
                                 }
                             """)
-                            cliff_dur = trigger_voice_cue("cliffhanger")
-                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                            await capture_hold(120)
 
                         elif game_id == "transfer_destination":
                             transfers = extra_data.get("transfers", [])
@@ -906,8 +738,6 @@ async def record_short_video(
                                     prev_club_1,
                                     is_correct=True,
                                     do_countdown=True,
-                                    cue_key="step_1",
-                                    reveal_cue_key="step_1_reveal",
                                 )
 
                             if len(transfers) > 1:
@@ -917,28 +747,21 @@ async def record_short_video(
                                     prev_club_2,
                                     is_correct=True,
                                     do_countdown=True,
-                                    cue_key="step_2",
-                                    reveal_cue_key="step_2_reveal",
                                 )
 
-                            cliff_dur = trigger_voice_cue("cliffhanger")
-                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                            await capture_hold(120)
 
                         elif game_id == "top_scorers":
                             top5 = extra_data.get("scorers", [])[:5]
                             if len(top5) > 4:
                                 p5_name = top5[4]["player_name"]
                                 print(f"  ➜ Guessing #5: {p5_name}")
-                                await make_guess(
-                                    p5_name, is_correct=True, do_countdown=True, cue_key="guess_5"
-                                )
+                                await make_guess(p5_name, is_correct=True, do_countdown=True)
 
                             if len(top5) > 1:
                                 p2_name = top5[1]["player_name"]
                                 print(f"  ➜ Guessing #2: {p2_name}")
-                                await make_guess(
-                                    p2_name, is_correct=True, do_countdown=True, cue_key="guess_2"
-                                )
+                                await make_guess(p2_name, is_correct=True, do_countdown=True)
 
                             await page.evaluate("""
                                 const tbody = document.getElementById("table-body");
@@ -949,8 +772,7 @@ async def record_short_video(
                                     tbody.children[2].style.opacity = "0.4";
                                 }
                             """)
-                            cliff_dur = trigger_voice_cue("cliffhanger")
-                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                            await capture_hold(120)
 
                         elif game_id == "player_chain":
                             chain_data = await page.evaluate("DAILY_CHAIN_GAME")
@@ -971,7 +793,6 @@ async def record_short_video(
                                     step1_guess,
                                     is_correct=True,
                                     do_countdown=True,
-                                    cue_key="step_1",
                                 )
 
                             if len(steps) > 1:
@@ -989,11 +810,9 @@ async def record_short_video(
                                     step2_guess,
                                     is_correct=True,
                                     do_countdown=True,
-                                    cue_key="step_2",
                                 )
 
-                            cliff_dur = trigger_voice_cue("cliffhanger")
-                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                            await capture_hold(120)
 
                         elif game_id == "passport_fc":
                             passport_data = await page.evaluate("DAILY_PASSPORT_GAME")
@@ -1014,7 +833,6 @@ async def record_short_video(
                                     step1_guess,
                                     is_correct=True,
                                     do_countdown=True,
-                                    cue_key="step_1",
                                 )
 
                             if len(steps) > 1:
@@ -1030,29 +848,14 @@ async def record_short_video(
                                     step2_guess,
                                     is_correct=True,
                                     do_countdown=True,
-                                    cue_key="step_2",
                                 )
 
-                            cliff_dur = trigger_voice_cue("cliffhanger")
-                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                            await capture_hold(120)
                 finally:
                     await browser.close()
 
                 # Pipe is now closed and raw_video_path is finalized; synthesize audio and mux
                 total_dur = frame_count / FPS
-
-                print(
-                    f"🎙️ Building master narration track from {len(cue_placements)} cue placements..."
-                )
-                synthesized_voice = None
-                try:
-                    synthesized_voice = generate_narration_audio_track_from_cues(
-                        cue_placements, total_dur, voice_wav_path
-                    )
-                    if synthesized_voice:
-                        print(f"✅ Voiceover track ready: {synthesized_voice}")
-                except Exception as e:
-                    print(f"⚠️ Voiceover synthesis error: {e}. Falling back to pure SFX.")
 
                 music_bed = audio_path if (audio_path and os.path.exists(audio_path)) else None
                 if music_bed is None:
@@ -1063,7 +866,6 @@ async def record_short_video(
                     audio_events,
                     total_dur,
                     wav_track_path,
-                    voice_wav_path=synthesized_voice,
                     music_bed_path=music_bed,
                 )
 
@@ -1142,7 +944,7 @@ if __name__ == "__main__":
         "--lang",
         default="en",
         choices=["en", "es"],
-        help="Target language for video rendering and narration (default: en)",
+        help="Target language for video rendering and on-screen text (default: en)",
     )
     parser.add_argument(
         "--audio",

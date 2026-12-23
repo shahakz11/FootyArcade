@@ -1915,7 +1915,7 @@ def main():
         type=str,
         default="en",
         choices=["en", "es"],
-        help="Content language for rendering, narration, captions, and upload dedupe (en or es)",
+        help="Content language for rendering, captions, and upload dedupe (en or es)",
     )
     parser.add_argument(
         "--carousel-only",
