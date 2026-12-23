@@ -817,10 +817,67 @@ async function testPlayedWithMysteryIdPoolSeeding() {
   );
 }
 
+async function testTeammatesTypedExactHomonymFallback() {
+  const fredMid = findPlayerById(191614);
+  const fredFwd = findPlayerById(31005);
+  const tmRows = loadCsvRows('daily_teammates_games.csv');
+  const day7 = tmRows.find((r) => Number(r.game_day) === 7);
+  assert.ok(day7, 'Expected Teammates Day 7 in daily_teammates_games.csv');
+  const teammates = JSON.parse(day7.teammates);
+  const fredIdx = teammates.findIndex((t) => Number(t.player_id) === 191614);
+  assert.ok(fredIdx >= 0, 'Expected Fred (191614) in Teammates Day 7');
+  const ordered = [teammates[fredIdx], ...teammates.filter((_, i) => i !== fredIdx)];
+  const gameData = {
+    game_day: 7,
+    main_player: {
+      player_id: Number(day7.player_id),
+      name: day7.name,
+      nationality: day7.nationality,
+      position: day7.position,
+      peak_value_eur: Number(day7.peak_value_eur),
+      image_url: day7.image_url,
+    },
+    teammates: ordered,
+  };
+
+  // Place higher-value homonym Fred (31005) BEFORE target Fred (191614) in the pool
+  const env = createTemplateSandbox({
+    scriptCode: extractMainScript(teammatesTpl),
+    gameDataVar: 'TEAMMATES_DATA',
+    gameData,
+    playersList: [fredFwd, fredMid],
+  });
+
+  // 1. Explicitly selecting wrong homonym Fred (31005) from dropdown must still be rejected
+  env.getEl('guess-input').value = fredFwd.Name;
+  env.setSelected(fredFwd);
+  await env.sandbox.submitGuess();
+  assert.ok(
+    env.feedbacks.some(
+      (f) => f && f.isCorrect === false && f.canVar === false && f.gameId === 'teammates'
+    ),
+    'Explicitly selected wrong homonym Fred (31005) must be rejected'
+  );
+
+  // 2. Typing exact name "Fred" without selecting a dropdown row resolves to target Fred (191614)
+  env.getEl('guess-input').value = 'Fred';
+  env.setSelected(null);
+  await env.sandbox.submitGuess();
+  assert.ok(
+    env.toasts.some((t) => t.type === 'success'),
+    'Typing exact teammate name "Fred" without dropdown selection must match target Fred (191614)'
+  );
+  const saved = JSON.parse(env.store.__in_progress__);
+  assert.strictEqual(saved.roundResults.length, 1);
+  assert.strictEqual(saved.roundResults[0].player_id, 191614);
+  console.log('PASS: Teammates typed exact homonym fallback (Fred 191614 vs 31005)');
+}
+
 (async () => {
   await testPlayedWithDay100();
   await testPlayedWithMysteryIdPoolSeeding();
   await testTeammatesDays5_118_195();
+  await testTeammatesTypedExactHomonymFallback();
   await testTop10FallbackAliasMatching();
   console.log('ALL played_with_teammates_player_id TESTS PASSED');
 })().catch((err) => {
