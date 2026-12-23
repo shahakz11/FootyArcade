@@ -55,7 +55,6 @@ from scripts.render_helpers import (
     get_active_caption_text,
     get_font,
     get_n_minus_2_date,
-    mix_narration_over_bed,
     open_rawvideo_ffmpeg_pipe,
     prepare_narrated_audio_and_captions,
 )
@@ -778,76 +777,6 @@ def build_played_with_narration_cues(
         (f"I played with {joined}.", first_group_ts),
         ("Drop your guess in the comments!", cta_ts),
     ]
-
-
-def synthesize_played_with_narration(
-    puzzle_data: dict,
-    wav_output_path: str,
-    lang: str = "es",
-) -> str | None:
-    """Synthesizes concise Spanish narration WAV for Played With using edge-tts."""
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    steps = puzzle_data.get("steps", [])
-    if not steps:
-        return None
-    try:
-        from narration_tts import synthesize_text_to_wav
-    except Exception as e:
-        print(f"⚠️ Could not import narration_tts for Played With narration: {e}")
-        return None
-
-    teammate_names = [s.get("teammate_name", "") for s in steps[:5] if s.get("teammate_name")]
-    if norm_lang == "es":
-        if len(teammate_names) >= 2:
-            joined = ", ".join(teammate_names[:-1]) + f" y {teammate_names[-1]}"
-        else:
-            joined = ", ".join(teammate_names)
-        script = f"¿Quién soy? Jugué con {joined}. ¡Deja tu respuesta en comentarios!"
-    else:
-        if len(teammate_names) >= 2:
-            joined = ", ".join(teammate_names[:-1]) + f" and {teammate_names[-1]}"
-        else:
-            joined = ", ".join(teammate_names)
-        script = f"Who am I? I played with {joined}. Drop your guess in the comments!"
-
-    try:
-        import asyncio
-        import concurrent.futures
-        import inspect
-
-        coro_or_res = synthesize_text_to_wav(script, wav_output_path, rate="+12%", lang=norm_lang)
-        if inspect.isawaitable(coro_or_res):
-            try:
-                asyncio.get_running_loop()
-            except RuntimeError:
-                ok = asyncio.run(coro_or_res)
-            else:
-                with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-                    ok = pool.submit(asyncio.run, coro_or_res).result()
-        else:
-            ok = coro_or_res
-        if ok and os.path.exists(wav_output_path) and os.path.getsize(wav_output_path) > 0:
-            print(f"🎙️ Generated {norm_lang.upper()} narration WAV: {wav_output_path}")
-            return wav_output_path
-    except Exception as e:
-        print(f"⚠️ Narration synthesis warning ({norm_lang}): {e}")
-    return None
-
-
-def _mix_narration_and_music(
-    narration_wav: str, music_path: str | None, mixed_wav_path: str, duration: float
-) -> str:
-    """Mixes narration WAV over ducked background music (or returns narration WAV directly)."""
-    return mix_narration_over_bed(
-        narration_wav,
-        music_path,
-        mixed_wav_path,
-        duration,
-        bed_volume=0.22,
-        voice_volume=1.0,
-        loop_bed=True,
-        ffmpeg_exe=FFMPEG_EXE,
-    )
 
 
 def render_played_with_video(

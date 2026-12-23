@@ -33,8 +33,6 @@ try:
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
-        list_changed_paths as _list_changed_paths,
-        resolve_push_base_sha as _resolve_push_base_sha,
         run_detect_changes_cli as _run_detect_changes_cli,
     )
 except ImportError:
@@ -46,8 +44,6 @@ except ImportError:
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
-        list_changed_paths as _list_changed_paths,
-        resolve_push_base_sha as _resolve_push_base_sha,
         run_detect_changes_cli as _run_detect_changes_cli,
     )
 
@@ -84,46 +80,6 @@ def fetch_last_successful_deploy_sha(
         api_url=api_url,
         timeout=timeout,
         user_agent=user_agent,
-    )
-
-
-def resolve_push_base_sha(
-    current_sha: str,
-    before_sha: str = "",
-    repo: str = "",
-    token: str = "",
-    branch: str = "main",
-    workflow: str = DEFAULT_DEPLOY_WORKFLOW,
-    current_run_id: str = "",
-    repo_dir: str = ROOT_DIR,
-    user_agent: str = USER_AGENT,
-) -> tuple[str | None, str]:
-    """Resolve the best reachable diff base commit for a push event."""
-    return _resolve_push_base_sha(
-        current_sha=current_sha,
-        before_sha=before_sha,
-        repo=repo,
-        token=token,
-        branch=branch,
-        workflow=workflow,
-        current_run_id=current_run_id,
-        repo_dir=repo_dir,
-        user_agent=user_agent,
-    )
-
-
-def list_changed_gas_files(
-    current_sha: str,
-    base_sha: str | None = None,
-    repo_dir: str = ROOT_DIR,
-    watched_paths: tuple[str, ...] = GAS_WATCHED_PATHS,
-) -> list[str]:
-    """Return watched Apps Script paths modified between base_sha and current_sha."""
-    return _list_changed_paths(
-        current_sha=current_sha,
-        watched_paths=watched_paths,
-        base_sha=base_sha,
-        repo_dir=repo_dir,
     )
 
 

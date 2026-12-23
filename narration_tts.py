@@ -60,8 +60,6 @@ PRONUNCIATION_REPLACEMENTS_ES = (
     (r"\bXI\b", "once", 0),
 )
 
-PRONUNCIATION_REPLACEMENTS = PRONUNCIATION_REPLACEMENTS_EN
-
 
 def get_voice_for_lang(lang="en", voice=None):
     """Resolves the edge-tts voice for the given language unless an explicit voice override is set."""

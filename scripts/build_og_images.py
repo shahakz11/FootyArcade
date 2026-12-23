@@ -25,7 +25,6 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT_DIR / "assets"
-OG_DIR = ASSETS_DIR / "og"
 WIDTH = 1200
 HEIGHT = 630
 
