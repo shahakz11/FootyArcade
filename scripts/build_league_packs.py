@@ -22,6 +22,7 @@ import shutil
 import sys
 import unicodedata
 from collections import defaultdict
+from functools import lru_cache
 
 try:
     csv.field_size_limit(sys.maxsize)
@@ -361,21 +362,58 @@ BIG5_EXTRA_CLUBS: dict[str, tuple[str, ...]] = {
 }
 
 
-def _norm_text(val: str) -> str:
-    if not val:
-        return ""
+_NORM_NON_ALNUM_SPACE_RE = re.compile(r"[^a-z0-9 ]+")
+_MULTI_SPACE_RE = re.compile(r"\s+")
+_SLUG_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+
+
+@lru_cache(maxsize=65536)
+def _norm_text_cached(val: str) -> str:
     s = val.replace("\u0131", "i").replace("\u0130", "i").lower()
     s = unicodedata.normalize("NFD", s)
     s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
-    s = re.sub(r"[^a-z0-9 ]+", " ", s)
-    return re.sub(r"\s+", " ", s).strip()
+    s = _NORM_NON_ALNUM_SPACE_RE.sub(" ", s)
+    return _MULTI_SPACE_RE.sub(" ", s).strip()
+
+
+def _norm_text(val: str) -> str:
+    if not val:
+        return ""
+    return _norm_text_cached(val if type(val) is str else str(val))
+
+
+_norm_text.cache_info = _norm_text_cached.cache_info
+_norm_text.cache_clear = _norm_text_cached.cache_clear
+
+
+@lru_cache(maxsize=65536)
+def _slugify_cached(val: str) -> str:
+    return _SLUG_NON_ALNUM_RE.sub("-", _norm_text_cached(val)).strip("-")
 
 
 def _slugify(val: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", _norm_text(val)).strip("-")
+    if not val:
+        return ""
+    return _slugify_cached(val if type(val) is str else str(val))
 
 
-def _build_club_matcher(transfer_clubs: list[str], alias_map: dict[str, str]) -> set[str]:
+_slugify.cache_info = _slugify_cached.cache_info
+_slugify.cache_clear = _slugify_cached.cache_clear
+
+
+def _build_alias_reverse_index(alias_map: dict[str, str]) -> dict[str, set[str]]:
+    """Map normalized canonical club names to sets of normalized aliases."""
+    reverse_index: dict[str, set[str]] = defaultdict(set)
+    for raw_alias, canon_name in alias_map.items():
+        reverse_index[_norm_text(canon_name)].add(_norm_text(raw_alias))
+    return reverse_index
+
+
+def _build_club_matcher(
+    transfer_clubs: list[str],
+    alias_map: dict[str, str],
+    alias_reverse_index: dict[str, set[str]] | None = None,
+) -> set[str]:
     """Return a set of normalized club names matching any club in transfer_clubs."""
     matched: set[str] = set()
     canonical_targets: set[str] = set()
@@ -388,12 +426,16 @@ def _build_club_matcher(transfer_clubs: list[str], alias_map: dict[str, str]) ->
             matched.add(_norm_text(syn))
         canon = alias_map.get(club.lower()) or alias_map.get(norm)
         if canon:
-            canonical_targets.add(_norm_text(canon))
-            matched.add(_norm_text(canon))
+            norm_canon = _norm_text(canon)
+            canonical_targets.add(norm_canon)
+            matched.add(norm_canon)
     canonical_targets.update(matched)
-    for raw_alias, canon_name in alias_map.items():
-        if _norm_text(canon_name) in canonical_targets:
-            matched.add(_norm_text(raw_alias))
+    if alias_reverse_index is None:
+        alias_reverse_index = _build_alias_reverse_index(alias_map)
+    for target in canonical_targets:
+        aliases = alias_reverse_index.get(target)
+        if aliases:
+            matched.update(aliases)
     return matched
 
 
@@ -469,6 +511,7 @@ def _build_league_club_matchers(
                             if cname:
                                 linem_clubs[cfg["slug"]].add(cname)
 
+    alias_reverse_index = _build_alias_reverse_index(alias_map)
     matchers: dict[str, set[str]] = {}
     for cfg in league_configs:
         if cfg.get("hub_type") == "international":
@@ -480,7 +523,9 @@ def _build_league_club_matchers(
             + sorted(scorers_clubs.get(slug, set()))
             + sorted(linem_clubs.get(slug, set()))
         )
-        matchers[slug] = _build_club_matcher(seed_clubs, alias_map)
+        matchers[slug] = _build_club_matcher(
+            seed_clubs, alias_map, alias_reverse_index=alias_reverse_index
+        )
     return matchers
 
 
