@@ -4,6 +4,15 @@ import { runtimeState } from './state.js';
 export const $id = (s) => document.getElementById(s);
 export const $el = (t) => document.createElement(t);
 
+export const _once = (fn) => {
+  let p;
+  return () =>
+    (p ??= fn().catch((err) => {
+      p = null;
+      throw err;
+    }));
+};
+
 // ── Global Configuration ──────────────────────────────────
 export const FEEDBACK_WEBHOOK_URL =
   'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';

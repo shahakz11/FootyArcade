@@ -43,6 +43,15 @@
   const $id = (s) => document.getElementById(s);
   const $el = (t) => document.createElement(t);
 
+  const _once = (fn) => {
+    let p;
+    return () =>
+      (p ??= fn().catch((err) => {
+        p = null;
+        throw err;
+      }));
+  };
+
   // ── Global Configuration ──────────────────────────────────
   const FEEDBACK_WEBHOOK_URL =
     'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
@@ -2476,6 +2485,16 @@
       item.style.opacity = '0';
       setTimeout(() => item.remove(), 300);
     }, 2200);
+  }
+
+  function notifyLoadError() {
+    toast(_tKey('load_err', 'Offline.'), 'error');
+  }
+
+  function _bindLazy(target, load, names) {
+    for (const name of names.split(',')) {
+      target[name] = (...args) => load().then((m) => m[name](...args), notifyLoadError);
+    }
   }
 
   // ── Module: src/footy-ui/js/dropdown.js ──
@@ -13623,7 +13642,10 @@
     if (typeof globalThis !== 'undefined' && globalThis.FootyScorecardImage) {
       return Promise.resolve(globalThis.FootyScorecardImage);
     }
-    return (_scorecardModPromise ??= import('./scorecard-image.js'));
+    return (_scorecardModPromise ??= import('./scorecard-image.js').catch((err) => {
+      _scorecardModPromise = null;
+      throw err;
+    }));
   }
 
   function _buildGameScorecardPayload(opts, resolvedGameId, resolvedPuzzleNum) {
@@ -16128,6 +16150,7 @@
       formatSolveTime,
       createSolveTimer,
       toast,
+      notifyLoadError,
       confirm: confirmModal,
       showFeedback,
       openFeedback,

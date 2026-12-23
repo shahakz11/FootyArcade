@@ -358,9 +358,14 @@
         : `${path.includes('/es/games/') ? '../../games/' : '../games/'}footy-pass-and-play.min.js`;
       pnpPromise = new Promise((res, rej) => {
         const s = document.createElement('script');
+        const fail = (err) => {
+          pnpPromise = null;
+          s.remove?.();
+          rej(err || new Error('Pass & Play load failed'));
+        };
         s.src = url;
-        s.onload = () => (getPnp() ? res(getPnp()) : rej());
-        s.onerror = rej;
+        s.onload = () => (getPnp() ? res(getPnp()) : fail());
+        s.onerror = fail;
         target.appendChild(s);
       });
       return pnpPromise;
@@ -1244,7 +1249,7 @@
               },
             })
           )
-          .catch(() => {});
+          .catch(() => FootyUI?.notifyLoadError?.());
       $('pnp-trigger-btn')?.addEventListener('click', openPnp);
       try {
         if (new URLSearchParams(window.location?.search || '').get('mode') === 'pass-and-play') {
