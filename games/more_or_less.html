@@ -56,14 +56,14 @@ content="Play our daily 10-round football Higher or Lower stats quiz. Predict Mo
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=28" />
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=28" />
+<link rel="stylesheet" href="../games/tailwind.min.css?v=29" />
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=29" />
 <link rel="modulepreload" href="../games/chunks/chunk-NJ3UISS2.js"/>
 <link rel="modulepreload" href="../games/chunks/chunk-UP5QNLIC.js"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=28"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=28" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=29"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=29" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=28"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=29"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -968,9 +968,9 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=28"></script>
-<script type="module" src="../games/footy-ui.min.js?v=28"></script>
-<script defer src="../games/footy-permalink.min.js?v=28"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=29"></script>
+<script type="module" src="../games/footy-ui.min.js?v=29"></script>
+<script defer src="../games/footy-permalink.min.js?v=29"></script>
 
 <script id="daily-game-data">
         const DAILY_MOREORLESS_GAME = {"game_day": 12, "total_rounds": 10, "chain": [{"player_id": 393323, "name": "Brenden Aaronson", "nationality": "United States", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/393323-1691614083.jpg?lm=1", "stat_key": "club.goals", "stat_value": 33, "flag": "🇺🇸"}, {"player_id": 197300, "name": "Federico Bernardeschi", "nationality": "Italy", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/197300-1740819052.jpg?lm=1", "stat_key": "international.caps", "stat_value": 39, "flag": "🇮🇹"}, {"player_id": 318077, "name": "Lucas Torreira", "nationality": "Uruguay", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/318077-1671110829.png?lm=1", "stat_key": "club.assists", "stat_value": 26, "flag": "🇺🇾"}, {"player_id": 260827, "name": "Joachim Andersen", "nationality": "Denmark", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/260827-1668183482.jpg?lm=1", "stat_key": "international.caps", "stat_value": 43, "flag": "🇩🇰"}, {"player_id": 231289, "name": "Otávio", "nationality": "Portugal", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/231289-1668697777.jpg?lm=1", "stat_key": "overall.total_goals", "stat_value": 60, "flag": "🇵🇹"}, {"player_id": 127048, "name": "Cédric Bakambu", "nationality": "DR Congo", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/127048-1766415258.jpg?lm=1", "stat_key": "club.assists", "stat_value": 46, "flag": "🇨🇩"}, {"player_id": 315779, "name": "Christian Pulisic", "nationality": "United States", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/315779-1691696699.jpg?lm=1", "stat_key": "international.goals", "stat_value": 32, "flag": "🇺🇸"}, {"player_id": 354361, "name": "Frank Anguissa", "nationality": "Cameroon", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/354361-1695026237.jpg?lm=1", "stat_key": "club.assists", "stat_value": 25, "flag": "🇨🇲"}, {"player_id": 3455, "name": "Zlatan Ibrahimović", "nationality": "Sweden", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/3455-1579506060.jpg?lm=1", "stat_key": "international.goals", "stat_value": 62, "flag": "🇸🇪"}, {"player_id": 96828, "name": "Simone Zaza", "nationality": "Italy", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/96828-1596184084.jpg?lm=1", "stat_key": "international.caps", "stat_value": 18, "flag": "🇮🇹"}, {"player_id": 182712, "name": "João Cancelo", "nationality": "Portugal", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/182712-1675080937.jpg?lm=1", "stat_key": "international.goals", "stat_value": 12, "flag": "🇵🇹"}]};
@@ -992,7 +992,7 @@ CLOSE
         
     </script>
 
-<script defer src="../games/footy-engine-kit.min.js?v=28"></script>
-<script defer src="../games/engines/more_or_less.min.js?v=28"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=29"></script>
+<script defer src="../games/engines/more_or_less.min.js?v=29"></script>
 </body>
 </html>
