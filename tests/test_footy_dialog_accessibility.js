@@ -361,6 +361,73 @@ function createHarness(lang = 'en') {
   );
 }
 
+// ── Test 1b: FootyDialog.focusView helper (selector, element, hidden fallback, empty dialog tabindex="-1", closed no-op) ──
+{
+  const h = createHarness('en');
+  assert.strictEqual(
+    typeof h.FootyUI.FootyDialog.focusView,
+    'function',
+    'FootyDialog.focusView must be exported'
+  );
+
+  const dlg = h.createMockElement('test-view-dialog', 'div');
+  const btnA = h.createMockElement('view-btn-a', 'button');
+  const btnB = h.createMockElement('view-btn-b', 'button');
+  const hiddenBtn = h.createMockElement('view-btn-hidden', 'button');
+  hiddenBtn.classList.add('hidden');
+  dlg.appendChild(btnA);
+  dlg.appendChild(btnB);
+  dlg.appendChild(hiddenBtn);
+  h.body.appendChild(dlg);
+
+  const outsideTrigger = h.createMockElement('view-trigger', 'button');
+  h.main.appendChild(outsideTrigger);
+  outsideTrigger.focus();
+
+  // Closed dialog is a no-op
+  assert.strictEqual(
+    h.FootyUI.FootyDialog.focusView(dlg, '#view-btn-b'),
+    null,
+    'focusView must return null and not move focus when dialog is not open'
+  );
+  assert.strictEqual(h.doc.activeElement, outsideTrigger);
+
+  // Open dialog -> initial focus on btnA
+  h.FootyUI.FootyDialog.open(dlg, { triggerEl: outsideTrigger });
+  assert.strictEqual(h.doc.activeElement, btnA);
+
+  // Focus by selector
+  const focusedBySel = h.FootyUI.FootyDialog.focusView(dlg, '#view-btn-b');
+  assert.strictEqual(focusedBySel, btnB);
+  assert.strictEqual(h.doc.activeElement, btnB);
+
+  // Hidden target falls back to first visible focusable element (btnA)
+  const focusedFallback = h.FootyUI.FootyDialog.focusView(dlg, '#view-btn-hidden');
+  assert.strictEqual(focusedFallback, btnA);
+  assert.strictEqual(h.doc.activeElement, btnA);
+
+  // Direct element target (including heading with tabindex="-1")
+  const heading = h.createMockElement('view-heading', 'h2');
+  heading.setAttribute('tabindex', '-1');
+  dlg.appendChild(heading);
+  const focusedHeading = h.FootyUI.FootyDialog.focusView(dlg, heading);
+  assert.strictEqual(focusedHeading, heading);
+  assert.strictEqual(h.doc.activeElement, heading);
+
+  // Empty dialog (no focusable controls) falls back to dialog element with tabindex="-1"
+  dlg.innerHTML = '';
+  const focusedContainer = h.FootyUI.FootyDialog.focusView(dlg, '#nonexistent');
+  assert.strictEqual(focusedContainer, dlg);
+  assert.strictEqual(dlg.getAttribute('tabindex'), '-1');
+  assert.strictEqual(h.doc.activeElement, dlg);
+
+  // Closing removes added tabindex="-1" and restores focus to trigger
+  h.FootyUI.FootyDialog.close(dlg);
+  assert.strictEqual(dlg.getAttribute('tabindex'), null);
+  assert.strictEqual(h.doc.activeElement, outsideTrigger);
+  console.log('✓ Test 1b passed: FootyDialog.focusView helper and fallbacks');
+}
+
 // ── Test 2: Feedback modal EN & ES labels, close aria-label, focus restore ──
 {
   const hEn = createHarness('en');
