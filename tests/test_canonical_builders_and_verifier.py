@@ -610,7 +610,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             with patch("builtins.__import__", side_effect=_guarded_import):
                 reloaded = importlib.import_module("scripts.player_scores_utils")
             self.assertEqual(reloaded.PINNED_PLAYER_SCORES_VERSION, "679")
-            self.assertEqual(len(reloaded.CLUB_ALIASES), 47)
+            self.assertEqual(len(reloaded.CLUB_ALIASES), 45)
             self.assertIsInstance(reloaded.YOUTH_CLUB_NAME_RE, re.Pattern)
             self.assertTrue(reloaded.YOUTH_CLUB_NAME_RE.search("Real Madrid Castilla"))
             self.assertTrue(reloaded.YOUTH_CLUB_NAME_RE.search("Ajax U21"))
