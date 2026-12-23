@@ -18,6 +18,8 @@ from http.server import HTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from tests._playwright_e2e_helpers import PageErrorGuard, install_external_route_blocker
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
@@ -105,6 +107,30 @@ class TestChallengeLinksE2E(unittest.TestCase):
         self.addCleanup(ctx.close)
         return page, page_errors, blocked_external_urls
 
+    def _new_guarded_page(self, viewport: dict[str, int] | None = None):
+        """Create an offline-isolated page monitored by PageErrorGuard."""
+        ctx = self.browser.new_context(
+            viewport=viewport or {"width": 1280, "height": 800},
+            service_workers="block",
+        )
+        ctx.add_init_script(
+            """
+            localStorage.setItem('playmaker_cookie_consent', 'denied');
+            localStorage.setItem(
+              'fa_cookie_consent_v1',
+              JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
+            );
+            for (const gid of ['played_with', 'top_transfers', 'more_or_less', 'club_connect', 'teammates']) {
+              localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
+            }
+            """
+        )
+        page = ctx.new_page()
+        guard = PageErrorGuard(page)
+        install_external_route_blocker(page, guard.blocked_external_requests)
+        self.addCleanup(ctx.close)
+        return page, guard
+
     def _assert_no_page_errors(self, page_errors: list[str], context_label: str):
         self.assertEqual(
             page_errors,
@@ -127,14 +153,15 @@ class TestChallengeLinksE2E(unittest.TestCase):
         lives: int,
         won: bool,
         outcome: str,
+        solve_time_sec: int | None = None,
     ):
         """Open the real FootyModal with the active game's metadata to trigger #fa-modal-h2h."""
         page.evaluate(
             """
-            ({ score, maxScore, lives, won, outcome }) => {
+            ({ score, maxScore, lives, won, outcome, solveTimeSec }) => {
               const meta = window.FootyUI.getActiveGameMetadata();
               const modal = new window.FootyUI.FootyModal({});
-              modal.show({
+              const opts = {
                 gameId: meta.gameId,
                 puzzleNum: meta.puzzleNum,
                 won,
@@ -145,7 +172,11 @@ class TestChallengeLinksE2E(unittest.TestCase):
                 initialLives: 5,
                 streak: won ? 1 : 0,
                 skipConfetti: true,
-              });
+              };
+              if (solveTimeSec != null) {
+                opts.solveTimeSec = solveTimeSec;
+              }
+              modal.show(opts);
             }
             """,
             {
@@ -154,6 +185,7 @@ class TestChallengeLinksE2E(unittest.TestCase):
                 "lives": lives,
                 "won": won,
                 "outcome": outcome,
+                "solveTimeSec": solve_time_sec,
             },
         )
         page.wait_for_selector("#fa-modal-h2h", state="visible", timeout=5000)
@@ -592,6 +624,62 @@ class TestChallengeLinksE2E(unittest.TestCase):
                     self.assertEqual((back_btn.text_content() or "").strip(), expected_back_label)
 
                     self._assert_no_page_errors(page_errors, f"{route} H2H {expected_verdict}")
+
+    def test_h2h_solve_time_tiebreaker_en_and_es(self):
+        """Equal score and lives resolve via solveTimeSec displaying WON ON TIME (EN) and GANADO POR TIEMPO (ES)."""
+        cases = (
+            {
+                "lang": "en",
+                "route": "/games/played_with.html",
+                "challenger": {"v": 1, "s": 5, "m": 5, "l": 3, "o": "w", "n": "Alex", "t": 95},
+                "player_time_sec": 42,
+                "expected_player_time": "0:42",
+                "expected_challenger_time": "1:35",
+                "expected_tie_phrase": "WON ON TIME",
+            },
+            {
+                "lang": "es",
+                "route": "/es/games/top_transfers.html",
+                "challenger": {"v": 1, "s": 10, "m": 10, "l": 3, "o": "w", "n": "Sofía", "t": 125},
+                "player_time_sec": 61,
+                "expected_player_time": "1:01",
+                "expected_challenger_time": "2:05",
+                "expected_tie_phrase": "GANADO POR TIEMPO",
+            },
+        )
+        for cfg in cases:
+            with self.subTest(lang=cfg["lang"], route=cfg["route"]):
+                challenger = cfg["challenger"]
+                encoded = _encode_raw_challenge_payload(challenger)
+                page, guard = self._new_guarded_page()
+                page.goto(
+                    f"{self.base_url}{cfg['route']}#c={encoded}",
+                    wait_until="networkidle",
+                )
+                page.locator("#fa-challenge-banner").wait_for(state="visible", timeout=5000)
+
+                self._show_result_modal(
+                    page,
+                    score=challenger["s"],
+                    max_score=challenger["m"],
+                    lives=challenger["l"],
+                    won=True,
+                    outcome="win",
+                    solve_time_sec=cfg["player_time_sec"],
+                )
+
+                h2h = page.locator("#fa-modal-h2h")
+                self.assertTrue(h2h.is_visible())
+                self.assertEqual(h2h.get_attribute("data-verdict"), "win")
+
+                verdict_text = h2h.locator(".fa-h2h-verdict").inner_text().strip().upper()
+                self.assertIn(cfg["expected_tie_phrase"], verdict_text)
+
+                h2h_text = h2h.inner_text()
+                self.assertIn(cfg["expected_player_time"], h2h_text)
+                self.assertIn(cfg["expected_challenger_time"], h2h_text)
+
+                guard.assert_no_errors(f"solveTimeSec tie-breaker {cfg['route']}")
 
 
 if __name__ == "__main__":

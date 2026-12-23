@@ -2828,6 +2828,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
 
   // 24. Replay FootyStorage wrapper: pre/post-boot construction, in-memory session, localStorage preservation, dailyOnly bypass
   {
+    const today = new Date().toISOString().slice(0, 10);
     const mockPack = {
       league: 'premier-league',
       name_en: 'Premier League',
@@ -2850,7 +2851,6 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       fetchImpl: async (url) => responder(url),
     });
 
-    const today = new Date().toISOString().slice(0, 10);
     const originalLeaguePayload = JSON.stringify({
       played: 3,
       won: 3,
