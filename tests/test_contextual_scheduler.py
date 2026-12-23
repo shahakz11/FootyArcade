@@ -16,7 +16,7 @@ import sys
 import json
 import tempfile
 import unittest
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
@@ -25,13 +25,16 @@ if BASE_DIR not in sys.path:
 import fetch_daily
 from scripts.sync_fixtures_calendar import validate_fixtures, load_fixtures
 from scripts.contextual_puzzle_scheduler import (
+    DEFAULT_START_DATE,
     LEDGER_FILE,
     audit_schedule_freeze,
     build_schedule_ledger,
     canonicalize_club_name,
     canonicalize_competition_name,
     load_active_games,
+    load_fixtures_map,
     load_puzzle_metadata,
+    resolve_total_days,
 )
 from scripts.schedule_resolver import LEDGER_CUTOVER_DATE, resolve_puzzle_ids
 from scripts import build_trivia_and_answers, verify_daily_puzzles
@@ -76,8 +79,32 @@ class TestContextualScheduler(unittest.TestCase):
         )
 
     def test_schedule_ledger_completeness(self):
-        """Validates that ledger covers 365 days with all active games.json modes assigned valid puzzle numbers."""
-        self.assertEqual(len(self.ledger), 365, "Schedule ledger must contain exactly 365 days")
+        """Validates that ledger covers >= 365 contiguous days with >= 180d forward horizon and all active modes."""
+        self.assertGreaterEqual(
+            len(self.ledger), 365, "Schedule ledger must contain at least 365 days"
+        )
+        sorted_dates = sorted(self.ledger.keys())
+        min_date = date.fromisoformat(sorted_dates[0])
+        max_date = date.fromisoformat(sorted_dates[-1])
+        self.assertEqual(
+            min_date,
+            DEFAULT_START_DATE,
+            f"Schedule ledger must start on {DEFAULT_START_DATE.isoformat()}, got {min_date.isoformat()}",
+        )
+        self.assertEqual(
+            (max_date - min_date).days + 1,
+            len(sorted_dates),
+            "Schedule ledger must contain contiguous daily entries with no date gaps",
+        )
+        utc_today = datetime.now(UTC).date()
+        forward_days = (max_date - utc_today).days
+        self.assertGreaterEqual(
+            forward_days,
+            180,
+            f"Schedule ledger forward horizon ({max_date.isoformat()}) is only {forward_days} days "
+            f"ahead of UTC today ({utc_today.isoformat()}); expected >= 180 days. "
+            "Run: python3 scripts/contextual_puzzle_scheduler.py --generate --min-forward-days 365",
+        )
         with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
             raw_games = json.load(f)
         expected_games = [g for g in raw_games if g.get("id") and g.get("status") != "coming_soon"]
@@ -100,10 +127,143 @@ class TestContextualScheduler(unittest.TestCase):
                 )
 
     def test_100_day_freeze_constraint(self):
-        """Audits all 365 days and asserts zero puzzle-ID and entity freeze violations across all active games."""
+        """Audits the full schedule ledger and asserts zero puzzle-ID and entity freeze violations."""
         valid, issues = audit_schedule_freeze(self.ledger)
         self.assertTrue(valid, f"Schedule ledger violated freeze constraints: {issues}")
-        self.assertEqual(len(issues), 0, "There must be 0 freeze issues across 365 days")
+        self.assertEqual(
+            len(issues), 0, f"There must be 0 freeze issues across all {len(self.ledger)} days"
+        )
+
+    def test_video_engine_ledger_single_source_parity(self):
+        """Guards that video_engine/public/data links to data/ or matches puzzle_schedule_ledger.json byte-for-byte."""
+        root_data_dir = os.path.join(BASE_DIR, "data")
+        video_data_dir = os.path.join(BASE_DIR, "video_engine", "public", "data")
+        video_ledger_path = os.path.join(video_data_dir, "puzzle_schedule_ledger.json")
+
+        self.assertTrue(
+            os.path.exists(video_ledger_path),
+            f"Missing video engine schedule ledger at {video_ledger_path}",
+        )
+        if os.path.islink(video_data_dir):
+            self.assertEqual(
+                os.path.realpath(video_data_dir),
+                os.path.realpath(root_data_dir),
+                "video_engine/public/data symlink must resolve to root data/",
+            )
+            self.assertEqual(
+                os.path.realpath(video_ledger_path),
+                os.path.realpath(LEDGER_FILE),
+                "video_engine/public/data/puzzle_schedule_ledger.json must resolve to data/puzzle_schedule_ledger.json",
+            )
+        else:
+            with open(LEDGER_FILE, "rb") as f_root, open(video_ledger_path, "rb") as f_video:
+                self.assertEqual(
+                    f_video.read(),
+                    f_root.read(),
+                    "Dereferenced video_engine/public/data/puzzle_schedule_ledger.json drifted from "
+                    "data/puzzle_schedule_ledger.json; restore the ../../data symlink or resync.",
+                )
+
+    def test_rolling_forward_horizon_and_days_backward_compat(self):
+        """Verifies min_forward_days extends beyond 365 days while fixed total_days remains backward compatible."""
+        freeze_date = date(2026, 12, 23)
+        expected_total = resolve_total_days(
+            start_date=DEFAULT_START_DATE,
+            total_days=365,
+            freeze_before=freeze_date,
+            min_forward_days=365,
+        )
+        self.assertGreater(expected_total, 365)
+        self.assertEqual(
+            DEFAULT_START_DATE + timedelta(days=expected_total - 1),
+            freeze_date + timedelta(days=365),
+        )
+        # Backward compatibility when min_forward_days is omitted
+        self.assertEqual(
+            resolve_total_days(
+                start_date=DEFAULT_START_DATE,
+                total_days=365,
+                freeze_before=freeze_date,
+                min_forward_days=None,
+            ),
+            365,
+        )
+
+        extended = build_schedule_ledger(
+            start_date=DEFAULT_START_DATE,
+            total_days=365,
+            freeze_before=freeze_date,
+            existing_ledger=self.ledger,
+            min_forward_days=365,
+        )
+        self.assertEqual(len(extended), expected_total)
+        # Historical dates on or before freeze_date must be preserved verbatim
+        for d_str, entry in self.ledger.items():
+            if d_str <= freeze_date.isoformat():
+                self.assertEqual(
+                    extended[d_str],
+                    entry,
+                    f"Historical ledger entry drifted on {d_str} (<= freeze_before)",
+                )
+        # Post-2027-07-26 window must be present and pass freeze audits with zero violations
+        for post_horizon_date in (
+            "2027-07-27",
+            "2027-08-05",
+            (freeze_date + timedelta(days=365)).isoformat(),
+        ):
+            self.assertIn(post_horizon_date, extended)
+        valid, issues = audit_schedule_freeze(extended, entity_freeze_after=freeze_date)
+        self.assertTrue(valid, f"Extended rolling ledger violated freeze constraints: {issues}")
+
+    def test_committed_ledger_future_drift_guard(self):
+        """Detects when committed future ledger dates drift from current CSV puzzle pools or fail freeze audits."""
+        valid, issues = audit_schedule_freeze(self.ledger)
+        self.assertTrue(valid, f"Committed ledger failed freeze audit: {issues}")
+
+        sorted_dates = sorted(self.ledger.keys())
+        utc_today_str = datetime.now(UTC).date().isoformat()
+        fixtures_map = load_fixtures_map()
+        # Anchor on the first non-matchday date >= utc_today so rotation cursors match
+        # regardless of whether the ledger was generated on a matchday or non-matchday.
+        anchor_date = next(
+            (
+                d
+                for d in sorted_dates
+                if d >= utc_today_str
+                and not self.ledger[d].get("matchday_context")
+                and not fixtures_map.get(d)
+            ),
+            utc_today_str,
+        )
+
+        regenerated = build_schedule_ledger(
+            start_date=sorted_dates[0],
+            total_days=len(sorted_dates),
+            freeze_before=anchor_date,
+            existing_ledger=self.ledger,
+        )
+
+        drifted = []
+        for d_str in sorted_dates:
+            if d_str <= anchor_date:
+                continue
+            if self.ledger[d_str] != regenerated[d_str]:
+                diff_games = [
+                    g
+                    for g in regenerated[d_str].get("puzzles", {})
+                    if self.ledger[d_str].get("puzzles", {}).get(g)
+                    != regenerated[d_str]["puzzles"][g]
+                ]
+                drifted.append((d_str, diff_games))
+
+        self.assertEqual(
+            drifted,
+            [],
+            f"Detected {len(drifted)} drifted future ledger date(s) after {anchor_date} "
+            f"(first 5: {drifted[:5]}). CSV puzzle pools or fixtures changed without regenerating "
+            "data/puzzle_schedule_ledger.json. Run: "
+            "python3 scripts/contextual_puzzle_scheduler.py --generate --min-forward-days 365",
+        )
 
     def test_entity_freeze_invariants_and_detection(self):
         """Verifies full 365-day entity freeze on a fresh build and confirms audit catches club/nationality repeats."""
