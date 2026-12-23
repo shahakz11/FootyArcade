@@ -173,6 +173,7 @@ async function runOfflinePageScript(
     standaloneMedia = false,
     navigatorStandalone = false,
     referrer = '',
+    href = '',
   }
 ) {
   const scriptCode = extractInlineBodyScript(html);
@@ -251,22 +252,24 @@ async function runOfflinePageScript(
     },
   };
 
+  const locObj = {
+    origin: 'https://playmaker.best',
+    ...(href ? { href } : {}),
+    reload() {
+      reloadCount += 1;
+    },
+  };
   const sandbox = {
     window: {
       caches: mockCaches,
-      location: {
-        origin: 'https://playmaker.best',
-        reload() {
-          reloadCount += 1;
-        },
-      },
+      location: locObj,
       navigator: { standalone: navigatorStandalone },
       matchMedia: (q) => ({
         matches: q === '(display-mode: standalone)' ? standaloneMedia : false,
       }),
       addEventListener() {},
     },
-    location: { origin: 'https://playmaker.best' },
+    location: locObj,
     caches: mockCaches,
     localStorage,
     document: {
@@ -275,6 +278,7 @@ async function runOfflinePageScript(
       createElement,
     },
     URL,
+    URLSearchParams,
     Promise,
     Date,
     JSON,
@@ -508,7 +512,21 @@ async function runTests() {
 
     const RECOVERY_QS = '?utm_source=offline_fallback&utm_medium=cached_game';
 
-    // EN without cached lobby: hides #lobby-btn, renders localized titles + slug fallback, queues offline telemetry
+    // Undecided (null) consent must NOT write anything to playmaker_offline_telemetry_queue
+    const undecidedRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
+      cachedUrls: ['https://playmaker.best/games/top_transfers.html'],
+      gamesCatalog: sampleCatalog,
+      href: 'https://playmaker.best/offline.html',
+    });
+    undecidedRes.retryBtn.click();
+    undecidedRes.cachedList.children[0].click();
+    assert.strictEqual(
+      undecidedRes.store.playmaker_offline_telemetry_queue,
+      undefined,
+      'Null/undecided consent must not write to playmaker_offline_telemetry_queue'
+    );
+
+    // EN without cached lobby + granted consent: hides #lobby-btn, renders localized titles + slug fallback, queues offline telemetry with origin metadata
     const enRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: [
         'https://playmaker.best/games/top_transfers.html',
@@ -517,6 +535,8 @@ async function runTests() {
       ],
       gamesCatalog: sampleCatalog,
       standaloneMedia: true,
+      initialStorage: { playmaker_cookie_consent: 'granted' },
+      href: 'https://playmaker.best/offline.html?c=secret_challenge&utm_source=test#c=hash_secret',
     });
     assert.strictEqual(enRes.lobbyBtn.hidden, true, 'EN uncached lobby button must be hidden');
     assert.strictEqual(enRes.cachedWrap.hidden, false, 'EN cached games section must be visible');
@@ -542,21 +562,49 @@ async function runTests() {
     );
     assert.strictEqual(enQueue[0].locale, 'en');
     assert.strictEqual(enQueue[0].display_mode, 'standalone');
+    assert.strictEqual(enQueue[0].gameId, 'offline');
+    assert.strictEqual(enQueue[0].puzzleNum, 0);
+    assert.strictEqual(enQueue[0].puzzleId, 0);
+    assert.strictEqual(enQueue[0].url, 'https://playmaker.best/offline.html?utm_source=test');
     assert.strictEqual(enQueue[0].params.cached_game_count, 2);
     assert.strictEqual(enQueue[2].params.to_game, 'top_transfers');
+    assert.strictEqual(enQueue[2].gameId, 'offline');
+    assert.strictEqual(enQueue[2].puzzleNum, 0);
+    assert.strictEqual(enQueue[2].puzzleId, 0);
 
-    // Consent denied must not write any offline telemetry queue entries
-    const deniedRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
+    // Legacy footy_consent='accepted' also permits enqueuing with offline metadata
+    const legacyAcceptedRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: ['https://playmaker.best/games/top_transfers.html'],
       gamesCatalog: sampleCatalog,
-      initialStorage: { playmaker_cookie_consent: 'denied' },
+      initialStorage: { footy_consent: 'accepted' },
+      href: 'https://playmaker.best/offline.html',
     });
-    deniedRes.retryBtn.click();
-    assert.strictEqual(
-      deniedRes.store.playmaker_offline_telemetry_queue,
-      undefined,
-      'Denied consent must not write to playmaker_offline_telemetry_queue'
-    );
+    const legacyQueue = JSON.parse(legacyAcceptedRes.store.playmaker_offline_telemetry_queue);
+    assert.strictEqual(legacyQueue.length, 1);
+    assert.strictEqual(legacyQueue[0].eventName, 'offline_fallback_shown');
+    assert.strictEqual(legacyQueue[0].gameId, 'offline');
+    assert.strictEqual(legacyQueue[0].puzzleNum, 0);
+    assert.strictEqual(legacyQueue[0].puzzleId, 0);
+    assert.strictEqual(legacyQueue[0].url, 'https://playmaker.best/offline.html');
+
+    // Consent denied (and denied overriding legacy accepted) must not write any offline telemetry queue entries
+    for (const deniedStorage of [
+      { playmaker_cookie_consent: 'denied' },
+      { playmaker_cookie_consent: 'denied', footy_consent: 'accepted' },
+      { footy_consent: 'declined' },
+    ]) {
+      const deniedRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
+        cachedUrls: ['https://playmaker.best/games/top_transfers.html'],
+        gamesCatalog: sampleCatalog,
+        initialStorage: deniedStorage,
+      });
+      deniedRes.retryBtn.click();
+      assert.strictEqual(
+        deniedRes.store.playmaker_offline_telemetry_queue,
+        undefined,
+        `Denied consent (${JSON.stringify(deniedStorage)}) must not write to playmaker_offline_telemetry_queue`
+      );
+    }
 
     // Queue respects 20-item cap
     const prefilled = Array.from({ length: 20 }, (_, i) => ({
@@ -569,7 +617,10 @@ async function runTests() {
     const cappedRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: ['https://playmaker.best/games/top_transfers.html'],
       gamesCatalog: sampleCatalog,
-      initialStorage: { playmaker_offline_telemetry_queue: JSON.stringify(prefilled) },
+      initialStorage: {
+        playmaker_cookie_consent: 'granted',
+        playmaker_offline_telemetry_queue: JSON.stringify(prefilled),
+      },
     });
     const cappedQueue = JSON.parse(cappedRes.store.playmaker_offline_telemetry_queue);
     assert.strictEqual(cappedQueue.length, 20, 'Offline queue must be capped at 20 items');
@@ -583,6 +634,8 @@ async function runTests() {
         'https://playmaker.best/es/games/club_connect_p9.html',
       ],
       gamesCatalog: sampleCatalog,
+      initialStorage: { playmaker_cookie_consent: 'granted' },
+      href: 'https://playmaker.best/es/offline.html',
     });
     assert.strictEqual(esRes.lobbyBtn.hidden, false, 'ES cached lobby button must remain visible');
     assert.strictEqual(esRes.cachedWrap.hidden, false, 'ES cached games section must be visible');
@@ -600,6 +653,10 @@ async function runTests() {
     const esQueue = JSON.parse(esRes.store.playmaker_offline_telemetry_queue);
     assert.strictEqual(esQueue[0].locale, 'es');
     assert.strictEqual(esQueue[0].display_mode, 'browser');
+    assert.strictEqual(esQueue[0].gameId, 'offline');
+    assert.strictEqual(esQueue[0].puzzleNum, 0);
+    assert.strictEqual(esQueue[0].puzzleId, 0);
+    assert.strictEqual(esQueue[0].url, 'https://playmaker.best/es/offline.html');
 
     // 6. SW offline canonical matching preserves manifest UTM URLs
     const swHarness = createSwHarness(() => Promise.reject(new Error('offline')));

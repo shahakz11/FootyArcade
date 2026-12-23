@@ -414,13 +414,21 @@ var TTL_MS = 7 * 24 * 60 * 60 * 1000;
 var RECOVERY_QS = '?utm_source=offline_fallback&utm_medium=cached_game';
 var cachedCount = 0;
 var shownQueued = false;
-function isConsentDenied() {
+function isConsentGranted() {
 try {
 var c = localStorage.getItem('playmaker_cookie_consent');
-if (c === 'denied') return true;
-if (c === 'granted') return false;
-return localStorage.getItem('footy_consent') === 'declined';
-} catch (e) { return true; }
+return c === 'granted' || (c !== 'denied' && localStorage.getItem('footy_consent') === 'accepted');
+} catch (e) { return false; }
+}
+function getSanitizedUrl() {
+var loc = window.location || {};
+var raw = loc.href || (loc.origin || '') + ('en' === 'es' ? '/es' : '') + '/offline.html';
+try {
+var u = new URL(raw, loc.origin || undefined);
+u.searchParams.delete('c');
+if (/(?:^|[#&])c=/.test(u.hash)) u.hash = '';
+return u.toString();
+} catch (e) { return raw; }
 }
 function getDisplayMode() {
 try {
@@ -433,7 +441,7 @@ return 'standalone';
 return 'browser';
 }
 function queueEvent(eventName, params) {
-if (isConsentDenied()) return;
+if (!isConsentGranted()) return;
 try {
 var now = Date.now();
 var raw = localStorage.getItem(QUEUE_KEY);
@@ -447,6 +455,10 @@ q.push({
 eventName: eventName,
 params: params || {},
 timestamp: new Date(now).toISOString(),
+gameId: 'offline',
+puzzleNum: 0,
+puzzleId: 0,
+url: getSanitizedUrl(),
 locale: 'en',
 display_mode: getDisplayMode()
 });

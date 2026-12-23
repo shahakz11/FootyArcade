@@ -28,12 +28,14 @@ const FOOTY_UI_JS_MODULES = [
   'analytics.js',
   'outreach-referral.js',
   'feedback.js',
+  'pwa-prompt-buffer.js',
   'pwa.js',
   'onboarding.js',
   'daily-progress.js',
   'stats.js',
   'reminders.js',
   'settings.js',
+  'challenge-codec.js',
   'challenge.js',
   'scorecard-image.js',
   'share.js',
@@ -55,6 +57,7 @@ const FOOTY_SHELL_JS_MODULES = [
   'analytics.js',
   'outreach-referral.js',
   'feedback.js',
+  'pwa-prompt-buffer.js',
   'pwa.js',
   'daily-progress.js',
   'stats.js',
@@ -1057,24 +1060,24 @@ function getBilingualI18nKeys() {
 function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
   if (!bilingualKeys || bilingualKeys.size === 0) return rawSource;
   let out = rawSource.replace(
-    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|lang\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
+    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|(?:lang|l)\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
     (match, fn, key, _esQ, enLiteral) =>
       bilingualKeys.has(key) ? `${fn}('${key}', ${enLiteral}` : match
   );
   out = out.replace(
-    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*\)/gs,
+    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*\)/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
   out = out.replace(
-    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?\s]+\})*`\s*\)/gs,
+    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr|\bt))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?\s]+\})*`\s*\)/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
   out = out.replace(
-    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,/gs,
+    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}','',` : match)
   );
   out = out.replace(
-    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?\s]+\})*`\s*,/gs,
+    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\btr))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?\s]+\})*`\s*,/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}','',` : match)
   );
   out = out.replace(
