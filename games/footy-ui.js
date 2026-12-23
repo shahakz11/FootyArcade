@@ -12767,7 +12767,31 @@
     ctx.textBaseline = 'middle';
     ctx.fillText(fittedBanner, CARD_SIZE / 2, cursorY + 33);
     ctx.restore();
-    cursorY += 96;
+    cursorY += 76;
+
+    const tiebreaker = !isDraw ? String(opts.tiebreaker || 'none') : 'none';
+    const tiebreakerLabel =
+      tiebreaker === 'lives'
+        ? isEs
+          ? 'DESEMPATE: MÁS VIDAS RESTANTES'
+          : 'TIE-BREAKER: MORE LIVES LEFT'
+        : tiebreaker === 'hints'
+          ? isEs
+            ? 'DESEMPATE: MENOS PISTAS USADAS'
+            : 'TIE-BREAKER: FEWER HINTS USED'
+          : '';
+    if (tiebreakerLabel) {
+      ctx.save();
+      ctx.font = `700 20px ${FONT_MONO}`;
+      ctx.fillStyle = drawAccent;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fitText(ctx, tiebreakerLabel, 820), CARD_SIZE / 2, cursorY + 10);
+      ctx.restore();
+      cursorY += 32;
+    } else {
+      cursorY += 16;
+    }
 
     // Head-to-Head Player Cards
     const cardGap = 36;
@@ -12875,6 +12899,38 @@
     ctx.fillStyle = palette.textPrimary;
     ctx.fillText('VS', vsX, vsY + 1);
     ctx.restore();
+
+    // Cumulative Series Tally Pill
+    const series = opts.series && typeof opts.series === 'object' ? opts.series : null;
+    const sP1 = Number(series?.p1Wins) || 0;
+    const sP2 = Number(series?.p2Wins) || 0;
+    const sDraws = Number(series?.draws) || 0;
+    if (sP1 + sP2 + sDraws > 0) {
+      const seriesY = cursorY + cardH + 26;
+      const seriesLabel = isEs
+        ? `SERIE: ${p1.name.toUpperCase()} ${sP1} – ${sP2} ${p2.name.toUpperCase()}${sDraws > 0 ? ` · ${sDraws}E` : ''}`
+        : `SERIES: ${p1.name.toUpperCase()} ${sP1} – ${sP2} ${p2.name.toUpperCase()}${sDraws > 0 ? ` · ${sDraws}D` : ''}`;
+      ctx.save();
+      ctx.font = `700 22px ${FONT_MONO}`;
+      const fittedSeries = fitText(ctx, seriesLabel, 780);
+      const pillW =
+        typeof ctx.measureText === 'function'
+          ? Math.min(860, Math.max(320, Math.ceil(ctx.measureText(fittedSeries).width) + 56))
+          : 520;
+      const pillX = (CARD_SIZE - pillW) / 2;
+      drawRoundedRect(ctx, pillX, seriesY, pillW, 48, 24);
+      ctx.fillStyle = palette.panelBg;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = palette.panelBorder;
+      ctx.stroke();
+
+      ctx.fillStyle = palette.textPrimary;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fittedSeries, CARD_SIZE / 2, seriesY + 25);
+      ctx.restore();
+    }
 
     drawFooter(
       ctx,
@@ -13217,12 +13273,42 @@
         : isEs
           ? `🏆 ¡Gana ${winnerName}!`
           : `🏆 ${winnerName} wins!`;
+      const tiebreakerLine =
+        !isDraw && pnp.tiebreaker === 'lives'
+          ? isEs
+            ? '⚖️ Desempate: Más vidas restantes'
+            : '⚖️ Tie-breaker: More lives left'
+          : !isDraw && pnp.tiebreaker === 'hints'
+            ? isEs
+              ? '⚖️ Desempate: Menos pistas usadas'
+              : '⚖️ Tie-breaker: Fewer hints used'
+            : '';
       const p1Line = `🟣 ${p1Name}: ${p1Score} (❤️ ${p1Lives}/${p1MaxLives})`;
       const p2Line = `🟢 ${p2Name}: ${p2Score} (❤️ ${p2Lives}/${p2MaxLives})`;
+      const s = pnp.series && typeof pnp.series === 'object' ? pnp.series : null;
+      const sP1 = Number(s?.p1Wins) || 0;
+      const sP2 = Number(s?.p2Wins) || 0;
+      const sDraws = Number(s?.draws) || 0;
+      const seriesLine =
+        sP1 + sP2 + sDraws > 0
+          ? isEs
+            ? `📊 Serie: ${p1Name} ${sP1}–${sP2} ${p2Name}${sDraws > 0 ? ` (${sDraws}E)` : ''}`
+            : `📊 Series: ${p1Name} ${sP1}–${sP2} ${p2Name}${sDraws > 0 ? ` (${sDraws}D)` : ''}`
+          : '';
       const inviteLine = isEs
         ? '¿Os atrevéis a jugar un duelo 2J en el mismo dispositivo?'
         : 'Play a 2-player local match on one device:';
-      return [titleLine, puzzleLine, outcomeLine, p1Line, p2Line, inviteLine, `🔗 ${url}`]
+      return [
+        titleLine,
+        puzzleLine,
+        outcomeLine,
+        tiebreakerLine,
+        p1Line,
+        p2Line,
+        seriesLine,
+        inviteLine,
+        `🔗 ${url}`,
+      ]
         .filter(Boolean)
         .join('\n');
     }
@@ -13839,6 +13925,9 @@
             p2: pnp.p2,
             winnerIndex: pnp.winnerIndex,
             isDraw: pnp.isDraw,
+            tiebreaker: pnp.tiebreaker || 'none',
+            series: pnp.series || null,
+            roundNumber: pnp.roundNumber || 1,
             livesPerPlayer: pnp.livesPerPlayer,
             lang,
             displayPrefs: opts.displayPrefs || getDisplayPrefs(),
