@@ -433,12 +433,12 @@
 <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>PREMIER LEAGUE</span> <span class="fa-h1-mod">· Conexión de Clubes</span></h1>
 <div class="flex items-center gap-1.5 sm:gap-2">
-<a id="nav-back-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
+<a id="nav-back-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Jugar puzzle anterior (modo retro)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Ant.</span>
 </a>
 <span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
-<a id="nav-front-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle más reciente / de hoy">
+<a id="nav-front-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Jugar puzzle más reciente / de hoy">
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Sig.</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
 </a>
@@ -846,6 +846,12 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/champions-league/conexion-de-clubes/" class="text-accent hover:underline font-semibold">Champions League</a>
 <span aria-hidden="true">·</span>
+<a href="/es/ligas/serie-a/conexion-de-clubes/" class="text-accent hover:underline font-semibold">Serie A</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/bundesliga/conexion-de-clubes/" class="text-accent hover:underline font-semibold">Bundesliga</a>
+<span aria-hidden="true">·</span>
+<a href="/es/ligas/ligue-1/conexion-de-clubes/" class="text-accent hover:underline font-semibold">Ligue 1</a>
+<span aria-hidden="true">·</span>
 <a href="/es/ligas/" class="hover:text-accent hover:underline transition-colors">Todas las Ligas</a>
 </div>
 <div class="fa-suggestions-back">
@@ -1050,7 +1056,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
         const PUZZLE_ID        = 6;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
-        const MAX_BACK_DAYS    = 7;
+        const MAX_BACK_DAYS    = 0;
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->

@@ -2887,6 +2887,52 @@ def _rewrite_relative_paths(html_text, is_es):
     return html_text
 
 
+def _strip_day_nav_links(html_text):
+    """Strip href, disable, and hide #nav-back-btn and #nav-front-btn on League Mode pages."""
+
+    def _hide_day_nav_anchor(match):
+        tag_html = match.group(0)
+        cleaned = re.sub(r'\s+href="[^"]*"', "", tag_html, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s+href='[^']*'", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r'\s+aria-disabled="[^"]*"', "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s+aria-disabled='[^']*'", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r'\s+tabindex="[^"]*"', "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s+tabindex='[^']*'", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(
+            r'(\bid=["\']nav-(?:back|front)-btn["\'])',
+            r'\1 aria-disabled="true" tabindex="-1"',
+            cleaned,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+
+        def _add_hidden_class(cls_match):
+            quote = cls_match.group(1)
+            classes = cls_match.group(2).split()
+            if "hidden" not in classes:
+                classes.append("hidden")
+            return f"class={quote}{' '.join(classes)}{quote}"
+
+        if re.search(r'\bclass=(["\'])(.*?)\1', cleaned, flags=re.IGNORECASE | re.DOTALL):
+            cleaned = re.sub(
+                r'\bclass=(["\'])(.*?)\1',
+                _add_hidden_class,
+                cleaned,
+                count=1,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+        else:
+            cleaned = cleaned[:-1] + ' class="hidden">'
+        return cleaned
+
+    return re.sub(
+        r'<a\b[^>]*\bid=["\']nav-(?:back|front)-btn["\'][^>]*>',
+        _hide_day_nav_anchor,
+        html_text,
+        flags=re.IGNORECASE,
+    )
+
+
 def render_league_mode_page(
     root_dir,
     entry,
@@ -2941,8 +2987,9 @@ def render_league_mode_page(
     seo_metadata = load_seo_metadata(root_dir=root_dir)
     howto = _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata)
 
-    # 1. Rewrite relative asset & sibling links
+    # 1. Rewrite relative asset & sibling links and strip/hide static day-nav anchors
     html_text = _rewrite_relative_paths(html_text, is_es=is_es)
+    html_text = _strip_day_nav_links(html_text)
 
     # 1b. Promoted League x Mode pages unconditionally run in League Mode, so retain the
     # deferred static footy-league-mode.min.js script right after footy-permalink.min.js.

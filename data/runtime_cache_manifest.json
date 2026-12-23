@@ -24,10 +24,10 @@
     "games/footy-i18n.es.min.js": "de76564de8724446",
     "games/footy-lobby.min.js": "d9e10d958d858864",
     "games/footy-permalink.min.js": "58c762ae653045ba",
-    "games/footy-league-mode.min.js": "7c1ec76df7236920",
+    "games/footy-league-mode.min.js": "6ac7d828d6cc5c3f",
     "games/footy-engine-kit.min.js": "3399309cfd809534",
     "games/footy-top10-engine.min.js": "adfa7e1f974c7b5a",
     "games/footy-scorecard-image.min.js": "e04c02ee3d3be886"
   },
-  "runtimeFingerprint": "95abd282aaae98f8"
+  "runtimeFingerprint": "8dba741de7168302"
 }
