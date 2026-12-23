@@ -1356,12 +1356,10 @@
     const FOOTY_UI_SCRIPT_RE = /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/;
     const FOOTY_UI_PATH_RE = /\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/;
     const initialScriptSrc =
-      typeof document !== 'undefined' &&
-      document.currentScript &&
-      document.currentScript.src &&
-      FOOTY_UI_SCRIPT_RE.test(document.currentScript.src)
-        ? document.currentScript.src
-        : '';
+      (typeof document !== 'undefined' &&
+        FOOTY_UI_SCRIPT_RE.test(document.currentScript?.src || '') &&
+        document.currentScript.src) ||
+      '';
     let resolvedConfig = null;
 
     function getConfig() {
@@ -1371,41 +1369,31 @@
       try {
         let scriptSrc = initialScriptSrc;
         if (!scriptSrc && typeof document !== 'undefined') {
-          const curSrc =
-            document.currentScript && document.currentScript.src ? document.currentScript.src : '';
-          if (curSrc && FOOTY_UI_SCRIPT_RE.test(curSrc)) {
+          const curSrc = document.currentScript?.src || '';
+          if (FOOTY_UI_SCRIPT_RE.test(curSrc)) {
             scriptSrc = curSrc;
-          } else if (document.scripts && document.scripts.length) {
-            for (let i = document.scripts.length - 1; i >= 0; i--) {
-              const src = document.scripts[i].getAttribute
-                ? document.scripts[i].getAttribute('src') || document.scripts[i].src || ''
-                : document.scripts[i].src || '';
-              if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
+          } else {
+            const scripts = document.scripts || [];
+            for (let i = scripts.length - 1; i >= 0; i--) {
+              const src = scripts[i].getAttribute?.('src') || scripts[i].src || '';
+              if (FOOTY_UI_SCRIPT_RE.test(src)) {
                 scriptSrc = src;
                 break;
               }
             }
           }
         }
-        if (!scriptSrc) {
-          const metaUrl = runtimeState.entryScriptUrl || '' || '';
-          if (metaUrl) scriptSrc = metaUrl;
-        }
+        scriptSrc ||= runtimeState.entryScriptUrl || '' || '';
         if (scriptSrc) {
-          const qIdx = scriptSrc.indexOf('?');
-          if (qIdx !== -1) {
-            const qs = scriptSrc.slice(qIdx + 1);
-            const m = qs.match(/(?:^|&)v=([^&]+)/);
-            if (m) version = decodeURIComponent(m[1]);
-          }
-          const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
+          const [cleanSrc, qs] = scriptSrc.split('?');
+          const m = qs?.match(/(?:^|&)v=([^&]+)/);
+          if (m) version = decodeURIComponent(m[1]);
           if (FOOTY_UI_PATH_RE.test(cleanSrc)) {
             baseUrl = cleanSrc.replace(FOOTY_UI_PATH_RE, '/catalog');
           }
         }
-      } catch (e) {}
-      resolvedConfig = { baseUrl, version };
-      return resolvedConfig;
+      } catch (_) {}
+      return (resolvedConfig = { baseUrl, version });
     }
 
     function buildUrl(entityType, fileName) {
@@ -1445,24 +1433,15 @@
       if (!tok) return null;
       const p2 = tok.slice(0, 2);
       if (!/^[a-z]{2}$/.test(p2)) return '_other';
-
-      const split2 = manifest ? toPrefixSet(manifest.split2) : null;
-      if (!split2 || !split2.has(p2)) return p2;
-
-      if (tok.length === 2) {
-        return tokIdx < rawWords.length - 1 ? `${p2}_` : p2;
-      }
-      const c3 = tok.charAt(2);
-      const p3 = p2 + (/^[a-z]$/.test(c3) ? c3 : '_');
-
-      const split3 = manifest ? toPrefixSet(manifest.split3) : null;
-      if (!split3 || !split3.has(p3)) return p3;
-
-      if (tok.length === 3) {
-        return tokIdx < rawWords.length - 1 ? `${p3}_` : p3;
-      }
-      const c4 = tok.charAt(3);
-      return p3 + (/^[a-z]$/.test(c4) ? c4 : '_');
+      const nextP = (p, len) => {
+        if (tok.length === len) return tokIdx < rawWords.length - 1 ? `${p}_` : p;
+        const c = tok.charAt(len);
+        return p + (/^[a-z]$/.test(c) ? c : '_');
+      };
+      if (!toPrefixSet(manifest?.split2)?.has(p2)) return p2;
+      const p3 = nextP(p2, 2);
+      if (!toPrefixSet(manifest?.split3)?.has(p3)) return p3;
+      return nextP(p3, 3);
     }
 
     function isSplitPrefix(entityType, query) {
@@ -1530,33 +1509,38 @@
     const unpackList = (entityType, rows) =>
       Array.isArray(rows) ? rows.map((r) => unpackTuple(entityType, r)) : [];
 
+    const okResult = (items, cached, notFound = false) => ({
+      ok: true,
+      notFound,
+      items,
+      cached,
+    });
+
     async function fetchJson(url) {
-      if (typeof fetch !== 'function') return { ok: false, notFound: false, data: [] };
+      const err = { ok: false, notFound: false, data: [] };
+      if (typeof fetch !== 'function') return err;
       try {
         const res = await fetch(url);
         if (res.status === 404) return { ok: true, notFound: true, data: [] };
-        if (!res.ok) return { ok: false, notFound: false, data: [] };
+        if (!res.ok) return err;
         return { ok: true, notFound: false, data: await res.json() };
-      } catch (e) {
-        return { ok: false, notFound: false, data: [] };
+      } catch (_) {
+        return err;
       }
     }
 
     async function loadSeedResult(entityType) {
       const type = normType(entityType);
-      if (seedCache[type] !== null) {
-        return { ok: true, notFound: false, items: seedCache[type], cached: true };
-      }
+      if (seedCache[type] !== null) return okResult(seedCache[type], true);
       if (seedInflight[type]) return seedInflight[type];
       const p = fetchJson(buildUrl(type, '_seed')).then((res) => {
         seedInflight[type] = null;
         if (!res.ok) return failResult();
         const items = unpackList(type, res.data);
         seedCache[type] = items;
-        return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+        return okResult(items, false, Boolean(res.notFound));
       });
-      seedInflight[type] = p;
-      return p;
+      return (seedInflight[type] = p);
     }
 
     async function loadSeed(entityType) {
@@ -1566,9 +1550,7 @@
     async function loadShardResult(entityType, prefix) {
       const type = normType(entityType);
       if (!prefix) return loadSeedResult(type);
-      if (shardCache[type].has(prefix)) {
-        return { ok: true, notFound: false, items: shardCache[type].get(prefix), cached: true };
-      }
+      if (shardCache[type].has(prefix)) return okResult(shardCache[type].get(prefix), true);
       if (inflight[type].has(prefix)) return inflight[type].get(prefix);
 
       const p = fetchJson(buildUrl(type, prefix)).then((res) => {
@@ -1576,7 +1558,7 @@
         if (!res.ok) return failResult();
         const items = unpackList(type, res.data);
         shardCache[type].set(prefix, items);
-        return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+        return okResult(items, false, Boolean(res.notFound));
       });
       inflight[type].set(prefix, p);
       return p;
@@ -1631,9 +1613,7 @@
     function getLoadedItems(entityType) {
       const type = normType(entityType);
       const combined = Array.isArray(seedCache[type]) ? [...seedCache[type]] : [];
-      shardCache[type].forEach((items) => {
-        for (let i = 0; i < items.length; i++) combined.push(items[i]);
-      });
+      shardCache[type].forEach((items) => combined.push(...items));
       return combined;
     }
 
@@ -1658,10 +1638,8 @@
       const type = normType(entityType);
       const prefix = getShardPrefix(rawName, manifestCache[type]);
       return (
-        (prefix &&
-          shardCache[type].has(prefix) &&
-          matchInList(type, shardCache[type].get(prefix), rawName)) ||
-        (Array.isArray(seedCache[type]) && matchInList(type, seedCache[type], rawName)) ||
+        matchInList(type, prefix && shardCache[type].get(prefix), rawName) ||
+        matchInList(type, seedCache[type], rawName) ||
         matchInList(type, getLoadedItems(type), rawName)
       );
     }
@@ -8467,12 +8445,10 @@
 
   function getActiveLeagueContext() {
     const lm = typeof window !== 'undefined' && window.FootyLeagueMode;
-    const active = lm?.active?.slug ? lm.active : null;
-    if (!active) return null;
-    const modes = Array.isArray(lm.LEAGUE_MODES?.[active.slug])
-      ? lm.LEAGUE_MODES[active.slug]
-      : null;
-    return { slug: active.slug, hubUrl: active.hubUrl || '', modes };
+    const slug = lm?.active?.slug;
+    if (!slug) return null;
+    const modes = lm.LEAGUE_MODES?.[slug];
+    return { slug, hubUrl: lm.active.hubUrl || '', modes: Array.isArray(modes) ? modes : null };
   }
 
   function cmpNewOrder(a, b) {
@@ -8525,14 +8501,10 @@
       };
     }
 
-    const resolveLocale = (opts = {}) =>
-      opts.lang === 'es' || opts.locale === 'es'
-        ? 'es'
-        : opts.lang === 'en' || opts.locale === 'en'
-          ? 'en'
-          : isSpanishLocale()
-            ? 'es'
-            : 'en';
+    const resolveLocale = (opts = {}) => {
+      const l = opts.lang || opts.locale;
+      return l === 'es' || l === 'en' ? l : isSpanishLocale() ? 'es' : 'en';
+    };
 
     function inferContext(opts = {}) {
       if (opts.context === 'hub' || opts.context === 'game') return opts.context;
@@ -8564,19 +8536,11 @@
       const suffix =
         leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
       if (context === 'game') {
-        const path =
-          typeof window !== 'undefined' && window.location && window.location.pathname
-            ? window.location.pathname
-            : '';
-        if (/^\/(?:es\/ligas|leagues)\//i.test(path)) {
-          return `${lang === 'es' ? `/es/games/${file}` : `/games/${file}`}${suffix}`;
-        }
-        return `${file}${suffix}`;
+        const path = (typeof window !== 'undefined' && window.location?.pathname) || '';
+        return `${/^\/(?:es\/ligas|leagues)\//i.test(path) ? `${lang === 'es' ? '/es' : ''}/games/` : ''}${file}${suffix}`;
       }
-      if (context === 'hub') {
-        return `games/${file}${suffix}`;
-      }
-      return `${lang === 'es' ? `/es/games/${file}` : `../games/${file}`}${suffix}`;
+      if (context === 'hub') return `games/${file}${suffix}`;
+      return `${lang === 'es' ? '/es' : '..'}/games/${file}${suffix}`;
     }
 
     function resolveHubUrl(opts = {}) {
@@ -8611,16 +8575,9 @@
 
       const enriched = liveGames.map((game, originalIndex) => {
         let todayStatus = { status: 'unplayed' };
-        if (
-          statusByGameId &&
-          typeof statusByGameId.get === 'function' &&
-          statusByGameId.has(game.id)
-        ) {
+        if (statusByGameId?.get && statusByGameId.has(game.id)) {
           todayStatus = statusByGameId.get(game.id);
-        } else if (
-          statusByGameId &&
-          Object.prototype.hasOwnProperty.call(statusByGameId, game.id)
-        ) {
+        } else if (statusByGameId && Object.hasOwn(statusByGameId, game.id)) {
           todayStatus = statusByGameId[game.id];
         } else {
           try {
@@ -8630,29 +8587,19 @@
             ).getTodayStatus();
           } catch (_) {}
         }
-        const status = (todayStatus && todayStatus.status) || 'unplayed';
-        const isCompleted = COMPLETED_STATUSES.has(status);
-        const isNew = isNewGame(game);
-        const puzzleNum = getGamePuzzleNum(game);
-        const title = getLocalizedGameTitle(game, lang);
-        const url = resolveGameUrl(game, {
-          lang,
-          context,
-          league: leagueCtx ? leagueCtx.slug : '',
-        });
-
+        const status = todayStatus?.status || 'unplayed';
         return {
           id: game.id,
-          title,
+          title: getLocalizedGameTitle(game, lang),
           icon: game.icon || 'sports_soccer',
           color: game.color || game.accentHex || '#39ff14',
           file: extractGameFile(game),
-          url,
+          url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
           todayStatus,
-          isCompleted,
-          isNew,
-          puzzleNum,
+          isCompleted: COMPLETED_STATUSES.has(status),
+          isNew: isNewGame(game),
+          puzzleNum: getGamePuzzleNum(game),
           originalIndex,
         };
       });
@@ -8660,35 +8607,29 @@
       const total = enriched.length;
       const completed = enriched.filter((g) => g.isCompleted).length;
       const remaining = Math.max(0, total - completed);
-      const allCompleted = total > 0 && remaining === 0;
-      const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-
       const candidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }));
-
-      candidates.sort((a, b) =>
-        a.isNew !== b.isNew
-          ? a.isNew
-            ? -1
-            : 1
-          : a.rank !== b.rank
-            ? a.rank - b.rank
-            : cmpNewOrder(a, b)
-      );
-
-      const nextGame = candidates.length > 0 ? candidates[0] : null;
+        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }))
+        .sort((a, b) =>
+          a.isNew !== b.isNew
+            ? a.isNew
+              ? -1
+              : 1
+            : a.rank !== b.rank
+              ? a.rank - b.rank
+              : cmpNewOrder(a, b)
+        );
 
       return {
         completed,
         total,
         remaining,
-        percent,
-        allCompleted,
-        nextGame,
+        percent: total > 0 ? Math.round((completed / total) * 100) : 0,
+        allCompleted: total > 0 && remaining === 0,
+        nextGame: candidates[0] || null,
         games: enriched,
         locale: lang,
-        league: leagueCtx ? leagueCtx.slug : '',
+        league: leagueCtx?.slug || '',
       };
     }
 
@@ -16458,7 +16399,10 @@
               'fa-header-oc-btn',
               _tKey('oc_btn_aria', ocLabel),
             ],
-            [$id('pnp-trigger-btn') || $id('give-up-btn'), 'fa-oc-lobby-btn'],
+            [
+              !pendingLeague && !hasActiveLeague && ($id('pnp-trigger-btn') || $id('give-up-btn')),
+              'fa-oc-lobby-btn',
+            ],
           ]) {
             if (!anchor?.parentNode || $id(id)) continue;
             const b = createHeaderIconBtn(
@@ -16470,7 +16414,7 @@
               ocOnClick
             );
             if (!cls) {
-              b.className = id;
+              b.className = 'fa-filter-chip ' + id;
               b.innerHTML += '<span>' + ocLabel + '</span>';
             }
             anchor.parentNode.insertBefore(b, anchor.nextSibling || null);

@@ -3720,19 +3720,6 @@ textarea.fa-feedback-input:focus-visible,
   background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
   color: var(--fa-text-strong);
 }
-:root {
-  --fa-oc-fg: #fcd34d;
-  --fa-oc-bg: rgba(245, 158, 11, 0.15);
-  --fa-oc-bd: rgba(251, 191, 36, 0.5);
-}
-html[data-theme=light] {
-  --fa-oc-fg: #92400e;
-  --fa-oc-bg: rgba(180, 83, 9, 0.11);
-  --fa-oc-bd: rgba(146, 64, 14, 0.45);
-}
-html[data-contrast=high] {
-  --fa-oc-bd: var(--fa-oc-fg);
-}
 .fa-filter-chip-oc {
   gap: 6px;
 }
@@ -3746,52 +3733,39 @@ html[data-contrast=high] {
   flex-shrink: 0;
 }
 #fa-lobby-oc-callout {
-  border: 1px solid var(--fa-oc-bd);
-  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(var(--fa-partial-rgb), 0.45);
+  background: rgba(var(--fa-partial-rgb), 0.08);
 }
 .fa-filter-chip-oc.is-active,
 #fa-lobby-oc-callout.is-active,
 #fa-lobby-oc-callout button,
 #fa-lobby-oc-callout b,
 .fa-oc-lobby-btn {
-  color: var(--fa-oc-fg);
+  color: var(--fa-partial-text);
 }
 .fa-filter-chip-oc.is-active,
 #fa-lobby-oc-callout.is-active,
 #fa-lobby-oc-callout button,
 #fa-lobby-oc-callout > div > span:first-child,
 .fa-oc-lobby-btn {
-  border: 1px solid var(--fa-oc-bd);
-  background: var(--fa-oc-bg);
+  border: 1px solid rgba(var(--fa-partial-rgb), 0.45);
+  background: rgba(var(--fa-partial-rgb), 0.14);
 }
 .fa-filter-chip-oc.is-active,
 #fa-lobby-oc-callout.is-active,
 .fa-oc-lobby-btn:hover,
-.fa-oc-lobby-btn.is-active {
-  border-color: var(--fa-oc-fg);
+.fa-oc-lobby-btn.is-active,
+html[data-contrast=high] #fa-lobby-oc-callout,
+html[data-contrast=high] .fa-oc-lobby-btn {
+  border-color: var(--fa-partial-text);
 }
 .fa-oc-lobby-btn {
-  display: inline-flex;
-  align-items: center;
   gap: 5px;
-  min-height: 36px;
   padding: 6px 10px;
   border-radius: 0.5rem;
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.fa-oc-lobby-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb));
-  outline-offset: 2px;
-}
-@media (max-width: 640px), (pointer: coarse) {
-  .fa-oc-lobby-btn {
-    min-height: 44px;
-    box-sizing: border-box;
-  }
 }
 .fa-header-oc-btn {
   display: inline-flex;

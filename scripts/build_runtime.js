@@ -377,7 +377,10 @@ function buildFootyUiCompatEntry() {
             'fa-header-oc-btn',
             _tKey('oc_btn_aria', ocLabel),
           ],
-          [$id('pnp-trigger-btn') || $id('give-up-btn'), 'fa-oc-lobby-btn'],
+          [
+            !pendingLeague && !hasActiveLeague && ($id('pnp-trigger-btn') || $id('give-up-btn')),
+            'fa-oc-lobby-btn',
+          ],
         ]) {
           if (!anchor?.parentNode || $id(id)) continue;
           const b = createHeaderIconBtn(
@@ -389,7 +392,7 @@ function buildFootyUiCompatEntry() {
             ocOnClick
           );
           if (!cls) {
-            b.className = id;
+            b.className = 'fa-filter-chip ' + id;
             b.innerHTML += '<span>' + ocLabel + '</span>';
           }
           anchor.parentNode.insertBefore(b, anchor.nextSibling || null);

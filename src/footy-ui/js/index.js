@@ -228,7 +228,7 @@ const hasPendingOpenChallengeSignal = () =>
 const hasPendingChallengeSignal = () =>
   hasPendingOpenChallengeSignal() || hasSignal(/[?#&]c=/, /[#&]c=/, 'fa_challenge_');
 
-function mountOpenChallengeTrigger() {
+function mountOpenChallengeTrigger(showLobbyBtn) {
   if (typeof document === 'undefined' || !resolveGameIdLight()) return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
   const onClick = (b) =>
@@ -240,12 +240,12 @@ function mountOpenChallengeTrigger() {
       'fa-header-oc-btn',
       _tKey('oc_btn_aria', label),
     ],
-    [$id('pnp-trigger-btn') || $id('give-up-btn'), 'fa-oc-lobby-btn'],
+    [showLobbyBtn && ($id('pnp-trigger-btn') || $id('give-up-btn')), 'fa-oc-lobby-btn'],
   ]) {
     if (!anchor?.parentNode || $id(id)) continue;
     const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, onClick);
     if (!cls) {
-      b.className = id;
+      b.className = `fa-filter-chip ${id}`;
       b.innerHTML += `<span>${label}</span>`;
     }
     anchor.parentNode.insertBefore(b, anchor.nextSibling || null);
@@ -454,7 +454,7 @@ function initFootyUIRuntime(global) {
       _runLazy(loadOnboarding, (m) => m.initHowToPlay());
     }
     mountStatsTrigger();
-    mountOpenChallengeTrigger();
+    mountOpenChallengeTrigger(!pendingLeague && !hasActiveLeague);
     mountSettingsTrigger();
     scheduleModalPrefetch();
     if (!pendingLeague && !hasActiveLeague) {

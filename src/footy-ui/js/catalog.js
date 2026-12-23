@@ -29,12 +29,10 @@ export const FootyCatalog = (function () {
   const FOOTY_UI_SCRIPT_RE = /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/;
   const FOOTY_UI_PATH_RE = /\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/;
   const initialScriptSrc =
-    typeof document !== 'undefined' &&
-    document.currentScript &&
-    document.currentScript.src &&
-    FOOTY_UI_SCRIPT_RE.test(document.currentScript.src)
-      ? document.currentScript.src
-      : '';
+    (typeof document !== 'undefined' &&
+      FOOTY_UI_SCRIPT_RE.test(document.currentScript?.src || '') &&
+      document.currentScript.src) ||
+    '';
   let resolvedConfig = null;
 
   function getConfig() {
@@ -44,41 +42,31 @@ export const FootyCatalog = (function () {
     try {
       let scriptSrc = initialScriptSrc;
       if (!scriptSrc && typeof document !== 'undefined') {
-        const curSrc =
-          document.currentScript && document.currentScript.src ? document.currentScript.src : '';
-        if (curSrc && FOOTY_UI_SCRIPT_RE.test(curSrc)) {
+        const curSrc = document.currentScript?.src || '';
+        if (FOOTY_UI_SCRIPT_RE.test(curSrc)) {
           scriptSrc = curSrc;
-        } else if (document.scripts && document.scripts.length) {
-          for (let i = document.scripts.length - 1; i >= 0; i--) {
-            const src = document.scripts[i].getAttribute
-              ? document.scripts[i].getAttribute('src') || document.scripts[i].src || ''
-              : document.scripts[i].src || '';
-            if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
+        } else {
+          const scripts = document.scripts || [];
+          for (let i = scripts.length - 1; i >= 0; i--) {
+            const src = scripts[i].getAttribute?.('src') || scripts[i].src || '';
+            if (FOOTY_UI_SCRIPT_RE.test(src)) {
               scriptSrc = src;
               break;
             }
           }
         }
       }
-      if (!scriptSrc) {
-        const metaUrl = runtimeState.entryScriptUrl || import.meta.url || '';
-        if (metaUrl) scriptSrc = metaUrl;
-      }
+      scriptSrc ||= runtimeState.entryScriptUrl || import.meta.url || '';
       if (scriptSrc) {
-        const qIdx = scriptSrc.indexOf('?');
-        if (qIdx !== -1) {
-          const qs = scriptSrc.slice(qIdx + 1);
-          const m = qs.match(/(?:^|&)v=([^&]+)/);
-          if (m) version = decodeURIComponent(m[1]);
-        }
-        const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
+        const [cleanSrc, qs] = scriptSrc.split('?');
+        const m = qs?.match(/(?:^|&)v=([^&]+)/);
+        if (m) version = decodeURIComponent(m[1]);
         if (FOOTY_UI_PATH_RE.test(cleanSrc)) {
           baseUrl = cleanSrc.replace(FOOTY_UI_PATH_RE, '/catalog');
         }
       }
-    } catch (e) {}
-    resolvedConfig = { baseUrl, version };
-    return resolvedConfig;
+    } catch (_) {}
+    return (resolvedConfig = { baseUrl, version });
   }
 
   function buildUrl(entityType, fileName) {
@@ -118,24 +106,15 @@ export const FootyCatalog = (function () {
     if (!tok) return null;
     const p2 = tok.slice(0, 2);
     if (!/^[a-z]{2}$/.test(p2)) return '_other';
-
-    const split2 = manifest ? toPrefixSet(manifest.split2) : null;
-    if (!split2 || !split2.has(p2)) return p2;
-
-    if (tok.length === 2) {
-      return tokIdx < rawWords.length - 1 ? `${p2}_` : p2;
-    }
-    const c3 = tok.charAt(2);
-    const p3 = p2 + (/^[a-z]$/.test(c3) ? c3 : '_');
-
-    const split3 = manifest ? toPrefixSet(manifest.split3) : null;
-    if (!split3 || !split3.has(p3)) return p3;
-
-    if (tok.length === 3) {
-      return tokIdx < rawWords.length - 1 ? `${p3}_` : p3;
-    }
-    const c4 = tok.charAt(3);
-    return p3 + (/^[a-z]$/.test(c4) ? c4 : '_');
+    const nextP = (p, len) => {
+      if (tok.length === len) return tokIdx < rawWords.length - 1 ? `${p}_` : p;
+      const c = tok.charAt(len);
+      return p + (/^[a-z]$/.test(c) ? c : '_');
+    };
+    if (!toPrefixSet(manifest?.split2)?.has(p2)) return p2;
+    const p3 = nextP(p2, 2);
+    if (!toPrefixSet(manifest?.split3)?.has(p3)) return p3;
+    return nextP(p3, 3);
   }
 
   function isSplitPrefix(entityType, query) {
@@ -203,33 +182,38 @@ export const FootyCatalog = (function () {
   const unpackList = (entityType, rows) =>
     Array.isArray(rows) ? rows.map((r) => unpackTuple(entityType, r)) : [];
 
+  const okResult = (items, cached, notFound = false) => ({
+    ok: true,
+    notFound,
+    items,
+    cached,
+  });
+
   async function fetchJson(url) {
-    if (typeof fetch !== 'function') return { ok: false, notFound: false, data: [] };
+    const err = { ok: false, notFound: false, data: [] };
+    if (typeof fetch !== 'function') return err;
     try {
       const res = await fetch(url);
       if (res.status === 404) return { ok: true, notFound: true, data: [] };
-      if (!res.ok) return { ok: false, notFound: false, data: [] };
+      if (!res.ok) return err;
       return { ok: true, notFound: false, data: await res.json() };
-    } catch (e) {
-      return { ok: false, notFound: false, data: [] };
+    } catch (_) {
+      return err;
     }
   }
 
   async function loadSeedResult(entityType) {
     const type = normType(entityType);
-    if (seedCache[type] !== null) {
-      return { ok: true, notFound: false, items: seedCache[type], cached: true };
-    }
+    if (seedCache[type] !== null) return okResult(seedCache[type], true);
     if (seedInflight[type]) return seedInflight[type];
     const p = fetchJson(buildUrl(type, '_seed')).then((res) => {
       seedInflight[type] = null;
       if (!res.ok) return failResult();
       const items = unpackList(type, res.data);
       seedCache[type] = items;
-      return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+      return okResult(items, false, Boolean(res.notFound));
     });
-    seedInflight[type] = p;
-    return p;
+    return (seedInflight[type] = p);
   }
 
   async function loadSeed(entityType) {
@@ -239,9 +223,7 @@ export const FootyCatalog = (function () {
   async function loadShardResult(entityType, prefix) {
     const type = normType(entityType);
     if (!prefix) return loadSeedResult(type);
-    if (shardCache[type].has(prefix)) {
-      return { ok: true, notFound: false, items: shardCache[type].get(prefix), cached: true };
-    }
+    if (shardCache[type].has(prefix)) return okResult(shardCache[type].get(prefix), true);
     if (inflight[type].has(prefix)) return inflight[type].get(prefix);
 
     const p = fetchJson(buildUrl(type, prefix)).then((res) => {
@@ -249,7 +231,7 @@ export const FootyCatalog = (function () {
       if (!res.ok) return failResult();
       const items = unpackList(type, res.data);
       shardCache[type].set(prefix, items);
-      return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
+      return okResult(items, false, Boolean(res.notFound));
     });
     inflight[type].set(prefix, p);
     return p;
@@ -304,9 +286,7 @@ export const FootyCatalog = (function () {
   function getLoadedItems(entityType) {
     const type = normType(entityType);
     const combined = Array.isArray(seedCache[type]) ? [...seedCache[type]] : [];
-    shardCache[type].forEach((items) => {
-      for (let i = 0; i < items.length; i++) combined.push(items[i]);
-    });
+    shardCache[type].forEach((items) => combined.push(...items));
     return combined;
   }
 
@@ -331,10 +311,8 @@ export const FootyCatalog = (function () {
     const type = normType(entityType);
     const prefix = getShardPrefix(rawName, manifestCache[type]);
     return (
-      (prefix &&
-        shardCache[type].has(prefix) &&
-        matchInList(type, shardCache[type].get(prefix), rawName)) ||
-      (Array.isArray(seedCache[type]) && matchInList(type, seedCache[type], rawName)) ||
+      matchInList(type, prefix && shardCache[type].get(prefix), rawName) ||
+      matchInList(type, seedCache[type], rawName) ||
       matchInList(type, getLoadedItems(type), rawName)
     );
   }
