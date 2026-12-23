@@ -192,19 +192,11 @@ export function normalizeStr(str) {
   let prevSpace = true;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
-    if (c >= 97 && c <= 122) {
-      out += s[i];
-      prevSpace = false;
-    } else if (c >= 65 && c <= 90) {
+    if (c >= 65 && c <= 90) {
       out += String.fromCharCode(c + 32);
       prevSpace = false;
-    } else if (c >= 48 && c <= 57) {
-      out += s[i];
-      prevSpace = false;
     } else if (c === 38) {
-      if (!prevSpace) {
-        out += ' ';
-      }
+      if (!prevSpace) out += ' ';
       out += 'and ';
       prevSpace = true;
     } else if (
@@ -229,19 +221,15 @@ export function normalizeStr(str) {
     } else if (c === 0xfeff || (c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e)) {
       continue;
     } else if (c > 127) {
-      const mapped = FAST_DIACRITIC_MAP[s[i]];
-      if (mapped) {
-        out += mapped;
-        prevSpace = false;
-      } else {
-        const folded = s[i]
+      const mapped =
+        FAST_DIACRITIC_MAP[s[i]] ||
+        s[i]
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '')
           .toLowerCase();
-        if (folded) {
-          out += folded;
-          prevSpace = false;
-        }
+      if (mapped) {
+        out += mapped;
+        prevSpace = false;
       }
     } else {
       out += s[i];
@@ -264,7 +252,7 @@ const _expandMap = (str, includeFirst) => {
   const out = {};
   str.split(';').forEach((g) => {
     const [val, ...keys] = g.split('|');
-    if (includeFirst) out[val] = val;
+    out[includeFirst ? val : normalizeStr(val)] = val;
     keys.forEach((k) => {
       out[k] = val;
     });
@@ -273,17 +261,17 @@ const _expandMap = (str, includeFirst) => {
 };
 
 export const CANONICAL_COUNTRY_MAP = /* @__PURE__ */ _expandMap(
-  'Ivory Coast|cote d ivoire|ivory coast;Bosnia and Herzegovina|bosnia herzegovina|bosnia and herzegovina;' +
-    'South Korea|korea south|south korea|republic of korea;North Korea|korea north|north korea;' +
-    'Turkey|turkiye|turkey;United States|usa|u s a|united states of america|united states;' +
-    'Czech Republic|czechia|czech republic;Ireland|republic of ireland|ireland;' +
-    'DR Congo|dr congo|democratic republic of the congo|congo dr;Cape Verde|cabo verde|cape verde;' +
-    'North Macedonia|macedonia|fyr macedonia|north macedonia;New Caledonia|neukaledonien|new caledonia;' +
-    'Turks and Caicos Islands|turks and caicosinseln|turks and caicos islands;' +
-    'South Sudan|southern sudan|south sudan;Hong Kong|hongkong|hong kong;' +
-    'United Arab Emirates|uae|united arab emirates;The Gambia|gambia|the gambia;' +
-    'Curacao|curacao;Réunion|reunion;St. Vincent & the Grenadines|st vincent and grenadinen|saint vincent and the grenadines;' +
-    'St. Kitts & Nevis|st kitts and nevis|saint kitts and nevis;St. Lucia|st lucia|saint lucia'
+  'Ivory Coast|cote d ivoire;Bosnia and Herzegovina|bosnia herzegovina;' +
+    'South Korea|korea south|republic of korea;North Korea|korea north;' +
+    'Turkey|turkiye;United States|usa|u s a|united states of america;' +
+    'Czech Republic|czechia;Ireland|republic of ireland;' +
+    'DR Congo|democratic republic of the congo|congo dr;Cape Verde|cabo verde;' +
+    'North Macedonia|macedonia|fyr macedonia;New Caledonia|neukaledonien;' +
+    'Turks and Caicos Islands|turks and caicosinseln;' +
+    'South Sudan|southern sudan;Hong Kong|hongkong;' +
+    'United Arab Emirates|uae;The Gambia|gambia;' +
+    'Curacao;Réunion;St. Vincent & the Grenadines|st vincent and grenadinen|saint vincent and the grenadines;' +
+    'St. Kitts & Nevis|saint kitts and nevis;St. Lucia|saint lucia'
 );
 
 export function canonicalizeCountry(country) {
@@ -330,13 +318,14 @@ export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     'lyngby|lyngby bk|lyngby boldklub;lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
     'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
     'manchester city|man city;manchester united|man united|man utd;' +
-    'marseille|olympique de marseille|olympique marseille|om;new york city|new york;' +
-    'newcastle united|newcastle;norwich city|norwich;' +
+    'marseille|olympique de marseille|olympique marseille|om;new york city;' +
+    'new york red bulls;newcastle united|newcastle;norwich city|norwich;' +
     'nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
     'paris saint germain|paris sg|psg;' +
     'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
     'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg;' +
-    'racing|real racing club de santander;rb leipzig|leipzig|rasenballsport leipzig;' +
+    'racing club;racing santander|real racing club de santander;' +
+    'rb leipzig|leipzig|rasenballsport leipzig;' +
     'real betis|betis|real betis balompie|real betis balompie s a d;' +
     'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
     'red bull salzburg|rb salzburg|salzburg;sabah|sabah fk;' +
@@ -356,6 +345,17 @@ export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
 );
 // END GENERATED: CLUB_ALIASES
 
+const _brState = /-[A-Z]{2}$/;
+
+const _stripClubAffixBase = (norm) =>
+  norm
+    .replace(
+      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+/,
+      ''
+    )
+    .replace(/\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
+    .trim() || norm;
+
 export function canonicalClub(str) {
   if (!str) return '';
   const raw = String(str).trim();
@@ -363,16 +363,10 @@ export function canonicalClub(str) {
   if (!norm) return '';
   if (CLUB_ALIASES[norm]) return CLUB_ALIASES[norm];
   // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
-  if (/-[A-Z]{2}$/.test(raw)) return norm;
-  const stripped = norm
-    .replace(
-      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+/,
-      ''
-    )
-    .replace(/\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
-    .trim();
+  if (_brState.test(raw)) return norm;
+  const stripped = _stripClubAffixBase(norm);
   if (CLUB_ALIASES[stripped]) return CLUB_ALIASES[stripped];
-  return stripped || norm;
+  return stripped;
 }
 
 export function stripClubAffixes(str) {
@@ -441,74 +435,66 @@ const _aliasesOf = (obj) =>
   obj && typeof obj === 'object' && Array.isArray(obj.Aliases || obj.aliases)
     ? obj.Aliases || obj.aliases
     : [];
+const _strOf = (v, isPlayer) =>
+  typeof v === 'object'
+    ? (isPlayer ? v.Name || v.name || v.player_name : v.name || v.Name) || ''
+    : String(v);
+const _hasAlias = (arr, norm, canon) =>
+  arr.some((a) => {
+    const n = normalizeStr(a);
+    return n && (n === norm || (canon && canonicalClub(a) === canon));
+  });
 
 export function isClubMatch(guess, target) {
   if (!guess || !target) return false;
-
-  // 1. Canonical club_id match first when both objects carry club_id
   const idG = _extractId(guess, 'club_id');
   const idT = _extractId(target, 'club_id');
+  let mixedId = false;
   if (idG !== null && idT !== null) {
     if (idG === idT) return true;
-    // If both carry authoritative numeric Transfermarkt IDs and they differ, they are distinct clubs
-    if (/^\d+$/.test(idG) && /^\d+$/.test(idT)) return false;
+    const isNum = (id) => /^\d+$/.test(id);
+    const isCust = (id) => id.startsWith('custom:club:');
+    const nG = isNum(idG);
+    const nT = isNum(idT);
+    if (nG && nT) return false;
+    mixedId = (nG && isCust(idT)) || (nT && isCust(idG));
   }
-
-  // 2. Fallback to normalized strings, aliases, and canonicalClub
-  const strG = typeof guess === 'object' ? guess.name || guess.Name || '' : String(guess);
-  const strT = typeof target === 'object' ? target.name || target.Name || '' : String(target);
+  const strG = _strOf(guess);
+  const strT = _strOf(target);
   if (!strG || !strT) return false;
-
   const normG = normalizeStr(strG);
   const normT = normalizeStr(strT);
   if (normG && normT && normG === normT) return true;
-
+  if (mixedId) {
+    return (
+      !_brState.test(strG.trim()) &&
+      !_brState.test(strT.trim()) &&
+      Boolean(normG && normT && _stripClubAffixBase(normG) === _stripClubAffixBase(normT))
+    );
+  }
   const canonG = canonicalClub(strG);
   const canonT = canonicalClub(strT);
-  if (canonG && canonT && canonG === canonT) return true;
-
-  // Check aliases on guess or target objects
-  const hasAlias = (arr, norm, canon) =>
-    arr.some((a) => {
-      const n = normalizeStr(a);
-      return n && (n === norm || canonicalClub(a) === canon);
-    });
-  return hasAlias(_aliasesOf(guess), normT, canonT) || hasAlias(_aliasesOf(target), normG, canonG);
+  return (
+    Boolean(canonG && canonT && canonG === canonT) ||
+    _hasAlias(_aliasesOf(guess), normT, canonT) ||
+    _hasAlias(_aliasesOf(target), normG, canonG)
+  );
 }
 
 export function isPlayerMatch(guess, target) {
   if (!guess || !target) return false;
-
-  // 1. Strict canonical player_id equality whenever both objects carry a non-empty player_id
   const idG = _extractId(guess, 'player_id');
   const idT = _extractId(target, 'player_id');
-  if (idG !== null && idT !== null) {
-    return idG === idT;
-  }
-
-  // 2. Fallback to normalized strings and Aliases only when at least one side lacks player_id
-  const strG =
-    typeof guess === 'object' ? guess.Name || guess.name || guess.player_name || '' : String(guess);
-  const strT =
-    typeof target === 'object'
-      ? target.Name || target.name || target.player_name || ''
-      : String(target);
+  if (idG !== null && idT !== null) return idG === idT;
+  const strG = _strOf(guess, 1);
+  const strT = _strOf(target, 1);
   if (!strG || !strT) return false;
-
   const normG = normalizeStr(strG);
   const normT = normalizeStr(strT);
-  if (normG && normT && normG === normT) return true;
-
-  // Check Aliases if present on object
   return (
-    _aliasesOf(guess).some((a) => {
-      const n = normalizeStr(a);
-      return n && n === normT;
-    }) ||
-    _aliasesOf(target).some((a) => {
-      const n = normalizeStr(a);
-      return n && n === normG;
-    })
+    Boolean(normG && normT && normG === normT) ||
+    _hasAlias(_aliasesOf(guess), normT) ||
+    _hasAlias(_aliasesOf(target), normG)
   );
 }
 

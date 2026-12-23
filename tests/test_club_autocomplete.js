@@ -348,5 +348,66 @@ for (const [validAlias, targetClub] of legitimatePairs) {
     `isClubMatch must still accept legitimate alias "${validAlias}" for "${targetClub.name}"`
   );
 }
-console.log('✓ All 6 distinct-club pairs rejected and all 6 legitimate aliases preserved.');
+
+// Hardened club alias isolation & mixed custom:club:* vs numeric club_id matching
+assert.strictEqual(
+  FootyUI.isClubMatch(
+    { club_id: 'custom:club:new-york', name: 'New York' },
+    { club_id: 40058, name: 'New York City' }
+  ),
+  false,
+  'isClubMatch must reject custom:club:new-york against numeric New York City (40058)'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch(
+    { club_id: 40058, name: 'New York City' },
+    { club_id: 'custom:club:new-york', name: 'New York' }
+  ),
+  false,
+  'isClubMatch must reject numeric New York City (40058) against custom:club:new-york'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch('New York Red Bulls', 'New York City'),
+  false,
+  'isClubMatch must reject New York Red Bulls against New York City'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch(
+    { club_id: 'custom:club:new-york-city-fc', name: 'New York City FC' },
+    { club_id: 40058, name: 'New York City' }
+  ),
+  true,
+  'isClubMatch must allow direct base-name match for mixed custom/numeric IDs (New York City FC vs New York City)'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch(
+    { club_id: 'custom:club:spurs', name: 'Spurs' },
+    { club_id: 148, name: 'Tottenham Hotspur' }
+  ),
+  false,
+  'isClubMatch must reject alias-only override when custom:club:* ID differs from numeric ID'
+);
+assert.notStrictEqual(
+  FootyUI.canonicalClub('Real Racing Club de Santander'),
+  FootyUI.canonicalClub('Racing Club'),
+  'canonicalClub must keep Real Racing Club de Santander distinct from Racing Club'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch('Real Racing Club de Santander', 'Racing Club'),
+  false,
+  'isClubMatch must reject Real Racing Club de Santander against Racing Club'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch('Racing Santander', 'Racing Club'),
+  false,
+  'isClubMatch must reject Racing Santander against Racing Club'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch('Real Racing Club de Santander', 'Racing Santander'),
+  true,
+  'isClubMatch must still match Real Racing Club de Santander to Racing Santander'
+);
+console.log(
+  '✓ All distinct-club pairs, mixed custom/numeric ID guards, New York/Racing isolation, and legitimate aliases verified.'
+);
 console.log('\n🎉 ALL CLUB AUTOCOMPLETE TESTS PASSED (100% SUCCESS)!');
