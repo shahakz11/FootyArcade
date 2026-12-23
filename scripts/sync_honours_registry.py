@@ -68,10 +68,10 @@ HONOUR_DEFINITIONS = [
         "id": "ballon_dor",
         "en": "Won the Ballon d'Or",
         "es": "Ganó el Balón de Oro",
-        "coverage": "1956–2026 Ballon d'Or winners (historic legends through 2026)",
-        "coverage_es": "Ganadores del Balón de Oro 1956–2026 (leyendas históricas hasta 2026)",
+        "coverage": "1956–2025 Ballon d'Or winners (historic legends through 2025)",
+        "coverage_es": "Ganadores del Balón de Oro 1956–2025 (leyendas históricas hasta 2025)",
         "query_type": "ballon_dor_p1346",
-        "max_year": 2026,
+        "max_year": 2025,
     },
 ]
 
@@ -138,7 +138,19 @@ def run_sparql_query(query, retries=3, timeout=60):
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 return data.get("results", {}).get("bindings", [])
-        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as exc:
+        except urllib.error.HTTPError as exc:
+            last_err = exc
+            if attempt < retries - 1:
+                if exc.code == 429:
+                    retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                    try:
+                        wait_s = max(float(retry_after), 5.0) if retry_after else 65.0
+                    except ValueError:
+                        wait_s = 65.0
+                    time.sleep(min(wait_s, 120.0))
+                else:
+                    time.sleep(2.0 * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError) as exc:
             last_err = exc
             if attempt < retries - 1:
                 time.sleep(2.0 * (attempt + 1))
@@ -170,16 +182,34 @@ SELECT DISTINCT ?item ?itemLabel ?tmId ?dob ?sportNatLabel ?citizenLabel ?posLab
     return _aggregate_bindings(run_sparql_query(query))
 
 
-def fetch_ballon_dor_winners(max_year=2025):
-    """Fetch Ballon d'Or & FIFA Ballon d'Or winners via P1346 (winner) on Q166177/Q2291862."""
-    query = f"""
+def build_ballon_dor_sparql_query(max_year=2025):
+    """Build SPARQL query for Ballon d'Or & FIFA Ballon d'Or winners via P1346 on Q166177/Q2291862."""
+    return f"""
 SELECT DISTINCT ?item ?itemLabel ?tmId ?dob ?sportNatLabel ?citizenLabel ?posLabel ?year WHERE {{
   VALUES ?award {{ wd:Q166177 wd:Q2291862 }}
   ?award p:P1346 ?stmt .
+  ?stmt wikibase:rank ?rank .
+  FILTER(?rank != wikibase:DeprecatedRank)
   ?stmt ps:P1346 ?item .
   ?stmt pq:P585 ?date .
   BIND(YEAR(?date) AS ?year)
   FILTER(?year <= {int(max_year)})
+  FILTER NOT EXISTS {{
+    ?stmt pq:P166 ?subAward .
+    FILTER(?subAward != wd:Q166177 && ?subAward != wd:Q2291862)
+  }}
+  FILTER NOT EXISTS {{
+    ?stmt pq:P518 ?subPart .
+    FILTER(?subPart != wd:Q166177 && ?subPart != wd:Q2291862)
+  }}
+  FILTER NOT EXISTS {{
+    ?stmt pq:P642 ?subOf .
+    FILTER(?subOf != wd:Q166177 && ?subOf != wd:Q2291862)
+  }}
+  FILTER NOT EXISTS {{
+    ?stmt pq:P1013 ?subCriterion .
+    FILTER(?subCriterion != wd:Q166177 && ?subCriterion != wd:Q2291862)
+  }}
   ?item wdt:P31 wd:Q5 .
   OPTIONAL {{ ?item wdt:P2446 ?tmId . }}
   OPTIONAL {{ ?item wdt:P569 ?dob . }}
@@ -189,6 +219,11 @@ SELECT DISTINCT ?item ?itemLabel ?tmId ?dob ?sportNatLabel ?citizenLabel ?posLab
   SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
 }}
 """
+
+
+def fetch_ballon_dor_winners(max_year=2025):
+    """Fetch Ballon d'Or & FIFA Ballon d'Or winners via P1346 (winner) on Q166177/Q2291862."""
+    query = build_ballon_dor_sparql_query(max_year=max_year)
     return _aggregate_bindings(run_sparql_query(query))
 
 
