@@ -72,7 +72,7 @@ repos:
         name: prettier
         entry: npx prettier --check
         language: system
-        types_or: [javascript, jsx, ts, tsx, css]
+        types_or: [javascript, jsx, ts, tsx, css, json]
       - id: bash-syntax
         name: bash syntax check (bash -n)
         entry: bash -n

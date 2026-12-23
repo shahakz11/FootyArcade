@@ -139,7 +139,7 @@ jobs:
       - name: Run actionlint
         run: actionlint .github/workflows/*.yml
 
-      - name: Run shell syntax and ShellCheck lint
+      - name: Run shell syntax check
         run: |
           set -euo pipefail
           mapfile -t shell_files < <(git ls-files '*.command' '*.sh')
@@ -150,12 +150,11 @@ jobs:
           for script in "${shell_files[@]}"; do
             bash -n "$script"
           done
-          shellcheck "${shell_files[@]}"
 
       - name: Install pinned pre-commit
         run: python -m pip install --disable-pip-version-check pre-commit==4.7.0
 
-      - name: Run structural pre-commit hooks
+      - name: Run structural and ShellCheck pre-commit hooks
         run: |
           set -euo pipefail
           for hook in \
@@ -164,7 +163,8 @@ jobs:
             check-ast \
             check-merge-conflict \
             trailing-whitespace \
-            end-of-file-fixer; do
+            end-of-file-fixer \
+            shellcheck; do
             pre-commit run "$hook" --all-files
           done
 
