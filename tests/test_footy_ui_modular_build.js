@@ -39,7 +39,8 @@ const EXPECTED_JS_MODULES = [
   'share.js',
   'var.js',
   'modal.js',
-  'index.js',
+  'runtime-bootstrap.js',
+  'index-compat.js',
 ];
 
 const EXPECTED_SHELL_JS_MODULES = [
@@ -56,7 +57,8 @@ const EXPECTED_SHELL_JS_MODULES = [
   'pwa.js',
   'daily-progress.js',
   'settings.js',
-  'shell.js',
+  'runtime-bootstrap.js',
+  'shell-compat.js',
 ];
 
 const EXPECTED_CRITICAL_CSS_PARTIALS = [
@@ -177,6 +179,19 @@ for (const mod of EXPECTED_SHELL_JS_MODULES) {
   const full = path.join(ROOT, 'src', 'footy-ui', 'js', mod);
   assert.ok(fs.existsSync(full), `Missing modular shell JS source: src/footy-ui/js/${mod}`);
 }
+for (const esmEntry of ['index.js', 'shell.js']) {
+  const full = path.join(ROOT, 'src', 'footy-ui', 'js', esmEntry);
+  assert.ok(fs.existsSync(full), `Missing modular ESM entrypoint: src/footy-ui/js/${esmEntry}`);
+}
+const buildRuntimeSource = fs.readFileSync(path.join(ROOT, 'scripts', 'build_runtime.js'), 'utf8');
+assert.ok(
+  !buildRuntimeSource.includes('buildFootyUiCompatEntry'),
+  'scripts/build_runtime.js must not contain embedded buildFootyUiCompatEntry template'
+);
+assert.ok(
+  !buildRuntimeSource.includes('buildFootyShellCompatEntry'),
+  'scripts/build_runtime.js must not contain embedded buildFootyShellCompatEntry template'
+);
 for (const css of EXPECTED_CSS_PARTIALS) {
   const full = path.join(ROOT, 'src', 'footy-ui', 'css', css);
   assert.ok(fs.existsSync(full), `Missing modular CSS partial: src/footy-ui/css/${css}`);
@@ -601,6 +616,354 @@ async function verifyFootyUiApiParity() {
     ]) {
       assert.ok(!syncedSw.includes(excluded), `synced sw.js must exclude ${excluded}`);
     }
+  }
+
+  // 7. Verify boot parity across compatibility (IIFE) and ESM bundles:
+  //    (a) direct /sw.js registration with initPWAInstall(true) (no double registration)
+  //    (b) utm_medium=outreach_email gating on trackOutreachReferralLanding
+  //    (c) !pendingLeague && !hasActiveLeague gating on page_view in FootyUI bundles
+  function runCompatBootScenario(relPath, opts) {
+    const store = { ...(opts.storage || {}) };
+    const storage = {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => {
+        store[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete store[k];
+      },
+    };
+    const swCalls = [];
+    const fetchCalls = [];
+    const gtagEvents = [];
+    const doc = {
+      readyState: 'complete',
+      documentElement: { lang: 'en', style: { setProperty() {} } },
+      head: { appendChild() {} },
+      body: { appendChild() {}, classList: { add() {}, remove() {} } },
+      scripts: [],
+      currentScript: null,
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      getElementById() {
+        return null;
+      },
+      createElement() {
+        const makeEl = () => ({
+          style: {},
+          dataset: {},
+          options: [],
+          value: '',
+          textContent: '',
+          setAttribute() {},
+          getAttribute() {
+            return null;
+          },
+          removeAttribute() {},
+          appendChild() {},
+          insertBefore() {},
+          remove() {},
+          focus() {},
+          reset() {},
+          addEventListener() {},
+          removeEventListener() {},
+          querySelector(sel) {
+            return String(sel).includes('fa-feedback-') ? makeEl() : null;
+          },
+          querySelectorAll() {
+            return [];
+          },
+          classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        });
+        return makeEl();
+      },
+    };
+    const pathname = opts.pathname || '/games/top_transfers.html';
+    const search = opts.search || '';
+    const sandbox = {
+      console,
+      setTimeout: () => 0,
+      clearTimeout() {},
+      URL,
+      URLSearchParams,
+      encodeURIComponent,
+      decodeURIComponent,
+      document: doc,
+      localStorage: storage,
+      sessionStorage: storage,
+      navigator: {
+        language: 'en-US',
+        userAgent: 'node-test',
+        serviceWorker: {
+          register: (url) => {
+            swCalls.push(url);
+            return Promise.resolve({});
+          },
+        },
+      },
+      location: {
+        hostname: 'playmaker.best',
+        pathname,
+        search,
+        hash: '',
+        origin: 'https://playmaker.best',
+        href: `https://playmaker.best${pathname}${search}`,
+      },
+      fetch: (url, init) => {
+        fetchCalls.push({ url, body: init?.body || '' });
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+      gtag: (cmd, name) => {
+        if (cmd === 'event') gtagEvents.push(name);
+      },
+      dataLayer: [],
+      FootyLeagueMode: opts.leagueMode
+        ? {
+            parseLeagueParams: (s) => Boolean(new URLSearchParams(s || '').get('league')),
+            ...opts.leagueMode,
+          }
+        : undefined,
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    const code = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+    vm.runInContext(code, sandbox, { filename: relPath });
+    sandbox.FootyUI?.flushAnalyticsBatch?.({ useBeacon: false });
+    return {
+      swCalls,
+      fetchCalls,
+      leaguePendingLoad: sandbox.FootyLeagueMode?.pendingLoad,
+    };
+  }
+
+  function runEsmBootScenario(relPath, opts) {
+    const entryUrl = pathToFileURL(path.join(ROOT, relPath)).href;
+    const runner = `
+      const opts = JSON.parse(process.argv[1]);
+      const store = { ...(opts.storage || {}) };
+      const storage = {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; },
+      };
+      const swCalls = [];
+      const fetchCalls = [];
+      const doc = {
+        readyState: 'complete',
+        documentElement: { lang: 'en', style: { setProperty() {} } },
+        head: { appendChild() {} },
+        body: { appendChild() {}, classList: { add() {}, remove() {} } },
+        scripts: [],
+        currentScript: null,
+        addEventListener() {},
+        removeEventListener() {},
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        getElementById() { return null; },
+        createElement() {
+          const makeEl = () => ({
+            style: {},
+            dataset: {},
+            options: [],
+            value: '',
+            textContent: '',
+            setAttribute() {},
+            getAttribute() { return null; },
+            removeAttribute() {},
+            appendChild() {},
+            insertBefore() {},
+            remove() {},
+            focus() {},
+            reset() {},
+            addEventListener() {},
+            removeEventListener() {},
+            querySelector(sel) { return String(sel).includes('fa-feedback-') ? makeEl() : null; },
+            querySelectorAll() { return []; },
+            classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+          });
+          return makeEl();
+        },
+      };
+      const pathname = opts.pathname || '/games/top_transfers.html';
+      const search = opts.search || '';
+      const mockWin = {
+        document: doc,
+        localStorage: storage,
+        sessionStorage: storage,
+        location: {
+          hostname: 'playmaker.best',
+          pathname,
+          search,
+          hash: '',
+          origin: 'https://playmaker.best',
+          href: 'https://playmaker.best' + pathname + search,
+        },
+        dataLayer: [],
+        FootyLeagueMode: opts.leagueMode
+          ? {
+              parseLeagueParams: (s) => Boolean(new URLSearchParams(s || '').get('league')),
+              ...opts.leagueMode,
+            }
+          : undefined,
+        matchMedia: () => ({ matches: false, addEventListener() {} }),
+        addEventListener() {},
+        removeEventListener() {},
+      };
+      globalThis.window = mockWin;
+      globalThis.self = mockWin;
+      globalThis.document = doc;
+      globalThis.localStorage = storage;
+      globalThis.sessionStorage = storage;
+      globalThis.location = mockWin.location;
+      globalThis.dataLayer = mockWin.dataLayer;
+      globalThis.matchMedia = mockWin.matchMedia;
+      globalThis.addEventListener = mockWin.addEventListener;
+      globalThis.removeEventListener = mockWin.removeEventListener;
+      globalThis.fetch = (url, init) => {
+        fetchCalls.push({ url, body: init?.body || '' });
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      };
+      Object.defineProperty(globalThis, 'navigator', {
+        value: {
+          language: 'en-US',
+          userAgent: 'node-test',
+          serviceWorker: {
+            register: (url) => {
+              swCalls.push(url);
+              return Promise.resolve({});
+            },
+          },
+        },
+        configurable: true,
+        writable: true,
+      });
+      await import(${JSON.stringify(entryUrl)});
+      await new Promise((r) => setTimeout(r, 40));
+      mockWin.FootyUI?.flushAnalyticsBatch?.({ useBeacon: false });
+      process.stdout.write(JSON.stringify({
+        swCalls,
+        fetchCalls,
+        leaguePendingLoad: mockWin.FootyLeagueMode?.pendingLoad,
+      }));
+    `;
+    const res = spawnSync(
+      process.execPath,
+      ['--input-type=module', '-e', runner, JSON.stringify(opts)],
+      { cwd: ROOT, encoding: 'utf8' }
+    );
+    assert.strictEqual(
+      res.status,
+      0,
+      `ESM boot scenario failed for ${relPath}:\n${res.stdout}\n${res.stderr}`
+    );
+    return JSON.parse(res.stdout);
+  }
+
+  for (const [bundle, isEsm, pathname] of [
+    ['games/footy-ui.js', false, '/games/top_transfers.html'],
+    ['games/footy-ui.min.js', true, '/games/top_transfers.html'],
+    ['games/footy-shell.js', false, '/'],
+    ['games/footy-shell.min.js', true, '/'],
+  ]) {
+    const runBoot = (opts) =>
+      isEsm ? runEsmBootScenario(bundle, opts) : runCompatBootScenario(bundle, opts);
+
+    // (a) Direct /sw.js registration (exactly once, no double registration via initPWAInstall(true))
+    // (b1) Without utm_medium=outreach_email, outreach referral ping is NOT sent
+    const noOutreach = runBoot({ pathname, search: '?utm_medium=social' });
+    assert.deepStrictEqual(
+      noOutreach.swCalls,
+      ['/sw.js'],
+      `${bundle}: must register /sw.js directly exactly once on boot`
+    );
+    const noOutreachPings = noOutreach.fetchCalls.filter((c) =>
+      String(c.body).includes('outreach_referral')
+    );
+    assert.strictEqual(
+      noOutreachPings.length,
+      0,
+      `${bundle}: must not fire outreach referral landing without utm_medium=outreach_email`
+    );
+
+    // (b2) With utm_medium=outreach_email and null consent, outreach referral ping IS sent once
+    const withOutreach = runBoot({
+      pathname,
+      search: '?utm_medium=outreach_email&utm_source=newsletter',
+    });
+    const outreachPings = withOutreach.fetchCalls.filter((c) =>
+      String(c.body).includes('outreach_referral')
+    );
+    assert.strictEqual(
+      outreachPings.length,
+      1,
+      `${bundle}: must fire outreach referral landing once when utm_medium=outreach_email and consent is null`
+    );
+  }
+
+  // (c) page_view league-load gating (!pendingLeague && !hasActiveLeague) in FootyUI bundles
+  const hasPageViewEvent = (fetchCalls) =>
+    fetchCalls.some((c) => String(c.body).includes('"eventName":"page_view"'));
+  for (const [bundle, isEsm] of [
+    ['games/footy-ui.js', false],
+    ['games/footy-ui.min.js', true],
+  ]) {
+    const runBoot = (opts) =>
+      isEsm ? runEsmBootScenario(bundle, opts) : runCompatBootScenario(bundle, opts);
+    const grantedStorage = { playmaker_cookie_consent: 'granted' };
+
+    const dailyBoot = runBoot({
+      pathname: '/games/top_transfers.html',
+      search: '',
+      storage: grantedStorage,
+      leagueMode: { active: false },
+    });
+    assert.strictEqual(
+      dailyBoot.leaguePendingLoad,
+      false,
+      `${bundle}: daily boot must set FootyLeagueMode.pendingLoad = false`
+    );
+    assert.ok(
+      hasPageViewEvent(dailyBoot.fetchCalls),
+      `${bundle}: daily boot without pending or active league must emit page_view`
+    );
+
+    const pendingLeagueBoot = runBoot({
+      pathname: '/games/top_transfers.html',
+      search: '?league=abc123',
+      storage: grantedStorage,
+      leagueMode: { active: false },
+    });
+    assert.strictEqual(
+      pendingLeagueBoot.leaguePendingLoad,
+      true,
+      `${bundle}: ?league=... boot must set FootyLeagueMode.pendingLoad = true`
+    );
+    assert.ok(
+      !hasPageViewEvent(pendingLeagueBoot.fetchCalls),
+      `${bundle}: pending league boot must suppress daily page_view`
+    );
+
+    const activeLeagueBoot = runBoot({
+      pathname: '/games/top_transfers.html',
+      search: '',
+      storage: grantedStorage,
+      leagueMode: { active: true },
+    });
+    assert.ok(
+      !hasPageViewEvent(activeLeagueBoot.fetchCalls),
+      `${bundle}: active league boot must suppress daily page_view`
+    );
   }
 
   console.log(
