@@ -3596,20 +3596,30 @@ function extractAllEmailAddresses(headerValue) {
   return results;
 }
 
+const RAW_HEADER_BLOCK_CACHE = new WeakMap();
+
 /**
- * Reads an RFC 2822 header value from a GmailMessage using getHeader(), falling back
- * to parsing the header block of getRawContent() when available.
+ * Reads an RFC 2822 header value from a GmailMessage using getHeader() directly
+ * when available, falling back to a WeakMap-cached header block parsed from
+ * getRawContent() when getHeader() is unavailable or throws.
  */
 function getMessageHeader(msg, headerName) {
-  if (!msg || !headerName) return '';
+  if (!msg || typeof msg !== 'object' || !headerName) return '';
   if (typeof msg.getHeader === 'function') {
-    const direct = String(msg.getHeader(headerName) || '').trim();
-    if (direct) return direct;
+    try {
+      return String(msg.getHeader(headerName) || '').trim();
+    } catch (_err) {
+      // Fall back to cached getRawContent() when getHeader() throws
+    }
   }
   if (typeof msg.getRawContent === 'function') {
-    const raw = String(msg.getRawContent() || '');
-    const sepMatch = raw.match(/\r?\n\r?\n/);
-    const headerBlock = sepMatch ? raw.slice(0, sepMatch.index) : raw;
+    let headerBlock = RAW_HEADER_BLOCK_CACHE.get(msg);
+    if (headerBlock === undefined) {
+      const raw = String(msg.getRawContent() || '');
+      const sepMatch = raw.match(/\r?\n\r?\n/);
+      headerBlock = sepMatch ? raw.slice(0, sepMatch.index) : raw;
+      RAW_HEADER_BLOCK_CACHE.set(msg, headerBlock);
+    }
     const regex = new RegExp('^' + escapeRegex(headerName) + '\\s*:\\s*([^\\r\\n]+)', 'im');
     const match = headerBlock.match(regex);
     if (match && match[1]) {
