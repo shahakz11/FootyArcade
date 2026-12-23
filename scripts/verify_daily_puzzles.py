@@ -133,6 +133,7 @@ from scripts.llm_verify_utils import (
     DEFAULT_GEMINI_MODELS,
     DEFAULT_PROVIDER_MIN_INTERVAL_SEC as DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
     ProviderRateLimiter,
+    _normalize_pool_key,
     atomic_write_csv as _atomic_write_csv,
     build_player_catalog_lookup,
     call_gemini as _shared_call_gemini,
@@ -741,12 +742,14 @@ _FACT_CHECK_JSON_SCHEMA = (
 _TRANSFER_MODE_PROMPT_SPEC = {
     "rules": (
         "1. Verify official Transfermarkt club history, transfer direction (from_club -> to_club), and year-level transfer dates.\n"
-        "2. IGNORE exact calendar day or month discrepancies (only years matter) and ignore minor reported fee variations (e.g. €35m vs €37m or add-ons/bonuses).\n"
-        "3. The current year is 2026. Modern transfers from 2024, 2025, and 2026 in the database are confirmed official Transfermarkt records; do NOT flag them as non-existent.\n"
-        "4. Only flag a discrepancy if a player NEVER completed that transfer/club move, the direction is reversed, or there is a severe, unquestionable historical error."
+        "2. Scope (PR #527): transfer puzzles cover verified paid permanent senior transfers only; loans and free transfers are strictly excluded. Do NOT flag missing loan moves or free transfers as omissions, and DO flag any listed entry that was actually a loan or free transfer.\n"
+        "3. IGNORE exact calendar day or month discrepancies (only years matter) and ignore minor reported fee variations (e.g. €35m vs €37m or add-ons/bonuses).\n"
+        "4. Dataset cutoff: records follow data/freshness_config.json (through June 2026). Modern paid transfers from 2024, 2025, and up through June 2026 in the database are confirmed official Transfermarkt records (do NOT flag them as non-existent), and transfers occurring after the June 2026 dataset cutoff are out of scope.\n"
+        "5. Only flag a discrepancy if a player NEVER completed that paid permanent transfer, the move was a loan/free transfer, the direction is reversed, or there is a severe, unquestionable historical error."
     ),
     "user_instruction": (
-        "Check strictly against official Transfermarkt club history and transfer records. "
+        "Check strictly against official Transfermarkt club history and paid permanent transfer records "
+        "(loans and free transfers are excluded; dataset cutoff is June 2026 per data/freshness_config.json). "
         "Verify transfer direction and year-level dates (ignore exact day/month and minor fee rounding). "
         "Flag only definite factual mistakes."
     ),
@@ -781,14 +784,14 @@ _MORE_OR_LESS_PROMPT_SPEC = {
 
 _LINEM_UP_PROMPT_SPEC = {
     "rules": (
-        "1. Verify the official starting XI lineups for both clubs, the match date, competition, stadium, and every hidden player name.\n"
-        "2. Confirm that every listed hidden player actually started in that exact match (not an unused substitute or different fixture).\n"
-        "3. Ignore minor spelling/transliteration variants or standard club/stadium display names.\n"
+        "1. Verify the official starting XI lineups for both teams (club or national-team fixtures), the match date, competition, stadium, and every hidden player name.\n"
+        "2. Confirm that every listed hidden player actually started in that exact club or international match (not an unused substitute or different fixture).\n"
+        "3. Ignore minor spelling/transliteration variants or standard club, national-team, or stadium display names.\n"
         "4. Flag a discrepancy if the match metadata (date, competition, stadium) is wrong or if any listed player was not in the starting XI."
     ),
     "user_instruction": (
-        "Check strictly against official match reports for this fixture. "
-        "Verify the starting XI lineups, match date, competition, stadium, and hidden player names. "
+        "Check strictly against official match reports for this club or national-team fixture. "
+        "Verify both starting XI lineups, match date, competition, stadium, and hidden player names. "
         "Flag any player who did not start or any wrong match metadata."
     ),
 }
@@ -823,11 +826,20 @@ def build_fact_check_prompts(game_id, puzzle_num, question, current_data_summary
     """Builds mode-specific (system_prompt, user_prompt) for non-pool Tier 2 fact-checking."""
     gid = str(game_id or "").strip()
     spec = NON_POOL_AI_PROMPTS.get(gid, _TRANSFER_MODE_PROMPT_SPEC)
+    schema = GAME_CSV_SCHEMAS.get(gid)
+    allowed_fields = sorted(schema["fields"]) if schema and schema.get("fields") else []
+    allowed_fields_hint = (
+        f"For suggested_corrections[].field, use ONLY one of these valid schema fields for '{gid}': "
+        f"{', '.join(allowed_fields)}.\n"
+        if allowed_fields
+        else ""
+    )
     system_prompt = (
         f"You are the senior fact-checking referee for Playmaker Football trivia ({gid or 'daily puzzle'}).\n"
         "Your job is to verify whether the answers for an upcoming daily puzzle are true, complete, and accurate.\n"
         "IMPORTANT FACT-CHECKING RULES:\n"
         f"{spec['rules']}\n"
+        f"{allowed_fields_hint}"
         f"{_FACT_CHECK_JSON_SCHEMA}"
     )
     user_prompt = (
@@ -4599,6 +4611,13 @@ class PuzzleVerifier:
         if not answers or len(answers) == 0:
             self.log_issue("this_and_that", puzzle_num, "ERROR", "This & That puzzle has 0 answers")
         else:
+            if not (4 <= len(answers) <= 9):
+                self.log_issue(
+                    "this_and_that",
+                    puzzle_num,
+                    "ERROR",
+                    f"This & That pool size {len(answers)} outside allowed [4, 9] range",
+                )
             seen_norms = set()
             for ans in answers:
                 if not ans or not isinstance(ans, str) or not ans.strip():
@@ -4698,13 +4717,6 @@ class PuzzleVerifier:
                     st_a, st_b, puzzle_num=puzzle_num
                 )
                 if expected_pool is not None:
-                    if not (4 <= len(answers) <= 9):
-                        self.log_issue(
-                            "this_and_that",
-                            puzzle_num,
-                            "ERROR",
-                            f"This & That pool size {len(answers)} outside allowed [4, 9] range",
-                        )
                     from scripts.alias_utils import normalize_search_text
 
                     expected_by_norm = {normalize_search_text(n): n for n in expected_pool}
@@ -4886,9 +4898,23 @@ class PuzzleVerifier:
         _validate_lineup("away", away_lineup, away_hidden)
 
         clash = game_data.get("clash_name") or f"{home_club} vs {away_club}"
+        stadium = (game_data.get("stadium") or "").strip()
+        home_xi = [
+            (e.get("player_name") or e.get("autocomplete_name") or "").strip()
+            for e in (home_lineup if isinstance(home_lineup, list) else [])
+            if isinstance(e, dict)
+        ]
+        away_xi = [
+            (e.get("player_name") or e.get("autocomplete_name") or "").strip()
+            for e in (away_lineup if isinstance(away_lineup, list) else [])
+            if isinstance(e, dict)
+        ]
         question = f"Are the starting lineups and 6 hidden players for '{clash}' ({game_data.get('date', '')}) accurate?"
         summary_str = (
             f"Match: {clash} ({game_data.get('competition_name', '')}, {game_data.get('date', '')})\n"
+            f"Stadium: {stadium}\n"
+            f"Home ({home_club}) Starting XI: {', '.join(p for p in home_xi if p)}\n"
+            f"Away ({away_club}) Starting XI: {', '.join(p for p in away_xi if p)}\n"
             f"Home ({home_club}) hidden: {home_hidden}\n"
             f"Away ({away_club}) hidden: {away_hidden}"
         )
@@ -6431,6 +6457,22 @@ def execute_tier2_tasks(
                 f"(primary={res.get('primary_model')}): {res.get('notes', 'Distinct Model 2 unavailable')}",
             )
 
+    def _log_ai_error_or_skipped_warning(gid, p_num, scope_label, res):
+        status = res.get("status")
+        if status in ("error", "skipped"):
+            reason = res.get("reason") or res.get("notes") or "Unknown AI verification failure"
+            prefix = "AI verification skipped" if status == "skipped" else "AI verification error"
+            scope_part = f" for {scope_label}" if scope_label else ""
+            verifier.log_issue(
+                gid,
+                p_num,
+                "WARNING",
+                f"{prefix}{scope_part}: {reason}",
+            )
+            print(f"  ⚠️  [{gid} #{p_num}] {prefix}{scope_part}: {reason}")
+            return True
+        return False
+
     for task, res in zip(tasks, results_by_order):
         kind = task["kind"]
         gid = task["game_id"]
@@ -6441,7 +6483,6 @@ def execute_tier2_tasks(
                 print(f"  Checking [{gid} #{p_num}] Player Chain combination teams...")
                 announced_games.add((gid, p_num))
             s_num = task["step_num"]
-            approved_additions = _filter_pool_additions(gid, p_num, s_num, task, res)
             verifier.ai_checks.append(
                 {
                     "game": gid,
@@ -6451,6 +6492,9 @@ def execute_tier2_tasks(
                     "result": res,
                 }
             )
+            if _log_ai_error_or_skipped_warning(gid, p_num, f"Step {s_num}", res):
+                continue
+            approved_additions = _filter_pool_additions(gid, p_num, s_num, task, res)
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if approved_additions:
@@ -6469,7 +6513,6 @@ def execute_tier2_tasks(
                 print(f"  Checking [{gid} #{p_num}] Passport FC club + nationality...")
                 announced_games.add((gid, p_num))
             s_num = task["step_num"]
-            approved_additions = _filter_pool_additions(gid, p_num, s_num, task, res)
             verifier.ai_checks.append(
                 {
                     "game": gid,
@@ -6479,6 +6522,9 @@ def execute_tier2_tasks(
                     "result": res,
                 }
             )
+            if _log_ai_error_or_skipped_warning(gid, p_num, f"Step {s_num}", res):
+                continue
+            approved_additions = _filter_pool_additions(gid, p_num, s_num, task, res)
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if approved_additions:
@@ -6497,9 +6543,6 @@ def execute_tier2_tasks(
                 print(f"  Checking [{gid} #{p_num}] Anyone But tables for missing answers...")
                 announced_games.add((gid, p_num))
             t_num = task["table_num"]
-            approved_additions = _filter_pool_additions(
-                gid, p_num, t_num, task, res, excluded_star=task.get("excluded_star", "")
-            )
             verifier.ai_checks.append(
                 {
                     "game": gid,
@@ -6508,6 +6551,11 @@ def execute_tier2_tasks(
                     "table": t_num,
                     "result": res,
                 }
+            )
+            if _log_ai_error_or_skipped_warning(gid, p_num, f"Table {t_num}", res):
+                continue
+            approved_additions = _filter_pool_additions(
+                gid, p_num, t_num, task, res, excluded_star=task.get("excluded_star", "")
             )
             _log_overflow_warning(gid, p_num, f"Table {t_num}", res)
             _log_single_model_warning(gid, p_num, f"Table {t_num}", res)
@@ -6526,10 +6574,12 @@ def execute_tier2_tasks(
             if (gid, p_num) not in announced_games:
                 print(f"  Checking [{gid} #{p_num}] This & That pool for missing answers...")
                 announced_games.add((gid, p_num))
-            approved_additions = _filter_pool_additions(gid, p_num, 1, task, res, max_pool_size=9)
             verifier.ai_checks.append(
                 {"game": gid, "game_id": gid, "puzzle_num": p_num, "result": res}
             )
+            if _log_ai_error_or_skipped_warning(gid, p_num, "This & That pool", res):
+                continue
+            approved_additions = _filter_pool_additions(gid, p_num, 1, task, res, max_pool_size=9)
             _log_overflow_warning(gid, p_num, "This & That pool", res)
             _log_single_model_warning(gid, p_num, "This & That pool", res)
             if approved_additions:
@@ -6560,6 +6610,8 @@ def execute_tier2_tasks(
                     "WARNING",
                     f"Single-model AI check unconfirmed (primary={res.get('primary_model')}): {res.get('notes')}",
                 )
+            elif _log_ai_error_or_skipped_warning(gid, p_num, "", res):
+                pass
             else:
                 status_note = res.get("notes", "Confirmed factual")
                 print(f"  ✓ [{gid} #{p_num}] Verified by AI: {status_note}")
@@ -6716,6 +6768,32 @@ GAME_CSV_SCHEMAS = {
             "peak_value_eur",
             "image_url",
             "teammates",
+        },
+        "pool_fields": {},
+    },
+    "more_or_less": {
+        "csv_resolver": lambda _pnum: "data/player_career_stats_summary.json",
+        "storage_type": "json",
+        "fields": {
+            "name",
+            "nationality",
+            "position",
+            "peak_market_value",
+            "club.appearances",
+            "club.goals",
+            "club.assists",
+            "club.distinct_clubs_count",
+            "international.caps",
+            "international.goals",
+            "international.world_cup_goals",
+            "international.euro_goals",
+            "international.copa_america_goals",
+            "overall.total_appearances",
+            "overall.total_goals",
+            "overall.total_assists",
+            "overall.total_ga",
+            "overall.goals_per_game",
+            "overall.mins_per_ga",
         },
         "pool_fields": {},
     },
@@ -7250,73 +7328,109 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     count_col = schema["pool_fields"].get(field)
     updated = False
     already_present = False
+    already_written_atomically = False
 
-    for idx in matching_indices:
-        r = rows[idx]
-        if is_pool_field:
-            try:
-                existing_list = json.loads(r.get(field, "[]"))
-                if not isinstance(existing_list, list):
-                    existing_list = []
-            except Exception:
-                return False, f"Malformed JSON list in '{field}' for [{gid} #{pnum}]"
+    if gid == "this_and_that" and field == "answer_names" and not corr.startswith("["):
+        first_row = rows[matching_indices[0]]
+        try:
+            existing_list = json.loads(first_row.get(field, "[]"))
+            if not isinstance(existing_list, list):
+                existing_list = []
+        except Exception:
+            return False, f"Malformed JSON list in '{field}' for [{gid} #{pnum}]"
 
-            if corr.startswith("["):
+        curr_matches_existing = bool(
+            curr
+            and any(normalize_str(str(entry)) == normalize_str(curr) for entry in existing_list)
+        )
+        if not curr_matches_existing:
+            catalog_lookup = build_player_catalog_lookup(None)
+            existing_norms = expand_player_aliases(existing_list, catalog_lookup)
+            if _normalize_pool_key(corr) in existing_norms:
+                return True, f"Already present in {csv_path} [{gid} #{pnum}] {field}"
+            if len(existing_list) >= 9:
+                return (
+                    False,
+                    f"Pool for [{gid} #{pnum}] {field} is already at maximum size (9); "
+                    f"cannot append '{corr}'",
+                )
+            updated, _added = update_this_and_that_csv_pools(
+                [(pnum, [corr])],
+                csv_path=csv_path,
+                catalog=catalog_lookup,
+                write_fn=_atomic_write_csv,
+            )
+            if not updated:
+                return True, f"Already present in {csv_path} [{gid} #{pnum}] {field}"
+            already_written_atomically = True
+
+    if not already_written_atomically:
+        for idx in matching_indices:
+            r = rows[idx]
+            if is_pool_field:
                 try:
-                    parsed_corr = json.loads(corr)
-                    if not isinstance(parsed_corr, list):
-                        return False, f"Expected JSON list for '{field}'"
-                    new_list = _dedupe_canonical_names(parsed_corr)
+                    existing_list = json.loads(r.get(field, "[]"))
+                    if not isinstance(existing_list, list):
+                        existing_list = []
                 except Exception:
-                    return False, f"Invalid JSON list in 'correct' for '{field}'"
-            elif curr:
-                curr_norm = normalize_str(curr)
-                replaced = False
-                new_list = []
-                for entry in existing_list:
-                    if normalize_str(str(entry)) == curr_norm and not replaced:
-                        new_list.append(corr)
-                        replaced = True
-                    else:
-                        new_list.append(entry)
-                if not replaced:
-                    new_list.append(corr)
-                new_list = _dedupe_canonical_names(new_list)
-            else:
-                new_list = _dedupe_canonical_names(existing_list + [corr])
+                    return False, f"Malformed JSON list in '{field}' for [{gid} #{pnum}]"
 
-            if new_list == existing_list:
-                already_present = True
+                if corr.startswith("["):
+                    try:
+                        parsed_corr = json.loads(corr)
+                        if not isinstance(parsed_corr, list):
+                            return False, f"Expected JSON list for '{field}'"
+                        new_list = _dedupe_canonical_names(parsed_corr)
+                    except Exception:
+                        return False, f"Invalid JSON list in 'correct' for '{field}'"
+                elif curr:
+                    curr_norm = normalize_str(curr)
+                    replaced = False
+                    new_list = []
+                    for entry in existing_list:
+                        if normalize_str(str(entry)) == curr_norm and not replaced:
+                            new_list.append(corr)
+                            replaced = True
+                        else:
+                            new_list.append(entry)
+                    if not replaced:
+                        new_list.append(corr)
+                    new_list = _dedupe_canonical_names(new_list)
+                else:
+                    new_list = _dedupe_canonical_names(existing_list + [corr])
+
+                if new_list == existing_list:
+                    already_present = True
+                    if step_filter is None and table_filter is None and not curr:
+                        break
+                    continue
+
+                r[field] = json.dumps(new_list, ensure_ascii=False)
+                if count_col and count_col in fieldnames:
+                    r[count_col] = str(len(new_list))
+                id_col = _POOL_FIELD_TO_ID_COL.get((gid, field))
+                if id_col:
+                    _sync_pool_player_ids(r, fieldnames, id_col, existing_list, new_list)
+                updated = True
                 if step_filter is None and table_filter is None and not curr:
                     break
-                continue
-
-            r[field] = json.dumps(new_list, ensure_ascii=False)
-            if count_col and count_col in fieldnames:
-                r[count_col] = str(len(new_list))
-            id_col = _POOL_FIELD_TO_ID_COL.get((gid, field))
-            if id_col:
-                _sync_pool_player_ids(r, fieldnames, id_col, existing_list, new_list)
-            updated = True
-            if step_filter is None and table_filter is None and not curr:
-                break
-        else:
-            existing_val = str(r.get(field, "")).strip()
-            if curr:
-                if existing_val.lower() == curr.lower() or normalize_str(
-                    existing_val
-                ) == normalize_str(curr):
+            else:
+                existing_val = str(r.get(field, "")).strip()
+                if curr:
+                    if existing_val.lower() == curr.lower() or normalize_str(
+                        existing_val
+                    ) == normalize_str(curr):
+                        if existing_val == corr:
+                            already_present = True
+                        else:
+                            r[field] = corr
+                            updated = True
+                elif len(matching_indices) == 1:
                     if existing_val == corr:
                         already_present = True
                     else:
                         r[field] = corr
                         updated = True
-            elif len(matching_indices) == 1:
-                if existing_val == corr:
-                    already_present = True
-                else:
-                    r[field] = corr
-                    updated = True
 
     if not updated:
         if already_present:
@@ -7324,7 +7438,8 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
         return False, f"No row matched field '{field}' with current='{curr}' for [{gid} #{pnum}]"
 
     # Atomically write updated CSV, then re-validate deterministically
-    _atomic_write_csv(csv_path, fieldnames, rows)
+    if not already_written_atomically:
+        _atomic_write_csv(csv_path, fieldnames, rows)
 
     check_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
     check_verifier.run_deterministic_audit(gid, pnum)
@@ -9229,6 +9344,20 @@ def main():
     exec_time = time.time() - start_time
     error_count = sum(1 for i in verifier.issues if i["severity"] == "ERROR")
     warning_count = sum(1 for i in verifier.issues if i["severity"] == "WARNING")
+    ai_error_count = sum(
+        1
+        for check in verifier.ai_checks
+        if isinstance(check, dict)
+        and isinstance(check.get("result"), dict)
+        and check["result"].get("status") == "error"
+    )
+    ai_skipped_count = sum(
+        1
+        for check in verifier.ai_checks
+        if isinstance(check, dict)
+        and isinstance(check.get("result"), dict)
+        and check["result"].get("status") == "skipped"
+    )
 
     if error_count == 0 and fixes_count == 0:
         overall_status = "PASS"
@@ -9250,7 +9379,10 @@ def main():
             f"(appearances.csv missing / empty league data; pass --strict-league-data to fail)"
         )
     print(f"  Auto-Fixes Applied:  {fixes_count}")
-    print(f"  AI Fact-Checks Run:  {len(verifier.ai_checks)}")
+    print(
+        f"  AI Fact-Checks Run:  {len(verifier.ai_checks)} "
+        f"({ai_error_count} errors, {ai_skipped_count} skipped)"
+    )
     print(f"  Execution Time:      {exec_time:.2f}s")
     print("-------------------------------------------------------\n")
 
@@ -9272,6 +9404,8 @@ def main():
             "status": overall_status,
             "puzzles": _format_puzzles_verified_for_report(puzzles_verified),
             "skippedLeagueChecks": len(verifier.skipped_league_checks),
+            "aiErrorCount": ai_error_count,
+            "aiSkippedCount": ai_skipped_count,
             "issues": verifier.issues,
             "fixes": verifier.fixes,
             "ai_checks": verifier.ai_checks,

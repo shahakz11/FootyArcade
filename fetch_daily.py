@@ -3493,9 +3493,8 @@ def load_played_with(puzzle_num):
     return game_data, extra
 
 
-def load_anyone_but(puzzle_num):
+def load_anyone_but(puzzle_num, csv_path="daily_anyone_but_games.csv"):
     """Returns (game_data_dict, extra_data_dict) for the anyone_but game."""
-    csv_path = "daily_anyone_but_games.csv"
     index = _get_csv_row_index(csv_path)
     if index is None:
         print(f"  ERROR: {csv_path} not found.")

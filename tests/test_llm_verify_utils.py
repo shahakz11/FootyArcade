@@ -668,6 +668,65 @@ class TestLlmVerifyUtils(unittest.TestCase):
 
         self.assertEqual(sleeps, [2.0, 5.0])
 
+    def test_call_gemini_skips_thought_parts_with_braces_and_fenced_draft_json(self):
+        # Case 1: thought part contains braces that would break JSON extraction if concatenated
+        body_with_braces = json.dumps(
+            {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "thought": True,
+                                    "text": "Let me think about {this_field} and {draft} first.",
+                                },
+                                {
+                                    "text": '{"all_factual": false, "notes": "Actual verdict"}',
+                                },
+                            ]
+                        }
+                    }
+                ]
+            }
+        ).encode("utf-8")
+
+        # Case 2: thought part contains fenced draft JSON with all_factual=true that would hijack verdict
+        body_with_fenced_draft = json.dumps(
+            {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "thought": True,
+                                    "text": 'Draft:\n```json\n{"all_factual": true, "notes": "Draft pass"}\n```',
+                                },
+                                {
+                                    "text": '```json\n{"all_factual": false, "notes": "Final discrepancy"}\n```',
+                                },
+                            ]
+                        }
+                    }
+                ]
+            }
+        ).encode("utf-8")
+
+        with patch(
+            "urllib.request.urlopen",
+            return_value=_FakeResponse("", raw_bytes=body_with_braces),
+        ):
+            res1 = call_gemini("sys", "usr", use_search=True, api_key="KEY")
+        self.assertIs(res1.get("all_factual"), False)
+        self.assertEqual(res1.get("notes"), "Actual verdict")
+
+        with patch(
+            "urllib.request.urlopen",
+            return_value=_FakeResponse("", raw_bytes=body_with_fenced_draft),
+        ):
+            res2 = call_gemini("sys", "usr", use_search=True, api_key="KEY")
+        self.assertIs(res2.get("all_factual"), False)
+        self.assertEqual(res2.get("notes"), "Final discrepancy")
+
 
 if __name__ == "__main__":
     unittest.main()
