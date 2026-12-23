@@ -183,6 +183,11 @@ from scripts.player_catalog_cache import (
 )
 
 try:
+    from scripts.player_scores_utils import YOUTH_CLUB_NAME_RE
+except ImportError:
+    from player_scores_utils import YOUTH_CLUB_NAME_RE
+
+try:
     from scripts.alias_utils import (
         CLUB_CANONICAL_ALIASES,
         INVISIBLE_CHARS_RE as INVISIBLE_UNICODE_RE,
@@ -197,7 +202,7 @@ try:
         make_custom_club_id,
         normalize_entity_id,
         normalize_search_text,
-        normalize_text,
+        normalize_verifier_text as normalize_str,
         validate_aliases_config,
     )
 except ImportError:
@@ -215,7 +220,7 @@ except ImportError:
         make_custom_club_id,
         normalize_entity_id,
         normalize_search_text,
-        normalize_text,
+        normalize_verifier_text as normalize_str,
         validate_aliases_config,
     )
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
@@ -223,7 +228,6 @@ from scripts.llm_verify_utils import (
     DEFAULT_GEMINI_MODELS,
     DEFAULT_PROVIDER_MIN_INTERVAL_SEC as DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
     ProviderRateLimiter,
-    _normalize_pool_key,
     atomic_write_csv as _atomic_write_csv,
     build_player_catalog_lookup,
     call_gemini as _shared_call_gemini,
@@ -280,21 +284,6 @@ CONSENSUS_AI_MODELS = [
     {"provider": "gemini", "model": model_name, "use_search": True}
     for model_name in (DEFAULT_GEMINI_MODELS[1:] + DEFAULT_GEMINI_MODELS[:1])
 ]
-
-
-def normalize_str(s):
-    if not s or not isinstance(s, str):
-        return ""
-    return normalize_text(
-        s,
-        strip_invisible=True,
-        latin_map="icelandic_full",
-        unicode_form="NFD",
-        ascii_only=False,
-        lowercase=True,
-        punctuation_mode="preserve",
-        collapse_whitespace=False,
-    )
 
 
 def _build_master_club_set(clubs_path):
@@ -5512,42 +5501,6 @@ class PuzzleVerifier:
                             except Exception:
                                 pass
 
-                    youth_club_re = re.compile(
-                        r"(?:"
-                        r"\bU\s?(?:1[2-9]|2[0-3])\b"
-                        r"|\bUnder[- ]?(?:1[2-9]|2[0-3])\b"
-                        r"|\bSub[- ]?(?:1[2-9]|2[0-3])\b"
-                        r"|\bPrimavera\b"
-                        r"|\bReserves?\b"
-                        r"|\bCastilla\b"
-                        r"|\bYouth\b"
-                        r"|\bJuvenil\b"
-                        r"|\bJong\s+"
-                        r"|\bNext Gen\b"
-                        r"|\bEDS\b"
-                        r"|\bAcademy\b"
-                        r"|\bBerretti\b"
-                        r"|\bAllievi\b"
-                        r"|\bJuniores\b"
-                        r"|\bInfantil\b"
-                        r"|\bCadete\b"
-                        r"|\bPromesas\b"
-                        r"|\bMestalla\b"
-                        r"|\bVetusta\b"
-                        r"|\bFabril\b"
-                        r"|\bSanse\b"
-                        r"|\bMirandilla\b"
-                        r"|\bB[- ]Team\b"
-                        r"|\bAtlètic\b"
-                        r"|\bFC\s+Barcelona\s+Atletic\b"
-                        r"|\bPolvorín\b"
-                        r"|\b(?:II|III|IV|B|C)\s*(?:\([^)]*\))?\s*$"
-                        r"|\s2\s*$"
-                        r"|\bChertanovo\s+2\b"
-                        r")",
-                        re.IGNORECASE,
-                    )
-
                     if not isinstance(profiles, dict):
                         self.log_issue(
                             "player_career_stats_summary",
@@ -5642,7 +5595,7 @@ class PuzzleVerifier:
                                         f"{label}: club.clubs must be a list of non-empty strings",
                                     )
                                 else:
-                                    youth_clubs = [c for c in clubs if youth_club_re.search(c)]
+                                    youth_clubs = [c for c in clubs if YOUTH_CLUB_NAME_RE.search(c)]
                                     if youth_clubs:
                                         self.log_issue(
                                             "player_career_stats_summary",
@@ -5798,6 +5751,92 @@ class PuzzleVerifier:
                                             "ERROR",
                                             f"{label} ({prof.get('name', '')}): overall.total_ga ({tot_ga}) != overall.total_goals + overall.total_assists ({tot_goals + tot_assists})",
                                         )
+
+                        # Canonical display-name parity against all_players.json strictly by numeric player_id
+                        ap_path = os.path.join(root_dir, "all_players.json")
+                        if os.path.exists(ap_path):
+                            try:
+                                ap_rows = load_json_cached(ap_path)
+                            except Exception:
+                                ap_rows = None
+                            if isinstance(ap_rows, list):
+                                ap_name_by_pid = {}
+                                for ap_entry in ap_rows:
+                                    if not isinstance(ap_entry, dict):
+                                        continue
+                                    ap_pid = ap_entry.get("player_id")
+                                    if isinstance(ap_pid, int) or (
+                                        isinstance(ap_pid, str) and ap_pid.isdigit()
+                                    ):
+                                        ap_nm = str(ap_entry.get("Name") or "").strip()
+                                        if ap_nm:
+                                            ap_name_by_pid[str(int(ap_pid))] = ap_nm
+                                for key, prof in profiles.items():
+                                    if not isinstance(prof, dict):
+                                        continue
+                                    pid_s = str(prof.get("player_id") or key).strip()
+                                    expected_nm = ap_name_by_pid.get(pid_s)
+                                    actual_nm = str(prof.get("name") or "").strip()
+                                    if expected_nm and actual_nm != expected_nm:
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"data/player_career_stats_summary.json[{key}]: display name "
+                                            f"'{actual_nm}' drifts from canonical all_players.json Name '{expected_nm}'",
+                                        )
+
+                        # Cross-mode monotonicity: daily_scorers_games.csv rows must not exceed career club totals
+                        scorers_csv_path = os.path.join(root_dir, "daily_scorers_games.csv")
+                        if os.path.exists(scorers_csv_path):
+                            try:
+                                with open(scorers_csv_path, encoding="utf-8", newline="") as sf:
+                                    for row_num, srow in enumerate(csv.DictReader(sf), start=2):
+                                        spid = str(srow.get("player_id") or "").strip()
+                                        if not spid or spid not in profiles:
+                                            continue
+                                        sprof = profiles[spid]
+                                        if not isinstance(sprof, dict):
+                                            continue
+                                        sclub = sprof.get("club")
+                                        if not isinstance(sclub, dict):
+                                            continue
+                                        try:
+                                            row_goals = int(srow.get("goals") or 0)
+                                        except (TypeError, ValueError):
+                                            row_goals = 0
+                                        try:
+                                            row_apps = int(srow.get("appearances") or 0)
+                                        except (TypeError, ValueError):
+                                            row_apps = 0
+                                        club_goals_val = int(sclub.get("goals") or 0)
+                                        club_apps_val = int(sclub.get("appearances") or 0)
+                                        target_lbl = str(srow.get("selected_target") or "").strip()
+                                        if row_goals > club_goals_val:
+                                            self.log_issue(
+                                                "player_career_stats_summary",
+                                                0,
+                                                "ERROR",
+                                                f"Cross-mode goal inversion at daily_scorers_games.csv:{row_num} "
+                                                f"(player_id={spid}, {sprof.get('name', '')}, {target_lbl}): "
+                                                f"Top Scorers goals ({row_goals}) > career club.goals ({club_goals_val})",
+                                            )
+                                        if row_apps > club_apps_val:
+                                            self.log_issue(
+                                                "player_career_stats_summary",
+                                                0,
+                                                "ERROR",
+                                                f"Cross-mode appearance inversion at daily_scorers_games.csv:{row_num} "
+                                                f"(player_id={spid}, {sprof.get('name', '')}, {target_lbl}): "
+                                                f"Top Scorers appearances ({row_apps}) > career club.appearances ({club_apps_val})",
+                                            )
+                            except Exception as exc:
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"Failed cross-mode monotonicity check against daily_scorers_games.csv ({exc})",
+                                )
 
         # 2. Audit historical_careers.json
         hc_path = os.path.join(root_dir, "historical_careers.json")
@@ -6581,8 +6620,8 @@ class PuzzleVerifier:
             STAT_META_BY_KEY,
             _normalize_name_key,
             generate_more_or_less_puzzle,
+            get_homonym_name_keys,
             is_valid_portrait_url,
-            load_eligible_profiles,
         )
 
         stats_path = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
@@ -6598,12 +6637,7 @@ class PuzzleVerifier:
         if not hasattr(self, "_mol_stats_profiles"):
             self._mol_stats_profiles = load_json_cached(stats_path).get("profiles") or {}
         if not hasattr(self, "_mol_homonym_names"):
-            pool = load_eligible_profiles(stats_path)
-            name_counts = {}
-            for item in pool:
-                nk = _normalize_name_key(item.get("name", ""))
-                name_counts[nk] = name_counts.get(nk, 0) + 1
-            self._mol_homonym_names = {nk for nk, cnt in name_counts.items() if cnt > 1}
+            self._mol_homonym_names = get_homonym_name_keys(stats_path)
 
         puzzle = generate_more_or_less_puzzle(puzzle_num, stats_path=stats_path)
         chain = puzzle.get("chain") or []
@@ -8212,7 +8246,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
         if not curr_matches_existing:
             catalog_lookup = build_player_catalog_lookup(None)
             existing_norms = expand_player_aliases(existing_list, catalog_lookup)
-            if _normalize_pool_key(corr) in existing_norms:
+            if normalize_str(corr) in existing_norms:
                 return True, f"Already present in {csv_path} [{gid} #{pnum}] {field}"
             if len(existing_list) >= 9:
                 return (

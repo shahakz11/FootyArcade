@@ -25,9 +25,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 try:
-    from scripts.alias_utils import normalize_text
+    from scripts.alias_utils import normalize_nfd_text as normalize_str
 except ImportError:
-    from alias_utils import normalize_text
+    from alias_utils import normalize_nfd_text as normalize_str
 
 import numpy as np
 
@@ -319,22 +319,6 @@ FALLBACK_PLAYERS: dict[int, dict[str, Any]] = {
         "career_apps": 47,
     },
 }
-
-
-def normalize_str(s: Any) -> str:
-    """Normalizes string removing accents and diacritics for robust matching."""
-    if not isinstance(s, str):
-        return ""
-    return normalize_text(
-        s,
-        strip_invisible=False,
-        latin_map=None,
-        unicode_form="NFD",
-        ascii_only=False,
-        lowercase=True,
-        punctuation_mode="preserve",
-        collapse_whitespace=False,
-    )
 
 
 def format_currency_eur(value: float) -> str:
