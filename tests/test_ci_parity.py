@@ -3257,6 +3257,69 @@ updates:
             "deploy must allow deploy_gas to succeed or be skipped",
         )
 
+    def test_deploy_workflow_uses_per_target_watermarks_and_outreach_secret_gating(self):
+        import scripts.deploy_gas as deploy_gas
+        import scripts.deploy_gas_outreach as deploy_gas_outreach
+
+        deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+        deploy_blocks = _parse_workflow_job_blocks(deploy_text)
+
+        # Job names in scripts must match deploy.yml job display names exactly
+        self.assertIn(
+            f"name: {deploy_gas.DEPLOY_JOB_NAME}",
+            deploy_blocks["deploy_gas"],
+            "deploy_gas.DEPLOY_JOB_NAME must match deploy.yml deploy_gas job name",
+        )
+        self.assertIn(
+            f"name: {deploy_gas_outreach.DEPLOY_JOB_NAME}",
+            deploy_blocks["deploy_gas_outreach"],
+            "deploy_gas_outreach.DEPLOY_JOB_NAME must match deploy.yml deploy_gas_outreach job name",
+        )
+
+        # detect_changes exposes outreach_secrets_configured without printing raw secrets
+        detect_block = deploy_blocks["detect_changes"]
+        self.assertIn(
+            "outreach_secrets_configured: ${{ steps.outreach_secrets.outputs.outreach_secrets_configured }}",
+            detect_block,
+            "detect_changes must expose outreach_secrets_configured output",
+        )
+        self.assertIn(
+            "::warning::",
+            detect_block,
+            "detect_changes must emit a ::warning:: annotation when outreach secrets are unconfigured",
+        )
+
+        # deploy_gas_outreach gates automated runs on outreach_secrets_configured while preserving
+        # fail-fast behavior on manual workflow_dispatch runs
+        outreach_block = deploy_blocks["deploy_gas_outreach"]
+        self.assertIn(
+            "(github.event_name == 'workflow_dispatch' || needs.detect_changes.outputs.outreach_secrets_configured == 'true')",
+            outreach_block,
+            "deploy_gas_outreach must gate automated runs on outreach_secrets_configured and preserve workflow_dispatch fail-fast",
+        )
+
+        # Firebase Hosting deploy must remain independent of deploy_gas_outreach
+        self.assertNotIn(
+            "deploy_gas_outreach",
+            deploy_blocks["deploy"],
+            "deploy must remain independent of deploy_gas_outreach",
+        )
+
+        # AGENTS.md must document per-target job watermarks and outreach secret gating
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (
+            deploy_gas.DEPLOY_JOB_NAME,
+            deploy_gas_outreach.DEPLOY_JOB_NAME,
+            "GitHub Actions Jobs API",
+            "outreach_secrets_configured",
+            "workflow_dispatch",
+        ):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} for per-target watermarks and outreach secret gating",
+            )
+
     def test_social_workflows_harden_secret_writes_and_cleanup(self):
         workflow_specs = (
             (

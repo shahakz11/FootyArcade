@@ -63,6 +63,7 @@ REQUIRED_OAUTH_SCOPES = (
 )
 
 OUTREACH_WATCHED_PATHS = ("gas_outreach/", ".clasp.json", "scripts/deploy_gas_outreach.py")
+DEPLOY_JOB_NAME = "Deploy Google Apps Script Outreach"
 USER_AGENT = "PlaymakerOutreachDeployDetector/1.0"
 DEPLOYMENT_ID_ENV = "OUTREACH_DEPLOYMENT_ID"
 WEBAPP_URL_ENV = "OUTREACH_WEBAPP_URL"
@@ -79,8 +80,9 @@ def fetch_last_successful_deploy_sha(
     api_url: str = "https://api.github.com",
     timeout: int = 15,
     user_agent: str = USER_AGENT,
+    job_name: str = DEPLOY_JOB_NAME,
 ) -> str | None:
-    """Query GitHub Actions API for the most recent successful push run of deploy.yml."""
+    """Query GitHub Actions API for the most recent successful outreach deploy commit."""
     return _fetch_last_successful_deploy_sha(
         repo=repo,
         token=token,
@@ -90,6 +92,7 @@ def fetch_last_successful_deploy_sha(
         api_url=api_url,
         timeout=timeout,
         user_agent=user_agent,
+        job_name=job_name,
     )
 
 
@@ -103,6 +106,7 @@ def detect_outreach_changes(
     branch: str = "main",
     current_run_id: str = "",
     repo_dir: str = ROOT_DIR,
+    job_name: str = DEPLOY_JOB_NAME,
 ) -> tuple[bool, list[str], str]:
     """Determine whether Outreach Apps Script deployment should run for the given CI event."""
     return _detect_target_changes(
@@ -117,6 +121,7 @@ def detect_outreach_changes(
         current_run_id=current_run_id,
         repo_dir=repo_dir,
         user_agent=USER_AGENT,
+        job_name=job_name,
     )
 
 
@@ -129,6 +134,7 @@ def run_detect_changes_cli(repo_dir: str = ROOT_DIR) -> int:
         target_label="Outreach Apps Script",
         user_agent=USER_AGENT,
         repo_dir=repo_dir,
+        job_name=DEPLOY_JOB_NAME,
     )
 
 

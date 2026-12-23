@@ -28,6 +28,25 @@ class _FakeResponse:
         return False
 
 
+def _make_actions_api_urlopen(
+    runs: list[dict],
+    jobs_by_run_id: dict[int, list[dict]] | None = None,
+    recorded_urls: list[str] | None = None,
+):
+    jobs_map = jobs_by_run_id or {}
+
+    def _fake_urlopen(req, timeout=15):
+        url = req.full_url
+        if recorded_urls is not None:
+            recorded_urls.append(url)
+        if "/actions/runs/" in url and "/jobs" in url:
+            run_id_str = url.split("/actions/runs/", 1)[1].split("/jobs", 1)[0]
+            return _FakeResponse(200, json.dumps({"jobs": jobs_map.get(int(run_id_str), [])}))
+        return _FakeResponse(200, json.dumps({"workflow_runs": runs}))
+
+    return _fake_urlopen
+
+
 def _init_combined_repo(tmpdir: str) -> tuple[str, str, str, str]:
     """Create a git repo with initial commit, backend change, outreach change, and frontend change."""
 
@@ -202,15 +221,19 @@ class TestClaspDeployUtils(unittest.TestCase):
                 clasp_deploy_utils.is_commit_reachable(sha_outreach, repo_dir=shallow_dir)
             )
 
-            api_payload = json.dumps(
-                {"workflow_runs": [{"id": 401, "conclusion": "success", "head_sha": sha_initial}]}
-            )
+            runs = [{"id": 401, "conclusion": "success", "head_sha": sha_initial}]
+            jobs_by_run = {
+                401: [
+                    {"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"},
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
+                ]
+            }
 
             buf_gas = io.StringIO()
             with (
                 mock.patch(
                     "scripts.deploy_gas.urllib.request.urlopen",
-                    return_value=_FakeResponse(200, api_payload),
+                    side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
                 ),
                 redirect_stdout(buf_gas),
             ):
@@ -230,7 +253,7 @@ class TestClaspDeployUtils(unittest.TestCase):
             with (
                 mock.patch(
                     "scripts.deploy_gas_outreach.urllib.request.urlopen",
-                    return_value=_FakeResponse(200, api_payload),
+                    side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
                 ),
                 redirect_stdout(buf_outreach),
             ):
@@ -460,6 +483,215 @@ class TestClaspDeployUtils(unittest.TestCase):
             self.assertFalse(should_same)
             self.assertEqual(changed_same, [])
             self.assertEqual(source_same, "last_successful_deploy")
+
+    def test_fetch_last_successful_deploy_sha_per_job_watermark_mixed_runs(self):
+        runs = [
+            {"id": 903, "conclusion": "failure", "head_sha": "sha_current"},
+            {"id": 902, "conclusion": "failure", "head_sha": "sha_backend_ok"},
+            {"id": 901, "conclusion": "success", "head_sha": "sha_outreach_ok"},
+        ]
+        jobs_by_run = {
+            902: [
+                {"name": "Deploy Google Apps Script Backend", "conclusion": "success"},
+                {"name": "Deploy Google Apps Script Outreach", "conclusion": "failure"},
+            ],
+            901: [
+                {"name": "Deploy Google Apps Script Backend", "conclusion": "skipped"},
+                {"name": "Deploy Google Apps Script Outreach", "conclusion": "success"},
+            ],
+        }
+        backend_urls: list[str] = []
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run, backend_urls),
+        ):
+            backend_sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                current_run_id="903",
+                job_name="Deploy Google Apps Script Backend",
+            )
+        self.assertEqual(backend_sha, "sha_backend_ok")
+        self.assertIn("status=completed", backend_urls[0])
+        self.assertIn("/actions/runs/902/jobs?per_page=100", backend_urls[1])
+        self.assertEqual(len(backend_urls), 2)
+
+        outreach_urls: list[str] = []
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run, outreach_urls),
+        ):
+            outreach_sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                current_run_id="903",
+                job_name="Deploy Google Apps Script Outreach",
+            )
+        self.assertEqual(outreach_sha, "sha_outreach_ok")
+        self.assertEqual(len(outreach_urls), 3)
+
+    def test_fetch_last_successful_deploy_sha_skipped_job_requires_green_run(self):
+        runs = [
+            {"id": 703, "conclusion": "failure", "head_sha": "sha_failed_skip"},
+            {"id": 702, "conclusion": "cancelled", "head_sha": "sha_cancelled_skip"},
+            {"id": 701, "conclusion": "success", "head_sha": "sha_green_skip"},
+        ]
+        jobs_by_run = {
+            703: [{"name": "Deploy Google Apps Script Backend", "conclusion": "skipped"}],
+            702: [{"name": "Deploy Google Apps Script Backend", "conclusion": "skipped"}],
+            701: [{"name": "Deploy Google Apps Script Backend", "conclusion": "skipped"}],
+        }
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+        ):
+            sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                job_name="Deploy Google Apps Script Backend",
+            )
+        self.assertEqual(sha, "sha_green_skip")
+
+    def test_fetch_last_successful_deploy_sha_jobs_api_error_falls_back_to_event_before(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, _, _ = _init_combined_repo(tmpdir)
+
+            def fake_urlopen_500(req, timeout=15):
+                if "/jobs" in req.full_url:
+                    return _FakeResponse(500, "internal server error")
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "workflow_runs": [
+                                {"id": 811, "conclusion": "failure", "head_sha": sha_initial}
+                            ]
+                        }
+                    ),
+                )
+
+            buf = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                    side_effect=fake_urlopen_500,
+                ),
+                redirect_stdout(buf),
+            ):
+                base_sha, source = clasp_deploy_utils.resolve_push_base_sha(
+                    current_sha=sha_backend,
+                    before_sha=sha_initial,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_token",
+                    repo_dir=tmpdir,
+                    job_name="Deploy Google Apps Script Backend",
+                )
+            self.assertEqual(base_sha, sha_initial)
+            self.assertEqual(source, "event_before")
+            self.assertIn("HTTP 500", buf.getvalue())
+
+            def fake_urlopen_err(req, timeout=15):
+                if "/jobs" in req.full_url:
+                    raise urllib.error.URLError("rate limited")
+                return _FakeResponse(
+                    200,
+                    json.dumps(
+                        {
+                            "workflow_runs": [
+                                {"id": 812, "conclusion": "failure", "head_sha": sha_initial}
+                            ]
+                        }
+                    ),
+                )
+
+            buf_err = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                    side_effect=fake_urlopen_err,
+                ),
+                redirect_stdout(buf_err),
+            ):
+                base_sha2, source2 = clasp_deploy_utils.resolve_push_base_sha(
+                    current_sha=sha_backend,
+                    before_sha="",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_token",
+                    repo_dir=tmpdir,
+                    job_name="Deploy Google Apps Script Backend",
+                )
+            self.assertIsNone(base_sha2)
+            self.assertEqual(source2, "diff_tree_root_fallback")
+            self.assertIn("rate limited", buf_err.getvalue())
+
+    def test_fetch_last_successful_deploy_sha_bounds_jobs_api_pagination(self):
+        # 15 runs where only the 12th run succeeded; bounded cap of 10 must stop after 10 jobs calls
+        runs = [
+            {"id": 1000 - i, "conclusion": "failure", "head_sha": f"sha_{i}"} for i in range(15)
+        ]
+        jobs_by_run = {
+            1000 - i: [
+                {
+                    "name": "Deploy Google Apps Script Backend",
+                    "conclusion": "success" if i == 11 else "failure",
+                }
+            ]
+            for i in range(15)
+        }
+        recorded_urls: list[str] = []
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run, recorded_urls),
+        ):
+            sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                job_name="Deploy Google Apps Script Backend",
+                max_runs=25,
+            )
+        self.assertIsNone(sha)
+        self.assertIn(
+            f"per_page={clasp_deploy_utils.MAX_WORKFLOW_RUNS_TO_INSPECT}", recorded_urls[0]
+        )
+        jobs_calls = [url for url in recorded_urls if "/jobs" in url]
+        self.assertEqual(len(jobs_calls), clasp_deploy_utils.MAX_WORKFLOW_RUNS_TO_INSPECT)
+
+    def test_run_detect_changes_cli_forwards_job_name(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gh_out = os.path.join(tmpdir, "gh_output.txt")
+            env = {
+                "EVENT_NAME": "push",
+                "BEFORE_SHA": "",
+                "CURRENT_SHA": "HEAD",
+                "DISPATCH_CUSTOM": "",
+                "GITHUB_REPOSITORY": "shahakz11/FootyArcade",
+                "GITHUB_TOKEN": "ghs_test",
+                "GITHUB_REF_NAME": "main",
+                "GITHUB_RUN_ID": "42",
+                "GITHUB_OUTPUT": gh_out,
+            }
+            buf = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, env, clear=False),
+                mock.patch(
+                    "scripts.clasp_deploy_utils.detect_target_changes",
+                    return_value=(False, [], "last_successful_deploy"),
+                ) as mock_detect,
+                redirect_stdout(buf),
+            ):
+                rc = clasp_deploy_utils.run_detect_changes_cli(
+                    watched_paths=("google-apps-script.js",),
+                    dispatch_env_var="DISPATCH_CUSTOM",
+                    output_key="deploy_custom",
+                    target_label="Custom Target",
+                    job_name="Deploy Google Apps Script Backend",
+                    repo_dir=tmpdir,
+                )
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                mock_detect.call_args.kwargs["job_name"],
+                "Deploy Google Apps Script Backend",
+            )
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLASP_VERSION = "3.4.1"
 ZERO_SHA = "0000000000000000000000000000000000000000"
 DEFAULT_DEPLOY_WORKFLOW = "deploy.yml"
+MAX_WORKFLOW_RUNS_TO_INSPECT = 10
 
 
 def is_commit_reachable(sha: str, repo_dir: str = ROOT_DIR) -> bool:
@@ -31,37 +32,8 @@ def is_commit_reachable(sha: str, repo_dir: str = ROOT_DIR) -> bool:
     return res.returncode == 0
 
 
-def fetch_last_successful_deploy_sha(
-    repo: str,
-    token: str = "",
-    branch: str = "main",
-    workflow: str = DEFAULT_DEPLOY_WORKFLOW,
-    current_run_id: str = "",
-    api_url: str = "https://api.github.com",
-    timeout: int = 15,
-    user_agent: str = "PlaymakerDeployDetector/1.0",
-) -> str | None:
-    """Query GitHub Actions API for the most recent successful push run of deploy.yml."""
-    if not repo:
-        return None
-
-    query = urllib.parse.urlencode(
-        {
-            "branch": branch or "main",
-            "event": "push",
-            "status": "success",
-            "per_page": 10,
-        }
-    )
-    url = f"{api_url.rstrip('/')}/repos/{repo}/actions/workflows/{workflow}/runs?{query}"
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": user_agent,
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
+def _github_api_get_json(url: str, headers: dict[str, str], timeout: int) -> dict | None:
+    """Perform a GET request against the GitHub Actions API and decode JSON."""
     try:
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -71,19 +43,96 @@ def fetch_last_successful_deploy_sha(
                     f"⚠️ GitHub Actions API returned HTTP {status}; falling back to local git base."
                 )
                 return None
-            payload = json.loads(resp.read().decode("utf-8"))
+            return json.loads(resp.read().decode("utf-8"))
     except Exception as exc:
         print(f"⚠️ Failed to query GitHub Actions API ({exc}); falling back to local git base.")
         return None
 
+
+def fetch_last_successful_deploy_sha(
+    repo: str,
+    token: str = "",
+    branch: str = "main",
+    workflow: str = DEFAULT_DEPLOY_WORKFLOW,
+    current_run_id: str = "",
+    api_url: str = "https://api.github.com",
+    timeout: int = 15,
+    user_agent: str = "PlaymakerDeployDetector/1.0",
+    job_name: str = "",
+    max_runs: int = MAX_WORKFLOW_RUNS_TO_INSPECT,
+) -> str | None:
+    """Query GitHub Actions API for the most recent successful push deploy commit.
+
+    When ``job_name`` is provided, inspect recent completed push runs (bounded by
+    ``max_runs``, capped at ``MAX_WORKFLOW_RUNS_TO_INSPECT``) via the Jobs API and
+    return the latest ``head_sha`` where ``job_name`` concluded ``success``, or where
+    the overall run concluded ``success`` and ``job_name`` was ``skipped``.
+    """
+    if not repo:
+        return None
+
+    target_job = (job_name or "").strip()
+    bounded_runs = max(1, min(int(max_runs), MAX_WORKFLOW_RUNS_TO_INSPECT))
+    base_api_url = api_url.rstrip("/")
+
+    query = urllib.parse.urlencode(
+        {
+            "branch": branch or "main",
+            "event": "push",
+            "status": "completed" if target_job else "success",
+            "per_page": bounded_runs,
+        }
+    )
+    url = f"{base_api_url}/repos/{repo}/actions/workflows/{workflow}/runs?{query}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": user_agent,
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    payload = _github_api_get_json(url, headers=headers, timeout=timeout)
+    if not isinstance(payload, dict):
+        return None
+
+    if not target_job:
+        for run in payload.get("workflow_runs", []):
+            if current_run_id and str(run.get("id", "")) == str(current_run_id):
+                continue
+            if run.get("conclusion") != "success":
+                continue
+            head_sha = (run.get("head_sha") or "").strip()
+            if head_sha and head_sha != ZERO_SHA:
+                return head_sha
+        return None
+
+    inspected_runs = 0
     for run in payload.get("workflow_runs", []):
-        if current_run_id and str(run.get("id", "")) == str(current_run_id):
+        run_id = run.get("id")
+        if current_run_id and str(run_id or "") == str(current_run_id):
             continue
-        if run.get("conclusion") != "success":
-            continue
+        if inspected_runs >= bounded_runs:
+            break
         head_sha = (run.get("head_sha") or "").strip()
-        if head_sha and head_sha != ZERO_SHA:
-            return head_sha
+        if not run_id or not head_sha or head_sha == ZERO_SHA:
+            continue
+
+        inspected_runs += 1
+        jobs_url = f"{base_api_url}/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100"
+        jobs_payload = _github_api_get_json(jobs_url, headers=headers, timeout=timeout)
+        if not isinstance(jobs_payload, dict):
+            return None
+
+        run_conclusion = run.get("conclusion")
+        for job in jobs_payload.get("jobs", []):
+            if (job.get("name") or "").strip() != target_job:
+                continue
+            job_conclusion = job.get("conclusion")
+            if job_conclusion == "success" or (
+                run_conclusion == "success" and job_conclusion == "skipped"
+            ):
+                return head_sha
 
     return None
 
@@ -98,6 +147,7 @@ def resolve_push_base_sha(
     current_run_id: str = "",
     repo_dir: str = ROOT_DIR,
     user_agent: str = "PlaymakerDeployDetector/1.0",
+    job_name: str = "",
 ) -> tuple[str | None, str]:
     """Resolve the best reachable diff base commit for a push event."""
     api_sha = fetch_last_successful_deploy_sha(
@@ -107,6 +157,7 @@ def resolve_push_base_sha(
         workflow=workflow,
         current_run_id=current_run_id,
         user_agent=user_agent,
+        job_name=job_name,
     )
     if api_sha and is_commit_reachable(api_sha, repo_dir=repo_dir):
         return api_sha, "last_successful_deploy"
@@ -161,6 +212,7 @@ def detect_target_changes(
     current_run_id: str = "",
     repo_dir: str = ROOT_DIR,
     user_agent: str = "PlaymakerDeployDetector/1.0",
+    job_name: str = "",
 ) -> tuple[bool, list[str], str]:
     """Determine whether an Apps Script deployment should run for the given CI event."""
     if event_name == "workflow_dispatch":
@@ -176,6 +228,7 @@ def detect_target_changes(
             current_run_id=current_run_id,
             repo_dir=repo_dir,
             user_agent=user_agent,
+            job_name=job_name,
         )
         changed_files = list_changed_paths(
             current_sha=current_sha,
@@ -195,6 +248,7 @@ def run_detect_changes_cli(
     target_label: str,
     user_agent: str = "PlaymakerDeployDetector/1.0",
     repo_dir: str = ROOT_DIR,
+    job_name: str = "",
 ) -> int:
     """Evaluate Apps Script deploy necessity from CI environment variables."""
     event_name = os.environ.get("EVENT_NAME", "").strip()
@@ -219,6 +273,7 @@ def run_detect_changes_cli(
         current_run_id=current_run_id,
         repo_dir=repo_dir,
         user_agent=user_agent,
+        job_name=job_name,
     )
 
     if changed_files:

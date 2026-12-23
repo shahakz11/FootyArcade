@@ -50,6 +50,7 @@ jobs:
     outputs:
       deploy_gas: ${{ steps.changes.outputs.deploy_gas }}
       deploy_gas_outreach: ${{ steps.outreach_changes.outputs.deploy_gas_outreach }}
+      outreach_secrets_configured: ${{ steps.outreach_secrets.outputs.outreach_secrets_configured }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +100,26 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           python3 scripts/deploy_gas_outreach.py --detect-changes
+
+      - name: Check Outreach deployment secrets configuration
+        id: outreach_secrets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DEPLOY_GAS_OUTREACH: ${{ steps.outreach_changes.outputs.deploy_gas_outreach }}
+          OUTREACH_DEPLOYMENT_ID: ${{ secrets.OUTREACH_DEPLOYMENT_ID }}
+          OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
+          OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
+        run: |
+          if [ -n "$OUTREACH_API_TOKEN" ] && { [ -n "$OUTREACH_DEPLOYMENT_ID" ] || [ -n "$OUTREACH_WEBAPP_URL" ]; }; then
+            configured="true"
+          else
+            configured="false"
+            if [ "$DEPLOY_GAS_OUTREACH" = "true" ] && [ "$EVENT_NAME" != "pull_request" ] && [ "$EVENT_NAME" != "workflow_dispatch" ]; then
+              echo "::warning::Outreach Apps Script changes detected (${EVENT_NAME}), but OUTREACH_API_TOKEN and OUTREACH_DEPLOYMENT_ID/OUTREACH_WEBAPP_URL are not configured; skipping automated deploy_gas_outreach."
+            fi
+          fi
+          echo "outreach_secrets_configured=${configured}" >> "$GITHUB_OUTPUT"
+          echo "Computed outreach_secrets_configured=${configured} (event=${EVENT_NAME})"
 
   deploy_gas:
     name: Deploy Google Apps Script Backend
@@ -160,6 +181,7 @@ jobs:
     if: >-
       !cancelled() &&
       github.event_name != 'pull_request' && needs.detect_changes.outputs.deploy_gas_outreach == 'true' &&
+      (github.event_name == 'workflow_dispatch' || needs.detect_changes.outputs.outreach_secrets_configured == 'true') &&
       needs.detect_changes.result == 'success' &&
       needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success' &&
       needs.compile_and_stage.result == 'success' &&
