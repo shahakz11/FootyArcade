@@ -23,6 +23,7 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
+from scripts.i18n_es import translate_nationality_es
 from scripts.brand_tokens import (
     PITCH_NEON_RGBA,
     SAFE_BOTTOM,
@@ -321,8 +322,11 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
             max_bottom=cta_top_guard,
         )
     else:
+        country_label = (
+            translate_nationality_es(data["entity_2"]) if norm_lang == "es" else data["entity_2"]
+        )
         line1 = (
-            f"Nombra UN jugador de {data['entity_2']}"
+            f"Nombra UN jugador de {country_label}"
             if norm_lang == "es"
             else f"Name ONE {data['entity_2']} player"
         )
@@ -419,7 +423,8 @@ def build_ugc_narration_cues(
             prompt = f"Name one player who played for both {e1} and {e2}."
     else:
         if norm_lang == "es":
-            prompt = f"Nombra un jugador de {e2} que jugó en {e1}."
+            e2_es = translate_nationality_es(e2)
+            prompt = f"Nombra un jugador de {e2_es} que jugó en {e1}."
         else:
             prompt = f"Name one {e2} player who played for {e1}."
 
@@ -560,8 +565,9 @@ def generate_social_copy(data, lang="en"):
     if norm_lang == "es":
         if mode == "player_chain":
             if data.get("is_country"):
+                country_es = translate_nationality_es(data["entity_2"])
                 return (
-                    f"Nombra UN jugador de {data['entity_2']} que jugó en {data['entity_1']} "
+                    f"Nombra UN jugador de {country_es} que jugó en {data['entity_1']} "
                     f"que NADIE MÁS dirá en los comentarios.\n\n"
                     f"Empiezo yo... {data['seed_player']}\n\n"
                     f"Deja el tuyo abajo 👇⚽️\n\n"
@@ -576,8 +582,9 @@ def generate_social_copy(data, lang="en"):
                 f"Juega el reto completo de Cadena de Jugadores hoy en {play_url} (enlace en la bio)\n\n"
                 f"#futbol #fútbol #quizdefutbol #triviafutbol #laliga #premierleague #seriea #championsleague #reels"
             )
+        country_es = translate_nationality_es(data["entity_2"])
         return (
-            f"Nombra UN jugador de {data['entity_2']} que jugó en {data['entity_1']} "
+            f"Nombra UN jugador de {country_es} que jugó en {data['entity_1']} "
             f"que NADIE MÁS dirá en los comentarios.\n\n"
             f"Empiezo yo... {data['seed_player']}\n\n"
             f"Deja el tuyo abajo 👇⚽️\n\n"
@@ -682,7 +689,8 @@ def main():
 
         if args.lang == "es":
             if data["mode"] == "passport_fc" or data.get("is_country"):
-                yt_title = f"Nombra UN jugador de {data['entity_2']} en {data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
+                country_es = translate_nationality_es(data["entity_2"])
+                yt_title = f"Nombra UN jugador de {country_es} en {data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
             else:
                 yt_title = f"Nombra UN jugador de {data['entity_1']} y {data['entity_2']} (Nadie más lo dirá) ⚽️ #Shorts"
         else:

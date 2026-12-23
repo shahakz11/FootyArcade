@@ -1813,5 +1813,179 @@ class TestAutoReplyFailClosedExits(unittest.TestCase):
         self.assertEqual(sleep_calls["n"], 2)
 
 
+class TestSpanishLocalizationAutoReply(unittest.TestCase):
+    """Tests localized Spanish passport_fc nationality reverse-mapping and this_and_that ES statements."""
+
+    def test_passport_fc_localized_spanish_and_legacy_english_captions(self):
+        pools = [
+            {
+                "type": "passport_fc",
+                "entity_1": "Barcelona",
+                "entity_2": "France",
+                "players": ["Thierry Henry", "Antoine Griezmann", "Jules Koundé"],
+            },
+            {
+                "type": "passport_fc",
+                "entity_1": "Chelsea",
+                "entity_2": "Spain",
+                "players": ["César Azpilicueta", "Cesc Fàbregas"],
+            },
+            {
+                "type": "passport_fc",
+                "entity_1": "Barcelona",
+                "entity_2": "Netherlands",
+                "players": ["Johan Cruyff", "Frenkie de Jong"],
+            },
+            {
+                "type": "passport_fc",
+                "entity_1": "Manchester United",
+                "entity_2": "Ireland",
+                "players": ["Roy Keane", "Denis Irwin"],
+            },
+            {
+                "type": "passport_fc",
+                "entity_1": "Manchester United",
+                "entity_2": "Northern Ireland",
+                "players": ["George Best", "Jonny Evans"],
+            },
+        ]
+
+        # Localized Spanish YouTube Shorts title & IG caption
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Nombra UN jugador de Francia en Barcelona (Nadie más lo dirá) ⚽️ #Shorts",
+                pools,
+            ),
+            ["Thierry Henry", "Antoine Griezmann", "Jules Koundé"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Nombra UN jugador de España que jugó en Chelsea que NADIE MÁS dirá en los comentarios.",
+                pools,
+            ),
+            ["César Azpilicueta", "Cesc Fàbregas"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Nombra UN jugador de Países Bajos en Barcelona (Nadie más lo dirá) ⚽️ #Shorts",
+                pools,
+            ),
+            ["Johan Cruyff", "Frenkie de Jong"],
+        )
+
+        # Ireland vs Northern Ireland stay distinct in localized Spanish
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Nombra UN jugador de Irlanda en Manchester United (Nadie más lo dirá) ⚽️ #Shorts",
+                pools,
+            ),
+            ["Roy Keane", "Denis Irwin"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Nombra UN jugador de Irlanda del Norte en Manchester United (Nadie más lo dirá) ⚽️ #Shorts",
+                pools,
+            ),
+            ["George Best", "Jonny Evans"],
+        )
+
+        # Backward compatibility: legacy English-leaked Spanish captions still match
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Nombra UN jugador de France en Barcelona (Nadie más lo dirá) ⚽️ #Shorts",
+                pools,
+            ),
+            ["Thierry Henry", "Antoine Griezmann", "Jules Koundé"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Nombra UN jugador de Spain que jugó en Chelsea que NADIE MÁS dirá en los comentarios.",
+                pools,
+            ),
+            ["César Azpilicueta", "Cesc Fàbregas"],
+        )
+
+    def test_all_1440_passport_fc_rows_resolve_in_localized_spanish(self):
+        import csv
+        import json
+
+        from scripts.i18n_es import translate_nationality_es
+
+        csv_path = os.path.join(BASE_DIR, "daily_passport_fc_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+
+        first_by_key = {}
+        for row in rows:
+            key = (normalize_text(row["club"]), normalize_text(row["nationality"]))
+            first_by_key.setdefault(key, json.loads(row["valid_players"]))
+
+        all_pools = get_all_active_daily_answer_pools()
+        passport_pools = [p for p in all_pools if p.get("type") == "passport_fc"]
+
+        for idx, row in enumerate(rows, start=1):
+            club = row["club"]
+            nat_en = row["nationality"]
+            nat_es = translate_nationality_es(nat_en)
+            expected = first_by_key[(normalize_text(club), normalize_text(nat_en))]
+
+            es_title = f"Nombra UN jugador de {nat_es} en {club} (Nadie más lo dirá) ⚽️ #Shorts"
+            extracted = extract_pool_from_caption(es_title, passport_pools)
+            self.assertEqual(
+                extracted,
+                expected,
+                f"Row {idx} ({club} / {nat_en} -> {nat_es}) failed for {es_title!r}",
+            )
+
+    def test_this_and_that_pools_include_spanish_statements_and_match_captions(self):
+        all_pools = get_all_active_daily_answer_pools()
+        tt_pools = [p for p in all_pools if p.get("type") == "this_and_that"]
+        self.assertGreaterEqual(len(tt_pools), 360)
+
+        sample = tt_pools[0]
+        self.assertTrue(sample.get("statement_a_es"))
+        self.assertTrue(sample.get("statement_b_es"))
+
+        # Synthetic pool without day number in caption to force statement matching
+        isolated_pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 999,
+                "statement_a": "Won the Champions League",
+                "statement_b": "Played for Real Madrid",
+                "statement_a_es": "Ganó la Champions League",
+                "statement_b_es": "Jugó en el Real Madrid",
+                "players": ["Luka Modrić", "Toni Kroos"],
+            }
+        ]
+
+        # Spanish IG caption with ESTO Y AQUELLO and localized statements (no day number)
+        self.assertEqual(
+            extract_pool_from_caption(
+                "⚡ ESTO Y AQUELLO: Ganó la Champions League y Jugó en el Real Madrid\n¿Puedes nombrar jugadores?",
+                isolated_pools,
+            ),
+            ["Luka Modrić", "Toni Kroos"],
+        )
+
+        # Spanish YouTube Shorts title alone with localized statements
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Nombra UN jugador de Ganó la Champions League y Jugó en el Real Madrid ⚽️ #Shorts",
+                isolated_pools,
+            ),
+            ["Luka Modrić", "Toni Kroos"],
+        )
+
+        # English caption continues to match
+        self.assertEqual(
+            extract_pool_from_caption(
+                "⚡ THIS & THAT: Won the Champions League & Played for Real Madrid",
+                isolated_pools,
+            ),
+            ["Luka Modrić", "Toni Kroos"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

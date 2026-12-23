@@ -867,7 +867,9 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
         pf_es = rugc.build_ugc_narration_cues(pf_data, duration=7.0, lang="es")
         self.assertIn("Brazil", pf_en[0][0])
         self.assertIn("Barcelona", pf_en[0][0])
-        self.assertIn("Brazil", pf_es[0][0])
+        self.assertIn("Brasil", pf_es[0][0])
+        self.assertNotIn("Brazil", pf_es[0][0])
+        self.assertIn("Barcelona", pf_es[0][0])
 
 
 class TestFitTextToBox(unittest.TestCase):

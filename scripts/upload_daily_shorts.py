@@ -33,6 +33,7 @@ from render_ugc_short import (
 )
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import get_track_display_name
+from scripts.i18n_es import translate_nationality_es
 from scripts.render_helpers import get_n_minus_2_date
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_config import build_utm_url, rewrite_utm_params
@@ -1090,9 +1091,21 @@ async def process_all_games(
                         content=utm_content,
                     )
                     if norm_lang == "es":
-                        custom_yt_title = f"Nombra UN jugador de {row['statement_a']} y {row['statement_b']} ⚽️ #Shorts"
+                        stmt_a_es = (
+                            str(row["statement_a_es"]).strip()
+                            if "statement_a_es" in row and pd.notna(row["statement_a_es"])
+                            else ""
+                        ) or str(row["statement_a"]).strip()
+                        stmt_b_es = (
+                            str(row["statement_b_es"]).strip()
+                            if "statement_b_es" in row and pd.notna(row["statement_b_es"])
+                            else ""
+                        ) or str(row["statement_b"]).strip()
+                        custom_yt_title = (
+                            f"Nombra UN jugador de {stmt_a_es} y {stmt_b_es} ⚽️ #Shorts"
+                        )
                         custom_yt_desc = (
-                            f"⚡ ESTO Y AQUELLO #{game_day}: {row['statement_a']} y {row['statement_b']}\n\n"
+                            f"⚡ ESTO Y AQUELLO #{game_day}: {stmt_a_es} y {stmt_b_es}\n\n"
                             f"¿Puedes nombrar jugadores que cumplan AMBOS? ¡Déjalos en los comentarios 👇\n\n"
                             f"🎮 Juega el reto diario completo en {yt_tat_url}\n\n"
                             f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #estoyaquello"
@@ -1107,7 +1120,7 @@ async def process_all_games(
                             "playmaker",
                         ]
                         custom_ig_caption = (
-                            f"⚡ ESTO Y AQUELLO #{game_day}: {row['statement_a']} y {row['statement_b']}\n\n"
+                            f"⚡ ESTO Y AQUELLO #{game_day}: {stmt_a_es} y {stmt_b_es}\n\n"
                             f"¿Puedes nombrar jugadores que cumplan AMBOS?\n\n"
                             f"💬 ¡Deja tus nombres en los comentarios abajo!\n\n"
                             f"🎮 Juega el reto interactivo completo hoy en {ig_tat_url} (enlace en la bio) ⚽\n\n"
@@ -1356,7 +1369,8 @@ async def process_all_games(
 
                     if norm_lang == "es":
                         if ugc_data["mode"] == "passport_fc" or ugc_data.get("is_country"):
-                            custom_yt_title = f"Nombra UN jugador de {ugc_data['entity_2']} en {ugc_data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
+                            nat_es = translate_nationality_es(ugc_data["entity_2"])
+                            custom_yt_title = f"Nombra UN jugador de {nat_es} en {ugc_data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
                         else:
                             custom_yt_title = f"Nombra UN jugador de {ugc_data['entity_1']} y {ugc_data['entity_2']} (Nadie más lo dirá) ⚽️ #Shorts"
                             yt_player_chain_url = build_utm_url(
