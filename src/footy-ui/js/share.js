@@ -308,12 +308,42 @@ export function buildShareText(opts, source) {
       : isEs
         ? `🏆 ¡Gana ${winnerName}!`
         : `🏆 ${winnerName} wins!`;
+    const tiebreakerLine =
+      !isDraw && pnp.tiebreaker === 'lives'
+        ? isEs
+          ? '⚖️ Desempate: Más vidas restantes'
+          : '⚖️ Tie-breaker: More lives left'
+        : !isDraw && pnp.tiebreaker === 'hints'
+          ? isEs
+            ? '⚖️ Desempate: Menos pistas usadas'
+            : '⚖️ Tie-breaker: Fewer hints used'
+          : '';
     const p1Line = `🟣 ${p1Name}: ${p1Score} (❤️ ${p1Lives}/${p1MaxLives})`;
     const p2Line = `🟢 ${p2Name}: ${p2Score} (❤️ ${p2Lives}/${p2MaxLives})`;
+    const s = pnp.series && typeof pnp.series === 'object' ? pnp.series : null;
+    const sP1 = Number(s?.p1Wins) || 0;
+    const sP2 = Number(s?.p2Wins) || 0;
+    const sDraws = Number(s?.draws) || 0;
+    const seriesLine =
+      sP1 + sP2 + sDraws > 0
+        ? isEs
+          ? `📊 Serie: ${p1Name} ${sP1}–${sP2} ${p2Name}${sDraws > 0 ? ` (${sDraws}E)` : ''}`
+          : `📊 Series: ${p1Name} ${sP1}–${sP2} ${p2Name}${sDraws > 0 ? ` (${sDraws}D)` : ''}`
+        : '';
     const inviteLine = isEs
       ? '¿Os atrevéis a jugar un duelo 2J en el mismo dispositivo?'
       : 'Play a 2-player local match on one device:';
-    return [titleLine, puzzleLine, outcomeLine, p1Line, p2Line, inviteLine, `🔗 ${url}`]
+    return [
+      titleLine,
+      puzzleLine,
+      outcomeLine,
+      tiebreakerLine,
+      p1Line,
+      p2Line,
+      seriesLine,
+      inviteLine,
+      `🔗 ${url}`,
+    ]
       .filter(Boolean)
       .join('\n');
   }
@@ -900,6 +930,9 @@ export async function shareImage(opts) {
           p2: pnp.p2,
           winnerIndex: pnp.winnerIndex,
           isDraw: pnp.isDraw,
+          tiebreaker: pnp.tiebreaker || 'none',
+          series: pnp.series || null,
+          roundNumber: pnp.roundNumber || 1,
           livesPerPlayer: pnp.livesPerPlayer,
           lang,
           displayPrefs: opts.displayPrefs || getDisplayPrefs(),
