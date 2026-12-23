@@ -306,7 +306,7 @@ def load_active_games(games_json_path=None):
     if not os.path.exists(path):
         return []
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             games = json.load(f)
     except Exception as e:
         print(f"⚠️ Error loading {path}: {e}")
@@ -377,7 +377,7 @@ def load_fixtures_map(fixtures_path=None):
     if not os.path.exists(path):
         return {}
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             fixtures = json.load(f)
             grouped = defaultdict(list)
             for fx in fixtures:
@@ -395,7 +395,7 @@ def load_existing_ledger(ledger_path=None):
     if not os.path.exists(path):
         return {}
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
             return data if isinstance(data, dict) else {}
     except Exception as e:
@@ -461,7 +461,7 @@ def load_puzzle_metadata(base_dir=None):
     # 1. daily_transfer_games.csv (top_transfers odd slots + club_connect)
     transfers_path = os.path.join(root, "daily_transfer_games.csv")
     if os.path.exists(transfers_path):
-        with open(transfers_path, "r", encoding="utf-8") as f:
+        with open(transfers_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 raw_club = (r.get("selected_club") or "").strip()
                 canon_club = canonicalize_club_name(raw_club)
@@ -475,7 +475,7 @@ def load_puzzle_metadata(base_dir=None):
     # 2. daily_nationality_transfer_games.csv (top_transfers even slots)
     transfers_nat_path = os.path.join(root, "daily_nationality_transfer_games.csv")
     if os.path.exists(transfers_nat_path):
-        with open(transfers_nat_path, "r", encoding="utf-8") as f:
+        with open(transfers_nat_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 raw_nat = (r.get("selected_nationality") or "").strip()
                 canon_nat = canonicalize_nationality(raw_nat)
@@ -489,7 +489,7 @@ def load_puzzle_metadata(base_dir=None):
     # 3. daily_scorers_games.csv (top_scorers: club targets + competition targets)
     scorers_path = os.path.join(root, "daily_scorers_games.csv")
     if os.path.exists(scorers_path):
-        with open(scorers_path, "r", encoding="utf-8") as f:
+        with open(scorers_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 target = (r.get("selected_target") or "").strip()
                 pnum = int(r.get("game_day", 1))
@@ -510,7 +510,7 @@ def load_puzzle_metadata(base_dir=None):
     # 4. daily_passport_fc_games.csv (passport_fc)
     passport_path = os.path.join(root, "daily_passport_fc_games.csv")
     if os.path.exists(passport_path):
-        with open(passport_path, "r", encoding="utf-8") as f:
+        with open(passport_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 raw_club = (r.get("club") or "").strip()
                 canon_club = canonicalize_club_name(raw_club)
@@ -524,7 +524,7 @@ def load_puzzle_metadata(base_dir=None):
     # 5. daily_linem_up_games.csv (linem_up)
     linem_up_path = os.path.join(root, "daily_linem_up_games.csv")
     if os.path.exists(linem_up_path):
-        with open(linem_up_path, "r", encoding="utf-8") as f:
+        with open(linem_up_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
                 raw_home = (r.get("home_club_name") or "").strip()
@@ -550,7 +550,7 @@ def load_puzzle_metadata(base_dir=None):
     # 6. daily_destination_games.csv (transfer_destination)
     destination_path = os.path.join(root, "daily_destination_games.csv")
     if os.path.exists(destination_path):
-        with open(destination_path, "r", encoding="utf-8") as f:
+        with open(destination_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
                 pid = str(r.get("player_id") or "").strip()
@@ -575,7 +575,7 @@ def load_puzzle_metadata(base_dir=None):
     # 7. daily_played_with_games.csv (played_with)
     played_with_path = os.path.join(root, "daily_played_with_games.csv")
     if os.path.exists(played_with_path):
-        with open(played_with_path, "r", encoding="utf-8") as f:
+        with open(played_with_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
                 mystery_id = str(r.get("mystery_id") or "").strip()
@@ -599,7 +599,7 @@ def load_puzzle_metadata(base_dir=None):
     # 8. daily_teammates_games.csv (teammates)
     teammates_path = os.path.join(root, "daily_teammates_games.csv")
     if os.path.exists(teammates_path):
-        with open(teammates_path, "r", encoding="utf-8") as f:
+        with open(teammates_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
                 raw_tm = (r.get("teammates") or "").strip()
@@ -619,7 +619,7 @@ def load_puzzle_metadata(base_dir=None):
     # 9. daily_player_chain_games.csv (player_chain)
     player_chain_path = os.path.join(root, "daily_player_chain_games.csv")
     if os.path.exists(player_chain_path):
-        with open(player_chain_path, "r", encoding="utf-8") as f:
+        with open(player_chain_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
                 raw_club = (r.get("club") or "").strip()
@@ -650,7 +650,7 @@ def load_puzzle_metadata(base_dir=None):
     # 10. daily_anyone_but_games.csv (anyone_but)
     anyone_but_path = os.path.join(root, "daily_anyone_but_games.csv")
     if os.path.exists(anyone_but_path):
-        with open(anyone_but_path, "r", encoding="utf-8") as f:
+        with open(anyone_but_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
                 lbl = (r.get("table_label") or "").strip()
@@ -699,7 +699,7 @@ def load_puzzle_metadata(base_dir=None):
     # 11. daily_this_and_that_games.csv (this_and_that)
     this_and_that_path = os.path.join(root, "daily_this_and_that_games.csv")
     if os.path.exists(this_and_that_path):
-        with open(this_and_that_path, "r", encoding="utf-8") as f:
+        with open(this_and_that_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
                 for col in ("statement_a", "statement_b"):
@@ -2036,7 +2036,7 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
         if not os.path.exists(LEDGER_FILE):
             print(f"❌ Error: {LEDGER_FILE} not found. Run with --generate first.")
             return False, ["Ledger file missing"]
-        with open(LEDGER_FILE, "r", encoding="utf-8") as f:
+        with open(LEDGER_FILE, encoding="utf-8") as f:
             ledger = json.load(f)
 
     if not ledger:
@@ -2175,7 +2175,7 @@ def main():
         if not os.path.exists(LEDGER_FILE):
             print(f"❌ {LEDGER_FILE} not found. Run with --generate first.")
             return
-        with open(LEDGER_FILE, "r", encoding="utf-8") as f:
+        with open(LEDGER_FILE, encoding="utf-8") as f:
             ledger = json.load(f)
         date_data = ledger.get(args.show_date)
         if not date_data:

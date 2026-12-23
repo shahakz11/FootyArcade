@@ -120,7 +120,7 @@ def deduplicate_canonical_names(names):
 def _load_canonical_all_players_index(base_dir):
     """Build canonical lookup maps from all_players.json keyed by numeric player_id and (norm_name, nat)."""
     all_players_file = os.path.join(base_dir, "all_players.json")
-    with open(all_players_file, "r", encoding="utf-8") as f:
+    with open(all_players_file, encoding="utf-8") as f:
         raw_players_data = json.load(f)
     all_players_data = filter_and_canonicalize_players(raw_players_data, load_aliases_config())
 
@@ -187,7 +187,7 @@ def load_data():
     hist_file = os.path.join(base_dir, "historical_careers.json")
     hist_careers = {}
     if os.path.exists(hist_file):
-        with open(hist_file, "r", encoding="utf-8") as f:
+        with open(hist_file, encoding="utf-8") as f:
             hist_careers = json.load(f)
         for h_name, d in hist_careers.items():
             norm = normalize_name(h_name).lower()
@@ -843,7 +843,7 @@ def build_puzzles(club_nat_players, club_nat_prominence, total_days=360, preserv
     all_players_norm = set()
     ap_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "all_players.json")
     if os.path.exists(ap_path):
-        with open(ap_path, "r", encoding="utf-8") as f_ap:
+        with open(ap_path, encoding="utf-8") as f_ap:
             for item in json.load(f_ap):
                 if isinstance(item, dict) and item.get("Name"):
                     all_players_norm.add(normalize_name(item["Name"]).lower())
@@ -1168,7 +1168,7 @@ def backfill_valid_player_ids(out_csv=None, base_dir=None):
                 seen_cand_keys.add(dedupe_key)
                 candidates_by_norm_nat[nk].append(rec)
 
-    with open(out_csv, "r", encoding="utf-8", newline="") as f:
+    with open(out_csv, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = list(reader.fieldnames or [])
         rows = list(reader)
@@ -1335,7 +1335,7 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
                 return [(normalize_entity_id(rec["player_id"]), rec["name"])]
         return []
 
-    with open(out_csv, "r", encoding="utf-8", newline="") as f:
+    with open(out_csv, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = list(reader.fieldnames or [])
         rows = list(reader)

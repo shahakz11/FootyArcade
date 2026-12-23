@@ -45,7 +45,7 @@ class TestRecordRealUiShortDatetimeBinding(unittest.TestCase):
 
     def test_datetime_imported_at_top_level_and_not_nested_in_record_short_video(self):
         source_path = os.path.join(BASE_DIR, "record_real_ui_short.py")
-        with open(source_path, "r", encoding="utf-8") as f:
+        with open(source_path, encoding="utf-8") as f:
             tree = ast.parse(f.read(), filename=source_path)
 
         top_level_imports = {
@@ -223,7 +223,7 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
                 with self.assertRaises(SystemExit) as ctx:
                     upload_main()
             self.assertEqual(ctx.exception.code, 1)
-            with open(summary_file, "r", encoding="utf-8") as f:
+            with open(summary_file, encoding="utf-8") as f:
                 summary_text = f.read()
             self.assertIn("Daily Publisher Failure Diagnostics", summary_text)
             self.assertIn("`linem_up`", summary_text)
@@ -328,7 +328,7 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         wf_path = os.path.join(BASE_DIR, ".github", "workflows", "daily_shorts_reels.yml")
-        with open(wf_path, "r", encoding="utf-8") as f:
+        with open(wf_path, encoding="utf-8") as f:
             cls.workflow_text = f.read()
 
     def test_tiktok_verify_does_not_swallow_errors(self):

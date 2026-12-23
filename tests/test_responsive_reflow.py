@@ -24,7 +24,7 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
 def read_file(rel_path: str) -> str:
-    with open(os.path.join(BASE_DIR, rel_path), "r", encoding="utf-8") as f:
+    with open(os.path.join(BASE_DIR, rel_path), encoding="utf-8") as f:
         return f.read()
 
 

@@ -50,7 +50,7 @@ UNRESOLVED_TOKEN_RE = re.compile(r"<!--\s*/?(?:PARTIAL|SLOT):[^>]*-->|\{\{[A-Z0-
 class TestTemplatePartialsParity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(ROOT_DIR, "games.json"), encoding="utf-8") as f:
             cls.games = [g for g in json.load(f) if g.get("status") != "coming_soon"]
         assert len(cls.games) == 12, f"Expected 12 live games, got {len(cls.games)}"
 
@@ -64,7 +64,7 @@ class TestTemplatePartialsParity(unittest.TestCase):
             path = os.path.join(PARTIALS_DIR, name)
             self.assertTrue(os.path.isfile(path), f"Missing partial: {path}")
 
-        with open(os.path.join(PARTIALS_DIR, "game_header.html"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PARTIALS_DIR, "game_header.html"), encoding="utf-8") as f:
             header = f.read()
         self.assertIn("fa-game-header", header)
         self.assertIn("fa-game-header-brand", header)
@@ -72,7 +72,7 @@ class TestTemplatePartialsParity(unittest.TestCase):
         self.assertIn("/games/{{GAME_SLUG}}.html", header)
         self.assertIn("/es/games/{{GAME_SLUG}}.html", header)
 
-        with open(os.path.join(PARTIALS_DIR, "game_footer.html"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PARTIALS_DIR, "game_footer.html"), encoding="utf-8") as f:
             footer = f.read()
         self.assertIn("gap-4", footer)
         self.assertNotIn("gap-6", footer)
@@ -87,7 +87,7 @@ class TestTemplatePartialsParity(unittest.TestCase):
             "Canonical footer must use contact-first link order",
         )
 
-        with open(os.path.join(PARTIALS_DIR, "result_modal.html"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PARTIALS_DIR, "result_modal.html"), encoding="utf-8") as f:
             result_modal = f.read()
         self.assertIn('id="bit-wrapper" class="hidden space-y-2"', result_modal)
         self.assertIn('id="back-in-time-container"', result_modal)
@@ -97,7 +97,7 @@ class TestTemplatePartialsParity(unittest.TestCase):
             gid = game["id"]
             tmpl_file = game.get("templateFile", f"{gid}_template.html")
             tmpl_path = os.path.join(TEMPLATES_DIR, tmpl_file)
-            with open(tmpl_path, "r", encoding="utf-8") as f:
+            with open(tmpl_path, encoding="utf-8") as f:
                 raw = f.read()
 
             with self.subTest(template=tmpl_file):
@@ -118,7 +118,7 @@ class TestTemplatePartialsParity(unittest.TestCase):
             gid = game["id"]
             tmpl_file = game.get("templateFile", f"{gid}_template.html")
             tmpl_path = os.path.join(TEMPLATES_DIR, tmpl_file)
-            with open(tmpl_path, "r", encoding="utf-8") as f:
+            with open(tmpl_path, encoding="utf-8") as f:
                 raw = f.read()
 
             expanded = fetch_daily.expand_template_partials(raw, game)
@@ -183,9 +183,9 @@ class TestTemplatePartialsParity(unittest.TestCase):
             gid = game["id"]
             en_path = os.path.join(ROOT_DIR, "games", f"{gid}.html")
             es_path = os.path.join(ROOT_DIR, "es", "games", f"{gid}.html")
-            with open(en_path, "r", encoding="utf-8") as f:
+            with open(en_path, encoding="utf-8") as f:
                 en_html = f.read()
-            with open(es_path, "r", encoding="utf-8") as f:
+            with open(es_path, encoding="utf-8") as f:
                 es_html = f.read()
 
             with self.subTest(game=gid):

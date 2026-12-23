@@ -496,7 +496,7 @@ def _load_cycle_days_map():
     if not os.path.exists(GAMES_JSON):
         return {}
     try:
-        with open(GAMES_JSON, "r", encoding="utf-8") as f:
+        with open(GAMES_JSON, encoding="utf-8") as f:
             games = json.load(f)
         return {
             g["id"]: int(g["cycleDays"])
@@ -1368,7 +1368,7 @@ def _get_anyone_but_ref_data(reload_cache=False):
     csv_nat_goals = {}
     csv_path = os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv")
     if os.path.exists(csv_path):
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 lbl = r.get("table_label", "")
                 m_ng = _AB_NAT_GOALS_RE.match(lbl)
@@ -2296,7 +2296,7 @@ class PuzzleVerifier:
                 if not os.path.exists(csv_path):
                     continue
                 seen_missing = set()
-                with open(csv_path, "r", encoding="utf-8") as f:
+                with open(csv_path, encoding="utf-8") as f:
                     for r in csv.DictReader(f):
                         gday = int(r.get("game_day", 0) or 0)
                         pairs_to_check = [
@@ -2368,7 +2368,7 @@ class PuzzleVerifier:
             dest_csv_path = os.path.join(PROJECT_ROOT, "daily_destination_games.csv")
         if dest_csv_path and os.path.exists(dest_csv_path):
             seen_dest_compound = set()
-            with open(dest_csv_path, "r", encoding="utf-8") as f:
+            with open(dest_csv_path, encoding="utf-8") as f:
                 for r in csv.DictReader(f):
                     raw_dpos = str(r.get("position") or "").strip()
                     if " - " in raw_dpos:
@@ -2877,7 +2877,7 @@ class PuzzleVerifier:
                 "International",
             }
             try:
-                with open(fixtures_path, "r", encoding="utf-8") as f:
+                with open(fixtures_path, encoding="utf-8") as f:
                     fixtures_data = json.load(f)
                 for idx, ev in enumerate(fixtures_data):
                     comp = (ev.get("competition") or "").strip()
@@ -2944,7 +2944,7 @@ class PuzzleVerifier:
         for path in csv_paths:
             if not os.path.exists(path):
                 continue
-            with open(path, "r", encoding="utf-8", newline="") as f:
+            with open(path, encoding="utf-8", newline="") as f:
                 for row in csv.DictReader(f):
                     pid = str(row.get("player_id") or "").strip()
                     dt = str(row.get("transfer_date") or "").strip()[:10]
@@ -3141,7 +3141,7 @@ class PuzzleVerifier:
             if not csv_path or not os.path.exists(csv_path):
                 continue
             rows_by_day = {}
-            with open(csv_path, "r", encoding="utf-8", newline="") as f:
+            with open(csv_path, encoding="utf-8", newline="") as f:
                 for row in csv.DictReader(f):
                     try:
                         day_num = int(float(row.get("game_day") or 0))
@@ -5317,7 +5317,7 @@ class PuzzleVerifier:
         pair_counts = {}
         pw_path = os.path.join(root_dir, "daily_played_with_games.csv")
         if os.path.exists(pw_path):
-            with open(pw_path, "r", encoding="utf-8", newline="") as f:
+            with open(pw_path, encoding="utf-8", newline="") as f:
                 for row in csv.DictReader(f):
                     m_norm = normalize_str(row.get("mystery_player", ""))
                     t_norm = normalize_str(row.get("teammate_name", ""))
@@ -5449,7 +5449,7 @@ class PuzzleVerifier:
                         games_json_path = os.path.join(root_dir, "games.json")
                         if os.path.exists(games_json_path):
                             try:
-                                with open(games_json_path, "r", encoding="utf-8") as gf:
+                                with open(games_json_path, encoding="utf-8") as gf:
                                     games_list = json.load(gf)
                                 mol_cfg = next(
                                     (
@@ -5894,7 +5894,7 @@ class PuzzleVerifier:
         wc_ts_path = os.path.join(root_dir, "data", "world_cup_top_scorers.json")
         if os.path.exists(wc_ts_path):
             try:
-                with open(wc_ts_path, "r", encoding="utf-8") as f:
+                with open(wc_ts_path, encoding="utf-8") as f:
                     wc_ts = json.load(f)
             except Exception as exc:
                 self.log_issue(
@@ -5924,7 +5924,7 @@ class PuzzleVerifier:
         wc_lu_path = os.path.join(root_dir, "data", "world_cup_linem_up.json")
         if os.path.exists(wc_lu_path):
             try:
-                with open(wc_lu_path, "r", encoding="utf-8") as f:
+                with open(wc_lu_path, encoding="utf-8") as f:
                     wc_lu = json.load(f)
             except Exception as exc:
                 self.log_issue(
@@ -5974,7 +5974,7 @@ class PuzzleVerifier:
                 ):
                     pcs = load_json_cached(pcs_path)
                 else:
-                    with open(pcs_path, "r", encoding="utf-8") as f:
+                    with open(pcs_path, encoding="utf-8") as f:
                         pcs = json.load(f)
             except Exception:
                 continue
@@ -6325,7 +6325,7 @@ class PuzzleVerifier:
         for pack_path in pack_files:
             rel_path = os.path.relpath(pack_path, root_dir)
             try:
-                with open(pack_path, "r", encoding="utf-8") as f:
+                with open(pack_path, encoding="utf-8") as f:
                     payload = json.load(f)
             except Exception as exc:
                 self.log_issue(
@@ -7657,7 +7657,7 @@ def _resolve_catalog_player_id(player_name):
             if not os.path.exists(catalog_path):
                 catalog_path = "all_players.json"
             if os.path.exists(catalog_path):
-                with open(catalog_path, "r", encoding="utf-8") as cf:
+                with open(catalog_path, encoding="utf-8") as cf:
                     players = json.load(cf)
                 for p in players:
                     name = p.get("Name")
@@ -7878,7 +7878,7 @@ def load_approved_override_ledger(ledger_path=None):
     if not path or not os.path.exists(path):
         return {"version": 1, "entries": []}
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, dict) and isinstance(data.get("entries"), list):
             return {"version": int(data.get("version") or 1), "entries": list(data["entries"])}
@@ -8142,7 +8142,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     with open(csv_path, "rb") as orig_f:
         original_bytes = orig_f.read()
 
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames or []
         if field not in fieldnames:
@@ -8319,7 +8319,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
 
     if recompile:
         if games_by_id is None and os.path.exists(GAMES_JSON):
-            with open(GAMES_JSON, "r", encoding="utf-8") as gf:
+            with open(GAMES_JSON, encoding="utf-8") as gf:
                 games_by_id = {g["id"]: g for g in json.load(gf)}
         gcfg = (games_by_id or {}).get(gid)
         if gcfg:
@@ -8390,7 +8390,7 @@ def mark_reviews_applied_from_manifest(manifest_path, require_non_empty=False):
     if not manifest_path or not os.path.exists(manifest_path):
         print(f"  [Google Sheets] Review manifest file not found: {manifest_path}")
         return 0, (1 if require_non_empty else 0)
-    with open(manifest_path, "r", encoding="utf-8") as mf:
+    with open(manifest_path, encoding="utf-8") as mf:
         entries = json.load(mf)
     if not isinstance(entries, list) or not entries:
         print("  [Google Sheets] Manifest contains no reviews to mark as applied.")
@@ -8468,7 +8468,7 @@ def sync_approved_reviews(recompile=True, mark_applied=True, manifest_path=None)
 
             games_by_id = {}
             if os.path.exists(GAMES_JSON):
-                with open(GAMES_JSON, "r", encoding="utf-8") as gf:
+                with open(GAMES_JSON, encoding="utf-8") as gf:
                     games_by_id = {g["id"]: g for g in json.load(gf)}
 
             print(
@@ -8721,7 +8721,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
     with open(csv_path, "rb") as orig_f:
         original_bytes = orig_f.read()
 
-    with open(csv_path, "r", encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames or []
         rows = list(reader)
@@ -9249,7 +9249,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
 
     if recompile:
         if games_by_id is None and os.path.exists(GAMES_JSON):
-            with open(GAMES_JSON, "r", encoding="utf-8") as gf:
+            with open(GAMES_JSON, encoding="utf-8") as gf:
                 games_by_id = {g["id"]: g for g in json.load(gf)}
         gcfg = (games_by_id or {}).get(gid)
         if gcfg:
@@ -9279,7 +9279,7 @@ def mark_overrides_applied_from_manifest(manifest_path, require_non_empty=False)
     if not manifest_path or not os.path.exists(manifest_path):
         print(f"  [Google Sheets] Manifest file not found: {manifest_path}")
         return 0, (1 if require_non_empty else 0)
-    with open(manifest_path, "r", encoding="utf-8") as mf:
+    with open(manifest_path, encoding="utf-8") as mf:
         entries = json.load(mf)
     if not isinstance(entries, list) or not entries:
         print("  [Google Sheets] Manifest contains no overrides to mark as applied.")
@@ -9368,7 +9368,7 @@ def sync_approved_overrides(recompile=True, mark_applied=True, manifest_path=Non
 
             games_by_id = {}
             if os.path.exists(GAMES_JSON):
-                with open(GAMES_JSON, "r", encoding="utf-8") as gf:
+                with open(GAMES_JSON, encoding="utf-8") as gf:
                     games_by_id = {g["id"]: g for g in json.load(gf)}
 
             print(
@@ -9641,7 +9641,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
         if not os.path.exists(fpath):
             continue
         seen_vals = set()
-        with open(fpath, "r", encoding="utf-8", newline="") as f:
+        with open(fpath, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 for col in cols:
                     val = row.get(col, "")
@@ -9653,7 +9653,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
     tat_path = os.path.join(root_dir, "daily_this_and_that_games.csv")
     if os.path.exists(tat_path):
         seen_tat = set()
-        with open(tat_path, "r", encoding="utf-8", newline="") as f:
+        with open(tat_path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 if not row.get("answer_details"):
                     continue
@@ -9667,7 +9667,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
     # 5. data/daily_linem_up_games.json
     lu_json_path = os.path.join(root_dir, "data", "daily_linem_up_games.json")
     if os.path.exists(lu_json_path):
-        with open(lu_json_path, "r", encoding="utf-8") as f:
+        with open(lu_json_path, encoding="utf-8") as f:
             lu_games = json.load(f)
         seen_lu = set()
         for g in lu_games:
@@ -9687,7 +9687,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
     lu_csv_path = os.path.join(root_dir, "daily_linem_up_games.csv")
     if os.path.exists(lu_csv_path):
         seen_lu_csv = set()
-        with open(lu_csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(lu_csv_path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 gday = row.get("game_day")
                 for col in ("home_lineup", "away_lineup"):
@@ -9708,7 +9708,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
     tm_csv_path = os.path.join(root_dir, "daily_teammates_games.csv")
     if os.path.exists(tm_csv_path):
         seen_tm_nested = set()
-        with open(tm_csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(tm_csv_path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 raw_tms = row.get("teammates")
                 if not raw_tms:
@@ -9744,7 +9744,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
     pc_csv_path = os.path.join(root_dir, "daily_player_chain_games.csv")
     if os.path.exists(pc_csv_path):
         seen_pc_step = set()
-        with open(pc_csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(pc_csv_path, encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
                 for col in ("club", "new_constraint"):
                     val = (row.get(col) or "").strip()
@@ -9773,7 +9773,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
                 jf = os.path.join(pc_dir, fname)
                 rel_src = os.path.relpath(jf, root_dir)
                 try:
-                    with open(jf, "r", encoding="utf-8") as f:
+                    with open(jf, encoding="utf-8") as f:
                         payload = json.load(f)
                 except Exception:
                     continue
@@ -10069,7 +10069,7 @@ def main():
     offsets = parse_offsets_arg(args.offsets, args.offset)
     primary_offset = offsets[0]
 
-    with open(GAMES_JSON, "r", encoding="utf-8") as f:
+    with open(GAMES_JSON, encoding="utf-8") as f:
         games = json.load(f)
 
     if args.game:

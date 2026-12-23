@@ -167,3 +167,38 @@ jobs:
             end-of-file-fixer; do
             pre-commit run "$hook" --all-files
           done
+
+  lint-gate:
+    name: Lint Gate (All Checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - python
+      - javascript
+      - typescript
+      - repo-hygiene
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Verify all lint jobs succeeded
+        env:
+          PYTHON_RESULT: ${{ needs.python.result }}
+          JAVASCRIPT_RESULT: ${{ needs.javascript.result }}
+          TYPESCRIPT_RESULT: ${{ needs.typescript.result }}
+          REPO_HYGIENE_RESULT: ${{ needs.repo-hygiene.result }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for entry in \
+            "python:${PYTHON_RESULT}" \
+            "javascript:${JAVASCRIPT_RESULT}" \
+            "typescript:${TYPESCRIPT_RESULT}" \
+            "repo-hygiene:${REPO_HYGIENE_RESULT}"; do
+            job="${entry%%:*}"
+            result="${entry#*:}"
+            echo "${job}: ${result}"
+            if [ "${result}" != "success" ]; then
+              echo "❌ Upstream lint job '${job}' did not succeed (result=${result})." >&2
+              failed=1
+            fi
+          done
+          exit "${failed}"
