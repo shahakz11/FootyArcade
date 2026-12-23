@@ -21,10 +21,18 @@ const LEGACY_HEADERS = [
 ];
 
 const FULL_HEADERS = LEGACY_HEADERS.concat(['Thread ID', 'Follow-Up Stage', 'Next Action Date']);
+const ATTRIBUTION_HEADERS = [
+  'Cookieless Landings',
+  'Consented Visits',
+  'Game Starts',
+  'Press Kit Downloads',
+  'Last Referral At',
+];
 
-function createMockSheet(name, initialRows = []) {
+function createMockSheet(name, initialRows = [], { supportInsertColumns = false } = {}) {
   const rows = initialRows.map((r) => [...r]);
   const columnWidths = {};
+  const insertColumnsCalls = [];
 
   function makeRange(startRow, startCol, numRows, numCols) {
     return {
@@ -80,9 +88,10 @@ function createMockSheet(name, initialRows = []) {
     };
   }
 
-  return {
+  const sheet = {
     _rows: rows,
     _columnWidths: columnWidths,
+    _insertColumnsCalls: insertColumnsCalls,
     getName: () => name,
     getLastRow: () => rows.length,
     getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
@@ -101,6 +110,20 @@ function createMockSheet(name, initialRows = []) {
       columnWidths[col] = width;
     },
   };
+
+  if (supportInsertColumns) {
+    sheet.insertColumnsBefore = (beforePosition, howMany) => {
+      insertColumnsCalls.push({ beforePosition, howMany });
+      const idx = beforePosition - 1;
+      const blanks = Array(howMany).fill('');
+      for (let r = 0; r < rows.length; r++) {
+        while (rows[r].length < idx) rows[r].push('');
+        rows[r].splice(idx, 0, ...blanks);
+      }
+    };
+  }
+
+  return sheet;
 }
 
 function createMockThread(id, messages = []) {
@@ -981,6 +1004,260 @@ function runTests() {
 
     console.log(
       '  ✓ Fallback copy builder (EN/ES social DM & web form), Fallback Queue summary, weekly digest, trigger installer, and onOpen() menu verified'
+    );
+  }
+
+  // 5. 15-column pre-PR-#475 attribution migration, idempotency, and header-resolved send/follow-up flows
+  {
+    const PRE_475_HEADERS = LEGACY_HEADERS.concat(ATTRIBUTION_HEADERS);
+    const CANONICAL_18_HEADERS = FULL_HEADERS.concat(ATTRIBUTION_HEADERS);
+
+    // 5a & 5b: setupEnglishOutreachTab() shifts K-O attribution to N-R with zero data loss and is idempotent
+    for (const supportInsertColumns of [true, false]) {
+      const pre475Sheet = createMockSheet(
+        'Outreach - English',
+        [
+          [...PRE_475_HEADERS],
+          [
+            'SENT',
+            'The Athletic',
+            'Editorial',
+            'tips@theathletic.com',
+            'Web',
+            'https://theathletic.com',
+            'Pitch Subject',
+            'Pitch Body',
+            '2026-12-10T10:00:00.000Z',
+            'Sent earlier',
+            12,
+            4,
+            3,
+            1,
+            '2026-12-22T10:08:00.000Z',
+          ],
+        ],
+        { supportInsertColumns }
+      );
+
+      const { sandbox } = loadSandbox({
+        sheets: { 'Outreach - English': pre475Sheet },
+      });
+
+      sandbox.setupEnglishOutreachTab();
+
+      assert.deepStrictEqual(
+        pre475Sheet._rows[0],
+        CANONICAL_18_HEADERS,
+        `15-col tab must migrate to 18 canonical headers (insertColumns=${supportInsertColumns})`
+      );
+      assert.strictEqual(pre475Sheet._rows[1][0], 'SENT');
+      assert.strictEqual(pre475Sheet._rows[1][10], '', 'Thread ID must be blank for legacy row');
+      assert.strictEqual(pre475Sheet._rows[1][11], '', 'Follow-Up Stage must be blank');
+      assert.strictEqual(pre475Sheet._rows[1][12], '', 'Next Action Date must be blank');
+      assert.strictEqual(pre475Sheet._rows[1][13], 12, 'Cookieless Landings preserved in col N');
+      assert.strictEqual(pre475Sheet._rows[1][14], 4, 'Consented Visits preserved in col O');
+      assert.strictEqual(pre475Sheet._rows[1][15], 3, 'Game Starts preserved in col P');
+      assert.strictEqual(pre475Sheet._rows[1][16], 1, 'Press Kit Downloads preserved in col Q');
+      assert.strictEqual(
+        pre475Sheet._rows[1][17],
+        '2026-12-22T10:08:00.000Z',
+        'Last Referral At preserved in col R'
+      );
+      assert.strictEqual(pre475Sheet._columnWidths[11], 180);
+      assert.strictEqual(pre475Sheet._columnWidths[12], 120);
+      assert.strictEqual(pre475Sheet._columnWidths[13], 140);
+      if (supportInsertColumns) {
+        assert.strictEqual(pre475Sheet._insertColumnsCalls.length, 1);
+      }
+
+      // Repeated setupSheetTab run must be completely idempotent (no second shift or duplicate headers)
+      sandbox.setupEnglishOutreachTab();
+      assert.deepStrictEqual(pre475Sheet._rows[0], CANONICAL_18_HEADERS);
+      assert.strictEqual(pre475Sheet._rows[1][13], 12);
+      assert.strictEqual(pre475Sheet._rows[1][14], 4);
+      assert.strictEqual(pre475Sheet._rows[1][15], 3);
+      assert.strictEqual(pre475Sheet._rows[1][16], 1);
+      assert.strictEqual(pre475Sheet._rows[1][17], '2026-12-22T10:08:00.000Z');
+      if (supportInsertColumns) {
+        assert.strictEqual(
+          pre475Sheet._insertColumnsCalls.length,
+          1,
+          'Idempotent repeat run must not call insertColumnsBefore again'
+        );
+      }
+    }
+
+    // 5c: batchSendActiveTabOutreach & sendDailyBilingualBatch on 10-col legacy and 15-col pre-PR-#475 tabs
+    {
+      const fixedMs = Date.parse('2026-12-10T10:00:00.000Z');
+      const expectedNextIso = '2026-12-17';
+
+      const pre475EnSheet = createMockSheet(
+        'Outreach - English',
+        [
+          [...PRE_475_HEADERS],
+          [
+            'READY',
+            'Guardian Football',
+            'Editorial',
+            'sport@guardian.example.com',
+            'Web',
+            'https://guardian.example.com',
+            'Hello Guardian',
+            'Body for Guardian',
+            '',
+            '',
+            9,
+            3,
+            2,
+            1,
+            '2026-12-09T12:00:00.000Z',
+          ],
+        ],
+        { supportInsertColumns: true }
+      );
+      const legacy10EsSheet = createMockSheet('Outreach - Spanish', [
+        [...LEGACY_HEADERS],
+        [
+          'READY',
+          'Panenka',
+          'Editorial',
+          'hola@panenka.example.es',
+          'Web',
+          'https://panenka.example.es',
+          'Hola Panenka',
+          'Cuerpo para Panenka',
+          '',
+          '',
+        ],
+      ]);
+
+      const { sandbox } = loadSandbox({
+        sheets: {
+          'Outreach - English': pre475EnSheet,
+          'Outreach - Spanish': legacy10EsSheet,
+        },
+        activeSheetName: 'Outreach - English',
+        dateNow: () => fixedMs,
+      });
+
+      const activeRes = sandbox.batchSendActiveTabOutreach();
+      assert.strictEqual(activeRes.sent, 1);
+      assert.deepStrictEqual(pre475EnSheet._rows[0], CANONICAL_18_HEADERS);
+      assert.strictEqual(pre475EnSheet._rows[1][0], 'SENT');
+      assert.strictEqual(pre475EnSheet._rows[1][10], 'thr_1');
+      assert.strictEqual(pre475EnSheet._rows[1][11], 1);
+      assert.strictEqual(pre475EnSheet._rows[1][12], expectedNextIso);
+      // Attribution metrics must remain intact in N-R
+      assert.strictEqual(pre475EnSheet._rows[1][13], 9);
+      assert.strictEqual(pre475EnSheet._rows[1][14], 3);
+      assert.strictEqual(pre475EnSheet._rows[1][15], 2);
+      assert.strictEqual(pre475EnSheet._rows[1][16], 1);
+      assert.strictEqual(pre475EnSheet._rows[1][17], '2026-12-09T12:00:00.000Z');
+
+      const dailyRes = sandbox.sendDailyBilingualBatch();
+      assert.strictEqual(dailyRes.sent, 1);
+      assert.deepStrictEqual(legacy10EsSheet._rows[0], FULL_HEADERS);
+      assert.strictEqual(legacy10EsSheet._rows[1][0], 'SENT');
+      assert.strictEqual(legacy10EsSheet._rows[1][10], 'thr_2');
+      assert.strictEqual(legacy10EsSheet._rows[1][11], 1);
+      assert.strictEqual(legacy10EsSheet._rows[1][12], expectedNextIso);
+    }
+
+    // 5d: buildFollowUpBlockedRecipientsSet & sendDueFollowUps respect header-resolved columns
+    {
+      const todayMs = Date.parse('2026-12-22T09:00:00.000Z');
+      const thrCustom = createMockThread('thr_custom_pos', [
+        createMockMessage('ops@playmaker.best', 'Initial pitch'),
+      ]);
+
+      // EN tab is pre-PR-#475 15-col with Consented Visits = 7 in col 12 (L) and NO follow-up headers
+      const pre475EnSheet = createMockSheet('Outreach - English', [
+        [...PRE_475_HEADERS],
+        [
+          'SENT',
+          'Shared Contact Co',
+          'Editorial',
+          'shared@partner.com',
+          'Web',
+          'https://partner.com',
+          'Subj',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          15,
+          7,
+          5,
+          2,
+          '2026-12-21T10:00:00.000Z',
+        ],
+      ]);
+
+      // ES tab has attribution in K-O (11-15) and follow-up headers in P-R (16-18)
+      const customOrderEsHeaders = LEGACY_HEADERS.concat(ATTRIBUTION_HEADERS).concat([
+        'Thread ID',
+        'Follow-Up Stage',
+        'Next Action Date',
+      ]);
+      const customOrderEsSheet = createMockSheet('Outreach - Spanish', [
+        customOrderEsHeaders,
+        [
+          'SENT',
+          'Socio Personalizado',
+          'Editorial',
+          'shared@partner.com',
+          'Web',
+          'https://partner.es',
+          'Asunto',
+          'Cuerpo',
+          '2026-12-14T09:00:00.000Z',
+          'Enviado',
+          8,
+          4,
+          3,
+          1,
+          '2026-12-21T11:00:00.000Z',
+          'thr_custom_pos',
+          1,
+          '2026-12-21',
+        ],
+      ]);
+
+      const { sandbox } = loadSandbox({
+        sheets: {
+          'Outreach - English': pre475EnSheet,
+          'Outreach - Spanish': customOrderEsSheet,
+        },
+        scriptProperties: {
+          OUTREACH_FOLLOWUP_ENABLED: 'true',
+          OUTREACH_DAILY_SEND_CAP: '5',
+        },
+        threadsById: { thr_custom_pos: thrCustom },
+        dateNow: () => todayMs,
+      });
+
+      const res = sandbox.sendDueFollowUps();
+      // EN row's Consented Visits (7) in col 12 must NOT block shared@partner.com as stage >= 2
+      assert.strictEqual(res.sent, 1);
+      assert.strictEqual(res.sentEs, 1);
+      assert.strictEqual(thrCustom._replies.length, 1);
+      // EN 15-col attribution values untouched
+      assert.strictEqual(pre475EnSheet._rows[1][10], 15);
+      assert.strictEqual(pre475EnSheet._rows[1][11], 7);
+      assert.strictEqual(pre475EnSheet._rows[1][12], 5);
+      // ES attribution values in K-O untouched; follow-up columns in P-R updated
+      assert.strictEqual(customOrderEsSheet._rows[1][10], 8);
+      assert.strictEqual(customOrderEsSheet._rows[1][11], 4);
+      assert.strictEqual(customOrderEsSheet._rows[1][12], 3);
+      assert.strictEqual(customOrderEsSheet._rows[1][13], 1);
+      assert.strictEqual(customOrderEsSheet._rows[1][14], '2026-12-21T11:00:00.000Z');
+      assert.strictEqual(customOrderEsSheet._rows[1][15], 'thr_custom_pos');
+      assert.strictEqual(customOrderEsSheet._rows[1][16], 2);
+      assert.strictEqual(customOrderEsSheet._rows[1][17], '');
+    }
+
+    console.log(
+      '  ✓ 15-column pre-PR-#475 migration, idempotency, and header-resolved send/follow-up flows verified'
     );
   }
 
