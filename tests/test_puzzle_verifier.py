@@ -448,10 +448,51 @@ class TestPuzzleVerifier(unittest.TestCase):
             "statement_b": "Played for Paris Saint-Germain",
             "statement_a_es": "Jugó en el Barcelona",
             "statement_b_es": "Jugó en el PSG",
-            "total_answers": "2",
-            "answer_names": json.dumps(["Lionel Messi", "Neymar"]),
-            "valid_player_ids": json.dumps([28003, 68290]),
-            "answer_details": json.dumps([]),
+            "total_answers": "4",
+            "answer_names": json.dumps(
+                ["Lionel Messi", "Neymar", "Zlatan Ibrahimović", "Dani Alves"]
+            ),
+            "valid_player_ids": json.dumps([28003, 68290, 3455, 15951]),
+            "answer_details": json.dumps(
+                [
+                    {
+                        "name": "Lionel Messi",
+                        "nationality": "Argentina",
+                        "position": "Attack",
+                        "market_value": 180000000,
+                        "detail_a": "Played for Barcelona",
+                        "detail_b": "Played for Paris Saint-Germain",
+                        "player_id": 28003,
+                    },
+                    {
+                        "name": "Neymar",
+                        "nationality": "Brazil",
+                        "position": "Midfield",
+                        "market_value": 180000000,
+                        "detail_a": "Played for Barcelona",
+                        "detail_b": "Played for Paris Saint-Germain",
+                        "player_id": 68290,
+                    },
+                    {
+                        "name": "Zlatan Ibrahimović",
+                        "nationality": "Sweden",
+                        "position": "Attack",
+                        "market_value": 80000000,
+                        "detail_a": "Played for Barcelona",
+                        "detail_b": "Played for Paris Saint-Germain",
+                        "player_id": 3455,
+                    },
+                    {
+                        "name": "Dani Alves",
+                        "nationality": "Brazil",
+                        "position": "Defender",
+                        "market_value": 80000000,
+                        "detail_a": "Played for Barcelona",
+                        "detail_b": "Played for Paris Saint-Germain",
+                        "player_id": 15951,
+                    },
+                ]
+            ),
         }
         with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -563,8 +604,10 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         with open(tmp_csv, "r", encoding="utf-8") as f:
             updated_rows = list(csv.DictReader(f))
-        self.assertEqual(updated_rows[0]["total_answers"], "3")
+        self.assertEqual(updated_rows[0]["total_answers"], "5")
         self.assertIn("Ronaldinho", json.loads(updated_rows[0]["answer_names"]))
+        self.assertEqual(len(json.loads(updated_rows[0]["valid_player_ids"])), 5)
+        self.assertEqual(len(json.loads(updated_rows[0]["answer_details"])), 5)
 
     def test_admin_webhook_helpers_require_admin_api_token(self):
         from scripts.verify_daily_puzzles import send_webhook_report, mark_review_applied
@@ -5957,6 +6000,420 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             any("wrong-country" in i["message"] for i in v_pc_fail.issues),
             f"Expected wrong-country error without ledger, got {v_pc_fail.issues}",
         )
+
+    def test_execute_tier2_tasks_logs_warning_and_never_confirms_factual_on_error_or_skipped(self):
+        import io
+        from contextlib import redirect_stdout
+        from scripts.verify_daily_puzzles import execute_tier2_tasks
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        game_meta = {
+            "top_transfers": (1, "Q1", "Summary 1", {"type": "top_transfers"}),
+            "linem_up": (2, "Q2", "Summary 2", {"type": "linem_up"}),
+            "player_chain": (
+                3,
+                "Q3",
+                "Summary 3",
+                {
+                    "type": "player_chain",
+                    "steps": [
+                        {
+                            "step_number": 2,
+                            "active_clubs": ["Arsenal", "Barcelona"],
+                            "valid_players": ["Henry"],
+                        }
+                    ],
+                },
+            ),
+            "passport_fc": (
+                4,
+                "Q4",
+                "Summary 4",
+                {
+                    "type": "passport_fc",
+                    "club": "Arsenal",
+                    "steps": [
+                        {
+                            "step_number": 1,
+                            "nationality": "France",
+                            "valid_players": ["Henry"],
+                        }
+                    ],
+                },
+            ),
+            "anyone_but": (
+                5,
+                "Q5",
+                "Summary 5",
+                {
+                    "type": "anyone_but",
+                    "excluded_player": "Bernardo Silva",
+                    "tables": [
+                        {"table_number": 1, "label": "Played for Benfica", "answers": ["Ederson"]}
+                    ],
+                },
+            ),
+            "this_and_that": (
+                6,
+                "Q6",
+                "Summary 6",
+                {
+                    "type": "this_and_that",
+                    "statement_a": "Played for Barcelona",
+                    "statement_b": "Played for PSG",
+                    "answers": ["Lionel Messi", "Neymar", "Zlatan Ibrahimović", "Dani Alves"],
+                },
+            ),
+        }
+
+        def fake_fact_check(gid, *_args, **_kwargs):
+            if gid == "top_transfers":
+                return {"status": "error", "reason": "HTTP 429 Too Many Requests"}
+            return {"status": "skipped", "reason": "GEMINI_API_KEY is not configured"}
+
+        def fake_pool_check(game_mode, *_args, **_kwargs):
+            if game_mode in ("player_chain", "anyone_but"):
+                return {"status": "error", "reason": f"HTTP 429 on {game_mode}"}
+            return {"status": "skipped", "reason": f"Skipped {game_mode}"}
+
+        buf = io.StringIO()
+        with (
+            patch(
+                "scripts.verify_daily_puzzles.cross_examine_fact_with_ai",
+                side_effect=fake_fact_check,
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.cross_examine_pool_with_ai",
+                side_effect=fake_pool_check,
+            ),
+            redirect_stdout(buf),
+        ):
+            execute_tier2_tasks(verifier, game_meta, max_workers=1, dry_run=True, fix_mode=False)
+
+        output = buf.getvalue()
+        self.assertNotIn("Confirmed factual", output)
+        self.assertNotIn("Verified by AI:", output)
+        warnings = [i for i in verifier.issues if i["severity"] == "WARNING"]
+        self.assertEqual(len(warnings), 6)
+        warn_games = {w["game_id"] for w in warnings}
+        self.assertEqual(
+            warn_games,
+            {
+                "top_transfers",
+                "linem_up",
+                "player_chain",
+                "passport_fc",
+                "anyone_but",
+                "this_and_that",
+            },
+        )
+        self.assertEqual(len(verifier.ai_checks), 6)
+
+    def test_main_reports_ai_error_and_skipped_counts_in_summary_and_json_report(self):
+        import io
+        from contextlib import redirect_stdout
+        import scripts.verify_daily_puzzles as vdp
+
+        tmpdir = tempfile.mkdtemp(prefix="test_main_ai_counts_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        orig_cwd = os.getcwd()
+
+        def fake_execute_tier2(verifier, _game_meta, **_kwargs):
+            verifier.ai_checks.append(
+                {
+                    "game_id": "top_transfers",
+                    "puzzle_num": 1,
+                    "result": {"status": "error", "reason": "429"},
+                }
+            )
+            verifier.ai_checks.append(
+                {
+                    "game_id": "linem_up",
+                    "puzzle_num": 1,
+                    "result": {"status": "skipped", "reason": "no key"},
+                }
+            )
+            verifier.ai_checks.append(
+                {
+                    "game_id": "top_scorers",
+                    "puzzle_num": 1,
+                    "result": {"status": "ok", "notes": "ok"},
+                }
+            )
+            verifier.log_issue("top_transfers", 1, "WARNING", "AI verification error: 429")
+            verifier.log_issue("linem_up", 1, "WARNING", "AI verification skipped: no key")
+            return []
+
+        buf = io.StringIO()
+        try:
+            os.chdir(tmpdir)
+            with (
+                patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "verify_daily_puzzles.py",
+                        "--game",
+                        "top_transfers",
+                        "--puzzle",
+                        "1",
+                        "--ai-guard",
+                    ],
+                ),
+                patch.object(
+                    vdp,
+                    "GAMES_JSON",
+                    os.path.join(orig_cwd, "games.json"),
+                ),
+                patch.object(vdp, "verify_nationality_taxonomy", return_value=[]),
+                patch.object(PuzzleVerifier, "audit_supporting_datasets", return_value=0),
+                patch.object(
+                    PuzzleVerifier,
+                    "run_deterministic_audit",
+                    return_value=("Q", "Summary", {"type": "top_transfers"}),
+                ),
+                patch.object(vdp, "get_gemini_api_key", return_value="FAKE_KEY"),
+                patch.object(vdp, "execute_tier2_tasks", side_effect=fake_execute_tier2),
+                redirect_stdout(buf),
+            ):
+                vdp.main()
+        finally:
+            os.chdir(orig_cwd)
+
+        stdout_text = buf.getvalue()
+        self.assertIn("AI Fact-Checks Run:  3 (1 errors, 1 skipped)", stdout_text)
+        report_files = [
+            f for f in os.listdir(os.path.join(tmpdir, "reports")) if f.endswith(".json")
+        ]
+        self.assertEqual(len(report_files), 1)
+        with open(os.path.join(tmpdir, "reports", report_files[0]), "r", encoding="utf-8") as rf:
+            report_json = json.load(rf)
+        self.assertEqual(report_json.get("aiErrorCount"), 1)
+        self.assertEqual(report_json.get("aiSkippedCount"), 1)
+
+    def test_apply_approved_review_this_and_that_cap9_details_sync_and_range_validation(self):
+        tmpdir = tempfile.mkdtemp(prefix="test_tat_review_cap9_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        tmp_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
+
+        base_players = [
+            ("Lionel Messi", 28003, "Argentina", "Attack", 180000000),
+            ("Neymar", 68290, "Brazil", "Midfield", 180000000),
+            ("Zlatan Ibrahimović", 3455, "Sweden", "Attack", 80000000),
+            ("Dani Alves", 15951, "Brazil", "Defender", 80000000),
+            ("Ousmane Dembélé", 288230, "France", "Attack", 120000000),
+            ("Maxwell", 4317, "Brazil", "Defender", 80000000),
+            ("Thiago Motta", 7602, "Italy", "Midfield", 80000000),
+            ("Ludovic Giuly", 5299, "France", "Attack", 80000000),
+        ]
+
+        fieldnames = [
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "valid_player_ids",
+            "answer_details",
+        ]
+
+        def _make_row(day, plist):
+            return {
+                "game_day": str(day),
+                "category": "club_club",
+                "statement_a": "Played for Barcelona",
+                "statement_b": "Played for Paris Saint-Germain",
+                "statement_a_es": "Jugó en el Barcelona",
+                "statement_b_es": "Jugó en el PSG",
+                "total_answers": str(len(plist)),
+                "answer_names": json.dumps([p[0] for p in plist]),
+                "valid_player_ids": json.dumps([p[1] for p in plist]),
+                "answer_details": json.dumps(
+                    [
+                        {
+                            "name": p[0],
+                            "nationality": p[2],
+                            "position": p[3],
+                            "market_value": p[4],
+                            "detail_a": "Played for Barcelona",
+                            "detail_b": "Played for Paris Saint-Germain",
+                            "detail_a_es": "Jugó en el Barcelona",
+                            "detail_b_es": "Jugó en el PSG",
+                            "player_id": p[1],
+                        }
+                        for p in plist
+                    ]
+                ),
+            }
+
+        with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerow(_make_row(1, base_players))  # 8 answers -> can add 9th
+            writer.writerow(_make_row(2, base_players[:2]))  # 2 answers -> adding 3rd fails [4, 9]
+
+        def fake_load_tat(pnum):
+            with open(tmp_csv, "r", encoding="utf-8") as f:
+                for r in csv.DictReader(f):
+                    if int(r["game_day"]) == pnum:
+                        names = json.loads(r["answer_names"])
+                        pids = json.loads(r["valid_player_ids"])
+                        details = json.loads(r["answer_details"])
+                        return {
+                            "category": r["category"],
+                            "statement_a": r["statement_a"],
+                            "statement_b": r["statement_b"],
+                            "total_answers": len(names),
+                            "answer_names": names,
+                            "valid_player_ids": pids,
+                            "answer_details": details,
+                        }, {}
+            return None, None
+
+        patched_schemas = dict(GAME_CSV_SCHEMAS)
+        patched_schemas["this_and_that"] = dict(GAME_CSV_SCHEMAS["this_and_that"])
+        patched_schemas["this_and_that"]["csv_resolver"] = lambda _pnum: tmp_csv
+
+        with (
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=fake_load_tat),
+        ):
+            # 8 -> 9 succeeds and syncs valid_player_ids + answer_details
+            ok9, msg9 = apply_approved_review_to_csv(
+                {
+                    "gameId": "this_and_that",
+                    "puzzleNum": 1,
+                    "field": "answer_names",
+                    "current": "",
+                    "correct": "Ronaldinho",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok9, msg9)
+
+            with open(tmp_csv, "r", encoding="utf-8") as f:
+                rows_after_9 = list(csv.DictReader(f))
+            names9 = json.loads(rows_after_9[0]["answer_names"])
+            pids9 = json.loads(rows_after_9[0]["valid_player_ids"])
+            details9 = json.loads(rows_after_9[0]["answer_details"])
+            self.assertEqual(rows_after_9[0]["total_answers"], "9")
+            self.assertEqual(len(names9), 9)
+            self.assertEqual(len(pids9), 9)
+            self.assertEqual(len(details9), 9)
+            self.assertEqual(names9[-1], "Ronaldinho")
+            self.assertEqual(pids9[-1], 3373)
+            self.assertEqual(details9[-1]["player_id"], 3373)
+
+            # 9 -> 10 is rejected (capped at 9)
+            ok10, msg10 = apply_approved_review_to_csv(
+                {
+                    "gameId": "this_and_that",
+                    "puzzleNum": 1,
+                    "field": "answer_names",
+                    "current": "",
+                    "correct": "Rafinha",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok10)
+            self.assertIn("maximum size (9)", msg10)
+
+            with open(tmp_csv, "r", encoding="utf-8") as f:
+                rows_after_10 = list(csv.DictReader(f))
+            self.assertEqual(len(json.loads(rows_after_10[0]["answer_names"])), 9)
+            self.assertEqual(len(json.loads(rows_after_10[0]["answer_details"])), 9)
+
+            # 2 -> 3 is rejected by deterministic [4, 9] re-validation and rolled back
+            ok_low, msg_low = apply_approved_review_to_csv(
+                {
+                    "gameId": "this_and_that",
+                    "puzzleNum": 2,
+                    "field": "answer_names",
+                    "current": "",
+                    "correct": "Ronaldinho",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_low)
+            self.assertIn("outside allowed [4, 9] range", msg_low)
+            with open(tmp_csv, "r", encoding="utf-8") as f:
+                rows_after_low = list(csv.DictReader(f))
+            self.assertEqual(len(json.loads(rows_after_low[1]["answer_names"])), 2)
+
+            # more_or_less is registered in GAME_CSV_SCHEMAS as JSON-backed and stays read-only in CSV sync
+            self.assertIn("more_or_less", GAME_CSV_SCHEMAS)
+            self.assertEqual(
+                GAME_CSV_SCHEMAS["more_or_less"]["csv_resolver"](1),
+                "data/player_career_stats_summary.json",
+            )
+            ok_mol, msg_mol = apply_approved_review_to_csv(
+                {
+                    "gameId": "more_or_less",
+                    "puzzleNum": 1,
+                    "field": "overall.total_goals",
+                    "current": "100",
+                    "correct": "101",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_mol)
+            self.assertIn("data/player_career_stats_summary.json", msg_mol)
+
+    def test_prompt_parity_schema_fields_linem_up_summary_and_transfer_rules(self):
+        from scripts.verify_daily_puzzles import (
+            _LINEM_UP_PROMPT_SPEC,
+            _TRANSFER_MODE_PROMPT_SPEC,
+            build_fact_check_prompts,
+        )
+
+        # 1. build_fact_check_prompts injects sorted GAME_CSV_SCHEMAS[gid]["fields"]
+        for gid in ("top_transfers", "linem_up", "more_or_less", "top_scorers"):
+            sys_prompt, _usr_prompt = build_fact_check_prompts(gid, 1, "Q", "Summary")
+            expected_fields = ", ".join(sorted(GAME_CSV_SCHEMAS[gid]["fields"]))
+            self.assertIn(expected_fields, sys_prompt)
+
+        # 2. _TRANSFER_MODE_PROMPT_SPEC covers PR #527 paid-transfer scope, loan/free exclusions, and cutoff
+        transfer_text = (
+            _TRANSFER_MODE_PROMPT_SPEC["rules"]
+            + " "
+            + _TRANSFER_MODE_PROMPT_SPEC["user_instruction"]
+        ).lower()
+        self.assertIn("paid permanent", transfer_text)
+        self.assertIn("loan", transfer_text)
+        self.assertIn("free transfer", transfer_text)
+        self.assertIn("freshness_config.json", transfer_text)
+
+        # 3. _LINEM_UP_PROMPT_SPEC covers both club and national-team fixtures
+        linem_text = (
+            _LINEM_UP_PROMPT_SPEC["rules"] + " " + _LINEM_UP_PROMPT_SPEC["user_instruction"]
+        ).lower()
+        self.assertIn("national-team", linem_text)
+        self.assertIn("club", linem_text)
+
+        # 4. audit_linem_up includes stadium and both full starting XIs in summary_str
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        fake_linem = {
+            "clash_name": "Argentina vs France",
+            "competition_name": "FIFA World Cup",
+            "date": "2022-12-18",
+            "stadium": "Lusail Iconic Stadium",
+            "home_club_name": "Argentina",
+            "away_club_name": "France",
+            "home_lineup": [{"player_name": f"Home Player {i}"} for i in range(1, 12)],
+            "away_lineup": [{"player_name": f"Away Player {i}"} for i in range(1, 12)],
+            "home_hidden_players": ["Home Player 1", "Home Player 2", "Home Player 3"],
+            "away_hidden_players": ["Away Player 1", "Away Player 2", "Away Player 3"],
+        }
+        with patch("scripts.verify_daily_puzzles.load_linem_up", return_value=(fake_linem, {})):
+            _q, summary_str, _meta = verifier.audit_linem_up(1)
+        self.assertIn("Stadium: Lusail Iconic Stadium", summary_str)
+        self.assertIn("Home (Argentina) Starting XI:", summary_str)
+        self.assertIn("Away (France) Starting XI:", summary_str)
+        self.assertIn("Home Player 11", summary_str)
+        self.assertIn("Away Player 11", summary_str)
 
 
 if __name__ == "__main__":

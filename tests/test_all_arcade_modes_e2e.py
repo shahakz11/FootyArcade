@@ -106,7 +106,7 @@ MATRIX_MODE_SPECS: tuple[ModeMatrixSpec, ...] = (
         interaction="player_autocomplete",
         avoid_answer_expr=(
             "typeof DAILY_CHAIN_GAME !== 'undefined' && DAILY_CHAIN_GAME"
-            " ? (DAILY_CHAIN_GAME.mystery_player || '') : ''"
+            " ? (DAILY_CHAIN_GAME.target_player || '') : ''"
         ),
     ),
     ModeMatrixSpec(
@@ -213,6 +213,226 @@ def _submit_autocomplete_guess(page: Page, query: str) -> None:
         submit_btn.click()
 
 
+DAILY_WIN_ENGINE_SPECS: tuple[tuple[str, str, str], ...] = (
+    ("top_transfers", "MASTERMIND", "¡GENIO TOTAL!"),
+    ("club_connect", "CONNECTED!", "¡CONECTADO!"),
+    ("more_or_less", "MASTERMIND!", "¡GENIO TOTAL!"),
+    ("transfer_destination", "CAREER SOLVED!", "¡TRAYECTORIA COMPLETADA!"),
+    ("player_chain", "INSTANT WIN!", "¡VICTORIA DIRECTA!"),
+    ("passport_fc", "LADDER CONQUERED!", "¡ESCALERA CONQUISTADA!"),
+    ("linem_up", "LINEUPS COMPLETED!", "¡LÍNEAS COMPLETAS!"),
+)
+
+RESTORE_BOARD_CONTAINER: dict[str, str] = {
+    "top_transfers": "#table-body",
+    "top_scorers": "#table-body",
+    "transfer_destination": "#timeline-container",
+    "club_connect": "#cards-grid",
+    "player_chain": "#chain-steps-container",
+    "passport_fc": "#ladder-steps-container",
+    "this_and_that": "#answers-grid",
+    "anyone_but": "#tables-container",
+    "linem_up": "#home-pitch-board",
+    "more_or_less": "#anchor-card",
+}
+
+
+def _extract_live_puzzle_solution(page: Page, mode_id: str) -> dict:
+    """Read deterministic solution data from the active mode's live runtime global."""
+    return page.evaluate(
+        """(modeId) => {
+            if (modeId === 'top_transfers') {
+                const g = typeof DAILY_TRANSFER_GAME !== 'undefined' ? DAILY_TRANSFER_GAME : null;
+                return {
+                    kind: 'guesses',
+                    dedupe: true,
+                    answers: ((g && g.transfers) || []).map((t) => t.player_name).filter(Boolean),
+                };
+            }
+            if (modeId === 'top_scorers') {
+                const g = typeof DAILY_SCORERS_GAME !== 'undefined' ? DAILY_SCORERS_GAME : null;
+                return {
+                    kind: 'guesses',
+                    dedupe: true,
+                    answers: ((g && g.scorers) || []).map((s) => s.player_name).filter(Boolean),
+                };
+            }
+            if (modeId === 'club_connect') {
+                const g = typeof DAILY_CLUBCONNECT_GAME !== 'undefined' ? DAILY_CLUBCONNECT_GAME : null;
+                return {
+                    kind: 'club_connect',
+                    club: (g && g.club) || '',
+                    players: ((g && g.players) || []).map((p) => p.player_name).filter(Boolean),
+                };
+            }
+            if (modeId === 'more_or_less') {
+                const g = typeof DAILY_MOREORLESS_GAME !== 'undefined' ? DAILY_MOREORLESS_GAME : null;
+                const chain = ((g && g.chain) || []).map((item) => ({
+                    name: item.name,
+                    stat_value: item.stat_value,
+                }));
+                return {
+                    kind: 'more_or_less',
+                    total_rounds: (g && g.total_rounds) || Math.max(0, chain.length - 1),
+                    chain,
+                };
+            }
+            if (modeId === 'transfer_destination') {
+                const g = typeof DAILY_DESTINATION_GAME !== 'undefined' ? DAILY_DESTINATION_GAME : null;
+                return {
+                    kind: 'guesses',
+                    dedupe: false,
+                    answers: ((g && g.transfers) || []).map((t) => t.from_club_name).filter(Boolean),
+                };
+            }
+            if (modeId === 'player_chain') {
+                const g = typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME : null;
+                const step0 = (g && g.steps && g.steps[0]) || {};
+                return {
+                    kind: 'player_chain',
+                    target_player: (g && g.target_player) || '',
+                    step0_valid: (step0.valid_players || []).filter(Boolean),
+                };
+            }
+            if (modeId === 'passport_fc') {
+                const g = typeof DAILY_PASSPORT_GAME !== 'undefined' ? DAILY_PASSPORT_GAME : null;
+                return {
+                    kind: 'guesses',
+                    dedupe: false,
+                    answers: ((g && g.steps) || [])
+                        .map((s) => (s.valid_players && s.valid_players[0]) || '')
+                        .filter(Boolean),
+                };
+            }
+            if (modeId === 'this_and_that') {
+                const g = typeof DAILY_THISANDTHAT_GAME !== 'undefined' ? DAILY_THISANDTHAT_GAME : null;
+                return {
+                    kind: 'guesses',
+                    dedupe: true,
+                    answers: ((g && g.answer_names) || []).filter(Boolean),
+                };
+            }
+            if (modeId === 'anyone_but') {
+                const g = typeof DAILY_ANYONEBUT_GAME !== 'undefined' ? DAILY_ANYONEBUT_GAME : null;
+                const answers = [];
+                ((g && g.tables) || []).forEach((t) => {
+                    (t.answers || []).forEach((a) => {
+                        if (a) answers.push(a);
+                    });
+                });
+                return { kind: 'guesses', dedupe: true, answers };
+            }
+            if (modeId === 'linem_up') {
+                const g = typeof DAILY_LINEMUP_GAME !== 'undefined' ? DAILY_LINEMUP_GAME : null;
+                const homeHidden = ((g && g.home_hidden_players) || []).filter(Boolean);
+                const awayHidden = ((g && g.away_hidden_players) || []).filter(Boolean);
+                return {
+                    kind: 'guesses',
+                    dedupe: true,
+                    home_hidden: homeHidden,
+                    away_hidden: awayHidden,
+                    answers: homeHidden.concat(awayHidden),
+                };
+            }
+            throw new Error(`Unsupported modeId for live puzzle extraction: ${modeId}`);
+        }""",
+        mode_id,
+    )
+
+
+def _submit_exact_answer(page: Page, answer: str) -> None:
+    """Fill an exact answer into #guess-input and submit via #submit-btn."""
+    guess_input = page.locator("#guess-input")
+    expect(guess_input).to_be_visible(timeout=5000)
+    guess_input.fill(answer)
+    page.locator("#submit-btn").click()
+    page.wait_for_function(
+        """() => {
+            const modal = document.getElementById('result-modal');
+            if (modal && !modal.classList.contains('hidden') && modal.offsetParent !== null) {
+                return true;
+            }
+            const input = document.getElementById('guess-input');
+            return !input || input.value.trim() === '';
+        }""",
+        timeout=5000,
+    )
+
+
+def _solve_mode_to_win(page: Page, mode_id: str) -> dict:
+    """Drive *mode_id* to a deterministic win using its live runtime global."""
+    solution = _extract_live_puzzle_solution(page, mode_id)
+    kind = solution["kind"]
+
+    if kind == "club_connect":
+        club = solution["club"]
+        assert club, "DAILY_CLUBCONNECT_GAME.club must be populated"
+        _submit_exact_answer(page, club)
+    elif kind == "player_chain":
+        target = solution["target_player"]
+        assert target, "DAILY_CHAIN_GAME.target_player must be populated"
+        _submit_exact_answer(page, target)
+    elif kind == "more_or_less":
+        chain = solution["chain"]
+        total_rounds = int(solution["total_rounds"])
+        assert len(chain) >= total_rounds + 1 and total_rounds > 0
+        for round_idx in range(total_rounds):
+            anchor_val = chain[round_idx]["stat_value"]
+            challenger_val = chain[round_idx + 1]["stat_value"]
+            btn_selector = "#btn-more" if challenger_val > anchor_val else "#btn-less"
+            btn = page.locator(btn_selector)
+            expect(btn).to_be_visible(timeout=5000)
+            btn.click()
+            if round_idx + 1 < total_rounds:
+                expected_next_round = round_idx + 2
+                page.wait_for_function(
+                    r"""(targetRound) => {
+                        const el = document.getElementById('round-counter-label');
+                        const txt = el ? el.textContent.trim() : '';
+                        const m = txt.match(/(\d+)\s*\//);
+                        return Boolean(m && parseInt(m[1], 10) >= targetRound);
+                    }""",
+                    arg=expected_next_round,
+                    timeout=5000,
+                )
+    elif kind == "guesses":
+        answers = solution["answers"]
+        assert answers, f"{mode_id} live global returned no answers"
+        seen: set[str] = set()
+        dedupe = bool(solution.get("dedupe"))
+        for ans in answers:
+            if page.locator("#result-modal").is_visible():
+                break
+            norm = str(ans).strip().lower()
+            if dedupe and norm in seen:
+                continue
+            seen.add(norm)
+            _submit_exact_answer(page, str(ans))
+    else:
+        raise ValueError(f"Unknown solution kind: {kind}")
+
+    return solution
+
+
+def _storage_has_won_true(storage_snapshot: dict[str, str]) -> bool:
+    """Return True if any parsed mode localStorage entry records won=True."""
+    for raw_val in storage_snapshot.values():
+        try:
+            parsed = json.loads(raw_val)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(parsed, dict):
+            continue
+        if parsed.get("won") is True:
+            return True
+        history = parsed.get("history")
+        if isinstance(history, dict):
+            for entry in history.values():
+                if isinstance(entry, dict) and entry.get("won") is True:
+                    return True
+    return False
+
+
 class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
     """Parameterized Playwright E2E coverage for all 10 uncovered Arcade modes."""
 
@@ -317,13 +537,62 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
         expect(htp_modal).to_be_hidden(timeout=3000)
 
         # Stage 3: Mode-specific interaction & localStorage persistence
+        solution = _extract_live_puzzle_solution(page, spec.mode_id)
+        restored_container_selector = RESTORE_BOARD_CONTAINER[spec.mode_id]
+        expected_restored_text: str | None = None
+
         if spec.interaction == "more_or_less":
-            btn_more = page.locator("#btn-more")
-            expect(btn_more).to_be_visible(timeout=5000)
-            btn_more.click()
-        else:
+            chain = solution["chain"]
+            btn_selector = (
+                "#btn-more" if chain[1]["stat_value"] > chain[0]["stat_value"] else "#btn-less"
+            )
+            btn = page.locator(btn_selector)
+            expect(btn).to_be_visible(timeout=5000)
+            btn.click()
+            expected_restored_text = chain[1]["name"]
+        elif spec.mode_id == "club_connect":
             query = _pick_safe_query(page, spec)
             _submit_autocomplete_guess(page, query)
+            if len(solution.get("players") or []) >= 2:
+                expected_restored_text = solution["players"][1]
+        elif spec.mode_id == "player_chain":
+            target_lower = str(solution.get("target_player") or "").strip().lower()
+            step0_non_target = next(
+                (p for p in solution.get("step0_valid", []) if p.strip().lower() != target_lower),
+                None,
+            )
+            if step0_non_target:
+                _submit_exact_answer(page, step0_non_target)
+                expected_restored_text = step0_non_target
+            else:
+                _submit_autocomplete_guess(page, _pick_safe_query(page, spec))
+        elif spec.mode_id == "transfer_destination":
+            answers = solution.get("answers") or []
+            if len(answers) > 1:
+                _submit_exact_answer(page, answers[0])
+                expected_restored_text = answers[0]
+            else:
+                _submit_autocomplete_guess(page, _pick_safe_query(page, spec))
+        elif spec.mode_id == "linem_up":
+            home_hidden = solution.get("home_hidden") or []
+            away_hidden = solution.get("away_hidden") or []
+            if home_hidden:
+                _submit_exact_answer(page, home_hidden[0])
+                expected_restored_text = home_hidden[0]
+                restored_container_selector = "#home-pitch-board"
+            elif away_hidden:
+                _submit_exact_answer(page, away_hidden[0])
+                expected_restored_text = away_hidden[0]
+                restored_container_selector = "#away-pitch-board"
+            else:
+                _submit_autocomplete_guess(page, _pick_safe_query(page, spec))
+        else:
+            answers = solution.get("answers") or []
+            if len(answers) > 1:
+                _submit_exact_answer(page, answers[0])
+                expected_restored_text = answers[0]
+            else:
+                _submit_autocomplete_guess(page, _pick_safe_query(page, spec))
 
         # Wait for progress to be persisted into localStorage
         page.wait_for_function(
@@ -353,6 +622,12 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                 timeout=10000,
             )
 
+        if expected_restored_text:
+            expect(page.locator(restored_container_selector)).to_contain_text(
+                expected_restored_text,
+                timeout=5000,
+            )
+
         storage_before_reload = _read_mode_storage_snapshot(page, storage_key)
         self.assertTrue(
             storage_before_reload,
@@ -365,7 +640,7 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
             else None
         )
 
-        # Stage 4: Reload restoration from localStorage
+        # Stage 4: Reload restoration from localStorage (board DOM cells + counters)
         page.reload(wait_until="domcontentloaded")
         expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
         expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
@@ -375,6 +650,11 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
             storage_after_reload,
             f"{spec.mode_id} [{locale}] lost localStorage progress after reload",
         )
+        if expected_restored_text:
+            expect(page.locator(restored_container_selector)).to_contain_text(
+                expected_restored_text,
+                timeout=5000,
+            )
         if lives_before_reload.isdigit() and int(lives_before_reload) < initial_lives:
             expect(page.locator("#lives-counter")).to_have_text(
                 lives_before_reload,
@@ -478,6 +758,148 @@ class TestAllArcadeModesE2E(PlaywrightE2ETestCase):
                     expect(page.locator("#modal-title")).to_have_text(expected_title, timeout=5000)
                     expect(page.locator("#modal-share-btn")).to_be_visible(timeout=5000)
                     guard.assert_no_errors(context=f"passport_fc out-of-lives [{locale}]")
+                finally:
+                    context.close()
+
+    def test_daily_win_paths_en_and_es_across_engine_families(self) -> None:
+        """Deterministic live-global win paths record won=True and localized win titles in EN and ES."""
+        registry_by_id = {entry["id"]: entry for entry in _load_games_registry()}
+
+        for mode_id, en_title, es_title in DAILY_WIN_ENGINE_SPECS:
+            entry = registry_by_id[mode_id]
+            storage_key = entry["storageKey"]
+            for locale, route, expected_title in (
+                ("en", entry["link"], en_title),
+                ("es", entry["link_es"], es_title),
+            ):
+                with self.subTest(mode=mode_id, locale=locale):
+                    context, page, guard = create_isolated_page(
+                        self.browser,
+                        viewport={"width": 1280, "height": 800},
+                        reduced_motion="reduce",
+                    )
+                    try:
+                        context.add_init_script(
+                            COOKIE_CONSENT_INIT_SCRIPT
+                            + f"""
+                            try {{
+                                localStorage.setItem('{storage_key}_htp_seen', '1');
+                            }} catch (_) {{}}
+                            """
+                        )
+                        page.goto(self.url_for(route), wait_until="domcontentloaded")
+                        expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
+                        expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
+
+                        _solve_mode_to_win(page, mode_id)
+
+                        expect(page.locator("#result-modal")).to_be_visible(timeout=5000)
+                        expect(page.locator("#modal-title")).to_have_text(
+                            expected_title, timeout=5000
+                        )
+                        expect(page.locator("#modal-share-btn")).to_be_visible(timeout=5000)
+
+                        storage_snapshot = _read_mode_storage_snapshot(page, storage_key)
+                        self.assertTrue(
+                            _storage_has_won_true(storage_snapshot),
+                            f"{mode_id} [{locale}] win did not record won=True in {storage_key!r}: {storage_snapshot}",
+                        )
+                        guard.assert_no_errors(context=f"{mode_id} daily win [{locale}]")
+                    finally:
+                        context.close()
+
+    def test_var_out_of_lives_gating_top_transfers_and_club_connect_en_and_es(self) -> None:
+        """Exhausting all lives on top_transfers and club_connect gates loss behind the untimed VAR prompt."""
+        var_cases = (
+            ("top_transfers", 5, "en", "games/top_transfers.html", "GAME OVER"),
+            ("top_transfers", 5, "es", "es/games/top_transfers.html", "FIN DE LA PARTIDA"),
+            ("club_connect", 3, "en", "games/club_connect.html", "GAME OVER"),
+            ("club_connect", 3, "es", "es/games/club_connect.html", "FIN DE LA PARTIDA"),
+        )
+        for mode_id, initial_lives, locale, route, expected_title in var_cases:
+            with self.subTest(mode=mode_id, locale=locale):
+                context, page, guard = create_isolated_page(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    reduced_motion="reduce",
+                )
+                try:
+                    context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                    page.goto(self.url_for(route), wait_until="domcontentloaded")
+                    expect(page.locator("#puzzle-badge")).to_contain_text("#", timeout=10000)
+                    expect(page.locator("#how-to-play-modal")).to_be_visible(timeout=5000)
+                    page.locator("#close-how-to-play-btn2").click()
+                    expect(page.locator("#how-to-play-modal")).to_be_hidden(timeout=3000)
+
+                    if mode_id == "top_transfers":
+                        wrong_guesses: list[str] = page.evaluate(
+                            """() => {
+                                const valid = new Set(
+                                    ((DAILY_TRANSFER_GAME && DAILY_TRANSFER_GAME.transfers) || [])
+                                        .map((t) => String(t.player_name || '').trim().toLowerCase())
+                                );
+                                const candidates = [
+                                    'Lionel Messi',
+                                    'Cristiano Ronaldo',
+                                    'Luka Modric',
+                                    'Karim Benzema',
+                                    'Gianluigi Buffon',
+                                    'Manuel Neuer',
+                                    'Andrea Pirlo',
+                                    'Andres Iniesta',
+                                    'Iker Casillas',
+                                    'Zlatan Ibrahimovic',
+                                    'Robert Lewandowski',
+                                    'Mohamed Salah',
+                                    'Sergio Busquets',
+                                    'Thomas Muller',
+                                    'Francesco Totti',
+                                ];
+                                return candidates
+                                    .filter((name) => !valid.has(name.toLowerCase()))
+                                    .slice(0, 5);
+                            }"""
+                        )
+                    else:
+                        wrong_guesses = page.evaluate(
+                            """() => {
+                                const target = String(
+                                    (DAILY_CLUBCONNECT_GAME && DAILY_CLUBCONNECT_GAME.club) || ''
+                                ).trim().toLowerCase();
+                                const candidates = [
+                                    'Arsenal',
+                                    'Ajax',
+                                    'Porto',
+                                    'Benfica',
+                                    'Celtic',
+                                    'Rangers',
+                                    'Feyenoord',
+                                ];
+                                return candidates
+                                    .filter((name) => name.toLowerCase() !== target && !target.includes(name.toLowerCase()))
+                                    .slice(0, 3);
+                            }"""
+                        )
+
+                    self.assertEqual(len(wrong_guesses), initial_lives)
+                    for idx, guess in enumerate(wrong_guesses):
+                        expected_lives = str(initial_lives - (idx + 1))
+                        _submit_autocomplete_guess(page, guess)
+                        expect(page.locator("#lives-counter")).to_have_text(
+                            expected_lives,
+                            timeout=5000,
+                        )
+
+                    var_prompt = page.locator('.fa-feedback-backdrop[data-var-defer="true"]')
+                    expect(var_prompt).to_be_visible(timeout=5000)
+                    expect(page.locator("#fa-feedback-var-btn")).to_be_focused(timeout=5000)
+                    page.locator("#fa-feedback-end-btn").click()
+                    expect(var_prompt).to_be_hidden(timeout=5000)
+
+                    expect(page.locator("#result-modal")).to_be_visible(timeout=5000)
+                    expect(page.locator("#modal-title")).to_have_text(expected_title, timeout=5000)
+                    expect(page.locator("#modal-share-btn")).to_be_visible(timeout=5000)
+                    guard.assert_no_errors(context=f"{mode_id} VAR out-of-lives [{locale}]")
                 finally:
                     context.close()
 

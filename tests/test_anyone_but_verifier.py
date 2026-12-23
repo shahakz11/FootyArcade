@@ -270,6 +270,110 @@ class TestAnyoneButVerifier(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertIsNotNone(mock_call.call_args.kwargs.get("rate_limiter"))
 
+    @patch("scripts.verify_anyone_but_llm.call_gemini")
+    def test_verify_puzzle_table_matches_nordic_polish_and_aliases(self, mock_gemini):
+        mock_catalog = [
+            {
+                "Name": "Martin Ødegaard",
+                "Aliases": ["Odegaard"],
+                "player_id": 316264,
+                "MarketValue": 110_000_000,
+            },
+            {
+                "Name": "Łukasz Fabiański",
+                "Aliases": ["Fabianski"],
+                "player_id": 29692,
+                "MarketValue": 8_000_000,
+            },
+            {
+                "Name": "Þórður Guðjónsson",
+                "Aliases": ["Thordur Gudjonsson"],
+                "player_id": 900001,
+                "MarketValue": 5_000_000,
+            },
+            {
+                "Name": "Bukayo Saka",
+                "Aliases": [],
+                "player_id": 433177,
+                "MarketValue": 140_000_000,
+            },
+        ]
+        mock_gemini.return_value = {
+            "qualifying_players": [
+                "Martin Odegaard",
+                "Lukasz Fabianski",
+                "Thordur Gudjonsson",
+                "Bukayo Saka",
+            ],
+            "model_used": "gemini-2.5-flash",
+        }
+        status, missing, _ = verify_puzzle_table(
+            "Erling Haaland",
+            "Played in the Premier League",
+            ["Martin Ødegaard", "Łukasz Fabiański", "Þórður Guðjónsson"],
+            catalog=mock_catalog,
+        )
+        self.assertEqual(status, "ok")
+        self.assertEqual(missing, ["Bukayo Saka"])
+
+    @patch("scripts.verify_anyone_but_llm.call_gemini")
+    def test_verify_puzzle_loads_from_custom_csv_path(self, mock_gemini):
+        tmpdir = tempfile.mkdtemp(prefix="test_ab_custom_csv_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        custom_csv = os.path.join(tmpdir, "custom_anyone_but.csv")
+        fieldnames = [
+            "game_day",
+            "excluded_player",
+            "excluded_player_id",
+            "total_tables",
+            "table_number",
+            "table_label",
+            "answers",
+            "answer_player_ids",
+            "answer_count",
+        ]
+        with open(custom_csv, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerow(
+                {
+                    "game_day": "999",
+                    "excluded_player": "Erling Haaland",
+                    "excluded_player_id": "418560",
+                    "total_tables": "1",
+                    "table_number": "1",
+                    "table_label": "Played for Arsenal",
+                    "answers": json.dumps(["Martin Ødegaard"]),
+                    "answer_player_ids": json.dumps([316264]),
+                    "answer_count": "1",
+                }
+            )
+        mock_catalog = [
+            {
+                "Name": "Martin Ødegaard",
+                "Aliases": [],
+                "player_id": 316264,
+                "MarketValue": 110_000_000,
+            },
+            {"Name": "Bukayo Saka", "Aliases": [], "player_id": 433177, "MarketValue": 140_000_000},
+        ]
+        mock_gemini.return_value = {
+            "qualifying_players": ["Martin Odegaard", "Bukayo Saka"],
+            "model_used": "gemini-2.5-flash",
+        }
+        all_ok = verify_puzzle(
+            999,
+            fix=True,
+            dry_run=False,
+            catalog=mock_catalog,
+            csv_path=custom_csv,
+        )
+        self.assertFalse(all_ok)
+        with open(custom_csv, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(json.loads(rows[0]["answers"]), ["Martin Ødegaard", "Bukayo Saka"])
+        self.assertEqual(rows[0]["answer_count"], "2")
+
 
 if __name__ == "__main__":
     unittest.main()
