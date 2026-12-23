@@ -12,6 +12,8 @@ import {
   ICON_EMOJI_EVENTS,
   ICON_LEADERBOARD,
   ICON_LINK,
+  ICON_ROTATE_RIGHT,
+  ICON_WARNING,
   ICON_SHARE,
   ICON_CHAT,
   ICON_ARROW_FORWARD,
@@ -885,7 +887,7 @@ export function FootyModal(cfg, facade) {
         }
         ocEl.classList?.remove('hidden');
 
-        const drawActiveCard = (challenge) => {
+        const drawActiveCard = (challenge, syncResult = null) => {
           const ranked = challengeApi.rankOpenChallengeEntries(
             challenge.entries || [],
             challenge.gameId || activeGameId
@@ -893,15 +895,25 @@ export function FootyModal(cfg, facade) {
           const myPid = challengeApi.getOpenChallengeParticipantId();
           const myRow = ranked.find((r) => r.participantId === myPid);
           const total = ranked.length;
-          const rankLabel = myRow
-            ? uiT(
-                'oc_modal_rank_of',
-                { rank: myRow.rank, total },
-                isEs ? `Puesto #${myRow.rank} de ${total}` : `Rank #${myRow.rank} of ${total}`
-              )
-            : uiT('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge');
+          const syncState = challengeApi.getOpenChallengeSyncState?.(challenge.id);
+          const isPending =
+            syncResult?.status === 'pending_sync' || syncState?.status === 'pending_sync';
+          const isTerminalErr =
+            Boolean(syncResult?.terminal) || syncState?.status === 'terminal_error';
+          const errCode = syncResult?.errorCode || syncState?.errorCode || '';
+
+          const rankLabel = isPending
+            ? uiT('oc_pending_badge', isEs ? 'Sincronización pendiente' : 'Pending sync')
+            : myRow
+              ? uiT(
+                  'oc_modal_rank_of',
+                  { rank: myRow.rank, total },
+                  isEs ? `Puesto #${myRow.rank} de ${total}` : `Rank #${myRow.rank} of ${total}`
+                )
+              : uiT('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge');
           const boardLabel = uiT('oc_view_board', isEs ? 'Ver Clasificación' : 'View Leaderboard');
           const copyLabel = uiT('oc_copy_link', isEs ? 'Copiar Enlace' : 'Copy Link');
+          const retryLabel = uiT('oc_retry_cta', isEs ? 'Reintentar' : 'Retry Sync');
           const creatorSub = uiT(
             'oc_created_by',
             { name: challenge.creatorName || '' },
@@ -910,16 +922,79 @@ export function FootyModal(cfg, facade) {
               : `Created by ${challenge.creatorName || ''}`
           );
 
-          ocEl.className = 'fa-modal-open-challenge is-active';
+          let syncNoticeHtml = '';
+          if (isPending) {
+            const pendingMsg =
+              challengeApi.getOpenChallengeSyncCopy?.('transient') ||
+              (isEs
+                ? 'Puntuación guardada localmente — aún no se pudo conectar con la clasificación.'
+                : 'Score saved locally — couldn’t reach the leaderboard yet.');
+            syncNoticeHtml =
+              `<div class="fa-modal-oc-sync-notice is-pending" role="status">` +
+              `<span class="fa-modal-oc-sync-text">${escapeStatsHtml(pendingMsg)}</span>` +
+              `<button id="fa-open-challenge-retry-btn" type="button" class="fa-oc-retry-btn">${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(retryLabel)}</span></button>` +
+              `</div>`;
+          } else if (isTerminalErr) {
+            const errMsg =
+              syncResult?.message ||
+              challengeApi.getOpenChallengeSyncCopy?.(errCode) ||
+              (isEs
+                ? 'No se pudo añadir tu puntuación a la clasificación.'
+                : 'Your score couldn’t be added to the leaderboard.');
+            syncNoticeHtml =
+              `<div class="fa-modal-oc-sync-notice is-error" role="alert">` +
+              `${faIconSvg(ICON_WARNING, 15, 'shrink-0')}` +
+              `<span class="fa-modal-oc-sync-text">${escapeStatsHtml(errMsg)}</span>` +
+              `</div>`;
+          }
+
+          ocEl.className = `fa-modal-open-challenge is-active${isPending ? ' is-pending-sync' : isTerminalErr ? ' is-sync-error' : ''}`;
           ocEl.innerHTML =
             `<div class="fa-modal-oc-head">` +
-            `<span class="fa-modal-oc-badge">${faIconSvg(ICON_EMOJI_EVENTS, 15)}<span>${escapeStatsHtml(rankLabel)}</span></span>` +
+            `<span class="fa-modal-oc-badge${isPending ? ' is-pending' : ''}">${faIconSvg(isPending ? ICON_WARNING : ICON_EMOJI_EVENTS, 15)}<span>${escapeStatsHtml(rankLabel)}</span></span>` +
             `<span class="fa-modal-oc-sub">${escapeStatsHtml(creatorSub)}</span>` +
             `</div>` +
+            syncNoticeHtml +
             `<div class="fa-modal-oc-actions">` +
             `<button id="fa-open-challenge-view-board-btn" type="button" class="fa-modal-oc-btn fa-modal-oc-btn--primary">${faIconSvg(ICON_LEADERBOARD, 15)}<span>${escapeStatsHtml(boardLabel)}</span></button>` +
             `<button id="fa-open-challenge-copy-link-btn" type="button" class="fa-modal-oc-btn">${faIconSvg(ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
             `</div>`;
+
+          const retryBtn = qId(ocEl, 'fa-open-challenge-retry-btn');
+          if (retryBtn) {
+            retryBtn.onclick = () => {
+              retryBtn.disabled = true;
+              retryBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(uiT('oc_retrying', isEs ? 'Sincronizando...' : 'Syncing...'))}</span>`;
+              Promise.resolve(challengeApi.retryPendingOpenChallengeSync?.(challenge.id))
+                .then((res) => {
+                  if (res?.status === 'success' && res.challenge) {
+                    challengeApi.renderOpenChallengeBanner?.(res.challenge);
+                    drawActiveCard(res.challenge, res);
+                    window.FootyUI?.toast?.(
+                      uiT(
+                        'oc_sync_success',
+                        isEs
+                          ? '¡Puntuación sincronizada en la clasificación!'
+                          : 'Score synced to the leaderboard!'
+                      )
+                    );
+                  } else {
+                    drawActiveCard(res?.challenge || challenge, res);
+                    window.FootyUI?.toast?.(
+                      res?.terminal
+                        ? res.message
+                        : uiT(
+                            'oc_sync_still_pending',
+                            isEs
+                              ? 'Aún no se pudo sincronizar. Mantendremos tu puntuación en cola.'
+                              : 'Still couldn’t sync. We’ll keep your score queued.'
+                          )
+                    );
+                  }
+                })
+                .catch(() => drawActiveCard(challenge));
+            };
+          }
 
           const viewBtn = qId(ocEl, 'fa-open-challenge-view-board-btn');
           if (viewBtn) {
@@ -973,7 +1048,9 @@ export function FootyModal(cfg, facade) {
               .then((res) => {
                 if (res?.status === 'success' && res.challenge) {
                   challengeApi.renderOpenChallengeBanner?.(res.challenge);
-                  drawActiveCard(res.challenge);
+                  drawActiveCard(res.challenge, res);
+                } else if (res?.status === 'pending_sync' || res?.terminal) {
+                  drawActiveCard(res.challenge || activeOc, res);
                 }
               })
               .catch(() => {});

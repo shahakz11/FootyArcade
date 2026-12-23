@@ -374,7 +374,7 @@ function createEnv({
   );
   const decodedNamed = FootyUI.decodeChallengePayload(encodedNamed);
   assert.deepStrictEqual(Object.assign({}, decodedNamed), {
-    version: 1,
+    version: 2,
     score: 8,
     maxScore: 10,
     lives: 3,
@@ -391,7 +391,7 @@ function createEnv({
   });
   const decodedAnon = FootyUI.decodeChallengePayload(encodedAnon);
   assert.deepStrictEqual(Object.assign({}, decodedAnon), {
-    version: 1,
+    version: 2,
     score: 10,
     maxScore: 10,
     lives: 5,
@@ -416,7 +416,7 @@ function createEnv({
     undefined,
     '!!!not-base64!!!',
     'eyJ2IjoxLCJzIjo1', // truncated JSON
-    Buffer.from(JSON.stringify({ v: 2, s: 5, m: 10, l: 3, o: 'w' })).toString('base64url'), // bad version
+    Buffer.from(JSON.stringify({ v: 99, s: 5, m: 10, l: 3, o: 'w' })).toString('base64url'), // bad version
     Buffer.from(JSON.stringify({ v: 1, s: -1, m: 10, l: 3, o: 'w' })).toString('base64url'), // negative score
     Buffer.from(JSON.stringify({ v: 1, s: 12, m: 10, l: 3, o: 'w' })).toString('base64url'), // score > maxScore
     Buffer.from(JSON.stringify({ v: 1, s: '9', m: 10, l: 3, o: 'w' })).toString('base64url'), // non-numeric score
@@ -815,12 +815,14 @@ function createEnv({
   const backHashParams = new URLSearchParams(sharedParsed.hash.replace(/^#/, ''));
   const backDecoded = envEs.FootyUI.decodeChallengePayload(backHashParams.get('c'));
   assert.deepStrictEqual(Object.assign({}, backDecoded), {
-    version: 1,
+    version: 2,
     score: 9,
     maxScore: 10,
     lives: 4,
     outcome: 'win',
     name: 'Diego',
+    gameId: 'top_transfers',
+    puzzleNum: 97,
   });
 
   // Consent denied must fire 0 challenge analytics events
@@ -1875,7 +1877,7 @@ function createEnv({
   });
   const decodedWithRarity = rarityEnv.FootyUI.decodeChallengePayload(encodedWithRarity);
   assert.deepStrictEqual(Object.assign({}, decodedWithRarity), {
-    version: 1,
+    version: 2,
     score: 4,
     maxScore: 4,
     lives: 5,
@@ -1920,7 +1922,7 @@ function createEnv({
   assert.strictEqual(rarityTie.verdict, 'tie');
   assert.strictEqual(rarityTie.tieBreaker, undefined);
 
-  // Legacy payload without `r` falls back to score and lives only (tie on 4/4, 5 lives)
+  // Unified strict weak ordering: numeric rarity beats missing/null rarity, and null vs null ties
   const legacyEncoded = rarityEnv.FootyUI.encodeChallengePayload({
     score: 4,
     maxScore: 4,
@@ -1930,11 +1932,17 @@ function createEnv({
   });
   const legacyDecoded = rarityEnv.FootyUI.decodeChallengePayload(legacyEncoded);
   assert.strictEqual('rarityScore' in legacyDecoded, false);
-  const legacyTie = rarityEnv.FootyUI.compareChallengeResults(
+  const numericBeatsNull = rarityEnv.FootyUI.compareChallengeResults(
     { gameId: 'passport_fc', score: 4, maxScore: 4, lives: 5, outcome: 'win', rarityScore: 45 },
     legacyDecoded
   );
-  assert.strictEqual(legacyTie.verdict, 'tie');
+  assert.strictEqual(numericBeatsNull.verdict, 'win');
+  assert.strictEqual(numericBeatsNull.tieBreaker, 'rarity');
+  const bothNullRarityTie = rarityEnv.FootyUI.compareChallengeResults(
+    { gameId: 'passport_fc', score: 4, maxScore: 4, lives: 5, outcome: 'win' },
+    legacyDecoded
+  );
+  assert.strictEqual(bothNullRarityTie.verdict, 'tie');
 
   // Share text embeds `r` in outgoing #c= challenge link
   const shareTextWithRarity = rarityEnv.FootyUI.buildShareText({
@@ -2082,6 +2090,138 @@ function createEnv({
   console.log(
     '✓ 11. Metadata-driven H2H formatting verified for club_connect (EN/ES) and teammates (no hearts)'
   );
+
+  // 12. Schema v2 puzzle binding (g & p), cross-puzzle rejection, legacy v1 decode, lowerIsBetter loss ties, and ?oc= precedence over #c=
+  {
+    const seed = createEnv({
+      url: 'https://playmaker.best/games/club_connect_p142.html',
+      lang: 'en',
+    });
+
+    const v2Token = seed.FootyUI.encodeChallengePayload({
+      score: 2,
+      maxScore: 5,
+      lives: 3,
+      outcome: 'win',
+      name: 'Alex',
+      gameId: 'club_connect',
+      puzzleNum: 142,
+    });
+    const v2Decoded = seed.FootyUI.decodeChallengePayload(v2Token);
+    assert.deepStrictEqual(Object.assign({}, v2Decoded), {
+      version: 2,
+      score: 2,
+      maxScore: 5,
+      lives: 3,
+      outcome: 'win',
+      name: 'Alex',
+      gameId: 'club_connect',
+      puzzleNum: 142,
+    });
+
+    // Legacy v1 payload (no g/p) still decodes and binds cleanly
+    const legacyV1Token = Buffer.from(
+      JSON.stringify({ v: 1, s: 2, m: 5, l: 3, o: 'w', n: 'LegacyV1' })
+    ).toString('base64url');
+    const legacyV1Decoded = seed.FootyUI.decodeChallengePayload(legacyV1Token);
+    assert.deepStrictEqual(Object.assign({}, legacyV1Decoded), {
+      version: 1,
+      score: 2,
+      maxScore: 5,
+      lives: 3,
+      outcome: 'win',
+      name: 'LegacyV1',
+    });
+
+    // Matching game & puzzle activates
+    const matchEnv = createEnv({
+      url: `https://playmaker.best/games/club_connect_p142.html#c=${v2Token}`,
+      lang: 'en',
+    });
+    assert.ok(matchEnv.FootyUI.initChallenge(), 'Matching v2 #c= link must activate');
+    const matchBanner = matchEnv.doc.getElementById('fa-challenge-banner');
+    assert.ok(
+      matchBanner && !matchBanner.classList.contains('fa-challenge-banner--invalid'),
+      'Matching v2 #c= link must render valid challenge banner'
+    );
+
+    // Cross-game v2 link shows invalid banner and returns null
+    const wrongGameEnv = createEnv({
+      url: `https://playmaker.best/games/top_transfers_p142.html#c=${v2Token}`,
+      lang: 'en',
+    });
+    assert.strictEqual(
+      wrongGameEnv.FootyUI.initChallenge(),
+      null,
+      'Cross-game v2 #c= link must be rejected'
+    );
+    const wrongGameBanner = wrongGameEnv.doc.getElementById('fa-challenge-banner');
+    assert.ok(
+      wrongGameBanner && wrongGameBanner.classList.contains('fa-challenge-banner--invalid'),
+      'Cross-game v2 #c= link must render invalid challenge banner'
+    );
+
+    // Cross-puzzle v2 link shows invalid banner and returns null
+    const wrongPuzzleEnv = createEnv({
+      url: `https://playmaker.best/games/club_connect_p99.html#c=${v2Token}`,
+      lang: 'en',
+    });
+    assert.strictEqual(
+      wrongPuzzleEnv.FootyUI.initChallenge(),
+      null,
+      'Cross-puzzle v2 #c= link must be rejected'
+    );
+    const wrongPuzzleBanner = wrongPuzzleEnv.doc.getElementById('fa-challenge-banner');
+    assert.ok(
+      wrongPuzzleBanner && wrongPuzzleBanner.classList.contains('fa-challenge-banner--invalid'),
+      'Cross-puzzle v2 #c= link must render invalid challenge banner'
+    );
+
+    // lowerIsBetter loss vs loss ties regardless of clue count score
+    const lossTie = seed.FootyUI.compareChallengeResults(
+      {
+        gameId: 'club_connect',
+        score: 3,
+        maxScore: 5,
+        lives: 0,
+        outcome: 'loss',
+        solveTimeSec: 60,
+      },
+      {
+        gameId: 'club_connect',
+        score: 5,
+        maxScore: 5,
+        lives: 0,
+        outcome: 'loss',
+        solveTimeSec: 60,
+      }
+    );
+    assert.strictEqual(
+      lossTie.verdict,
+      'tie',
+      'Two lowerIsBetter loss entries must tie instead of inverting clue count score'
+    );
+
+    // Single-banner precedence: ?oc= suppresses #c= on #fa-challenge-banner
+    const bothEnv = createEnv({
+      url: `https://playmaker.best/games/club_connect_p142.html?oc=oc_prio1234#c=${v2Token}`,
+      lang: 'en',
+    });
+    assert.strictEqual(
+      bothEnv.FootyUI.initChallenge(),
+      null,
+      'initChallenge must return null and suppress #c= when ?oc= is present'
+    );
+    assert.strictEqual(
+      bothEnv.FootyUI.getActiveChallenge('club_connect', 142),
+      null,
+      'activeChallenge must not be set when ?oc= is present'
+    );
+
+    console.log(
+      '✓ 12. Schema v2 puzzle binding, legacy v1 decode, lowerIsBetter loss ties, and ?oc= precedence verified'
+    );
+  }
   console.log('ALL CHALLENGE LINK TESTS PASSED!');
 })().catch((err) => {
   console.error(err);

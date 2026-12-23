@@ -1317,6 +1317,365 @@ function createClientEnv({
     );
   });
 
+  await test('Client: pending_sync queues transient failures, supports Retry CTA & reload auto-retry, and surfaces terminal errors in EN/ES', async () => {
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'HostAlex',
+      participantId: 'p_host_alex',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    const ocId = created.challenge.id;
+
+    // 1. Network error & Server busy -> pending_sync (not submitted: true)
+    let failMode = 'network';
+    const env = createClientEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      lang: 'en',
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const parsed = JSON.parse(opts.body);
+          if (parsed.type === 'submit_open_challenge_entry') {
+            if (failMode === 'network') return Promise.reject(new Error('Offline'));
+            if (failMode === 'busy') {
+              return Promise.resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({ status: 'error', message: 'Server busy, please retry' }),
+              });
+            }
+            if (failMode === 'limit') {
+              return Promise.resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({
+                    status: 'error',
+                    message: 'Challenge participant limit reached',
+                  }),
+              });
+            }
+          }
+          const res = gas.post(parsed);
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+
+    env.document.getElementById('fa-oc-join-name-input').value = 'Jordan';
+    await env.document.getElementById('fa-oc-join-form').onsubmit({ preventDefault() {} });
+
+    const modal = new env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+
+    // End-game submission fails due to network error -> pending_sync
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 4,
+      solveTimeSec: 52,
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const joinedRaw = JSON.parse(env.localStorageStore['fa_oc_joined_' + ocId]);
+    assert.strictEqual(joinedRaw.submitted, false, 'Failed submit must NOT set submitted: true');
+    assert.strictEqual(joinedRaw.syncStatus, 'pending_sync', 'Must persist pending_sync status');
+    assert.strictEqual(
+      env.FootyUI.hasSubmittedOpenChallenge(ocId),
+      false,
+      'hasSubmittedOpenChallenge must return false for pending_sync'
+    );
+    const retryBtn = env.document.getElementById('fa-open-challenge-retry-btn');
+    assert.ok(retryBtn, 'End-game modal must render explicit Retry CTA when pending_sync');
+
+    // Server busy also remains pending_sync
+    failMode = 'busy';
+    const busyRes = await env.FootyUI.retryPendingOpenChallengeSync(ocId);
+    assert.strictEqual(busyRes.status, 'pending_sync');
+    assert.strictEqual(env.FootyUI.hasSubmittedOpenChallenge(ocId), false);
+
+    // Backend recovers -> clicking Retry CTA flushes queue and updates leaderboard
+    failMode = 'ok';
+    retryBtn.onclick();
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      env.FootyUI.hasSubmittedOpenChallenge(ocId),
+      true,
+      'Clicking Retry CTA must flush pending_sync once backend succeeds'
+    );
+    const syncedJoined = JSON.parse(env.localStorageStore['fa_oc_joined_' + ocId]);
+    assert.strictEqual(syncedJoined.submitted, true);
+    assert.strictEqual(syncedJoined.syncStatus, 'synced');
+
+    // 2. Reload auto-retry in initOpenChallenge flushes queued pending_sync entry
+    const reloadStore = {
+      fa_oc_participant_id: 'p_reload_user',
+      ['fa_oc_joined_' + ocId]: JSON.stringify({
+        participantId: 'p_reload_user',
+        playerName: 'Reloaded',
+        isCreator: false,
+        submitted: false,
+        syncStatus: 'pending_sync',
+        pendingEntry: {
+          participantId: 'p_reload_user',
+          playerName: 'Reloaded',
+          score: 9,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'partial',
+          solveTimeSec: 70,
+          submittedAt: '2026-12-23T10:10:00Z',
+        },
+        joinedAt: '2026-12-23T10:05:00Z',
+      }),
+    };
+    const reloadEnv = createClientEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      lang: 'es',
+      localStore: reloadStore,
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const res = gas.post(JSON.parse(opts.body));
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      reloadEnv.FootyUI.hasSubmittedOpenChallenge(ocId),
+      true,
+      'initOpenChallenge must auto-retry pending_sync on page load'
+    );
+
+    // 3. Terminal participant limit error surfaces clear localized Spanish message without pretending sync
+    const limitEnv = createClientEnv({
+      url: `https://playmaker.best/es/games/top_transfers_p97.html?oc=${ocId}`,
+      lang: 'es',
+      localStore: { fa_oc_participant_id: 'p_limit_user' },
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({ status: 'error', message: 'Challenge participant limit reached' }),
+          });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    const limitRes = await limitEnv.FootyUI.submitOpenChallengeEntry(ocId, {
+      playerName: 'Sofia',
+      score: 8,
+      maxScore: 10,
+      lives: 2,
+      outcome: 'partial',
+    });
+    assert.strictEqual(limitRes.terminal, true);
+    assert.strictEqual(limitRes.errorCode, 'participant_limit');
+    assert.ok(
+      limitRes.message.includes('completo'),
+      `Expected localized Spanish limit message, got: ${limitRes.message}`
+    );
+    assert.strictEqual(
+      limitEnv.FootyUI.hasSubmittedOpenChallenge(ocId),
+      false,
+      'Terminal participant limit error must NOT mark entry as submitted'
+    );
+  });
+
+  await test('Client: rankOpenChallengeEntries is transitive across all permutations with mixed null/numeric rarity & time, and ties lowerIsBetter losses', () => {
+    const env = createClientEnv();
+    const baseEntries = [
+      {
+        participantId: 'e1',
+        playerName: 'RareFast',
+        score: 10,
+        maxScore: 10,
+        lives: 4,
+        outcome: 'win',
+        rarityScore: 40,
+        solveTimeSec: 50,
+        submittedAt: '2026-12-23T10:00:00Z',
+      },
+      {
+        participantId: 'e2',
+        playerName: 'RareNoTime',
+        score: 10,
+        maxScore: 10,
+        lives: 4,
+        outcome: 'win',
+        rarityScore: 40,
+        solveTimeSec: null,
+        submittedAt: '2026-12-23T10:01:00Z',
+      },
+      {
+        participantId: 'e3',
+        playerName: 'CommonFast',
+        score: 10,
+        maxScore: 10,
+        lives: 4,
+        outcome: 'win',
+        rarityScore: 120,
+        solveTimeSec: 30,
+        submittedAt: '2026-12-23T10:02:00Z',
+      },
+      {
+        participantId: 'e4',
+        playerName: 'NoRarityFast',
+        score: 10,
+        maxScore: 10,
+        lives: 4,
+        outcome: 'win',
+        rarityScore: null,
+        solveTimeSec: 20,
+        submittedAt: '2026-12-23T10:03:00Z',
+      },
+      {
+        participantId: 'e5',
+        playerName: 'NoRarityNoTime',
+        score: 10,
+        maxScore: 10,
+        lives: 4,
+        outcome: 'win',
+        rarityScore: null,
+        solveTimeSec: null,
+        submittedAt: '2026-12-23T10:04:00Z',
+      },
+    ];
+
+    const expectedOrder = ['e1', 'e2', 'e3', 'e4', 'e5'];
+    // Generate all 5! = 120 permutations
+    const perms = [];
+    const permute = (arr, m = []) => {
+      if (arr.length === 0) {
+        perms.push(m);
+        return;
+      }
+      for (let i = 0; i < arr.length; i++) {
+        const curr = arr.slice();
+        const next = curr.splice(i, 1);
+        permute(curr, m.concat(next));
+      }
+    };
+    permute(baseEntries);
+    assert.strictEqual(perms.length, 120);
+    for (const p of perms) {
+      const ranked = env.FootyUI.rankOpenChallengeEntries(p, 'top_scorers');
+      assert.deepStrictEqual(
+        ranked.map((r) => r.participantId),
+        expectedOrder,
+        'Ranking order must be deterministic across all 120 input permutations'
+      );
+    }
+
+    // lowerIsBetter losses must tie on outcome rather than sorting by ascending clue count
+    const ccLosses = [
+      {
+        participantId: 'win1',
+        playerName: 'Winner',
+        score: 2,
+        maxScore: 5,
+        lives: 3,
+        outcome: 'win',
+        solveTimeSec: 40,
+      },
+      {
+        participantId: 'loss3',
+        playerName: 'LossThree',
+        score: 3,
+        maxScore: 5,
+        lives: 0,
+        outcome: 'loss',
+        solveTimeSec: 65,
+      },
+      {
+        participantId: 'loss5',
+        playerName: 'LossFive',
+        score: 5,
+        maxScore: 5,
+        lives: 0,
+        outcome: 'loss',
+        solveTimeSec: 65,
+      },
+    ];
+    const rankedLosses = env.FootyUI.rankOpenChallengeEntries(ccLosses, 'club_connect');
+    assert.deepStrictEqual(
+      rankedLosses.map((r) => [r.participantId, r.rank]),
+      [
+        ['win1', 1],
+        ['loss3', 2],
+        ['loss5', 2],
+      ],
+      'Two club_connect loss entries with equal lives/time must share rank 2'
+    );
+  });
+
+  await test('Client: buildOpenChallengeUrl preserves ?match= for linem_up league sessions on localhost and production', () => {
+    const localLinemUp = createClientEnv({
+      url: 'http://127.0.0.1:8000/games/linem_up.html?league=champions-league&match=match_2025_ucl_final',
+      lang: 'en',
+    });
+    const localUrl = localLinemUp.FootyUI.buildOpenChallengeUrl('oc_ucl2025', {
+      gameId: 'linem_up',
+      leagueSlug: 'champions-league',
+    });
+    assert.strictEqual(
+      localUrl,
+      'http://127.0.0.1:8000/games/linem_up.html?league=champions-league&match=match_2025_ucl_final&oc=oc_ucl2025'
+    );
+
+    const prodLinemUp = createClientEnv({
+      url: 'https://playmaker.best/es/games/linem_up.html?league=la-liga&match=ll_4821',
+      lang: 'es',
+    });
+    const prodUrl = prodLinemUp.FootyUI.buildOpenChallengeUrl('oc_laliga1', {
+      gameId: 'linem_up',
+      leagueSlug: 'la-liga',
+      lang: 'es',
+    });
+    assert.strictEqual(
+      prodUrl,
+      'https://playmaker.best/es/games/linem_up.html?league=la-liga&match=ll_4821&oc=oc_laliga1'
+    );
+
+    // Also resolves matchId from FootyLeagueMode.active when query lacks ?match=
+    prodLinemUp.window.FootyLeagueMode = {
+      active: { gameId: 'linem_up', slug: 'premier-league', matchId: 'epl_9001' },
+    };
+    const activeMatchUrl = prodLinemUp.FootyUI.buildOpenChallengeUrl('oc_epl9001', {
+      gameId: 'linem_up',
+      leagueSlug: 'premier-league',
+      lang: 'en',
+      matchId: 'epl_9001',
+    });
+    assert.strictEqual(
+      activeMatchUrl,
+      'https://playmaker.best/games/linem_up.html?league=premier-league&match=epl_9001&oc=oc_epl9001'
+    );
+  });
+
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
 })().catch((err) => {
   console.error(err);

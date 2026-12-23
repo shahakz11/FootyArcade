@@ -200,6 +200,9 @@ function buildFootyUiCompatEntry() {
     fetchOpenChallenge,
     submitOpenChallengeEntry,
     hasSubmittedOpenChallenge,
+    getOpenChallengeSyncState,
+    retryPendingOpenChallengeSync,
+    getOpenChallengeSyncCopy,
     copyTextToClipboard,
     getOpenChallengeCopyToast,
     getActiveOpenChallenge,
@@ -335,6 +338,10 @@ function buildFootyUiCompatEntry() {
     createOpenChallenge,
     fetchOpenChallenge,
     submitOpenChallengeEntry,
+    hasSubmittedOpenChallenge,
+    getOpenChallengeSyncState,
+    retryPendingOpenChallengeSync,
+    getOpenChallengeSyncCopy,
     getActiveOpenChallenge,
     renderOpenChallengeBanner,
     openOpenChallengeModal,
@@ -416,8 +423,8 @@ function buildFootyUiCompatEntry() {
     }
     initDisplaySettings();
     if (!pendingLeague && !hasActiveLeague) {
-      initChallenge();
       initOpenChallenge();
+      initChallenge();
       autoInitSuggestions();
     }
   };
