@@ -1242,7 +1242,13 @@
             ['nav-back-btn', 'nav-front-btn', 'prev-puzzle-btn', 'next-puzzle-btn'].forEach(
               (id) => {
                 const el = document.getElementById(id);
-                if (el && el.classList) el.classList.add('hidden');
+                if (!el) return;
+                if (el.classList) el.classList.add('hidden');
+                if (typeof el.removeAttribute === 'function') el.removeAttribute('href');
+                if (typeof el.setAttribute === 'function') {
+                  el.setAttribute('aria-disabled', 'true');
+                  el.setAttribute('tabindex', '-1');
+                }
               }
             );
           }
