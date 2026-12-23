@@ -287,16 +287,15 @@ def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
     day = puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
 
-    from scripts.social_config import build_utm_url, get_active_mode_count
+    from scripts.social_config import format_platform_cta_url, get_active_mode_count
 
     mode_count = get_active_mode_count()
-    play_url = build_utm_url(
-        source="instagram",
+    play_url = format_platform_cta_url(
+        platform="instagram",
         medium="reels",
         campaign="played_with_daily",
         game_id="played_with",
         lang=norm_lang,
-        content="es" if norm_lang == "es" else None,
     )
 
     if norm_lang == "es":

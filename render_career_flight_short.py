@@ -556,7 +556,7 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
 
     clean_tag = player.replace(" ", "").replace("'", "").replace("-", "")
 
-    from scripts.social_config import build_utm_url
+    from scripts.social_config import build_utm_url, format_platform_cta_url
 
     utm_content = "es" if norm_lang == "es" else None
     yt_mode_url = build_utm_url(
@@ -574,13 +574,12 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
         lang=norm_lang,
         content=utm_content,
     )
-    ig_mode_url = build_utm_url(
-        source="instagram",
+    ig_mode_url = format_platform_cta_url(
+        platform="instagram",
         medium="reels",
         campaign="career_flight_daily",
         game_id="transfer_destination",
         lang=norm_lang,
-        content=utm_content,
     )
 
     leg_bullets = []

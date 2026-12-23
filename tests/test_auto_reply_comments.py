@@ -2094,8 +2094,9 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
             for tmpl in en_templates:
                 rendered = tmpl.format(player="Stephan El Shaarawy")
                 self.assertIn("link in bio", rendered.lower())
-                self.assertIn("utm_source=tiktok", rendered)
-                self.assertIn("utm_medium=comment_reply", rendered)
+                self.assertIn("playmaker.best", rendered)
+                self.assertNotIn("utm_", rendered)
+                self.assertNotIn("https://", rendered)
                 self.assertNotIn("/es/", rendered)
 
             es_templates = get_comment_reply_templates(
@@ -2108,9 +2109,9 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
             for tmpl in es_templates:
                 rendered = tmpl.format(player="Luka Modrić")
                 self.assertIn("enlace en la bio", rendered.lower())
-                self.assertIn("utm_source=tiktok", rendered)
-                self.assertIn("/es/", rendered)
-                self.assertIn("utm_content=es", rendered)
+                self.assertIn("playmaker.best/es/", rendered)
+                self.assertNotIn("utm_", rendered)
+                self.assertNotIn("https://", rendered)
 
             self.assertTrue(any(str(mode_count) in t for t in en_templates))
             self.assertTrue(any(str(mode_count) in t for t in es_templates))
@@ -2122,7 +2123,8 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
             game_id="player_chain",
             lang="en",
         )
-        self.assertIn("utm_source=tiktok", tt_msg)
+        self.assertIn("playmaker.best", tt_msg)
+        self.assertNotIn("utm_", tt_msg)
         self.assertIn("link in bio", tt_msg.lower())
 
     def test_tiktok_runner_configured_live_posts_replies_and_persists_ledger(self):
@@ -2271,13 +2273,13 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
 
             by_comment = {p["comment_id"]: p["text"] for p in posted_payloads}
             # "El Shaarawy" must route to English, NOT Spanish
-            self.assertIn("utm_source=tiktok", by_comment["tt_c_en"])
+            self.assertIn("playmaker.best", by_comment["tt_c_en"])
+            self.assertNotIn("utm_", by_comment["tt_c_en"])
             self.assertIn("link in bio", by_comment["tt_c_en"].lower())
             self.assertNotIn("/es/", by_comment["tt_c_en"])
             # "para mi Modric" must route to Spanish
-            self.assertIn("utm_source=tiktok", by_comment["tt_c_es"])
-            self.assertIn("/es/", by_comment["tt_c_es"])
-            self.assertIn("utm_content=es", by_comment["tt_c_es"])
+            self.assertIn("playmaker.best/es/", by_comment["tt_c_es"])
+            self.assertNotIn("utm_", by_comment["tt_c_es"])
             self.assertIn("enlace en la bio", by_comment["tt_c_es"].lower())
 
             saved_ledger = load_ledger(tt_ledger)

@@ -18,6 +18,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_GAMES_JSON_PATH = REPO_ROOT / "games.json"
 SITE_BASE_URL = "https://playmaker.best"
+SITE_DISPLAY_DOMAIN = "playmaker.best"
 
 # Video/social format aliases that route to a canonical game mode in games.json.
 GAME_ROUTE_ALIASES: dict[str, str] = {
@@ -25,7 +26,7 @@ GAME_ROUTE_ALIASES: dict[str, str] = {
 }
 
 _INACTIVE_STATUSES = frozenset({"inactive", "coming_soon", "disabled", "archived"})
-_PLAYMAKER_URL_RE = re.compile(r"https://playmaker\.best[^\s)\]]*")
+_PLAYMAKER_URL_RE = re.compile(r"https?://(?:www\.)?playmaker\.best[^\s)\]]*", re.IGNORECASE)
 
 
 def _resolve_games_path(games_json_path: str | Path | None = None) -> Path:
@@ -145,6 +146,74 @@ def build_utm_url(
     return f"{SITE_BASE_URL}{route}?{urlencode(params)}"
 
 
+def get_display_domain(lang: str = "en") -> str:
+    """Return the clean display domain for non-clickable social CTAs."""
+    normalized_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
+    return f"{SITE_DISPLAY_DOMAIN}/es/" if normalized_lang == "es" else SITE_DISPLAY_DOMAIN
+
+
+def format_platform_cta_url(
+    platform: str,
+    medium: str = "social",
+    campaign: str | None = None,
+    game_id: str | None = None,
+    lang: str = "en",
+    content: str | None = None,
+    games_json_path: str | Path | None = None,
+) -> str:
+    """Return platform-appropriate Playmaker CTA text or clickable UTM URL.
+
+    Instagram and TikTok captions/replies are not clickable, so they receive the
+    clean display domain (``playmaker.best`` or ``playmaker.best/es/``). YouTube
+    descriptions and replies remain clickable and receive full UTM-tagged URLs.
+    """
+    normalized_platform = str(platform or "").strip().lower()
+    if normalized_platform in ("instagram", "tiktok"):
+        return get_display_domain(lang=lang)
+    if normalized_platform == "youtube":
+        normalized_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
+        resolved_content = (
+            content if content is not None else ("es" if normalized_lang == "es" else None)
+        )
+        return build_utm_url(
+            source="youtube",
+            medium=medium,
+            campaign=campaign,
+            game_id=game_id,
+            lang=normalized_lang,
+            content=resolved_content,
+            games_json_path=games_json_path,
+        )
+    raise ValueError(f"Unsupported CTA platform: {platform!r}")
+
+
+def strip_playmaker_urls_to_display_domain(text: str, lang: str | None = None) -> str:
+    """Replace any ``https://playmaker.best`` URLs in ``text`` with clean display domains."""
+    if not text:
+        return text
+
+    default_is_es = str(lang or "").strip().lower() == "es"
+
+    def _replace(match: re.Match[str]) -> str:
+        raw_url = match.group(0)
+        trailing = ""
+        while raw_url and raw_url[-1] in ".,!?;:":
+            trailing = raw_url[-1] + trailing
+            raw_url = raw_url[:-1]
+        parts = urlsplit(raw_url)
+        path_lower = (parts.path or "").lower()
+        query_lower = (parts.query or "").lower()
+        is_es = (
+            path_lower.startswith("/es/")
+            or path_lower == "/es"
+            or "utm_content=es" in query_lower
+            or default_is_es
+        )
+        return get_display_domain("es" if is_es else "en") + trailing
+
+    return _PLAYMAKER_URL_RE.sub(_replace, text)
+
+
 def rewrite_utm_params(
     text: str,
     source: str,
@@ -201,52 +270,9 @@ def get_comment_reply_templates(
     resolved_game_id = game_id or ("played_with" if is_played_with else None)
     campaign = f"{resolved_game_id}_reply" if resolved_game_id else "comment_reply"
 
-    if normalized_platform == "tiktok":
-        play_url = build_utm_url(
-            source="tiktok",
-            medium="comment_reply",
-            campaign=campaign,
-            game_id=resolved_game_id,
-            lang=normalized_lang,
-            content="es" if normalized_lang == "es" else None,
-            games_json_path=games_json_path,
-        )
-        if normalized_lang == "es":
-            if is_played_with:
-                return [
-                    f"🎯 ¡Clavado! ¡Es {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en {play_url} (enlace en la bio) ⚽",
-                    f"🔥 ¡Boom! ¡{{player}} es 100% correcto! 🧠 ¿Puedes superar el reto completo de hoy en {play_url}? (enlace en la bio) 🏆",
-                    f"🧠 ¡Qué crack! Efectivamente es {{player}} ⚽ Pon a prueba tu fútbol con {mode_count} juegos diarios en {play_url} (enlace en la bio)!",
-                    f"👏 ¡Acertaste con {{player}}! Impecable. Juega los {mode_count} retos diarios gratis en {play_url} (enlace en la bio) 🎮",
-                    f"🎯 ¡Verificado! {{player}} es el futbolista misterioso ⚽ Resuelve el reto de hoy en {play_url} (enlace en la bio)!",
-                ]
-            return [
-                f"🎯 ¡Clavado con {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en {play_url} (enlace en la bio) ⚽",
-                f"🔥 ¡{{player}}! ¡100% verificado! 🧠 ¿Puedes superar el reto completo de hoy en {play_url}? (enlace en la bio) 🏆",
-                f"🧠 ¡Cuánto fútbol sabes! {{player}} es correcto ⚽ Juega los {mode_count} juegos diarios gratis en {play_url} (enlace en la bio)!",
-                f"👏 ¡Gran respuesta con {{player}}! Exacto. Juega {mode_count} retos diarios gratis en {play_url} (enlace en la bio) 🎮",
-                f"🎯 ¡Verificado! {{player}} está en las respuestas oficiales ⚽ Supera el reto de hoy en {play_url} (enlace en la bio)!",
-            ]
-
-        if is_played_with:
-            return [
-                f"🎯 Spot on! It's {{player}}! Elite ball knowledge 👏 Try today's {mode_count} daily puzzles at {play_url} (link in bio) ⚽",
-                f"🔥 Boom! {{player}} is 100% correct! 🧠 Can you beat today's full challenge on {play_url}? (link in bio) 🏆",
-                f"🧠 Big brain shout! It is indeed {{player}} ⚽ Test your ball knowledge across {mode_count} daily games at {play_url} (link in bio)!",
-                f"👏 Quality guess with {{player}}! Nailed it. Play all {mode_count} daily games at {play_url} (link in bio) 🎮",
-                f"🎯 Verified! {{player}} is the mystery footballer! ⚽ Can you solve today's live puzzle at {play_url} (link in bio)!",
-            ]
-        return [
-            f"🎯 Spot on with {{player}}! Elite ball knowledge 👏 Try today's {mode_count} daily puzzles at {play_url} (link in bio) ⚽",
-            f"🔥 {{player}}! That's 100% verified! 🧠 Can you beat today's full challenge on {play_url}? (link in bio) 🏆",
-            f"🧠 Big brain ball knowledge! {{player}} is correct ⚽ Play all {mode_count} daily football games at {play_url} (link in bio)!",
-            f"👏 Quality shout with {{player}}! Spot on. Test your knowledge with {mode_count} free daily games on {play_url} (link in bio) 🎮",
-            f"🎯 Verified! {{player}} is in the official answer pool ⚽ Beat today's puzzle at {play_url} (link in bio)!",
-        ]
-
     if normalized_platform == "youtube":
-        play_url = build_utm_url(
-            source="youtube",
+        play_url = format_platform_cta_url(
+            platform="youtube",
             medium="comment_reply",
             campaign=campaign,
             game_id=resolved_game_id,
@@ -287,38 +313,46 @@ def get_comment_reply_templates(
             f"🎯 Verified! {{player}} is in the official answer pool ⚽ Beat today's puzzle here: {play_url}",
         ]
 
-    # Instagram retains bio-appropriate CTAs while dynamically reporting live mode count.
+    # Instagram and TikTok retain clean domain CTAs while dynamically reporting live mode count.
+    play_url = format_platform_cta_url(
+        platform=normalized_platform,
+        medium="comment_reply",
+        campaign=campaign,
+        game_id=resolved_game_id,
+        lang=normalized_lang,
+        games_json_path=games_json_path,
+    )
     if normalized_lang == "es":
         if is_played_with:
             return [
-                f"🎯 ¡Clavado! ¡Es {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en playmaker.best/es/ (enlace en la bio) ⚽",
-                "🔥 ¡Boom! ¡{player} es 100% correcto! 🧠 ¿Puedes superar el reto completo de hoy en playmaker.best/es/? (enlace en la bio) 🏆",
-                f"🧠 ¡Qué crack! Efectivamente es {{player}} ⚽ Pon a prueba tu fútbol con {mode_count} juegos diarios en playmaker.best/es/ (enlace en la bio)!",
-                f"👏 ¡Acertaste con {{player}}! Impecable. Juega los {mode_count} retos diarios gratis en playmaker.best/es/ (enlace en la bio) 🎮",
-                "🎯 ¡Verificado! {player} es el futbolista misterioso ⚽ Resuelve el reto de hoy en playmaker.best/es/ (enlace en la bio)!",
+                f"🎯 ¡Clavado! ¡Es {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en {play_url} (enlace en la bio) ⚽",
+                f"🔥 ¡Boom! ¡{{player}} es 100% correcto! 🧠 ¿Puedes superar el reto completo de hoy en {play_url}? (enlace en la bio) 🏆",
+                f"🧠 ¡Qué crack! Efectivamente es {{player}} ⚽ Pon a prueba tu fútbol con {mode_count} juegos diarios en {play_url} (enlace en la bio)!",
+                f"👏 ¡Acertaste con {{player}}! Impecable. Juega los {mode_count} retos diarios gratis en {play_url} (enlace en la bio) 🎮",
+                f"🎯 ¡Verificado! {{player}} es el futbolista misterioso ⚽ Resuelve el reto de hoy en {play_url} (enlace en la bio)!",
             ]
         return [
-            f"🎯 ¡Clavado con {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en playmaker.best/es/ (enlace en la bio) ⚽",
-            "🔥 ¡{player}! ¡100% verificado! 🧠 ¿Puedes superar el reto completo de hoy en playmaker.best/es/? (enlace en la bio) 🏆",
-            f"🧠 ¡Cuánto fútbol sabes! {{player}} es correcto ⚽ Juega los {mode_count} juegos diarios gratis en playmaker.best/es/ (enlace en la bio)!",
-            f"👏 ¡Gran respuesta con {{player}}! Exacto. Juega {mode_count} retos diarios gratis en playmaker.best/es/ (enlace en la bio) 🎮",
-            "🎯 ¡Verificado! {player} está en las respuestas oficiales ⚽ Supera el reto de hoy en playmaker.best/es/ (enlace en la bio)!",
+            f"🎯 ¡Clavado con {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en {play_url} (enlace en la bio) ⚽",
+            f"🔥 ¡{{player}}! ¡100% verificado! 🧠 ¿Puedes superar el reto completo de hoy en {play_url}? (enlace en la bio) 🏆",
+            f"🧠 ¡Cuánto fútbol sabes! {{player}} es correcto ⚽ Juega los {mode_count} juegos diarios gratis en {play_url} (enlace en la bio)!",
+            f"👏 ¡Gran respuesta con {{player}}! Exacto. Juega {mode_count} retos diarios gratis en {play_url} (enlace en la bio) 🎮",
+            f"🎯 ¡Verificado! {{player}} está en las respuestas oficiales ⚽ Supera el reto de hoy en {play_url} (enlace en la bio)!",
         ]
 
     if is_played_with:
         return [
-            f"🎯 Spot on! It's {{player}}! Elite ball knowledge 👏 Try today's {mode_count} daily puzzles at playmaker.best (link in bio) ⚽",
-            "🔥 Boom! {player} is 100% correct! 🧠 Can you beat today's full challenge on playmaker.best? (link in bio) 🏆",
-            f"🧠 Big brain shout! It is indeed {{player}} ⚽ Test your ball knowledge across {mode_count} daily games at playmaker.best (link in bio)!",
-            f"👏 Quality guess with {{player}}! Nailed it. Play all {mode_count} daily games at playmaker.best (link in bio) 🎮",
-            "🎯 Verified! {player} is the mystery footballer! ⚽ Can you solve today's live puzzle at playmaker.best (link in bio)!",
+            f"🎯 Spot on! It's {{player}}! Elite ball knowledge 👏 Try today's {mode_count} daily puzzles at {play_url} (link in bio) ⚽",
+            f"🔥 Boom! {{player}} is 100% correct! 🧠 Can you beat today's full challenge on {play_url}? (link in bio) 🏆",
+            f"🧠 Big brain shout! It is indeed {{player}} ⚽ Test your ball knowledge across {mode_count} daily games at {play_url} (link in bio)!",
+            f"👏 Quality guess with {{player}}! Nailed it. Play all {mode_count} daily games at {play_url} (link in bio) 🎮",
+            f"🎯 Verified! {{player}} is the mystery footballer! ⚽ Can you solve today's live puzzle at {play_url} (link in bio)!",
         ]
     return [
-        f"🎯 Spot on with {{player}}! Elite ball knowledge 👏 Try today's {mode_count} daily puzzles at playmaker.best (link in bio) ⚽",
-        "🔥 {player}! That's 100% verified! 🧠 Can you beat today's full challenge on playmaker.best? (link in bio) 🏆",
-        f"🧠 Big brain ball knowledge! {{player}} is correct ⚽ Play all {mode_count} daily football games at playmaker.best (link in bio)!",
-        f"👏 Quality shout with {{player}}! Spot on. Test your knowledge with {mode_count} free daily games on playmaker.best (link in bio) 🎮",
-        "🎯 Verified! {player} is in the official answer pool ⚽ Beat today's puzzle at playmaker.best (link in bio)!",
+        f"🎯 Spot on with {{player}}! Elite ball knowledge 👏 Try today's {mode_count} daily puzzles at {play_url} (link in bio) ⚽",
+        f"🔥 {{player}}! That's 100% verified! 🧠 Can you beat today's full challenge on {play_url}? (link in bio) 🏆",
+        f"🧠 Big brain ball knowledge! {{player}} is correct ⚽ Play all {mode_count} daily football games at {play_url} (link in bio)!",
+        f"👏 Quality shout with {{player}}! Spot on. Test your knowledge with {mode_count} free daily games on {play_url} (link in bio) 🎮",
+        f"🎯 Verified! {{player}} is in the official answer pool ⚽ Beat today's puzzle at {play_url} (link in bio)!",
     ]
 
 
