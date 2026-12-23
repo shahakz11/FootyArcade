@@ -14,7 +14,7 @@ import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
-import { encodeChallengePayload, getChallengeName } from './challenge.js';
+import { encodeChallengePayload, getChallengeName } from './challenge-codec.js';
 
 // ────────────────────────────────────────────────────────
 // 4. FootyShare — Standardised Game-Specific Share Cards
