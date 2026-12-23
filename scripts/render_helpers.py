@@ -460,6 +460,28 @@ def get_n_minus_2_date(reference_date: datetime.date | None = None) -> datetime.
     return ref - datetime.timedelta(days=2)
 
 
+def build_audio_filter_chain(
+    *,
+    loudnorm: bool = True,
+    fade_out_sec: float | None = None,
+    audio_duration_sec: float | None = None,
+) -> str | None:
+    """Builds an FFmpeg -af filter chain with optional trailing afade before loudnorm."""
+    filters: list[str] = []
+    if (
+        fade_out_sec is not None
+        and audio_duration_sec is not None
+        and fade_out_sec > 0
+        and audio_duration_sec > 0
+    ):
+        clamped_fade = min(float(fade_out_sec), float(audio_duration_sec))
+        fade_start = max(0.0, float(audio_duration_sec) - clamped_fade)
+        filters.append(f"afade=t=out:st={fade_start:.3f}:d={clamped_fade:.3f}")
+    if loudnorm:
+        filters.append(DEFAULT_LOUDNORM_FILTER)
+    return ",".join(filters) if filters else None
+
+
 def _append_h264_output_args(
     cmd: list[str],
     output_path: str,
@@ -470,8 +492,10 @@ def _append_h264_output_args(
     crf: int,
     audio_bitrate: str,
     loudnorm: bool = True,
+    fade_out_sec: float | None = None,
+    audio_duration_sec: float | None = None,
 ) -> list[str]:
-    """Appends shared libx264 / yuv420p / AAC (with optional EBU R128 loudnorm) output flags."""
+    """Appends shared libx264 / yuv420p / AAC (with optional afade and EBU R128 loudnorm) output flags."""
     cmd.extend(
         [
             "-c:v",
@@ -485,8 +509,13 @@ def _append_h264_output_args(
         ]
     )
     if has_audio:
-        if loudnorm:
-            cmd.extend(["-af", DEFAULT_LOUDNORM_FILTER])
+        af_chain = build_audio_filter_chain(
+            loudnorm=loudnorm,
+            fade_out_sec=fade_out_sec,
+            audio_duration_sec=audio_duration_sec,
+        )
+        if af_chain:
+            cmd.extend(["-af", af_chain])
         cmd.extend(["-c:a", "aac", "-b:a", audio_bitrate])
     if faststart:
         cmd.extend(["-movflags", "+faststart"])
@@ -510,6 +539,8 @@ def build_rawvideo_pipe_cmd(
     crf: int = 18,
     audio_bitrate: str = "192k",
     loudnorm: bool = True,
+    fade_out_sec: float | None = None,
+    audio_duration_sec: float | None = None,
     ffmpeg_exe: str | None = None,
 ) -> list[str]:
     """Builds an FFmpeg command to encode rawvideo frames piped over stdin with optional audio."""
@@ -543,6 +574,8 @@ def build_rawvideo_pipe_cmd(
         crf=crf,
         audio_bitrate=audio_bitrate,
         loudnorm=loudnorm,
+        fade_out_sec=fade_out_sec,
+        audio_duration_sec=audio_duration_sec,
     )
 
 

@@ -19,9 +19,9 @@ import argparse
 import subprocess
 
 try:
-    from scripts.social_config import build_utm_url, get_active_mode_count
+    from scripts.social_config import format_platform_cta_url, get_active_mode_count
 except ImportError:
-    from social_config import build_utm_url, get_active_mode_count
+    from social_config import format_platform_cta_url, get_active_mode_count
 
 try:
     from scripts.social_uploader_utils import (
@@ -149,13 +149,12 @@ def build_instagram_caption(
         is_matched = bool(matchday_context)
 
     mode_count = get_active_mode_count()
-    play_url = build_utm_url(
-        source="instagram",
+    play_url = format_platform_cta_url(
+        platform="instagram",
         medium="reels",
         campaign=f"{game_id}_daily",
         game_id=game_id,
         lang=norm_lang,
-        content="es" if norm_lang == "es" else None,
     )
 
     if norm_lang == "es":
