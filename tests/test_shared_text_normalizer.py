@@ -887,6 +887,72 @@ class TestNormalizerMemoizationAndCompiledRegexes(unittest.TestCase):
         self.assertEqual(build_league_packs._norm_text(123), "123")
         self.assertEqual(build_league_packs._slugify(123), "123")
 
+    def test_shared_verifier_and_nfd_presets_parity_and_bindings(self):
+        from scripts import alias_utils, llm_verify_utils, player_catalog_cache
+        from scripts import verify_daily_puzzles as vdp
+
+        linem_up_builder = _import_with_optional_stubs("build_linem_up_datasets", ["pandas"])
+        linem_up_payload = _import_with_optional_stubs(
+            "scripts.extract_linem_up_video_payload", ["numpy"]
+        )
+
+        # Shared preset bindings across all five callers
+        self.assertIs(vdp.normalize_str, alias_utils.normalize_verifier_text)
+        self.assertIs(llm_verify_utils.normalize_verifier_text, alias_utils.normalize_verifier_text)
+        self.assertIs(llm_verify_utils._normalize_pool_key, alias_utils.normalize_verifier_text)
+        self.assertIs(
+            player_catalog_cache.normalize_verifier_text, alias_utils.normalize_verifier_text
+        )
+        self.assertIs(linem_up_builder.normalize_str, alias_utils.normalize_nfd_text)
+        self.assertIs(linem_up_payload.normalize_str, alias_utils.normalize_nfd_text)
+
+        def legacy_verifier(s):
+            if not s or not isinstance(s, str):
+                return ""
+            s = re.sub(r"[\u200b-\u200f\u202a-\u202e\ufeff]", "", s).strip()
+            for src, dst in (
+                ("ð", "d"),
+                ("Ð", "D"),
+                ("þ", "th"),
+                ("Þ", "Th"),
+                ("ø", "o"),
+                ("Ø", "O"),
+                ("ł", "l"),
+                ("Ł", "L"),
+                ("đ", "d"),
+                ("Đ", "D"),
+                ("æ", "ae"),
+                ("Æ", "Ae"),
+                ("œ", "oe"),
+                ("Œ", "Oe"),
+                ("ß", "ss"),
+                ("ı", "i"),
+                ("İ", "I"),
+            ):
+                s = s.replace(src, dst)
+            norm = "".join(
+                c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn"
+            )
+            return norm.strip().lower()
+
+        def legacy_nfd(s):
+            if not isinstance(s, str):
+                return ""
+            n = unicodedata.normalize("NFD", s)
+            return "".join(c for c in n if unicodedata.category(c) != "Mn").strip().lower()
+
+        for sample in PARITY_CORPUS:
+            self.assertEqual(
+                alias_utils.normalize_verifier_text(sample),
+                legacy_verifier(sample),
+                f"normalize_verifier_text mismatch on {sample!r}",
+            )
+            self.assertEqual(
+                alias_utils.normalize_nfd_text(sample),
+                legacy_nfd(sample),
+                f"normalize_nfd_text mismatch on {sample!r}",
+            )
+
     def test_club_catalog_index_uses_list_without_json_round_trip(self):
         import fetch_daily
 

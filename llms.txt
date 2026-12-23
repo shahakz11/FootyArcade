@@ -1,5 +1,5 @@
 # Playmaker — Daily Football & Soccer Trivia Arcade
-> Playmaker (https://playmaker.best/) is a free web-based daily football and soccer trivia arcade and football Wordle platform featuring 12 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026 (September 2025 for More or Less).
+> Playmaker (https://playmaker.best/) is a free web-based daily football and soccer trivia arcade and football Wordle platform featuring 12 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026 (June 2026 for More or Less).
 
 ## Hubs & Editorial Guides
 - **English Hub:** https://playmaker.best/
@@ -80,7 +80,7 @@
 
 ## Key Facts & Database Verification
 - **Data Scope:** Official senior club appearances, transfers, and goalscoring records since 1990 alongside verified historic legends across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments.
-- **Data Freshness & Sources:** Verified Transfermarkt dataset snapshot through June 2026 (junio de 2026) for 11 modes and September 2025 (septiembre de 2025) for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial methodology reviewed December 2026 (diciembre de 2026).
+- **Data Freshness & Sources:** Verified Transfermarkt dataset snapshot through June 2026 (junio de 2026) for 11 modes and June 2026 (junio de 2026) for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial methodology reviewed December 2026 (diciembre de 2026).
 - **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system allows players to submit real-time appeals for disputed football transfers and appearances.
 - **Access & Privacy:** 100% free with no sign-up, download, or payments. All stats, streaks, and daily progress are stored locally in the browser (localStorage).
 - **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play (Pasar y Jugar) is built into 6 modes (Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, and More or Less) with configurable lives and optional league packs. Open Challenge links let groups compete on live leaderboards with up to 200 entries.

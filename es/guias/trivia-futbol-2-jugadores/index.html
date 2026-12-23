@@ -49,11 +49,11 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=30"/>
-    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=30"/>
-    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=30" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=31"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=31"/>
+    <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=31" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=30"/>
+        <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=31"/>
     </noscript>
     <style>
         :root {
@@ -77,7 +77,7 @@
           "@id": "https://playmaker.best/#organization",
           "name": "Playmaker",
           "url": "https://playmaker.best/",
-          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026 (septiembre de 2025 para Más o Menos).",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026 (junio de 2026 para Más o Menos).",
           "logo": {
             "@type": "ImageObject",
             "url": "https://playmaker.best/assets/logo.png",
@@ -351,7 +351,7 @@
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Más o Menos (/es/games/more_or_less.html)</td>
                             <td class="py-3 px-4 text-on-surface-variant">Alterna predicciones de mayor o menor en una cadena de 10 rondas con 8 métricas de Transfermarkt.</td>
-                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-green">5 vidas solo (3/5/7 en P&amp;P) · Sep. 2025</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-green">5 vidas solo (3/5/7 en P&amp;P) · Junio 2026</td>
                             <td class="py-3 pl-4 text-on-surface-variant">Compara el techo de cada métrica: partidos y minutos crecen de forma muy distinta a goles o títulos.</td>
                         </tr>
                     </tbody>
@@ -368,7 +368,7 @@
                 <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Cómo Funciona Pasar y Jugar para 2 Jugadores en un Celular o Laptop</h2>
                 <p class="font-body text-base text-on-surface-variant leading-relaxed">Iniciar una partida local para 2 jugadores toma menos de diez segundos y no requiere cuentas ni códigos de sala. Abre cualquiera de los 6 modos compatibles —Top Fichajes, Máximos Goleadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos o Más o Menos— y pulsa el botón Pasar y Jugar en la cabecera superior (o entra con ?mode=pass-and-play).</p>
                 <p class="font-body text-base text-on-surface-variant leading-relaxed">En la ventana de configuración, escribe los nombres de ambos jugadores (hasta 16 caracteres), elige el número de vidas por jugador (3, 5 o 7) y selecciona el Reto Actual o uno de los 7 Packs de Ligas (Champions League, Premier League, La Liga, Serie A, Bundesliga, Ligue 1 o Mundial). El Jugador 1 y el Jugador 2 tienen colores propios en el tablero para identificar cada acierto al instante.</p>
-                <p class="font-body text-base text-on-surface-variant leading-relaxed">Todo el estado de Pasar y Jugar se mantiene estrictamente en la memoria del navegador y nunca sobrescribe tu racha diaria individual ni tu historial en localStorage. Cada jugador cuenta con 1 pista por ronda y, en los modos con VAR activo, Revisar VAR audita en vivo cualquier respuesta discutida frente a los registros verificados de Transfermarkt hasta junio de 2026 (septiembre de 2025 en Más o Menos).</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Todo el estado de Pasar y Jugar se mantiene estrictamente en la memoria del navegador y nunca sobrescribe tu racha diaria individual ni tu historial en localStorage. Cada jugador cuenta con 1 pista por ronda y, en los modos con VAR activo, Revisar VAR audita en vivo cualquier respuesta discutida frente a los registros verificados de Transfermarkt hasta junio de 2026.</p>
                 <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
                     <strong class="fa-accent-green">CONSEJO CLAVE:</strong> ¿Quieres un desempate rápido en el entretiempo? Configura Pasar y Jugar a 3 vidas en Top Fichajes o Cualquiera Menos con el Pack Champions League.
                 </p>
@@ -394,7 +394,7 @@
                 <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Recordatorios Recurrentes .ics y Tarjetas de Puntuación PNG en Canvas 2D</h2>
                 <p class="font-body text-base text-on-surface-variant leading-relaxed">Mantener viva una rivalidad diaria es mucho más fácil cuando nadie olvida el reinicio de las 00:00 UTC. Playmaker incluye una herramienta local de recordatorios diarios que descarga un archivo recurrente RFC 5545 .ics (playmaker-daily-reminder.ics) o abre un enlace directo a Google Calendar a tu hora preferida, sin correos ni notificaciones invasivas.</p>
                 <p class="font-body text-base text-on-surface-variant leading-relaxed">Al finalizar una partida individual, un Desafío Abierto o un duelo de Pasar y Jugar para 2 jugadores, Playmaker genera tanto cuadrículas de emojis sin spoilers como nítidas tarjetas de puntuación PNG renderizadas en Canvas 2D. Descarga o comparte la tarjeta PNG en redes o chats para presumir un pleno, un sello de El Unicornio en Pasaporte FC o una victoria ajustada.</p>
-                <p class="font-body text-base text-on-surface-variant leading-relaxed">Cada estadística en español (/es/) e inglés (/) se respalda en registros verificados de Transfermarkt hasta junio de 2026 (septiembre de 2025 para Más o Menos) y actas oficiales de la UEFA, la FIFA y ligas domésticas en Once Inicial, garantizando debates justos en ambos idiomas.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Cada estadística en español (/es/) e inglés (/) se respalda en registros verificados de Transfermarkt hasta junio de 2026 y actas oficiales de la UEFA, la FIFA y ligas domésticas en Once Inicial, garantizando debates justos en ambos idiomas.</p>
                 <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
                     <strong class="fa-accent-green">CONSEJO CLAVE:</strong> Usa el selector ES | EN en la cabecera para que amigos bilingües jueguen exactamente el mismo reto en español o inglés con respuestas idénticas.
                 </p>
@@ -492,7 +492,7 @@
         <div class="fa-footer-links"><a href="/es/ligas/">Todas las Ligas</a> <span aria-hidden="true">·</span> <a href="/es/ligas/premier-league/">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/trivia/">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html">Más o Menos (Mayor o Menor)</a></div>
         <div class="fa-footer-links"><a href="/es/guias/">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-mas-o-menos/">Estrategia Más o Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-destino-de-fichaje/">Estrategia Destino de Fichaje</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-once-inicial/">Estrategia Once Inicial</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/">Estrategia Top Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-conexion-de-clubes/">Estrategia Conexión de Clubes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cadena-de-jugadores/">Estrategia Cadena de Jugadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-companeros/">Estrategia Compañeros</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-maximos-goleadores/">Estrategia Máximos Goleadores</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-esto-y-aquello/">Estrategia Esto y Aquello</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-jugo-con/">Estrategia Jugó Con</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-pasaporte-fc/">Estrategia Pasaporte FC</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-cualquiera-menos/">Estrategia Cualquiera Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a> <span aria-hidden="true">·</span> <a href="/es/guias/trivia-futbol-2-jugadores/">Trivia para 2 Jugadores</a></div>
     </footer>
-    <script src="../../../games/footy-i18n.es.min.js?v=30"></script>
-    <script type="module" src="../../../games/footy-shell.min.js?v=30"></script>
+    <script src="../../../games/footy-i18n.es.min.js?v=31"></script>
+    <script type="module" src="../../../games/footy-shell.min.js?v=31"></script>
 </body>
 </html>

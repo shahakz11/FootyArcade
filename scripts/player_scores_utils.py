@@ -22,12 +22,47 @@ PINNED_PLAYER_SCORES_VERSION = "679"
 
 # Club name cleaning patterns
 CLUB_PREFIX_PATTERN = re.compile(
-    r"^(1\.\s*FC|1\.\s*FSV|1\.\s*|Fußballclub|Fussballclub|Футбольный\s+клуб|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club(?!\s+(?:de|du)\b))\s+",
+    r"^(1\.\s*FC|1\.\s*FSV|1\.\s*Fußballclub|1\.\s*Fussballclub|1\.\s*|Fußballclub|Fussballclub|Футбольный\s+клуб|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club(?!\s+(?:de|du)\b))\s+",
     re.I,
 )
 CLUB_SUFFIX_PATTERN = re.compile(
     r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\.?$",
     re.I,
+)
+YOUTH_CLUB_NAME_RE = re.compile(
+    r"(?:"
+    r"\bU\s?(?:1[2-9]|2[0-3])\b"
+    r"|\bUnder[- ]?(?:1[2-9]|2[0-3])\b"
+    r"|\bSub[- ]?(?:1[2-9]|2[0-3])\b"
+    r"|\bPrimavera\b"
+    r"|\bReserves?\b"
+    r"|\bCastilla\b"
+    r"|\bYouth\b"
+    r"|\bJuvenil\b"
+    r"|\bJong\s+"
+    r"|\bNext Gen\b"
+    r"|\bEDS\b"
+    r"|\bAcademy\b"
+    r"|\bBerretti\b"
+    r"|\bAllievi\b"
+    r"|\bJuniores\b"
+    r"|\bInfantil\b"
+    r"|\bCadete\b"
+    r"|\bPromesas\b"
+    r"|\bMestalla\b"
+    r"|\bVetusta\b"
+    r"|\bFabril\b"
+    r"|\bSanse\b"
+    r"|\bMirandilla\b"
+    r"|\bB[- ]Team\b"
+    r"|\bAtlètic\b"
+    r"|\bFC\s+Barcelona\s+Atletic\b"
+    r"|\bPolvorín\b"
+    r"|\b(?:II|III|IV|B|C)\s*(?:\([^)]*\))?\s*$"
+    r"|\s2\s*$"
+    r"|\bChertanovo\s+2\b"
+    r")",
+    re.IGNORECASE,
 )
 
 CLUB_ALIASES = {
@@ -76,6 +111,8 @@ CLUB_ALIASES = {
     "Fussballclub Red Bull Salzburg": "Red Bull Salzburg",
     "Red Bull Salzburg": "Red Bull Salzburg",
     "RB Salzburg": "Red Bull Salzburg",
+    "1. Fußballclub Heidenheim 1846": "Heidenheim",
+    "Fußballclub Heidenheim 1846": "Heidenheim",
 }
 
 
