@@ -372,9 +372,7 @@ class TestThisAndThatIntegrity(unittest.TestCase):
         self.assertEqual(reason, "tm_id_mismatch_homonym_rejected")
 
         subotic_ap = next(p for p in self.all_players if p.get("player_id") == 40995)
-        with open(
-            os.path.join(PROJECT_ROOT, "historical_careers.json"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(PROJECT_ROOT, "historical_careers.json"), encoding="utf-8") as f:
             hc = json.load(f)
         subotic_hc = hc["Neven Subotic"]
         self.assertEqual(subotic_ap["Nationality"], "Serbia")

@@ -1887,12 +1887,46 @@
     }
   }
 
+  let setupFallbackKeyHandler = null;
+  let resultFallbackKeyHandler = null;
+
+  function getFootyDialog() {
+    const dlg = global.FootyUI?.FootyDialog;
+    return dlg && typeof dlg.open === 'function' && typeof dlg.close === 'function' ? dlg : null;
+  }
+
+  function clearFallbackKeyHandler(which) {
+    if (which === 'setup' && setupFallbackKeyHandler) {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener?.('keydown', setupFallbackKeyHandler);
+      }
+      setupFallbackKeyHandler = null;
+    } else if (which === 'result' && resultFallbackKeyHandler) {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener?.('keydown', resultFallbackKeyHandler);
+      }
+      resultFallbackKeyHandler = null;
+    }
+  }
+
   function closeSetupModal() {
-    removeModal('fa-pnp-setup-modal');
+    clearFallbackKeyHandler('setup');
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('fa-pnp-setup-modal');
+    if (el) {
+      getFootyDialog()?.close(el);
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }
   }
 
   function closeResultModal() {
-    removeModal('fa-pnp-result-modal');
+    clearFallbackKeyHandler('result');
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('fa-pnp-result-modal');
+    if (el) {
+      getFootyDialog()?.close(el);
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }
   }
 
   // ── League Pack & Archive Puzzle Loader (In-Memory) ───────
@@ -2137,14 +2171,6 @@
       if (e.target === backdrop) closeSetupModal();
     });
 
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        closeSetupModal();
-        document.removeEventListener('keydown', onKey);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-
     document.getElementById('fa-pnp-setup-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const p1Name = sanitizePlayerName(p1Input?.value, t('p1Default'));
@@ -2175,7 +2201,6 @@
         }
       }
 
-      document.removeEventListener('keydown', onKey);
       closeSetupModal();
       startMatch({
         p1Name,
@@ -2187,7 +2212,19 @@
       });
     });
 
-    p1Input?.focus?.();
+    const dialog = getFootyDialog();
+    if (dialog) {
+      dialog.open(backdrop, {
+        initialFocus: p1Input,
+        onRequestClose: closeSetupModal,
+      });
+    } else {
+      setupFallbackKeyHandler = (e) => {
+        if (e.key === 'Escape') closeSetupModal();
+      };
+      document.addEventListener?.('keydown', setupFallbackKeyHandler);
+      p1Input?.focus?.();
+    }
   }
 
   // ── Match Lifecycle ───────────────────────────────────────
@@ -2691,7 +2728,23 @@
       rematch(rematchBtn, chosenPack !== undefined ? { packSlug: chosenPack } : undefined);
     });
     document.getElementById('fa-pnp-back-solo-btn')?.addEventListener('click', () => exitToSolo());
-    rematchBtn?.focus?.();
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeResultModal();
+    });
+
+    const dialog = getFootyDialog();
+    if (dialog) {
+      dialog.open(backdrop, {
+        initialFocus: rematchBtn,
+        onRequestClose: closeResultModal,
+      });
+    } else {
+      resultFallbackKeyHandler = (e) => {
+        if (e.key === 'Escape') closeResultModal();
+      };
+      document.addEventListener?.('keydown', resultFallbackKeyHandler);
+      rematchBtn?.focus?.();
+    }
   }
 
   async function rematch(btnEl, opts) {

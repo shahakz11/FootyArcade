@@ -1548,12 +1548,12 @@ class TestContentHubsAndGuides(unittest.TestCase):
     def test_fact_check_guides_emit_dataset_jsonld_and_geo_analysis_cites_120_urls(self):
         """Verify transfer-trivia-fact-check EN/ES guides emit localized Dataset JSON-LD and GEO-ANALYSIS.md cites 120 URLs."""
         for rel_path, expected_lang, expected_cutoff, expected_mol in (
-            ("guides/transfer-trivia-fact-check/index.html", "en", "June 2026", "September 2025"),
+            ("guides/transfer-trivia-fact-check/index.html", "en", "June 2026", "June 2026"),
             (
                 "es/guias/verificacion-datos-fichajes/index.html",
                 "es",
                 "junio de 2026",
-                "septiembre de 2025",
+                "junio de 2026",
             ),
         ):
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
@@ -1575,7 +1575,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertEqual(ds.get("temporalCoverage"), "1990/2026-06")
             self.assertIn(expected_cutoff, ds.get("description", ""))
             self.assertIn(expected_mol, ds.get("description", ""))
-            self.assertIn("2025-09", ds.get("description", ""))
+            self.assertIn("2026-06", ds.get("description", ""))
             self.assertRegex(ds.get("dateModified", ""), r"^\d{4}-\d{2}-\d{2}$")
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 
