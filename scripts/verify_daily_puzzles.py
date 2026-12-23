@@ -104,9 +104,11 @@ try:
         canonicalize_country,
         has_invisible_format_chars,
         has_mixed_cyrillic_latin,
+        is_mangled_club_name,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
         load_aliases_config,
+        make_custom_club_id,
         normalize_entity_id,
         normalize_search_text,
         normalize_text,
@@ -120,9 +122,11 @@ except ImportError:
         canonicalize_country,
         has_invisible_format_chars,
         has_mixed_cyrillic_latin,
+        is_mangled_club_name,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
         load_aliases_config,
+        make_custom_club_id,
         normalize_entity_id,
         normalize_search_text,
         normalize_text,
@@ -2608,6 +2612,29 @@ class PuzzleVerifier:
                     cname,
                 )
 
+            if isinstance(cname, str) and is_mangled_club_name(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): mangled/truncated club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
+            if isinstance(cid, str) and cid.startswith("custom:club:") and cname:
+                expected_custom_cid = make_custom_club_id(cname)
+                if cid != expected_custom_cid:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_clubs.json[{idx}] ('{cname}'): custom club_id '{cid}' fails "
+                        f"makeCustomClubId() round-trip (expected '{expected_custom_cid}')",
+                        "club",
+                        cname,
+                    )
+
             norm_c = normalize_search_text(cname)
             canon_c = canonicalize_club_key(cname)
             if norm_c:
@@ -2648,7 +2675,10 @@ class PuzzleVerifier:
 
         # 3. Audit data/aliases_config.json using unified validate_aliases_config() rules
         alias_cfg = load_aliases_config(PROJECT_ROOT)
-        for violation in validate_aliases_config(alias_cfg, all_clubs=self.all_clubs):
+        c2e, _ename, _eclubs = self._get_career_db_entities()
+        for violation in validate_aliases_config(
+            alias_cfg, all_clubs=self.all_clubs, club_to_entities=c2e
+        ):
             self.log_issue(
                 "master_entities",
                 0,
