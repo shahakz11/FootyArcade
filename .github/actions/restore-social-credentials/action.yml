@@ -30,6 +30,10 @@ inputs:
     description: Contents of the TIKTOK_BUSINESS_CONFIG secret (TikTok Business API credentials for comment auto-replies).
     required: false
     default: ''
+  require-tiktok-business:
+    description: Whether to fail when TIKTOK_BUSINESS_CONFIG is missing on platform=all.
+    required: false
+    default: 'false'
   secrets-write-token:
     description: Contents of the SECRETS_WRITE_TOKEN secret required when TIKTOK_CONFIG is set.
     required: false
@@ -48,6 +52,7 @@ runs:
         INSTAGRAM_CONFIG: ${{ inputs.instagram-config }}
         TIKTOK_CONFIG: ${{ inputs.tiktok-config }}
         TIKTOK_BUSINESS_CONFIG: ${{ inputs.tiktok-business-config }}
+        REQUIRE_TIKTOK_BUSINESS: ${{ inputs.require-tiktok-business }}
         SECRETS_WRITE_TOKEN: ${{ inputs.secrets-write-token }}
       run: |
         umask 077
@@ -83,11 +88,26 @@ runs:
           printf '%s' "$TIKTOK_BUSINESS_CONFIG" > private/tiktok_business_config.json
           chmod 600 private/tiktok_business_config.json
           echo "✅ Restored TikTok Business API credentials."
-        elif [ "$INPUT_PLATFORM" = "tiktok" ]; then
+        elif [ "$INPUT_PLATFORM" = "tiktok" ] || { [ "$INPUT_PLATFORM" = "all" ] && [ "$REQUIRE_TIKTOK_BUSINESS" = "true" ]; }; then
+          echo "::error title=TikTok Auto-Reply Credentials Missing::TIKTOK_BUSINESS_CONFIG secret is missing (platform='${INPUT_PLATFORM}', require_tiktok_business='${REQUIRE_TIKTOK_BUSINESS}')."
           echo "❌ Error: TIKTOK_BUSINESS_CONFIG secret is missing for platform '$INPUT_PLATFORM'!" >&2
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### ❌ TikTok Auto-Reply Credentials Missing"
+              echo "- \`TIKTOK_BUSINESS_CONFIG\` is required (\`platform=${INPUT_PLATFORM}\`, \`REQUIRE_TIKTOK_AUTO_REPLY=${REQUIRE_TIKTOK_BUSINESS}\`) but not configured."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit 1
         elif [ "$INPUT_PLATFORM" = "all" ]; then
-          echo "⏭️ TIKTOK_BUSINESS_CONFIG secret is not configured; TikTok comment auto-replies will be skipped."
+          echo "::warning title=TikTok Auto-Reply Degraded::TIKTOK_BUSINESS_CONFIG secret is not configured; TikTok comment auto-replies will be skipped while YouTube and Instagram continue."
+          echo "⚠️ TIKTOK_BUSINESS_CONFIG secret is not configured; TikTok comment auto-replies will be skipped (degraded mode)."
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### ⚠️ Degraded Platform Status: TikTok Skipped"
+              echo "- \`TIKTOK_BUSINESS_CONFIG\` is not configured for \`platform=all\`; TikTok comment scanning is skipped while YouTube and Instagram remain active."
+              echo "- Once TikTok Business API scopes (\`comment.list\`, \`comment.list.manage\`) are provisioned, set repository variable \`REQUIRE_TIKTOK_AUTO_REPLY=true\` to enforce strict runs."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
         fi
 
         if [ "$ENABLE_TIKTOK" = "true" ]; then

@@ -72,6 +72,37 @@ MAX_YOUTUBE_COMMENT_PAGES = 10
 MAX_INSTAGRAM_COMMENT_PAGES = 10
 MAX_TIKTOK_COMMENT_PAGES = 10
 
+# Active games.json mode coverage registry for comment auto-replies.
+# Canonical mode IDs (with GAME_ROUTE_ALIASES applied) must appear in either
+# SUPPORTED_AUTO_REPLY_MODES or UNSUPPORTED_AUTO_REPLY_MODES.
+SUPPORTED_AUTO_REPLY_MODES: frozenset[str] = frozenset(
+    {
+        "passport_fc",
+        "player_chain",
+        "played_with",
+        "this_and_that",
+        "linem_up",
+        "transfer_destination",  # loaded via 'career_flight' alias
+        "anyone_but",
+        "top_scorers",
+        "teammates",
+        "top_transfers",
+        "club_connect",
+    }
+)
+
+UNSUPPORTED_AUTO_REPLY_MODES: dict[str, str] = {
+    "more_or_less": (
+        "Procedural binary higher/lower comparison mode without a static daily "
+        "player or club answer pool."
+    ),
+}
+
+
+def _is_truthy_env(value):
+    return str(value or "").strip().lower() in ("1", "true", "yes", "on")
+
+
 # ── Nickname, Typo & Alias Dictionary ─────────────────────────────────────────
 NICKNAMES = {
     # French players
@@ -451,6 +482,346 @@ def load_career_flight_pools(csv_path=None):
         return []
 
 
+def load_anyone_but_pools(csv_path=None):
+    """
+    Ingests daily_anyone_but_games.csv, groups by game_day, and returns
+    structured answer pools combining all valid answers across tables for each day
+    (strictly excluding the excluded_player):
+    [
+        {
+            "type": "anyone_but",
+            "game_day": int,
+            "excluded_player": str,
+            "table_labels": [label_1, label_2, label_3],
+            "players": [valid_answer_1, ...],
+        },
+        ...
+    ]
+    """
+    if csv_path is None:
+        csv_path = os.path.join(BASE_DIR, "daily_anyone_but_games.csv")
+
+    if not os.path.exists(csv_path):
+        return []
+
+    import csv
+    from collections import OrderedDict
+
+    puzzles = OrderedDict()
+    try:
+        with open(csv_path, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                try:
+                    day = int(row.get("game_day", 0))
+                except (ValueError, TypeError):
+                    continue
+                if day <= 0:
+                    continue
+                excluded = str(row.get("excluded_player") or "").strip()
+                norm_excluded = normalize_text(excluded)
+                label = str(row.get("table_label") or "").strip()
+                try:
+                    answers = json.loads(row.get("answers") or "[]")
+                except (ValueError, TypeError):
+                    answers = []
+
+                if day not in puzzles:
+                    puzzles[day] = {
+                        "excluded_player": excluded,
+                        "table_labels": [],
+                        "players": [],
+                        "_seen_players": set(),
+                    }
+                entry = puzzles[day]
+                if not entry["excluded_player"] and excluded:
+                    entry["excluded_player"] = excluded
+                if label and label not in entry["table_labels"]:
+                    entry["table_labels"].append(label)
+                for ans in answers:
+                    if not isinstance(ans, str):
+                        continue
+                    clean_ans = ans.strip()
+                    norm_ans = normalize_text(clean_ans)
+                    if not clean_ans or not norm_ans:
+                        continue
+                    if norm_excluded and norm_ans == norm_excluded:
+                        continue
+                    if norm_ans not in entry["_seen_players"]:
+                        entry["_seen_players"].add(norm_ans)
+                        entry["players"].append(clean_ans)
+
+        pools = []
+        for day, data in puzzles.items():
+            if not data["players"]:
+                continue
+            pools.append(
+                {
+                    "type": "anyone_but",
+                    "game_day": day,
+                    "excluded_player": data["excluded_player"],
+                    "table_labels": data["table_labels"],
+                    "players": data["players"],
+                }
+            )
+        return pools
+    except Exception as e:
+        print(f"⚠️ Error loading anyone_but games from {csv_path}: {e}")
+        return []
+
+
+def load_top_scorers_pools(csv_path=None):
+    """
+    Ingests daily_scorers_games.csv, groups by game_day, and returns structured
+    answer pools:
+    [
+        {
+            "type": "top_scorers",
+            "game_day": int,
+            "target": str,
+            "players": [scorer_1, ..., scorer_10],
+        },
+        ...
+    ]
+    """
+    if csv_path is None:
+        csv_path = os.path.join(BASE_DIR, "daily_scorers_games.csv")
+
+    if not os.path.exists(csv_path):
+        return []
+
+    import csv
+    from collections import OrderedDict
+
+    puzzles = OrderedDict()
+    try:
+        with open(csv_path, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                try:
+                    day = int(row.get("game_day", 0))
+                except (ValueError, TypeError):
+                    continue
+                if day <= 0:
+                    continue
+                target = str(row.get("selected_target") or "").strip()
+                player = str(row.get("player_name") or "").strip()
+                if day not in puzzles:
+                    puzzles[day] = {"target": target, "players": []}
+                if not puzzles[day]["target"] and target:
+                    puzzles[day]["target"] = target
+                if player and player not in puzzles[day]["players"]:
+                    puzzles[day]["players"].append(player)
+
+        pools = []
+        for day, data in puzzles.items():
+            if not data["players"]:
+                continue
+            pools.append(
+                {
+                    "type": "top_scorers",
+                    "game_day": day,
+                    "target": data["target"],
+                    "players": data["players"],
+                }
+            )
+        return pools
+    except Exception as e:
+        print(f"⚠️ Error loading top_scorers games from {csv_path}: {e}")
+        return []
+
+
+def load_teammates_pools(csv_path=None):
+    """
+    Ingests daily_teammates_games.csv and returns structured answer pools:
+    [
+        {
+            "type": "teammates",
+            "game_day": int,
+            "main_player": str,
+            "players": [teammate_1, ..., teammate_10],
+        },
+        ...
+    ]
+    """
+    if csv_path is None:
+        csv_path = os.path.join(BASE_DIR, "daily_teammates_games.csv")
+
+    if not os.path.exists(csv_path):
+        return []
+
+    import csv
+
+    pools = []
+    try:
+        with open(csv_path, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                try:
+                    day = int(row.get("game_day", 0))
+                except (ValueError, TypeError):
+                    continue
+                if day <= 0:
+                    continue
+                main_player = str(row.get("name") or "").strip()
+                try:
+                    raw_teammates = json.loads(row.get("teammates") or "[]")
+                except (ValueError, TypeError):
+                    raw_teammates = []
+                players = []
+                for item in raw_teammates:
+                    if isinstance(item, dict):
+                        tm_name = str(item.get("name") or "").strip()
+                    elif isinstance(item, str):
+                        tm_name = item.strip()
+                    else:
+                        tm_name = ""
+                    if tm_name and tm_name not in players:
+                        players.append(tm_name)
+                if not players:
+                    continue
+                pools.append(
+                    {
+                        "type": "teammates",
+                        "game_day": day,
+                        "main_player": main_player,
+                        "players": players,
+                    }
+                )
+        return pools
+    except Exception as e:
+        print(f"⚠️ Error loading teammates games from {csv_path}: {e}")
+        return []
+
+
+def load_top_transfers_pools(club_csv_path=None, nationality_csv_path=None):
+    """
+    Ingests daily_transfer_games.csv (club variant) and
+    daily_nationality_transfer_games.csv (nationality variant) and returns
+    structured answer pools:
+    [
+        {
+            "type": "top_transfers",
+            "variant": "club" | "nationality",
+            "game_day": int,
+            "target": str,
+            "players": [player_1, ..., player_10],
+        },
+        ...
+    ]
+    """
+    if club_csv_path is None:
+        club_csv_path = os.path.join(BASE_DIR, "daily_transfer_games.csv")
+    if nationality_csv_path is None:
+        nationality_csv_path = os.path.join(BASE_DIR, "daily_nationality_transfer_games.csv")
+
+    import csv
+    from collections import OrderedDict
+
+    pools = []
+    sources = (
+        ("club", club_csv_path, "selected_club"),
+        ("nationality", nationality_csv_path, "selected_nationality"),
+    )
+    for variant, path, target_col in sources:
+        if not path or not os.path.exists(path):
+            continue
+        puzzles = OrderedDict()
+        try:
+            with open(path, encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    try:
+                        day = int(row.get("game_day", 0))
+                    except (ValueError, TypeError):
+                        continue
+                    if day <= 0:
+                        continue
+                    target = str(row.get(target_col) or "").strip()
+                    player = str(row.get("player_name") or "").strip()
+                    if day not in puzzles:
+                        puzzles[day] = {"target": target, "players": []}
+                    if not puzzles[day]["target"] and target:
+                        puzzles[day]["target"] = target
+                    if player and player not in puzzles[day]["players"]:
+                        puzzles[day]["players"].append(player)
+
+            for day, data in puzzles.items():
+                if not data["players"]:
+                    continue
+                pools.append(
+                    {
+                        "type": "top_transfers",
+                        "variant": variant,
+                        "game_day": day,
+                        "target": data["target"],
+                        "players": data["players"],
+                    }
+                )
+        except Exception as e:
+            print(f"⚠️ Error loading top_transfers ({variant}) games from {path}: {e}")
+
+    return pools
+
+
+def load_club_connect_pools(csv_path=None):
+    """
+    Ingests daily_transfer_games.csv (same daily source as fetch_daily.load_club_connect)
+    and returns structured club-answer pools:
+    [
+        {
+            "type": "club_connect",
+            "game_day": int,
+            "club": str,
+            "clue_players": [cheapest_player_1, ..., cheapest_player_5],
+            "players": [club],
+        },
+        ...
+    ]
+    """
+    if csv_path is None:
+        csv_path = os.path.join(BASE_DIR, "daily_transfer_games.csv")
+
+    if not os.path.exists(csv_path):
+        return []
+
+    import csv
+    from collections import OrderedDict
+
+    rows_by_day = OrderedDict()
+    try:
+        with open(csv_path, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                try:
+                    day = int(row.get("game_day", 0))
+                except (ValueError, TypeError):
+                    continue
+                if day <= 0:
+                    continue
+                rows_by_day.setdefault(day, []).append(row)
+
+        pools = []
+        for day, day_rows in rows_by_day.items():
+            sorted_rows = sorted(day_rows, key=lambda r: float(r.get("transfer_fee", 0) or 0))
+            club = str(sorted_rows[0].get("selected_club") or "").strip()
+            if not club:
+                continue
+            clue_players = []
+            for r in sorted_rows[:5]:
+                p_name = str(r.get("player_name") or "").strip()
+                if p_name and p_name not in clue_players:
+                    clue_players.append(p_name)
+            pools.append(
+                {
+                    "type": "club_connect",
+                    "game_day": day,
+                    "club": club,
+                    "clue_players": clue_players,
+                    "players": [club],
+                }
+            )
+        return pools
+    except Exception as e:
+        print(f"⚠️ Error loading club_connect games from {csv_path}: {e}")
+        return []
+
+
 def get_all_active_daily_answer_pools():
     """Extracts answer pools from all daily CSVs and JSONs for broad matching."""
     import csv
@@ -537,6 +908,41 @@ def get_all_active_daily_answer_pools():
     except Exception as e:
         print(f"⚠️ Error loading career_flight games: {e}")
 
+    # 7. Anyone But
+    try:
+        ab_pools = load_anyone_but_pools()
+        pools.extend(ab_pools)
+    except Exception as e:
+        print(f"⚠️ Error loading anyone_but games: {e}")
+
+    # 8. Top Scorers
+    try:
+        ts_pools = load_top_scorers_pools()
+        pools.extend(ts_pools)
+    except Exception as e:
+        print(f"⚠️ Error loading top_scorers games: {e}")
+
+    # 9. Teammates
+    try:
+        tm_pools = load_teammates_pools()
+        pools.extend(tm_pools)
+    except Exception as e:
+        print(f"⚠️ Error loading teammates games: {e}")
+
+    # 10. Top Transfers (club & nationality)
+    try:
+        tr_pools = load_top_transfers_pools()
+        pools.extend(tr_pools)
+    except Exception as e:
+        print(f"⚠️ Error loading top_transfers games: {e}")
+
+    # 11. Club Connect
+    try:
+        cc_pools = load_club_connect_pools()
+        pools.extend(cc_pools)
+    except Exception as e:
+        print(f"⚠️ Error loading club_connect games: {e}")
+
     return pools
 
 
@@ -562,6 +968,12 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         all_pools = get_all_active_daily_answer_pools()
 
     norm_text = normalize_text(caption_or_title)
+
+    # ── Guard: Explicitly unsupported procedural modes (More or Less / Más o Menos) ──
+    if re.search(
+        r"\b(?:more\s+or\s+less|mas\s+o\s+menos)\b", norm_text, re.IGNORECASE
+    ) or re.search(r"#(?:moreorless|masomenos)(?:_?\d+)?\b", caption_or_title, re.IGNORECASE):
+        return None
 
     # ── Pattern 0: This & That / Esto y Aquello (Day Number or Criteria Match) ──
     tt_name_es = normalize_text(get_game_name("this_and_that", lang="es"))
@@ -643,6 +1055,202 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                     p_name = normalize_text(pool.get("player_name", ""))
                     if p_name and cand == p_name:
                         return pool.get("players", [])
+
+    # ── Pattern 0d: Anyone But / Cualquiera Menos (Day Number, Excluded Player, or Table Label) ──
+    ab_name_es = normalize_text(get_game_name("anyone_but", lang="es"))
+    pattern_ab = r"\banyone\s+but\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    pattern_ab_es = r"\bcualquiera\s+menos\b\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
+    pattern_ab_tag = r"#(?:anyonebut|cualquieramenos)_?(\d+)\b"
+    m_ab = (
+        re.search(pattern_ab, caption_or_title, re.IGNORECASE)
+        or re.search(pattern_ab_es, norm_text, re.IGNORECASE)
+        or re.search(pattern_ab_tag, caption_or_title, re.IGNORECASE)
+    )
+    if m_ab:
+        ab_day = int(next(g for g in m_ab.groups() if g is not None))
+        for pool in all_pools:
+            if pool.get("type") == "anyone_but" and pool.get("game_day") == ab_day:
+                return pool.get("players", [])
+
+    if (
+        "anyone but" in norm_text
+        or "cualquiera menos" in norm_text
+        or (ab_name_es and ab_name_es in norm_text)
+    ):
+        for pool in all_pools:
+            if pool.get("type") == "anyone_but":
+                excl = normalize_text(pool.get("excluded_player", ""))
+                if excl and re.search(r"\b" + re.escape(excl) + r"\b", norm_text):
+                    return pool.get("players", [])
+        for pool in all_pools:
+            if pool.get("type") == "anyone_but":
+                for lbl in pool.get("table_labels", ()):
+                    norm_lbl = normalize_text(lbl)
+                    if norm_lbl and norm_lbl in norm_text:
+                        return pool.get("players", [])
+
+    # ── Pattern 0e: Top Scorers / Máximos Goleadores (Day Number or Target) ──
+    ts_name_es = normalize_text(get_game_name("top_scorers", lang="es"))
+    pattern_ts = (
+        r"\btop\s+scorers?\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    )
+    pattern_ts_es = r"\bmaximos?\s+goleadores?\b\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
+    pattern_ts_tag = r"#(?:topscorers?|maximosgoleadores)_?(\d+)\b"
+    m_ts = (
+        re.search(pattern_ts, caption_or_title, re.IGNORECASE)
+        or re.search(pattern_ts_es, norm_text, re.IGNORECASE)
+        or re.search(pattern_ts_tag, caption_or_title, re.IGNORECASE)
+    )
+    if m_ts:
+        ts_day = int(next(g for g in m_ts.groups() if g is not None))
+        for pool in all_pools:
+            if pool.get("type") == "top_scorers" and pool.get("game_day") == ts_day:
+                return pool.get("players", [])
+
+    if (
+        "top scorers" in norm_text
+        or "top scorer" in norm_text
+        or "maximos goleadores" in norm_text
+        or "maximo goleador" in norm_text
+        or (ts_name_es and ts_name_es in norm_text)
+    ):
+        scorers_pools = [p for p in all_pools if p.get("type") == "top_scorers"]
+        for pool in scorers_pools:
+            norm_target = normalize_text(pool.get("target", ""))
+            if norm_target and re.search(r"\b" + re.escape(norm_target) + r"\b", norm_text):
+                return pool.get("players", [])
+        for pool in scorers_pools:
+            raw_target = re.sub(r"\s*\([^)]*\)\s*$", "", str(pool.get("target") or "")).strip()
+            norm_base = normalize_text(raw_target)
+            if norm_base and re.search(r"\b" + re.escape(norm_base) + r"\b", norm_text):
+                return pool.get("players", [])
+
+    # ── Pattern 0f: Teammates / Compañeros (Day Number or Main Player) ──
+    tm_name_es = normalize_text(get_game_name("teammates", lang="es"))
+    pattern_tm_en = (
+        r"\b(?:guess\s+(?:the\s+|[^\n!?#]+?['’]s\s+)teammate|teammates?)"
+        r"[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    )
+    pattern_tm_es = (
+        r"\b(?:adivina\s+al\s+companero(?:\s+de\s+[^\n\d]+)?|companeros?)"
+        r"\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
+    )
+    pattern_tm_tag = r"#(?:teammates?|companeros?)_?(\d+)\b"
+    m_tm = (
+        re.search(pattern_tm_en, caption_or_title, re.IGNORECASE)
+        or re.search(pattern_tm_es, norm_text, re.IGNORECASE)
+        or re.search(pattern_tm_tag, caption_or_title, re.IGNORECASE)
+    )
+    if m_tm:
+        tm_day = int(next(g for g in m_tm.groups() if g is not None))
+        for pool in all_pools:
+            if pool.get("type") == "teammates" and pool.get("game_day") == tm_day:
+                return pool.get("players", [])
+
+    if (
+        "guess the teammate" in norm_text
+        or "teammates" in norm_text
+        or "adivina al companero" in norm_text
+        or "companeros" in norm_text
+        or (tm_name_es and tm_name_es in norm_text)
+    ):
+        for pool in all_pools:
+            if pool.get("type") == "teammates":
+                main_p = normalize_text(pool.get("main_player", ""))
+                if main_p and re.search(r"\b" + re.escape(main_p) + r"\b", norm_text):
+                    return pool.get("players", [])
+
+    # ── Pattern 0g: Top Transfers / Top Fichajes (Day Number or Club/Nationality Target) ──
+    tr_name_es = normalize_text(get_game_name("top_transfers", lang="es"))
+    pattern_tr = (
+        r"\btop\s+transfers?\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    )
+    pattern_tr_es = r"\btop\s+fichajes?\b\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
+    pattern_tr_tag = r"#(?:toptransfers?|topfichajes?)_?(\d+)\b"
+    m_tr = (
+        re.search(pattern_tr, caption_or_title, re.IGNORECASE)
+        or re.search(pattern_tr_es, norm_text, re.IGNORECASE)
+        or re.search(pattern_tr_tag, caption_or_title, re.IGNORECASE)
+    )
+    tr_pools = [p for p in all_pools if p.get("type") == "top_transfers"]
+
+    def _top_transfer_target_in_text(pool_item):
+        norm_target = normalize_text(pool_item.get("target", ""))
+        if not norm_target:
+            return False
+        if re.search(r"\b" + re.escape(norm_target) + r"\b", norm_text):
+            return True
+        if pool_item.get("variant") == "nationality":
+            for es_norm, en_norms in _NATIONALITY_ES_TO_EN_NORM.items():
+                if norm_target in en_norms and re.search(
+                    r"\b" + re.escape(es_norm) + r"\b", norm_text
+                ):
+                    return True
+        return False
+
+    if m_tr:
+        tr_day = int(next(g for g in m_tr.groups() if g is not None))
+        day_matches = [p for p in tr_pools if p.get("game_day") == tr_day]
+        for pool in day_matches:
+            if _top_transfer_target_in_text(pool):
+                return pool.get("players", [])
+        expected_variant = "nationality" if tr_day % 2 == 0 else "club"
+        for pool in day_matches:
+            if pool.get("variant") == expected_variant:
+                return pool.get("players", [])
+        if day_matches:
+            return day_matches[0].get("players", [])
+
+    if (
+        "top transfers" in norm_text
+        or "top transfer" in norm_text
+        or "top fichajes" in norm_text
+        or "top fichaje" in norm_text
+        or "record signings" in norm_text
+        or "fichajes record" in norm_text
+        or (tr_name_es and tr_name_es in norm_text)
+    ):
+        for pool in tr_pools:
+            if _top_transfer_target_in_text(pool):
+                return pool.get("players", [])
+
+    # ── Pattern 0h: Club Connect / Conexión de Clubes (Day Number or Clue Players) ──
+    cc_name_es = normalize_text(get_game_name("club_connect", lang="es"))
+    pattern_cc = (
+        r"\bclub\s+connect\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    )
+    pattern_cc_es = r"\bconexion\s+de\s+clubes\b\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
+    pattern_cc_tag = r"#(?:clubconnect|conexiondeclubes)_?(\d+)\b"
+    m_cc = (
+        re.search(pattern_cc, caption_or_title, re.IGNORECASE)
+        or re.search(pattern_cc_es, norm_text, re.IGNORECASE)
+        or re.search(pattern_cc_tag, caption_or_title, re.IGNORECASE)
+    )
+    if m_cc:
+        cc_day = int(next(g for g in m_cc.groups() if g is not None))
+        for pool in all_pools:
+            if pool.get("type") == "club_connect" and pool.get("game_day") == cc_day:
+                return pool.get("players", [])
+
+    if (
+        "club connect" in norm_text
+        or "conexion de clubes" in norm_text
+        or (cc_name_es and cc_name_es in norm_text)
+    ):
+        best_cc = None
+        best_cc_hits = 0
+        for pool in all_pools:
+            if pool.get("type") == "club_connect":
+                hits = 0
+                for clue_p in pool.get("clue_players", ()):
+                    norm_clue = normalize_text(clue_p)
+                    if norm_clue and re.search(r"\b" + re.escape(norm_clue) + r"\b", norm_text):
+                        hits += 1
+                if hits > best_cc_hits:
+                    best_cc_hits = hits
+                    best_cc = pool
+        if best_cc_hits >= 2 and best_cc is not None:
+            return best_cc.get("players", [])
 
     # ── Pattern 1: Played With / Who Am I / Jugó Con / ¿Quién soy? Day Number ──
     # Matches "Played With #19", "Played With Day 19", "Who Am I? #19", "Jugó Con #19", "¿Quién soy? #19", etc.
@@ -733,7 +1341,7 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
     # ── Pattern 3: Player Chain / Cadena de Jugadores: Club A + Club B ──
     # ("played for BOTH Barcelona and Benfica" / "jugó en AMBOS Barcelona y Benfica")
     m_clubs = re.search(
-        r"(?:played for both|for|played for) (.+?) (?:and|&|\+) (.+?)(?: that| \n|\.|\(|$)",
+        r"(?:played for both|for|played for) (.+?) (?:and|&|\+) (.+?)(?: that|\r?\n|\.|\(|$)",
         caption_or_title,
         re.IGNORECASE,
     )
@@ -1698,7 +2306,7 @@ def match_comment_to_pool(comment_text, valid_players, pool_type=None):
         return None
     comment_words = norm_comment.split()
 
-    if pool_type == "career_flight":
+    if pool_type in ("career_flight", "club_connect"):
         return _match_club_comment_to_pool(comment_words, valid_players)
 
     # 1. Nicknames and typo dictionary check
@@ -2401,13 +3009,30 @@ def run_tiktok_auto_replies(dry_run=False, limit=15, my_username=None, required=
     """
     if not os.path.exists(TIKTOK_BUSINESS_CONFIG_FILE):
         if not required:
+            degraded_summary = {
+                "event": "platform_degraded",
+                "platform": "tiktok",
+                "status": "degraded",
+                "skipped": True,
+                "reason": "missing_credentials",
+                "config_file": "private/tiktok_business_config.json",
+                "required": False,
+            }
             print(
-                "⏭️ [AUTO-REPLY] TikTok Business API credentials not configured "
-                "(private/tiktok_business_config.json not found). Skipping TikTok."
+                "⚠️ [AUTO-REPLY] DEGRADED PLATFORM (tiktok): TikTok Business API credentials not "
+                "configured (private/tiktok_business_config.json not found). Skipping TikTok."
             )
+            print(f"📊 [AUTO-REPLY-STATUS] {json.dumps(degraded_summary, sort_keys=True)}")
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                print(
+                    "::warning title=TikTok Auto-Reply Degraded::"
+                    "private/tiktok_business_config.json not found; TikTok skipped while other platforms ran."
+                )
             return {
                 "platform": "tiktok",
                 "ok": True,
+                "status": "degraded",
+                "degraded": True,
                 "skipped": True,
                 "reason": "missing_credentials",
                 "error_type": None,
@@ -2424,6 +3049,8 @@ def run_tiktok_auto_replies(dry_run=False, limit=15, my_username=None, required=
         return {
             "platform": "tiktok",
             "ok": False,
+            "status": "error",
+            "degraded": False,
             "skipped": False,
             "error_type": "missing_credentials",
             "error": msg,
@@ -2697,6 +3324,8 @@ def run_tiktok_auto_replies(dry_run=False, limit=15, my_username=None, required=
     return {
         "platform": "tiktok",
         "ok": True,
+        "status": "ok",
+        "degraded": False,
         "skipped": False,
         "error_type": None,
         "error": None,
@@ -2709,7 +3338,7 @@ def run_tiktok_auto_replies(dry_run=False, limit=15, my_username=None, required=
 # ── Main Entrypoint ───────────────────────────────────────────────────────────
 
 
-def run_all_replies(dry_run=False, limit=20, platform="all"):
+def run_all_replies(dry_run=False, limit=20, platform="all", require_tiktok=False):
     results = {}
     if platform in ("all", "youtube"):
         results["youtube"] = run_youtube_auto_replies(dry_run=dry_run, limit=limit)
@@ -2719,8 +3348,27 @@ def run_all_replies(dry_run=False, limit=20, platform="all"):
         results["tiktok"] = run_tiktok_auto_replies(
             dry_run=dry_run,
             limit=limit,
-            required=(platform == "tiktok"),
+            required=(platform == "tiktok" or bool(require_tiktok)),
         )
+
+    degraded_platforms = {
+        name: res.get("reason") or "degraded"
+        for name, res in results.items()
+        if isinstance(res, dict) and res.get("degraded") is True
+    }
+    if degraded_platforms:
+        run_summary = {
+            "event": "auto_reply_run_summary",
+            "status": "degraded",
+            "platform_scope": platform,
+            "degraded_platforms": degraded_platforms,
+            "active_platforms": [
+                name
+                for name, res in results.items()
+                if isinstance(res, dict) and res.get("ok") is True and not res.get("skipped")
+            ],
+        }
+        print(f"📊 [AUTO-REPLY-RUN-SUMMARY] {json.dumps(run_summary, sort_keys=True)}")
     return results
 
 
@@ -2741,6 +3389,11 @@ def main(argv=None):
     parser.add_argument("--youtube", action="store_true", help="Run on YouTube only")
     parser.add_argument("--instagram", action="store_true", help="Run on Instagram only")
     parser.add_argument("--tiktok", action="store_true", help="Run on TikTok Business API only")
+    parser.add_argument(
+        "--require-tiktok",
+        action="store_true",
+        help="Fail closed if TikTok Business API credentials are missing even on platform=all",
+    )
     parser.add_argument(
         "--limit", type=int, default=20, help="Number of recent posts/videos to scan (default 20)"
     )
@@ -2765,6 +3418,13 @@ def main(argv=None):
         if enabled
     ]
     platform = selected_platforms[0] if len(selected_platforms) == 1 else "all"
+    require_tiktok = bool(args.require_tiktok) or _is_truthy_env(
+        os.environ.get("REQUIRE_TIKTOK_AUTO_REPLY")
+    )
+
+    run_kwargs = {"dry_run": args.dry_run, "limit": args.limit, "platform": platform}
+    if require_tiktok:
+        run_kwargs["require_tiktok"] = True
 
     if args.daemon:
         print(
@@ -2772,7 +3432,7 @@ def main(argv=None):
         )
         while True:
             try:
-                results = run_all_replies(dry_run=args.dry_run, limit=args.limit, platform=platform)
+                results = run_all_replies(**run_kwargs)
                 if has_fatal_auto_reply_errors(results):
                     failed = [
                         f"{name} ({(res or {}).get('error_type', 'unknown')})"
@@ -2784,7 +3444,7 @@ def main(argv=None):
                 print(f"⚠️ Error during scan cycle: {e}")
             time.sleep(args.interval)
     else:
-        results = run_all_replies(dry_run=args.dry_run, limit=args.limit, platform=platform)
+        results = run_all_replies(**run_kwargs)
         if has_fatal_auto_reply_errors(results):
             failed = [
                 f"{name}: {(res or {}).get('error_type', 'unknown')}"

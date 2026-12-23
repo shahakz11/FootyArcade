@@ -70,6 +70,7 @@ from scripts.video_copy_i18n import (
 )
 from audio_sfx import (
     SAMPLE_RATE,
+    apply_linear_fade_out,
     generate_whoosh_sound,
     generate_car_drive_sound,
     generate_correct_sound,
@@ -561,7 +562,7 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
 
     clean_tag = player.replace(" ", "").replace("'", "").replace("-", "")
 
-    from scripts.social_config import build_utm_url
+    from scripts.social_config import build_utm_url, format_platform_cta_url
 
     utm_content = "es" if norm_lang == "es" else None
     yt_mode_url = build_utm_url(
@@ -579,13 +580,12 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
         lang=norm_lang,
         content=utm_content,
     )
-    ig_mode_url = build_utm_url(
-        source="instagram",
+    ig_mode_url = format_platform_cta_url(
+        platform="instagram",
         medium="reels",
         campaign="career_flight_daily",
         game_id="transfer_destination",
         lang=norm_lang,
-        content=utm_content,
     )
 
     leg_bullets = []
@@ -834,7 +834,13 @@ def build_video_timeline(puzzle_data):
 # ─────────────────────────────────────────────────────────────
 # Audio Track Generator
 # ─────────────────────────────────────────────────────────────
-def synthesize_career_audio(timeline, output_wav_path, music_bed_path=None, music_bed_gain=0.32):
+def synthesize_career_audio(
+    timeline,
+    output_wav_path,
+    music_bed_path=None,
+    music_bed_gain=0.32,
+    fade_out_sec: float = 1.5,
+):
     """Builds energetic sports audio track with jet whooshes, engine zooms, arrival chimes, and curated or procedural bed."""
     total_samples = int(SAMPLE_RATE * timeline["total_duration"])
     audio = np.zeros(total_samples, dtype=np.float32)
@@ -882,6 +888,13 @@ def synthesize_career_audio(timeline, output_wav_path, music_bed_path=None, musi
     max_val = np.max(np.abs(audio))
     if max_val > 0.01:
         audio = (audio / max_val) * 0.92
+
+    audio = apply_linear_fade_out(
+        audio,
+        timeline["total_duration"],
+        fade_out_sec=fade_out_sec,
+        sample_rate=SAMPLE_RATE,
+    )
 
     audio_int16 = (audio * 32767).astype(np.int16)
     import scipy.io.wavfile as wavfile
