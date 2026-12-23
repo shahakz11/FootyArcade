@@ -1843,12 +1843,75 @@ class TestGeoParity(unittest.TestCase):
             self.assertEqual(ds.get("creator"), {"@id": f"{SITE_URL}/#organization"})
             self.assertEqual(ds.get("publisher"), {"@id": f"{SITE_URL}/#organization"})
             self.assertIn("transfermarkt", json.dumps(ds.get("isBasedOn", {})).lower())
-            self.assertIn("2026-06", ds.get("temporalCoverage", ""))
-            self.assertIn("2025-09", ds.get("temporalCoverage", ""))
-            self.assertIn(expected_cutoff, ds.get("temporalCoverage", ""))
-            self.assertIn(expected_mol, ds.get("temporalCoverage", ""))
+            self.assertEqual(
+                ds.get("license"),
+                f"{SITE_URL}/es/terms.html" if expected_lang == "es" else f"{SITE_URL}/terms.html",
+            )
+            self.assertRegex(ds.get("temporalCoverage", ""), r"^\d{4}/\d{4}-\d{2}$")
+            self.assertEqual(ds.get("temporalCoverage"), "1990/2026-06")
+            self.assertIn(expected_cutoff, ds.get("description", ""))
+            self.assertIn(expected_mol, ds.get("description", ""))
+            self.assertIn("2025-09", ds.get("description", ""))
             self.assertRegex(ds.get("dateModified", ""), r"^\d{4}-\d{2}-\d{2}$")
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
+
+    def test_homepage_webapplication_nodes_include_localized_description(self):
+        """Verify both index.html and es/index.html emit non-empty localized description on WebApplication."""
+        for rel_path, expected_lang, expected_token in (
+            ("index.html", "en", "trivia"),
+            ("es/index.html", "es", "fútbol"),
+        ):
+            with open(os.path.join(ROOT_DIR, rel_path), "r", encoding="utf-8") as f:
+                html_text = f.read()
+            blocks = _extract_jsonld(html_text)
+            self.assertGreaterEqual(len(blocks), 1, f"{rel_path} missing JSON-LD")
+            graph = json.loads(blocks[0]).get("@graph", [])
+            web_apps = [
+                n for n in graph if isinstance(n, dict) and n.get("@type") == "WebApplication"
+            ]
+            self.assertEqual(len(web_apps), 1, f"{rel_path} must emit 1 WebApplication node")
+            desc = (web_apps[0].get("description") or "").strip()
+            self.assertTrue(desc, f"{rel_path} WebApplication missing non-empty description")
+            self.assertEqual(web_apps[0].get("inLanguage"), expected_lang)
+            self.assertIn(expected_token, desc.lower())
+
+    def test_all_games_json_modes_linked_in_sitewide_footers_and_registry(self):
+        """Verify every live mode in games.json has its EN and ES strategy guide linked in sitewide footers."""
+        live_ids = {g["id"] for g in self.live_games}
+        self.assertEqual(
+            set(build_geo_surfaces.MODE_STRATEGY_GUIDES.keys()),
+            live_ids,
+            "MODE_STRATEGY_GUIDES must cover every live mode in games.json",
+        )
+
+        en_footer_hrefs = {href for href, _ in build_geo_surfaces.FOOTER_HUB_LINKS["en"]}
+        es_footer_hrefs = {href for href, _ in build_geo_surfaces.FOOTER_HUB_LINKS["es"]}
+        for gid in sorted(live_ids):
+            en_href = build_geo_surfaces.MODE_STRATEGY_GUIDES[gid]["en"][0]
+            es_href = build_geo_surfaces.MODE_STRATEGY_GUIDES[gid]["es"][0]
+            self.assertIn(en_href, en_footer_hrefs, f"FOOTER_HUB_LINKS['en'] missing {en_href}")
+            self.assertIn(es_href, es_footer_hrefs, f"FOOTER_HUB_LINKS['es'] missing {es_href}")
+
+        for rel_path, lang in (
+            ("index.html", "en"),
+            ("about.html", "en"),
+            ("leagues/premier-league/index.html", "en"),
+            ("es/index.html", "es"),
+            ("es/about.html", "es"),
+            ("es/ligas/premier-league/index.html", "es"),
+        ):
+            with open(os.path.join(ROOT_DIR, rel_path), "r", encoding="utf-8") as f:
+                html_text = f.read()
+            footer_match = re.search(r"<footer[\s\S]*?</footer>", html_text, flags=re.IGNORECASE)
+            self.assertIsNotNone(footer_match, f"{rel_path} missing <footer>")
+            footer_html = footer_match.group(0)
+            for gid in sorted(live_ids):
+                expected_href = build_geo_surfaces.MODE_STRATEGY_GUIDES[gid][lang][0]
+                self.assertIn(
+                    f'href="{expected_href}"',
+                    footer_html,
+                    f"{rel_path} footer missing strategy guide link {expected_href}",
+                )
 
 
 if __name__ == "__main__":
