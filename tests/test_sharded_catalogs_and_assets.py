@@ -250,13 +250,24 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertIn("/games/catalog/", sw)
         self.assertNotIn("ignoreSearch: true", sw)
 
-        # Only core shell bundles, static footy-ui ESM chunks, and localized offline fallbacks must be precached
+        # Core shell bundles, static + offline-essential footy-ui ESM chunks, deferred CSS,
+        # local Pass & Play engine, and localized offline fallbacks must be precached
         static_ui_chunks = fetch_daily.get_static_footy_ui_chunks(ROOT_DIR)
+        precache_ui_chunks = fetch_daily.get_precache_footy_ui_chunks(ROOT_DIR)
         self.assertGreaterEqual(
             len(static_ui_chunks),
             1,
             "Expected at least one static ESM chunk imported by games/footy-ui.min.js",
         )
+        self.assertTrue(
+            set(static_ui_chunks).issubset(set(precache_ui_chunks)),
+            "Static footy-ui ESM chunks must be a subset of precached chunks",
+        )
+        for required_prefix in fetch_daily.OFFLINE_ESSENTIAL_CHUNK_PREFIXES:
+            self.assertTrue(
+                any(chunk.startswith(f"{required_prefix}-") for chunk in precache_ui_chunks),
+                f"Expected offline-essential {required_prefix}-*.js chunk in precache_ui_chunks",
+            )
         precache_match = re.search(r"const\s+PRECACHE_ASSETS\s*=\s*\[(.*?)\];", sw, re.DOTALL)
         self.assertIsNotNone(precache_match, "PRECACHE_ASSETS not found in sw.js")
         precache_entries = re.findall(r"'([^']+)'", precache_match.group(1))
@@ -269,28 +280,39 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "./assets/favicon-192.png",
             f"./games/tailwind.min.css?v={expected_v}",
             f"./games/footy-ui.min.css?v={expected_v}",
+            f"./games/footy-ui-deferred.min.css?v={expected_v}",
             f"./games/fonts/material-symbols-outlined.woff2?v={expected_v}",
             f"./games/footy-shell.min.js?v={expected_v}",
             f"./games/footy-ui.min.js?v={expected_v}",
-            *[f"./games/chunks/{chunk}" for chunk in static_ui_chunks],
+            *[f"./games/chunks/{chunk}" for chunk in precache_ui_chunks],
             f"./games/footy-lobby.min.js?v={expected_v}",
+            f"./games/footy-pass-and-play.min.js?v={expected_v}",
+            "./games/footy-sfx.min.js",
         ]
         self.assertEqual(
             precache_entries,
             expected_precache_entries,
-            "sw.js PRECACHE_ASSETS must contain only core shell, static footy-ui ESM chunks, icon font, and offline fallback entries",
+            "sw.js PRECACHE_ASSETS must match core shell, deferred CSS, tiered offline-essential ESM chunks, Pass & Play, icon font, and offline fallback entries",
         )
-        # On-demand modal chunks and modal-only shared chunks must never be precached
+        # Network-only and optional non-core chunks must never be precached
         all_disk_chunks = sorted(
             os.path.basename(p)
             for p in glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))
         )
+        for excluded_prefix in ("feedback", "challenge", "var", "pwa", "scorecard-image"):
+            self.assertFalse(
+                any(
+                    entry.startswith(f"./games/chunks/{excluded_prefix}-")
+                    for entry in precache_entries
+                ),
+                f"Network-only/optional chunk {excluded_prefix}-*.js must not be precached in sw.js",
+            )
         for chunk_name in all_disk_chunks:
-            if chunk_name not in static_ui_chunks:
+            if chunk_name not in precache_ui_chunks:
                 self.assertNotIn(
                     f"./games/chunks/{chunk_name}",
                     precache_entries,
-                    f"Lazy/modal-only chunk {chunk_name} must not be precached in sw.js",
+                    f"Non-allowlisted chunk {chunk_name} must not be precached in sw.js",
                 )
         for removed_entry in (
             "./",
@@ -1777,27 +1799,64 @@ vm.createContext(sandbox);
             es_league_html,
         )
 
-        # sync_service_worker_and_homepages replaces stale chunk entries with current static chunks
+        # sync_service_worker_and_homepages replaces stale chunk entries with static + offline-essential chunks
+        # while keeping HTML modulepreload strictly limited to static entry chunks
         with tempfile.TemporaryDirectory() as tmpdir:
             os.makedirs(os.path.join(tmpdir, "games", "chunks"), exist_ok=True)
             with open(os.path.join(tmpdir, "games", "footy-ui.min.js"), "w", encoding="utf-8") as f:
-                f.write('import{a}from"./chunks/chunk-NEW11111.js";import("./chunks/var-LAZY.js");')
+                f.write(
+                    'import{a}from"./chunks/chunk-NEW11111.js";'
+                    'import("./chunks/modal-AAA11111.js");'
+                    'import("./chunks/share-BBB22222.js");'
+                    'import("./chunks/var-LAZY.js");'
+                    'import("./chunks/feedback-LAZY.js");'
+                    'import("./chunks/challenge-LAZY.js");'
+                    'import("./chunks/pwa-LAZY.js");'
+                )
+            with open(
+                os.path.join(tmpdir, "games", "chunks", "share-BBB22222.js"), "w", encoding="utf-8"
+            ) as f:
+                f.write('import{s}from"./chunk-SHARED99.js";import("./scorecard-image-LAZY.js");')
             with open(os.path.join(tmpdir, "sw.js"), "w", encoding="utf-8") as f:
                 f.write(
                     "const CACHE_NAME = 'playmaker-v20';\n"
                     "const PRECACHE_ASSETS = [\n"
                     "  './games.json',\n"
+                    "  './games/footy-ui-deferred.min.css?v=20',\n"
                     "  './games/footy-ui.min.js?v=20',\n"
                     "  './games/chunks/chunk-OLD00000.js',\n"
                     "  './games/footy-lobby.min.js?v=20',\n"
+                    "  './games/footy-pass-and-play.min.js?v=20',\n"
                     "];\n"
                 )
             fetch_daily.sync_service_worker_and_homepages(root_dir=tmpdir, version="21")
             with open(os.path.join(tmpdir, "sw.js"), "r", encoding="utf-8") as f:
                 updated_sw = f.read()
+            self.assertIn("'./games/footy-ui-deferred.min.css?v=21'", updated_sw)
+            self.assertIn("'./games/footy-pass-and-play.min.js?v=21'", updated_sw)
             self.assertIn("'./games/chunks/chunk-NEW11111.js'", updated_sw)
+            self.assertIn("'./games/chunks/chunk-SHARED99.js'", updated_sw)
+            self.assertIn("'./games/chunks/modal-AAA11111.js'", updated_sw)
+            self.assertIn("'./games/chunks/share-BBB22222.js'", updated_sw)
             self.assertNotIn("chunk-OLD00000.js", updated_sw)
-            self.assertNotIn("var-LAZY.js", updated_sw)
+            for excluded in (
+                "var-LAZY.js",
+                "feedback-LAZY.js",
+                "challenge-LAZY.js",
+                "pwa-LAZY.js",
+                "scorecard-image-LAZY.js",
+            ):
+                self.assertNotIn(excluded, updated_sw)
+
+            # HTML modulepreload must only inject static chunks, never lazy offline-essential chunks
+            tmp_static = fetch_daily.get_static_footy_ui_chunks(root_dir=tmpdir)
+            self.assertEqual(tmp_static, ["chunk-NEW11111.js"])
+            tmp_html = fetch_daily.inject_static_chunk_modulepreloads(
+                sample_en_head, root_dir=tmpdir
+            )
+            self.assertIn("chunk-NEW11111.js", tmp_html)
+            self.assertNotIn("modal-AAA11111.js", tmp_html)
+            self.assertNotIn("share-BBB22222.js", tmp_html)
 
     def test_compiled_daily_and_archive_pages_emit_static_nav_hrefs(self):
         """Compiled EN and ES daily/archive pages must carry static fallback hrefs on #nav-back-btn / #nav-front-btn."""

@@ -747,6 +747,342 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
         )
         self.assertEqual(en_alloc["accepted_by_region"], {"GLOBAL": 1, "US": 1})
 
+    def test_extract_website_domain_from_rss_complete_truncated_item_and_mid_tag(self):
+        norm = outreach_prospector.validate_and_normalize_domain
+
+        # 1. Complete RSS feed
+        complete_rss = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">'
+            "<channel>"
+            '<atom:link href="https://feeds.buzzsprout.com/123.rss" rel="self" />'
+            "<title>Complete Footy Pod</title>"
+            "<image><url>https://cdn.example/logo.png</url><link>https://image-host.example/</link></image>"
+            "<link>https://www.completefootypod.com/</link>"
+            "<item><title>Ep 1</title><link>https://episode-only.example/ep1</link></item>"
+            "</channel></rss>"
+        )
+        self.assertEqual(
+            outreach_discovery.extract_website_domain_from_rss(complete_rss, norm),
+            "completefootypod.com",
+        )
+
+        # 2. Feed truncated after <item> (> 64 KiB without closing tags)
+        large_item_payload = "x" * 70000
+        truncated_after_item = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            "<rss version='2.0'><channel>"
+            "<title>Big Active Podcast</title>"
+            "<link>https://www.activepodcast.co.uk/show</link>"
+            f"<item><title>Ep 1</title><description>{large_item_payload}"
+        )
+        self.assertEqual(
+            outreach_discovery.extract_website_domain_from_rss(truncated_after_item, norm),
+            "activepodcast.co.uk",
+        )
+
+        # 3. Feed truncated mid-tag inside <channel> after <link>
+        truncated_mid_tag_after_link = (
+            '<?xml version="1.0"?><rss><channel>'
+            "<title>Mid Tag Truncated</title>"
+            "<link>https://midtagpod.es/</link>"
+            "<description>Football tactics and <unclosed_tag attr="
+        )
+        self.assertEqual(
+            outreach_discovery.extract_website_domain_from_rss(truncated_mid_tag_after_link, norm),
+            "midtagpod.es",
+        )
+
+        # 4. Feed with malformed XML before <link> and mid-tag truncation (exercises regex fallback + CDATA)
+        malformed_mid_tag_rss = (
+            '<?xml version="1.0"?><rss><channel>'
+            "<title>Footy & Trivia Show</title>"
+            "<image><link>https://image-only.example/</link></image>"
+            "<link><![CDATA[https://www.regexfallbackpod.com.ar/]]></link>"
+            "<description>Truncated mid <tag"
+        )
+        self.assertEqual(
+            outreach_discovery.extract_website_domain_from_rss(malformed_mid_tag_rss, norm),
+            "regexfallbackpod.com.ar",
+        )
+
+        # 5. Excluded domain in <channel><link> returns None and never falls back to <item><link>
+        excluded_only_rss = (
+            '<?xml version="1.0"?><rss><channel>'
+            "<link>https://open.spotify.com/show/123</link>"
+            "<item><link>https://item-only-domain.example/ep1</link></item>"
+        )
+        self.assertIsNone(
+            outreach_discovery.extract_website_domain_from_rss(excluded_only_rss, norm)
+        )
+
+    def test_discover_itunes_caps_rss_download_at_64kib(self):
+        captured_kwargs: list[dict[str, object]] = []
+        itunes_payload = {
+            "results": [
+                {
+                    "collectionName": "Bounded RSS Show",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id42",
+                    "feedUrl": "https://feeds.buzzsprout.com/42.rss",
+                }
+            ]
+        }
+
+        def fake_fetch_url(url, **kwargs):
+            captured_kwargs.append({"url": url, **kwargs})
+            return (
+                "<rss><channel><link>https://boundedrss.example/</link><item><description>trunc",
+                "https://feeds.buzzsprout.com",
+            )
+
+        results = outreach_discovery.discover_itunes_podcast_domains(
+            "en",
+            outreach_prospector.validate_and_normalize_domain,
+            fetch_url_fn=fake_fetch_url,
+            limit=2,
+            http_get=lambda _u, **_kw: json.dumps(itunes_payload),
+            rotation_week=0,
+        )
+        self.assertEqual([r["domain"] for r in results], ["boundedrss.example"])
+        self.assertTrue(captured_kwargs)
+        self.assertEqual(captured_kwargs[0]["max_bytes"], outreach_discovery.RSS_HEADER_MAX_BYTES)
+        self.assertLessEqual(captured_kwargs[0]["max_bytes"], 65536)
+        self.assertEqual(
+            captured_kwargs[0]["allowed_content_types"],
+            outreach_discovery.RSS_ALLOWED_CONTENT_TYPES,
+        )
+
+    def test_discover_itunes_respects_time_budget_and_rotates_storefronts_and_terms(self):
+        # 1. Wall-clock time budget stops cleanly before exhausting all 66 ES queries
+        clock = {"now": 100.0}
+        http_calls: list[tuple[str, str]] = []
+
+        def fake_monotonic():
+            return clock["now"]
+
+        def fake_http_get(url, **_kwargs):
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            http_calls.append((qs["country"][0], qs["term"][0]))
+            # Advance simulated clock by 12s per request so a 30s budget stops after ~3 calls
+            clock["now"] += 12.0
+            return json.dumps({"results": []})
+
+        with mock.patch.object(outreach_discovery.time, "monotonic", side_effect=fake_monotonic):
+            outreach_discovery.discover_itunes_podcast_domains(
+                "es",
+                outreach_prospector.validate_and_normalize_domain,
+                limit=20,
+                http_get=fake_http_get,
+                time_budget_seconds=30.0,
+                rotation_week=0,
+            )
+
+        self.assertGreaterEqual(len(http_calls), 1)
+        self.assertLessEqual(len(http_calls), 3)
+
+        # 2. Different rotation weeks start with different storefronts and search terms
+        first_queries: list[tuple[str, str]] = []
+        for week in range(6):
+            week_calls: list[tuple[str, str]] = []
+
+            def record_first(url, _calls=week_calls, **_kwargs):
+                qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+                _calls.append((qs["country"][0], qs["term"][0]))
+                return json.dumps(
+                    {
+                        "results": [
+                            {
+                                "collectionName": "Pod",
+                                "collectionViewUrl": f"https://pod-{len(_calls)}.example/show",
+                            }
+                        ]
+                    }
+                )
+
+            outreach_discovery.discover_itunes_podcast_domains(
+                "es",
+                outreach_prospector.validate_and_normalize_domain,
+                limit=1,
+                http_get=record_first,
+                time_budget_seconds=45.0,
+                rotation_week=week,
+            )
+            first_queries.append(week_calls[0])
+
+        # Across 6 weeks, all 6 Spanish storefronts get first-slot priority and terms rotate too
+        self.assertEqual(
+            {country for country, _term in first_queries},
+            {"AR", "MX", "CO", "PE", "CL", "ES"},
+        )
+        self.assertEqual(len({term for _country, term in first_queries}), 6)
+
+    def test_marcadorint_removed_from_spanish_curated_seeds(self):
+        self.assertNotIn("marcadorint.com", outreach_discovery.CURATED_DIRECTORY_SEEDS["es"])
+        self.assertNotIn("marcadorint.com", outreach_discovery.CURATED_DIRECTORY_SEED_META)
+
+    def test_discover_outbound_links_filters_excluded_seeds_and_rotates_by_week(self):
+        seeds = [
+            "twitter.com",
+            "playmaker.best",
+            "mundomaldini.com",
+            "alpha-footy.example",
+            "beta-footy.example",
+            "gamma-footy.example",
+            "delta-footy.example",
+            "epsilon-footy.example",
+            "zeta-footy.example",
+            "eta-footy.example",
+            "theta-footy.example",
+        ]
+
+        fetched_week_0: list[str] = []
+        fetched_week_1: list[str] = []
+
+        def make_fetcher(bucket: list[str]):
+            def _fetch(url: str):
+                bucket.append(url)
+                return f'<a href="https://out-{len(bucket)}.example">Link</a>', url
+
+            return _fetch
+
+        outreach_discovery.discover_outbound_links(
+            seeds,
+            "en",
+            outreach_prospector.validate_and_normalize_domain,
+            make_fetcher(fetched_week_0),
+            max_seeds=4,
+            rotation_week=0,
+        )
+        outreach_discovery.discover_outbound_links(
+            seeds,
+            "en",
+            outreach_prospector.validate_and_normalize_domain,
+            make_fetcher(fetched_week_1),
+            max_seeds=4,
+            rotation_week=1,
+        )
+
+        # Excluded/parked seeds are never fetched
+        for url in fetched_week_0 + fetched_week_1:
+            self.assertNotIn("twitter.com", url)
+            self.assertNotIn("playmaker.best", url)
+            self.assertNotIn("mundomaldini.com", url)
+
+        self.assertEqual(len(fetched_week_0), 4)
+        self.assertEqual(len(fetched_week_1), 4)
+        # Consecutive weeks crawl completely different non-excluded seeds
+        self.assertEqual(set(fetched_week_0) & set(fetched_week_1), set())
+
+    def test_run_discovery_pipeline_splits_en_es_seeds_filters_excluded_and_rotates(self):
+        captured_by_week: dict[int, dict[str, list[str]]] = {}
+
+        for week in (1, 2):
+            captured_seeds: dict[str, list[str]] = {}
+
+            def fake_discover(lang, _norm, _fetch, _cap=captured_seeds, **kwargs):
+                _cap[lang] = list(kwargs.get("verified_seed_domains") or [])
+                return []
+
+            with (
+                mock.patch.object(outreach_discovery, "_current_rotation_week", return_value=week),
+                mock.patch.object(
+                    outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+                ),
+            ):
+                outreach_prospector.run_discovery_pipeline(
+                    languages=("en", "es"),
+                    max_prospects=5,
+                    dry_run=True,
+                )
+            captured_by_week[week] = captured_seeds
+
+        en_w1 = captured_by_week[1]["en"]
+        es_w1 = captured_by_week[1]["es"]
+        en_w2 = captured_by_week[2]["en"]
+        es_w2 = captured_by_week[2]["es"]
+
+        self.assertTrue(en_w1)
+        self.assertTrue(es_w1)
+        # EN and ES receive separate language-specific seed lists
+        self.assertNotEqual(en_w1, es_w1)
+        # Excluded domains are filtered out
+        for dom in en_w1 + es_w1 + en_w2 + es_w2:
+            self.assertFalse(outreach_discovery.is_excluded_discovery_domain(dom))
+        # Seed lists rotate across weeks instead of repeating the same static 4 seeds
+        self.assertNotEqual(en_w1[:4], en_w2[:4])
+        self.assertNotEqual(es_w1[:4], es_w2[:4])
+
+    def test_select_candidates_with_quotas_interleaves_categories_and_regions_within_max_prospects(
+        self,
+    ):
+        # Build a realistic Spanish pool with abundant category items (30+) and regional items
+        # across AR, MX, CO, PE, CL so non-interleaved Pass 1a would starve regions past index 15.
+        pool: list[dict[str, str]] = []
+        for i in range(10):
+            pool.append(
+                {
+                    "domain": f"trivia-{i}.example",
+                    "language": "es",
+                    "source": "curated_directory",
+                    "region": "LATAM",
+                    "category_bucket": "football_trivia",
+                }
+            )
+        for i in range(12):
+            pool.append(
+                {
+                    "domain": f"latam-pod-{i}.example",
+                    "language": "es",
+                    "source": "itunes_podcasts",
+                    "region": "LATAM",
+                    "category_bucket": "latam_podcast",
+                }
+            )
+        for i in range(15):
+            pool.append(
+                {
+                    "domain": f"spain-media-{i}.es",
+                    "language": "es",
+                    "source": "curated_directory",
+                    "region": "ES",
+                    "category_bucket": "football_media",
+                }
+            )
+        for region in ("AR", "MX", "CO", "PE", "CL"):
+            for i in range(5):
+                pool.append(
+                    {
+                        "domain": f"{region.lower()}-outlet-{i}.example",
+                        "language": "es",
+                        "source": "curated_directory",
+                        "region": region,
+                        "category_bucket": "latam_media",
+                    }
+                )
+
+        max_prospects = 15
+        selected, summary = outreach_discovery._select_candidates_with_quotas(
+            pool,
+            "es",
+            max_candidates=max_prospects * 3,
+        )
+
+        top_15 = selected[:max_prospects]
+        top_15_categories = {c["category_bucket"] for c in top_15}
+        top_15_regions = {c["region"] for c in top_15}
+
+        # Both category targets and all 5 regional targets appear within the first max_prospects slots
+        self.assertTrue(
+            {"football_trivia", "latam_podcast", "latam_media"}.issubset(top_15_categories)
+        )
+        self.assertTrue({"AR", "MX", "CO", "PE", "CL"}.issubset(top_15_regions))
+
+        # Per-region cap remains enforced across the full selection
+        max_per_region = summary["max_per_region"]
+        for reg, count in summary["by_region"].items():
+            if reg != "GLOBAL":
+                self.assertLessEqual(count, max_per_region)
+
 
 if __name__ == "__main__":
     unittest.main()

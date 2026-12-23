@@ -326,6 +326,137 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         finally:
             context.close()
 
+    def test_offline_result_modal_and_local_menus_render_without_503(self) -> None:
+        """Offline game completion displays styled #result-modal and local menus open cleanly with zero HTTP 503 responses."""
+        context = self._new_context()
+        try:
+            page = context.new_page()
+            self._wait_for_sw_controller(page)
+            page.evaluate(
+                """() => {
+                    localStorage.setItem('playmaker_cookie_consent', 'denied');
+                    localStorage.setItem('footy_consent', 'declined');
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                }"""
+            )
+
+            game_url = f"{self.base_url}/games/top_transfers.html"
+            page.goto(game_url, wait_until="load")
+            self._wait_for_cached_url(page, game_url)
+
+            status_503_urls: list[str] = []
+            page.on(
+                "response",
+                lambda res: status_503_urls.append(res.url) if res.status == 503 else None,
+            )
+
+            context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+            page.reload(wait_until="load")
+            page.wait_for_function(
+                "() => Boolean(window.__footyTop10Instance && window.FootyUI)",
+                timeout=10000,
+            )
+
+            # 1. Open local onboarding (How To Play) modal offline
+            page.locator("#how-to-play-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('how-to-play-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+            page.locator("#close-how-to-play-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('how-to-play-modal'); return Boolean(m && m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+
+            # 2. Open local Settings modal offline
+            page.locator("#fa-settings-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('fa-settings-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+            page.locator("#fa-settings-close-btn").click()
+
+            # 3. Open local Stats modal offline
+            page.locator("#stats-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('stats-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+            page.keyboard.press("Escape")
+
+            # 4. Open local Pass & Play setup modal offline
+            page.locator("#pnp-trigger-btn").click()
+            page.wait_for_function(
+                "() => Boolean(document.getElementById('fa-pnp-setup-modal'))",
+                timeout=5000,
+            )
+            page.keyboard.press("Escape")
+
+            # 5. Finish the game offline and verify #result-modal is visible with computed deferred CSS styles
+            page.evaluate("() => window.__footyTop10Instance.endGame(false)")
+            page.wait_for_function(
+                """() => {
+                    const modal = document.getElementById('result-modal');
+                    return Boolean(modal && !modal.classList.contains('hidden') && modal.getBoundingClientRect().height > 100);
+                }""",
+                timeout=5000,
+            )
+
+            modal_state = page.evaluate(
+                """() => {
+                    const modal = document.getElementById('result-modal');
+                    const cs = window.getComputedStyle(modal);
+                    const rect = modal.getBoundingClientRect();
+                    const titleText = document.getElementById('modal-title')?.textContent?.trim() || '';
+                    const shareBtn = modal.querySelector('#share-btn, [data-share], button[id*="share"]');
+                    return {
+                        hidden: modal.classList.contains('hidden'),
+                        display: cs.display,
+                        position: cs.position,
+                        zIndex: cs.zIndex,
+                        width: rect.width,
+                        height: rect.height,
+                        titleText,
+                        hasShareBtn: Boolean(shareBtn),
+                    };
+                }"""
+            )
+            self.assertFalse(modal_state["hidden"], "#result-modal must not be hidden offline")
+            self.assertNotEqual(modal_state["display"], "none")
+            self.assertEqual(modal_state["position"], "fixed")
+            self.assertGreater(modal_state["width"], 200)
+            self.assertGreater(modal_state["height"], 200)
+            self.assertTrue(modal_state["titleText"])
+
+            # 6. Trigger local share chunk offline (loads share-*.js + transitive static chunk)
+            share_text = page.evaluate(
+                """async () => {
+                    if (typeof window.FootyUI?.buildShareText !== 'function') return '';
+                    return String(
+                        (await window.FootyUI.buildShareText({
+                            gameId: 'top_transfers',
+                            score: 0,
+                            maxScore: 10,
+                            puzzleNum: 1,
+                        })) || ''
+                    );
+                }"""
+            )
+            self.assertTrue(
+                bool(share_text.strip()),
+                "FootyUI.buildShareText should load share chunk and return share text offline",
+            )
+
+            self.assertEqual(
+                status_503_urls,
+                [],
+                f"Expected zero HTTP 503 responses offline, got: {status_503_urls}",
+            )
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
