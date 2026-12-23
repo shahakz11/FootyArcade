@@ -264,6 +264,30 @@ class TestTeammatesDataset(unittest.TestCase):
                 f"Teammate {tm.get('name')} ({tm.get('nationality')}) fell back to globe emoji",
             )
 
+    def test_clean_club_name_normalizes_legal_aliases_and_dataset_clean(self):
+        import re
+
+        self.assertEqual(
+            btd.clean_club_name('Футбольный клуб "Локомотив" Москва'), "Lokomotiv Moscow"
+        )
+        self.assertEqual(btd.clean_club_name("Fußballclub Red Bull Salzburg"), "Red Bull Salzburg")
+
+        non_latin_re = re.compile(r"[\u0400-\u04FF\u0370-\u03FF\u0600-\u06FF\u4E00-\u9FFF]")
+        with open(CSV_PATH, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                gday = row["game_day"]
+                for tm in json.loads(row["teammates"]):
+                    for club in tm.get("shared_clubs", []):
+                        self.assertFalse(
+                            non_latin_re.search(club),
+                            f"Teammates day {gday} ({tm['name']}) has non-Latin club: {club!r}",
+                        )
+                        self.assertNotIn(
+                            "fußballclub",
+                            club.lower(),
+                            f"Teammates day {gday} ({tm['name']}) has raw Fußballclub: {club!r}",
+                        )
+
 
 if __name__ == "__main__":
     unittest.main()

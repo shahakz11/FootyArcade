@@ -5375,7 +5375,8 @@ const VAR_CLUB_ALIASES_ = (() => {
     'ipswich town|ipswich;juventus|juve|juve e|juventus fc;lask|lask linz;leeds united|leeds;' +
     'leicester city|leicester|leicester sa;lens|racing club de lens;' +
     'lille osc|lille|losc lille;liverpool montevideo;liverpool|liverpool fc;' +
-    'lyngby|lyngby bk|lyngby boldklub;lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
+    'lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;lyngby|lyngby bk|lyngby boldklub;' +
+    'lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
     'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
     'manchester city|man city;manchester united|man united|man utd;' +
     'marseille|olympique de marseille|olympique marseille|om;new york city;' +
@@ -5388,12 +5389,12 @@ const VAR_CLUB_ALIASES_ = (() => {
     'rb leipzig|leipzig|rasenballsport leipzig;' +
     'real betis|betis|real betis balompie|real betis balompie s a d;' +
     'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
-    'red bull salzburg|rb salzburg|salzburg;sabah|sabah fk;' +
-    'san martin san juan|san martin de san juan;schalke 04|fc schalke 04|schalke;' +
-    'sevilla|sevilla fc|sevilla s a d;shakhtar d|fc shakhtar donetsk|shakhtar donetsk;' +
-    'sl benfica|benfica;sporting cp|sporting|sporting lisbon;' +
-    'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
-    'stade rennais|rennes|stade rennais fc;swansea city|swansea;' +
+    'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
+    'sabah|sabah fk;san martin san juan|san martin de san juan;' +
+    'schalke 04|fc schalke 04|schalke;sevilla|sevilla fc|sevilla s a d;' +
+    'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sl benfica|benfica;' +
+    'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
+    'ssc napoli|napoli;stade rennais|rennes|stade rennais fc;swansea city|swansea;' +
     'tottenham hotspur|spurs|tottenham;' +
     'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
     'u catolica|universidad catolica;valencia|valencia cf|valencia s a d;' +

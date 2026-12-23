@@ -36,6 +36,17 @@ except ImportError:
             return value
 
 
+try:
+    from scripts.player_scores_utils import clean_club_name as _clean_club_name
+except ImportError:
+    try:
+        from player_scores_utils import clean_club_name as _clean_club_name
+    except ImportError:
+
+        def _clean_club_name(raw_name: str) -> str:
+            return str(raw_name or "").strip()
+
+
 MIN_PLAUSIBLE_MINS_PER_APP = 40.0
 MAX_PLAUSIBLE_MINS_PER_APP = 95.0
 MIN_APPS_FOR_RATIO_CHECK = 20
@@ -515,8 +526,11 @@ class PlayerStatsAggregator:
                     df_app["player_id"], df_app["player_club_id"], strict=False
                 ):
                     if pd.notna(cid_val):
-                        cname = club_id_to_name.get(int(cid_val))
-                        if cname and not _is_youth_or_reserve_club_name(cname):
+                        raw_cname = club_id_to_name.get(int(cid_val))
+                        if raw_cname and not _is_youth_or_reserve_club_name(raw_cname):
+                            cname = _clean_club_name(raw_cname) or str(raw_cname).strip()
+                            if not cname:
+                                continue
                             pid_int = int(pid_val)
                             dc_club_counts[pid_int][cname] += 1
                             pair = (pid_int, cname)
@@ -575,13 +589,21 @@ class PlayerStatsAggregator:
             perf_clubs_by_pid: dict[int, list[str]] = defaultdict(list)
             perf_primary_club_by_pid: dict[int, str] = {}
             df_perf_named = df_perf.dropna(subset=["team_name"]).copy()
-            df_perf_named["team_name"] = df_perf_named["team_name"].astype(str).str.strip()
+            df_perf_named["team_name"] = (
+                df_perf_named["team_name"]
+                .astype(str)
+                .str.strip()
+                .map(lambda name: _clean_club_name(name) or name)
+            )
             df_perf_named = df_perf_named[df_perf_named["team_name"] != ""]
             if not df_perf_named.empty:
                 club_apps_df = (
                     df_perf_named.groupby(["player_id", "team_name"], as_index=False)["nb_on_pitch"]
                     .sum()
-                    .sort_values(by=["player_id", "nb_on_pitch"], ascending=[True, False])
+                    .sort_values(
+                        by=["player_id", "nb_on_pitch", "team_name"],
+                        ascending=[True, False, True],
+                    )
                 )
                 for row in club_apps_df.itertuples(index=False):
                     pid_int = int(row.player_id)

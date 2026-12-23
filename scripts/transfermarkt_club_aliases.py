@@ -180,6 +180,7 @@ TRANSFERMARKT_COMMON_CLUB_ALIASES: dict[str, str] = {
     "FC Nantes": "Nantes",
     "Nantes": "Nantes",
     "Stade Rennais": "Rennes",
+    "Stade Rennais FC": "Rennes",
     "Rennes": "Rennes",
     # Portugal / Netherlands / Turkey
     "Sporting CP": "Sporting CP",
@@ -203,6 +204,14 @@ TRANSFERMARKT_COMMON_CLUB_ALIASES: dict[str, str] = {
     "Beşiktaş JK": "Besiktas",
     "Besiktas JK": "Besiktas",
     "Besiktas": "Besiktas",
+    # Russia / Austria
+    'Футбольный клуб "Локомотив" Москва': "Lokomotiv Moscow",
+    "Lokomotiv Moscow": "Lokomotiv Moscow",
+    "FC Lokomotiv Moscow": "Lokomotiv Moscow",
+    "Fußballclub Red Bull Salzburg": "Red Bull Salzburg",
+    "Fussballclub Red Bull Salzburg": "Red Bull Salzburg",
+    "Red Bull Salzburg": "Red Bull Salzburg",
+    "RB Salzburg": "Red Bull Salzburg",
     # Saudi
     "Al-Nassr": "Al-Nassr",
     "Al Nassr": "Al-Nassr",
@@ -248,8 +257,6 @@ PLAYER_CHAIN_EXTRA_CLUB_ALIASES: dict[str, str] = {
     "Club Brugge": "Club Brugge",
     "KRC Genk": "Genk",
     "Genk": "Genk",
-    "Red Bull Salzburg": "Red Bull Salzburg",
-    "RB Salzburg": "Red Bull Salzburg",
     "Salzburg": "Red Bull Salzburg",
     # MLS
     "Inter Miami CF": "Inter Miami",

@@ -610,7 +610,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             with patch("builtins.__import__", side_effect=_guarded_import):
                 reloaded = importlib.import_module("scripts.player_scores_utils")
             self.assertEqual(reloaded.PINNED_PLAYER_SCORES_VERSION, "679")
-            self.assertEqual(len(reloaded.CLUB_ALIASES), 38)
+            self.assertEqual(len(reloaded.CLUB_ALIASES), 45)
             self.assertTrue(callable(reloaded.clean_club_name))
             self.assertTrue(callable(reloaded.resolve_player_scores_dataset_path))
             self.assertTrue(callable(reloaded.load_all_players_nationality_maps))
@@ -686,11 +686,11 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         try:
             with patch("builtins.__import__", side_effect=_guarded_import):
                 reloaded = importlib.import_module("scripts.transfermarkt_club_aliases")
-            self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 194)
-            self.assertEqual(len(reloaded.PLAYER_CHAIN_EXTRA_CLUB_ALIASES), 39)
+            self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 202)
+            self.assertEqual(len(reloaded.PLAYER_CHAIN_EXTRA_CLUB_ALIASES), 37)
             self.assertEqual(len(reloaded.TRANSFER_DATASET_EXTRA_CLUB_ALIASES), 44)
-            self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 233)
-            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 238)
+            self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 239)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 246)
             self.assertTrue(callable(reloaded.strip_club_affixes))
             self.assertTrue(callable(reloaded.normalize_al_prefix))
         finally:
@@ -702,8 +702,8 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         pc_extra_keys = set(tca.PLAYER_CHAIN_EXTRA_CLUB_ALIASES)
         td_extra_keys = set(tca.TRANSFER_DATASET_EXTRA_CLUB_ALIASES)
 
-        self.assertEqual(len(common_keys), 194)
-        self.assertEqual(len(pc_extra_keys), 39)
+        self.assertEqual(len(common_keys), 202)
+        self.assertEqual(len(pc_extra_keys), 37)
         self.assertEqual(len(td_extra_keys), 44)
         self.assertEqual(common_keys & pc_extra_keys, set())
         self.assertEqual(common_keys & td_extra_keys, set())

@@ -39,16 +39,21 @@ from scripts.alias_utils import (
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
 from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality, get_flag_emoji
+from scripts.transfermarkt_club_aliases import (
+    TRANSFERMARKT_COMMON_CLUB_ALIASES,
+    strip_club_affixes,
+)
 
 
-def resolve_kaggle_dir():
+def resolve_kaggle_dir(allow_download=True):
     return resolve_or_download_kaggle_dataset(
         "davidcariboo/player-scores",
         default_version="679",
+        allow_download=allow_download,
     )
 
 
-KAGGLE_DIR = resolve_kaggle_dir()
+KAGGLE_DIR = resolve_kaggle_dir(allow_download=False)
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 BADGES_DIR = os.path.join(BASE_DIR, "assets", "badges")
 
@@ -106,6 +111,7 @@ CLUB_BADGE_MAP = {
     "Atlético de Madrid": "assets/badges/atletico_madrid.png",
     "Bayern Munich": "assets/badges/bayern_munich.png",
     "Borussia Dortmund": "assets/badges/borussia_dortmund.png",
+    "Borussia Mönchengladbach": "assets/badges/m_nchengladbach.png",
     "Chelsea FC": "assets/badges/chelsea.png",
     "FC Barcelona": "assets/badges/barcelona.png",
     "Inter Milan": "assets/badges/inter_milan.png",
@@ -116,21 +122,94 @@ CLUB_BADGE_MAP = {
     "Manchester United": "assets/badges/manchester_united.png",
     "Paris Saint-Germain": "assets/badges/paris_saint_germain.png",
     "Real Madrid": "assets/badges/real_madrid.png",
+    "Stade Brestois 29": "assets/badges/brest.png",
     "Tottenham Hotspur": "assets/badges/tottenham.png",
 }
 
+# Explicit allowlist of Lin'em Up clubs that currently have no PNG crest in assets/badges/.
+# Any club outside this set must resolve to a real badge PNG if a matching asset exists on disk.
+ALLOWED_MYSTERY_BADGE_CLUBS: frozenset[str] = frozenset(
+    {
+        "1.FSV Mainz 05",
+        "Montpellier HSC",
+        "1.FC Köln",
+        "Holstein Kiel",
+        "RC Strasbourg Alsace",
+        "VfL Bochum",
+    }
+)
+
+
+def _club_badge_slug(name: str) -> str:
+    """Return an ASCII-folded underscore slug for badge filename matching."""
+    if not isinstance(name, str) or not name.strip():
+        return ""
+    folded = normalize_text(
+        name,
+        strip_invisible=True,
+        unicode_form="NFKD",
+        ascii_only=True,
+        lowercase=True,
+        punctuation_mode="non_alnum",
+        collapse_whitespace=True,
+    )
+    return folded.replace(" ", "_").strip("_")
+
+
+def _canonicalize_badge_club_name(club_name: str) -> str:
+    raw = str(club_name or "").strip()
+    if not raw:
+        return ""
+    if raw in TRANSFERMARKT_COMMON_CLUB_ALIASES:
+        return TRANSFERMARKT_COMMON_CLUB_ALIASES[raw]
+    stripped = strip_club_affixes(raw)
+    if stripped in TRANSFERMARKT_COMMON_CLUB_ALIASES:
+        return TRANSFERMARKT_COMMON_CLUB_ALIASES[stripped]
+    return stripped or raw
+
 
 def resolve_club_badge(club_name, existing_badges):
-    if club_name in CLUB_BADGE_MAP:
-        return CLUB_BADGE_MAP[club_name]
-    norm = normalize_str(club_name).replace(" ", "_").replace("fc", "").replace("cf", "").strip("_")
-    cand = f"{norm}.png"
-    if cand in existing_badges:
-        return f"assets/badges/{cand}"
-    for b in existing_badges:
-        base = b.replace(".png", "")
-        if base in norm or norm in base:
-            return f"assets/badges/{b}"
+    raw = str(club_name or "").strip()
+    if not raw:
+        return "assets/badges/mystery_origin.png"
+
+    if raw in CLUB_BADGE_MAP:
+        return CLUB_BADGE_MAP[raw]
+
+    canonical = _canonicalize_badge_club_name(raw)
+    if canonical in CLUB_BADGE_MAP:
+        return CLUB_BADGE_MAP[canonical]
+
+    existing_set = set(existing_badges)
+    candidate_names = [canonical, strip_club_affixes(canonical), strip_club_affixes(raw), raw]
+    slugs: list[str] = []
+    for name in candidate_names:
+        slug = _club_badge_slug(name)
+        if slug and slug not in slugs:
+            slugs.append(slug)
+
+    # 1. Exact ASCII-folded slug match
+    for slug in slugs:
+        cand = f"{slug}.png"
+        if cand in existing_set:
+            return f"assets/badges/{cand}"
+
+    # 2. Safe token-boundary match (never match mystery_origin, youth badges, or short substrings)
+    sorted_badges = sorted(existing_set)
+    for slug in slugs:
+        if len(slug) < 4:
+            continue
+        padded_slug = f"_{slug}_"
+        for b in sorted_badges:
+            if b == "mystery_origin.png" or not b.endswith(".png"):
+                continue
+            base = b[:-4]
+            if not base or len(base) < 4 or base.endswith("_jugend"):
+                continue
+            padded_base = f"_{base}_"
+            if padded_base in padded_slug or padded_slug in padded_base:
+                return f"assets/badges/{b}"
+
     return "assets/badges/mystery_origin.png"
 
 

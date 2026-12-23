@@ -745,6 +745,86 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
             self.assertGreaterEqual(prof["club"]["appearances"], min_apps)
             self.assertEqual(prof["international"]["caps"], exp_caps)
 
+    def test_legal_club_alias_normalization_and_count_merging(self):
+        # Verify committed player_career_stats_summary.json has no raw Cyrillic Lokomotiv or Fußballclub Salzburg
+        for pid, prof in self.profiles.items():
+            club_sec = prof.get("club", {})
+            pc = club_sec.get("primary_club", "") or ""
+            self.assertNotIn("Локомотив", pc, f"Raw Cyrillic primary_club in {pid}: {pc!r}")
+            self.assertNotIn(
+                "fußballclub", pc.lower(), f"Raw Fußballclub primary_club in {pid}: {pc!r}"
+            )
+            for cname in club_sec.get("clubs", []):
+                self.assertNotIn("Локомотив", cname, f"Raw Cyrillic club in {pid}: {cname!r}")
+                self.assertNotIn(
+                    "fußballclub", cname.lower(), f"Raw Fußballclub club in {pid}: {cname!r}"
+                )
+
+        # Synthetic fixture: alias counts must merge before selecting primary_club
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            perf_csv = os.path.join(tmpdir, "player_performances.csv")
+            app_csv = os.path.join(tmpdir, "appearances.csv")
+            clubs_csv = os.path.join(tmpdir, "clubs.csv")
+
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,image_url,international_caps,international_goals\n"
+                    "901,Alias Perf Player,Austria,Midfield,Central Midfield,30000000,,10,2\n"
+                    "902,Alias DC Player,Russia,Attack,Right Winger,25000000,,5,1\n"
+                )
+
+            # 901 has 30 apps at Fußballclub Red Bull Salzburg + 25 apps at Red Bull Salzburg (=55)
+            # vs 40 apps at Ajax -> merged Red Bull Salzburg must win primary_club!
+            with open(perf_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,nb_on_pitch,goals,assists,minutes_played\n"
+                    "901,Fußballclub Red Bull Salzburg,30,10,5,2400\n"
+                    "901,Red Bull Salzburg,25,8,4,2000\n"
+                    "901,Ajax,40,5,6,3200\n"
+                )
+
+            # 902 has no player_performances rows; falls back to appearances.csv with Cyrillic Lokomotiv
+            app_rows = ["player_id,player_club_id,minutes_played,goals,assists"]
+            for _ in range(12):
+                app_rows.append("902,932,80,1,0")
+            for _ in range(10):
+                app_rows.append("902,933,80,0,1")
+            with open(app_csv, "w", encoding="utf-8") as f:
+                f.write("\n".join(app_rows) + "\n")
+
+            with open(clubs_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    'club_id,name\n932,"Футбольный клуб ""Локомотив"" Москва"\n933,Lokomotiv Moscow\n'
+                )
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "appearances_csv": app_csv,
+                "clubs_csv": clubs_csv,
+                "all_clubs_json": None,
+                "all_players_json": None,
+                "player_performances_csv": perf_csv,
+                "player_national_performances_csv": None,
+                "goalscorers_csv": None,
+                "results_csv": None,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+                p901 = agg.get_player_career_stats(901)
+                self.assertEqual(p901["club"]["primary_club"], "Red Bull Salzburg")
+                self.assertEqual(p901["club"]["clubs"], ["Red Bull Salzburg", "Ajax"])
+                self.assertEqual(p901["club"]["distinct_clubs_count"], 2)
+
+                p902 = agg.get_player_career_stats(902)
+                self.assertEqual(p902["club"]["primary_club"], "Lokomotiv Moscow")
+                self.assertEqual(p902["club"]["clubs"], ["Lokomotiv Moscow"])
+                self.assertEqual(p902["club"]["distinct_clubs_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
