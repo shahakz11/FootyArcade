@@ -21,10 +21,10 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 class TestPassportFcFrontend(unittest.TestCase):
     def setUp(self):
         self.template_path = os.path.join(PROJECT_ROOT, "templates", "passport_fc_template.html")
-        with open(self.template_path, "r", encoding="utf-8") as f:
+        with open(self.template_path, encoding="utf-8") as f:
             self.template_html = f.read()
         self.engine_path = os.path.join(PROJECT_ROOT, "src", "engines", "passport_fc.js")
-        with open(self.engine_path, "r", encoding="utf-8") as f:
+        with open(self.engine_path, encoding="utf-8") as f:
             self.engine_js = f.read()
 
     def test_template_exact_resolution_and_duplicate_wrong_guess_guard(self):
@@ -59,7 +59,7 @@ class TestPassportFcFrontend(unittest.TestCase):
         )
 
         for path in en_files + es_files:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             self.assertIn(
                 "engines/passport_fc.min.js?v=",
@@ -194,7 +194,7 @@ console.log('PASS');
                 f"src/engines/passport_fc.js missing expected snippet: {snippet}",
             )
         for path in [self.template_path] + en_files + es_files:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             self.assertIn(
                 "engines/passport_fc.min.js?v=", html, f"{path} missing passport_fc engine"
@@ -472,7 +472,7 @@ console.log('PASS');
                 f"src/engines/passport_fc.js missing expected snippet: {snippet}",
             )
         for path in [self.template_path] + en_files + es_files:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 html = f.read()
             self.assertIn(
                 "engines/passport_fc.min.js?v=", html, f"{path} missing passport_fc engine"

@@ -287,9 +287,25 @@ python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.git
 `.github/workflows/auto-update-prs.yml` runs on every `push` to `main`, when auto-merge is enabled or the `auto-update` label is added on a PR targeting `main`, and via `workflow_dispatch`, to keep open, non-draft, conflict-free PRs targeting `main` up to date (`mergeable_state === 'behind'`).
 
 Required GitHub repository settings (personal account, no organization transfer needed):
-1. **Settings → Rules → Rulesets** (recommended `main` branch ruleset; or **Settings → Branches**): Enable **Require status checks to pass before merging** and **Require branches to be up to date before merging**, requiring all PR status checks from `.github/workflows/ci.yml`, `.github/workflows/lint.yml`, and `.github/workflows/deploy.yml`:
-   - From `.github/workflows/ci.yml`: `Python Stdlib Tests`, `JavaScript Tests`, `CSS Build Check`, `Video Engine TypeScript & Remotion Build`, `Python Pipeline Tests`, `Playwright E2E Tests`.
-   - From `.github/workflows/lint.yml`: `Python Lint & Format (Ruff)`, `JavaScript & TypeScript Lint & Format (ESLint + Prettier)`, `TypeScript Typecheck (video_engine)`, `Repo Hygiene (actionlint + pre-commit)`.
-   - From `.github/workflows/deploy.yml`: `Detect Apps Script Changes & Validate GAS Config`, `Compile, Stage & Verify Site Guardrails`, `Verify Daily Puzzles (Deterministic Gate)`, `Verify Puzzle Verifier & This & That Integrity`.
+1. **Settings → Rules → Rulesets** (versioned specification at `.github/rulesets/main-branch-protection.json`): Enable **Require status checks to pass before merging** and **Require branches to be up to date before merging** (`strict_required_status_checks_policy: true`) targeting `~DEFAULT_BRANCH` with GitHub Actions (`integration_id: 15368`) and no default administrator bypass (`bypass_actors: []`), requiring the three per-workflow aggregator checks:
+   - From `.github/workflows/ci.yml` (`ci-gate`): `CI Gate (All Tests & Builds)` — aggregates `python-stdlib-tests`, `js-tests`, `css-build-check`, `video-engine-build`, `python-pipeline-tests`, and `playwright-e2e-tests`.
+   - From `.github/workflows/lint.yml` (`lint-gate`): `Lint Gate (All Checks)` — aggregates `python`, `javascript`, `typescript`, and `repo-hygiene`.
+   - From `.github/workflows/deploy.yml` (`deploy-pr-gate`): `Deploy PR Verification Gate` — aggregates `detect_changes`, `compile_and_stage`, `verify_daily_puzzles`, and `verify_puzzle_integrity` on `pull_request` runs.
+
+   Validate the versioned ruleset specification and workflow aggregator parity locally:
+
+   ```bash
+   python3 scripts/sync_branch_protection.py --validate
+   python3 scripts/run_unittest.py --fail-on-skip tests/test_ci_parity.py
+   ```
+
+   Compare against or apply to the live GitHub repository ruleset via `gh api` (repository admin; apply only after any PR introducing new aggregator checks has merged to `main`):
+
+   ```bash
+   python3 scripts/sync_branch_protection.py --diff
+   python3 scripts/sync_branch_protection.py --apply
+   # Equivalent direct gh api inspection command:
+   gh api -H "Accept: application/vnd.github+json" repos/shahakz11/FootyArcade/rulesets
+   ```
 2. **Settings → General → Pull Requests**: Enable **Allow auto-merge**.
 3. **Settings → Secrets and variables → Actions**: Add `PR_AUTO_UPDATE_TOKEN` — a fine-grained Personal Access Token scoped to this repository with **Contents: Read and write** and **Pull requests: Read and write**. A PAT is required because branch updates made with the default `GITHUB_TOKEN` do not trigger `pull_request` CI workflows (`ci.yml`, `lint.yml`, `deploy.yml`).

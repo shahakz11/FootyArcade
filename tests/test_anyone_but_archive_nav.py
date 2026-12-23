@@ -39,7 +39,7 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
 
     def test_compile_game_injects_day_offset_cleanly_across_recompilations(self):
         """compile_game() injects DAY_OFFSET once and strips stale DAY_OFFSET on recompilation."""
-        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             all_games = json.load(f)
         anyone_but_cfg = next(g for g in all_games if g["id"] == "anyone_but")
         linem_up_cfg = next(g for g in all_games if g["id"] == "linem_up")
@@ -98,7 +98,7 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
                     (os.path.join(tmp_en, "anyone_but_d3.html"), 3),
                     (os.path.join(tmp_es, "anyone_but_d3.html"), 3),
                 ]:
-                    with open(rel_path, "r", encoding="utf-8") as f:
+                    with open(rel_path, encoding="utf-8") as f:
                         html = f.read()
                     matches = re.findall(r"const\s+DAY_OFFSET\s*=\s*(\d+);", html)
                     self.assertEqual(
@@ -109,7 +109,7 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
 
                 # Simulate recompiling from a template that already contains a stale DAY_OFFSET
                 tpl_path = os.path.join(tmp_tpl, "anyone_but_template.html")
-                with open(os.path.join(tmp_en, "anyone_but_d3.html"), "r", encoding="utf-8") as f:
+                with open(os.path.join(tmp_en, "anyone_but_d3.html"), encoding="utf-8") as f:
                     previously_compiled = f.read()
                 with open(tpl_path, "w", encoding="utf-8") as f:
                     f.write(previously_compiled)
@@ -127,7 +127,7 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
                     os.path.join(tmp_en, "anyone_but_d2.html"),
                     os.path.join(tmp_es, "anyone_but_d2.html"),
                 ]:
-                    with open(rel_path, "r", encoding="utf-8") as f:
+                    with open(rel_path, encoding="utf-8") as f:
                         html = f.read()
                     matches = re.findall(r"const\s+DAY_OFFSET\s*=\s*(\d+);", html)
                     self.assertEqual(
@@ -146,7 +146,7 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
                         all_games=all_games,
                     )
                 )
-                with open(os.path.join(tmp_en, "linem_up_d4.html"), "r", encoding="utf-8") as f:
+                with open(os.path.join(tmp_en, "linem_up_d4.html"), encoding="utf-8") as f:
                     linem_html = f.read()
                 self.assertEqual(re.findall(r"const\s+DAY_OFFSET\s*=\s*(\d+);", linem_html), ["4"])
             finally:
@@ -162,7 +162,7 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
                 filename = "anyone_but.html" if offset == 0 else f"anyone_but_d{offset}.html"
                 path = os.path.join(PROJECT_ROOT, lang_dir, filename)
                 self.assertTrue(os.path.exists(path), f"Missing compiled page: {path}")
-                with open(path, "r", encoding="utf-8") as f:
+                with open(path, encoding="utf-8") as f:
                     html = f.read()
                 matches = re.findall(r"const\s+DAY_OFFSET\s*=\s*(\d+);", html)
                 self.assertEqual(

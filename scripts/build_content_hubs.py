@@ -1762,13 +1762,13 @@ def format_eur(amount):
 
 
 def load_datasets(root_dir):
-    with open(os.path.join(root_dir, "games.json"), "r", encoding="utf-8") as f:
+    with open(os.path.join(root_dir, "games.json"), encoding="utf-8") as f:
         games = [g for g in json.load(f) if g.get("status") != "coming_soon"]
 
     # 1. Scorers by (league_prefix, season_label)
     scorers_by_league = defaultdict(lambda: defaultdict(dict))
     scorers_csv = os.path.join(root_dir, "daily_scorers_games.csv")
-    with open(scorers_csv, "r", encoding="utf-8") as f:
+    with open(scorers_csv, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             target = row.get("selected_target", "").strip()
             for cfg in LEAGUE_CONFIGS:
@@ -1787,7 +1787,7 @@ def load_datasets(root_dir):
     # 2. Transfers by selected_club (deduplicated by player_name + to_club + date)
     transfers_by_club = defaultdict(dict)
     transfers_csv = os.path.join(root_dir, "daily_transfer_games.csv")
-    with open(transfers_csv, "r", encoding="utf-8") as f:
+    with open(transfers_csv, encoding="utf-8") as f:
         for row in csv.DictReader(f):
             club = row.get("selected_club", "").strip()
             fee = float(row.get("transfer_fee") or 0)
@@ -1808,7 +1808,7 @@ def load_datasets(root_dir):
     # 3. Lin'em Up matches by competition_name
     linem_by_comp = defaultdict(list)
     linem_json = os.path.join(root_dir, "data", "daily_linem_up_games.json")
-    with open(linem_json, "r", encoding="utf-8") as f:
+    with open(linem_json, encoding="utf-8") as f:
         for m in json.load(f):
             comp = m.get("competition_name", "").strip()
             linem_by_comp[comp].append(m)
@@ -1818,7 +1818,7 @@ def load_datasets(root_dir):
     nat_total_rows = 0
     nat_csv = os.path.join(root_dir, "daily_nationality_transfer_games.csv")
     if os.path.exists(nat_csv):
-        with open(nat_csv, "r", encoding="utf-8") as f:
+        with open(nat_csv, encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 nat_total_rows += 1
                 nation = row.get("selected_nationality", "").strip()
@@ -1853,7 +1853,7 @@ def load_datasets(root_dir):
     passport_all_clubs = set()
     passport_csv = os.path.join(root_dir, "daily_passport_fc_games.csv")
     if os.path.exists(passport_csv):
-        with open(passport_csv, "r", encoding="utf-8") as f:
+        with open(passport_csv, encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 passport_total_rows += 1
                 nation = row.get("nationality", "").strip()
@@ -2337,7 +2337,7 @@ def _format_mode_list(names, is_es=False):
 
 
 def _load_live_games_fallback():
-    with open(os.path.join(_ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+    with open(os.path.join(_ROOT_DIR, "games.json"), encoding="utf-8") as f:
         return [g for g in json.load(f) if g.get("status") != "coming_soon"]
 
 
@@ -2348,7 +2348,7 @@ def _get_league_pack_total(league_slug, game_id):
     if not os.path.isfile(pack_path):
         return 0
     try:
-        with open(pack_path, "r", encoding="utf-8") as f:
+        with open(pack_path, encoding="utf-8") as f:
             pack = json.load(f)
         count = pack.get("count")
         if isinstance(count, int) and count > 0:

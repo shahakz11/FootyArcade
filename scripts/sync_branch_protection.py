@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""Validate, diff, and sync the versioned main branch protection ruleset via `gh api`.
+
+Usage:
+    python3 scripts/sync_branch_protection.py --validate
+    python3 scripts/sync_branch_protection.py --diff
+    python3 scripts/sync_branch_protection.py --apply
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_REPO = "shahakz11/FootyArcade"
+DEFAULT_SPEC_PATH = REPO_ROOT / ".github" / "rulesets" / "main-branch-protection.json"
+GITHUB_ACTIONS_INTEGRATION_ID = 15368
+GITHUB_API_VERSION = "2022-11-28"
+
+AGGREGATOR_WORKFLOWS: tuple[tuple[str, str], ...] = (
+    (".github/workflows/ci.yml", "ci-gate"),
+    (".github/workflows/lint.yml", "lint-gate"),
+    (".github/workflows/deploy.yml", "deploy-pr-gate"),
+)
+
+_JOB_HEADER_RE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$")
+_JOB_NAME_RE = re.compile(r"^    name:\s*(.+?)\s*(?:#.*)?$")
+
+
+def _strip_yaml_quotes(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        return value[1:-1]
+    return value
+
+
+def extract_job_name(workflow_text: str, target_job_id: str) -> str | None:
+    """Extract the `name:` field of `target_job_id` from a GitHub Actions workflow file."""
+    in_jobs = False
+    current_job: str | None = None
+
+    for line in workflow_text.splitlines():
+        if not in_jobs:
+            if line.strip() == "jobs:":
+                in_jobs = True
+            continue
+
+        if line and not line[0].isspace() and not line.startswith("#"):
+            break
+
+        job_match = _JOB_HEADER_RE.match(line)
+        if job_match:
+            current_job = job_match.group(1)
+            continue
+
+        if current_job == target_job_id:
+            name_match = _JOB_NAME_RE.match(line)
+            if name_match:
+                return _strip_yaml_quotes(name_match.group(1))
+
+    return None
+
+
+def extract_workflow_aggregator_names(repo_root: Path = REPO_ROOT) -> list[str]:
+    """Return the exact check names of the per-workflow aggregator jobs."""
+    names: list[str] = []
+    for rel_path, job_id in AGGREGATOR_WORKFLOWS:
+        workflow_path = repo_root / rel_path
+        if not workflow_path.is_file():
+            raise FileNotFoundError(f"Workflow file not found: {workflow_path}")
+        job_name = extract_job_name(workflow_path.read_text(encoding="utf-8"), job_id)
+        if not job_name:
+            raise ValueError(f"Could not find name for job {job_id!r} in {rel_path}")
+        names.append(job_name)
+    return names
+
+
+def load_ruleset_spec(spec_path: Path) -> dict[str, Any]:
+    """Load and parse the declarative ruleset JSON specification."""
+    data = json.loads(spec_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Ruleset spec at {spec_path} must be a JSON object")
+    return data
+
+
+def validate_ruleset_spec(
+    spec: dict[str, Any],
+    expected_contexts: list[str] | None = None,
+) -> list[str]:
+    """Validate a declarative GitHub branch ruleset specification and return any errors."""
+    errors: list[str] = []
+
+    name = spec.get("name")
+    if not isinstance(name, str) or not name.strip():
+        errors.append("Ruleset 'name' must be a non-empty string.")
+
+    if spec.get("target") != "branch":
+        errors.append(f"Ruleset 'target' must be 'branch' (got {spec.get('target')!r}).")
+
+    if spec.get("enforcement") != "active":
+        errors.append(f"Ruleset 'enforcement' must be 'active' (got {spec.get('enforcement')!r}).")
+
+    bypass_actors = spec.get("bypass_actors")
+    if not isinstance(bypass_actors, list) or len(bypass_actors) != 0:
+        errors.append(
+            "Ruleset 'bypass_actors' must be an empty list [] so administrators cannot "
+            "silently bypass required checks."
+        )
+
+    conditions = spec.get("conditions")
+    ref_name = conditions.get("ref_name") if isinstance(conditions, dict) else None
+    include_refs = ref_name.get("include") if isinstance(ref_name, dict) else None
+    exclude_refs = ref_name.get("exclude") if isinstance(ref_name, dict) else None
+    if not isinstance(include_refs, list) or "~DEFAULT_BRANCH" not in include_refs:
+        errors.append("Ruleset 'conditions.ref_name.include' must include '~DEFAULT_BRANCH'.")
+    if not isinstance(exclude_refs, list):
+        errors.append("Ruleset 'conditions.ref_name.exclude' must be a list.")
+
+    rules = spec.get("rules")
+    if not isinstance(rules, list) or not rules:
+        errors.append("Ruleset 'rules' must be a non-empty list.")
+        return errors
+
+    status_rules = [
+        rule
+        for rule in rules
+        if isinstance(rule, dict) and rule.get("type") == "required_status_checks"
+    ]
+    if len(status_rules) != 1:
+        errors.append(
+            f"Ruleset must define exactly one 'required_status_checks' rule (found {len(status_rules)})."
+        )
+        return errors
+
+    params = status_rules[0].get("parameters")
+    if not isinstance(params, dict):
+        errors.append("'required_status_checks' rule must define a 'parameters' object.")
+        return errors
+
+    if params.get("strict_required_status_checks_policy") is not True:
+        errors.append(
+            "'required_status_checks.parameters.strict_required_status_checks_policy' must be true."
+        )
+
+    checks = params.get("required_status_checks")
+    if not isinstance(checks, list) or not checks:
+        errors.append(
+            "'required_status_checks.parameters.required_status_checks' must be a non-empty list."
+        )
+        return errors
+
+    seen_contexts: list[str] = []
+    for idx, entry in enumerate(checks):
+        if not isinstance(entry, dict):
+            errors.append(f"required_status_checks[{idx}] must be an object.")
+            continue
+        context = entry.get("context")
+        integration_id = entry.get("integration_id")
+        if not isinstance(context, str) or not context.strip():
+            errors.append(f"required_status_checks[{idx}].context must be a non-empty string.")
+        else:
+            if context in seen_contexts:
+                errors.append(f"Duplicate required status check context: {context!r}.")
+            seen_contexts.append(context)
+        if integration_id != GITHUB_ACTIONS_INTEGRATION_ID:
+            errors.append(
+                f"required_status_checks[{idx}] ({context!r}) must set "
+                f"integration_id={GITHUB_ACTIONS_INTEGRATION_ID} (got {integration_id!r})."
+            )
+
+    if expected_contexts is not None:
+        if sorted(seen_contexts) != sorted(expected_contexts):
+            errors.append(
+                "Required status check contexts do not match workflow aggregator names: "
+                f"expected {expected_contexts!r}, got {seen_contexts!r}."
+            )
+
+    return errors
+
+
+def normalize_ruleset_for_comparison(raw: dict[str, Any]) -> dict[str, Any]:
+    """Normalize a local spec or GitHub API ruleset payload for deterministic comparison."""
+    conditions = raw.get("conditions") if isinstance(raw.get("conditions"), dict) else {}
+    ref_name = conditions.get("ref_name") if isinstance(conditions.get("ref_name"), dict) else {}
+    normalized_rules: list[dict[str, Any]] = []
+
+    for rule in raw.get("rules") or []:
+        if not isinstance(rule, dict):
+            continue
+        rule_type = rule.get("type")
+        params = rule.get("parameters")
+        if rule_type == "required_status_checks" and isinstance(params, dict):
+            checks = [
+                {
+                    "context": item.get("context"),
+                    "integration_id": item.get("integration_id"),
+                }
+                for item in (params.get("required_status_checks") or [])
+                if isinstance(item, dict)
+            ]
+            checks.sort(
+                key=lambda item: (str(item.get("context") or ""), item.get("integration_id") or 0)
+            )
+            normalized_rules.append(
+                {
+                    "type": "required_status_checks",
+                    "parameters": {
+                        "strict_required_status_checks_policy": bool(
+                            params.get("strict_required_status_checks_policy", False)
+                        ),
+                        "do_not_enforce_on_create": bool(
+                            params.get("do_not_enforce_on_create", False)
+                        ),
+                        "required_status_checks": checks,
+                    },
+                }
+            )
+        else:
+            entry: dict[str, Any] = {"type": rule_type}
+            if params is not None:
+                entry["parameters"] = params
+            normalized_rules.append(entry)
+
+    normalized_rules.sort(key=lambda item: str(item.get("type") or ""))
+
+    return {
+        "name": raw.get("name"),
+        "target": raw.get("target"),
+        "enforcement": raw.get("enforcement"),
+        "bypass_actors": list(raw.get("bypass_actors") or []),
+        "conditions": {
+            "ref_name": {
+                "include": list(ref_name.get("include") or []),
+                "exclude": list(ref_name.get("exclude") or []),
+            }
+        },
+        "rules": normalized_rules,
+    }
+
+
+def run_gh_api(
+    endpoint: str,
+    *,
+    method: str = "GET",
+    payload: dict[str, Any] | None = None,
+) -> Any:
+    """Invoke `gh api` and return parsed JSON output."""
+    cmd = [
+        "gh",
+        "api",
+        "-H",
+        "Accept: application/vnd.github+json",
+        "-H",
+        f"X-GitHub-Api-Version: {GITHUB_API_VERSION}",
+    ]
+    if method != "GET":
+        cmd.extend(["-X", method])
+    cmd.append(endpoint)
+
+    stdin_text: str | None = None
+    if payload is not None:
+        cmd.extend(["--input", "-"])
+        stdin_text = json.dumps(payload, indent=2) + "\n"
+
+    try:
+        completed = subprocess.run(
+            cmd,
+            input=stdin_text,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            "GitHub CLI ('gh') is not installed or not on PATH. "
+            "Install https://cli.github.com/ and authenticate with 'gh auth login'."
+        ) from exc
+
+    if completed.returncode != 0:
+        detail = (
+            completed.stderr.strip() or completed.stdout.strip() or f"exit {completed.returncode}"
+        )
+        raise RuntimeError(f"gh api {method} {endpoint} failed: {detail}")
+
+    stdout = completed.stdout.strip()
+    if not stdout:
+        return None
+    return json.loads(stdout)
+
+
+def fetch_live_ruleset(repo: str, ruleset_name: str) -> dict[str, Any] | None:
+    """Fetch the full live GitHub ruleset matching `ruleset_name`, or None if absent."""
+    rulesets = run_gh_api(f"repos/{repo}/rulesets")
+    if not isinstance(rulesets, list):
+        raise RuntimeError(
+            f"Unexpected response from repos/{repo}/rulesets: {type(rulesets).__name__}"
+        )
+
+    for item in rulesets:
+        if (
+            isinstance(item, dict)
+            and item.get("name") == ruleset_name
+            and item.get("target") == "branch"
+        ):
+            ruleset_id = item.get("id")
+            if ruleset_id is None:
+                return item
+            full_ruleset = run_gh_api(f"repos/{repo}/rulesets/{ruleset_id}")
+            if not isinstance(full_ruleset, dict):
+                raise RuntimeError(f"Unexpected response from repos/{repo}/rulesets/{ruleset_id}")
+            return full_ruleset
+
+    return None
+
+
+def diff_rulesets(desired: dict[str, Any], live: dict[str, Any] | None) -> tuple[bool, str]:
+    """Compare desired spec against live ruleset and return (in_sync, unified_diff)."""
+    desired_norm = normalize_ruleset_for_comparison(desired)
+    desired_lines = (json.dumps(desired_norm, indent=2, sort_keys=True) + "\n").splitlines(
+        keepends=True
+    )
+
+    if live is None:
+        live_lines = ["{}\n"]
+        diff_text = "".join(
+            difflib.unified_diff(
+                live_lines,
+                desired_lines,
+                fromfile="live (missing)",
+                tofile="desired (.github/rulesets/main-branch-protection.json)",
+            )
+        )
+        return False, diff_text
+
+    live_norm = normalize_ruleset_for_comparison(live)
+    if live_norm == desired_norm:
+        return True, ""
+
+    live_lines = (json.dumps(live_norm, indent=2, sort_keys=True) + "\n").splitlines(keepends=True)
+    diff_text = "".join(
+        difflib.unified_diff(
+            live_lines,
+            desired_lines,
+            fromfile=f"live (id={live.get('id')})",
+            tofile="desired (.github/rulesets/main-branch-protection.json)",
+        )
+    )
+    return False, diff_text
+
+
+def apply_ruleset(
+    repo: str,
+    desired: dict[str, Any],
+    live: dict[str, Any] | None,
+) -> tuple[str, dict[str, Any]]:
+    """Create or update the live GitHub repository ruleset via `gh api`."""
+    if live is None:
+        result = run_gh_api(f"repos/{repo}/rulesets", method="POST", payload=desired)
+        return "created", result if isinstance(result, dict) else {}
+
+    ruleset_id = live.get("id")
+    if ruleset_id is None:
+        raise RuntimeError("Live ruleset is missing 'id'; cannot update.")
+    result = run_gh_api(f"repos/{repo}/rulesets/{ruleset_id}", method="PUT", payload=desired)
+    return "updated", result if isinstance(result, dict) else {}
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Validate, diff, and sync .github/rulesets/main-branch-protection.json "
+            "against GitHub repository rulesets via `gh api`."
+        )
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--validate",
+        action="store_true",
+        help="Validate the local ruleset JSON spec and workflow aggregator parity offline.",
+    )
+    mode.add_argument(
+        "--diff",
+        action="store_true",
+        help="Compare the local ruleset spec against the live GitHub ruleset (default).",
+    )
+    mode.add_argument(
+        "--apply",
+        action="store_true",
+        help="Create or update the live GitHub ruleset to match the local spec (admin only).",
+    )
+    parser.add_argument(
+        "--repo",
+        default=DEFAULT_REPO,
+        help=f"GitHub repository in owner/repo format (default: {DEFAULT_REPO}).",
+    )
+    parser.add_argument(
+        "--spec",
+        type=Path,
+        default=DEFAULT_SPEC_PATH,
+        help=f"Path to declarative ruleset JSON spec (default: {DEFAULT_SPEC_PATH}).",
+    )
+    parser.add_argument(
+        "--skip-workflow-check",
+        action="store_true",
+        help="Skip cross-checking required status checks against .github/workflows/*.yml.",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+
+    try:
+        spec = load_ruleset_spec(args.spec)
+        expected_contexts = (
+            None if args.skip_workflow_check else extract_workflow_aggregator_names(REPO_ROOT)
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"❌ Failed to load ruleset configuration: {exc}", file=sys.stderr)
+        return 1
+
+    errors = validate_ruleset_spec(spec, expected_contexts=expected_contexts)
+    if errors:
+        print("❌ Ruleset specification validation failed:", file=sys.stderr)
+        for err in errors:
+            print(f"  - {err}", file=sys.stderr)
+        return 1
+
+    if args.validate:
+        print(f"✅ Ruleset specification {args.spec} is valid and matches workflow aggregators.")
+        return 0
+
+    ruleset_name = str(spec["name"])
+    try:
+        live = fetch_live_ruleset(args.repo, ruleset_name)
+    except RuntimeError as exc:
+        print(f"❌ {exc}", file=sys.stderr)
+        return 1
+
+    in_sync, diff_text = diff_rulesets(spec, live)
+
+    if args.apply:
+        if in_sync and live is not None:
+            print(
+                f"✅ Live ruleset {ruleset_name!r} (id={live.get('id')}) on {args.repo} "
+                "is already in sync."
+            )
+            return 0
+        try:
+            action, result = apply_ruleset(args.repo, spec, live)
+        except RuntimeError as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            return 1
+        print(
+            f"✅ Successfully {action} ruleset {ruleset_name!r} (id={result.get('id')}) "
+            f"on {args.repo}."
+        )
+        return 0
+
+    # Default mode: --diff
+    if in_sync and live is not None:
+        print(
+            f"✅ Live ruleset {ruleset_name!r} (id={live.get('id')}) on {args.repo} "
+            "matches the versioned specification."
+        )
+        return 0
+
+    print(
+        f"⚠️ Live ruleset {ruleset_name!r} on {args.repo} is out of sync with {args.spec}:",
+        file=sys.stderr,
+    )
+    print(diff_text, file=sys.stderr, end="")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
