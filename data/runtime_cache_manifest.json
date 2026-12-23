@@ -16,8 +16,8 @@
     "var-R3ZH2ATP.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "8fc953a685769643",
-    "games/footy-shell.min.js": "3e50aa3783ee6ac0",
+    "games/footy-ui.min.js": "3bc46e06cce153cc",
+    "games/footy-shell.min.js": "4a1cb208312504cc",
     "games/footy-ui.min.css": "212140a3fcfe6c2f",
     "games/footy-ui-deferred.min.css": "488f8b1cf982deeb",
     "games/footy-i18n.en.min.js": "df93f04400383c19",
@@ -29,5 +29,5 @@
     "games/footy-top10-engine.min.js": "8e28b3e8f9f767bd",
     "games/footy-scorecard-image.min.js": "49414431da541b22"
   },
-  "runtimeFingerprint": "3c0c93c03be5679a"
+  "runtimeFingerprint": "9694d1a05279c82a"
 }

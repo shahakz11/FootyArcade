@@ -619,19 +619,28 @@ async function run() {
     assert.strictEqual(nav.backHref, 'top_transfers_d1.html');
     assert.strictEqual(backBtn.getAttribute('href'), 'top_transfers_d1.html');
 
-    // Also verify modular ESM sources use Object.assign(global.FootyUI || {}, ...)
+    // Also verify shared runtime bootstrap uses Object.assign(global.FootyUI || {}, ...)
+    // and both modular ESM entrypoints delegate to bootstrapFootyRuntime
+    const bootstrapSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'runtime-bootstrap.js'),
+      'utf8'
+    );
     const uiIndexSrc = fs.readFileSync(
       path.join(ROOT, 'src', 'footy-ui', 'js', 'index.js'),
       'utf8'
     );
     const shellSrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-ui', 'js', 'shell.js'), 'utf8');
     assert.ok(
-      uiIndexSrc.includes('global.FootyUI = Object.assign(global.FootyUI || {}, {'),
-      'src/footy-ui/js/index.js must merge global.FootyUI with Object.assign'
+      /global\.FootyUI\s*=\s*Object\.assign\(\s*global\.FootyUI\s*\|\|\s*\{\},/.test(bootstrapSrc),
+      'src/footy-ui/js/runtime-bootstrap.js must merge global.FootyUI with Object.assign'
     );
     assert.ok(
-      shellSrc.includes('global.FootyUI = Object.assign(global.FootyUI || {}, {'),
-      'src/footy-ui/js/shell.js must merge global.FootyUI with Object.assign'
+      uiIndexSrc.includes('bootstrapFootyRuntime('),
+      'src/footy-ui/js/index.js must delegate FootyUI bootstrap to bootstrapFootyRuntime'
+    );
+    assert.ok(
+      shellSrc.includes('bootstrapFootyRuntime('),
+      'src/footy-ui/js/shell.js must delegate FootyUI bootstrap to bootstrapFootyRuntime'
     );
   });
 

@@ -14,28 +14,16 @@
 import {
   $id,
   _once,
-  enforceCanonicalDomain,
   isSpanishLocale,
   _tKey,
   createHeaderIconBtn,
   ICON_EMOJI_EVENTS,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
-  mountFeedbackTrigger,
-  initAccentColor,
-  todayStr,
   formatSolveTime,
-  prefersReducedMotion,
-  scrollToElement,
-  DISPLAY_PREFS_STORAGE_KEY,
-  getDisplayMode,
-  getDisplayPrefs,
-  setDisplayPrefs,
-  applyDisplayPrefs,
   playSfx,
   isPendingLeagueLoad,
   buildEmojiGrid,
-  remapEmojiGrid,
 } from './core.js';
 import { runtimeState, varState } from './state.js';
 import {
@@ -48,7 +36,7 @@ import {
   isPlayerMatch,
   dedupePlayers,
 } from './normalization.js';
-import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum } from './registry.js';
+import { GAMES_REGISTRY } from './registry.js';
 import { FootyCatalog } from './catalog.js';
 import {
   FootyAnnouncer,
@@ -57,7 +45,7 @@ import {
   preserveFocusOnRemoval,
   showGuessError,
 } from './accessibility.js';
-import { toast, notifyLoadError, _bindLazy } from './notifications.js';
+import { notifyLoadError } from './notifications.js';
 import { FootyDropdown, formatPlayerBadge, reportCatalogError } from './dropdown.js';
 import {
   FootyLives,
@@ -77,22 +65,15 @@ import {
   createSolveTimer,
 } from './lives.js';
 import { FootyStorage } from './storage.js';
-import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
 import {
-  getUrlSource,
-  getVisitorId,
-  getSessionId,
   getActiveGameMetadata,
-  replayOfflineTelemetryQueue,
-  flushAnalyticsBatch,
   isPassAndPlayActive,
   trackEvent,
   bindGameStartListeners,
-  initDelegatedAnalyticsTracking,
-  initLanguageSwitcher,
 } from './analytics.js';
-import { FootyDailyProgress, initGameSuggestions, autoInitSuggestions } from './daily-progress.js';
+import { initGameSuggestions, autoInitSuggestions } from './daily-progress.js';
 import { ensurePwaPromptBuffer } from './pwa-prompt-buffer.js';
+import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 ensurePwaPromptBuffer();
 
@@ -100,8 +81,6 @@ if (import.meta.url) {
   runtimeState.entryScriptUrl = import.meta.url;
 }
 
-const CHALLENGE_SCHEMA_VERSION = 2;
-const CHALLENGE_NAME_STORAGE_KEY = 'fa_challenge_name';
 const ONBOARDING_REGISTRY = {};
 
 // Cached dynamic imports grouped by on-demand feature
@@ -112,7 +91,7 @@ const loadVar = _once(() => import('./var.js'));
 const loadShare = _once(() => import('./share.js'));
 const loadChallenge = _once(() =>
   import('./challenge.js').then((mod) => {
-    if (typeof window !== 'undefined' && window.FootyUI) window.FootyUI._challengeApi = mod;
+    if (window.FootyUI) window.FootyUI._challengeApi = mod;
     return mod;
   })
 );
@@ -165,23 +144,15 @@ function FootyModal(cfg) {
 }
 
 function scheduleModalPrefetch() {
-  if (
-    typeof document === 'undefined' ||
-    typeof window === 'undefined' ||
-    runtimeState.modalPrefetchScheduled ||
-    !$id('result-modal')
-  ) {
-    return;
-  }
+  if (runtimeState.modalPrefetchScheduled || !$id('result-modal')) return;
   runtimeState.modalPrefetchScheduled = true;
   const evs = ['pointerdown', 'keydown'];
   const onFirstInteract = () => {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
     const run = () => loadModal().catch(_noop);
-    window.requestIdleCallback
-      ? window.requestIdleCallback(run, { timeout: 4000 })
-      : setTimeout(run, 1500);
+    const ric = window.requestIdleCallback;
+    ric ? ric(run, { timeout: 4000 }) : setTimeout(run, 1500);
   };
   evs.forEach((ev) =>
     document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
@@ -214,33 +185,19 @@ function shouldAutoOpenHowToPlayLight(id) {
   }
 }
 
-function hasSignal(searchRe, hashRe, prefix) {
+function hasSignal(searchRe, hashRe, prefixRe) {
   try {
     const { hash = '', search = '' } = window.location || {};
     if (searchRe.test(search) || hashRe.test(hash)) return true;
     for (let i = 0; i < sessionStorage.length; i++) {
-      if (String(sessionStorage.key(i) || '').startsWith(prefix)) return true;
+      if (prefixRe.test(sessionStorage.key(i) || '')) return true;
     }
   } catch (_) {}
   return false;
 }
 
-const hasPendingOpenChallengeSignal = () =>
-  hasSignal(/[?&](?:oc=|mode=open-challenge)/, /[#&]oc=/, 'fa_oc_scope_');
-
-const hasPendingPassAndPlaySignal = () => {
-  try {
-    return /[?&]mode=pass-and-play(?:&|$)/.test(window.location?.search || '');
-  } catch (_) {
-    return false;
-  }
-};
-
-const hasPendingChallengeSignal = () =>
-  hasPendingOpenChallengeSignal() || hasSignal(/[?#&]c=/, /[#&]c=/, 'fa_challenge_');
-
-function mountOpenChallengeTrigger(showLobbyBtn) {
-  if (typeof document === 'undefined' || !resolveGameIdLight()) return;
+function mountOpenChallengeTrigger(showLobbyBtn, gameId) {
+  if (!gameId) return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
   const onClick = (b) =>
     _openLazy(loadChallenge, (m) =>
@@ -271,58 +228,15 @@ function mountOpenChallengeTrigger(showLobbyBtn) {
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _openLazy(loadSettings, (m) => m.openSettingsModal(b)));
 
-const resolveStatsGameIdLight = () =>
-  getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : resolveGameIdLight();
+const _te = (name) => (params) => trackEvent(name, params);
 
-function mountStatsTrigger() {
-  const gameId = resolveStatsGameIdLight();
-  if (gameId) {
-    _mountStatsTrigger(gameId, (b) => _openLazy(loadStats, (m) => m.openStatsModal(gameId, b)));
-  }
-}
-
-function initFootyUIRuntime(global) {
-  if (enforceCanonicalDomain()) {
-    return;
-  }
-
-  bindGameStartListeners();
-  if (!runtimeState.delegatedTriggers && typeof document !== 'undefined') {
-    runtimeState.delegatedTriggers = true;
-    document.addEventListener?.('click', (e) => {
-      const t = e?.target;
-      const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-        '#fa-feedback-btn,[data-action="open-feedback"],#how-to-play-btn,#lobby-stats-btn,[data-action="open-lobby-stats"]'
-      );
-      if (!el) return;
-      if (el.id === 'how-to-play-btn') {
-        _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
-      } else if (
-        el.id === 'lobby-stats-btn' ||
-        el.getAttribute?.('data-action') === 'open-lobby-stats'
-      ) {
-        e.preventDefault?.();
-        _openLazy(loadStats, (m) => m.openStatsModal('lobby', el));
-      } else {
-        if (el.id !== 'fa-feedback-btn') e.preventDefault?.();
-        _openLazy(loadFeedback, (m) => m.openFeedback(el));
-      }
-    });
-  }
-
-  const _te = (name) => (params) => trackEvent(name, params);
-
-  // ────────────────────────────────────────────────────────
-  // Public API
-  // ────────────────────────────────────────────────────────
-  global.FootyUI = Object.assign(global.FootyUI || {}, {
-    FootyAnnouncer,
-    announce: (...a) => FootyAnnouncer.announce(...a),
+bootstrapFootyRuntime(
+  window,
+  {
     announceHint: (...a) => FootyAnnouncer.announceHint(...a),
     announceReveal: (...a) => FootyAnnouncer.announceReveal(...a),
     FootyCatalog,
     loadCatalog: (type) => FootyCatalog.loadSeed(type),
-    FootyDialog,
     moveFocusSafely,
     preserveFocusOnRemoval,
     FootyDropdown,
@@ -330,33 +244,20 @@ function initFootyUIRuntime(global) {
     reportCatalogError,
     FootyLives,
     FootyModal,
-    FootyStorage,
     createSolveTimer,
     FootyWrongGuesses,
     buildBackInTimeLinks,
-    initAccentColor,
     initGameNote,
-    isSpanishLocale,
     showGuessError,
     shakeElement,
-    getUrlSource,
-    getDisplayMode,
-    replayOfflineTelemetryQueue,
     buildEmojiGrid,
-    remapEmojiGrid,
     formatFee,
     formatCompetition,
     formatMatchDate,
-    todayStr,
     formatSolveTime,
-    toast,
-    notifyLoadError,
     confirm: (opts) => _openLazy(loadModal, (m) => m.confirmModal(opts)),
-    getActiveGameMetadata,
     createVarLifecycleController,
     getVarState: () => varState,
-    flushAnalyticsBatch,
-    trackEvent,
     trackGuess: (params) => {
       if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
       return trackEvent('guess', params);
@@ -372,8 +273,6 @@ function initFootyUIRuntime(global) {
     resolveOverrideSteps,
     resolveOverridePlayerId,
     upsertOverridePlayer,
-    getVisitorId,
-    getSessionId,
     normalizeStr,
     CLUB_ALIASES,
     canonicalClub,
@@ -382,31 +281,18 @@ function initFootyUIRuntime(global) {
     isClubMatch,
     isPlayerMatch,
     dedupePlayers,
-    initLanguageSwitcher,
     ONBOARDING_REGISTRY,
     resolveOnboardingGameId: resolveGameIdLight,
     shouldAutoOpenHowToPlay: shouldAutoOpenHowToPlayLight,
-    DISPLAY_PREFS_STORAGE_KEY,
-    getDisplayPrefs,
-    setDisplayPrefs,
-    applyDisplayPrefs,
     initDisplaySettings: mountSettingsTrigger,
-    CHALLENGE_SCHEMA_VERSION,
-    CHALLENGE_NAME_STORAGE_KEY,
+    CHALLENGE_SCHEMA_VERSION: 2,
+    CHALLENGE_NAME_STORAGE_KEY: 'fa_challenge_name',
     _loadChallenge: loadChallenge,
     initGameSuggestions,
-    GAMES_REGISTRY,
-    FootyDailyProgress,
-    isNewGame,
-    getGamePuzzleNum,
-    prefersReducedMotion,
-    scrollToElement,
     renderOutcomeBadge,
     playSfx,
-    FootyConsent,
-  });
-
-  for (const [load, names] of [
+  },
+  [
     [
       loadShare,
       'share,shareWhatsApp,shareImage,shareOpenChallengeImage,buildShareText,buildShareUrl',
@@ -427,58 +313,79 @@ function initFootyUIRuntime(global) {
       loadChallenge,
       'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,hasSubmittedOpenChallenge,getOpenChallengeSyncState,retryPendingOpenChallengeSync,getOpenChallengeSyncCopy,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
     ],
-  ]) {
-    _bindLazy(global.FootyUI, load, names);
-  }
-
-  global.FootyConsent = FootyConsent;
-
-  // DOM Ready Auto-initializations
-  const _bootFootyUI = () => {
-    FootyAnnouncer.init();
+  ],
+  () => {
+    bindGameStartListeners();
+    if (!runtimeState.delegatedTriggers) {
+      runtimeState.delegatedTriggers = true;
+      document.addEventListener?.('click', (e) => {
+        const t = e?.target;
+        const el = (t?.closest ? t : t?.parentNode)?.closest?.(
+          '#fa-feedback-btn,[data-action="open-feedback"],#how-to-play-btn,#lobby-stats-btn,[data-action="open-lobby-stats"]'
+        );
+        if (!el) return;
+        const id = el.id;
+        if (id === 'how-to-play-btn') {
+          _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
+        } else {
+          if (id !== 'fa-feedback-btn') e.preventDefault?.();
+          if (id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats') {
+            _openLazy(loadStats, (m) => m.openStatsModal('lobby', el));
+          } else {
+            _openLazy(loadFeedback, (m) => m.openFeedback(el));
+          }
+        }
+      });
+    }
+  },
+  () => {
     const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
-    const hasActiveLeague = Boolean(global.FootyLeagueMode?.active);
-    if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
-    initAnalyticsAndConsent();
-    if (
-      !FootyConsent.getConsent() &&
-      /utm_medium=outreach_email/i.test(global.location?.search || '')
-    ) {
-      _runLazy(loadFeedback, (m) => m.trackOutreachReferralLanding());
-    }
-    if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
-    mountFeedbackTrigger();
-    if ($id('contact-form') || $id('report-bug-form')) {
-      loadFeedback()
-        .then((m) => m.initSupportForms())
-        .catch(_noop);
-    }
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const regSW = () => navigator.serviceWorker.register('/sw.js').catch(_noop);
-      if (document.readyState === 'complete') regSW();
-      else window.addEventListener('load', regSW, { once: true });
-    }
+    const lm = window.FootyLeagueMode;
+    if (lm) lm.pendingLoad = pendingLeague;
+    return !pendingLeague && !lm?.active;
+  },
+  () => _runLazy(loadFeedback, (m) => m.trackOutreachReferralLanding()),
+  null,
+  () =>
+    loadFeedback()
+      .then((m) => m.initSupportForms())
+      .catch(_noop),
+  () =>
     loadPwa()
       .then((m) => m.initPWAInstall(true))
-      .catch(_noop);
-    initLanguageSwitcher();
-    initDelegatedAnalyticsTracking();
+      .catch(_noop),
+  (daily) => {
+    const gameId = resolveGameIdLight();
     const htpModal = $id('how-to-play-modal');
     if (
       htpModal &&
       !htpModal.dataset?.htp &&
-      !hasPendingOpenChallengeSignal() &&
-      !hasPendingPassAndPlaySignal() &&
-      shouldAutoOpenHowToPlayLight(resolveGameIdLight())
+      !hasSignal(
+        /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+        /[#&]oc=/,
+        /^fa_oc_scope_/
+      ) &&
+      shouldAutoOpenHowToPlayLight(gameId)
     ) {
       _runLazy(loadOnboarding, (m) => m.initHowToPlay());
     }
-    mountStatsTrigger();
-    mountOpenChallengeTrigger(!pendingLeague && !hasActiveLeague);
+    const statsGameId = getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : gameId;
+    if (statsGameId) {
+      _mountStatsTrigger(statsGameId, (b) =>
+        _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b))
+      );
+    }
+    mountOpenChallengeTrigger(daily, gameId);
     mountSettingsTrigger();
     scheduleModalPrefetch();
-    if (!pendingLeague && !hasActiveLeague) {
-      if (hasPendingChallengeSignal()) {
+    if (daily) {
+      if (
+        hasSignal(
+          /[?&](?:oc=|c=|mode=open-challenge)/,
+          /[#&](?:oc|c)=/,
+          /^fa_(?:oc_scope|challenge)_/
+        )
+      ) {
         _runLazy(loadChallenge, (m) => {
           m.initOpenChallenge();
           m.initChallenge();
@@ -486,12 +393,6 @@ function initFootyUIRuntime(global) {
       }
       autoInitSuggestions();
     }
-  };
-  if (document.readyState === 'loading' || document.readyState === 'interactive') {
-    document.addEventListener('DOMContentLoaded', _bootFootyUI);
-  } else {
-    _bootFootyUI();
-  }
-}
-
-initFootyUIRuntime(window);
+  },
+  true
+);
