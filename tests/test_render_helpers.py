@@ -362,7 +362,7 @@ class TestGetNMinus2Date(unittest.TestCase):
 class TestFfmpegCommandBuilders(unittest.TestCase):
     def test_render_ugc_short_guards_loop_audio_for_bed_fallback(self):
         ugc_path = os.path.join(BASE_DIR, "render_ugc_short.py")
-        with open(ugc_path, "r", encoding="utf-8") as f:
+        with open(ugc_path, encoding="utf-8") as f:
             source = f.read()
         tree = ast.parse(source, filename="render_ugc_short.py")
 
@@ -725,7 +725,7 @@ class TestNoDuplicateDefinitionsInRenderScripts(unittest.TestCase):
     def test_zero_local_helper_definitions_remain(self):
         for rel_path in self.ROOT_RENDER_SCRIPTS:
             full_path = os.path.join(BASE_DIR, rel_path)
-            with open(full_path, "r", encoding="utf-8") as f:
+            with open(full_path, encoding="utf-8") as f:
                 tree = ast.parse(f.read(), filename=rel_path)
 
             defined_funcs = {
@@ -991,7 +991,7 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
                 [{"start": 0.25, "end": 2.1, "text": "Casillas or Courtois? Courtois!"}],
                 ass_path,
             )
-            content = open(ass_path, "r", encoding="utf-8").read()
+            content = open(ass_path, encoding="utf-8").read()
             self.assertIn("PlayResX: 1080", content)
             self.assertIn("PlayResY: 1920", content)
             self.assertIn("Space Grotesk", content)

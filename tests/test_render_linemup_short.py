@@ -190,7 +190,7 @@ class TestAssetValidation(unittest.TestCase):
 
     def test_validate_assets_day_1_all_present(self):
         real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
-        with open(real_day_1, "r", encoding="utf-8") as f:
+        with open(real_day_1, encoding="utf-8") as f:
             payload = json.load(f)
 
         is_valid, missing = validate_assets(payload, workspace_root=WORKSPACE_ROOT)

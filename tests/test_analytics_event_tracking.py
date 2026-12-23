@@ -341,7 +341,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
         gas_rel = "google-apps-script.js"
         gas_path = os.path.join(REPO_ROOT, gas_rel)
-        with open(gas_path, "r", encoding="utf-8") as f:
+        with open(gas_path, encoding="utf-8") as f:
             gas_content = f.read()
 
         for header in expected_headers:
@@ -410,7 +410,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
     def test_footy_ui_tracking_exports_and_helpers(self):
         """Verify games/footy-ui.js exports semantic event helper functions and handles event payloads."""
         footy_ui_path = os.path.join(REPO_ROOT, "games", "footy-ui.js")
-        with open(footy_ui_path, "r", encoding="utf-8") as f:
+        with open(footy_ui_path, encoding="utf-8") as f:
             ui_content = f.read()
 
         self.assertIn("puzzleId", ui_content)
@@ -442,7 +442,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
     def test_all_12_mode_templates_analytics_contract(self):
         """Parameterized contract test covering all 12 Arcade mode templates."""
-        with open(os.path.join(REPO_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
         registry_modes = tuple(sorted(g["id"] for g in games))
         self.assertEqual(
@@ -457,14 +457,14 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             with self.subTest(mode=mode):
                 full_path = os.path.join(REPO_ROOT, rel_path)
                 self.assertTrue(os.path.exists(full_path), f"Missing template {rel_path}")
-                with open(full_path, "r", encoding="utf-8") as f:
+                with open(full_path, encoding="utf-8") as f:
                     content = f.read()
                 self.assertIn(
                     f"engines/{mode}.min.js?v=",
                     content,
                     f"{rel_path} missing versioned engines/{mode}.min.js include",
                 )
-                with open(os.path.join(REPO_ROOT, mode_engine_rel), "r", encoding="utf-8") as mef:
+                with open(os.path.join(REPO_ROOT, mode_engine_rel), encoding="utf-8") as mef:
                     mode_engine_content = mef.read()
 
                 if mode in TOP10_ENGINE_MODES:
@@ -479,7 +479,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                         f"{mode_engine_rel} missing FootyTop10.init call",
                     )
                     engine_rel = "games/footy-top10-engine.js"
-                    with open(os.path.join(REPO_ROOT, engine_rel), "r", encoding="utf-8") as ef:
+                    with open(os.path.join(REPO_ROOT, engine_rel), encoding="utf-8") as ef:
                         engine_content = ef.read()
                     track_target_path = engine_rel
                     track_target_content = engine_content
@@ -531,7 +531,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
     def test_passport_fc_template_feedback_toasts(self):
         """Verify src/engines/passport_fc.js retains success and failure feedback toasts."""
         path = os.path.join(REPO_ROOT, "src", "engines", "passport_fc.js")
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             content = f.read()
 
         # Verify success feedback toast on right answer (Task #35)
@@ -545,9 +545,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             tmpl_rel = f"templates/{mode}_template.html"
             engine_rel = f"src/engines/{mode}.js"
             with self.subTest(mode=mode):
-                with open(os.path.join(REPO_ROOT, tmpl_rel), "r", encoding="utf-8") as f:
+                with open(os.path.join(REPO_ROOT, tmpl_rel), encoding="utf-8") as f:
                     tmpl_content = f.read()
-                with open(os.path.join(REPO_ROOT, engine_rel), "r", encoding="utf-8") as f:
+                with open(os.path.join(REPO_ROOT, engine_rel), encoding="utf-8") as f:
                     content = f.read()
                 self.assertGreaterEqual(content.count("FootyUI.trackGuess("), 3)
                 self.assertIn("isDuplicate: true", content)
@@ -559,7 +559,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
     def test_all_24_compiled_daily_mode_pages_have_full_funnel_coverage(self):
         """Verify 100% core gameplay funnel coverage and call-signature contracts across all 24 EN and ES daily mode pages."""
-        with open(os.path.join(REPO_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, "games.json"), encoding="utf-8") as f:
             games = json.load(f)
 
         self.assertEqual(len(games), 12, f"Expected 12 games in games.json, found {len(games)}")
@@ -568,13 +568,13 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         for g in games:
             game_id = g["id"]
             mode_engine_rel = f"src/engines/{game_id}.js"
-            with open(os.path.join(REPO_ROOT, mode_engine_rel), "r", encoding="utf-8") as mef:
+            with open(os.path.join(REPO_ROOT, mode_engine_rel), encoding="utf-8") as mef:
                 mode_engine_content = mef.read()
             for rel_path in (f"games/{game_id}.html", f"es/games/{game_id}.html"):
                 with self.subTest(page=rel_path):
                     full_path = os.path.join(REPO_ROOT, rel_path)
                     self.assertTrue(os.path.exists(full_path), f"Missing compiled page {rel_path}")
-                    with open(full_path, "r", encoding="utf-8") as f:
+                    with open(full_path, encoding="utf-8") as f:
                         content = f.read()
                     self.assertIn(
                         f"engines/{game_id}.min.js?v=",
@@ -594,7 +594,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                             f"{mode_engine_rel} missing FootyTop10.init call",
                         )
                         engine_rel = "games/footy-top10-engine.js"
-                        with open(os.path.join(REPO_ROOT, engine_rel), "r", encoding="utf-8") as ef:
+                        with open(os.path.join(REPO_ROOT, engine_rel), encoding="utf-8") as ef:
                             track_target_content = ef.read()
                         track_target_path = engine_rel
                     else:
@@ -633,7 +633,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
     def test_puzzle_id_injection_and_template_definitions(self):
         """Verify fetch_daily.py compiles PUZZLE_ID and game engines define puzzleId / PUZZLE_ID."""
         fetch_daily_path = os.path.join(REPO_ROOT, "fetch_daily.py")
-        with open(fetch_daily_path, "r", encoding="utf-8") as f:
+        with open(fetch_daily_path, encoding="utf-8") as f:
             fetch_content = f.read()
         self.assertIn("const PUZZLE_ID", fetch_content)
         self.assertIn("PUZZLE_ID", fetch_content)
@@ -649,14 +649,14 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
         for eng_rel in engines_to_check:
             full_path = os.path.join(REPO_ROOT, eng_rel)
-            with open(full_path, "r", encoding="utf-8") as f:
+            with open(full_path, encoding="utf-8") as f:
                 content = f.read()
             self.assertIn("puzzleId", content, f"Missing puzzleId definition in {eng_rel}")
 
     def test_traffic_source_collection_and_mapping(self):
         """Verify getUrlSource collects google, instagram, tiktok, youtube, etc. and GAS maps it to Events sheet."""
         footy_ui_path = os.path.join(REPO_ROOT, "games", "footy-ui.js")
-        with open(footy_ui_path, "r", encoding="utf-8") as f:
+        with open(footy_ui_path, encoding="utf-8") as f:
             ui_content = f.read()
 
         # Check that getUrlSource checks utm_source, referrer, and key platforms
@@ -670,7 +670,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
         # Check GAS mapping
         gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
-        with open(gas_path, "r", encoding="utf-8") as f:
+        with open(gas_path, encoding="utf-8") as f:
             gas_content = f.read()
 
         self.assertIn("URL Source", gas_content)
@@ -687,7 +687,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             if not fname.endswith(".js"):
                 continue
             full_path = os.path.join(engines_dir, fname)
-            with open(full_path, "r", encoding="utf-8") as f:
+            with open(full_path, encoding="utf-8") as f:
                 content = f.read()
 
             for match in track_call_re.finditer(content):
@@ -705,7 +705,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             if not fname.endswith(".js"):
                 continue
             full_path = os.path.join(engines_dir, fname)
-            with open(full_path, "r", encoding="utf-8") as f:
+            with open(full_path, encoding="utf-8") as f:
                 content = f.read()
 
             if "modal.show(" in content:
@@ -729,12 +729,10 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         )
         suffixes = [""] + [f"_d{d}" for d in range(1, 8)]
 
-        with open(
-            os.path.join(REPO_ROOT, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(REPO_ROOT, "src", "engines", "linem_up.js"), encoding="utf-8") as f:
             linem_engine = f.read()
         with open(
-            os.path.join(REPO_ROOT, "src", "engines", "played_with.js"), "r", encoding="utf-8"
+            os.path.join(REPO_ROOT, "src", "engines", "played_with.js"), encoding="utf-8"
         ) as f:
             pw_engine = f.read()
 
@@ -759,7 +757,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         for prefix in ("games", os.path.join("es", "games")):
             for suffix in suffixes:
                 linem_rel = os.path.join(prefix, f"linem_up{suffix}.html")
-                with open(os.path.join(REPO_ROOT, linem_rel), "r", encoding="utf-8") as f:
+                with open(os.path.join(REPO_ROOT, linem_rel), encoding="utf-8") as f:
                     linem_html = f.read()
                 self.assertIn(
                     "engines/linem_up.min.js?v=",
@@ -768,7 +766,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 )
 
                 pw_rel = os.path.join(prefix, f"played_with{suffix}.html")
-                with open(os.path.join(REPO_ROOT, pw_rel), "r", encoding="utf-8") as f:
+                with open(os.path.join(REPO_ROOT, pw_rel), encoding="utf-8") as f:
                     pw_html = f.read()
                 self.assertIn(
                     "engines/played_with.min.js?v=",
@@ -781,7 +779,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         import tempfile
         import fetch_daily
 
-        with open(os.path.join(REPO_ROOT, "games.json"), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, "games.json"), encoding="utf-8") as f:
             all_games = json.load(f)
         top_transfers_cfg = next(g for g in all_games if g["id"] == "top_transfers")
 
@@ -814,19 +812,16 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
                 with open(
                     os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers.html"),
-                    "r",
                     encoding="utf-8",
                 ) as f:
                     live_en = f.read()
                 with open(
                     os.path.join(fetch_daily.ES_OUTPUT_DIR, "top_transfers.html"),
-                    "r",
                     encoding="utf-8",
                 ) as f:
                     live_es = f.read()
                 with open(
                     os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers_d1.html"),
-                    "r",
                     encoding="utf-8",
                 ) as f:
                     d1_en = f.read()
@@ -849,7 +844,6 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 # EN & ES shells load external engine (which boots via FootyUI.bootGamePermalink) and keep canonical live URLs
                 with open(
                     os.path.join(REPO_ROOT, "src", "engines", "top_transfers.js"),
-                    "r",
                     encoding="utf-8",
                 ) as ef:
                     tt_engine = ef.read()
@@ -898,7 +892,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         )
 
         for rel_path, save_call in affected_specs:
-            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
                 content = f.read()
 
             matches = [
@@ -953,7 +947,6 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         # Played With specific guards: wrongGuessesList & revealedClues before trackGuess, and endGame gameOver guard
         with open(
             os.path.join(REPO_ROOT, "src", "engines", "played_with.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             pw_content = f.read()
@@ -989,7 +982,6 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         # Defensive fallback: GAME_START_TRIGGER_EVENTS in analytics.js includes 'game_end'
         with open(
             os.path.join(REPO_ROOT, "src", "footy-ui", "js", "analytics.js"),
-            "r",
             encoding="utf-8",
         ) as f:
             analytics_src = f.read()
@@ -1018,7 +1010,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
         for rel_path in pages:
             with self.subTest(page=rel_path):
-                with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
                     html = f.read()
                 self.assertIn(
                     f"engines/{mode}.min.js?v=",
@@ -1031,7 +1023,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         """Verify Played With captures clueStep before mutating revealedClues and tracks duplicate guesses in its engine and minified bundle."""
         engine_rel = "src/engines/played_with.js"
         min_rel = "games/engines/played_with.min.js"
-        with open(os.path.join(REPO_ROOT, engine_rel), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, engine_rel), encoding="utf-8") as f:
             content = f.read()
 
         submit_guess_idx = content.find("async function submitGuess()")
@@ -1124,7 +1116,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             f"{engine_rel} wrong trackGuess must not pass mutated revealedClues.length",
         )
 
-        with open(os.path.join(REPO_ROOT, min_rel), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, min_rel), encoding="utf-8") as f:
             min_content = f.read()
         self.assertIn(
             "isDuplicate:!0",
@@ -1137,7 +1129,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         """Verify Line'm Up emits canonical outcomes, preserves surrender UX/trackGiveUp, and tracks all 3 duplicate-guess branches."""
         engine_rel = "src/engines/linem_up.js"
         min_rel = "games/engines/linem_up.min.js"
-        with open(os.path.join(REPO_ROOT, engine_rel), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, engine_rel), encoding="utf-8") as f:
             content = f.read()
 
         self.assertNotIn(
@@ -1195,7 +1187,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             f"{engine_rel} must emit FootyUI.trackGuess with isCorrect: false and isDuplicate: true in all 3 duplicate branches",
         )
 
-        with open(os.path.join(REPO_ROOT, min_rel), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, min_rel), encoding="utf-8") as f:
             min_content = f.read()
         self.assertNotIn("'giveup'", min_content, f"{min_rel} must not contain 'giveup'")
         self.assertNotIn('"giveup"', min_content, f'{min_rel} must not contain "giveup"')
@@ -1210,7 +1202,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         """Verify This and That uses canonical trackHint keys and tracks duplicate guesses in its engine and minified bundle."""
         engine_rel = "src/engines/this_and_that.js"
         min_rel = "games/engines/this_and_that.min.js"
-        with open(os.path.join(REPO_ROOT, engine_rel), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, engine_rel), encoding="utf-8") as f:
             content = f.read()
 
         hint_calls = [
@@ -1268,7 +1260,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             f"{engine_rel} must emit FootyUI.trackGuess with isDuplicate: true and isCorrect: false",
         )
 
-        with open(os.path.join(REPO_ROOT, min_rel), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, min_rel), encoding="utf-8") as f:
             min_content = f.read()
         self.assertIn("card_hint", min_content, f"{min_rel} missing card_hint hintType")
         self.assertIn("manual_reveal", min_content, f"{min_rel} missing manual_reveal hintType")
@@ -1279,7 +1271,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         """Verify this_and_that trackHint keys, handleVarApproved 'var' reason, and trackSkip puzzleNum."""
         # 1. src/engines/this_and_that.js: both trackHint calls pass step, target, hintType, hintText
         tat_path = os.path.join(REPO_ROOT, "src", "engines", "this_and_that.js")
-        with open(tat_path, "r", encoding="utf-8") as f:
+        with open(tat_path, encoding="utf-8") as f:
             tat_content = f.read()
 
         tat_hint_calls = [
@@ -1318,7 +1310,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         ]
         var_fn_re = re.compile(r"function\s+handleVarApproved\s*\([^)]*\)\s*\{")
         for rel_path in var_handler_files:
-            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
                 content = f.read()
             match = var_fn_re.search(content)
             self.assertIsNotNone(match, f"{rel_path} missing handleVarApproved function")
@@ -1346,7 +1338,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "src/engines/played_with.js",
             "src/engines/teammates.js",
         ):
-            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
                 content = f.read()
             skip_calls = [
                 (line_no, raw_args)
@@ -1369,7 +1361,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
     def test_more_or_less_runtime_and_analytics_contract(self):
         """Verify src/engines/more_or_less.js aligns with FootyStorage, FootyModal, FootyUI.share, and FootyUI.trackGuess."""
         rel_path = "src/engines/more_or_less.js"
-        with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
             content = f.read()
 
         # No orphan game_complete or missing FootyUI.FootyShare namespace
@@ -1437,7 +1429,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
     def test_modal_game_end_daily_completed_and_cross_game_returning_player(self):
         """Verify modal.js emits daily_completed and cross-game is_returning_player on game_end."""
         for rel_path in ("src/footy-ui/js/modal.js", "games/footy-ui.js"):
-            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
                 content = f.read()
 
             match = re.search(
@@ -1476,7 +1468,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
     def test_var_decision_logged_after_on_var_accepted(self):
         """Verify var.js holds side-effect events during opts.onVarAccepted, emits var_decision before flushing them, and emits var_error on technical errors."""
         for rel_path in ("src/footy-ui/js/var.js", "games/footy-ui.js"):
-            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
                 content = f.read()
 
             start_idx = content.index("function startVarReview(")
@@ -1524,7 +1516,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         """Verify this_and_that manual_reveal logs post-decrement lives and more_or_less give_up includes challenger target."""
         # 1. this_and_that.js manual_reveal post-decrement lives before livesCtrl.lose()
         with open(
-            os.path.join(REPO_ROOT, "src", "engines", "this_and_that.js"), "r", encoding="utf-8"
+            os.path.join(REPO_ROOT, "src", "engines", "this_and_that.js"), encoding="utf-8"
         ) as f:
             tat = f.read()
         hint_match = re.search(
@@ -1553,7 +1545,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
         # 2. more_or_less.js trackGiveUp includes current challenger target
         with open(
-            os.path.join(REPO_ROOT, "src", "engines", "more_or_less.js"), "r", encoding="utf-8"
+            os.path.join(REPO_ROOT, "src", "engines", "more_or_less.js"), encoding="utf-8"
         ) as f:
             mol = f.read()
         mol_giveups = [raw for m, _, raw in _iter_track_calls(mol) if m == "trackGiveUp"]
@@ -1572,7 +1564,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
     def test_four_engines_standardized_telemetry_fields(self):
         """Verify linem_up, played_with, teammates, and footy-top10-engine populate standardized telemetry fields."""
         # 1. src/engines/linem_up.js
-        with open(os.path.join(REPO_ROOT, "src/engines/linem_up.js"), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, "src/engines/linem_up.js"), encoding="utf-8") as f:
             lu = f.read()
         lu_hints = [raw for m, _, raw in _iter_track_calls(lu) if m == "trackHint"]
         self.assertEqual(len(lu_hints), 1)
@@ -1594,17 +1586,13 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"linem_up duplicate trackGuess missing extraDetails {dup_reason}",
             )
 
-        with open(
-            os.path.join(REPO_ROOT, "games/engines/linem_up.min.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(REPO_ROOT, "games/engines/linem_up.min.js"), encoding="utf-8") as f:
             lu_min = f.read()
         for token in ("slot_hint", "already_solved", "already_visible", "already_wrong"):
             self.assertIn(token, lu_min, f"linem_up.min.js missing {token}")
 
         # 2. src/engines/played_with.js
-        with open(
-            os.path.join(REPO_ROOT, "src/engines/played_with.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(REPO_ROOT, "src/engines/played_with.js"), encoding="utf-8") as f:
             pw = f.read()
         pw_hints = [raw for m, _, raw in _iter_track_calls(pw) if m == "trackHint"]
         matches_hint = [raw for raw in pw_hints if "matches_together" in raw]
@@ -1618,13 +1606,13 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             self.assertIn(key, pw_skips[0], f"played_with trackSkip missing {key}")
 
         with open(
-            os.path.join(REPO_ROOT, "games/engines/played_with.min.js"), "r", encoding="utf-8"
+            os.path.join(REPO_ROOT, "games/engines/played_with.min.js"), encoding="utf-8"
         ) as f:
             pw_min = f.read()
         self.assertIn("matches_together", pw_min, "played_with.min.js missing matches_together")
 
         # 3. src/engines/teammates.js
-        with open(os.path.join(REPO_ROOT, "src/engines/teammates.js"), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, "src/engines/teammates.js"), encoding="utf-8") as f:
             tm = f.read()
         tm_hints = [raw for m, _, raw in _iter_track_calls(tm) if m == "trackHint"]
         self.assertEqual(len(tm_hints), 2)
@@ -1632,9 +1620,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             self.assertIn("hintText:", raw, f"teammates trackHint missing hintText: {raw}")
 
         # 4. games/footy-top10-engine.js
-        with open(
-            os.path.join(REPO_ROOT, "games/footy-top10-engine.js"), "r", encoding="utf-8"
-        ) as f:
+        with open(os.path.join(REPO_ROOT, "games/footy-top10-engine.js"), encoding="utf-8") as f:
             t10 = f.read()
         t10_guesses = [raw for m, _, raw in _iter_track_calls(t10) if m == "trackGuess"]
         self.assertEqual(len(t10_guesses), 3)
@@ -1654,15 +1640,15 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         for fname in sorted(os.listdir(ui_js_dir)):
             if not fname.endswith(".js"):
                 continue
-            with open(os.path.join(ui_js_dir, fname), "r", encoding="utf-8") as f:
+            with open(os.path.join(ui_js_dir, fname), encoding="utf-8") as f:
                 emitter_sources[f"src/footy-ui/js/{fname}"] = f.read()
 
         lobby_path = os.path.join(REPO_ROOT, "games", "footy-lobby.js")
-        with open(lobby_path, "r", encoding="utf-8") as f:
+        with open(lobby_path, encoding="utf-8") as f:
             emitter_sources["games/footy-lobby.js"] = f.read()
 
         analytics_source = emitter_sources["src/footy-ui/js/analytics.js"]
-        with open(os.path.join(REPO_ROOT, "google-apps-script.js"), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, "google-apps-script.js"), encoding="utf-8") as f:
             gas_source = f.read()
 
         emitted_keys, missing_in_analytics, missing_in_gas = _check_analytics_schema_parity(

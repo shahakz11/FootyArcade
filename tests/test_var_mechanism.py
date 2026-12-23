@@ -17,7 +17,7 @@ class TestVarMechanism(unittest.TestCase):
     def test_no_hardcoded_club_fallbacks_in_top_transfers_template(self):
         """Ensure templates/top_transfers_template.html has no hardcoded Schalke or Huntelaar fallbacks."""
         template_path = os.path.join(REPO_ROOT, "templates", "top_transfers_template.html")
-        with open(template_path, "r", encoding="utf-8") as f:
+        with open(template_path, encoding="utf-8") as f:
             content = f.read()
 
         # Check for hardcoded fallbacks
@@ -50,7 +50,7 @@ class TestVarMechanism(unittest.TestCase):
         self.assertGreater(len(files), 0, "No compiled top_transfers files found")
 
         for fpath in files:
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 c = f.read()
             self.assertNotIn("|| 'Schalke'", c, f"Found hardcoded 'Schalke' fallback in {fpath}")
             self.assertNotIn(
@@ -65,7 +65,7 @@ class TestVarMechanism(unittest.TestCase):
     def test_google_apps_script_var_configuration(self):
         """Verify google-apps-script.js has strict anti-hallucination rules, search-grounded Gemini-only waterfall (no Groq), Pending staging, and to_club schema."""
         gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
-        with open(gas_path, "r", encoding="utf-8") as f:
+        with open(gas_path, encoding="utf-8") as f:
             content = f.read()
 
         # Check API Key: Gemini only, zero Groq references
@@ -169,7 +169,7 @@ class TestVarMechanism(unittest.TestCase):
     def test_top_scorers_clean_context(self):
         """Verify top_scorers template does not force acceptance in prompt context."""
         template_path = os.path.join(REPO_ROOT, "templates", "top_scorers_template.html")
-        with open(template_path, "r", encoding="utf-8") as f:
+        with open(template_path, encoding="utf-8") as f:
             content = f.read()
         self.assertNotIn("you MUST set accepted=true", content)
         self.assertNotIn("approve the appeal and return", content)
@@ -177,7 +177,7 @@ class TestVarMechanism(unittest.TestCase):
     def test_google_apps_script_var_full_logging(self):
         """Verify google-apps-script.js includes dynamic header management and comprehensive logging columns."""
         gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
-        with open(gas_path, "r", encoding="utf-8") as f:
+        with open(gas_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("function ensureVarReviewsHeaders", content)
@@ -192,9 +192,9 @@ class TestVarMechanism(unittest.TestCase):
         """Verify scripts/verify_daily_puzzles.py and scripts/llm_verify_utils.py use search-grounded Gemini only (no Groq)."""
         script_path = os.path.join(REPO_ROOT, "scripts", "verify_daily_puzzles.py")
         utils_path = os.path.join(REPO_ROOT, "scripts", "llm_verify_utils.py")
-        with open(script_path, "r", encoding="utf-8") as f:
+        with open(script_path, encoding="utf-8") as f:
             content = f.read()
-        with open(utils_path, "r", encoding="utf-8") as f:
+        with open(utils_path, encoding="utf-8") as f:
             utils_content = f.read()
 
         self.assertIn("PRIMARY_AI_MODELS", content)
@@ -210,7 +210,7 @@ class TestVarMechanism(unittest.TestCase):
     def test_top_transfers_club_mode_var_directionality_in_gas(self):
         """Verify google-apps-script.js enforces incoming record signings for Club Mode and rejects outgoing departures."""
         gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
-        with open(gas_path, "r", encoding="utf-8") as f:
+        with open(gas_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("RECORD SIGNINGS / INCOMING ARRIVALS", content)
@@ -221,7 +221,7 @@ class TestVarMechanism(unittest.TestCase):
     def test_top_transfers_template_directional_var_context(self):
         """Verify src/engines/top_transfers.js builds directional VAR context and sets buying club in Club Mode."""
         engine_path = os.path.join(REPO_ROOT, "src", "engines", "top_transfers.js")
-        with open(engine_path, "r", encoding="utf-8") as f:
+        with open(engine_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("Top record signings / incoming transfers TO", content)
@@ -230,7 +230,7 @@ class TestVarMechanism(unittest.TestCase):
     def test_google_apps_script_fee_and_goals_cutoff_enforcement(self):
         """Verify google-apps-script.js has deterministic cutoff parsing and threshold rejection."""
         gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
-        with open(gas_path, "r", encoding="utf-8") as f:
+        with open(gas_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("function parseNumericFee", content)
@@ -243,13 +243,13 @@ class TestVarMechanism(unittest.TestCase):
     def test_templates_enforce_cutoff_in_handle_var_approved(self):
         """Verify top_transfers and top_scorers engines reject missing or below-cutoff approvals in parseVarApproval."""
         transfers_path = os.path.join(REPO_ROOT, "src", "engines", "top_transfers.js")
-        with open(transfers_path, "r", encoding="utf-8") as f:
+        with open(transfers_path, encoding="utf-8") as f:
             t_content = f.read()
         self.assertIn("!(feeNum > 0) || feeNum < minCutoff", t_content)
         self.assertNotIn("feeNum = minCutoff", t_content)
 
         scorers_path = os.path.join(REPO_ROOT, "src", "engines", "top_scorers.js")
-        with open(scorers_path, "r", encoding="utf-8") as f:
+        with open(scorers_path, encoding="utf-8") as f:
             s_content = f.read()
         self.assertIn("!(goalsNum > 0) || goalsNum < minGoals", s_content)
         self.assertNotIn("goalsNum = minGoals", s_content)
@@ -257,7 +257,7 @@ class TestVarMechanism(unittest.TestCase):
     def test_top_transfers_dynamic_var_length_and_cutoff_label(self):
         """Verify top_transfers engine, template, compiled EN/ES pages, and shared engine use dynamic puzzle length for VAR state, trimming, and cutoff label."""
         engine_path = os.path.join(REPO_ROOT, "games", "footy-top10-engine.js")
-        with open(engine_path, "r", encoding="utf-8") as f:
+        with open(engine_path, encoding="utf-8") as f:
             engine_content = f.read()
         self.assertNotIn(
             "parsed.length === 10", engine_content, "Hardcoded parsed.length === 10 found in engine"
@@ -277,7 +277,7 @@ class TestVarMechanism(unittest.TestCase):
         )
 
         tt_engine_path = os.path.join(REPO_ROOT, "src", "engines", "top_transfers.js")
-        with open(tt_engine_path, "r", encoding="utf-8") as f:
+        with open(tt_engine_path, encoding="utf-8") as f:
             tt_engine_content = f.read()
         self.assertNotIn(
             "parsed.length === 10",
@@ -311,7 +311,7 @@ class TestVarMechanism(unittest.TestCase):
         self.assertGreater(len(paths), 1, "Expected compiled top_transfers EN/ES pages")
 
         for fpath in paths:
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 content = f.read()
             self.assertNotIn(
                 "parsed.length === 10", content, f"Hardcoded parsed.length === 10 found in {fpath}"
@@ -456,7 +456,7 @@ class TestVarMechanism(unittest.TestCase):
                     )
                     self.assertTrue(ok_ts, msg_ts)
 
-                    with open(scorers_csv, "r", encoding="utf-8") as f:
+                    with open(scorers_csv, encoding="utf-8") as f:
                         ts_rows = list(csv.DictReader(f))
                     self.assertEqual(ts_rows[0]["player_name"], "Ronaldo Nazário")
                     self.assertEqual(ts_rows[0]["player_id"], "3140")
@@ -474,7 +474,7 @@ class TestVarMechanism(unittest.TestCase):
                     )
                     self.assertTrue(ok_tat, msg_tat)
 
-                    with open(tat_csv, "r", encoding="utf-8") as f:
+                    with open(tat_csv, encoding="utf-8") as f:
                         tat_rows = list(csv.DictReader(f))
                     details = json.loads(tat_rows[0]["answer_details"])
                     valid_ids = json.loads(tat_rows[0]["valid_player_ids"])
@@ -540,7 +540,7 @@ class TestVarMechanism(unittest.TestCase):
                 self.assertEqual(applied_count, 1)
                 mock_mark.assert_not_called()
 
-                with open(manifest_path, "r", encoding="utf-8") as mf:
+                with open(manifest_path, encoding="utf-8") as mf:
                     manifest = json.load(mf)
                 self.assertEqual(len(manifest), 1)
                 self.assertEqual(manifest[0]["rowIndex"], 7)
@@ -560,7 +560,7 @@ class TestVarMechanism(unittest.TestCase):
         """Verify scheduled override sync workflow runs --sync-overrides-only, validates with verify_ci.py, and only stamps Applied Date after PR merge."""
         wf_path = os.path.join(REPO_ROOT, ".github", "workflows", "sync_approved_overrides.yml")
         self.assertTrue(os.path.exists(wf_path), "sync_approved_overrides.yml must exist")
-        with open(wf_path, "r", encoding="utf-8") as f:
+        with open(wf_path, encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("schedule:", content)
@@ -586,7 +586,7 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("git fetch", action_content)
 
         # Ensure deploy.yml and verify_ci.py stay read-only (--no-fix)
-        with open(os.path.join(REPO_ROOT, "scripts", "verify_ci.py"), "r", encoding="utf-8") as f:
+        with open(os.path.join(REPO_ROOT, "scripts", "verify_ci.py"), encoding="utf-8") as f:
             self.assertIn('"--no-fix"', f.read())
 
 
@@ -631,7 +631,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                 recompile=False,
             )
             self.assertTrue(ok, f"Expected explicit top_transfers override to pass: {msg}")
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
             matched = [r for r in day1 if r.get("player_name") == "Casemiro"]
             self.assertEqual(len(matched), 1)
@@ -653,7 +653,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                 recompile=False,
             )
             self.assertTrue(ok, f"Expected fallback top_transfers override to pass: {msg}")
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
             matched = [r for r in day1 if r.get("player_name") == "Casemiro"]
             self.assertEqual(len(matched), 1)
@@ -700,7 +700,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                 recompile=False,
             )
             self.assertTrue(ok, f"Expected nationality top_transfers override to pass: {msg}")
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 day2 = [r for r in csv.DictReader(f) if r.get("game_day") == "2"]
             matched = [r for r in day2 if r.get("player_name") == "Paolo Maldini"]
             self.assertEqual(len(matched), 1)
@@ -729,7 +729,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                 recompile=False,
             )
             self.assertTrue(ok, f"Expected explicit top_scorers override to pass: {msg}")
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
             matched = [r for r in day1 if r.get("player_name") == "Casemiro"]
             self.assertEqual(len(matched), 1)
@@ -752,7 +752,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                 recompile=False,
             )
             self.assertTrue(ok, f"Expected fallback top_scorers override to pass: {msg}")
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
             matched = [r for r in day1 if r.get("player_name") == "Casemiro"]
             self.assertEqual(len(matched), 1)
@@ -799,7 +799,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                 recompile=False,
             )
             self.assertTrue(ok, f"Expected explicit anyone_but override to pass: {msg}")
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 rows = [
                     r
                     for r in csv.DictReader(f)
@@ -826,7 +826,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                 recompile=False,
             )
             self.assertTrue(ok, f"Expected fallback anyone_but override to pass: {msg}")
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 rows = [
                     r
                     for r in csv.DictReader(f)
@@ -874,7 +874,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
         )
 
         def _case_passport_fc(csv_path):
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 before_rows = [
                     r
                     for r in csv.DictReader(f)
@@ -896,7 +896,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
             )
             self.assertTrue(ok, f"Expected passport_fc override to pass without rollback: {msg}")
 
-            with open(csv_path, "r", encoding="utf-8") as f:
+            with open(csv_path, encoding="utf-8") as f:
                 after_rows = [
                     r
                     for r in csv.DictReader(f)
@@ -1118,7 +1118,7 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
                     puzzle_num=1,
                     player_name="Antoine Griezmann",
                 )
-                with open(manifest_path, "r", encoding="utf-8") as mf:
+                with open(manifest_path, encoding="utf-8") as mf:
                     self.assertEqual(
                         json.load(mf),
                         [],

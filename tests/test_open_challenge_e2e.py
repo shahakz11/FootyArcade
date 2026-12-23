@@ -206,14 +206,16 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
             },
         )
 
-    def test_create_modal_validation_and_local_fallback_en_and_es(self) -> None:
-        """Verify EN/ES Create modal trigger, empty-name validation, and local fallback creation."""
+    def test_create_modal_validation_and_sync_error_retry_en_and_es(self) -> None:
+        """Verify EN/ES Create modal validation, explicit sync error with no localOnly fallback, and retry."""
         cases = [
             (
                 "en",
                 "/games/played_with.html",
                 "Alex",
                 "Please enter your name",
+                "Couldn't create your Open Challenge right now",
+                "Try Again",
                 "Open Challenge",
             ),
             (
@@ -221,15 +223,37 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 "/es/games/played_with.html",
                 "Sofía",
                 "Escribe tu nombre",
+                "No pudimos crear tu Reto Abierto ahora mismo",
+                "Reintentar",
                 "Reto Abierto",
             ),
         ]
 
-        for lang, route_path, player_name, expected_err, expected_banner in cases:
+        for (
+            lang,
+            route_path,
+            player_name,
+            expected_name_err,
+            expected_sync_err,
+            expected_retry_cta,
+            expected_banner,
+        ) in cases:
             with self.subTest(lang=lang, route=route_path):
-                # No mock GAS backend registered: default external blocker returns 204,
-                # exercising deterministic local fallback creation cleanly offline.
-                page, guard = self._open_oc_page()
+                backend = _MockOpenChallengeBackend()
+                fail_state = {"fail": True}
+
+                def _flaky_route(route: Route) -> None:
+                    if fail_state["fail"]:
+                        backend._fulfill_json(
+                            route, {"status": "error", "message": "Service unavailable"}
+                        )
+                        return
+                    backend.handle_route(route)
+
+                page, guard = self._open_oc_page(
+                    extra_init_script=f"window.__FA_OPEN_CHALLENGE_API_URL = {json.dumps(MOCK_GAS_API_URL)};"
+                )
+                page.route(MOCK_GAS_ROUTE_PATTERN, _flaky_route)
                 page.goto(self.url_for(route_path), wait_until="domcontentloaded")
 
                 trigger = page.locator("#fa-open-challenge-btn")
@@ -247,11 +271,36 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
 
                 err_el = page.locator("#fa-oc-form-error")
                 err_el.wait_for(state="visible", timeout=5000)
-                self.assertIn(expected_err, err_el.inner_text())
+                self.assertIn(expected_name_err, err_el.inner_text())
 
-                # Valid name triggers local fallback creation and transitions to dashboard
+                # Backend 500 -> inline alert, no localOnly storage, name intact, retry button enabled
                 name_input.fill(player_name)
-                page.locator("#fa-oc-submit-create-btn").click()
+                submit_btn = page.locator("#fa-oc-submit-create-btn")
+                submit_btn.click()
+
+                page.wait_for_function(
+                    """
+                    (expected) => {
+                      const el = document.getElementById('fa-oc-form-error');
+                      return Boolean(el && !el.classList.contains('hidden') && el.textContent.includes(expected));
+                    }
+                    """,
+                    arg=expected_sync_err,
+                    timeout=5000,
+                )
+                self.assertEqual(name_input.input_value(), player_name)
+                self.assertFalse(submit_btn.is_disabled())
+                self.assertIn(expected_retry_cta.lower(), submit_btn.inner_text().lower())
+                self.assertEqual(page.locator("#fa-oc-share-url-input").count(), 0)
+
+                cached_after_fail = page.evaluate(
+                    "() => JSON.parse(localStorage.getItem('fa_open_challenges_v1') || '{}')"
+                )
+                self.assertEqual(cached_after_fail, {})
+
+                # Recover backend -> one-tap retry succeeds and renders dashboard + banner
+                fail_state["fail"] = False
+                submit_btn.click()
 
                 share_input = page.locator("#fa-oc-share-url-input")
                 share_input.wait_for(state="visible", timeout=5000)
@@ -259,7 +308,7 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 parsed = urlparse(share_url)
                 params = parse_qs(parsed.query)
                 self.assertIn("oc", params)
-                self.assertRegex(params["oc"][0], r"^oc_[a-z0-9]{8}$")
+                self.assertEqual(params["oc"][0], "oc_mock0001")
 
                 banner = page.locator("#fa-challenge-banner.fa-challenge-banner--open")
                 banner.wait_for(state="visible", timeout=5000)
@@ -272,9 +321,9 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 )
                 created_id = params["oc"][0]
                 self.assertIn(created_id, cached)
-                self.assertTrue(cached[created_id].get("localOnly"))
+                self.assertFalse(bool(cached[created_id].get("localOnly")))
 
-                self.assert_no_page_errors(guard, context=f"create_fallback_{lang}")
+                self.assert_no_page_errors(guard, context=f"create_retry_{lang}")
 
     def test_create_modal_mocked_gas_post_and_local_league_url_preservation(self) -> None:
         """Verify mocked GAS POST creation and local league/p URL preservation in EN & ES."""
@@ -701,7 +750,8 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
 
         for lang, route_path, expected_label, expected_active_label in cases:
             with self.subTest(lang=lang, route=route_path):
-                page, guard = self._open_oc_page()
+                backend = _MockOpenChallengeBackend()
+                page, guard = self._open_oc_page(backend=backend)
                 page.goto(self.url_for(route_path), wait_until="domcontentloaded")
 
                 lobby_btn = page.locator("#fa-oc-lobby-btn")
@@ -767,6 +817,125 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 card.click()
                 page.locator("#fa-oc-create-form").wait_for(state="visible", timeout=8000)
                 self.assert_no_page_errors(guard, context=f"site_lobby_oc_{lang}")
+
+    def test_mobile_banner_dismiss_target_and_refresh_error_notice_en_and_es(self) -> None:
+        """Verify 44x44px mobile dismiss button with zero overflow and refresh-error toast in EN & ES."""
+        cases = [
+            (
+                "en",
+                "/games/played_with.html",
+                "oc_moben01",
+                "Couldn't refresh live rankings. Showing last saved standings.",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "oc_mobes01",
+                "No se pudo actualizar la clasificación en vivo. Mostrando los últimos resultados guardados.",
+            ),
+        ]
+
+        for lang, route_path, challenge_id, expected_refresh_err in cases:
+            with self.subTest(lang=lang):
+                backend = _MockOpenChallengeBackend()
+                backend.seed_room(
+                    {
+                        "id": challenge_id,
+                        "createdAt": "2026-12-23T09:00:00Z",
+                        "gameId": "played_with",
+                        "puzzleNum": 0,
+                        "leagueSlug": "",
+                        "creatorName": "HostPro",
+                        "creatorParticipantId": "p_host_1",
+                        "lang": lang,
+                        "entries": [
+                            {
+                                "participantId": "p_host_1",
+                                "playerName": "HostPro",
+                                "score": 5,
+                                "maxScore": 5,
+                                "lives": 4,
+                                "outcome": "win",
+                                "solveTimeSec": 55,
+                                "submittedAt": "2026-12-23T09:05:00Z",
+                            },
+                            {
+                                "participantId": "p_me_1",
+                                "playerName": "Alex",
+                                "score": 4,
+                                "maxScore": 5,
+                                "lives": 3,
+                                "outcome": "win",
+                                "solveTimeSec": 70,
+                                "submittedAt": "2026-12-23T09:10:00Z",
+                            },
+                        ],
+                    }
+                )
+                fail_state = {"fail": False}
+
+                def _route_handler(route: Route) -> None:
+                    if fail_state["fail"]:
+                        backend._fulfill_json(
+                            route, {"status": "error", "message": "Temporarily unavailable"}
+                        )
+                        return
+                    backend.handle_route(route)
+
+                page, guard = self.open_isolated_page(viewport={"width": 390, "height": 844})
+                page.add_init_script(
+                    "\n".join(
+                        [
+                            _SUPPRESS_MODALS_INIT_SCRIPT,
+                            f"window.__FA_OPEN_CHALLENGE_API_URL = {json.dumps(MOCK_GAS_API_URL)};",
+                            "localStorage.setItem('fa_oc_participant_id', 'p_me_1');",
+                            f"localStorage.setItem('fa_oc_joined_{challenge_id}', "
+                            "JSON.stringify({participantId:'p_me_1',playerName:'Alex',isCreator:false,submitted:true}));",
+                        ]
+                    )
+                )
+                page.route(MOCK_GAS_ROUTE_PATTERN, _route_handler)
+                page.goto(
+                    f"{self.url_for(route_path)}?oc={challenge_id}",
+                    wait_until="domcontentloaded",
+                )
+
+                # Dashboard opens; fail backend and click Refresh -> error toast, rows kept, button reset
+                refresh_btn = page.locator("#fa-oc-refresh-btn")
+                refresh_btn.wait_for(state="visible", timeout=5000)
+                fail_state["fail"] = True
+                refresh_btn.click()
+
+                toast_el = page.locator("#fa-toast-container .fa-toast-error").last
+                toast_el.wait_for(state="visible", timeout=5000)
+                self.assertIn(expected_refresh_err, toast_el.inner_text())
+                self.assertFalse(refresh_btn.is_disabled())
+                self.assertEqual(page.locator(".fa-oc-table tbody tr").count(), 2)
+
+                # Close modal and inspect mobile banner dismiss button touch target & overflow
+                page.locator("#fa-oc-close-btn").click()
+                banner = page.locator("#fa-challenge-banner.fa-challenge-banner--open")
+                banner.wait_for(state="visible", timeout=5000)
+                dismiss_box = page.locator("#fa-challenge-dismiss-btn").bounding_box()
+                self.assertIsNotNone(dismiss_box)
+                assert dismiss_box is not None
+                self.assertGreaterEqual(dismiss_box["width"], 44)
+                self.assertGreaterEqual(dismiss_box["height"], 44)
+
+                overflow = page.evaluate(
+                    """
+                    () => {
+                      const banner = document.getElementById('fa-challenge-banner');
+                      return {
+                        bannerOverflow: banner ? banner.scrollWidth - banner.clientWidth : 0,
+                        docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+                      };
+                    }
+                    """
+                )
+                self.assertLessEqual(overflow["bannerOverflow"], 1)
+                self.assertLessEqual(overflow["docOverflow"], 1)
+                self.assert_no_page_errors(guard, context=f"mobile_banner_refresh_{lang}")
 
 
 if __name__ == "__main__":

@@ -247,7 +247,7 @@ class TestIconAccessibility(unittest.TestCase):
         all_errors: list[str] = []
         for fpath in paths:
             rel_path = os.path.relpath(fpath, ROOT_DIR)
-            with open(fpath, "r", encoding="utf-8") as fh:
+            with open(fpath, encoding="utf-8") as fh:
                 all_errors.extend(validate_decorative_icons(fh.read(), label=rel_path))
 
         self.assertEqual(
@@ -266,7 +266,7 @@ class TestIconAccessibility(unittest.TestCase):
         all_errors: list[str] = []
         for fpath in en_pages + es_pages:
             rel_path = os.path.relpath(fpath, ROOT_DIR)
-            with open(fpath, "r", encoding="utf-8") as fh:
+            with open(fpath, encoding="utf-8") as fh:
                 all_errors.extend(validate_decorative_icons(fh.read(), label=rel_path))
 
         self.assertEqual(
@@ -287,7 +287,7 @@ class TestIconAccessibility(unittest.TestCase):
         all_errors: list[str] = []
         for fpath in paths:
             rel_path = os.path.relpath(fpath, ROOT_DIR)
-            with open(fpath, "r", encoding="utf-8") as fh:
+            with open(fpath, encoding="utf-8") as fh:
                 all_errors.extend(validate_decorative_svgs_in_controls(fh.read(), label=rel_path))
 
         self.assertEqual(
@@ -307,7 +307,7 @@ class TestIconAccessibility(unittest.TestCase):
         all_errors: list[str] = []
         for fpath in en_pages + es_pages:
             rel_path = os.path.relpath(fpath, ROOT_DIR)
-            with open(fpath, "r", encoding="utf-8") as fh:
+            with open(fpath, encoding="utf-8") as fh:
                 all_errors.extend(validate_decorative_svgs_in_controls(fh.read(), label=rel_path))
 
         self.assertEqual(
@@ -320,7 +320,7 @@ class TestIconAccessibility(unittest.TestCase):
     def test_footy_modal_sets_aria_hidden_on_dynamic_icon(self):
         """FootyModal in games/footy-ui.js must set aria-hidden='true' on iconEl across outcome states."""
         ui_path = os.path.join(ROOT_DIR, "games", "footy-ui.js")
-        with open(ui_path, "r", encoding="utf-8") as fh:
+        with open(ui_path, encoding="utf-8") as fh:
             content = fh.read()
 
         modal_icon_block = re.search(
@@ -351,7 +351,7 @@ class TestIconAccessibility(unittest.TestCase):
         all_errors: list[str] = []
         for fpath in paths:
             rel_path = os.path.relpath(fpath, ROOT_DIR)
-            with open(fpath, "r", encoding="utf-8") as fh:
+            with open(fpath, encoding="utf-8") as fh:
                 all_errors.extend(validate_icon_only_controls(fh.read(), label=rel_path))
 
         self.assertEqual(
@@ -482,7 +482,7 @@ class TestIconAccessibility(unittest.TestCase):
     def test_compiled_pages_disambiguate_hint_and_reveal_buttons(self):
         """Verify all 96 compiled EN/ES pages for the 6 affected games include parameterized aria-labels and fixes."""
         engine_path = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
-        with open(engine_path, "r", encoding="utf-8") as fh:
+        with open(engine_path, encoding="utf-8") as fh:
             engine_content = fh.read()
         self.assertRegex(
             engine_content,
@@ -534,7 +534,7 @@ class TestIconAccessibility(unittest.TestCase):
         total_checked = 0
         for game_id, required_snippets in game_checks.items():
             engine_path = os.path.join(ROOT_DIR, "src", "engines", f"{game_id}.js")
-            with open(engine_path, "r", encoding="utf-8") as ef:
+            with open(engine_path, encoding="utf-8") as ef:
                 engine_src = ef.read()
             for snippet in required_snippets:
                 self.assertIn(
@@ -550,7 +550,7 @@ class TestIconAccessibility(unittest.TestCase):
             for fpath in en_files + es_files:
                 total_checked += 1
                 rel = os.path.relpath(fpath, ROOT_DIR)
-                with open(fpath, "r", encoding="utf-8") as fh:
+                with open(fpath, encoding="utf-8") as fh:
                     content = fh.read()
                 self.assertIn(
                     f"engines/{game_id}.min.js?v=",

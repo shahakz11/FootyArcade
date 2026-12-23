@@ -57,7 +57,7 @@ class TestDeployGasScript(unittest.TestCase):
             self.assertNotIn("@google/clasp", [cmd[1]])
 
     def test_package_json_pins_exact_clasp_version(self):
-        with open(PACKAGE_JSON_PATH, "r", encoding="utf-8") as fh:
+        with open(PACKAGE_JSON_PATH, encoding="utf-8") as fh:
             pkg = json.load(fh)
         dev_deps = pkg.get("devDependencies", {})
         self.assertIn("@google/clasp", dev_deps)
@@ -173,7 +173,7 @@ class TestDeployGasScript(unittest.TestCase):
 class TestDeployWorkflowContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with open(WORKFLOW_PATH, "r", encoding="utf-8") as fh:
+        with open(WORKFLOW_PATH, encoding="utf-8") as fh:
             cls.workflow_text = fh.read()
 
     def test_workflow_yaml_parses_cleanly(self):
@@ -230,7 +230,7 @@ class TestDeployWorkflowContract(unittest.TestCase):
         )
 
         action_path = os.path.join(ROOT_DIR, ".github", "actions", "deploy-clasp", "action.yml")
-        with open(action_path, "r", encoding="utf-8") as fh:
+        with open(action_path, encoding="utf-8") as fh:
             action_text = fh.read()
         self.assertIn("npm ci --no-audit --no-fund", action_text)
         self.assertIn("umask 077", action_text)
@@ -254,7 +254,7 @@ class TestDeployWorkflowContract(unittest.TestCase):
 
     def test_docs_cover_release_commands_and_clasp_configs(self):
         for doc_path in (AGENTS_MD_PATH, README_MD_PATH):
-            with open(doc_path, "r", encoding="utf-8") as fh:
+            with open(doc_path, encoding="utf-8") as fh:
                 content = fh.read()
             for token in (
                 "npm run predeploy:gas",
@@ -336,7 +336,7 @@ class TestDeployWorkflowContract(unittest.TestCase):
                 ):
                     rc = deploy_gas.run_detect_changes_cli(repo_dir=tmpdir)
                 self.assertEqual(rc, 0)
-                with open(gh_out, "r", encoding="utf-8") as fh:
+                with open(gh_out, encoding="utf-8") as fh:
                     return fh.read().strip()
 
             self.assertEqual(run_detect("push", sha_base, sha_frontend), "deploy_gas=false")

@@ -34,13 +34,25 @@ async function test(name, fn) {
 }
 
 // ── 1. GAS Sandbox Helper ────────────────────────────────────────────────
-function createGasSandbox() {
+function createGasSandbox(opts = {}) {
   const sheets = new Map();
   const cacheStore = new Map();
-  const scriptProps = new Map();
+  const cacheTtls = new Map();
+  const scriptProps = new Map(Object.entries(opts.scriptProps || {}));
+  const lockCalls = {
+    scriptLock: 0,
+    documentLock: 0,
+    documentRelease: 0,
+  };
+  const sheetReadCounts = new Map();
+  const sheetMutationStats = new Map();
+  const triggers = [];
+  const menuItems = [];
 
   function makeSheet(name) {
     const rows = [];
+    const stats = { setValuesCalls: 0, deleteRowsCalls: 0 };
+    sheetMutationStats.set(name, stats);
     return {
       _rows: rows,
       getName: () => name,
@@ -50,8 +62,36 @@ function createGasSandbox() {
         rows.push([...row]);
       },
       getDataRange: () => ({
-        getValues: () => rows.map((r) => [...r]),
+        getValues: () => {
+          sheetReadCounts.set(name, (sheetReadCounts.get(name) || 0) + 1);
+          return rows.map((r) => [...r]);
+        },
       }),
+      getRange: (startRow, startCol, numRows, numCols) => ({
+        getValues: () => {
+          sheetReadCounts.set(name, (sheetReadCounts.get(name) || 0) + 1);
+          const out = [];
+          for (let r = 0; r < numRows; r++) {
+            const src = rows[startRow - 1 + r] || [];
+            out.push(src.slice(startCol - 1, startCol - 1 + numCols));
+          }
+          return out;
+        },
+        setValues: (values) => {
+          stats.setValuesCalls += 1;
+          for (let r = 0; r < values.length; r++) {
+            const targetIdx = startRow - 1 + r;
+            if (!rows[targetIdx]) rows[targetIdx] = [];
+            for (let c = 0; c < values[r].length; c++) {
+              rows[targetIdx][startCol - 1 + c] = values[r][c];
+            }
+          }
+        },
+      }),
+      deleteRows: (rowPosition, howMany) => {
+        stats.deleteRowsCalls += 1;
+        rows.splice(rowPosition - 1, howMany);
+      },
       setFrozenRows: () => {},
     };
   }
@@ -76,18 +116,45 @@ function createGasSandbox() {
     Boolean,
     Array,
     Object,
+    Set,
+    Map,
     RegExp,
     Error,
     encodeURIComponent,
     decodeURIComponent,
     SpreadsheetApp: {
       getActiveSpreadsheet: () => doc,
+      getUi: () => ({
+        createMenu: (title) => {
+          const menu = {
+            _title: title,
+            addItem: (caption, fnName) => {
+              menuItems.push({ title, caption, fnName });
+              return menu;
+            },
+            addToUi: () => {},
+          };
+          return menu;
+        },
+      }),
     },
     CacheService: {
       getScriptCache: () => ({
         get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
-        put: (k, v) => cacheStore.set(k, String(v)),
-        remove: (k) => cacheStore.delete(k),
+        put: (k, v, ttl) => {
+          cacheStore.set(k, String(v));
+          cacheTtls.set(k, ttl);
+        },
+        remove: (k) => {
+          cacheStore.delete(k);
+          cacheTtls.delete(k);
+        },
+        removeAll: (keys) => {
+          for (const k of keys || []) {
+            cacheStore.delete(k);
+            cacheTtls.delete(k);
+          }
+        },
       }),
     },
     PropertiesService: {
@@ -97,10 +164,44 @@ function createGasSandbox() {
       }),
     },
     LockService: {
-      getScriptLock: () => ({
-        tryLock: () => true,
-        releaseLock: () => {},
-      }),
+      getScriptLock: () => {
+        lockCalls.scriptLock += 1;
+        return {
+          tryLock: () => true,
+          releaseLock: () => {},
+        };
+      },
+      getDocumentLock: () => {
+        lockCalls.documentLock += 1;
+        return {
+          tryLock: () => (opts.documentLockBusy ? false : true),
+          releaseLock: () => {
+            lockCalls.documentRelease += 1;
+          },
+        };
+      },
+    },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.map((t) => ({ getHandlerFunction: () => t.handler })),
+      newTrigger: (handler) => {
+        const entry = { handler, days: null, hour: null };
+        const builder = {
+          timeBased: () => builder,
+          everyDays: (d) => {
+            entry.days = d;
+            return builder;
+          },
+          atHour: (h) => {
+            entry.hour = h;
+            return builder;
+          },
+          create: () => {
+            triggers.push(entry);
+            return entry;
+          },
+        };
+        return builder;
+      },
     },
     ContentService: {
       MimeType: { JSON: 'application/json' },
@@ -126,6 +227,13 @@ function createGasSandbox() {
     sandbox,
     sheets,
     cacheStore,
+    cacheTtls,
+    scriptProps,
+    lockCalls,
+    sheetReadCounts,
+    sheetMutationStats,
+    triggers,
+    menuItems,
     post: (payload) =>
       JSON.parse(sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).getContent()),
     get: (params) => JSON.parse(sandbox.doGet({ parameter: params }).getContent()),
@@ -589,6 +697,507 @@ function createClientEnv({
     // Missing challenge returns not_found
     const missing = gas.get({ action: 'get_open_challenge', id: 'oc_missing9' });
     assert.strictEqual(missing.status, 'not_found');
+  });
+
+  await test('GAS: Open Challenge writes and pruning acquire DocumentLock and never touch ScriptLock', () => {
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_lock_1',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(gas.lockCalls.scriptLock, 0, 'create must never acquire ScriptLock');
+    assert.strictEqual(gas.lockCalls.documentLock, 1, 'create must acquire DocumentLock');
+    assert.strictEqual(gas.lockCalls.documentRelease, 1, 'create must release DocumentLock');
+
+    const submitted = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_lock_2',
+      playerName: 'Sam',
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+      outcome: 'partial',
+    });
+    assert.strictEqual(submitted.status, 'success');
+    assert.strictEqual(gas.lockCalls.scriptLock, 0, 'submit must never acquire ScriptLock');
+    assert.strictEqual(gas.lockCalls.documentLock, 2, 'submit must acquire DocumentLock');
+    assert.strictEqual(gas.lockCalls.documentRelease, 2, 'submit must release DocumentLock');
+
+    const pruned = gas.sandbox.pruneExpiredOpenChallenges();
+    assert.strictEqual(pruned.prunedChallenges, 0);
+    assert.strictEqual(gas.lockCalls.scriptLock, 0, 'prune must never acquire ScriptLock');
+    assert.strictEqual(gas.lockCalls.documentLock, 3, 'prune must acquire DocumentLock');
+    assert.strictEqual(gas.lockCalls.documentRelease, 3, 'prune must release DocumentLock');
+
+    // Busy DocumentLock returns server busy cleanly without touching ScriptLock
+    const busyGas = createGasSandbox({ documentLockBusy: true });
+    const busyRes = busyGas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_busy',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(busyRes.status, 'error');
+    assert.strictEqual(busyGas.lockCalls.scriptLock, 0);
+    assert.strictEqual(busyGas.lockCalls.documentLock, 1);
+  });
+
+  await test('GAS: rate limits enforce per-participant and global minute buckets across all 3 endpoints', () => {
+    const gas = createGasSandbox();
+
+    // 1. create_open_challenge per-participant cap (10/min)
+    for (let i = 0; i < 10; i++) {
+      const res = gas.post({
+        type: 'create_open_challenge',
+        creatorName: 'Creator',
+        participantId: 'p_burst_create',
+        gameId: 'top_transfers',
+        puzzleNum: 10 + i,
+      });
+      assert.strictEqual(res.status, 'success');
+    }
+    const createLimited = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Creator',
+      participantId: 'p_burst_create',
+      gameId: 'top_transfers',
+      puzzleNum: 99,
+    });
+    assert.strictEqual(createLimited.status, 'rate_limited');
+    assert.strictEqual(createLimited.scope, 'participant');
+    assert.ok(createLimited.retryAfterSec >= 1);
+
+    // 2. submit_open_challenge_entry per-participant cap (15/min)
+    const targetChallenge = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Host',
+      participantId: 'p_host_rl',
+      gameId: 'top_transfers',
+      puzzleNum: 42,
+    });
+    assert.strictEqual(targetChallenge.status, 'success');
+    for (let i = 0; i < 15; i++) {
+      const res = gas.post({
+        type: 'submit_open_challenge_entry',
+        challengeId: targetChallenge.challenge.id,
+        participantId: 'p_burst_submit',
+        playerName: 'Burst',
+        score: 7,
+        maxScore: 10,
+        lives: 2,
+      });
+      assert.strictEqual(res.status, 'success');
+    }
+    const submitLimited = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: targetChallenge.challenge.id,
+      participantId: 'p_burst_submit',
+      playerName: 'Burst',
+      score: 7,
+      maxScore: 10,
+      lives: 2,
+    });
+    assert.strictEqual(submitLimited.status, 'rate_limited');
+    assert.strictEqual(submitLimited.scope, 'participant');
+
+    // 3. get_open_challenge per-participant cap (60/min)
+    for (let i = 0; i < 60; i++) {
+      const res = gas.get({
+        action: 'get_open_challenge',
+        id: targetChallenge.challenge.id,
+        participantId: 'p_burst_get',
+      });
+      assert.strictEqual(res.status, 'success');
+    }
+    const getLimited = gas.get({
+      action: 'get_open_challenge',
+      id: targetChallenge.challenge.id,
+      participantId: 'p_burst_get',
+    });
+    assert.strictEqual(getLimited.status, 'rate_limited');
+    assert.strictEqual(getLimited.scope, 'participant');
+
+    // 4. Global minute bucket cap triggers even for a fresh participant
+    const minuteBucket = Math.floor(Date.now() / 60000);
+    gas.cacheStore.set(`oc_rl_v1_g_create_open_challenge_${minuteBucket}`, '120');
+    const globalLimited = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Fresh',
+      participantId: 'p_fresh_global',
+      gameId: 'top_transfers',
+      puzzleNum: 55,
+    });
+    assert.strictEqual(globalLimited.status, 'rate_limited');
+    assert.strictEqual(globalLimited.scope, 'global');
+  });
+
+  await test('GAS: domain guard and puzzleUrl validation reject non-production, off-host, and template URLs', () => {
+    const gas = createGasSandbox();
+
+    // Non-production url payload rejected before Open Challenge write handler
+    const localhostWrite = gas.post({
+      type: 'create_open_challenge',
+      url: 'http://localhost:8000/games/top_transfers.html',
+      creatorName: 'Alex',
+      participantId: 'p_dom_1',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(localhostWrite.status, 'ignored');
+    assert.strictEqual(gas.sheets.has('Open_Challenges'), false);
+
+    // Template url payload rejected for submit_open_challenge_entry
+    const templateSubmit = gas.post({
+      type: 'submit_open_challenge_entry',
+      url: 'https://playmaker.best/templates/top_transfers_template.html',
+      challengeId: 'oc_12345678',
+      participantId: 'p_dom_2',
+      playerName: 'Sam',
+      score: 5,
+      maxScore: 10,
+      lives: 2,
+    });
+    assert.strictEqual(templateSubmit.status, 'ignored');
+
+    // Invalid puzzleUrl hosts & template paths rejected
+    const badPuzzleUrls = [
+      'http://playmaker.best/games/top_transfers.html',
+      'https://evil.com/games/top_transfers.html',
+      'https://playmaker.best.evil.com/games/top_transfers.html',
+      'https://sub.playmaker.best/games/top_transfers.html',
+      'https://playmaker.best@evil.com/games/top_transfers.html',
+      'https://playmaker.best:8443/games/top_transfers.html',
+      'https://playmaker.best/templates/top_transfers_template.html',
+      'https://www.playmaker.best/games/top_transfers_template.html',
+      'javascript:alert(1)',
+    ];
+    for (const badUrl of badPuzzleUrls) {
+      const res = gas.post({
+        type: 'create_open_challenge',
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        creatorName: 'Alex',
+        participantId: 'p_url_check',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        puzzleUrl: badUrl,
+      });
+      assert.strictEqual(res.status, 'error', `Expected puzzleUrl to be rejected: ${badUrl}`);
+    }
+
+    // Exact https://playmaker.best and https://www.playmaker.best URLs accepted
+    const okRoot = gas.post({
+      type: 'create_open_challenge',
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      creatorName: 'Alex',
+      participantId: 'p_url_ok1',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      puzzleUrl: 'https://playmaker.best/games/top_transfers_p97.html',
+    });
+    assert.strictEqual(okRoot.status, 'success');
+    assert.strictEqual(
+      okRoot.challenge.puzzleUrl,
+      'https://playmaker.best/games/top_transfers_p97.html'
+    );
+
+    const okWww = gas.post({
+      type: 'create_open_challenge',
+      url: 'https://www.playmaker.best/es/games/top_transfers_p97.html',
+      creatorName: 'Alex',
+      participantId: 'p_url_ok2',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      puzzleUrl: 'https://www.playmaker.best/es/games/top_transfers_p97.html',
+    });
+    assert.strictEqual(okWww.status, 'success');
+    assert.strictEqual(
+      okWww.challenge.puzzleUrl,
+      'https://www.playmaker.best/es/games/top_transfers_p97.html'
+    );
+  });
+
+  await test('GAS: gameId allowlist matches GAMES_REGISTRY and enforces per-game maxScore & lives caps', () => {
+    const gas = createGasSandbox();
+    const registrySrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'registry.js'),
+      'utf8'
+    );
+    const registryIds = Array.from(registrySrc.matchAll(/id:\s*'([a-z0-9_]+)'/g)).map((m) => m[1]);
+    assert.strictEqual(registryIds.length, 12, 'Expected 12 games in GAMES_REGISTRY');
+
+    // Every registered gameId is accepted
+    for (const id of registryIds) {
+      const parsed = gas.sandbox.parseOpenChallengeEntryInput_(
+        { playerName: 'Tester', participantId: 'p_reg', score: 1, maxScore: 1, lives: 0 },
+        id
+      );
+      assert.ok(parsed, `Expected gameId ${id} to be allowed`);
+    }
+
+    // Unknown gameId rejected in parseOpenChallengeEntryInput_ and create_open_challenge
+    assert.strictEqual(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        { playerName: 'Tester', score: 1, maxScore: 5, lives: 1 },
+        'fake_game'
+      ),
+      null
+    );
+    const badGame = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_bad_game',
+      gameId: 'fake_game',
+      puzzleNum: 1,
+    });
+    assert.strictEqual(badGame.status, 'error');
+
+    // club_connect caps: maxScore <= 5, lives <= 3
+    assert.strictEqual(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        { playerName: 'Tester', score: 5, maxScore: 6, lives: 2 },
+        'club_connect'
+      ),
+      null
+    );
+    assert.strictEqual(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        { playerName: 'Tester', score: 5, maxScore: 5, lives: 4 },
+        'club_connect'
+      ),
+      null
+    );
+    assert.ok(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        { playerName: 'Tester', score: 5, maxScore: 5, lives: 3 },
+        'club_connect'
+      )
+    );
+
+    // teammates caps: lives <= 0
+    assert.strictEqual(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        { playerName: 'Tester', score: 10, maxScore: 10, lives: 1 },
+        'teammates'
+      ),
+      null
+    );
+
+    // anyone_but allows up to 60 maxScore, rejects 61
+    assert.ok(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        { playerName: 'Tester', score: 59, maxScore: 59, lives: 5 },
+        'anyone_but'
+      )
+    );
+    assert.strictEqual(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        { playerName: 'Tester', score: 61, maxScore: 61, lives: 5 },
+        'anyone_but'
+      ),
+      null
+    );
+
+    // End-to-end submit_open_challenge_entry rejects inflated score/lives for club_connect
+    const cc = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Host',
+      participantId: 'p_cc_host',
+      gameId: 'club_connect',
+      puzzleNum: 12,
+    });
+    assert.strictEqual(cc.status, 'success');
+    const inflated = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: cc.challenge.id,
+      participantId: 'p_cc_cheat',
+      playerName: 'Cheat',
+      score: 10,
+      maxScore: 10,
+      lives: 3,
+    });
+    assert.strictEqual(inflated.status, 'error');
+  });
+
+  await test('GAS: negative caching serves repeated missing IDs from CacheService (60s TTL) and clears on creation', () => {
+    const gas = createGasSandbox();
+    // Seed Open_Challenges with one row so readOpenChallengeFromSheets_ actually scans Sheets on miss
+    const seed = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Seed',
+      participantId: 'p_seed',
+      gameId: 'top_transfers',
+      puzzleNum: 1,
+    });
+    assert.strictEqual(seed.status, 'success');
+
+    const readsBefore = gas.sheetReadCounts.get('Open_Challenges') || 0;
+    const miss1 = gas.get({ action: 'get_open_challenge', id: 'oc_negtest1' });
+    assert.strictEqual(miss1.status, 'not_found');
+    const readsAfter1 = gas.sheetReadCounts.get('Open_Challenges') || 0;
+    assert.strictEqual(readsAfter1, readsBefore + 1, 'First miss should scan Open_Challenges once');
+    assert.strictEqual(
+      gas.cacheTtls.get('open_challenge_v1_oc_negtest1'),
+      60,
+      'Negative cache entry must use 60-second TTL'
+    );
+
+    // Second lookup must hit CacheService without reading Sheets
+    const miss2 = gas.get({ action: 'get_open_challenge', id: 'oc_negtest1' });
+    assert.strictEqual(miss2.status, 'not_found');
+    assert.strictEqual(
+      gas.sheetReadCounts.get('Open_Challenges') || 0,
+      readsAfter1,
+      'Second miss within TTL must not read Sheets'
+    );
+
+    // Creating a challenge with that ID clears the negative cache entry and serves the created challenge
+    gas.sandbox.generateOpenChallengeId_ = () => 'oc_negtest1';
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Revived',
+      participantId: 'p_revived',
+      gameId: 'top_transfers',
+      puzzleNum: 2,
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(created.challenge.id, 'oc_negtest1');
+
+    const fetched = gas.get({ action: 'get_open_challenge', id: 'oc_negtest1' });
+    assert.strictEqual(fetched.status, 'success');
+    assert.strictEqual(fetched.challenge.creatorName, 'Revived');
+  });
+
+  await test('GAS: handleCreateOpenChallenge_ retries ID generation up to 5 times on collision and fails safely', () => {
+    const gas = createGasSandbox();
+    let seq = ['oc_collide1', 'oc_collide1', 'oc_collide1', 'oc_unique99'];
+    let idx = 0;
+    gas.sandbox.generateOpenChallengeId_ = () => seq[Math.min(idx++, seq.length - 1)];
+
+    // First create takes 'oc_collide1'
+    const first = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'First',
+      participantId: 'p_col_1',
+      gameId: 'top_transfers',
+      puzzleNum: 1,
+    });
+    assert.strictEqual(first.status, 'success');
+    assert.strictEqual(first.challenge.id, 'oc_collide1');
+
+    // Second create hits collision twice, then succeeds with 'oc_unique99'
+    const second = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Second',
+      participantId: 'p_col_2',
+      gameId: 'top_transfers',
+      puzzleNum: 2,
+    });
+    assert.strictEqual(second.status, 'success');
+    assert.strictEqual(second.challenge.id, 'oc_unique99');
+
+    // Exhausting all retries fails safely without appending rows
+    let attempts = 0;
+    gas.sandbox.generateOpenChallengeId_ = () => {
+      attempts += 1;
+      return 'oc_collide1';
+    };
+    const rowsBefore = gas.sheets.get('Open_Challenges')._rows.length;
+    const failed = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Third',
+      participantId: 'p_col_3',
+      gameId: 'top_transfers',
+      puzzleNum: 3,
+    });
+    assert.strictEqual(failed.status, 'error');
+    assert.strictEqual(attempts, 6, 'Should try initial generation plus 5 retries');
+    assert.strictEqual(gas.sheets.get('Open_Challenges')._rows.length, rowsBefore);
+  });
+
+  await test('GAS: pruneExpiredOpenChallenges, admin route, daily trigger, and onOpen menu work end-to-end', () => {
+    const gas = createGasSandbox({ scriptProps: { ADMIN_API_TOKEN: 'secret_admin_token' } });
+    const nowMs = Date.UTC(2026, 11, 23, 12, 0, 0);
+    const oldIso = new Date(nowMs - 35 * 86400 * 1000).toISOString();
+    const freshIso = new Date(nowMs - 5 * 86400 * 1000).toISOString();
+
+    // Create two challenges with entries
+    const cOld = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'OldHost',
+      participantId: 'p_old_host',
+      gameId: 'top_transfers',
+      puzzleNum: 10,
+      initialEntry: { score: 8, maxScore: 10, lives: 3, outcome: 'partial' },
+    });
+    const cFresh = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'FreshHost',
+      participantId: 'p_fresh_host',
+      gameId: 'top_scorers',
+      puzzleNum: 20,
+      initialEntry: { score: 10, maxScore: 10, lives: 6, outcome: 'win' },
+    });
+    assert.strictEqual(cOld.status, 'success');
+    assert.strictEqual(cFresh.status, 'success');
+
+    // Backdate cOld and its entry to 35 days ago, set cFresh to 5 days ago
+    const cSheet = gas.sheets.get('Open_Challenges');
+    const eSheet = gas.sheets.get('Open_Challenge_Entries');
+    cSheet._rows[1][1] = oldIso;
+    cSheet._rows[2][1] = freshIso;
+    eSheet._rows[1][10] = oldIso;
+    eSheet._rows[2][10] = freshIso;
+
+    // Run prune directly with fixed nowMs
+    const pruneSummary = gas.sandbox.pruneExpiredOpenChallenges(nowMs);
+    assert.strictEqual(pruneSummary.prunedChallenges, 1);
+    assert.strictEqual(pruneSummary.prunedEntries, 1);
+    assert.strictEqual(pruneSummary.remainingChallenges, 1);
+    assert.strictEqual(pruneSummary.remainingEntries, 1);
+
+    // Headers + active rows intact; batched setValues + single deleteRows used
+    assert.strictEqual(cSheet._rows.length, 2);
+    assert.strictEqual(cSheet._rows[0][0], 'Challenge ID');
+    assert.strictEqual(cSheet._rows[1][0], cFresh.challenge.id);
+    assert.strictEqual(eSheet._rows.length, 2);
+    assert.strictEqual(eSheet._rows[0][0], 'Challenge ID');
+    assert.strictEqual(eSheet._rows[1][0], cFresh.challenge.id);
+    assert.strictEqual(gas.sheetMutationStats.get('Open_Challenges').setValuesCalls, 1);
+    assert.strictEqual(gas.sheetMutationStats.get('Open_Challenges').deleteRowsCalls, 1);
+    assert.strictEqual(gas.sheetMutationStats.get('Open_Challenge_Entries').setValuesCalls, 1);
+    assert.strictEqual(gas.sheetMutationStats.get('Open_Challenge_Entries').deleteRowsCalls, 1);
+
+    // Expired challenge evicted from CacheService
+    assert.strictEqual(gas.cacheStore.has(`open_challenge_v1_${cOld.challenge.id}`), false);
+    assert.strictEqual(gas.cacheStore.has(`open_challenge_v1_${cFresh.challenge.id}`), true);
+
+    // Admin route requires valid adminToken
+    const unauth = gas.post({ type: 'prune_open_challenges', adminToken: 'wrong' });
+    assert.strictEqual(unauth.status, 'error');
+    const authed = gas.post({ type: 'prune_open_challenges', adminToken: 'secret_admin_token' });
+    assert.strictEqual(authed.status, 'success');
+    assert.strictEqual(typeof authed.prune.prunedChallenges, 'number');
+
+    // Daily trigger installer deduplicates
+    const t1 = gas.sandbox.installOpenChallengePruneTrigger();
+    assert.strictEqual(t1.installed, true);
+    assert.strictEqual(gas.triggers.length, 1);
+    assert.strictEqual(gas.triggers[0].handler, 'pruneExpiredOpenChallenges');
+    const t2 = gas.sandbox.installOpenChallengePruneTrigger();
+    assert.strictEqual(t2.installed, false);
+    assert.strictEqual(t2.reason, 'already_exists');
+
+    // onOpen exposes both Open Challenge pruning menu items
+    gas.sandbox.onOpen();
+    const fnNames = gas.menuItems.map((m) => m.fnName);
+    assert.ok(fnNames.includes('pruneExpiredOpenChallenges'));
+    assert.ok(fnNames.includes('installOpenChallengePruneTrigger'));
   });
 
   // 2. Client Unit & Ranking Tests
@@ -1314,6 +1923,296 @@ function createClientEnv({
       toasts[toasts.length - 1],
       'Could not copy link automatically.',
       'Copy failure must suppress success toast and show failure message'
+    );
+  });
+
+  await test('Client UI: createOpenChallenge fails explicitly on backend error with inline alert & one-tap retry (EN & ES)', async () => {
+    const cases = [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        expectedErr: "Couldn't create your Open Challenge right now",
+        expectedRetry: 'Try Again',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/top_transfers_p97.html',
+        expectedErr: 'No pudimos crear tu Reto Abierto ahora mismo',
+        expectedRetry: 'Reintentar',
+      },
+    ];
+
+    for (const c of cases) {
+      const gas = createGasSandbox();
+      let failBackend = true;
+      const toasts = [];
+      const env = createClientEnv({
+        url: c.url,
+        lang: c.lang,
+        fetchImpl: (url, opts) => {
+          if (failBackend) {
+            return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+          }
+          if (opts && opts.method === 'POST') {
+            const res = gas.post(JSON.parse(opts.body));
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+          }
+          const u = new URL(url);
+          const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        },
+      });
+      const toastContainer = env.document.createElement('div');
+      toastContainer.id = 'fa-toast-container';
+      const origAppendToast = toastContainer.appendChild.bind(toastContainer);
+      toastContainer.appendChild = (item) => {
+        toasts.push({ msg: item.textContent, className: item.className });
+        return origAppendToast(item);
+      };
+      env.document.body.appendChild(toastContainer);
+
+      // Direct createOpenChallenge returns error and writes zero localOnly storage entries
+      const directRes = await env.FootyUI.createOpenChallenge({
+        creatorName: 'Alex',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+      });
+      assert.strictEqual(directRes.status, 'error');
+      assert.ok(directRes.message.includes(c.expectedErr));
+      assert.strictEqual(env.localStorageStore.fa_open_challenges_v1, undefined);
+      assert.strictEqual(env.FootyUI.getActiveOpenChallenge('top_transfers', 97), null);
+      assert.strictEqual(Object.keys(env.sessionStorageStore).length, 0);
+
+      // Modal flow: submit while backend returns 500 -> inline alert, no copy, name preserved, retry enabled
+      env.FootyUI.openOpenChallengeModal({ mode: 'create' });
+      const form = env.document.getElementById('fa-oc-create-form');
+      const nameInput = env.document.getElementById('fa-oc-name-input');
+      const errEl = env.document.getElementById('fa-oc-form-error');
+      const submitBtn = env.document.getElementById('fa-oc-submit-create-btn');
+
+      nameInput.value = 'Alex';
+      await form.onsubmit({ preventDefault() {} });
+
+      assert.ok(!errEl.classList.contains('hidden'), `${c.lang}: inline alert must be visible`);
+      assert.strictEqual(errEl.getAttribute('role'), 'alert');
+      assert.ok(
+        errEl.textContent.includes(c.expectedErr),
+        `${c.lang}: expected localized error message, got: ${errEl.textContent}`
+      );
+      assert.strictEqual(env.clipboardWrites.length, 0, 'Must NOT copy dead link on failure');
+      assert.strictEqual(toasts.length, 0, 'Must NOT show copy success toast on failure');
+      assert.strictEqual(nameInput.value, 'Alex', 'Entered display name must remain intact');
+      assert.strictEqual(submitBtn.disabled, false, 'Submit button must be re-enabled for retry');
+      assert.ok(
+        submitBtn.innerHTML.includes(c.expectedRetry),
+        `${c.lang}: submit button should show retry CTA (${c.expectedRetry})`
+      );
+      assert.strictEqual(env.localStorageStore.fa_open_challenges_v1, undefined);
+
+      // Retry after backend recovers -> creates challenge, copies link, opens dashboard
+      failBackend = false;
+      await form.onsubmit({ preventDefault() {} });
+      assert.strictEqual(env.clipboardWrites.length, 1);
+      assert.match(env.clipboardWrites[0], /\?oc=oc_[a-z0-9]{8}$/);
+      assert.ok(env.document.getElementById('fa-oc-share-url-input'));
+      const cached = JSON.parse(env.localStorageStore.fa_open_challenges_v1 || '{}');
+      const ids = Object.keys(cached);
+      assert.strictEqual(ids.length, 1);
+      assert.ok(!cached[ids[0]].localOnly, 'Created challenge must not be localOnly');
+    }
+  });
+
+  await test('Client UI: fetchOpenChallenge distinguishes networkError/error from not_found and Refresh shows localized failure toast (EN & ES)', async () => {
+    const cases = [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        cachedToast: "Couldn't refresh live rankings. Showing last saved standings.",
+        uncachedToast: "Couldn't refresh live rankings right now. Please try again.",
+        updatedToast: 'Updated just now',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/top_transfers_p97.html',
+        cachedToast:
+          'No se pudo actualizar la clasificación en vivo. Mostrando los últimos resultados guardados.',
+        uncachedToast:
+          'No se pudo actualizar la clasificación en vivo ahora mismo. Inténtalo de nuevo.',
+        updatedToast: 'Actualizado ahora',
+      },
+    ];
+
+    for (const c of cases) {
+      const gas = createGasSandbox();
+      const created = gas.post({
+        type: 'create_open_challenge',
+        creatorName: 'HostAlex',
+        participantId: 'p_host_1',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        initialEntry: {
+          score: 9,
+          maxScore: 10,
+          lives: 4,
+          outcome: 'partial',
+          solveTimeSec: 70,
+        },
+      });
+      const ocId = created.challenge.id;
+
+      let mode = 'ok';
+      const toasts = [];
+      const env = createClientEnv({
+        url: `${c.url}?oc=${ocId}`,
+        lang: c.lang,
+        fetchImpl: (url, opts) => {
+          if (mode === 'offline') return Promise.reject(new Error('offline'));
+          if (mode === '500') {
+            return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+          }
+          if (opts && opts.method === 'POST') {
+            const res = gas.post(JSON.parse(opts.body));
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+          }
+          const u = new URL(url);
+          const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      const toastContainer = env.document.createElement('div');
+      toastContainer.id = 'fa-toast-container';
+      const origAppendToast = toastContainer.appendChild.bind(toastContainer);
+      toastContainer.appendChild = (item) => {
+        toasts.push({ msg: item.textContent, className: item.className });
+        return origAppendToast(item);
+      };
+      env.document.body.appendChild(toastContainer);
+
+      // Open dashboard with cached challenge
+      env.FootyUI.openOpenChallengeModal({ mode: 'dashboard' });
+
+      // 1. Fresh refresh -> toasts "Updated just now"
+      await env.document.getElementById('fa-oc-refresh-btn').onclick();
+      assert.strictEqual(toasts[toasts.length - 1].msg, c.updatedToast);
+
+      // 2. Offline refresh with cached entry -> fetchOpenChallenge sets networkError + fromCache,
+      //    dashboard keeps rows, resets button, toasts cached error instead of "Updated just now"
+      mode = 'offline';
+      const cachedFetch = await env.FootyUI.fetchOpenChallenge(ocId);
+      assert.strictEqual(cachedFetch.status, 'success');
+      assert.strictEqual(cachedFetch.fromCache, true);
+      assert.strictEqual(cachedFetch.networkError, true);
+
+      const refreshBtn = env.document.getElementById('fa-oc-refresh-btn');
+      await refreshBtn.onclick();
+      assert.strictEqual(refreshBtn.disabled, false);
+      assert.strictEqual(toasts[toasts.length - 1].msg, c.cachedToast);
+      assert.ok(toasts[toasts.length - 1].className.includes('fa-toast-error'));
+      assert.ok(
+        env.document.getElementById('fa-oc-card').innerHTML.includes('HostAlex'),
+        'Previously loaded leaderboard rows must stay visible'
+      );
+
+      // 3. Uncached HTTP 500 -> fetchOpenChallenge returns status: 'error' (distinct from 'not_found')
+      delete env.localStorageStore.fa_open_challenges_v1;
+      mode = '500';
+      const errFetch = await env.FootyUI.fetchOpenChallenge(ocId);
+      assert.strictEqual(errFetch.status, 'error');
+      assert.strictEqual(errFetch.networkError, true);
+
+      await refreshBtn.onclick();
+      assert.strictEqual(refreshBtn.disabled, false);
+      assert.strictEqual(toasts[toasts.length - 1].msg, c.uncachedToast);
+      assert.ok(toasts[toasts.length - 1].className.includes('fa-toast-error'));
+
+      // 4. Genuine not_found from backend stays status: 'not_found'
+      mode = 'ok';
+      const nfFetch = await env.FootyUI.fetchOpenChallenge('oc_missing9');
+      assert.strictEqual(nfFetch.status, 'not_found');
+    }
+  });
+
+  await test('Client UI: submitOpenChallengeEntry returns synced: false on POST failure and modal surfaces warning toast', async () => {
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'HostAlex',
+      participantId: 'p_host_1',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    const ocId = created.challenge.id;
+    let failSubmit = false;
+    const toasts = [];
+
+    const env = createClientEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const parsed = JSON.parse(opts.body);
+          if (failSubmit && parsed.type === 'submit_open_challenge_entry') {
+            return Promise.reject(new Error('network down'));
+          }
+          const res = gas.post(parsed);
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    env.FootyUI.toast = (msg, type) => toasts.push({ msg, type });
+
+    env.document.getElementById('fa-oc-join-name-input').value = 'OfflinePlayer';
+    await env.document.getElementById('fa-oc-join-form').onsubmit({ preventDefault() {} });
+
+    failSubmit = true;
+    const directSub = await env.FootyUI.submitOpenChallengeEntry(ocId, {
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+      won: false,
+      isPartial: true,
+    });
+    assert.strictEqual(directSub.status, 'success');
+    assert.strictEqual(directSub.synced, false);
+    assert.strictEqual(directSub.localFallback, true);
+
+    // Reset joined submitted flag to test FootyModal warning toast path
+    const joinedKey = `fa_oc_joined_${ocId}`;
+    const joined = JSON.parse(env.localStorageStore[joinedKey]);
+    joined.submitted = false;
+    env.localStorageStore[joinedKey] = JSON.stringify(joined);
+    const cache = JSON.parse(env.localStorageStore.fa_open_challenges_v1);
+    cache[ocId].entries = [];
+    env.localStorageStore.fa_open_challenges_v1 = JSON.stringify(cache);
+    env.FootyUI.getActiveOpenChallenge('top_transfers', 97).entries = [];
+
+    const modal = new env.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      solveTimeSec: 50,
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.ok(
+      toasts.some(
+        (t) => t.msg.includes("couldn't sync to the live leaderboard") && t.type === 'error'
+      ),
+      'End-game modal must surface non-blocking warning toast when score fails to sync'
     );
   });
 

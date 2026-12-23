@@ -59,7 +59,7 @@ def _load_shard_player_ids(root_dir=ROOT_DIR):
             continue
         fpath = os.path.join(shard_dir, fname)
         try:
-            with open(fpath, "r", encoding="utf-8") as f:
+            with open(fpath, encoding="utf-8") as f:
                 rows = json.load(f)
         except Exception:
             continue
@@ -85,7 +85,7 @@ def _load_demonym_map(root_dir=ROOT_DIR):
     path = os.path.join(root_dir, "data", "nationality_taxonomy.json")
     mapping = {}
     if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         for dem, nat in (data.get("demonyms") or {}).items():
             mapping[normalize_search_text(dem)] = normalize_nationality(nat)
@@ -169,7 +169,7 @@ class PlayerIdResolver:
 
         # Load all_players.json
         ap_path = os.path.join(root_dir, "all_players.json")
-        with open(ap_path, "r", encoding="utf-8") as f:
+        with open(ap_path, encoding="utf-8") as f:
             all_players = json.load(f)
 
         self.by_id = {}
@@ -242,7 +242,7 @@ class PlayerIdResolver:
         self.legend_clubs_by_pid = {}
         hc_path = os.path.join(root_dir, "historical_careers.json")
         if os.path.exists(hc_path):
-            with open(hc_path, "r", encoding="utf-8") as f:
+            with open(hc_path, encoding="utf-8") as f:
                 hc = json.load(f)
             for lname, ldata in (hc or {}).items():
                 if not isinstance(ldata, dict):
@@ -267,7 +267,7 @@ class PlayerIdResolver:
         self.honour_stmt_to_pids = {}
         honours_path = os.path.join(root_dir, "data", "honours_registry.json")
         if os.path.exists(honours_path):
-            with open(honours_path, "r", encoding="utf-8") as f:
+            with open(honours_path, encoding="utf-8") as f:
                 hdata = json.load(f)
             for hobj in hdata.get("honours") or []:
                 en = (hobj.get("en") or "").strip()
@@ -282,7 +282,7 @@ class PlayerIdResolver:
         self.career_goals_by_pid = {}
         stats_path = os.path.join(root_dir, "data", "player_career_stats_summary.json")
         if os.path.exists(stats_path):
-            with open(stats_path, "r", encoding="utf-8") as f:
+            with open(stats_path, encoding="utf-8") as f:
                 sdata = json.load(f)
             profiles_dict = (
                 (sdata.get("profiles") or sdata.get("players")) if isinstance(sdata, dict) else None
@@ -452,7 +452,7 @@ def backfill_transfer_csv_player_ids(
     if resolver is None:
         resolver = PlayerIdResolver(root_dir=root_dir)
 
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         orig_fields = list(reader.fieldnames or [])
         rows = list(reader)
@@ -530,7 +530,7 @@ def backfill_player_chain_csv_player_ids(
     if resolver is None:
         resolver = PlayerIdResolver(root_dir=root_dir)
 
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         orig_fields = list(reader.fieldnames or [])
         rows = list(reader)
@@ -708,7 +708,7 @@ def backfill_anyone_but_csv_player_ids(
     if resolver is None:
         resolver = PlayerIdResolver(root_dir=root_dir)
 
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         orig_fields = list(reader.fieldnames or [])
         rows = list(reader)
@@ -797,7 +797,7 @@ def backfill_this_and_that_csv_player_ids(
     if resolver is None:
         resolver = PlayerIdResolver(root_dir=root_dir)
 
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         orig_fields = list(reader.fieldnames or [])
         rows = list(reader)

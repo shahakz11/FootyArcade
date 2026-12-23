@@ -240,7 +240,7 @@ def normalize_text(text):
 def load_ledger(ledger_path):
     if os.path.exists(ledger_path):
         try:
-            with open(ledger_path, "r", encoding="utf-8") as f:
+            with open(ledger_path, encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             return {}
@@ -302,7 +302,7 @@ def load_played_with_pools(csv_path=None):
 
     puzzles = OrderedDict()
     try:
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             reader = csv.DictReader(f)
             for row in reader:
                 try:
@@ -353,7 +353,7 @@ def load_linem_up_pools(json_path=None):
         return []
 
     try:
-        with open(json_path, "r", encoding="utf-8") as f:
+        with open(json_path, encoding="utf-8") as f:
             entries = json.load(f)
 
         pools = []
@@ -415,7 +415,7 @@ def load_career_flight_pools(csv_path=None):
 
     puzzles = OrderedDict()
     try:
-        with open(csv_path, "r", encoding="utf-8") as f:
+        with open(csv_path, encoding="utf-8") as f:
             reader = csv.DictReader(f)
             for row in reader:
                 try:
@@ -462,7 +462,7 @@ def get_all_active_daily_answer_pools():
     p_csv = os.path.join(BASE_DIR, "daily_passport_fc_games.csv")
     if os.path.exists(p_csv):
         try:
-            with open(p_csv, "r", encoding="utf-8") as f:
+            with open(p_csv, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     valid = json.loads(row.get("valid_players") or "[]")
                     pools.append(
@@ -480,7 +480,7 @@ def get_all_active_daily_answer_pools():
     c_csv = os.path.join(BASE_DIR, "daily_player_chain_games.csv")
     if os.path.exists(c_csv):
         try:
-            with open(c_csv, "r", encoding="utf-8") as f:
+            with open(c_csv, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     valid = json.loads(row.get("valid_players") or "[]")
                     clubs = json.loads(row.get("active_clubs") or "[]")
@@ -506,7 +506,7 @@ def get_all_active_daily_answer_pools():
     tt_csv = os.path.join(BASE_DIR, "daily_this_and_that_games.csv")
     if os.path.exists(tt_csv):
         try:
-            with open(tt_csv, "r", encoding="utf-8") as f:
+            with open(tt_csv, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     valid = json.loads(row.get("answer_names") or "[]")
                     pools.append(
@@ -1769,7 +1769,7 @@ def get_youtube_service():
     creds = None
     if os.path.exists(YT_TOKEN_JSON_FILE):
         try:
-            with open(YT_TOKEN_JSON_FILE, "r", encoding="utf-8") as f:
+            with open(YT_TOKEN_JSON_FILE, encoding="utf-8") as f:
                 creds = Credentials.from_authorized_user_info(json.load(f))
         except Exception:
             pass
@@ -2124,7 +2124,7 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
         }
 
     try:
-        with open(IG_CONFIG_FILE, "r", encoding="utf-8") as f:
+        with open(IG_CONFIG_FILE, encoding="utf-8") as f:
             config = json.load(f)
     except Exception as e:
         msg = f"Failed to parse private/instagram_config.json: {e}"
@@ -2433,7 +2433,7 @@ def run_tiktok_auto_replies(dry_run=False, limit=15, my_username=None, required=
         }
 
     try:
-        with open(TIKTOK_BUSINESS_CONFIG_FILE, "r", encoding="utf-8") as f:
+        with open(TIKTOK_BUSINESS_CONFIG_FILE, encoding="utf-8") as f:
             config = json.load(f)
     except Exception as e:
         msg = f"Failed to parse private/tiktok_business_config.json: {e}"

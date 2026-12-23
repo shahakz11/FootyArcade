@@ -322,7 +322,7 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
     with open(csv_path, "rb") as fb:
         lineterminator = "\r\n" if b"\r\n" in fb.read(4096) else "\n"
 
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+    with open(csv_path, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         rows = list(reader)
