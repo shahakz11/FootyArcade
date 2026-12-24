@@ -384,8 +384,130 @@ assert.strictEqual(
     { club_id: 'custom:club:spurs', name: 'Spurs' },
     { club_id: 148, name: 'Tottenham Hotspur' }
   ),
+  true,
+  'isClubMatch must allow canonical alias match when custom:club:* ID is compared with numeric ID'
+);
+
+// Mixed-ID bidirectional matching for all 20 legacy split club pairs
+const LEGACY_SPLIT_PAIRS = [
+  [
+    { club_id: 252, name: 'Genoa' },
+    { club_id: 'custom:club:genoa-cfc', name: 'Genoa CFC' },
+  ],
+  [
+    { club_id: 1038, name: 'Sampdoria' },
+    { club_id: 'custom:club:uc-sampdoria', name: 'UC Sampdoria' },
+  ],
+  [
+    { club_id: 1184, name: 'KRC Genk' },
+    { club_id: 'custom:club:genk', name: 'Genk' },
+  ],
+  [
+    { club_id: 350, name: 'Sheffield United' },
+    { club_id: 'custom:club:sheff-utd', name: 'Sheff Utd' },
+  ],
+  [
+    { club_id: 1031, name: 'Luton' },
+    { club_id: 'custom:club:luton-town', name: 'Luton Town' },
+  ],
+  [
+    { club_id: 687, name: 'Molde' },
+    { club_id: 'custom:club:molde-fk', name: 'Molde FK' },
+  ],
+  [
+    { club_id: 403, name: 'Willem' },
+    { club_id: 'custom:club:willem-ii', name: 'Willem II' },
+  ],
+  [
+    { club_id: 447, name: 'Hajduk Split' },
+    { club_id: 'custom:club:hnk-hajduk-split', name: 'HNK Hajduk Split' },
+  ],
+  [
+    { club_id: 33714, name: 'Tianjin Tianhai' },
+    { club_id: 'custom:club:tj-quanjian', name: 'TJ Quanjian' },
+  ],
+  [
+    { club_id: 512, name: 'Stoke City' },
+    { club_id: 'custom:club:stoke', name: 'Stoke' },
+  ],
+  [
+    { club_id: 337, name: 'Birmingham' },
+    { club_id: 'custom:club:birmingham-city', name: 'Birmingham City' },
+  ],
+  [
+    { club_id: 990, name: 'Coventry' },
+    { club_id: 'custom:club:coventry-city', name: 'Coventry City' },
+  ],
+  [
+    { club_id: 44, name: 'Hertha Berlin' },
+    { club_id: 'custom:club:hertha-bsc', name: 'Hertha BSC' },
+  ],
+  [
+    { club_id: 984, name: 'West Brom' },
+    { club_id: 'custom:club:west-bromwich-albion', name: 'West Bromwich Albion' },
+  ],
+  [
+    { club_id: 41, name: 'Hamburger' },
+    { club_id: 'custom:club:hamburg', name: 'Hamburg' },
+  ],
+  [
+    { club_id: 45604, name: 'Orlando' },
+    { club_id: 'custom:club:orlando-city', name: 'Orlando City' },
+  ],
+  [
+    { club_id: 1072, name: 'Peterborough' },
+    { club_id: 'custom:club:peterborough-united', name: 'Peterborough United' },
+  ],
+  [
+    { club_id: 56089, name: 'Minnesota' },
+    { club_id: 'custom:club:minnesota-united', name: 'Minnesota United' },
+  ],
+  [
+    { club_id: 3054, name: 'Shrewsbury' },
+    { club_id: 'custom:club:shrewsbury-town', name: 'Shrewsbury Town' },
+  ],
+  [
+    { club_id: 1519, name: 'Dundee United' },
+    { club_id: 'custom:club:dundee-utd', name: 'Dundee Utd' },
+  ],
+];
+for (const [numClub, customClub] of LEGACY_SPLIT_PAIRS) {
+  assert.strictEqual(
+    FootyUI.isClubMatch(numClub, customClub),
+    true,
+    `isClubMatch must match ${numClub.name} (${numClub.club_id}) -> ${customClub.name} (${customClub.club_id})`
+  );
+  assert.strictEqual(
+    FootyUI.isClubMatch(customClub, numClub),
+    true,
+    `isClubMatch must match ${customClub.name} (${customClub.club_id}) -> ${numClub.name} (${numClub.club_id})`
+  );
+}
+
+// Preserve _brState protection and distinct numeric ID rejection
+assert.strictEqual(
+  FootyUI.isClubMatch(
+    { club_id: 506, name: 'Juventus' },
+    { club_id: 'custom:club:juventus-sc', name: 'Juventus-SC' }
+  ),
   false,
-  'isClubMatch must reject alias-only override when custom:club:* ID differs from numeric ID'
+  'isClubMatch must preserve _brState guard for Juventus vs Juventus-SC'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch(
+    { club_id: 281, name: 'Manchester City' },
+    { club_id: 985, name: 'Manchester United' }
+  ),
+  false,
+  'isClubMatch must reject distinct numeric Transfermarkt IDs'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch(
+    { club_id: 281, name: 'Manchester City', aliases: ['Man City'] },
+    { club_id: 'custom:club:man-city', name: 'Man City' }
+  ),
+  true,
+  'isClubMatch must fall through to _hasAlias/canonicalClub for mixed IDs'
 );
 assert.notStrictEqual(
   FootyUI.canonicalClub('Real Racing Club de Santander'),
