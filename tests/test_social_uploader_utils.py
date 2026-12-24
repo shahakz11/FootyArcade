@@ -6,6 +6,7 @@ Unit tests for scripts/social_uploader_utils.py and preserved thin-wrapper bindi
 on scripts/instagram_uploader.py and scripts/tiktok_uploader.py.
 """
 
+import datetime
 import io
 import json
 import os
@@ -39,9 +40,57 @@ from scripts.social_uploader_utils import (
 
 
 class TestSocialUploaderUtils(unittest.TestCase):
-    def test_playmaker_tz_is_asia_jerusalem(self):
-        self.assertEqual(PLAYMAKER_TZ, ZoneInfo("Asia/Jerusalem"))
+    def test_playmaker_tz_is_utc(self):
+        self.assertEqual(PLAYMAKER_TZ, ZoneInfo("UTC"))
         self.assertIs(instagram_uploader.PLAYMAKER_TZ, PLAYMAKER_TZ)
+
+    def test_get_operational_date_stays_on_utc_across_late_evening_ist_and_idt_windows(self):
+        cases = [
+            # Winter (IST, UTC+2): 21:30 UTC and 23:30 UTC stay on the same UTC date
+            (
+                "winter_2130_utc",
+                datetime.datetime(2026, 1, 15, 21, 30, 0, tzinfo=datetime.UTC),
+                datetime.date(2026, 1, 15),
+            ),
+            (
+                "winter_2330_utc",
+                datetime.datetime(2026, 1, 15, 23, 30, 0, tzinfo=datetime.UTC),
+                datetime.date(2026, 1, 15),
+            ),
+            (
+                "winter_0005_utc",
+                datetime.datetime(2026, 1, 16, 0, 5, 0, tzinfo=datetime.UTC),
+                datetime.date(2026, 1, 16),
+            ),
+            # Summer (IDT, UTC+3): 21:30 UTC and 23:59 UTC stay on the same UTC date
+            (
+                "summer_2130_utc",
+                datetime.datetime(2026, 7, 15, 21, 30, 0, tzinfo=datetime.UTC),
+                datetime.date(2026, 7, 15),
+            ),
+            (
+                "summer_2359_utc",
+                datetime.datetime(2026, 7, 15, 23, 59, 0, tzinfo=datetime.UTC),
+                datetime.date(2026, 7, 15),
+            ),
+            (
+                "summer_0002_utc",
+                datetime.datetime(2026, 7, 16, 0, 2, 0, tzinfo=datetime.UTC),
+                datetime.date(2026, 7, 16),
+            ),
+        ]
+        for label, utc_instant, expected_date in cases:
+            with self.subTest(case=label):
+
+                class _FakeDateTime(datetime.datetime):
+                    @classmethod
+                    def now(cls, tz=None):
+                        if tz is not None:
+                            return utc_instant.astimezone(tz)
+                        return utc_instant.replace(tzinfo=None)
+
+                with patch.object(social_uploader_utils.datetime, "datetime", _FakeDateTime):
+                    self.assertEqual(get_operational_date(), expected_date)
 
     def test_game_dedup_patterns_schema_and_reconciled_modes(self):
         expected_modes = {
@@ -98,16 +147,19 @@ class TestSocialUploaderUtils(unittest.TestCase):
         self.assertEqual(to_playmaker_date_str(""), "")
         self.assertEqual(to_playmaker_date_str(None), "")
 
-        # Summer DST (UTC+3): 22:15 UTC on 2026-09-20 -> 01:15 on 2026-09-21 in Asia/Jerusalem
-        self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00Z"), "2026-09-21")
-        self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00+0000"), "2026-09-21")
-        self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00+00:00"), "2026-09-21")
+        # Summer IDT window: 22:15 UTC on 2026-09-20 stays on UTC date 2026-09-20
+        self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00Z"), "2026-09-20")
+        self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00+0000"), "2026-09-20")
+        self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00+00:00"), "2026-09-20")
+        # Non-UTC offset converts back to UTC date
+        self.assertEqual(to_playmaker_date_str("2026-09-21T01:15:00+03:00"), "2026-09-20")
         # Naive timestamp treated as UTC
-        self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00"), "2026-09-21")
+        self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00"), "2026-09-20")
 
-        # Winter standard time (UTC+2): 21:30 UTC stays same day, 22:30 UTC rolls over
+        # Winter IST window: 21:30 UTC and 22:30 UTC both stay on UTC date 2026-01-15
         self.assertEqual(to_playmaker_date_str("2026-01-15T21:30:00Z"), "2026-01-15")
-        self.assertEqual(to_playmaker_date_str("2026-01-15T22:30:00Z"), "2026-01-16")
+        self.assertEqual(to_playmaker_date_str("2026-01-15T22:30:00Z"), "2026-01-15")
+        self.assertEqual(to_playmaker_date_str("2026-01-16T00:05:00Z"), "2026-01-16")
 
         # Malformed timestamp falls back to first 10 characters
         self.assertEqual(to_playmaker_date_str("2026-11-03 not-a-timestamp"), "2026-11-03")
