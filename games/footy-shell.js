@@ -5025,7 +5025,9 @@
       const maxScore = DAILY_LEADERBOARD_GAME_MAX_SCORES[gameId];
       if (!maxScore) continue;
       try {
-        const st = new FootyStorage(gameId, { dailyOnly: true });
+        const StorageCtor = typeof window !== 'undefined' && window.FootyUI?.FootyStorage;
+        if (!StorageCtor) continue;
+        const st = new StorageCtor(gameId, { dailyOnly: true });
         const res = st.getTodayResult?.();
         if (!res) continue;
         const rawScore = Number(res.score);
