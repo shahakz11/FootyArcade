@@ -55,6 +55,43 @@
     }
   }
 
+  const isReplayMode = (gameId) => Boolean(window.FootyLeagueMode?.isReplayMode?.(gameId));
+
+  /**
+   * Safely serialize and write a JSON payload to localStorage, skipping writes in replay mode.
+   *
+   * @param {string} key
+   * @param {*} value
+   * @param {string} [gameId]
+   * @returns {boolean}
+   */
+  function writeJsonStorage(key, value, gameId) {
+    if (!key || isReplayMode(gameId)) return false;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /**
+   * Safely remove a localStorage key, skipping removals in replay mode.
+   *
+   * @param {string} key
+   * @param {string} [gameId]
+   * @returns {boolean}
+   */
+  function removeStorageItem(key, gameId) {
+    if (!key || isReplayMode(gameId)) return false;
+    try {
+      localStorage.removeItem(key);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   const createSolveTimer = (opts) => FootyUI.createSolveTimer?.(opts) || null;
 
   /**
@@ -787,6 +824,8 @@
     getLeagueScope,
     isActiveLeagueMode,
     readJsonStorage,
+    writeJsonStorage,
+    removeStorageItem,
     getRarityWeightAtIndex,
     createRarityLookup,
     lookupPlayerRarityWeight,
