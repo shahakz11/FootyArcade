@@ -60,7 +60,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=55"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=55",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=a6ee75b6c292",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=55",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=18c2688b625a",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -508,8 +508,8 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Juventus</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played in the Saudi Pro League</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Cristiano Ronaldo, Fabio Cannavaro, João Cancelo, Kingsley Coman, Merih Demiral, Sebastian Giovinco, Mbaye Diagne, Olivier Kapo, James Troisi</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Cristiano Ronaldo, João Cancelo, Kingsley Coman, Merih Demiral, Sebastian Giovinco, Mbaye Diagne, James Troisi</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Napoli</td>
@@ -658,8 +658,8 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Napoli</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played in the Saudi Pro League</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">6</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Fabio Cannavaro, Kalidou Koulibaly, Amin Younes, David Ospina, Bruno Uvini, Dario Baccin</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Kalidou Koulibaly, Amin Younes, David Ospina, Bruno Uvini, Dario Baccin</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Tottenham Hotspur</td>
@@ -700,8 +700,8 @@ Review all matching players and their verified career credentials above.
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Napoli</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Played in Major League Soccer (MLS)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Gonzalo Higuaín, Lorenzo Insigne, Hirving Lozano, Matuzalém, Blerim Dzemaili, Marco Donadel, Rafael Cabral, Carlos Pavón</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Gonzalo Higuaín, Lorenzo Insigne, Hirving Lozano, Blerim Dzemaili, Marco Donadel, Rafael Cabral, Carlos Pavón</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Juventus</td>
@@ -772,10 +772,10 @@ Review all matching players and their verified career credentials above.
                         Serie A Verified Grid Overlap Notes
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Broadest Serie A overlap: &#x27;Played for Juventus&#x27; + &#x27;Played in the Saudi Pro League&#x27; unlocks 9 verified players (e.g., Cristiano Ronaldo, Fabio Cannavaro).</li>
+                        <li class="leading-relaxed">Broadest Serie A overlap: &#x27;Played for Inter&#x27; + &#x27;Represented Portugal internationally&#x27; unlocks 9 verified players (e.g., Luis Figo, Maniche).</li>
                         <li class="leading-relaxed">Tightest Serie A intersection: &#x27;Played for AC Milan&#x27; + &#x27;Played for Feyenoord&#x27; yields 4 valid answers (Ruud Gullit, Jon Dahl Tomasson).</li>
                         <li class="leading-relaxed">Most recurring Serie A criteria: &#x27;Played for Juventus&#x27; (22 grids) and &#x27;Played for AC Milan&#x27; (18).</li>
-                        <li class="leading-relaxed">Serie A grid depth: 70 verified prompts spanning 324 distinct players.</li>
+                        <li class="leading-relaxed">Serie A grid depth: 70 verified prompts spanning 322 distinct players.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">

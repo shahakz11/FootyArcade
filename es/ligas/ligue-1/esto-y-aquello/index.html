@@ -60,7 +60,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=55"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/ligue-1/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=55",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3fc7335f3c22",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/ligue-1/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=55",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=2e8f9f888702",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -486,7 +486,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Paris Saint-Germain</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jugó en la Liga Pro Saudí</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Neymar, Kingsley Coman, Moussa Diaby, Georginio Wijnaldum, Julian Draxler, Grzegorz Krychowiak, Danilo Pereira, Kaba Diawara</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Neymar, Kingsley Coman, Moussa Diaby, Georginio Wijnaldum, Grzegorz Krychowiak, Danilo Pereira, Marcin Bulka, Yacine Adli</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Borussia Dortmund</td>
@@ -710,7 +710,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                         <li class="leading-relaxed">Cruce más amplio de la Ligue 1: «Jugó en el Monaco» + «Jugó en el Sporting CP» suma 9 futbolistas válidos (ej. João Moutinho, Eric Dier).</li>
                         <li class="leading-relaxed">Intersección más exigente en Ligue 1: «Jugó en el Borussia Dortmund» + «Jugó en el Paris Saint-Germain» admite 4 respuestas verificadas (Ousmane Dembélé, Achraf Hakimi).</li>
                         <li class="leading-relaxed">Criterios más repetidos en Ligue 1: «Jugó en el Monaco» (17 tableros) y «Jugó en el Paris Saint-Germain» (14).</li>
-                        <li class="leading-relaxed">Cobertura de la Ligue 1: 38 cuadrículas verificadas que enlazan 173 futbolistas distintos.</li>
+                        <li class="leading-relaxed">Cobertura de la Ligue 1: 38 cuadrículas verificadas que enlazan 174 futbolistas distintos.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
