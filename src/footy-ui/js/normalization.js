@@ -239,11 +239,8 @@ export function normalizeStr(str) {
   if (prevSpace && out.length > 0) {
     out = out.slice(0, -1);
   }
-  if (out.endsWith('all') || out.endsWith(')')) {
-    out = out
-      .replace(/\s*\(\s*all\s*\)$/i, '')
-      .replace(/\s+all$/i, '')
-      .trim();
+  if (out.endsWith(' all')) {
+    out = out.slice(0, -4);
   }
   return out;
 }
@@ -522,15 +519,13 @@ export function dedupePlayers(rawPlayers) {
     const nat = p.Nationality || p.country || '';
     const pos = p.Position || p.position || '';
     const mv = Number(p.MarketValue || p.market_value || 0) || 0;
-    const hasPid = p.player_id !== undefined && p.player_id !== null && p.player_id !== '';
+    const hasPid = p.player_id != null && p.player_id !== '';
     const key = hasPid
       ? `pid:${p.player_id}`
       : `${normalizeStr(pName)}|${normalizeStr(nat)}|${normalizeStr(pos)}`;
     const prev = map.get(key);
     if (!prev) {
-      const entry = { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv };
-      if (hasPid) entry.player_id = p.player_id;
-      map.set(key, entry);
+      map.set(key, { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv });
     } else {
       map.set(key, {
         ...prev,

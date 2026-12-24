@@ -712,11 +712,8 @@
     if (prevSpace && out.length > 0) {
       out = out.slice(0, -1);
     }
-    if (out.endsWith('all') || out.endsWith(')')) {
-      out = out
-        .replace(/\s*\(\s*all\s*\)$/i, '')
-        .replace(/\s+all$/i, '')
-        .trim();
+    if (out.endsWith(' all')) {
+      out = out.slice(0, -4);
     }
     return out;
   }
@@ -995,15 +992,13 @@
       const nat = p.Nationality || p.country || '';
       const pos = p.Position || p.position || '';
       const mv = Number(p.MarketValue || p.market_value || 0) || 0;
-      const hasPid = p.player_id !== undefined && p.player_id !== null && p.player_id !== '';
+      const hasPid = p.player_id != null && p.player_id !== '';
       const key = hasPid
         ? `pid:${p.player_id}`
         : `${normalizeStr(pName)}|${normalizeStr(nat)}|${normalizeStr(pos)}`;
       const prev = map.get(key);
       if (!prev) {
-        const entry = { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv };
-        if (hasPid) entry.player_id = p.player_id;
-        map.set(key, entry);
+        map.set(key, { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv });
       } else {
         map.set(key, {
           ...prev,
@@ -8422,10 +8417,7 @@
       if (typeof setInterval !== 'function') return () => {};
       const timerId = setInterval(() => onTick?.(formatUtcCountdown()), intervalMs);
       timerId?.unref?.();
-      let stopped = false;
       return () => {
-        if (stopped) return;
-        stopped = true;
         if (typeof clearInterval === 'function') clearInterval(timerId);
       };
     }
@@ -8539,15 +8531,7 @@
       const candidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
         .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }))
-        .sort((a, b) =>
-          a.isNew !== b.isNew
-            ? a.isNew
-              ? -1
-              : 1
-            : a.rank !== b.rank
-              ? a.rank - b.rank
-              : cmpNewOrder(a, b)
-        );
+        .sort((a, b) => (a.isNew === b.isNew && a.rank - b.rank) || cmpNewOrder(a, b));
 
       return {
         completed,
@@ -8614,7 +8598,7 @@
           ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>`
           : '';
         return (
-          `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${game.isNew ? 'true' : 'false'}">` +
+          `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${!!game.isNew}">` +
           `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
           `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
           `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`
@@ -8627,7 +8611,7 @@
 
     container.innerHTML =
       `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
-      `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
+      `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back mt-4 text-center"><a href="${homeUrl}" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">${backText}</a></div></section>`;
 
     container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
       card.addEventListener('click', () => {
