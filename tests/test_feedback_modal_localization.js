@@ -86,6 +86,11 @@ function createHarness(options = {}) {
             else if (am[1] === 'value') child.value = am[2];
             else child.setAttribute(am[1], am[2]);
           }
+          const boolAttrRe = /(?:^|\s)(novalidate|required)(?=\s|$)/gi;
+          let bm;
+          while ((bm = boolAttrRe.exec(attrStr)) !== null) {
+            child.setAttribute(bm[1].toLowerCase(), '');
+          }
           // Extract inner text for leaf elements like <a>, <span>, <option>, <p>
           const closeTag = `</${tName}>`;
           const afterOpen = html.indexOf('>', m.index) + 1;
@@ -380,10 +385,12 @@ async function runTests() {
     win.location.pathname = '/templates/top_transfers_template.html';
 
     const form = doc.getElementById('fa-feedback-form');
+    const messageEl = doc.getElementById('fa-feedback-message');
     const errorBox = doc.getElementById('fa-feedback-error');
     const errorMsgEl = doc.getElementById('fa-feedback-error-msg');
     const retryBtn = doc.getElementById('fa-feedback-retry');
 
+    messageEl.value = 'Template test message';
     form._dispatch('submit');
     await new Promise((r) => setTimeout(r, 10));
 
@@ -415,7 +422,9 @@ async function runTests() {
     assert.strictEqual(contactLink.textContent, lang === 'es' ? 'Contacto' : 'Contact Us');
 
     const form = doc.getElementById('fa-feedback-form');
+    const messageEl = doc.getElementById('fa-feedback-message');
     const errorMsgEl = doc.getElementById('fa-feedback-error-msg');
+    messageEl.value = 'Fallback test message';
     form._dispatch('submit');
     await new Promise((r) => setTimeout(r, 10));
 
@@ -440,9 +449,11 @@ async function runTests() {
     FootyUI.openFeedback();
 
     const form = doc.getElementById('fa-feedback-form');
+    const messageEl = doc.getElementById('fa-feedback-message');
     const errorBox = doc.getElementById('fa-feedback-error');
     const retryBtn = doc.getElementById('fa-feedback-retry');
 
+    messageEl.value = 'Network failure test message';
     form._dispatch('submit');
     await new Promise((r) => setTimeout(r, 10));
 
@@ -601,28 +612,39 @@ async function runTests() {
     );
     doc.body.appendChild(form);
 
-    FootyUI.submitFeedbackPayload = () => Promise.resolve({ ok: true });
+    const submittedPayloads = [];
+    FootyUI.submitFeedbackPayload = (payload) => {
+      submittedPayloads.push(payload);
+      return Promise.resolve({ ok: true });
+    };
     FootyUI.initContactForm();
 
-    // Empty submission sets aria-invalid, aria-describedby, focus, and semantic error class
-    form._dispatch('submit');
-    await new Promise((r) => setTimeout(r, 10));
-
-    assert.strictEqual(
-      messageEl.getAttribute('aria-invalid'),
-      'true',
-      'Empty contact submit must set aria-invalid="true" on #contact-message'
-    );
-    assert.strictEqual(
-      messageEl.getAttribute('aria-describedby'),
-      'contact-status',
-      'Empty contact submit must set aria-describedby="contact-status" on #contact-message'
-    );
-    assert.strictEqual(
-      doc.activeElement,
-      messageEl,
-      'Empty contact submit must focus #contact-message'
-    );
+    // Empty and whitespace submissions block submit, set ARIA invalid, focus, and show error
+    for (const invalidVal of ['', '   ']) {
+      messageEl.value = invalidVal;
+      form._dispatch('submit');
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(
+        submittedPayloads.length,
+        0,
+        `Contact form must block submitFeedbackPayload for ${JSON.stringify(invalidVal)}`
+      );
+      assert.strictEqual(
+        messageEl.getAttribute('aria-invalid'),
+        'true',
+        'Empty contact submit must set aria-invalid="true" on #contact-message'
+      );
+      assert.strictEqual(
+        messageEl.getAttribute('aria-describedby'),
+        'contact-status',
+        'Empty contact submit must set aria-describedby="contact-status" on #contact-message'
+      );
+      assert.strictEqual(
+        doc.activeElement,
+        messageEl,
+        'Empty contact submit must focus #contact-message'
+      );
+    }
     assert.ok(
       !statusEl.classList.contains('hidden'),
       'Empty contact submit must reveal #contact-status'
@@ -643,7 +665,8 @@ async function runTests() {
     messageEl._dispatch('input');
     assert.strictEqual(messageEl.getAttribute('aria-invalid'), 'true');
 
-    messageEl.value = 'Hello Playmaker';
+    messageEl.value = '  Hello Playmaker  ';
+    emailEl.value = '  player@example.com  ';
     messageEl._dispatch('input');
     assert.strictEqual(
       messageEl.getAttribute('aria-invalid'),
@@ -656,9 +679,12 @@ async function runTests() {
       'Typing non-empty text must remove aria-describedby'
     );
 
-    // Valid submission clears ARIA attributes and applies semantic ok class
+    // Valid submission trims message & email, clears ARIA attributes, and applies semantic ok class
     form._dispatch('submit');
     await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(submittedPayloads.length, 1);
+    assert.strictEqual(submittedPayloads[0].message, 'Hello Playmaker');
+    assert.strictEqual(submittedPayloads[0].email, 'player@example.com');
     assert.strictEqual(messageEl.getAttribute('aria-invalid'), null);
     assert.strictEqual(messageEl.getAttribute('aria-describedby'), null);
     assert.ok(
@@ -690,6 +716,236 @@ async function runTests() {
       '✓ 8. initContactForm synchronizes aria-invalid/aria-describedby and semantic status banner classes'
     );
   }
+
+  // 9. initReportBugForm shared validation (EN & ES): blank/whitespace, input recovery, trim, reset
+  for (const lang of ['en', 'es']) {
+    const { doc, FootyUI } = createHarness({
+      lang,
+      hostname: 'playmaker.best',
+      pathname: lang === 'es' ? '/es/report-bug.html' : '/report-bug.html',
+      withI18n: true,
+    });
+
+    const form = doc.createElement('form');
+    form.setAttribute('id', 'report-bug-form');
+    form.dataset = {};
+    const gameEl = doc.createElement('select');
+    gameEl.setAttribute('id', 'rb-game');
+    gameEl.value = 'club_connect';
+    const puzzleEl = doc.createElement('input');
+    puzzleEl.setAttribute('id', 'rb-puzzle');
+    puzzleEl.value = '12';
+    const categoryEl = doc.createElement('select');
+    categoryEl.setAttribute('id', 'rb-category');
+    categoryEl.value = 'Bug Report';
+    const guessEl = doc.createElement('input');
+    guessEl.setAttribute('id', 'rb-guess');
+    const messageEl = doc.createElement('textarea');
+    messageEl.setAttribute('id', 'rb-message');
+    const emailEl = doc.createElement('input');
+    emailEl.setAttribute('id', 'rb-email');
+    const pillEl = doc.createElement('div');
+    pillEl.setAttribute('id', 'rb-context-pill');
+    const statusEl = doc.createElement('div');
+    statusEl.setAttribute('id', 'rb-status');
+    statusEl.classList.add('hidden');
+    const submitBtn = doc.createElement('button');
+    submitBtn.setAttribute('id', 'rb-submit');
+    [
+      gameEl,
+      puzzleEl,
+      categoryEl,
+      guessEl,
+      messageEl,
+      emailEl,
+      pillEl,
+      statusEl,
+      submitBtn,
+    ].forEach((child) => form.appendChild(child));
+    doc.body.appendChild(form);
+
+    const submittedPayloads = [];
+    FootyUI.submitFeedbackPayload = (payload) => {
+      submittedPayloads.push(payload);
+      return Promise.resolve({ ok: true });
+    };
+    FootyUI.initReportBugForm();
+
+    const expectedEmpty =
+      lang === 'es'
+        ? 'Por favor escribe tu mensaje antes de enviar.'
+        : 'Please enter your message before submitting.';
+
+    for (const invalidVal of ['', '   \t ']) {
+      messageEl.value = invalidVal;
+      form._dispatch('submit');
+      await new Promise((r) => setTimeout(r, 10));
+
+      assert.strictEqual(
+        submittedPayloads.length,
+        0,
+        `${lang}: Report Bug must block submit for ${JSON.stringify(invalidVal)}`
+      );
+      assert.strictEqual(messageEl.getAttribute('aria-invalid'), 'true');
+      assert.strictEqual(messageEl.getAttribute('aria-describedby'), 'rb-status');
+      assert.strictEqual(doc.activeElement, messageEl);
+      assert.ok(!statusEl.classList.contains('hidden'));
+      assert.ok(statusEl.classList.contains('fa-support-status--error'));
+      assert.strictEqual(statusEl.textContent, expectedEmpty);
+    }
+
+    // Whitespace input preserves invalid state; non-empty input clears ARIA attributes
+    messageEl.value = '   ';
+    messageEl._dispatch('input');
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), 'true');
+
+    messageEl.value = '  Missing club link  ';
+    emailEl.value = '  fan@playmaker.best  ';
+    messageEl._dispatch('input');
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), null);
+    assert.strictEqual(messageEl.getAttribute('aria-describedby'), null);
+
+    // Valid submit trims message & email
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(submittedPayloads.length, 1);
+    assert.strictEqual(submittedPayloads[0].message, 'Missing club link');
+    assert.strictEqual(submittedPayloads[0].email, 'fan@playmaker.best');
+    assert.ok(statusEl.classList.contains('fa-support-status--ok'));
+
+    // Blank submit then form reset clears ARIA attributes and hides #rb-status
+    messageEl.value = '';
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), 'true');
+    assert.strictEqual(messageEl.getAttribute('aria-describedby'), 'rb-status');
+
+    form._dispatch('reset');
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), null);
+    assert.strictEqual(messageEl.getAttribute('aria-describedby'), null);
+    assert.ok(statusEl.classList.contains('hidden'));
+  }
+  console.log(
+    '✓ 9. initReportBugForm validates blank/whitespace input, trims payloads, recovers on input, and clears on reset (EN & ES)'
+  );
+
+  // 10. Global Feedback Modal shared validation (EN & ES): novalidate, blank/whitespace, retry hidden, input recovery, reopen clearing, trim
+  for (const lang of ['en', 'es']) {
+    const fetchCalls = [];
+    const { doc, FootyUI } = createHarness({
+      lang,
+      hostname: 'playmaker.best',
+      pathname: lang === 'es' ? '/es/' : '/',
+      withI18n: true,
+      fetchImpl: (url, opts) => {
+        fetchCalls.push({ url, opts });
+        return Promise.resolve({
+          ok: true,
+          text: () => Promise.resolve('{"status":"success"}'),
+          json: () => Promise.resolve({ status: 'success' }),
+        });
+      },
+    });
+    FootyUI.openFeedback();
+
+    const modal = doc.getElementById('fa-feedback-modal');
+    const form = doc.getElementById('fa-feedback-form');
+    const messageEl = doc.getElementById('fa-feedback-message');
+    const emailEl = doc.getElementById('fa-feedback-email');
+    const errorBox = doc.getElementById('fa-feedback-error');
+    const errorMsgEl = doc.getElementById('fa-feedback-error-msg');
+    const retryBtn = doc.getElementById('fa-feedback-retry');
+
+    assert.ok(
+      form.hasAttribute('novalidate'),
+      `${lang}: #fa-feedback-form must include novalidate attribute`
+    );
+
+    const expectedEmpty =
+      lang === 'es'
+        ? 'Por favor escribe tu mensaje antes de enviar.'
+        : 'Please enter your message before submitting.';
+
+    for (const invalidVal of ['', '   ']) {
+      messageEl.value = invalidVal;
+      form._dispatch('submit');
+      await new Promise((r) => setTimeout(r, 10));
+
+      assert.strictEqual(
+        fetchCalls.length,
+        0,
+        `${lang}: Feedback modal must block network submit for ${JSON.stringify(invalidVal)}`
+      );
+      assert.ok(!modal.classList.contains('hidden'), `${lang}: modal must stay open`);
+      assert.ok(!errorBox.classList.contains('hidden'), `${lang}: #fa-feedback-error must show`);
+      assert.ok(
+        !errorBox.classList.contains('fa-feedback-error--info'),
+        `${lang}: validation error must use error styling, not info`
+      );
+      assert.strictEqual(errorBox.getAttribute('role'), 'alert');
+      assert.strictEqual(errorMsgEl.textContent, expectedEmpty);
+      assert.ok(
+        retryBtn.classList.contains('hidden'),
+        `${lang}: #fa-feedback-retry must be hidden on client-side validation error`
+      );
+      assert.strictEqual(messageEl.getAttribute('aria-invalid'), 'true');
+      assert.strictEqual(messageEl.getAttribute('aria-describedby'), 'fa-feedback-error');
+      assert.strictEqual(doc.activeElement, messageEl);
+    }
+
+    // Typing whitespace keeps invalid state; typing real text clears ARIA attributes
+    messageEl.value = '   ';
+    messageEl._dispatch('input');
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), 'true');
+
+    messageEl.value = '  Great game  ';
+    messageEl._dispatch('input');
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), null);
+    assert.strictEqual(messageEl.getAttribute('aria-describedby'), null);
+
+    // Reopening modal after validation error clears ARIA attributes and hides error banner
+    messageEl.value = '';
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), 'true');
+    assert.ok(!errorBox.classList.contains('hidden'));
+
+    FootyUI.openFeedback();
+    assert.strictEqual(messageEl.getAttribute('aria-invalid'), null);
+    assert.strictEqual(messageEl.getAttribute('aria-describedby'), null);
+    assert.ok(errorBox.classList.contains('hidden'));
+    assert.ok(!retryBtn.classList.contains('hidden'));
+
+    // Valid submit sends trimmed message and email
+    messageEl.value = '  Trimmed feedback body  ';
+    emailEl.value = '  user@example.com  ';
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(fetchCalls.length, 1);
+    const sentBody = JSON.parse(fetchCalls[0].opts.body);
+    assert.strictEqual(sentBody.message, 'Trimmed feedback body');
+    assert.strictEqual(sentBody.email, 'user@example.com');
+  }
+  console.log(
+    '✓ 10. Global Feedback Modal validates blank/whitespace input, hides retry on validation error, trims payloads, and clears on reopen (EN & ES)'
+  );
+
+  // 11. Static HTML support forms carry novalidate in English and Spanish
+  for (const [relPath, formId] of [
+    ['contact.html', 'contact-form'],
+    ['es/contact.html', 'contact-form'],
+    ['report-bug.html', 'report-bug-form'],
+    ['es/report-bug.html', 'report-bug-form'],
+  ]) {
+    const html = fs.readFileSync(path.join(__dirname, '..', relPath), 'utf8');
+    const formTagMatch = html.match(new RegExp(`<form[^>]*id="${formId}"[^>]*>`, 'i'));
+    assert.ok(formTagMatch, `${relPath} must contain #${formId}`);
+    assert.ok(
+      /\bnovalidate\b/i.test(formTagMatch[0]),
+      `${relPath}: #${formId} must include the novalidate attribute`
+    );
+  }
+  console.log('✓ 11. Contact and Report Bug HTML forms carry novalidate in EN and ES');
 
   console.log('ALL FEEDBACK MODAL LOCALIZATION TESTS PASSED!');
 }
