@@ -9,8 +9,10 @@ Shared constants and helper functions used by both `scripts/deploy_gas.py`
 import json
 import os
 import subprocess
+import sys
 import urllib.parse
 import urllib.request
+from datetime import UTC, datetime
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLASP_VERSION = "3.4.1"
@@ -359,3 +361,66 @@ def build_clasp_cmd(clasp_args, root_dir=ROOT_DIR):
     if os.path.isfile(local_clasp):
         return [local_clasp, *clasp_args]
     return ["npx", "--yes", f"@google/clasp@{CLASP_VERSION}", *clasp_args]
+
+
+def validate_clasp_config(
+    clasp_json_path: str,
+    expected_script_id: str,
+    expected_root_dir: str | None = None,
+    project_label: str = "",
+    missing_label: str = ".clasp.json",
+) -> dict:
+    """Ensure a .clasp.json file exists and targets the expected Apps Script project."""
+    if not os.path.exists(clasp_json_path):
+        raise RuntimeError(f"{missing_label} missing at {clasp_json_path}!")
+    with open(clasp_json_path, encoding="utf-8") as fh:
+        config = json.load(fh)
+    script_id = config.get("scriptId")
+    if script_id != expected_script_id:
+        label_prefix = f"{project_label} " if project_label else ""
+        raise RuntimeError(
+            f"Unexpected scriptId in {clasp_json_path}: {script_id!r} "
+            f"(expected {label_prefix}scriptId {expected_script_id!r})"
+        )
+    if expected_root_dir is not None:
+        root_dir = config.get("rootDir")
+        if root_dir != expected_root_dir:
+            raise RuntimeError(
+                f"Unexpected rootDir in {clasp_json_path}: {root_dir!r} "
+                f"(expected {expected_root_dir!r})"
+            )
+    return config
+
+
+def run_clasp_push_and_deploy(
+    cwd: str,
+    deployment_id: str,
+    description: str = "",
+    default_description_prefix: str = "Automated deployment",
+    push_label: str = "Running clasp push...",
+    deploy_label: str = "deployment",
+    root_dir: str = ROOT_DIR,
+) -> str:
+    """Push Apps Script sources via clasp and update the pinned Web App deployment."""
+    print(f"📤 {push_label}")
+    push_cmd = build_clasp_cmd(["push", "-f"], root_dir=root_dir)
+    push_res = subprocess.run(push_cmd, cwd=cwd, capture_output=True, text=True)
+    if push_res.returncode != 0:
+        print(f"❌ clasp push failed:\n{push_res.stderr or push_res.stdout}")
+        sys.exit(push_res.returncode)
+    if push_res.stdout.strip():
+        print(push_res.stdout.strip())
+
+    desc = (
+        description.strip()
+        or f"{default_description_prefix}: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}"
+    )
+    print(f"📦 Redeploying {deploy_label} {deployment_id} with description: '{desc}'...")
+    deploy_cmd = build_clasp_cmd(["deploy", "-i", deployment_id, "-d", desc], root_dir=root_dir)
+    deploy_res = subprocess.run(deploy_cmd, cwd=cwd, capture_output=True, text=True)
+    if deploy_res.returncode != 0:
+        print(f"❌ clasp deploy failed:\n{deploy_res.stderr or deploy_res.stdout}")
+        sys.exit(deploy_res.returncode)
+    if deploy_res.stdout.strip():
+        print(deploy_res.stdout.strip())
+    return desc

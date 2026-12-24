@@ -86,7 +86,7 @@ class TestDeployGasScript(unittest.TestCase):
             deploy_gas.validate_clasp_config(root_clasp_path)
 
     def test_dry_run_exits_zero_without_running_clasp(self):
-        with mock.patch("scripts.deploy_gas.subprocess.run") as mock_run:
+        with mock.patch("scripts.clasp_deploy_utils.subprocess.run") as mock_run:
             buf = io.StringIO()
             with redirect_stdout(buf):
                 with self.assertRaises(SystemExit) as cm:
@@ -135,7 +135,9 @@ class TestDeployGasScript(unittest.TestCase):
     def test_strict_mode_exits_nonzero_on_failed_health_check(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
         with (
-            mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok) as mock_run,
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok
+            ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
                 return_value=_FakeResponse(200, "unexpected body"),
@@ -154,7 +156,7 @@ class TestDeployGasScript(unittest.TestCase):
     def test_strict_mode_exits_nonzero_on_network_error(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
         with (
-            mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok),
+            mock.patch("scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok),
             mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
                 side_effect=urllib.error.URLError("connection refused"),
@@ -169,7 +171,7 @@ class TestDeployGasScript(unittest.TestCase):
     def test_non_strict_mode_warns_and_succeeds_on_health_check_failure(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
         with (
-            mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok),
+            mock.patch("scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok),
             mock.patch(
                 "scripts.deploy_gas.urllib.request.urlopen",
                 side_effect=urllib.error.URLError("temporary outage"),

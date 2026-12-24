@@ -788,8 +788,8 @@ def main():
     salimt_p_mapped = df_salimt_profiles[
         ["player_id", "player_name", "citizenship", "position", "date_of_birth"]
     ].copy()
-    salimt_p_mapped.rename(
-        columns={"player_name": "name", "citizenship": "country_of_citizenship"}, inplace=True
+    salimt_p_mapped = salimt_p_mapped.rename(
+        columns={"player_name": "name", "citizenship": "country_of_citizenship"}
     )
 
     combined_players = pd.concat([df_dc_players, salimt_p_mapped], ignore_index=True)
@@ -806,7 +806,7 @@ def main():
     # Standardize & combine transfers
     print("Uniting and deduplicating transfer histories...")
     salimt_t_mapped = df_salimt_transfers.copy()
-    salimt_t_mapped.rename(
+    salimt_t_mapped = salimt_t_mapped.rename(
         columns={
             "season_name": "transfer_season",
             "from_team_id": "from_club_id",
@@ -814,8 +814,7 @@ def main():
             "to_team_id": "to_club_id",
             "to_team_name": "to_club_name",
             "value_at_transfer": "market_value_in_eur",
-        },
-        inplace=True,
+        }
     )
 
     # Map player_name if missing
@@ -831,7 +830,7 @@ def main():
     )
 
     df_transfers = pd.concat([df_dc_transfers, salimt_t_mapped], ignore_index=True)
-    df_transfers.dropna(subset=["transfer_fee"], inplace=True)
+    df_transfers = df_transfers.dropna(subset=["transfer_fee"])
     df_transfers["player_name"] = (
         df_transfers["player_name"]
         .fillna("")
@@ -1041,8 +1040,8 @@ def main():
     df_merged_for_nationality = pd.merge(
         df_transfers, df[["player_id", "country_of_citizenship"]], on="player_id", how="left"
     )
-    df_merged_for_nationality.rename(
-        columns={"country_of_citizenship": "nationality_name"}, inplace=True
+    df_merged_for_nationality = df_merged_for_nationality.rename(
+        columns={"country_of_citizenship": "nationality_name"}
     )
     df_merged_for_nationality["nationality_name"] = (
         df_merged_for_nationality["nationality_name"]
@@ -1200,9 +1199,9 @@ def main():
     df_players_clean["position"] = df_players_clean["position"].fillna("")
     # Prefer rows with non-blank nationality when deduplicating by player_id
     df_players_clean["_has_nat"] = df_players_clean["country_of_citizenship"].ne("")
-    df_players_clean.sort_values(by=["_has_nat"], ascending=False, inplace=True)
+    df_players_clean = df_players_clean.sort_values(by=["_has_nat"], ascending=False)
     if "player_id" in df_players_clean.columns:
-        df_players_clean.drop_duplicates(subset=["player_id"], inplace=True)
+        df_players_clean = df_players_clean.drop_duplicates(subset=["player_id"])
 
     pid_profile_map = {}
     autocomplete_list = []
@@ -1828,8 +1827,8 @@ def main():
             out_frames = [existing_scorers_df[canonical_scorers_cols]]
             if new_scorer_data:
                 new_scorers_df = pd.concat(new_scorer_data, ignore_index=True)
-                new_scorers_df.rename(
-                    columns={"country_of_citizenship": "nationality"}, inplace=True
+                new_scorers_df = new_scorers_df.rename(
+                    columns={"country_of_citizenship": "nationality"}
                 )
                 out_frames.append(new_scorers_df[canonical_scorers_cols])
             combined_scorers_df = pd.concat(out_frames, ignore_index=True)
@@ -1876,7 +1875,7 @@ def main():
                 )
 
             scorers_df = pd.concat(all_scorer_game_data, ignore_index=True)
-            scorers_df.rename(columns={"country_of_citizenship": "nationality"}, inplace=True)
+            scorers_df = scorers_df.rename(columns={"country_of_citizenship": "nationality"})
             scorers_df[canonical_scorers_cols].to_csv("daily_scorers_games.csv", index=False)
             print(
                 f"Successfully generated top scorers game data "

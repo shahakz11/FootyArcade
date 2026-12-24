@@ -96,7 +96,7 @@ class TestDeployGasOutreachScript(unittest.TestCase):
             self.assertIn("script.scriptapp", str(cm.exception))
 
     def test_dry_run_exits_zero_without_running_clasp(self):
-        with mock.patch("scripts.deploy_gas_outreach.subprocess.run") as mock_run:
+        with mock.patch("scripts.clasp_deploy_utils.subprocess.run") as mock_run:
             buf = io.StringIO()
             with redirect_stdout(buf):
                 with self.assertRaises(SystemExit) as cm:
@@ -135,7 +135,7 @@ class TestDeployGasOutreachScript(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, env, clear=False),
             mock.patch(
-                "scripts.deploy_gas_outreach.subprocess.run", return_value=fake_ok
+                "scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok
             ) as mock_run,
             mock.patch(
                 "scripts.deploy_gas_outreach.urllib.request.urlopen", side_effect=fake_urlopen
@@ -173,7 +173,7 @@ class TestDeployGasOutreachScript(unittest.TestCase):
         }
         with (
             mock.patch.dict(os.environ, env, clear=False),
-            mock.patch("scripts.deploy_gas_outreach.subprocess.run", return_value=fake_ok),
+            mock.patch("scripts.clasp_deploy_utils.subprocess.run", return_value=fake_ok),
             mock.patch(
                 "scripts.deploy_gas_outreach.urllib.request.urlopen",
                 return_value=_FakeResponse(200, json.dumps({"status": "unauthorized"})),
@@ -198,7 +198,7 @@ class TestDeployGasOutreachScript(unittest.TestCase):
                 },
                 clear=False,
             ),
-            mock.patch("scripts.deploy_gas_outreach.subprocess.run") as mock_run,
+            mock.patch("scripts.clasp_deploy_utils.subprocess.run") as mock_run,
         ):
             buf = io.StringIO()
             with redirect_stdout(buf):
