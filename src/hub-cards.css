@@ -502,8 +502,8 @@ details[open] > summary .fa-chev {
 }
 
 .fa-cta-mut {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
+  border-color: var(--fa-border-subtle, rgba(255, 255, 255, 0.15));
   color: var(--fa-text-strong, #ffffff);
 }
 
@@ -544,7 +544,7 @@ details[open] > summary .fa-chev {
   min-width: 2.35rem;
   padding: 0.3rem 0.55rem;
   border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
   border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
   font-family: var(
     --fa-font-mono,
