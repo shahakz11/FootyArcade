@@ -101,23 +101,17 @@ function createMockElement(tagName) {
     },
     querySelector(sel) {
       if (sel === '[data-card-cta]') return this._ctaNode || null;
-      if (sel === 'b') return this._ocBadgeLabel || null;
-      if (sel === 'div>span:last-child') return this._ocDescEl || null;
-      if (sel === 'button') return this._ocActionBtn || null;
       if (sel === '#fa-lobby-oc-callout') {
         return findFirst(this, (n) => n.id === 'fa-lobby-oc-callout');
+      }
+      if (sel === '.fa-oc-active-hint') {
+        return findFirst(this, (n) => String(n.className || '').includes('fa-oc-active-hint'));
       }
       if (sel.startsWith('button[data-category="')) {
         const cat = sel.slice('button[data-category="'.length, -2);
         return findFirst(
           this,
           (n) => n.tagName === 'BUTTON' && n.getAttribute('data-category') === cat
-        );
-      }
-      if (sel === 'button[data-oc-callout-toggle]') {
-        return findFirst(
-          this,
-          (n) => n.tagName === 'BUTTON' && n.getAttribute('data-oc-callout-toggle')
         );
       }
       return null;
@@ -304,27 +298,29 @@ function runTests() {
       assert.strictEqual(chipLabelNode.textContent, expectedChipLabel);
 
       const callout = rt.filterEl.querySelector('#fa-lobby-oc-callout');
-      assert.ok(callout, `#fa-lobby-oc-callout must render (${label}, ${lang})`);
-      const calloutBtn = callout.querySelector('button');
-      assert.ok(calloutBtn, 'Callout toggle button must exist');
-      assert.strictEqual(
-        calloutBtn.textContent,
-        lang === 'es' ? 'Retar Amigos' : 'Challenge Friends'
+      assert.strictEqual(callout, null, `#fa-lobby-oc-callout must not render (${label}, ${lang})`);
+      assert.ok(
+        Boolean(ocChip.getAttribute('title')),
+        `Open Challenge chip must carry a descriptive title (${label}, ${lang})`
+      );
+      const ocHint = rt.filterEl.querySelector('.fa-oc-active-hint');
+      assert.ok(
+        ocHint && ocHint.hidden,
+        `Open Challenge hint must be hidden initially (${label}, ${lang})`
       );
 
-      // Click callout button -> activates open_challenge mode across all 12 live games
-      rt.filterEl.dispatchClick(calloutBtn);
+      // Click Open Challenge filter chip -> activates open_challenge mode across all 12 live games
+      rt.filterEl.dispatchClick(ocChip);
       assert.ok(ocChip.classList.contains('is-active'), 'OC chip must become active');
-      assert.ok(callout.classList.contains('is-active'), 'OC callout must become active');
-      assert.strictEqual(calloutBtn.textContent, lang === 'es' ? 'Ver Todos' : 'Show All');
-      const calloutActivateEv = rt.trackedEvents[rt.trackedEvents.length - 1];
-      assert.strictEqual(calloutActivateEv.eventName, 'lobby_filter_change');
+      assert.strictEqual(ocHint.hidden, false, 'Open Challenge hint must show when active');
+      const chipActivateEv = rt.trackedEvents[rt.trackedEvents.length - 1];
+      assert.strictEqual(chipActivateEv.eventName, 'lobby_filter_change');
       assert.strictEqual(
-        calloutActivateEv.params.setting,
-        'oc_callout',
-        `Callout toggle must emit setting: oc_callout (${label}, ${lang})`
+        chipActivateEv.params.setting,
+        'category',
+        `OC chip click must emit setting: category (${label}, ${lang})`
       );
-      assert.strictEqual(calloutActivateEv.params.value, 'open_challenge');
+      assert.strictEqual(chipActivateEv.params.value, 'open_challenge');
 
       const cards = rt.grid.children.filter((c) => c.getAttribute('data-game-id'));
       const visibleCards = cards.filter((c) => !c.hidden);
@@ -356,27 +352,21 @@ function runTests() {
         'Completed game must be hidden when Unplayed only is combined with Open Challenge'
       );
 
-      // Click callout button again -> resets back to All and restores base hrefs
-      rt.filterEl.dispatchClick(calloutBtn);
-      const calloutResetEv = rt.trackedEvents[rt.trackedEvents.length - 1];
-      assert.strictEqual(calloutResetEv.eventName, 'lobby_filter_change');
-      assert.strictEqual(calloutResetEv.params.setting, 'oc_callout');
-      assert.strictEqual(calloutResetEv.params.value, 'all');
+      // Click All chip -> resets back to All and restores base hrefs
+      const allChip = rt.filterEl.querySelector('button[data-category="all"]');
+      rt.filterEl.dispatchClick(allChip);
+      const resetEv = rt.trackedEvents[rt.trackedEvents.length - 1];
+      assert.strictEqual(resetEv.eventName, 'lobby_filter_change');
+      assert.strictEqual(resetEv.params.setting, 'category');
+      assert.strictEqual(resetEv.params.value, 'all');
       assert.ok(!ocChip.classList.contains('is-active'), 'OC chip must deactivate');
-      assert.ok(!callout.classList.contains('is-active'), 'OC callout must deactivate');
+      assert.strictEqual(ocHint.hidden, true, 'Open Challenge hint must hide when reset to All');
       cards.forEach((card) => {
         assert.ok(
           !card.href.includes('mode=open-challenge'),
           `Card ${card.getAttribute('data-game-id')} href must restore without mode=open-challenge`
         );
       });
-
-      // Clicking category chip still emits setting: category (distinct from oc_callout)
-      rt.filterEl.dispatchClick(ocChip);
-      const chipClickEv = rt.trackedEvents[rt.trackedEvents.length - 1];
-      assert.strictEqual(chipClickEv.eventName, 'lobby_filter_change');
-      assert.strictEqual(chipClickEv.params.setting, 'category');
-      assert.strictEqual(chipClickEv.params.value, 'open_challenge');
     }
   }
 
