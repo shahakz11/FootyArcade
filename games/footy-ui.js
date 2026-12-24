@@ -11099,6 +11099,7 @@
     const puzzleNum = opts.puzzleNum != null ? Number(opts.puzzleNum) : meta.puzzleNum || 0;
     const leagueSlug = normSlug(opts.leagueSlug !== undefined ? opts.leagueSlug : meta.leagueSlug);
     const lang = opts.lang || (isSpanishLocale() ? 'es' : 'en');
+    const entrySource = opts.entrySource || opts.entry_source || '';
     const participantId = getOpenChallengeParticipantId();
     const initialEntry = opts.initialEntry
       ? _normalizeEntryPayload(opts.initialEntry, creatorName, participantId)
@@ -11118,6 +11119,18 @@
 
     const data = await _ocPost(requestBody);
     if (data?.status !== 'success' || !data.challenge?.id) {
+      const reason = !data
+        ? 'network_error'
+        : data.status && data.status !== 'success'
+          ? String(data.status)
+          : 'invalid_response';
+      trackEvent('open_challenge_create_failed', {
+        gameId,
+        puzzleNum,
+        ...(entrySource ? { entry_source: entrySource } : {}),
+        reason,
+        extraDetails: `reason: ${reason}${entrySource ? ` | entry_source: ${entrySource}` : ''}`,
+      });
       return { status: 'error', message: _ocCreateFailMsg() };
     }
     let challenge = data.challenge;
@@ -11139,9 +11152,11 @@
     trackEvent('open_challenge_created', {
       gameId,
       puzzleNum,
+      ...(entrySource ? { entry_source: entrySource } : {}),
       ..._ocEntryEventFields(challenge.id, initialEntry, [
         `has_initial_entry: ${Boolean(initialEntry)}`,
         'local_fallback: false',
+        ...(entrySource ? [`entry_source: ${entrySource}`] : []),
       ]),
     });
 
@@ -11288,7 +11303,7 @@
     return { terminal: false, errorCode: 'transient' };
   }
 
-  async function submitOpenChallengeEntry(challengeId, rawEntry) {
+  async function submitOpenChallengeEntry(challengeId, rawEntry, opts = {}) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return { status: 'error', message: 'Invalid challenge ID' };
 
@@ -11352,6 +11367,13 @@
     }
 
     const failure = _classifyOcSubmitFailure(data);
+    const meta = getActiveGameMetadata();
+    const failGameId = cachedBefore?.gameId || meta.gameId || '';
+    const failPuzzleNum =
+      cachedBefore?.puzzleNum != null ? Number(cachedBefore.puzzleNum) : meta.puzzleNum || 0;
+    const failMethod = opts.method || (isPendingSync ? 'retry' : 'initial_submit');
+    const failOutcomeReason = failure.terminal ? 'terminal_error' : 'pending_sync';
+
     if (failure.terminal) {
       _writeJoinedOpenChallenge(id, {
         participantId,
@@ -11365,6 +11387,15 @@
         pendingEntry: null,
         joinedAt: joined?.joinedAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
+      });
+      trackEvent('open_challenge_sync_failed', {
+        gameId: failGameId,
+        puzzleNum: failPuzzleNum,
+        challenge_id: id,
+        reason: failure.errorCode,
+        outcome_reason: failOutcomeReason,
+        method: failMethod,
+        extraDetails: `challenge_id: ${id} | outcome_reason: ${failOutcomeReason} | reason: ${failure.errorCode} | method: ${failMethod}`,
       });
       return {
         status: failure.errorCode === 'not_found' ? 'not_found' : 'error',
@@ -11388,6 +11419,15 @@
       joinedAt: joined?.joinedAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });
+    trackEvent('open_challenge_sync_failed', {
+      gameId: failGameId,
+      puzzleNum: failPuzzleNum,
+      challenge_id: id,
+      reason: failure.errorCode,
+      outcome_reason: failOutcomeReason,
+      method: failMethod,
+      extraDetails: `challenge_id: ${id} | outcome_reason: ${failOutcomeReason} | reason: ${failure.errorCode} | method: ${failMethod}`,
+    });
     return {
       status: 'pending_sync',
       pendingSync: true,
@@ -11399,14 +11439,44 @@
     };
   }
 
-  async function retryPendingOpenChallengeSync(challengeId) {
+  async function retryPendingOpenChallengeSync(challengeId, opts = {}) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return null;
     const syncState = getOpenChallengeSyncState(id);
     if (!syncState || syncState.status !== 'pending_sync' || !syncState.pendingEntry) {
       return null;
     }
-    return submitOpenChallengeEntry(id, syncState.pendingEntry);
+    const method = opts.method || 'auto_retry';
+    const shareSurface = opts.shareSurface || opts.share_surface || 'unknown';
+    const res = await submitOpenChallengeEntry(id, syncState.pendingEntry, { method });
+    const outcomeReason =
+      res?.status === 'success' ? 'synced' : res?.terminal ? 'terminal_error' : 'pending_sync';
+    const reason =
+      outcomeReason === 'synced'
+        ? undefined
+        : res?.errorCode || (res?.terminal ? 'error' : 'transient');
+    const cached = res?.challenge || _getCachedOc(id);
+    const meta = getActiveGameMetadata();
+    const gameId = cached?.gameId || meta.gameId || '';
+    const puzzleNum = cached?.puzzleNum != null ? Number(cached.puzzleNum) : meta.puzzleNum || 0;
+    const details = [
+      `challenge_id: ${id}`,
+      `method: ${method}`,
+      `share_surface: ${shareSurface}`,
+      `outcome_reason: ${outcomeReason}`,
+      ...(reason ? [`reason: ${reason}`] : []),
+    ];
+    trackEvent('open_challenge_sync_retry', {
+      gameId,
+      puzzleNum,
+      challenge_id: id,
+      method,
+      share_surface: shareSurface,
+      outcome_reason: outcomeReason,
+      ...(reason ? { reason } : {}),
+      extraDetails: details.join(' | '),
+    });
+    return res;
   }
 
   function getActiveOpenChallenge(gameId, puzzleNum, leagueSlug) {
@@ -11612,7 +11682,14 @@
     );
   }
 
-  function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry }) {
+  function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry, entrySource }) {
+    const resolvedEntrySource = entrySource || 'direct';
+    trackEvent('open_challenge_create_opened', {
+      gameId,
+      puzzleNum,
+      entry_source: resolvedEntrySource,
+      extraDetails: `entry_source: ${resolvedEntrySource} | has_initial_entry: ${Boolean(initialEntry || runtimeState.lastEndGameOpts)}`,
+    });
     const lang = isSpanishLocale() ? 'es' : 'en';
     const title = _ocT('oc_create_heading', 'Create Open Challenge', 'Crear Reto Abierto');
     const sub = _resolvePuzzleSubtitle(gameId, puzzleNum, '');
@@ -11655,6 +11732,7 @@
           puzzleNum,
           leagueSlug,
           lang,
+          entrySource: resolvedEntrySource,
           initialEntry: resolvedInitial,
         });
         if (res?.status === 'success' && res.challenge) {
@@ -11803,23 +11881,25 @@
   }
 
   function _renderDashboardView(card, challenge, opts = {}) {
-    const shareSurface =
-      opts.shareSurface ||
-      (opts.isRefresh
-        ? 'oc_dashboard_refresh'
-        : opts.justCreated
-          ? 'oc_create_complete'
-          : opts.returning
-            ? 'oc_returning_link'
-            : 'oc_dashboard');
-    const isRefresh = Boolean(opts.isRefresh);
-    trackEvent('open_challenge_leaderboard_viewed', {
-      gameId: challenge.gameId,
-      puzzleNum: challenge.puzzleNum,
-      challenge_id: challenge.id,
-      share_surface: shareSurface,
-      extraDetails: `challenge_id: ${challenge.id} | share_surface: ${shareSurface} | is_refresh: ${isRefresh}`,
-    });
+    if (!opts.skipTrack) {
+      const shareSurface =
+        opts.shareSurface ||
+        (opts.isRefresh
+          ? 'oc_dashboard_refresh'
+          : opts.justCreated
+            ? 'oc_create_complete'
+            : opts.returning
+              ? 'oc_returning_link'
+              : 'oc_dashboard');
+      const isRefresh = Boolean(opts.isRefresh);
+      trackEvent('open_challenge_leaderboard_viewed', {
+        gameId: challenge.gameId,
+        puzzleNum: challenge.puzzleNum,
+        challenge_id: challenge.id,
+        share_surface: shareSurface,
+        extraDetails: `challenge_id: ${challenge.id} | share_surface: ${shareSurface} | is_refresh: ${isRefresh}`,
+      });
+    }
     const title = _ocT('oc_title', 'Open Challenge', 'Reto Abierto');
     const sub = _resolvePuzzleSubtitle(
       challenge.gameId,
@@ -12120,10 +12200,16 @@
       retrySyncBtn.onclick = async () => {
         retrySyncBtn.disabled = true;
         retrySyncBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(_ocT('oc_retrying', 'Syncing...', 'Sincronizando...'))}</span>`;
-        const syncRes = await retryPendingOpenChallengeSync(challenge.id);
+        const syncRes = await retryPendingOpenChallengeSync(challenge.id, {
+          method: 'manual_retry',
+          shareSurface: 'oc_dashboard',
+        });
         if (syncRes?.status === 'success' && syncRes.challenge) {
           renderOpenChallengeBanner(syncRes.challenge);
-          _renderDashboardView(card, syncRes.challenge, { shareSurface: 'oc_dashboard_retry' });
+          _renderDashboardView(card, syncRes.challenge, {
+            shareSurface: 'oc_dashboard_retry',
+            skipTrack: true,
+          });
           _focusOpenChallengeView('#fa-oc-copy-btn');
           toast(
             _ocT(
@@ -12135,6 +12221,7 @@
         } else {
           _renderDashboardView(card, syncRes?.challenge || challenge, {
             shareSurface: 'oc_dashboard_retry',
+            skipTrack: true,
           });
           _focusOpenChallengeView(syncRes?.terminal ? '#fa-oc-copy-btn' : '#fa-oc-retry-sync-btn');
           toast(
@@ -12189,7 +12276,10 @@
         isRefresh: Boolean(opts.isRefresh),
       });
       if (!opts.skipAutoRetry && getOpenChallengeSyncState(active.id)?.status === 'pending_sync') {
-        retryPendingOpenChallengeSync(active.id)
+        retryPendingOpenChallengeSync(active.id, {
+          method: 'auto_retry',
+          shareSurface: opts.shareSurface || 'header_btn',
+        })
           .then((syncRes) => {
             if (syncRes?.status === 'success' && syncRes.challenge) {
               renderOpenChallengeBanner(syncRes.challenge);
@@ -12197,12 +12287,14 @@
                 _renderDashboardView(card, syncRes.challenge, {
                   shareSurface: opts.shareSurface || 'header_btn',
                   isRefresh: true,
+                  skipTrack: true,
                 });
                 _focusOpenChallengeView('#fa-oc-copy-btn');
               }
             } else if (syncRes?.terminal && !modal.classList?.contains('hidden')) {
               _renderDashboardView(card, syncRes.challenge || active, {
                 shareSurface: opts.shareSurface || 'header_btn',
+                skipTrack: true,
               });
               _focusOpenChallengeView('#fa-oc-copy-btn');
             }
@@ -12215,6 +12307,7 @@
         puzzleNum,
         leagueSlug,
         initialEntry: opts.initialEntry || null,
+        entrySource: opts.entrySource || opts.entry_source || opts.shareSurface || 'direct',
       });
     }
 
@@ -12284,7 +12377,10 @@
       _setScopeOpenChallengeId(meta.gameId, meta.puzzleNum, meta.leagueSlug, challenge.id);
 
       if (getOpenChallengeSyncState(challenge.id)?.status === 'pending_sync') {
-        const retryRes = await retryPendingOpenChallengeSync(challenge.id);
+        const retryRes = await retryPendingOpenChallengeSync(challenge.id, {
+          method: 'auto_retry',
+          shareSurface: 'oc_returning_link',
+        });
         if (retryRes?.status === 'success' && retryRes.challenge) {
           challenge = retryRes.challenge;
           runtimeState.activeOpenChallenge = challenge;
@@ -12328,7 +12424,10 @@
     const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(window.location.search || '');
     if (existing) {
       if (getOpenChallengeSyncState(existing.id)?.status === 'pending_sync') {
-        const retryRes = await retryPendingOpenChallengeSync(existing.id);
+        const retryRes = await retryPendingOpenChallengeSync(existing.id, {
+          method: 'auto_retry',
+          shareSurface: 'init_scoped',
+        });
         if (retryRes?.status === 'success' && retryRes.challenge) {
           existing = retryRes.challenge;
           runtimeState.activeOpenChallenge = existing;
@@ -12338,7 +12437,9 @@
     }
     if (wantsOc) {
       openOpenChallengeModal(
-        existing ? { mode: 'dashboard', challenge: existing } : { mode: 'create' }
+        existing
+          ? { mode: 'dashboard', challenge: existing, shareSurface: 'lobby_deeplink' }
+          : { mode: 'create', entrySource: 'lobby_deeplink' }
       );
     }
     return existing || null;
@@ -17572,7 +17673,12 @@
               retryBtn.onclick = () => {
                 retryBtn.disabled = true;
                 retryBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(uiT('oc_retrying', isEs ? 'Sincronizando...' : 'Syncing...'))}</span>`;
-                Promise.resolve(challengeApi.retryPendingOpenChallengeSync?.(challenge.id))
+                Promise.resolve(
+                  challengeApi.retryPendingOpenChallengeSync?.(challenge.id, {
+                    method: 'manual_retry',
+                    shareSurface: 'end_modal',
+                  })
+                )
                   .then((res) => {
                     if (res?.status === 'success' && res.challenge) {
                       challengeApi.renderOpenChallengeBanner?.(res.challenge);
@@ -17732,6 +17838,7 @@
                     puzzleNum: resolvedPuzzleNum,
                     leagueSlug: meta.leagueSlug,
                     triggerEl: createBtn,
+                    entrySource: 'end_modal',
                     initialEntry:
                       opts.score !== undefined
                         ? {
@@ -18493,11 +18600,14 @@
           if (ocGameId && ocGameId !== 'lobby') {
             const ocIsEs = isSpanishLocale();
             const ocLabel = _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge');
-            const ocOnClick = (b) =>
-              openOpenChallengeModal({
+            const ocOnClick = (b) => {
+              const src = b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn';
+              return openOpenChallengeModal({
                 triggerEl: b,
-                shareSurface: b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn',
+                shareSurface: src,
+                entrySource: src,
               });
+            };
             for (const [anchor, id, cls, aria] of [
               [
                 document.querySelector?.('header') && $id('how-to-play-btn'),
