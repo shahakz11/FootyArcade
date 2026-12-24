@@ -23,7 +23,11 @@ import os
 from collections import defaultdict
 
 from scripts.build_geo_surfaces import accent_hue_from_hex
-from scripts.i18n_es import translate_passport_tier_es
+from scripts.i18n_es import (
+    translate_nationality_es,
+    translate_passport_tier_es,
+    translate_position_es,
+)
 from scripts.jsonld_graph import (
     SITE_URL,
     build_breadcrumb_node,
@@ -34,6 +38,7 @@ from scripts.jsonld_graph import (
     build_website_node,
     resolve_date_modified,
 )
+from scripts.video_copy_i18n import format_competition_name
 
 
 def _esc(val):
@@ -789,6 +794,25 @@ def _dedupe_top_transfers(rows, limit=10):
     return cleaned[:limit]
 
 
+def _format_sample_players(raw) -> str:
+    """Parse JSON-encoded sample_players arrays into comma-separated player names."""
+    if raw is None:
+        return ""
+    if isinstance(raw, (list, tuple)):
+        return ", ".join(str(item).strip() for item in raw if str(item).strip())
+    text = str(raw).strip()
+    if not text:
+        return ""
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, list):
+                return ", ".join(str(item).strip() for item in parsed if str(item).strip())
+        except (json.JSONDecodeError, TypeError, ValueError):
+            return text
+    return text
+
+
 def _dedupe_passport_stamps(rows, limit=8):
     diff_order = {"Easy": 0, "Medium": 1, "Hard": 2, "The Unicorn": 3}
     seen = set()
@@ -803,7 +827,7 @@ def _dedupe_passport_stamps(rows, limit=8):
                 "difficulty": r.get("difficulty", ""),
                 "nationality": r.get("nationality", ""),
                 "pool_size": int(r.get("pool_size") or 0),
-                "sample_players": r.get("sample_players", ""),
+                "sample_players": _format_sample_players(r.get("sample_players", "")),
             }
         )
     cleaned.sort(
@@ -957,7 +981,7 @@ def _build_club_faqs(cfg, rec, is_es):
     unicorn = next((s for s in rec["passport_stamps"] if s["difficulty"] == "The Unicorn"), None)
     if is_es:
         unicorn_txt = (
-            f"Por ejemplo, {unicorn['nationality']} figura como sello Unicornio con {unicorn['pool_size']} futbolista verificado ({unicorn['sample_players']})."
+            f"Por ejemplo, {translate_nationality_es(unicorn['nationality'])} figura como sello Unicornio con {unicorn['pool_size']} futbolista verificado ({unicorn['sample_players']})."
             if unicorn
             else "Cada sello Unicornio exige un futbolista verificado con partido oficial sénior desde 1990."
         )
@@ -1223,7 +1247,7 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     pf_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(translate_passport_tier_es(r["difficulty"]) if is_es else r["difficulty"])}</td>
-                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(r["nationality"])}</td>
+                            <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(translate_nationality_es(r["nationality"]) if is_es else r["nationality"])}</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant">{r["pool_size"]}</td>
                             <td class="py-3 pl-4 text-on-surface-variant">{_esc(r["sample_players"])}</td>
                         </tr>"""
@@ -1249,7 +1273,7 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background">{_esc(m["clash"])}</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(m["season"])}</td>
-                            <td class="py-3 px-4 text-on-surface-variant">{_esc(m["competition"])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{_esc(format_competition_name(m["competition"], lang="es" if is_es else "en"))}</td>
                             <td class="py-3 pl-4 text-on-surface-variant">{_esc(m["stadium"])}</td>
                         </tr>"""
             for m in rec["linem_matches"]
@@ -1577,7 +1601,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     leg_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{_esc(leg["name"])}</td>
-                            <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(leg["position"])}</td>
+                            <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">{_esc(translate_position_es(leg["position"]) if is_es else leg["position"])}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{_esc(", ".join(leg["clubs"]))}</td>
                             <td class="py-3 pl-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(_honour_badges(leg))}</td>
                         </tr>"""
