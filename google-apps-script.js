@@ -2103,22 +2103,11 @@ function handleAnalyticsBatch_(payload) {
     return jsonResponse_({ status: 'success', written: fastResult.written });
   }
 
-  let docLock = null;
-  let lockAcquired = false;
+  const lockHandle = acquireSheetWriteLock_(ANALYTICS_BATCH_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({ status: 'error', message: 'Document lock timeout' });
+  }
   try {
-    if (
-      typeof LockService !== 'undefined' &&
-      LockService &&
-      typeof LockService.getDocumentLock === 'function'
-    ) {
-      docLock = LockService.getDocumentLock();
-      if (docLock && typeof docLock.tryLock === 'function') {
-        lockAcquired = Boolean(docLock.tryLock(ANALYTICS_BATCH_LOCK_TIMEOUT_MS));
-        if (!lockAcquired) {
-          return jsonResponse_({ status: 'error', message: 'Document lock timeout' });
-        }
-      }
-    }
     const doc = getActiveSpreadsheetAndPersistId_();
     let sheet = doc.getSheetByName('Events');
     if (!sheet) {
@@ -2133,13 +2122,7 @@ function handleAnalyticsBatch_(payload) {
     sheet.getRange(startRow, 1, rows.length, eventHeaders.length).setValues(rows);
     return jsonResponse_({ status: 'success', written: rows.length });
   } finally {
-    if (docLock && lockAcquired && typeof docLock.releaseLock === 'function') {
-      try {
-        docLock.releaseLock();
-      } catch (releaseErr) {
-        console.warn('Analytics batch lock release failed:', releaseErr);
-      }
-    }
+    releaseSheetWriteLock_(lockHandle, 'Analytics batch');
   }
 }
 
@@ -2155,7 +2138,7 @@ function doPost(e) {
       return jsonResponse_({ status: 'error', message: 'Invalid payload' });
     }
     const type = payload.type || 'feedback';
-    const url = (payload.url || '').toLowerCase();
+    const url = typeof payload.url === 'string' ? payload.url.toLowerCase() : '';
 
     // ── 1. VAR Review Appeal Request ─────────────────────────────
     if (type === 'var_check') {
@@ -2247,12 +2230,11 @@ function doPost(e) {
 
     // ── 2. Guard for general feedback/events & Open Challenge writes ──
     // Only record events from the production domain, and never from template URLs
-    if (
-      url &&
-      (!url.includes('playmaker.best') ||
-        url.includes('/templates/') ||
-        url.includes('_template.html'))
-    ) {
+    if (type === 'event') {
+      if (!isValidProductionAnalyticsUrl_(payload.url)) {
+        return jsonResponse_({ status: 'ignored', reason: 'Non-production or template URL' });
+      }
+    } else if (url && !isValidProductionAnalyticsUrl_(payload.url)) {
       return jsonResponse_({ status: 'ignored', reason: 'Non-production or template URL' });
     }
 
@@ -2295,24 +2277,32 @@ function doPost(e) {
       return jsonResponse_({ status: 'success' });
     }
 
-    const doc = getActiveSpreadsheetAndPersistId_();
-    let sheet = doc.getSheetByName(sheetName);
+    const lockHandle = acquireSheetWriteLock_(ANALYTICS_BATCH_LOCK_TIMEOUT_MS);
+    if (!lockHandle.acquired) {
+      return jsonResponse_({ status: 'error', message: 'Document lock timeout' });
+    }
+    try {
+      const doc = getActiveSpreadsheetAndPersistId_();
+      let sheet = doc.getSheetByName(sheetName);
 
-    if (type === 'feedback') {
-      if (!sheet) {
-        sheet = doc.insertSheet(sheetName);
+      if (type === 'feedback') {
+        if (!sheet) {
+          sheet = doc.insertSheet(sheetName);
+        }
+        const feedbackHeaders = ensureFeedbackHeaders(sheet);
+        const feedbackRow = buildFeedbackRow(feedbackHeaders, payload, timestamp);
+        sheet.appendRow(sanitizeRow(feedbackRow));
+      } else {
+        if (!sheet) {
+          sheet = doc.insertSheet(sheetName);
+        }
+        const eventHeaders = ensureEventsHeaders(sheet);
+        const eventTimestamp = resolveEventTimestamp(payload.timestamp, now, payload.eventName);
+        const eventRow = buildEventsRow(eventHeaders, payload, eventTimestamp);
+        sheet.appendRow(sanitizeRow(eventRow));
       }
-      const feedbackHeaders = ensureFeedbackHeaders(sheet);
-      const feedbackRow = buildFeedbackRow(feedbackHeaders, payload, timestamp);
-      sheet.appendRow(sanitizeRow(feedbackRow));
-    } else {
-      if (!sheet) {
-        sheet = doc.insertSheet(sheetName);
-      }
-      const eventHeaders = ensureEventsHeaders(sheet);
-      const eventTimestamp = resolveEventTimestamp(payload.timestamp, now, payload.eventName);
-      const eventRow = buildEventsRow(eventHeaders, payload, eventTimestamp);
-      sheet.appendRow(sanitizeRow(eventRow));
+    } finally {
+      releaseSheetWriteLock_(lockHandle, type === 'feedback' ? 'Feedback' : 'Analytics event');
     }
 
     return jsonResponse_({ status: 'success' });

@@ -6489,7 +6489,10 @@ async function runSupportFormTests() {
   // Helper: create a mock GAS doPost VM environment recording setValues, appendRow, Sheets v4 get/append, and LockService calls
   function createGasBatchHarness({
     withLockService = true,
+    documentLockReturnsNull = false,
+    tryLockResult = true,
     throwOnSetValues = false,
+    throwOnAppendRow = false,
     withSheetsApi = false,
     withSheetsGet = withSheetsApi,
     throwOnSheetsAppend = false,
@@ -6521,6 +6524,7 @@ async function runSupportFormTests() {
     }
     let openByIdCalls = 0;
     let getDocumentLockCalls = 0;
+    let getScriptLockCalls = 0;
 
     function makeSheet(name, seedRows = []) {
       const rows = seedRows.map((r) => r.slice());
@@ -6571,6 +6575,9 @@ async function runSupportFormTests() {
         setFrozenRows: () => {},
         appendRow: (row) => {
           opOrder.push('sheet.appendRow');
+          if (throwOnAppendRow && row[0] !== 'Timestamp') {
+            throw new Error('Simulated appendRow failure');
+          }
           appendRowCalls.push({ sheet: name, row });
           rows.push(row.slice());
         },
@@ -6676,16 +6683,34 @@ async function runSupportFormTests() {
             LockService: {
               getDocumentLock: () => {
                 getDocumentLockCalls += 1;
+                if (documentLockReturnsNull) {
+                  return null;
+                }
                 return {
                   tryLock: (ms) => {
                     opOrder.push('LockService.tryLock');
-                    lockCalls.push({ op: 'tryLock', ms });
-                    return true;
+                    lockCalls.push({ op: 'tryLock', ms, lockType: 'document' });
+                    return Boolean(tryLockResult);
                   },
-                  waitLock: (ms) => lockCalls.push({ op: 'waitLock', ms }),
+                  waitLock: (ms) => lockCalls.push({ op: 'waitLock', ms, lockType: 'document' }),
                   releaseLock: () => {
                     opOrder.push('LockService.releaseLock');
-                    lockCalls.push({ op: 'releaseLock' });
+                    lockCalls.push({ op: 'releaseLock', lockType: 'document' });
+                  },
+                };
+              },
+              getScriptLock: () => {
+                getScriptLockCalls += 1;
+                return {
+                  tryLock: (ms) => {
+                    opOrder.push('LockService.tryLock');
+                    lockCalls.push({ op: 'tryLock', ms, lockType: 'script' });
+                    return Boolean(tryLockResult);
+                  },
+                  waitLock: (ms) => lockCalls.push({ op: 'waitLock', ms, lockType: 'script' }),
+                  releaseLock: () => {
+                    opOrder.push('LockService.releaseLock');
+                    lockCalls.push({ op: 'releaseLock', lockType: 'script' });
                   },
                 };
               },
@@ -6717,6 +6742,7 @@ async function runSupportFormTests() {
       cacheTtls,
       getOpenByIdCalls: () => openByIdCalls,
       getDocumentLockCalls: () => getDocumentLockCalls,
+      getScriptLockCalls: () => getScriptLockCalls,
     };
   }
 
@@ -7601,8 +7627,244 @@ async function runSupportFormTests() {
       'Single feedback fallback must append 1 row via SpreadsheetApp.appendRow()'
     );
 
+    // 27m. handleAnalyticsBatch_ standalone fallback: getDocumentLock() === null falls back to getScriptLock()
+    //      with finally release (including on error) and rejects cleanly on lock timeout without mutating sheets
+    const batchScriptLockGas = createGasBatchHarness({
+      withLockService: true,
+      documentLockReturnsNull: true,
+    });
+    const batchScriptRes = batchScriptLockGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'page_view',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+        },
+      ],
+    });
+    assert.strictEqual(batchScriptRes.status, 'success');
+    assert.strictEqual(batchScriptRes.written, 1);
+    assert.strictEqual(batchScriptLockGas.getDocumentLockCalls(), 1);
+    assert.strictEqual(batchScriptLockGas.getScriptLockCalls(), 1);
+    assert.deepStrictEqual(
+      batchScriptLockGas.lockCalls,
+      [
+        { op: 'tryLock', ms: 10000, lockType: 'script' },
+        { op: 'releaseLock', lockType: 'script' },
+      ],
+      'handleAnalyticsBatch_ must fall back to ScriptLock(10000) and release in finally when getDocumentLock() returns null'
+    );
+    assert.ok(
+      batchScriptLockGas.opOrder.indexOf('LockService.tryLock') <
+        batchScriptLockGas.opOrder.indexOf('SpreadsheetApp.open') &&
+        batchScriptLockGas.opOrder.indexOf('sheet.setValues') <
+          batchScriptLockGas.opOrder.indexOf('LockService.releaseLock'),
+      `Batch ScriptLock fallback must wrap SpreadsheetApp open and setValues (got ${JSON.stringify(batchScriptLockGas.opOrder)})`
+    );
+
+    const batchScriptThrowGas = createGasBatchHarness({
+      withLockService: true,
+      documentLockReturnsNull: true,
+      throwOnSetValues: true,
+    });
+    const batchScriptThrowRes = batchScriptThrowGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'page_view',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+        },
+      ],
+    });
+    assert.strictEqual(batchScriptThrowRes.status, 'error');
+    assert.strictEqual(
+      batchScriptThrowGas.lockCalls.filter((c) => c.op === 'releaseLock' && c.lockType === 'script')
+        .length,
+      1,
+      'Batch ScriptLock fallback must still release lock in finally when setValues throws'
+    );
+
+    const batchTimeoutGas = createGasBatchHarness({
+      withLockService: true,
+      documentLockReturnsNull: true,
+      tryLockResult: false,
+    });
+    const batchTimeoutRes = batchTimeoutGas.post({
+      type: 'analytics_batch',
+      action: 'analytics_batch',
+      events: [
+        {
+          type: 'event',
+          eventName: 'page_view',
+          gameId: 'linem_up',
+          url: 'https://playmaker.best/games/linem_up.html',
+        },
+      ],
+    });
+    assert.strictEqual(batchTimeoutRes.status, 'error');
+    assert.strictEqual(batchTimeoutRes.message, 'Document lock timeout');
+    assert.strictEqual(batchTimeoutGas.getOpenByIdCalls(), 0);
+    assert.strictEqual(batchTimeoutGas.setValuesCalls.length, 0);
+    assert.strictEqual(Object.keys(batchTimeoutGas.sheets).length, 0);
+    assert.strictEqual(
+      batchTimeoutGas.lockCalls.filter((c) => c.op === 'releaseLock').length,
+      0,
+      'Failed tryLock must not call releaseLock'
+    );
+
+    // 27n. doPost SpreadsheetApp fallback for single event and feedback acquires write lock
+    //      (ScriptLock fallback when getDocumentLock() returns null) and releases in finally
+    const doPostScriptLockGas = createGasBatchHarness({
+      withLockService: true,
+      documentLockReturnsNull: true,
+    });
+    const doPostEvRes = doPostScriptLockGas.post({
+      type: 'event',
+      eventName: 'page_view',
+      gameId: 'linem_up',
+      url: 'https://playmaker.best/games/linem_up.html',
+    });
+    assert.strictEqual(doPostEvRes.status, 'success');
+    assert.strictEqual(doPostScriptLockGas.getDocumentLockCalls(), 1);
+    assert.strictEqual(doPostScriptLockGas.getScriptLockCalls(), 1);
+    assert.deepStrictEqual(
+      doPostScriptLockGas.lockCalls,
+      [
+        { op: 'tryLock', ms: 10000, lockType: 'script' },
+        { op: 'releaseLock', lockType: 'script' },
+      ],
+      'doPost single-event fallback must acquire ScriptLock(10000) and release in finally when getDocumentLock() returns null'
+    );
+    assert.ok(
+      doPostScriptLockGas.opOrder.indexOf('LockService.tryLock') <
+        doPostScriptLockGas.opOrder.indexOf('SpreadsheetApp.open') &&
+        doPostScriptLockGas.opOrder.indexOf('sheet.appendRow') <
+          doPostScriptLockGas.opOrder.indexOf('LockService.releaseLock'),
+      `doPost single-event fallback must wrap SpreadsheetApp open and appendRow with lock (got ${JSON.stringify(doPostScriptLockGas.opOrder)})`
+    );
+
+    const doPostFbThrowGas = createGasBatchHarness({
+      withLockService: true,
+      documentLockReturnsNull: true,
+      throwOnAppendRow: true,
+    });
+    const doPostFbThrowRes = doPostFbThrowGas.post({
+      type: 'feedback',
+      gameId: 'linem_up',
+      category: 'bug',
+      message: 'Trigger appendRow error',
+      url: 'https://playmaker.best/games/linem_up.html',
+    });
+    assert.strictEqual(doPostFbThrowRes.status, 'error');
+    assert.strictEqual(
+      doPostFbThrowGas.lockCalls.filter((c) => c.op === 'releaseLock' && c.lockType === 'script')
+        .length,
+      1,
+      'doPost feedback fallback must still release ScriptLock in finally when appendRow throws'
+    );
+
+    // 27o. doPost fallback lock timeout returns error JSON without opening SpreadsheetApp or mutating sheets
+    for (const timeoutPayload of [
+      {
+        type: 'event',
+        eventName: 'page_view',
+        gameId: 'linem_up',
+        url: 'https://playmaker.best/games/linem_up.html',
+      },
+      {
+        type: 'feedback',
+        gameId: 'linem_up',
+        category: 'bug',
+        message: 'Timeout test',
+        url: 'https://playmaker.best/games/linem_up.html',
+      },
+    ]) {
+      const doPostTimeoutGas = createGasBatchHarness({
+        withLockService: true,
+        documentLockReturnsNull: true,
+        tryLockResult: false,
+      });
+      const timeoutRes = doPostTimeoutGas.post(timeoutPayload);
+      assert.strictEqual(timeoutRes.status, 'error');
+      assert.strictEqual(timeoutRes.message, 'Document lock timeout');
+      assert.strictEqual(
+        doPostTimeoutGas.getOpenByIdCalls(),
+        0,
+        `doPost ${timeoutPayload.type} lock timeout must not open SpreadsheetApp`
+      );
+      assert.strictEqual(doPostTimeoutGas.appendRowCalls.length, 0);
+      assert.strictEqual(Object.keys(doPostTimeoutGas.sheets).length, 0);
+      assert.strictEqual(
+        doPostTimeoutGas.lockCalls.filter((c) => c.op === 'releaseLock').length,
+        0
+      );
+    }
+
+    // 27p. doPost requires isValidProductionAnalyticsUrl_ for single type: 'event' (rejecting missing, empty, or non-string url)
+    //      while keeping non-event routes compatible when url is omitted
+    const urlGuardGas = createGasBatchHarness({ withLockService: true });
+    for (const badEventPayload of [
+      { type: 'event', eventName: 'page_view', gameId: 'linem_up' },
+      { type: 'event', eventName: 'page_view', gameId: 'linem_up', url: '' },
+      { type: 'event', eventName: 'page_view', gameId: 'linem_up', url: null },
+      { type: 'event', eventName: 'page_view', gameId: 'linem_up', url: 12345 },
+      {
+        type: 'event',
+        eventName: 'page_view',
+        gameId: 'linem_up',
+        url: { href: 'https://playmaker.best' },
+      },
+      {
+        type: 'event',
+        eventName: 'page_view',
+        gameId: 'linem_up',
+        url: 'https://localhost:8000/games/linem_up.html',
+      },
+      {
+        type: 'event',
+        eventName: 'page_view',
+        gameId: 'linem_up',
+        url: 'https://playmaker.best/templates/linem_up_template.html',
+      },
+    ]) {
+      const res = urlGuardGas.post(badEventPayload);
+      assert.strictEqual(
+        res.status,
+        'ignored',
+        `Single event with invalid url (${JSON.stringify(badEventPayload.url)}) must be ignored`
+      );
+      assert.strictEqual(res.reason, 'Non-production or template URL');
+    }
+    assert.strictEqual(
+      urlGuardGas.getOpenByIdCalls(),
+      0,
+      'Rejected single events must not open SpreadsheetApp'
+    );
+    assert.strictEqual(urlGuardGas.appendRowCalls.length, 0);
+
+    // Feedback without url stays compatible
+    const feedbackNoUrlRes = urlGuardGas.post({
+      type: 'feedback',
+      gameId: 'linem_up',
+      category: 'idea',
+      message: 'Feedback without url remains accepted',
+    });
+    assert.strictEqual(feedbackNoUrlRes.status, 'success');
+    assert.strictEqual(
+      urlGuardGas.appendRowCalls.filter((c) => c.sheet === 'Feedback' && c.row[0] !== 'Timestamp')
+        .length,
+      1,
+      'Feedback omitting url must remain compatible'
+    );
+
     console.log(
-      '  ✓ Test 27 Passed: google-apps-script.js analytics_batch URL validation, 50-event cap, unified Sheets v4 fast path + cold-cache warming, lock-ordered fallback, sanitization, and legacy compatibility'
+      '  ✓ Test 27 Passed: google-apps-script.js analytics_batch URL validation, 50-event cap, unified Sheets v4 fast path + cold-cache warming, lock-ordered fallback, ScriptLock fallback, single-event URL guard, sanitization, and legacy compatibility'
     );
   }
 
