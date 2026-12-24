@@ -1170,9 +1170,9 @@ function buildEsGlossaryMapsSource(glossary) {
     if (!countryGroups.has(sig)) countryGroups.set(sig, { keys: [], natCode, dem });
     countryGroups.get(sig).keys.push(key);
   }
-  const countryRows = Array.from(countryGroups.values()).map(
-    ({ keys, natCode, dem }) => `${keys.join('|')};${natCode};${dem}`
-  );
+  const countryRows = Array.from(countryGroups.values())
+    .map(({ keys, natCode, dem }) => `${keys.join('|')};${natCode};${dem}`)
+    .sort();
   const countryLines = countryRows.map(
     (row, idx) =>
       `    ${JSON.stringify(row + (idx < countryRows.length - 1 ? '\n' : ''))}${idx < countryRows.length - 1 ? ' +' : ''}`
@@ -1356,7 +1356,7 @@ function compactI18nSource(rawSource, locale, glossary) {
   if (esMapsStart !== -1 && esMapsEnd !== -1 && esMapsEnd > esMapsStart) {
     const resolvedGlossary = glossary || loadEsGlossary(ROOT);
     if (activeLocale === 'en') {
-      const natKeys = Object.keys(resolvedGlossary.nationalities || {});
+      const natKeys = Object.keys(resolvedGlossary.nationalities || {}).sort();
       const packedNatKeys = natKeys
         .join('|')
         .replace(/\\/g, '\\\\')
