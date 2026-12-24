@@ -1089,18 +1089,74 @@ async function runTests() {
           writable: true,
         });
 
+        let bufferedPreventedSync = false;
+        let bufferedPromptCalls = 0;
+        if (opts.headBuffer) {
+          const b = (mockWin.__faPwaBuffer = {
+            prompt: null,
+            installed: false,
+            onPrompt(e) {
+              e.preventDefault();
+              b.prompt = e;
+            },
+            onInstalled() {
+              b.installed = true;
+              b.prompt = null;
+            },
+          });
+          mockWin.addEventListener('beforeinstallprompt', b.onPrompt);
+          mockWin.addEventListener('appinstalled', b.onInstalled);
+          if (opts.headBuffer.type === 'beforeinstallprompt') {
+            const earlyEv = {
+              preventDefault() {
+                bufferedPreventedSync = true;
+              },
+              prompt() {
+                bufferedPromptCalls += 1;
+              },
+              userChoice: Promise.resolve({ outcome: opts.headBuffer.outcome || 'accepted' }),
+            };
+            dispatchWin('beforeinstallprompt', earlyEv);
+          } else if (opts.headBuffer.type === 'appinstalled') {
+            dispatchWin('beforeinstallprompt', {
+              preventDefault() {
+                bufferedPreventedSync = true;
+              },
+              prompt() {
+                bufferedPromptCalls += 1;
+              },
+              userChoice: Promise.resolve({ outcome: 'accepted' }),
+            });
+            dispatchWin('appinstalled');
+          }
+        }
+
         await import(${JSON.stringify(entryUrl)});
         await flush();
 
+        const countInstalledEvents = () => {
+          mockWin.FootyUI?.flushAnalyticsBatch?.({ useBeacon: false });
+          return fetchCalls.reduce(
+            (acc, c) => acc + (String(c.body).match(/pwa_installed_success/g) || []).length,
+            0
+          );
+        };
+
         const result = {
           hasBannerAfterBoot: Boolean(doc.getElementById('fa-pwa-banner-wrap')),
+          bannerCountAfterBoot: bodyChildren.filter((n) => n.id === 'fa-pwa-banner-wrap').length,
+          hasBufferAfterBoot: Object.prototype.hasOwnProperty.call(mockWin, '__faPwaBuffer'),
+          bufferedPreventedSync,
+          beforeinstallpromptListenerCount: (windowListeners.beforeinstallprompt || []).length,
+          appinstalledListenerCount: (windowListeners.appinstalled || []).length,
           has2500Timer: timeouts.some((t) => t.delay === 2500),
           preventedSync: false,
           hasBannerAfterAction: false,
           hasBannerAfterInstallClick: false,
           dismissedKeyAfterClick: null,
-          promptCalls: 0,
+          promptCalls: bufferedPromptCalls,
           installedTracked: false,
+          installedTrackedCount: 0,
         };
 
         if (opts.action === 'beforeinstallprompt-accepted' || opts.action === 'beforeinstallprompt-dismissed') {
@@ -1120,6 +1176,15 @@ async function runTests() {
           await flush();
           result.hasBannerAfterInstallClick = Boolean(doc.getElementById('fa-pwa-banner-wrap'));
           result.dismissedKeyAfterClick = localStorage.getItem('playmaker_pwa_dismissed');
+        } else if (opts.action === 'click-install-buffered') {
+          const btn = doc.getElementById('fa-pwa-btn-install');
+          if (btn) await btn.click();
+          await flush();
+          result.promptCalls = bufferedPromptCalls;
+          result.hasBannerAfterInstallClick = Boolean(doc.getElementById('fa-pwa-banner-wrap'));
+          result.dismissedKeyAfterClick = localStorage.getItem('playmaker_pwa_dismissed');
+          result.beforeinstallpromptListenerCount = (windowListeners.beforeinstallprompt || []).length;
+          result.appinstalledListenerCount = (windowListeners.appinstalled || []).length;
         } else if (opts.action === 'run-ios-timer') {
           const timer = timeouts.find((t) => t.delay === 2500);
           if (timer) timer.fn();
@@ -1128,8 +1193,11 @@ async function runTests() {
         } else if (opts.action === 'appinstalled') {
           dispatchWin('appinstalled');
           await flush();
-          mockWin.FootyUI?.flushAnalyticsBatch?.({ useBeacon: false });
-          result.installedTracked = fetchCalls.some((c) => String(c.body).includes('pwa_installed_success'));
+          result.installedTrackedCount = countInstalledEvents();
+          result.installedTracked = result.installedTrackedCount > 0;
+        } else if (opts.action === 'flush-analytics') {
+          result.installedTrackedCount = countInstalledEvents();
+          result.installedTracked = result.installedTrackedCount > 0;
         }
 
         process.stdout.write(JSON.stringify(result));
@@ -1266,10 +1334,114 @@ async function runTests() {
           `${bundle} (${label}): running 2500ms timer must render #fa-pwa-banner-wrap`
         );
       }
+
+      // (e) 3-stage handoff: pre-populated window.__faPwaBuffer with buffered beforeinstallprompt -> initPwaBoot() -> lazy pwa-*.js
+      for (const outcome of ['accepted', 'dismissed']) {
+        const { data, pwaImports } = runIsolatedEsmPwaScenario(bundle, {
+          headBuffer: { type: 'beforeinstallprompt', outcome },
+          action: 'click-install-buffered',
+        });
+        assert.strictEqual(
+          data.bufferedPreventedSync,
+          true,
+          `${bundle} (buffered beforeinstallprompt ${outcome}): head shim must call preventDefault() synchronously`
+        );
+        assert.strictEqual(
+          data.hasBufferAfterBoot,
+          false,
+          `${bundle} (buffered beforeinstallprompt ${outcome}): initPwaBoot() must delete window.__faPwaBuffer on handoff`
+        );
+        assert.strictEqual(
+          pwaImports.length,
+          1,
+          `${bundle} (buffered beforeinstallprompt ${outcome}): must lazily import pwa-*.js exactly once`
+        );
+        assert.strictEqual(
+          data.hasBannerAfterBoot,
+          true,
+          `${bundle} (buffered beforeinstallprompt ${outcome}): must render #fa-pwa-banner-wrap after draining buffer`
+        );
+        assert.strictEqual(
+          data.bannerCountAfterBoot,
+          1,
+          `${bundle} (buffered beforeinstallprompt ${outcome}): must render #fa-pwa-banner-wrap once`
+        );
+        assert.strictEqual(
+          data.beforeinstallpromptListenerCount,
+          1,
+          `${bundle} (buffered beforeinstallprompt ${outcome}): must leave exactly 1 beforeinstallprompt listener after shim detach`
+        );
+        assert.strictEqual(
+          data.appinstalledListenerCount,
+          1,
+          `${bundle} (buffered beforeinstallprompt ${outcome}): must leave exactly 1 appinstalled listener after shim detach`
+        );
+        assert.strictEqual(
+          data.promptCalls,
+          1,
+          `${bundle} (buffered beforeinstallprompt ${outcome}): clicking Install must invoke buffered prompt() once`
+        );
+        assert.strictEqual(
+          data.hasBannerAfterInstallClick,
+          false,
+          `${bundle} (buffered beforeinstallprompt ${outcome}): banner must be removed after ${outcome}`
+        );
+        if (outcome === 'dismissed') {
+          assert.ok(
+            data.dismissedKeyAfterClick,
+            `${bundle} (buffered beforeinstallprompt dismissed): must set 7-day cooldown`
+          );
+        } else {
+          assert.strictEqual(
+            data.dismissedKeyAfterClick,
+            null,
+            `${bundle} (buffered beforeinstallprompt accepted): must not set cooldown`
+          );
+        }
+      }
+
+      // (f) 3-stage handoff: pre-populated window.__faPwaBuffer with buffered appinstalled -> initPwaBoot() suppresses pwa-*.js & banner, tracks once
+      {
+        const { data, pwaImports } = runIsolatedEsmPwaScenario(bundle, {
+          storage: { playmaker_cookie_consent: 'granted' },
+          headBuffer: { type: 'appinstalled' },
+          action: 'flush-analytics',
+        });
+        assert.strictEqual(
+          data.hasBufferAfterBoot,
+          false,
+          `${bundle} (buffered appinstalled): initPwaBoot() must delete window.__faPwaBuffer on handoff`
+        );
+        assert.strictEqual(
+          pwaImports.length,
+          0,
+          `${bundle} (buffered appinstalled): must not import pwa-*.js`
+        );
+        assert.strictEqual(
+          data.hasBannerAfterBoot,
+          false,
+          `${bundle} (buffered appinstalled): must suppress #fa-pwa-banner-wrap`
+        );
+        assert.strictEqual(
+          data.installedTrackedCount,
+          1,
+          `${bundle} (buffered appinstalled): must track pwa_installed_success exactly once`
+        );
+        assert.strictEqual(
+          data.beforeinstallpromptListenerCount,
+          1,
+          `${bundle} (buffered appinstalled): must leave exactly 1 beforeinstallprompt listener after shim detach`
+        );
+        assert.strictEqual(
+          data.appinstalledListenerCount,
+          1,
+          `${bundle} (buffered appinstalled): must leave exactly 1 appinstalled listener after shim detach`
+        );
+      }
     }
 
     console.log(
-      'PASS: Cold boot defers pwa-*.js across desktop/standalone/dismissed/iOS and lazily loads on eligible beforeinstallprompt or 2500ms iOS timer'
+      'PASS: Cold boot defers pwa-*.js across desktop/standalone/dismissed/iOS, lazily loads on eligible beforeinstallprompt/2500ms iOS timer, and drains 3-stage __faPwaBuffer handoff'
     );
   }
 

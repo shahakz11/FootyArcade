@@ -12,7 +12,7 @@ import {
   isPendingLeagueLoad,
   buildEmojiGrid,
 } from './core.js';
-import { varState } from './state.js';
+import { varState, resetVarState } from './state.js';
 import {
   normalizeStr,
   canonicalizeCountry,
@@ -200,6 +200,7 @@ function initFootyUIRuntime(global) {
       startVarReview,
       createVarLifecycleController,
       getVarState: () => varState,
+      resetVarState,
       trackOutreachReferralLanding,
       trackGuess: (params) => {
         if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');

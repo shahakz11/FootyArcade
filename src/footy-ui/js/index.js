@@ -25,7 +25,7 @@ import {
   isPendingLeagueLoad,
   buildEmojiGrid,
 } from './core.js';
-import { runtimeState, varState } from './state.js';
+import { runtimeState, varState, resetVarState } from './state.js';
 import {
   normalizeStr,
   canonicalizeCountry,
@@ -259,6 +259,7 @@ bootstrapFootyRuntime(
     confirm: (opts) => _openLazy(loadModal, (m) => m.confirmModal(opts)),
     createVarLifecycleController,
     getVarState: () => varState,
+    resetVarState,
     trackGuess: (params) => {
       if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
       return trackEvent('guess', params);
