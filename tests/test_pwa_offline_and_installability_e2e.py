@@ -14,7 +14,7 @@ import re
 import threading
 import unittest
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SW_PATH = os.path.join(REPO_ROOT, "sw.js")
@@ -39,8 +39,33 @@ def _parse_sw_constants() -> tuple[str, list[str]]:
 class _QuietStaticHandler(SimpleHTTPRequestHandler):
     """Silent static HTTP handler for local E2E testing."""
 
+    _fail_once_lock = threading.Lock()
+    fail_once_paths: set[str] = set()
+
+    @classmethod
+    def add_fail_once_path(cls, path: str) -> None:
+        with cls._fail_once_lock:
+            cls.fail_once_paths.add(path)
+
+    @classmethod
+    def clear_fail_once_paths(cls) -> None:
+        with cls._fail_once_lock:
+            cls.fail_once_paths.clear()
+
     def log_message(self, format, *args):
         pass
+
+    def do_GET(self):
+        request_path = urlsplit(self.path).path
+        should_fail = False
+        with self._fail_once_lock:
+            if request_path in self.fail_once_paths:
+                self.fail_once_paths.remove(request_path)
+                should_fail = True
+        if should_fail:
+            self.send_error(503, "Simulated transient prefetch failure")
+            return
+        super().do_GET()
 
     def handle_one_request(self):
         try:
@@ -111,9 +136,9 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
 
         return open_guarded_page(context, **guard_kwargs)
 
-    def _wait_for_sw_controller(self, page) -> dict:
-        """Navigate to /index.html and deterministically wait for SW ready + controller takeover."""
-        page.goto(f"{self.base_url}/index.html", wait_until="load")
+    def _wait_for_sw_controller(self, page, path: str = "/index.html") -> dict:
+        """Navigate to *path* and deterministically wait for SW ready + controller takeover."""
+        page.goto(f"{self.base_url}{path}", wait_until="load")
         return page.evaluate(
             """async () => {
                 if (!('serviceWorker' in navigator)) {
@@ -644,79 +669,280 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
     def test_lobby_idle_prefetch_caches_unvisited_daily_games_and_shows_offline_ready_pill(
         self,
     ) -> None:
-        """Opening /index.html online prefetches today's daily pack on idle, shows Offline Ready, and lets unvisited daily games load offline."""
-        context = self._new_context()
-        try:
-            page, guard = self._open_page(context)
-            self._wait_for_sw_controller(page)
+        """Opening EN/ES lobbies online prefetches today's daily pack on idle, shows localized Offline Ready, and lets unvisited daily games load offline."""
+        locale_cases = [
+            (
+                "en",
+                "/index.html",
+                "/games/club_connect.html",
+                "OFFLINE READY",
+                "CLUB CONNECT",
+            ),
+            (
+                "es",
+                "/es/index.html",
+                "/es/games/club_connect.html",
+                "LISTO SIN CONEXIÓN",
+                "CONEXIÓN DE CLUBES",
+            ),
+        ]
 
-            # Wait for idle prefetch to complete and transition the lobby pill to Offline Ready
-            page.wait_for_function(
-                """() => {
-                    const pill = document.getElementById('fa-hub-offline-pill');
-                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
-                }""",
-                timeout=15000,
-            )
-            pill_text = (page.locator("#fa-hub-offline-pill").inner_text() or "").strip().upper()
-            self.assertIn("OFFLINE READY", pill_text)
+        for locale, lobby_path, game_path, expected_ready_label, expected_h1 in locale_cases:
+            with self.subTest(locale=locale):
+                context = self._new_context()
+                try:
+                    page, guard = self._open_page(context)
+                    self._wait_for_sw_controller(page, path=lobby_path)
 
-            # Verify an unvisited daily game page, its engine, shared scripts, and catalog seeds are cached
-            cache_check = page.evaluate(
-                """async ({ cacheName, origin }) => {
-                    const cache = await caches.open(cacheName);
-                    const keys = (await cache.keys()).map((r) => r.url);
-                    const keySet = new Set(keys);
-                    return {
-                        hasClubConnectHtml: keySet.has(`${origin}/games/club_connect.html`),
-                        hasClubConnectEngine: keys.some((u) => u.includes('/games/engines/club_connect.min.js?v=')),
-                        hasEngineKit: keys.some((u) => u.includes('/games/footy-engine-kit.min.js?v=')),
-                        hasPlayerSeed: keys.some((u) => u.includes('/games/catalog/players/_seed.json?v=')),
-                        hasClubSeed: keys.some((u) => u.includes('/games/catalog/clubs/_seed.json?v=')),
-                    };
-                }""",
-                {"cacheName": self.cache_name, "origin": self.base_url},
-            )
-            self.assertTrue(
-                cache_check["hasClubConnectHtml"],
-                "Expected unvisited club_connect.html to be cached",
-            )
-            self.assertTrue(
-                cache_check["hasClubConnectEngine"], "Expected club_connect engine to be cached"
-            )
-            self.assertTrue(cache_check["hasEngineKit"], "Expected footy-engine-kit to be cached")
-            self.assertTrue(
-                cache_check["hasPlayerSeed"], "Expected players _seed.json to be cached"
-            )
-            self.assertTrue(cache_check["hasClubSeed"], "Expected clubs _seed.json to be cached")
+                    # Wait for idle prefetch to complete and transition the lobby pill to ready
+                    page.wait_for_function(
+                        """() => {
+                            const pill = document.getElementById('fa-hub-offline-pill');
+                            return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                        }""",
+                        timeout=15000,
+                    )
+                    pill_text = (
+                        (page.locator("#fa-hub-offline-pill").inner_text() or "").strip().upper()
+                    )
+                    self.assertIn(expected_ready_label, pill_text)
 
-            # Go offline and navigate to unvisited /games/club_connect.html -> loads the real game, not offline.html
-            page.evaluate("() => localStorage.setItem('footy_v2_club_connect_htp_seen', '1')")
-            context.set_offline(True)
-            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
-            page.goto(f"{self.base_url}/games/club_connect.html", wait_until="domcontentloaded")
-            page.wait_for_function(
-                "() => Boolean(document.querySelector('h1')) && !document.getElementById('offline-heading')",
-                timeout=10000,
-            )
-            state = page.evaluate(
-                """() => ({
-                    pathname: window.location.pathname,
-                    hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
-                    h1Text: document.querySelector('h1')?.textContent.trim() || '',
-                })"""
-            )
-            self.assertEqual(state["pathname"], "/games/club_connect.html")
-            self.assertFalse(state["hasOfflineHeading"])
-            self.assertIn("CLUB CONNECT", state["h1Text"].upper())
-            guard.assert_no_errors("lobby idle prefetch unvisited daily game offline")
-        finally:
-            context.close()
+                    # Verify an unvisited daily game page, its engine, shared scripts, locale i18n, and catalog seeds are cached
+                    cache_check = page.evaluate(
+                        """async ({ cacheName, origin, gamePath, locale }) => {
+                            const cache = await caches.open(cacheName);
+                            const keys = (await cache.keys()).map((r) => r.url);
+                            const keySet = new Set(keys);
+                            return {
+                                hasClubConnectHtml: keySet.has(`${origin}${gamePath}`),
+                                hasClubConnectEngine: keys.some((u) => u.includes('/games/engines/club_connect.min.js?v=')),
+                                hasEngineKit: keys.some((u) => u.includes('/games/footy-engine-kit.min.js?v=')),
+                                hasLocaleI18n: keys.some((u) => u.includes(`/games/footy-i18n.${locale}.min.js?v=`)),
+                                hasPlayerSeed: keys.some((u) => u.includes('/games/catalog/players/_seed.json?v=')),
+                                hasClubSeed: keys.some((u) => u.includes('/games/catalog/clubs/_seed.json?v=')),
+                            };
+                        }""",
+                        {
+                            "cacheName": self.cache_name,
+                            "origin": self.base_url,
+                            "gamePath": game_path,
+                            "locale": locale,
+                        },
+                    )
+                    self.assertTrue(
+                        cache_check["hasClubConnectHtml"],
+                        f"Expected unvisited {game_path} to be cached for locale={locale}",
+                    )
+                    self.assertTrue(
+                        cache_check["hasClubConnectEngine"],
+                        f"Expected club_connect engine to be cached for locale={locale}",
+                    )
+                    self.assertTrue(
+                        cache_check["hasEngineKit"],
+                        f"Expected footy-engine-kit to be cached for locale={locale}",
+                    )
+                    self.assertTrue(
+                        cache_check["hasLocaleI18n"],
+                        f"Expected footy-i18n.{locale}.min.js to be cached for locale={locale}",
+                    )
+                    self.assertTrue(
+                        cache_check["hasPlayerSeed"],
+                        f"Expected players _seed.json to be cached for locale={locale}",
+                    )
+                    self.assertTrue(
+                        cache_check["hasClubSeed"],
+                        f"Expected clubs _seed.json to be cached for locale={locale}",
+                    )
+
+                    # Go offline and navigate to unvisited club_connect.html -> loads the real game, not offline.html
+                    page.evaluate(
+                        "() => localStorage.setItem('footy_v2_club_connect_htp_seen', '1')"
+                    )
+                    context.set_offline(True)
+                    page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+                    page.goto(f"{self.base_url}{game_path}", wait_until="domcontentloaded")
+                    page.wait_for_function(
+                        "() => Boolean(document.querySelector('h1')) && !document.getElementById('offline-heading')",
+                        timeout=10000,
+                    )
+                    state = page.evaluate(
+                        """() => ({
+                            pathname: window.location.pathname,
+                            hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                            h1Text: document.querySelector('h1')?.textContent.trim() || '',
+                        })"""
+                    )
+                    self.assertEqual(state["pathname"], game_path)
+                    self.assertFalse(state["hasOfflineHeading"])
+                    self.assertIn(expected_h1, state["h1Text"].upper())
+                    guard.assert_no_errors(
+                        f"lobby idle prefetch unvisited daily game offline ({locale})"
+                    )
+                finally:
+                    context.close()
 
     def test_save_data_skips_auto_prefetch_until_pill_clicked(self) -> None:
-        """When navigator.connection.saveData is true, lobby skips auto-prefetch and shows Save Offline until tapped."""
+        """Under saveData=true or effectiveType=2g on EN/ES lobbies, auto-prefetch is suppressed until the pill is clicked."""
         from tests._playwright_e2e_helpers import create_service_worker_context
 
+        locale_cases = [
+            (
+                "en",
+                "/index.html",
+                "/games/club_connect.html",
+                "SAVE OFFLINE",
+                "OFFLINE READY",
+            ),
+            (
+                "es",
+                "/es/index.html",
+                "/es/games/club_connect.html",
+                "GUARDAR OFFLINE",
+                "LISTO SIN CONEXIÓN",
+            ),
+        ]
+        connection_profiles = [
+            ("saveData", True, "4g"),
+            ("2g", False, "2g"),
+        ]
+
+        for (
+            locale,
+            lobby_path,
+            game_path,
+            expected_save_label,
+            expected_ready_label,
+        ) in locale_cases:
+            for profile, save_data, effective_type in connection_profiles:
+                with self.subTest(locale=locale, profile=profile):
+                    save_data_js = "true" if save_data else "false"
+                    context = create_service_worker_context(
+                        self.browser,
+                        viewport={"width": 1280, "height": 800},
+                        init_script=f"""(() => {{
+                            try {{
+                                localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({{
+                                    essential: true, analytics: false, timestamp: Date.now()
+                                }}));
+                                localStorage.setItem('playmaker_cookie_consent', 'denied');
+                                Object.defineProperty(Navigator.prototype, 'connection', {{
+                                    configurable: true,
+                                    get: () => ({{ saveData: {save_data_js}, effectiveType: '{effective_type}' }}),
+                                }});
+                                window.__cacheDailyPackCalls = [];
+                                if (typeof ServiceWorker !== 'undefined' && ServiceWorker.prototype?.postMessage) {{
+                                    const origPostMessage = ServiceWorker.prototype.postMessage;
+                                    ServiceWorker.prototype.postMessage = function (message, ...rest) {{
+                                        if (message && message.type === 'CACHE_DAILY_PACK') {{
+                                            window.__cacheDailyPackCalls.push(message);
+                                        }}
+                                        return origPostMessage.call(this, message, ...rest);
+                                    }};
+                                }}
+                            }} catch (e) {{}}
+                        }})();""",
+                    )
+                    try:
+                        page, guard = self._open_page(context)
+                        self._wait_for_sw_controller(page, path=lobby_path)
+
+                        # Deterministically wait for SW ready + an idle turn with the pill remaining in 'save'
+                        page.wait_for_function(
+                            """async () => {
+                                const pill = document.getElementById('fa-hub-offline-pill');
+                                if (!pill || pill.getAttribute('data-offline-state') !== 'save') {
+                                    return false;
+                                }
+                                await navigator.serviceWorker.ready;
+                                await new Promise((resolve) => {
+                                    if (typeof requestIdleCallback === 'function') {
+                                        requestIdleCallback(() => resolve(), { timeout: 250 });
+                                    } else {
+                                        setTimeout(resolve, 0);
+                                    }
+                                });
+                                return pill.getAttribute('data-offline-state') === 'save';
+                            }""",
+                            timeout=10000,
+                        )
+
+                        pill_state = page.evaluate(
+                            """async ({ cacheName, origin, gamePath }) => {
+                                const pill = document.getElementById('fa-hub-offline-pill');
+                                const cache = await caches.open(cacheName);
+                                const clubConnectCached = Boolean(await cache.match(`${origin}${gamePath}`));
+                                return {
+                                    state: pill ? pill.getAttribute('data-offline-state') : null,
+                                    text: pill ? pill.textContent.trim().toUpperCase() : '',
+                                    clubConnectCached,
+                                    prefetchCalls: (window.__cacheDailyPackCalls || []).length,
+                                };
+                            }""",
+                            {
+                                "cacheName": self.cache_name,
+                                "origin": self.base_url,
+                                "gamePath": game_path,
+                            },
+                        )
+                        self.assertEqual(
+                            pill_state["prefetchCalls"],
+                            0,
+                            f"Expected zero CACHE_DAILY_PACK messages under {profile} ({locale})",
+                        )
+                        self.assertEqual(pill_state["state"], "save")
+                        self.assertIn(expected_save_label, pill_state["text"])
+                        self.assertFalse(
+                            pill_state["clubConnectCached"],
+                            f"Auto-prefetch must not cache {game_path} under {profile} ({locale})",
+                        )
+
+                        # Tapping Save Offline / Guardar Offline manually triggers caching and transitions pill to ready
+                        page.locator("#fa-hub-offline-pill").click()
+                        page.wait_for_function(
+                            """() => {
+                                const pill = document.getElementById('fa-hub-offline-pill');
+                                return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                            }""",
+                            timeout=15000,
+                        )
+                        after_click = page.evaluate(
+                            """async ({ cacheName, origin, gamePath }) => {
+                                const pill = document.getElementById('fa-hub-offline-pill');
+                                const cache = await caches.open(cacheName);
+                                return {
+                                    text: pill ? pill.textContent.trim().toUpperCase() : '',
+                                    clubConnectCached: Boolean(await cache.match(`${origin}${gamePath}`)),
+                                    prefetchCalls: (window.__cacheDailyPackCalls || []).length,
+                                };
+                            }""",
+                            {
+                                "cacheName": self.cache_name,
+                                "origin": self.base_url,
+                                "gamePath": game_path,
+                            },
+                        )
+                        self.assertEqual(
+                            after_click["prefetchCalls"],
+                            1,
+                            f"Manual pill click must trigger exactly one CACHE_DAILY_PACK message ({locale}, {profile})",
+                        )
+                        self.assertIn(expected_ready_label, after_click["text"])
+                        self.assertTrue(
+                            after_click["clubConnectCached"],
+                            f"Manual pill click must cache {game_path} under {profile} ({locale})",
+                        )
+                        guard.assert_no_errors(
+                            f"{profile} skips auto-prefetch until pill clicked ({locale})"
+                        )
+                    finally:
+                        context.close()
+
+    def test_es_partial_prefetch_failure_reverts_to_save_and_retries_on_click(self) -> None:
+        """A transient 503 during /es/index.html prefetch reverts #fa-hub-offline-pill to save without persisting localStorage, and clicking retries to ready."""
+        from tests._playwright_e2e_helpers import create_service_worker_context
+
+        fail_path = "/es/games/club_connect.html"
+        _QuietStaticHandler.add_fail_once_path(fail_path)
         context = create_service_worker_context(
             self.browser,
             viewport={"width": 1280, "height": 800},
@@ -726,62 +952,116 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                         essential: true, analytics: false, timestamp: Date.now()
                     }));
                     localStorage.setItem('playmaker_cookie_consent', 'denied');
-                    Object.defineProperty(Navigator.prototype, 'connection', {
-                        configurable: true,
-                        get: () => ({ saveData: true, effectiveType: '4g' }),
-                    });
+                    window.__dailyPackStatuses = [];
+                    if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+                        navigator.serviceWorker.addEventListener('message', (ev) => {
+                            if (ev && ev.data && ev.data.type === 'DAILY_PACK_STATUS') {
+                                window.__dailyPackStatuses.push(ev.data);
+                            }
+                        });
+                    }
                 } catch (e) {}
             })();""",
         )
         try:
             page, guard = self._open_page(context)
-            self._wait_for_sw_controller(page)
+            self._wait_for_sw_controller(page, path="/es/index.html")
 
-            # Give idle callback a moment to verify auto-prefetch does NOT fire under saveData
-            page.wait_for_timeout(1800)
+            # Wait for the first prefetch attempt to finish with partial failure and revert pill to 'save'
+            page.wait_for_function(
+                """() => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
+                    return (
+                        Array.isArray(window.__dailyPackStatuses) &&
+                        window.__dailyPackStatuses.length >= 1 &&
+                        Boolean(pill && pill.getAttribute('data-offline-state') === 'save')
+                    );
+                }""",
+                timeout=15000,
+            )
 
-            pill_state = page.evaluate(
-                """async ({ cacheName, origin }) => {
+            partial_state = page.evaluate(
+                """async ({ cacheName, origin, failPath }) => {
                     const pill = document.getElementById('fa-hub-offline-pill');
                     const cache = await caches.open(cacheName);
-                    const clubConnectCached = Boolean(await cache.match(`${origin}/games/club_connect.html`));
                     return {
                         state: pill ? pill.getAttribute('data-offline-state') : null,
                         text: pill ? pill.textContent.trim().toUpperCase() : '',
-                        clubConnectCached,
+                        packStamp: localStorage.getItem('footy_offline_pack_v1'),
+                        failedAssetCached: Boolean(await cache.match(`${origin}${failPath}`)),
+                        statuses: window.__dailyPackStatuses || [],
                     };
                 }""",
-                {"cacheName": self.cache_name, "origin": self.base_url},
+                {
+                    "cacheName": self.cache_name,
+                    "origin": self.base_url,
+                    "failPath": fail_path,
+                },
             )
-            self.assertEqual(pill_state["state"], "save")
-            self.assertIn("SAVE OFFLINE", pill_state["text"])
+            self.assertEqual(partial_state["state"], "save")
+            self.assertIn("GUARDAR OFFLINE", partial_state["text"])
+            self.assertIsNone(
+                partial_state["packStamp"],
+                "Partial prefetch failure must not persist footy_offline_pack_v1 in localStorage",
+            )
             self.assertFalse(
-                pill_state["clubConnectCached"],
-                "Auto-prefetch must not cache unvisited daily games when saveData is true",
+                partial_state["failedAssetCached"],
+                f"Failed 503 response for {fail_path} must not be stored in Cache Storage",
             )
+            first_status = partial_state["statuses"][0]
+            self.assertFalse(first_status["ready"])
+            self.assertLess(first_status["cachedCount"], first_status["totalCount"])
 
-            # Tapping Save Offline manually triggers caching and transitions pill to Offline Ready
+            # Clicking the pill retries caching (fail-once path is now cleared) and reaches 'ready'
             page.locator("#fa-hub-offline-pill").click()
             page.wait_for_function(
                 """() => {
                     const pill = document.getElementById('fa-hub-offline-pill');
-                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                    return (
+                        Array.isArray(window.__dailyPackStatuses) &&
+                        window.__dailyPackStatuses.length >= 2 &&
+                        Boolean(pill && pill.getAttribute('data-offline-state') === 'ready')
+                    );
                 }""",
                 timeout=15000,
             )
-            cached_after_tap = page.evaluate(
-                """async ({ cacheName, origin }) => {
+
+            retry_state = page.evaluate(
+                """async ({ cacheName, origin, failPath }) => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
                     const cache = await caches.open(cacheName);
-                    return Boolean(await cache.match(`${origin}/games/club_connect.html`));
+                    return {
+                        state: pill ? pill.getAttribute('data-offline-state') : null,
+                        text: pill ? pill.textContent.trim().toUpperCase() : '',
+                        packStamp: localStorage.getItem('footy_offline_pack_v1'),
+                        failedAssetCached: Boolean(await cache.match(`${origin}${failPath}`)),
+                        lastStatus: (window.__dailyPackStatuses || []).slice(-1)[0] || null,
+                    };
                 }""",
-                {"cacheName": self.cache_name, "origin": self.base_url},
+                {
+                    "cacheName": self.cache_name,
+                    "origin": self.base_url,
+                    "failPath": fail_path,
+                },
             )
+            self.assertEqual(retry_state["state"], "ready")
+            self.assertIn("LISTO SIN CONEXIÓN", retry_state["text"])
+            self.assertIsNotNone(retry_state["packStamp"])
+            self.assertIn("|es|", retry_state["packStamp"])
             self.assertTrue(
-                cached_after_tap,
-                "Manual Save Offline tap must cache daily games even when saveData is true",
+                retry_state["failedAssetCached"],
+                f"Retry click must cache {fail_path} once the transient 503 clears",
             )
-            guard.assert_no_errors("saveData skips auto-prefetch until pill clicked")
+            self.assertTrue(retry_state["lastStatus"]["ready"])
+            self.assertEqual(
+                retry_state["lastStatus"]["cachedCount"],
+                retry_state["lastStatus"]["totalCount"],
+            )
+            guard.assert_no_errors(
+                "ES partial prefetch failure reverts to save and retries on click"
+            )
         finally:
+            _QuietStaticHandler.clear_fail_once_paths()
             context.close()
 
 

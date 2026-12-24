@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (222 canonical EN/ES URLs: 208 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (226 canonical EN/ES URLs: 212 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 12 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.
@@ -104,8 +104,10 @@
 - **Ligue 1 This & That / Esto y Aquello:** https://playmaker.best/leagues/ligue-1/this-and-that/ | https://playmaker.best/es/ligas/ligue-1/esto-y-aquello/
 - **Ligue 1 Player Chain / Cadena de Jugadores:** https://playmaker.best/leagues/ligue-1/player-chain/ | https://playmaker.best/es/ligas/ligue-1/cadena-de-jugadores/
 
-## Curated Club & World Cup Nation Entity Hubs (16 Bilingual Pairs)
+## Curated Club & World Cup Nation Entity Hubs (18 Bilingual Pairs)
 
+- **Football Club Hubs Directory / Directorio de Clubes:** https://playmaker.best/clubs/ | https://playmaker.best/es/clubes/ — Curated directory of all 8 verified European club trivia hubs (Real Madrid, Barcelona, Arsenal, Manchester United, Liverpool, Bayern Munich, AC Milan, Juventus).
+- **World Cup Nation Hubs Directory / Directorio de Selecciones:** https://playmaker.best/nations/ | https://playmaker.best/es/selecciones/ — Curated directory of all 8 FIFA World Cup champion nation trivia hubs (Brazil, France, England, Germany, Argentina, Uruguay, Spain, Italy).
 - **Real Madrid Club Hub:** https://playmaker.best/clubs/real-madrid/ | https://playmaker.best/es/clubes/real-madrid/ — Verified Real Madrid Transfermarkt record signings, Passport FC nationality stamps, Clásico & UCL Lin'em Up lineups, and club legends.
 - **Barcelona Club Hub:** https://playmaker.best/clubs/barcelona/ | https://playmaker.best/es/clubes/barcelona/ — Verified FC Barcelona Transfermarkt record signings, Passport FC stamps, iconic European lineups, and club legends.
 - **Arsenal Club Hub:** https://playmaker.best/clubs/arsenal/ | https://playmaker.best/es/clubes/arsenal/ — Verified Arsenal Euro (€) transfer records, Passport FC nationality stamps, classic Premier League lineups, and club legends.

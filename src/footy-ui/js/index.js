@@ -170,7 +170,7 @@ function shouldAutoOpenHowToPlayLight(id) {
     if (!GAME_ID_SET.has(id) || ls.getItem(`footy_v2_${id}_htp_seen`)) return false;
     const keys = (o) => Object.keys(o || {}).length;
     const rec = (o) => o?.played > 0 || keys(o?.history);
-    const getJ = (k) => JSON.parse(ls.getItem(k) || 'null');
+    const getJ = (k) => JSON.parse(ls.getItem(k));
     const st = new FootyStorage(id);
     return !(
       rec(st.getStats()) ||

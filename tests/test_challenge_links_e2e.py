@@ -44,33 +44,47 @@ class TestChallengeLinksE2E(PlaywrightE2ETestCase):
         viewport: dict[str, int] | None = None,
         *,
         accept_downloads: bool = False,
+        extra_init_script: str = "",
     ):
         """Create an offline-isolated page monitored by PageErrorGuard."""
         page, guard = self.open_isolated_page(
             viewport=viewport or {"width": 1280, "height": 800},
             accept_downloads=accept_downloads,
         )
-        page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+        script = _INIT_SUPPRESS_MODALS_SCRIPT
+        if extra_init_script:
+            script = f"{script}\n{extra_init_script}"
+        page.context.add_init_script(script)
         return page, guard
 
-    def _read_active_metadata(self, route: str) -> dict[str, int | str]:
-        """Load *route* and return its live {gameId, puzzleNum} metadata."""
+    def _read_active_metadata(
+        self, route: str, *, expected_league_slug: str = ""
+    ) -> dict[str, int | str]:
+        """Load *route* and return its live {gameId, puzzleNum, leagueSlug} metadata."""
         page, guard = self._new_guarded_page()
         page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
         page.wait_for_function(
             """
-            () => Boolean(
-              window.FootyUI &&
-              typeof window.FootyUI.getActiveGameMetadata === 'function' &&
-              window.FootyUI.getActiveGameMetadata().gameId &&
-              Number(window.FootyUI.getActiveGameMetadata().puzzleNum) >= 1
-            )
+            (expectedSlug) => {
+              if (!window.FootyUI || typeof window.FootyUI.getActiveGameMetadata !== 'function') {
+                return false;
+              }
+              const meta = window.FootyUI.getActiveGameMetadata();
+              if (!meta.gameId || !(Number(meta.puzzleNum) >= 1)) return false;
+              if (expectedSlug && meta.leagueSlug !== expectedSlug) return false;
+              return true;
+            }
             """,
-            timeout=5000,
+            arg=expected_league_slug,
+            timeout=10000,
         )
         meta = page.evaluate("() => window.FootyUI.getActiveGameMetadata()")
         guard.assert_no_errors(f"read metadata {route}")
-        return {"gameId": str(meta["gameId"]), "puzzleNum": int(meta["puzzleNum"])}
+        return {
+            "gameId": str(meta["gameId"]),
+            "puzzleNum": int(meta["puzzleNum"]),
+            "leagueSlug": str(meta.get("leagueSlug") or ""),
+        }
 
     def _wait_for_challenge_module(self, page):
         page.wait_for_function(
@@ -774,13 +788,94 @@ class TestChallengeLinksE2E(PlaywrightE2ETestCase):
                     guard.assert_no_errors(f"v2 mismatch {reason} ({lang})")
 
     def test_h2h_scorecard_png_export_en_and_es(self):
-        """Clicking #fa-h2h-image-btn downloads a 1080x1080 PNG in EN and ES."""
+        """Clicking #fa-h2h-image-btn downloads a 1080x1080 PNG on daily & league routes across themes."""
         cases = (
-            ("en", "/games/played_with.html", 4, 5, 3, "Alex"),
-            ("es", "/es/games/top_transfers.html", 8, 10, 2, "Sofía"),
+            ("en", "/games/played_with.html", "", 4, 5, 3, "Alex", "default", None),
+            ("es", "/es/games/top_transfers.html", "", 8, 10, 2, "Sofía", "default", None),
+            (
+                "en",
+                "/leagues/premier-league/top-transfers/index.html",
+                "premier-league",
+                8,
+                10,
+                3,
+                "Alex",
+                "default",
+                None,
+            ),
+            (
+                "en",
+                "/leagues/premier-league/top-transfers/index.html",
+                "premier-league",
+                8,
+                10,
+                3,
+                "Alex",
+                "light",
+                {"theme": "light", "contrast": "default", "sound": "on"},
+            ),
+            (
+                "en",
+                "/leagues/premier-league/top-transfers/index.html",
+                "premier-league",
+                8,
+                10,
+                3,
+                "Alex",
+                "high_contrast",
+                {"theme": "dark", "contrast": "high", "sound": "on"},
+            ),
+            (
+                "es",
+                "/es/ligas/premier-league/top-fichajes/index.html",
+                "premier-league",
+                8,
+                10,
+                2,
+                "Sofía",
+                "default",
+                None,
+            ),
+            (
+                "es",
+                "/es/ligas/premier-league/top-fichajes/index.html",
+                "premier-league",
+                8,
+                10,
+                2,
+                "Sofía",
+                "light",
+                {"theme": "light", "contrast": "default", "sound": "on"},
+            ),
+            (
+                "es",
+                "/es/ligas/premier-league/top-fichajes/index.html",
+                "premier-league",
+                8,
+                10,
+                2,
+                "Sofía",
+                "light_high_contrast",
+                {"theme": "light", "contrast": "high", "sound": "on"},
+            ),
         )
-        for lang, route, score, max_score, lives, name in cases:
-            meta = self._read_active_metadata(route)
+        metadata_cache: dict[str, dict[str, int | str]] = {}
+        for (
+            lang,
+            route,
+            league_slug,
+            score,
+            max_score,
+            lives,
+            name,
+            theme_label,
+            display_prefs,
+        ) in cases:
+            if route not in metadata_cache:
+                metadata_cache[route] = self._read_active_metadata(
+                    route, expected_league_slug=league_slug
+                )
+            meta = metadata_cache[route]
             encoded = _encode_raw_challenge_payload(
                 {
                     "v": 2,
@@ -793,10 +888,42 @@ class TestChallengeLinksE2E(PlaywrightE2ETestCase):
                     "p": meta["puzzleNum"],
                 }
             )
-            with self.subTest(lang=lang, route=route):
-                page, guard = self._new_guarded_page(accept_downloads=True)
+            extra_init = (
+                f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(json.dumps(display_prefs))});"
+                if display_prefs is not None
+                else ""
+            )
+            ctx = f"h2h_png_{lang}_{league_slug or 'daily'}_{theme_label}"
+            with self.subTest(lang=lang, route=route, theme=theme_label):
+                page, guard = self._new_guarded_page(
+                    accept_downloads=True, extra_init_script=extra_init
+                )
                 page.goto(f"{self.base_url}{route}#c={encoded}", wait_until="domcontentloaded")
+                if league_slug:
+                    page.wait_for_function(
+                        """
+                        (slug) => Boolean(
+                          window.FootyUI &&
+                          typeof window.FootyUI.getActiveGameMetadata === 'function' &&
+                          window.FootyUI.getActiveGameMetadata().leagueSlug === slug
+                        )
+                        """,
+                        arg=league_slug,
+                        timeout=10000,
+                    )
                 page.locator("#fa-challenge-banner").wait_for(state="visible", timeout=5000)
+
+                if display_prefs is not None:
+                    applied = page.evaluate(
+                        """
+                        () => ({
+                          theme: document.documentElement.getAttribute('data-theme'),
+                          contrast: document.documentElement.getAttribute('data-contrast'),
+                        })
+                        """
+                    )
+                    self.assertEqual(applied["theme"], display_prefs["theme"])
+                    self.assertEqual(applied["contrast"], display_prefs["contrast"])
 
                 self._show_result_modal(
                     page,
@@ -811,9 +938,9 @@ class TestChallengeLinksE2E(PlaywrightE2ETestCase):
                 trigger_and_verify_scorecard_png_download(
                     page,
                     "#fa-h2h-image-btn",
-                    context=f"h2h_png_{lang}",
+                    context=ctx,
                 )
-                guard.assert_no_errors(f"h2h PNG export ({lang})")
+                guard.assert_no_errors(ctx)
 
 
 if __name__ == "__main__":

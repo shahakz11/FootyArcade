@@ -1374,8 +1374,8 @@ class TestGeoParity(unittest.TestCase):
         ]
         self.assertEqual(
             len(url_entries),
-            222,
-            f"Expected 222 canonical sitemap URLs, found {len(url_entries)}",
+            226,
+            f"Expected 226 canonical sitemap URLs, found {len(url_entries)}",
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1526,8 +1526,8 @@ class TestGeoParity(unittest.TestCase):
 
         self.assertEqual(
             collection_page_count,
-            68,
-            f"Expected 68 CollectionPage hubs across sitemap, found {collection_page_count}",
+            72,
+            f"Expected 72 CollectionPage hubs across sitemap, found {collection_page_count}",
         )
         self.assertEqual(
             footer_bar_count,
@@ -1807,7 +1807,7 @@ class TestGeoParity(unittest.TestCase):
         sitemap_urls = [
             el.text.strip() for el in sitemap_tree.getroot().findall("sm:url/sm:loc", ns)
         ]
-        self.assertEqual(len(sitemap_urls), 222)
+        self.assertEqual(len(sitemap_urls), 226)
 
         with open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8") as f:
             llms_txt = f.read()
@@ -1847,7 +1847,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         )
         expected_dated_urls = len(dated_dirs) * 2
-        expected_core_urls = 208
+        expected_core_urls = 212
         expected_total_urls = expected_core_urls + expected_dated_urls
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
@@ -1879,7 +1879,7 @@ class TestGeoParity(unittest.TestCase):
             tot_tmp, core_tmp, dated_tmp = build_geo_surfaces.compute_canonical_sitemap_counts(
                 self.games, root_dir=tmpdir
             )
-            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (208 + 24, 208, 24))
+            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (212 + 24, 212, 24))
 
         # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
         for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):
@@ -2470,7 +2470,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             )
 
     def test_zero_sep_2025_leaks_and_zero_repeated_june_2026_and_localized_contact_point(self):
-        """Enforce zero Sep 2025 leaks, zero repeated June 2026 strings, and localized contactPoint.url across all 222 canonical pages."""
+        """Enforce zero Sep 2025 leaks, zero repeated June 2026 strings, and localized contactPoint.url across all 226 canonical pages."""
         import tempfile
         import xml.etree.ElementTree as ET
 
@@ -2482,7 +2482,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             u.findtext("sm:loc", default="", namespaces=ns).strip()
             for u in tree.getroot().findall("sm:url", ns)
         ]
-        self.assertEqual(len(urls), 222, "Expected 222 canonical URLs in sitemap.xml")
+        self.assertEqual(len(urls), 226, "Expected 226 canonical URLs in sitemap.xml")
 
         sep_re = re.compile(r"\b(?:sep\.?\s*2025|september\s+2025|septiembre\s+de\s+2025)\b", re.I)
 
