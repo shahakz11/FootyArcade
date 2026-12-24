@@ -117,7 +117,7 @@
           "@id": "https://playmaker.best/#dataset",
           "name": "Conjunto de Datos de Fútbol de Playmaker",
           "description": "Registros verificados de Transfermarkt hasta junio de 2026 (cobertura 1990/2026-06, junio de 2026, para Más o Menos) y actas oficiales UEFA/FIFA para Once Inicial.",
-          "url": "https://playmaker.best/es/about.html",
+          "url": "https://playmaker.best/es/guias/errores-trivia-futbol/",
           "license": "https://playmaker.best/es/terms.html",
           "inLanguage": "es",
           "isAccessibleForFree": true,
@@ -134,11 +134,30 @@
           },
           "temporalCoverage": "1990/2026-06",
           "dateModified": "2026-12-24",
+          "keywords": [
+            "trivia de fútbol",
+            "Transfermarkt",
+            "fichajes EUR",
+            "goleadores",
+            "alineaciones UEFA/FIFA"
+          ],
           "variableMeasured": [
             "Importes de fichajes en euros (EUR)",
             "Partidos oficiales de clubes senior",
             "Registros de goles",
             "Alineaciones históricas de partidos"
+          ],
+          "distribution": [
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "application/json",
+              "contentUrl": "https://playmaker.best/games.json"
+            },
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "text/plain",
+              "contentUrl": "https://playmaker.best/llms-full.txt"
+            }
           ]
         },
         {

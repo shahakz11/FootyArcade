@@ -2328,6 +2328,147 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                     f"Flagship GEO surface {rel} missing PR #601 feature term '{term}'",
                 )
 
+    def test_homepage_webapplication_and_dataset_schema_enrichment(self):
+        """Verify homepage WebApplication featureList/screenshot and all 8 Dataset nodes include distribution, keywords, and canonical url."""
+        for rel_path, expected_og in (
+            ("index.html", f"{SITE_URL}/assets/og/default-en.png"),
+            ("es/index.html", f"{SITE_URL}/assets/og/default-es.png"),
+        ):
+            with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as f:
+                html_text = f.read()
+            graph = json.loads(_extract_jsonld(html_text)[0]).get("@graph", [])
+            web_app = next(n for n in graph if n.get("@type") == "WebApplication")
+            self.assertGreaterEqual(len(web_app.get("featureList", [])), 6)
+            self.assertEqual(
+                web_app.get("screenshot"),
+                [f"{SITE_URL}/assets/social_share.png", expected_og],
+            )
+
+        dataset_pages = (
+            ("about.html", f"{SITE_URL}/about.html", "en"),
+            ("es/about.html", f"{SITE_URL}/es/about.html", "es"),
+            ("trivia/index.html", f"{SITE_URL}/trivia/", "en"),
+            ("es/trivia/index.html", f"{SITE_URL}/es/trivia/", "es"),
+            ("answers/index.html", f"{SITE_URL}/answers/", "en"),
+            ("es/respuestas/index.html", f"{SITE_URL}/es/respuestas/", "es"),
+            (
+                "guides/transfer-trivia-fact-check/index.html",
+                f"{SITE_URL}/guides/transfer-trivia-fact-check/",
+                "en",
+            ),
+            (
+                "es/guias/verificacion-datos-fichajes/index.html",
+                f"{SITE_URL}/es/guias/verificacion-datos-fichajes/",
+                "es",
+            ),
+            (
+                "guides/football-trivia-mistakes/index.html",
+                f"{SITE_URL}/guides/football-trivia-mistakes/",
+                "en",
+            ),
+            (
+                "es/guias/errores-trivia-futbol/index.html",
+                f"{SITE_URL}/es/guias/errores-trivia-futbol/",
+                "es",
+            ),
+        )
+        for rel_path, expected_url, expected_lang in dataset_pages:
+            with open(os.path.join(ROOT_DIR, rel_path), encoding="utf-8") as f:
+                html_text = f.read()
+            graph = json.loads(_extract_jsonld(html_text)[0]).get("@graph", [])
+            ds = next(n for n in graph if n.get("@type") == "Dataset")
+            self.assertEqual(ds.get("url"), expected_url, f"{rel_path} Dataset.url mismatch")
+            self.assertEqual(ds.get("inLanguage"), expected_lang)
+            self.assertGreaterEqual(len(ds.get("keywords", [])), 4)
+            dist = ds.get("distribution", [])
+            self.assertEqual(len(dist), 2, f"{rel_path} Dataset.distribution must have 2 entries")
+            self.assertEqual(
+                {(d.get("encodingFormat"), d.get("contentUrl")) for d in dist},
+                {
+                    ("application/json", f"{SITE_URL}/games.json"),
+                    ("text/plain", f"{SITE_URL}/llms-full.txt"),
+                },
+            )
+
+    def test_league_mode_crosslinks_zero_self_links_and_dedup_overlap(self):
+        """Verify core games and strategy guides link to promoted league packs, zero self-links exist, and same-mode 5-gram Jaccard averages < 0.25."""
+        import html as html_lib
+        from itertools import combinations
+        from scripts.build_league_mode_pages import PROMOTED_LEAGUE_MODE_PAIRS
+
+        for gid, locales in build_geo_surfaces.PROMOTED_MODE_LEAGUE_LINKS.items():
+            for lang, core_rel, guide_rel in (
+                (
+                    "en",
+                    f"games/{gid}.html",
+                    build_geo_surfaces.MODE_STRATEGY_GUIDES[gid]["en"][0].lstrip("/")
+                    + "index.html",
+                ),
+                (
+                    "es",
+                    f"es/games/{gid}.html",
+                    build_geo_surfaces.MODE_STRATEGY_GUIDES[gid]["es"][0].lstrip("/")
+                    + "index.html",
+                ),
+            ):
+                with open(os.path.join(ROOT_DIR, core_rel), encoding="utf-8") as f:
+                    core_html = f.read()
+                with open(os.path.join(ROOT_DIR, guide_rel), encoding="utf-8") as f:
+                    guide_html = f.read()
+                self.assertIn('id="league-editions-heading"', core_html, core_rel)
+                self.assertIn('id="league-editions-heading"', guide_html, guide_rel)
+                for href, _ in locales[lang]:
+                    self.assertIn(f'href="{href}"', core_html, f"{core_rel} missing {href}")
+                    self.assertIn(f'href="{href}"', guide_html, f"{guide_rel} missing {href}")
+                if gid == "club_connect":
+                    self.assertNotIn("world-cup/club-connect", core_html)
+                    self.assertNotIn("world-cup/conexion-de-clubes", core_html)
+                    self.assertNotIn("world-cup/club-connect", guide_html)
+                    self.assertNotIn("world-cup/conexion-de-clubes", guide_html)
+
+        by_lang_mode = {}
+        for entry in PROMOTED_LEAGUE_MODE_PAIRS:
+            for lang, key in (("en", "en_path"), ("es", "es_path")):
+                rel = entry[key].lstrip("/") + "index.html"
+                with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
+                    raw = f.read()
+                strip_m = re.search(
+                    r'<div\b[^>]*class="[^"]*\bfa-suggestions-leagues\b[^"]*"[^>]*>(.*?)</div>',
+                    raw,
+                    flags=re.S,
+                )
+                self.assertIsNotNone(strip_m, f"{rel} missing .fa-suggestions-leagues")
+                self.assertNotIn(
+                    f'href="{entry[key]}"',
+                    strip_m.group(1),
+                    f"{rel} contains self-link in .fa-suggestions-leagues",
+                )
+                main_m = re.search(r"<main\b[^>]*>(.*?)</main>", raw, flags=re.S | re.I)
+                self.assertIsNotNone(main_m)
+                body = re.sub(
+                    r"<(script|style)\b[^>]*>.*?</\1>", " ", main_m.group(1), flags=re.S | re.I
+                )
+                words = re.findall(
+                    r"[a-z0-9áéíóúüñ]+", html_lib.unescape(re.sub(r"<[^>]+>", " ", body)).lower()
+                )
+                self.assertGreaterEqual(len(words), 790, f"{rel} dropped below 790 words")
+                grams = {tuple(words[i : i + 5]) for i in range(max(0, len(words) - 4))}
+                by_lang_mode.setdefault((lang, entry["game_id"]), []).append(grams)
+
+        for lang in ("en", "es"):
+            scores = []
+            for (l_key, _gid), gram_sets in by_lang_mode.items():
+                if l_key != lang:
+                    continue
+                for a, b in combinations(gram_sets, 2):
+                    scores.append(len(a & b) / len(a | b))
+            avg_score = sum(scores) / len(scores)
+            self.assertLess(
+                avg_score,
+                0.25,
+                f"{lang} same-mode 5-gram Jaccard average {avg_score:.4f} must be < 0.25",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

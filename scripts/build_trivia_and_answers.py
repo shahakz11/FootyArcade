@@ -1683,7 +1683,11 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
         "@graph": [
             build_organization_node(games=live_games, lang=lang),
             build_website_node(lang=lang),
-            build_dataset_node(lang=lang, date_modified=resolved_date_modified),
+            build_dataset_node(
+                lang=lang,
+                date_modified=resolved_date_modified,
+                canonical_url=canonical_url,
+            ),
             build_collection_page_node(
                 canonical_url=canonical_url,
                 name=title.replace(" | Playmaker", ""),
@@ -2066,7 +2070,11 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         "@graph": [
             build_organization_node(lang=lang),
             build_website_node(lang=lang),
-            build_dataset_node(lang=lang, date_modified=today_str),
+            build_dataset_node(
+                lang=lang,
+                date_modified=today_str,
+                canonical_url=canonical_url,
+            ),
             build_collection_page_node(
                 canonical_url=canonical_url,
                 name=title.replace(" | Playmaker", ""),
