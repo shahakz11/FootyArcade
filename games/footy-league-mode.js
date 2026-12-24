@@ -713,7 +713,11 @@
       injectStyles();
       const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
       const hubUrl = resolveLeagueHubUrl(parsed.league, es);
-      const gameId = (opts && opts.gameId) || parsed.gameId || '';
+      const gameId =
+        (opts && opts.gameId) ||
+        parsed.gameId ||
+        (typeof window !== 'undefined' && window.GAME_ID) ||
+        '';
       const reason = sanitizePackLoadErrorReason(errorCtx);
       const titleText = es
         ? 'No se pudo cargar el pack de liga'
@@ -808,6 +812,17 @@
         dailyBtn.addEventListener('click', () => {
           trackErrorRecovery('error_daily_fallback', gameId);
           if (banner.parentNode) banner.parentNode.removeChild(banner);
+          if (parsed && parsed.isStatic) {
+            if (gameId && typeof window !== 'undefined' && window.location) {
+              const target = es ? `/es/games/${gameId}.html` : `/games/${gameId}.html`;
+              if (typeof window.location.assign === 'function') {
+                window.location.assign(target);
+              } else {
+                window.location.href = target;
+              }
+              return;
+            }
+          }
           fallbackToDaily(opts, startFn, origBoot);
         });
       }

@@ -4132,7 +4132,278 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     );
   }
 
-  // 43. Pack fetch failures (manifest, chunk, pool, PII-bearing network error) emit sanitized league_pack_load_error (EN & ES)
+  // 43. Emitted static <head> prefetcher runs in parallel on EN/ES default visits and hands off with zero duplicate fetches
+  {
+    const extractStaticPrefetch = (relPath) => {
+      const html = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+      const m = html.match(/<script\s+data-footy-route-prefetch[^>]*>([\s\S]*?)<\/script>/i);
+      assert.ok(m, `Missing <script data-footy-route-prefetch> in ${relPath}`);
+      assert.ok(
+        Buffer.byteLength(m[1], 'utf8') < 900,
+        `Static prefetcher in ${relPath} exceeds 900 bytes (${Buffer.byteLength(m[1], 'utf8')} B)`
+      );
+      const vMatch = html.match(/footy-ui\.min\.css\?v=([^"'&\s]+)/i);
+      return { code: m[1], assetVersion: vMatch ? vMatch[1] : '' };
+    };
+
+    const runStaticPrefetchBootTest = async ({
+      label,
+      relHtmlPath,
+      pathname,
+      search,
+      lang,
+      leagueSlug,
+      gameId,
+      assetPrefix,
+      expectedChunkIdx,
+      expectParallelBeforeManifestResolves,
+    }) => {
+      const { code: prefetchCode, assetVersion } = extractStaticPrefetch(relHtmlPath);
+      const packDir = path.join(ROOT, 'games', 'league-packs', leagueSlug, gameId);
+      const manifest = JSON.parse(fs.readFileSync(path.join(packDir, 'index.json'), 'utf8'));
+      const c0 = JSON.parse(fs.readFileSync(path.join(packDir, 'c0.json'), 'utf8'));
+      const c1Path = path.join(packDir, `c${expectedChunkIdx}.json`);
+      const targetChunk = JSON.parse(fs.readFileSync(c1Path, 'utf8'));
+
+      const fetchedUrls = [];
+      let resolveManifest = null;
+      const manifestDeferred = new Promise((resolve) => {
+        resolveManifest = resolve;
+      });
+
+      const fetchImpl = async (url) => {
+        fetchedUrls.push(String(url));
+        const clean = String(url).split('?')[0];
+        if (clean.endsWith('/index.json')) {
+          return manifestDeferred;
+        }
+        if (clean.endsWith(`/c${expectedChunkIdx}.json`)) {
+          return { ok: true, json: async () => targetChunk };
+        }
+        if (clean.endsWith('/c0.json')) {
+          return { ok: true, json: async () => c0 };
+        }
+        return { ok: false, status: 404 };
+      };
+
+      const { sandbox } = createSandbox({ pathname, search, lang, fetchImpl });
+      sandbox.document.body.setAttribute('data-league-slug', leagueSlug);
+      sandbox.document.body.setAttribute('data-league-mode', gameId);
+      sandbox.document.body.setAttribute('data-asset-prefix', assetPrefix);
+      if (assetVersion) {
+        sandbox.document.scripts = [
+          {
+            getAttribute: (k) =>
+              k === 'src' ? `${assetPrefix}games/footy-ui.min.js?v=${assetVersion}` : null,
+          },
+        ];
+      }
+
+      // Execute the real emitted inline <head> prefetcher before boot
+      vm.runInContext(prefetchCode, sandbox);
+
+      assert.ok(
+        sandbox.__faRoutePrefetch && sandbox.__faRoutePrefetch.type === 'league',
+        `${label}: window.__faRoutePrefetch must be populated with type="league"`
+      );
+      if (expectParallelBeforeManifestResolves) {
+        assert.strictEqual(
+          fetchedUrls.length,
+          2,
+          `${label}: default visit must fire index.json and c0.json in parallel before manifest resolves (got ${JSON.stringify(fetchedUrls)})`
+        );
+        assert.ok(
+          fetchedUrls.some((u) => u.includes('/index.json')) &&
+            fetchedUrls.some((u) => u.includes('/c0.json')),
+          `${label}: parallel fetches must include index.json and c0.json`
+        );
+        assert.ok(
+          sandbox.__faRoutePrefetch.chunkPromise,
+          `${label}: chunkPromise must be started immediately on default visit`
+        );
+      } else {
+        assert.strictEqual(
+          fetchedUrls.length,
+          1,
+          `${label}: deep link must fetch only index.json before manifest resolves (got ${JSON.stringify(fetchedUrls)})`
+        );
+        assert.ok(
+          fetchedUrls[0].includes('/index.json'),
+          `${label}: first fetch must be index.json`
+        );
+      }
+
+      // Resolve index.json now and boot via wrappedBootGamePermalink
+      resolveManifest({ ok: true, json: async () => manifest });
+      let bootedPayload = null;
+      await sandbox.FootyUI.bootGamePermalink(
+        { gameId, embeddedData: {}, embeddedPuzzleNum: 0 },
+        (payload) => {
+          bootedPayload = payload;
+        }
+      );
+
+      assert.ok(bootedPayload && bootedPayload.gameData, `${label}: game must boot cleanly`);
+      assert.strictEqual(
+        fetchedUrls.filter((u) => u.includes('/index.json')).length,
+        1,
+        `${label}: index.json must be fetched exactly once (zero duplicates)`
+      );
+      assert.strictEqual(
+        fetchedUrls.filter((u) => u.includes(`/c${expectedChunkIdx}.json`)).length,
+        1,
+        `${label}: c${expectedChunkIdx}.json must be fetched exactly once (zero duplicates)`
+      );
+      assert.strictEqual(
+        fetchedUrls.length,
+        2,
+        `${label}: total league JSON fetches must be exactly 2 (got ${JSON.stringify(fetchedUrls)})`
+      );
+      assert.strictEqual(
+        sandbox.__faRoutePrefetch,
+        null,
+        `${label}: window.__faRoutePrefetch must be cleared after consumption`
+      );
+      return bootedPayload;
+    };
+
+    // 43a. EN default visit -> parallel index.json + c0.json
+    await runStaticPrefetchBootTest({
+      label: 'EN default static visit',
+      relHtmlPath: 'leagues/premier-league/top-scorers/index.html',
+      pathname: '/leagues/premier-league/top-scorers/',
+      search: '',
+      lang: 'en',
+      leagueSlug: 'premier-league',
+      gameId: 'top_scorers',
+      assetPrefix: '../../../',
+      expectedChunkIdx: 0,
+      expectParallelBeforeManifestResolves: true,
+    });
+
+    // 43b. ES default visit -> parallel index.json + c0.json
+    await runStaticPrefetchBootTest({
+      label: 'ES default static visit',
+      relHtmlPath: 'es/ligas/premier-league/once-inicial/index.html',
+      pathname: '/es/ligas/premier-league/once-inicial/',
+      search: '',
+      lang: 'es',
+      leagueSlug: 'premier-league',
+      gameId: 'linem_up',
+      assetPrefix: '../../../../',
+      expectedChunkIdx: 0,
+      expectParallelBeforeManifestResolves: true,
+    });
+
+    // 43c. ?p=12 deep link outside chunk 0 -> serial index.json -> c1.json with zero duplicate fetches
+    const p12Payload = await runStaticPrefetchBootTest({
+      label: 'EN ?p=12 deep link',
+      relHtmlPath: 'leagues/premier-league/top-scorers/index.html',
+      pathname: '/leagues/premier-league/top-scorers/',
+      search: '?p=12',
+      lang: 'en',
+      leagueSlug: 'premier-league',
+      gameId: 'top_scorers',
+      assetPrefix: '../../../',
+      expectedChunkIdx: 1,
+      expectParallelBeforeManifestResolves: false,
+    });
+    assert.strictEqual(p12Payload.leagueMode.index, 11, '?p=12 must boot 0-based index 11');
+
+    // 43d. ?match=<id> deep link in chunk 1 -> serial index.json -> c1.json with zero duplicate fetches
+    const plLineupManifest = JSON.parse(
+      fs.readFileSync(
+        path.join(ROOT, 'games', 'league-packs', 'premier-league', 'linem_up', 'index.json'),
+        'utf8'
+      )
+    );
+    const targetMatchId = String(plLineupManifest.match_ids[12]);
+    const matchPayload = await runStaticPrefetchBootTest({
+      label: 'ES ?match= deep link',
+      relHtmlPath: 'es/ligas/premier-league/once-inicial/index.html',
+      pathname: '/es/ligas/premier-league/once-inicial/',
+      search: `?match=${targetMatchId}`,
+      lang: 'es',
+      leagueSlug: 'premier-league',
+      gameId: 'linem_up',
+      assetPrefix: '../../../../',
+      expectedChunkIdx: 1,
+      expectParallelBeforeManifestResolves: false,
+    });
+    assert.strictEqual(
+      matchPayload.leagueMode.index,
+      12,
+      `?match=${targetMatchId} must resolve to index 12`
+    );
+  }
+
+  // 44. #fa-lm-error-daily on static league pages navigates to canonical daily game route (EN & ES)
+  {
+    for (const tc of [
+      {
+        label: 'EN static error daily button',
+        pathname: '/leagues/premier-league/top-scorers/',
+        lang: 'en',
+        leagueSlug: 'premier-league',
+        gameId: 'top_scorers',
+        expectedTarget: '/games/top_scorers.html',
+      },
+      {
+        label: 'ES static error daily button',
+        pathname: '/es/ligas/world-cup/once-inicial/',
+        lang: 'es',
+        leagueSlug: 'world-cup',
+        gameId: 'linem_up',
+        expectedTarget: '/es/games/linem_up.html',
+      },
+    ]) {
+      const { sandbox } = createSandbox({
+        pathname: tc.pathname,
+        search: '',
+        lang: tc.lang,
+        fetchImpl: async () => ({ ok: false, status: 503 }),
+      });
+      sandbox.document.body.setAttribute('data-league-slug', tc.leagueSlug);
+      sandbox.document.body.setAttribute('data-league-mode', tc.gameId);
+
+      const dailyBtn = makeElement('button');
+      dailyBtn.id = 'fa-lm-error-daily';
+      const origCreate = sandbox.document.createElement.bind(sandbox.document);
+      sandbox.document.createElement = (tag) => {
+        const el = origCreate(tag);
+        el.querySelector = (sel) => (sel === '#fa-lm-error-daily' ? dailyBtn : null);
+        return el;
+      };
+
+      const assignedUrls = [];
+      sandbox.location.assign = (url) => {
+        assignedUrls.push(url);
+        sandbox.location.href = url;
+      };
+
+      let dailyFallbackCalled = false;
+      await sandbox.FootyUI.bootGamePermalink(
+        { gameId: tc.gameId, embeddedData: {}, embeddedPuzzleNum: 0 },
+        () => {
+          dailyFallbackCalled = true;
+        }
+      );
+
+      dailyBtn.dispatchEvent('click');
+      assert.strictEqual(
+        dailyFallbackCalled,
+        false,
+        `${tc.label}: static route must not call fallbackToDaily with stripped embedded data`
+      );
+      assert.deepStrictEqual(
+        assignedUrls,
+        [tc.expectedTarget],
+        `${tc.label}: clicking #fa-lm-error-daily must navigate to ${tc.expectedTarget}`
+      );
+    }
+  }
+
+  // 45. Pack fetch failures (manifest, chunk, pool, PII-bearing network error) emit sanitized league_pack_load_error (EN & ES)
   {
     const cases = [
       {
@@ -4271,7 +4542,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     }
   }
 
-  // 44. Error banner recovery controls (#fa-lm-retry-btn, #fa-lm-error-hub, #fa-lm-error-daily) emit beacon league_nav_click (EN & ES)
+  // 46. Error banner recovery controls (#fa-lm-retry-btn, #fa-lm-error-hub, #fa-lm-error-daily) emit beacon league_nav_click (EN & ES)
   {
     for (const tc of [
       {
