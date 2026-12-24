@@ -1,7 +1,7 @@
 import React from 'react';
 import { CalculateMetadataFunction, Composition } from 'remotion';
 import { LineMUpComposition } from './LineMUpComposition';
-import { LineUpVideoPayload, getOutroCta, getRoundTimings } from './types';
+import { LineUpVideoPayload, getOutroCta } from './types';
 import defaultPayloadRaw from '../../data/video_payloads/linemup_day_1.json';
 import './style.css';
 
@@ -14,7 +14,7 @@ export const computeDurationInFrames = (
   payload?: Partial<LineUpVideoPayload>,
   fps: number = FPS
 ): number => {
-  const explicitDuration = payload?.durationSec ?? payload?.duration_sec;
+  const explicitDuration = payload?.duration_sec;
   if (
     typeof explicitDuration === 'number' &&
     Number.isFinite(explicitDuration) &&
@@ -24,8 +24,8 @@ export const computeDurationInFrames = (
   }
 
   const outro = payload ? getOutroCta(payload as LineUpVideoPayload) : undefined;
-  const outroStart = outro?.startSec ?? outro?.start_sec;
-  const outroDuration = outro?.durationSec ?? outro?.duration_sec ?? 3.0;
+  const outroStart = outro?.start_sec;
+  const outroDuration = outro?.duration_sec ?? 3.0;
   if (typeof outroStart === 'number' && Number.isFinite(outroStart) && outroStart >= 0) {
     return Math.max(1, Math.round((outroStart + outroDuration) * fps));
   }
@@ -33,7 +33,7 @@ export const computeDurationInFrames = (
   const rounds = payload?.rounds || [];
   if (rounds.length > 0) {
     const lastRound = rounds[rounds.length - 1];
-    const { endSec } = getRoundTimings(lastRound);
+    const endSec = lastRound.end_sec ?? (lastRound.start_sec ?? 0) + 2.5;
     return Math.max(1, Math.round((endSec + outroDuration) * fps));
   }
 

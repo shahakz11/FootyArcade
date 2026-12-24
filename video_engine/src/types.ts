@@ -4,143 +4,88 @@ export type DecisionSide = 'left' | 'right';
 export interface Club {
   id?: number;
   name: string;
-  crest_path?: string;
-  crestPath?: string;
+  crest_path: string;
   score?: number;
   formation?: string;
 }
 
 export interface PlayerCard {
-  player_id?: number;
-  playerId?: number;
-  name?: string;
-  playerName?: string;
+  player_id: number;
+  name: string;
   autocomplete_name?: string;
-  autocompleteName?: string;
-  club_name?: string;
-  clubName?: string;
-  club_crest?: string;
-  clubCrest?: string;
-  crest_path?: string;
-  crestPath?: string;
-  position?: string;
-  zone?: PositionZone | string;
-  shirt_number?: number;
-  shirtNumber?: number;
+  club_name: string;
+  club_crest: string;
+  position: string;
+  zone: PositionZone | string;
+  shirt_number?: number | null;
   nationality?: string;
   flag?: string;
-  age_at_match?: number;
-  ageAtMatch?: number;
-  market_value_eur?: number;
-  marketValueEur?: number;
-  formatted_market_value?: string;
-  formattedMarketValue?: string;
-  peak_market_value?: number;
-  peakMarketValue?: number;
-  formatted_peak_market_value?: string;
-  formattedPeakMarketValue?: string;
+  age_at_match?: number | null;
+  market_value_eur: number;
+  formatted_market_value: string;
+  peak_market_value: number;
+  formatted_peak_market_value: string;
   image_url?: string;
-  imageUrl?: string;
-  is_hidden_starter?: boolean;
-  isHiddenStarter?: boolean;
-  career_goals?: number;
-  careerGoals?: number;
-  career_apps?: number;
-  careerApps?: number;
-  career_assists?: number;
-  careerAssists?: number;
+  is_hidden_starter: boolean;
+  career_goals: number;
+  career_apps: number;
+  career_assists: number;
 }
 
 export interface Decision {
-  selected_side?: DecisionSide;
-  selectedSide?: DecisionSide;
-  winning_player_name?: string;
-  winningPlayerName?: string;
-  winning_player_id?: number;
-  winningPlayerId?: number;
-  criterion?: string;
-  stat_margin?: string;
-  statMargin?: string;
+  selected_side: DecisionSide;
+  winning_player_name: string;
+  winning_player_id: number;
+  criterion: string;
+  stat_margin: string;
 }
 
 export interface Round {
-  round_index?: number;
-  roundIndex?: number;
-  round_label?: string;
-  roundLabel?: string;
-  position_zone?: PositionZone | string;
-  positionZone?: PositionZone | string;
-  start_sec?: number;
-  startSec?: number;
-  decision_sec?: number;
-  decisionSec?: number;
-  end_sec?: number;
-  endSec?: number;
-  player_left?: PlayerCard;
-  playerLeft?: PlayerCard;
-  player_right?: PlayerCard;
-  playerRight?: PlayerCard;
+  round_index: number;
+  round_label: string;
+  position_zone: PositionZone | string;
+  start_sec: number;
+  decision_sec: number;
+  end_sec: number;
+  player_left: PlayerCard;
+  player_right: PlayerCard;
   decision: Decision;
-  avatar_clip?: string;
-  avatarClip?: string;
+  avatar_clip: string;
 }
 
 export interface OutroCTA {
   start_sec?: number;
-  startSec?: number;
   duration_sec?: number;
-  durationSec?: number;
   headline: string;
   subheadline: string;
   url: string;
   badge_label?: string;
-  badgeLabel?: string;
 }
 
 export type LineUpVideoPayload = {
-  video_id?: string;
-  videoId?: string;
-  game_day?: number;
-  gameDay?: number;
-  game_id?: number;
-  gameId?: number;
+  video_id: string;
+  game_day: number;
+  game_id: number;
   lang?: 'en' | 'es' | string;
   title: string;
   subtitle?: string;
-  competition?: string;
+  competition: string;
   competition_name?: string;
-  competitionName?: string;
   season?: string;
   round?: string;
-  match_date?: string;
-  matchDate?: string;
+  match_date: string;
   stadium?: string;
-  duration_sec?: number;
-  durationSec?: number;
-  home_club?: Club;
-  homeClub?: Club;
-  away_club?: Club;
-  awayClub?: Club;
+  duration_sec: number;
+  home_club: Club;
+  away_club: Club;
   rounds: Round[];
   outro_cta?: OutroCTA;
-  outroCta?: OutroCTA;
   music_track?: string;
-  musicTrack?: string;
 };
 
-// ----------------- Normalized Accessors -----------------
+// ----------------- Localization & Formatting Helpers -----------------
 
-export function getClubCrest(club?: Club): string {
-  return club?.crestPath || club?.crest_path || 'assets/badges/real_madrid.png';
-}
-
-export function getHomeClub(payload: LineUpVideoPayload): Club {
-  return payload.homeClub || payload.home_club || { name: 'Home Club' };
-}
-
-export function getAwayClub(payload: LineUpVideoPayload): Club {
-  return payload.awayClub || payload.away_club || { name: 'Away Club' };
-}
+export const DEFAULT_MUSIC_TRACK = 'assets/audio/brazilian_phonk_drift.wav';
 
 export function normalizeLang(lang?: string): 'en' | 'es' {
   return String(lang || '')
@@ -152,20 +97,20 @@ export function normalizeLang(lang?: string): 'en' | 'es' {
 
 export function getOutroCta(payload: LineUpVideoPayload): OutroCTA {
   const isEs = normalizeLang(payload.lang) === 'es';
-  const raw = payload.outroCta || payload.outro_cta;
+  const raw = payload.outro_cta;
   if (!raw) {
     return isEs
       ? {
           headline: '¿ADIVINAS LOS 6 TITULARES OCULTOS?',
           subheadline: 'Juega el duelo histórico de hoy en Playmaker',
           url: 'https://playmaker.best/es/games/linem_up.html',
-          badgeLabel: 'PLAYMAKER',
+          badge_label: 'PLAYMAKER',
         }
       : {
           headline: 'CAN YOU GUESS ALL 6 MISSING STARTERS?',
           subheadline: "Play Today's Historic Clash on Playmaker",
           url: 'https://playmaker.best/games/linem_up.html',
-          badgeLabel: 'PLAYMAKER',
+          badge_label: 'PLAYMAKER',
         };
   }
   if (!isEs) {
@@ -204,17 +149,6 @@ export function formatOutroCtaLabel(url?: string, lang?: string): string {
     return `${prefix} ${defaultDomain}`;
   }
   return `${prefix} ${display.toUpperCase()}`;
-}
-
-export function getRoundIndex(r: Round): number {
-  return r.roundIndex ?? r.round_index ?? 1;
-}
-
-export const DEFAULT_MUSIC_TRACK = 'assets/audio/brazilian_phonk_drift.wav';
-
-export function getMusicTrack(payload: LineUpVideoPayload): string {
-  const raw = (payload.musicTrack || payload.music_track || '').trim().replace(/^\/+/, '');
-  return raw || DEFAULT_MUSIC_TRACK;
 }
 
 export const ROUND_LABEL_ES_MAP: Record<string, string> = {
@@ -279,7 +213,7 @@ export function getPlayerPosition(p: PlayerCard, lang?: string): string {
   return POSITION_ES_MAP[raw.toLowerCase()] || raw;
 }
 
-export function formatPlayerAge(age?: number, lang?: string): string {
+export function formatPlayerAge(age?: number | null, lang?: string): string {
   if (typeof age !== 'number' || !Number.isFinite(age) || age <= 0) {
     return '';
   }
@@ -287,7 +221,7 @@ export function formatPlayerAge(age?: number, lang?: string): string {
 }
 
 export function getRoundLabel(r: Round, lang?: string): string {
-  const raw = r.roundLabel || r.round_label || '1-ON-1 BATTLE';
+  const raw = r.round_label || '1-ON-1 BATTLE';
   if (normalizeLang(lang) !== 'es') {
     return raw;
   }
@@ -313,42 +247,16 @@ export function getRoundLabel(r: Round, lang?: string): string {
   return ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
 }
 
-export function getRoundTimings(r: Round, fallbackStart = 0) {
-  const startSec = r.startSec ?? r.start_sec ?? fallbackStart;
-  const decisionSec = r.decisionSec ?? r.decision_sec ?? startSec + 1.2;
-  const endSec = r.endSec ?? r.end_sec ?? startSec + 2.5;
-  return { startSec, decisionSec, endSec, durationSec: endSec - startSec };
-}
-
-export function getPlayerLeft(r: Round): PlayerCard {
-  return r.playerLeft || r.player_left || { name: 'Player Left' };
-}
-
-export function getPlayerRight(r: Round): PlayerCard {
-  return r.playerRight || r.player_right || { name: 'Player Right' };
-}
-
-export function getPlayerName(p: PlayerCard, lang?: string): string {
-  const fallback = normalizeLang(lang) === 'es' ? 'Jugador desconocido' : 'Unknown Player';
-  return p.playerName || p.name || fallback;
-}
-
 export function getPlayerFormattedValue(p: PlayerCard): string {
   return (
-    p.formattedPeakMarketValue ||
     p.formatted_peak_market_value ||
-    p.formattedMarketValue ||
     p.formatted_market_value ||
-    (p.peakMarketValue ? `€${Math.round(p.peakMarketValue / 1e6)}M` : 'N/A')
+    (p.peak_market_value ? `€${Math.round(p.peak_market_value / 1e6)}M` : 'N/A')
   );
 }
 
-export function getDecisionSide(d: Decision): DecisionSide {
-  return d.selectedSide || d.selected_side || 'left';
-}
-
 export function getDecisionMargin(d: Decision, lang?: string): string {
-  const raw = d.statMargin || d.stat_margin || '';
+  const raw = d.stat_margin || '';
   if (normalizeLang(lang) !== 'es' || !raw) {
     return raw;
   }
@@ -372,14 +280,4 @@ export function getDecisionCriterion(d: Decision, lang?: string): string {
     'Home Ground Advantage': 'Ventaja de Local',
   };
   return map[raw] || raw;
-}
-
-export function getAvatarClip(r: Round): string {
-  return (
-    r.avatarClip ||
-    r.avatar_clip ||
-    (getDecisionSide(r.decision) === 'left'
-      ? 'avatar_walk_off_left.mp4'
-      : 'avatar_walk_off_right.mp4')
-  );
 }
