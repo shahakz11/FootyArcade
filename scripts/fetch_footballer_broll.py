@@ -44,6 +44,12 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from scripts.broll_ffmpeg import (  # noqa: E402
+    build_trim_ffmpeg_cmd as _build_trim_ffmpeg_cmd,
+    is_h264_mp4 as _is_h264_mp4,
+    probe_video_stream as _probe_video_stream,
+    trim_and_encode_atomic as _trim_and_encode_atomic,
+)
 from scripts.broll_manager import (  # noqa: E402
     ASPECT_RATIO_TOLERANCE,
     BROLL_DIR,
@@ -51,7 +57,6 @@ from scripts.broll_manager import (  # noqa: E402
     MIN_ASPECT_RATIO,
     PREFERRED_BROLL_HEIGHT,
     PREFERRED_BROLL_WIDTH,
-    _get_video_dimensions,
     is_off_brand_broll_text,
     validate_broll_dimensions,
 )
@@ -938,64 +943,14 @@ def inspect_video_frames(
 def probe_video_stream(video_path: str) -> dict[str, Any]:
     """
     Probes video stream metadata (`width`, `height`, `codec_name`, `duration`) via
-    `ffprobe`, falling back to `broll_manager._get_video_dimensions`.
+    `scripts.broll_ffmpeg.probe_video_stream`.
     """
-    info: dict[str, Any] = {
-        "width": None,
-        "height": None,
-        "codec_name": "",
-        "duration": None,
-    }
-    ffprobe_exe = shutil.which("ffprobe")
-    if ffprobe_exe:
-        try:
-            res = subprocess.run(
-                [
-                    ffprobe_exe,
-                    "-v",
-                    "error",
-                    "-select_streams",
-                    "v:0",
-                    "-show_entries",
-                    "stream=width,height,codec_name,duration",
-                    "-of",
-                    "json",
-                    video_path,
-                ],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                check=False,
-            )
-            if res.returncode == 0 and res.stdout.strip():
-                payload = json.loads(res.stdout)
-                streams = payload.get("streams") or []
-                if streams and isinstance(streams[0], dict):
-                    s0 = streams[0]
-                    if s0.get("width") and s0.get("height"):
-                        info["width"] = int(s0["width"])
-                        info["height"] = int(s0["height"])
-                    info["codec_name"] = str(s0.get("codec_name") or "").lower()
-                    if s0.get("duration") is not None:
-                        try:
-                            info["duration"] = float(s0["duration"])
-                        except (TypeError, ValueError):
-                            pass
-        except (OSError, ValueError, json.JSONDecodeError, subprocess.SubprocessError):
-            pass
-
-    if info["width"] is None or info["height"] is None:
-        dims = _get_video_dimensions(video_path)
-        if dims is not None:
-            info["width"], info["height"] = dims
-
-    return info
+    return _probe_video_stream(video_path)
 
 
-def is_h264_mp4(video_path: str, codec_name: str) -> bool:
+def is_h264_mp4(video_path: str, codec_name: str | None = None) -> bool:
     """Returns True when the input is an MP4 container with an H.264/AVC video stream."""
-    ext = os.path.splitext(video_path)[1].lower()
-    return ext == ".mp4" and codec_name.lower() in {"h264", "avc1", "avc"}
+    return _is_h264_mp4(video_path, codec_name)
 
 
 def build_trim_ffmpeg_cmd(
@@ -1009,39 +964,19 @@ def build_trim_ffmpeg_cmd(
     preset: str = "fast",
 ) -> list[str]:
     """
-    Builds an FFmpeg command that strips audio (`-an`), trims cleanly to
-    `max_duration_sec`, and writes a `+faststart` H.264 MP4.
-    Prefers lossless `-c:v copy` when `stream_copy=True`, otherwise encodes with
-    `libx264` + `yuv420p` (never `mp4v`).
+    Builds an FFmpeg command that strips audio, trims cleanly to `max_duration_sec`,
+    and writes a `+faststart` H.264 MP4 via `scripts.broll_ffmpeg.build_trim_ffmpeg_cmd`.
     """
     exe = ffmpeg_exe or get_ffmpeg_exe()
-    dur_str = f"{float(max_duration_sec):.2f}".rstrip("0").rstrip(".")
-    cmd: list[str] = [
-        exe,
-        "-y",
-        "-i",
+    return _build_trim_ffmpeg_cmd(
         input_path,
-        "-t",
-        dur_str,
-        "-an",
-    ]
-    if stream_copy:
-        cmd.extend(["-c:v", "copy"])
-    else:
-        cmd.extend(
-            [
-                "-c:v",
-                "libx264",
-                "-preset",
-                preset,
-                "-crf",
-                str(crf),
-                "-pix_fmt",
-                "yuv420p",
-            ]
-        )
-    cmd.extend(["-movflags", "+faststart", output_path])
-    return cmd
+        output_path,
+        max_duration_sec=max_duration_sec,
+        stream_copy=stream_copy,
+        ffmpeg_exe=exe,
+        crf=crf,
+        preset=preset,
+    )
 
 
 def trim_and_encode_clip(
@@ -1054,54 +989,26 @@ def trim_and_encode_clip(
     min_output_bytes: int = MIN_OUTPUT_BYTES,
 ) -> tuple[bool, str, str]:
     """
-    Trims and encodes `input_path` to `output_path` atomically.
-    Tries lossless `-c:v copy` first for H.264 MP4 inputs and falls back to
-    `libx264` (`yuv420p`) if stream-copy fails or is not applicable.
+    Trims and encodes `input_path` to `output_path` atomically via
+    `scripts.broll_ffmpeg.trim_and_encode_atomic`, enforcing `min_output_bytes`.
     Returns `(success, codec_mode, reason)`.
     """
-    target_dir = os.path.dirname(os.path.abspath(output_path))
-    os.makedirs(target_dir, exist_ok=True)
-    fd, tmp_out = tempfile.mkstemp(prefix=".trim_broll_", suffix=".mp4", dir=target_dir)
-    os.close(fd)
 
-    attempts: list[tuple[bool, str]] = []
-    if is_h264_mp4(input_path, codec_name):
-        attempts.append((True, "copy"))
-    attempts.append((False, "libx264"))
+    def _validate_min_output_bytes(path: str) -> tuple[bool, str]:
+        size = os.path.getsize(path) if os.path.exists(path) else 0
+        if size >= min_output_bytes:
+            return (True, "ok")
+        return (False, f"output too small ({size} bytes < {min_output_bytes})")
 
-    last_err = "ffmpeg failed"
-    try:
-        for use_copy, mode_label in attempts:
-            cmd = build_trim_ffmpeg_cmd(
-                input_path,
-                tmp_out,
-                max_duration_sec=max_duration_sec,
-                stream_copy=use_copy,
-                ffmpeg_exe=ffmpeg_exe,
-            )
-            try:
-                res = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
-            except (OSError, subprocess.SubprocessError) as exc:
-                last_err = f"ffmpeg execution error ({mode_label}): {exc}"
-                continue
-
-            if res.returncode == 0 and os.path.exists(tmp_out):
-                size = os.path.getsize(tmp_out)
-                if size >= min_output_bytes:
-                    os.replace(tmp_out, output_path)
-                    return (True, mode_label, "ok")
-                last_err = f"output too small ({size} bytes < {min_output_bytes})"
-            else:
-                stderr_tail = (res.stderr or "").strip().splitlines()[-1:] or ["unknown error"]
-                last_err = f"ffmpeg {mode_label} failed (rc={res.returncode}): {stderr_tail[0]}"
-
-        return (False, "", last_err)
-    finally:
-        if os.path.exists(tmp_out):
-            try:
-                os.remove(tmp_out)
-            except OSError:
-                pass
+    exe = ffmpeg_exe or get_ffmpeg_exe()
+    return _trim_and_encode_atomic(
+        input_path,
+        output_path,
+        max_duration_sec=max_duration_sec,
+        codec_name=codec_name,
+        ffmpeg_exe=exe,
+        output_validator=_validate_min_output_bytes,
+    )
 
 
 def resolve_cookies_file(cookies_file: str | None = None) -> str | None:
