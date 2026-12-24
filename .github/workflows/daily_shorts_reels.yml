@@ -1,6 +1,18 @@
 name: Daily Social Auto-Publisher (Carousels & Shorts)
 
 on:
+  schedule:
+    # 10 daily bilingual publishing slots (1-to-1 parity with JOB_SPECS in scripts/setup_cronjob_org.py)
+    - cron: '30 0 * * *'   # 00:30 UTC — This & That (EN)
+    - cron: '30 1 * * *'   # 01:30 UTC — UGC Trivia Short (ES)
+    - cron: '0 3 * * *'    # 03:00 UTC — Lin'em Up (EN)
+    - cron: '0 7 * * *'    # 07:00 UTC — Career Flight (EN)
+    - cron: '30 12 * * *'  # 12:30 UTC — Lin'em Up (ES)
+    - cron: '0 14 * * *'   # 14:00 UTC — Played With (EN)
+    - cron: '30 15 * * *'  # 15:30 UTC — This & That (ES)
+    - cron: '0 17 * * *'   # 17:00 UTC — UGC Short (EN)
+    - cron: '30 18 * * *'  # 18:30 UTC — Played With (ES)
+    - cron: '30 20 * * *'  # 20:30 UTC — Career Flight (ES)
   workflow_dispatch:
     inputs:
       mode:
@@ -56,6 +68,9 @@ concurrency:
 
 jobs:
   build-and-publish:
+    if: >-
+      github.event_name != 'schedule' ||
+      vars.DISABLE_NATIVE_SHORTS_SCHEDULE != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25 # Allows full Remotion render + failure diagnostics upload
     permissions:
@@ -78,6 +93,56 @@ jobs:
           python-version-file: '.python-version'
           cache: 'pip'
           cache-dependency-path: 'requirements.txt'
+
+      - name: Resolve Publishing Slot
+        id: resolve-slot
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+          INPUT_GAME: ${{ github.event.inputs.game }}
+          INPUT_LANG: ${{ github.event.inputs.lang }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+          INPUT_FAST: ${{ github.event.inputs.fast }}
+          INPUT_FORCE: ${{ github.event.inputs.force }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            SLOT_OUTPUT="$(python3 scripts/setup_cronjob_org.py --resolve-schedule "$EVENT_SCHEDULE")"
+            RESOLVED_MODE=""
+            RESOLVED_LANG=""
+            while IFS='=' read -r key val; do
+              case "$key" in
+                mode) RESOLVED_MODE="$val" ;;
+                lang) RESOLVED_LANG="$val" ;;
+              esac
+            done <<< "$SLOT_OUTPUT"
+            if [ -z "$RESOLVED_MODE" ] || [ -z "$RESOLVED_LANG" ]; then
+              echo "❌ Failed to resolve mode/lang for schedule '$EVENT_SCHEDULE'." >&2
+              exit 1
+            fi
+            RESOLVED_GAME=""
+            RESOLVED_DRY_RUN="false"
+            RESOLVED_FAST="false"
+            RESOLVED_FORCE="false"
+            echo "🕒 Native schedule '${EVENT_SCHEDULE}' resolved to mode='${RESOLVED_MODE}', lang='${RESOLVED_LANG}'."
+          else
+            RESOLVED_MODE="${INPUT_MODE:-auto}"
+            RESOLVED_LANG="${INPUT_LANG:-en}"
+            RESOLVED_GAME="${INPUT_GAME:-}"
+            RESOLVED_DRY_RUN="${INPUT_DRY_RUN:-false}"
+            RESOLVED_FAST="${INPUT_FAST:-false}"
+            RESOLVED_FORCE="${INPUT_FORCE:-false}"
+            echo "🎯 Event '${EVENT_NAME}' using mode='${RESOLVED_MODE}', lang='${RESOLVED_LANG}'."
+          fi
+          {
+            echo "mode=${RESOLVED_MODE}"
+            echo "lang=${RESOLVED_LANG}"
+            echo "game=${RESOLVED_GAME}"
+            echo "dry_run=${RESOLVED_DRY_RUN}"
+            echo "fast=${RESOLVED_FAST}"
+            echo "force=${RESOLVED_FORCE}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Install Python dependencies
         run: |
@@ -103,14 +168,21 @@ jobs:
           python3 scripts/ci_state_sync.py restore
 
       - name: Restore API Secrets & Credentials
+        id: restore-credentials
         uses: ./.github/actions/restore-social-credentials
         with:
           platform: 'all'
+          lang: ${{ steps.resolve-slot.outputs.lang }}
+          allow-es-fallback: ${{ vars.ALLOW_ES_CREDENTIAL_FALLBACK || 'true' }}
           enable-tiktok: 'true'
           youtube-token-json: ${{ secrets.YOUTUBE_TOKEN_JSON }}
           youtube-token-base64: ${{ secrets.YOUTUBE_TOKEN_BASE64 }}
+          youtube-token-json-es: ${{ secrets.YOUTUBE_TOKEN_JSON_ES }}
+          youtube-token-base64-es: ${{ secrets.YOUTUBE_TOKEN_BASE64_ES }}
           instagram-config: ${{ secrets.INSTAGRAM_CONFIG }}
+          instagram-config-es: ${{ secrets.INSTAGRAM_CONFIG_ES }}
           tiktok-config: ${{ secrets.TIKTOK_CONFIG }}
+          tiktok-config-es: ${{ secrets.TIKTOK_CONFIG_ES }}
           secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}
 
       - name: Verify Credentials Health
@@ -177,12 +249,12 @@ jobs:
         env:
           CI: "true"
           CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"
-          INPUT_MODE: ${{ github.event.inputs.mode }}
-          INPUT_GAME: ${{ github.event.inputs.game }}
-          INPUT_LANG: ${{ github.event.inputs.lang }}
-          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
-          INPUT_FAST: ${{ github.event.inputs.fast }}
-          INPUT_FORCE: ${{ github.event.inputs.force }}
+          INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}
+          INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
+          INPUT_DRY_RUN: ${{ steps.resolve-slot.outputs.dry_run }}
+          INPUT_FAST: ${{ steps.resolve-slot.outputs.fast }}
+          INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
         run: |
           CMD=(python3 -u scripts/upload_daily_shorts.py)
           if [ -n "$INPUT_MODE" ]; then
@@ -249,8 +321,11 @@ jobs:
         env:
           SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          TIKTOK_SECRET_NAME: ${{ steps.restore-credentials.outputs.tiktok-secret-name || 'TIKTOK_CONFIG' }}
         run: |
-          python3 scripts/ci_state_sync.py sync-tiktok-secret --hash-file "$RUNNER_TEMP/tiktok_config.sha256"
+          python3 scripts/ci_state_sync.py sync-tiktok-secret \
+            --hash-file "$RUNNER_TEMP/tiktok_config.sha256" \
+            --secret-name "$TIKTOK_SECRET_NAME"
 
       - name: Save Automation State
         if: always()
