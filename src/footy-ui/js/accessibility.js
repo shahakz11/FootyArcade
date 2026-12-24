@@ -749,13 +749,20 @@ export function initBypassAndLandmarks() {
         ? header
         : header.querySelector?.('nav, [role="navigation"]') || null;
     if (!nav) {
-      const navTarget =
+      const isNavCandidate = (el) =>
+        Boolean(
+          el?.querySelector?.('a[href], button') && !el.querySelector?.('h1, h2, h3, h4, h5, h6')
+        );
+      let navTarget =
         header.querySelector?.('.fa-game-header-controls') ||
         Array.from(header.children || [])
           .reverse()
-          .find((c) => (c?.tagName || '').toUpperCase() === 'DIV') ||
-        header.querySelector?.('div:last-child') ||
+          .find((c) => (c?.tagName || '').toUpperCase() === 'DIV' && isNavCandidate(c)) ||
         null;
+      if (!navTarget) {
+        const langSwitcher = header.querySelector?.('#lang-switcher') || null;
+        if (isNavCandidate(langSwitcher)) navTarget = langSwitcher;
+      }
       if (navTarget?.setAttribute) {
         navTarget.setAttribute('role', 'navigation');
         navTarget.setAttribute('aria-label', navLabel);
