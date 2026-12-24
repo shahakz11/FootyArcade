@@ -595,6 +595,104 @@ class TestThisAndThatVerifier(unittest.TestCase):
         self.assertEqual(status, "ok")
         self.assertEqual(missing, ["Bukayo Saka"])
 
+    def test_call_gemini_wires_health_tracker_and_circuit_breaks_terminal_errors(self):
+        import io
+        import urllib.error
+        from email.message import Message
+        from scripts.llm_verify_utils import (
+            NON_RETRYABLE_HTTP_CODES,
+            ModelHealthTracker,
+            ProviderRateLimiter,
+        )
+        from scripts.verify_this_and_that_llm import call_gemini
+
+        with patch(
+            "scripts.verify_this_and_that_llm._call_gemini",
+            return_value={"qualifying_players": []},
+        ) as mock_call:
+            call_gemini("sys", "usr", api_key="KEY")
+        self.assertIsInstance(mock_call.call_args.kwargs.get("health_tracker"), ModelHealthTracker)
+        self.assertEqual(
+            mock_call.call_args.kwargs.get("non_retryable_codes"), NON_RETRYABLE_HTTP_CODES
+        )
+
+        cases = [
+            (404, "Not Found", b'{"error": {"status": "NOT_FOUND", "message": "model not found"}}'),
+            (403, "Forbidden", b'{"error": {"status": "PERMISSION_DENIED", "message": "denied"}}'),
+            (
+                429,
+                "Too Many Requests",
+                b'{"error": {"status": "RESOURCE_EXHAUSTED", "message": "Quota exceeded for requests_per_day"}}',
+            ),
+        ]
+        for status_code, reason, body_bytes in cases:
+            with self.subTest(status_code=status_code):
+                tracker = ModelHealthTracker()
+                limiter = ProviderRateLimiter(min_interval_sec=0.0)
+                attempted_models = []
+
+                class _OkResp:
+                    status = 200
+
+                    def read(self):
+                        return json.dumps(
+                            {
+                                "candidates": [
+                                    {
+                                        "content": {
+                                            "parts": [
+                                                {
+                                                    "text": '{"qualifying_players": ["Frank Lampard"]}'
+                                                }
+                                            ]
+                                        }
+                                    }
+                                ]
+                            }
+                        ).encode("utf-8")
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return False
+
+                def fake_urlopen(req, timeout=25):
+                    model_name = req.full_url.split("/models/")[1].split(":")[0]
+                    attempted_models.append(model_name)
+                    if model_name == "bad-model":
+                        raise urllib.error.HTTPError(
+                            req.full_url,
+                            status_code,
+                            reason,
+                            Message(),
+                            io.BytesIO(body_bytes),
+                        )
+                    return _OkResp()
+
+                with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                    res1 = call_gemini(
+                        "sys",
+                        "usr",
+                        api_key="KEY",
+                        rate_limiter=limiter,
+                        health_tracker=tracker,
+                        models=["bad-model", "good-model"],
+                    )
+                    res2 = call_gemini(
+                        "sys",
+                        "usr",
+                        api_key="KEY",
+                        rate_limiter=limiter,
+                        health_tracker=tracker,
+                        models=["bad-model", "good-model"],
+                    )
+
+                self.assertEqual(res1["model_used"], "good-model")
+                self.assertEqual(res2["model_used"], "good-model")
+                self.assertTrue(tracker.is_unhealthy("gemini", "bad-model"))
+                self.assertEqual(attempted_models, ["bad-model", "good-model", "good-model"])
+
 
 if __name__ == "__main__":
     unittest.main()

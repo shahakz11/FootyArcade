@@ -15,6 +15,7 @@ import os
 
 from scripts.build_geo_surfaces import (
     format_localized_list,
+    get_pass_and_play_mode_lists,
     get_var_mode_lists,
     is_mode_var_enabled,
 )
@@ -3312,7 +3313,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             "rows": [
                 (
                     "Playmaker (playmaker.best)",
-                    "12 daily modes + 2-Player Pass & Play (6 modes), Open Challenge live leaderboards (up to 200 entries), 7-day archive, .ics reminders & PNG scorecards",
+                    "12 daily modes + 2-Player Pass & Play (10 modes), Open Challenge live leaderboards (up to 200 entries), 7-day archive, .ics reminders & PNG scorecards",
                     "Full native EN & ES parity · 100% free, zero sign-up",
                     "Transfermarkt (through June 2026; Sep 2025 More or Less), UEFA/FIFA match sheets, Wikidata honours, live Check VAR on 8 open modes",
                 ),
@@ -3401,7 +3402,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                     "Many daily football trivia fans bounce between three or four separate websites every morning just to play one transfer quiz, one missing-XI board, one teammate game, and one higher-or-lower stat challenge. Playmaker brings all 12 daily formats into a single fast static web app that loads instantly on desktop and mobile with zero account creation.",
                     "Every streak, win rate, and emoji share grid is stored locally in your browser via localStorage, so you never lose time to login pop-ups or email verification walls. All 12 daily boards reset simultaneously at 00:00 UTC, and every single mode ships with a built-in 7-day back-in-time archive—meaning if you miss a weekend of puzzles, you can still play the last week's boards cleanly without affecting your active daily streak.",
                     "On top of daily boards, Playmaker's 7 bilingual League Hubs (Premier League, La Liga, Champions League, Serie A, Bundesliga, Ligue 1, and World Cup) let fans filter play toward their favorite competitions while keeping the core daily boards uncluttered.",
-                    "For head-to-head and group play, Playmaker ships zero-sign-up 2-Player Pass & Play on one device across 6 modes (Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, and More or Less) and shareable Open Challenge live leaderboards supporting up to 200 entries per challenge. Players can also export recurring RFC 5545 .ics and Google Calendar daily reminders and share Canvas 2D PNG scorecards alongside emoji grids.",
+                    "For head-to-head and group play, Playmaker ships zero-sign-up 2-Player Pass & Play on one device across 10 modes (Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less) and shareable Open Challenge live leaderboards supporting up to 200 entries per challenge. Players can also export recurring RFC 5545 .ics and Google Calendar daily reminders and share Canvas 2D PNG scorecards alongside emoji grids.",
                 ],
                 "tip": "New to Playmaker? Start with a 3-mode daily rotation—More or Less, Transfer Destination, and Lin'em Up—then branch into Top Transfers and Passport FC.",
             },
@@ -3455,7 +3456,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             ),
             (
                 "Does Playmaker support 2-player multiplayer or group leaderboards?",
-                "Yes. Six modes (Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, and More or Less) support local 2-Player Pass & Play on one device with no sign-up, and Open Challenge links create live leaderboards for up to 200 entries.",
+                "Yes. Ten modes (Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less) support local 2-Player Pass & Play on one device with no sign-up, and Open Challenge links create live leaderboards for up to 200 entries.",
             ),
         ],
     },
@@ -3503,7 +3504,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             "rows": [
                 (
                     "Playmaker (playmaker.best)",
-                    "12 modos diarios + Pasar y Jugar 2 jugadores (6 modos), Desafío Abierto en vivo (hasta 200 entradas), archivo 7 días, recordatorios .ics y tarjetas PNG",
+                    "12 modos diarios + Pasar y Jugar 2 jugadores (10 modos), Desafío Abierto en vivo (hasta 200 entradas), archivo 7 días, recordatorios .ics y tarjetas PNG",
                     "Paridad nativa ES y EN · 100% gratis, sin registro",
                     "Transfermarkt (hasta junio de 2026; sep. 2025 Más o Menos), actas UEFA/FIFA, Wikidata y Revisar VAR en vivo en 8 modos abiertos",
                 ),
@@ -3592,7 +3593,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                     "Muchos aficionados abren tres o cuatro sitios diferentes cada mañana para combinar un quiz de fichajes, una alineación histórica, un reto de compañeros y una cadena de estadísticas. Playmaker reúne los 12 formatos diarios en una sola web rápida que funciona al instante en móvil y escritorio sin pedir cuenta ni correo.",
                     "Tus rachas, puntuaciones y cuadrículas de emojis compartibles se guardan localmente en tu navegador (localStorage). Los 12 tableros se renuevan a la vez cada día a las 00:00 UTC y todos incluyen un archivo jugable de los últimos 7 días, para que puedas recuperar retos pasados sin alterar tu racha diaria activa.",
                     "Además, nuestros 7 hubs bilingües de competiciones (Premier League, LaLiga, Champions League, Serie A, Bundesliga, Ligue 1 y Mundial) permiten filtrar tu experiencia hacia tus ligas favoritas manteniendo despejado el tablero principal.",
-                    "Para competir con amigos, Playmaker incluye Pasar y Jugar para 2 jugadores sin registro en un mismo dispositivo en 6 modos (Top Fichajes, Máximos Goleadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Más o Menos) y enlaces de Desafío Abierto con clasificaciones en vivo de hasta 200 participantes. También ofrece recordatorios diarios recurrentes en formato .ics y Google Calendar, además de tarjetas de puntuación PNG en Canvas 2D.",
+                    "Para competir con amigos, Playmaker incluye Pasar y Jugar para 2 jugadores sin registro en un mismo dispositivo en 10 modos (Top Fichajes, Destino de Fichaje, Máximos Goleadores, Cadena de Jugadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros y Más o Menos) y enlaces de Desafío Abierto con clasificaciones en vivo de hasta 200 participantes. También ofrece recordatorios diarios recurrentes en formato .ics y Google Calendar, además de tarjetas de puntuación PNG en Canvas 2D.",
                 ],
                 "tip": "¿Primera vez en Playmaker? Empieza con una rotación de 3 modos —Más o Menos, Destino de Fichaje y Once Inicial— y luego suma Top Fichajes y Pasaporte FC.",
             },
@@ -3646,7 +3647,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
             ),
             (
                 "¿Playmaker tiene modo para 2 jugadores o clasificaciones grupales?",
-                "Sí. Seis modos (Top Fichajes, Máximos Goleadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Más o Menos) incluyen Pasar y Jugar local para 2 jugadores sin registro, y los enlaces de Desafío Abierto generan tablas en vivo de hasta 200 participantes.",
+                "Sí. Diez modos (Top Fichajes, Destino de Fichaje, Máximos Goleadores, Cadena de Jugadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros y Más o Menos) incluyen Pasar y Jugar local para 2 jugadores sin registro, y los enlaces de Desafío Abierto generan tablas en vivo de hasta 200 participantes.",
             ),
         ],
     },
@@ -3755,15 +3756,49 @@ def get_mode_strategy_spec(
 
 
 def get_alternatives_guide_spec(games: list[dict], lang: str, root_dir: str | None = None) -> dict:
-    """Returns the daily alternatives guide spec with VAR-enabled lists and CSV counts derived dynamically."""
+    """Returns the daily alternatives guide spec with VAR-enabled, Pass & Play, and CSV counts derived dynamically."""
     spec = copy.deepcopy(ALTERNATIVES_GUIDE_SPEC[lang])
     td_count_str = f"{get_transfer_destination_row_count(root_dir=root_dir):,}"
     spec = _replace_td_row_count(spec, td_count_str)
     var_modes, fixed_modes = get_var_mode_lists(games, lang=lang)
     var_list_str = format_localized_list(var_modes, lang=lang)
     fixed_list_str = format_localized_list(fixed_modes, lang=lang)
+    pnp_modes, _ = get_pass_and_play_mode_lists(games, lang=lang)
+    pnp_count = len(pnp_modes)
+    pnp_list_str = format_localized_list(pnp_modes, lang=lang)
+    live_count = len([g for g in games if g.get("status") != "coming_soon"])
+
+    comp_rows = spec.get("competitor_table", {}).get("rows", [])
+    if comp_rows:
+        row0 = list(comp_rows[0])
+        if lang == "es":
+            row0[1] = (
+                f"{live_count} modos diarios + Pasar y Jugar 2 jugadores ({pnp_count} modos), "
+                "Desafío Abierto en vivo (hasta 200 entradas), archivo 7 días, recordatorios .ics y tarjetas PNG"
+            )
+        else:
+            row0[1] = (
+                f"{live_count} daily modes + 2-Player Pass & Play ({pnp_count} modes), "
+                "Open Challenge live leaderboards (up to 200 entries), 7-day archive, .ics reminders & PNG scorecards"
+            )
+        comp_rows[0] = tuple(row0)
 
     sections = spec.get("sections", [])
+    if len(sections) >= 1 and len(sections[0].get("paragraphs", [])) >= 4:
+        if lang == "es":
+            sections[0]["paragraphs"][3] = (
+                "Para competir con amigos, Playmaker incluye Pasar y Jugar para 2 jugadores sin registro en un mismo "
+                f"dispositivo en {pnp_count} modos ({pnp_list_str}) y enlaces de Desafío Abierto con clasificaciones "
+                "en vivo de hasta 200 participantes. También ofrece recordatorios diarios recurrentes en formato .ics "
+                "y Google Calendar, además de tarjetas de puntuación PNG en Canvas 2D."
+            )
+        else:
+            sections[0]["paragraphs"][3] = (
+                "For head-to-head and group play, Playmaker ships zero-sign-up 2-Player Pass & Play on one device "
+                f"across {pnp_count} modes ({pnp_list_str}) and shareable Open Challenge live leaderboards supporting "
+                "up to 200 entries per challenge. Players can also export recurring RFC 5545 .ics and Google Calendar "
+                "daily reminders and share Canvas 2D PNG scorecards alongside emoji grids."
+            )
     if len(sections) >= 2 and len(sections[1].get("paragraphs", [])) >= 3:
         if lang == "es":
             sections[1]["paragraphs"][2] = (
@@ -3778,6 +3813,21 @@ def get_alternatives_guide_spec(games: list[dict], lang: str, root_dir: str | No
                 f"or diacritic aliases on the spot. The {len(fixed_modes)} fixed-answer modes ({fixed_list_str}) "
                 f"include an in-game Report Issue workflow linked to /report-bug.html."
             )
+
+    faqs = spec.get("faqs", [])
+    if faqs:
+        if lang == "es":
+            faqs[-1] = (
+                "¿Playmaker tiene modo para 2 jugadores o clasificaciones grupales?",
+                f"Sí. {pnp_count} modos ({pnp_list_str}) incluyen Pasar y Jugar local para 2 jugadores sin registro, "
+                "y los enlaces de Desafío Abierto generan tablas en vivo de hasta 200 participantes.",
+            )
+        else:
+            faqs[-1] = (
+                "Does Playmaker support 2-player multiplayer or group leaderboards?",
+                f"Yes. {pnp_count} modes ({pnp_list_str}) support local 2-Player Pass & Play on one device with no "
+                "sign-up, and Open Challenge links create live leaderboards for up to 200 entries.",
+            )
     return spec
 
 
@@ -3789,12 +3839,12 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
         "title": "2-Player Football Trivia: Pass & Play Guide | Playmaker",
         "description": (
             "Play free 2-player football trivia on one device with no sign-up. "
-            "Pass & Play on 6 modes, Open Challenge leaderboards, .ics reminders & PNG scorecards."
+            "Pass & Play on 10 modes, shot clock, Open Challenge leaderboards, .ics & PNG scorecards."
         ),
         "h1_prefix": "2-PLAYER FOOTBALL",
         "h1_accent": "TRIVIA GUIDE",
         "subtitle": (
-            "Head-to-head local Pass & Play across 6 Transfermarkt-grounded modes on one device, "
+            "Head-to-head local Pass & Play across 10 Transfermarkt-grounded modes on one device, "
             "plus shareable Open Challenge live leaderboards for up to 200 friends—100% free with zero sign-up."
         ),
         "crumb_label": "2-Player Football Trivia",
@@ -3803,16 +3853,18 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
         "summary_label": "ZERO-SIGN-UP 2-PLAYER PASS & PLAY & GROUP CHALLENGES",
         "summary_body": (
             "Playmaker's 2-Player Pass & Play mode turns a single phone, tablet, or laptop into a head-to-head "
-            "football trivia pitch across 6 turn-based modes: Top Transfers, Top Scorers, Passport FC, This & That, "
-            "Anyone But, and More or Less. Every match runs strictly in memory so your solo streaks and localStorage "
-            "records stay untouched, with configurable lives (3, 5, or 7), 1 hint per player per round, and optional "
-            "league packs. Playing remotely with a group chat? Share an Open Challenge link for a live leaderboard "
-            "supporting up to 200 entries, set recurring .ics or Google Calendar daily reminders, and post Canvas 2D "
-            "PNG scorecards right after full-time."
+            "football trivia pitch across 10 turn-based modes: Top Transfers, Transfer Destination, Top Scorers, "
+            "Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less. Every match "
+            "runs strictly in memory so your solo streaks and localStorage records stay untouched, with configurable "
+            "lives (3, 5, or 7), an optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers "
+            "(more lives left, then fewer hints used), a cumulative session series counter, a result-modal cross-game "
+            "switcher, 1 hint per player per round, and optional league packs. Playing remotely with a group chat? "
+            "Share an Open Challenge link for a live leaderboard supporting up to 200 entries, set recurring .ics or "
+            "Google Calendar daily reminders, and post Canvas 2D PNG scorecards right after full-time."
         ),
         "table_id": "pass-and-play-modes-table-heading",
-        "table_h2": "ALL 6 SUPPORTED 2-PLAYER PASS & PLAY MODES ON PLAYMAKER",
-        "table_pill": "6 MODES · ZERO SIGN-UP · TRANSFERMARKT VERIFIED",
+        "table_h2": "ALL 10 SUPPORTED 2-PLAYER PASS & PLAY MODES ON PLAYMAKER",
+        "table_pill": "10 PASS & PLAY MODES · ZERO SIGN-UP · TRANSFERMARKT VERIFIED",
         "table_headers": [
             "Pass & Play Mode",
             "Head-to-Head Turn Mechanic",
@@ -3827,10 +3879,22 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "Clear marquee €80M+ club records early, then save your 1 hint for tricky #8–#10 fees.",
             ),
             (
+                "Transfer Destination (/games/transfer_destination.html)",
+                "Take turns predicting each previous club in reverse chronological order along a star's paid permanent transfer path.",
+                "5 solo lives (3/5/7 in P&P) · June 2026",
+                "Use the fee and transfer year clues to lock in obvious big-league moves early and save your 1 hint for academy or early-career stops.",
+            ),
+            (
                 "Top Scorers (/games/top_scorers.html)",
                 "Take turns filling single-season top-10 scoring charts (2012/13–2025/26) across top leagues & UEFA.",
                 "6 solo lives (3/5/7 in P&P) · June 2026",
                 "Lock in Golden Boot winners first and track nationality clues to steal mid-table strikers.",
+            ),
+            (
+                "Player Chain (/games/player_chain.html)",
+                "Alternate naming qualifying footballers along an expanding career club chain—or call the Mystery Player for an instant win.",
+                "5 solo lives (3/5/7 in P&P) · June 2026",
+                "Bank safe multi-club veterans on early steps, then use nationality and position clues to snipe the Mystery Player before your rival.",
             ),
             (
                 "Passport FC (/games/passport_fc.html)",
@@ -3851,6 +3915,18 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "Hunt multi-hit combo players who qualify for two or three tables in a single turn to pull ahead fast.",
             ),
             (
+                "Lin'em Up (/games/linem_up.html)",
+                "Take turns identifying the 6 missing starters (3 per side) from an iconic historic match lineup.",
+                "5 solo lives (3/5/7 in P&P) · June 2026",
+                "Cross-check shirt numbers and tactical roles across both XIs—each guess checks both teams simultaneously.",
+            ),
+            (
+                "Teammates (/games/teammates.html)",
+                "Alternate identifying 10 portrait rounds of a featured star's career teammates from easiest to hardest.",
+                "Unlimited solo (3/5/7 in P&P) · June 2026",
+                "Bank early high-value portraits cleanly and save your 1 shared-club hint for lower-value Rounds 8–10.",
+            ),
+            (
                 "More or Less (/games/more_or_less.html)",
                 "Alternate higher-or-lower calls across a 10-round sliding chain of 8 verified Transfermarkt stats.",
                 "5 solo lives (3/5/7 in P&P) · Sep 2025",
@@ -3863,11 +3939,11 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "badge": "PASS & PLAY RULES · SAME DEVICE",
                 "title": "How 2-Player Pass & Play Works on One Phone or Laptop",
                 "paragraphs": [
-                    "Starting a local 2-player match takes less than ten seconds and requires zero account creation or room codes. Open any of the 6 supported modes—Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, or More or Less—and tap the Pass & Play button in the top header (or open the page with ?mode=pass-and-play).",
-                    "In the setup modal, enter custom player names (up to 16 characters each), choose your starting lives budget (3, 5, or 7 lives per player), and pick either the Current Puzzle or one of 7 themed League Packs (Champions League, Premier League, La Liga, Serie A, Bundesliga, Ligue 1, or World Cup). Player 1 and Player 2 are color-coded on the board so every claimed slot clearly shows who scored it.",
-                    "All Pass & Play match state lives strictly in browser memory and never overwrites your solo daily streak or localStorage history. Each player receives 1 hint per round, and if a disputed transfer, appearance, or spelling alias appears on VAR-enabled modes, Check VAR audits the claim against verified Transfermarkt records through June 2026.",
+                    "Starting a local 2-player match takes less than ten seconds and requires zero account creation or room codes. Open any of the 10 Pass & Play modes—Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, or More or Less—and tap the Pass & Play button in the top header (or open the page with ?mode=pass-and-play).",
+                    "In the setup modal, enter custom player names (up to 16 characters each), choose your starting lives budget (3, 5, or 7 lives per player), set an optional turn shot clock (Off, 15s, 30s, or 45s — timing out deducts 1 life and passes the turn), and pick either the Current Puzzle or one of 7 themed League Packs (Champions League, Premier League, La Liga, Serie A, Bundesliga, Ligue 1, or World Cup). Player 1 and Player 2 are color-coded on the board so every claimed slot clearly shows who scored it.",
+                    "All Pass & Play match state lives strictly in browser memory and never overwrites your solo daily streak or localStorage history. Each player receives 1 hint per round; if scores finish level, deterministic tie-breakers award the win to the player with more lives left, then fewer hints used (otherwise it's a draw). A cumulative session series counter tracks your multi-round score (such as Series 2-1) across rematches, and the result modal includes a cross-game switcher ('Play Another 2P Game') so you can jump straight into another Pass & Play title without re-entering names or settings.",
                 ],
-                "tip": "Want an instant pub or half-time decider? Set Pass & Play to 3 lives on Top Transfers or Anyone But with the Champions League Pack.",
+                "tip": "Want an instant pub or half-time decider? Set Pass & Play to 3 lives with a 15s turn shot clock on Top Transfers, Lin'em Up, or Anyone But with the Champions League Pack.",
             },
             {
                 "num": "02",
@@ -3876,7 +3952,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "paragraphs": [
                     "When your football group chat is spread across different cities, Playmaker's Open Challenge feature turns any daily board into a shared tournament without logins or apps. Finish a daily puzzle or open the challenge modal to generate a shareable Open Challenge link for that exact matchday.",
                     "Friends who tap your link play the identical deterministic puzzle and submit their score to a live leaderboard supporting up to 200 entries per challenge. Rankings update dynamically so everyone in a WhatsApp, Discord, or Telegram group can compare scores, remaining lives, and completion results throughout the 24-hour 00:00 UTC cycle.",
-                    "Because Open Challenge links work across all 12 Playmaker modes—including solo-only favorites like Transfer Destination, Club Connect, Player Chain, Played With, Lin'em Up, and Teammates—your group can run a full daily league combining solo leaderboards and in-person 2-Player Pass & Play duels.",
+                    "Because Open Challenge links work across all 12 Playmaker modes—including solo-only favorites Club Connect and Played With—your group can run a full daily league combining solo leaderboards and in-person 2-Player Pass & Play duels.",
                 ],
                 "tip": "Drop one Open Challenge link into your group chat right after the 00:00 UTC reset so everyone competes on the same board before spoilers circulate.",
             },
@@ -3895,7 +3971,11 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
         "faqs": [
             (
                 "Which Playmaker games support 2-Player Pass & Play?",
-                "Six modes support local 2-Player Pass & Play on one device: Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, and More or Less.",
+                "10 Pass & Play modes support local 2-player duels on one device: Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less.",
+            ),
+            (
+                "How do the optional shot clock, tie-breakers, series counter, and cross-game switcher work?",
+                "In Pass & Play setup you can enable an optional turn shot clock (Off, 15s, 30s, or 45s). Tied scores are resolved by deterministic tie-breakers: more lives left, then fewer hints used. A cumulative session series counter tracks multi-round standings across rematches, and the result modal lets you launch another 2-player mode directly via the cross-game switcher while keeping your session settings.",
             ),
             (
                 "Do we need accounts or an app download to play 2-player football trivia?",
@@ -3926,12 +4006,12 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
         "title": "Trivia de Fútbol 2 Jugadores: Pasar y Jugar | Playmaker",
         "description": (
             "Juega trivia de fútbol gratis para 2 jugadores sin registro: "
-            "Pasar y Jugar en 6 modos, Desafío Abierto (hasta 200), recordatorios .ics y tarjetas PNG."
+            "Pasar y Jugar en 10 modos, reloj de turno, Desafío Abierto, recordatorios .ics y tarjetas PNG."
         ),
         "h1_prefix": "TRIVIA DE FÚTBOL",
         "h1_accent": "PARA 2 JUGADORES",
         "subtitle": (
-            "Duelos locales de Pasar y Jugar en 6 modos verificados con Transfermarkt en un mismo dispositivo, "
+            "Duelos locales de Pasar y Jugar en 10 modos verificados con Transfermarkt en un mismo dispositivo, "
             "más clasificaciones en vivo de Desafío Abierto para hasta 200 amigos: 100% gratis y sin registro."
         ),
         "crumb_label": "Trivia para 2 Jugadores",
@@ -3940,16 +4020,19 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
         "summary_label": "PASAR Y JUGAR PARA 2 JUGADORES Y RETOS GRUPALES SIN REGISTRO",
         "summary_body": (
             "El modo Pasar y Jugar para 2 jugadores de Playmaker convierte un solo celular, tablet o computadora en "
-            "un duelo cara a cara de trivia futbolera en 6 modos por turnos: Top Fichajes, Máximos Goleadores, "
-            "Pasaporte FC, Esto y Aquello, Cualquiera Menos y Más o Menos. Cada partida corre estrictamente en "
-            "memoria para no alterar tus rachas individuales ni tu localStorage, con vidas configurables (3, 5 o 7), "
-            "1 pista por jugador por ronda y packs de ligas opcionales. ¿Juegas a distancia con tu grupo? Comparte "
-            "un enlace de Desafío Abierto con clasificación en vivo de hasta 200 participantes, activa recordatorios "
-            "diarios en .ics o Google Calendar y comparte tarjetas de puntuación PNG en Canvas 2D al terminar."
+            "un duelo cara a cara de trivia futbolera en 10 modos por turnos: Top Fichajes, Destino de Fichaje, "
+            "Máximos Goleadores, Cadena de Jugadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, "
+            "Compañeros y Más o Menos. Cada partida corre estrictamente en memoria para no alterar tus rachas "
+            "individuales ni tu localStorage, con vidas configurables (3, 5 o 7), reloj de turno opcional (Sin reloj, "
+            "15s, 30s o 45s), desempates deterministas (más vidas restantes y luego menos pistas usadas), contador de "
+            "serie acumulada por sesión, selector de otro modo 2J en el modal de resultados, 1 pista por jugador por "
+            "ronda y packs de ligas opcionales. ¿Juegas a distancia con tu grupo? Comparte un enlace de Desafío Abierto "
+            "con clasificación en vivo de hasta 200 participantes, activa recordatorios diarios en .ics o Google "
+            "Calendar y comparte tarjetas de puntuación PNG en Canvas 2D al terminar."
         ),
         "table_id": "pass-and-play-modes-table-heading",
-        "table_h2": "LOS 6 MODOS COMPATIBLES CON PASAR Y JUGAR PARA 2 JUGADORES",
-        "table_pill": "6 MODOS · SIN REGISTRO · VERIFICADO EN TRANSFERMARKT",
+        "table_h2": "LOS 10 MODOS DE PASAR Y JUGAR PARA 2 JUGADORES",
+        "table_pill": "10 MODOS DE PASAR Y JUGAR · SIN REGISTRO · VERIFICADO EN TRANSFERMARKT",
         "table_headers": [
             "Modo Pasar y Jugar",
             "Mecánica de Turnos 1v1",
@@ -3964,10 +4047,22 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "Asegura primero los traspasos estrella de €80M+ y guarda tu pista para los puestos #8 a #10.",
             ),
             (
+                "Destino de Fichaje (/es/games/transfer_destination.html)",
+                "Predice por turnos cada club anterior en orden cronológico inverso a lo largo de la trayectoria de traspasos pagados.",
+                "5 vidas solo (3/5/7 en P&P) · Junio 2026",
+                "Aprovecha las pistas de año e importe para acertar rápido los grandes clubes y reserva tu pista para sus inicios.",
+            ),
+            (
                 "Máximos Goleadores (/es/games/top_scorers.html)",
                 "Completa por turnos tablas Top 10 de goleadores (2012/13–2025/26) en grandes ligas y competiciones UEFA.",
                 "6 vidas solo (3/5/7 en P&P) · Junio 2026",
                 "Acierta primero a los ganadores de Bota de Oro y aprovecha las pistas de nacionalidad para puestos medios.",
+            ),
+            (
+                "Cadena de Jugadores (/es/games/player_chain.html)",
+                "Nombra por turnos futbolistas válidos en una cadena creciente de clubes o acierta al Jugador Misterioso para ganar al instante.",
+                "5 vidas solo (3/5/7 en P&P) · Junio 2026",
+                "Asegura veteranos de múltiples clubes en los primeros pasos y usa nacionalidad y posición para adivinar al Jugador Misterioso antes que tu rival.",
             ),
             (
                 "Pasaporte FC (/es/games/passport_fc.html)",
@@ -3988,9 +4083,21 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "Busca jugadores combo que encajen en dos o tres tablas en un mismo turno para tomar ventaja rápida.",
             ),
             (
+                "Once Inicial (/es/games/linem_up.html)",
+                "Identifica por turnos a los 6 titulares faltantes (3 por equipo) en la alineación de un partido histórico.",
+                "5 vidas solo (3/5/7 en P&P) · Junio 2026",
+                "Cruza dorsales y posiciones en ambos onces: cada intento se comprueba simultáneamente en los dos equipos.",
+            ),
+            (
+                "Compañeros (/es/games/teammates.html)",
+                "Alterna 10 rondas de retratos identificando compañeros de carrera de una estrella de más fácil a más difícil.",
+                "Sin límite solo (3/5/7 en P&P) · Junio 2026",
+                "Asegura los retratos de mayor valor al inicio y guarda tu pista de clubes compartidos para las rondas 8 a 10.",
+            ),
+            (
                 "Más o Menos (/es/games/more_or_less.html)",
                 "Alterna predicciones de mayor o menor en una cadena de 10 rondas con 8 métricas de Transfermarkt.",
-                "5 vidas solo (3/5/7 en P&P) · Junio 2026",
+                "5 vidas solo (3/5/7 en P&P) · Sep. 2025",
                 "Compara el techo de cada métrica: partidos y minutos crecen de forma muy distinta a goles o títulos.",
             ),
         ],
@@ -4000,11 +4107,11 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "badge": "REGLAS DE PASAR Y JUGAR · MISMO DISPOSITIVO",
                 "title": "Cómo Funciona Pasar y Jugar para 2 Jugadores en un Celular o Laptop",
                 "paragraphs": [
-                    "Iniciar una partida local para 2 jugadores toma menos de diez segundos y no requiere cuentas ni códigos de sala. Abre cualquiera de los 6 modos compatibles —Top Fichajes, Máximos Goleadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos o Más o Menos— y pulsa el botón Pasar y Jugar en la cabecera superior (o entra con ?mode=pass-and-play).",
-                    "En la ventana de configuración, escribe los nombres de ambos jugadores (hasta 16 caracteres), elige el número de vidas por jugador (3, 5 o 7) y selecciona el Reto Actual o uno de los 7 Packs de Ligas (Champions League, Premier League, La Liga, Serie A, Bundesliga, Ligue 1 o Mundial). El Jugador 1 y el Jugador 2 tienen colores propios en el tablero para identificar cada acierto al instante.",
-                    "Todo el estado de Pasar y Jugar se mantiene estrictamente en la memoria del navegador y nunca sobrescribe tu racha diaria individual ni tu historial en localStorage. Cada jugador cuenta con 1 pista por ronda y, en los modos con VAR activo, Revisar VAR audita en vivo cualquier respuesta discutida frente a los registros verificados de Transfermarkt hasta junio de 2026.",
+                    "Iniciar una partida local para 2 jugadores toma menos de diez segundos y no requiere cuentas ni códigos de sala. Abre cualquiera de los 10 modos de Pasar y Jugar —Top Fichajes, Destino de Fichaje, Máximos Goleadores, Cadena de Jugadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros o Más o Menos— y pulsa el botón Pasar y Jugar en la cabecera superior (o entra con ?mode=pass-and-play).",
+                    "En la ventana de configuración, escribe los nombres de ambos jugadores (hasta 16 caracteres), elige el número de vidas por jugador (3, 5 o 7), activa un reloj de turno opcional (Sin reloj, 15s, 30s o 45s — si se agota el tiempo pierdes 1 vida y pasa el turno) y selecciona el Reto Actual o uno de los 7 Packs de Ligas (Champions League, Premier League, La Liga, Serie A, Bundesliga, Ligue 1 o Mundial). El Jugador 1 y el Jugador 2 tienen colores propios en el tablero para identificar cada acierto al instante.",
+                    "Todo el estado de Pasar y Jugar se mantiene estrictamente en la memoria del navegador y nunca sobrescribe tu racha diaria individual ni tu historial en localStorage. Cada jugador cuenta con 1 pista por ronda; en caso de empate en puntos, los desempates deterministas otorgan la victoria a quien tenga más vidas restantes y luego menos pistas usadas (de lo contrario es empate). Un contador de serie acumulada por sesión registra el marcador global de la revancha (por ejemplo, Serie 2-1), y el modal de resultados incluye un selector de otro modo 2J ('Jugar Otro Modo 2J') para saltar directamente a otro juego sin volver a escribir nombres ni ajustes.",
                 ],
-                "tip": "¿Quieres un desempate rápido en el entretiempo? Configura Pasar y Jugar a 3 vidas en Top Fichajes o Cualquiera Menos con el Pack Champions League.",
+                "tip": "¿Quieres un desempate rápido en el entretiempo? Configura Pasar y Jugar a 3 vidas con reloj de turno de 15s en Top Fichajes, Once Inicial o Cualquiera Menos con el Pack Champions League.",
             },
             {
                 "num": "02",
@@ -4013,7 +4120,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "paragraphs": [
                     "Cuando tu grupo futbolero juega desde distintas ciudades, Desafío Abierto convierte cualquier tablero diario de Playmaker en un torneo compartido sin registro ni aplicaciones. Completa el reto del día o abre el panel de desafío para generar un enlace compartible de esa jornada exacta.",
                     "Tus amigos abren el enlace, juegan exactamente el mismo puzzle determinista y envían su resultado a una clasificación en vivo que admite hasta 200 participantes por desafío. La tabla se actualiza dinámicamente para que grupos de WhatsApp, Discord o Telegram comparen aciertos y vidas restantes durante todo el ciclo de 24 horas de las 00:00 UTC.",
-                    "Como Desafío Abierto funciona en los 12 modos de Playmaker —incluidos favoritos individuales como Destino de Fichaje, Conexión de Clubes, Cadena de Jugadores, Jugó Con, Once Inicial y Compañeros—, tu grupo puede organizar una liga diaria completa combinando tablas remotas y duelos presenciales de Pasar y Jugar.",
+                    "Como Desafío Abierto funciona en los 12 modos de Playmaker —incluidos favoritos individuales como Conexión de Clubes y Jugó Con—, tu grupo puede organizar una liga diaria completa combinando tablas remotas y duelos presenciales de Pasar y Jugar.",
                 ],
                 "tip": "Comparte un enlace de Desafío Abierto en tu grupo justo después del reinicio de las 00:00 UTC para competir antes de que circulen spoilers.",
             },
@@ -4032,7 +4139,11 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
         "faqs": [
             (
                 "¿Qué juegos de Playmaker admiten Pasar y Jugar para 2 jugadores?",
-                "Seis modos admiten Pasar y Jugar local en un mismo dispositivo: Top Fichajes, Máximos Goleadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Más o Menos.",
+                "Los 10 modos de Pasar y Jugar admiten duelos locales en un mismo dispositivo: Top Fichajes, Destino de Fichaje, Máximos Goleadores, Cadena de Jugadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros y Más o Menos.",
+            ),
+            (
+                "¿Cómo funcionan el reloj de turno, los desempates, la serie acumulada y el cambio de juego?",
+                "En la configuración de Pasar y Jugar puedes activar un reloj de turno opcional (Sin reloj, 15s, 30s o 45s). Si hay empate de puntos, los desempates deterministas deciden por más vidas restantes y luego menos pistas usadas. El contador de serie acumulada registra el marcador global entre revanchas y el modal de resultados incluye un selector de otro modo 2J para cambiar de juego conservando tus ajustes.",
             ),
             (
                 "¿Necesitamos crear cuentas o descargar una app para jugar de a 2?",
@@ -4060,5 +4171,104 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
 
 
 def get_two_player_guide_spec(games: list[dict], lang: str) -> dict:
-    """Returns the 2-Player Football Trivia guide spec."""
-    return copy.deepcopy(TWO_PLAYER_GUIDE_SPEC[lang])
+    """Returns the 2-Player Football Trivia guide spec with Pass & Play counts and lists derived dynamically."""
+    spec = copy.deepcopy(TWO_PLAYER_GUIDE_SPEC[lang])
+    pnp_modes, solo_only_modes = get_pass_and_play_mode_lists(games, lang=lang)
+    pnp_count = len(pnp_modes)
+    live_count = len([g for g in games if g.get("status") != "coming_soon"])
+    pnp_list_str = format_localized_list(pnp_modes, lang=lang)
+    solo_only_list_str = format_localized_list(solo_only_modes, lang=lang)
+
+    if lang == "es":
+        spec["description"] = (
+            "Juega trivia de fútbol gratis para 2 jugadores sin registro: "
+            f"Pasar y Jugar en {pnp_count} modos, reloj de turno, Desafío Abierto, recordatorios .ics y tarjetas PNG."
+        )
+        spec["subtitle"] = (
+            f"Duelos locales de Pasar y Jugar en {pnp_count} modos verificados con Transfermarkt en un mismo "
+            "dispositivo, más clasificaciones en vivo de Desafío Abierto para hasta 200 amigos: 100% gratis y sin registro."
+        )
+        spec["summary_body"] = (
+            "El modo Pasar y Jugar para 2 jugadores de Playmaker convierte un solo celular, tablet o computadora en "
+            f"un duelo cara a cara de trivia futbolera en {pnp_count} modos por turnos: {pnp_list_str}. Cada partida "
+            "corre estrictamente en memoria para no alterar tus rachas individuales ni tu localStorage, con vidas "
+            "configurables (3, 5 o 7), reloj de turno opcional (Sin reloj, 15s, 30s o 45s), desempates deterministas "
+            "(más vidas restantes y luego menos pistas usadas), contador de serie acumulada por sesión, selector de "
+            "otro modo 2J en el modal de resultados, 1 pista por jugador por ronda y packs de ligas opcionales. "
+            "¿Juegas a distancia con tu grupo? Comparte un enlace de Desafío Abierto con clasificación en vivo de "
+            "hasta 200 participantes, activa recordatorios diarios en .ics o Google Calendar y comparte tarjetas de "
+            "puntuación PNG en Canvas 2D al terminar."
+        )
+        spec["table_h2"] = f"LOS {pnp_count} MODOS DE PASAR Y JUGAR PARA 2 JUGADORES"
+        spec["table_pill"] = (
+            f"{pnp_count} MODOS DE PASAR Y JUGAR · SIN REGISTRO · VERIFICADO EN TRANSFERMARKT"
+        )
+        if spec.get("sections"):
+            pnp_or_es = (
+                f"{', '.join(pnp_modes[:-1])} o {pnp_modes[-1]}"
+                if len(pnp_modes) > 1
+                else pnp_list_str
+            )
+            spec["sections"][0]["paragraphs"][0] = (
+                "Iniciar una partida local para 2 jugadores toma menos de diez segundos y no requiere cuentas ni "
+                f"códigos de sala. Abre cualquiera de los {pnp_count} modos de Pasar y Jugar —{pnp_or_es}— y pulsa "
+                "el botón Pasar y Jugar en la cabecera superior (o entra con ?mode=pass-and-play)."
+            )
+            if len(spec["sections"]) >= 2 and len(spec["sections"][1].get("paragraphs", [])) >= 3:
+                spec["sections"][1]["paragraphs"][2] = (
+                    f"Como Desafío Abierto funciona en los {live_count} modos de Playmaker —incluidos favoritos "
+                    f"individuales como {solo_only_list_str}—, tu grupo puede organizar una liga diaria completa "
+                    "combinando tablas remotas y duelos presenciales de Pasar y Jugar."
+                )
+        if spec.get("faqs"):
+            spec["faqs"][0] = (
+                "¿Qué juegos de Playmaker admiten Pasar y Jugar para 2 jugadores?",
+                f"Los {pnp_count} modos de Pasar y Jugar admiten duelos locales en un mismo dispositivo: {pnp_list_str}.",
+            )
+    else:
+        spec["description"] = (
+            "Play free 2-player football trivia on one device with no sign-up. "
+            f"Pass & Play on {pnp_count} modes, shot clock, Open Challenge leaderboards, .ics & PNG scorecards."
+        )
+        spec["subtitle"] = (
+            f"Head-to-head local Pass & Play across {pnp_count} Transfermarkt-grounded modes on one device, "
+            "plus shareable Open Challenge live leaderboards for up to 200 friends—100% free with zero sign-up."
+        )
+        spec["summary_body"] = (
+            "Playmaker's 2-Player Pass & Play mode turns a single phone, tablet, or laptop into a head-to-head "
+            f"football trivia pitch across {pnp_count} turn-based modes: {pnp_list_str}. Every match runs strictly "
+            "in memory so your solo streaks and localStorage records stay untouched, with configurable lives "
+            "(3, 5, or 7), an optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more "
+            "lives left, then fewer hints used), a cumulative session series counter, a result-modal cross-game "
+            "switcher, 1 hint per player per round, and optional league packs. Playing remotely with a group chat? "
+            "Share an Open Challenge link for a live leaderboard supporting up to 200 entries, set recurring .ics or "
+            "Google Calendar daily reminders, and post Canvas 2D PNG scorecards right after full-time."
+        )
+        spec["table_h2"] = f"ALL {pnp_count} SUPPORTED 2-PLAYER PASS & PLAY MODES ON PLAYMAKER"
+        spec["table_pill"] = (
+            f"{pnp_count} PASS & PLAY MODES · ZERO SIGN-UP · TRANSFERMARKT VERIFIED"
+        )
+        if spec.get("sections"):
+            pnp_or_en = (
+                f"{', '.join(pnp_modes[:-1])}, or {pnp_modes[-1]}"
+                if len(pnp_modes) > 1
+                else pnp_list_str
+            )
+            spec["sections"][0]["paragraphs"][0] = (
+                "Starting a local 2-player match takes less than ten seconds and requires zero account creation or "
+                f"room codes. Open any of the {pnp_count} Pass & Play modes—{pnp_or_en}—and tap the Pass & Play "
+                "button in the top header (or open the page with ?mode=pass-and-play)."
+            )
+            if len(spec["sections"]) >= 2 and len(spec["sections"][1].get("paragraphs", [])) >= 3:
+                spec["sections"][1]["paragraphs"][2] = (
+                    f"Because Open Challenge links work across all {live_count} Playmaker modes—including solo-only "
+                    f"favorites {solo_only_list_str}—your group can run a full daily league combining solo "
+                    "leaderboards and in-person 2-Player Pass & Play duels."
+                )
+        if spec.get("faqs"):
+            spec["faqs"][0] = (
+                "Which Playmaker games support 2-Player Pass & Play?",
+                f"{pnp_count} Pass & Play modes support local 2-player duels on one device: {pnp_list_str}.",
+            )
+
+    return spec
