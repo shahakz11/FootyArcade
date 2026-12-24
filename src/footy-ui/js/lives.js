@@ -133,8 +133,9 @@ export function FootyLives(cfg, onDeadCb) {
   syncAddBtn();
 }
 
+const isFn = (v) => typeof v === 'function';
+
 export function createVarLifecycleController(cfg = {}) {
-  const isFn = (v) => typeof v === 'function';
   const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
   const defMs = toMs(cfg.defaultDelayMs, 5800);
   let timer = null;
@@ -240,18 +241,13 @@ export function FootyWrongGuesses(sectionId, containerId) {
 
   function parseEntry(item) {
     if (!item) return null;
-    if (typeof item === 'object') {
-      const label = String(item.Name || item.name || item.player_name || '').trim();
-      const rawId = item.player_id ?? item.id;
-      const id = (rawId != null && String(rawId).trim()) || null;
-      const norm = label ? normalizeStr(label) : '';
-      if (!norm && !id) return null;
-      return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
-    }
-    const label = String(item).trim();
-    const norm = normalizeStr(label);
-    if (!norm) return null;
-    return { id: null, label, norm, key: norm };
+    const isObj = typeof item === 'object';
+    const label = String(isObj ? item.Name || item.name || item.player_name || '' : item).trim();
+    const rawId = isObj ? (item.player_id ?? item.id) : null;
+    const id = (rawId != null && String(rawId).trim()) || null;
+    const norm = label ? normalizeStr(label) : '';
+    if (!norm && !id) return null;
+    return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
   }
 
   function findMatchKey(parsed) {
@@ -354,8 +350,9 @@ export function FootyWrongGuesses(sectionId, containerId) {
     const badge = $el('span');
     badge.className = 'fa-wrong-badge';
     const metaTarget = badge.dataset || badge;
-    metaTarget[badge.dataset ? 'guessNorm' : '_guessNorm'] = parsed.norm;
-    metaTarget[badge.dataset ? 'guessKey' : '_guessKey'] = parsed.key;
+    const pfx = badge.dataset ? '' : '_';
+    metaTarget[`${pfx}guessNorm`] = parsed.norm;
+    metaTarget[`${pfx}guessKey`] = parsed.key;
 
     if (typeof badge.appendChild === 'function') {
       const nameSpan = $el('span');
@@ -427,7 +424,7 @@ export function resolveOverridePlayerId(ov, list, opts) {
     }
     return id;
   };
-  const cat = opts?.catalog || (typeof window !== 'undefined' && window.FootyUI?.FootyCatalog);
+  const cat = opts?.catalog || globalThis.window?.FootyUI?.FootyCatalog;
   return (
     scan(list) ??
     (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
@@ -465,10 +462,7 @@ function sanitizeOverrideText(value, maxLen = 300) {
     .replace(/[\u0000-\u001F\u007F]/g, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
-  if (maxLen > 0 && str.length > maxLen) {
-    str = str.slice(0, maxLen).trim();
-  }
-  return str;
+  return maxLen > 0 && str.length > maxLen ? str.slice(0, maxLen).trim() : str;
 }
 
 function sanitizeOverrideRecord(ov) {
@@ -652,16 +646,17 @@ const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(
 const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 
 export function formatCompetition(slug) {
-  const raw = String(slug ?? '').trim();
+  const raw = trimLowOverride(slug);
   if (!raw) return '';
-  const hit = COMPETITION_LABELS[raw.toLowerCase()];
-  if (typeof hit === 'string') return hit;
-  return raw
-    .replace(/[-_]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
-    .join(' ');
+  return (
+    COMPETITION_LABELS[raw] ||
+    raw
+      .replace(/[-_]+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+      .join(' ')
+  );
 }
 
 export function formatMatchDate(isoDate, lang) {
@@ -671,10 +666,8 @@ export function formatMatchDate(isoDate, lang) {
   const [y, mo, d] = [+m[1], +m[2], +m[3]];
   const u = new Date(Date.UTC(y, mo - 1, d));
   if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
-  const isEs =
-    typeof lang === 'string' && lang.trim()
-      ? lang.trim().toLowerCase().startsWith('es')
-      : isSpanishLocale();
+  const l = trimLowOverride(lang);
+  const isEs = l ? l.startsWith('es') : isSpanishLocale();
   return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
 }
 
@@ -699,7 +692,7 @@ export function shakeElement(elOrId, durationMs = 400) {
 const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
 
 export function createSolveTimer(opts = {}) {
-  const asFn = (v) => (typeof v === 'function' ? v : null);
+  const asFn = (v) => (isFn(v) ? v : null);
   const maxSec = opts.maxSec > 0 && Number.isFinite(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
   const maxMs = maxSec * 1000;
   const now = asFn(opts.now) || Date.now;

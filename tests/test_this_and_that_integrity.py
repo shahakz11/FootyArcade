@@ -381,6 +381,152 @@ class TestThisAndThatIntegrity(unittest.TestCase):
         self.assertEqual(subotic_ap["Nationality"], "Serbia")
         self.assertEqual(subotic_hc["nationality"], "Serbia")
 
+    def test_league_membership_index_and_homonym_disambiguation(self):
+        """LEAGUES and data/league_membership_index.json exclude bare homonyms and false players while retaining valid SA1/MLS1 stars."""
+        from build_this_and_that_datasets import LEAGUE_MEMBERSHIP_INDEX_PATH
+
+        self.assertTrue(
+            os.path.exists(LEAGUE_MEMBERSHIP_INDEX_PATH),
+            "data/league_membership_index.json must exist",
+        )
+        with open(LEAGUE_MEMBERSHIP_INDEX_PATH, encoding="utf-8") as f:
+            index_data = json.load(f)
+        comps = index_data.get("competitions", {})
+        self.assertIn("SA1", comps)
+        self.assertIn("MLS1", comps)
+        self.assertIn(18487, comps["SA1"]["club_ids"])
+        self.assertIn(8023, comps["SA1"]["club_ids"])
+        self.assertIn(69261, comps["MLS1"]["club_ids"])
+        # Non-Saudi / non-MLS homonym club IDs must never appear in SA1/MLS1
+        for bad_sa_cid in (15541, 3612, 7, 6297, 3963, 13505):
+            self.assertNotIn(bad_sa_cid, comps["SA1"]["club_ids"])
+        for bad_mls_cid in (42814, 9713):
+            self.assertNotIn(bad_mls_cid, comps["MLS1"]["club_ids"])
+
+        # Bare homonym club keys must be absent from LEAGUES
+        sa_clubs = set(LEAGUES["Saudi Pro League"]["clubs"])
+        mls_clubs = set(LEAGUES["MLS"]["clubs"])
+        self.assertNotIn("Al-Ahli", sa_clubs)
+        self.assertNotIn("Al-Ittihad", sa_clubs)
+        self.assertIn("Al-Ahli Saudi", sa_clubs)
+        self.assertIn("Al-Ittihad Jeddah", sa_clubs)
+        self.assertNotIn("Miami", mls_clubs)
+        self.assertIn("Inter Miami", mls_clubs)
+
+        # Verify false homonym players are excluded from all 8 previously contaminated daily puzzles
+        rows_by_day = {int(r["game_day"]): r for r in self.rows}
+        expected_exclusions = {
+            18: {"Fabio Cannavaro", "Olivier Kapo"},
+            27: {"Ricardo Quaresma"},
+            45: {"Julian Draxler", "Kaba Diawara"},
+            117: {"Hussein Yasser"},
+            161: {"Fabio Cannavaro"},
+            202: {"Matuzalém"},
+            245: {"Ewerthon"},
+            347: {"Kaba Diawara"},
+        }
+        for day, forbidden_players in expected_exclusions.items():
+            answers = set(json.loads(rows_by_day[day]["answer_names"]))
+            self.assertGreaterEqual(len(answers), MIN_ANSWERS, f"Day {day} below MIN_ANSWERS")
+            self.assertLessEqual(len(answers), MAX_ANSWERS, f"Day {day} above MAX_ANSWERS")
+            for bad_player in forbidden_players:
+                self.assertNotIn(
+                    bad_player,
+                    answers,
+                    f"False homonym player '{bad_player}' must be excluded from Day {day}",
+                )
+
+        # Verify valid Saudi Pro League and MLS players remain included
+        self.assertIn("Merih Demiral", json.loads(rows_by_day[18]["answer_names"]))
+        self.assertIn("N'Golo Kanté", json.loads(rows_by_day[27]["answer_names"]))
+        self.assertIn("Edouard Mendy", json.loads(rows_by_day[27]["answer_names"]))
+        self.assertIn("Neymar", json.loads(rows_by_day[45]["answer_names"]))
+        self.assertIn("Danilo Pereira", json.loads(rows_by_day[45]["answer_names"]))
+        self.assertIn("Moussa Diaby", json.loads(rows_by_day[45]["answer_names"]))
+        self.assertIn("Gonzalo Higuaín", json.loads(rows_by_day[202]["answer_names"]))
+        self.assertIn("Ashley Cole", self.engine.get_league_members("Chelsea", "MLS"))
+
+        # Verify all_clubs.json unification and daily_player_chain_games.csv normalization
+        with open(os.path.join(PROJECT_ROOT, "all_clubs.json"), encoding="utf-8") as f:
+            all_clubs = json.load(f)
+        ahli_18487 = [c for c in all_clubs if c.get("club_id") == 18487]
+        self.assertEqual(len(ahli_18487), 1)
+        self.assertEqual(ahli_18487[0]["name"], "Al-Ahli Saudi")
+        self.assertFalse(any(c.get("club_id") == "custom:club:al-ahli-saudi" for c in all_clubs))
+        self.assertFalse(any(c.get("name") == "Al-Ahli" for c in all_clubs))
+
+        import re
+
+        with open(
+            os.path.join(PROJECT_ROOT, "daily_player_chain_games.csv"), encoding="utf-8"
+        ) as f:
+            pc_text = f.read()
+        self.assertEqual(
+            re.findall(r"Al-Ahli(?! \(| Saudi)", pc_text),
+            [],
+            "daily_player_chain_games.csv must contain zero bare 'Al-Ahli' references",
+        )
+
+    def test_verifier_rejects_bare_homonym_club_key_and_false_league_answer(self):
+        """PuzzleVerifier logs an ERROR when LEAGUES contains a bare homonym key or a false league answer is present."""
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier._tat_engine = self.engine
+
+        # 1. Synthetic bare homonym club key in LEAGUES
+        poisoned_leagues = dict(LEAGUES)
+        poisoned_sa = dict(LEAGUES["Saudi Pro League"])
+        poisoned_sa["clubs"] = list(poisoned_sa["clubs"]) + ["Al-Ahli"]
+        poisoned_leagues["Saudi Pro League"] = poisoned_sa
+
+        with patch("build_this_and_that_datasets.LEAGUES", poisoned_leagues):
+            pool = verifier._compute_expected_this_and_that_pool(
+                "Played for Paris Saint-Germain",
+                "Played in the Saudi Pro League",
+                puzzle_num=45,
+            )
+        self.assertIsNone(pool)
+        homonym_errors = [
+            i
+            for i in verifier.issues
+            if i["severity"] == "ERROR" and "homonym" in i["message"].lower()
+        ]
+        self.assertTrue(
+            homonym_errors,
+            "Verifier must report an ERROR when LEAGUES contains bare 'Al-Ahli'",
+        )
+
+        # 2. Synthetic false league answer (Julian Draxler, player_id=85148, Al-Ahli Doha)
+        verifier2 = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier2._tat_engine = self.engine
+        fake_game_data = {
+            "category": "club_league",
+            "statement_a": "Played for Paris Saint-Germain",
+            "statement_b": "Played in the Saudi Pro League",
+            "answer_names": [
+                "Neymar",
+                "Kingsley Coman",
+                "Moussa Diaby",
+                "Georginio Wijnaldum",
+                "Julian Draxler",
+            ],
+            "valid_player_ids": [68290, 243714, 395516, 49499, 85148],
+            "answer_details": [],
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.load_this_and_that",
+            return_value=(fake_game_data, None),
+        ):
+            verifier2.audit_this_and_that(45)
+        unverified_errors = [
+            i
+            for i in verifier2.issues
+            if i["severity"] == "ERROR" and "Julian Draxler" in i["message"]
+        ]
+        self.assertTrue(
+            unverified_errors,
+            "Verifier must report an ERROR when false league answer Julian Draxler (85148) is injected",
+        )
+
     def test_backfilled_14_orphaned_legends_have_clubs_in_historical_careers_and_career_db(self):
         """All 14 backfilled custom:player:* honours legends have verified clubs in historical_careers.json and .player_career_db.pkl."""
         from scripts.nationality_utils import get_canonical_nationalities

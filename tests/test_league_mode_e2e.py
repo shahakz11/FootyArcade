@@ -10,6 +10,7 @@ import re
 import unicodedata
 import unittest
 from pathlib import Path
+from urllib.parse import urlparse
 
 from tests._playwright_e2e_helpers import PlaywrightE2ETestCase
 
@@ -805,6 +806,337 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                     844,
                     f"#guess-input pushed below 844px fold on {locale}: bottom={metrics['guessInput']['bottom']:.1f}px",
                 )
+
+    def test_lazy_boot_gating_skips_league_mode_script_on_non_league_routes(self):
+        """Plain daily, _d1, _p1, invalid-slug, and excluded club_connect+world-cup routes must not request footy-league-mode.min.js."""
+        non_league_routes: tuple[tuple[str, str], ...] = (
+            ("en_daily", "/games/top_transfers.html"),
+            ("es_daily", "/es/games/top_transfers.html"),
+            ("en_d1", "/games/top_transfers_d1.html"),
+            ("en_d1_with_league_param", "/games/top_transfers_d1.html?league=premier-league"),
+            ("invalid_slug", "/games/top_transfers.html?league=not-a-league"),
+            ("excluded_world_cup_club_connect", "/games/club_connect.html?league=world-cup"),
+        )
+
+        page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
+        league_script_requests: list[str] = []
+        page.on(
+            "request",
+            lambda req: (
+                league_script_requests.append(req.url)
+                if "footy-league-mode.min.js" in req.url
+                else None
+            ),
+        )
+
+        for label, route in non_league_routes:
+            with self.subTest(case=label, route=route):
+                guard.clear()
+                league_script_requests.clear()
+                page.goto(f"{self.base_url}{route}", wait_until="load")
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && document.getElementById('guess-input'))",
+                    timeout=10000,
+                )
+                self.assertEqual(
+                    league_script_requests,
+                    [],
+                    f"[{label}] Expected zero footy-league-mode.min.js requests on {route}, got: {league_script_requests}",
+                )
+                self.assertFalse(
+                    page.evaluate("() => Boolean(window.FootyLeagueMode)"),
+                    f"[{label}] window.FootyLeagueMode must not load on {route}",
+                )
+                self.assertEqual(
+                    page.locator("#fa-league-mode-bar").count(),
+                    0,
+                    f"[{label}] #fa-league-mode-bar must not mount on {route}",
+                )
+                guard.assert_no_errors(f"lazy-boot gating {label}")
+
+        # _p1 permalink route (intercepted locally because LocalStaticServer does not run firebase.json rewrites)
+        with self.subTest(
+            case="en_p1_with_league_param",
+            route="/games/top_transfers_p1.html?league=premier-league",
+        ):
+            p1_page, p1_guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
+            p1_league_requests: list[str] = []
+            p1_page.on(
+                "request",
+                lambda req: (
+                    p1_league_requests.append(req.url)
+                    if "footy-league-mode.min.js" in req.url
+                    else None
+                ),
+            )
+            base_html = (REPO_ROOT / "games" / "top_transfers.html").read_text(encoding="utf-8")
+            p1_payload = json.dumps(
+                {"puzzleId": 1, "data": _load_league_puzzle(LEAGUE_SLUG, "top_transfers", index=0)}
+            )
+            p1_page.route(
+                "**/games/top_transfers_p1.html*",
+                lambda route: route.fulfill(
+                    status=200,
+                    content_type="text/html; charset=utf-8",
+                    body=base_html,
+                ),
+            )
+            p1_page.route(
+                "**/games/puzzles/top_transfers/p1.json*",
+                lambda route: route.fulfill(
+                    status=200,
+                    content_type="application/json; charset=utf-8",
+                    body=p1_payload,
+                ),
+            )
+            p1_page.goto(
+                f"{self.base_url}/games/top_transfers_p1.html?league={LEAGUE_SLUG}",
+                wait_until="load",
+            )
+            p1_page.wait_for_function(
+                "() => Boolean(window.FootyUI && window.PUZZLE_NUMBER === 1 && document.getElementById('guess-input'))",
+                timeout=10000,
+            )
+            self.assertEqual(
+                p1_league_requests,
+                [],
+                f"Expected zero footy-league-mode.min.js requests on _p1 route, got: {p1_league_requests}",
+            )
+            self.assertFalse(
+                p1_page.evaluate("() => Boolean(window.FootyLeagueMode)"),
+                "window.FootyLeagueMode must not load on _p1 route",
+            )
+            p1_guard.assert_no_errors("lazy-boot gating en_p1")
+
+    def test_challenge_boot_signals_load_chunk_and_suppress_htp_modal(self):
+        """Positive challenge URL/sessionStorage signals on League Mode routes load /games/chunks/challenge- (HTTP 200) and suppress #how-to-play-modal."""
+        signal_cases: tuple[tuple[str, str, str | None, bool], ...] = (
+            (
+                "oc_query_param",
+                "/leagues/premier-league/top-transfers/?oc=OC1234",
+                None,
+                True,
+            ),
+            (
+                "mode_open_challenge",
+                "/leagues/premier-league/top-transfers/?mode=open-challenge",
+                None,
+                True,
+            ),
+            (
+                "session_storage_fa_oc_scope",
+                "/leagues/premier-league/top-transfers/",
+                "sessionStorage.setItem('fa_oc_scope_top_transfers_1', 'OC1234');",
+                True,
+            ),
+            (
+                "c_query_param",
+                f"/games/top_transfers.html?league={LEAGUE_SLUG}&c=test",
+                None,
+                False,
+            ),
+        )
+
+        for label, route, init_script, suppresses_htp in signal_cases:
+            with self.subTest(signal=label, route=route):
+                page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
+                if init_script:
+                    page.add_init_script(init_script)
+
+                with page.expect_response(
+                    lambda resp: "/games/chunks/challenge-" in resp.url and resp.status == 200,
+                    timeout=10000,
+                ) as resp_info:
+                    page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+
+                self.assertEqual(
+                    resp_info.value.status,
+                    200,
+                    f"[{label}] Expected HTTP 200 for /games/chunks/challenge- on {route}",
+                )
+                page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+                page.wait_for_function(
+                    "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active && window.FootyUI && window.FootyUI._challengeApi)",
+                    timeout=10000,
+                )
+                # Flush two animation frames so any scheduled HTP auto-open would have fired.
+                page.evaluate(
+                    "() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+                )
+
+                if suppresses_htp:
+                    htp_state = page.evaluate(
+                        """() => {
+                            const modal = document.getElementById('how-to-play-modal');
+                            return {
+                                exists: Boolean(modal),
+                                hidden: Boolean(modal && modal.classList.contains('hidden')),
+                                htpInit: Boolean(modal && modal.dataset && modal.dataset.htp),
+                            };
+                        }"""
+                    )
+                    self.assertTrue(htp_state["exists"], f"[{label}] #how-to-play-modal missing")
+                    self.assertTrue(
+                        htp_state["hidden"],
+                        f"[{label}] #how-to-play-modal must stay hidden when {label} is present",
+                    )
+                    self.assertFalse(
+                        htp_state["htpInit"],
+                        f"[{label}] autoInitHowToPlay must skip onboarding init when {label} is present",
+                    )
+                guard.assert_no_errors(f"challenge boot signal {label}")
+
+    def test_http_503_error_banner_recovery_actions_en_and_es(self):
+        """Under HTTP 503 on EN/ES query-param and static canonical pages, retry, hub, and daily recovery actions all work cleanly."""
+        recovery_routes: tuple[tuple[str, str, str, str, str, bool], ...] = (
+            (
+                "en_query_param",
+                f"/games/played_with.html?league={LEAGUE_SLUG}",
+                f"/games/league-packs/{LEAGUE_SLUG}/played_with/index.json",
+                f"/leagues/{LEAGUE_SLUG}/",
+                "/games/played_with.html",
+                False,
+            ),
+            (
+                "es_query_param",
+                f"/es/games/played_with.html?league={LEAGUE_SLUG}",
+                f"/games/league-packs/{LEAGUE_SLUG}/played_with/index.json",
+                f"/es/ligas/{LEAGUE_SLUG}/",
+                "/es/games/played_with.html",
+                False,
+            ),
+            (
+                "en_static_canonical",
+                f"/leagues/{LEAGUE_SLUG}/top-transfers/",
+                f"/games/league-packs/{LEAGUE_SLUG}/top_transfers/index.json",
+                f"/leagues/{LEAGUE_SLUG}/",
+                "/games/top_transfers.html",
+                True,
+            ),
+            (
+                "es_static_canonical",
+                f"/es/ligas/{LEAGUE_SLUG}/top-fichajes/",
+                f"/games/league-packs/{LEAGUE_SLUG}/top_transfers/index.json",
+                f"/es/ligas/{LEAGUE_SLUG}/",
+                "/es/games/top_transfers.html",
+                True,
+            ),
+        )
+
+        def _open_with_503(route: str, pack_index_path: str):
+            page, guard = self.open_isolated_page(
+                viewport={"width": 1280, "height": 800},
+                allowed_http_errors=[(503, pack_index_path)],
+                allowed_console_errors=[re.compile(r"status of 503\b")],
+            )
+            page.route(
+                f"**{pack_index_path}*",
+                lambda r: r.fulfill(status=503, content_type="application/json", body="{}"),
+            )
+            page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+            page.wait_for_selector("#fa-league-error-banner", state="visible", timeout=10000)
+            self.assertEqual(
+                page.locator("#fa-league-mode-bar").count(),
+                0,
+                f"Expected no #fa-league-mode-bar while 503 error banner is shown on {route}",
+            )
+            return page, guard
+
+        for (
+            label,
+            route,
+            pack_index_path,
+            expected_hub,
+            expected_daily,
+            is_static,
+        ) in recovery_routes:
+            # 1. Retry button clears banner, re-fetches pack, mounts bar, and activates League Mode
+            with self.subTest(case=label, action="retry"):
+                page, guard = _open_with_503(route, pack_index_path)
+                page.unroute(f"**{pack_index_path}*")
+                with page.expect_response(
+                    lambda resp, path=pack_index_path: path in resp.url and resp.status == 200,
+                    timeout=10000,
+                ):
+                    page.locator("#fa-lm-retry-btn").click()
+                page.wait_for_selector("#fa-league-error-banner", state="detached", timeout=10000)
+                page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+                page.wait_for_function(
+                    "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active)",
+                    timeout=10000,
+                )
+                active_league = page.evaluate("() => window.FootyLeagueMode.active.slug")
+                self.assertEqual(
+                    active_league,
+                    LEAGUE_SLUG,
+                    f"[{label}/retry] Expected active league {LEAGUE_SLUG}, got {active_league!r}",
+                )
+                guard.assert_no_errors(f"503 recovery {label} retry")
+
+            # 2. Hub link navigates to localized league hub
+            with self.subTest(case=label, action="hub"):
+                page, guard = _open_with_503(route, pack_index_path)
+                page.locator("#fa-lm-error-hub").click()
+                page.wait_for_url(f"**{expected_hub}", timeout=10000)
+                self.assertEqual(
+                    urlparse(page.url).path,
+                    expected_hub,
+                    f"[{label}/hub] Expected navigation to {expected_hub}, got {page.url}",
+                )
+                guard.assert_no_errors(f"503 recovery {label} hub")
+
+            # 3. Daily button falls back in place on query-param routes or redirects static canonical pages
+            with self.subTest(case=label, action="daily"):
+                page, guard = _open_with_503(route, pack_index_path)
+                page.locator("#fa-lm-error-daily").click()
+                if is_static:
+                    page.wait_for_url(f"**{expected_daily}", timeout=10000)
+                    parsed_url = urlparse(page.url)
+                    self.assertEqual(
+                        parsed_url.path,
+                        expected_daily,
+                        f"[{label}/daily] Expected static redirect to {expected_daily}, got {page.url}",
+                    )
+                    self.assertEqual(
+                        parsed_url.query,
+                        "",
+                        f"[{label}/daily] Expected clean daily query string, got {parsed_url.query!r}",
+                    )
+                    page.wait_for_function(
+                        "() => Boolean(window.FootyUI && document.getElementById('guess-input'))",
+                        timeout=10000,
+                    )
+                else:
+                    page.wait_for_selector(
+                        "#fa-league-error-banner", state="detached", timeout=10000
+                    )
+                    page.wait_for_function(
+                        "() => !window.location.search.includes('league=') && Boolean(document.getElementById('guess-input'))",
+                        timeout=10000,
+                    )
+                    parsed_url = urlparse(page.url)
+                    self.assertEqual(
+                        parsed_url.path,
+                        expected_daily,
+                        f"[{label}/daily] Expected in-place daily path {expected_daily}, got {page.url}",
+                    )
+                    self.assertNotIn(
+                        "league=",
+                        parsed_url.query,
+                        f"[{label}/daily] Expected ?league= stripped from URL, got {page.url}",
+                    )
+                    self.assertIsNone(
+                        page.evaluate(
+                            "() => (window.FootyLeagueMode ? window.FootyLeagueMode.active : null)"
+                        ),
+                        f"[{label}/daily] window.FootyLeagueMode.active must be null after daily fallback",
+                    )
+                self.assertEqual(
+                    page.locator("#fa-league-mode-bar").count(),
+                    0,
+                    f"[{label}/daily] #fa-league-mode-bar must not be present in daily mode",
+                )
+                guard.assert_no_errors(f"503 recovery {label} daily")
 
 
 if __name__ == "__main__":
