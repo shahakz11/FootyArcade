@@ -61,7 +61,7 @@ jobs:
     permissions:
       contents: write
     env:
-      TZ: "Asia/Jerusalem"
+      TZ: "UTC"
 
     steps:
       - name: Check out repository

@@ -69,8 +69,8 @@ class TestPlayedWithDateAndSelection(unittest.TestCase):
         mock_get_op_date.assert_called_once_with()
         self.assertEqual(result, datetime.date(2026, 12, 21))
 
-    def test_n_minus_2_date_cross_midnight_asia_jerusalem_window(self):
-        """Verifies get_n_minus_2_date() resolves from Asia/Jerusalem across winter (UTC+2) and DST (UTC+3) boundaries."""
+    def test_n_minus_2_date_cross_midnight_utc_window(self):
+        """Verifies get_n_minus_2_date() resolves from UTC across winter (IST) and summer (IDT) late-evening windows."""
         if rps is None or not hasattr(rps, "get_n_minus_2_date"):
             self.skipTest("render_played_with_short.get_n_minus_2_date not available")
         import types
@@ -78,28 +78,34 @@ class TestPlayedWithDateAndSelection(unittest.TestCase):
         import scripts.social_uploader_utils as social_uploader_utils
 
         cases = [
-            # Winter (IST, UTC+2): 22:30 UTC is already 00:30 next day in Asia/Jerusalem
+            # Winter (IST, UTC+2): 22:30 UTC stays on 2026-12-22 -> N-2 is 2026-12-20
             (
                 "winter_post_22_utc",
                 datetime.datetime(2026, 12, 22, 22, 30, tzinfo=datetime.UTC),
-                datetime.date(2026, 12, 21),
+                datetime.date(2026, 12, 20),
             ),
-            # Winter (IST, UTC+2): 21:30 UTC is still 23:30 same day in Asia/Jerusalem
+            # Winter (IST, UTC+2): 21:30 UTC stays on 2026-12-22 -> N-2 is 2026-12-20
             (
                 "winter_pre_22_utc",
                 datetime.datetime(2026, 12, 22, 21, 30, tzinfo=datetime.UTC),
                 datetime.date(2026, 12, 20),
             ),
-            # DST (IDT, UTC+3): 22:30 UTC is 01:30 next day in Asia/Jerusalem
+            # Summer (IDT, UTC+3): 22:30 UTC stays on 2026-07-15 -> N-2 is 2026-07-13
             (
                 "dst_post_22_utc",
                 datetime.datetime(2026, 7, 15, 22, 30, tzinfo=datetime.UTC),
-                datetime.date(2026, 7, 14),
+                datetime.date(2026, 7, 13),
             ),
-            # DST (IDT, UTC+3): 21:30 UTC is already 00:30 next day in Asia/Jerusalem
+            # Summer (IDT, UTC+3): 21:30 UTC stays on 2026-07-15 -> N-2 is 2026-07-13
             (
                 "dst_21_30_utc",
                 datetime.datetime(2026, 7, 15, 21, 30, tzinfo=datetime.UTC),
+                datetime.date(2026, 7, 13),
+            ),
+            # Post-midnight UTC rollover: 00:30 UTC on 2026-07-16 -> N-2 is 2026-07-14
+            (
+                "post_midnight_utc",
+                datetime.datetime(2026, 7, 16, 0, 30, tzinfo=datetime.UTC),
                 datetime.date(2026, 7, 14),
             ),
         ]

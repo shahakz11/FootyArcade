@@ -364,7 +364,7 @@ class TestDetectOutreachChanges(unittest.TestCase):
             ]
             jobs_by_run = {
                 502: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "cancelled"}],
-                501: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"}],
+                501: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"}],
             }
             with mock.patch(
                 "scripts.deploy_gas_outreach.urllib.request.urlopen",
@@ -400,7 +400,7 @@ class TestDetectOutreachChanges(unittest.TestCase):
                 ],
                 601: [
                     {"name": "Deploy Google Apps Script Backend", "conclusion": "success"},
-                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
                 ],
             }
             with mock.patch(
@@ -430,7 +430,7 @@ class TestDetectOutreachChanges(unittest.TestCase):
                 "scripts.deploy_gas_outreach.urllib.request.urlopen",
                 side_effect=_make_actions_api_urlopen(
                     [{"id": 701, "conclusion": "success", "head_sha": sha_backend_gas}],
-                    {701: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"}]},
+                    {701: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"}]},
                 ),
             ):
                 should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
@@ -465,6 +465,77 @@ class TestDetectOutreachChanges(unittest.TestCase):
             self.assertFalse(should_deploy)
             self.assertEqual(changed, [])
             self.assertEqual(source, "last_successful_deploy")
+
+    def test_secret_gated_skipped_outreach_run_does_not_advance_watermark(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend_gas, sha_outreach, sha_frontend = self._init_repo_with_history(
+                tmpdir
+            )
+            runs = [
+                {"id": 802, "conclusion": "success", "head_sha": sha_outreach},
+                {"id": 801, "conclusion": "success", "head_sha": sha_backend_gas},
+            ]
+            jobs_by_run = {
+                802: [
+                    {"name": "Deploy Google Apps Script Backend", "conclusion": "skipped"},
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                ],
+                801: [
+                    {"name": "Deploy Google Apps Script Backend", "conclusion": "success"},
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
+                ],
+            }
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+            ):
+                watermark = deploy_gas_outreach.fetch_last_successful_deploy_sha(
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                )
+            self.assertEqual(watermark, sha_backend_gas)
+
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["gas_outreach/Code.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+            # When only a skipped outreach run exists, watermark lookup returns None
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 803, "conclusion": "success", "head_sha": sha_outreach}],
+                    {803: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"}]},
+                ),
+            ):
+                self.assertIsNone(
+                    deploy_gas_outreach.fetch_last_successful_deploy_sha(
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        branch="main",
+                    )
+                )
+
+    def test_run_detect_changes_cli_passes_allow_skipped_false(self):
+        with mock.patch(
+            "scripts.deploy_gas_outreach._run_detect_changes_cli", return_value=0
+        ) as mock_cli:
+            rc = deploy_gas_outreach.run_detect_changes_cli(repo_dir=ROOT_DIR)
+        self.assertEqual(rc, 0)
+        self.assertFalse(mock_cli.call_args.kwargs["allow_skipped"])
 
 
 class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):

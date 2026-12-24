@@ -107,12 +107,12 @@ class TestInstagramDeduplication(unittest.TestCase):
     @patch("scripts.instagram_uploader._load_ledger")
     @patch("scripts.instagram_uploader.load_config")
     @patch("urllib.request.urlopen")
-    def test_instagram_utc_late_evening_converts_to_asia_jerusalem_date(
+    def test_instagram_utc_late_evening_stays_on_utc_date(
         self, mock_urlopen, mock_load_config, mock_load_ledger, _mock_mark
     ):
         """
-        A post published at 22:15 UTC on 2026-09-20 is 01:15 Asia/Jerusalem on 2026-09-21.
-        Checking operational date 2026-09-21 must match it.
+        A post published at 22:15 UTC on 2026-09-20 stays on UTC operational date 2026-09-20.
+        Checking operational date 2026-09-20 must match it and 2026-09-21 must not.
         """
         mock_load_ledger.return_value = {}
         mock_load_config.return_value = {"access_token": "fake_token", "ig_user_id": "12345"}
@@ -131,13 +131,13 @@ class TestInstagramDeduplication(unittest.TestCase):
         mock_resp.read.return_value = json.dumps(mock_api_data).encode("utf-8")
         mock_urlopen.return_value.__enter__.return_value = mock_resp
 
-        posted, url = is_already_posted("played_with", "2026-09-21", target_name="WHO AM I? #20")
+        posted, url = is_already_posted("played_with", "2026-09-20", target_name="WHO AM I? #20")
         self.assertTrue(posted)
         self.assertEqual(url, "https://www.instagram.com/reel/LateNight/")
 
-        # Should NOT match UTC date 2026-09-20
-        posted_prev, _ = is_already_posted("played_with", "2026-09-20", target_name="WHO AM I? #20")
-        self.assertFalse(posted_prev)
+        # Should NOT roll over to next UTC date 2026-09-21
+        posted_next, _ = is_already_posted("played_with", "2026-09-21", target_name="WHO AM I? #20")
+        self.assertFalse(posted_next)
 
     @patch("scripts.instagram_uploader.mark_as_posted")
     @patch("scripts.instagram_uploader._load_ledger")
@@ -354,7 +354,7 @@ class TestYouTubeDeduplication(unittest.TestCase):
         }
         return yt
 
-    def test_youtube_utc_late_evening_converts_to_asia_jerusalem_date(self):
+    def test_youtube_utc_late_evening_stays_on_utc_date(self):
         yt_mod = self._import_youtube_uploader()
         is_youtube_already_uploaded = yt_mod.is_youtube_already_uploaded
 
@@ -371,17 +371,17 @@ class TestYouTubeDeduplication(unittest.TestCase):
             ]
         )
 
-        # 21:30 UTC on 2026-09-20 is 00:30 IDT on 2026-09-21
+        # 21:30 UTC on 2026-09-20 stays on UTC date 2026-09-20
         uploaded, url = is_youtube_already_uploaded(
-            "played_with", target_name="WHO AM I? #20", date_str="2026-09-21", youtube=yt
+            "played_with", target_name="WHO AM I? #20", date_str="2026-09-20", youtube=yt
         )
         self.assertTrue(uploaded)
         self.assertEqual(url, "https://youtube.com/shorts/vid_late_night")
 
-        uploaded_prev, _ = is_youtube_already_uploaded(
-            "played_with", target_name="WHO AM I? #20", date_str="2026-09-20", youtube=yt
+        uploaded_next, _ = is_youtube_already_uploaded(
+            "played_with", target_name="WHO AM I? #20", date_str="2026-09-21", youtube=yt
         )
-        self.assertFalse(uploaded_prev)
+        self.assertFalse(uploaded_next)
 
     def test_youtube_game_patterns_fallback_for_played_with_this_and_that_linem_up(self):
         yt_mod = self._import_youtube_uploader()
