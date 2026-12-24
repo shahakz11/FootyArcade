@@ -560,16 +560,27 @@ class TestDetectOutreachChanges(unittest.TestCase):
             sha_initial, sha_backend_gas, sha_outreach, sha_frontend = self._init_repo_with_history(
                 tmpdir
             )
+            marker_step = deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP
             runs = [
-                {"id": 802, "conclusion": "success", "head_sha": sha_outreach},
-                {"id": 801, "conclusion": "success", "head_sha": sha_backend_gas},
+                {"id": 802, "event": "push", "conclusion": "success", "head_sha": sha_outreach},
+                {"id": 801, "event": "push", "conclusion": "success", "head_sha": sha_backend_gas},
             ]
             jobs_by_run = {
                 802: [
+                    {
+                        "name": "Detect Apps Script Changes & Validate GAS Config",
+                        "conclusion": "success",
+                        "steps": [{"name": marker_step, "conclusion": "success"}],
+                    },
                     {"name": "Deploy Google Apps Script Backend", "conclusion": "skipped"},
                     {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
                 ],
                 801: [
+                    {
+                        "name": "Detect Apps Script Changes & Validate GAS Config",
+                        "conclusion": "success",
+                        "steps": [{"name": marker_step, "conclusion": "skipped"}],
+                    },
                     {"name": "Deploy Google Apps Script Backend", "conclusion": "success"},
                     {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
                 ],
@@ -602,12 +613,28 @@ class TestDetectOutreachChanges(unittest.TestCase):
             self.assertEqual(changed, ["gas_outreach/Code.js"])
             self.assertEqual(source, "last_successful_deploy")
 
-            # When only a skipped outreach run exists, watermark lookup returns None
+            # When only a secret-gated skipped outreach run exists, watermark lookup returns None
             with mock.patch(
                 "scripts.deploy_gas_outreach.urllib.request.urlopen",
                 side_effect=_make_actions_api_urlopen(
-                    [{"id": 803, "conclusion": "success", "head_sha": sha_outreach}],
-                    {803: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"}]},
+                    [
+                        {
+                            "id": 803,
+                            "event": "push",
+                            "conclusion": "success",
+                            "head_sha": sha_outreach,
+                        }
+                    ],
+                    {
+                        803: [
+                            {
+                                "name": "Detect Apps Script Changes & Validate GAS Config",
+                                "conclusion": "success",
+                                "steps": [{"name": marker_step, "conclusion": "success"}],
+                            },
+                            {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                        ]
+                    },
                 ),
             ):
                 self.assertIsNone(
@@ -618,13 +645,49 @@ class TestDetectOutreachChanges(unittest.TestCase):
                     )
                 )
 
-    def test_run_detect_changes_cli_passes_allow_skipped_false(self):
+            # Normal no-op green run (marker step skipped) DOES advance outreach watermark
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(
+                    [
+                        {
+                            "id": 804,
+                            "event": "push",
+                            "conclusion": "success",
+                            "head_sha": sha_frontend,
+                        }
+                    ],
+                    {
+                        804: [
+                            {
+                                "name": "Detect Apps Script Changes & Validate GAS Config",
+                                "conclusion": "success",
+                                "steps": [{"name": marker_step, "conclusion": "skipped"}],
+                            },
+                            {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                        ]
+                    },
+                ),
+            ):
+                self.assertEqual(
+                    deploy_gas_outreach.fetch_last_successful_deploy_sha(
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        branch="main",
+                    ),
+                    sha_frontend,
+                )
+
+    def test_run_detect_changes_cli_passes_blocked_skip_step_name(self):
         with mock.patch(
             "scripts.deploy_gas_outreach._run_detect_changes_cli", return_value=0
         ) as mock_cli:
             rc = deploy_gas_outreach.run_detect_changes_cli(repo_dir=ROOT_DIR)
         self.assertEqual(rc, 0)
-        self.assertFalse(mock_cli.call_args.kwargs["allow_skipped"])
+        self.assertEqual(
+            mock_cli.call_args.kwargs["blocked_skip_step_name"],
+            deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP,
+        )
 
 
 class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
@@ -695,6 +758,19 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
         self.assertIn("OUTREACH_DEPLOYMENT_ID: ${{ secrets.OUTREACH_DEPLOYMENT_ID }}", detect_block)
         self.assertIn("OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}", detect_block)
         self.assertIn("OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}", detect_block)
+        self.assertIn(
+            f"- name: {deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP}",
+            detect_block,
+        )
+        self.assertIn("id: outreach_missing_secrets_marker", detect_block)
+        self.assertIn(
+            "steps.outreach_changes.outputs.deploy_gas_outreach == 'true'",
+            detect_block,
+        )
+        self.assertIn(
+            "steps.outreach_secrets.outputs.outreach_secrets_configured != 'true'",
+            detect_block,
+        )
 
         job_start = self.workflow_text.index("\n  deploy_gas_outreach:")
         job_end = self.workflow_text.index("\n  compile_and_stage:", job_start)

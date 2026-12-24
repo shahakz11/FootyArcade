@@ -17,6 +17,9 @@ CLASP_VERSION = "3.4.1"
 ZERO_SHA = "0000000000000000000000000000000000000000"
 DEFAULT_DEPLOY_WORKFLOW = "deploy.yml"
 MAX_WORKFLOW_RUNS_TO_INSPECT = 10
+WORKFLOW_RUNS_PER_PAGE = 30
+ALLOWED_DEPLOY_EVENTS = frozenset({"push", "schedule", "workflow_dispatch"})
+DETECT_CHANGES_JOB_NAME = "Detect Apps Script Changes & Validate GAS Config"
 
 
 def is_commit_reachable(sha: str, repo_dir: str = ROOT_DIR) -> bool:
@@ -49,6 +52,27 @@ def _github_api_get_json(url: str, headers: dict[str, str], timeout: int) -> dic
         return None
 
 
+def _has_blocked_skip_marker(
+    jobs: list[dict],
+    blocked_skip_step_name: str,
+    detect_job_name: str = DETECT_CHANGES_JOB_NAME,
+) -> bool:
+    """Return True when the detect_changes job executed the blocked-skip marker step."""
+    marker_step = (blocked_skip_step_name or "").strip()
+    if not marker_step:
+        return False
+    detect_job_names = {detect_job_name, "detect_changes"}
+    for job in jobs:
+        if (job.get("name") or "").strip() not in detect_job_names:
+            continue
+        for step in job.get("steps") or []:
+            if (step.get("name") or "").strip() == marker_step and step.get(
+                "conclusion"
+            ) == "success":
+                return True
+    return False
+
+
 def fetch_last_successful_deploy_sha(
     repo: str,
     token: str = "",
@@ -61,14 +85,20 @@ def fetch_last_successful_deploy_sha(
     job_name: str = "",
     max_runs: int = MAX_WORKFLOW_RUNS_TO_INSPECT,
     allow_skipped: bool = True,
+    blocked_skip_step_name: str = "",
 ) -> str | None:
-    """Query GitHub Actions API for the most recent successful push deploy commit.
+    """Query GitHub Actions API for the most recent successful deploy commit.
 
-    When ``job_name`` is provided, inspect recent completed push runs (bounded by
+    Filters workflow runs on ``branch`` to allowed deploy events (``push``,
+    ``schedule``, and ``workflow_dispatch``), ignoring ``pull_request`` and other
+    non-deploy events.
+
+    When ``job_name`` is provided, inspect recent completed deploy runs (bounded by
     ``max_runs``, capped at ``MAX_WORKFLOW_RUNS_TO_INSPECT``) via the Jobs API and
     return the latest ``head_sha`` where ``job_name`` concluded ``success``, or
-    (when ``allow_skipped`` is ``True``) where the overall run concluded ``success``
-    and ``job_name`` was ``skipped``. When ``allow_skipped`` is ``False``, only
+    (when ``allow_skipped`` is ``True``) where the overall run concluded ``success``,
+    ``job_name`` was ``skipped``, and ``detect_changes`` did not execute
+    ``blocked_skip_step_name``. When ``allow_skipped`` is ``False``, only
     ``job_conclusion == "success"`` advances the deployed watermark.
     """
     if not repo:
@@ -81,9 +111,8 @@ def fetch_last_successful_deploy_sha(
     query = urllib.parse.urlencode(
         {
             "branch": branch or "main",
-            "event": "push",
             "status": "completed" if target_job else "success",
-            "per_page": bounded_runs,
+            "per_page": max(bounded_runs, WORKFLOW_RUNS_PER_PAGE),
         }
     )
     url = f"{base_api_url}/repos/{repo}/actions/workflows/{workflow}/runs?{query}"
@@ -103,6 +132,9 @@ def fetch_last_successful_deploy_sha(
         for run in payload.get("workflow_runs", []):
             if current_run_id and str(run.get("id", "")) == str(current_run_id):
                 continue
+            run_event = (run.get("event") or "").strip()
+            if run_event and run_event not in ALLOWED_DEPLOY_EVENTS:
+                continue
             if run.get("conclusion") != "success":
                 continue
             head_sha = (run.get("head_sha") or "").strip()
@@ -114,6 +146,9 @@ def fetch_last_successful_deploy_sha(
     for run in payload.get("workflow_runs", []):
         run_id = run.get("id")
         if current_run_id and str(run_id or "") == str(current_run_id):
+            continue
+        run_event = (run.get("event") or "").strip()
+        if run_event and run_event not in ALLOWED_DEPLOY_EVENTS:
             continue
         if inspected_runs >= bounded_runs:
             break
@@ -128,12 +163,17 @@ def fetch_last_successful_deploy_sha(
             return None
 
         run_conclusion = run.get("conclusion")
-        for job in jobs_payload.get("jobs", []):
+        jobs = jobs_payload.get("jobs", [])
+        skip_blocked = _has_blocked_skip_marker(jobs, blocked_skip_step_name)
+        for job in jobs:
             if (job.get("name") or "").strip() != target_job:
                 continue
             job_conclusion = job.get("conclusion")
             if job_conclusion == "success" or (
-                allow_skipped and run_conclusion == "success" and job_conclusion == "skipped"
+                allow_skipped
+                and not skip_blocked
+                and run_conclusion == "success"
+                and job_conclusion == "skipped"
             ):
                 return head_sha
 
@@ -152,6 +192,7 @@ def resolve_push_base_sha(
     user_agent: str = "PlaymakerDeployDetector/1.0",
     job_name: str = "",
     allow_skipped: bool = True,
+    blocked_skip_step_name: str = "",
 ) -> tuple[str | None, str]:
     """Resolve the best reachable diff base commit for a push event."""
     api_sha = fetch_last_successful_deploy_sha(
@@ -163,6 +204,7 @@ def resolve_push_base_sha(
         user_agent=user_agent,
         job_name=job_name,
         allow_skipped=allow_skipped,
+        blocked_skip_step_name=blocked_skip_step_name,
     )
     if api_sha and is_commit_reachable(api_sha, repo_dir=repo_dir):
         return api_sha, "last_successful_deploy"
@@ -220,6 +262,7 @@ def detect_target_changes(
     job_name: str = "",
     allow_skipped: bool = True,
     auto_detect_gas: str = "",
+    blocked_skip_step_name: str = "",
 ) -> tuple[bool, list[str], str]:
     """Determine whether an Apps Script deployment should run for the given CI event."""
     if event_name == "workflow_dispatch":
@@ -240,6 +283,7 @@ def detect_target_changes(
             user_agent=user_agent,
             job_name=job_name,
             allow_skipped=allow_skipped,
+            blocked_skip_step_name=blocked_skip_step_name,
         )
         changed_files = list_changed_paths(
             current_sha=current_sha,
@@ -262,6 +306,7 @@ def run_detect_changes_cli(
     job_name: str = "",
     allow_skipped: bool = True,
     auto_detect_env_var: str = "DISPATCH_AUTO_DETECT_GAS",
+    blocked_skip_step_name: str = "",
 ) -> int:
     """Evaluate Apps Script deploy necessity from CI environment variables."""
     event_name = os.environ.get("EVENT_NAME", "").strip()
@@ -290,6 +335,7 @@ def run_detect_changes_cli(
         job_name=job_name,
         allow_skipped=allow_skipped,
         auto_detect_gas=auto_detect_gas,
+        blocked_skip_step_name=blocked_skip_step_name,
     )
 
     if changed_files:
