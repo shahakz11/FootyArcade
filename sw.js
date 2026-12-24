@@ -15,6 +15,7 @@ const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
   './manifest.json',
+  './es/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
   './games/tailwind.min.css?v=42',
@@ -22,8 +23,8 @@ const PRECACHE_ASSETS = [
   './games/fonts/material-symbols-outlined.woff2?v=42',
   './games/footy-shell.min.js?v=42',
   './games/footy-ui.min.js?v=42',
-  './games/chunks/chunk-H7BTG2CG.js',
-  './games/chunks/chunk-XBNODWIE.js',
+  './games/chunks/chunk-OGEZEZRW.js',
+  './games/chunks/chunk-OVSCSO45.js',
   './games/footy-lobby.min.js?v=42',
   './games/footy-sfx.min.js?v=42',
 ];
