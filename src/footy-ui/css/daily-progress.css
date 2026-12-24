@@ -162,19 +162,6 @@
   line-height: 1 !important;
 }
 
-.fa-daily-strip-share-btn--primary {
-  background: linear-gradient(90deg, var(--fa-cta-start) 0%, var(--fa-cta-end) 100%);
-  border-color: transparent;
-  color: var(--fa-cta-text);
-  font-weight: 800;
-  box-shadow: var(--fa-cta-shadow);
-}
-
-.fa-daily-strip-share-btn--primary:hover {
-  filter: brightness(1.06);
-  box-shadow: var(--fa-cta-shadow);
-}
-
 .fa-daily-strip-cta {
   min-height: 44px;
   border-radius: 0.75rem;
@@ -224,24 +211,6 @@
 .fa-daily-strip-cta-arrow {
   font-size: 14px !important;
   line-height: 1 !important;
-}
-
-.fa-daily-strip-done-badge {
-  border-radius: 0.75rem;
-  border: 1px solid var(--fa-badge-solved-border);
-  color: var(--fa-badge-solved-text);
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  min-height: 40px;
-  padding: 0.5rem 0.9rem;
-  background: var(--fa-badge-solved-bg);
-  display: inline-flex;
-  gap: 0.4rem;
-  font-family: var(--fa-font-mono);
-  letter-spacing: 0.05em;
 }
 
 @media (max-width: 639px) {

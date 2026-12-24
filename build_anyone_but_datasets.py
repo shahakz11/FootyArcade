@@ -201,55 +201,6 @@ def load_career_database():
     return build_player_career_database()
 
 
-def build_whitelist_lookups(data):
-    """
-    Build canonical player whitelist lookups from all_players.json records:
-      - players: canonical Name -> highest-market-value record
-      - by_id: str(player_id) -> record
-      - by_norm_name_nat: (normalize_search_text(name_or_alias), canon_nat) -> highest-market-value record
-    """
-    players = {}
-    by_id = {}
-    by_norm_name_nat = {}
-
-    for p in data:
-        raw_name = p.get("Name")
-        name = _clean_display_name(raw_name)
-        if not name:
-            continue
-        mv = float(p.get("MarketValue", 0) or 0)
-        nat = normalize_nationality(p.get("Nationality", ""))
-        pid = normalize_entity_id(p.get("player_id"))
-        rec = {
-            "name": name,
-            "nationality": nat,
-            "position": p.get("Position", ""),
-            "market_value": mv,
-            "player_id": pid,
-        }
-
-        if pid is not None:
-            pid_key = str(pid)
-            if pid_key not in by_id or mv > by_id[pid_key].get("market_value", 0.0):
-                by_id[pid_key] = rec
-
-        if name not in players or mv > players[name].get("market_value", 0.0):
-            players[name] = rec
-
-        if nat:
-            aliases = [name] + list(p.get("Aliases") or p.get("aliases") or [])
-            for alias in aliases:
-                norm_name = normalize_search_text(alias)
-                if not norm_name:
-                    continue
-                key = (norm_name, nat)
-                existing = by_norm_name_nat.get(key)
-                if existing is None or mv > existing.get("market_value", 0.0):
-                    by_norm_name_nat[key] = rec
-
-    return players, by_id, by_norm_name_nat
-
-
 def load_player_whitelist_with_lookups(whitelist_file=None):
     """Load all_players.json and return (players_by_name, by_id, by_norm_name_nat)."""
     if whitelist_file is None:

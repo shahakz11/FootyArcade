@@ -977,3 +977,13 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
     padding: 0.5rem 0.4rem;
   }
 }
+.fa-oc-active-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--fa-partial-text);
+  padding: 0 4px;
+}
+.fa-oc-active-hint[hidden] {
+  display: none;
+}

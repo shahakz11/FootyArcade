@@ -293,15 +293,23 @@ function createMockSheet(name, initialRows = []) {
   const setValueCalls = [];
   const setValuesCalls = [];
   const appendRowCalls = [];
+  const getRangeReadCalls = [];
+  let getDataRangeCalls = 0;
+  let cellsRead = 0;
   let clearContentsCalls = 0;
 
-  function makeRange(startRow, startCol, numRows = 1, numCols = 1) {
+  function makeRange(startRow, startCol, numRows = 1, numCols = 1, fromDataRange = false) {
     return {
       getValue() {
+        cellsRead += 1;
         const row = rows[startRow - 1] || [];
         return row[startCol - 1] !== undefined ? row[startCol - 1] : '';
       },
       getValues() {
+        cellsRead += numRows * numCols;
+        if (!fromDataRange) {
+          getRangeReadCalls.push({ row: startRow, col: startCol, numRows, numCols });
+        }
         const out = [];
         for (let r = 0; r < numRows; r++) {
           const row = rows[startRow - 1 + r] || [];
@@ -357,17 +365,20 @@ function createMockSheet(name, initialRows = []) {
     getName: () => name,
     getLastRow: () => rows.length,
     getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
-    getRange: (r, c, nr, nc) => makeRange(r, c, nr || 1, nc || 1),
-    getDataRange: () =>
-      makeRange(
+    getRange: (r, c, nr, nc) => makeRange(r, c, nr || 1, nc || 1, false),
+    getDataRange: () => {
+      getDataRangeCalls += 1;
+      return makeRange(
         1,
         1,
         Math.max(rows.length, 1),
         Math.max(
           rows.reduce((m, r) => Math.max(m, r.length), 0),
           1
-        )
-      ),
+        ),
+        true
+      );
+    },
     appendRow: (row) => {
       appendRowCalls.push([...row]);
       rows.push([...row]);
@@ -380,6 +391,13 @@ function createMockSheet(name, initialRows = []) {
     _setValueCalls: setValueCalls,
     _setValuesCalls: setValuesCalls,
     _appendRowCalls: appendRowCalls,
+    _getRangeReadCalls: getRangeReadCalls,
+    get _getDataRangeCalls() {
+      return getDataRangeCalls;
+    },
+    get _cellsRead() {
+      return cellsRead;
+    },
     get _clearContentsCalls() {
       return clearContentsCalls;
     },
@@ -389,7 +407,15 @@ function createMockSheet(name, initialRows = []) {
 function loadAnalyticsGas(
   initialSheets = {},
   scriptProps = {},
-  { fetchResponder = null, uiAvailable = false, lockAvailable = true } = {}
+  {
+    fetchResponder = null,
+    uiAvailable = false,
+    lockAvailable = true,
+    enableCache = false,
+    initialCache = null,
+    sheetsApi = null,
+    spreadsheetId = 'mock-spreadsheet-id',
+  } = {}
 ) {
   const sheets = {};
   for (const [k, v] of Object.entries(initialSheets)) {
@@ -398,6 +424,7 @@ function loadAnalyticsGas(
   const urlFetchCalls = [];
   const menuItems = [];
   const lockEvents = [];
+  const cacheStore = new Map(Object.entries(initialCache || {}));
   let lockHeld = false;
 
   const makeMockLock = (kind) => ({
@@ -413,6 +440,7 @@ function loadAnalyticsGas(
   });
 
   const mockSpreadsheet = {
+    getId: () => spreadsheetId,
     getSheetByName: (name) => sheets[name] || null,
     insertSheet: (name) => {
       sheets[name] = createMockSheet(name, []);
@@ -461,7 +489,21 @@ function loadAnalyticsGas(
       }),
     },
     CacheService: {
-      getScriptCache: () => ({ get: () => null, put: () => {} }),
+      getScriptCache: () =>
+        enableCache || initialCache
+          ? {
+              get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+              put: (k, v) => {
+                cacheStore.set(k, String(v));
+              },
+              remove: (k) => {
+                cacheStore.delete(k);
+              },
+              removeAll: (keys) => {
+                for (const k of keys || []) cacheStore.delete(k);
+              },
+            }
+          : { get: () => null, put: () => {} },
     },
     LockService: {
       getDocumentLock: () => makeMockLock('document'),
@@ -490,11 +532,14 @@ function loadAnalyticsGas(
     },
     Logger: { log: () => {} },
   };
+  if (sheetsApi) {
+    sandbox.Sheets = sheetsApi;
+  }
 
   const code = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
   const ctx = vm.createContext(sandbox);
   vm.runInContext(code, ctx);
-  return { ctx, sheets, urlFetchCalls, menuItems, lockEvents };
+  return { ctx, sheets, urlFetchCalls, menuItems, lockEvents, cacheStore };
 }
 
 // Test 5: google-apps-script.js increments Outreach_Referrals counter without raw visitor IDs
@@ -1481,6 +1526,496 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}, { lockAvailable =
 
   console.log(
     '  ✓ syncOutreachAttribution enforces ScriptLock (retryable: true) and batches updates in 1 setValues call per tab'
+  );
+}
+
+// ── 4. Events 6-Column Projection & Attribution Rollup Cache Tests ──────────
+
+function a1LettersToColIndex(letters) {
+  let num = 0;
+  for (let i = 0; i < letters.length; i++) {
+    num = num * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return num - 1;
+}
+
+function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false } = {}) {
+  const batchGetCalls = [];
+  const getCalls = [];
+  let batchGetCellsRead = 0;
+  const api = {
+    Spreadsheets: {
+      Values: {
+        get: (spreadsheetId, range) => {
+          getCalls.push({ spreadsheetId, range });
+          if (range === "'Events'!1:1") {
+            return { range, values: [eventsRows[0] ? eventsRows[0].slice() : []] };
+          }
+          return { range, values: [] };
+        },
+        batchGet: (spreadsheetId, opts) => {
+          batchGetCalls.push({ spreadsheetId, opts });
+          if (failBatchGet) {
+            throw new Error('Simulated Sheets v4 batchGet transient error');
+          }
+          if (typeof onBatchGet === 'function') {
+            return onBatchGet(spreadsheetId, opts);
+          }
+          const valueRanges = (opts.ranges || []).map((range) => {
+            const match = range.match(/!([A-Z]+)2:[A-Z]+$/);
+            assert.ok(match, `Unexpected A1 range format: ${range}`);
+            const colIdx = a1LettersToColIndex(match[1]);
+            const col = [];
+            for (let r = 1; r < eventsRows.length; r++) {
+              col.push(eventsRows[r][colIdx] !== undefined ? eventsRows[r][colIdx] : '');
+            }
+            batchGetCellsRead += col.length;
+            return { range, majorDimension: 'COLUMNS', values: [col] };
+          });
+          return { spreadsheetId, valueRanges };
+        },
+      },
+    },
+  };
+  return {
+    api,
+    batchGetCalls,
+    getCalls,
+    getBatchGetCellsRead: () => batchGetCellsRead,
+  };
+}
+
+// Test 14: computeOutreachAttributionRollup projects only 6 Events columns via Sheets v4 batchGet and never calls getDataRange
+{
+  const probe = loadAnalyticsGas();
+  const fullHeaders = probe.ctx.getEventsSheetHeaderConfig_().defaultHeaders;
+  const idxTs = fullHeaders.indexOf('Timestamp');
+  const idxEvent = fullHeaders.indexOf('Event Name');
+  const idxSource = fullHeaders.indexOf('URL Source');
+  const idxMedium = fullHeaders.indexOf('UTM Medium');
+  const idxCampaign = fullHeaders.indexOf('UTM Campaign');
+  const idxContent = fullHeaders.indexOf('UTM Content');
+
+  const makeEventRow = (ts, ev, src, med, camp, content) => {
+    const row = new Array(fullHeaders.length).fill('');
+    row[idxTs] = ts;
+    row[idxEvent] = ev;
+    row[idxSource] = src;
+    row[idxMedium] = med;
+    row[idxCampaign] = camp;
+    row[idxContent] = content;
+    return row;
+  };
+
+  const eventsRows = [
+    fullHeaders.slice(),
+    makeEventRow(
+      '2026-12-22T10:05:00.000Z',
+      'page_view',
+      'the_athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta'
+    ),
+    makeEventRow(
+      '2026-12-22T10:06:00.000Z',
+      'game_start',
+      'the_athletic',
+      'outreach_social_dm',
+      'partner_outreach_en',
+      'hero_cta'
+    ),
+    makeEventRow(
+      '2026-12-22T10:08:00.000Z',
+      'press_kit_download',
+      'panenka',
+      'outreach_web_form',
+      'partner_outreach_es',
+      'press_kit'
+    ),
+    makeEventRow('2026-12-22T10:09:00.000Z', 'page_view', 'google', 'organic', '', ''),
+  ];
+  const referralsRows = [
+    [
+      'UTC Date',
+      'UTM Source',
+      'UTM Medium',
+      'UTM Campaign',
+      'UTM Content',
+      'Locale',
+      'Path',
+      'Landings',
+      'Last Updated',
+    ],
+    [
+      '2026-12-22',
+      'the_athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta',
+      'en',
+      '/',
+      4,
+      '2026-12-22T10:00:00.000Z',
+    ],
+  ];
+
+  // 14a: Sheets v4 batchGet with cached Events headers (zero row-1 reads, 1 batchGet with 6 ranges)
+  const mockV4 = makeMockSheetsV4(eventsRows);
+  const v4Env = loadAnalyticsGas(
+    { Events: eventsRows, Outreach_Referrals: referralsRows },
+    {},
+    {
+      enableCache: true,
+      initialCache: { sheet_headers_v12_events: JSON.stringify(fullHeaders) },
+      sheetsApi: mockV4.api,
+      spreadsheetId: 'sheet-v4-test',
+    }
+  );
+  const v4Rollup = v4Env.ctx.computeOutreachAttributionRollup();
+
+  assert.strictEqual(
+    v4Env.sheets.Events._getDataRangeCalls,
+    0,
+    'computeOutreachAttributionRollup must NEVER call eventsSheet.getDataRange()'
+  );
+  assert.strictEqual(
+    v4Env.sheets.Events._cellsRead,
+    0,
+    'SpreadsheetApp Events reads must be 0 when headers are cached and Sheets v4 batchGet succeeds'
+  );
+  assert.strictEqual(mockV4.getCalls.length, 0, 'Cached Events headers must avoid Values.get');
+  assert.strictEqual(mockV4.batchGetCalls.length, 1, 'Must issue exactly 1 batchGet request');
+  assert.strictEqual(mockV4.batchGetCalls[0].spreadsheetId, 'sheet-v4-test');
+  assert.strictEqual(mockV4.batchGetCalls[0].opts.majorDimension, 'COLUMNS');
+  assert.deepStrictEqual(Array.from(mockV4.batchGetCalls[0].opts.ranges), [
+    "'Events'!A2:A",
+    "'Events'!B2:B",
+    "'Events'!U2:U",
+    "'Events'!AF2:AF",
+    "'Events'!AG2:AG",
+    "'Events'!AT2:AT",
+  ]);
+
+  // 14b: Fallback without Sheets v4 uses column-scoped getRange and matches v4 totals identically
+  const fallbackEnv = loadAnalyticsGas(
+    { Events: eventsRows, Outreach_Referrals: referralsRows },
+    {},
+    { enableCache: true, initialCache: { sheet_headers_v12_events: JSON.stringify(fullHeaders) } }
+  );
+  const fallbackRollup = fallbackEnv.ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(
+    fallbackEnv.sheets.Events._getDataRangeCalls,
+    0,
+    'Fallback must NEVER call eventsSheet.getDataRange()'
+  );
+  assert.strictEqual(
+    fallbackEnv.sheets.Events._getRangeReadCalls.length,
+    6,
+    'Fallback must read only the 6 required columns via column-scoped getRange'
+  );
+  for (const call of fallbackEnv.sheets.Events._getRangeReadCalls) {
+    assert.strictEqual(call.row, 2);
+    assert.strictEqual(call.numRows, 4);
+    assert.strictEqual(call.numCols, 1);
+  }
+  assert.deepStrictEqual(
+    JSON.parse(JSON.stringify(v4Rollup.totals)),
+    JSON.parse(JSON.stringify(fallbackRollup.totals))
+  );
+  assert.deepStrictEqual(
+    JSON.parse(JSON.stringify(v4Rollup.byPartner)),
+    JSON.parse(JSON.stringify(fallbackRollup.byPartner))
+  );
+  assert.deepStrictEqual(
+    JSON.parse(JSON.stringify(v4Rollup.bySegment)),
+    JSON.parse(JSON.stringify(fallbackRollup.bySegment))
+  );
+  assert.strictEqual(v4Rollup.totals.cookieless_landings, 4);
+  assert.strictEqual(v4Rollup.totals.consented_visits, 1);
+  assert.strictEqual(v4Rollup.totals.game_starts, 1);
+  assert.strictEqual(v4Rollup.totals.press_kit_downloads, 1);
+
+  console.log(
+    '  ✓ computeOutreachAttributionRollup projects 6 Events columns via 1 Sheets v4 batchGet (0 getDataRange calls) with exact fallback parity'
+  );
+}
+
+// Test 15: Ragged trailing-empty batchGet columns & Traffic Source / Source alias resolution
+{
+  const eventsRows = [
+    ['Timestamp', 'Event Name', 'Extra1', 'Traffic Source', 'UTM Medium', 'UTM Campaign'],
+    ['2026-12-22T10:00:00.000Z', 'page_view', 'x', 'the_athletic', 'outreach_email', 'camp_en'],
+    ['2026-12-22T10:01:00.000Z', 'game_start', 'x', 'the_athletic', 'outreach_email', ''],
+    ['2026-12-22T10:02:00.000Z', 'page_view', 'x', '', '', ''],
+  ];
+  const mockV4 = makeMockSheetsV4(eventsRows, {
+    onBatchGet: (spreadsheetId, opts) => {
+      assert.deepStrictEqual(Array.from(opts.ranges), [
+        "'Events'!A2:A",
+        "'Events'!B2:B",
+        "'Events'!D2:D",
+        "'Events'!E2:E",
+        "'Events'!F2:F",
+      ]);
+      // Simulate Sheets API omitting trailing empty cells in columns D, E, and F
+      return {
+        spreadsheetId,
+        valueRanges: [
+          {
+            range: "'Events'!A2:A",
+            majorDimension: 'COLUMNS',
+            values: [
+              ['2026-12-22T10:00:00.000Z', '2026-12-22T10:01:00.000Z', '2026-12-22T10:02:00.000Z'],
+            ],
+          },
+          {
+            range: "'Events'!B2:B",
+            majorDimension: 'COLUMNS',
+            values: [['page_view', 'game_start', 'page_view']],
+          },
+          {
+            range: "'Events'!D2:D",
+            majorDimension: 'COLUMNS',
+            values: [['the_athletic', 'the_athletic']],
+          },
+          {
+            range: "'Events'!E2:E",
+            majorDimension: 'COLUMNS',
+            values: [['outreach_email', 'outreach_email']],
+          },
+          {
+            range: "'Events'!F2:F",
+            majorDimension: 'COLUMNS',
+            values: [['camp_en']],
+          },
+        ],
+      };
+    },
+  });
+
+  const env = loadAnalyticsGas({ Events: eventsRows }, {}, { sheetsApi: mockV4.api });
+  const rollup = env.ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(env.sheets.Events._getDataRangeCalls, 0);
+  assert.strictEqual(mockV4.getCalls.length, 1, "Uncached headers read 'Events'!1:1 once");
+  assert.strictEqual(rollup.totals.consented_visits, 1);
+  assert.strictEqual(rollup.totals.game_starts, 1);
+  assert.strictEqual(rollup.byPartner.the_athletic.consented_visits, 1);
+  assert.strictEqual(rollup.byPartner.the_athletic.game_starts, 1);
+  assert.deepStrictEqual(Array.from(rollup.byPartner.the_athletic.campaigns), ['camp_en']);
+
+  console.log(
+    '  ✓ Ragged trailing-empty batchGet columns and Traffic Source alias resolve safely without dropping rows'
+  );
+}
+
+// Test 16: Transient Sheets v4 batchGet error falls back to column-scoped getRange (never getDataRange)
+{
+  const eventsRows = [
+    ['Timestamp', 'Event Name', 'Source', 'UTM Medium', 'UTM Campaign', 'UTM Content'],
+    [
+      '2026-12-22T12:00:00.000Z',
+      'press_kit_download',
+      'fourfourtwo',
+      'outreach_email',
+      'winter_push',
+      'sidebar',
+    ],
+  ];
+  const mockV4 = makeMockSheetsV4(eventsRows, { failBatchGet: true });
+  const env = loadAnalyticsGas({ Events: eventsRows }, {}, { sheetsApi: mockV4.api });
+  const rollup = env.ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(mockV4.batchGetCalls.length, 1);
+  assert.strictEqual(env.sheets.Events._getDataRangeCalls, 0);
+  assert.strictEqual(env.sheets.Events._getRangeReadCalls.length, 6);
+  assert.strictEqual(rollup.totals.press_kit_downloads, 1);
+  assert.strictEqual(rollup.byPartner.fourfourtwo.press_kit_downloads, 1);
+
+  console.log(
+    '  ✓ Transient Sheets v4 batchGet failure falls back cleanly to column-scoped getRange'
+  );
+}
+
+// Test 17: ScriptCache hit on repeated get_outreach_attribution, forceRefresh bypass, and runOutreachAttributionRollup cache refresh
+{
+  const eventsRows = [
+    ['Timestamp', 'Event Name', 'URL Source', 'UTM Medium', 'UTM Campaign', 'UTM Content'],
+    [
+      '2026-12-22T10:05:00.000Z',
+      'page_view',
+      'the_athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta',
+    ],
+  ];
+  const mockV4 = makeMockSheetsV4(eventsRows);
+  const env = loadAnalyticsGas(
+    { Events: eventsRows },
+    { ADMIN_API_TOKEN: 'admin-secret' },
+    { enableCache: true, sheetsApi: mockV4.api }
+  );
+
+  const post = (body) =>
+    JSON.parse(env.ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+
+  // Cold call populates ScriptCache
+  const res1 = post({ type: 'get_outreach_attribution', adminToken: 'admin-secret' });
+  assert.strictEqual(res1.status, 'success');
+  assert.strictEqual(res1.totals.consented_visits, 1);
+  assert.strictEqual(mockV4.batchGetCalls.length, 1);
+  assert.ok(
+    env.cacheStore.has('outreach_attribution_rollup_v1'),
+    'handleGetOutreachAttribution must populate ScriptCache'
+  );
+
+  // Mutate underlying Events sheet; warm cached call must return cached totals with 0 new Events reads
+  eventsRows.push([
+    '2026-12-22T10:06:00.000Z',
+    'game_start',
+    'the_athletic',
+    'outreach_email',
+    'partner_outreach_en',
+    'hero_cta',
+  ]);
+  env.sheets.Events._rows.push(eventsRows[eventsRows.length - 1]);
+
+  const res2 = post({ type: 'get_outreach_attribution', adminToken: 'admin-secret' });
+  assert.strictEqual(res2.status, 'success');
+  assert.strictEqual(res2.generatedAt, res1.generatedAt);
+  assert.strictEqual(res2.totals.game_starts, 0, 'Warm cache hit must not re-read Events');
+  assert.strictEqual(mockV4.batchGetCalls.length, 1, 'Zero new batchGet calls on cache hit');
+
+  // forceRefresh: true bypasses cache and refreshes it
+  const res3 = post({
+    type: 'get_outreach_attribution',
+    adminToken: 'admin-secret',
+    forceRefresh: true,
+  });
+  assert.strictEqual(res3.status, 'success');
+  assert.strictEqual(res3.totals.game_starts, 1, 'forceRefresh must recompute fresh Events totals');
+  assert.strictEqual(mockV4.batchGetCalls.length, 2);
+
+  // Mutate Events again, run scheduled rollup, and confirm subsequent get_outreach_attribution serves refreshed cache with 0 reads
+  eventsRows.push([
+    '2026-12-22T10:07:00.000Z',
+    'press_kit_download',
+    'the_athletic',
+    'outreach_email',
+    'partner_outreach_en',
+    'hero_cta',
+  ]);
+  env.sheets.Events._rows.push(eventsRows[eventsRows.length - 1]);
+
+  const runRes = env.ctx.runOutreachAttributionRollup();
+  assert.strictEqual(runRes.totals.press_kit_downloads, 1);
+  assert.strictEqual(mockV4.batchGetCalls.length, 3);
+
+  const res4 = post({ type: 'get_outreach_attribution', adminToken: 'admin-secret' });
+  assert.strictEqual(res4.totals.press_kit_downloads, 1);
+  assert.strictEqual(
+    mockV4.batchGetCalls.length,
+    3,
+    'runOutreachAttributionRollup must refresh ScriptCache for subsequent get_outreach_attribution calls'
+  );
+
+  console.log(
+    '  ✓ ScriptCache serves warm get_outreach_attribution with 0 Events reads, supports forceRefresh, and refreshes on daily rollup'
+  );
+}
+
+// Test 18: 10,000-row full-width Events benchmark verifies 11.5x+ cell-read reduction and exact parity
+{
+  const probe = loadAnalyticsGas();
+  const fullHeaders = probe.ctx.getEventsSheetHeaderConfig_().defaultHeaders;
+  assert.ok(fullHeaders.length >= 69, `Expected >= 69 Events columns, got ${fullHeaders.length}`);
+
+  const idxTs = fullHeaders.indexOf('Timestamp');
+  const idxEvent = fullHeaders.indexOf('Event Name');
+  const idxSource = fullHeaders.indexOf('URL Source');
+  const idxMedium = fullHeaders.indexOf('UTM Medium');
+  const idxCampaign = fullHeaders.indexOf('UTM Campaign');
+  const idxContent = fullHeaders.indexOf('UTM Content');
+
+  const NUM_ROWS = 10000;
+  const eventsRows = [fullHeaders.slice()];
+  const partnerPool = ['the_athletic', 'panenka', 'fourfourtwo', 'kicker'];
+  const convEvents = ['page_view', 'game_start', 'press_kit_download'];
+  for (let i = 0; i < NUM_ROWS; i++) {
+    const row = new Array(fullHeaders.length).fill('');
+    const day = String(1 + (i % 20)).padStart(2, '0');
+    const sec = String(i % 60).padStart(2, '0');
+    row[idxTs] = `2026-12-${day}T10:00:${sec}.000Z`;
+    if (i % 25 === 0) {
+      row[idxEvent] = convEvents[i % convEvents.length];
+      row[idxSource] = partnerPool[i % partnerPool.length];
+      row[idxMedium] = 'outreach_email';
+      row[idxCampaign] = 'partner_outreach_en';
+      row[idxContent] = i % 50 === 0 ? 'hero_cta' : 'press_kit';
+    } else {
+      row[idxEvent] = 'guess';
+      row[idxSource] = 'direct';
+      row[idxMedium] = 'organic';
+    }
+    eventsRows.push(row);
+  }
+
+  const mockV4 = makeMockSheetsV4(eventsRows);
+  const v4Env = loadAnalyticsGas(
+    { Events: eventsRows },
+    { ADMIN_API_TOKEN: 'bench-secret' },
+    {
+      enableCache: true,
+      initialCache: { sheet_headers_v12_events: JSON.stringify(fullHeaders) },
+      sheetsApi: mockV4.api,
+    }
+  );
+  const v4Cold = JSON.parse(
+    v4Env.ctx
+      .doPost({
+        postData: {
+          contents: JSON.stringify({
+            type: 'get_outreach_attribution',
+            adminToken: 'bench-secret',
+          }),
+        },
+      })
+      .getContent()
+  );
+  const coldCells = mockV4.getBatchGetCellsRead() + v4Env.sheets.Events._cellsRead;
+  assert.strictEqual(coldCells, NUM_ROWS * 6, 'Cold rollup must read exactly 60,000 Events cells');
+  assert.strictEqual(v4Env.sheets.Events._getDataRangeCalls, 0);
+
+  const v4Warm = JSON.parse(
+    v4Env.ctx
+      .doPost({
+        postData: {
+          contents: JSON.stringify({
+            type: 'get_outreach_attribution',
+            adminToken: 'bench-secret',
+          }),
+        },
+      })
+      .getContent()
+  );
+  const warmDeltaCells = mockV4.getBatchGetCellsRead() + v4Env.sheets.Events._cellsRead - coldCells;
+  assert.strictEqual(warmDeltaCells, 0, 'Warm cached call must read 0 Events cells');
+  assert.deepStrictEqual(v4Warm.totals, v4Cold.totals);
+
+  // Verify exact parity with column-scoped SpreadsheetApp fallback
+  const fbEnv = loadAnalyticsGas(
+    { Events: eventsRows },
+    {},
+    { enableCache: true, initialCache: { sheet_headers_v12_events: JSON.stringify(fullHeaders) } }
+  );
+  const fbRollup = fbEnv.ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(fbEnv.sheets.Events._cellsRead, NUM_ROWS * 6);
+  assert.strictEqual(fbEnv.sheets.Events._getDataRangeCalls, 0);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(fbRollup.totals)), v4Cold.totals);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(fbRollup.byPartner)), v4Cold.byPartner);
+
+  console.log(
+    `  ✓ 10,000-row x ${fullHeaders.length}-col benchmark read ${coldCells} cells cold (vs ${NUM_ROWS * fullHeaders.length} full-scan) and 0 cells warm with exact parity`
   );
 }
 
