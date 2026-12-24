@@ -1860,10 +1860,10 @@ jobs:
             r"(?m)^\s*shellcheck\s+",
             "repo-hygiene job must run pinned shellcheck via pre-commit instead of system shellcheck",
         )
-        self.assertIn(
+        self.assertNotIn(
             "python3 scripts/lint_composite_actions.py",
             hygiene_block,
-            "lint.yml repo-hygiene job must run python3 scripts/lint_composite_actions.py",
+            "lint.yml repo-hygiene job must run lint-composite-actions via pre-commit instead of unpinned python3 scripts/lint_composite_actions.py",
         )
         self.assertIn("sha256sum -c -", hygiene_block)
         self.assertIn("uses: actions/cache@", hygiene_block)
@@ -1905,6 +1905,7 @@ jobs:
             "trailing-whitespace",
             "end-of-file-fixer",
             "shellcheck",
+            "lint-composite-actions",
         ):
             self.assertIn(
                 hook_id,
@@ -1976,16 +1977,32 @@ jobs:
             r"entry:\s*bash -n[\s\S]*?files:\s*\\.\(sh\|command\)\$",
             "pre-commit config must include a bash -n hook targeting .sh and .command files",
         )
+        shellcheck_py_rev_match = re.search(
+            r"repo:\s*https://github\.com/shellcheck-py/shellcheck-py\n\s+rev:\s*v(\d+\.\d+\.\d+\.\d+)",
+            pre_commit_text,
+        )
+        self.assertIsNotNone(
+            shellcheck_py_rev_match,
+            ".pre-commit-config.yaml must pin shellcheck-py/shellcheck-py rev: vX.Y.Z.W",
+        )
+        assert shellcheck_py_rev_match is not None
+        shellcheck_py_ver = shellcheck_py_rev_match.group(1)
         self.assertRegex(
             pre_commit_text,
             r"- id: lint-composite-actions\n"
             r"\s+name: [^\n]+\n"
-            r"\s+entry: python3 scripts/lint_composite_actions\.py\n"
-            r"\s+language: system\n"
+            r"\s+entry: python scripts/lint_composite_actions\.py\n"
+            r"\s+language: python\n"
+            rf"\s+additional_dependencies: \[shellcheck-py=={re.escape(shellcheck_py_ver)}\]\n"
             r"\s+files: \^\\\.github/actions/\.\+/action\\\.ya\?ml\$",
-            "pre-commit config must include lint-composite-actions hook targeting .github/actions/*/action.y{ml,aml}",
+            "pre-commit config must run lint-composite-actions in a Python env with pinned shellcheck-py matching shellcheck-py/shellcheck-py rev",
         )
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        self.assertIn(
+            "pre-commit run lint-composite-actions --all-files",
+            agents_text,
+            "AGENTS.md must document pre-commit run lint-composite-actions --all-files in Verification Commands",
+        )
         self.assertIn(
             "python3 scripts/lint_composite_actions.py",
             agents_text,
