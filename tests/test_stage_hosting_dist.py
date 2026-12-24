@@ -883,6 +883,71 @@ class TestStageHostingDist(unittest.TestCase):
         self.assertEqual(_compute_live_today_puzzle_num(game_entry, date(2027, 7, 22)), 361)
         self.assertEqual(_compute_live_today_puzzle_num(game_entry, date(2027, 7, 23)), 362)
 
+    def test_verify_entity_hubs_rejects_missing_page_json_leak_slug_and_english_position(self):
+        """_verify_entity_hubs detects missing pages, raw JSON array leaks, raw competition slugs, and English positions on ES nation hubs."""
+        from scripts.stage_hosting_dist import _verify_entity_hubs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            self.assertEqual(_verify_entity_hubs(dist_dir), [])
+
+            # 1. Raw JSON array artifact '[&quot;'
+            milan_en = dist_dir / "clubs" / "ac-milan" / "index.html"
+            orig_milan = milan_en.read_text(encoding="utf-8")
+            milan_en.write_text(
+                orig_milan.replace("Luka Modrić", "[&quot;Luka Modrić&quot;]", 1),
+                encoding="utf-8",
+            )
+            errors = _verify_entity_hubs(dist_dir)
+            self.assertTrue(
+                any(
+                    "raw JSON array artifact" in err and "/clubs/ac-milan/" in err for err in errors
+                ),
+                f"Expected raw JSON artifact error, got: {errors}",
+            )
+
+            # 2. Raw competition slug in <td> cell
+            milan_en.write_text(
+                orig_milan.replace("Serie A</td>", "serie-a</td>", 1),
+                encoding="utf-8",
+            )
+            errors = _verify_entity_hubs(dist_dir)
+            self.assertTrue(
+                any("raw competition slug" in err and "/clubs/ac-milan/" in err for err in errors),
+                f"Expected raw competition slug error, got: {errors}",
+            )
+            milan_en.write_text(orig_milan, encoding="utf-8")
+
+            # 3. Untranslated English position on /es/selecciones/*/
+            alemania_es = dist_dir / "es" / "selecciones" / "alemania" / "index.html"
+            orig_alemania = alemania_es.read_text(encoding="utf-8")
+            alemania_es.write_text(
+                orig_alemania.replace("Defensa</td>", "Defender</td>", 1),
+                encoding="utf-8",
+            )
+            errors = _verify_entity_hubs(dist_dir)
+            self.assertTrue(
+                any(
+                    "untranslated English position" in err and "/es/selecciones/alemania/" in err
+                    for err in errors
+                ),
+                f"Expected untranslated English position error, got: {errors}",
+            )
+            alemania_es.write_text(orig_alemania, encoding="utf-8")
+
+            # 4. Missing entity hub file
+            milan_en.unlink()
+            errors = _verify_entity_hubs(dist_dir)
+            self.assertTrue(
+                any(
+                    "Missing entity hub page" in err and "clubs/ac-milan/index.html" in err
+                    for err in errors
+                ),
+                f"Expected missing entity hub page error, got: {errors}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
