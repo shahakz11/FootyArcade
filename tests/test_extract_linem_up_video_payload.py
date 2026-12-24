@@ -58,12 +58,27 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
             ]:
                 self.assertIn(key, payload, f"Day {day} missing key: {key}")
 
-            # Verify camelCase aliases
-            for camel_key in ["videoId", "gameDay", "homeClub", "awayClub", "outroCta"]:
-                self.assertIn(camel_key, payload, f"Day {day} missing camelCase alias: {camel_key}")
+            # Verify canonical snake_case keys only (zero camelCase aliases)
+            def _collect_camel_keys(obj, prefix=""):
+                found = []
+                if isinstance(obj, dict):
+                    for k, v in obj.items():
+                        path = f"{prefix}.{k}" if prefix else k
+                        if any(ch.isupper() for ch in k):
+                            found.append(path)
+                        found.extend(_collect_camel_keys(v, path))
+                elif isinstance(obj, list):
+                    for idx, item in enumerate(obj):
+                        found.extend(_collect_camel_keys(item, f"{prefix}[{idx}]"))
+                return found
+
+            self.assertEqual(
+                _collect_camel_keys(payload),
+                [],
+                f"Day {day} payload must contain only snake_case keys",
+            )
 
             self.assertEqual(payload["game_day"], day)
-            self.assertEqual(payload["gameDay"], day)
             self.assertTrue(payload["title"], f"Day {day} title must not be empty")
             self.assertGreater(payload["duration_sec"], 20.0, f"Day {day} duration too short")
 
@@ -80,7 +95,6 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
             prev_end = 0.0
             for idx, r in enumerate(rounds, 1):
                 self.assertEqual(r["round_index"], idx, f"Day {day} Round {idx} index mismatch")
-                self.assertEqual(r["roundIndex"], idx)
 
                 # Timing validation
                 start = r["start_sec"]
@@ -143,7 +157,6 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
 
                     # Portrait image path check (either locally cached under assets/portraits/ or TM CDN fallback)
                     img_url = p["image_url"]
-                    self.assertEqual(img_url, p["imageUrl"])
                     is_local_portrait = img_url.startswith("assets/portraits/")
                     is_tm_cdn = img_url.startswith("http") and "transfermarkt" in img_url.lower()
                     self.assertTrue(
@@ -160,10 +173,6 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
                     self.assertNotIn("KK", p["formatted_market_value"])
                     self.assertNotIn("MM", p["formatted_peak_market_value"])
                     self.assertNotIn("KK", p["formatted_peak_market_value"])
-                    self.assertEqual(p["formatted_market_value"], p["formattedMarketValue"])
-                    self.assertEqual(
-                        p["formatted_peak_market_value"], p["formattedPeakMarketValue"]
-                    )
 
     def test_tactical_gk_round_one_pairing(self):
         """Verifies that Round 1 is always the Goalkeeper battle between both clubs."""
@@ -187,10 +196,6 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
                 hl = r["player_left"]["is_hidden_starter"]
                 hr = r["player_right"]["is_hidden_starter"]
 
-                # Also verify camelCase
-                self.assertEqual(hl, r["player_left"]["isHiddenStarter"])
-                self.assertEqual(hr, r["player_right"]["isHiddenStarter"])
-
                 if hl:
                     home_hidden_count += 1
                 if hr:
@@ -208,7 +213,7 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
             )
 
     def test_decision_and_avatar_motion_assignment(self):
-        """Verifies that decision winning side directly matches avatarClip motion primitive."""
+        """Verifies that decision winning side directly matches avatar_clip motion primitive."""
         for day in range(1, 6):
             payload = self.extractor.extract_payload(game_day=day)
             for r in payload["rounds"]:
@@ -219,10 +224,8 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
                 self.assertIn(
                     selected_side, ("left", "right"), f"Day {day} R{idx} invalid selected_side"
                 )
-                self.assertEqual(decision["selectedSide"], selected_side)
 
                 clip = r["avatar_clip"]
-                self.assertEqual(r["avatarClip"], clip)
 
                 if selected_side == "left":
                     self.assertEqual(
@@ -245,7 +248,6 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
                 self.assertTrue(decision["stat_margin"])
                 self.assertNotIn("MM", decision["stat_margin"])
                 self.assertNotIn("KK", decision["stat_margin"])
-                self.assertEqual(decision["stat_margin"], decision["statMargin"])
 
     def test_club_crests_exist_on_disk(self):
         """Verifies that home and away club crest files exist on local filesystem."""
