@@ -1901,14 +1901,13 @@
     const pendingTimers = { polite: null, assertive: null };
     const pendingQueue = { polite: [], assertive: [] };
 
-    function canAccessDom() {
-      return Boolean(
+    const canAccessDom = () =>
+      Boolean(
         typeof document !== 'undefined' &&
-        document?.getElementById &&
+        document.getElementById &&
         document.createElement &&
         document.body?.appendChild
       );
-    }
 
     function ensureRegion(id, role, politeness) {
       if (!canAccessDom()) return null;
@@ -2062,16 +2061,8 @@
   })();
 
   const FootyDialog = (() => {
-    const FOCUSABLE_SELECTOR = [
-      'a[href]',
-      'area[href]',
-      'button:not([disabled])',
-      'input:not([disabled]):not([type="hidden"])',
-      'select:not([disabled])',
-      'textarea:not([disabled])',
-      '[tabindex]:not([tabindex="-1"])',
-      'details > summary:first-of-type',
-    ].join(', ');
+    const FOCUSABLE_SELECTOR =
+      'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
 
     const SKIP_INERT_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'TEMPLATE', 'NOSCRIPT']);
     const stack = [];
@@ -2419,36 +2410,30 @@
   }
 
   function resolveFocusElement(candidate) {
-    if (!candidate) return null;
-    if (typeof candidate === 'string') {
-      if (typeof document === 'undefined' || typeof document.querySelector !== 'function')
-        return null;
-      try {
-        return document.querySelector(candidate);
-      } catch (_) {
-        return null;
-      }
+    if (!candidate || typeof candidate !== 'string') return candidate || null;
+    try {
+      return typeof document !== 'undefined' ? document.querySelector?.(candidate) || null : null;
+    } catch (_) {
+      return null;
     }
-    return candidate;
   }
 
   function queryContainerFocusables(container, itemSelector) {
     if (!container) return [];
-    if (itemSelector && typeof container.querySelectorAll === 'function') {
-      let matches;
-      try {
-        matches = Array.from(container.querySelectorAll(itemSelector));
-      } catch (_) {
-        matches = [];
-      }
-      return matches.filter((el) => {
-        if (!el || el.disabled || el.isConnected === false) return false;
-        if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === '-1')
-          return false;
-        return FootyDialog.isElementVisible(el, container);
-      });
+    if (!itemSelector || !container.querySelectorAll)
+      return FootyDialog.getFocusableElements(container);
+    try {
+      return Array.from(container.querySelectorAll(itemSelector)).filter(
+        (el) =>
+          el &&
+          !el.disabled &&
+          el.isConnected !== false &&
+          el.getAttribute?.('tabindex') !== '-1' &&
+          FootyDialog.isElementVisible(el, container)
+      );
+    } catch (_) {
+      return [];
     }
-    return FootyDialog.getFocusableElements(container);
   }
 
   /**
@@ -2587,6 +2572,13 @@
     return result;
   }
 
+  function setFieldInvalid(field, errorId, isInvalid) {
+    if (!field) return;
+    const fn = isInvalid ? 'setAttribute' : 'removeAttribute';
+    field[fn]?.('aria-invalid', 'true');
+    if (!isInvalid || errorId) field[fn]?.('aria-describedby', errorId);
+  }
+
   function showGuessError(msg, elOrId = 'error-message') {
     const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
     if (el) {
@@ -2611,10 +2603,8 @@
     );
     const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
     const ensureTab = (el) => {
-      const has = el.hasAttribute
-        ? el.hasAttribute('tabindex')
-        : el.getAttribute?.('tabindex') != null;
-      if (!has) el.setAttribute?.('tabindex', '-1');
+      if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
+        el.setAttribute?.('tabindex', '-1');
     };
 
     // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
@@ -7491,16 +7481,8 @@
         statusEl.classList.add('hidden');
       }
     };
-    const setMessageInvalid = (isInvalid) => {
-      if (!messageEl) return;
-      if (isInvalid) {
-        messageEl.setAttribute?.('aria-invalid', 'true');
-        messageEl.setAttribute?.('aria-describedby', 'contact-status');
-      } else {
-        messageEl.removeAttribute?.('aria-invalid');
-        messageEl.removeAttribute?.('aria-describedby');
-      }
-    };
+    const setMessageInvalid = (isInvalid) =>
+      setFieldInvalid(messageEl, 'contact-status', isInvalid);
 
     messageEl?.addEventListener?.('input', () => {
       if (String(messageEl.value || '').trim()) {
@@ -12926,11 +12908,28 @@
         );
         errEl.classList?.remove('hidden');
       }
+      setFieldInvalid(input, 'fa-oc-form-error', true);
       input?.focus?.();
       return '';
     }
-    errEl?.classList?.add('hidden');
+    setFieldInvalid(input, 'fa-oc-form-error', false);
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList?.add('hidden');
+    }
     return cleaned;
+  }
+
+  function _bindOcNameInputValidation(input, errEl) {
+    input?.addEventListener?.('input', () => {
+      if (sanitizeChallengeName(input.value || '')) {
+        setFieldInvalid(input, 'fa-oc-form-error', false);
+        if (errEl) {
+          errEl.textContent = '';
+          errEl.classList?.add('hidden');
+        }
+      }
+    });
   }
 
   function _renderOcNameFields(inputId) {
@@ -12980,6 +12979,8 @@
     const input = _ocQ(card, 'fa-oc-name-input');
     const errEl = _ocQ(card, 'fa-oc-form-error');
     const submitBtn = _ocQ(card, 'fa-oc-submit-create-btn');
+
+    _bindOcNameInputValidation(input, errEl);
 
     if (form) {
       form.onsubmit = async (e) => {
@@ -13083,6 +13084,8 @@
     const input = _ocQ(card, 'fa-oc-join-name-input');
     const errEl = _ocQ(card, 'fa-oc-form-error');
     const peekBtn = _ocQ(card, 'fa-oc-peek-board-btn');
+
+    _bindOcNameInputValidation(input, errEl);
 
     if (peekBtn) {
       peekBtn.onclick = () => {
@@ -13277,8 +13280,14 @@
           ? `<div class="fa-oc-waiting-note">${escapeStatsHtml(_ocT('oc_waiting_friends', 'You’re on the board! Share the link to invite friends and refresh for live rankings.', '¡Ya estás en la tabla! Comparte el enlace para invitar amigos y actualiza para ver los resultados en vivo.'))}</div>`
           : '';
 
+      const boardRegionAria = _ocT(
+        'oc_leaderboard_region_aria',
+        'Open Challenge leaderboard',
+        'Clasificación del Reto Abierto'
+      );
+
       boardHtml =
-        `<div class="fa-oc-table-wrap">` +
+        `<div class="fa-oc-table-wrap fa-scroll-region" tabindex="0" role="region" aria-label="${escapeStatsHtml(boardRegionAria)}">` +
         `<table class="fa-oc-table" aria-label="${escapeStatsHtml(title)}">` +
         `<thead><tr>` +
         `<th scope="col">${escapeStatsHtml(_ocT('oc_col_rank', '#', '#'))}</th>` +
