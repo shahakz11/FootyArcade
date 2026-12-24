@@ -118,7 +118,7 @@ JOB_SPECS = [
         "title": "⚽ Playmaker 3: Midnight Firebase Deploy",
         "description": "Compiles daily puzzles and deploys Playmaker web app to Firebase Hosting",
         "workflow": "deploy.yml",
-        "body": {"ref": "main"},
+        "body": {"ref": "main", "inputs": {"auto_detect_gas": "true"}},
         "cron_display": "Every day at 3:00 AM Local (00:00 UTC)",
         "utc_hour": 0,
         "utc_minute": 0,
