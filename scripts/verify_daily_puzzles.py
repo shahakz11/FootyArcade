@@ -1753,8 +1753,9 @@ class PuzzleVerifier:
                 )
                 return None
             comp_ids = league_cfg.get("comp_ids", [])
-            has_index_pids = any(
-                bool(getattr(engine, "league_index_pids", {}).get(cid)) for cid in comp_ids
+            league_index_pids = getattr(engine, "league_index_pids", None)
+            has_index_pids = isinstance(league_index_pids, dict) and any(
+                bool(league_index_pids.get(cid)) for cid in comp_ids
             )
             if (
                 not league_cfg.get("roster_complete")
@@ -5741,11 +5742,11 @@ class PuzzleVerifier:
                     engine = self._get_tat_engine()
                     if engine is not None:
                         _comp_ids = _TAT_LEAGUES[matched_league_id].get("comp_ids", [])
+                        _league_index_pids = getattr(engine, "league_index_pids", None)
                         _indexed_pids = set()
-                        for _cid in _comp_ids:
-                            _indexed_pids.update(
-                                getattr(engine, "league_index_pids", {}).get(_cid, set())
-                            )
+                        if isinstance(_league_index_pids, dict):
+                            for _cid in _comp_ids:
+                                _indexed_pids.update(_league_index_pids.get(_cid, set()))
                         if _indexed_pids:
                             for ans, vpid in zip(answers, valid_ids):
                                 norm_vpid = _norm_ent_id(vpid)
