@@ -806,7 +806,8 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertEqual(es_manifest["status"], 200)
             self.assertEqual(es_manifest["lang"], "es")
             self.assertIn("/es/", es_manifest["start_url"])
-            guard.assert_no_errors("precached /es/manifest.json offline")
+
+            guard.assert_no_errors("precached es manifest")
 
             for route, expected_lang, expected_manifest in (
                 ("/leagues/premier-league/top-transfers/", "en", "/manifest.json"),

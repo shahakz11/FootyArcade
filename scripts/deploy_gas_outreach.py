@@ -64,6 +64,7 @@ REQUIRED_OAUTH_SCOPES = (
 
 OUTREACH_WATCHED_PATHS = ("gas_outreach/", ".clasp.json", "scripts/deploy_gas_outreach.py")
 DEPLOY_JOB_NAME = "Deploy Google Apps Script Outreach"
+MISSING_SECRETS_MARKER_STEP = "Skip Outreach Apps Script deploy (missing secrets)"
 USER_AGENT = "PlaymakerOutreachDeployDetector/1.0"
 DEPLOYMENT_ID_ENV = "OUTREACH_DEPLOYMENT_ID"
 WEBAPP_URL_ENV = "OUTREACH_WEBAPP_URL"
@@ -81,6 +82,7 @@ def fetch_last_successful_deploy_sha(
     timeout: int = 15,
     user_agent: str = USER_AGENT,
     job_name: str = DEPLOY_JOB_NAME,
+    blocked_skip_step_name: str = MISSING_SECRETS_MARKER_STEP,
 ) -> str | None:
     """Query GitHub Actions API for the most recent successful outreach deploy commit."""
     return _fetch_last_successful_deploy_sha(
@@ -93,7 +95,7 @@ def fetch_last_successful_deploy_sha(
         timeout=timeout,
         user_agent=user_agent,
         job_name=job_name,
-        allow_skipped=False,
+        blocked_skip_step_name=blocked_skip_step_name,
     )
 
 
@@ -109,6 +111,7 @@ def detect_outreach_changes(
     repo_dir: str = ROOT_DIR,
     job_name: str = DEPLOY_JOB_NAME,
     auto_detect_gas: str = "",
+    blocked_skip_step_name: str = MISSING_SECRETS_MARKER_STEP,
 ) -> tuple[bool, list[str], str]:
     """Determine whether Outreach Apps Script deployment should run for the given CI event."""
     return _detect_target_changes(
@@ -124,8 +127,8 @@ def detect_outreach_changes(
         repo_dir=repo_dir,
         user_agent=USER_AGENT,
         job_name=job_name,
-        allow_skipped=False,
         auto_detect_gas=auto_detect_gas,
+        blocked_skip_step_name=blocked_skip_step_name,
     )
 
 
@@ -139,8 +142,8 @@ def run_detect_changes_cli(repo_dir: str = ROOT_DIR) -> int:
         user_agent=USER_AGENT,
         repo_dir=repo_dir,
         job_name=DEPLOY_JOB_NAME,
-        allow_skipped=False,
         auto_detect_env_var="DISPATCH_AUTO_DETECT_GAS",
+        blocked_skip_step_name=MISSING_SECRETS_MARKER_STEP,
     )
 
 

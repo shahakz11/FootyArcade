@@ -185,7 +185,7 @@ async function runTests() {
   fetchCalls = [];
   pInput.value = 'me';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 210));
+  await new Promise((r) => setTimeout(r, 260));
   const meItems = playerDropdown.getCurrentItems();
   assert(
     meItems.length > 0 && meItems.some((p) => /Messi/i.test(p.Name)),
@@ -717,11 +717,22 @@ async function runTests() {
     `Expected Lionel Messi, got ${messiResolved && messiResolved.Name}`
   );
   assert(
-    fetchCalls.some((u) => u.includes('/players/me.json?v=13')),
-    'Non-hot prefix "Messi" should resolve via me.json'
+    fetchCalls.some((u) => u.includes('/players/mes.json?v=13')),
+    'Split prefix "Messi" should resolve via mes.json'
+  );
+
+  fetchCalls = [];
+  const dzekoResolved = await playerDropdown.resolveMatch('Dzeko');
+  assert(
+    dzekoResolved && /Džeko|Dzeko/i.test(dzekoResolved.Name),
+    `Expected Edin Džeko, got ${dzekoResolved && dzekoResolved.Name}`
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/dz.json?v=13')),
+    'Non-hot prefix "Dzeko" should resolve via dz.json'
   );
   console.log(
-    '✓ Test 15 passed: Adaptive resolveMatch resolves Diego Maradona, Marco Reus, De Bruyne (de_), Lê (le), and Messi (me)'
+    '✓ Test 15 passed: Adaptive resolveMatch resolves Diego Maradona, Marco Reus, De Bruyne (de_), Lê (le), Messi (mes), and Dzeko (dz)'
   );
 
   // 16. Offline manifest failure + Retry recovery on adaptive 4-char query
@@ -897,8 +908,13 @@ async function runTests() {
   );
   assert.strictEqual(
     FootyUI.FootyCatalog.isSplitPrefix('players', 'me'),
+    true,
+    '"me" must be classified as a split2 prefix'
+  );
+  assert.strictEqual(
+    FootyUI.FootyCatalog.isSplitPrefix('players', 'dz'),
     false,
-    '"me" must be classified as a terminal prefix'
+    '"dz" must be classified as a terminal prefix'
   );
   assert.strictEqual(
     FootyUI.FootyCatalog.isSplitPrefix('clubs', 'ma'),
@@ -955,29 +971,29 @@ async function runTests() {
   );
   console.log('✓ Test 20 passed: Cached prefix re-query renders within 40 ms');
 
-  // 21. Large player shard (>500 items, fr.json = 1,994 items) completes idle indexing and refreshes open dropdown
+  // 21. Large player shard (>500 items, fran.json = 1,335 items) completes idle indexing and refreshes open dropdown
   fetchCalls = [];
   pInput.value = 'frank';
   pInput.dispatchEvent({ type: 'input' });
   await new Promise((r) => setTimeout(r, 260));
   assert(
-    fetchCalls.some((u) => u.includes('/players/fr.json?v=13')),
-    'Query "frank" should load fr.json'
+    fetchCalls.some((u) => u.includes('/players/fran.json?v=13')),
+    'Query "frank" should load fran.json'
   );
   // Wait for any background idle indexing chunks to finish and refresh the open list
   await new Promise((r) => setTimeout(r, 120));
   const frankItems = playerDropdown.getCurrentItems();
   assert(
     frankItems.some((p) => /Frank Lampard/i.test(p.Name)),
-    `Expected Frank Lampard after fr.json indexing, got ${frankItems.map((p) => p.Name).join(', ')}`
+    `Expected Frank Lampard after fran.json indexing, got ${frankItems.map((p) => p.Name).join(', ')}`
   );
   assert.strictEqual(
     pList.classList.contains('hidden'),
     false,
-    'Dropdown must remain open after fr.json idle indexing completes'
+    'Dropdown must remain open after fran.json idle indexing completes'
   );
   console.log(
-    '✓ Test 21 passed: Large shard fr.json indexes cleanly and keeps dropdown results intact'
+    '✓ Test 21 passed: Large shard fran.json indexes cleanly and keeps dropdown results intact'
   );
 
   console.log('\n🎉 ALL SHARDED ASYNC CATALOG TESTS PASSED!');

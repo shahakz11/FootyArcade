@@ -650,9 +650,8 @@ class TestClaspDeployUtils(unittest.TestCase):
                 max_runs=25,
             )
         self.assertIsNone(sha)
-        self.assertIn(
-            f"per_page={clasp_deploy_utils.MAX_WORKFLOW_RUNS_TO_INSPECT}", recorded_urls[0]
-        )
+        self.assertIn(f"per_page={clasp_deploy_utils.WORKFLOW_RUNS_PER_PAGE}", recorded_urls[0])
+        self.assertNotIn("event=push", recorded_urls[0])
         jobs_calls = [url for url in recorded_urls if "/jobs" in url]
         self.assertEqual(len(jobs_calls), clasp_deploy_utils.MAX_WORKFLOW_RUNS_TO_INSPECT)
 
@@ -930,6 +929,274 @@ class TestClaspDeployUtils(unittest.TestCase):
             self.assertEqual(mock_detect.call_args.kwargs["auto_detect_gas"], "true")
             with open(gh_out, encoding="utf-8") as fh:
                 self.assertEqual(fh.read().strip(), "deploy_custom=true")
+
+    def test_fetch_last_successful_deploy_sha_omits_event_push_and_filters_events(self):
+        runs = [
+            {
+                "id": 950,
+                "event": "pull_request",
+                "conclusion": "success",
+                "head_sha": "sha_pr_ignored",
+            },
+            {
+                "id": 949,
+                "event": "merge_group",
+                "conclusion": "success",
+                "head_sha": "sha_merge_group_ignored",
+            },
+            {
+                "id": 948,
+                "event": "workflow_dispatch",
+                "conclusion": "success",
+                "head_sha": "sha_manual_dispatch",
+            },
+            {
+                "id": 947,
+                "event": "schedule",
+                "conclusion": "success",
+                "head_sha": "sha_schedule",
+            },
+            {
+                "id": 946,
+                "event": "push",
+                "conclusion": "success",
+                "head_sha": "sha_push",
+            },
+        ]
+        jobs_by_run = {
+            948: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}],
+            947: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}],
+            946: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}],
+        }
+
+        # Job-level lookup accepts workflow_dispatch and skips pull_request / merge_group without querying their jobs
+        recorded_urls: list[str] = []
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run, recorded_urls),
+        ):
+            sha_dispatch = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                job_name=deploy_gas.DEPLOY_JOB_NAME,
+            )
+        self.assertEqual(sha_dispatch, "sha_manual_dispatch")
+        self.assertNotIn("event=push", recorded_urls[0])
+        self.assertIn(f"per_page={clasp_deploy_utils.WORKFLOW_RUNS_PER_PAGE}", recorded_urls[0])
+        self.assertEqual(len(recorded_urls), 2)
+        self.assertIn("/actions/runs/948/jobs?per_page=100", recorded_urls[1])
+
+        # Schedule run advances watermark when newer workflow_dispatch did not succeed for the job
+        jobs_schedule = {
+            948: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "failure"}],
+            947: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}],
+        }
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_schedule),
+        ):
+            sha_schedule = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                job_name=deploy_gas.DEPLOY_JOB_NAME,
+            )
+        self.assertEqual(sha_schedule, "sha_schedule")
+
+        # Workflow-level lookup (no job_name) also ignores pull_request and accepts workflow_dispatch
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+        ):
+            sha_workflow = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+            )
+        self.assertEqual(sha_workflow, "sha_manual_dispatch")
+
+    def test_fetch_last_successful_deploy_sha_blocked_skip_marker_vs_noop_skip(self):
+        marker_step = deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP
+        runs = [
+            {
+                "id": 962,
+                "event": "push",
+                "conclusion": "success",
+                "head_sha": "sha_unprovisioned_skip",
+            },
+            {
+                "id": 961,
+                "event": "push",
+                "conclusion": "success",
+                "head_sha": "sha_noop_skip",
+            },
+            {
+                "id": 960,
+                "event": "push",
+                "conclusion": "success",
+                "head_sha": "sha_deployed",
+            },
+        ]
+        jobs_by_run = {
+            962: [
+                {
+                    "name": clasp_deploy_utils.DETECT_CHANGES_JOB_NAME,
+                    "conclusion": "success",
+                    "steps": [{"name": marker_step, "conclusion": "success"}],
+                },
+                {
+                    "name": deploy_gas_outreach.DEPLOY_JOB_NAME,
+                    "conclusion": "skipped",
+                },
+            ],
+            961: [
+                {
+                    "name": clasp_deploy_utils.DETECT_CHANGES_JOB_NAME,
+                    "conclusion": "success",
+                    "steps": [{"name": marker_step, "conclusion": "skipped"}],
+                },
+                {
+                    "name": deploy_gas_outreach.DEPLOY_JOB_NAME,
+                    "conclusion": "skipped",
+                },
+            ],
+            960: [
+                {
+                    "name": clasp_deploy_utils.DETECT_CHANGES_JOB_NAME,
+                    "conclusion": "success",
+                    "steps": [{"name": marker_step, "conclusion": "skipped"}],
+                },
+                {
+                    "name": deploy_gas_outreach.DEPLOY_JOB_NAME,
+                    "conclusion": "success",
+                },
+            ],
+        }
+
+        # Run 962 skipped due to missing-secrets marker -> skipped; run 961 is true no-op skip -> accepted
+        recorded_urls: list[str] = []
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run, recorded_urls),
+        ):
+            sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                job_name=deploy_gas_outreach.DEPLOY_JOB_NAME,
+                blocked_skip_step_name=marker_step,
+            )
+        self.assertEqual(sha, "sha_noop_skip")
+        # Zero extra API calls: 1 workflow runs call + 2 jobs calls (962, 961)
+        self.assertEqual(len(recorded_urls), 3)
+
+        # Without blocked_skip_step_name (e.g. deploy_gas), run 962 is not blocked
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+        ):
+            sha_unblocked = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                job_name=deploy_gas_outreach.DEPLOY_JOB_NAME,
+            )
+        self.assertEqual(sha_unblocked, "sha_unprovisioned_skip")
+
+    def test_workflow_dispatch_and_schedule_watermarks_prevent_redundant_frontend_redeploy(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _, _, sha_outreach, sha_frontend = _init_combined_repo(tmpdir)
+
+            for deploy_event in ("workflow_dispatch", "schedule"):
+                runs = [
+                    {
+                        "id": 971,
+                        "event": "pull_request",
+                        "conclusion": "success",
+                        "head_sha": sha_frontend,
+                    },
+                    {
+                        "id": 970,
+                        "event": deploy_event,
+                        "conclusion": "success",
+                        "head_sha": sha_outreach,
+                    },
+                ]
+                jobs_by_run = {
+                    970: [
+                        {"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"},
+                        {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
+                    ],
+                }
+                with mock.patch(
+                    "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                    side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+                ):
+                    should_gas, changed_gas, source_gas = deploy_gas.detect_gas_changes(
+                        event_name="push",
+                        current_sha=sha_frontend,
+                        before_sha=sha_outreach,
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        repo_dir=tmpdir,
+                    )
+                self.assertFalse(should_gas, msg=f"Unexpected GAS redeploy after {deploy_event}")
+                self.assertEqual(changed_gas, [])
+                self.assertEqual(source_gas, "last_successful_deploy")
+
+                with mock.patch(
+                    "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                    side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+                ):
+                    should_outreach, changed_outreach, source_outreach = (
+                        deploy_gas_outreach.detect_outreach_changes(
+                            event_name="push",
+                            current_sha=sha_frontend,
+                            before_sha=sha_outreach,
+                            repo="shahakz11/FootyArcade",
+                            token="ghs_test",
+                            repo_dir=tmpdir,
+                        )
+                    )
+                self.assertFalse(
+                    should_outreach, msg=f"Unexpected outreach redeploy after {deploy_event}"
+                )
+                self.assertEqual(changed_outreach, [])
+                self.assertEqual(source_outreach, "last_successful_deploy")
+
+    def test_run_detect_changes_cli_forwards_blocked_skip_step_name(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gh_out = os.path.join(tmpdir, "gh_output.txt")
+            env = {
+                "EVENT_NAME": "push",
+                "BEFORE_SHA": "",
+                "CURRENT_SHA": "HEAD",
+                "DISPATCH_CUSTOM": "",
+                "GITHUB_REPOSITORY": "shahakz11/FootyArcade",
+                "GITHUB_TOKEN": "ghs_test",
+                "GITHUB_REF_NAME": "main",
+                "GITHUB_RUN_ID": "101",
+                "GITHUB_OUTPUT": gh_out,
+            }
+            buf = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, env, clear=False),
+                mock.patch(
+                    "scripts.clasp_deploy_utils.detect_target_changes",
+                    return_value=(False, [], "last_successful_deploy"),
+                ) as mock_detect,
+                redirect_stdout(buf),
+            ):
+                rc = clasp_deploy_utils.run_detect_changes_cli(
+                    watched_paths=("gas_outreach/",),
+                    dispatch_env_var="DISPATCH_CUSTOM",
+                    output_key="deploy_custom",
+                    target_label="Custom Target",
+                    job_name=deploy_gas_outreach.DEPLOY_JOB_NAME,
+                    blocked_skip_step_name=deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP,
+                    repo_dir=tmpdir,
+                )
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                mock_detect.call_args.kwargs["blocked_skip_step_name"],
+                deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP,
+            )
 
 
 if __name__ == "__main__":
