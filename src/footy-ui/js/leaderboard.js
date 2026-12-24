@@ -685,7 +685,7 @@ function _ensureFullModalEl(lang) {
         fb.classList.add('is-ok');
       }
       trackEvent('daily_leaderboard_sync', {
-        games_count: localEntries.length,
+        daily_completed: localEntries.length,
         locale: curLang,
       });
       _state.snapshots.daily = null;
