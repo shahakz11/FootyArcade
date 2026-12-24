@@ -251,5 +251,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-24_player_chain": {
+    "game_id": "player_chain",
+    "date": "2026-12-24",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7722918189839190023",
+    "target_name": "Brazil & Shakhtar Donetsk",
+    "posted_at": "2026-12-24T17:07:24.234555+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
