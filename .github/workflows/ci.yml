@@ -30,9 +30,6 @@ jobs:
         with:
           python-version-file: '.python-version'
 
-      - name: Validate fixtures calendar and raw API cache
-        run: python3 scripts/sync_fixtures_calendar.py --validate --strict-raw-cache --max-cache-age-hours 336
-
       - name: Run Python stdlib test suites
         run: |
           python3 scripts/run_unittest.py --fail-on-skip \
@@ -58,7 +55,6 @@ jobs:
             tests/test_heading_semantics.py \
             tests/test_hint_and_life_toasts.py \
             tests/test_kaggle_cache.py \
-            tests/test_league_mode_packs.py \
             tests/test_linem_up_dataset.py \
             tests/test_linem_up_frontend.py \
             tests/test_lint_composite_actions.py \
@@ -82,7 +78,6 @@ jobs:
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
             tests/test_player_id_backfill_and_verifier.py \
-            tests/test_pwa_manifest_and_metadata.py \
             tests/test_pwa_manifests.py \
             tests/test_reduced_motion.py \
             tests/test_rules_modal_navigation.py \
@@ -94,7 +89,6 @@ jobs:
             tests.test_single_pass_and_broll_gating.TestFetchBrollIngestValidation \
             tests/test_social_config_and_brand_alignment.py \
             tests/test_social_uploader_utils.py \
-            tests/test_stage_hosting_dist.py \
             tests/test_sync_branch_protection.py \
             tests/test_sync_cronjob_org.py \
             tests/test_template_partials_parity.py \

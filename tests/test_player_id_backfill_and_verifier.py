@@ -443,6 +443,59 @@ class TestVerifierPlayerIdEnforcement(unittest.TestCase):
                 self.assertEqual(spy.call_count, 1)
             self.assertNotEqual(bpcd._read_career_db_fingerprint(pkl_path), fp1)
 
+    def test_career_db_atomic_write_prevents_concurrent_read_truncation(self):
+        """Atomic temp-file + os.replace writes must prevent readers from seeing truncated pickles."""
+        import pickle
+        import tempfile
+        import threading
+        import build_player_chain_datasets as bpcd
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pkl_path = os.path.join(tmp, ".player_career_db.pkl")
+            payload_v1 = (
+                {"Player": {f"Club {i}" for i in range(500)}},
+                {"Player": {"name": "Player", "nationality": "Spain", "position": "Midfield"}},
+                {},
+                {1: "Player"},
+                {1: {f"Club {i}" for i in range(500)}},
+            )
+            payload_v2 = (
+                {"Player": {f"Team {i}" for i in range(500)}},
+                {"Player": {"name": "Player", "nationality": "Spain", "position": "Midfield"}},
+                {},
+                {1: "Player"},
+                {1: {f"Team {i}" for i in range(500)}},
+            )
+            bpcd._atomic_write_career_db(pkl_path, payload_v1)
+            bpcd._write_career_db_fingerprint(pkl_path, "a" * 64)
+
+            read_errors = []
+            stop_reading = threading.Event()
+
+            def _reader():
+                while not stop_reading.is_set():
+                    try:
+                        with open(pkl_path, "rb") as f:
+                            loaded = pickle.load(f)
+                        if len(loaded) != 5:
+                            read_errors.append(f"Unexpected tuple length: {len(loaded)}")
+                    except Exception as exc:
+                        read_errors.append(f"{type(exc).__name__}: {exc}")
+
+            reader_thread = threading.Thread(target=_reader)
+            reader_thread.start()
+            try:
+                for i in range(40):
+                    bpcd._atomic_write_career_db(pkl_path, payload_v2 if i % 2 else payload_v1)
+                    bpcd._write_career_db_fingerprint(pkl_path, f"{i:064x}")
+            finally:
+                stop_reading.set()
+                reader_thread.join(timeout=5)
+
+            self.assertEqual(read_errors, [], f"Concurrent reader observed errors: {read_errors}")
+            leftover_tmps = [name for name in os.listdir(tmp) if name.endswith(".tmp")]
+            self.assertEqual(leftover_tmps, [], f"Temporary files leaked: {leftover_tmps}")
+
     def test_backfill_player_chain_filters_wrong_country_homonyms(self):
         import tempfile
         from scripts.player_id_backfill import (

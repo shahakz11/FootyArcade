@@ -13,6 +13,7 @@ import json
 import csv
 import hashlib
 import argparse
+import tempfile
 from collections import defaultdict
 from datetime import datetime
 
@@ -743,12 +744,44 @@ def compute_career_db_input_fingerprint(base_dir=None):
     return hasher.hexdigest()
 
 
-def _write_career_db_fingerprint(cache_path, fingerprint):
-    fp_path = _career_db_fingerprint_path(cache_path)
+def _atomic_write_career_db(cache_path, payload):
+    """Atomically write the pickled career DB via a same-directory temp file + os.replace."""
+    import pickle
+
+    abs_cache_path = os.path.abspath(cache_path)
+    parent_dir = os.path.dirname(abs_cache_path)
+    base_name = os.path.basename(abs_cache_path)
+    fd, tmp_path = tempfile.mkstemp(prefix=f".{base_name}.", suffix=".tmp", dir=parent_dir)
     try:
-        with open(fp_path, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "wb") as f:
+            pickle.dump(payload, f)
+            f.flush()
+        os.replace(tmp_path, abs_cache_path)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def _write_career_db_fingerprint(cache_path, fingerprint):
+    fp_path = os.path.abspath(_career_db_fingerprint_path(cache_path))
+    parent_dir = os.path.dirname(fp_path)
+    base_name = os.path.basename(fp_path)
+    tmp_path = None
+    try:
+        fd, tmp_path = tempfile.mkstemp(prefix=f".{base_name}.", suffix=".tmp", dir=parent_dir)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(f"{fingerprint}\n")
+            f.flush()
+        os.replace(tmp_path, fp_path)
     except Exception as e:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
         print(f"[build_player_career_database] Note: Failed to write fingerprint {fp_path}: {e}")
 
 
@@ -1139,10 +1172,7 @@ def build_player_career_database(cache_path=None):
     print(f"Total mapped players: {len(p_clubs)} ({len(entity_clubs)} distinct entities)")
     result = (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
     try:
-        import pickle
-
-        with open(cache_path, "wb") as f:
-            pickle.dump(result, f)
+        _atomic_write_career_db(cache_path, result)
         _write_career_db_fingerprint(cache_path, current_fp)
         print(f"[build_player_career_database] ✅ Cached career database to {cache_path}")
     except Exception as e:
@@ -1373,8 +1403,7 @@ def reconcile_cached_career_db(cache_path=None):
             p_clubs_rank[pname] = rank
 
     result = (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
-    with open(cache_path, "wb") as f:
-        pickle.dump(result, f)
+    _atomic_write_career_db(cache_path, result)
     _write_career_db_fingerprint(cache_path, compute_career_db_input_fingerprint(base_dir))
     return result
 
