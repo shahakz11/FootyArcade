@@ -1089,11 +1089,6 @@
     "market_value": 69400000
   },
   {
-    "club_id": "custom:club:caykur-rizespor",
-    "name": "Caykur Rizespor",
-    "market_value": 69315000
-  },
-  {
     "club_id": 533,
     "name": "Hoffenheim",
     "aliases": [
@@ -1473,11 +1468,6 @@
     "club_id": "custom:club:fatih-karagumruk",
     "name": "Fatih Karagümrük",
     "market_value": 41710000
-  },
-  {
-    "club_id": "custom:club:asociacion-atletica-argentinos-juniors",
-    "name": "Asociación Atlética Argentinos Juniors",
-    "market_value": 41700000
   },
   {
     "club_id": 1244,
@@ -2002,11 +1992,6 @@
       "Vasco da Gama"
     ],
     "market_value": 23068000
-  },
-  {
-    "club_id": "custom:club:atletico-nacional",
-    "name": "Atlético Nacional",
-    "market_value": 23025000
   },
   {
     "club_id": "custom:club:hamburg",
@@ -2774,11 +2759,6 @@
     "market_value": 12214600
   },
   {
-    "club_id": "custom:club:independiente-santa-fe",
-    "name": "Independiente Santa Fe",
-    "market_value": 12200000
-  },
-  {
     "club_id": "custom:club:wsg-tirol",
     "name": "WSG Tirol",
     "market_value": 12175000
@@ -2845,9 +2825,11 @@
     "club_id": 1030,
     "name": "Argentinos Jrs.",
     "aliases": [
-      "Argentinos Jrs"
+      "Argentinos Jrs",
+      "Asociación Atlética Argentinos Juniors",
+      "Argentinos Juniors"
     ],
-    "market_value": 11563800
+    "market_value": 41700000
   },
   {
     "club_id": 6890,
@@ -2993,7 +2975,10 @@
   {
     "club_id": 8172,
     "name": "Atl. Nacional",
-    "market_value": 10120000
+    "market_value": 23025000,
+    "aliases": [
+      "Atlético Nacional"
+    ]
   },
   {
     "club_id": "custom:club:obolon-kyiv",
@@ -4136,7 +4121,11 @@
   {
     "club_id": 126,
     "name": "C. Rizespor",
-    "market_value": 2593100
+    "market_value": 69315000,
+    "aliases": [
+      "Caykur Rizespor",
+      "Çaykur Rizespor Kulübü"
+    ]
   },
   {
     "club_id": "custom:club:libertad",
@@ -4944,7 +4933,10 @@
   {
     "club_id": 11648,
     "name": "Indep. Santa Fe",
-    "market_value": 925200
+    "market_value": 12200000,
+    "aliases": [
+      "Independiente Santa Fe"
+    ]
   },
   {
     "club_id": "custom:club:nk-celje",
@@ -22170,11 +22162,6 @@
   {
     "club_id": "custom:club:argentinos-bol",
     "name": "Argentinos Bol",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:argentinos-juniors",
-    "name": "Argentinos Juniors",
     "market_value": 0
   },
   {
@@ -201965,11 +201952,6 @@
   {
     "club_id": "custom:club:atvidaberg",
     "name": "Åtvidaberg",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:caykur-rizespor-kulubu",
-    "name": "Çaykur Rizespor Kulübü",
     "market_value": 0
   },
   {
