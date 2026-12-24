@@ -1444,12 +1444,14 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
         )
         for club_name in colliding_clubs:
             for expected_nat in ("Ireland", "Northern Ireland"):
-                row_num, row = next(
-                    (i, r)
+                row_num = next(
+                    i
                     for i, r in enumerate(rows, start=1)
                     if r["club"] == club_name and r["nationality"] == expected_nat
                 )
-                expected_players = json.loads(row["valid_players"])
+                expected_players = first_by_key[
+                    (normalize_text(club_name), normalize_text(expected_nat))
+                ]
                 for caption in (
                     f"Name ONE {expected_nat} player for {club_name} (No one else will say) ⚽️ #Shorts",
                     f"Name ONE {expected_nat} player to play for {club_name} that NO ONE ELSE in the comments will say.",
@@ -1462,24 +1464,25 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
                         f"Collision on row {row_num} ({club_name} / {expected_nat}) for {caption!r}",
                     )
 
-        # Verify clubs containing abbreviation periods (e.g. "R. Strasbourg", "1.FSV Mainz 05")
-        dotted_rows = [(idx, r) for idx, r in enumerate(rows, start=1) if "." in r["club"]]
-        self.assertTrue(dotted_rows, "Expected at least one dotted club name in Passport FC CSV")
-        for row_num, row in dotted_rows:
-            club = row["club"]
-            nat = row["nationality"]
-            expected_players = first_by_key[(normalize_text(club), normalize_text(nat))]
+        # Explicitly verify club names containing internal abbreviation periods
+        # (e.g. R. Strasbourg, 1.FSV Mainz 05) are not truncated at the dot
+        dot_club_rows = [r for r in rows if "." in r["club"]]
+        self.assertGreaterEqual(len(dot_club_rows), 1)
+        for sample in dot_club_rows:
+            club_name = sample["club"]
+            nat = sample["nationality"]
+            expected_players = first_by_key[(normalize_text(club_name), normalize_text(nat))]
             for caption in (
-                f"Name ONE {nat} player for {club} (No one else will say) ⚽️ #Shorts",
-                f"Name ONE {nat} player to play for {club} that NO ONE ELSE in the comments will say.",
-                f"Name ONE {nat} player for {club}.",
-                f"Nombra UN jugador de {nat} en {club} (Nadie más lo dirá) ⚽️ #Shorts",
+                f"Name ONE {nat} player for {club_name} (No one else will say) ⚽️ #Shorts",
+                f"Name ONE {nat} player to play for {club_name} that NO ONE ELSE in the comments will say.",
+                f"Name ONE {nat} player to play for {club_name}.",
+                f"Nombra UN jugador de {nat} en {club_name} (Nadie más lo dirá) ⚽️ #Shorts",
             ):
                 extracted = extract_pool_from_caption(caption, passport_pools)
                 self.assertEqual(
                     extracted,
                     expected_players,
-                    f"Dotted club row {row_num} ({club} / {nat}) failed for {caption!r}",
+                    f"Abbreviated club ({club_name} / {nat}) failed for {caption!r}",
                 )
 
         # Verify all multi-word and hyphenated nationalities in the CSV resolve in both EN and ES
