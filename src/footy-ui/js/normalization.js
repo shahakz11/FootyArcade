@@ -461,15 +461,9 @@ export function isClubMatch(guess, target) {
   if (!guess || !target) return false;
   const idG = _extractId(guess, 'club_id');
   const idT = _extractId(target, 'club_id');
-  let mixedId = false;
   if (idG !== null && idT !== null) {
     if (idG === idT) return true;
-    const isNum = (id) => /^\d+$/.test(id);
-    const isCust = (id) => id.startsWith('custom:club:');
-    const nG = isNum(idG);
-    const nT = isNum(idT);
-    if (nG && nT) return false;
-    mixedId = (nG && isCust(idT)) || (nT && isCust(idG));
+    if (/^\d+$/.test(idG) && /^\d+$/.test(idT)) return false;
   }
   const strG = _strOf(guess);
   const strT = _strOf(target);
@@ -477,17 +471,6 @@ export function isClubMatch(guess, target) {
   const normG = normalizeStr(strG);
   const normT = normalizeStr(strT);
   if (normG && normT && normG === normT) return true;
-  if (mixedId) {
-    if (
-      !_brState.test(strG.trim()) &&
-      !_brState.test(strT.trim()) &&
-      normG &&
-      normT &&
-      _stripClubAffixBase(normG) === _stripClubAffixBase(normT)
-    ) {
-      return true;
-    }
-  }
   const canonG = canonicalClub(strG);
   const canonT = canonicalClub(strT);
   return (

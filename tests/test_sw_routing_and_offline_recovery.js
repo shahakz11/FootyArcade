@@ -658,8 +658,14 @@ async function runTests() {
     assert.strictEqual(esQueue[0].puzzleId, 0);
     assert.strictEqual(esQueue[0].url, 'https://playmaker.best/es/offline.html');
 
-    // EN archive suffix exclusion: _d1-_d7 and combined _dN_pM archive entries must not render
-    // duplicate buttons, inflate cached_game_count, or emit archive slugs in to_game
+    // EN archive suffix grouping: _d1-_d7 and combined _dN_pM archive entries map to base game IDs
+    // with localized titles, prefer canonical daily routes when present, never create duplicates,
+    // and never emit archive slugs in to_game
+    const archiveCatalog = [
+      ...sampleCatalog,
+      { id: 'top_scorers', name: 'Top Scorers', name_es: 'Máximos Goleadores' },
+      { id: 'linem_up', name: "Lin'em Up", name_es: 'Once Inicial' },
+    ];
     const enArchiveRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: [
         'https://playmaker.best/games/top_transfers.html',
@@ -673,15 +679,15 @@ async function runTests() {
         'https://playmaker.best/games/club_connect_d7.html',
         'https://playmaker.best/games/top_scorers_d1_p9.html',
       ],
-      gamesCatalog: sampleCatalog,
+      gamesCatalog: archiveCatalog,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/offline.html',
     });
     assert.strictEqual(enArchiveRes.cachedWrap.hidden, false);
     assert.strictEqual(
       enArchiveRes.cachedList.children.length,
-      2,
-      'EN must exclude _d1-_d7 and _dN_pM archive routes and keep canonical + _p9 routes'
+      3,
+      'EN must group _d1-_d7 and _dN_pM archive routes under base game IDs without duplicates'
     );
     assert.strictEqual(
       enArchiveRes.cachedList.children[0].href,
@@ -696,14 +702,19 @@ async function runTests() {
       `/games/club_connect.html${RECOVERY_QS}`
     );
     assert.strictEqual(enArchiveRes.cachedList.children[1].children[0].textContent, 'Club Connect');
+    assert.strictEqual(
+      enArchiveRes.cachedList.children[2].href,
+      `/games/top_scorers_d4.html${RECOVERY_QS}`
+    );
+    assert.strictEqual(enArchiveRes.cachedList.children[2].children[0].textContent, 'Top Scorers');
     enArchiveRes.cachedList.children[0].click();
     enArchiveRes.cachedList.children[1].click();
+    enArchiveRes.cachedList.children[2].click();
     const enArchiveQueue = JSON.parse(enArchiveRes.store.playmaker_offline_telemetry_queue);
-    assert.strictEqual(enArchiveQueue[0].params.cached_game_count, 2);
+    assert.strictEqual(enArchiveQueue[0].params.cached_game_count, 3);
     assert.strictEqual(enArchiveQueue[1].params.to_game, 'top_transfers');
-    assert.strictEqual(enArchiveQueue[1].params.cached_game_count, 2);
     assert.strictEqual(enArchiveQueue[2].params.to_game, 'club_connect');
-    assert.strictEqual(enArchiveQueue[2].params.cached_game_count, 2);
+    assert.strictEqual(enArchiveQueue[3].params.to_game, 'top_scorers');
     for (const ev of enArchiveQueue) {
       if (ev.params && ev.params.to_game) {
         assert.ok(
@@ -713,27 +724,30 @@ async function runTests() {
       }
     }
 
-    // Archive-only cache entry (no canonical daily page cached): hides cached games list and logs 0
+    // Archive-only cache entry links directly to cached archive page with localized base title
     const enArchiveOnlyRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: [
         'https://playmaker.best/games/top_scorers_d1.html',
         'https://playmaker.best/games/top_scorers_d1_p9.html',
       ],
-      gamesCatalog: sampleCatalog,
+      gamesCatalog: archiveCatalog,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/offline.html',
     });
+    assert.strictEqual(enArchiveOnlyRes.cachedWrap.hidden, false);
+    assert.strictEqual(enArchiveOnlyRes.cachedList.children.length, 1);
     assert.strictEqual(
-      enArchiveOnlyRes.cachedWrap.hidden,
-      true,
-      'Archive-only cache must not render broken links to uncached canonical daily pages'
+      enArchiveOnlyRes.cachedList.children[0].href,
+      `/games/top_scorers_d1.html${RECOVERY_QS}`
     );
-    assert.strictEqual(enArchiveOnlyRes.cachedList.children.length, 0);
+    assert.strictEqual(
+      enArchiveOnlyRes.cachedList.children[0].children[0].textContent,
+      'Top Scorers'
+    );
     const enArchiveOnlyQueue = JSON.parse(enArchiveOnlyRes.store.playmaker_offline_telemetry_queue);
-    assert.strictEqual(enArchiveOnlyQueue[0].params.cached_game_count, 0);
+    assert.strictEqual(enArchiveOnlyQueue[0].params.cached_game_count, 1);
 
-    // ES archive suffix exclusion: _d1-_d7 and combined _dN_pM archive entries must be excluded
-    // while canonical daily and _p9 permalink routes still resolve localized Spanish titles
+    // ES archive suffix grouping: _d1-_d7 and combined _dN_pM map to localized Spanish titles
     const esArchiveRes = await runOfflinePageScript(OFFLINE_ES_HTML, {
       cachedUrls: [
         'https://playmaker.best/es/',
@@ -748,7 +762,7 @@ async function runTests() {
         'https://playmaker.best/es/games/club_connect_d7.html',
         'https://playmaker.best/es/games/club_connect_d1_p9.html',
       ],
-      gamesCatalog: sampleCatalog,
+      gamesCatalog: archiveCatalog,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/es/offline.html',
     });
@@ -756,8 +770,8 @@ async function runTests() {
     assert.strictEqual(esArchiveRes.cachedWrap.hidden, false);
     assert.strictEqual(
       esArchiveRes.cachedList.children.length,
-      2,
-      'ES must exclude _d1-_d7 and _dN_pM archive routes and keep canonical + _p9 routes'
+      3,
+      'ES must group _d1-_d7 and _dN_pM archive routes under localized base game IDs'
     );
     assert.strictEqual(
       esArchiveRes.cachedList.children[0].href,
@@ -772,14 +786,22 @@ async function runTests() {
       esArchiveRes.cachedList.children[1].children[0].textContent,
       'Conecta Clubes'
     );
+    assert.strictEqual(
+      esArchiveRes.cachedList.children[2].href,
+      `/es/games/top_scorers_d4.html${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      esArchiveRes.cachedList.children[2].children[0].textContent,
+      'Máximos Goleadores'
+    );
     esArchiveRes.cachedList.children[0].click();
     esArchiveRes.cachedList.children[1].click();
+    esArchiveRes.cachedList.children[2].click();
     const esArchiveQueue = JSON.parse(esArchiveRes.store.playmaker_offline_telemetry_queue);
-    assert.strictEqual(esArchiveQueue[0].params.cached_game_count, 2);
+    assert.strictEqual(esArchiveQueue[0].params.cached_game_count, 3);
     assert.strictEqual(esArchiveQueue[1].params.to_game, 'top_transfers');
-    assert.strictEqual(esArchiveQueue[1].params.cached_game_count, 2);
     assert.strictEqual(esArchiveQueue[2].params.to_game, 'club_connect');
-    assert.strictEqual(esArchiveQueue[2].params.cached_game_count, 2);
+    assert.strictEqual(esArchiveQueue[3].params.to_game, 'top_scorers');
     for (const ev of esArchiveQueue) {
       if (ev.params && ev.params.to_game) {
         assert.ok(
@@ -788,6 +810,80 @@ async function runTests() {
         );
       }
     }
+
+    // EN & ES League Mode route discovery (including optional index.html suffix and hub exclusion)
+    const enLeagueRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
+      cachedUrls: [
+        'https://playmaker.best/leagues/index.html',
+        'https://playmaker.best/leagues/premier-league/index.html',
+        'https://playmaker.best/leagues/premier-league/top-transfers/',
+        'https://playmaker.best/leagues/premier-league/top-transfers/index.html',
+        'https://playmaker.best/leagues/world-cup/linem-up/index.html',
+        'https://playmaker.best/leagues/world-cup/club-connect/',
+        'https://playmaker.best/es/ligas/la-liga/top-fichajes/',
+      ],
+      gamesCatalog: archiveCatalog,
+      initialStorage: { playmaker_cookie_consent: 'granted' },
+      href: 'https://playmaker.best/offline.html',
+    });
+    assert.strictEqual(enLeagueRes.cachedWrap.hidden, false);
+    assert.strictEqual(enLeagueRes.cachedList.children.length, 2);
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[0].href,
+      `/leagues/premier-league/top-transfers/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[0].children[0].textContent,
+      'Premier League · Top Transfers'
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[1].href,
+      `/leagues/world-cup/linem-up/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[1].children[0].textContent,
+      "World Cup · Lin'em Up"
+    );
+    enLeagueRes.cachedList.children[0].click();
+    const enLeagueQueue = JSON.parse(enLeagueRes.store.playmaker_offline_telemetry_queue);
+    assert.strictEqual(enLeagueQueue[0].params.cached_game_count, 2);
+    assert.strictEqual(enLeagueQueue[1].params.to_game, 'premier-league/top_transfers');
+
+    const esLeagueRes = await runOfflinePageScript(OFFLINE_ES_HTML, {
+      cachedUrls: [
+        'https://playmaker.best/es/ligas/index.html',
+        'https://playmaker.best/es/ligas/mundial/index.html',
+        'https://playmaker.best/es/ligas/world-cup/top-fichajes/',
+        'https://playmaker.best/es/ligas/la-liga/once-inicial/index.html',
+        'https://playmaker.best/es/ligas/world-cup/conexion-de-clubes/',
+        'https://playmaker.best/leagues/la-liga/top-transfers/',
+      ],
+      gamesCatalog: archiveCatalog,
+      initialStorage: { playmaker_cookie_consent: 'granted' },
+      href: 'https://playmaker.best/es/offline.html',
+    });
+    assert.strictEqual(esLeagueRes.cachedWrap.hidden, false);
+    assert.strictEqual(esLeagueRes.cachedList.children.length, 2);
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[0].href,
+      `/es/ligas/world-cup/top-fichajes/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[0].children[0].textContent,
+      'Mundial · Top Fichajes'
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[1].href,
+      `/es/ligas/la-liga/once-inicial/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[1].children[0].textContent,
+      'La Liga · Once Inicial'
+    );
+    esLeagueRes.cachedList.children[0].click();
+    const esLeagueQueue = JSON.parse(esLeagueRes.store.playmaker_offline_telemetry_queue);
+    assert.strictEqual(esLeagueQueue[0].params.cached_game_count, 2);
+    assert.strictEqual(esLeagueQueue[1].params.to_game, 'world-cup/top_transfers');
 
     // 6. SW offline canonical matching preserves manifest UTM URLs
     const swHarness = createSwHarness(() => Promise.reject(new Error('offline')));
