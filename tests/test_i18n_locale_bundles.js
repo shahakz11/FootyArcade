@@ -12,7 +12,7 @@ const EN_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.en.min.js')
 const ES_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.es.min.js'), 'utf8');
 const UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
 
-function loadI18n(code, pathname = '/', hreflangMap = {}) {
+function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://playmaker.best') {
   const storage = {};
   const sandbox = {
     URL,
@@ -29,8 +29,8 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
       pathname,
       search: '',
       hash: '',
-      origin: 'https://playmaker.best',
-      href: 'https://playmaker.best' + pathname,
+      origin,
+      href: origin + pathname,
     },
     document: {
       readyState: 'complete',
@@ -293,6 +293,43 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
       '/leagues/eredivisie/linem-up/',
       'DOM hreflang must take precedence over naive /es/ligas/ prefix swap'
     );
+  }
+
+  // 4d. Localhost and preview hosts accept canonical https://playmaker.best hreflang but reject untrusted origins
+  for (const hostOrigin of ['http://127.0.0.1:8000', 'https://preview-123.web.app']) {
+    for (const code of [SRC_CODE, EN_CODE]) {
+      const envOk = loadI18n(
+        code,
+        '/leagues/eredivisie/player-chain/',
+        { es: 'https://playmaker.best/es/ligas/eredivisie/cadena-de-jugadores/' },
+        hostOrigin
+      );
+      envOk.sandbox.location.search = '?ref=local';
+      envOk.sandbox.location.hash = '#top';
+      assert.strictEqual(
+        envOk.i18n.getCounterpartUrl('es'),
+        '/es/ligas/eredivisie/cadena-de-jugadores/?ref=local#top',
+        `Canonical playmaker.best hreflang should resolve pathname on ${hostOrigin}`
+      );
+
+      for (const badHref of [
+        'https://evil.example/es/ligas/eredivisie/cadena-de-jugadores/',
+        'http://playmaker.best/es/ligas/eredivisie/cadena-de-jugadores/',
+        'https://playmaker.best.evil.com/es/ligas/eredivisie/cadena-de-jugadores/',
+      ]) {
+        const envBad = loadI18n(
+          code,
+          '/leagues/eredivisie/player-chain/',
+          { es: badHref },
+          hostOrigin
+        );
+        assert.strictEqual(
+          envBad.i18n.getCounterpartUrl('es'),
+          '/es/ligas/eredivisie/player-chain/',
+          `Untrusted hreflang "${badHref}" must be rejected on ${hostOrigin}`
+        );
+      }
+    }
   }
 }
 
