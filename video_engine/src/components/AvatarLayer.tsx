@@ -14,6 +14,9 @@ interface AvatarSegment {
   clip: string;
 }
 
+const toTransparentAvatarClip = (clipNameOrPath: string): string =>
+  clipNameOrPath.replace(/\.mp4$/i, '.webm');
+
 export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStartSec = 29.0 }) => {
   const { fps, durationInFrames } = useVideoConfig();
 
@@ -29,7 +32,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
         id: 'fallback-idle',
         from: 0,
         durationInFrames: durationInFrames || 960,
-        clip: 'assets/avatar_clips/avatar_point_up_idle.mp4',
+        clip: 'assets/avatar_clips/avatar_point_up_idle.webm',
       });
       return list;
     }
@@ -45,7 +48,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
         id: 'intro-idle',
         from: 0,
         durationInFrames: introEndFrame,
-        clip: 'assets/avatar_clips/avatar_point_up_idle.mp4',
+        clip: 'assets/avatar_clips/avatar_point_up_idle.webm',
       });
       cursorFrame = introEndFrame;
     }
@@ -65,17 +68,18 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
           id: `gap-before-round-${i + 1}`,
           from: cursorFrame,
           durationInFrames: startFrame - cursorFrame,
-          clip: 'assets/avatar_clips/avatar_neutral_idle.mp4',
+          clip: 'assets/avatar_clips/avatar_neutral_idle.webm',
         });
       }
 
       const roundDuration = endFrame - startFrame;
       if (roundDuration > 0) {
-        const chosenClipName =
+        const chosenClipName = toTransparentAvatarClip(
           r.avatar_clip ||
-          (r.decision.selected_side === 'left'
-            ? 'avatar_walk_off_left.mp4'
-            : 'avatar_walk_off_right.mp4');
+            (r.decision.selected_side === 'left'
+              ? 'avatar_walk_off_left.webm'
+              : 'avatar_walk_off_right.webm')
+        );
         list.push({
           id: `round-${i + 1}-pointing`,
           from: startFrame,
@@ -94,7 +98,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
         id: 'gap-before-outro',
         from: cursorFrame,
         durationInFrames: outroStartFrame - cursorFrame,
-        clip: 'assets/avatar_clips/avatar_neutral_idle.mp4',
+        clip: 'assets/avatar_clips/avatar_neutral_idle.webm',
       });
       cursorFrame = outroStartFrame;
     }
@@ -106,7 +110,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
         id: 'outro-idle',
         from: cursorFrame,
         durationInFrames: totalFrames - cursorFrame,
-        clip: 'assets/avatar_clips/avatar_neutral_idle.mp4',
+        clip: 'assets/avatar_clips/avatar_neutral_idle.webm',
       });
     }
 
@@ -126,32 +130,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
         pointerEvents: 'none',
       }}
     >
-      {/* SVG Chroma Key Filter definition */}
-      <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }}>
-        <defs>
-          <filter id="avatar-chroma-key" colorInterpolationFilters="sRGB">
-            {/* Tuned color matrix suppressing green screen while preserving dark neutral clothing */}
-            <feColorMatrix
-              type="matrix"
-              values="
-                1.0  0.0  0.0  0.0  0.0
-                0.0  1.0  0.0  0.0  0.0
-                0.0  0.0  1.0  0.0  0.0
-                0.7 -1.6  0.7  0.0  0.8
-              "
-              result="colorMask"
-            />
-            {/* Sharpen alpha mask transition while keeping solid clothing opaque */}
-            <feComponentTransfer in="colorMask" result="sharpenedMask">
-              <feFuncA type="linear" slope="5.0" intercept="-2.0" />
-            </feComponentTransfer>
-            {/* Composite original graphic with alpha mask */}
-            <feComposite in="SourceGraphic" in2="sharpenedMask" operator="in" />
-          </filter>
-        </defs>
-      </svg>
-
-      {/* Filtered Avatar Video Container */}
+      {/* Pre-keyed Transparent Avatar Video Container */}
       <div
         style={{
           width: 1080,
@@ -159,7 +138,6 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
           position: 'absolute',
           bottom: -40,
           left: 0,
-          filter: 'url(#avatar-chroma-key)',
           transform: 'translateZ(0)',
         }}
       >
@@ -173,6 +151,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
             <Loop durationInFrames={clipDurationFrames}>
               <OffthreadVideo
                 src={staticFile(segment.clip)}
+                transparent
                 style={{
                   width: 1080,
                   height: 1920,
