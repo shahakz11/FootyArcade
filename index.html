@@ -327,14 +327,14 @@
     </header>
 
     <!-- Main Container -->
-    <main class="pt-20 sm:pt-24 px-4 sm:px-6 max-w-4xl mx-auto space-y-6 sm:space-y-10">
+    <main class="pt-[72px] sm:pt-[76px] px-4 sm:px-6 max-w-4xl mx-auto space-y-3 sm:space-y-4">
 
         <!-- Hero Section -->
-        <section class="text-center space-y-2 sm:space-y-3">
-            <h2 class="font-headline text-3xl sm:text-5xl md:text-6xl tracking-tight uppercase italic text-on-background leading-tight">
+        <section class="text-center space-y-1">
+            <h2 class="font-headline text-[1.65rem] sm:text-4xl tracking-tight uppercase italic text-on-background leading-none">
                 DAILY FOOTBALL <span class="text-primary-container neon-text-glow">TRIVIA</span> GAMES
             </h2>
-            <p class="font-title text-sm sm:text-lg text-on-surface-variant max-w-lg mx-auto">
+            <p class="font-title text-xs sm:text-sm text-on-surface-variant max-w-xl mx-auto leading-snug">
                 Daily football and soccer trivia challenges. Fresh puzzle data every day.
             </p>
         </section>
@@ -344,8 +344,9 @@
 
         <!-- Games Grid -->
         <section>
-            <h3 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2 mb-3 sm:mb-5">SELECT CHALLENGE</h3>
-            <div id="fa-lobby-filters" class="fa-lobby-filters" role="region" aria-label="Filter challenges"></div>
+            <div id="fa-lobby-filters" class="fa-lobby-filters" role="region" aria-label="Filter challenges">
+                <h3 id="fa-lobby-heading" class="fa-lobby-heading">SELECT CHALLENGE</h3>
+            </div>
             <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="col-span-2 text-center py-12 text-on-surface-variant" id="games-loading">Loading challenges...</div>
                 <!-- GEO:HOME_NOSCRIPT_START -->
