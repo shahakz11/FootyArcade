@@ -197,11 +197,22 @@ class TestAssetValidation(unittest.TestCase):
         self.assertEqual(len(missing), 0)
 
     def test_validate_assets_missing_avatar_clip(self):
+        for expected_webm in (
+            "assets/avatar_clips/avatar_point_up_idle.webm",
+            "assets/avatar_clips/avatar_point_left.webm",
+            "assets/avatar_clips/avatar_point_right.webm",
+            "assets/avatar_clips/avatar_neutral_idle.webm",
+        ):
+            self.assertIn(expected_webm, REQUIRED_AVATAR_ASSETS)
+
         payload = {"home_club": {}, "away_club": {}, "rounds": []}
         with tempfile.TemporaryDirectory() as tmpdir:
             temp_root = Path(tmpdir)
-            # Create everything except one avatar clip
-            for a in REQUIRED_AVATAR_ASSETS[:-1]:
+            missing_clip = "assets/avatar_clips/avatar_neutral_idle.webm"
+            # Create everything except one pre-keyed WebM avatar clip
+            for a in REQUIRED_AVATAR_ASSETS:
+                if a == missing_clip:
+                    continue
                 p = temp_root / a
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text("fake")
@@ -212,7 +223,7 @@ class TestAssetValidation(unittest.TestCase):
 
             is_valid, missing = validate_assets(payload, workspace_root=temp_root)
             self.assertFalse(is_valid)
-            self.assertIn(REQUIRED_AVATAR_ASSETS[-1], missing)
+            self.assertIn(missing_clip, missing)
 
     def test_validate_assets_missing_audio_track(self):
         payload = {"home_club": {}, "away_club": {}, "rounds": []}
@@ -310,7 +321,8 @@ class TestRemotionCommandGeneration(unittest.TestCase):
     def test_ci_concurrency_and_diagnostic_log_path_resolution(self):
         self.assertEqual(get_default_ci_concurrency(1), 2)
         self.assertEqual(get_default_ci_concurrency(2), 2)
-        self.assertEqual(get_default_ci_concurrency(4), 4)
+        self.assertEqual(get_default_ci_concurrency(4), 2)
+        self.assertEqual(get_default_ci_concurrency(8), 4)
         self.assertEqual(get_default_ci_concurrency(16), 4)
 
         self.assertEqual(

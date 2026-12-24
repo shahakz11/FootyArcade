@@ -58,6 +58,10 @@ REQUIRED_AVATAR_ASSETS = [
     "assets/avatar_clips/avatar_point_left.mp4",
     "assets/avatar_clips/avatar_point_right.mp4",
     "assets/avatar_clips/avatar_neutral_idle.mp4",
+    "assets/avatar_clips/avatar_point_up_idle.webm",
+    "assets/avatar_clips/avatar_point_left.webm",
+    "assets/avatar_clips/avatar_point_right.webm",
+    "assets/avatar_clips/avatar_neutral_idle.webm",
     "assets/avatar_clips/marco_casual_still_anchor.png",
 ]
 
@@ -186,9 +190,13 @@ def _terminate_process_group(proc: subprocess.Popen[Any], grace_sec: float = 5.0
 
 
 def get_default_ci_concurrency(cpu_count: int | None = None) -> int:
-    """Returns bounded Remotion render concurrency suited for headless Linux CI runners."""
+    """Returns bounded Remotion render concurrency suited for headless Linux CI runners.
+
+    Uses half the detected vCPUs (clamped to [2, 4]) so 4-vCPU runners default to
+    concurrency=2, reducing CPU contention between software GL (swangle) and VP9 decoding.
+    """
     detected = cpu_count if cpu_count is not None else (os.cpu_count() or 2)
-    return max(2, min(4, int(detected)))
+    return max(2, min(4, int(detected) // 2))
 
 
 def resolve_diagnostic_log_path(
