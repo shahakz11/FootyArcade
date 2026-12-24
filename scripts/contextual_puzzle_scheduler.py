@@ -1356,11 +1356,12 @@ def build_schedule_ledger(
                 "canon_alt": fx_canon_alt,
             }
 
-        def _fixture_has_freeze_valid_primary(prep):
-            """Check whether a fixture can align club_connect or top_transfers without violating freeze."""
+        def _fixture_alignment_score(prep):
+            """Score a fixture by independent primary-mode alignment (club_connect, top_transfers) with passport_fc tie-breaker."""
             if prep["is_international"]:
                 if "top_transfers" not in game_meta_map:
-                    return False
+                    return (0, 0)
+                tt_aligned = 0
                 for raw_c in (prep["chosen_club"], prep["alt_club"]):
                     nat_cands = [
                         p
@@ -1377,41 +1378,70 @@ def build_schedule_ledger(
                         )
                         for p in nat_cands
                     ):
-                        return True
-                return False
+                        tt_aligned = 1
+                        break
+                return (tt_aligned, 0)
 
-            for raw_c, canon_c in (
-                (prep["chosen_club"], prep["canon_chosen"]),
-                (prep["alt_club"], prep["canon_alt"]),
-            ):
-                if not canon_c:
-                    continue
-                if "club_connect" in game_meta_map and any(
-                    is_puzzle_valid(
-                        "club_connect",
-                        p,
-                        target_club=raw_c,
-                        is_matchday=True,
-                        allow_marquee=True,
-                        enforce_entity_freeze=True,
-                    )
-                    for p in club_puzzles.get(canon_c, [])
-                ):
-                    return True
-                if "top_transfers" in game_meta_map and any(
-                    is_puzzle_valid(
-                        "top_transfers",
-                        p,
-                        target_club=raw_c,
-                        is_matchday=True,
-                        allow_marquee=True,
-                        enforce_entity_freeze=True,
-                    )
-                    for p in club_puzzles.get(canon_c, [])
-                    if p % 2 == 1
-                ):
-                    return True
-            return False
+            club_pairs = [
+                (raw_c, canon_c)
+                for raw_c, canon_c in (
+                    (prep["chosen_club"], prep["canon_chosen"]),
+                    (prep["alt_club"], prep["canon_alt"]),
+                )
+                if canon_c
+            ]
+            cc_aligned = 0
+            if "club_connect" in game_meta_map:
+                for raw_c, canon_c in club_pairs:
+                    if any(
+                        is_puzzle_valid(
+                            "club_connect",
+                            p,
+                            target_club=raw_c,
+                            is_matchday=True,
+                            allow_marquee=True,
+                            enforce_entity_freeze=True,
+                        )
+                        for p in club_puzzles.get(canon_c, [])
+                    ):
+                        cc_aligned = 1
+                        break
+
+            tt_aligned = 0
+            if "top_transfers" in game_meta_map:
+                for raw_c, canon_c in club_pairs:
+                    if any(
+                        is_puzzle_valid(
+                            "top_transfers",
+                            p,
+                            target_club=raw_c,
+                            is_matchday=True,
+                            allow_marquee=True,
+                            enforce_entity_freeze=True,
+                        )
+                        for p in club_puzzles.get(canon_c, [])
+                        if p % 2 == 1
+                    ):
+                        tt_aligned = 1
+                        break
+
+            pfc_aligned = 0
+            if "passport_fc" in game_meta_map:
+                for _raw_c, canon_c in club_pairs:
+                    if any(
+                        is_puzzle_valid(
+                            "passport_fc",
+                            p,
+                            is_matchday=True,
+                            allow_marquee=True,
+                            enforce_entity_freeze=True,
+                        )
+                        for p in passport_club_puzzles.get(canon_c, [])
+                    ):
+                        pfc_aligned = 1
+                        break
+
+            return (cc_aligned + tt_aligned, pfc_aligned)
 
         fixture = None
         chosen_club = None
@@ -1429,11 +1459,13 @@ def build_schedule_ledger(
         if day_fixtures:
             prepared_fixtures = [_prepare_fixture(fx) for fx in day_fixtures]
             active_prep = prepared_fixtures[0]
-            if len(prepared_fixtures) > 1 and not _fixture_has_freeze_valid_primary(active_prep):
+            if len(prepared_fixtures) > 1:
+                best_score = _fixture_alignment_score(active_prep)
                 for secondary_prep in prepared_fixtures[1:]:
-                    if _fixture_has_freeze_valid_primary(secondary_prep):
+                    sec_score = _fixture_alignment_score(secondary_prep)
+                    if sec_score > best_score:
                         active_prep = secondary_prep
-                        break
+                        best_score = sec_score
 
             fixture = active_prep["fixture"]
             home = active_prep["home"]
@@ -1587,7 +1619,7 @@ def build_schedule_ledger(
                     else []
                 )
                 if not upcoming_list:
-                    pass2_candidates.append((0, 0, 0, -(10**9), idx_pos, candidate))
+                    pass2_candidates.append((0, 0, 0, 0, 0, -(10**9), idx_pos, candidate))
                     continue
 
                 store = _entity_store(bucket)
@@ -1595,11 +1627,14 @@ def build_schedule_ledger(
                 valid_pool = bucket_valid_entities.get(bucket)
                 kills_primary = 0
                 kills_any = 0
+                primary_hits = 0
                 nearest_delta = 10**9
                 for fx_day_idx, is_primary, opponent in upcoming_list:
                     delta = fx_day_idx - day_idx
                     if delta < nearest_delta:
                         nearest_delta = delta
+                    if is_primary:
+                        primary_hits += 1
                     opp_last = store.get(opponent) if (store is not None and opponent) else None
                     opp_missing = (not opponent) or (
                         valid_pool is not None and opponent not in valid_pool
@@ -1613,8 +1648,10 @@ def build_schedule_ledger(
                             kills_primary += 1
                 pass2_candidates.append(
                     (
+                        1,
                         kills_any,
                         kills_primary,
+                        primary_hits,
                         len(upcoming_list),
                         -nearest_delta,
                         idx_pos,
