@@ -2225,6 +2225,90 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
             "llms-full.txt sitemap URL count must match live sitemap.xml count",
         )
 
+    def test_static_league_pages_head_prefetch_and_stripped_daily_data(self):
+        """All 54 static league pages emit a <900 B head prefetcher with c0.json hash and strip daily puzzle payloads."""
+        from scripts import build_league_mode_pages
+
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 27)
+        for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
+            league_slug = entry["league_slug"]
+            game_id = entry["game_id"]
+            manifest_path = (
+                REPO_ROOT / "games" / "league-packs" / league_slug / game_id / "index.json"
+            )
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            chunks = manifest.get("chunks") or []
+            expected_c0_hash = str((chunks[0] if chunks else "") or manifest.get("version") or "")
+            self.assertTrue(expected_c0_hash, f"Missing c0 hash for {league_slug}/{game_id}")
+
+            for lang, rel_path, expected_prefix in (
+                ("en", entry["en_path"], "../../../"),
+                ("es", entry["es_path"], "../../../../"),
+            ):
+                page_file = REPO_ROOT / rel_path.lstrip("/") / "index.html"
+                html = page_file.read_text(encoding="utf-8")
+
+                prefetch_match = re.search(
+                    r"<script\b[^>]*\bdata-footy-route-prefetch\b[^>]*>(.*?)</script>",
+                    html,
+                    flags=re.IGNORECASE | re.DOTALL,
+                )
+                self.assertIsNotNone(
+                    prefetch_match, f"{rel_path} missing <script data-footy-route-prefetch>"
+                )
+                prefetch_body = prefetch_match.group(1)
+                self.assertLess(
+                    len(prefetch_body.encode("utf-8")),
+                    900,
+                    f"{rel_path} static prefetcher exceeds 900 bytes ({len(prefetch_body.encode('utf-8'))} B)",
+                )
+                self.assertIn(f"{expected_prefix}games/league-packs", prefetch_body)
+                self.assertIn(f"/{league_slug}/{game_id}", prefetch_body)
+                self.assertIn(f"/c0.json?v={expected_c0_hash}", prefetch_body)
+
+                css_v_match = re.search(
+                    r'footy-ui\.min\.css\?v=([^"\'&\s]+)',
+                    html,
+                    flags=re.IGNORECASE,
+                )
+                if css_v_match:
+                    self.assertIn(f"/index.json?v={css_v_match.group(1)}", prefetch_body)
+
+                daily_match = re.search(
+                    r'<script\s+id=["\']daily-game-data["\'][^>]*>(.*?)</script>',
+                    html,
+                    flags=re.IGNORECASE | re.DOTALL,
+                )
+                self.assertIsNotNone(
+                    daily_match, f"{rel_path} missing <script id='daily-game-data'>"
+                )
+                daily_body = daily_match.group(1)
+                for forbidden in (
+                    "DAILY_CLUBCONNECT_GAME",
+                    "DAILY_SCORERS_GAME",
+                    "DAILY_LINEMUP_GAME",
+                    "DAILY_TRANSFER_GAME",
+                    "ANSWER_CLUBS",
+                    "PUZZLE_ID",
+                ):
+                    self.assertNotIn(
+                        forbidden,
+                        daily_body,
+                        f"{rel_path} ({lang}) still embeds {forbidden} in #daily-game-data",
+                    )
+                for required in (
+                    "const GAME_NOTE",
+                    "const PUZZLE_NUMBER",
+                    "const IS_BACK_IN_TIME",
+                    "const MAX_BACK_DAYS",
+                    "const DAY_OFFSET",
+                ):
+                    self.assertIn(
+                        required,
+                        daily_body,
+                        f"{rel_path} ({lang}) missing {required} in #daily-game-data stub",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
