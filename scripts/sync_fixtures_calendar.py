@@ -176,10 +176,24 @@ def _get_club_canonical_lookup():
         if v_canon and v_canon not in by_canon:
             by_canon[v_canon] = resolved_target
 
-    # 3. Overlay minimal external-feed short-name overrides that map to canonical all_clubs.json names
+    # 3. Overlay minimal external-feed short-name overrides and scheduler nickname variants
+    #    that map to canonical all_clubs.json names (preserving FootyUI.CLUB_ALIASES 1:1 parity).
     for variant, target in (
         ("Angers", "Angers SCO"),
         ("Racing Santander", "Racing"),
+        ("The Gunners", "Arsenal"),
+        ("Atalanta Bergamo", "Atalanta BC"),
+        ("BVB", "Borussia Dortmund"),
+        ("The Blues", "Chelsea"),
+        ("Fenerbahce Istanbul", "Fenerbahçe"),
+        ("Galatasaray Istanbul", "Galatasaray"),
+        ("The Reds", "Liverpool"),
+        ("ManCity", "Manchester City"),
+        ("Manchester Utd", "Manchester United"),
+        ("ACMilan", "Milan"),
+        ("Glasgow Rangers", "Rangers"),
+        ("Los Blancos", "Real Madrid"),
+        ("Real Sociedad de Futbol", "Real Sociedad"),
     ):
         t_norm = normalize_search_text(target)
         t_canon = canonicalize_club_key(target)
