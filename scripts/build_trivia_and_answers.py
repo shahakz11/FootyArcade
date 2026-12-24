@@ -1412,11 +1412,16 @@ def _summarize_yesterday_mode(gid, gd, is_es):
 
 
 def build_yesterday_answers_data(
-    games, puzzle_for_offset_fn, build_date, root_dir=None, live_puzzles=None
+    games,
+    puzzle_for_offset_fn,
+    build_date,
+    root_dir=None,
+    live_puzzles=None,
+    retention_days=None,
 ):
     """
-    Loads day_offset=1 answers, day_offset=1..7 dated solution recaps,
-    and day_offset=1..7 archive schedule for all live modes.
+    Loads day_offset=1 answers, day_offset=1..retention_days (default 90) dated solution recaps,
+    and day_offset=1..7 playable archive schedule for all live modes.
     Never loads day_offset=0 puzzles or live compiled PUZZLE_NUMBER/PUZZLE_ID puzzles.
     """
     import fetch_daily
@@ -1426,12 +1431,18 @@ def build_yesterday_answers_data(
     yesterday_date = build_date - timedelta(days=1)
     yesterday_str = yesterday_date.strftime("%Y-%m-%d")
     today_str = build_date.strftime("%Y-%m-%d")
+    max_days = max(
+        int(retention_days if retention_days is not None else DATED_ARCHIVE_RETENTION_DAYS),
+        1,
+    )
 
     cards = []
     archive_rows = []
-    archive_dates = [(build_date - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)]
+    all_dates = [
+        (build_date - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, max_days + 1)
+    ]
     recap_days = [
-        {"offset": d, "date_str": archive_dates[d - 1], "entries": []} for d in range(1, 8)
+        {"offset": d, "date_str": all_dates[d - 1], "entries": []} for d in range(1, max_days + 1)
     ]
 
     for g in live_games:
@@ -1440,9 +1451,9 @@ def build_yesterday_answers_data(
         loader = fetch_daily.GAME_LOADERS.get(gid)
         live_pnum, live_cid = (live_puzzles or {}).get(gid, (None, None))
 
-        # 7-day archive row and dated solutions recap (day_offset=1..7)
+        # 7-day playable archive row (d1..d7) and rolling 90-day dated solutions recap (d1..dN)
         days_cells = []
-        for d in range(1, 8):
+        for d in range(1, max_days + 1):
             pd_num, cid_d = puzzle_for_offset_fn(d, launch, game_id=gid)
             is_live_spoiler = (
                 live_pnum is not None and pd_num is not None and int(pd_num) == int(live_pnum)
@@ -1450,18 +1461,6 @@ def build_yesterday_answers_data(
             if is_live_spoiler:
                 pd_num = None
                 cid_d = None
-            en_rel = os.path.join("games", f"{gid}_d{d}.html")
-            es_rel = os.path.join("es", "games", f"{gid}_d{d}.html")
-            href_en = (
-                f"/games/{gid}_d{d}.html"
-                if pd_num is not None and os.path.isfile(os.path.join(resolved_root, en_rel))
-                else None
-            )
-            href_es = (
-                f"/es/games/{gid}_d{d}.html"
-                if pd_num is not None and os.path.isfile(os.path.join(resolved_root, es_rel))
-                else None
-            )
             puzzle_json_rel = (
                 os.path.join("games", "puzzles", gid, f"p{pd_num}.json")
                 if pd_num is not None
@@ -1472,14 +1471,30 @@ def build_yesterday_answers_data(
             )
             dated_href_en = f"/games/{gid}_p{pd_num}.html" if has_permalink_json else None
             dated_href_es = f"/es/games/{gid}_p{pd_num}.html" if has_permalink_json else None
-            days_cells.append(
-                {
-                    "offset": d,
-                    "puzzle_num": pd_num,
-                    "href_en": dated_href_en,
-                    "href_es": dated_href_es,
-                }
-            )
+            if d <= 7:
+                en_rel = os.path.join("games", f"{gid}_d{d}.html")
+                es_rel = os.path.join("es", "games", f"{gid}_d{d}.html")
+                href_en = (
+                    f"/games/{gid}_d{d}.html"
+                    if pd_num is not None and os.path.isfile(os.path.join(resolved_root, en_rel))
+                    else None
+                )
+                href_es = (
+                    f"/es/games/{gid}_d{d}.html"
+                    if pd_num is not None and os.path.isfile(os.path.join(resolved_root, es_rel))
+                    else None
+                )
+                days_cells.append(
+                    {
+                        "offset": d,
+                        "puzzle_num": pd_num,
+                        "href_en": dated_href_en,
+                        "href_es": dated_href_es,
+                    }
+                )
+            else:
+                href_en = None
+                href_es = None
             gd_d = None
             if loader and cid_d is not None and pd_num is not None:
                 gd_d, _ = loader(cid_d)
@@ -1487,7 +1502,7 @@ def build_yesterday_answers_data(
             if gd_d:
                 prompt_en, bullets_en = _summarize_yesterday_mode(gid, gd_d, is_es=False)
                 prompt_es, bullets_es = _summarize_yesterday_mode(gid, gd_d, is_es=True)
-                date_str = archive_dates[d - 1]
+                date_str = all_dates[d - 1]
                 if d == 1:
                     cards.append(
                         {
@@ -1535,13 +1550,16 @@ def build_yesterday_answers_data(
             }
         )
 
+    active_recap_days = [day for day in recap_days if day["entries"]]
+    archive_dates = [day["date_str"] for day in active_recap_days]
+
     return {
         "today_str": today_str,
         "yesterday_str": yesterday_str,
         "cards": cards,
         "archive_dates": archive_dates,
         "archive_rows": archive_rows,
-        "recap_days": recap_days,
+        "recap_days": active_recap_days,
     }
 
 
@@ -1984,28 +2002,23 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         faqs = [
             (
                 "¿Dónde están las respuestas de hoy?",
-                "Las respuestas de hoy nunca aparecen en /es/respuestas/ mientras los retos siguen activos. "
-                "Cada solución se desbloquea a las 00:00 UTC del día siguiente; usa /es/guias/ o los "
-                "desplegables de ayer.",
+                "Nunca se muestran mientras los retos siguen activos; se desbloquean a las 00:00 UTC del día siguiente.",
             ),
             (
-                "¿Puedo jugar los puzzles de ayer antes de abrir las respuestas?",
-                "Sí. Cada tarjeta enlaza al tablero jugable de ayer y el archivo de 7 días permite jugar "
-                "cualquier reto perdido gratis.",
+                "¿Puedo jugar puzzles pasados antes de ver la respuesta?",
+                "Sí. Los últimos 7 días incluyen tablero jugable gratis y el archivo guarda 90 días de soluciones.",
             ),
             (
                 "¿Qué fuentes verifican las respuestas?",
-                f"Transfermarkt (junio de 2026, sin cesiones en Top Fichajes) y actas UEFA/FIFA para "
-                f"{linem_name}; modos con VAR incluyen Revisar VAR y modos de respuesta fija incluyen Reportar Problema.",
+                f"Transfermarkt (junio de 2026) y actas UEFA/FIFA para {linem_name}; modos con VAR incluyen Revisar VAR y modos de respuesta fija incluyen Reportar Problema.",
             ),
             (
                 "¿Cuándo se actualizan las respuestas de ayer?",
-                "Esta página se regenera cada día a las 00:00 UTC al pasar el reto anterior al archivo.",
+                "Cada día a las 00:00 UTC al pasar el reto anterior al archivo.",
             ),
             (
-                "¿Dónde puedo practicar más trivia sin spoilers?",
-                "En /es/trivia/ encontrarás más de 60 preguntas verificadas (Fácil, Medio y Difícil) "
-                "sin spoilers de los retos de hoy.",
+                "¿Dónde practicar más trivia sin spoilers?",
+                "En /es/trivia/ hay más de 60 preguntas verificadas sin spoilers de hoy.",
             ),
         ]
     else:
@@ -2047,29 +2060,23 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         faqs = [
             (
                 "Where are Playmaker's daily answers today?",
-                "Daily answers today never appear on /answers/ while live boards are active. Solutions unlock "
-                "automatically at 00:00 UTC the next day; use /guides/ for spoiler-free tips or check "
-                "yesterday's closed toggles above.",
+                "Live answers stay hidden until 00:00 UTC the next day; use /guides/ or yesterday's closed toggles.",
             ),
             (
-                "Can I play yesterday's puzzle before revealing the answer?",
-                "Yes. Every mode card includes a direct link to play yesterday's board, and the "
-                "7-day archive table links straight to every missed challenge from the past seven days.",
+                "Can I play past puzzles before revealing answers?",
+                "Yes. The past 7 days link to playable boards and the monthly archive stores 90 days of recaps.",
             ),
             (
                 "How are Playmaker's puzzle answers verified?",
-                "Every solution is pulled deterministically from the exact Transfermarkt CSV datasets (updated "
-                "to June 2026) and official UEFA/FIFA records that compile the live daily game boards.",
+                "Solutions come from Transfermarkt CSV datasets (June 2026) and official UEFA/FIFA match sheets.",
             ),
             (
                 "When does Yesterday's Answers update?",
-                "This hub rebuilds automatically every day at 00:00 UTC as part of Playmaker's daily puzzle "
-                "compilation pipeline.",
+                "Every day at 00:00 UTC as part of Playmaker's daily puzzle pipeline.",
             ),
             (
                 "Where can I practice more football trivia without spoilers?",
-                "Explore Playmaker's Football Trivia Bank at /trivia/ for 60+ verified Easy, Medium, and Hard "
-                "questions with click-to-reveal answers and zero overlap with today's live puzzles.",
+                "Visit /trivia/ for 60+ verified Easy, Medium, and Hard questions with zero overlap with today.",
             ),
         ]
 
@@ -2128,74 +2135,133 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         live_href = f"{game_prefix}{c['id']}.html"
         d1_href = c.get("href_es") if is_es else c.get("href_en")
         toggle_lbl = (
-            f"Revelar respuesta de ayer (#{c['puzzle_num']})"
-            if is_es
-            else f"Reveal yesterday's answer (#{c['puzzle_num']})"
+            f"Ver solución (#{c['puzzle_num']})" if is_es else f"Reveal answer (#{c['puzzle_num']})"
         )
         play_today_lbl = f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}"
-        play_yest_lbl = "Jugar tablero de ayer" if is_es else "Play yesterday's board"
-        no_archive_lbl = "Archivo no disponible" if is_es else "Archive unavailable"
+        play_yest_lbl = "Jugar ayer" if is_es else "Play yesterday"
+        no_archive_lbl = "Sin archivo" if is_es else "Archive unavailable"
         d1_action_html = (
             f'<a href="{d1_href}" class="fa-actr">'
-            f'<span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>'
-            f"<span>{esc(play_yest_lbl)}</span></a>"
+            f'<span class="material-symbols-outlined" aria-hidden="true">history</span>'
+            f"{esc(play_yest_lbl)}</a>"
             if d1_href
             else f'<span class="fa-actr opacity-60">'
-            f'<span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>'
-            f"<span>{esc(no_archive_lbl)}</span></span>"
+            f'<span class="material-symbols-outlined" aria-hidden="true">history</span>'
+            f"{esc(no_archive_lbl)}</span>"
         )
 
         bullet_items = "".join(f"<li>{esc(b)}</li>" for b in bullets)
         hue = resolve_accent_hue(col)
         cards_html.append(
             f'<article class="fa-acard">'
-            f"<div>"
             f'<div class="fa-ahead">'
             f'<div class="fa-aicon fa-accent-badge-{hue}">'
-            f'<span class="material-symbols-outlined text-[22px]" aria-hidden="true">{c["icon"]}</span></div>'
+            f'<span class="material-symbols-outlined" aria-hidden="true">{c["icon"]}</span></div>'
             f'<div><h3 class="fa-atitle fa-accent-{hue}">{esc(mname)}</h3>'
             f'<div class="fa-asub">{puzzle_lbl} #{c["puzzle_num"]} · {esc(c["date_str"])} UTC</div></div>'
             f"</div>"
             f'<p class="fa-aprompt">{esc(prompt)}</p>'
             f'<details class="fa-adetails">'
             f'<summary class="fa-asum"><span class="fa-asum-l">'
-            f'<span class="material-symbols-outlined text-[16px] fa-accent-{hue}" aria-hidden="true">visibility</span>'
-            f"<span>{esc(toggle_lbl)}</span></span>"
+            f'<span class="material-symbols-outlined fa-accent-{hue}" aria-hidden="true">visibility</span>'
+            f"{esc(toggle_lbl)}</span>"
             f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
             f'<ul class="fa-alist">{bullet_items}</ul></details>'
-            f"</div>"
             f'<div class="fa-afoot">'
-            f'<a href="{live_href}" class="fa-actl fa-accent-{hue}"><span>{esc(play_today_lbl)}</span>'
-            f'<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span></a>'
+            f'<a href="{live_href}" class="fa-actl fa-accent-{hue}">{esc(play_today_lbl)}'
+            f'<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>'
             f"{d1_action_html}"
             f"</div></article>"
         )
 
     dated_archive_prefix = "/es/respuestas/" if is_es else "/answers/"
     recap_links_html = []
+    older_by_month = {}
     for day in recap_days:
         d_off = day["offset"]
         d_str = day["date_str"]
         entries = day.get("entries", [])
         if not entries:
             continue
-        day_tag = (
-            f"d{d_off} · {'Ayer' if d_off == 1 else f'Hace {d_off} días'}"
+        if d_off <= 7:
+            day_tag = (
+                f"d{d_off} · {'Ayer' if d_off == 1 else f'Hace {d_off} días'}"
+                if is_es
+                else f"d{d_off} · {'Yesterday' if d_off == 1 else f'{d_off} days ago'}"
+            )
+            count_lbl = f"{len(entries)} soluciones" if is_es else f"{len(entries)} solved boards"
+            dated_href = f"{dated_archive_prefix}{d_str}/"
+            recap_links_html.append(
+                f'<a id="recap-d{d_off}" data-recap-date="{esc(d_str)}" href="{dated_href}" class="fa-dlink">'
+                f'<div><div class="fa-asub fa-accent-cyan">{esc(day_tag)}</div>'
+                f'<div class="fa-dtitle">{esc(d_str)} UTC</div>'
+                f'<div class="fa-asub">{esc(count_lbl)}</div></div>'
+                f'<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>'
+            )
+        else:
+            older_by_month.setdefault(d_str[:7], []).append(d_str)
+
+    month_names_en = (
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    )
+    month_names_es = (
+        "Enero",
+        "Febrero",
+        "Marzo",
+        "Abril",
+        "Mayo",
+        "Junio",
+        "Julio",
+        "Agosto",
+        "Septiembre",
+        "Octubre",
+        "Noviembre",
+        "Diciembre",
+    )
+    monthly_groups_html = []
+    for ym in sorted(older_by_month.keys(), reverse=True):
+        yr_str, mo_str = ym.split("-")
+        mo_idx = int(mo_str) - 1
+        mo_name = (month_names_es if is_es else month_names_en)[mo_idx]
+        dates_in_mo = older_by_month[ym]
+        days_lbl = (
+            f"{len(dates_in_mo)} {'día' if len(dates_in_mo) == 1 else 'días'}"
             if is_es
-            else f"d{d_off} · {'Yesterday' if d_off == 1 else f'{d_off} days ago'}"
+            else f"{len(dates_in_mo)} {'day' if len(dates_in_mo) == 1 else 'days'}"
         )
-        count_lbl = f"{len(entries)} soluciones" if is_es else f"{len(entries)} solved boards"
-        dated_href = f"{dated_archive_prefix}{d_str}/"
-        recap_links_html.append(
-            f'<a id="recap-d{d_off}" data-recap-date="{esc(d_str)}" href="{dated_href}" class="fa-dlink">'
-            f'<div><div class="fa-asub fa-accent-cyan">{esc(day_tag)}</div>'
-            f'<div class="font-title font-bold text-sm text-on-background">{esc(d_str)} UTC</div>'
-            f'<div class="fa-asub">{esc(count_lbl)}</div></div>'
-            f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        day_links = "".join(f'<a href="{esc(ds)}/">{esc(ds[8:])}</a>' for ds in dates_in_mo)
+        monthly_groups_html.append(
+            f'<details class="fa-mgrp" data-archive-month="{esc(ym)}">'
+            f'<summary class="fa-qsum">{esc(mo_name)} {esc(yr_str)} ({esc(days_lbl)})'
+            f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+            f'<div class="fa-mdates">{day_links}</div></details>'
+        )
+    monthly_archive_html = ""
+    if monthly_groups_html:
+        monthly_h3 = (
+            f"ARCHIVO MENSUAL ({len(recap_days)} DÍAS)"
+            if is_es
+            else f"MONTHLY ARCHIVE ({len(recap_days)} DAYS)"
+        )
+        monthly_archive_html = (
+            f'<div id="monthly-archive" class="space-y-3 pt-2">'
+            f'<h3 class="fa-shd-sub font-bold">{esc(monthly_h3)}</h3>'
+            f'<div class="space-y-2">{"".join(monthly_groups_html)}</div></div>'
         )
 
-    faq_html = "\n".join(
-        f'<details class="fa-faq"><summary class="fa-qsum"><span>{esc(q)}</span>'
+    faq_html = "".join(
+        f'<details class="fa-faq"><summary class="fa-qsum">{esc(q)}'
         f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
         f"<p>{esc(a)}</p></details>"
         for q, a in faqs
@@ -2236,9 +2302,9 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     main_html = re.sub(
         r">\n+<",
         "><",
-        f"""<main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-10">
-<nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
-<a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
+        f"""<main class="fa-hub-main">
+<nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="fa-crumb">
+<a href="{home_href}">{"Inicio" if is_es else "Home"}</a>
 <span aria-hidden="true">/</span>
 <span class="text-on-background">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</span>
 </nav>
@@ -2254,12 +2320,9 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <p class="font-mono text-xs text-on-background leading-relaxed">{esc(spoiler_banner)}</p>
 </div>
 <div class="flex flex-wrap gap-3 pt-1">
-<a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{f"Ver {mode_count} Modos de Ayer" if is_es else f"Jump to All {mode_count} Modes"}</a>
-<a href="#seven-day-solutions" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Archivos por Fecha (7 Días)" if is_es else "7-Day Dated Archives"}</a>
-<a href="{trivia_href}" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors inline-flex items-center gap-1.5">
-<span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>
-<span>{esc(trivia_lbl)}</span>
-</a>
+<a href="#yesterday-answers" class="fa-cta-acc">{f"Ver {mode_count} Modos de Ayer" if is_es else f"Jump to All {mode_count} Modes"}</a>
+<a href="#seven-day-solutions" class="fa-cta-cyan">{"Archivos por Fecha (90 Días)" if is_es else "90-Day Dated Archives"}</a>
+<a href="{trivia_href}" class="fa-cta-mut"><span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>{esc(trivia_lbl)}</a>
 </div>
 </section>
 <section id="geo-direct-answer" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
@@ -2267,29 +2330,30 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(geo_direct_answer)}</p>
 </section>
 <section id="yesterday-answers" class="space-y-5">
-<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
-<h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{"SOLUCIONES DE AYER POR MODO" if is_es else "YESTERDAY'S SOLUTIONS BY MODE"} ({esc(yest_str)})</h2>
-<span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Toca cada desplegable para revelar" if is_es else "Click any toggle to reveal"}</span>
+<div class="fa-shd">
+<h2 class="fa-h2">{"SOLUCIONES DE AYER POR MODO" if is_es else "YESTERDAY'S SOLUTIONS BY MODE"} ({esc(yest_str)})</h2>
+<span class="fa-shd-sub">{"Toca cada desplegable para revelar" if is_es else "Click any toggle to reveal"}</span>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 {"".join(cards_html)}
 </div>
 </section>
 <section id="seven-day-solutions" class="space-y-4">
-<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
-<h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{"ARCHIVOS DE RESPUESTAS POR FECHA (7 DÍAS)" if is_es else "7-DAY DATED ANSWER ARCHIVES"}</h2>
-<span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Página dedicada por fecha UTC · Con tableros jugables" if is_es else "Dedicated UTC archive pages · With playable boards"}</span>
+<div class="fa-shd">
+<h2 class="fa-h2">{"ARCHIVOS DE RESPUESTAS POR FECHA (7 DÍAS)" if is_es else "7-DAY DATED ANSWER ARCHIVES"}</h2>
+<span class="fa-shd-sub">{"Página dedicada por fecha UTC · Con tableros jugables" if is_es else "Dedicated UTC archive pages · With playable boards"}</span>
 </div>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 {"".join(recap_links_html)}
 </div>
+{monthly_archive_html}
 </section>
 <section id="today-answers-policy" class="glass-card rounded-2xl p-6 border border-[#10b981]/30 space-y-3">
-<h2 class="font-headline text-2xl italic uppercase text-on-background">{esc(today_policy_h2)}</h2>
+<h2 class="fa-h2">{esc(today_policy_h2)}</h2>
 <p class="font-body text-sm text-on-surface-variant leading-relaxed">{esc(today_policy_body)}</p>
 <div class="flex flex-wrap gap-3">
-<a href="{guides_href}" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase">{esc(guides_cta_lbl)}</a>
-<a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase">{esc(yest_toggles_lbl)}</a>
+<a href="{guides_href}" class="fa-cta-acc">{esc(guides_cta_lbl)}</a>
+<a href="#yesterday-answers" class="fa-cta-mut">{esc(yest_toggles_lbl)}</a>
 </div>
 </section>""",
     )
@@ -2339,7 +2403,8 @@ def render_dated_answers_archive_page(
         title = f"Respuestas Playmaker ({d_str}) | Archivo"
         description = (
             f"Respuestas verificadas en Transfermarkt para {len(entries)} tableros archivados de "
-            f"Playmaker del {d_str} UTC, sin spoilers de hoy y con archivo jugable."
+            f"Playmaker del {d_str} UTC, sin spoilers de hoy"
+            + (" y con archivo jugable." if d_off <= 7 else ".")
         )
         h1 = f"RESPUESTAS DE PLAYMAKER · {d_str}"
         day_label = "Ayer" if d_off == 1 else f"Hace {d_off} días"
@@ -2354,7 +2419,8 @@ def render_dated_answers_archive_page(
         title = f"Playmaker Answers ({d_str}) | Daily Archive"
         description = (
             f"Verified Transfermarkt answers for {len(entries)} archived football boards "
-            f"from {d_str} UTC. Zero today spoilers, plus playable archive links."
+            f"from {d_str} UTC. Zero today spoilers"
+            + (", plus playable archive links." if d_off <= 7 else ".")
         )
         h1 = f"PLAYMAKER ANSWERS · {d_str}"
         day_label = "Yesterday" if d_off == 1 else f"{d_off} days ago"
@@ -2473,7 +2539,21 @@ def render_dated_answers_archive_page(
         )
 
     date_pills = []
-    for idx, adate in enumerate(archive_dates, start=1):
+    window_size = 7
+    total_dates = len(archive_dates)
+    try:
+        curr_idx = archive_dates.index(d_str)
+    except ValueError:
+        curr_idx = 0
+    if total_dates <= window_size:
+        start_idx, end_idx = 0, total_dates
+    else:
+        half = window_size // 2
+        start_idx = max(0, min(curr_idx - half, total_dates - window_size))
+        end_idx = start_idx + window_size
+    for offset_idx in range(start_idx, end_idx):
+        adate = archive_dates[offset_idx]
+        idx = offset_idx + 1
         is_curr = adate == d_str
         cls = (
             "px-3 py-1.5 rounded-lg bg-accent/20 border border-accent/50 text-accent font-mono text-xs font-bold"
@@ -2529,7 +2609,7 @@ def render_dated_answers_archive_page(
 </div>
 </section>
 <section class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
-<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{"OTRAS FECHAS DEL ARCHIVO DE 7 DÍAS" if is_es else "OTHER DATES IN THE 7-DAY ARCHIVE"}</h2>
+<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{"FECHAS CERCANAS DEL ARCHIVO" if is_es else "NEARBY ARCHIVE DATES"}</h2>
 <div class="flex flex-wrap gap-2">
 {"".join(date_pills)}
 </div>
@@ -2559,11 +2639,103 @@ def _parse_iso_date(value):
     return None
 
 
-def register_retired_dated_archive_redirects(root_dir, retired_dates):
-    """Emits explicit per-date 301 redirects in firebase.json for retired dated answer archives."""
-    dates = sorted({d for d in (retired_dates or ()) if _parse_iso_date(d) is not None})
-    if not dates:
+_LEGACY_DATED_REDIRECT_SOURCE_RE = re.compile(r"^/(?:answers|es/respuestas)/\d{4}-\d{2}-\d{2}/?$")
+
+
+def _digit_class(lo: int, hi: int) -> str:
+    if lo == hi:
+        return str(lo)
+    if lo == 0 and hi == 9:
+        return r"\d"
+    if hi - lo == 1:
+        return f"[{lo}{hi}]"
+    return f"[{lo}-{hi}]"
+
+
+def _int_range_lt_branches(n: int, width: int) -> list[str]:
+    """Returns RE2 branches matching all zero-padded `width`-digit integers in [0, n)."""
+    if n <= 0:
         return []
+    s = f"{n:0{width}d}"
+    branches = []
+    for i, ch in enumerate(s):
+        d = int(ch)
+        if d == 0:
+            continue
+        rem = width - i - 1
+        suffix = r"\d" * rem if rem <= 1 else rf"\d{{{rem}}}"
+        branches.append(f"{s[:i]}{_digit_class(0, d - 1)}{suffix}")
+    return branches
+
+
+def _two_digit_1_to_max(max_val: int) -> str:
+    """Returns a compact RE2 pattern matching zero-padded 2-digit integers in [1, max_val]."""
+    if max_val < 1:
+        return ""
+    if max_val <= 9:
+        return f"0{_digit_class(1, max_val)}"
+    tens = max_val // 10
+    ones = max_val % 10
+    parts = ["0[1-9]"]
+    for t in range(1, tens):
+        parts.append(rf"{t}\d")
+    parts.append(f"{tens}{_digit_class(0, ones)}")
+    return "(?:" + "|".join(parts) + ")"
+
+
+def build_before_date_re2_pattern(cutoff_dt) -> str:
+    """Builds a compact RE2 pattern matching any YYYY-MM-DD strictly before `cutoff_dt`."""
+    dt = _parse_iso_date(cutoff_dt)
+    if dt is None:
+        raise ValueError(f"Invalid cutoff date: {cutoff_dt!r}")
+    year_branches = _int_range_lt_branches(dt.year, 4)
+    parts = []
+    if year_branches:
+        year_alt = (
+            year_branches[0] if len(year_branches) == 1 else "(?:" + "|".join(year_branches) + ")"
+        )
+        parts.append(rf"{year_alt}-\d{{2}}-\d{{2}}")
+    same_year_parts = []
+    if dt.month > 1:
+        same_year_parts.append(rf"{_two_digit_1_to_max(dt.month - 1)}-\d{{2}}")
+    if dt.day > 1:
+        same_year_parts.append(f"{dt.month:02d}-{_two_digit_1_to_max(dt.day - 1)}")
+    if same_year_parts:
+        sy_alt = (
+            same_year_parts[0]
+            if len(same_year_parts) == 1
+            else "(?:" + "|".join(same_year_parts) + ")"
+        )
+        parts.append(f"{dt.year:04d}-{sy_alt}")
+    return parts[0] if len(parts) == 1 else "(?:" + "|".join(parts) + ")"
+
+
+def _is_retired_archive_redirect_rule(rule) -> bool:
+    if not isinstance(rule, dict):
+        return False
+    dest = rule.get("destination")
+    if dest not in ("/answers/", "/es/respuestas/"):
+        return False
+    src = rule.get("source")
+    if isinstance(src, str) and _LEGACY_DATED_REDIRECT_SOURCE_RE.match(src):
+        return True
+    rx = rule.get("regex")
+    if isinstance(rx, str) and (rx.startswith("^/answers/") or rx.startswith("^/es/respuestas/")):
+        return True
+    return False
+
+
+def register_retired_dated_archive_redirects(root_dir, retired_dates=None, cutoff_date=None):
+    """Syncs 2 constant-size RE2 regex 301 rules in firebase.json for dates strictly before cutoff_dt."""
+    cutoff_dt = _parse_iso_date(cutoff_date)
+    if cutoff_dt is None:
+        parsed_retired = [
+            dt for d in (retired_dates or ()) if (dt := _parse_iso_date(d)) is not None
+        ]
+        if not parsed_retired:
+            return []
+        cutoff_dt = max(parsed_retired) + timedelta(days=1)
+
     firebase_path = os.path.join(root_dir, "firebase.json")
     if not os.path.isfile(firebase_path):
         return []
@@ -2571,39 +2743,43 @@ def register_retired_dated_archive_redirects(root_dir, retired_dates):
         config = json.load(f)
     hosting = config.setdefault("hosting", {})
     redirects = hosting.setdefault("redirects", [])
-    existing_sources = {r.get("source") for r in redirects if isinstance(r, dict)}
 
-    new_rules = []
-    for date_str in dates:
-        candidates = (
-            (f"/answers/{date_str}", "/answers/"),
-            (f"/answers/{date_str}/", "/answers/"),
-            (f"/es/respuestas/{date_str}", "/es/respuestas/"),
-            (f"/es/respuestas/{date_str}/", "/es/respuestas/"),
-        )
-        for source, destination in candidates:
-            if source not in existing_sources:
-                rule = {"source": source, "destination": destination, "type": 301}
-                new_rules.append(rule)
-                existing_sources.add(source)
+    before_re = build_before_date_re2_pattern(cutoff_dt)
+    desired_rules = [
+        {
+            "regex": f"^/answers/{before_re}/?$",
+            "destination": "/answers/",
+            "type": 301,
+        },
+        {
+            "regex": f"^/es/respuestas/{before_re}/?$",
+            "destination": "/es/respuestas/",
+            "type": 301,
+        },
+    ]
 
-    if not new_rules:
+    existing_archive_rules = [r for r in redirects if _is_retired_archive_redirect_rule(r)]
+    if existing_archive_rules == desired_rules:
         return []
 
+    filtered = [r for r in redirects if not _is_retired_archive_redirect_rule(r)]
     insert_idx = next(
         (
             i
-            for i, r in enumerate(redirects)
-            if isinstance(r, dict) and r.get("source") == "/templates/**"
+            for i, r in enumerate(filtered)
+            if isinstance(r, dict)
+            and isinstance(r.get("source"), str)
+            and r.get("source").startswith("/templates/")
         ),
-        len(redirects),
+        len(filtered),
     )
-    for offset, rule in enumerate(new_rules):
-        redirects.insert(insert_idx + offset, rule)
+    for offset, rule in enumerate(desired_rules):
+        filtered.insert(insert_idx + offset, rule)
+    hosting["redirects"] = filtered
     with open(firebase_path, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2, ensure_ascii=False)
         f.write("\n")
-    return new_rules
+    return desired_rules
 
 
 def prune_stale_dated_archives(
@@ -2646,8 +2822,10 @@ def prune_stale_dated_archives(
             if entry_dt is not None and entry_dt < cutoff_dt:
                 retired_dates.add(entry)
 
-    if sync_firebase_redirects and retired_dates:
-        register_retired_dated_archive_redirects(root_dir, sorted(retired_dates))
+    if sync_firebase_redirects:
+        register_retired_dated_archive_redirects(
+            root_dir, sorted(retired_dates), cutoff_date=cutoff_dt
+        )
     return removed
 
 
