@@ -1591,13 +1591,9 @@ FootyUI.bootGamePermalink(
         won: isFullWin,
         isPartial: isPartial,
       };
-      try {
-        const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
-        const stateKey = `footy_v2_${GAME_ID}${leagueScope}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
-        localStorage.setItem(stateKey, JSON.stringify(completedSnapshot));
-      } catch (e) {
-        console.warn('Could not save completed state', e);
-      }
+      const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
+      const stateKey = `footy_v2_${GAME_ID}${leagueScope}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
+      FootyEngineKit.writeJsonStorage(stateKey, completedSnapshot, GAME_ID);
 
       // Reveal all answers in tables
       renderTables();
