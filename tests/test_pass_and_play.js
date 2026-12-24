@@ -2346,8 +2346,24 @@ async function runTests() {
       'Mobile media query (<=520px) must stack .fa-pnp-tile-bottom vertically'
     );
     assert.ok(
+      /@media\s*\(max-width:\s*430px\)\s*\{[\s\S]*\.fa-pnp-tile-top\s*\{[^}]*flex-wrap:\s*wrap;[\s\S]*\.fa-pnp-turn-pill\s*\{[^}]*width:\s*100%;[\s\S]*\.fa-pnp-tile-top\s+\.fa-pnp-tile-stats\s*\{[^}]*justify-content:\s*space-between;/s.test(
+        css
+      ),
+      'Narrow mobile media query (<=430px) must wrap .fa-pnp-tile-top with full-width .fa-pnp-turn-pill and space-between stats row'
+    );
+    assert.ok(
       css.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'),
       '.fa-pnp-board must preserve 2-column side-by-side grid layout'
+    );
+    assert.ok(
+      /html\[data-theme="light"\]\s+\.fa-pnp-timer-pill\s*\{[^}]*background:\s*#e0f2fe;[^}]*border-color:\s*#0284c7;[^}]*color:\s*#0c4a6e;/s.test(
+        css
+      ),
+      'Light Mode .fa-pnp-timer-pill must use high-contrast #0c4a6e on #e0f2fe with #0284c7 border'
+    );
+    assert.ok(
+      /\.fa-pnp-life-opt\s*\{[^}]*color:\s*var\(--fa-pnp-life-opt-text\);/s.test(css),
+      '.fa-pnp-life-opt must reference --fa-pnp-life-opt-text token'
     );
 
     // 8d. Zero inline style="...color:..." in openSetup() and renderResultModal()
@@ -2473,6 +2489,16 @@ async function runTests() {
 
     const pnpDark = extractVars(css, /:root\s*\{([\s\S]*?)\n\s*\}/);
     const pnpLight = extractVars(css, /html\[data-theme="light"\]\s*\{([\s\S]*?)\n\s*\}/);
+    assert.strictEqual(
+      pnpLight['--fa-pnp-heart'],
+      '#be123c',
+      'Light Mode --fa-pnp-heart must be darkened to #be123c for >= 4.5:1 contrast'
+    );
+    assert.strictEqual(
+      pnpLight['--fa-pnp-life-opt-text'],
+      '#1e293b',
+      'Light Mode --fa-pnp-life-opt-text must be #1e293b for >= 4.5:1 contrast'
+    );
     const pnpDarkHc = extractVars(css, /html\[data-contrast="high"\]\s*\{([\s\S]*?)\n\s*\}/);
     const pnpLightHc = extractVars(
       css,
@@ -2528,8 +2554,14 @@ async function runTests() {
       },
       {
         label: 'life unselected',
-        fg: '--fa-pnp-text-secondary',
+        fg: '--fa-pnp-life-opt-text',
         bg: ['--fa-pnp-dialog-bg', '--fa-pnp-control-bg'],
+        min: 4.5,
+      },
+      {
+        label: 'hearts on tile',
+        fg: '--fa-pnp-heart',
+        bg: ['--fa-pnp-tile-bg'],
         min: 4.5,
       },
       {
