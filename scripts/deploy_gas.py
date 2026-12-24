@@ -16,13 +16,11 @@ Usage:
 """
 
 import argparse
-import json
+import functools
 import os
 import shutil
-import subprocess
 import sys
 import urllib.request
-from datetime import UTC, datetime
 
 try:
     from scripts.clasp_deploy_utils import (
@@ -33,7 +31,9 @@ try:
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
+        validate_clasp_config as _validate_clasp_config,
     )
 except ImportError:
     from clasp_deploy_utils import (
@@ -44,7 +44,9 @@ except ImportError:
         detect_target_changes as _detect_target_changes,
         fetch_last_successful_deploy_sha as _fetch_last_successful_deploy_sha,
         is_commit_reachable as is_commit_reachable,
+        run_clasp_push_and_deploy as run_clasp_push_and_deploy,
         run_detect_changes_cli as _run_detect_changes_cli,
+        validate_clasp_config as _validate_clasp_config,
     )
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -61,29 +63,11 @@ DEPLOY_JOB_NAME = "Deploy Google Apps Script Backend"
 USER_AGENT = "PlaymakerDeployDetector/1.0"
 
 
-def fetch_last_successful_deploy_sha(
-    repo: str,
-    token: str = "",
-    branch: str = "main",
-    workflow: str = DEFAULT_DEPLOY_WORKFLOW,
-    current_run_id: str = "",
-    api_url: str = "https://api.github.com",
-    timeout: int = 15,
-    user_agent: str = USER_AGENT,
-    job_name: str = DEPLOY_JOB_NAME,
-) -> str | None:
-    """Query GitHub Actions API for the most recent successful backend deploy commit."""
-    return _fetch_last_successful_deploy_sha(
-        repo=repo,
-        token=token,
-        branch=branch,
-        workflow=workflow,
-        current_run_id=current_run_id,
-        api_url=api_url,
-        timeout=timeout,
-        user_agent=user_agent,
-        job_name=job_name,
-    )
+fetch_last_successful_deploy_sha = functools.partial(
+    _fetch_last_successful_deploy_sha,
+    user_agent=USER_AGENT,
+    job_name=DEPLOY_JOB_NAME,
+)
 
 
 def detect_gas_changes(
@@ -91,29 +75,19 @@ def detect_gas_changes(
     current_sha: str = "",
     before_sha: str = "",
     dispatch_deploy_gas: str = "",
-    repo: str = "",
-    token: str = "",
-    branch: str = "main",
-    current_run_id: str = "",
-    repo_dir: str = ROOT_DIR,
-    job_name: str = DEPLOY_JOB_NAME,
-    auto_detect_gas: str = "",
+    **kwargs,
 ) -> tuple[bool, list[str], str]:
     """Determine whether Apps Script deployment should run for the given CI event."""
+    kwargs.setdefault("repo_dir", ROOT_DIR)
+    kwargs.setdefault("job_name", DEPLOY_JOB_NAME)
+    kwargs.setdefault("user_agent", USER_AGENT)
     return _detect_target_changes(
         event_name=event_name,
         watched_paths=GAS_WATCHED_PATHS,
         current_sha=current_sha,
         before_sha=before_sha,
         dispatch_flag=dispatch_deploy_gas,
-        repo=repo,
-        token=token,
-        branch=branch,
-        current_run_id=current_run_id,
-        repo_dir=repo_dir,
-        user_agent=USER_AGENT,
-        job_name=job_name,
-        auto_detect_gas=auto_detect_gas,
+        **kwargs,
     )
 
 
@@ -131,19 +105,14 @@ def run_detect_changes_cli(repo_dir: str = ROOT_DIR) -> int:
     )
 
 
-def validate_clasp_config(clasp_json_path):
+def validate_clasp_config(clasp_json_path: str) -> dict:
     """Ensure gas/.clasp.json exists and targets the Playmaker Apps Script project."""
-    if not os.path.exists(clasp_json_path):
-        raise RuntimeError(f"gas/.clasp.json missing at {clasp_json_path}!")
-    with open(clasp_json_path, encoding="utf-8") as fh:
-        config = json.load(fh)
-    script_id = config.get("scriptId")
-    if script_id != EXPECTED_SCRIPT_ID:
-        raise RuntimeError(
-            f"Unexpected scriptId in {clasp_json_path}: {script_id!r} "
-            f"(expected Playmaker scriptId {EXPECTED_SCRIPT_ID!r})"
-        )
-    return config
+    return _validate_clasp_config(
+        clasp_json_path,
+        expected_script_id=EXPECTED_SCRIPT_ID,
+        project_label="Playmaker",
+        missing_label="gas/.clasp.json",
+    )
 
 
 def verify_web_app_health(url=WEB_APP_URL, timeout=15):
@@ -211,27 +180,12 @@ def main(argv=None):
         )
         sys.exit(0)
 
-    # 1. Clasp Push
-    print("📤 Running clasp push...")
-    push_cmd = build_clasp_cmd(["push", "-f"])
-    push_res = subprocess.run(push_cmd, cwd=GAS_DIR, capture_output=True, text=True)
-    if push_res.returncode != 0:
-        print(f"❌ clasp push failed:\n{push_res.stderr or push_res.stdout}")
-        sys.exit(push_res.returncode)
-    print(push_res.stdout.strip())
-
-    # 2. Clasp Deploy to fixed deployment ID
-    desc = (
-        args.description.strip()
-        or f"Automated deployment: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}"
+    # 1. Clasp Push & 2. Clasp Deploy to fixed deployment ID
+    run_clasp_push_and_deploy(
+        cwd=GAS_DIR,
+        deployment_id=DEPLOYMENT_ID,
+        description=args.description,
     )
-    print(f"📦 Redeploying deployment {DEPLOYMENT_ID} with description: '{desc}'...")
-    deploy_cmd = build_clasp_cmd(["deploy", "-i", DEPLOYMENT_ID, "-d", desc])
-    deploy_res = subprocess.run(deploy_cmd, cwd=GAS_DIR, capture_output=True, text=True)
-    if deploy_res.returncode != 0:
-        print(f"❌ clasp deploy failed:\n{deploy_res.stderr or deploy_res.stdout}")
-        sys.exit(deploy_res.returncode)
-    print(deploy_res.stdout.strip())
 
     # 3. Health check
     print(f"🔍 Verifying live Web App health at {WEB_APP_URL}...")
