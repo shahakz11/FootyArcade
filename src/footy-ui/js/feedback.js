@@ -11,7 +11,7 @@ import {
 } from './core.js';
 import { runtimeState } from './state.js';
 import { getGameDisplayName } from './registry.js';
-import { FootyDialog } from './accessibility.js';
+import { FootyDialog, setFieldInvalid } from './accessibility.js';
 import { toast } from './notifications.js';
 import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, getVisitorId, getSessionId, trackEvent } from './analytics.js';
@@ -475,16 +475,7 @@ export function initContactForm() {
       statusEl.classList.add('hidden');
     }
   };
-  const setMessageInvalid = (isInvalid) => {
-    if (!messageEl) return;
-    if (isInvalid) {
-      messageEl.setAttribute?.('aria-invalid', 'true');
-      messageEl.setAttribute?.('aria-describedby', 'contact-status');
-    } else {
-      messageEl.removeAttribute?.('aria-invalid');
-      messageEl.removeAttribute?.('aria-describedby');
-    }
-  };
+  const setMessageInvalid = (isInvalid) => setFieldInvalid(messageEl, 'contact-status', isInvalid);
 
   messageEl?.addEventListener?.('input', () => {
     if (String(messageEl.value || '').trim()) {
