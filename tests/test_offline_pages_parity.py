@@ -90,30 +90,45 @@ class TestOfflinePagesParity(unittest.TestCase):
             )
 
     def test_spanish_offline_recovery_and_metadata_preserved(self):
+        en_html = (ROOT_DIR / "offline.html").read_text(encoding="utf-8")
+        self.assertIn('<html lang="en">', en_html)
+        self.assertIn('<link rel="manifest" href="/manifest.json"/>', en_html)
+        self.assertIn(
+            '<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png"/>',
+            en_html,
+        )
+        self.assertIn(
+            r"const m=p.match(/^\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/);",
+            en_html,
+        )
+        self.assertIn(
+            r"const lm=p.match(/^\/leagues\/([a-z0-9-]+)\/(top-transfers|top-scorers|club-connect|linem-up)(?:\/(?:index\.html)?)?$/);",
+            en_html,
+        )
+
         es_html = (ROOT_DIR / "es" / "offline.html").read_text(encoding="utf-8")
         self.assertIn('<html lang="es">', es_html)
-        self.assertIn('<link rel="manifest" href="manifest.json"/>', es_html)
+        self.assertIn('<link rel="manifest" href="/es/manifest.json"/>', es_html)
         self.assertIn(
-            '<link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>',
+            '<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png"/>',
             es_html,
         )
-        self.assertIn("locale: 'es',", es_html)
+        self.assertIn("'es')", es_html)
+        self.assertIn("T[x.id]=x.name_es||x.name||'';", es_html)
+        self.assertIn("if(p==='/es/'||p==='/es'||p==='/es/index.html')hl=1;", es_html)
         self.assertIn(
-            "titles[catalog[i].id] = catalog[i].name_es || catalog[i].name || '';",
-            es_html,
-        )
-        self.assertIn(
-            "if (p === '/es/' || p === '/es' || p === '/es/index.html') hasLobby = true;",
-            es_html,
-        )
-        self.assertIn(
-            r"var m = p.match(/^\/es\/games\/(?![a-z0-9_-]*_d\d+(?:_p\d+)?\.html$)([a-z0-9_-]+?)(?:_p\d+)?\.html$/);",
+            r"const m=p.match(/^\/es\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/);",
             es_html,
         )
         self.assertIn(
-            r"if (m && !/_d\d+$/.test(m[1]) && !games[m[1]]) games[m[1]] = '/es/games/' + m[1] + '.html';",
+            r"if(!d||!G[id])G[id]='/es/games/'+id+d+'.html';",
             es_html,
         )
+        self.assertIn(
+            r"const lm=p.match(/^\/es\/ligas\/([a-z0-9-]+)\/(top-fichajes|maximos-goleadores|conexion-de-clubes|once-inicial)(?:\/(?:index\.html)?)?$/);",
+            es_html,
+        )
+        self.assertIn("lg==='world-cup'?'Mundial':tc(lg)", es_html)
 
     def test_generate_offline_pages_writes_both_locales_to_temp_dir(self):
         with tempfile.TemporaryDirectory() as tmp:

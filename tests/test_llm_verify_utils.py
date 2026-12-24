@@ -727,6 +727,32 @@ class TestLlmVerifyUtils(unittest.TestCase):
         self.assertIs(res2.get("all_factual"), False)
         self.assertEqual(res2.get("notes"), "Final discrepancy")
 
+    def test_model_health_tracker_and_non_retryable_codes_shared_and_reexported(self):
+        from scripts.llm_verify_utils import ModelHealthTracker, NON_RETRYABLE_HTTP_CODES
+        from scripts.verify_daily_puzzles import (
+            ModelHealthTracker as VdpModelHealthTracker,
+            NON_RETRYABLE_HTTP_CODES as VdpNonRetryableCodes,
+        )
+
+        self.assertIs(ModelHealthTracker, VdpModelHealthTracker)
+        self.assertIs(NON_RETRYABLE_HTTP_CODES, VdpNonRetryableCodes)
+        self.assertEqual(NON_RETRYABLE_HTTP_CODES, frozenset({400, 401, 403, 404}))
+
+        tracker = ModelHealthTracker(max_consecutive_429=2)
+        self.assertFalse(tracker.is_unhealthy("gemini", "m1"))
+        self.assertFalse(tracker.record_429("gemini", "m1", "transient"))
+        self.assertFalse(tracker.is_unhealthy("gemini", "m1"))
+        tracker.record_success("gemini", "m1")
+        self.assertFalse(tracker.record_429("gemini", "m1", "transient again"))
+        self.assertTrue(tracker.record_429("gemini", "m1", "repeated 429"))
+        self.assertTrue(tracker.is_unhealthy("gemini", "m1"))
+
+        tracker.mark_unhealthy("gemini", "m2", 404, "Not Found")
+        self.assertTrue(tracker.is_unhealthy("gemini", "m2"))
+        self.assertEqual(tracker.get_unhealthy()[("gemini", "m2")]["code"], 404)
+        tracker.reset()
+        self.assertEqual(tracker.get_unhealthy(), {})
+
 
 if __name__ == "__main__":
     unittest.main()

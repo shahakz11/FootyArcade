@@ -7,7 +7,7 @@
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
 - **Sitemap:** https://playmaker.best/sitemap.xml (222 canonical EN/ES URLs: 208 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
-- **2-Player Pass & Play (6 Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on Top Transfers (Top Fichajes), Top Scorers (Máximos Goleadores), Passport FC (Pasaporte FC), This & That (Esto y Aquello), Anyone But (Cualquiera Menos), and More or Less (Más o Menos) with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, and optional league packs.
+- **2-Player Pass & Play (10 Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on Top Transfers (Top Fichajes), Transfer Destination (Destino de Fichaje), Top Scorers (Máximos Goleadores), Player Chain (Cadena de Jugadores), Passport FC (Pasaporte FC), This & That (Esto y Aquello), Anyone But (Cualquiera Menos), Lin'em Up (Once Inicial), Teammates (Compañeros), and More or Less (Más o Menos) with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.
 - **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.
 - **Daily Calendar Reminders & PNG Scorecards:** Built-in recurring RFC 5545 `.ics` file download and Google Calendar deep links remind players of daily resets, while Canvas 2D PNG scorecards and emoji grids support instant social sharing.
 - **Daily Schedule & Archive:** All 12 daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.
@@ -53,7 +53,7 @@
 - **Passport FC Strategy Guide / Estrategia de Pasaporte FC:** https://playmaker.best/guides/passport-fc-strategy/ | https://playmaker.best/es/guias/estrategia-pasaporte-fc/ — 4-tier FIFA primary nationality guide for climbing from high-population nations to The Unicorn (1-player nation) across 1,440 verified rows with Check VAR.
 - **Anyone But Strategy Guide / Estrategia de Cualquiera Menos:** https://playmaker.best/guides/anyone-but-strategy/ | https://playmaker.best/es/guias/estrategia-cualquiera-menos/ — Inverse football trivia playbook for clearing 3 concurrent criteria tables without naming the excluded superstar, using multi-table combo players and Check VAR.
 - **Daily Football Trivia Alternatives / Alternativas de Trivia de Fútbol Diaria:** https://playmaker.best/guides/daily-football-trivia-alternatives/ | https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/ — Neutral comparison guide benchmarking Playmaker against playfootball.games, futbol-11.com, unicornergame.lol, dailyfootballgames.com, and topbins.games across active modes, EN/ES parity, zero-sign-up play, and Transfermarkt VAR provenance.
-- **2-Player Football Trivia & Pass & Play Guide / Guía de Trivia de Fútbol para 2 Jugadores:** https://playmaker.best/guides/2-player-football-trivia/ | https://playmaker.best/es/guias/trivia-futbol-2-jugadores/ — Complete rules and strategy guide for Playmaker's 2-Player Pass & Play local multiplayer across 6 modes (Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, More or Less), Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards.
+- **2-Player Football Trivia & Pass & Play Guide / Guía de Trivia de Fútbol para 2 Jugadores:** https://playmaker.best/guides/2-player-football-trivia/ | https://playmaker.best/es/guias/trivia-futbol-2-jugadores/ — Complete rules and strategy guide for Playmaker's 2-Player Pass & Play local multiplayer across 10 modes (Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less), optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, result-modal cross-game switcher, Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards.
 - **Football Trivia Mistakes & VAR Traps / Errores y Trampas de Trivia de Fútbol:** https://playmaker.best/guides/football-trivia-mistakes/ | https://playmaker.best/es/guias/errores-trivia-futbol/ — VAR-backed guide covering the 5 most frequent football trivia near-misses (loan vs. permanent fees, Euro vs. Pound conversions, academy vs. senior appearances, dual-nationality caps, and competition-era cutoffs) with Transfermarkt-verified benchmarks.
 - **Football Trivia Bank / Banco de Preguntas de Trivia:** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ — Curated evergreen football trivia Q&A bank grounded in verified Transfermarkt transfer, goalscoring, and appearance records.
 - **Yesterday's Answers & 7-Day Archive / Respuestas de Ayer:** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ — Daily updated recap of yesterday's verified Playmaker puzzle answers and direct links to the 7-day playable archive.
@@ -171,6 +171,7 @@
   - **Q:** What is Transfer Destination? **A:** Transfer Destination is a daily football and soccer career path quiz by Playmaker where you trace a star player's previous clubs in reverse chronological order.
   - **Q:** How many lives do I get in Transfer Destination? **A:** You start with 5 lives. Each wrong club guess deducts 1 life, while every correct guess advances you further back through the career path.
   - **Q:** Which transfers count in Transfer Destination? **A:** Transfer Destination uses Transfermarkt records updated to June 2026 and covers verified paid permanent senior transfers, excluding loans and free transfers.
+  - **Q:** Can I play Transfer Destination in 2-Player Pass & Play mode? **A:** Yes. Tap Pass & Play in Transfer Destination for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard.
 
 ### 3. Top Scorers (`top_scorers`)
 - **Direct URL:** https://playmaker.best/games/top_scorers.html
@@ -229,6 +230,7 @@
   - **Q:** What is Player Chain? **A:** Player Chain is a daily Guess the Football Player career puzzle by Playmaker where you deduce the Mystery Player of the Day by naming footballers who match an expanding chain of career clubs.
   - **Q:** How many lives do I get in Player Chain? **A:** You have 5 lives in Player Chain. Incorrect guesses deduct 1 life, while naming the Mystery Player directly triggers an instant win.
   - **Q:** What career records power Player Chain? **A:** Player Chain uses verified senior club career and transfer records from Transfermarkt, updated to June 2026.
+  - **Q:** Can I play Player Chain in 2-Player Pass & Play mode? **A:** Yes. Tap Pass & Play in Player Chain for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard.
 
 ### 6. Played With (`played_with`)
 - **Direct URL:** https://playmaker.best/games/played_with.html
@@ -327,6 +329,7 @@
   - **Q:** What is Lin'em Up? **A:** Lin'em Up is a daily historic lineup quiz by Playmaker where you identify 6 missing starters (3 per team) from iconic football matches.
   - **Q:** How many lives do I get in Lin'em Up? **A:** Players receive 5 lives in Lin'em Up. Each guess is checked against both starting XIs simultaneously, and wrong guesses deduct 1 life.
   - **Q:** Where are Lin'em Up starting lineups sourced from? **A:** Starting lineups are verified against Transfermarkt alongside official UEFA, FIFA, and domestic league match records updated to June 2026.
+  - **Q:** Can I play Lin'em Up in 2-Player Pass & Play mode? **A:** Yes. Tap Pass & Play in Lin'em Up for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard.
 
 ### 11. Teammates (`teammates`)
 - **Direct URL:** https://playmaker.best/games/teammates.html
@@ -346,6 +349,7 @@
   - **Q:** What is Teammates? **A:** Teammates is a daily 10-round football portrait quiz by Playmaker where you identify 10 career teammates of a featured star player.
   - **Q:** How are the 10 rounds ordered in Teammates? **A:** Rounds progress from Round 1 (highest peak market value teammate, easiest) to Round 10 (lowest peak market value teammate, hardest).
   - **Q:** Where are Teammates portraits and co-appearances sourced from? **A:** Player portraits, peak market values, and competitive co-appearances are sourced from Transfermarkt records.
+  - **Q:** Can I play Teammates in 2-Player Pass & Play mode? **A:** Yes. Tap Pass & Play in Teammates for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard.
 
 ### 12. More or Less (`more_or_less`)
 - **Direct URL:** https://playmaker.best/games/more_or_less.html
@@ -407,6 +411,7 @@
   - **P:** ¿Qué es Destino de Fichaje? **R:** Destino de Fichaje es un puzzle diario de trayectorias de Playmaker donde reconstruyes los clubes anteriores de una estrella en orden cronológico inverso.
   - **P:** ¿Cuántas vidas tengo en Destino de Fichaje? **R:** Empiezas con 5 vidas. Cada club incorrecto resta 1 vida, mientras que cada acierto te permite retroceder un paso más en su carrera.
   - **P:** ¿Qué traspasos se incluyen en Destino de Fichaje? **R:** Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres.
+  - **P:** ¿Se puede jugar Destino de Fichaje en modo Pasar y Jugar para 2 jugadores? **R:** Sí. Pulsa Pasar y Jugar en Destino de Fichaje para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo.
 
 ### 3. Máximos Goleadores (`top_scorers`)
 - **URL Directa:** https://playmaker.best/es/games/top_scorers.html
@@ -465,6 +470,7 @@
   - **P:** ¿Qué es Cadena de Jugadores? **R:** Cadena de Jugadores es un puzzle diario Adivina el Jugador de Playmaker donde deduces al Jugador Misterioso del Día nombrando futbolistas que cumplen una cadena creciente de clubes.
   - **P:** ¿Cuántas vidas tengo en Cadena de Jugadores? **R:** Dispones de 5 vidas en Cadena de Jugadores. Cada fallo resta 1 vida, y acertar al Jugador Misterioso te da victoria directa.
   - **P:** ¿Qué datos respaldan Cadena de Jugadores? **R:** Cadena de Jugadores utiliza historiales verificados de trayectorias y traspasos sénior de Transfermarkt, actualizados a junio de 2026.
+  - **P:** ¿Se puede jugar Cadena de Jugadores en modo Pasar y Jugar para 2 jugadores? **R:** Sí. Pulsa Pasar y Jugar en Cadena de Jugadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo.
 
 ### 6. Jugó Con (`played_with`)
 - **URL Directa:** https://playmaker.best/es/games/played_with.html
@@ -563,6 +569,7 @@
   - **P:** ¿Qué es Once Inicial? **R:** Once Inicial es un quiz diario de alineaciones históricas de fútbol de Playmaker donde identificas a los 6 titulares faltantes (3 por equipo) de partidos legendarios.
   - **P:** ¿Cuántas vidas tengo en Once Inicial? **R:** Dispones de 5 vidas en Once Inicial. Cada intento se comprueba en ambos onces titulares a la vez y cada fallo resta 1 vida.
   - **P:** ¿De dónde proceden las alineaciones de Once Inicial? **R:** Las alineaciones se verifican en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas actualizados a junio de 2026.
+  - **P:** ¿Se puede jugar Once Inicial en modo Pasar y Jugar para 2 jugadores? **R:** Sí. Pulsa Pasar y Jugar en Once Inicial para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo.
 
 ### 11. Compañeros (`teammates`)
 - **URL Directa:** https://playmaker.best/es/games/teammates.html
@@ -582,6 +589,7 @@
   - **P:** ¿Qué es Compañeros? **R:** Compañeros es un quiz diario de 10 rondas de Playmaker donde identificas a 10 compañeros de carrera de un futbolista estrella.
   - **P:** ¿Cómo se ordenan las 10 rondas en Compañeros? **R:** Las rondas van desde la Ronda 1 (compañero con mayor valor de mercado máximo, más fácil) hasta la Ronda 10 (menor valor máximo, más difícil).
   - **P:** ¿De dónde proceden las fotos y partidos juntos? **R:** Los retratos de jugadores, valores de mercado y partidos competitivos juntos proceden de registros de Transfermarkt.
+  - **P:** ¿Se puede jugar Compañeros en modo Pasar y Jugar para 2 jugadores? **R:** Sí. Pulsa Pasar y Jugar en Compañeros para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo.
 
 ### 12. Más o Menos (`more_or_less`)
 - **URL Directa:** https://playmaker.best/es/games/more_or_less.html

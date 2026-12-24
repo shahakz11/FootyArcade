@@ -78,6 +78,11 @@ def build_homepage_faqs(games, lang="en"):
     freshness_es = get_dataset_cutoff(lang="es")
     mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less")
     mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less")
+    pnp_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
+    pnp_es, _ = get_pass_and_play_mode_lists(live_games, lang="es")
+    pnp_count = len(pnp_en)
+    pnp_en_str = format_localized_list(pnp_en, lang="en")
+    pnp_es_str = format_localized_list(pnp_es, lang="es")
 
     if lang == "es":
         return [
@@ -139,9 +144,9 @@ def build_homepage_faqs(games, lang="en"):
                 "question": "¿Se puede jugar en modo multijugador o para 2 jugadores?",
                 "answer": (
                     "Sí. Playmaker incluye Pasar y Jugar local para 2 jugadores en un mismo dispositivo "
-                    "sin registro en 6 modos (Top Fichajes, Máximos Goleadores, Pasaporte FC, Esto y Aquello, "
-                    "Cualquiera Menos y Más o Menos) y Desafío Abierto con clasificaciones en vivo de hasta "
-                    "200 participantes mediante enlace compartido."
+                    f"sin registro en {pnp_count} modos ({pnp_es_str}) con reloj de turno opcional, "
+                    "desempates deterministas y contador de serie, además de Desafío Abierto con "
+                    "clasificaciones en vivo de hasta 200 participantes mediante enlace compartido."
                 ),
             },
         ]
@@ -205,9 +210,10 @@ def build_homepage_faqs(games, lang="en"):
         {
             "question": "Can I play Playmaker with 2 players or challenge friends?",
             "answer": (
-                "Yes. Playmaker includes zero-sign-up 2-Player Pass & Play on one device across 6 modes "
-                "(Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, and More or Less) "
-                "plus shareable Open Challenge live leaderboards supporting up to 200 entries per challenge."
+                "Yes. Playmaker includes zero-sign-up 2-Player Pass & Play on one device across "
+                f"{pnp_count} modes ({pnp_en_str}) with an optional turn shot clock, deterministic "
+                "tie-breakers, and session series counter, plus shareable Open Challenge live "
+                "leaderboards supporting up to 200 entries per challenge."
             ),
         },
     ]
@@ -254,6 +260,23 @@ def get_var_mode_lists(games=None, lang="en"):
         else:
             fixed_answer.append(label)
     return var_enabled, fixed_answer
+
+
+def get_pass_and_play_mode_lists(games=None, lang="en"):
+    """Returns (pnp_names, solo_only_names) localized from games.json supportsPassAndPlay flags."""
+    if games is None:
+        games = _load_default_games()
+    live_games = get_live_games(games)
+    name_key = "name_es" if lang == "es" else "name"
+    pnp_modes = []
+    solo_only = []
+    for g in live_games:
+        label = g.get(name_key) or g.get("name") or g.get("id", "")
+        if bool(g.get("supportsPassAndPlay", False)):
+            pnp_modes.append(label)
+        else:
+            solo_only.append(label)
+    return pnp_modes, solo_only
 
 
 def is_mode_var_enabled(games, game_id):
@@ -394,6 +417,8 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     review_en = get_editorial_review_date(lang="en")
     review_es = get_editorial_review_date(lang="es")
     dated_archive_dates = _resolve_dated_archive_dates(root_dir=root_dir, build_date=build_date)
+    pnp_modes_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
+    pnp_modes_en_str = format_localized_list(pnp_modes_en, lang="en")
 
     curated_league_mode_urls = " | ".join(
         f"{SITE_URL}{path}"
@@ -522,8 +547,10 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             ),
             (
                 "- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play "
-                "(Pasar y Jugar) is built into 6 modes (Top Transfers, Top Scorers, Passport FC, "
-                "This & That, Anyone But, and More or Less) with configurable lives and optional league packs. "
+                f"(Pasar y Jugar) is built into {len(pnp_modes_en)} modes ({pnp_modes_en_str}) with "
+                "configurable lives (3, 5, or 7), an optional turn shot clock (Off, 15s, 30s, 45s), "
+                "deterministic tie-breakers (more lives left, then fewer hints used), cumulative session "
+                "series counter, result-modal cross-game switcher, and optional league packs. "
                 "Open Challenge links let groups compete on live leaderboards with up to 200 entries."
             ),
             (
@@ -957,7 +984,7 @@ LLMS_FULL_GUIDES = [
         "2-Player Football Trivia & Pass & Play Guide / Guía de Trivia de Fútbol para 2 Jugadores",
         "/guides/2-player-football-trivia/",
         "/es/guias/trivia-futbol-2-jugadores/",
-        "Complete rules and strategy guide for Playmaker's 2-Player Pass & Play local multiplayer across 6 modes (Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, More or Less), Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards.",
+        "Complete rules and strategy guide for Playmaker's 2-Player Pass & Play local multiplayer across {pnp_count} modes ({pnp_modes_en}), optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, result-modal cross-game switcher, Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards.",
     ),
     (
         "Football Trivia Mistakes & VAR Traps / Errores y Trampas de Trivia de Fútbol",
@@ -1099,6 +1126,13 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
     var_modes_en, fixed_modes_en = get_var_mode_lists(live_games, lang="en")
     var_modes_en_str = format_localized_list(var_modes_en, lang="en")
     fixed_modes_en_str = format_localized_list(fixed_modes_en, lang="en")
+    pnp_games = [g for g in live_games if g.get("supportsPassAndPlay")]
+    pnp_count = len(pnp_games)
+    pnp_modes_en = [g["name"] for g in pnp_games]
+    pnp_modes_en_str = format_localized_list(pnp_modes_en, lang="en")
+    pnp_modes_bilingual_str = format_localized_list(
+        [f"{g['name']} ({g.get('name_es', g['name'])})" for g in pnp_games], lang="en"
+    )
     lines = [
         "# Playmaker — Full Machine-Readable Knowledge Base (llms-full.txt)",
         (
@@ -1115,7 +1149,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
         f"- **Sitemap:** {SITE_URL}/sitemap.xml ({total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
-        "- **2-Player Pass & Play (6 Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on Top Transfers (Top Fichajes), Top Scorers (Máximos Goleadores), Passport FC (Pasaporte FC), This & That (Esto y Aquello), Anyone But (Cualquiera Menos), and More or Less (Más o Menos) with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, and optional league packs.",
+        f"- **2-Player Pass & Play ({pnp_count} Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on {pnp_modes_bilingual_str} with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.",
         "- **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.",
         "- **Daily Calendar Reminders & PNG Scorecards:** Built-in recurring RFC 5545 `.ics` file download and Google Calendar deep links remind players of daily resets, while Canvas 2D PNG scorecards and emoji grids support instant social sharing.",
         f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at {cadence} every day, with a playable 7-day back-in-time archive.",
@@ -1152,7 +1186,10 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
     )
 
     for title, en_path, es_path, summary in LLMS_FULL_GUIDES:
-        lines.append(f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {summary}")
+        formatted_summary = summary.format(pnp_count=pnp_count, pnp_modes_en=pnp_modes_en_str)
+        lines.append(
+            f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {formatted_summary}"
+        )
 
     lines.extend(
         [
