@@ -694,17 +694,10 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
     async def test_this_and_that_captions_use_chrono_pnum_while_loader_and_renderer_use_content_id(
         self,
     ):
-        """On 2026-12-25 (chrono=54, content_id!=54), EN/ES captions show #54 while renderer/CSV use content_id."""
-        with open(
-            os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json"), encoding="utf-8"
-        ) as f:
-            ledger = json.load(f)
+        """On 2026-12-25 (chrono=54, ledger content_id!=54), EN/ES captions show #54 while renderer/CSV use content_id."""
+        ledger = sr.load_schedule_ledger()
         expected_content_id = int(ledger["2026-12-25"]["puzzles"]["this_and_that"])
-        self.assertNotEqual(
-            expected_content_id,
-            54,
-            "Test requires 2026-12-25 this_and_that content_id to differ from chronological #54",
-        )
+        self.assertNotEqual(expected_content_id, 54)
         self.assertEqual(
             uds._resolve_short_game_day("this_and_that", date_override="2026-12-25"),
             (54, expected_content_id),
