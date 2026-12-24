@@ -45,19 +45,28 @@ PROGRESSION_CASES: tuple[tuple[str, str, str], ...] = (
 )
 
 # Representative canonical League & Mode pages covering all 7 league packs,
-# all 4 canonical modes (club_connect, linem_up, top_scorers, top_transfers),
-# and both EN and ES locales.
+# all 6 canonical modes (club_connect, linem_up, player_chain, this_and_that,
+# top_scorers, top_transfers), and both EN and ES locales.
 CANONICAL_MATRIX: tuple[tuple[str, str, str, str], ...] = (
     ("en", "premier-league", "club_connect", "/leagues/premier-league/club-connect/index.html"),
+    ("en", "premier-league", "player_chain", "/leagues/premier-league/player-chain/index.html"),
     ("en", "la-liga", "linem_up", "/leagues/la-liga/linem-up/index.html"),
     ("en", "champions-league", "top_scorers", "/leagues/champions-league/top-scorers/index.html"),
     ("en", "world-cup", "top_transfers", "/leagues/world-cup/top-transfers/index.html"),
+    ("en", "world-cup", "this_and_that", "/leagues/world-cup/this-and-that/index.html"),
     ("en", "bundesliga", "club_connect", "/leagues/bundesliga/club-connect/index.html"),
     ("en", "serie-a", "linem_up", "/leagues/serie-a/linem-up/index.html"),
     ("en", "ligue-1", "top_scorers", "/leagues/ligue-1/top-scorers/index.html"),
     ("es", "premier-league", "top_transfers", "/es/ligas/premier-league/top-fichajes/index.html"),
     ("es", "la-liga", "club_connect", "/es/ligas/la-liga/conexion-de-clubes/index.html"),
+    ("es", "la-liga", "player_chain", "/es/ligas/la-liga/cadena-de-jugadores/index.html"),
     ("es", "champions-league", "linem_up", "/es/ligas/champions-league/once-inicial/index.html"),
+    (
+        "es",
+        "champions-league",
+        "this_and_that",
+        "/es/ligas/champions-league/esto-y-aquello/index.html",
+    ),
     ("es", "world-cup", "top_scorers", "/es/ligas/world-cup/maximos-goleadores/index.html"),
     ("es", "bundesliga", "club_connect", "/es/ligas/bundesliga/conexion-de-clubes/index.html"),
     ("es", "serie-a", "top_transfers", "/es/ligas/serie-a/top-fichajes/index.html"),
@@ -280,7 +289,7 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                     )
 
     def test_canonical_league_mode_pages_boot_and_strip_day_nav_en_and_es(self):
-        """Representative EN/ES canonical pages across all 7 packs and 4 modes boot cleanly and strip daily nav."""
+        """Representative EN/ES canonical pages across all 7 packs and 6 modes boot cleanly and strip daily nav."""
         page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
         for locale, slug, mode, route in CANONICAL_MATRIX:
             expected_hub = _resolve_league_hub_path(slug, locale)

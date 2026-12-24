@@ -503,7 +503,7 @@ details[open] > summary .fa-chev {
 
 .fa-cta-mut {
   background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
-  border-color: var(--fa-border-subtle, rgba(255, 255, 255, 0.15));
+  border-color: var(--fa-border-default, rgba(255, 255, 255, 0.15));
   color: var(--fa-text-strong, #ffffff);
 }
 
