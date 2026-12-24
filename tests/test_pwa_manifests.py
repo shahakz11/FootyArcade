@@ -313,7 +313,7 @@ class TestPwaManifests(unittest.TestCase):
         )
 
     def test_robots_allows_spanish_manifest_and_sw_precache_budget(self) -> None:
-        """robots.txt allows /es/manifest.json and sw.js precache stays within 210 KiB gz9 without new PWA assets."""
+        """robots.txt allows /es/manifest.json and sw.js precaches ./es/manifest.json within 212 KiB gz9."""
         robots_text = (REPO_ROOT / "robots.txt").read_text(encoding="utf-8")
         self.assertIn("Allow: /manifest.json", robots_text)
         self.assertIn("Allow: /es/manifest.json", robots_text)
@@ -322,10 +322,14 @@ class TestPwaManifests(unittest.TestCase):
         precache_match = re.search(r"const\s+PRECACHE_ASSETS\s*=\s*\[(.*?)\];", sw_text, re.DOTALL)
         self.assertIsNotNone(precache_match, "PRECACHE_ASSETS not found in sw.js")
         entries = re.findall(r"'([^']+)'", precache_match.group(1))
+        self.assertIn(
+            "./es/manifest.json",
+            entries,
+            "sw.js PRECACHE_ASSETS must precache ./es/manifest.json for offline Spanish PWA metadata",
+        )
 
         total_gz9 = 0
         for entry in entries:
-            self.assertNotIn("es/manifest.json", entry)
             self.assertNotIn("icon-maskable", entry)
             self.assertNotIn("assets/pwa/", entry)
             rel_path = entry.split("?", 1)[0].lstrip("./")

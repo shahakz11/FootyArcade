@@ -15,6 +15,7 @@ const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
   './manifest.json',
+  './es/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
   './games/tailwind.min.css?v=41',

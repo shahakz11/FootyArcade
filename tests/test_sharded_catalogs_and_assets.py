@@ -276,6 +276,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "./offline.html",
             "./es/offline.html",
             "./manifest.json",
+            "./es/manifest.json",
             "./favicon.ico",
             "./assets/favicon-192.png",
             f"./games/tailwind.min.css?v={expected_v}",
@@ -386,9 +387,14 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertEqual(build_content_hubs.ASSET_VERSION, expected_v)
 
         # Localized offline fallback pages must exist, be self-contained, and use root-relative links
-        for rel_path, expected_lang, expected_home in (
-            ("offline.html", 'lang="en"', 'href="/"'),
-            (os.path.join("es", "offline.html"), 'lang="es"', 'href="/es/"'),
+        for rel_path, expected_lang, expected_home, expected_manifest in (
+            ("offline.html", 'lang="en"', 'href="/"', 'href="/manifest.json"'),
+            (
+                os.path.join("es", "offline.html"),
+                'lang="es"',
+                'href="/es/"',
+                'href="/es/manifest.json"',
+            ),
         ):
             full_path = os.path.join(ROOT_DIR, rel_path)
             self.assertTrue(os.path.isfile(full_path), f"Missing {rel_path}")
@@ -396,6 +402,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 offline_html = f.read()
             self.assertIn(expected_lang, offline_html)
             self.assertIn(expected_home, offline_html)
+            self.assertIn(expected_manifest, offline_html)
+            self.assertIn('href="/assets/apple-touch-icon.png"', offline_html)
             self.assertIn("<style>", offline_html)
             self.assertNotIn(
                 'rel="stylesheet"', offline_html, f"{rel_path} must not depend on external CSS"

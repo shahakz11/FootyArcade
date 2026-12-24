@@ -2,549 +2,65 @@
 <html lang="{{LANG}}">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>{{PAGE_TITLE}}</title>
-<meta name="robots" content="noindex, nofollow"/>
-<link rel="manifest" href="manifest.json"/>
+<meta name="robots" content="noindex,nofollow"/>
+<link rel="manifest" href="{{MANIFEST_HREF}}"/>
 <meta name="theme-color" content="#0e0e0e"/>
 <link rel="apple-touch-icon" sizes="180x180" href="{{APPLE_TOUCH_ICON_HREF}}"/>
-<script>
-(function () {
-var theme = 'dark', contrast = 'default';
-try {
-var raw = localStorage.getItem('footy_v2_display_prefs');
-if (raw) {
-var parsed = JSON.parse(raw);
-if (parsed && typeof parsed === 'object') {
-if (parsed.theme === 'light' || parsed.theme === 'dark') theme = parsed.theme;
-if (parsed.contrast === 'high' || parsed.contrast === 'default') contrast = parsed.contrast;
-}
-}
-} catch (e) {}
-var root = document.documentElement;
-if (root) {
-root.setAttribute('data-theme', theme);
-root.setAttribute('data-contrast', contrast);
-if (root.classList) {
-if (theme === 'light') root.classList.remove('dark');
-else root.classList.add('dark');
-}
-}
-var meta = document.querySelector('meta[name="theme-color"]');
-if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f7f9' : '#0e0e0e');
-})();
-</script>
+<script>((d,t,c,r,p,e,m)=>{try{if((r=localStorage.getItem('footy_v2_display_prefs'))&&(p=JSON.parse(r))&&typeof p=='object'){if(p.theme=='light'||p.theme=='dark')t=p.theme;if(p.contrast=='high'||p.contrast=='default')c=p.contrast} }catch{}(e=d.documentElement)&&(e.dataset.theme=t,e.dataset.contrast=c,e.classList?.toggle('dark',t!='light'));(m=d.querySelector('meta[name="theme-color"]'))&&m.setAttribute('content',t=='light'?'#f6f7f9':'#0e0e0e')})(document,'dark','default')</script>
 <style>
-:root {
-color-scheme: dark;
---bg: #080b12;
---header-bg: rgba(8, 11, 18, 0.88);
---header-border: rgba(255, 255, 255, 0.08);
---surface: rgba(17, 23, 38, 0.92);
---surface-border: rgba(255, 255, 255, 0.12);
---card-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
---grid-line: rgba(255, 255, 255, 0.03);
---bg-glow: rgba(57, 255, 20, 0.12);
---text: #f8fafc;
---muted: #cbd5e1;
---footer-muted: rgba(203, 213, 225, 0.65);
---accent: #39ff14;
---accent-dark: #051404;
---accent-soft: rgba(57, 255, 20, 0.1);
---accent-soft-hover: rgba(57, 255, 20, 0.2);
---accent-border: rgba(57, 255, 20, 0.4);
---accent-shadow: rgba(57, 255, 20, 0.22);
---amber: #f59e0b;
---amber-soft: rgba(245, 158, 11, 0.14);
---amber-border: rgba(245, 158, 11, 0.35);
---btn-secondary-bg: rgba(255, 255, 255, 0.06);
---btn-secondary-hover: rgba(255, 255, 255, 0.12);
---btn-secondary-border: rgba(255, 255, 255, 0.14);
---focus-primary: #ffffff;
-}
-:root[data-theme="light"] {
-color-scheme: light;
---bg: #f6f7f9;
---header-bg: rgba(255, 255, 255, 0.92);
---header-border: rgba(15, 23, 42, 0.1);
---surface: #ffffff;
---surface-border: rgba(15, 23, 42, 0.12);
---card-shadow: 0 20px 48px rgba(15, 23, 42, 0.1);
---grid-line: rgba(15, 23, 42, 0.04);
---bg-glow: rgba(13, 122, 58, 0.08);
---text: #111827;
---muted: #475569;
---footer-muted: #475569;
---accent: #0d7a3a;
---accent-dark: #ffffff;
---accent-soft: rgba(13, 122, 58, 0.08);
---accent-soft-hover: rgba(13, 122, 58, 0.12);
---accent-border: rgba(13, 122, 58, 0.35);
---accent-shadow: rgba(13, 122, 58, 0.22);
---amber: #b45309;
---amber-soft: rgba(180, 83, 9, 0.1);
---amber-border: rgba(180, 83, 9, 0.3);
---btn-secondary-bg: #f1f4f8;
---btn-secondary-hover: #e2e8f0;
---btn-secondary-border: rgba(15, 23, 42, 0.16);
---focus-primary: #0f172a;
-}
-:root[data-contrast="high"] {
---accent: #f5793a;
---accent-dark: #051404;
---accent-soft: rgba(245, 121, 58, 0.14);
---accent-soft-hover: rgba(245, 121, 58, 0.24);
---accent-border: rgba(245, 121, 58, 0.55);
---accent-shadow: rgba(245, 121, 58, 0.25);
---bg-glow: rgba(245, 121, 58, 0.14);
---amber: #85c0f9;
---amber-soft: rgba(133, 192, 249, 0.14);
---amber-border: rgba(133, 192, 249, 0.45);
-}
-:root[data-theme="light"][data-contrast="high"] {
---accent: #9a3412;
---accent-dark: #ffffff;
---accent-soft: rgba(154, 52, 18, 0.1);
---accent-soft-hover: rgba(154, 52, 18, 0.18);
---accent-border: rgba(154, 52, 18, 0.45);
---accent-shadow: rgba(154, 52, 18, 0.22);
---bg-glow: rgba(154, 52, 18, 0.08);
---amber: #0369a1;
---amber-soft: rgba(3, 105, 161, 0.1);
---amber-border: rgba(3, 105, 161, 0.35);
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-[hidden] { display: none !important; }
-body {
-min-height: 100vh;
-display: flex;
-flex-direction: column;
-justify-content: space-between;
-background-color: var(--bg);
-background-image:
-radial-gradient(circle at 50% 0%, var(--bg-glow), transparent 55%),
-linear-gradient(var(--grid-line) 1px, transparent 1px),
-linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-background-size: 100% 100%, 36px 36px, 36px 36px;
-color: var(--text);
-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-line-height: 1.5;
-}
-header {
-width: 100%;
-padding: 1rem 1.5rem;
-border-bottom: 1px solid var(--header-border);
-background: var(--header-bg);
-display: flex;
-align-items: center;
-justify-content: space-between;
-gap: 1rem;
-}
-.brand {
-display: inline-flex;
-align-items: center;
-gap: 0.625rem;
-color: var(--text);
-text-decoration: none;
-font-weight: 800;
-font-size: 1.125rem;
-letter-spacing: 0.08em;
-text-transform: uppercase;
-}
-.brand:focus-visible {
-outline: 2px solid var(--accent);
-outline-offset: 2px;
-border-radius: 0.25rem;
-}
-.brand-dot {
-width: 10px;
-height: 10px;
-border-radius: 999px;
-background: var(--accent);
-box-shadow: 0 0 12px var(--accent-border);
-flex-shrink: 0;
-}
-.header-link {
-color: var(--accent);
-text-decoration: none;
-font-size: 0.8125rem;
-font-weight: 700;
-text-transform: uppercase;
-letter-spacing: 0.05em;
-padding: 0.45rem 0.85rem;
-border-radius: 0.5rem;
-border: 1px solid var(--accent-border);
-background: var(--accent-soft);
-}
-.header-link:hover, .header-link:focus-visible {
-background: var(--accent-soft-hover);
-outline: 2px solid var(--accent);
-outline-offset: 2px;
-}
-main {
-flex: 1;
-display: flex;
-align-items: center;
-justify-content: center;
-padding: 1.5rem;
-}
-.card {
-width: 100%;
-max-width: 28rem;
-background: var(--surface);
-border: 1px solid var(--surface-border);
-border-radius: 1.25rem;
-padding: 2rem 1.75rem;
-text-align: center;
-box-shadow: var(--card-shadow);
-}
-.icon-wrap {
-width: 4rem;
-height: 4rem;
-margin: 0 auto 1.25rem;
-border-radius: 1rem;
-display: flex;
-align-items: center;
-justify-content: center;
-background: var(--amber-soft);
-border: 1px solid var(--amber-border);
-color: var(--amber);
-}
-.badge {
-display: inline-block;
-font-size: 0.75rem;
-font-weight: 700;
-letter-spacing: 0.1em;
-text-transform: uppercase;
-color: var(--amber);
-margin-bottom: 0.5rem;
-}
-h1 {
-font-size: 1.875rem;
-font-weight: 900;
-letter-spacing: -0.01em;
-text-transform: uppercase;
-font-style: italic;
-margin-bottom: 0.75rem;
-color: var(--text);
-}
-p {
-color: var(--muted);
-font-size: 0.95rem;
-margin-bottom: 1.75rem;
-}
-.actions {
-display: flex;
-flex-direction: column;
-gap: 0.75rem;
-}
-.btn-primary {
-width: 100%;
-appearance: none;
-border: none;
-border-radius: 0.75rem;
-padding: 0.875rem 1.25rem;
-background: var(--accent);
-color: var(--accent-dark);
-font-size: 0.95rem;
-font-weight: 800;
-letter-spacing: 0.04em;
-text-transform: uppercase;
-cursor: pointer;
-box-shadow: 0 10px 24px var(--accent-shadow);
-}
-.btn-primary:hover, .btn-primary:focus-visible {
-filter: brightness(1.08);
-outline: 2px solid var(--focus-primary);
-outline-offset: 2px;
-}
-.btn-secondary {
-width: 100%;
-display: inline-block;
-text-decoration: none;
-border-radius: 0.75rem;
-padding: 0.825rem 1.25rem;
-background: var(--btn-secondary-bg);
-border: 1px solid var(--btn-secondary-border);
-color: var(--text);
-font-size: 0.925rem;
-font-weight: 700;
-letter-spacing: 0.03em;
-text-transform: uppercase;
-}
-.btn-secondary:hover, .btn-secondary:focus-visible {
-background: var(--btn-secondary-hover);
-outline: 2px solid var(--accent);
-outline-offset: 2px;
-}
-.cached {
-margin-bottom: 1.25rem;
-text-align: left;
-}
-.cached-title {
-font-size: 0.75rem;
-font-weight: 800;
-letter-spacing: 0.08em;
-text-transform: uppercase;
-color: var(--accent);
-margin-bottom: 0.5rem;
-}
-.cached-list {
-display: flex;
-flex-direction: column;
-gap: 0.45rem;
-}
-.cached-link {
-display: flex;
-align-items: center;
-justify-content: space-between;
-min-height: 44px;
-padding: 0.6rem 0.9rem;
-border-radius: 0.65rem;
-background: var(--btn-secondary-bg);
-border: 1px solid var(--btn-secondary-border);
-color: var(--text);
-text-decoration: none;
-font-size: 0.9rem;
-font-weight: 700;
-}
-.cached-link:hover, .cached-link:focus-visible {
-background: var(--accent-soft);
-border-color: var(--accent-border);
-outline: 2px solid var(--accent);
-outline-offset: 2px;
-}
-.cached-arrow {
-color: var(--accent);
-font-weight: 800;
-}
-.lang-row {
-margin-top: 1.25rem;
-font-size: 0.8125rem;
-color: var(--muted);
-}
-.lang-row a {
-color: var(--accent);
-text-decoration: underline;
-}
-.lang-row a:focus-visible {
-outline: 2px solid var(--accent);
-outline-offset: 2px;
-border-radius: 0.25rem;
-}
-footer {
-text-align: center;
-padding: 1rem 1.5rem 1.5rem;
-font-size: 0.75rem;
-color: var(--footer-muted);
-}
-footer a {
-color: var(--muted);
-text-decoration: none;
-margin: 0 0.4rem;
-}
-footer a:hover {
-color: var(--accent);
-text-decoration: underline;
-}
-footer a:focus-visible {
-color: var(--accent);
-text-decoration: underline;
-outline: 2px solid var(--accent);
-outline-offset: 2px;
-border-radius: 0.25rem;
-}
+:root{color-scheme:dark;--bg:#080b12;--a:#080b12e0;--b:#ffffff14;--d:#111726eb;--c:#ffffff1f;--e:0 24px 60px #000a;--f:#ffffff08;--bg-glow:#39ff141f;--g:#f8fafc;--h:#cbd5e1;--footer-muted:#cbd5e1a6;--accent:#39ff14;--accent-dark:#051404;--accent-soft:#39ff141a;--accent-soft-hover:#39ff1433;--accent-border:#39ff1466;--accent-shadow:#39ff1438;--k:#f59e0b;--i:#f59e0b24;--j:#f59e0b59;--l:#ffffff0f;--m:#ffffff1f;--n:#ffffff24;--focus-primary:#fff}
+:root[data-theme="light"]{color-scheme:light;--bg:#f6f7f9;--a:#ffffffeb;--b:#0f172a1a;--d:#fff;--c:#0f172a1f;--e:0 20px 48px #0f172a1a;--f:#0f172a0a;--bg-glow:#0d7a3a14;--g:#111827;--h:#475569;--footer-muted: #475569;--accent:#0d7a3a;--accent-dark:#fff;--accent-soft:#0d7a3a14;--accent-soft-hover:#0d7a3a1f;--accent-border:#0d7a3a59;--accent-shadow:#0d7a3a38;--k:#b45309;--i:#b453091a;--j:#b453094d;--l:#f1f4f8;--m:#e2e8f0;--n:#0f172a29;--focus-primary:#0f172a}
+:root[data-contrast="high"]{--accent:#f5793a;--accent-dark:#051404;--accent-soft:#f5793a24;--accent-soft-hover:#f5793a3d;--accent-border:#f5793a8c;--accent-shadow:#f5793a40;--bg-glow:#f5793a24;--k:#85c0f9;--i:#85c0f924;--j:#85c0f973}
+:root[data-theme="light"][data-contrast="high"]{--accent: #9a3412;--accent-dark: #ffffff;--accent-soft: rgba(154, 52, 18, 0.1);--accent-soft-hover: rgba(154, 52, 18, 0.18);--accent-border: rgba(154, 52, 18, 0.45);--accent-shadow: rgba(154, 52, 18, 0.22);--bg-glow: rgba(154, 52, 18, 0.08);--k:#0369a1;--i:#0369a11a;--j:#0369a159}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+body,.actions,.cached-list{display:flex;flex-direction:column}
+body{min-height:100vh;justify-content:space-between;background:var(--bg);background-image:radial-gradient(circle at 50% 0,var(--bg-glow),#0000 55%),linear-gradient(var(--f) 1px,#0000 1px),linear-gradient(90deg,var(--f) 1px,#0000 1px);background-size:100% 100%,36px 36px,36px 36px;color:var(--g);font:16px/1.5 system-ui,sans-serif}
+header,main,.icon-wrap,.cached-link{display:flex;align-items:center}
+header,.cached-link{justify-content:space-between}
+.brand,.header-link,.badge,h1,.btn-primary,.btn-secondary,.cached-title{text-transform:uppercase}
+.brand,.header-link,.btn-secondary,.cached-link,footer a{text-decoration:none}
+.header-link,.badge,.btn-secondary,.cached-link{font-weight:700}
+.brand,.btn-primary,.cached-title,.cached-arrow{font-weight:800}
+header{width:100%;padding:1rem 1.5rem;border-bottom:1px solid var(--b);background:var(--a);gap:1rem}
+.brand{display:inline-flex;align-items:center;gap:.625rem;color:var(--g);font-size:1.125rem;letter-spacing:.08em}
+.brand:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;border-radius: 0.25rem;}
+.brand-dot{width:10px;height:10px;border-radius:999px;background:var(--accent);box-shadow:0 0 12px var(--accent-border);flex-shrink:0}
+.header-link{color:var(--accent);font-size:.8125rem;letter-spacing:.05em;padding:.45rem .85rem;border-radius:.5rem;border:1px solid var(--accent-border);background:var(--accent-soft)}
+.header-link:hover,.header-link:focus-visible,.btn-secondary:hover,.btn-secondary:focus-visible,.cached-link:hover,.cached-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.header-link:hover,.header-link:focus-visible{background:var(--accent-soft-hover)}
+main{flex:1;justify-content:center;padding:1.5rem}
+.card{width:100%;max-width:28rem;background:var(--d);border:1px solid var(--c);border-radius:1.25rem;padding:2rem 1.75rem;text-align:center;box-shadow:var(--e)}
+.icon-wrap{width:4rem;height:4rem;margin:0 auto 1.25rem;border-radius:1rem;justify-content:center;background:var(--i);border:1px solid var(--j);color:var(--k)}
+.badge{display:inline-block;font-size:.75rem;letter-spacing:.1em;color:var(--k);margin-bottom:.5rem}
+h1{font-size:1.875rem;font-weight:900;letter-spacing:-.01em;font-style:italic;margin-bottom:.75rem;color:var(--g)}
+p{color:var(--h);font-size:.95rem;margin-bottom:1.75rem}
+.actions{gap:.75rem}
+.btn-primary,.btn-secondary{width:100%;border-radius:.75rem}
+.btn-primary{border:0;padding:.875rem 1.25rem;background:var(--accent);color:var(--accent-dark);font-size:.95rem;letter-spacing:.04em;cursor:pointer;box-shadow:0 10px 24px var(--accent-shadow)}
+.btn-primary:hover, .btn-primary:focus-visible{filter:brightness(1.08);outline: 2px solid var(--focus-primary);outline-offset:2px}
+.btn-secondary{display:inline-block;padding:.825rem 1.25rem;background:var(--l);border:1px solid var(--n);color:var(--g);font-size:.925rem;letter-spacing:.03em}
+.btn-secondary:hover,.btn-secondary:focus-visible{background:var(--m)}
+.cached{margin-bottom:1.25rem;text-align:left}
+.cached-title{font-size:.75rem;letter-spacing:.08em;color:var(--accent);margin-bottom:.5rem}
+.cached-list{gap:.45rem}
+.cached-link{min-height:44px;padding:.6rem .9rem;border-radius:.65rem;background:var(--l);border:1px solid var(--n);color:var(--g);font-size:.9rem}
+.cached-link:hover,.cached-link:focus-visible{background:var(--accent-soft);border-color:var(--accent-border)}
+.cached-arrow{color:var(--accent)}
+.lang-row{margin-top:1.25rem;font-size:.8125rem;color:var(--h)}
+.lang-row a{color:var(--accent);text-decoration:underline}
+.lang-row a:focus-visible{outline: 2px solid var(--accent);outline-offset: 2px;border-radius: 0.25rem;}
+footer{text-align:center;padding:1rem 1.5rem 1.5rem;font-size:.75rem;color:var(--footer-muted)}
+footer a{color:var(--h);margin:0 .4rem}
+footer a:hover{color:var(--accent);text-decoration:underline}
+footer a:focus-visible{color: var(--accent);text-decoration: underline;outline: 2px solid var(--accent);outline-offset: 2px;border-radius: 0.25rem;}
 </style>
 </head>
 <body>
-<header>
-<a href="{{HOME_HREF}}" class="brand">
-<span class="brand-dot" aria-hidden="true"></span>
-<span>Playmaker</span>
-</a>
-<a href="{{HOME_HREF}}" class="header-link">{{HEADER_LOBBY_LABEL}}</a>
-</header>
-
-<main>
-<section class="card" aria-labelledby="offline-heading">
-<div class="icon-wrap" aria-hidden="true">
-<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-<line x1="2" y1="2" x2="22" y2="22"/>
-<path d="M8.5 16.5a5 5 0 0 1 7 0"/>
-<path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
-<path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
-<path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
-<path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
-<line x1="12" y1="20" x2="12.01" y2="20"/>
-</svg>
-</div>
-<div class="badge">{{BADGE_TEXT}}</div>
-<h1 id="offline-heading">{{HEADING_TEXT}}</h1>
-<p>
-{{DESCRIPTION_TEXT}}
-</p>
-<div id="cached-games" class="cached" hidden>
-<h2 class="cached-title">{{CACHED_GAMES_HEADING}}</h2>
-<div id="cached-list" class="cached-list"></div>
-</div>
-<div class="actions">
-<button type="button" id="retry-btn" class="btn-primary">{{RETRY_BUTTON_LABEL}}</button>
-<a href="{{HOME_HREF}}?utm_source=offline_fallback&utm_medium=cached_game" id="lobby-btn" class="btn-secondary">{{LOBBY_BUTTON_LABEL}}</a>
-</div>
-<div class="lang-row" lang="{{ALT_LANG}}">
-{{LANG_SWITCH_PROMPT}} <a href="{{ALT_OFFLINE_HREF}}">{{LANG_SWITCH_LINK_LABEL}}</a>
-</div>
-</section>
-</main>
-
-<footer>
-<div>PLAYMAKER &copy; 2026</div>
-<div>
-<a href="{{HOME_HREF}}">{{FOOTER_HOME_LABEL}}</a>
-<span aria-hidden="true">&middot;</span>
-<a href="{{ALT_HOME_HREF}}" lang="{{ALT_LANG}}">{{FOOTER_ALT_LANG_LABEL}}</a>
-</div>
-</footer>
-
-<script>
-(function () {
-var QUEUE_KEY = 'playmaker_offline_telemetry_queue';
-var MAX_ITEMS = 20;
-var TTL_MS = 7 * 24 * 60 * 60 * 1000;
-var RECOVERY_QS = '?utm_source=offline_fallback&utm_medium=cached_game';
-var cachedCount = 0;
-var shownQueued = false;
-function isConsentGranted() {
-try {
-var c = localStorage.getItem('playmaker_cookie_consent');
-return c === 'granted' || (c !== 'denied' && localStorage.getItem('footy_consent') === 'accepted');
-} catch (e) { return false; }
-}
-function getSanitizedUrl() {
-var loc = window.location || {};
-var raw = loc.href || (loc.origin || '') + ('{{LANG}}' === 'es' ? '/es' : '') + '/offline.html';
-try {
-var u = new URL(raw, loc.origin || undefined);
-u.searchParams.delete('c');
-if (/(?:^|[#&])c=/.test(u.hash)) u.hash = '';
-return u.toString();
-} catch (e) { return raw; }
-}
-function getDisplayMode() {
-try {
-if ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-(window.navigator && window.navigator.standalone === true) ||
-(document.referrer && document.referrer.indexOf('android-app://') !== -1)) {
-return 'standalone';
-}
-} catch (e) {}
-return 'browser';
-}
-function queueEvent(eventName, params) {
-if (!isConsentGranted()) return;
-try {
-var now = Date.now();
-var raw = localStorage.getItem(QUEUE_KEY);
-var q = raw ? JSON.parse(raw) : [];
-if (!Array.isArray(q)) q = [];
-q = q.filter(function (it) {
-var ts = it && typeof it.timestamp === 'string' ? Date.parse(it.timestamp) : NaN;
-return !isNaN(ts) && now - ts <= TTL_MS;
-});
-q.push({
-eventName: eventName,
-params: params || {},
-timestamp: new Date(now).toISOString(),
-gameId: 'offline',
-puzzleNum: 0,
-puzzleId: 0,
-url: getSanitizedUrl(),
-locale: '{{LANG}}',
-display_mode: getDisplayMode()
-});
-if (q.length > MAX_ITEMS) q = q.slice(q.length - MAX_ITEMS);
-localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
-} catch (e) {}
-}
-function recordShown(count) {
-if (shownQueued) return;
-shownQueued = true;
-cachedCount = count;
-queueEvent('offline_fallback_shown', { cached_game_count: count });
-}
-var btn = document.getElementById('retry-btn');
-if (btn) {
-btn.addEventListener('click', function () {
-queueEvent('offline_retry_click', { cached_game_count: cachedCount });
-window.location.reload();
-});
-}
-var lobbyBtn = document.getElementById('lobby-btn');
-if (lobbyBtn) {
-lobbyBtn.addEventListener('click', function () {
-queueEvent('offline_cached_game_click', { to_game: 'lobby', cached_game_count: cachedCount });
-});
-}
-window.addEventListener('online', function () {
-window.location.reload();
-});
-if (!window.caches) {
-recordShown(0);
-return;
-}
-caches.keys().then(function (names) {
-var pm = names.filter(function (n) { return n.indexOf('playmaker-v') === 0; });
-pm.sort(function (a, b) { return (parseInt(b.slice(11), 10) || 0) - (parseInt(a.slice(11), 10) || 0); });
-if (!pm.length) return null;
-return caches.open(pm[0]);
-}).then(function (cache) {
-if (!cache) {
-if (lobbyBtn) lobbyBtn.hidden = true;
-recordShown(0);
-return;
-}
-return Promise.all([
-cache.keys(),
-cache.match('/games.json').then(function (r) { return r ? r.json() : null; }).catch(function () { return null; })
-]).then(function (res) {
-var reqs = res[0] || [], catalog = res[1] || [];
-var titles = {}, hasLobby = false, games = {};
-for (var i = 0; i < catalog.length; i++) {
-if (catalog[i] && catalog[i].id) titles[catalog[i].id] = {{CATALOG_TITLE_EXPR}};
-}
-for (var j = 0; j < reqs.length; j++) {
-var p = new URL(reqs[j].url, location.origin).pathname;
-if ({{LOBBY_PATH_CHECK_EXPR}}) hasLobby = true;
-var m = p.match({{GAME_PATH_REGEX}});
-if (m && !/_d\d+$/.test(m[1]) && !games[m[1]]) games[m[1]] = '{{GAME_PATH_PREFIX}}' + m[1] + '.html';
-}
-if (lobbyBtn && !hasLobby) lobbyBtn.hidden = true;
-var ids = Object.keys(games), wrap = document.getElementById('cached-games'), list = document.getElementById('cached-list');
-recordShown(ids.length);
-if (!ids.length || !wrap || !list) return;
-for (var k = 0; k < ids.length; k++) {
-var id = ids[k], a = document.createElement('a');
-a.className = 'cached-link';
-a.href = games[id] + RECOVERY_QS;
-(function (gameId) {
-a.addEventListener('click', function () {
-queueEvent('offline_cached_game_click', { to_game: gameId, cached_game_count: ids.length });
-});
-})(id);
-var label = document.createElement('span');
-label.textContent = titles[id] || id.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-var arrow = document.createElement('span');
-arrow.className = 'cached-arrow';
-arrow.setAttribute('aria-hidden', 'true');
-arrow.textContent = '→';
-a.appendChild(label);
-a.appendChild(arrow);
-list.appendChild(a);
-}
-wrap.hidden = false;
-});
-}).catch(function () { recordShown(0); });
-})();
-</script>
+<header><a href="{{HOME_HREF}}" class="brand"><span class="brand-dot" aria-hidden="true"></span><span>Playmaker</span></a><a href="{{HOME_HREF}}" class="header-link">{{HEADER_LOBBY_LABEL}}</a></header>
+<main><section class="card" aria-labelledby="offline-heading"><div class="icon-wrap" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M16.72 11.06A10.94 10.94 0 0 1 19 12.55M12 20h.01"/></svg></div><div class="badge">{{BADGE_TEXT}}</div><h1 id="offline-heading">{{HEADING_TEXT}}</h1><p>{{DESCRIPTION_TEXT}}</p><div id="cached-games" class="cached" hidden><h2 class="cached-title">{{CACHED_GAMES_HEADING}}</h2><div id="cached-list" class="cached-list"></div></div><div class="actions"><button type="button" id="retry-btn" class="btn-primary">{{RETRY_BUTTON_LABEL}}</button><a href="{{HOME_HREF}}?utm_source=offline_fallback&utm_medium=cached_game" id="lobby-btn" class="btn-secondary">{{LOBBY_BUTTON_LABEL}}</a></div><div class="lang-row" lang="{{ALT_LANG}}">{{LANG_SWITCH_PROMPT}} <a href="{{ALT_OFFLINE_HREF}}">{{LANG_SWITCH_LINK_LABEL}}</a></div></section></main>
+<footer><div>PLAYMAKER &copy; 2026</div><div><a href="{{HOME_HREF}}">{{FOOTER_HOME_LABEL}}</a><span aria-hidden="true">&middot;</span><a href="{{ALT_HOME_HREF}}" lang="{{ALT_LANG}}">{{FOOTER_ALT_LANG_LABEL}}</a></div></footer>
+<script>((W,D,L)=>{const K='playmaker_offline_telemetry_queue',Q='?utm_source=offline_fallback&utm_medium=cached_game',g=i=>D.getElementById(i),ce=t=>D.createElement(t),on=(x,e,f)=>x&&x.addEventListener(e,f),rl=()=>W.location.reload(),tc=s=>s.replace(/[_-]/g,' ').replace(/\b\w/g,x=>x.toUpperCase());let N=0,Z=0;const q=(ev,pr)=>{try{const S=localStorage,gi=k=>S.getItem(k),c=gi('playmaker_cookie_consent');if(!(c==='granted'||(c!=='denied'&&gi('footy_consent')==='accepted')))return;const n=Date.now(),lo=W.location||{};let a=JSON.parse(gi(K)||'[]'),u=lo.href||(lo.origin||'')+(L==='es'?'/es':'')+'/offline.html',dm='browser';try{const o=new URL(u,lo.origin);o.searchParams.delete('c');if(/(?:^|[#&])c=/.test(o.hash))o.hash='';u=o.toString()}catch{}try{if(W.matchMedia?.('(display-mode: standalone)').matches||W.navigator?.standalone===!0||D.referrer?.includes('android-app://'))dm='standalone'}catch{}a=Array.isArray(a)?a.filter(it=>{const t=typeof it?.timestamp==='string'?Date.parse(it.timestamp):NaN;return!isNaN(t)&&n-t<=6048e5}):[];a.push({eventName:ev,params:pr||{},timestamp:new Date(n).toISOString(),gameId:'offline',puzzleNum:0,puzzleId:0,url:u,locale:L,display_mode:dm});S.setItem(K,JSON.stringify(a.slice(-20)))}catch{} },sh=n=>{if(!Z){Z=1;N=n;q('offline_fallback_shown',{cached_game_count:n})} },lb=g('lobby-btn');on(g('retry-btn'),'click',()=>{q('offline_retry_click',{cached_game_count:N});rl()});on(lb,'click',()=>q('offline_cached_game_click',{to_game:'lobby',cached_game_count:N}));on(W,'online',rl);if(!W.caches)return sh(0);caches.keys().then(ns=>{const pm=ns.filter(n=>n.startsWith('playmaker-v')).sort((a,b)=>(+b.slice(11)||0)-(+a.slice(11)||0));return pm.length?caches.open(pm[0]):null}).then(ca=>{if(!ca){lb&&(lb.hidden=!0);return sh(0)}return Promise.all([ca.keys(),ca.match('/games.json').then(r=>r?.json()).catch(()=>null)]).then(([rs=[],c=[]])=>{const T={},G={};let hl=0;for(const x of c||[])if(x?.id)T[x.id]={{CATALOG_TITLE_EXPR}};for(const rq of rs){const p=new URL(rq.url,location.origin).pathname;if({{LOBBY_PATH_CHECK_EXPR}})hl=1;const m=p.match({{GAME_PATH_REGEX}});if(m){const id=m[1],d=m[2]||'';if(!d||!G[id])G[id]='{{GAME_PATH_PREFIX}}'+id+d+'.html';continue}const lm=p.match({{LEAGUE_PATH_REGEX}});if(lm){const lg=lm[1],mid={{LEAGUE_MODE_ID_EXPR}};if(mid&&(lg!=='world-cup'||mid!=='club_connect')){const lk=lg+'/'+mid;if(!G[lk]){G[lk]='{{LEAGUE_PATH_PREFIX}}'+lg+'/'+lm[2]+'/';T[lk]=({{LEAGUE_LABEL_EXPR}})+' · '+(T[mid]||tc(mid))} } } }if(lb&&!hl)lb.hidden=!0;const ids=Object.keys(G),w=g('cached-games'),el=g('cached-list');sh(ids.length);if(!ids.length||!w||!el)return;for(const gid of ids){const a=ce('a'),sp=ce('span'),ar=ce('span');a.className='cached-link';a.href=G[gid]+Q;on(a,'click',()=>q('offline_cached_game_click',{to_game:gid,cached_game_count:ids.length}));sp.textContent=T[gid]||tc(gid);ar.className='cached-arrow';ar.setAttribute('aria-hidden','true');ar.textContent='→';a.appendChild(sp);a.appendChild(ar);el.appendChild(a)}w.hidden=!1})}).catch(()=>sh(0))})(window,document,'{{LANG}}')</script>
 </body>
 </html>
