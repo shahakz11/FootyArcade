@@ -24,8 +24,8 @@
     <meta property="og:title" content="Trivia del AC Milan: Fichajes Récord | Playmaker"/>
     <meta property="og:description" content="Juega trivia del AC Milan con datos de Transfermarkt: fichaje récord Rafael Leão (€49.5M), sellos de Pasaporte FC y 13 clásicos en Once Inicial."/>
     <meta property="og:url" content="https://playmaker.best/es/clubes/ac-milan/"/>
-    <meta property="og:image" content="https://playmaker.best/assets/og/default-es.png"/>
-    <meta property="og:image:secure_url" content="https://playmaker.best/assets/og/default-es.png"/>
+    <meta property="og:image" content="https://playmaker.best/assets/og/club-ac-milan-es.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/og/club-ac-milan-es.png"/>
     <meta property="og:image:type" content="image/png"/>
     <meta property="og:image:width" content="1200"/>
     <meta property="og:image:height" content="630"/>
@@ -36,7 +36,7 @@
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:title" content="Trivia del AC Milan: Fichajes Récord | Playmaker"/>
     <meta name="twitter:description" content="Juega trivia del AC Milan con datos de Transfermarkt: fichaje récord Rafael Leão (€49.5M), sellos de Pasaporte FC y 13 clásicos en Once Inicial."/>
-    <meta name="twitter:image" content="https://playmaker.best/assets/og/default-es.png"/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/og/club-ac-milan-es.png"/>
     <meta name="twitter:image:alt" content="Playmaker — Trivia del AC Milan: Fichajes Récord"/>
 
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var t="dark",e="default";try{var d=localStorage.getItem("footy_v2_display_prefs");if(d){var n=JSON.parse(d);n&&typeof n=="object"&&((n.theme==="light"||n.theme==="dark")&&(t=n.theme),(n.contrast==="high"||n.contrast==="default")&&(e=n.contrast))}}catch{}var o=typeof document<"u"?document.documentElement:null;if(o&&(o.setAttribute("data-theme",t),o.setAttribute("data-contrast",e),o.classList&&(t==="light"?o.classList.remove("dark"):o.classList.add("dark"))),typeof document<"u"&&typeof document.querySelector=="function"){var i=t==="light"?"#f6f7f9":"#0e0e0e",a=document.querySelector('meta[name="theme-color"]');!a&&document.head&&typeof document.createElement=="function"&&(a=document.createElement("meta"),a.setAttribute("name","theme-color"),document.head.appendChild(a)),a&&typeof a.setAttribute=="function"&&a.setAttribute("content",i)}})(),(function(){var t=null;try{t=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}t==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})(),(function(){var t=window;if(t.addEventListener){var e=t.__faPwaBuffer={prompt:null,installed:!1,onPrompt:function(d){d.preventDefault(),e.prompt=d},onInstalled:function(){e.installed=!0,e.prompt=null}};t.addEventListener("beforeinstallprompt",e.onPrompt),t.addEventListener("appinstalled",e.onInstalled)}})();</script>
@@ -132,7 +132,73 @@
           },
           "breadcrumb": {
             "@id": "https://playmaker.best/es/clubes/ac-milan/#breadcrumb"
+          },
+          "about": {
+            "@id": "https://playmaker.best/es/clubes/ac-milan/#team"
           }
+        },
+        {
+          "@type": "SportsTeam",
+          "@id": "https://playmaker.best/es/clubes/ac-milan/#team",
+          "name": "AC Milan",
+          "sport": "Association football",
+          "url": "https://playmaker.best/es/clubes/ac-milan/",
+          "sameAs": [
+            "https://www.wikidata.org/entity/Q1543"
+          ],
+          "memberOf": {
+            "@type": "SportsOrganization",
+            "name": "Serie A",
+            "url": "https://playmaker.best/es/ligas/serie-a/"
+          }
+        },
+        {
+          "@type": "Dataset",
+          "@id": "https://playmaker.best/#dataset",
+          "name": "Conjunto de Datos de Fútbol de Playmaker",
+          "description": "Registros verificados de Transfermarkt hasta junio de 2026 (cobertura 1990/2026-06) y actas oficiales UEFA/FIFA para Once Inicial.",
+          "url": "https://playmaker.best/es/clubes/ac-milan/",
+          "license": "https://playmaker.best/es/terms.html",
+          "inLanguage": "es",
+          "isAccessibleForFree": true,
+          "creator": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "isBasedOn": {
+            "@type": "WebSite",
+            "name": "Transfermarkt",
+            "url": "https://www.transfermarkt.com/"
+          },
+          "temporalCoverage": "1990/2026-06",
+          "dateModified": "2026-12-24",
+          "keywords": [
+            "trivia de fútbol",
+            "Transfermarkt",
+            "fichajes EUR",
+            "goleadores",
+            "alineaciones UEFA/FIFA"
+          ],
+          "variableMeasured": [
+            "Importes de fichajes en euros (EUR)",
+            "Partidos oficiales de clubes senior",
+            "Registros de goles",
+            "Alineaciones históricas de partidos"
+          ],
+          "distribution": [
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "application/json",
+              "contentUrl": "https://playmaker.best/games.json"
+            },
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "text/plain",
+              "contentUrl": "https://playmaker.best/llms-full.txt"
+            }
+          ]
         },
         {
           "@type": "BreadcrumbList",
@@ -146,8 +212,8 @@
             {
               "@type": "ListItem",
               "position": 2,
-              "name": "Ligas",
-              "item": "https://playmaker.best/es/ligas/"
+              "name": "Clubes",
+              "item": "https://playmaker.best/es/clubes/"
             },
             {
               "@type": "ListItem",
@@ -279,7 +345,7 @@
             <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/es/" class="hover:text-on-background transition-colors">Inicio</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="/es/ligas/" class="hover:text-on-background transition-colors">Ligas</a>
+                <a href="/es/clubes/" class="hover:text-on-background transition-colors">Clubes</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="/es/ligas/serie-a/" class="hover:text-on-background transition-colors">Serie A</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -590,6 +656,14 @@
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORA MÁS CLUBES, SELECCIONES Y GUÍAS</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/es/clubes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">Todos los Clubes</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/selecciones/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">Todas las Selecciones</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
                 <a href="/es/clubes/real-madrid/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Real Madrid</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/clubes/barcelona/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Barcelona</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/clubes/arsenal/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Arsenal</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/clubes/manchester-united/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Manchester United</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/clubes/liverpool/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Liverpool</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/clubes/bayern-munich/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Bayern Munich</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/clubes/juventus/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Juventus</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>
                 <a href="/es/selecciones/brasil/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Brasil</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/selecciones/francia/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Francia</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/selecciones/inglaterra/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Inglaterra</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/selecciones/alemania/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Alemania</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>
                 <a href="/es/guias/errores-trivia-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
