@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "40"
+ASSET_VERSION = "41"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 2000
 
@@ -2852,7 +2852,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-sfx\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )

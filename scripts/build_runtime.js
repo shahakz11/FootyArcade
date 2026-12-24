@@ -1620,6 +1620,8 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-engine-kit.min.js',
   'games/footy-top10-engine.min.js',
   'games/footy-scorecard-image.min.js',
+  'games/footy-pass-and-play.min.js',
+  'games/footy-sfx.min.js',
 ];
 
 function readAssetVersionFromFetchDaily(rootDir = ROOT) {
