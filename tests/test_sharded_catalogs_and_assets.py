@@ -1008,8 +1008,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         )
         self.assertEqual(
             len(non_game_pages),
-            117,
-            f"Expected 117 non-game HTML pages, found {len(non_game_pages)}",
+            319,
+            f"Expected 319 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, encoding="utf-8") as f:
@@ -1030,8 +1030,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
         self.assertEqual(
             len(league_mode_pages),
-            82,
-            f"Expected 82 curated playable League x Mode pages, found {len(league_mode_pages)}",
+            166,
+            f"Expected 166 curated playable League x Mode pages, found {len(league_mode_pages)}",
         )
         deployed_pages = (
             non_game_pages
@@ -1140,13 +1140,14 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) for the compact synchronous <head>
         # PWA event buffer shim inlined via games/footy-consent-init.min.js, to 15.75 KB
         # (+0.10 KB) after PR #592 added 4 strategy guide links to GEO:GAME_FOOTER_LINKS,
-        # and to 16.0 KB (+0.25 KB) for PR #593 Pass & Play VideoGame playMode/numberOfPlayers
-        # JSON-LD, 4th FAQ, 2-player guide footer link, and PR #595 54-route promoted league links.
+        # to 16.0 KB (+0.25 KB) for PR #593 Pass & Play VideoGame playMode/numberOfPlayers
+        # JSON-LD, 4th FAQ, 2-player guide footer link, and PR #595 54-route promoted league links,
+        # and to 17.0 KB for PR #777 83-route promoted league links across all 12 modes and 32 entity hubs.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            16.0,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 16.0 KB budget",
+            17.0,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.0 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
@@ -1583,8 +1584,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            119,
-            f"Expected 119 non-game HTML pages, found {len(non_game_pages)}",
+            321,
+            f"Expected 321 non-game HTML pages, found {len(non_game_pages)}",
         )
         shell_mod_re = re.compile(
             r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='
@@ -1722,7 +1723,7 @@ vm.createContext(sandbox);
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
-        # must stay at least 10,000 B raw and 2,000 B gz6 below the pre-#518 split baseline
+        # must stay at least 10,000 B raw and 1,900 B gz6 below the pre-#518 split baseline
         # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
         # added to analytics.js in PR #525, the inline clear button / two-step Escape reset
         # added to dropdown.js in PR #532, the Open Challenge header trigger / lazy-loader
@@ -1738,12 +1739,14 @@ vm.createContext(sandbox);
         # index.js in PR #716, the expanded adaptive player catalog manifest
         # (split2 33->86, split3 4->26) embedded in PR #725, composite VAR check keys
         # (player_id + step_number) added to state.js and lives.js in PR #726, the 6
-        # legal-club alias groups added to normalization.js in PR #729, and the centralized
+        # legal-club alias groups added to normalization.js in PR #729, the centralized
         # 38-country NATIONALITY_GROUPS table / isNationalityMatch helper moved from
-        # passport_fc.js and top_transfers.js into normalization.js in PR #723. Measuring the
-        # full initial graph (rather than entry alone) keeps the guard accurate now that
-        # footy-shell.min.js shares the core chunks and gameplay-only helpers live in
-        # footy-ui.min.js instead of the shared core chunks.
+        # passport_fc.js and top_transfers.js into normalization.js in PR #723, the compact
+        # mobile game header / lazy header-overflow facade added in PR #748, and the club
+        # alias groups added to normalization.js in PR #751. Measuring the full initial graph
+        # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
+        # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
+        # shared core chunks.
         self.assertLessEqual(
             initial_raw,
             133827 - 10000,
@@ -1751,8 +1754,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 2000,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 2000} B with lazy FootyModal",
+            52294 - 1900,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 1900} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

@@ -140,6 +140,42 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
         self.parser = RFC9309RobotsParser(self.robots_content)
 
+    def _load_sitemap_url_nodes(self, sitemap_path=None):
+        """Parse sitemap.xml as a <sitemapindex> and return all <url> nodes across child sitemaps."""
+        path = sitemap_path or self.sitemap_xml_path
+        base_dir = os.path.dirname(os.path.abspath(path))
+        ns = {
+            "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
+            "xhtml": "http://www.w3.org/1999/xhtml",
+        }
+        index_tree = ET.parse(path)
+        index_root = index_tree.getroot()
+        self.assertTrue(
+            index_root.tag.endswith("sitemapindex"),
+            f"{path} must be a <sitemapindex>, got {index_root.tag}",
+        )
+        child_locs = [
+            el.text.strip()
+            for el in index_root.findall("sm:sitemap/sm:loc", ns)
+            if el.text and el.text.strip()
+        ]
+        self.assertEqual(
+            child_locs,
+            [
+                "https://playmaker.best/sitemap-core.xml",
+                "https://playmaker.best/sitemap-archive.xml",
+            ],
+            f"sitemap.xml index must reference sitemap-core.xml and sitemap-archive.xml, got {child_locs}",
+        )
+        url_nodes = []
+        for child_loc in child_locs:
+            child_name = child_loc.replace("https://playmaker.best/", "", 1).lstrip("/")
+            child_path = os.path.join(base_dir, child_name)
+            self.assertTrue(os.path.exists(child_path), f"Missing child sitemap: {child_path}")
+            child_tree = ET.parse(child_path)
+            url_nodes.extend(child_tree.getroot().findall("sm:url", ns))
+        return url_nodes
+
     def test_transfer_destination_is_allowed(self):
         """Verify primary bug: transfer_destination.html must NOT be blocked by robots.txt."""
         target_urls = [
@@ -351,9 +387,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
     def test_non_blocking_google_fonts_across_canonical_pages_and_templates(self):
         """Verify zero synchronous fonts.googleapis.com stylesheet tags remain outside <noscript>."""
-        tree = ET.parse(self.sitemap_xml_path)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [el.text.strip() for el in tree.findall(".//sm:url/sm:loc", ns) if el.text]
+        url_nodes = self._load_sitemap_url_nodes()
+        locs = [
+            el.text.strip() for node in url_nodes for el in node.findall("sm:loc", ns) if el.text
+        ]
         self.assertGreaterEqual(len(locs), 62, "Expected at least 62 canonical URLs in sitemap.xml")
 
         files_to_audit = []
@@ -522,6 +560,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/es/respuestas/**",
             "/trivia/**",
             "/es/trivia/**",
+            "/clubs/**",
+            "/nations/**",
+            "/es/clubes/**",
+            "/es/selecciones/**",
         ):
             self.assertEqual(
                 header_map.get(html_source, {}).get("Cache-Control"),
@@ -622,7 +664,6 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
         self.assertEqual(len(game_extless_routes), 24, "Expected 12 EN + 12 ES game routes")
 
-        retired_historical_dates = ("2026-12-14", "2026-12-15", "2026-12-16")
         expected_redirects = {
             "/index.html": "/",
             "/es/index.html": "/es/",
@@ -644,11 +685,52 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         for slug in self.live_slugs:
             expected_redirects[f"/games/{slug}"] = f"/games/{slug}.html"
             expected_redirects[f"/es/games/{slug}"] = f"/es/games/{slug}.html"
-        for retired_date in retired_historical_dates:
-            expected_redirects[f"/answers/{retired_date}"] = "/answers/"
-            expected_redirects[f"/answers/{retired_date}/"] = "/answers/"
-            expected_redirects[f"/es/respuestas/{retired_date}"] = "/es/respuestas/"
-            expected_redirects[f"/es/respuestas/{retired_date}/"] = "/es/respuestas/"
+
+        # Zero per-date hardcoded /answers/YYYY-MM-DD or /es/respuestas/YYYY-MM-DD source rules
+        hardcoded_dated_sources = [
+            src
+            for src in redirect_by_source
+            if re.fullmatch(r"/(?:answers|es/respuestas)/\d{4}-\d{2}-\d{2}/?", src)
+        ]
+        self.assertEqual(
+            hardcoded_dated_sources,
+            [],
+            f"firebase.json must not contain per-date hardcoded archive redirects: {hardcoded_dated_sources}",
+        )
+
+        # Exactly 2 RE2 regex 301 rules for retired dated archives (EN -> /answers/, ES -> /es/respuestas/)
+        retired_regex_rules = [
+            r
+            for r in redirects
+            if "regex" in r and r.get("destination") in ("/answers/", "/es/respuestas/")
+        ]
+        self.assertEqual(
+            len(retired_regex_rules),
+            2,
+            f"Expected exactly 2 RE2 regex rules for retired dated archives, got {retired_regex_rules}",
+        )
+        en_retired_rx = next(
+            (
+                re.compile(r["regex"])
+                for r in retired_regex_rules
+                if r["destination"] == "/answers/" and r.get("type") == 301
+            ),
+            None,
+        )
+        es_retired_rx = next(
+            (
+                re.compile(r["regex"])
+                for r in retired_regex_rules
+                if r["destination"] == "/es/respuestas/" and r.get("type") == 301
+            ),
+            None,
+        )
+        self.assertIsNotNone(
+            en_retired_rx, "Missing EN RE2 301 regex rule for retired /answers/ dates"
+        )
+        self.assertIsNotNone(
+            es_retired_rx, "Missing ES RE2 301 regex rule for retired /es/respuestas/ dates"
+        )
 
         rewrites = hosting.get("rewrites", [])
         rewrite_sources = {r.get("source") for r in rewrites}
@@ -686,6 +768,28 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
         )
+        # Verify pre-cutoff retired dates match the 2 RE2 regex rules
+        if retained_dated_dirs:
+            earliest_retained = datetime.strptime(retained_dated_dirs[0], "%Y-%m-%d").date()
+            expired_sample = (earliest_retained - timedelta(days=1)).isoformat()
+            for sample_d in (expired_sample, "2025-12-31", "2024-06-15"):
+                self.assertIsNotNone(
+                    en_retired_rx.match(f"/answers/{sample_d}"),
+                    f"EN RE2 regex must match expired date /answers/{sample_d}",
+                )
+                self.assertIsNotNone(
+                    en_retired_rx.match(f"/answers/{sample_d}/"),
+                    f"EN RE2 regex must match expired date /answers/{sample_d}/",
+                )
+                self.assertIsNotNone(
+                    es_retired_rx.match(f"/es/respuestas/{sample_d}"),
+                    f"ES RE2 regex must match expired date /es/respuestas/{sample_d}",
+                )
+                self.assertIsNotNone(
+                    es_retired_rx.match(f"/es/respuestas/{sample_d}/"),
+                    f"ES RE2 regex must match expired date /es/respuestas/{sample_d}/",
+                )
+
         regex_redirects = [re.compile(r["regex"]) for r in redirects if r.get("regex")]
         for d in retained_dated_dirs:
             for retained_path in (
@@ -747,23 +851,23 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 )
 
     def test_sitemap_xml_structure_and_completeness(self):
-        """Verify sitemap.xml is valid XML with all live EN/ES URLs, xhtml:link alternates, and fresh lastmod."""
-        with open(self.sitemap_xml_path, encoding="utf-8") as f:
-            raw_xml = f.read()
-        self.assertIn(
-            'xmlns:xhtml="http://www.w3.org/1999/xhtml"',
-            raw_xml,
-            "sitemap.xml must declare the xmlns:xhtml namespace",
-        )
-
-        tree = ET.parse(self.sitemap_xml_path)
-        root = tree.getroot()
+        """Verify sitemap.xml index and child sitemaps are valid XML with all live EN/ES URLs, xhtml:link alternates, and fresh lastmod."""
+        for child_name in ("sitemap-core.xml", "sitemap-archive.xml"):
+            child_path = os.path.join(self.root_dir, child_name)
+            self.assertTrue(os.path.exists(child_path), f"{child_name} must exist")
+            with open(child_path, encoding="utf-8") as f:
+                child_raw = f.read()
+            self.assertIn(
+                'xmlns:xhtml="http://www.w3.org/1999/xhtml"',
+                child_raw,
+                f"{child_name} must declare the xmlns:xhtml namespace",
+            )
 
         ns = {
             "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
-        url_nodes = root.findall("sm:url", ns)
+        url_nodes = self._load_sitemap_url_nodes()
         urls_by_loc = {}
         for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns)
@@ -814,14 +918,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             *(
                 f"https://playmaker.best{en_path}"
                 for en_path, _ in __import__(
-                    "scripts.build_entity_hubs", fromlist=["ENTITY_DIRECTORY_ROUTES"]
-                ).ENTITY_DIRECTORY_ROUTES
-            ),
-            *(
-                f"https://playmaker.best{en_path}"
-                for en_path, _ in __import__(
-                    "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
-                ).ENTITY_HUB_ROUTES
+                    "scripts.build_entity_hubs", fromlist=["ALL_ENTITY_ROUTES"]
+                ).ALL_ENTITY_ROUTES
             ),
             *(
                 f"https://playmaker.best{en_path}"
@@ -869,14 +967,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             *(
                 f"https://playmaker.best{es_path}"
                 for _, es_path in __import__(
-                    "scripts.build_entity_hubs", fromlist=["ENTITY_DIRECTORY_ROUTES"]
-                ).ENTITY_DIRECTORY_ROUTES
-            ),
-            *(
-                f"https://playmaker.best{es_path}"
-                for _, es_path in __import__(
-                    "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
-                ).ENTITY_HUB_ROUTES
+                    "scripts.build_entity_hubs", fromlist=["ALL_ENTITY_ROUTES"]
+                ).ALL_ENTITY_ROUTES
             ),
             *(
                 f"https://playmaker.best{es_path}"
@@ -1028,12 +1120,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as tmpdir:
             out_path = fetch_daily.generate_sitemap_xml(sample_games, root_dir=tmpdir)
-            tree = ET.parse(out_path)
-            root = tree.getroot()
             ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+            url_nodes = self._load_sitemap_url_nodes(out_path)
             locs = {
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
-                for n in root.findall("sm:url", ns)
+                for n in url_nodes
             }
             self.assertNotIn("https://playmaker.best/games/future_unreleased_mode.html", locs)
             self.assertEqual(locs["https://playmaker.best/"], today_utc)
@@ -1074,12 +1165,21 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             out_path = fetch_daily.generate_sitemap_xml(
                 self.games, root_dir=tmpdir, build_date=base_dt.isoformat()
             )
-            tree = ET.parse(out_path)
             ns = {
                 "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
                 "xhtml": "http://www.w3.org/1999/xhtml",
             }
-            url_nodes = tree.getroot().findall("sm:url", ns)
+            url_nodes = self._load_sitemap_url_nodes(out_path)
+            core_nodes = (
+                ET.parse(os.path.join(tmpdir, "sitemap-core.xml")).getroot().findall("sm:url", ns)
+            )
+            archive_nodes = (
+                ET.parse(os.path.join(tmpdir, "sitemap-archive.xml"))
+                .getroot()
+                .findall("sm:url", ns)
+            )
+            self.assertEqual(len(core_nodes), 334)
+            self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
             self.assertEqual(len(url_nodes), 334 + 2 * len(retained_dates))
 
             by_loc = {}
@@ -1344,14 +1444,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_canonical_metadata_lengths_and_hreflang(self):
-        """Verify all 60 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
-        tree = ET.parse(self.sitemap_xml_path)
-        root = tree.getroot()
+        """Verify all canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
         ns = {
             "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
-        url_nodes = root.findall("sm:url", ns)
+        url_nodes = self._load_sitemap_url_nodes()
         dated_dirs = [
             d
             for d in os.listdir(os.path.join(self.root_dir, "answers"))
@@ -1788,14 +1886,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         return sorted(set(html_files))
 
     def test_sitemap_is_100_percent_bilingual_and_excludes_marketing(self):
-        """Verify every sitemap.xml URL declares en, es, and x-default alternates, and marketing.html is noindex."""
-        tree = ET.parse(self.sitemap_xml_path)
-        root = tree.getroot()
+        """Verify every sitemap URL declares en, es, and x-default alternates, and marketing.html is noindex."""
         ns = {
             "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
-        url_nodes = root.findall("sm:url", ns)
+        url_nodes = self._load_sitemap_url_nodes()
         dated_dirs = [
             d
             for d in os.listdir(os.path.join(self.root_dir, "answers"))
@@ -2035,10 +2131,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             fetch_daily.ES_OUTPUT_DIR = orig_es_dir
 
     def test_hub_guide_trivia_answer_jsonld_date_modified_matches_sitemap_lastmod(self):
-        """Verify all hub, guide, trivia, and answer pages match sitemap.xml <lastmod> in JSON-LD dateModified."""
-        tree = ET.parse(self.sitemap_xml_path)
-        root = tree.getroot()
+        """Verify all hub, guide, trivia, and answer pages match sitemap <lastmod> in JSON-LD dateModified."""
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        url_nodes = self._load_sitemap_url_nodes()
 
         target_prefixes = (
             "/leagues/",
@@ -2051,7 +2146,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/es/respuestas/",
         )
         checked = 0
-        for node in root.findall("sm:url", ns):
+        for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
             lastmod = node.findtext("sm:lastmod", default="", namespaces=ns).strip()
             path = loc.replace("https://playmaker.best", "", 1)
@@ -2216,8 +2311,13 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            311,
-            f"Expected exactly 311 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            306,
+            f"Expected exactly 306 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+        )
+        self.assertEqual(
+            set(routes.keys()),
+            set(jsonld_graph.NON_DAILY_MANIFEST_ROUTES),
+            "NON_DAILY_MANIFEST_ROUTES must match all 306 routes in data/lastmod_manifest.json",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -2270,11 +2370,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             future_sitemap = fetch_daily.generate_sitemap_xml(
                 self.games, root_dir=tmpdir, build_date=future_date
             )
-            tree = ET.parse(future_sitemap)
             ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+            future_nodes = self._load_sitemap_url_nodes(future_sitemap)
             future_locs = {
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
-                for n in tree.getroot().findall("sm:url", ns)
+                for n in future_nodes
             }
             self.assertEqual(len(future_locs), 348)
 
@@ -2320,10 +2420,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             next_sitemap = fetch_daily.generate_sitemap_xml(
                 self.games, root_dir=tmpdir, build_date=next_future_date
             )
-            next_tree = ET.parse(next_sitemap)
+            next_nodes = self._load_sitemap_url_nodes(next_sitemap)
             next_locs = {
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
-                for n in next_tree.getroot().findall("sm:url", ns)
+                for n in next_nodes
             }
             overlapping_archives = [loc for loc in future_dated_urls if loc in next_locs]
             self.assertEqual(len(overlapping_archives), 12)
@@ -2347,14 +2447,179 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 future_date,
             )
 
+    def test_entity_directory_indexes_rich_schema_og_cards_and_core_inlinks(self):
+        """Verify all 4 entity directory indexes, 32 entity hubs (SportsTeam/Country/Dataset/sameAs/OG), and below-the-fold <main> inlinks."""
+        from scripts import build_entity_hubs, jsonld_graph
+
+        ld_re = re.compile(
+            r'<script\s+type="application/ld\+json">\s*(.*?)\s*</script>',
+            re.DOTALL,
+        )
+        og_re = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"')
+        main_re = re.compile(r"<main\b[^>]*>(.*?)</main>", re.DOTALL)
+
+        def _graph_nodes(html_text):
+            nodes = []
+            for m in ld_re.finditer(html_text):
+                payload = json.loads(m.group(1))
+                if isinstance(payload, dict) and "@graph" in payload:
+                    nodes.extend(payload["@graph"])
+                elif isinstance(payload, dict):
+                    nodes.append(payload)
+            return nodes
+
+        # 1. Verify all 4 bilingual parent directory index pages
+        for en_path, es_path in build_entity_hubs.ENTITY_DIRECTORY_ROUTES:
+            en_url = f"{jsonld_graph.SITE_URL}{en_path}"
+            es_url = f"{jsonld_graph.SITE_URL}{es_path}"
+            for _lang, path, expected_url in (("en", en_path, en_url), ("es", es_path, es_url)):
+                rel = path.strip("/") + "/index.html"
+                fpath = os.path.join(self.root_dir, rel)
+                self.assertTrue(os.path.isfile(fpath), f"Missing directory index: {rel}")
+                with open(fpath, encoding="utf-8") as fh:
+                    html = fh.read()
+                self.assertIn(f'<link rel="canonical" href="{expected_url}"', html)
+                self.assertIn(f'<link rel="alternate" hreflang="en" href="{en_url}"', html)
+                self.assertIn(f'<link rel="alternate" hreflang="es" href="{es_url}"', html)
+                self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{en_url}"', html)
+                types = {n.get("@type") for n in _graph_nodes(html)}
+                for req_type in (
+                    "Organization",
+                    "WebSite",
+                    "CollectionPage",
+                    "BreadcrumbList",
+                    "ItemList",
+                    "Dataset",
+                ):
+                    self.assertIn(req_type, types, f"{rel} missing {req_type} JSON-LD")
+                og_m = og_re.search(html)
+                self.assertIsNotNone(og_m, f"{rel} missing og:image")
+                og_rel = og_m.group(1).removeprefix(f"{jsonld_graph.SITE_URL}/")
+                og_path = os.path.join(self.root_dir, og_rel)
+                self.assertTrue(os.path.isfile(og_path), f"Missing OG image on disk: {og_rel}")
+                self.assertLess(os.path.getsize(og_path), 150 * 1024)
+
+        # 2. Verify all 16 club hubs emit SportsTeam + Dataset + CollectionPage.about + Wikidata sameAs + custom OG
+        for cfg in build_entity_hubs.CLUB_HUB_CONFIGS:
+            for lang, path in (("en", cfg["en_path"]), ("es", cfg["es_path"])):
+                rel = path.strip("/") + "/index.html"
+                with open(os.path.join(self.root_dir, rel), encoding="utf-8") as fh:
+                    html = fh.read()
+                nodes = _graph_nodes(html)
+                by_type = {n.get("@type"): n for n in nodes}
+                self.assertIn("SportsTeam", by_type, f"{rel} missing SportsTeam")
+                self.assertIn("Dataset", by_type, f"{rel} missing Dataset")
+                self.assertIn("CollectionPage", by_type, f"{rel} missing CollectionPage")
+                self.assertIn(
+                    "about", by_type["CollectionPage"], f"{rel} missing CollectionPage.about"
+                )
+                self.assertIn(cfg["wikidata_url"], by_type["SportsTeam"].get("sameAs", []))
+                expected_og = f"{jsonld_graph.SITE_URL}/assets/og/club-{cfg['slug']}-{lang}.png"
+                self.assertIn(f'property="og:image" content="{expected_og}"', html)
+                og_file = os.path.join(
+                    self.root_dir, "assets", "og", f"club-{cfg['slug']}-{lang}.png"
+                )
+                self.assertTrue(os.path.isfile(og_file), f"Missing club OG PNG: {og_file}")
+                self.assertLess(os.path.getsize(og_file), 150 * 1024)
+
+        # 3. Verify all 16 nation hubs emit Country + SportsTeam + Dataset + CollectionPage.about + Wikidata sameAs + custom OG
+        for cfg in build_entity_hubs.NATION_HUB_CONFIGS:
+            for lang, path in (("en", cfg["en_path"]), ("es", cfg["es_path"])):
+                rel = path.strip("/") + "/index.html"
+                with open(os.path.join(self.root_dir, rel), encoding="utf-8") as fh:
+                    html = fh.read()
+                nodes = _graph_nodes(html)
+                by_type = {n.get("@type"): n for n in nodes}
+                self.assertIn("Country", by_type, f"{rel} missing Country")
+                self.assertIn("SportsTeam", by_type, f"{rel} missing SportsTeam")
+                self.assertIn("Dataset", by_type, f"{rel} missing Dataset")
+                self.assertIn(
+                    "about", by_type["CollectionPage"], f"{rel} missing CollectionPage.about"
+                )
+                self.assertIn(cfg["country_wikidata_url"], by_type["Country"].get("sameAs", []))
+                self.assertIn(cfg["team_wikidata_url"], by_type["SportsTeam"].get("sameAs", []))
+                expected_og = f"{jsonld_graph.SITE_URL}/assets/og/nation-{cfg['slug']}-{lang}.png"
+                self.assertIn(f'property="og:image" content="{expected_og}"', html)
+                og_file = os.path.join(
+                    self.root_dir, "assets", "og", f"nation-{cfg['slug']}-{lang}.png"
+                )
+                self.assertTrue(os.path.isfile(og_file), f"Missing nation OG PNG: {og_file}")
+                self.assertLess(os.path.getsize(og_file), 150 * 1024)
+
+        # 4. Verify index.html, es/index.html, and all 14 league hubs link to entity hubs & directories inside <main>
+        for rel, required_hrefs in (
+            ("index.html", ("/clubs/", "/nations/", "/clubs/real-madrid/", "/nations/argentina/")),
+            (
+                "es/index.html",
+                (
+                    "/es/clubes/",
+                    "/es/selecciones/",
+                    "/es/clubes/real-madrid/",
+                    "/es/selecciones/argentina/",
+                ),
+            ),
+        ):
+            with open(os.path.join(self.root_dir, rel), encoding="utf-8") as fh:
+                html = fh.read()
+            m = main_re.search(html)
+            self.assertIsNotNone(m, f"{rel} missing <main>")
+            main_html = m.group(1)
+            for href in required_hrefs:
+                self.assertIn(f'href="{href}"', main_html, f"{rel} <main> missing link to {href}")
+
+        for rel, dir_hrefs in (
+            ("leagues/premier-league/index.html", ("/clubs/", "/nations/", "/clubs/arsenal/")),
+            ("leagues/la-liga/index.html", ("/clubs/", "/nations/", "/clubs/real-madrid/")),
+            (
+                "leagues/champions-league/index.html",
+                ("/clubs/", "/nations/", "/clubs/real-madrid/"),
+            ),
+            ("leagues/serie-a/index.html", ("/clubs/", "/nations/", "/clubs/juventus/")),
+            ("leagues/bundesliga/index.html", ("/clubs/", "/nations/", "/clubs/bayern-munich/")),
+            ("leagues/ligue-1/index.html", ("/clubs/", "/nations/", "/nations/france/")),
+            ("leagues/world-cup/index.html", ("/clubs/", "/nations/", "/nations/brazil/")),
+            (
+                "es/ligas/premier-league/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/arsenal/"),
+            ),
+            (
+                "es/ligas/la-liga/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/real-madrid/"),
+            ),
+            (
+                "es/ligas/champions-league/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/real-madrid/"),
+            ),
+            (
+                "es/ligas/serie-a/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/juventus/"),
+            ),
+            (
+                "es/ligas/bundesliga/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/bayern-munich/"),
+            ),
+            (
+                "es/ligas/ligue-1/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/selecciones/francia/"),
+            ),
+            (
+                "es/ligas/mundial/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/selecciones/brasil/"),
+            ),
+        ):
+            with open(os.path.join(self.root_dir, rel), encoding="utf-8") as fh:
+                html = fh.read()
+            m = main_re.search(html)
+            self.assertIsNotNone(m, f"{rel} missing <main>")
+            main_html = m.group(1)
+            for href in dir_hrefs:
+                self.assertIn(f'href="{href}"', main_html, f"{rel} <main> missing link to {href}")
+
     def test_all_72_canonical_pages_have_bilingual_og_cards_and_complete_social_tags(self):
-        """Verify all 120 canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
-        tree = ET.parse(self.sitemap_xml_path)
+        """Verify all canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [
-            n.findtext("sm:loc", default="", namespaces=ns).strip()
-            for n in tree.getroot().findall("sm:url", ns)
-        ]
+        url_nodes = self._load_sitemap_url_nodes()
+        locs = [n.findtext("sm:loc", default="", namespaces=ns).strip() for n in url_nodes]
         dated_dirs = [
             d
             for d in os.listdir(os.path.join(self.root_dir, "answers"))

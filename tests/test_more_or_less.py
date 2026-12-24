@@ -109,6 +109,9 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         self.assertIn("bindGiveUpButton", engine_js)
 
         with open(os.path.join(ROOT_DIR, "sitemap.xml"), encoding="utf-8") as f:
+            sitemap_index = f.read()
+        self.assertIn("https://playmaker.best/sitemap-core.xml", sitemap_index)
+        with open(os.path.join(ROOT_DIR, "sitemap-core.xml"), encoding="utf-8") as f:
             sitemap = f.read()
         self.assertIn("https://playmaker.best/games/more_or_less.html", sitemap)
         self.assertIn("https://playmaker.best/es/games/more_or_less.html", sitemap)

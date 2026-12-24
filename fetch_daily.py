@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "58"
+ASSET_VERSION = "60"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 
@@ -4211,12 +4211,13 @@ def _get_stable_file_lastmod(rel_path, root_dir=ROOT_DIR):
 
 def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     """
-    Deterministically generates sitemap.xml from live entries in games.json.
+    Deterministically generates sitemap.xml (<sitemapindex>), sitemap-core.xml, and
+    sitemap-archive.xml from live entries in games.json and retained dated archives.
     - Includes xmlns:xhtml="http://www.w3.org/1999/xhtml" with bidirectional en, es, and x-default alternates
-      on both hubs and all live English and Spanish game URLs.
-    - Uses current UTC date (YYYY-MM-DD) for daily hub and game URLs, and stable file modification dates
-      for utility pages (about.html, contact.html, report-bug.html, privacy.html, terms.html).
-    - Excludes back-in-time archive variants (*_d1.html ... *_d7.html).
+      on every URL in both sitemap-core.xml and sitemap-archive.xml.
+    - Uses current UTC date (YYYY-MM-DD) for daily hub and game URLs, immutable archive dates for
+      dated answer recaps, and stable file modification dates for utility pages.
+    - Excludes back-in-time playable archive variants (*_d1.html ... *_d7.html).
     """
     site_url = "https://playmaker.best"
     daily_lastmod = build_date or datetime.now(UTC).strftime("%Y-%m-%d")
@@ -4244,7 +4245,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("x-default", f"{site_url}/"),
     ]
 
-    sections = [
+    core_sections = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
         '        xmlns:xhtml="http://www.w3.org/1999/xhtml">',
@@ -4363,14 +4364,8 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         *(
             (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
             for en_path, es_path in __import__(
-                "scripts.build_entity_hubs", fromlist=["ENTITY_DIRECTORY_ROUTES"]
-            ).ENTITY_DIRECTORY_ROUTES
-        ),
-        *(
-            (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
-            for en_path, es_path in __import__(
-                "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
-            ).ENTITY_HUB_ROUTES
+                "scripts.build_entity_hubs", fromlist=["ALL_ENTITY_ROUTES"]
+            ).ALL_ENTITY_ROUTES
         ),
         *(
             (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
@@ -4428,10 +4423,10 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         en_url = f"{site_url}/games/{gid}.html"
         es_url = f"{site_url}/es/games/{gid}.html"
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
-        sections.append(_url_block(en_url, daily_lastmod, "daily", "0.9", alts))
+        core_sections.append(_url_block(en_url, daily_lastmod, "daily", "0.9", alts))
 
-    sections.append("")
-    sections.append("  <!-- English League Hubs & Evergreen Guides -->")
+    core_sections.append("")
+    core_sections.append("  <!-- English League Hubs & Evergreen Guides -->")
     daily_content_hub_paths = {"answers/", "es/respuestas/"}
     for en_path, es_path, changefreq, priority in content_hub_pairs:
         en_url = f"{site_url}/{en_path}"
@@ -4442,29 +4437,23 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             if en_path in daily_content_hub_paths
             else get_manifest_lastmod(en_path, root_dir=root_dir, fallback_date=daily_lastmod)
         )
-        sections.append(_url_block(en_url, en_lastmod, changefreq, priority, alts))
+        core_sections.append(_url_block(en_url, en_lastmod, changefreq, priority, alts))
 
-    sections.append("")
-    sections.append("  <!-- English Rolling 90-Day Dated Answer Archives -->")
-    for en_path, es_path, archive_date, changefreq, priority in dated_answer_pairs:
-        en_url = f"{site_url}/{en_path}"
-        es_url = f"{site_url}/{es_path}"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
-        sections.append(_url_block(en_url, archive_date, changefreq, priority, alts))
-
-    sections.append("")
-    sections.append("  <!-- Spanish Pages -->")
-    sections.append(_url_block(f"{site_url}/es/", daily_lastmod, "daily", "1.0", hub_alternates))
+    core_sections.append("")
+    core_sections.append("  <!-- Spanish Pages -->")
+    core_sections.append(
+        _url_block(f"{site_url}/es/", daily_lastmod, "daily", "1.0", hub_alternates)
+    )
 
     for g in live_games:
         gid = g["id"]
         en_url = f"{site_url}/games/{gid}.html"
         es_url = f"{site_url}/es/games/{gid}.html"
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
-        sections.append(_url_block(es_url, daily_lastmod, "daily", "0.9", alts))
+        core_sections.append(_url_block(es_url, daily_lastmod, "daily", "0.9", alts))
 
-    sections.append("")
-    sections.append("  <!-- Spanish League Hubs & Evergreen Guides -->")
+    core_sections.append("")
+    core_sections.append("  <!-- Spanish League Hubs & Evergreen Guides -->")
     for en_path, es_path, changefreq, priority in content_hub_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
@@ -4474,18 +4463,10 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             if es_path in daily_content_hub_paths
             else get_manifest_lastmod(es_path, root_dir=root_dir, fallback_date=daily_lastmod)
         )
-        sections.append(_url_block(es_url, es_lastmod, changefreq, priority, alts))
+        core_sections.append(_url_block(es_url, es_lastmod, changefreq, priority, alts))
 
-    sections.append("")
-    sections.append("  <!-- Spanish Rolling 90-Day Dated Answer Archives -->")
-    for en_path, es_path, archive_date, changefreq, priority in dated_answer_pairs:
-        en_url = f"{site_url}/{en_path}"
-        es_url = f"{site_url}/{es_path}"
-        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
-        sections.append(_url_block(es_url, archive_date, changefreq, priority, alts))
-
-    sections.append("")
-    sections.append("  <!-- Legal / Trust -->")
+    core_sections.append("")
+    core_sections.append("  <!-- Legal / Trust -->")
     trust_pairs = [
         ("about.html", "es/about.html", "0.8"),
         ("contact.html", "es/contact.html", "0.8"),
@@ -4495,7 +4476,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         en_url = f"{site_url}/{en_file}"
         es_url = f"{site_url}/{es_file}"
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
-        sections.append(
+        core_sections.append(
             _url_block(
                 en_url,
                 _get_stable_file_lastmod(en_file, root_dir=root_dir),
@@ -4504,7 +4485,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
                 alts,
             )
         )
-        sections.append(
+        core_sections.append(
             _url_block(
                 es_url,
                 _get_stable_file_lastmod(es_file, root_dir=root_dir),
@@ -4522,7 +4503,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         en_url = f"{site_url}/{en_file}"
         es_url = f"{site_url}/{es_file}"
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
-        sections.append(
+        core_sections.append(
             _url_block(
                 en_url,
                 _get_stable_file_lastmod(en_file, root_dir=root_dir),
@@ -4531,7 +4512,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
                 alts,
             )
         )
-        sections.append(
+        core_sections.append(
             _url_block(
                 es_url,
                 _get_stable_file_lastmod(es_file, root_dir=root_dir),
@@ -4541,12 +4522,60 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             )
         )
 
-    sections.append("</urlset>")
-    xml_content = "\n".join(sections) + "\n"
+    core_sections.append("</urlset>")
+    core_xml = "\n".join(core_sections) + "\n"
+    core_path = os.path.join(root_dir, "sitemap-core.xml")
+    with open(core_path, "w", encoding="utf-8") as f:
+        f.write(core_xml)
 
+    archive_sections = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
+        '        xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+        "  <!-- English Rolling 90-Day Dated Answer Archives -->",
+    ]
+    for en_path, es_path, archive_date, changefreq, priority in dated_answer_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        archive_sections.append(_url_block(en_url, archive_date, changefreq, priority, alts))
+
+    archive_sections.append("")
+    archive_sections.append("  <!-- Spanish Rolling 90-Day Dated Answer Archives -->")
+    for en_path, es_path, archive_date, changefreq, priority in dated_answer_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        archive_sections.append(_url_block(es_url, archive_date, changefreq, priority, alts))
+
+    archive_sections.append("</urlset>")
+    archive_xml = "\n".join(archive_sections) + "\n"
+    archive_path = os.path.join(root_dir, "sitemap-archive.xml")
+    with open(archive_path, "w", encoding="utf-8") as f:
+        f.write(archive_xml)
+
+    archive_lastmod = discovered_dates[0] if discovered_dates else daily_lastmod
+    index_xml = (
+        "\n".join(
+            [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+                "  <sitemap>",
+                f"    <loc>{site_url}/sitemap-core.xml</loc>",
+                f"    <lastmod>{daily_lastmod}</lastmod>",
+                "  </sitemap>",
+                "  <sitemap>",
+                f"    <loc>{site_url}/sitemap-archive.xml</loc>",
+                f"    <lastmod>{archive_lastmod}</lastmod>",
+                "  </sitemap>",
+                "</sitemapindex>",
+            ]
+        )
+        + "\n"
+    )
     out_path = os.path.join(root_dir, "sitemap.xml")
     with open(out_path, "w", encoding="utf-8") as f:
-        f.write(xml_content)
+        f.write(index_xml)
     return out_path
 
 

@@ -96,11 +96,11 @@ LEAGUE_CONFIGS = [
         "title_es": "Juegos de Trivia de la Premier League Gratis | Playmaker",
         "desc_en": (
             "Play free daily Premier League football and soccer trivia backed by "
-            "Transfermarkt: 13 Golden Boot seasons, record signings, and 9 iconic lineups."
+            "Transfermarkt: 14 Golden Boot seasons, record signings, and 9 iconic lineups."
         ),
         "desc_es": (
             "Juega gratis a quizzes diarios de la Premier League con datos de "
-            "Transfermarkt: 13 temporadas de goleadores, fichajes récord y 9 onces históricos."
+            "Transfermarkt: 14 temporadas de goleadores, fichajes récord y 9 onces históricos."
         ),
         "hero_sub_en": (
             "Play free daily Premier League football and soccer quizzes backed by verified "
@@ -115,7 +115,7 @@ LEAGUE_CONFIGS = [
                 "Why Premier League Trivia Rewards Deep Squad and Transfer Memory",
                 "England's top flight has become the most global transfer market in world football, "
                 "which makes Premier League trivia uniquely demanding for daily quiz players. "
-                "Across the 13 verified Transfermarkt seasons archived in Playmaker (from 2012/13 through 2024/25), "
+                "Across the 14 verified Transfermarkt seasons archived in Playmaker (from 2012/13 through 2025/26), "
                 "the Golden Boot race alone spans clinical lone strikers, inverted wingers, and record-breaking "
                 "all-round forwards. In our verified dataset, {peak_scorer} holds the single-season benchmark "
                 "with {peak_goals} goals for {peak_club} in {peak_season}, while {latest_scorer} topped the "
@@ -150,7 +150,7 @@ LEAGUE_CONFIGS = [
                 "How to Master All Daily Premier League Soccer Trivia Modes",
                 "Whether you search for daily football trivia or US soccer quizzes, Playmaker lets you "
                 "launch every challenge instantly in your browser with zero account creation. Use "
-                "Top Scorers to drill Golden Boot leaderboards across 13 verified campaigns, jump into "
+                "Top Scorers to drill Golden Boot leaderboards across 14 verified campaigns, jump into "
                 "Top Transfers to test your recall of record club fees, trace reverse-chronological "
                 "career paths in Transfer Destination, and challenge your tactical memory in {linem_name}. "
                 "Every mode resets simultaneously at 00:00 UTC, includes a 7-day back-in-time archive, "
@@ -177,7 +177,7 @@ LEAGUE_CONFIGS = [
                 "League table on this page in the exact Transfermarkt records updated to June 2026 that "
                 "power our daily game boards. Top Transfers excludes temporary loans, Transfer Destination "
                 "tracks verified paid permanent senior transfers (excluding loans and free transfers), and Top Scorers logs official league "
-                "goals and appearances across all 13 verified seasons from 2012/13 through 2024/25. "
+                "goals and appearances across all 14 verified seasons from 2012/13 through 2025/26. "
                 "Reviewing the verified tables above before or after your daily run sharpens your recall "
                 "of era-defining strikers, club record fees, and iconic starting lineups.",
             ),
@@ -187,8 +187,8 @@ LEAGUE_CONFIGS = [
                 "Por qué la trivia de la Premier League exige memoria de fichajes y plantillas",
                 "La máxima categoría inglesa es el mercado de traspasos más activo del fútbol mundial, "
                 "lo que convierte los quizzes de la Premier League en una prueba exigente para cualquier "
-                "aficionado. En las 13 temporadas verificadas de Transfermarkt archivadas en Playmaker "
-                "(de 2012/13 a 2024/25), la lucha por la Bota de Oro reúne a delanteros puros, extremos "
+                "aficionado. En las 14 temporadas verificadas de Transfermarkt archivadas en Playmaker "
+                "(de 2012/13 a 2025/26), la lucha por la Bota de Oro reúne a delanteros puros, extremos "
                 "goleadores y mediapuntas decisivos. En nuestra base de datos verificada, {peak_scorer} "
                 "marca el récord de una sola campaña con {peak_goals} goles para {peak_club} en "
                 "{peak_season}, mientras que {latest_scorer} lideró {latest_season} con {latest_goals} "
@@ -242,15 +242,15 @@ LEAGUE_CONFIGS = [
                 "otras trivias. En Playmaker cada tabla de esta página utiliza exactamente los mismos "
                 "registros de Transfermarkt actualizados a junio de 2026 que alimentan los juegos "
                 "diarios: Top Fichajes excluye cesiones, Destino de Fichaje recoge traspasos sénior "
-                "permanentes con coste (sin cesiones ni agentes libres), y Máximos Goleadores cubre las 13 temporadas verificadas de 2012/13 a "
-                "2024/25. Consultar estas tablas consolida tu memoria de goleadores, récords de clubes y "
+                "permanentes con coste (sin cesiones ni agentes libres), y Máximos Goleadores cubre las 14 temporadas verificadas de 2012/13 a "
+                "2025/26. Consultar estas tablas consolida tu memoria de goleadores, récords de clubes y "
                 "onces históricos.",
             ),
         ],
         "faqs_en": [
             (
                 "How many Premier League seasons are covered in Playmaker's Top Scorers dataset?",
-                "Playmaker's verified Transfermarkt Top Scorers archive covers 13 complete Premier League seasons from 2012/13 through 2024/25, updated to June 2026.",
+                "Playmaker's verified Transfermarkt Top Scorers archive covers 14 complete Premier League seasons from 2012/13 through 2025/26, updated to June 2026.",
             ),
             (
                 "How many historic Premier League matches are in {linem_name}?",
@@ -272,7 +272,7 @@ LEAGUE_CONFIGS = [
         "faqs_es": [
             (
                 "¿Cuántas temporadas de la Premier League cubre Máximos Goleadores en Playmaker?",
-                "El archivo verificado de Transfermarkt en Playmaker cubre 13 temporadas completas de la Premier League, desde 2012/13 hasta 2024/25, actualizadas a junio de 2026.",
+                "El archivo verificado de Transfermarkt en Playmaker cubre 14 temporadas completas de la Premier League, desde 2012/13 hasta 2025/26, actualizadas a junio de 2026.",
             ),
             (
                 "¿Cuántos partidos históricos de la Premier League incluye {linem_name}?",
@@ -313,11 +313,11 @@ LEAGUE_CONFIGS = [
         "title_es": "Trivia de LaLiga · Quizzes de La Liga y Fútbol | Playmaker",
         "desc_en": (
             "Play free daily La Liga football and soccer trivia powered by "
-            "Transfermarkt: 13 Pichichi seasons, Real Madrid and Barça signings, and 5 classic XIs."
+            "Transfermarkt: 14 Pichichi seasons, Real Madrid and Barça signings, and 5 classic XIs."
         ),
         "desc_es": (
             "Juega gratis a quizzes diarios de LaLiga (La Liga) con datos de Transfermarkt: "
-            "13 temporadas del Pichichi, fichajes récord y 5 alineaciones legendarias."
+            "14 temporadas del Pichichi, fichajes récord y 5 alineaciones legendarias."
         ),
         "hero_sub_en": (
             "Play free daily La Liga football and soccer quizzes backed by verified Transfermarkt "
@@ -331,8 +331,8 @@ LEAGUE_CONFIGS = [
             (
                 "The Golden Era of La Liga Goalscorers in Daily Trivia",
                 "Few competitions in football history have produced scoring totals as extraordinary as "
-                "Spain's Primera División. Across the 13 verified Transfermarkt seasons stored in "
-                "Playmaker (2012/13 through 2024/25), the Pichichi race captures both the peak of the "
+                "Spain's Primera División. Across the 14 verified Transfermarkt seasons stored in "
+                "Playmaker (2012/13 through 2025/26), the Pichichi race captures both the peak of the "
                 "Lionel Messi and Cristiano Ronaldo era and the modern wave of lethal finishers. "
                 "In our verified dataset, {peak_scorer} sets the highest single-season mark with "
                 "{peak_goals} goals for {peak_club} in {peak_season}, while {latest_scorer} claimed "
@@ -384,7 +384,7 @@ LEAGUE_CONFIGS = [
                 "across borders without risking precious lives.",
             ),
             (
-                "Verified Transfermarkt Grounding Across 13 La Liga Seasons",
+                "Verified Transfermarkt Grounding Across 14 La Liga Seasons",
                 "Every single Pichichi goal count, permanent transfer fee, and starting XI on this hub "
                 "is pulled directly from Playmaker's Transfermarkt datasets updated to June 2026. "
                 "Because Top Transfers excludes loans and Transfer Destination tracks verified paid permanent "
@@ -398,8 +398,8 @@ LEAGUE_CONFIGS = [
             (
                 "La era dorada de los goleadores de LaLiga en la trivia diaria",
                 "Pocas competiciones en la historia del fútbol han registrado cifras goleadoras tan "
-                "impresionantes como la Primera División española. En las 13 temporadas verificadas de "
-                "Transfermarkt presentes en Playmaker (de 2012/13 a 2024/25), la lucha por el Trofeo "
+                "impresionantes como la Primera División española. En las 14 temporadas verificadas de "
+                "Transfermarkt presentes en Playmaker (de 2012/13 a 2025/26), la lucha por el Trofeo "
                 "Pichichi de LaLiga abarca desde el dominio histórico de Lionel Messi y Cristiano Ronaldo hasta "
                 "la nueva generación de artilleros. En nuestros datos verificados, {peak_scorer} firma "
                 "el techo goleador de una campaña con {peak_goals} tantos para {peak_club} en "
@@ -447,7 +447,7 @@ LEAGUE_CONFIGS = [
                 "internacionales que pasaron por La Liga y otras grandes ligas europeas.",
             ),
             (
-                "Datos verificados de Transfermarkt en 13 temporadas de LaLiga",
+                "Datos verificados de Transfermarkt en 14 temporadas de LaLiga",
                 "Cada cifra del Trofeo Pichichi, cada traspaso récord y cada once inicial mostrado en "
                 "este hub procede directamente de las bases de datos de Transfermarkt usadas por "
                 "Playmaker, actualizadas a junio de 2026. Al excluir cesiones en Top Fichajes y "
@@ -461,7 +461,7 @@ LEAGUE_CONFIGS = [
         "faqs_en": [
             (
                 "How many La Liga seasons are in Playmaker's Top Scorers archive?",
-                "Playmaker includes 13 verified La Liga seasons from 2012/13 through 2024/25, sourced from Transfermarkt and updated to June 2026.",
+                "Playmaker includes 14 verified La Liga seasons from 2012/13 through 2025/26, sourced from Transfermarkt and updated to June 2026.",
             ),
             (
                 "Which historic La Liga matches appear in {linem_name}?",
@@ -483,7 +483,7 @@ LEAGUE_CONFIGS = [
         "faqs_es": [
             (
                 "¿Cuántas temporadas de LaLiga están en Máximos Goleadores?",
-                "Playmaker incluye 13 temporadas verificadas de LaLiga (La Liga) desde 2012/13 hasta 2024/25, obtenidas de Transfermarkt y actualizadas a junio de 2026.",
+                "Playmaker incluye 14 temporadas verificadas de LaLiga (La Liga) desde 2012/13 hasta 2025/26, obtenidas de Transfermarkt y actualizadas a junio de 2026.",
             ),
             (
                 "¿Qué partidos históricos de La Liga aparecen en {linem_name}?",
@@ -525,11 +525,11 @@ LEAGUE_CONFIGS = [
         "title_es": "Juegos de Trivia de la Champions League Gratis | Playmaker",
         "desc_en": (
             "Play free daily UEFA Champions League football and soccer trivia from "
-            "Transfermarkt: 13 scoring seasons, 28 historic lineups, and record signings."
+            "Transfermarkt: 14 scoring seasons, 28 historic lineups, and record signings."
         ),
         "desc_es": (
             "Juega gratis a quizzes diarios de la Champions League con Transfermarkt: "
-            "13 temporadas de goleadores, 28 onces históricos y fichajes récord."
+            "14 temporadas de goleadores, 28 onces históricos y fichajes récord."
         ),
         "hero_sub_en": (
             "Play free daily UEFA Champions League football and soccer quizzes backed by verified "
@@ -544,7 +544,7 @@ LEAGUE_CONFIGS = [
                 "European Nights: Why Champions League Trivia Is the Ultimate Test",
                 "The UEFA Champions League brings together champions from every major European domestic "
                 "league, turning every trivia puzzle into a cross-border test of football memory. "
-                "Across Playmaker's 13 verified Transfermarkt UCL seasons (from 2012/13 through 2024/25), "
+                "Across Playmaker's 14 verified Transfermarkt UCL seasons (from 2012/13 through 2025/26), "
                 "the Golden Boot table rewards players who remember both knockout-stage legends and "
                 "group-stage specialists who piled up goals in autumn fixtures. In our verified dataset, "
                 "{peak_scorer} sets the single-season benchmark with {peak_goals} goals for {peak_club} "
@@ -574,7 +574,7 @@ LEAGUE_CONFIGS = [
             (
                 "Instant-Play Daily UCL Football & Soccer Trivia",
                 "Every Champions League challenge on Playmaker launches immediately in your browser with "
-                "zero sign-up and zero downloads. Test your memory of 13 verified UCL scoring charts in "
+                "zero sign-up and zero downloads. Test your memory of 14 verified UCL scoring charts in "
                 "Top Scorers, reconstruct {linem_count} legendary European starting XIs in {linem_name}, "
                 "check off blockbuster signings in Top Transfers, and trace career timelines in Transfer "
                 "Destination. All {mode_count} daily games reset at 00:00 UTC with a 7-day playable archive and "
@@ -597,7 +597,7 @@ LEAGUE_CONFIGS = [
                 "Every Champions League Golden Boot tally, club transfer fee, and iconic starting XI "
                 "featured on this hub comes straight from Playmaker's verified Transfermarkt datasets "
                 "updated to June 2026, cross-checked with official UEFA match records for {linem_name}. "
-                "No numbers are estimated or pulled from outdated wikis: the exact 13 UCL scoring "
+                "No numbers are estimated or pulled from outdated wikis: the exact 14 UCL scoring "
                 "seasons and {linem_count} historic knockout matches summarized above are the same "
                 "verified records powering today's live challenges. Studying those tables helps you "
                 "distinguish group-stage bursts from knockout-stage heroes, track permanent European "
@@ -609,8 +609,8 @@ LEAGUE_CONFIGS = [
             (
                 "Noches europeas: por qué la trivia de la Champions League es el reto definitivo",
                 "La UEFA Champions League reúne a los mejores clubes de todo el continente, convirtiendo "
-                "cada puzzle en una prueba completa de memoria futbolística internacional. En las 13 "
-                "temporadas verificadas de Transfermarkt archivadas en Playmaker (de 2012/13 a 2024/25), "
+                "cada puzzle en una prueba completa de memoria futbolística internacional. En las 14 "
+                "temporadas verificadas de Transfermarkt archivadas en Playmaker (de 2012/13 a 2025/26), "
                 "la tabla de máximos goleadores premia tanto a las leyendas de las eliminatorias como a "
                 "los delanteros letales de la fase de grupos. En nuestros datos verificados, {peak_scorer} "
                 "ostenta el récord de una edición con {peak_goals} goles para {peak_club} en "
@@ -638,7 +638,7 @@ LEAGUE_CONFIGS = [
             (
                 "Trivia diaria de la Champions League gratis y sin registro",
                 "Cada modo de Playmaker se abre al instante en tu navegador sin necesidad de cuenta ni "
-                "instalación. Repasa 13 campañas verificadas en Máximos Goleadores, reconstruye los "
+                "instalación. Repasa 14 campañas verificadas en Máximos Goleadores, reconstruye los "
                 "{linem_count} onces históricos en {linem_name}, acierta los fichajes más caros en Top "
                 "Fichajes y recorre carreras europeas en Destino de Fichaje. Todos los retos se renuevan "
                 "cada día a las 00:00 UTC con 7 días de archivo y apelación VAR.",
@@ -658,7 +658,7 @@ LEAGUE_CONFIGS = [
                 "Todos los máximos goleadores de Champions, fichajes récord europeos y alineaciones "
                 "históricas de esta página se generan directamente desde las bases de datos verificadas "
                 "de Transfermarkt actualizadas a junio de 2026 y contrastadas con actas oficiales de la "
-                "UEFA para {linem_name}. Las 13 temporadas goleadoras y los {linem_count} partidos clásicos "
+                "UEFA para {linem_name}. Las 14 temporadas goleadoras y los {linem_count} partidos clásicos "
                 "resumidos arriba son exactamente los mismos registros que impulsan los retos diarios. "
                 "Repasar estas tablas antes o después de tu partida diaria te ayuda a distinguir rachas "
                 "de fase de grupos frente a eliminatorias decisivas, memorizar cifras de traspasos en "
@@ -675,7 +675,7 @@ LEAGUE_CONFIGS = [
             ),
             (
                 "How many Champions League Top Scorers seasons are verified in Playmaker?",
-                "Playmaker archives 13 complete UEFA Champions League top-scorer seasons from 2012/13 through 2024/25, sourced from Transfermarkt and updated to June 2026.",
+                "Playmaker archives 14 complete UEFA Champions League top-scorer seasons from 2012/13 through 2025/26, sourced from Transfermarkt and updated to June 2026.",
             ),
             (
                 "Who holds the highest single-season goal tally in Playmaker's Champions League archive?",
@@ -697,7 +697,7 @@ LEAGUE_CONFIGS = [
             ),
             (
                 "¿Cuántas temporadas de goleadores de Champions están verificadas en Playmaker?",
-                "Playmaker archiva 13 temporadas completas de máximos goleadores de la UEFA Champions League desde 2012/13 hasta 2024/25, actualizadas a junio de 2026.",
+                "Playmaker archiva 14 temporadas completas de máximos goleadores de la UEFA Champions League desde 2012/13 hasta 2025/26, actualizadas a junio de 2026.",
             ),
             (
                 "¿Quién tiene el récord de goles en una sola edición en el archivo de Champions?",
@@ -734,11 +734,11 @@ LEAGUE_CONFIGS = [
         "title_es": "Juegos de Trivia de la Serie A y Fútbol Italiano | Playmaker",
         "desc_en": (
             "Play free daily Serie A football and soccer trivia backed by Transfermarkt: "
-            "13 Capocannoniere seasons, top club signings, and the 2020 Milan derby."
+            "14 Capocannoniere seasons, top club signings, and the 2020 Milan derby."
         ),
         "desc_es": (
             "Juega gratis a quizzes diarios de la Serie A con datos de Transfermarkt: "
-            "13 temporadas del Capocannoniere, fichajes récord y el derbi de Milán 2020."
+            "14 temporadas del Capocannoniere, fichajes récord y el derbi de Milán 2020."
         ),
         "hero_sub_en": (
             "Play free daily Serie A football and soccer quizzes backed by verified Transfermarkt "
@@ -753,7 +753,7 @@ LEAGUE_CONFIGS = [
                 "Capocannoniere Legends and Why Serie A Trivia Is Uniquely Rewarding",
                 "Italian football has a rich tradition of tactical mastery and ruthless centre-forwards, "
                 "making Serie A trivia one of the deepest challenges for daily quiz fans. Across the "
-                "13 verified Transfermarkt seasons stored in Playmaker (2012/13 through 2024/25), the "
+                "14 verified Transfermarkt seasons stored in Playmaker (2012/13 through 2025/26), the "
                 "Capocannoniere leaderboard reflects dramatic shifts from Juventus's Scudetto dynasty to "
                 "resurgent title runs by Inter, AC Milan, Napoli, and Atalanta. In our verified dataset, "
                 "{peak_scorer} shares or holds the peak single-season mark with {peak_goals} goals for "
@@ -782,7 +782,7 @@ LEAGUE_CONFIGS = [
             (
                 "Play Free Daily Serie A Football & Soccer Trivia Online",
                 "Launch any Serie A trivia challenge on Playmaker in one click with zero sign-up and "
-                "zero downloads. Test your recall of 13 verified Capocannoniere seasons in Top Scorers, "
+                "zero downloads. Test your recall of 14 verified Capocannoniere seasons in Top Scorers, "
                 "name record signings for Italian giants in Top Transfers, trace reverse-chronological "
                 "career moves in Transfer Destination, and crack classic starting XIs in {linem_name}. "
                 "Every mode resets daily at 00:00 UTC with a 7-day archive and live VAR appeals.",
@@ -802,8 +802,8 @@ LEAGUE_CONFIGS = [
                 "Every Capocannoniere tally, permanent transfer fee, and lineup detail on this Serie A "
                 "hub is generated directly from Playmaker's Transfermarkt datasets updated to June 2026. "
                 "Top Transfers excludes loans, Transfer Destination covers verified paid permanent senior "
-                "transfers (excluding loans and free transfers), and Top Scorers spans 13 complete Serie A campaigns from 2012/13 "
-                "through 2024/25. Study the verified records above to strengthen your Calcio memory "
+                "transfers (excluding loans and free transfers), and Top Scorers spans 14 complete Serie A campaigns from 2012/14 "
+                "through 2025/26. Study the verified records above to strengthen your Calcio memory "
                 "before launching today's live daily puzzle. Whether you are recalling veteran Italian "
                 "number 9s, blockbuster arrivals in Turin, Milan, and Naples, or classic tactical "
                 "shapes in the Derby della Madonnina, verified data keeps every streak fair and accurate.",
@@ -814,8 +814,8 @@ LEAGUE_CONFIGS = [
                 "Leyendas del Capocannoniere y la riqueza de la trivia de la Serie A",
                 "El fútbol italiano combina una enorme tradición táctica con delanteros letales, lo que "
                 "convierte la trivia de la Serie A en uno de los retos más apasionantes para cualquier "
-                "aficionado. En las 13 temporadas verificadas de Transfermarkt presentes en Playmaker "
-                "(de 2012/13 a 2024/25), la tabla del Capocannoniere refleja desde la hegemonía de la "
+                "aficionado. En las 14 temporadas verificadas de Transfermarkt presentes en Playmaker "
+                "(de 2012/13 a 2025/26), la tabla del Capocannoniere refleja desde la hegemonía de la "
                 "Juventus hasta los grandes campeonatos de Inter, AC Milan, Napoli y Atalanta. En "
                 "nuestros datos verificados, {peak_scorer} lidera el récord de una campaña con "
                 "{peak_goals} goles para {peak_club} en {peak_season}, mientras que {latest_scorer} "
@@ -842,7 +842,7 @@ LEAGUE_CONFIGS = [
             (
                 "Juega gratis a la trivia diaria de la Serie A sin registro",
                 "Inicia cualquier reto de la Serie A en Playmaker en un clic y sin crear cuenta. "
-                "Pon a prueba tu memoria de 13 temporadas del Capocannoniere en Máximos Goleadores, "
+                "Pon a prueba tu memoria de 14 temporadas del Capocannoniere en Máximos Goleadores, "
                 "adivina los fichajes récord italianos en Top Fichajes, reconstruye carreras en orden "
                 "inverso con Destino de Fichaje y resuelve onces históricos en {linem_name}. Todos los "
                 "modos se actualizan cada día a las 00:00 UTC con 7 días de archivo y botón VAR.",
@@ -861,8 +861,8 @@ LEAGUE_CONFIGS = [
                 "Cada marca del Capocannoniere, cada traspaso permanente y cada ficha de partido en este "
                 "hub se calcula directamente desde las bases de datos de Transfermarkt actualizadas a "
                 "junio de 2026 que alimentan Playmaker. Top Fichajes excluye cesiones, Destino de Fichaje "
-                "contempla traspasos sénior permanentes con coste (sin cesiones ni agentes libres), y Máximos Goleadores abarca las 13 "
-                "temporadas verificadas de 2012/13 a 2024/25. Consultar estos registros verificados antes "
+                "contempla traspasos sénior permanentes con coste (sin cesiones ni agentes libres), y Máximos Goleadores abarca las 14 "
+                "temporadas verificadas de 2012/13 a 2025/26. Consultar estos registros verificados antes "
                 "de jugar te permite repasar los grandes arietes del Calcio, comparar las inversiones "
                 "históricas de Juventus, Inter, AC Milan, Napoli y Roma en euros y proteger tu racha "
                 "diaria con total precisión y transparencia en los {mode_count} modos gratuitos de Playmaker. "
@@ -873,7 +873,7 @@ LEAGUE_CONFIGS = [
         "faqs_en": [
             (
                 "How many Serie A seasons are in Playmaker's Top Scorers dataset?",
-                "Playmaker's verified Transfermarkt archive includes 13 complete Serie A Capocannoniere seasons from 2012/13 through 2024/25, updated to June 2026.",
+                "Playmaker's verified Transfermarkt archive includes 14 complete Serie A Capocannoniere seasons from 2012/13 through 2025/26, updated to June 2026.",
             ),
             (
                 "Who holds the highest single-season goal tally in Playmaker's Serie A archive?",
@@ -895,7 +895,7 @@ LEAGUE_CONFIGS = [
         "faqs_es": [
             (
                 "¿Cuántas temporadas de la Serie A están en Máximos Goleadores?",
-                "El archivo verificado de Transfermarkt en Playmaker incluye 13 temporadas completas del Capocannoniere de la Serie A desde 2012/13 hasta 2024/25, actualizadas a junio de 2026.",
+                "El archivo verificado de Transfermarkt en Playmaker incluye 14 temporadas completas del Capocannoniere de la Serie A desde 2012/13 hasta 2025/26, actualizadas a junio de 2026.",
             ),
             (
                 "¿Quién tiene el récord de goles en una temporada en nuestro archivo de Serie A?",
@@ -937,10 +937,10 @@ LEAGUE_CONFIGS = [
         "title_es": "Trivia de la Bundesliga y Quizzes de Fútbol Alemán | Playmaker",
         "desc_en": (
             "Play free daily Bundesliga football and soccer trivia backed by Transfermarkt: "
-            "13 Torjägerkanone seasons, club record signings, and Der Klassiker XIs."
+            "14 Torjägerkanone seasons, club record signings, and Der Klassiker XIs."
         ),
         "desc_es": (
-            "Juega gratis a quizzes diarios de la Bundesliga con Transfermarkt: 13 temporadas "
+            "Juega gratis a quizzes diarios de la Bundesliga con Transfermarkt: 14 temporadas "
             "de la Torjägerkanone, fichajes récord alemanes y Der Klassiker."
         ),
         "hero_sub_en": (
@@ -953,10 +953,10 @@ LEAGUE_CONFIGS = [
         ),
         "editorial_en": [
             (
-                "Torjägerkanone Scoring Feats Across 13 Verified Bundesliga Seasons",
+                "Torjägerkanone Scoring Feats Across 14 Verified Bundesliga Seasons",
                 "Germany's top flight is renowned for high-tempo transitions, packed terraces, and "
-                "extraordinary single-season goalscoring streaks. Across the 13 verified Transfermarkt "
-                "Bundesliga seasons archived in Playmaker (from 2012/13 through 2024/25), the race for "
+                "extraordinary single-season goalscoring streaks. Across the 14 verified Transfermarkt "
+                "Bundesliga seasons archived in Playmaker (from 2012/13 through 2025/26), the race for "
                 "the Torjägerkanone showcases both relentless dominance in Munich and breakthrough "
                 "campaigns from Dortmund, Leverkusen, Leipzig, Frankfurt, and Bremen. In our verified "
                 "dataset, {peak_scorer} holds the single-season benchmark with {peak_goals} goals for "
@@ -1010,7 +1010,7 @@ LEAGUE_CONFIGS = [
                 "to June 2026 that power Playmaker's daily puzzles. Top Transfers excludes temporary "
                 "loans, Transfer Destination traces verified paid permanent senior transfers (excluding loans and free transfers) "
                 "in reverse chronological order, and Top Scorers logs official Bundesliga goals across "
-                "all 13 archived campaigns from 2012/13 through 2024/25. Studying the verified scoring "
+                "all 14 archived campaigns from 2012/13 through 2025/26. Studying the verified scoring "
                 "champions, club-record investments, and Der Klassiker lineup above before launching "
                 "your daily run helps you separate 34-match scoring benchmarks from cup totals and "
                 "protect your streak across all {mode_count} modes. Every mode resets daily at 00:00 UTC with "
@@ -1019,10 +1019,10 @@ LEAGUE_CONFIGS = [
         ],
         "editorial_es": [
             (
-                "Hazañas de la Torjägerkanone en 13 temporadas verificadas de la Bundesliga",
+                "Hazañas de la Torjägerkanone en 14 temporadas verificadas de la Bundesliga",
                 "La máxima categoría alemana destaca por su ritmo ofensivo, estadios llenos y rachas "
-                "goleadoras históricas. En las 13 temporadas verificadas de Transfermarkt archivadas en "
-                "Playmaker (de 2012/13 a 2024/25), la lucha por la Torjägerkanone reúne tanto el "
+                "goleadoras históricas. En las 14 temporadas verificadas de Transfermarkt archivadas en "
+                "Playmaker (de 2012/13 a 2025/26), la lucha por la Torjägerkanone reúne tanto el "
                 "dominio sostenido del Bayern Munich como campañas memorables de Dortmund, Leverkusen, "
                 "Leipzig, Frankfurt y Bremen. En nuestra base de datos verificada, {peak_scorer} firma "
                 "el techo de una sola temporada con {peak_goals} goles para {peak_club} en "
@@ -1073,7 +1073,7 @@ LEAGUE_CONFIGS = [
                 "de este hub se genera directamente desde las bases de datos de Transfermarkt "
                 "actualizadas a junio de 2026 que alimentan Playmaker. Top Fichajes excluye cesiones, "
                 "Destino de Fichaje recoge traspasos sénior permanentes con coste (sin cesiones ni agentes libres), y "
-                "Máximos Goleadores cubre las 13 temporadas verificadas de 2012/13 a 2024/25. Repasar "
+                "Máximos Goleadores cubre las 14 temporadas verificadas de 2012/13 a 2025/26. Repasar "
                 "las tablas de campeones de goleo, fichajes récord de Bayern Munich, RB Leipzig, "
                 "Wolfsburg, Borussia Dortmund, Bayer Leverkusen y Frankfurt y el once de Der Klassiker "
                 "te permite llegar preparado al reinicio diario de las 00:00 UTC sin registro, con "
@@ -1083,7 +1083,7 @@ LEAGUE_CONFIGS = [
         "faqs_en": [
             (
                 "How many Bundesliga seasons are covered in Playmaker's Top Scorers archive?",
-                "Playmaker's verified Transfermarkt archive covers 13 complete Bundesliga seasons from 2012/13 through 2024/25, updated to June 2026.",
+                "Playmaker's verified Transfermarkt archive covers 14 complete Bundesliga seasons from 2012/13 through 2025/26, updated to June 2026.",
             ),
             (
                 "Who holds the highest single-season goal tally in Playmaker's Bundesliga archive?",
@@ -1105,7 +1105,7 @@ LEAGUE_CONFIGS = [
         "faqs_es": [
             (
                 "¿Cuántas temporadas de la Bundesliga cubre Máximos Goleadores en Playmaker?",
-                "El archivo verificado de Transfermarkt en Playmaker cubre 13 temporadas completas de la Bundesliga desde 2012/13 hasta 2024/25, actualizadas a junio de 2026.",
+                "El archivo verificado de Transfermarkt en Playmaker cubre 14 temporadas completas de la Bundesliga desde 2012/13 hasta 2025/26, actualizadas a junio de 2026.",
             ),
             (
                 "¿Quién tiene el récord de goles en una temporada en el archivo de la Bundesliga?",
@@ -1147,10 +1147,10 @@ LEAGUE_CONFIGS = [
         "title_es": "Trivia de la Ligue 1 y Quizzes de Fútbol Francés | Playmaker",
         "desc_en": (
             "Play free daily Ligue 1 football and soccer trivia backed by Transfermarkt: "
-            "13 French scoring seasons and record signings for PSG, Monaco, and Lyon."
+            "14 French scoring seasons and record signings for PSG, Monaco, and Lyon."
         ),
         "desc_es": (
-            "Juega gratis a quizzes diarios de la Ligue 1 con Transfermarkt: 13 temporadas "
+            "Juega gratis a quizzes diarios de la Ligue 1 con Transfermarkt: 14 temporadas "
             "de máximos goleadores y fichajes récord de PSG, Monaco, Marseille y Lyon."
         ),
         "hero_sub_en": (
@@ -1163,11 +1163,11 @@ LEAGUE_CONFIGS = [
         ),
         "editorial_en": [
             (
-                "Ligue 1 Goalscoring Dynasties Across 13 Verified Seasons",
+                "Ligue 1 Goalscoring Dynasties Across 14 Verified Seasons",
                 "France's top flight has served as both a showcase for Parisian superstar attacks and "
                 "a launchpad for world-class strikers across Lyon, Monaco, Marseille, and Lille. "
-                "Across the 13 verified Transfermarkt Ligue 1 seasons archived in Playmaker (from "
-                "2012/13 through 2024/25), the golden boot ledger tracks towering tallies from Zlatan "
+                "Across the 14 verified Transfermarkt Ligue 1 seasons archived in Playmaker (from "
+                "2012/13 through 2025/26), the golden boot ledger tracks towering tallies from Zlatan "
                 "Ibrahimović, Edinson Cavani, and Kylian Mbappé alongside breakthrough campaigns from "
                 "Alexandre Lacazette, Wissam Ben Yedder, Mason Greenwood, and Ousmane Dembélé. In our "
                 "verified dataset, {peak_scorer} sets the single-season benchmark with {peak_goals} "
@@ -1207,7 +1207,7 @@ LEAGUE_CONFIGS = [
             (
                 "Instant-Play Daily Ligue 1 Football & Soccer Trivia Without Sign-Up",
                 "Every Ligue 1 trivia challenge on Playmaker runs instantly in your browser on "
-                "desktop or mobile with zero account walls. Test your memory of 13 verified French "
+                "desktop or mobile with zero account walls. Test your memory of 14 verified French "
                 "scoring charts in Top Scorers, guess club-record investments in Top Transfers, "
                 "reconstruct reverse career timelines in Transfer Destination, and put French "
                 "cross-border stars to work in {linem_name}'s European nights, This & That, and Anyone "
@@ -1219,19 +1219,19 @@ LEAGUE_CONFIGS = [
                 "Every Ligue 1 top-scorer figure and permanent club transfer fee published on this "
                 "hub comes straight from Playmaker's verified Transfermarkt datasets updated to June "
                 "2026. We never fabricate domestic lineup counts or unverified cup totals: Top Scorers "
-                "reflects official Ligue 1 league goals across all 13 verified seasons from 2012/13 "
-                "through 2024/25, Top Transfers excludes loan spells, and Transfer Destination tracks "
+                "reflects official Ligue 1 league goals across all 14 verified seasons from 2012/14 "
+                "through 2025/26, Top Transfers excludes loan spells, and Transfer Destination tracks "
                 "verified paid permanent senior transfers (excluding loans and free transfers). Reviewing the verified tables "
                 "above sharpens your recall before today's daily run.",
             ),
         ],
         "editorial_es": [
             (
-                "Dinastías goleadoras de la Ligue 1 en 13 temporadas verificadas",
+                "Dinastías goleadoras de la Ligue 1 en 14 temporadas verificadas",
                 "La máxima categoría francesa combina el poder ofensivo del Paris Saint-Germain con "
-                "grandes artilleros surgidos en Lyon, AS Monaco, Marseille y Lille. En las 13 "
+                "grandes artilleros surgidos en Lyon, AS Monaco, Marseille y Lille. En las 14 "
                 "temporadas verificadas de Transfermarkt archivadas en Playmaker (de 2012/13 a "
-                "2024/25), la tabla de máximos goleadores recorre las marcas históricas de Zlatan "
+                "2025/26), la tabla de máximos goleadores recorre las marcas históricas de Zlatan "
                 "Ibrahimović, Edinson Cavani y Kylian Mbappé junto a campañas sobresalientes de "
                 "Alexandre Lacazette, Wissam Ben Yedder, Mason Greenwood y Ousmane Dembélé. En "
                 "nuestra base de datos verificada, {peak_scorer} establece el récord de una campaña "
@@ -1271,7 +1271,7 @@ LEAGUE_CONFIGS = [
                 "Trivia diaria de la Ligue 1 gratis y sin registro",
                 "Todos los retos de la Ligue 1 en Playmaker se abren al instante en el navegador "
                 "desde móvil u ordenador sin crear cuenta ni descargar aplicaciones. Pon a prueba tu "
-                "memoria en 13 campañas verificadas de Máximos Goleadores, acierta los fichajes más "
+                "memoria en 14 campañas verificadas de Máximos Goleadores, acierta los fichajes más "
                 "caros en Top Fichajes, recorre carreras en orden inverso en Destino de Fichaje y "
                 "aprovecha tu conocimiento del fútbol francés en Esto y Aquello, Cualquiera Menos y "
                 "noches europeas de {linem_name}. Los {mode_count} modos se actualizan a las 00:00 UTC con 7 días "
@@ -1282,8 +1282,8 @@ LEAGUE_CONFIGS = [
                 "Cada cifra de máximos goleadores y cada fichaje permanente en euros que aparece en "
                 "este hub procede directamente de las bases de datos verificadas de Transfermarkt "
                 "usadas por Playmaker hasta junio de 2026. Nunca inventamos cifras ni partidos no "
-                "verificados: Máximos Goleadores cubre exclusivamente las 13 temporadas oficiales de "
-                "Ligue 1 de 2012/13 a 2024/25, Top Fichajes excluye cesiones y Destino de Fichaje "
+                "verificados: Máximos Goleadores cubre exclusivamente las 14 temporadas oficiales de "
+                "Ligue 1 de 2012/13 a 2025/26, Top Fichajes excluye cesiones y Destino de Fichaje "
                 "recoge traspasos sénior permanentes con coste (sin cesiones ni agentes libres). Consultar estas tablas "
                 "consolida tu memoria antes de iniciar la partida diaria.",
             ),
@@ -1291,7 +1291,7 @@ LEAGUE_CONFIGS = [
         "faqs_en": [
             (
                 "How many Ligue 1 seasons are covered in Playmaker's Top Scorers archive?",
-                "Playmaker's verified Transfermarkt archive covers 13 complete Ligue 1 seasons from 2012/13 through 2024/25, updated to June 2026.",
+                "Playmaker's verified Transfermarkt archive covers 14 complete Ligue 1 seasons from 2012/13 through 2025/26, updated to June 2026.",
             ),
             (
                 "Who holds the highest single-season goal tally in Playmaker's Ligue 1 archive?",
@@ -1313,7 +1313,7 @@ LEAGUE_CONFIGS = [
         "faqs_es": [
             (
                 "¿Cuántas temporadas de la Ligue 1 cubre Máximos Goleadores en Playmaker?",
-                "El archivo verificado de Transfermarkt en Playmaker cubre 13 temporadas completas de la Ligue 1 desde 2012/13 hasta 2024/25, actualizadas a junio de 2026.",
+                "El archivo verificado de Transfermarkt en Playmaker cubre 14 temporadas completas de la Ligue 1 desde 2012/13 hasta 2025/26, actualizadas a junio de 2026.",
             ),
             (
                 "¿Quién tiene el récord de goles en una temporada en el archivo de la Ligue 1?",
@@ -2060,6 +2060,10 @@ def _resolve_hub_og_image_url(canonical_path, lang):
         category = "trivia"
     elif norm.startswith(("/answers/", "/es/respuestas/")):
         category = "answers"
+    elif norm.startswith(("/clubs/", "/es/clubes/")):
+        category = "clubs"
+    elif norm.startswith(("/nations/", "/es/selecciones/")):
+        category = "nations"
     else:
         return f"{SITE_URL}/assets/og/default-{lang_code}.png"
     return f"{SITE_URL}/assets/og/hub-{category}-{lang_code}.png"
@@ -2920,6 +2924,116 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                     </div>
                 </details>""")
 
+    from scripts import build_entity_hubs
+
+    entity_cards = []
+    if league_slug == "world-cup":
+        entity_cards.append(
+            (
+                "/es/selecciones/" if is_es else "/nations/",
+                "Todas las Selecciones" if is_es else "All Nation Hubs",
+                "lime",
+            )
+        )
+        for n in build_entity_hubs.NATION_HUB_CONFIGS:
+            entity_cards.append(
+                (
+                    n["es_path"] if is_es else n["en_path"],
+                    n["name_es"] if is_es else n["name_en"],
+                    "cyan",
+                )
+            )
+        entity_cards.append(
+            (
+                "/es/clubes/" if is_es else "/clubs/",
+                "Hubs de Clubes" if is_es else "All Club Hubs",
+                "amber",
+            )
+        )
+    elif league_slug == "champions-league":
+        entity_cards.append(
+            (
+                "/es/clubes/" if is_es else "/clubs/",
+                "Todos los Clubes" if is_es else "All Club Hubs",
+                "amber",
+            )
+        )
+        for c in build_entity_hubs.CLUB_HUB_CONFIGS:
+            entity_cards.append(
+                (
+                    c["es_path"] if is_es else c["en_path"],
+                    c["name_es"] if is_es else c["name_en"],
+                    "cyan",
+                )
+            )
+        entity_cards.append(
+            (
+                "/es/selecciones/" if is_es else "/nations/",
+                "Selecciones Campeonas" if is_es else "All Nation Hubs",
+                "lime",
+            )
+        )
+    elif league_slug == "ligue-1":
+        entity_cards.append(
+            (
+                "/es/selecciones/francia/" if is_es else "/nations/france/",
+                "Selección de Francia" if is_es else "France World Cup Hub",
+                "cyan",
+            )
+        )
+        entity_cards.append(
+            (
+                "/es/selecciones/" if is_es else "/nations/",
+                "Todas las Selecciones" if is_es else "All Nation Hubs",
+                "lime",
+            )
+        )
+        entity_cards.append(
+            (
+                "/es/clubes/" if is_es else "/clubs/",
+                "Todos los Clubes" if is_es else "All Club Hubs",
+                "amber",
+            )
+        )
+    else:
+        matching_clubs = [
+            c for c in build_entity_hubs.CLUB_HUB_CONFIGS if c["league_slug"] == league_slug
+        ]
+        for c in matching_clubs:
+            entity_cards.append(
+                (
+                    c["es_path"] if is_es else c["en_path"],
+                    c["name_es"] if is_es else c["name_en"],
+                    "cyan",
+                )
+            )
+        entity_cards.append(
+            (
+                "/es/clubes/" if is_es else "/clubs/",
+                "Todos los Clubes" if is_es else "All Club Hubs",
+                "amber",
+            )
+        )
+        entity_cards.append(
+            (
+                "/es/selecciones/" if is_es else "/nations/",
+                "Selecciones Campeonas" if is_es else "All Nation Hubs",
+                "lime",
+            )
+        )
+
+    entity_links_html = "\n".join(
+        f'                <a href="{e_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-{e_hue} transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase fa-accent-{e_hue}">{esc(e_lbl)}</span>'
+        f'<span class="material-symbols-outlined fa-accent-{e_hue} text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for e_href, e_lbl, e_hue in entity_cards
+    )
+    entity_section_h2 = (
+        f"CLUBES Y SELECCIONES RELACIONADOS · {league_name.upper()}"
+        if is_es
+        else f"FEATURED CLUB & NATION HUBS · {league_name.upper()}"
+    )
+
     other_leagues = [c for c in LEAGUE_CONFIGS if c["slug"] != cfg["slug"]]
     cross_links_html = []
     for c in other_leagues:
@@ -3054,6 +3168,13 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(faq_h2)}</h2>
             <div class="space-y-4">
 {chr(10).join(faq_html)}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(entity_section_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{entity_links_html}
             </div>
         </section>
 
@@ -4140,7 +4261,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                     "fallos discutidos sin salir de la partida. El motor VAR contrasta alias "
                     "ortográficos, traspasos permanentes frente a cesiones, trayectorias inversas "
                     "y empates exactos de goleadores por temporada en Máximos Goleadores "
-                    "(temporadas 2012/13 a 2024/25). Si una respuesta cumple los criterios "
+                    "(temporadas 2012/13 a 2025/26). Si una respuesta cumple los criterios "
                     "verificados del modo, el VAR revoca el fallo al instante y protege tu racha. "
                     f"Por su parte, los {len(fixed_modes)} modos de respuesta fija "
                     f"({fixed_list_str}, incluido {teammates_name} con {teammates_lives_lbl.lower()} "
@@ -4455,7 +4576,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                     "guesses directly inside the game. The automated VAR check evaluates "
                     "spelling/accent aliases, permanent vs. loan eligibility, reverse career "
                     "transfers, and exact single-season Top Scorers ties (2012/13 through "
-                    "2024/25). Whenever a contested guess meets the verified criteria for that "
+                    "2025/26). Whenever a contested guess meets the verified criteria for that "
                     "mode, VAR overturns the call immediately and protects your daily streak. "
                     f"Playmaker's {len(fixed_modes)} fixed-answer modes ({fixed_list_str}—"
                     f"including {teammates_name} with {teammates_lives_lbl.lower()} and official "
@@ -4904,8 +5025,8 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
             (
                 "Cortes de Época y Rondas Previas",
                 "Incluir goles de rondas previas de Champions o suplentes de prórroga en Once Inicial.",
-                "Máximos Goleadores cubre 2012/13–2024/25 desde fase de grupos; Once Inicial usa solo titulares.",
-                "13 temporadas verificadas de liga y Champions (2012/13–2024/25).",
+                "Máximos Goleadores cubre 2012/13–2025/26 desde fase de grupos; Once Inicial usa solo titulares.",
+                "14 temporadas verificadas de liga y Champions (2012/13–2025/26).",
             ),
         ]
         var_blocks = [
@@ -5000,7 +5121,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "El último gran grupo de errores en trivia futbolística proviene de mezclar eras, "
                     "rondas preliminares o suplentes que decidieron un partido desde el banquillo. "
                     "Cada modo de Playmaker aplica ventanas verificadas transparentes: Máximos "
-                    "Goleadores cubre exactamente 13 temporadas completas desde 2012/13 hasta 2024/25 "
+                    "Goleadores cubre exactamente 14 temporadas completas desde 2012/13 hasta 2025/26 "
                     "en las cinco grandes ligas y la UEFA Champions League, contando únicamente goles "
                     "desde la fase de grupos o fase de liga hasta la final y excluyendo rondas "
                     "clasificatorias previas. En Pasaporte FC, el corte arranca en 1990 con partidos "
@@ -5095,8 +5216,8 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
             (
                 "Competition-Era Cutoffs",
                 "Counting UCL qualifying-round goals or extra-time subs in Lin'em Up lineups.",
-                "Top Scorers covers 2012/13–2024/25 group stage onward; Lin'em Up uses starting XIs only.",
-                "13 verified league & UCL seasons (2012/13–2024/25).",
+                "Top Scorers covers 2012/13–2025/26 group stage onward; Lin'em Up uses starting XIs only.",
+                "14 verified league & UCL seasons (2012/13–2025/26).",
             ),
         ]
         var_blocks = [
@@ -5192,8 +5313,8 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "A final cluster of near-misses comes from mixing competition eras, preliminary "
                     "qualifiers, or impact substitutes who entered after kickoff. Every Playmaker "
                     "mode publishes explicit dataset boundaries so daily runs stay fair and "
-                    "verifiable. Top Scorers covers 13 complete verified campaigns from 2012/13 "
-                    "through 2024/25 across Europe's top five leagues and the UEFA Champions "
+                    "verifiable. Top Scorers covers 14 complete verified campaigns from 2012/14 "
+                    "through 2025/26 across Europe's top five leagues and the UEFA Champions "
                     "League, counting Champions League goals strictly from the group stage or "
                     "league phase through the final while excluding preliminary qualifying rounds. "
                     "Passport FC applies a clean 1990 senior-appearance cutoff so club pools stay "

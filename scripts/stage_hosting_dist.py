@@ -44,6 +44,8 @@ ALLOWED_ROOT_FILES: tuple[str, ...] = (
     "favicon.ico",
     "robots.txt",
     "sitemap.xml",
+    "sitemap-core.xml",
+    "sitemap-archive.xml",
     "llms.txt",
     "llms-full.txt",
 )
@@ -88,9 +90,9 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 
-# Default byte-size ceiling for the staged dist/ directory (80 MiB, accounting for
-# rolling _d1..d7.html pages and compact games/puzzles/{gameId}/p{N}.json archives).
-MAX_DIST_BYTES: int = 80 * 1024 * 1024
+# Default byte-size ceiling for the staged dist/ directory (90 MiB, accounting for
+# rolling _d1..d7.html pages, 90-day answer archives, 83 bilingual league-mode packs, 32 entity hubs, and OG cards).
+MAX_DIST_BYTES: int = 90 * 1024 * 1024
 
 # Explicit allowlist of runtime keys preserved when staging dist/games.json.
 # Strips build-only SEO, FAQ, how-to, and compiler metadata from the public payload.
@@ -300,6 +302,19 @@ def _extract_sitemap_paths(sitemap_path: Path) -> list[str]:
     root = tree.getroot()
     ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     paths: list[str] = []
+    if root.tag.endswith("sitemapindex"):
+        for loc in root.findall("sm:sitemap/sm:loc", ns):
+            if not loc.text:
+                continue
+            parsed = urlparse(loc.text.strip())
+            rel = parsed.path.lstrip("/")
+            if not rel:
+                continue
+            paths.append(rel)
+            child_path = sitemap_path.parent / rel
+            if child_path.is_file():
+                paths.extend(_extract_sitemap_paths(child_path))
+        return paths
     for loc in root.findall(".//sm:loc", ns):
         if not loc.text:
             continue
@@ -903,7 +918,8 @@ def _verify_curated_league_mode_pages(dist_dir: Path) -> list[str]:
     from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES, SITE_URL
 
     errors: list[str] = []
-    sitemap_path = dist_dir / "sitemap.xml"
+    core_sitemap_path = dist_dir / "sitemap-core.xml"
+    sitemap_path = core_sitemap_path if core_sitemap_path.is_file() else (dist_dir / "sitemap.xml")
     sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
     llms_path = dist_dir / "llms.txt"
     llms_text = llms_path.read_text(encoding="utf-8") if llms_path.is_file() else ""
@@ -948,6 +964,112 @@ def _verify_curated_league_mode_pages(dist_dir: Path) -> list[str]:
                 errors.append(
                     f"Curated League x Mode URL missing from dist/llms.txt: {expected_canon}"
                 )
+
+    return errors
+
+
+_RAW_COMPETITION_SLUG_TD_RE = re.compile(
+    r"<td\b[^>]*>\s*(?:bundesliga|laliga|premier-league|serie-a|ligue-1|fa-cup|uefa-champions-league|uefa-europa-league|copa-del-rey)\s*</td>"
+)
+_UNTRANSLATED_ES_POSITION_TD_RE = re.compile(
+    r"<td\b[^>]*>\s*(?:Attack|Midfield|Defender|Goalkeeper)\s*</td>"
+)
+
+
+def _verify_entity_hubs(dist_dir: Path) -> list[str]:
+    """Verify all 36 entity hub & directory index pages exist with canonical, hreflang, sitemap, llms.txt, OG image parity, and clean copy."""
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from scripts.build_entity_hubs import ALL_ENTITY_ROUTES, ENTITY_HUB_ROUTES
+    from scripts.jsonld_graph import SITE_URL
+
+    if not any(
+        (dist_dir / rel.lstrip("/")).is_dir()
+        for en_path, es_path in ENTITY_HUB_ROUTES
+        for rel in (en_path, es_path)
+    ):
+        return []
+
+    errors: list[str] = []
+    sitemap_core_path = dist_dir / "sitemap-core.xml"
+    sitemap_path = sitemap_core_path if sitemap_core_path.is_file() else (dist_dir / "sitemap.xml")
+    sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
+    llms_path = dist_dir / "llms.txt"
+    llms_text = llms_path.read_text(encoding="utf-8") if llms_path.is_file() else ""
+    og_image_re = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"')
+    max_og_bytes = 150 * 1024
+
+    for en_path, es_path in ALL_ENTITY_ROUTES:
+        en_url = f"{SITE_URL}{en_path}"
+        es_url = f"{SITE_URL}{es_path}"
+        for rel_path, expected_canon in ((en_path, en_url), (es_path, es_url)):
+            page_file = dist_dir / rel_path.lstrip("/") / "index.html"
+            if not page_file.is_file():
+                errors.append(f"Missing entity hub page in dist/: {rel_path.lstrip('/')}index.html")
+                continue
+            try:
+                html_text = page_file.read_text(encoding="utf-8")
+            except OSError as exc:
+                errors.append(f"Unable to read entity hub page {rel_path}: {exc}")
+                continue
+
+            if f'<link rel="canonical" href="{expected_canon}"' not in html_text:
+                errors.append(
+                    f"Entity hub page missing self-canonical {expected_canon}: {rel_path}"
+                )
+            for hreflang, target_url in (
+                ("en", en_url),
+                ("es", es_url),
+                ("x-default", en_url),
+            ):
+                if (
+                    f'<link rel="alternate" hreflang="{hreflang}" href="{target_url}"'
+                    not in html_text
+                ):
+                    errors.append(
+                        f"Entity hub page missing hreflang={hreflang} -> {target_url}: {rel_path}"
+                    )
+            if sitemap_text and f"<loc>{expected_canon}</loc>" not in sitemap_text:
+                errors.append(f"Entity hub URL missing from dist/sitemap.xml: {expected_canon}")
+            if llms_text and expected_canon not in llms_text:
+                errors.append(f"Entity hub URL missing from dist/llms.txt: {expected_canon}")
+
+            og_match = og_image_re.search(html_text)
+            if not og_match:
+                errors.append(f"Entity hub page missing og:image meta tag: {rel_path}")
+            else:
+                og_url = og_match.group(1)
+                prefix = f"{SITE_URL}/assets/og/"
+                if not og_url.startswith(prefix) or og_url.endswith(
+                    ("/default-en.png", "/default-es.png")
+                ):
+                    errors.append(
+                        f"Entity hub page must use dedicated OG image (not default): {rel_path} -> {og_url}"
+                    )
+                else:
+                    og_rel = og_url.removeprefix(f"{SITE_URL}/")
+                    og_file = dist_dir / og_rel
+                    if not og_file.is_file():
+                        errors.append(f"Entity hub og:image missing in dist/: {og_rel}")
+                    elif og_file.stat().st_size >= max_og_bytes:
+                        errors.append(
+                            f"Entity hub og:image exceeds 150 KB budget ({og_file.stat().st_size} bytes): {og_rel}"
+                        )
+            if "[&quot;" in html_text:
+                errors.append(
+                    f"Entity hub page contains raw JSON array artifact '[&quot;': {rel_path}"
+                )
+            slug_match = _RAW_COMPETITION_SLUG_TD_RE.search(html_text)
+            if slug_match:
+                errors.append(
+                    f"Entity hub page contains raw competition slug in <td> cell ({slug_match.group(0)}): {rel_path}"
+                )
+            if rel_path.startswith("/es/selecciones/"):
+                pos_match = _UNTRANSLATED_ES_POSITION_TD_RE.search(html_text)
+                if pos_match:
+                    errors.append(
+                        f"Spanish nation hub contains untranslated English position ({pos_match.group(0)}): {rel_path}"
+                    )
 
     return errors
 
@@ -1198,6 +1320,9 @@ def verify_staged_dist(
 
     # 13. Verify all curated League x Mode canonical pages exist with canonical + hreflang parity.
     errors.extend(_verify_curated_league_mode_pages(dist_dir))
+
+    # 14. Verify all 36 entity hub & parent directory pages exist with canonical, hreflang, sitemap, llms.txt, OG parity, and clean copy.
+    errors.extend(_verify_entity_hubs(dist_dir))
 
     return errors, {
         "files": total_files,

@@ -24,8 +24,8 @@
     <meta property="og:title" content="Football Club Trivia Hubs &amp; Record Transfers | Playmaker"/>
     <meta property="og:description" content="Browse all 16 verified Playmaker club trivia hubs: Transfermarkt record signings, Passport FC nationality stamps, and classic starting XIs."/>
     <meta property="og:url" content="https://playmaker.best/clubs/"/>
-    <meta property="og:image" content="https://playmaker.best/assets/og/default-en.png"/>
-    <meta property="og:image:secure_url" content="https://playmaker.best/assets/og/default-en.png"/>
+    <meta property="og:image" content="https://playmaker.best/assets/og/hub-clubs-en.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/og/hub-clubs-en.png"/>
     <meta property="og:image:type" content="image/png"/>
     <meta property="og:image:width" content="1200"/>
     <meta property="og:image:height" content="630"/>
@@ -36,7 +36,7 @@
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:title" content="Football Club Trivia Hubs &amp; Record Transfers | Playmaker"/>
     <meta name="twitter:description" content="Browse all 16 verified Playmaker club trivia hubs: Transfermarkt record signings, Passport FC nationality stamps, and classic starting XIs."/>
-    <meta name="twitter:image" content="https://playmaker.best/assets/og/default-en.png"/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/og/hub-clubs-en.png"/>
     <meta name="twitter:image:alt" content="Playmaker — Football Club Trivia Hubs &amp; Record Transfers"/>
 
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var t="dark",e="default";try{var d=localStorage.getItem("footy_v2_display_prefs");if(d){var n=JSON.parse(d);n&&typeof n=="object"&&((n.theme==="light"||n.theme==="dark")&&(t=n.theme),(n.contrast==="high"||n.contrast==="default")&&(e=n.contrast))}}catch{}var o=typeof document<"u"?document.documentElement:null;if(o&&(o.setAttribute("data-theme",t),o.setAttribute("data-contrast",e),o.classList&&(t==="light"?o.classList.remove("dark"):o.classList.add("dark"))),typeof document<"u"&&typeof document.querySelector=="function"){var i=t==="light"?"#f6f7f9":"#0e0e0e",a=document.querySelector('meta[name="theme-color"]');!a&&document.head&&typeof document.createElement=="function"&&(a=document.createElement("meta"),a.setAttribute("name","theme-color"),document.head.appendChild(a)),a&&typeof a.setAttribute=="function"&&a.setAttribute("content",i)}})(),(function(){var t=null;try{t=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}t==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})(),(function(){var t=window;if(t.addEventListener){var e=t.__faPwaBuffer={prompt:null,installed:!1,onPrompt:function(d){d.preventDefault(),e.prompt=d},onInstalled:function(){e.installed=!0,e.prompt=null}};t.addEventListener("beforeinstallprompt",e.onPrompt),t.addEventListener("appinstalled",e.onInstalled)}})();</script>
@@ -49,13 +49,13 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=58"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=58"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=60"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=60"/>
     <link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-TPQIXWXQ.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=60" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=60"/>
     </noscript>
     <style>
         :root {
@@ -79,7 +79,7 @@
           "@id": "https://playmaker.best/#organization",
           "name": "Playmaker",
           "url": "https://playmaker.best/",
-          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026 (June 2026 for More or Less).",
+          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026.",
           "logo": {
             "@type": "ImageObject",
             "url": "https://playmaker.best/assets/logo.png",
@@ -155,7 +155,7 @@
         {
           "@type": "ItemList",
           "@id": "https://playmaker.best/clubs/#itemlist",
-          "name": "Playmaker Club Hubs Directory",
+          "name": "Playmaker Curated Football Club Hubs",
           "numberOfItems": 16,
           "itemListElement": [
             {
@@ -255,6 +255,54 @@
               "url": "https://playmaker.best/clubs/ajax/"
             }
           ]
+        },
+        {
+          "@type": "Dataset",
+          "@id": "https://playmaker.best/#dataset",
+          "name": "Playmaker Football Trivia Dataset",
+          "description": "Verified Transfermarkt football records through June 2026 (1990/2026-06) plus official UEFA/FIFA match sheets for Lin'em Up.",
+          "url": "https://playmaker.best/clubs/",
+          "license": "https://playmaker.best/terms.html",
+          "inLanguage": "en",
+          "isAccessibleForFree": true,
+          "creator": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "isBasedOn": {
+            "@type": "WebSite",
+            "name": "Transfermarkt",
+            "url": "https://www.transfermarkt.com/"
+          },
+          "temporalCoverage": "1990/2026-06",
+          "dateModified": "2026-12-24",
+          "keywords": [
+            "football trivia",
+            "Transfermarkt",
+            "transfer fees EUR",
+            "top scorers",
+            "UEFA/FIFA lineups"
+          ],
+          "variableMeasured": [
+            "Transfer fees in Euros (EUR)",
+            "Senior club appearances",
+            "Goalscoring tallies",
+            "Historic match lineups"
+          ],
+          "distribution": [
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "application/json",
+              "contentUrl": "https://playmaker.best/games.json"
+            },
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "text/plain",
+              "contentUrl": "https://playmaker.best/llms-full.txt"
+            }
+          ]
         }
       ]
     }
@@ -285,262 +333,326 @@
             <a href="/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">DAILY ARCADE</a>
         </div>
     </header>
-    <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/" class="hover:text-on-background transition-colors">Home</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">Clubs</span>
             </nav>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-lime font-mono text-[11px] uppercase tracking-widest">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-amber font-mono text-[11px] uppercase tracking-widest">
                 <span class="material-symbols-outlined text-[15px]" aria-hidden="true">shield</span>
-                <span>16 VERIFIED CLUB HUBS · TRANSFERMARKT</span>
+                <span>16 VERIFIED CLUBS · TRANSFERMARKT + WIKIDATA</span>
             </div>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">GLOBAL <span class="text-primary-container neon-text-glow">CLUB HUBS</span></h1>
-            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Every curated club hub pairs Transfermarkt Euro-normalized record signings with verified Passport FC nationality stamps and iconic Lin&#x27;em Up starting XIs.</p>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">FOOTBALL CLUB <span class="text-primary-container neon-text-glow">TRIVIA HUBS</span></h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Curated directory of 16 global football clubs with verified Transfermarkt Euro transfer ledgers, Passport FC stamps, historic lineups, and direct links to all 12 daily modes.</p>
         </section>
 
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <a href="/clubs/real-madrid/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-amber">La Liga</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">71 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Real Madrid</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Explore Real Madrid&#x27;s verified Transfermarkt record signings, Passport FC nationality stamps, historic Champions League and Clásico starting XIs, and multi-club legends.</p>
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <a href="/clubs/real-madrid/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-amber">LA LIGA · 71 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-amber">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">military_tech</span>
+                        </span>
                     </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Jude Bellingham · <strong class="fa-accent-cyan">€127.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Real Madrid</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Explore Real Madrid&#x27;s verified Transfermarkt record signings, Passport FC nationality stamps, historic Champions League and Clásico starting XIs, and multi-club legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Jude Bellingham (€127.0M) · 73 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-amber">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/barcelona/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-purple">LA LIGA · 55 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-purple">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sports_soccer</span>
+                        </span>
                     </div>
-                </a>
-                <a href="/clubs/barcelona/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-purple">La Liga</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">55 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Barcelona</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Drill FC Barcelona&#x27;s Transfermarkt record signings, La Masia and international Passport FC stamps, iconic Champions League lineups, and verified club legends.</p>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Barcelona</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Drill FC Barcelona&#x27;s Transfermarkt record signings, La Masia and international Passport FC stamps, iconic Champions League lineups, and verified club legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Ousmane Dembélé (€148.0M) · 83 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-purple">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/arsenal/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-rose">PREMIER LEAGUE · 31 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-rose">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield</span>
+                        </span>
                     </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Ousmane Dembélé · <strong class="fa-accent-cyan">€148.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Arsenal</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Review Arsenal&#x27;s verified Premier League record fees in Euros, Passport FC stamps from Invincibles to modern stars, iconic starting XIs, and multi-club legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Declan Rice (€116.6M) · 39 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-rose">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/manchester-united/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-rose">PREMIER LEAGUE · 22 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-rose">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">stadium</span>
+                        </span>
                     </div>
-                </a>
-                <a href="/clubs/arsenal/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-rose">Premier League</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">31 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Arsenal</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Review Arsenal&#x27;s verified Premier League record fees in Euros, Passport FC stamps from Invincibles to modern stars, iconic starting XIs, and multi-club legends.</p>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Manchester United</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Check Manchester United&#x27;s verified Transfermarkt fee records, Passport FC nationality stamps, historic Premier League and Champions League lineups, and club legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Paul Pogba (€105.0M) · 56 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-rose">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/liverpool/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-cyan">PREMIER LEAGUE · 57 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-cyan">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">emoji_events</span>
+                        </span>
                     </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Declan Rice · <strong class="fa-accent-cyan">€116.6M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Liverpool</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Master Liverpool&#x27;s Transfermarkt record signings updated to June 2026, Passport FC stamps, European night starting XIs, and multi-club career chains.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Alexander Isak (€145.0M) · 38 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-cyan">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/bayern-munich/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-rose">BUNDESLIGA · 52 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-rose">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bolt</span>
+                        </span>
                     </div>
-                </a>
-                <a href="/clubs/manchester-united/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-rose">Premier League</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">22 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Manchester United</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Check Manchester United&#x27;s verified Transfermarkt fee records, Passport FC nationality stamps, historic Premier League and Champions League lineups, and club legends.</p>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Bayern Munich</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Explore Bayern Munich&#x27;s Bundesliga-leading Transfermarkt signings, Passport FC stamps, 50+ verified Lin&#x27;em Up classics, and German and European club legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Harry Kane (€95.0M) · 57 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-rose">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/ac-milan/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-green">SERIE A · 13 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-green">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">workspace_premium</span>
+                        </span>
                     </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Paul Pogba · <strong class="fa-accent-cyan">€105.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">AC Milan</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Study AC Milan&#x27;s Transfermarkt record fees across Serie A eras, Passport FC stamps, iconic European Cup and Serie A lineups, and San Siro legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Rafael Leão (€49.5M) · 64 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-green">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/juventus/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-cyan">SERIE A · 17 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-cyan">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">stars</span>
+                        </span>
                     </div>
-                </a>
-                <a href="/clubs/liverpool/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-cyan">Premier League</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">57 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Liverpool</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Master Liverpool&#x27;s Transfermarkt record signings updated to June 2026, Passport FC stamps, European night starting XIs, and multi-club career chains.</p>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Juventus</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Explore Juventus&#x27;s Serie A record transfers (Cristiano Ronaldo, Gonzalo Higuaín, Dušan Vlahović), Passport FC stamps, historic lineups, and Turin legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Cristiano Ronaldo (€117.0M) · 66 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-cyan">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/chelsea/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-cyan">PREMIER LEAGUE · 34 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-cyan">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield</span>
+                        </span>
                     </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Alexander Isak · <strong class="fa-accent-cyan">€145.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Chelsea</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Master Chelsea&#x27;s Transfermarkt record signings (Enzo Fernández, Moisés Caicedo, Romelu Lukaku), Passport FC stamps, Champions League lineups, and Stamford Bridge legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Enzo Fernández (€121.0M) · 60 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-cyan">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/manchester-city/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-teal">PREMIER LEAGUE · 71 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-teal">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">workspace_premium</span>
+                        </span>
                     </div>
-                </a>
-                <a href="/clubs/bayern-munich/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-rose">Bundesliga</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">52 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Bayern Munich</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Explore Bayern Munich&#x27;s Bundesliga-leading Transfermarkt signings, Passport FC stamps, 50+ verified Lin&#x27;em Up classics, and German and European club legends.</p>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Manchester City</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Explore Manchester City&#x27;s verified Transfermarkt signings, Passport FC nationality stamps, treble-era Champions League lineups, and Etihad legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Jack Grealish (€117.5M) · 37 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-teal">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/paris-saint-germain/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-purple">LIGUE 1 · 58 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-purple">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">stars</span>
+                        </span>
                     </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Harry Kane · <strong class="fa-accent-cyan">€95.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Paris Saint-Germain</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Drill Paris Saint-Germain&#x27;s world-record Transfermarkt fees (Neymar, Kylian Mbappé), Passport FC stamps, Ligue 1 and Champions League lineups, and Paris legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Neymar (€222.0M) · 37 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-purple">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/inter-milan/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-cyan">SERIE A · 32 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-cyan">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">stadium</span>
+                        </span>
                     </div>
-                </a>
-                <a href="/clubs/ac-milan/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-green">Serie A</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">13 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">AC Milan</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Study AC Milan&#x27;s Transfermarkt record fees across Serie A eras, Passport FC stamps, iconic European Cup and Serie A lineups, and San Siro legends.</p>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Inter Milan</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Explore Inter Milan&#x27;s verified Transfermarkt signings (Romelu Lukaku, Christian Vieri, Achraf Hakimi), Passport FC stamps, iconic Serie A lineups, and Nerazzurri legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Romelu Lukaku (€74.0M) · 77 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-cyan">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/atletico-madrid/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-rose">LA LIGA · 33 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-rose">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">military_tech</span>
+                        </span>
                     </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Rafael Leão · <strong class="fa-accent-cyan">€49.5M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Atletico Madrid</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Review Atletico Madrid&#x27;s Transfermarkt record signings (João Félix, Julián Álvarez, Thomas Lemar), Passport FC stamps, Champions League lineups, and Rojiblanco legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: João Félix (€127.2M) · 26 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-rose">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/borussia-dortmund/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-amber">BUNDESLIGA · 17 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-amber">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bolt</span>
+                        </span>
                     </div>
-                </a>
-                <a href="/clubs/juventus/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-cyan">Serie A</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">17 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Juventus</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Explore Juventus&#x27;s Serie A record transfers (Cristiano Ronaldo, Gonzalo Higuaín, Dušan Vlahović), Passport FC stamps, historic lineups, and Turin legends.</p>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Borussia Dortmund</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Master Borussia Dortmund&#x27;s Transfermarkt signings, elite talent pipeline, Passport FC stamps, Der Klassiker starting XIs, and Signal Iduna Park legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Ousmane Dembélé (€35.0M) · 33 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-amber">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/tottenham-hotspur/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-green">PREMIER LEAGUE · 26 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-green">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sports_soccer</span>
+                        </span>
                     </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Cristiano Ronaldo · <strong class="fa-accent-cyan">€117.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Tottenham Hotspur</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Check Tottenham Hotspur&#x27;s Transfermarkt record fees (Dominic Solanke, Tanguy Ndombele, Richarlison), Passport FC stamps, Premier League lineups, and Spurs legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Xavi Simons (€65.0M) · 27 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-green">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/clubs/ajax/" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-rose">CHAMPIONS LEAGUE · 2 LINEUPS</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-rose">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">emoji_events</span>
+                        </span>
                     </div>
-                </a>
-                <a href="/clubs/chelsea/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-cyan">Premier League</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">34 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Chelsea</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Master Chelsea&#x27;s Transfermarkt record signings (Enzo Fernández, Moisés Caicedo, Romelu Lukaku), Passport FC stamps, Champions League lineups, and Stamford Bridge legends.</p>
-                    </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Enzo Fernández · <strong class="fa-accent-cyan">€121.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
-                    </div>
-                </a>
-                <a href="/clubs/manchester-city/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-teal">Premier League</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">71 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Manchester City</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Explore Manchester City&#x27;s verified Transfermarkt signings, Passport FC nationality stamps, treble-era Champions League lineups, and Etihad legends.</p>
-                    </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Jack Grealish · <strong class="fa-accent-cyan">€117.5M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
-                    </div>
-                </a>
-                <a href="/clubs/paris-saint-germain/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-purple">Ligue 1</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">58 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Paris Saint-Germain</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Drill Paris Saint-Germain&#x27;s world-record Transfermarkt fees (Neymar, Kylian Mbappé), Passport FC stamps, Ligue 1 and Champions League lineups, and Paris legends.</p>
-                    </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Neymar · <strong class="fa-accent-cyan">€222.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
-                    </div>
-                </a>
-                <a href="/clubs/inter-milan/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-cyan">Serie A</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">32 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Inter Milan</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Explore Inter Milan&#x27;s verified Transfermarkt signings (Romelu Lukaku, Christian Vieri, Achraf Hakimi), Passport FC stamps, iconic Serie A lineups, and Nerazzurri legends.</p>
-                    </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Romelu Lukaku · <strong class="fa-accent-cyan">€74.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
-                    </div>
-                </a>
-                <a href="/clubs/atletico-madrid/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-rose">La Liga</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">33 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Atletico Madrid</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Review Atletico Madrid&#x27;s Transfermarkt record signings (João Félix, Julián Álvarez, Thomas Lemar), Passport FC stamps, Champions League lineups, and Rojiblanco legends.</p>
-                    </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">João Félix · <strong class="fa-accent-cyan">€127.2M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
-                    </div>
-                </a>
-                <a href="/clubs/borussia-dortmund/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-amber">Bundesliga</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">17 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Borussia Dortmund</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Master Borussia Dortmund&#x27;s Transfermarkt signings, elite talent pipeline, Passport FC stamps, Der Klassiker starting XIs, and Signal Iduna Park legends.</p>
-                    </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Ousmane Dembélé · <strong class="fa-accent-cyan">€35.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
-                    </div>
-                </a>
-                <a href="/clubs/tottenham-hotspur/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-green">Premier League</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">26 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Tottenham Hotspur</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Check Tottenham Hotspur&#x27;s Transfermarkt record fees (Dominic Solanke, Tanguy Ndombele, Richarlison), Passport FC stamps, Premier League lineups, and Spurs legends.</p>
-                    </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Xavi Simons · <strong class="fa-accent-cyan">€65.0M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
-                    </div>
-                </a>
-                <a href="/clubs/ajax/" class="glass-card rounded-2xl p-5 border border-white/10 hover:border-accent/45 transition-all flex flex-col justify-between gap-4 group">
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-mono text-[10px] uppercase tracking-widest fa-accent-rose">Champions League</span>
-                            <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">2 XIs</span>
-                        </div>
-                        <h2 class="font-headline text-2xl italic uppercase text-on-background group-hover:text-accent transition-colors">Ajax</h2>
-                        <p class="text-xs text-on-surface-variant leading-relaxed">Explore four-time European champions Ajax: Transfermarkt signings, Passport FC stamps, historic Champions League starting XIs, and Amsterdam legends.</p>
-                    </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span class="font-mono text-[11px] text-on-surface-variant truncate">Steven Bergwijn · <strong class="fa-accent-cyan">€31.2M</strong></span>
-                        <span class="material-symbols-outlined text-accent text-[18px] shrink-0" aria-hidden="true">arrow_forward</span>
-                    </div>
-                </a>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Ajax</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Explore four-time European champions Ajax: Transfermarkt signings, Passport FC stamps, historic Champions League starting XIs, and Amsterdam legends.</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">Record: Steven Bergwijn (€31.2M) · 55 legends</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-rose">
+                    <span>Explore Club</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE MORE PLAYMAKER HUBS</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <a href="/nations/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">16 World Cup National Teams</span>
-                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE NATIONS, LEAGUES &amp; PLAY MODES</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <a href="/nations/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 fa-accent-hover-cyan transition-colors group">
+                    <div>
+                        <span class="block font-headline text-lg uppercase italic fa-accent-cyan">16 World Cup Nation Hubs</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">8 champions + 8 World Cup 2026 contenders</span>
+                    </div>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
-                <a href="/leagues/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-green">7 Competitions &amp; 83 Packs</span>
-                    <span class="material-symbols-outlined fa-accent-green text-[18px]" aria-hidden="true">arrow_forward</span>
+                <a href="/leagues/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 fa-accent-hover-amber transition-colors group">
+                    <div>
+                        <span class="block font-headline text-lg uppercase italic fa-accent-amber">7 Competitions &amp; 83 Packs</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">League × Mode trivia packs</span>
+                    </div>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
-                <a href="/play/pass-and-play/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
-                    <span class="font-headline text-lg italic uppercase fa-accent-amber">Pass &amp; Play (2-Player Mode)</span>
-                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
+                <a href="/play/pass-and-play/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 fa-accent-hover-purple transition-colors group">
+                    <div>
+                        <span class="block font-headline text-lg uppercase italic fa-accent-purple">Pass &amp; Play (2-Player)</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">Local 2-player trivia on one device</span>
+                    </div>
+                    <span class="material-symbols-outlined fa-accent-purple text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/trivia/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 fa-accent-hover-emerald transition-colors group">
+                    <div>
+                        <span class="block font-headline text-lg uppercase italic fa-accent-emerald">Football Trivia Bank</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">60+ verified Q&amp;As by tier</span>
+                    </div>
+                    <span class="material-symbols-outlined fa-accent-emerald text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
             </div>
         </section>
@@ -551,7 +663,7 @@
         <div class="fa-footer-links"><a href="/leagues/">All Leagues</a> <span aria-hidden="true">·</span> <a href="/leagues/premier-league/">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/trivia/">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html">More or Less (Higher or Lower)</a></div>
         <div class="fa-footer-links"><a href="/guides/">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/guides/football-trivia-mistakes/">Trivia Mistakes &amp; VAR Traps</a> <span aria-hidden="true">·</span> <a href="/guides/more-or-less-strategy/">More or Less Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-destination-strategy/">Transfer Destination Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/linem-up-strategy/">Lin'em Up Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-transfers-strategy/">Top Transfers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/club-connect-strategy/">Club Connect Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/player-chain-strategy/">Player Chain Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/teammates-strategy/">Teammates Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-scorers-strategy/">Top Scorers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/this-and-that-strategy/">This &amp; That Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/played-with-strategy/">Played With Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/passport-fc-strategy/">Passport FC Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/anyone-but-strategy/">Anyone But Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a> <span aria-hidden="true">·</span> <a href="/guides/2-player-football-trivia/">2-Player Football Trivia</a></div>
     </footer>
-    <script src="../games/footy-i18n.en.min.js?v=58"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=58"></script>
+    <script src="../games/footy-i18n.en.min.js?v=60"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=60"></script>
 </body>
 </html>

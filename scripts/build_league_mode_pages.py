@@ -35,6 +35,11 @@ import re
 from urllib.parse import quote as url_quote
 
 from scripts.build_geo_surfaces import format_lives_label, load_seo_metadata
+from scripts.i18n_es import (
+    translate_match_round,
+    translate_nationality_es,
+    translate_position_es,
+)
 from scripts.jsonld_graph import (
     DATE_PUBLISHED,
     ORG_ID,
@@ -1058,6 +1063,11 @@ def _load_world_cup_enriched_records(root_dir, base_records):
             f"{first_m['home_club_name']} vs {first_m['away_club_name']} "
             f"({first_m['home_club_score']}–{first_m['away_club_score']}, {first_m['season']})"
         )
+        enriched["sample_match_es"] = (
+            f"{translate_nationality_es(first_m['home_club_name'])} vs "
+            f"{translate_nationality_es(first_m['away_club_name'])} "
+            f"({first_m['home_club_score']}–{first_m['away_club_score']}, {first_m['season']})"
+        )
         enriched["wc_linem"] = wc_linem
 
     return enriched
@@ -1397,6 +1407,9 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
             seen_targets.add(target)
             nat = pdata.get("target_nationality", "")
             pos = pdata.get("target_position", "")
+            if is_es:
+                nat = translate_nationality_es(nat)
+                pos = translate_position_es(pos)
             steps = pdata.get("steps") or []
             clubs = [s.get("club", "") for s in steps if s.get("club")]
             total_steps = int(pdata.get("total_steps") or len(clubs))
@@ -1428,8 +1441,12 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
         rows = [
             (
                 str(m["season"]),
-                m.get("round", ""),
-                f"{m['home_club_name']} vs {m['away_club_name']}",
+                translate_match_round(m.get("round", ""), "es") if is_es else m.get("round", ""),
+                (
+                    f"{translate_nationality_es(m['home_club_name'])} vs {translate_nationality_es(m['away_club_name'])}"
+                    if is_es
+                    else f"{m['home_club_name']} vs {m['away_club_name']}"
+                ),
                 f"{m['home_club_score']}–{m['away_club_score']}",
                 m.get("stadium", ""),
             )
@@ -1626,7 +1643,11 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
     peak = records["peak"]
     latest = records["latest"]
     top_tr = records["top_transfer"]
-    sample_match = records["sample_match"]
+    sample_match = (
+        records.get("sample_match_es", records["sample_match"])
+        if is_es
+        else records["sample_match"]
+    )
 
     # Pull distinct factual examples from the verified table rows for this exact competition x mode
     def _pad(r):
@@ -5144,10 +5165,17 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
         ac = m.get("away_club_name", "")
         if not hc or not ac:
             continue
+        if is_es and league_slug == "world-cup":
+            hc = translate_nationality_es(hc)
+            ac = translate_nationality_es(ac)
         hs = int(m.get("home_club_score") or 0)
         as_ = int(m.get("away_club_score") or 0)
         d_str = str(m.get("date") or m.get("season") or "")
-        clash = m.get("clash_name") or f"{hc} vs {ac}"
+        clash = (
+            f"{hc} vs {ac}"
+            if (is_es and league_slug == "world-cup")
+            else (m.get("clash_name") or f"{hc} vs {ac}")
+        )
         cand = (hs + as_, clash, f"{hs}–{as_}", d_str)
         if highest_goal_match is None or cand[0] > highest_goal_match[0]:
             highest_goal_match = cand
@@ -5289,7 +5317,11 @@ def _render_editorial_article(
     latest = records["latest"]
     top_tr = records["top_transfer"]
     linem_count = records["linem_count"]
-    sample_match = records["sample_match"]
+    sample_match = (
+        records.get("sample_match_es", records["sample_match"])
+        if is_es
+        else records["sample_match"]
+    )
 
     # League-specific editorial intro frames to avoid boilerplate 5-gram overlap
     if is_es:

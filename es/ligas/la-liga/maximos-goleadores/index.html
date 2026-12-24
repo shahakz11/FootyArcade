@@ -48,15 +48,15 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=58"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=58"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=60"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=60"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=60" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=58"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=60"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/top_scorers",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=58",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=4b3d76115cc5",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/top_scorers",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=60",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=4b3d76115cc5",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 245,158,11; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(245,158,11,0.25); }
@@ -71,7 +71,7 @@
       "@id": "https://playmaker.best/#organization",
       "name": "Playmaker",
       "url": "https://playmaker.best/",
-      "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026 (junio de 2026 para Más o Menos).",
+      "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026.",
       "logo": {
         "@type": "ImageObject",
         "url": "https://playmaker.best/assets/logo.png",
@@ -81,7 +81,7 @@
       "contactPoint": {
         "@type": "ContactPoint",
         "contactType": "customer support",
-        "url": "https://playmaker.best/contact.html",
+        "url": "https://playmaker.best/es/contact.html",
         "availableLanguage": [
           "English",
           "Spanish"
@@ -819,6 +819,8 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a>
 <span aria-hidden="true">·</span>
+<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Todos los Clubes</a>
+<span aria-hidden="true">·</span>
 <a href="/es/clubes/real-madrid/" class="hover:underline hover:text-accent transition-colors">Real Madrid</a>
 <span aria-hidden="true">·</span>
 <a href="/es/clubes/barcelona/" class="hover:underline hover:text-accent transition-colors">Barcelona</a>
@@ -850,6 +852,8 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <a href="/es/clubes/tottenham-hotspur/" class="hover:underline hover:text-accent transition-colors">Tottenham</a>
 <span aria-hidden="true">·</span>
 <a href="/es/clubes/ajax/" class="hover:underline hover:text-accent transition-colors">Ajax</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Todas las Selecciones</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/brasil/" class="hover:underline hover:text-accent transition-colors">Brasil</a>
 <span aria-hidden="true">·</span>
@@ -991,12 +995,12 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 </div>
 </div>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=58"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=58"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=58"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=58"></script>
-<script defer src="../../../../games/footy-engine-kit.min.js?v=58"></script>
-<script defer src="../../../../games/footy-top10-engine.min.js?v=58"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=60"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=60"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=60"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=60"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=60"></script>
+<script defer src="../../../../games/footy-top10-engine.min.js?v=60"></script>
 <script id="daily-game-data">
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).";
         const PUZZLE_NUMBER    = 0;
@@ -1005,6 +1009,6 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../../games/engines/top_scorers.min.js?v=58"></script>
+<script defer src="../../../../games/engines/top_scorers.min.js?v=60"></script>
 </body>
 </html>

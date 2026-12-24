@@ -107,12 +107,14 @@ class TestExpansionRollout(unittest.TestCase):
             "Legacy es/ligas/world-cup directory must be removed",
         )
 
-        sitemap_text = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
+        sitemap_core_text = (REPO_ROOT / "sitemap-core.xml").read_text(encoding="utf-8")
+        sitemap_archive_text = (REPO_ROOT / "sitemap-archive.xml").read_text(encoding="utf-8")
         llms_text = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
-        self.assertNotIn("/es/ligas/world-cup/", sitemap_text)
+        self.assertNotIn("/es/ligas/world-cup/", sitemap_core_text)
+        self.assertNotIn("/es/ligas/world-cup/", sitemap_archive_text)
         self.assertNotIn("/es/ligas/world-cup/", llms_text)
 
-        tree = ET.fromstring(sitemap_text)
+        tree = ET.fromstring(sitemap_core_text)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = {el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)}
         wc_es_urls = [u for u in locs if "/es/ligas/mundial/" in u]

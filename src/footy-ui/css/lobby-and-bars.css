@@ -236,6 +236,6 @@ html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
   gap: 8px 12px;
   padding: 0 8px;
 }
-#fa-lives-bar > div:first-child:has(#fa-oc-lobby-btn) {
+div:has(> #fa-oc-lobby-btn) {
   flex-wrap: wrap;
 }

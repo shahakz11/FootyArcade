@@ -35,104 +35,6 @@ DATE_PUBLISHED = "2026-06-01"
 FRESHNESS_CONFIG_REL_PATH = os.path.join("data", "freshness_config.json")
 LASTMOD_MANIFEST_REL_PATH = os.path.join("data", "lastmod_manifest.json")
 
-# All 76 non-daily canonical routes tracked via content-hash manifest
-NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
-    # 2 Bilingual League Directory Indexes (EN + ES)
-    "leagues/index.html",
-    "es/ligas/index.html",
-    # 14 League & Competition Hubs (7 EN + 7 ES)
-    "leagues/premier-league/index.html",
-    "leagues/la-liga/index.html",
-    "leagues/champions-league/index.html",
-    "leagues/serie-a/index.html",
-    "leagues/bundesliga/index.html",
-    "leagues/ligue-1/index.html",
-    "leagues/world-cup/index.html",
-    "es/ligas/premier-league/index.html",
-    "es/ligas/la-liga/index.html",
-    "es/ligas/champions-league/index.html",
-    "es/ligas/serie-a/index.html",
-    "es/ligas/bundesliga/index.html",
-    "es/ligas/ligue-1/index.html",
-    "es/ligas/mundial/index.html",
-    # 24 Curated Playable League x Mode Pages (12 EN + 12 ES)
-    "leagues/premier-league/club-connect/index.html",
-    "leagues/premier-league/top-transfers/index.html",
-    "leagues/premier-league/top-scorers/index.html",
-    "leagues/premier-league/linem-up/index.html",
-    "leagues/la-liga/club-connect/index.html",
-    "leagues/la-liga/top-transfers/index.html",
-    "leagues/la-liga/top-scorers/index.html",
-    "leagues/la-liga/linem-up/index.html",
-    "leagues/champions-league/club-connect/index.html",
-    "leagues/champions-league/top-transfers/index.html",
-    "leagues/champions-league/top-scorers/index.html",
-    "leagues/champions-league/linem-up/index.html",
-    "es/ligas/premier-league/conexion-de-clubes/index.html",
-    "es/ligas/premier-league/top-fichajes/index.html",
-    "es/ligas/premier-league/maximos-goleadores/index.html",
-    "es/ligas/premier-league/once-inicial/index.html",
-    "es/ligas/la-liga/conexion-de-clubes/index.html",
-    "es/ligas/la-liga/top-fichajes/index.html",
-    "es/ligas/la-liga/maximos-goleadores/index.html",
-    "es/ligas/la-liga/once-inicial/index.html",
-    "es/ligas/champions-league/conexion-de-clubes/index.html",
-    "es/ligas/champions-league/top-fichajes/index.html",
-    "es/ligas/champions-league/maximos-goleadores/index.html",
-    "es/ligas/champions-league/once-inicial/index.html",
-    # 36 Evergreen Guides (18 EN + 18 ES)
-    "guides/index.html",
-    "guides/football-wordle-games/index.html",
-    "guides/how-to-play/index.html",
-    "guides/transfer-trivia-fact-check/index.html",
-    "guides/more-or-less-strategy/index.html",
-    "guides/transfer-destination-strategy/index.html",
-    "guides/linem-up-strategy/index.html",
-    "guides/top-transfers-strategy/index.html",
-    "guides/club-connect-strategy/index.html",
-    "guides/player-chain-strategy/index.html",
-    "guides/teammates-strategy/index.html",
-    "guides/top-scorers-strategy/index.html",
-    "guides/this-and-that-strategy/index.html",
-    "guides/played-with-strategy/index.html",
-    "guides/passport-fc-strategy/index.html",
-    "guides/anyone-but-strategy/index.html",
-    "guides/daily-football-trivia-alternatives/index.html",
-    "guides/2-player-football-trivia/index.html",
-    "es/guias/index.html",
-    "es/guias/juegos-wordle-futbol/index.html",
-    "es/guias/como-jugar/index.html",
-    "es/guias/verificacion-datos-fichajes/index.html",
-    "es/guias/estrategia-mas-o-menos/index.html",
-    "es/guias/estrategia-destino-de-fichaje/index.html",
-    "es/guias/estrategia-once-inicial/index.html",
-    "es/guias/estrategia-top-fichajes/index.html",
-    "es/guias/estrategia-conexion-de-clubes/index.html",
-    "es/guias/estrategia-cadena-de-jugadores/index.html",
-    "es/guias/estrategia-companeros/index.html",
-    "es/guias/estrategia-maximos-goleadores/index.html",
-    "es/guias/estrategia-esto-y-aquello/index.html",
-    "es/guias/estrategia-jugo-con/index.html",
-    "es/guias/estrategia-pasaporte-fc/index.html",
-    "es/guias/estrategia-cualquiera-menos/index.html",
-    "es/guias/alternativas-trivia-futbol-diaria/index.html",
-    "es/guias/trivia-futbol-2-jugadores/index.html",
-    # 2 Trivia Hubs (EN + ES)
-    "trivia/index.html",
-    "es/trivia/index.html",
-    # 10 Trust & Legal Pages (5 EN + 5 ES)
-    "about.html",
-    "es/about.html",
-    "contact.html",
-    "es/contact.html",
-    "report-bug.html",
-    "es/report-bug.html",
-    "privacy.html",
-    "es/privacy.html",
-    "terms.html",
-    "es/terms.html",
-)
-
 # Shared registry of all 83 curated playable League x Mode EN/ES pairs (166 canonical URLs).
 # Spanish World Cup child routes publish under /es/ligas/mundial/<slug_es>/ matching the parent hub.
 _CURATED_LEAGUE_LABELS: tuple[tuple[str, str, str], ...] = (
@@ -177,6 +79,161 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = tuple(
     if not (l_slug == "world-cup" and gid == "club_connect")
 )
 
+# All 306 non-daily canonical routes tracked via content-hash manifest
+NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
+    # 2 Bilingual League Directory Indexes (EN + ES)
+    "leagues/index.html",
+    "es/ligas/index.html",
+    # 4 Bilingual Entity Directory Indexes (EN + ES)
+    "clubs/index.html",
+    "es/clubes/index.html",
+    "nations/index.html",
+    "es/selecciones/index.html",
+    # 6 Bilingual Playable Modifier Hubs (3 EN + 3 ES)
+    "play/pass-and-play/index.html",
+    "play/online-challenge/index.html",
+    "play/practice/index.html",
+    "es/jugar/pasa-y-juega/index.html",
+    "es/jugar/reto-online/index.html",
+    "es/jugar/practica/index.html",
+    # 14 League & Competition Hubs (7 EN + 7 ES)
+    "leagues/premier-league/index.html",
+    "leagues/la-liga/index.html",
+    "leagues/champions-league/index.html",
+    "leagues/serie-a/index.html",
+    "leagues/bundesliga/index.html",
+    "leagues/ligue-1/index.html",
+    "leagues/world-cup/index.html",
+    "es/ligas/premier-league/index.html",
+    "es/ligas/la-liga/index.html",
+    "es/ligas/champions-league/index.html",
+    "es/ligas/serie-a/index.html",
+    "es/ligas/bundesliga/index.html",
+    "es/ligas/ligue-1/index.html",
+    "es/ligas/mundial/index.html",
+    # 166 Curated Playable League x Mode Pages (83 EN + 83 ES)
+    *(f"{en_path.strip('/')}/index.html" for _, en_path, _ in CURATED_LEAGUE_MODE_ROUTES),
+    *(f"{es_path.strip('/')}/index.html" for _, _, es_path in CURATED_LEAGUE_MODE_ROUTES),
+    # 64 Curated Club & Nation Entity Hubs (32 EN + 32 ES)
+    "clubs/real-madrid/index.html",
+    "clubs/barcelona/index.html",
+    "clubs/arsenal/index.html",
+    "clubs/manchester-united/index.html",
+    "clubs/liverpool/index.html",
+    "clubs/bayern-munich/index.html",
+    "clubs/ac-milan/index.html",
+    "clubs/juventus/index.html",
+    "clubs/chelsea/index.html",
+    "clubs/manchester-city/index.html",
+    "clubs/paris-saint-germain/index.html",
+    "clubs/inter-milan/index.html",
+    "clubs/atletico-madrid/index.html",
+    "clubs/borussia-dortmund/index.html",
+    "clubs/tottenham-hotspur/index.html",
+    "clubs/ajax/index.html",
+    "es/clubes/real-madrid/index.html",
+    "es/clubes/barcelona/index.html",
+    "es/clubes/arsenal/index.html",
+    "es/clubes/manchester-united/index.html",
+    "es/clubes/liverpool/index.html",
+    "es/clubes/bayern-munich/index.html",
+    "es/clubes/ac-milan/index.html",
+    "es/clubes/juventus/index.html",
+    "es/clubes/chelsea/index.html",
+    "es/clubes/manchester-city/index.html",
+    "es/clubes/paris-saint-germain/index.html",
+    "es/clubes/inter-milan/index.html",
+    "es/clubes/atletico-madrid/index.html",
+    "es/clubes/borussia-dortmund/index.html",
+    "es/clubes/tottenham-hotspur/index.html",
+    "es/clubes/ajax/index.html",
+    "nations/brazil/index.html",
+    "nations/france/index.html",
+    "nations/england/index.html",
+    "nations/germany/index.html",
+    "nations/argentina/index.html",
+    "nations/uruguay/index.html",
+    "nations/spain/index.html",
+    "nations/italy/index.html",
+    "nations/mexico/index.html",
+    "nations/colombia/index.html",
+    "nations/usa/index.html",
+    "nations/portugal/index.html",
+    "nations/netherlands/index.html",
+    "nations/croatia/index.html",
+    "nations/belgium/index.html",
+    "nations/morocco/index.html",
+    "es/selecciones/brasil/index.html",
+    "es/selecciones/francia/index.html",
+    "es/selecciones/inglaterra/index.html",
+    "es/selecciones/alemania/index.html",
+    "es/selecciones/argentina/index.html",
+    "es/selecciones/uruguay/index.html",
+    "es/selecciones/espana/index.html",
+    "es/selecciones/italia/index.html",
+    "es/selecciones/mexico/index.html",
+    "es/selecciones/colombia/index.html",
+    "es/selecciones/estados-unidos/index.html",
+    "es/selecciones/portugal/index.html",
+    "es/selecciones/paises-bajos/index.html",
+    "es/selecciones/croacia/index.html",
+    "es/selecciones/belgica/index.html",
+    "es/selecciones/marruecos/index.html",
+    # 38 Evergreen Guides (19 EN + 19 ES)
+    "guides/index.html",
+    "guides/football-wordle-games/index.html",
+    "guides/how-to-play/index.html",
+    "guides/transfer-trivia-fact-check/index.html",
+    "guides/more-or-less-strategy/index.html",
+    "guides/transfer-destination-strategy/index.html",
+    "guides/linem-up-strategy/index.html",
+    "guides/top-transfers-strategy/index.html",
+    "guides/club-connect-strategy/index.html",
+    "guides/player-chain-strategy/index.html",
+    "guides/teammates-strategy/index.html",
+    "guides/top-scorers-strategy/index.html",
+    "guides/this-and-that-strategy/index.html",
+    "guides/played-with-strategy/index.html",
+    "guides/passport-fc-strategy/index.html",
+    "guides/anyone-but-strategy/index.html",
+    "guides/daily-football-trivia-alternatives/index.html",
+    "guides/2-player-football-trivia/index.html",
+    "guides/football-trivia-mistakes/index.html",
+    "es/guias/index.html",
+    "es/guias/juegos-wordle-futbol/index.html",
+    "es/guias/como-jugar/index.html",
+    "es/guias/verificacion-datos-fichajes/index.html",
+    "es/guias/estrategia-mas-o-menos/index.html",
+    "es/guias/estrategia-destino-de-fichaje/index.html",
+    "es/guias/estrategia-once-inicial/index.html",
+    "es/guias/estrategia-top-fichajes/index.html",
+    "es/guias/estrategia-conexion-de-clubes/index.html",
+    "es/guias/estrategia-cadena-de-jugadores/index.html",
+    "es/guias/estrategia-companeros/index.html",
+    "es/guias/estrategia-maximos-goleadores/index.html",
+    "es/guias/estrategia-esto-y-aquello/index.html",
+    "es/guias/estrategia-jugo-con/index.html",
+    "es/guias/estrategia-pasaporte-fc/index.html",
+    "es/guias/estrategia-cualquiera-menos/index.html",
+    "es/guias/alternativas-trivia-futbol-diaria/index.html",
+    "es/guias/trivia-futbol-2-jugadores/index.html",
+    "es/guias/errores-trivia-futbol/index.html",
+    # 2 Trivia Hubs (EN + ES)
+    "trivia/index.html",
+    "es/trivia/index.html",
+    # 10 Trust & Legal Pages (5 EN + 5 ES)
+    "about.html",
+    "es/about.html",
+    "contact.html",
+    "es/contact.html",
+    "report-bug.html",
+    "es/report-bug.html",
+    "privacy.html",
+    "es/privacy.html",
+    "terms.html",
+    "es/terms.html",
+)
+
 SOCIAL_SAME_AS = [
     "https://www.instagram.com/playmaker.best1",
     "https://www.tiktok.com/@playmaker.best",
@@ -184,12 +241,19 @@ SOCIAL_SAME_AS = [
     "https://github.com/shahakz11/FootyArcade",
 ]
 
-ORG_CONTACT_POINT = {
-    "@type": "ContactPoint",
-    "contactType": "customer support",
-    "url": f"{SITE_URL}/contact.html",
-    "availableLanguage": ["English", "Spanish"],
-}
+
+def build_contact_point(lang="en"):
+    """Returns a localized schema.org/ContactPoint pointing to /es/contact.html for Spanish pages."""
+    url = f"{SITE_URL}/es/contact.html" if lang == "es" else f"{SITE_URL}/contact.html"
+    return {
+        "@type": "ContactPoint",
+        "contactType": "customer support",
+        "url": url,
+        "availableLanguage": ["English", "Spanish"],
+    }
+
+
+ORG_CONTACT_POINT = build_contact_point("en")
 
 _CACHED_GAMES = None
 _CACHED_FRESHNESS_CONFIG = None
@@ -466,16 +530,19 @@ def build_org_description(games=None, lang="en", root_dir=None):
     cadence = get_daily_cadence_time(root_dir=root_dir)
     cutoff = get_dataset_cutoff(lang=lang, root_dir=root_dir)
     mol_cutoff = get_dataset_cutoff(lang=lang, game_id="more_or_less", root_dir=root_dir)
+    has_mol_override = mol_cutoff != cutoff
     if lang == "es":
+        mol_clause = f" ({mol_cutoff} para Más o Menos)" if has_mol_override else ""
         return (
             f"Arcade diario gratuito e independiente de trivia de fútbol con {mode_count} modos de juego "
             f"en navegador en español e inglés; nuevos retos diarios a las {cadence}, basado en registros "
-            f"verificados de Transfermarkt hasta {cutoff} ({mol_cutoff} para Más o Menos)."
+            f"verificados de Transfermarkt hasta {cutoff}{mol_clause}."
         )
+    mol_clause = f" ({mol_cutoff} for More or Less)" if has_mol_override else ""
     return (
         f"Independent free daily football trivia arcade with {mode_count} browser game modes "
         f"in English and Spanish; fresh daily puzzles reset at {cadence}, grounded in verified "
-        f"Transfermarkt records through {cutoff} ({mol_cutoff} for More or Less)."
+        f"Transfermarkt records through {cutoff}{mol_clause}."
     )
 
 
@@ -493,7 +560,7 @@ def build_organization_node(games=None, lang="en"):
             "width": 512,
             "height": 512,
         },
-        "contactPoint": ORG_CONTACT_POINT,
+        "contactPoint": build_contact_point(lang=lang),
         "sameAs": SOCIAL_SAME_AS,
     }
 
@@ -555,15 +622,21 @@ def build_dataset_node(
     mol_cfg = cutoff_cfg.get("mode_overrides", {}).get("more_or_less", {})
 
     default_iso = default_cfg.get("iso_date", "2026-06")
-    mol_iso = mol_cfg.get("iso_date", "2026-06")
+    mol_iso = mol_cfg.get("iso_date", default_iso)
     default_label = get_dataset_cutoff(lang=lang, root_dir=root_dir)
     mol_label = get_dataset_cutoff(lang=lang, game_id="more_or_less", root_dir=root_dir)
+    has_mol_override = (mol_iso != default_iso) or (mol_label != default_label)
 
     if is_es:
         name = "Conjunto de Datos de Fútbol de Playmaker"
+        coverage_clause = (
+            f"(cobertura 1990/{mol_iso}, {mol_label}, para Más o Menos)"
+            if has_mol_override
+            else f"(cobertura 1990/{default_iso})"
+        )
         description = (
             f"Registros verificados de Transfermarkt hasta {default_label} "
-            f"(cobertura 1990/{mol_iso}, {mol_label}, para Más o Menos) y actas oficiales UEFA/FIFA para Once Inicial."
+            f"{coverage_clause} y actas oficiales UEFA/FIFA para Once Inicial."
         )
         temporal_coverage = f"1990/{default_iso}"
         license_url = f"{SITE_URL}/es/terms.html"
@@ -583,9 +656,14 @@ def build_dataset_node(
         default_url = f"{SITE_URL}/es/about.html"
     else:
         name = "Playmaker Football Trivia Dataset"
+        coverage_clause = (
+            f"(1990/{mol_iso}, {mol_label}, for More or Less)"
+            if has_mol_override
+            else f"(1990/{default_iso})"
+        )
         description = (
             f"Verified Transfermarkt football records through {default_label} "
-            f"(1990/{mol_iso}, {mol_label}, for More or Less) plus official UEFA/FIFA match sheets for Lin'em Up."
+            f"{coverage_clause} plus official UEFA/FIFA match sheets for Lin'em Up."
         )
         temporal_coverage = f"1990/{default_iso}"
         license_url = f"{SITE_URL}/terms.html"
@@ -651,9 +729,10 @@ def build_collection_page_node(
     itemlist_id,
     breadcrumb_id,
     date_published=DATE_PUBLISHED,
+    about=None,
 ):
     """Returns a CollectionPage JSON-LD node with exact canonical key ordering."""
-    return {
+    node = {
         "@type": "CollectionPage",
         "@id": canonical_url,
         "name": name,
@@ -667,6 +746,9 @@ def build_collection_page_node(
         "mainEntity": {"@id": itemlist_id},
         "breadcrumb": {"@id": breadcrumb_id},
     }
+    if about is not None:
+        node["about"] = about
+    return node
 
 
 def build_item_list_node(name, items, node_id=None):

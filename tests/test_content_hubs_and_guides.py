@@ -631,7 +631,17 @@ class TestContentHubsAndGuides(unittest.TestCase):
         sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
         root = ET.fromstring(sitemap_xml)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
+        self.assertTrue(root.tag.endswith("sitemapindex"))
+        child_files = [
+            REPO_ROOT / el.text.strip().replace(SITE_ORIGIN, "", 1).lstrip("/")
+            for el in root.findall("sm:sitemap/sm:loc", ns)
+        ]
+        url_nodes = []
+        for child_file in child_files:
+            self.assertTrue(child_file.is_file(), f"Missing child sitemap: {child_file}")
+            child_root = ET.fromstring(child_file.read_text(encoding="utf-8"))
+            url_nodes.extend(child_root.findall("sm:url", ns))
+        locs = [el.findtext("sm:loc", default="", namespaces=ns).strip() for el in url_nodes]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
         dated_dirs = sorted(
@@ -648,7 +658,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         self.assertEqual(
             len(locs),
             expected_total,
-            f"Expected {expected_total} URLs in sitemap.xml, found {len(locs)}",
+            f"Expected {expected_total} URLs across sitemap index, found {len(locs)}",
         )
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
@@ -656,7 +666,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             el.findtext("sm:loc", default="", namespaces=ns).strip(): el.findtext(
                 "sm:lastmod", default="", namespaces=ns
             ).strip()
-            for el in root.findall("sm:url", ns)
+            for el in url_nodes
         }
         for d_str in dated_dirs:
             self.assertEqual(lastmod_by_loc.get(f"{SITE_ORIGIN}/answers/{d_str}/"), d_str)
@@ -1442,10 +1452,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
     def test_strategy_and_alternatives_guides_reach_20_static_inlinks(self):
         """Verify all 12 EN & 12 ES guides plus /leagues/ and /es/ligas/ receive >= 20 static internal links across canonical pages."""
-        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
-        root = ET.fromstring(sitemap_xml)
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
+        from scripts import build_geo_surfaces
+
+        locs = build_geo_surfaces.read_sitemap_urls(str(REPO_ROOT))
 
         target_routes = [
             "/leagues/",
@@ -1630,10 +1639,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
     def test_all_canonical_images_declare_explicit_loading_hints(self):
         """Verify 100% of <img> tags across all canonical EN and ES pages specify loading='eager' or loading='lazy'."""
-        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
-        root = ET.fromstring(sitemap_xml)
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
+        from scripts import build_geo_surfaces
+
+        locs = build_geo_surfaces.read_sitemap_urls(str(REPO_ROOT))
 
         missing = []
         total_imgs = 0
@@ -1701,8 +1709,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
 
         geo_md = (REPO_ROOT / "GEO-ANALYSIS.md").read_text(encoding="utf-8")
-        self.assertIn("160 canonical URLs", geo_md)
-        self.assertIn("160-URL", geo_md)
+        self.assertIn("222 canonical URLs", geo_md)
+        self.assertIn("222-URL", geo_md)
+        self.assertNotIn("160 canonical URLs", geo_md)
+        self.assertNotIn("160-URL", geo_md)
         self.assertNotIn("62 canonical URLs", geo_md)
         self.assertNotIn("62-URL", geo_md)
 
@@ -2058,12 +2068,20 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertIn("overflow-x-auto", html, f"{rel} missing responsive table wrapper")
 
     def test_curated_32_entity_hub_pages_schema_tables_and_links(self):
-        """All 32 curated club & World Cup champion nation entity hubs (16 EN + 16 ES) must exist with verified tables, deep links, and required JSON-LD."""
+        """All 32 curated club & World Cup champion nation entity hubs (16 EN + 16 ES) must exist with verified tables, deep links, clean formatting, localized Spanish cells, and required JSON-LD."""
         from scripts import build_entity_hubs
+
+        raw_slug_td_re = re.compile(
+            r"<td\b[^>]*>\s*(?:bundesliga|laliga|premier-league|serie-a|ligue-1|fa-cup|uefa-champions-league|uefa-europa-league|copa-del-rey)\s*</td>"
+        )
+        en_pos_td_re = re.compile(r"<td\b[^>]*>\s*(?:Attack|Midfield|Defender|Goalkeeper)\s*</td>")
+        en_nat_td_re = re.compile(
+            r"<td\b[^>]*>\s*(?:Croatia|Spain|England|Germany|France|Italy|Brazil|Netherlands|Sweden|Belgium|Switzerland|Norway|Denmark|Poland|Scotland|Wales|Greece|Turkey|Japan|Morocco|Ivory Coast|United States|Mexico)\s*</td>"
+        )
 
         self.assertEqual(len(build_entity_hubs.ENTITY_HUB_ROUTES), 32)
         for en_path, es_path in build_entity_hubs.ENTITY_HUB_ROUTES:
-            for _lang, p in (("en", en_path), ("es", es_path)):
+            for lang, p in (("en", en_path), ("es", es_path)):
                 rel = p.strip("/") + "/index.html"
                 fpath = REPO_ROOT / rel
                 self.assertTrue(fpath.is_file(), f"Missing entity hub page: {rel}")
@@ -2071,6 +2089,25 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 self.assertIn("<table", html, f"{rel} missing Transfermarkt data table")
                 self.assertIn("overflow-x-auto", html, f"{rel} missing scrollable table wrapper")
                 self.assertIn("Transfermarkt", html, f"{rel} missing Transfermarkt attribution")
+                self.assertNotIn(
+                    "[&quot;",
+                    html,
+                    f"{rel} must not contain raw JSON array artifact '[&quot;'",
+                )
+                self.assertIsNone(
+                    raw_slug_td_re.search(html),
+                    f"{rel} must not contain raw competition slug in <td> cell",
+                )
+                if lang == "es" and p.startswith("/es/selecciones/"):
+                    self.assertIsNone(
+                        en_pos_td_re.search(html),
+                        f"{rel} must not contain untranslated English positions in <td> cells",
+                    )
+                if lang == "es" and p.startswith("/es/clubes/"):
+                    self.assertIsNone(
+                        en_nat_td_re.search(html),
+                        f"{rel} must not contain untranslated English nationalities in <td> cells",
+                    )
                 nodes = self._extract_jsonld_nodes(html)
                 types = {n.get("@type") for n in nodes}
                 for required_type in ("CollectionPage", "BreadcrumbList", "ItemList", "FAQPage"):
@@ -2079,6 +2116,61 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     "/games/" in html or "/leagues/" in html or "/es/ligas/" in html,
                     f"{rel} missing playable mode deep links",
                 )
+
+    def test_spanish_league_mode_player_chain_and_world_cup_linem_up_localized(self):
+        """All 7 ES player_chain pages and ES World Cup linem_up must localize positions, nationalities, rounds, and World Cup fixtures."""
+        en_chain_cell_re = re.compile(
+            r"<td\b[^>]*>[^<]*(?:·\s*(?:Attack|Midfield|Defender|Goalkeeper)\b|\b(?:England|Germany|France|Spain|Italy|Brazil|Netherlands|Croatia|Belgium|Switzerland|Poland|Denmark|Sweden|Norway|Turkey|Japan|Morocco|Mexico)\s*·)[^<]*</td>"
+        )
+        for league_slug in (
+            "premier-league",
+            "la-liga",
+            "champions-league",
+            "mundial",
+            "serie-a",
+            "bundesliga",
+            "ligue-1",
+        ):
+            rel = f"es/ligas/{league_slug}/cadena-de-jugadores/index.html"
+            fpath = REPO_ROOT / rel
+            self.assertTrue(fpath.is_file(), f"Missing ES player_chain page: {rel}")
+            html = fpath.read_text(encoding="utf-8")
+            match = en_chain_cell_re.search(html)
+            self.assertIsNone(
+                match,
+                f"{rel} contains untranslated English nationality/position cell: {match.group(0) if match else ''}",
+            )
+
+        wc_rel = "es/ligas/mundial/once-inicial/index.html"
+        wc_html = (REPO_ROOT / wc_rel).read_text(encoding="utf-8")
+        for forbidden in (
+            ">Quarter-Finals<",
+            ">Semi-Finals<",
+            ">Round of 16<",
+            "Argentina vs France",
+            "Netherlands vs Argentina",
+            "Brazil vs Germany",
+            "Italy vs France",
+            "Germany vs Argentina",
+            "France vs Croatia",
+        ):
+            self.assertNotIn(
+                forbidden,
+                wc_html,
+                f"{wc_rel} must not contain untranslated English string {forbidden!r}",
+            )
+        for expected in (
+            "Cuartos de Final",
+            "Semifinales",
+            "Argentina vs Francia",
+            "Países Bajos vs Argentina",
+            "Brasil vs Alemania",
+        ):
+            self.assertIn(
+                expected,
+                wc_html,
+                f"{wc_rel} missing expected localized Spanish string {expected!r}",
+            )
 
 
 class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
@@ -2491,10 +2583,9 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         self.assertIn('id="today-answers-policy"', es_ans)
         self.assertIn("respuestas de hoy", es_ans.lower())
 
-        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
-        root = ET.fromstring(sitemap_xml)
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        sitemap_count = len(root.findall("sm:url/sm:loc", ns))
+        from scripts import build_geo_surfaces
+
+        sitemap_count = len(build_geo_surfaces.read_sitemap_urls(str(REPO_ROOT)))
         llms_full = (REPO_ROOT / "llms-full.txt").read_text(encoding="utf-8")
         self.assertIn(
             f"{sitemap_count} canonical EN/ES URLs",
