@@ -210,10 +210,12 @@ async function runTests() {
     }
 
     const fetchedAssets = [];
+    const fetchedOptions = [];
     let online = true;
-    const harness = createSwHarness(async (asset) => {
+    const harness = createSwHarness(async (asset, options) => {
       if (!online) throw new Error('Network offline');
       fetchedAssets.push(asset);
+      fetchedOptions.push(options);
       return createMockResponse(`precached:${asset}`, { status: 200 });
     });
 
@@ -225,6 +227,13 @@ async function runTests() {
       precacheAssets,
       'install must fetch every precache asset'
     );
+    for (let i = 0; i < precacheAssets.length; i += 1) {
+      assert.strictEqual(
+        fetchedOptions[i]?.cache,
+        'reload',
+        `install must pass { cache: 'reload' } to fetch for ${precacheAssets[i]}`
+      );
+    }
     for (const asset of precacheAssets) {
       assert.strictEqual(
         store.get(asset)._body,
@@ -497,6 +506,25 @@ async function runTests() {
       fetchCalls,
       callsAfterVersionedMiss,
       'Versioned (?v=...) static asset must skip background revalidation'
+    );
+
+    // Versioned SFX bundle (?v=...): warm hit must NOT trigger background network fetch
+    const sfxPrecacheEntry = precacheAssets.find((asset) => asset.includes('footy-sfx.min.js'));
+    assert.ok(
+      sfxPrecacheEntry && /\?v=\d+$/.test(sfxPrecacheEntry),
+      `PRECACHE_ASSETS must include versioned footy-sfx.min.js?v=... (got ${sfxPrecacheEntry})`
+    );
+    const versionedSfxUrl = `https://playmaker.best/${sfxPrecacheEntry.replace(/^\.\//, '')}`;
+    const sfxFirst = await harness.dispatchFetch(versionedSfxUrl, { destination: 'script' });
+    assert.strictEqual(sfxFirst.response.status, 200);
+    const callsAfterSfxMiss = fetchCalls;
+
+    const sfxSecond = await harness.dispatchFetch(versionedSfxUrl, { destination: 'script' });
+    assert.strictEqual(sfxSecond.response._body, sfxFirst.response._body);
+    assert.strictEqual(
+      fetchCalls,
+      callsAfterSfxMiss,
+      'Versioned footy-sfx.min.js?v=... must skip background revalidation on warm hits'
     );
 
     // Immutable catalog shard (/games/catalog/*.json): warm hit skips background revalidation

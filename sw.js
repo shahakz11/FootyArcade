@@ -9,7 +9,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v37';
+const CACHE_NAME = 'playmaker-v38';
 const PRECACHE_ASSETS = [
   './games.json',
   './offline.html',
@@ -17,24 +17,24 @@ const PRECACHE_ASSETS = [
   './manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=37',
-  './games/footy-ui.min.css?v=37',
-  './games/footy-ui-deferred.min.css?v=37',
-  './games/fonts/material-symbols-outlined.woff2?v=37',
-  './games/footy-shell.min.js?v=37',
-  './games/footy-ui.min.js?v=37',
-  './games/chunks/chunk-DJR56OAY.js',
-  './games/chunks/chunk-LDD6SVUD.js',
-  './games/chunks/chunk-LDLI42N4.js',
+  './games/tailwind.min.css?v=38',
+  './games/footy-ui.min.css?v=38',
+  './games/footy-ui-deferred.min.css?v=38',
+  './games/fonts/material-symbols-outlined.woff2?v=38',
+  './games/footy-shell.min.js?v=38',
+  './games/footy-ui.min.js?v=38',
+  './games/chunks/chunk-3ZIDDYK2.js',
+  './games/chunks/chunk-NJ3IZTFC.js',
   './games/chunks/chunk-OS7GAGEE.js',
-  './games/chunks/modal-AG5NRBI3.js',
-  './games/chunks/onboarding-AUXMJ35Y.js',
-  './games/chunks/settings-ZFCOCX7X.js',
-  './games/chunks/share-EIX74UAH.js',
-  './games/chunks/stats-D626JXE6.js',
-  './games/footy-lobby.min.js?v=37',
-  './games/footy-pass-and-play.min.js?v=37',
-  './games/footy-sfx.min.js',
+  './games/chunks/chunk-RKSK7PQC.js',
+  './games/chunks/modal-V5XUUDBI.js',
+  './games/chunks/onboarding-COJW2GVX.js',
+  './games/chunks/settings-PO4KEICV.js',
+  './games/chunks/share-JDH37ILK.js',
+  './games/chunks/stats-PVBGQAJI.js',
+  './games/footy-lobby.min.js?v=38',
+  './games/footy-pass-and-play.min.js?v=38',
+  './games/footy-sfx.min.js?v=38',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
 
@@ -54,7 +54,7 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) => {
       return Promise.allSettled(
         PRECACHE_ASSETS.map((asset) =>
-          fetch(asset).then((response) => {
+          fetch(asset, { cache: 'reload' }).then((response) => {
             if (!response || response.status !== 200) {
               throw new Error(
                 `Failed to precache ${asset}: HTTP ${response ? response.status : 'no response'}`
