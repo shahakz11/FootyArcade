@@ -1523,10 +1523,8 @@ export function reportCatalogError(dropdown, opts = {}) {
   const isClub = opts.entity === 'clubs' || opts.entity === 'club';
   const msg = isFetchErr
     ? _tKey(
-        `catalog_submit_error_${isClub ? 'clubs' : 'players'}`,
-        isSpanishLocale()
-          ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
-          : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
+        isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players',
+        `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
       )
     : opts.fallbackMsg || ds?.defaultMsg || '';
   showGuessError(msg, errEl);

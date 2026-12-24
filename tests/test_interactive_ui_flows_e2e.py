@@ -16,12 +16,18 @@ Covers:
 7. Support form validation and accessible error attributes on EN/ES contact
    pages plus query-parameter context pill hydration and submission on EN/ES
    report-bug pages.
+8. Daily Community Benchmarks in #result-modal and #stats-modal across EN/ES
+   routes: ready state, club_connect inverted percentile, low-sample fallback,
+   HTTP 500 silent fallback, 2-col vs 3-col layout + average marker + 5-min
+   sessionStorage cache reuse, and archive/league zero-fetch gating.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import unittest
+from urllib.parse import parse_qs, urlparse
 
 from tests._playwright_e2e_helpers import (
     PlaywrightE2ETestCase,
@@ -582,6 +588,423 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 )
 
                 self.assert_no_page_errors(guard, f"report-bug hydration & submit ({lang})")
+
+    def _open_game_page_with_benchmark_mock(
+        self,
+        rel_path: str,
+        payload_factory,
+        *,
+        status: int = 200,
+        allowed_console_errors: tuple[str | re.Pattern[str], ...] | None = None,
+    ):
+        """Open a game route with an action=get_daily_benchmarks mock registered after open_isolated_page."""
+        page, guard = self.open_isolated_page(
+            viewport={"width": 1280, "height": 860},
+            accept_downloads=True,
+            allowed_console_errors=allowed_console_errors,
+        )
+        requests_log: list[dict[str, str]] = []
+
+        def _handle_benchmark_route(route_obj):
+            url = route_obj.request.url
+            qs = parse_qs(urlparse(url).query)
+            game_id = (qs.get("gameId") or [""])[0]
+            puzzle_num_str = (qs.get("puzzleNum") or ["0"])[0]
+            requests_log.append({"url": url, "gameId": game_id, "puzzleNum": puzzle_num_str})
+            if status != 200:
+                route_obj.fulfill(
+                    status=status,
+                    content_type="application/json; charset=utf-8",
+                    body=json.dumps({"status": "error", "message": "Internal error"}),
+                )
+                return
+            payload = (
+                payload_factory(game_id, int(puzzle_num_str) if puzzle_num_str.isdigit() else 0)
+                if callable(payload_factory)
+                else payload_factory
+            )
+            route_obj.fulfill(
+                status=200,
+                content_type="application/json; charset=utf-8",
+                body=json.dumps(payload),
+            )
+
+        page.route(lambda url: "action=get_daily_benchmarks" in url, _handle_benchmark_route)
+        page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+        page.goto(self.url_for(rel_path), wait_until="networkidle")
+        return page, guard, requests_log
+
+    def test_daily_community_benchmarks_modal_en_es_and_club_connect_inversion(self):
+        """#modal-community-benchmark renders localized ready stats on EN/ES and inverts club_connect percentiles."""
+        en_es_cases = (
+            (
+                "en",
+                "/games/top_transfers.html",
+                "Today's Community",
+                "412 players",
+                "Community Win Rate",
+                "Avg Score",
+                "Your Rank",
+            ),
+            (
+                "es",
+                "/es/games/top_transfers.html",
+                "Comunidad de Hoy",
+                "412 jugadores",
+                "% Victoria Global",
+                "Media",
+                "Tu Posición",
+            ),
+        )
+        for (
+            lang,
+            route,
+            expected_title,
+            expected_players,
+            expected_wr_label,
+            expected_avg_label,
+            expected_rank_label,
+        ) in en_es_cases:
+            with self.subTest(case="ready_modal", lang=lang, route=route):
+                page, guard, requests_log = self._open_game_page_with_benchmark_mock(
+                    route,
+                    lambda gid, pnum: {
+                        "status": "success",
+                        "ready": True,
+                        "gameId": gid,
+                        "puzzleNum": pnum,
+                        "sampleCount": 412,
+                        "winRate": 68,
+                        "avgScore": 6.4,
+                        "maxScore": 10,
+                        "scoreHistogram": {"10": 50, "8": 120, "6": 140, "4": 60, "0": 42},
+                    },
+                )
+                page.wait_for_function("() => Boolean(window.FootyUI && window.FootyUI.FootyModal)")
+
+                page.evaluate(
+                    """() => {
+                        const meta = window.FootyUI.getActiveGameMetadata();
+                        const modal = new window.FootyUI.FootyModal({});
+                        modal.show({
+                            gameId: meta.gameId,
+                            puzzleNum: meta.puzzleNum || 1,
+                            won: true,
+                            outcome: 'win',
+                            score: 8,
+                            maxScore: 10,
+                            lives: 3,
+                            initialLives: 5,
+                            streak: 2,
+                            skipConfetti: true,
+                        });
+                    }"""
+                )
+
+                bench_el = page.locator("#modal-community-benchmark")
+                bench_el.wait_for(state="visible", timeout=5000)
+                bench_text = bench_el.text_content() or ""
+
+                self.assertIn(expected_title, bench_text)
+                self.assertIn(expected_players, bench_text)
+                self.assertIn(expected_wr_label, bench_text)
+                self.assertIn(expected_avg_label, bench_text)
+                self.assertIn(expected_rank_label, bench_text)
+                self.assertIn("68%", bench_text)
+                self.assertIn("6.4/10", bench_text)
+                self.assertIn("Top 27%", bench_text)
+                self.assertEqual(len(requests_log), 1)
+
+                self.assert_no_page_errors(guard, f"community benchmark modal ready ({lang})")
+
+        # Verify club_connect inverted percentile: fewer guesses yield a smaller (better) Top X% rank.
+        with self.subTest(case="club_connect_inverted_percentile"):
+            cc_payload = lambda gid, pnum: {  # noqa: E731
+                "status": "success",
+                "ready": True,
+                "gameId": gid,
+                "puzzleNum": pnum,
+                "sampleCount": 100,
+                "winRate": 90,
+                "avgScore": 2.9,
+                "maxScore": 5,
+                "scoreHistogram": {"1": 10, "2": 20, "3": 30, "4": 20, "5": 10, "0": 10},
+            }
+            ranks: dict[int, int] = {}
+            for guess_count, expected_pct in ((1, 5), (5, 85)):
+                page, guard, _ = self._open_game_page_with_benchmark_mock(
+                    "/games/club_connect.html",
+                    cc_payload,
+                )
+                page.wait_for_function("() => Boolean(window.FootyUI && window.FootyUI.FootyModal)")
+                page.evaluate(
+                    """(score) => {
+                        const meta = window.FootyUI.getActiveGameMetadata();
+                        const modal = new window.FootyUI.FootyModal({});
+                        modal.show({
+                            gameId: meta.gameId,
+                            puzzleNum: meta.puzzleNum || 1,
+                            won: true,
+                            outcome: 'win',
+                            score,
+                            maxScore: 5,
+                            lives: 5 - score,
+                            initialLives: 5,
+                            streak: 1,
+                            skipConfetti: true,
+                        });
+                    }""",
+                    guess_count,
+                )
+                bench_el = page.locator("#modal-community-benchmark")
+                bench_el.wait_for(state="visible", timeout=5000)
+                bench_text = bench_el.inner_text()
+                match = re.search(r"Top\s+(\d+)%", bench_text)
+                self.assertIsNotNone(match, f"Expected Top X% badge in: {bench_text!r}")
+                pct = int(match.group(1))
+                self.assertEqual(pct, expected_pct)
+                ranks[guess_count] = pct
+                self.assert_no_page_errors(
+                    guard, f"club_connect inverted percentile ({guess_count})"
+                )
+
+            self.assertLess(
+                ranks[1],
+                ranks[5],
+                "Fewer guesses in club_connect must yield a better (smaller) Top X% rank",
+            )
+
+    def test_daily_community_benchmarks_low_sample_and_http_500_fallback(self):
+        """Low-sample responses show localized threshold copy; HTTP 500 keeps benchmark hidden silently."""
+        low_sample_cases = (
+            (
+                "en",
+                "/games/top_transfers.html",
+                "Today's Community",
+                "Community stats unlock after 20 daily plays.",
+            ),
+            (
+                "es",
+                "/es/games/top_transfers.html",
+                "Comunidad de Hoy",
+                "Las estadísticas globales se activan tras 20 partidas hoy.",
+            ),
+        )
+        for lang, route, expected_title, expected_msg in low_sample_cases:
+            with self.subTest(case="low_sample", lang=lang, route=route):
+                page, guard, requests_log = self._open_game_page_with_benchmark_mock(
+                    route,
+                    lambda gid, pnum: {
+                        "status": "success",
+                        "ready": False,
+                        "gameId": gid,
+                        "puzzleNum": pnum,
+                        "sampleCount": 7,
+                        "minSample": 20,
+                    },
+                )
+                page.wait_for_function("() => Boolean(window.FootyUI && window.FootyUI.FootyModal)")
+                page.evaluate(
+                    """() => {
+                        const meta = window.FootyUI.getActiveGameMetadata();
+                        const modal = new window.FootyUI.FootyModal({});
+                        modal.show({
+                            gameId: meta.gameId,
+                            puzzleNum: meta.puzzleNum || 1,
+                            won: true,
+                            outcome: 'win',
+                            score: 8,
+                            maxScore: 10,
+                            lives: 3,
+                            initialLives: 5,
+                            streak: 1,
+                            skipConfetti: true,
+                        });
+                    }"""
+                )
+                bench_el = page.locator("#modal-community-benchmark")
+                bench_el.wait_for(state="visible", timeout=5000)
+                bench_text = bench_el.text_content() or ""
+                self.assertIn(expected_title, bench_text)
+                self.assertIn(expected_msg, bench_text)
+                self.assertEqual(len(requests_log), 1)
+                self.assert_no_page_errors(guard, f"benchmark low-sample ({lang})")
+
+        with self.subTest(case="http_500_silent_hide"):
+            expected_http_500_console = re.compile(
+                r"Failed to load resource: the server responded with a status of 500"
+            )
+            page, guard, requests_log = self._open_game_page_with_benchmark_mock(
+                "/games/top_transfers.html",
+                {},
+                status=500,
+                allowed_console_errors=(expected_http_500_console,),
+            )
+            page.wait_for_function("() => Boolean(window.FootyUI && window.FootyUI.FootyModal)")
+            page.evaluate(
+                """() => {
+                    const meta = window.FootyUI.getActiveGameMetadata();
+                    const modal = new window.FootyUI.FootyModal({});
+                    modal.show({
+                        gameId: meta.gameId,
+                        puzzleNum: meta.puzzleNum || 1,
+                        won: true,
+                        outcome: 'win',
+                        score: 8,
+                        maxScore: 10,
+                        lives: 3,
+                        initialLives: 5,
+                        streak: 1,
+                        skipConfetti: true,
+                    });
+                }"""
+            )
+            page.locator("#result-modal").wait_for(state="visible", timeout=5000)
+            page.wait_for_timeout(300)
+
+            self.assertEqual(len(requests_log), 1)
+            self.assertTrue(
+                page.locator("#modal-community-benchmark").is_hidden(),
+                "#modal-community-benchmark must remain hidden on HTTP 500",
+            )
+            self.assert_no_page_errors(guard, "benchmark HTTP 500 silent fallback")
+
+    def test_stats_modal_benchmark_layouts_avg_marker_and_session_cache(self):
+        """#stats-modal shows 2-col before play, reuses 5-min sessionStorage cache, and shows 3-col + avg marker after play."""
+        route = "/games/top_transfers.html"
+        page, guard, requests_log = self._open_game_page_with_benchmark_mock(
+            route,
+            lambda gid, pnum: {
+                "status": "success",
+                "ready": True,
+                "gameId": gid,
+                "puzzleNum": pnum,
+                "sampleCount": 412,
+                "winRate": 68,
+                "avgScore": 6.4,
+                "maxScore": 10,
+                "scoreHistogram": {"10": 50, "8": 120, "6": 140, "4": 60, "0": 42},
+            },
+        )
+
+        # 1. Before playing today: 2-column layout (.is-two-col), legend hidden, no avg marker, 1 fetch
+        page.locator("#stats-btn").click()
+        stats_modal = page.locator("#stats-modal")
+        stats_modal.wait_for(state="visible", timeout=5000)
+
+        stats_bench = page.locator("#stats-community-benchmark")
+        stats_bench.wait_for(state="visible", timeout=5000)
+        self.assertEqual(len(requests_log), 1)
+
+        two_col_grid = stats_bench.locator(".fa-community-bench-grid.is-two-col")
+        self.assertEqual(two_col_grid.count(), 1, "Unplayed stats modal must use .is-two-col grid")
+        self.assertEqual(stats_bench.locator(".fa-community-bench-col").count(), 2)
+        self.assertIn("68%", stats_bench.inner_text())
+        self.assertIn("6.4/10", stats_bench.inner_text())
+        self.assertNotIn("Top ", stats_bench.inner_text())
+        self.assertTrue(page.locator("#stats-community-avg-legend").is_hidden())
+        self.assertEqual(page.locator("#stats-bars-wrap .fa-stats-avg-marker").count(), 0)
+
+        # Verify sessionStorage cache entry was written
+        cache_keys = page.evaluate(
+            "() => Object.keys(sessionStorage).filter((k) => k.startsWith('footy_daily_bench_v1_'))"
+        )
+        self.assertEqual(
+            len(cache_keys),
+            1,
+            f"Expected one footy_daily_bench_v1_* sessionStorage key, found: {cache_keys}",
+        )
+
+        # 2. Close & reopen #stats-modal -> reuses 5-min sessionStorage cache (still 1 network fetch)
+        page.locator("#stats-close-btn").click()
+        stats_modal.wait_for(state="hidden", timeout=5000)
+        page.locator("#stats-btn").click()
+        stats_bench.wait_for(state="visible", timeout=5000)
+        page.wait_for_timeout(200)
+        self.assertEqual(
+            len(requests_log),
+            1,
+            "Reopening #stats-modal within 5 minutes must reuse sessionStorage cache without a second fetch",
+        )
+
+        # 3. Record today's completed result -> 3-column layout, Top X%, legend + avg marker visible, still 1 fetch
+        page.locator("#stats-close-btn").click()
+        stats_modal.wait_for(state="hidden", timeout=5000)
+        page.evaluate(
+            """() => {
+                const meta = window.FootyUI.getActiveGameMetadata();
+                const puzzleNum = meta?.puzzleNum || 1;
+                const storage = new window.FootyUI.FootyStorage('top_transfers');
+                storage.recordResult(puzzleNum, true, 8, 10, false, 'win', { solveTimeSec: 65 });
+            }"""
+        )
+
+        page.locator("#stats-btn").click()
+        stats_bench.wait_for(state="visible", timeout=5000)
+        self.assertEqual(
+            stats_bench.locator(".fa-community-bench-grid.is-two-col").count(),
+            0,
+            "Played stats modal must switch from 2-column to 3-column layout",
+        )
+        self.assertEqual(stats_bench.locator(".fa-community-bench-col").count(), 3)
+        self.assertIn("Top 27%", stats_bench.inner_text())
+
+        legend_el = page.locator("#stats-community-avg-legend")
+        legend_el.wait_for(state="visible", timeout=5000)
+        marker_el = page.locator("#stats-bars-wrap .fa-stats-avg-marker")
+        self.assertEqual(
+            marker_el.count(), 1, "Played stats modal must render .fa-stats-avg-marker"
+        )
+        self.assertEqual(
+            len(requests_log),
+            1,
+            "Playing and reopening #stats-modal must continue reusing cached benchmark payload",
+        )
+
+        self.assert_no_page_errors(guard, "stats modal benchmark layouts, avg marker & cache")
+
+    def test_archive_and_league_routes_gate_stats_benchmark_fetch(self):
+        """Opening #stats-modal on archive or league routes fires zero get_daily_benchmarks requests."""
+        gated_routes = (
+            ("archive_route", "/games/top_transfers_d1.html"),
+            ("league_route", "/leagues/premier-league/top-transfers/index.html"),
+        )
+        for label, route in gated_routes:
+            with self.subTest(route_kind=label, route=route):
+                page, guard, requests_log = self._open_game_page_with_benchmark_mock(
+                    route,
+                    lambda gid, pnum: {
+                        "status": "success",
+                        "ready": True,
+                        "gameId": gid,
+                        "puzzleNum": pnum,
+                        "sampleCount": 412,
+                        "winRate": 68,
+                        "avgScore": 6.4,
+                        "maxScore": 10,
+                        "scoreHistogram": {"10": 50, "8": 120, "6": 140, "4": 60, "0": 42},
+                    },
+                )
+
+                stats_btn = page.locator("#stats-btn")
+                stats_btn.wait_for(state="visible", timeout=5000)
+                stats_btn.click()
+
+                stats_modal = page.locator("#stats-modal")
+                stats_modal.wait_for(state="visible", timeout=5000)
+                page.wait_for_timeout(300)
+
+                self.assertEqual(
+                    len(requests_log),
+                    0,
+                    f"{route}: opening #stats-modal must fire zero action=get_daily_benchmarks requests",
+                )
+                self.assertTrue(
+                    page.locator("#stats-community-benchmark").is_hidden(),
+                    f"{route}: #stats-community-benchmark must stay hidden",
+                )
+
+                self.assert_no_page_errors(guard, f"benchmark gate ({label})")
 
 
 if __name__ == "__main__":
