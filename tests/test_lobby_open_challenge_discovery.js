@@ -227,13 +227,16 @@ function loadLobbyRuntime({ minified = false, completedIds = [] } = {}) {
     addEventListener() {},
   };
 
+  const trackedEvents = [];
   const windowObj = {
     document,
     location: { pathname: '/index.html', search: '', href: 'https://playmaker.best/' },
     addEventListener() {},
     FootyUI: {
       FootyStorage: MockStorage,
-      trackEvent() {},
+      trackEvent(eventName, params) {
+        trackedEvents.push({ eventName, params });
+      },
     },
   };
   windowObj.window = windowObj;
@@ -254,7 +257,7 @@ function loadLobbyRuntime({ minified = false, completedIds = [] } = {}) {
   ctx.FootyI18n = windowObj.FootyI18n;
   vm.runInContext(src, ctx);
 
-  return { lobby: windowObj.FootyLobby, i18n: windowObj.FootyI18n, grid, filterEl };
+  return { lobby: windowObj.FootyLobby, i18n: windowObj.FootyI18n, grid, filterEl, trackedEvents };
 }
 
 function runTests() {
@@ -314,6 +317,14 @@ function runTests() {
       assert.ok(ocChip.classList.contains('is-active'), 'OC chip must become active');
       assert.ok(callout.classList.contains('is-active'), 'OC callout must become active');
       assert.strictEqual(calloutBtn.textContent, lang === 'es' ? 'Ver Todos' : 'Show All');
+      const calloutActivateEv = rt.trackedEvents[rt.trackedEvents.length - 1];
+      assert.strictEqual(calloutActivateEv.eventName, 'lobby_filter_change');
+      assert.strictEqual(
+        calloutActivateEv.params.setting,
+        'oc_callout',
+        `Callout toggle must emit setting: oc_callout (${label}, ${lang})`
+      );
+      assert.strictEqual(calloutActivateEv.params.value, 'open_challenge');
 
       const cards = rt.grid.children.filter((c) => c.getAttribute('data-game-id'));
       const visibleCards = cards.filter((c) => !c.hidden);
@@ -347,6 +358,10 @@ function runTests() {
 
       // Click callout button again -> resets back to All and restores base hrefs
       rt.filterEl.dispatchClick(calloutBtn);
+      const calloutResetEv = rt.trackedEvents[rt.trackedEvents.length - 1];
+      assert.strictEqual(calloutResetEv.eventName, 'lobby_filter_change');
+      assert.strictEqual(calloutResetEv.params.setting, 'oc_callout');
+      assert.strictEqual(calloutResetEv.params.value, 'all');
       assert.ok(!ocChip.classList.contains('is-active'), 'OC chip must deactivate');
       assert.ok(!callout.classList.contains('is-active'), 'OC callout must deactivate');
       cards.forEach((card) => {
@@ -355,6 +370,13 @@ function runTests() {
           `Card ${card.getAttribute('data-game-id')} href must restore without mode=open-challenge`
         );
       });
+
+      // Clicking category chip still emits setting: category (distinct from oc_callout)
+      rt.filterEl.dispatchClick(ocChip);
+      const chipClickEv = rt.trackedEvents[rt.trackedEvents.length - 1];
+      assert.strictEqual(chipClickEv.eventName, 'lobby_filter_change');
+      assert.strictEqual(chipClickEv.params.setting, 'category');
+      assert.strictEqual(chipClickEv.params.value, 'open_challenge');
     }
   }
 
