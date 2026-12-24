@@ -63,6 +63,7 @@ KNOWN_MANUAL_ALIASES = {
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_CSV = os.path.join(ROOT_DIR, "daily_this_and_that_games.csv")
 HONOURS_REGISTRY_PATH = os.path.join(ROOT_DIR, "data", "honours_registry.json")
+LEAGUE_MEMBERSHIP_INDEX_PATH = os.path.join(ROOT_DIR, "data", "league_membership_index.json")
 CYCLE_LENGTH = 360
 MIN_ANSWERS = 4
 MAX_ANSWERS = 9
@@ -218,6 +219,40 @@ LEAGUES = {
         "en": "Played in Major League Soccer (MLS)",
         "es": "Jugó en la Major League Soccer (MLS)",
         "roster_complete": True,
+        "club_ids": [
+            218,
+            432,
+            623,
+            626,
+            813,
+            1061,
+            1145,
+            1247,
+            2440,
+            4078,
+            4284,
+            4291,
+            6321,
+            6642,
+            6643,
+            8816,
+            9168,
+            9636,
+            11141,
+            25467,
+            40058,
+            45604,
+            51663,
+            51772,
+            51828,
+            56089,
+            63966,
+            69261,
+            72309,
+            78435,
+            82686,
+            114977,
+        ],
         "clubs": [
             "Atlanta",
             "Atlanta United",
@@ -242,7 +277,6 @@ LEAGUES = {
             "LAFC",
             "Los Angeles",
             "MetroStars",
-            "Miami",
             "Miami Fusion",
             "Minnesota",
             "Montreal",
@@ -275,10 +309,39 @@ LEAGUES = {
         "en": "Played in the Saudi Pro League",
         "es": "Jugó en la Liga Pro Saudí",
         "roster_complete": True,
+        "club_ids": [
+            1114,
+            6070,
+            7732,
+            8023,
+            9131,
+            9840,
+            17209,
+            18487,
+            18544,
+            22381,
+            26069,
+            27221,
+            28597,
+            28844,
+            28848,
+            31008,
+            32328,
+            34911,
+            37372,
+            39536,
+            40039,
+            40079,
+            50531,
+            50532,
+            55544,
+            71665,
+            91427,
+        ],
         "clubs": [
             "Abha",
             "Al-Adalah",
-            "Al-Ahli",
+            "Al-Ahli Saudi",
             "Al-Batin",
             "Al-Ettifaq",
             "Al-Faisaly",
@@ -286,7 +349,7 @@ LEAGUES = {
             "Al-Fayha",
             "Al-Hazem",
             "Al-Hilal",
-            "Al-Ittihad",
+            "Al-Ittihad Jeddah",
             "Al-Khaleej",
             "Al-Kholood",
             "Al-Najma",
@@ -332,6 +395,14 @@ def load_honours_registry(registry_path=HONOURS_REGISTRY_PATH):
         )
     data = load_json_cached(registry_path)
     return data.get("honours", [])
+
+
+def load_league_membership_index(index_path=LEAGUE_MEMBERSHIP_INDEX_PATH):
+    """Load versioned Transfermarkt ID-keyed league membership index from data/league_membership_index.json."""
+    if not os.path.exists(index_path):
+        return {}
+    data = load_json_cached(index_path)
+    return data.get("competitions", {}) if isinstance(data, dict) else {}
 
 
 # Target top nations for Club ∩ Nation puzzles
@@ -525,6 +596,19 @@ class ThisAndThatEngine:
             self.honour_norm_sets[hid] = norm_set
         print(f"  ✓ {len(self.honours)} honour registries loaded")
 
+        print("Loading league membership index (data/league_membership_index.json)...")
+        self.league_membership_index = load_league_membership_index()
+        self.league_index_pids = {}
+        self.league_index_club_ids = {}
+        for comp_id, comp_info in self.league_membership_index.items():
+            self.league_index_pids[comp_id] = {
+                int(pid) for pid in comp_info.get("player_ids", []) if isinstance(pid, int)
+            }
+            self.league_index_club_ids[comp_id] = {
+                int(cid) for cid in comp_info.get("club_ids", []) if isinstance(cid, int)
+            }
+        print(f"  ✓ {len(self.league_index_pids)} competitions loaded from ID-keyed index")
+
         print("Loading appearances by league...")
         self.pid_leagues = load_player_appearances_by_league()
         print(f"  ✓ {len(self.pid_leagues)} players with league data")
@@ -663,16 +747,25 @@ class ThisAndThatEngine:
         return result
 
     def get_league_roster_pids(self, league_id):
-        """Return set of entity IDs who played for any club in league_id via .player_career_db.pkl."""
+        """Return set of verified entity IDs who played in league_id.
+        Combines Transfermarkt ID-keyed membership from data/league_membership_index.json
+        with disambiguated .player_career_db.pkl club keys for offline determinism."""
         cached = self._league_roster_pids_cache.get(league_id)
         if cached is not None:
             return cached
         league_info = LEAGUES.get(league_id, {})
         roster_pids = set()
+        for comp_id in league_info.get("comp_ids", []):
+            for pid in self.league_index_pids.get(comp_id, set()):
+                name = self._resolve_entity_name(pid)
+                if name and self._is_valid_answer(name):
+                    roster_pids.add(pid)
         for lclub in league_info.get("clubs", []):
             for pid in self.club_to_entities.get(lclub, set()):
                 name = self._resolve_entity_name(pid)
                 if (name, lclub) in DISALLOWED_PLAYER_CLUBS:
+                    continue
+                if isinstance(pid, int) and not self._entity_in_catalog(pid):
                     continue
                 if name and self._is_valid_answer(name):
                     roster_pids.add(pid)
@@ -681,24 +774,30 @@ class ThisAndThatEngine:
 
     def get_league_members(self, club_name, league_id):
         """Return {name: MV} for players who played for club AND appeared in the given league.
-        Uses deterministic .player_career_db.pkl entity-ID club-roster intersections for
-        roster-complete leagues (MLS, Saudi Pro League) unioned with Davidcariboo
-        appearances.csv comp_ids when available."""
+        Uses deterministic Transfermarkt ID-keyed membership from data/league_membership_index.json
+        and disambiguated .player_career_db.pkl club keys for roster-complete leagues (MLS,
+        Saudi Pro League), unioned with Davidcariboo appearances.csv comp_ids when available."""
         league_info = LEAGUES[league_id]
         comp_ids = set(league_info["comp_ids"])
         roster_complete = bool(league_info.get("roster_complete", False))
+        indexed_pids = set()
+        for comp_id in comp_ids:
+            indexed_pids.update(self.league_index_pids.get(comp_id, set()))
 
-        # Avoid generating incomplete pools for Top 5 leagues when appearances.csv is unavailable
-        if not roster_complete and not self.pid_leagues:
+        # Avoid generating incomplete pools for Top 5 leagues when neither index nor appearances.csv is available
+        if not roster_complete and not self.pid_leagues and not indexed_pids:
             return {}
 
-        roster_pids = self.get_league_roster_pids(league_id) if roster_complete else set()
+        roster_pids = self.get_league_roster_pids(league_id) if roster_complete else indexed_pids
         result = {}
+        matched_pids = {}
         for pid in self.club_to_entities.get(club_name, set()):
             name = self._resolve_entity_name(pid)
             if (name, club_name) in DISALLOWED_PLAYER_CLUBS:
                 continue
             if not (name and self._is_valid_answer(name)):
+                continue
+            if isinstance(pid, int) and not self._entity_in_catalog(pid):
                 continue
             in_roster = pid in roster_pids
             dc_pid = self.entity_to_dc.get(pid) or self.name_to_dc_pid.get(name)
@@ -707,6 +806,8 @@ class ThisAndThatEngine:
                 mv = self._player_record_for_entity(pid, name).get("MarketValue", 0)
                 if name not in result or mv > result[name]:
                     result[name] = mv
+                    matched_pids[name] = pid
+        self._last_matched_pids = matched_pids
         return result
 
     def get_trophy_club_members(self, trophy_id, club_name):
@@ -1234,6 +1335,152 @@ def refresh_existing_metadata(csv_path=OUTPUT_CSV):
     print(f"✅ Refreshed {updated} metadata/nationality entries in {csv_path}")
 
 
+def refresh_existing_pools(csv_path=OUTPUT_CSV):
+    """Recompute answer pools for all existing scenarios in daily_this_and_that_games.csv
+    without changing game_day ordering or scenario pairs."""
+    if not os.path.exists(csv_path):
+        raise FileNotFoundError(f"{csv_path} not found")
+    engine = ThisAndThatEngine()
+    with open(csv_path, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+
+    def _parse_stmt(stmt):
+        if stmt.startswith("Played for "):
+            return ("club", stmt[len("Played for ") :].strip())
+        if stmt.startswith("Represented ") and stmt.endswith(" internationally"):
+            return ("nation", stmt[len("Represented ") : -len(" internationally")].strip())
+        for lid, linfo in LEAGUES.items():
+            if stmt == linfo["en"]:
+                return ("league", lid)
+        if stmt.startswith("Won the "):
+            for h in engine.honours:
+                if stmt == h["en"]:
+                    return ("trophy", h["id"])
+        return (None, None)
+
+    used_scenarios = {
+        tuple(sorted([(r.get("statement_a") or "").strip(), (r.get("statement_b") or "").strip()]))
+        for r in rows
+    }
+    replacement_pool = None
+    updated_days = []
+    for row in rows:
+        st_a = (row.get("statement_a") or "").strip()
+        st_b = (row.get("statement_b") or "").strip()
+        ka, va = _parse_stmt(st_a)
+        kb, vb = _parse_stmt(st_b)
+        if not ka or not kb:
+            continue
+        pool = None
+        if ka == "club" and kb == "club":
+            pool = engine.get_club_club_members(va, vb)
+        else:
+            by_kind = {ka: va, kb: vb}
+            if "club" in by_kind and "nation" in by_kind:
+                pool = engine.get_nation_members(by_kind["club"], by_kind["nation"])
+            elif "club" in by_kind and "trophy" in by_kind:
+                pool = engine.get_trophy_club_members(by_kind["trophy"], by_kind["club"])
+            elif "club" in by_kind and "league" in by_kind:
+                pool = engine.get_league_members(by_kind["club"], by_kind["league"])
+        if pool is None:
+            continue
+
+        sorted_names = sorted(pool.keys(), key=lambda x: pool[x], reverse=True)
+        old_names = json.loads(row.get("answer_names") or "[]")
+        if set(sorted_names) == set(old_names):
+            continue
+
+        if not (MIN_ANSWERS <= len(sorted_names) <= MAX_ANSWERS) or max(pool.values()) < STAR_MV:
+            if replacement_pool is None:
+                cands = engine.generate_all_candidates()
+                cands.sort(key=lambda c: (-c.get("score", 0), c["statement_a"], c["statement_b"]))
+                replacement_pool = cands
+            target_cat = (row.get("category") or "").strip()
+            chosen = None
+            for cand in replacement_pool:
+                ckey = tuple(sorted([cand["statement_a"].strip(), cand["statement_b"].strip()]))
+                if ckey in used_scenarios:
+                    continue
+                if target_cat and cand.get("category") != target_cat:
+                    continue
+                chosen = cand
+                used_scenarios.add(ckey)
+                break
+            if chosen is None:
+                raise RuntimeError(
+                    f"Day {row['game_day']} fell outside [{MIN_ANSWERS}, {MAX_ANSWERS}] and no replacement candidate found"
+                )
+            st_a = chosen["statement_a"]
+            st_b = chosen["statement_b"]
+            row["category"] = chosen["category"]
+            row["statement_a"] = st_a
+            row["statement_b"] = st_b
+            row["statement_a_es"] = chosen["statement_a_es"]
+            row["statement_b_es"] = chosen["statement_b_es"]
+            sorted_names = chosen["answer_names"]
+            # Re-run engine lookup to populate _last_matched_pids for chosen scenario
+            cka, cva = _parse_stmt(st_a)
+            ckb, cvb = _parse_stmt(st_b)
+            if cka == "club" and ckb == "club":
+                engine.get_club_club_members(cva, cvb)
+            else:
+                cby = {cka: cva, ckb: cvb}
+                if "club" in cby and "nation" in cby:
+                    engine.get_nation_members(cby["club"], cby["nation"])
+                elif "club" in cby and "trophy" in cby:
+                    engine.get_trophy_club_members(cby["trophy"], cby["club"])
+                elif "club" in cby and "league" in cby:
+                    engine.get_league_members(cby["club"], cby["league"])
+
+        matched_pids = dict(getattr(engine, "_last_matched_pids", {}) or {})
+        details = []
+        valid_ids = []
+        for name in sorted_names:
+            pid = matched_pids.get(name)
+            pi = (
+                engine._player_record_for_entity(pid, name)
+                if pid is not None
+                else engine.player_info.get(name, {})
+            )
+            norm_pid = normalize_entity_id(pid if pid is not None else pi.get("player_id"))
+            entry = {
+                "name": name,
+                "nationality": normalize_nationality(pi.get("Nationality", "")),
+                "position": pi.get("Position", ""),
+                "market_value": int(pi.get("MarketValue") or 0),
+                "detail_a": st_a,
+                "detail_b": st_b,
+                "detail_a_es": (row.get("statement_a_es") or "").strip(),
+                "detail_b_es": (row.get("statement_b_es") or "").strip(),
+            }
+            if norm_pid is not None:
+                entry["player_id"] = norm_pid
+                valid_ids.append(norm_pid)
+            details.append(entry)
+        row["total_answers"] = str(len(sorted_names))
+        row["answer_names"] = json.dumps(sorted_names, ensure_ascii=False)
+        row["answer_details"] = json.dumps(details, ensure_ascii=False)
+        if "valid_player_ids" in (fieldnames or []):
+            row["valid_player_ids"] = json.dumps(valid_ids, ensure_ascii=False)
+        updated_days.append((int(row["game_day"]), old_names, sorted_names))
+
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+    from scripts.player_id_backfill import backfill_this_and_that_csv_player_ids
+
+    backfill_this_and_that_csv_player_ids(csv_path)
+    print(f"✅ Refreshed {len(updated_days)} puzzle pools in {csv_path}")
+    for day, old_n, new_n in updated_days:
+        removed = sorted(set(old_n) - set(new_n))
+        added = sorted(set(new_n) - set(old_n))
+        print(f"  Day {day}: {len(old_n)} -> {len(new_n)} | removed={removed} | added={added}")
+
+
 def main():
     import argparse
 
@@ -1242,6 +1489,11 @@ def main():
         "--refresh-metadata",
         action="store_true",
         help="Refresh answer_details metadata in daily_this_and_that_games.csv from canonicalized all_players.json",
+    )
+    parser.add_argument(
+        "--refresh-pools",
+        action="store_true",
+        help="Recompute answer pools for all existing scenarios in daily_this_and_that_games.csv",
     )
     parser.add_argument(
         "--append-expand",
@@ -1261,6 +1513,10 @@ def main():
 
     if args.refresh_metadata:
         refresh_existing_metadata(OUTPUT_CSV)
+        return
+
+    if args.refresh_pools:
+        refresh_existing_pools(OUTPUT_CSV)
         return
 
     print("=" * 65)
