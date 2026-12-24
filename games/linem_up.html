@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=58"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=58"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=59"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=59"/>
 <link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=59" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=59"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -130,171 +130,7 @@
         }
     </style>
 <!-- GEO:JSONLD_START -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "@id": "https://playmaker.best/#organization",
-          "name": "Playmaker",
-          "url": "https://playmaker.best/",
-          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026 (June 2026 for More or Less).",
-          "logo": {
-            "@type": "ImageObject",
-            "url": "https://playmaker.best/assets/logo.png",
-            "width": 512,
-            "height": 512
-          },
-          "contactPoint": {
-            "@type": "ContactPoint",
-            "contactType": "customer support",
-            "url": "https://playmaker.best/contact.html",
-            "availableLanguage": [
-              "English",
-              "Spanish"
-            ]
-          },
-          "sameAs": [
-            "https://www.instagram.com/playmaker.best1",
-            "https://www.tiktok.com/@playmaker.best",
-            "https://www.youtube.com/@best.playmaker",
-            "https://github.com/shahakz11/FootyArcade"
-          ]
-        },
-        {
-          "@type": "WebSite",
-          "@id": "https://playmaker.best/#website",
-          "name": "Playmaker",
-          "url": "https://playmaker.best/",
-          "inLanguage": "en",
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          }
-        },
-        {
-          "@type": "VideoGame",
-          "name": "Missing 11 Football Lineup Quiz - Lin'em Up",
-          "description": "Play our daily missing 11 football and soccer lineup quiz. Guess 6 missing starters (3 per team) from iconic historic matches free on Playmaker.",
-          "inLanguage": "en",
-          "url": "https://playmaker.best/games/linem_up.html",
-          "image": "https://playmaker.best/assets/social_share.png",
-          "datePublished": "2026-11-23",
-          "dateModified": "2026-12-24",
-          "genre": [
-            "Trivia",
-            "Sports"
-          ],
-          "gamePlatform": "Web",
-          "operatingSystem": "Web",
-          "playMode": [
-            "SinglePlayer",
-            "MultiPlayer"
-          ],
-          "numberOfPlayers": {
-            "@type": "QuantitativeValue",
-            "minValue": 1,
-            "maxValue": 2
-          },
-          "applicationCategory": "GameApplication",
-          "isAccessibleForFree": true,
-          "isPartOf": {
-            "@id": "https://playmaker.best/#website"
-          },
-          "author": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          }
-        },
-        {
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {
-              "@type": "ListItem",
-              "position": 1,
-              "name": "Home",
-              "item": "https://playmaker.best/"
-            },
-            {
-              "@type": "ListItem",
-              "position": 2,
-              "name": "Lin'em Up",
-              "item": "https://playmaker.best/games/linem_up.html"
-            }
-          ]
-        },
-        {
-          "@type": "HowTo",
-          "name": "How to Play Lin'em Up",
-          "description": "Step-by-step instructions for playing Lin'em Up on Playmaker.",
-          "step": [
-            {
-              "@type": "HowToStep",
-              "position": 1,
-              "name": "Study Both Tactical Formations",
-              "text": "Inspect the historic match fixture, scoreline, and both starting XIs with six missing starters (three per team)."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 2,
-              "name": "Guess Missing Starters",
-              "text": "Type and select players from autocomplete — each guess checks both teams simultaneously before your 5 lives run out."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 3,
-              "name": "Use Slot Hints to Complete the Pitch",
-              "text": "Reveal nationality or tactical role hints on any blank slot to identify all six missing starters."
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "What is Lin'em Up?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Lin'em Up is a daily historic lineup quiz by Playmaker where you identify 6 missing starters (3 per team) from iconic football matches."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How many lives do I get in Lin'em Up?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Players receive 5 lives in Lin'em Up. Each guess is checked against both starting XIs simultaneously, and wrong guesses deduct 1 life."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Where are Lin'em Up starting lineups sourced from?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Starting lineups are verified against Transfermarkt alongside official UEFA, FIFA, and domestic league match records updated to June 2026."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Can I play Lin'em Up in 2-Player Pass & Play mode?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Yes. Tap Pass & Play in Lin'em Up for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://playmaker.best/#organization","name":"Playmaker","url":"https://playmaker.best/","description":"Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026.","logo":{"@type":"ImageObject","url":"https://playmaker.best/assets/logo.png","width":512,"height":512},"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://playmaker.best/contact.html","availableLanguage":["English","Spanish"]},"sameAs":["https://www.instagram.com/playmaker.best1","https://www.tiktok.com/@playmaker.best","https://www.youtube.com/@best.playmaker","https://github.com/shahakz11/FootyArcade"]},{"@type":"WebSite","@id":"https://playmaker.best/#website","name":"Playmaker","url":"https://playmaker.best/","inLanguage":"en","publisher":{"@id":"https://playmaker.best/#organization"}},{"@type":"VideoGame","name":"Missing 11 Football Lineup Quiz - Lin'em Up","description":"Play our daily missing 11 football and soccer lineup quiz. Guess 6 missing starters (3 per team) from iconic historic matches free on Playmaker.","inLanguage":"en","url":"https://playmaker.best/games/linem_up.html","image":"https://playmaker.best/assets/social_share.png","datePublished":"2026-11-23","dateModified":"2026-12-24","genre":["Trivia","Sports"],"gamePlatform":"Web","operatingSystem":"Web","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"applicationCategory":"GameApplication","isAccessibleForFree":true,"isPartOf":{"@id":"https://playmaker.best/#website"},"author":{"@id":"https://playmaker.best/#organization"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://playmaker.best/"},{"@type":"ListItem","position":2,"name":"Lin'em Up","item":"https://playmaker.best/games/linem_up.html"}]},{"@type":"HowTo","name":"How to Play Lin'em Up","description":"Step-by-step instructions for playing Lin'em Up on Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Study Both Tactical Formations","text":"Inspect the historic match fixture, scoreline, and both starting XIs with six missing starters (three per team)."},{"@type":"HowToStep","position":2,"name":"Guess Missing Starters","text":"Type and select players from autocomplete — each guess checks both teams simultaneously before your 5 lives run out."},{"@type":"HowToStep","position":3,"name":"Use Slot Hints to Complete the Pitch","text":"Reveal nationality or tactical role hints on any blank slot to identify all six missing starters."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Lin'em Up?","acceptedAnswer":{"@type":"Answer","text":"Lin'em Up is a daily historic lineup quiz by Playmaker where you identify 6 missing starters (3 per team) from iconic football matches."}},{"@type":"Question","name":"How many lives do I get in Lin'em Up?","acceptedAnswer":{"@type":"Answer","text":"Players receive 5 lives in Lin'em Up. Each guess is checked against both starting XIs simultaneously, and wrong guesses deduct 1 life."}},{"@type":"Question","name":"Where are Lin'em Up starting lineups sourced from?","acceptedAnswer":{"@type":"Answer","text":"Starting lineups are verified against Transfermarkt alongside official UEFA, FIFA, and domestic league match records updated to June 2026."}},{"@type":"Question","name":"Can I play Lin'em Up in 2-Player Pass & Play mode?","acceptedAnswer":{"@type":"Answer","text":"Yes. Tap Pass & Play in Lin'em Up for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24 antialiased selection:bg-accent selection:text-black">
@@ -530,152 +366,152 @@ ATLÉTICO DE MADRID
 
 <section class="max-w-3xl mx-auto px-2 sm:px-4 mt-12 space-y-8" aria-label="Game Guide and More Challenges">
 <!-- GEO:ARTICLE_START -->
-            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
-                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    What is Lin'em Up?
-                </h2>
-                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Lin'em Up is a daily missing 11 football and soccer lineup quiz by Playmaker where fans reconstruct starting XIs from iconic historic matches. Each puzzle displays both teams in their tactical formations with six missing starters, three per side, shown as blank slots. Using position, shirt number, and optional nationality hints, players search and submit names checked against both teams simultaneously before running out of 5 lives. Verified through Transfermarkt alongside official UEFA, FIFA, and domestic league match records, Lin'em Up covers Champions League finals, World Cup classics, and famous derbies, resetting daily at 00:00 UTC with a 7-day archive.
-                </p>
-                <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
-                    <p><strong>Database Coverage:</strong> Official starting lineups verified via Transfermarkt plus official UEFA, FIFA, and domestic league records, updated to June 2026.</p>
-                    <p><strong>Issue Reporting:</strong> Fixed-answer puzzles do not use automated VAR appeals; use the in-game Report Issue button or /report-bug to flag data errors.</p>
-                </div>
-            </article>
+<article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+<h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
+What is Lin'em Up?
+</h2>
+<p class="font-body text-on-surface-variant text-sm leading-relaxed">
+Lin'em Up is a daily missing 11 football and soccer lineup quiz by Playmaker where fans reconstruct starting XIs from iconic historic matches. Each puzzle displays both teams in their tactical formations with six missing starters, three per side, shown as blank slots. Using position, shirt number, and optional nationality hints, players search and submit names checked against both teams simultaneously before running out of 5 lives. Verified through Transfermarkt alongside official UEFA, FIFA, and domestic league match records, Lin'em Up covers Champions League finals, World Cup classics, and famous derbies, resetting daily at 00:00 UTC with a 7-day archive.
+</p>
+<div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
+<p><strong>Database Coverage:</strong> Official starting lineups verified via Transfermarkt plus official UEFA, FIFA, and domestic league records, updated to June 2026.</p>
+<p><strong>Issue Reporting:</strong> Fixed-answer puzzles do not use automated VAR appeals; use the in-game Report Issue button or /report-bug to flag data errors.</p>
+</div>
+</article>
 <!-- GEO:ARTICLE_END -->
 <!-- GEO:HOWTO_FAQ_START -->
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
-                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    Lin'em Up Quick Facts
-                </h2>
-                <div class="overflow-x-auto">
-                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
-                        <tbody class="divide-y divide-white/5">
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Full tactical starting XI pitch with position, shirt number, and nationality hints</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt, plus official UEFA, FIFA, and domestic league records (updated to June 2026)</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
-                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    How to Play Lin'em Up
-                </h2>
-                <ol class="space-y-4">
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Study Both Tactical Formations</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Inspect the historic match fixture, scoreline, and both starting XIs with six missing starters (three per team).</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Guess Missing Starters</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Type and select players from autocomplete — each guess checks both teams simultaneously before your 5 lives run out.</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Use Slot Hints to Complete the Pitch</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Reveal nationality or tactical role hints on any blank slot to identify all six missing starters.</p>
-                        </div>
-                    </li>
-                </ol>
-            </section>
-            <section class="space-y-4" aria-labelledby="faq-heading">
-                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
-                <div class="space-y-3">
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>What is Lin'em Up?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Lin'em Up is a daily historic lineup quiz by Playmaker where you identify 6 missing starters (3 per team) from iconic football matches.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>How many lives do I get in Lin'em Up?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Players receive 5 lives in Lin'em Up. Each guess is checked against both starting XIs simultaneously, and wrong guesses deduct 1 life.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>Where are Lin'em Up starting lineups sourced from?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Starting lineups are verified against Transfermarkt alongside official UEFA, FIFA, and domestic league match records updated to June 2026.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>Can I play Lin'em Up in 2-Player Pass &amp; Play mode?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Yes. Tap Pass &amp; Play in Lin'em Up for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard.</p>
-                        </div>
-                    </details>
-                </div>
-            </section>
-            <section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
-                <div class="space-y-1.5">
-                    <h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                        Lin'em Up Strategy Guide
-                    </h2>
-                    <p class="font-body text-sm text-on-surface-variant leading-relaxed">Crack iconic starting XIs using formation geometry, shirt numbers, nationality clues, and UEFA/FIFA match-sheet verification rules.</p>
-                </div>
-                <a href="/guides/linem-up-strategy/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
-                    <span>Read Full Lin'em Up Strategy Guide</span>
-                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-                </a>
-            </section>
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div class="space-y-1">
-                        <h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                            Lin'em Up League Editions
-                        </h2>
-                        <p class="font-body text-sm text-on-surface-variant leading-relaxed">Play dedicated Lin'em Up competition packs without affecting your global daily streak.</p>
-                    </div>
-                    <a href="/leagues/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">All Leagues →</a>
-                </div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                    <a href="/leagues/premier-league/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/la-liga/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/champions-league/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/world-cup/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/serie-a/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/bundesliga/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/ligue-1/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                </div>
-            </section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+<h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Lin'em Up Quick Facts
+</h2>
+<div class="overflow-x-auto">
+<table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+<tbody class="divide-y divide-white/5">
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Full tactical starting XI pitch with position, shirt number, and nationality hints</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt, plus official UEFA, FIFA, and domestic league records (updated to June 2026)</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+<h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+How to Play Lin'em Up
+</h2>
+<ol class="space-y-4">
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Study Both Tactical Formations</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Inspect the historic match fixture, scoreline, and both starting XIs with six missing starters (three per team).</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Guess Missing Starters</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Type and select players from autocomplete — each guess checks both teams simultaneously before your 5 lives run out.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Use Slot Hints to Complete the Pitch</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Reveal nationality or tactical role hints on any blank slot to identify all six missing starters.</p>
+</div>
+</li>
+</ol>
+</section>
+<section class="space-y-4" aria-labelledby="faq-heading">
+<h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+<div class="space-y-3">
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>What is Lin'em Up?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Lin'em Up is a daily historic lineup quiz by Playmaker where you identify 6 missing starters (3 per team) from iconic football matches.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>How many lives do I get in Lin'em Up?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Players receive 5 lives in Lin'em Up. Each guess is checked against both starting XIs simultaneously, and wrong guesses deduct 1 life.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>Where are Lin'em Up starting lineups sourced from?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Starting lineups are verified against Transfermarkt alongside official UEFA, FIFA, and domestic league match records updated to June 2026.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>Can I play Lin'em Up in 2-Player Pass &amp; Play mode?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Yes. Tap Pass &amp; Play in Lin'em Up for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard.</p>
+</div>
+</details>
+</div>
+</section>
+<section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
+<div class="space-y-1.5">
+<h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Lin'em Up Strategy Guide
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Crack iconic starting XIs using formation geometry, shirt numbers, nationality clues, and UEFA/FIFA match-sheet verification rules.</p>
+</div>
+<a href="/guides/linem-up-strategy/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
+<span>Read Full Lin'em Up Strategy Guide</span>
+<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+</a>
+</section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div class="space-y-1">
+<h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Lin'em Up League Editions
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Play dedicated Lin'em Up competition packs without affecting your global daily streak.</p>
+</div>
+<a href="/leagues/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">All Leagues →</a>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+<a href="/leagues/premier-league/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/la-liga/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/champions-league/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/world-cup/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/serie-a/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/bundesliga/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/ligue-1/linem-up/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+</div>
+</section>
 <!-- GEO:HOWTO_FAQ_END -->
 
 <div id="fa-game-suggestions" data-current-game="linem_up">
@@ -1059,9 +895,9 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=58"></script>
-<script type="module" src="../games/footy-ui.min.js?v=58"></script>
-<script defer src="../games/footy-permalink.min.js?v=58"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=59"></script>
+<script type="module" src="../games/footy-ui.min.js?v=59"></script>
+<script defer src="../games/footy-permalink.min.js?v=59"></script>
 
 <script id="daily-game-data">
         const DAILY_LINEMUP_GAME = {"game_day": 36, "game_id": 2872339, "clash_name": "Liverpool FC vs Manchester City", "competition": "GB1", "competition_name": "premier-league", "season": "2017", "round": "23. Matchday", "date": "2018-01-14", "stadium": "Anfield", "attendance": 53285, "referee": "Andre Marriner", "home_club_id": 31, "home_club_name": "Liverpool FC", "home_club_crest": "assets/badges/liverpool.png", "home_club_score": 4, "home_club_formation": "4-3-3 Attacking", "away_club_id": 281, "away_club_name": "Manchester City", "away_club_crest": "assets/badges/manchester_city.png", "away_club_score": 3, "away_club_formation": "4-3-3 Attacking", "home_hidden_players": ["Georginio Wijnaldum", "Mohamed Salah", "Andrew Robertson"], "away_hidden_players": ["Kevin De Bruyne", "Raheem Sterling", "John Stones"], "total_missing": 6, "home_lineup": [{"player_id": 37838, "player_name": "Dejan Lovren", "autocomplete_name": "Dejan Lovren", "number": 6, "position": "Centre-Back", "zone": "DEF", "team_captain": 1, "nationality": "Croatia", "flag": "🇭🇷", "age_at_match": 28, "market_value": 20000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 49499, "player_name": "Georginio Wijnaldum", "autocomplete_name": "Georginio Wijnaldum", "number": 5, "position": "Central Midfield", "zone": "MID", "team_captain": 0, "nationality": "Netherlands", "flag": "🇳🇱", "age_at_match": 27, "market_value": 50000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 82105, "player_name": "Joel Matip", "autocomplete_name": "Joel Matip", "number": 32, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "Cameroon", "flag": "🇨🇲", "age_at_match": 26, "market_value": 40000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 85864, "player_name": "Loris Karius", "autocomplete_name": "Loris Karius", "number": 1, "position": "Goalkeeper", "zone": "GK", "team_captain": 0, "nationality": "Germany", "flag": "🇩🇪", "age_at_match": 24, "market_value": 12000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 119296, "player_name": "Emre Can", "autocomplete_name": "Emre Can", "number": 23, "position": "Defensive Midfield", "zone": "MID", "team_captain": 0, "nationality": "Germany", "flag": "🇩🇪", "age_at_match": 24, "market_value": 40000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 131789, "player_name": "Roberto Firmino", "autocomplete_name": "Roberto Firmino", "number": 9, "position": "Centre-Forward", "zone": "FWD", "team_captain": 0, "nationality": "Brazil", "flag": "🇧🇷", "age_at_match": 26, "market_value": 90000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 143424, "player_name": "Alex Oxlade-Chamberlain", "autocomplete_name": "Alex Oxlade-Chamberlain", "number": 21, "position": "Central Midfield", "zone": "MID", "team_captain": 0, "nationality": "England", "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "age_at_match": 24, "market_value": 40000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 148455, "player_name": "Mohamed Salah", "autocomplete_name": "Mohamed Salah", "number": 11, "position": "Right Winger", "zone": "FWD", "team_captain": 0, "nationality": "Egypt", "flag": "🇪🇬", "age_at_match": 25, "market_value": 150000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 200512, "player_name": "Sadio Mané", "autocomplete_name": "Sadio Mané", "number": 19, "position": "Left Winger", "zone": "FWD", "team_captain": 0, "nationality": "Senegal", "flag": "🇸🇳", "age_at_match": 25, "market_value": 150000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 234803, "player_name": "Andrew Robertson", "autocomplete_name": "Andrew Robertson", "number": 26, "position": "Left-Back", "zone": "DEF", "team_captain": 0, "nationality": "Scotland", "flag": "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "age_at_match": 23, "market_value": 80000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 256178, "player_name": "Joe Gomez", "autocomplete_name": "Joe Gomez", "number": 12, "position": "Right-Back", "zone": "DEF", "team_captain": 0, "nationality": "England", "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "age_at_match": 20, "market_value": 42000000.0, "in_autocomplete": true, "is_hidden": false}], "away_lineup": [{"player_id": 26267, "player_name": "Fernandinho", "autocomplete_name": "Fernandinho", "number": 25, "position": "Defensive Midfield", "zone": "MID", "team_captain": 1, "nationality": "Brazil", "flag": "🇧🇷", "age_at_match": 32, "market_value": 32000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 26399, "player_name": "Sergio Agüero", "autocomplete_name": "Sergio Agüero", "number": 10, "position": "Centre-Forward", "zone": "FWD", "team_captain": 0, "nationality": "Argentina", "flag": "🇦🇷", "age_at_match": 29, "market_value": 80000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 50362, "player_name": "Fabian Delph", "autocomplete_name": "Fabian Delph", "number": 18, "position": "Left-Back", "zone": "DEF", "team_captain": 0, "nationality": "England", "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "age_at_match": 28, "market_value": 15000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 53622, "player_name": "İlkay Gündoğan", "autocomplete_name": "İlkay Gündoğan", "number": 8, "position": "Central Midfield", "zone": "MID", "team_captain": 0, "nationality": "Germany", "flag": "🇩🇪", "age_at_match": 27, "market_value": 50000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 54781, "player_name": "Nicolás Otamendi", "autocomplete_name": "Nicolás Otamendi", "number": 30, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "Argentina", "flag": "🇦🇷", "age_at_match": 29, "market_value": 35000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 88755, "player_name": "Kevin De Bruyne", "autocomplete_name": "Kevin De Bruyne", "number": 17, "position": "Attacking Midfield", "zone": "MID", "team_captain": 0, "nationality": "Belgium", "flag": "🇧🇪", "age_at_match": 26, "market_value": 150000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 95424, "player_name": "Kyle Walker", "autocomplete_name": "Kyle Walker", "number": 2, "position": "Right-Back", "zone": "DEF", "team_captain": 0, "nationality": "England", "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "age_at_match": 27, "market_value": 50000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 134425, "player_name": "Raheem Sterling", "autocomplete_name": "Raheem Sterling", "number": 7, "position": "Right Winger", "zone": "FWD", "team_captain": 0, "nationality": "England", "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "age_at_match": 23, "market_value": 160000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 186590, "player_name": "John Stones", "autocomplete_name": "John Stones", "number": 5, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "England", "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "age_at_match": 23, "market_value": 60000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 192565, "player_name": "Leroy Sané", "autocomplete_name": "Leroy Sané", "number": 19, "position": "Left Winger", "zone": "FWD", "team_captain": 0, "nationality": "Germany", "flag": "🇩🇪", "age_at_match": 22, "market_value": 100000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 238223, "player_name": "Ederson", "autocomplete_name": "Ederson", "number": 31, "position": "Goalkeeper", "zone": "GK", "team_captain": 0, "nationality": "Brazil", "flag": "🇧🇷", "age_at_match": 24, "market_value": 70000000.0, "in_autocomplete": true, "is_hidden": false}]};
@@ -1073,7 +909,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/footy-engine-kit.min.js?v=58"></script>
-<script defer src="../games/engines/linem_up.min.js?v=58"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=59"></script>
+<script defer src="../games/engines/linem_up.min.js?v=59"></script>
 </body>
 </html>
