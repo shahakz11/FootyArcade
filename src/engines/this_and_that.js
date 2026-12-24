@@ -428,8 +428,6 @@ FootyUI.bootGamePermalink(
           dayOffset,
           maxBackDays,
           isBackInTime,
-          backBtnId: 'prev-puzzle-btn',
-          frontBtnId: 'next-puzzle-btn',
         },
       });
       storage = ui.storage;
