@@ -48,15 +48,15 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=50"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=50"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=52"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=52"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-A6PXN6UK.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-CDKP5SKO.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=50" media="print" onload="this.media='all'"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-WECB5EW7.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=52" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=50"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=52"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/world-cup/top_transfers",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=50",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=770a7acd1676",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/world-cup/top_transfers",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=52",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=770a7acd1676",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 0,240,255; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(0,240,255,0.2); }
@@ -182,20 +182,20 @@
         {
           "@type": "HowToStep",
           "position": 1,
-          "name": "Identifica la categoría del día",
-          "text": "Revisa la selección destacada en este ranking de los 10 fichajes récord (49 tableros de selecciones disponibles)."
+          "name": "Detecta la selección mundialista activa",
+          "text": "Fíjate en la bandera y el país asignado entre los 49 tableros de selecciones de futbolistas nacidos en selecciones de Copa del Mundo."
         },
         {
           "@type": "HowToStep",
           "position": 2,
-          "name": "Nombra fichajes récord",
-          "text": "Escribe y selecciona futbolistas del buscador para desbloquear traspasos récord antes de agotar tus 5 vidas. (Mundial: 5 Vidas)."
+          "name": "Enumera los diez traspasos récord del país",
+          "text": "Introduce internacionales del país elegido en el autocompletado y rellena los diez peldaños con 5 Vidas."
         },
         {
           "@type": "HowToStep",
           "position": 3,
-          "name": "Usa pistas y completa la tabla",
-          "text": "Revela importes o años de fichaje si te atascas y completa las 10 posiciones para avanzar por el paquete del Mundial sin tocar tu racha diaria."
+          "name": "Usa pistas de año e importe en euros",
+          "text": "Revela la campaña o el valor de Transfermarkt en puestos complicados para completar la gira mundialista sin tocar la racha global."
         }
       ]
     },
@@ -470,6 +470,19 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                         </table>
                     </div>
                 </div>
+                <div class="space-y-2 pt-1">
+                    <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide">
+                        Récords Verificados por Selección Mundialista
+                    </h3>
+                    <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
+                        <li class="leading-relaxed">Picos mundialistas por país: Neymar (€222M, Brazil, 2017) y Kylian Mbappé (€180M, France, 2018) lideran los techos de inversión.</li>
+                        <li class="leading-relaxed">Referencias adicionales del Mundial: Alexander Isak (€145M, Sweden, 2025) y João Félix (€127.2M, Portugal, 2019) completan el grupo líder.</li>
+                        <li class="leading-relaxed">Listón #10 internacional: en France, la décima plaza (Zinedine Zidane, 2001) exige €77.5M.</li>
+                        <li class="leading-relaxed">Clubes de origen más repetidos en Mundial: Benfica aporta 12 fichajes junto a Ajax (11).</li>
+                        <li class="leading-relaxed">Rango cronológico del Mundial (1999–2026): desde Christian Vieri (€46.5M, Italy, 1999) hasta Antoine Semenyo (€72M, Ghana, 2026).</li>
+                        <li class="leading-relaxed">Profundidad en Mundial (490 fichajes en 49 tableros): destacan también Jude Bellingham (€127M, England, 2023) y Florian Wirtz (€125M, Germany, 2025).</li>
+                    </ul>
+                </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
                     Claves tácticas · Mundial Top Fichajes
                 </h3>
@@ -519,22 +532,22 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Identifica la categoría del día</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Revisa la selección destacada en este ranking de los 10 fichajes récord (49 tableros de selecciones disponibles).</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Detecta la selección mundialista activa</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Fíjate en la bandera y el país asignado entre los 49 tableros de selecciones de futbolistas nacidos en selecciones de Copa del Mundo.</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Nombra fichajes récord</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Escribe y selecciona futbolistas del buscador para desbloquear traspasos récord antes de agotar tus 5 vidas. (Mundial: 5 Vidas).</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Enumera los diez traspasos récord del país</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Introduce internacionales del país elegido en el autocompletado y rellena los diez peldaños con 5 Vidas.</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Usa pistas y completa la tabla</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Revela importes o años de fichaje si te atascas y completa las 10 posiciones para avanzar por el paquete del Mundial sin tocar tu racha diaria.</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Usa pistas de año e importe en euros</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Revela la campaña o el valor de Transfermarkt en puestos complicados para completar la gira mundialista sin tocar la racha global.</p>
                         </div>
                     </li>
                 </ol>
@@ -713,8 +726,6 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <a href="/es/ligas/la-liga/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">La Liga</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/champions-league/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Champions League</a>
-<span aria-hidden="true">·</span>
-<a href="/es/ligas/world-cup/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Mundial</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/serie-a/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Serie A</a>
 <span aria-hidden="true">·</span>
@@ -946,12 +957,12 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 </div>
 </div>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=50"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=50"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=50"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=50"></script>
-<script defer src="../../../../games/footy-engine-kit.min.js?v=50"></script>
-<script defer src="../../../../games/footy-top10-engine.min.js?v=50"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=52"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=52"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=52"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=52"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=52"></script>
+<script defer src="../../../../games/footy-top10-engine.min.js?v=52"></script>
 <script id="daily-game-data">
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
         const PUZZLE_NUMBER    = 0;
@@ -960,6 +971,6 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../../games/engines/top_transfers.min.js?v=50"></script>
+<script defer src="../../../../games/engines/top_transfers.min.js?v=52"></script>
 </body>
 </html>

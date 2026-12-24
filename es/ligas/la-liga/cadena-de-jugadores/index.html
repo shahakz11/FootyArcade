@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=50"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=50"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=52"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=52"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-A6PXN6UK.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-CDKP5SKO.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=50" media="print" onload="this.media='all'"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-WECB5EW7.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=52" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=50"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=52"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=50",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=dde8a3a04713",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=52",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=dde8a3a04713",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -206,20 +206,20 @@
         {
           "@type": "HowToStep",
           "position": 1,
-          "name": "Cumple la cadena de clubes",
-          "text": "Revisa los clubes revelados en esta trayectoria de LaLiga (45 cadenas de trayectoria verificadas)."
+          "name": "Revisa el recorrido de clubes en España",
+          "text": "Comprueba los escudos revelados en la secuencia actual dentro de las 45 cadenas de trayectoria de LaLiga."
         },
         {
           "@type": "HowToStep",
           "position": 2,
-          "name": "Desbloquea pistas paso a paso",
-          "text": "Nombra jugadores puente que hayan vestido todas las camisetas activas para desbloquear país y demarcación en LaLiga (5 Vidas)."
+          "name": "Conecta camisetas con puentes válidos",
+          "text": "Introduce futbolistas que hayan defendido todos los clubes activos en España cuidando tus 5 Vidas."
         },
         {
           "@type": "HowToStep",
           "position": 3,
-          "name": "Adivina al Jugador Misterioso",
-          "text": "Acierta al Jugador Misterioso en cuanto lo deduzcas para completar las 45 cadenas de trayectoria de LaLiga."
+          "name": "Resuelve al futbolista oculto",
+          "text": "Acierta al Jugador Misterioso apenas deduzcas su carrera y supera todo el archivo español de cadenas."
         }
       ]
     },
@@ -651,6 +651,17 @@ Roberto Baggio
                         </table>
                     </div>
                 </div>
+                <div class="space-y-2 pt-1">
+                    <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide">
+                        Trayectorias Clave de Cadena de Jugadores en LaLiga
+                    </h3>
+                    <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
+                        <li class="leading-relaxed">Ruta destacada de LaLiga: Clément Lenglet encadena 4 etapas (Barcelona → France → Atletico Madrid → Sevilla).</li>
+                        <li class="leading-relaxed">Clubes nodo más frecuentes en LaLiga: Barcelona (15), Real Madrid (14), Spain (13) conectan la mayor parte de los puentes.</li>
+                        <li class="leading-relaxed">Nacionalidades líderes entre objetivos de LaLiga: Spain (15), Portugal (5), France (4).</li>
+                        <li class="leading-relaxed">Profundidad de LaLiga: 45 futbolistas misteriosos verificados con rutas de clubes oficiales.</li>
+                    </ul>
+                </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
                     Claves tácticas · LaLiga Cadena de Jugadores
                 </h3>
@@ -700,22 +711,22 @@ Roberto Baggio
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Cumple la cadena de clubes</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Revisa los clubes revelados en esta trayectoria de LaLiga (45 cadenas de trayectoria verificadas).</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Revisa el recorrido de clubes en España</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Comprueba los escudos revelados en la secuencia actual dentro de las 45 cadenas de trayectoria de LaLiga.</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Desbloquea pistas paso a paso</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Nombra jugadores puente que hayan vestido todas las camisetas activas para desbloquear país y demarcación en LaLiga (5 Vidas).</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Conecta camisetas con puentes válidos</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Introduce futbolistas que hayan defendido todos los clubes activos en España cuidando tus 5 Vidas.</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Adivina al Jugador Misterioso</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Acierta al Jugador Misterioso en cuanto lo deduzcas para completar las 45 cadenas de trayectoria de LaLiga.</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Resuelve al futbolista oculto</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Acierta al Jugador Misterioso apenas deduzcas su carrera y supera todo el archivo español de cadenas.</p>
                         </div>
                     </li>
                 </ol>
@@ -964,8 +975,6 @@ Roberto Baggio
 <span class="uppercase tracking-wider font-bold text-on-background">Jugar por Liga:</span>
 <a href="/es/ligas/premier-league/cadena-de-jugadores/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Premier League</a>
 <span aria-hidden="true">·</span>
-<a href="/es/ligas/la-liga/cadena-de-jugadores/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">LaLiga</a>
-<span aria-hidden="true">·</span>
 <a href="/es/ligas/champions-league/cadena-de-jugadores/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Champions League</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/world-cup/cadena-de-jugadores/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Mundial</a>
@@ -1137,10 +1146,10 @@ Roberto Baggio
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=50"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=50"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=50"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=50"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=52"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=52"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=52"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=52"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Datos de trayectoria y fichajes actualizados a junio de 2026.";
@@ -1159,7 +1168,7 @@ Roberto Baggio
         
         
     </script>
-<script defer src="../../../../games/footy-engine-kit.min.js?v=50"></script>
-<script defer src="../../../../games/engines/player_chain.min.js?v=50"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=52"></script>
+<script defer src="../../../../games/engines/player_chain.min.js?v=52"></script>
 </body>
 </html>

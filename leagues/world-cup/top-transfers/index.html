@@ -48,15 +48,15 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=50"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=50"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=52"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=52"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-A6PXN6UK.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-CDKP5SKO.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=50" media="print" onload="this.media='all'"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-WECB5EW7.js"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=52" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=50"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=52"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/world-cup/top_transfers",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=50",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=770a7acd1676",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/world-cup/top_transfers",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=52",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=770a7acd1676",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 0,240,255; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(0,240,255,0.2); }
@@ -183,20 +183,20 @@
         {
           "@type": "HowToStep",
           "position": 1,
-          "name": "Identify the Featured Category",
-          "text": "Check the featured World Cup nation for this top 10 record transfer leaderboard (49 national transfer boards in this pack)."
+          "name": "Check the Featured World Cup Nation",
+          "text": "Look at the national flag and country prompt across 49 national transfer boards tracking record transfers by nationality."
         },
         {
           "@type": "HowToStep",
           "position": 2,
-          "name": "Name Record Signings",
-          "text": "Type and select player names from the dropdown to unlock record signings before losing your 5 lives. (World Cup: 5 Lives)."
+          "name": "Name the Nation's Ten Priciest Moves",
+          "text": "Pick internationals from that country in the search box to fill all ten Euro-ranked slots with 5 Lives."
         },
         {
           "@type": "HowToStep",
           "position": 3,
-          "name": "Use Hints and Complete the Board",
-          "text": "Reveal transfer fees or signing years if stuck and fill all 10 slots to sweep the World Cup pack without affecting your global daily streak."
+          "name": "Reveal Transfer Year or Fee Hints",
+          "text": "Use year and Euro-value hints on lower slots to finish the World Cup tour without touching your global streak."
         }
       ]
     },
@@ -471,6 +471,19 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                         </table>
                     </div>
                 </div>
+                <div class="space-y-2 pt-1">
+                    <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide">
+                        World Cup Nation Transfer Landmarks
+                    </h3>
+                    <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
+                        <li class="leading-relaxed">World Cup ceiling deals: Neymar (€222M, Brazil, 2017) and Kylian Mbappé (€180M, France, 2018) set the two highest board peaks.</li>
+                        <li class="leading-relaxed">Next-tier World Cup benchmarks: Alexander Isak (€145M, Sweden, 2025) and João Félix (€127.2M, Portugal, 2019) anchor additional club records.</li>
+                        <li class="leading-relaxed">Steepest #10 cutoff in World Cup: France&#x27;s tenth-ranked arrival (Zinedine Zidane, 2001) still required €77.5M.</li>
+                        <li class="leading-relaxed">Top selling clubs in World Cup: Benfica supplies 12 tracked signings, ahead of Ajax (11).</li>
+                        <li class="leading-relaxed">Timeline bookends (1999–2026): Christian Vieri (€46.5M, Italy, 1999) through Antoine Semenyo (€72M, Ghana, 2026).</li>
+                        <li class="leading-relaxed">World Cup depth: 490 verified permanent deals mapped across 49 playable boards.</li>
+                    </ul>
+                </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
                     World Cup Top Transfers Strategy
                 </h3>
@@ -520,22 +533,22 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Identify the Featured Category</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Check the featured World Cup nation for this top 10 record transfer leaderboard (49 national transfer boards in this pack).</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Check the Featured World Cup Nation</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Look at the national flag and country prompt across 49 national transfer boards tracking record transfers by nationality.</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Name Record Signings</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Type and select player names from the dropdown to unlock record signings before losing your 5 lives. (World Cup: 5 Lives).</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Name the Nation&#x27;s Ten Priciest Moves</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Pick internationals from that country in the search box to fill all ten Euro-ranked slots with 5 Lives.</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Use Hints and Complete the Board</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Reveal transfer fees or signing years if stuck and fill all 10 slots to sweep the World Cup pack without affecting your global daily streak.</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Reveal Transfer Year or Fee Hints</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Use year and Euro-value hints on lower slots to finish the World Cup tour without touching your global streak.</p>
                         </div>
                     </li>
                 </ol>
@@ -714,8 +727,6 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <a href="/leagues/la-liga/top-transfers/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">La Liga</a>
 <span aria-hidden="true">·</span>
 <a href="/leagues/champions-league/top-transfers/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Champions League</a>
-<span aria-hidden="true">·</span>
-<a href="/leagues/world-cup/top-transfers/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">World Cup</a>
 <span aria-hidden="true">·</span>
 <a href="/leagues/serie-a/top-transfers/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Serie A</a>
 <span aria-hidden="true">·</span>
@@ -952,12 +963,12 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=50"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=50"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=50"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=50"></script>
-<script defer src="../../../games/footy-engine-kit.min.js?v=50"></script>
-<script defer src="../../../games/footy-top10-engine.min.js?v=50"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=52"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=52"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=52"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=52"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=52"></script>
+<script defer src="../../../games/footy-top10-engine.min.js?v=52"></script>
 <script id="daily-game-data">
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
         const PUZZLE_NUMBER    = 0;
@@ -966,6 +977,6 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../games/engines/top_transfers.min.js?v=50"></script>
+<script defer src="../../../games/engines/top_transfers.min.js?v=52"></script>
 </body>
 </html>

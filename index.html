@@ -52,13 +52,13 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="games/tailwind.min.css?v=50"/>
-    <link rel="stylesheet" href="games/footy-ui.min.css?v=50"/>
+    <link rel="stylesheet" href="games/tailwind.min.css?v=52"/>
+    <link rel="stylesheet" href="games/footy-ui.min.css?v=52"/>
     <link rel="modulepreload" href="games/chunks/chunk-A6PXN6UK.js"/>
-    <link rel="modulepreload" href="games/chunks/chunk-CDKP5SKO.js"/>
-    <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=50" media="print" onload="this.media='all'"/>
+    <link rel="modulepreload" href="games/chunks/chunk-WECB5EW7.js"/>
+    <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=52" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=50"/>
+        <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=52"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 57,255,20; --fa-text-glow-color: rgba(57,255,20,0.4); }
@@ -118,6 +118,18 @@
           "operatingSystem": "Web",
           "inLanguage": "en",
           "image": "https://playmaker.best/assets/logo.png",
+          "screenshot": [
+            "https://playmaker.best/assets/social_share.png",
+            "https://playmaker.best/assets/og/default-en.png"
+          ],
+          "featureList": [
+            "12 free daily football trivia game modes",
+            "Synchronized 00:00 UTC daily puzzle reset",
+            "7-day playable back-in-time archive",
+            "2-Player Pass & Play local duel mode",
+            "Open Challenge shareable live leaderboards",
+            "Check VAR instant fact-check appeals backed by Transfermarkt records"
+          ],
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -325,7 +337,7 @@
         <!-- Games Grid -->
         <section>
             <h3 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2 mb-3 sm:mb-5">SELECT CHALLENGE</h3>
-            <div id="fa-lobby-filters" class="fa-lobby-filters" aria-label="Filter challenges"></div>
+            <div id="fa-lobby-filters" class="fa-lobby-filters" role="region" aria-label="Filter challenges"></div>
             <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="col-span-2 text-center py-12 text-on-surface-variant" id="games-loading">Loading challenges...</div>
                 <!-- GEO:HOME_NOSCRIPT_START -->
@@ -840,9 +852,9 @@
 <!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
 
-    <script src="games/footy-i18n.en.min.js?v=50"></script>
-    <script type="module" src="games/footy-shell.min.js?v=50"></script>
-    <script src="games/footy-lobby.min.js?v=50"></script>
+    <script src="games/footy-i18n.en.min.js?v=52"></script>
+    <script type="module" src="games/footy-shell.min.js?v=52"></script>
+    <script src="games/footy-lobby.min.js?v=52"></script>
     <script>
         if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
             FootyLobby.init({

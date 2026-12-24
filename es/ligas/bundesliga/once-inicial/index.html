@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=50"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=50"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=52"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=52"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-A6PXN6UK.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-CDKP5SKO.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=50" media="print" onload="this.media='all'"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-WECB5EW7.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=52" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=50"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=52"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=50",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=669480379c0e",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=52",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=669480379c0e",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 163, 230, 53;
@@ -250,20 +250,20 @@
         {
           "@type": "HowToStep",
           "position": 1,
-          "name": "Observa ambas formaciones tácticas",
-          "text": "Observa la formación, los dorsales y los titulares visibles en este clásico de la Bundesliga (30 partidos históricos)."
+          "name": "Evalúa el esquema alemán del encuentro",
+          "text": "Observa el marcador, la fecha y los dorsales visibles dentro de los 30 partidos históricos de la Bundesliga."
         },
         {
           "@type": "HowToStep",
           "position": 2,
-          "name": "Adivina los titulares faltantes",
-          "text": "Selecciona jugadores en el buscador: cada intento evalúa a ambos equipos a la vez antes de perder tus 5 vidas. (Bundesliga: 5 Vidas)."
+          "name": "Completa el once inicial germano",
+          "text": "Selecciona cada posición libre en la cancha y escribe al titular verificado manteniendo tus 5 Vidas."
         },
         {
           "@type": "HowToStep",
           "position": 3,
-          "name": "Usa pistas para completar el campo",
-          "text": "Revela pistas de nacionalidad o rol táctico en cualquier casilla vacía hasta acertar los seis titulares."
+          "name": "Descifra mediocampistas con pistas",
+          "text": "Combina la era del derbi alemán con la bandera del jugador para cerrar todo el paquete de alineaciones germanas."
         }
       ]
     },
@@ -612,6 +612,18 @@ ATLÉTICO DE MADRID
                         </table>
                     </div>
                 </div>
+                <div class="space-y-2 pt-1">
+                    <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide">
+                        Partidos Históricos Verificados de Bundesliga
+                    </h3>
+                    <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
+                        <li class="leading-relaxed">Partido con más goles en Bundesliga: Bayern Munich vs Holstein Kiel (4–3, 2025-02-01) sumó 7 tantos en el acta oficial.</li>
+                        <li class="leading-relaxed">Diferencia más amplia registrada: Bayern Munich vs RB Leipzig (6–0, 2025-08-22) marcó una brecha de 6 goles en el marcador.</li>
+                        <li class="leading-relaxed">Recorrido temporal en Bundesliga: desde Bayern Munich vs Borussia Dortmund (5–0, 2019-04-06) hasta Bayern Munich vs 1.FC Köln (5–1, 2026-05-16) dentro de 30 choques.</li>
+                        <li class="leading-relaxed">Esquemas dominantes en Bundesliga: 4-2-3-1 (33 onces) y 4-3-3 Attacking (7) marcan la pizarra táctica.</li>
+                        <li class="leading-relaxed">Equipos más frecuentes en Bundesliga: Bayern Munich (30 partidos) y Borussia Dortmund (8) encabezan el archivo.</li>
+                    </ul>
+                </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
                     Claves tácticas · Bundesliga Once Inicial
                 </h3>
@@ -661,22 +673,22 @@ ATLÉTICO DE MADRID
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Observa ambas formaciones tácticas</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Observa la formación, los dorsales y los titulares visibles en este clásico de la Bundesliga (30 partidos históricos).</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Evalúa el esquema alemán del encuentro</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Observa el marcador, la fecha y los dorsales visibles dentro de los 30 partidos históricos de la Bundesliga.</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Adivina los titulares faltantes</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Selecciona jugadores en el buscador: cada intento evalúa a ambos equipos a la vez antes de perder tus 5 vidas. (Bundesliga: 5 Vidas).</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Completa el once inicial germano</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Selecciona cada posición libre en la cancha y escribe al titular verificado manteniendo tus 5 Vidas.</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
                         <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Usa pistas para completar el campo</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Revela pistas de nacionalidad o rol táctico en cualquier casilla vacía hasta acertar los seis titulares.</p>
+                            <h3 class="font-title text-sm font-bold text-on-background">Descifra mediocampistas con pistas</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Combina la era del derbi alemán con la bandera del jugador para cerrar todo el paquete de alineaciones germanas.</p>
                         </div>
                     </li>
                 </ol>
@@ -859,8 +871,6 @@ ATLÉTICO DE MADRID
 <a href="/es/ligas/world-cup/once-inicial/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Mundial</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/serie-a/once-inicial/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Serie A</a>
-<span aria-hidden="true">·</span>
-<a href="/es/ligas/bundesliga/once-inicial/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Bundesliga</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/ligue-1/once-inicial/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Ligue 1</a>
 <span aria-hidden="true">·</span>
@@ -1094,10 +1104,10 @@ ATLÉTICO DE MADRID
 </div>
 </div>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=50"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=50"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=50"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=50"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=52"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=52"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=52"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=52"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Alineaciones titulares oficiales de la UEFA, FIFA y ligas domésticas.";
@@ -1107,7 +1117,7 @@ ATLÉTICO DE MADRID
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../../games/footy-engine-kit.min.js?v=50"></script>
-<script defer src="../../../../games/engines/linem_up.min.js?v=50"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=52"></script>
+<script defer src="../../../../games/engines/linem_up.min.js?v=52"></script>
 </body>
 </html>

@@ -177,45 +177,40 @@
     } catch (_) {}
   }
 
-  function hasLeagueBootSignal(searchRe, hashRe, prefixRe, fallbackKeys) {
+  function hasBootSignal(searchRe, hashRe, prefixRe) {
     try {
-      const loc = typeof window !== 'undefined' ? window.location : null;
-      const search = loc?.search || '';
-      const hash = loc?.hash || '';
+      const { hash = '', search = '' } = (typeof window !== 'undefined' && window.location) || {};
       if (searchRe.test(search) || hashRe.test(hash)) return true;
       const ss = typeof window !== 'undefined' ? window.sessionStorage : null;
-      if (ss && typeof ss.length === 'number' && typeof ss.key === 'function') {
-        for (let i = 0; i < ss.length; i++) {
-          if (prefixRe.test(ss.key(i) || '')) return true;
-        }
-      } else if (ss && typeof ss.getItem === 'function' && Array.isArray(fallbackKeys)) {
-        for (const k of fallbackKeys) {
-          if (k && ss.getItem(k) != null) return true;
+      if (ss) {
+        if (typeof ss.length === 'number' && typeof ss.key === 'function') {
+          for (let i = 0; i < ss.length; i++) {
+            if (prefixRe.test(ss.key(i) || '')) return true;
+          }
+        } else if (typeof ss.getItem === 'function' && activeState) {
+          const suffix = `${activeState.storageGameId}_${activeState.puzzleNum}`;
+          if (
+            (prefixRe.test('fa_challenge_') && ss.getItem(`fa_challenge_${suffix}`)) ||
+            (prefixRe.test('fa_oc_scope_') && ss.getItem(`fa_oc_scope_${suffix}`))
+          ) {
+            return true;
+          }
         }
       }
     } catch (_) {}
     return false;
   }
 
-  function runDeferredLeagueBootUi(opts) {
-    if (typeof window === 'undefined' || !window.FootyUI) return;
+  function autoInitLeagueUi() {
+    if (typeof window === 'undefined') return;
     const ui = window.FootyUI;
-    const scopeGameId = activeState?.storageGameId || opts?.gameId || '';
-    const scopePuzzleNum =
-      activeState?.puzzleNum ?? window.PUZZLE_NUMBER ?? opts?.embeddedPuzzleNum;
-    const challengeFallbackKeys = scopeGameId
-      ? [
-          scopePuzzleNum != null ? `fa_challenge_${scopeGameId}_${scopePuzzleNum}` : '',
-          scopePuzzleNum != null ? `fa_oc_scope_${scopeGameId}_${scopePuzzleNum}` : '',
-          `fa_oc_scope_${scopeGameId}`,
-        ]
-      : [];
+    if (!ui) return;
+
     if (
-      hasLeagueBootSignal(
+      hasBootSignal(
         /[?&](?:oc=|c=|mode=open-challenge)/,
         /[#&](?:oc|c)=/,
-        /^fa_(?:oc_scope|challenge)_/,
-        challengeFallbackKeys
+        /^fa_(?:oc_scope|challenge)_/
       )
     ) {
       if (typeof ui.autoInitChallenge === 'function') {
@@ -226,32 +221,21 @@
       }
     }
 
-    const htpModal =
-      typeof document !== 'undefined' && typeof document.getElementById === 'function'
-        ? document.getElementById('how-to-play-modal')
-        : null;
-    const gameId =
-      typeof ui.resolveOnboardingGameId === 'function' ? ui.resolveOnboardingGameId() : '';
-    const shouldAutoOpenHtp =
-      typeof ui.shouldAutoOpenHowToPlay === 'function' ? ui.shouldAutoOpenHowToPlay(gameId) : false;
-    if (
-      htpModal &&
-      !hasLeagueBootSignal(
-        /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
-        /[#&]oc=/,
-        /^fa_oc_scope_/,
-        scopeGameId
-          ? [
-              scopePuzzleNum != null ? `fa_oc_scope_${scopeGameId}_${scopePuzzleNum}` : '',
-              `fa_oc_scope_${scopeGameId}`,
-            ]
-          : []
-      ) &&
-      shouldAutoOpenHtp
-    ) {
-      if (htpModal.dataset?.htp) {
-        htpModal._faScheduleAutoOpen?.();
-      } else {
+    if (typeof ui.autoInitHowToPlay === 'function') {
+      ui.autoInitHowToPlay();
+    } else if (typeof document !== 'undefined') {
+      const htpModal = document.getElementById?.('how-to-play-modal');
+      const gameId = ui.resolveOnboardingGameId?.() || '';
+      if (
+        htpModal &&
+        !htpModal.dataset?.htp &&
+        !hasBootSignal(
+          /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+          /[#&]oc=/,
+          /^fa_oc_scope_/
+        ) &&
+        ui.shouldAutoOpenHowToPlay?.(gameId)
+      ) {
         ui.initHowToPlay?.();
       }
     }
@@ -267,7 +251,7 @@
     const res = typeof origBoot === 'function' ? origBoot(opts, startFn) : undefined;
     if (typeof window !== 'undefined') {
       window.FootyUI?.trackEvent?.('page_view', { league_id: '' });
-      runDeferredLeagueBootUi(opts);
+      autoInitLeagueUi();
       window.FootyUI?.initGameSuggestions?.();
     }
     return res;
@@ -1797,7 +1781,7 @@
                   ...(activeState.isReplay ? { is_replay: true } : {}),
                 });
               }
-              runDeferredLeagueBootUi();
+              autoInitLeagueUi();
             } else {
               pendingLoad = false;
             }
