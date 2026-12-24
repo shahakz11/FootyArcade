@@ -10,10 +10,11 @@ import {
   todayStr,
   ICON_CLOSE,
 } from './core.js';
+import { fetchDailyBenchmark, renderCommunityBenchmarkHtml } from './lazy-utils.js';
 
 const _STATS_ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 import { runtimeState } from './state.js';
-import { GAMES_REGISTRY } from './registry.js';
+import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
@@ -26,6 +27,7 @@ const CLUE_STATS_GAMES = new Set(['club_connect', 'played_with']);
 const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
 const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 let statsCountdownInterval = null;
+let statsBenchmarkSeq = 0;
 let activeStatsGameId = null;
 let lobbyModalState = null;
 
@@ -259,6 +261,7 @@ function stopStatsCountdown() {
 }
 
 export function closeStatsModal() {
+  statsBenchmarkSeq += 1;
   stopStatsCountdown();
   lobbyModalState = null;
   const modal = $id('stats-modal');
@@ -732,6 +735,8 @@ export function openStatsModal(explicitGameId, triggerEl) {
     .join('');
 
   const speedRowHtml = renderSpeedRowHtml(data, isEs, 'stats');
+  const benchTitle = statsT('b_t', isEs ? 'Comunidad de Hoy' : "Today's Community");
+  const communityAvgLabel = statsT('b_ca', isEs ? 'Media Global' : 'Community Avg');
 
   modal.innerHTML =
     `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
@@ -740,7 +745,8 @@ export function openStatsModal(explicitGameId, triggerEl) {
     `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
     `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
     speedRowHtml +
-    `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
+    `<section id="stats-community-benchmark" class="fa-community-bench hidden" aria-label="${escapeStatsHtml(benchTitle)}"></section>` +
+    `<div class="fa-stats-dist"><div class="fa-stats-dist-head"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3><span id="stats-community-avg-legend" class="fa-stats-dist-legend hidden"><span class="fa-stats-dist-legend-dash" aria-hidden="true"></span><span>${escapeStatsHtml(communityAvgLabel)}</span></span></div><div class="fa-stats-bars-wrap" id="stats-bars-wrap">${distBodyHtml}</div></div>` +
     `<footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer"><div><p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>` +
     `<p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p></div>` +
     `<button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn"><span>${escapeStatsHtml(shareLabel)}</span>${statsSvg(16, 2.4, 'M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z')}</button></footer></section>`;
@@ -794,6 +800,50 @@ export function openStatsModal(explicitGameId, triggerEl) {
     onRequestClose: closeStatsModal,
   });
   trackEvent('stats_modal_open', { game_id: gameId });
+
+  const benchReqSeq = ++statsBenchmarkSeq;
+  if (!activeLeague) {
+    const todayPuzzleNum =
+      (data.hasPlayedToday && Number(data.lastPuzzleNum) > 0 ? Number(data.lastPuzzleNum) : 0) ||
+      Number(getActiveGameMetadata()?.puzzleNum) ||
+      getGamePuzzleNum(gameId);
+    if (todayPuzzleNum > 0) {
+      fetchDailyBenchmark(gameId, todayPuzzleNum).then((bench) => {
+        if (benchReqSeq !== statsBenchmarkSeq || !bench) return;
+        const benchEl =
+          $id('stats-community-benchmark') || modal.querySelector?.('#stats-community-benchmark');
+        if (!benchEl) return;
+        const html = renderCommunityBenchmarkHtml(bench, {
+          gameId,
+          puzzleNum: todayPuzzleNum,
+          score: data.todayResult?.score,
+          maxScore: data.todayResult?.maxScore,
+        });
+        if (!html) return;
+        benchEl.innerHTML = html;
+        benchEl.classList?.remove('hidden');
+
+        if (bench.ready && data.totalDistributed > 0 && Number(bench.maxScore) > 0) {
+          const legendEl =
+            $id('stats-community-avg-legend') ||
+            modal.querySelector?.('#stats-community-avg-legend');
+          legendEl?.classList?.remove('hidden');
+          const barsWrap = $id('stats-bars-wrap') || modal.querySelector?.('#stats-bars-wrap');
+          if (barsWrap && typeof document.createElement === 'function') {
+            const ratio = Math.max(
+              0.12,
+              Math.min(0.94, Number(bench.avgScore) / Number(bench.maxScore))
+            );
+            const marker = $el('div');
+            marker.className = 'fa-stats-avg-marker';
+            marker.setAttribute('aria-hidden', 'true');
+            marker.style.left = `calc(3.975rem + (100% - 3.975rem) * ${ratio.toFixed(3)})`;
+            barsWrap.appendChild?.(marker);
+          }
+        }
+      });
+    }
+  }
 }
 
 export function initStatsModal() {
