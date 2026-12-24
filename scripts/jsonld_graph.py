@@ -133,8 +133,6 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/terms.html",
 )
 
-NON_DAILY_MANIFEST_ROUTE_SET: frozenset[str] = frozenset(NON_DAILY_MANIFEST_ROUTES)
-
 # Shared registry of all 41 curated playable League x Mode EN/ES pairs (82 canonical URLs)
 CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
     (

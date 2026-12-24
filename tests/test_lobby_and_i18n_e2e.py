@@ -6,6 +6,7 @@ import base64
 import fnmatch
 import http.server
 import json
+import os
 import re
 import tempfile
 import threading
@@ -175,6 +176,89 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             f"() => document.querySelectorAll('#games-grid a[data-game-id]:not([hidden])').length === {expected_count}",
             timeout=5000,
         )
+
+    def _require_axe_path(self) -> str:
+        axe_candidates = [
+            os.environ.get("AXE_CORE_PATH", ""),
+            str(REPO_ROOT / "node_modules" / "axe-core" / "axe.min.js"),
+            "/tmp/axe_pkg/node_modules/axe-core/axe.min.js",
+        ]
+        axe_path = next((p for p in axe_candidates if p and os.path.exists(p)), None)
+        if not axe_path:
+            self.skipTest("axe-core bundle not found (set AXE_CORE_PATH to run live axe audit)")
+        return axe_path
+
+    def test_lobby_filters_region_role_and_axe_aria_prohibited_attr_en_and_es(self):
+        """#fa-lobby-filters has role=region, non-empty aria-label, and passes axe aria-prohibited-attr on / and /es/."""
+        axe_path = self._require_axe_path()
+        cases = (
+            ("en", "/", "Filter challenges"),
+            ("es", "/es/", "Filtrar retos"),
+        )
+        for lang, route, expected_label in cases:
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_guarded_page()
+                page.goto(f"{self.base_url}{route}", wait_until="networkidle")
+                self._wait_for_lobby_cards(page, 12)
+
+                filters_el = page.locator("#fa-lobby-filters")
+                self.assertEqual(
+                    filters_el.get_attribute("role"),
+                    "region",
+                    f"{route}: #fa-lobby-filters must declare role='region'",
+                )
+                aria_label = (filters_el.get_attribute("aria-label") or "").strip()
+                self.assertTrue(
+                    aria_label,
+                    f"{route}: #fa-lobby-filters must have a non-empty aria-label",
+                )
+                self.assertEqual(
+                    aria_label,
+                    expected_label,
+                    f"{route}: unexpected aria-label on #fa-lobby-filters",
+                )
+
+                page.add_script_tag(path=axe_path)
+                axe_result = page.evaluate(
+                    """async () => {
+                        const res = await axe.run(document, {
+                            runOnly: { type: 'rule', values: ['aria-prohibited-attr'] }
+                        });
+                        const matchesFilterContainer = (node) => {
+                            const targets = Array.isArray(node.target) ? node.target : [];
+                            return (
+                                targets.some((t) => String(t).includes('#fa-lobby-filters')) ||
+                                String(node.html || '').includes('id="fa-lobby-filters"')
+                            );
+                        };
+                        const filterNodes = (items) =>
+                            items
+                                .map((item) => ({
+                                    id: item.id,
+                                    impact: item.impact,
+                                    nodes: (item.nodes || []).filter(matchesFilterContainer),
+                                }))
+                                .filter((item) => item.nodes.length > 0);
+                        return {
+                            violations: filterNodes(res.violations || []),
+                            incomplete: filterNodes(res.incomplete || []),
+                        };
+                    }"""
+                )
+                self.assertEqual(
+                    axe_result["violations"],
+                    [],
+                    f"{route}: axe aria-prohibited-attr violations for #fa-lobby-filters: "
+                    f"{json.dumps(axe_result['violations'], indent=2)}",
+                )
+                self.assertEqual(
+                    axe_result["incomplete"],
+                    [],
+                    f"{route}: axe aria-prohibited-attr incomplete results for #fa-lobby-filters: "
+                    f"{json.dumps(axe_result['incomplete'], indent=2)}",
+                )
+
+                guard.assert_no_errors(f"lobby filters region role {route}")
 
     def test_lobby_fresh_hydration_en_and_es(self):
         """Fresh /index.html and /es/index.html hydrate 12 cards, progress strip, and live reset timer."""
