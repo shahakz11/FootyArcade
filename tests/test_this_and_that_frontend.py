@@ -82,10 +82,14 @@ class TestThisAndThatFrontend(unittest.TestCase):
         self.assertNotIn("sessionStorage.setItem", self.template_html)
 
     def test_previous_day_navigation_disabled_on_day_1(self):
-        """Verify navigation logic disables prev button when puzzleNum <= 1."""
+        """Verify navigation logic uses standard nav anchors and disables prev anchor when puzzleNum <= 1."""
         self.assertIn("FootyEngineKit.createStandardUI(", self.template_html)
-        self.assertIn("backBtnId: 'prev-puzzle-btn'", self.template_html)
-        self.assertIn("frontBtnId: 'next-puzzle-btn'", self.template_html)
+        self.assertIn('<a id="nav-back-btn"', self.template_html)
+        self.assertIn('<a id="nav-front-btn"', self.template_html)
+        self.assertNotIn('id="prev-puzzle-btn"', self.template_html)
+        self.assertNotIn('id="next-puzzle-btn"', self.template_html)
+        self.assertNotIn("backBtnId: 'prev-puzzle-btn'", self.engine_js)
+        self.assertNotIn("frontBtnId: 'next-puzzle-btn'", self.engine_js)
         kit_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
             "games",
@@ -104,13 +108,11 @@ const assert = require('assert');
 
 const permalinkJs = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-permalink.js'), 'utf8');
 
-function makeBtn() {
+function makeAnchor() {
     const attrs = {};
     const classes = new Set();
     return {
-        tagName: 'BUTTON',
-        disabled: false,
-        onclick: null,
+        tagName: 'A',
         setAttribute(k, v) { attrs[k] = String(v); },
         removeAttribute(k) { delete attrs[k]; },
         getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
@@ -122,12 +124,12 @@ function makeBtn() {
     };
 }
 
-const prevBtn = makeBtn();
-const nextBtn = makeBtn();
+const prevBtn = makeAnchor();
+const nextBtn = makeAnchor();
 const ctx = {
     window: { location: { pathname: '/games/this_and_that.html' } },
     document: {
-        getElementById: (id) => (id === 'prev-puzzle-btn' ? prevBtn : id === 'next-puzzle-btn' ? nextBtn : null),
+        getElementById: (id) => (id === 'nav-back-btn' ? prevBtn : id === 'nav-front-btn' ? nextBtn : null),
     },
 };
 vm.createContext(ctx);
@@ -138,12 +140,15 @@ ctx.window.FootyUI.initDayNavigation({
     dayOffset: 0,
     maxBackDays: 7,
     isBackInTime: false,
-    backBtnId: 'prev-puzzle-btn',
-    frontBtnId: 'next-puzzle-btn',
 });
-assert.strictEqual(prevBtn.disabled, true);
+assert.strictEqual(prevBtn.getAttribute('href'), null);
+assert.strictEqual(prevBtn.getAttribute('aria-disabled'), 'true');
+assert.strictEqual(prevBtn.getAttribute('tabindex'), '-1');
 assert.strictEqual(prevBtn.classList.contains('opacity-30'), true);
 assert.strictEqual(prevBtn.classList.contains('pointer-events-none'), true);
+assert.strictEqual(nextBtn.getAttribute('href'), null);
+assert.strictEqual(nextBtn.getAttribute('aria-disabled'), 'true');
+assert.strictEqual(nextBtn.getAttribute('tabindex'), '-1');
 console.log('DAY1_NAV_PASS');
 """
         proc = subprocess.run(

@@ -420,6 +420,28 @@ async function runTests() {
       'games.json SWR must update cache in background'
     );
 
+    // league-pack manifest (/games/league-packs/*/index.json) SWR: cold fetch caches under canonical pathname, repeat serves cached + revalidates
+    const lpManifestCanonical =
+      'https://playmaker.best/games/league-packs/premier-league/club_connect/index.json';
+    const lpManifestFirst = await harness.dispatchFetch(`${lpManifestCanonical}?v=19`);
+    assert.strictEqual(lpManifestFirst.response.status, 200);
+    const lpManifestFirstBody = lpManifestFirst.response._body;
+    assert.ok(
+      harness.cachesByName.get(activeCacheName).has(lpManifestCanonical),
+      'League-pack index.json must cache under canonical pathname without query string'
+    );
+    const lpManifestSecond = await harness.dispatchFetch(`${lpManifestCanonical}?v=20`);
+    assert.strictEqual(
+      lpManifestSecond.response._body,
+      lpManifestFirstBody,
+      'League-pack index.json SWR must serve cached response immediately'
+    );
+    assert.notStrictEqual(
+      harness.cachesByName.get(activeCacheName).get(lpManifestCanonical)._body,
+      lpManifestFirstBody,
+      'League-pack index.json SWR must revalidate and update cache in background'
+    );
+
     // Go offline: cached dynamic JSON and CSV replay from canonical cache key
     online = false;
     const jsonCached = await harness.dispatchFetch(
@@ -453,15 +475,20 @@ async function runTests() {
     );
 
     const manifestMiss = await harness.dispatchFetch(
-      'https://playmaker.best/games/league-packs/premier-league/index.json'
+      'https://playmaker.best/games/league-packs/la-liga/club_connect/index.json'
     );
     assert.strictEqual(manifestMiss.response.status, 503);
     assert.strictEqual(
       manifestMiss.response.headers['Content-Type'],
       'application/json; charset=utf-8'
     );
-    assert.strictEqual(JSON.parse(manifestMiss.response._body).error, 'offline');
-    console.log('✓ 4. sw.js handles dynamic JSON/CSV caching, games.json SWR, and HTTP 503 misses');
+    assert.deepStrictEqual(JSON.parse(manifestMiss.response._body), {
+      error: 'offline',
+      message: 'Network unavailable and no cached data found.',
+    });
+    console.log(
+      '✓ 4. sw.js handles dynamic JSON/CSV caching, games.json & league-pack manifest SWR, and HTTP 503 misses'
+    );
   }
 
   // 5. Static assets: Cache-First with background revalidation vs immutable/versioned skip & 503
@@ -527,18 +554,63 @@ async function runTests() {
       'Versioned footy-sfx.min.js?v=... must skip background revalidation on warm hits'
     );
 
-    // Immutable catalog shard (/games/catalog/*.json): warm hit skips background revalidation
-    const shardUrl = 'https://playmaker.best/games/catalog/players_a.json';
-    const shardFirst = await harness.dispatchFetch(shardUrl);
-    assert.strictEqual(shardFirst.response.status, 200);
-    const callsAfterShardMiss = fetchCalls;
+    // Immutable shard prefixes (/games/catalog/*.json, /games/pools/*.json, /games/puzzles/*.json):
+    // warm hits must serve Cache-First without background revalidation
+    for (const [label, shardUrl] of [
+      ['catalog shard', 'https://playmaker.best/games/catalog/players_a.json'],
+      ['pool shard', 'https://playmaker.best/games/pools/played_with_pool.json'],
+      ['puzzle shard', 'https://playmaker.best/games/puzzles/played_with/p42.json'],
+    ]) {
+      const shardFirst = await harness.dispatchFetch(shardUrl);
+      assert.strictEqual(shardFirst.response.status, 200);
+      const callsAfterShardMiss = fetchCalls;
 
-    const shardSecond = await harness.dispatchFetch(shardUrl);
-    assert.strictEqual(shardSecond.response._body, shardFirst.response._body);
+      const shardSecond = await harness.dispatchFetch(shardUrl);
+      assert.strictEqual(shardSecond.response._body, shardFirst.response._body);
+      assert.strictEqual(
+        fetchCalls,
+        callsAfterShardMiss,
+        `${label} (${shardUrl}) must skip background revalidation`
+      );
+    }
+
+    // Versioned league-pack JSON (?v=...): Cache-First warm hit skips background revalidation
+    const versionedPackUrl =
+      'https://playmaker.best/games/league-packs/premier-league/club_connect/c0.json?v=abc123';
+    const vPackFirst = await harness.dispatchFetch(versionedPackUrl);
+    assert.strictEqual(vPackFirst.response.status, 200);
+    const callsAfterVPackMiss = fetchCalls;
+
+    const vPackSecond = await harness.dispatchFetch(versionedPackUrl);
+    assert.strictEqual(vPackSecond.response._body, vPackFirst.response._body);
     assert.strictEqual(
       fetchCalls,
-      callsAfterShardMiss,
-      'Catalog shard must skip background revalidation'
+      callsAfterVPackMiss,
+      'Versioned (?v=...) league-pack JSON must skip background revalidation'
+    );
+
+    // Unversioned league-pack JSON: Cache-First warm hit serves cached response AND revalidates in background
+    const unversionedPackUrl =
+      'https://playmaker.best/games/league-packs/_pools/premier_league.json';
+    const uvPackFirst = await harness.dispatchFetch(unversionedPackUrl);
+    assert.strictEqual(uvPackFirst.response.status, 200);
+    const callsAfterUvPackMiss = fetchCalls;
+
+    const uvPackSecond = await harness.dispatchFetch(unversionedPackUrl);
+    assert.strictEqual(
+      uvPackSecond.response._body,
+      uvPackFirst.response._body,
+      'Unversioned league-pack JSON must immediately return cached response'
+    );
+    assert.strictEqual(
+      fetchCalls,
+      callsAfterUvPackMiss + 1,
+      'Unversioned league-pack JSON must revalidate in background'
+    );
+    assert.strictEqual(
+      harness.cachesByName.get(activeCacheName).get(unversionedPackUrl)._body,
+      `asset-${fetchCalls}:${unversionedPackUrl}`,
+      'Background revalidation must update cached unversioned league-pack JSON'
     );
 
     // Immutable esbuild ESM chunks (/games/chunks/*.js): warm hits must skip background revalidation
@@ -568,16 +640,33 @@ async function runTests() {
       'Immutable /games/chunks/*.js lazy modal chunk must skip background revalidation'
     );
 
-    // Offline misses on static assets and catalog shards return HTTP 503
+    // Offline misses on static assets and all four shard prefixes return HTTP 503
     online = false;
-    const shardOffline = await harness.dispatchFetch(
-      'https://playmaker.best/games/catalog/missing_shard.json'
-    );
-    assert.strictEqual(shardOffline.response.status, 503);
-    assert.deepStrictEqual(JSON.parse(shardOffline.response._body), {
-      error: 'offline',
-      message: 'Catalog shard unavailable offline.',
-    });
+    for (const [label, missingUrl] of [
+      ['catalog shard', 'https://playmaker.best/games/catalog/missing_shard.json'],
+      ['pool shard', 'https://playmaker.best/games/pools/missing_pool.json'],
+      ['puzzle shard', 'https://playmaker.best/games/puzzles/played_with/p9999.json'],
+      [
+        'versioned league-pack shard',
+        'https://playmaker.best/games/league-packs/premier-league/club_connect/c9.json?v=abc123',
+      ],
+      [
+        'unversioned league-pack shard',
+        'https://playmaker.best/games/league-packs/_pools/missing_pool.json',
+      ],
+    ]) {
+      const shardOffline = await harness.dispatchFetch(missingUrl);
+      assert.strictEqual(shardOffline.response.status, 503, `${label}: expected HTTP 503 offline`);
+      assert.strictEqual(
+        shardOffline.response.headers['Content-Type'],
+        'application/json; charset=utf-8',
+        `${label}: expected JSON Content-Type offline`
+      );
+      assert.deepStrictEqual(JSON.parse(shardOffline.response._body), {
+        error: 'offline',
+        message: 'Catalog shard unavailable offline.',
+      });
+    }
 
     const assetOffline = await harness.dispatchFetch(
       'https://playmaker.best/assets/missing-badge.png',
@@ -586,7 +675,7 @@ async function runTests() {
     assert.strictEqual(assetOffline.response.status, 503);
     assert.strictEqual(assetOffline.response._body, 'Offline');
     console.log(
-      '✓ 5. sw.js static Cache-First revalidates unversioned assets and skips versioned/shards'
+      '✓ 5. sw.js static Cache-First revalidates unversioned assets/league-packs and skips versioned/catalog/pools/puzzles/chunks'
     );
   }
 

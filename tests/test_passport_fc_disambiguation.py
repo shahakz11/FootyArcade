@@ -412,6 +412,174 @@ class TestPassportFCDisambiguation(unittest.TestCase):
             self.assertEqual(json.loads(row["valid_player_ids"]), [33947, 77])
             self.assertEqual(int(row["pool_size"]), 2)
 
+    def test_acf_fiorentina_alias_override(self):
+        """ACF Fiorentina normalizes to canonical key 'fiorentina'."""
+        from build_passport_fc_datasets import (
+            PASSPORT_CLUB_ALIAS_OVERRIDES,
+            normalize_passport_club_key,
+        )
+
+        self.assertEqual(PASSPORT_CLUB_ALIAS_OVERRIDES.get("acf fiorentina"), "fiorentina")
+        self.assertEqual(normalize_passport_club_key("ACF Fiorentina"), "fiorentina")
+
+    def test_zero_strict_unverified_club_assignments_across_all_360_days(self):
+        """Auditing all 1,440 rows against load_offline_career_club_index reports 0 strict unverified entries."""
+        from build_passport_fc_datasets import (
+            load_offline_career_club_index,
+            normalize_passport_club_key,
+        )
+
+        entity_to_clubs, club_alias_norm = load_offline_career_club_index(ROOT_DIR)
+        unverified = []
+
+        for day, rows in sorted(self.puzzles_by_day.items()):
+            for r in rows:
+                club = r["club"]
+                club_key = normalize_passport_club_key(club, club_alias_norm)
+                vp = json.loads(r["valid_players"])
+                vids = json.loads(r["valid_player_ids"])
+                self.assertGreaterEqual(int(r["pool_size"]), 1, f"Day {day} has pool_size < 1")
+                self.assertEqual(len(vp), len(vids), f"Day {day} valid_players/ids length mismatch")
+                self.assertEqual(int(r["pool_size"]), len(vp), f"Day {day} pool_size mismatch")
+                for name, pid in zip(vp, vids):
+                    pid_key = str(pid)
+                    if pid_key in entity_to_clubs and club_key not in entity_to_clubs[pid_key]:
+                        unverified.append(
+                            (day, r["step_number"], club, r["nationality"], name, pid)
+                        )
+
+        self.assertEqual(
+            unverified,
+            [],
+            f"Found {len(unverified)} strict unverified club assignments (first 5): {unverified[:5]}",
+        )
+
+    def test_known_phantom_club_assignments_excluded(self):
+        """Known phantom inclusions are excluded from daily_passport_fc_games.csv and League Mode packs."""
+        forbidden = {
+            "PSV Eindhoven": {"478573"},  # Ryan Gravenberch
+            "Arsenal": {"532826"},  # Mason Greenwood
+            "Paris Saint-Germain": {"532826"},  # Mason Greenwood
+            "Leipzig": {"388198"},  # Nico Schlotterbeck
+            "RB Leipzig": {"388198"},  # Nico Schlotterbeck
+        }
+
+        for day, rows in self.puzzles_by_day.items():
+            for r in rows:
+                club = r["club"]
+                banned_ids = forbidden.get(club)
+                if not banned_ids:
+                    continue
+                vids = {str(pid) for pid in json.loads(r["valid_player_ids"])}
+                overlap = vids & banned_ids
+                self.assertEqual(
+                    overlap,
+                    set(),
+                    f"Phantom player_id(s) {sorted(overlap)} found in {club} Day {day} ({r['nationality']})",
+                )
+
+        # Also verify regenerated Passport FC League Mode packs exclude these phantom IDs
+        pack_chunks = sorted(
+            glob.glob(
+                os.path.join(ROOT_DIR, "games", "league-packs", "*", "passport_fc", "c*.json")
+            )
+        )
+        self.assertTrue(pack_chunks, "Expected Passport FC league pack chunks")
+        for chunk_path in pack_chunks:
+            with open(chunk_path, encoding="utf-8") as f:
+                chunk = json.load(f)
+            for pz in chunk.get("puzzles", []):
+                data = pz.get("data", pz)
+                club = data.get("club", "")
+                banned_ids = forbidden.get(club)
+                if not banned_ids:
+                    continue
+                for st in data.get("steps", []):
+                    vids = {str(pid) for pid in st.get("valid_player_ids", [])}
+                    overlap = vids & banned_ids
+                    self.assertEqual(
+                        overlap,
+                        set(),
+                        f"Phantom player_id(s) {sorted(overlap)} found in League Mode {chunk_path} ({club})",
+                    )
+
+    def test_audit_passport_fc_rejects_unverified_non_homonym_club_assignment(self):
+        """audit_passport_fc flags an unverified non-homonym player while allowing verified players and unindexed custom legends."""
+        from unittest.mock import patch
+
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+
+        synthetic_bad = (
+            {
+                "club": "PSV Eindhoven",
+                "total_steps": 1,
+                "steps": [
+                    {
+                        "step_number": 1,
+                        "difficulty": "Easy",
+                        "nationality": "Netherlands",
+                        "pool_size": 2,
+                        "sample_players": ["Ruud van Nistelrooy", "Ryan Gravenberch"],
+                        "valid_players": ["Ruud van Nistelrooy", "Ryan Gravenberch"],
+                        "valid_player_ids": [3407, 478573],
+                    }
+                ],
+            },
+            None,
+        )
+
+        with patch("scripts.verify_daily_puzzles.load_passport_fc", return_value=synthetic_bad):
+            verifier.audit_passport_fc(999)
+
+        club_errors = [
+            issue
+            for issue in verifier.issues
+            if issue.get("severity") == "ERROR" and "not club-verified" in issue.get("message", "")
+        ]
+        self.assertEqual(
+            len(club_errors),
+            1,
+            f"Expected exactly 1 club-verification error for 478573, got: {verifier.issues}",
+        )
+        self.assertIn("478573", club_errors[0]["message"])
+        self.assertIn("Ryan Gravenberch", club_errors[0]["message"])
+
+        # Verify unindexed custom:player:* legend does not trigger a false club-verification error
+        verifier_ok = PuzzleVerifier(fix_mode=False, dry_run=True)
+        synthetic_unindexed = (
+            {
+                "club": "Arsenal",
+                "total_steps": 1,
+                "steps": [
+                    {
+                        "step_number": 1,
+                        "difficulty": "Easy",
+                        "nationality": "England",
+                        "pool_size": 1,
+                        "sample_players": ["Zechariah Medley"],
+                        "valid_players": ["Zechariah Medley"],
+                        "valid_player_ids": ["custom:player:zechariah-medley-england-defender"],
+                    }
+                ],
+            },
+            None,
+        )
+        with patch(
+            "scripts.verify_daily_puzzles.load_passport_fc", return_value=synthetic_unindexed
+        ):
+            verifier_ok.audit_passport_fc(998)
+
+        unindexed_errors = [
+            issue for issue in verifier_ok.issues if issue.get("severity") == "ERROR"
+        ]
+        self.assertEqual(
+            unindexed_errors,
+            [],
+            f"Unindexed custom:player:* legend should not fail club verification: {unindexed_errors}",
+        )
+
 
 class TestPlayerIdScopedAliases(unittest.TestCase):
     def test_scoped_player_id_and_player_ids_alias_support(self):
