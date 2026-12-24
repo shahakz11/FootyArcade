@@ -160,6 +160,13 @@ export function buildGoogleCalendarUrl(opts = {}) {
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(title)}&details=${enc(description)}&dates=${enc(`${_fmtDt(start)}/${_fmtDt(end)}`)}&recur=${enc('RRULE:FREQ=DAILY')}`;
 }
 
+function _resolveEntrySource(opts) {
+  const snake = typeof opts?.entry_source === 'string' ? opts.entry_source.trim() : '';
+  if (snake) return snake;
+  const camel = typeof opts?.entrySource === 'string' ? opts.entrySource.trim() : '';
+  return camel;
+}
+
 export function downloadDailyReminderIcs(opts = {}) {
   const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
   const time = normalizeReminderTime(opts.time ?? getReminderPrefs().time);
@@ -189,7 +196,10 @@ export function downloadDailyReminderIcs(opts = {}) {
     isEs ? 'Recordatorio diario descargado.' : 'Daily reminder downloaded.',
     'polite'
   );
-  trackEvent('daily_reminder_ics_download', { method: 'ics', value: time });
+  const entrySource = _resolveEntrySource(opts);
+  const eventParams = { method: 'ics', value: time };
+  if (entrySource) eventParams.entry_source = entrySource;
+  trackEvent('daily_reminder_ics_download', eventParams);
   return ics;
 }
 
@@ -207,6 +217,9 @@ export function openGoogleCalendarReminder(opts = {}) {
     isEs ? 'Abriendo Google Calendar.' : 'Opening Google Calendar.',
     'polite'
   );
-  trackEvent('daily_reminder_gcal_click', { method: 'gcal', value: time });
+  const entrySource = _resolveEntrySource(opts);
+  const eventParams = { method: 'gcal', value: time };
+  if (entrySource) eventParams.entry_source = entrySource;
+  trackEvent('daily_reminder_gcal_click', eventParams);
   return gcalUrl;
 }
