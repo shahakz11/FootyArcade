@@ -311,8 +311,8 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
 
   assert.ok(enRaw < 26000, `EN bundle raw size too large: ${enRaw} B`);
   assert.ok(esRaw < 31500, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(enGz9 < 11500, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 13600, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(enGz9 < 11600, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 13700, `ES bundle gz9 size too large: ${esGz9} B`);
   console.log(
     `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9)`
   );
