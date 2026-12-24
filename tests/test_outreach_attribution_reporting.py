@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Unit tests for outreach attribution fetching and Stitch Loop stream reporting."""
 
+import http.server
 import io
 import json
 import os
+import re
+import subprocess
 import sys
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -206,6 +210,185 @@ class TestOutreachAttributionReporting(unittest.TestCase):
         self.assertEqual(attr["totals"]["game_starts"], 5)
         self.assertEqual(attr["totals"]["press_kit_downloads"], 3)
         self.assertEqual(attr["top_partners"][0]["utm_source"], "the_athletic")
+
+
+class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
+    ROLLUP_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "daily_outreach_attribution_rollup.yml"
+    DISCOVERY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rollup_text = cls.ROLLUP_WORKFLOW.read_text(encoding="utf-8")
+        cls.discovery_text = cls.DISCOVERY_WORKFLOW.read_text(encoding="utf-8")
+
+    def _extract_inline_python(self) -> str:
+        match = re.search(
+            r"python3 - <<'PY'\n(.*?)\n\s+PY\b",
+            self.rollup_text,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(match, "Could not locate inline Python script in rollup workflow")
+        assert match is not None
+        lines = match.group(1).splitlines()
+        indents = [len(line) - len(line.lstrip(" ")) for line in lines if line.strip()]
+        min_indent = min(indents) if indents else 0
+        return "\n".join(line[min_indent:] if len(line) >= min_indent else "" for line in lines)
+
+    def _run_workflow_script(self, env_overrides: dict[str, str]) -> subprocess.CompletedProcess:
+        script = self._extract_inline_python()
+        env = {
+            "PATH": os.environ.get("PATH", ""),
+            "PYTHONPATH": str(REPO_ROOT),
+            "GITHUB_EVENT_NAME": "schedule",
+            "INPUT_DRY_RUN": "",
+            "ADMIN_API_TOKEN": "",
+            "PLAYMAKER_ANALYTICS_WEBHOOK_URL": "",
+            "OUTREACH_WEBAPP_URL": "",
+            "OUTREACH_API_TOKEN": "",
+            **env_overrides,
+        }
+        return subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_secret_naming_and_script_properties_documentation(self):
+        self.assertIn("OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}", self.rollup_text)
+        self.assertNotIn("secrets.OUTREACH_WEBHOOK_URL", self.rollup_text)
+        self.assertIn("Apps Script Script Properties", self.rollup_text)
+        self.assertIn("OUTREACH_WEBHOOK_URL", self.rollup_text)
+
+    def test_cron_schedule_staggered_from_weekly_outreach_discovery(self):
+        rollup_crons = re.findall(r"cron:\s*['\"]([^'\"]+)['\"]", self.rollup_text)
+        discovery_crons = re.findall(r"cron:\s*['\"]([^'\"]+)['\"]", self.discovery_text)
+        self.assertEqual(rollup_crons, ["30 4 * * *"])
+        self.assertEqual(discovery_crons, ["0 4 * * 0"])
+
+        # Compare (minute, hour) UTC slots so Sunday runs never collide
+        r_min, r_hour, *_ = rollup_crons[0].split()
+        d_min, d_hour, *_ = discovery_crons[0].split()
+        self.assertNotEqual((r_min, r_hour), (d_min, d_hour))
+
+    def test_missing_admin_token_fails_closed_on_schedule_and_warns_on_dispatch(self):
+        sched = self._run_workflow_script({"GITHUB_EVENT_NAME": "schedule", "ADMIN_API_TOKEN": ""})
+        self.assertEqual(sched.returncode, 1)
+        self.assertIn("::error::", sched.stderr)
+        self.assertIn("ADMIN_API_TOKEN", sched.stderr)
+
+        dry = self._run_workflow_script(
+            {
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                "INPUT_DRY_RUN": "true",
+                "ADMIN_API_TOKEN": "",
+            }
+        )
+        self.assertEqual(dry.returncode, 0)
+        self.assertIn("Dry-run mode enabled", dry.stdout)
+
+        dispatch = self._run_workflow_script(
+            {
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                "INPUT_DRY_RUN": "false",
+                "ADMIN_API_TOKEN": "",
+            }
+        )
+        self.assertEqual(dispatch.returncode, 0)
+        self.assertIn("::warning::", dispatch.stdout)
+
+    def test_not_configured_sync_fails_closed_on_schedule_and_succeeds_when_synced(self):
+        response_state = {"payload": {}}
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                body = json.dumps(response_state["payload"]).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/exec"
+            response_state["payload"] = {
+                "status": "success",
+                "rollup": {
+                    "partnerCount": 2,
+                    "segmentCount": 3,
+                    "totals": {
+                        "cookieless_landings": 5,
+                        "consented_visits": 2,
+                        "game_starts": 1,
+                        "press_kit_downloads": 0,
+                    },
+                    "sync": {"synced": False, "reason": "not_configured"},
+                },
+            }
+
+            sched = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": "super-secret-admin-tok",
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/secret-app/exec",
+                    "OUTREACH_API_TOKEN": "super-secret-outreach-tok",
+                }
+            )
+            self.assertEqual(sched.returncode, 1)
+            self.assertIn("::error::", sched.stderr)
+            self.assertIn("OUTREACH_WEBHOOK_URL", sched.stderr)
+            self.assertIn("Apps Script Script Properties", sched.stderr)
+            for secret_val in (
+                "super-secret-admin-tok",
+                "super-secret-outreach-tok",
+                "secret-app",
+            ):
+                self.assertNotIn(secret_val, sched.stdout)
+                self.assertNotIn(secret_val, sched.stderr)
+
+            dispatch = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "workflow_dispatch",
+                    "ADMIN_API_TOKEN": "super-secret-admin-tok",
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                }
+            )
+            self.assertEqual(dispatch.returncode, 0)
+            self.assertIn("::warning::", dispatch.stdout)
+            self.assertNotIn("super-secret-admin-tok", dispatch.stdout)
+
+            response_state["payload"]["rollup"]["sync"] = {"synced": True}
+            ok_sched = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": "super-secret-admin-tok",
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/secret-app/exec",
+                    "OUTREACH_API_TOKEN": "super-secret-outreach-tok",
+                }
+            )
+            self.assertEqual(ok_sched.returncode, 0)
+            self.assertIn("synced=True", ok_sched.stdout)
+            for secret_val in (
+                "super-secret-admin-tok",
+                "super-secret-outreach-tok",
+                "secret-app",
+            ):
+                self.assertNotIn(secret_val, ok_sched.stdout)
+                self.assertNotIn(secret_val, ok_sched.stderr)
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

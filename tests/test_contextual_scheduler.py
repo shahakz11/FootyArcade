@@ -2249,6 +2249,161 @@ class TestContextualScheduler(unittest.TestCase):
             f"Expected El Clásico (2027-05-09) passport_fc alignment, got #{clasico_pfc}",
         )
 
+    def test_multi_entity_freeze_extraction_and_audit_detection(self):
+        """Verifies _entities_for_puzzle and audit_schedule_freeze for anyone_but, linem_up_club, and this_and_that."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+
+        # 1. Verify _entities_for_puzzle returns multi-entity tuples and _entity_for_puzzle returns primary
+        ab_entities = cps._entities_for_puzzle("anyone_but", 1, meta)
+        self.assertEqual(len(ab_entities), 3)
+        self.assertTrue(all(b == "anyone_but_table_label" for b, _, _ in ab_entities))
+        self.assertEqual(cps._entity_for_puzzle("anyone_but", 1, meta), ab_entities[0])
+
+        lu_entities = cps._entities_for_puzzle("linem_up", 1, meta)
+        self.assertEqual(len(lu_entities), 3)
+        self.assertEqual(lu_entities[0][0], "linem_up")
+        self.assertEqual([b for b, _, _ in lu_entities[1:]], ["linem_up_club", "linem_up_club"])
+        self.assertEqual(cps._entity_for_puzzle("linem_up", 1, meta), lu_entities[0])
+
+        tat_entities = cps._entities_for_puzzle("this_and_that", 1, meta)
+        self.assertEqual(len(tat_entities), 2)
+        self.assertTrue(all(b == "this_and_that_statement" for b, _, _ in tat_entities))
+        self.assertEqual(cps._entity_for_puzzle("this_and_that", 1, meta), tat_entities[0])
+
+        # Verify all 11 buckets are configured and linem_up_club uses club_secondary
+        self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 11)
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["entity_type"], "club_secondary")
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["min_days"], 3)
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up"]["min_days"], 40)
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["anyone_but_table_label"]["min_days"], 14)
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["this_and_that_statement"]["min_days"], 7)
+
+        # Build a clean 365-day fresh ledger and confirm zero violations across all 11 buckets
+        fresh_ledger = build_schedule_ledger(
+            total_days=365, freeze_before="2026-07-26", existing_ledger={}
+        )
+        valid, issues = audit_schedule_freeze(fresh_ledger, entity_freeze_after="2026-07-26")
+        self.assertTrue(valid, f"Fresh 365-day ledger violated multi-entity freeze: {issues}")
+        dates = sorted(fresh_ledger.keys())
+
+        # 2. Inject an anyone_but_table_label repeat within 2 days (< 14d) using two distinct puzzles sharing a label
+        ab_by_label = {}
+        for pnum, labels in meta["puzzle_to_anyone_but_labels"].items():
+            for lbl in labels:
+                ab_by_label.setdefault(lbl, []).append(pnum)
+        ab_dup_pair = next((pnums[:2] for pnums in ab_by_label.values() if len(pnums) >= 2), None)
+        self.assertIsNotNone(ab_dup_pair, "Expected at least one shared anyone_but table_label")
+        mutated_ab = json.loads(json.dumps(fresh_ledger))
+        mutated_ab[dates[10]]["puzzles"]["anyone_but"] = ab_dup_pair[0]
+        mutated_ab[dates[12]]["puzzles"]["anyone_but"] = ab_dup_pair[1]
+        ab_valid, ab_viols = audit_schedule_freeze(mutated_ab, entity_freeze_after="2026-07-26")
+        self.assertFalse(
+            ab_valid, "Audit must fail when anyone_but table_label repeats within 14 days"
+        )
+        self.assertTrue(
+            any("Entity Freeze Violation in anyone_but_table_label" in v for v in ab_viols),
+            f"Expected anyone_but_table_label violation, got: {ab_viols}",
+        )
+
+        # 3. Inject a linem_up_club repeat within 1 day (< 3d) using two distinct clash pairs sharing one club
+        lu_dup_pair = None
+        for _club, pnums in meta["linem_up_club_puzzles"].items():
+            for i in range(len(pnums)):
+                for j in range(i + 1, len(pnums)):
+                    if (
+                        meta["puzzle_to_linem_up_clash"][pnums[i]]
+                        != meta["puzzle_to_linem_up_clash"][pnums[j]]
+                    ):
+                        lu_dup_pair = (pnums[i], pnums[j])
+                        break
+                if lu_dup_pair:
+                    break
+            if lu_dup_pair:
+                break
+        self.assertIsNotNone(
+            lu_dup_pair, "Expected two distinct linem_up clash pairs sharing a club"
+        )
+        mutated_lu = json.loads(json.dumps(fresh_ledger))
+        mutated_lu[dates[10]]["puzzles"]["linem_up"] = lu_dup_pair[0]
+        mutated_lu[dates[11]]["puzzles"]["linem_up"] = lu_dup_pair[1]
+        lu_valid, lu_viols = audit_schedule_freeze(mutated_lu, entity_freeze_after="2026-07-26")
+        self.assertFalse(lu_valid, "Audit must fail when a linem_up club repeats within 3 days")
+        self.assertTrue(
+            any("Entity Freeze Violation in linem_up_club" in v for v in lu_viols),
+            f"Expected linem_up_club violation, got: {lu_viols}",
+        )
+
+        # 4. Inject a this_and_that_statement repeat within 2 days (< 7d) using two distinct puzzles sharing a statement
+        tat_by_stmt = {}
+        for pnum, stmts in meta["puzzle_to_this_and_that_statements"].items():
+            for stmt in stmts:
+                tat_by_stmt.setdefault(stmt, []).append(pnum)
+        tat_dup_pair = next((pnums[:2] for pnums in tat_by_stmt.values() if len(pnums) >= 2), None)
+        self.assertIsNotNone(tat_dup_pair, "Expected at least one shared this_and_that statement")
+        mutated_tat = json.loads(json.dumps(fresh_ledger))
+        mutated_tat[dates[10]]["puzzles"]["this_and_that"] = tat_dup_pair[0]
+        mutated_tat[dates[12]]["puzzles"]["this_and_that"] = tat_dup_pair[1]
+        tat_valid, tat_viols = audit_schedule_freeze(mutated_tat, entity_freeze_after="2026-07-26")
+        self.assertFalse(
+            tat_valid, "Audit must fail when a this_and_that statement repeats within 7 days"
+        )
+        self.assertTrue(
+            any("Entity Freeze Violation in this_and_that_statement" in v for v in tat_viols),
+            f"Expected this_and_that_statement violation, got: {tat_viols}",
+        )
+
+    def test_per_bucket_enforce_after_and_post_cutoff_ledger_invariants(self):
+        """Verifies per-bucket enforce_after cutoff semantics and zero post-cutoff repeats in committed ledger."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        cutoff_str = cps.MULTI_ENTITY_FREEZE_CUTOFF.isoformat()
+
+        # 1. Committed ledger must have zero repeats under configured windows after MULTI_ENTITY_FREEZE_CUTOFF
+        target_windows = {
+            "anyone_but_table_label": 14,
+            "linem_up_club": 3,
+            "linem_up": 40,
+            "this_and_that_statement": 7,
+        }
+        last_seen = {b: {} for b in target_windows}
+        for idx, d_str in enumerate(sorted(self.ledger.keys())):
+            puzzles = self.ledger[d_str]["puzzles"]
+            for gid in ("anyone_but", "linem_up", "this_and_that"):
+                for bucket, key, label in cps._entities_for_puzzle(gid, puzzles[gid], meta):
+                    if bucket not in target_windows:
+                        continue
+                    prev = last_seen[bucket].get(key)
+                    if prev is not None and d_str > cutoff_str:
+                        diff = idx - prev
+                        self.assertGreaterEqual(
+                            diff,
+                            target_windows[bucket],
+                            f"{bucket} '{label}' repeated after {diff}d on {d_str} "
+                            f"(required >={target_windows[bucket]}d)",
+                        )
+                    last_seen[bucket][key] = idx
+
+        # 2. Per-bucket enforce_after: with default entity_freeze_after=None, injecting a repeat
+        #    on a date > MULTI_ENTITY_FREEZE_CUTOFF must fail audit_schedule_freeze.
+        tat_by_stmt = {}
+        for pnum, stmts in meta["puzzle_to_this_and_that_statements"].items():
+            for stmt in stmts:
+                tat_by_stmt.setdefault(stmt, []).append(pnum)
+        tat_dup_pair = next(pnums[:2] for pnums in tat_by_stmt.values() if len(pnums) >= 2)
+        mutated = json.loads(json.dumps(self.ledger))
+        post_dates = [d for d in sorted(mutated.keys()) if d > cutoff_str]
+        mutated[post_dates[2]]["puzzles"]["this_and_that"] = tat_dup_pair[0]
+        mutated[post_dates[3]]["puzzles"]["this_and_that"] = tat_dup_pair[1]
+        is_valid, viols = audit_schedule_freeze(mutated)
+        self.assertFalse(is_valid, "Default audit must enforce new buckets after enforce_after")
+        self.assertTrue(
+            any("Entity Freeze Violation in this_and_that_statement" in v for v in viols),
+            f"Expected this_and_that_statement violation after enforce_after, got: {viols}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

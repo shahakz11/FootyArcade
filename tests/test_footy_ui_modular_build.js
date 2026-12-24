@@ -601,18 +601,8 @@ async function verifyFootyUiApiParity() {
     const extractedPrecache = extractPrecacheFootyUiChunks(mockBuildOutputs);
     assert.deepStrictEqual(
       extractedPrecache,
-      [
-        'chunk-AAA.js',
-        'chunk-BBB.js',
-        'chunk-CCC.js',
-        'chunk-SHARED.js',
-        'modal-MOD1.js',
-        'onboarding-ONB1.js',
-        'settings-SET1.js',
-        'share-SHR1.js',
-        'stats-STA1.js',
-      ],
-      'extractPrecacheFootyUiChunks must include static + allowlisted offline-essential chunks and transitive static deps while excluding network-only/optional chunks'
+      ['chunk-AAA.js', 'chunk-BBB.js', 'chunk-CCC.js'],
+      'extractPrecacheFootyUiChunks must include only static entry chunks and transitive static deps while excluding all lazy UI and optional chunks'
     );
 
     for (const prefix of ['', '/', '../', '../../', '../../../']) {
@@ -669,7 +659,7 @@ async function verifyFootyUiApiParity() {
     );
 
     const sampleSw =
-      "const PRECACHE_ASSETS = [\n  './games.json',\n  './games/footy-ui-deferred.min.css?v=21',\n  './games/footy-ui.min.js?v=21',\n  './games/chunks/chunk-OLD.js',\n  './games/footy-lobby.min.js?v=21',\n  './games/footy-pass-and-play.min.js?v=21',\n];\n";
+      "const PRECACHE_ASSETS = [\n  './games.json',\n  './games/footy-ui.min.css?v=21',\n  './games/footy-ui.min.js?v=21',\n  './games/chunks/chunk-OLD.js',\n  './games/footy-lobby.min.js?v=21',\n];\n";
     const syncedSw = await syncStaticChunksInSwSource(sampleSw, extractedPrecache);
     for (const chunk of extractedPrecache) {
       assert.ok(
@@ -679,6 +669,12 @@ async function verifyFootyUiApiParity() {
     }
     assert.ok(!syncedSw.includes('chunk-OLD.js'), 'synced sw.js must remove stale chunk-OLD.js');
     for (const excluded of [
+      'chunk-SHARED.js',
+      'modal-MOD1.js',
+      'onboarding-ONB1.js',
+      'settings-SET1.js',
+      'share-SHR1.js',
+      'stats-STA1.js',
       'var-LAZY.js',
       'feedback-LAZY.js',
       'challenge-LAZY.js',
@@ -686,6 +682,25 @@ async function verifyFootyUiApiParity() {
       'scorecard-image-LAZY.js',
     ]) {
       assert.ok(!syncedSw.includes(excluded), `synced sw.js must exclude ${excluded}`);
+    }
+
+    const repoSw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+    const repoPrecacheMatch = repoSw.match(/const\s+PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+    assert.ok(repoPrecacheMatch, 'sw.js must define PRECACHE_ASSETS');
+    const repoPrecacheEntries = [...repoPrecacheMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    assert.ok(
+      !repoPrecacheEntries.some((entry) => entry.includes('footy-ui-deferred.min.css')),
+      'sw.js PRECACHE_ASSETS must exclude footy-ui-deferred.min.css'
+    );
+    assert.ok(
+      !repoPrecacheEntries.some((entry) => entry.includes('footy-pass-and-play.min.js')),
+      'sw.js PRECACHE_ASSETS must exclude footy-pass-and-play.min.js'
+    );
+    for (const lazyPrefix of ['modal-', 'onboarding-', 'settings-', 'share-', 'stats-']) {
+      assert.ok(
+        !repoPrecacheEntries.some((entry) => entry.includes(`/games/chunks/${lazyPrefix}`)),
+        `sw.js PRECACHE_ASSETS must exclude lazy ${lazyPrefix}*.js chunks`
+      );
     }
   }
 

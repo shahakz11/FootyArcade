@@ -41,6 +41,10 @@ DEFAULT_START_DATE = datetime.date(2026, 7, 27)
 # without retroactively flagging legacy pre-entity-freeze repeats.
 LEGACY_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 19)
 
+# Rollout cutoff for multi-entity freeze buckets (anyone_but_table_label, linem_up_club,
+# this_and_that_statement) so already-published dates through this cutoff are preserved verbatim.
+MULTI_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 24)
+
 # Legacy pre-launch filler offsets for historical dates prior to launch when no existing ledger exists
 PRE_LAUNCH_FILLERS = {"club_connect": 121, "player_chain": 131, "passport_fc": 141}
 
@@ -72,6 +76,11 @@ ENTITY_FREEZE_CONFIG = {
         "entity_type": "clash_pair",
         "min_days": 40,  # 152 unique canonical club clash pairs across 360 puzzles
     },
+    "linem_up_club": {
+        "entity_type": "club_secondary",
+        "min_days": 3,  # 63 unique clubs, max freq 72 (manchester city) -> 5d theoretical ceiling
+        "enforce_after": MULTI_ENTITY_FREEZE_CUTOFF,
+    },
     "top_scorers": {
         "entity_type": "club",
         "min_days": FREEZE_DAYS,  # 262 unique club targets (+ 98 competition targets)
@@ -79,6 +88,16 @@ ENTITY_FREEZE_CONFIG = {
     "transfer_destination": {
         "entity_type": "player",
         "min_days": FREEZE_DAYS,  # 360 unique player transfer paths
+    },
+    "anyone_but_table_label": {
+        "entity_type": "table_label",
+        "min_days": 14,  # 540 unique table labels across 360 puzzles, max freq 12 -> 30d ceiling
+        "enforce_after": MULTI_ENTITY_FREEZE_CUTOFF,
+    },
+    "this_and_that_statement": {
+        "entity_type": "statement",
+        "min_days": 7,  # 79 unique statements across 360 puzzles, max freq 29 -> 12d ceiling
+        "enforce_after": MULTI_ENTITY_FREEZE_CUTOFF,
     },
 }
 
@@ -433,6 +452,8 @@ def load_puzzle_metadata(base_dir=None):
     linem_up_comp_puzzles = defaultdict(list)
     puzzle_to_linem_up_clash = {}
     puzzle_to_linem_up_clash_raw = {}
+    puzzle_to_linem_up_clubs = {}
+    puzzle_to_linem_up_clubs_raw = {}
 
     destination_club_puzzles = defaultdict(list)
     destination_pair_puzzles = defaultdict(list)
@@ -453,10 +474,12 @@ def load_puzzle_metadata(base_dir=None):
     anyone_but_dual_club_puzzles = defaultdict(list)
     anyone_but_puzzle_clubs_raw = defaultdict(set)
     anyone_but_puzzle_pairs_raw = defaultdict(set)
+    puzzle_to_anyone_but_labels = defaultdict(list)
 
     this_and_that_club_puzzles = defaultdict(list)
     this_and_that_pair_puzzles = defaultdict(list)
     this_and_that_puzzle_clubs_raw = defaultdict(set)
+    puzzle_to_this_and_that_statements = defaultdict(list)
 
     # 1. daily_transfer_games.csv (top_transfers odd slots + club_connect)
     transfers_path = os.path.join(root, "daily_transfer_games.csv")
@@ -541,9 +564,18 @@ def load_puzzle_metadata(base_dir=None):
                     puzzle_to_linem_up_clash_raw[pnum] = f"{raw_pair[0]} vs {raw_pair[1]}"
                     if pnum not in linem_up_clash_puzzles[clash_key]:
                         linem_up_clash_puzzles[clash_key].append(pnum)
-                for c in (home, away):
-                    if c and pnum not in linem_up_club_puzzles[c]:
-                        linem_up_club_puzzles[c].append(pnum)
+                lu_clubs = []
+                lu_clubs_raw = {}
+                for canon_c, raw_c in ((home, raw_home), (away, raw_away)):
+                    if canon_c:
+                        if canon_c not in lu_clubs:
+                            lu_clubs.append(canon_c)
+                            lu_clubs_raw[canon_c] = raw_c or canon_c
+                        if pnum not in linem_up_club_puzzles[canon_c]:
+                            linem_up_club_puzzles[canon_c].append(pnum)
+                if lu_clubs:
+                    puzzle_to_linem_up_clubs[pnum] = tuple(lu_clubs)
+                    puzzle_to_linem_up_clubs_raw[pnum] = lu_clubs_raw
                 if comp and pnum not in linem_up_comp_puzzles[comp]:
                     linem_up_comp_puzzles[comp].append(pnum)
 
@@ -656,6 +688,8 @@ def load_puzzle_metadata(base_dir=None):
                 lbl = (r.get("table_label") or "").strip()
                 if not lbl:
                     continue
+                if lbl not in puzzle_to_anyone_but_labels[pnum]:
+                    puzzle_to_anyone_but_labels[pnum].append(lbl)
                 m_both = re.match(r"^Played for BOTH (.+?) & (.+)$", lbl)
                 if m_both:
                     c1 = canonicalize_club_name(m_both.group(1))
@@ -704,6 +738,8 @@ def load_puzzle_metadata(base_dir=None):
                 pnum = int(r.get("game_day", 1))
                 for col in ("statement_a", "statement_b"):
                     stmt = (r.get(col) or "").strip()
+                    if stmt and stmt not in puzzle_to_this_and_that_statements[pnum]:
+                        puzzle_to_this_and_that_statements[pnum].append(stmt)
                     m_pf = re.match(r"^Played for (.+)$", stmt)
                     if m_pf:
                         c = canonicalize_club_name(m_pf.group(1))
@@ -785,6 +821,8 @@ def load_puzzle_metadata(base_dir=None):
         "linem_up_comp_puzzles": dict(linem_up_comp_puzzles),
         "puzzle_to_linem_up_clash": puzzle_to_linem_up_clash,
         "puzzle_to_linem_up_clash_raw": puzzle_to_linem_up_clash_raw,
+        "puzzle_to_linem_up_clubs": puzzle_to_linem_up_clubs,
+        "puzzle_to_linem_up_clubs_raw": puzzle_to_linem_up_clubs_raw,
         "destination_club_puzzles": dict(destination_club_puzzles),
         "destination_pair_puzzles": dict(destination_pair_puzzles),
         "puzzle_to_destination_clubs": puzzle_to_destination_clubs,
@@ -802,59 +840,99 @@ def load_puzzle_metadata(base_dir=None):
         "anyone_but_dual_club_puzzles": dict(anyone_but_dual_club_puzzles),
         "puzzle_to_anyone_but_clubs": puzzle_to_anyone_but_clubs,
         "puzzle_to_anyone_but_pairs": puzzle_to_anyone_but_pairs,
+        "puzzle_to_anyone_but_labels": {
+            pnum: tuple(labels) for pnum, labels in puzzle_to_anyone_but_labels.items()
+        },
         "this_and_that_club_puzzles": dict(this_and_that_club_puzzles),
         "this_and_that_pair_puzzles": dict(this_and_that_pair_puzzles),
         "puzzle_to_this_and_that_clubs": puzzle_to_this_and_that_clubs,
+        "puzzle_to_this_and_that_statements": {
+            pnum: tuple(stmts) for pnum, stmts in puzzle_to_this_and_that_statements.items()
+        },
     }
 
 
-def _entity_for_puzzle(game_id, pnum, metadata):
+def _entities_for_puzzle(game_id, pnum, metadata):
     """
-    Return (entity_bucket, entity_key, entity_label) for a (game_id, pnum) pair,
-    or (None, None, None) if the game does not track featured-entity freezes.
+    Return a list of (entity_bucket, entity_key, entity_label) tuples tracked for a
+    (game_id, pnum) pair, or [] if the game does not track featured-entity freezes.
     """
     if game_id == "club_connect":
-        canon = metadata["puzzle_to_transfer_club"].get(pnum)
-        raw = metadata["puzzle_to_transfer_club_raw"].get(pnum, canon)
-        return ("club_connect", canon, raw) if canon else (None, None, None)
+        canon = metadata.get("puzzle_to_transfer_club", {}).get(pnum)
+        raw = metadata.get("puzzle_to_transfer_club_raw", {}).get(pnum, canon)
+        return [("club_connect", canon, raw)] if canon else []
 
     if game_id == "top_transfers":
         if pnum % 2 == 1:
-            canon = metadata["puzzle_to_transfer_club"].get(pnum)
-            raw = metadata["puzzle_to_transfer_club_raw"].get(pnum, canon)
-            return ("top_transfers_club", canon, raw) if canon else (None, None, None)
-        canon = metadata["puzzle_to_transfer_nat"].get(pnum)
-        raw = metadata["puzzle_to_transfer_nat_raw"].get(pnum, canon)
-        return ("top_transfers_nationality", canon, raw) if canon else (None, None, None)
+            canon = metadata.get("puzzle_to_transfer_club", {}).get(pnum)
+            raw = metadata.get("puzzle_to_transfer_club_raw", {}).get(pnum, canon)
+            return [("top_transfers_club", canon, raw)] if canon else []
+        canon = metadata.get("puzzle_to_transfer_nat", {}).get(pnum)
+        raw = metadata.get("puzzle_to_transfer_nat_raw", {}).get(pnum, canon)
+        return [("top_transfers_nationality", canon, raw)] if canon else []
 
     if game_id == "passport_fc":
-        canon = metadata["puzzle_to_passport_club"].get(pnum)
-        raw = metadata["puzzle_to_passport_club_raw"].get(pnum, canon)
-        return ("passport_fc", canon, raw) if canon else (None, None, None)
+        canon = metadata.get("puzzle_to_passport_club", {}).get(pnum)
+        raw = metadata.get("puzzle_to_passport_club_raw", {}).get(pnum, canon)
+        return [("passport_fc", canon, raw)] if canon else []
 
     if game_id == "played_with":
         mystery_id = metadata.get("puzzle_to_played_with_mystery_id", {}).get(pnum)
         mystery_name = metadata.get("puzzle_to_played_with_mystery_name", {}).get(pnum, mystery_id)
-        return ("played_with", mystery_id, mystery_name) if mystery_id else (None, None, None)
+        return [("played_with", mystery_id, mystery_name)] if mystery_id else []
 
     if game_id == "linem_up":
+        entities = []
         clash_key = metadata.get("puzzle_to_linem_up_clash", {}).get(pnum)
         raw_clash = metadata.get("puzzle_to_linem_up_clash_raw", {}).get(pnum)
         if not raw_clash and clash_key:
             raw_clash = " vs ".join(clash_key)
-        return ("linem_up", clash_key, raw_clash) if clash_key else (None, None, None)
+        if clash_key:
+            entities.append(("linem_up", clash_key, raw_clash))
+        raw_clubs = metadata.get("puzzle_to_linem_up_clubs_raw", {}).get(pnum, {})
+        for canon_club in metadata.get("puzzle_to_linem_up_clubs", {}).get(pnum, ()):
+            if canon_club:
+                entities.append(
+                    ("linem_up_club", canon_club, raw_clubs.get(canon_club, canon_club))
+                )
+        return entities
 
     if game_id == "top_scorers":
         canon = metadata.get("puzzle_to_scorers_club", {}).get(pnum)
         raw = metadata.get("puzzle_to_scorers_club_raw", {}).get(pnum, canon)
-        return ("top_scorers", canon, raw) if canon else (None, None, None)
+        return [("top_scorers", canon, raw)] if canon else []
 
     if game_id == "transfer_destination":
         pid = metadata.get("puzzle_to_destination_player_id", {}).get(pnum)
         pname = metadata.get("puzzle_to_destination_player_name", {}).get(pnum, pid)
-        return ("transfer_destination", pid, pname) if pid else (None, None, None)
+        return [("transfer_destination", pid, pname)] if pid else []
 
-    return (None, None, None)
+    if game_id == "anyone_but":
+        entities = []
+        for lbl in metadata.get("puzzle_to_anyone_but_labels", {}).get(pnum, ()):
+            norm_lbl = _normalize_text(lbl)
+            if norm_lbl:
+                entities.append(("anyone_but_table_label", norm_lbl, lbl))
+        return entities
+
+    if game_id == "this_and_that":
+        entities = []
+        for stmt in metadata.get("puzzle_to_this_and_that_statements", {}).get(pnum, ()):
+            norm_stmt = _normalize_text(stmt)
+            if norm_stmt:
+                entities.append(("this_and_that_statement", norm_stmt, stmt))
+        return entities
+
+    return []
+
+
+def _entity_for_puzzle(game_id, pnum, metadata):
+    """
+    Return the primary (entity_bucket, entity_key, entity_label) tuple for a
+    (game_id, pnum) pair, or (None, None, None) if the game does not track freezes.
+    """
+    entities = _entities_for_puzzle(game_id, pnum, metadata)
+    return entities[0] if entities else (None, None, None)
 
 
 def _build_fixture_lookahead_index(fixtures_map, start_date, total_days):
@@ -1133,42 +1211,11 @@ def build_schedule_ledger(
 
     # State tracking
     last_used_puzzles = {gid: {} for gid in game_ids}
-    last_used_clubs = {
-        "club_connect": {},
-        "top_transfers": {},
-        "passport_fc": {},
-        "top_scorers": {},
-    }
-    last_used_nationalities = {
-        "top_transfers": {},
-    }
-    last_used_players = {
-        "played_with": {},
-        "transfer_destination": {},
-    }
-    last_used_clashes = {
-        "linem_up": {},
-    }
+    last_used_entities = {bucket: {} for bucket in ENTITY_FREEZE_CONFIG}
     last_featured_derby = {}
 
     def _entity_store(bucket):
-        if bucket == "club_connect":
-            return last_used_clubs["club_connect"]
-        if bucket == "top_transfers_club":
-            return last_used_clubs["top_transfers"]
-        if bucket == "passport_fc":
-            return last_used_clubs["passport_fc"]
-        if bucket == "top_scorers":
-            return last_used_clubs["top_scorers"]
-        if bucket == "top_transfers_nationality":
-            return last_used_nationalities["top_transfers"]
-        if bucket == "played_with":
-            return last_used_players["played_with"]
-        if bucket == "transfer_destination":
-            return last_used_players["transfer_destination"]
-        if bucket == "linem_up":
-            return last_used_clashes["linem_up"]
-        return None
+        return last_used_entities.get(bucket)
 
     # Precompute upcoming fixture entity lookahead index and dynamically derive
     # reserved fixture clubs from fixtures_map (covering all scheduled non-intl clubs).
@@ -1218,10 +1265,10 @@ def build_schedule_ledger(
             last_used_puzzles[gid][pnum] = d_idx
             last_historical_pnum[gid] = pnum
 
-            bucket, entity_key, _ = _entity_for_puzzle(gid, pnum, metadata)
-            store = _entity_store(bucket)
-            if store is not None and entity_key:
-                store[entity_key] = d_idx
+            for bucket, entity_key, _ in _entities_for_puzzle(gid, pnum, metadata):
+                store = _entity_store(bucket)
+                if store is not None and entity_key:
+                    store[entity_key] = d_idx
 
         ledger[d_str] = day_entry
 
@@ -1264,7 +1311,7 @@ def build_schedule_ledger(
             if last_p is not None and (day_idx - last_p) < FREEZE_DAYS:
                 return False
 
-            bucket, entity_key, _ = _entity_for_puzzle(game_id, pnum, metadata)
+            entities = _entities_for_puzzle(game_id, pnum, metadata)
 
             # 2. On non-matchday rotation passes (including matchday fallbacks),
             #    reserve dynamically derived fixture clubs and enforce per-mode
@@ -1276,12 +1323,13 @@ def build_schedule_ledger(
                     and (game_id == "club_connect" or pnum % 2 == 1)
                 ):
                     return False
-                if (
-                    bucket
-                    and entity_key
-                    and entity_key in upcoming_fixture_entities[day_idx].get(bucket, ())
-                ):
-                    return False
+                for bucket, entity_key, _ in entities:
+                    if (
+                        bucket
+                        and entity_key
+                        and entity_key in upcoming_fixture_entities[day_idx].get(bucket, ())
+                    ):
+                        return False
                 if game_id in pair_club_lookahead:
                     pc_cfg = pair_club_lookahead[game_id]
                     p_clubs = pc_cfg["puzzle_to_clubs"].get(pnum)
@@ -1310,14 +1358,16 @@ def build_schedule_ledger(
             if game_id == "top_transfers" and target_club and pnum % 2 == 0:
                 return False
 
-            # 4. Entity repeat freeze enforcement (clubs & nationalities)
+            # 4. Entity repeat freeze enforcement across all tracked entities for this puzzle
             if enforce_entity_freeze:
-                if bucket and entity_key:
-                    min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
-                    store = _entity_store(bucket)
-                    last_e = store.get(entity_key)
-                    if last_e is not None and (day_idx - last_e) < min_gap:
-                        return False
+                for bucket, entity_key, _ in entities:
+                    if bucket and entity_key:
+                        min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
+                        store = _entity_store(bucket)
+                        if store is not None:
+                            last_e = store.get(entity_key)
+                            if last_e is not None and (day_idx - last_e) < min_gap:
+                                return False
 
             return True
 
@@ -1482,10 +1532,10 @@ def build_schedule_ledger(
 
         def record_selection(game_id, pnum):
             last_used_puzzles[game_id][pnum] = day_idx
-            bucket, entity_key, _ = _entity_for_puzzle(game_id, pnum, metadata)
-            store = _entity_store(bucket)
-            if store is not None and entity_key:
-                store[entity_key] = day_idx
+            for bucket, entity_key, _ in _entities_for_puzzle(game_id, pnum, metadata):
+                store = _entity_store(bucket)
+                if store is not None and entity_key:
+                    store[entity_key] = day_idx
             day_entry["puzzles"][game_id] = pnum
 
         def select_from_rotation(game_id, preferred_parity=None):
@@ -1677,13 +1727,14 @@ def build_schedule_ledger(
                     enforce_entity_freeze=False,
                 ):
                     continue
-                bucket, entity_key, _ = _entity_for_puzzle(game_id, candidate, metadata)
-                store = _entity_store(bucket)
-                last_e = (
-                    store.get(entity_key, -(10**9))
-                    if (store is not None and entity_key)
-                    else -(10**9)
-                )
+                entities = _entities_for_puzzle(game_id, candidate, metadata)
+                last_e = -(10**9)
+                for bucket, entity_key, _ in entities:
+                    store = _entity_store(bucket)
+                    if store is not None and entity_key:
+                        e_last = store.get(entity_key, -(10**9))
+                        if e_last > last_e:
+                            last_e = e_last
                 lru_candidates.append((last_e, idx_pos, candidate))
 
             if lru_candidates:
@@ -2089,6 +2140,17 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
         if entity_freeze_after is not None
         else LEGACY_ENTITY_FREEZE_CUTOFF
     )
+    bucket_cutoffs = {}
+    for bucket, cfg in ENTITY_FREEZE_CONFIG.items():
+        if entity_freeze_after is not None:
+            bucket_cutoffs[bucket] = cutoff_date
+        else:
+            bucket_enforce_after = cfg.get("enforce_after")
+            bucket_cutoffs[bucket] = (
+                _parse_date(bucket_enforce_after)
+                if bucket_enforce_after is not None
+                else LEGACY_ENTITY_FREEZE_CUTOFF
+            )
 
     sorted_dates = sorted(ledger.keys())
     print(
@@ -2131,20 +2193,21 @@ def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path
                     )
             last_seen_puzzles[g][pnum] = day_idx
 
-            # 2. Entity repeat freeze (seeded on all dates; enforced for dates > cutoff_date)
-            bucket, entity_key, entity_label = _entity_for_puzzle(g, pnum, metadata)
-            if bucket and entity_key:
-                min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
-                last_entity_day = last_seen_entities[bucket].get(entity_key)
-                if last_entity_day is not None and current_date > cutoff_date:
-                    diff = day_idx - last_entity_day
-                    if diff < min_gap:
-                        issues.append(
-                            f"🚨 Entity Freeze Violation in {bucket} on {date_str}: "
-                            f"'{entity_label}' (Puzzle #{pnum}) repeated after only {diff} days! "
-                            f"(Required: >={min_gap})"
-                        )
-                last_seen_entities[bucket][entity_key] = day_idx
+            # 2. Entity repeat freeze (seeded on all dates; enforced for dates > bucket cutoff)
+            for bucket, entity_key, entity_label in _entities_for_puzzle(g, pnum, metadata):
+                if bucket and entity_key:
+                    min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
+                    effective_cutoff = bucket_cutoffs.get(bucket, cutoff_date)
+                    last_entity_day = last_seen_entities[bucket].get(entity_key)
+                    if last_entity_day is not None and current_date > effective_cutoff:
+                        diff = day_idx - last_entity_day
+                        if diff < min_gap:
+                            issues.append(
+                                f"🚨 Entity Freeze Violation in {bucket} on {date_str}: "
+                                f"'{entity_label}' (Puzzle #{pnum}) repeated after only {diff} days! "
+                                f"(Required: >={min_gap})"
+                            )
+                    last_seen_entities[bucket][entity_key] = day_idx
 
     if issues:
         print(f"❌ Audit Failed! Found {len(issues)} freeze or assignment issues:")

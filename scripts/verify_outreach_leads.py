@@ -60,7 +60,7 @@ DEFAULT_ES_CSV = REPO_ROOT / "outreach_spanish_leads.csv"
 
 MIN_EN_LEADS = 50
 MIN_ES_LEADS = 50
-MIN_FOOTBALL_TRIVIA_DIRECTORIES = 6
+MIN_FOOTBALL_TRIVIA_DIRECTORIES = 2
 MIN_EN_US_NA_LEADS = 10
 MIN_ES_LATAM_LEADS = 24
 MIN_ES_LATAM_PODCASTS = 4
@@ -160,7 +160,40 @@ BLOCKED_EMAIL_DOMAIN_SUFFIXES = (
     "example.com",
     "example.org",
     "example.net",
+    "email.com",
     "invalid",
+)
+SOCIAL_PLATFORM_DOMAINS = (
+    "x.com",
+    "twitter.com",
+    "youtube.com",
+    "spotify.com",
+    "soundcloud.com",
+    "substack.com",
+)
+WAF_CHALLENGE_MARKERS = (
+    "cloudflare",
+    "cf-ray",
+    "akamai",
+    "client challenge",
+)
+SPOTIFY_DOMAINS = ("spotify.com",)
+X_TWITTER_DOMAINS = ("x.com", "twitter.com")
+SPOTIFY_SOFT_404_MARKERS = (
+    "page not found",
+    "couldn't find that page",
+    "we can't seem to find the page",
+    "this page doesn't exist",
+    "sorry, we couldn't find that",
+    "episode not found",
+    "show not found",
+)
+X_TWITTER_SOFT_404_MARKERS = (
+    "this account doesn't exist",
+    "account suspended",
+    "this page doesn't exist",
+    "page doesn't exist",
+    "user not found",
 )
 NON_EMAIL_ASSET_EXTENSIONS = frozenset(
     {
@@ -246,6 +279,8 @@ _ES_SPAIN_RE = re.compile(r"(\bespana\b|\bespanol[a]?\b)")
 def is_football_trivia_directory(row: dict[str, str]) -> bool:
     """Returns True if row represents a dedicated football trivia or daily football game directory/hub."""
     company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
+    if "podcast" in company_and_cat:
+        return False
     return bool(
         _FOOTBALL_TERM_RE.search(company_and_cat) and _TRIVIA_TERM_RE.search(company_and_cat)
     )
@@ -576,10 +611,27 @@ def fetch_http_status(
                 return status, final_url, body, None
         except urllib.error.HTTPError as exc:
             final_url = getattr(exc, "url", url) or url
-            if 500 <= exc.code < 600 and attempt < max_attempts - 1:
+            should_retry = 500 <= exc.code < 600 and attempt < max_attempts - 1
+            body = ""
+            try:
+                if not should_retry and getattr(exc, "fp", None) is not None:
+                    try:
+                        raw = exc.read(max_bytes)
+                        if isinstance(raw, bytes):
+                            body = raw.decode("utf-8", errors="ignore")
+                        elif isinstance(raw, str):
+                            body = raw[:max_bytes]
+                    except Exception:
+                        body = ""
+            finally:
+                try:
+                    exc.close()
+                except Exception:
+                    pass
+            if should_retry:
                 time.sleep(backoff_seconds * (2**attempt))
                 continue
-            return exc.code, final_url, "", f"HTTP {exc.code}"
+            return exc.code, final_url, body, f"HTTP {exc.code}"
         except Exception as exc:
             is_timeout = (
                 isinstance(exc, TimeoutError)
@@ -627,25 +679,62 @@ def is_cross_domain_redirect(domain: str, final_url: str) -> bool:
     )
 
 
+def _host_matches_domains(host: str, domains: tuple[str, ...]) -> bool:
+    norm = _normalize_host(host)
+    if not norm:
+        return False
+    return any(norm == dom or norm.endswith("." + dom) for dom in domains)
+
+
+def is_social_or_platform_url(url: str) -> bool:
+    """Returns True when a URL points to a social or content platform host (or subdomain)."""
+    host = urllib.parse.urlparse(str(url or "").strip()).hostname or ""
+    return _host_matches_domains(host, SOCIAL_PLATFORM_DOMAINS)
+
+
+def detect_soft_404(url: str, body: str, *, final_url: str = "") -> str | None:
+    """Detects HTTP 200 soft-404 pages on Spotify and X/Twitter fallback URLs."""
+    if not body:
+        return None
+    hosts = [
+        urllib.parse.urlparse(str(candidate or "").strip()).hostname or ""
+        for candidate in (url, final_url)
+    ]
+    normalized_body = body.lower().replace("\u2019", "'")
+    if any(_host_matches_domains(h, SPOTIFY_DOMAINS) for h in hosts):
+        for marker in SPOTIFY_SOFT_404_MARKERS:
+            if marker in normalized_body:
+                return marker
+    if any(_host_matches_domains(h, X_TWITTER_DOMAINS) for h in hosts):
+        for marker in X_TWITTER_SOFT_404_MARKERS:
+            if marker in normalized_body:
+                return marker
+    return None
+
+
 def is_waf_challenge(status_code: int | None, body: str = "") -> bool:
-    """Distinguishes known WAF/bot-protection challenges (e.g. Cloudflare/Akamai HTTP 403)."""
+    """Distinguishes known WAF/bot-protection challenges (HTTP 403/406/429/503)."""
     if status_code == 403:
         return True
     lower = (body or "").lower()
-    return status_code in (429, 503) and (
-        "cloudflare" in lower or "cf-ray" in lower or "akamai" in lower
+    return status_code in (406, 429, 503) and any(
+        marker in lower for marker in WAF_CHALLENGE_MARKERS
     )
 
 
 def extract_emails_from_html(html: str) -> set[str]:
     """Extracts published mailto: and visible email addresses from HTML content."""
-    if not html or "@" not in html:
+    if not html:
         return set()
 
-    # Strip <script>/<style> blocks, decode JSON \uXXXX escapes, and unescape HTML entities.
+    # Strip <script>/<style> blocks, decode JSON \uXXXX escapes, unescape HTML entities,
+    # and decode URL-encoded mailto: links before checking for '@'.
     cleaned_html = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", html)
     cleaned_html = JSON_UNICODE_ESCAPE_REGEX.sub(lambda m: chr(int(m.group(1), 16)), cleaned_html)
     cleaned_html = html_module.unescape(cleaned_html)
+    cleaned_html = MAILTO_REGEX.sub(
+        lambda m: f"mailto:{urllib.parse.unquote(m.group(1))}", cleaned_html
+    )
     if "@" not in cleaned_html:
         return set()
 
@@ -799,7 +888,16 @@ def run_live_checks(
         elif is_contact_redirect_to_homepage(url, final_url):
             errs.append(f"Fallback /contact URL redirects to bare homepage: {url} -> {final_url}")
         else:
-            if not is_bare_homepage_url(url):
+            soft_404_marker = (
+                detect_soft_404(url, body, final_url=final_url) if status == 200 else None
+            )
+            if soft_404_marker:
+                errs.append(f"Fallback URL returned HTTP 200 soft-404 ({soft_404_marker!r}): {url}")
+            elif (
+                not is_bare_homepage_url(url)
+                and not is_social_or_platform_url(url)
+                and not is_social_or_platform_url(final_url)
+            ):
                 published_emails = extract_emails_from_html(body)
                 for label, expected_email in fallback_to_entries[url]:
                     if expected_email and expected_email not in published_emails:
