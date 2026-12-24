@@ -230,6 +230,8 @@ function loadClientNormalization() {
   vm.runInContext(
     `${normSrc}
 this.normalizeStr = normalizeStr;
+this.canonicalizeCountry = canonicalizeCountry;
+this.CLUB_ALIASES = CLUB_ALIASES;
 this.stripClubAffixes = stripClubAffixes;
 this.canonicalClub = canonicalClub;
 this.isClubMatch = isClubMatch;
@@ -242,6 +244,8 @@ this.evidenceMentionsClub = evidenceMentionsClub;`,
 
 const CLIENT_NORM = loadClientNormalization();
 const normalizeStr = CLIENT_NORM.normalizeStr;
+const canonicalizeCountry = CLIENT_NORM.canonicalizeCountry;
+const CLUB_ALIASES = CLIENT_NORM.CLUB_ALIASES;
 const stripClubAffixes = CLIENT_NORM.stripClubAffixes;
 const isClubMatch = CLIENT_NORM.isClubMatch;
 const evidenceMentionsClub = CLIENT_NORM.evidenceMentionsClub;
@@ -2114,7 +2118,7 @@ function testCanonicalClubAliasesExhaustive() {
     fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
   );
   const groups = cfg.clubs.groups;
-  assert.strictEqual(groups.length, 75, 'Expected 75 club groups in aliases_config.json');
+  assert.strictEqual(groups.length, 81, 'Expected 81 club groups in aliases_config.json');
 
   let aliasCount = 0;
   for (const g of groups) {
@@ -2142,7 +2146,7 @@ function testCanonicalClubAliasesExhaustive() {
       );
     }
   }
-  assert.strictEqual(aliasCount, 129, 'Expected 129 club aliases in aliases_config.json');
+  assert.strictEqual(aliasCount, 139, 'Expected 139 club aliases in aliases_config.json');
 
   // Homonyms remain strictly distinct
   assert.notStrictEqual(
@@ -2584,6 +2588,420 @@ function testHardenedFeeParsersGoalIsolationCriteriaAndAliases() {
   );
 }
 
+function testPlayerChainNationalityAndDottedTransferAliases() {
+  const { sandbox } = loadGasSandbox({});
+
+  // 1. Prompt & criteria mention national teams for player_chain
+  const pcCriteria = sandbox.getVarGameCriteria_(
+    'player_chain',
+    'Target Player: Thierry Henry',
+    'Olivier Giroud'
+  );
+  assert(
+    /national team/i.test(pcCriteria),
+    'player_chain criteria must mention national teams alongside clubs'
+  );
+  const pcPrompt = sandbox.buildVarPrompt(
+    'player_chain',
+    'Target Player: Thierry Henry',
+    'Olivier Giroud',
+    'Player Chain Step 2. Constraint: Must have played for Arsenal & France.',
+    { clubs: ['Arsenal', 'France'] }
+  );
+  assert(
+    /Required Clubs \/ National Teams/i.test(pcPrompt),
+    'buildVarPrompt must label player_chain requirements as clubs / national teams'
+  );
+
+  // 2. Server handleVarCheck accepts player_chain nationality constraints (France, Ivory Coast, Netherlands, United States)
+  const natCases = [
+    {
+      puzzleNum: 101,
+      guess: 'Olivier Giroud',
+      clubs: ['Arsenal', 'France'],
+      llm: {
+        accepted: true,
+        club: 'Arsenal',
+        nationality: 'French',
+        reason: 'Olivier Giroud played for Arsenal from 2012 to 2018.',
+      },
+      expectedNat: 'France',
+    },
+    {
+      puzzleNum: 102,
+      guess: 'Laurent Koscielny',
+      clubs: ['Arsenal', 'France'],
+      llm: {
+        accepted: true,
+        club: 'Arsenal',
+        nationality: '',
+        reason: 'French international defender who played for Arsenal.',
+      },
+      expectedNat: 'France',
+    },
+    {
+      puzzleNum: 103,
+      guess: 'Didier Drogba',
+      clubs: ['Chelsea', 'Ivory Coast'],
+      llm: {
+        accepted: true,
+        club: 'Chelsea',
+        nationality: "Côte d'Ivoire",
+        reason: 'Didier Drogba played for Chelsea and won the Champions League.',
+      },
+      expectedNat: 'Ivory Coast',
+    },
+    {
+      puzzleNum: 104,
+      guess: 'Frenkie de Jong',
+      clubs: ['Barcelona', 'Netherlands'],
+      llm: {
+        accepted: true,
+        club: 'Barcelona',
+        nationality: 'Dutch',
+        reason: 'Dutch midfielder who plays for FC Barcelona.',
+      },
+      expectedNat: 'Netherlands',
+    },
+    {
+      puzzleNum: 105,
+      guess: 'Christian Pulisic',
+      clubs: ['Chelsea', 'United States'],
+      llm: {
+        accepted: true,
+        club: 'Chelsea',
+        nationality: 'USA',
+        reason: 'Christian Pulisic played for Chelsea in the Premier League.',
+      },
+      expectedNat: 'United States',
+    },
+  ];
+  for (const tc of natCases) {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: tc.puzzleNum,
+        theme: 'Target Player: Legend',
+        guess: tc.guess,
+        clubs: tc.clubs,
+        context: `Player Chain Step 2. Constraint: Must have played for ${tc.clubs.join(' & ')}.`,
+      },
+      tc.llm
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      `server player_chain must accept ${tc.guess} for ${tc.clubs.join(' & ')}`
+    );
+    assert.strictEqual(
+      response.nationality,
+      tc.expectedNat,
+      `server player_chain must populate canonical nationality "${tc.expectedNat}" for ${tc.guess}`
+    );
+  }
+
+  // 3. Server fail-closed rejections: wrong nationality, competing multi-word country, substring traps, AS Monaco vs Monaco
+  assertRejectedCleanly(
+    'server player_chain wrong nationality (Spain for France)',
+    invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 106,
+        theme: 'Target Player: Thierry Henry',
+        guess: 'Cesc Fabregas',
+        clubs: ['Arsenal', 'France'],
+        context: 'Player Chain Step 2. Constraint: Must have played for Arsenal & France.',
+      },
+      {
+        accepted: true,
+        club: 'Arsenal',
+        nationality: 'Spain',
+        reason: 'Spanish midfielder who played for Arsenal.',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'server player_chain Northern Ireland must not satisfy Ireland',
+    invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 107,
+        theme: 'Target Player: Roy Keane',
+        guess: 'Jonny Evans',
+        clubs: ['Manchester United', 'Ireland'],
+        context:
+          'Player Chain Step 2. Constraint: Must have played for Manchester United & Ireland.',
+      },
+      {
+        accepted: true,
+        club: 'Manchester United',
+        nationality: 'Northern Ireland',
+        reason: 'Northern Ireland defender who played for Manchester United.',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'server player_chain AS Monaco must not be satisfied by country Monaco',
+    invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 108,
+        theme: 'Target Player: Thierry Henry',
+        guess: 'Monegasque Player',
+        clubs: ['AS Monaco', 'Arsenal'],
+        context: 'Player Chain Step 2. Constraint: Must have played for AS Monaco & Arsenal.',
+      },
+      {
+        accepted: true,
+        club: 'Arsenal',
+        nationality: 'Monaco',
+        reason: 'Monegasque player who played for Arsenal.',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'server player_chain Monaco club must not be satisfied by Monegasque nationality alone',
+    invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 109,
+        theme: 'Target Player: Pierre-Emerick Aubameyang',
+        guess: 'Monegasque Player',
+        clubs: ['Chelsea', 'Monaco'],
+        context: 'Player Chain Step 2. Constraint: Must have played for Chelsea & Monaco.',
+      },
+      {
+        accepted: true,
+        club: 'Chelsea',
+        nationality: 'Monegasque',
+        reason: 'Monegasque player who played for Chelsea.',
+      }
+    )
+  );
+
+  // Word-boundary unit checks on evidenceMentionsNationality_
+  assert.strictEqual(
+    sandbox.evidenceMentionsNationality_('Malik scored 10 goals for Arsenal.', 'Mali'),
+    false,
+    'Short country name Mali must not match substring inside Malik'
+  );
+  assert.strictEqual(
+    sandbox.evidenceMentionsNationality_('Northern Ireland international.', 'Ireland'),
+    false,
+    'Competing multi-word nationality Northern Ireland must not match Ireland'
+  );
+  assert.strictEqual(
+    sandbox.evidenceMentionsNationality_(
+      'Ivorian striker who won the Premier League.',
+      'Ivory Coast'
+    ),
+    true,
+    'Demonym Ivorian must match Ivory Coast on word boundary'
+  );
+
+  // 4. Client player_chain handleVarApproved accepts nationality via res.nationality & FootyUI.canonicalizeCountry
+  {
+    const handleSrc = extractFunctionFromSource('src/engines/player_chain.js', 'handleVarApproved');
+    let addCalls = 0;
+    const ctx = {
+      activeGameData: {
+        steps: [
+          { step_number: 1, active_clubs: ['Arsenal', 'France'] },
+          { step_number: 2, active_clubs: ['Chelsea', 'Ivory Coast'] },
+          { step_number: 3, active_clubs: ['Barcelona', 'Netherlands'] },
+          { step_number: 4, active_clubs: ['Chelsea', 'United States'] },
+          { step_number: 5, active_clubs: ['AS Monaco', 'Arsenal'] },
+        ],
+      },
+      activeStepIndex: 0,
+      guessedPlayers: [],
+      stepRecords: [],
+      livesCtrl: { add: () => addCalls++ },
+      wrongGuesses: { delete: () => {}, clear: () => {} },
+      document: { getElementById: () => null, querySelectorAll: () => [] },
+      FootyUI: {
+        normalizeStr,
+        canonicalizeCountry,
+        CLUB_ALIASES,
+        stripClubAffixes,
+        evidenceMentionsClub,
+        toast: () => {},
+      },
+      FootyI18n: { t: () => '' },
+      saveSessionProgress: () => {},
+      renderChainUI: () => {},
+      updateActiveStepPanel: () => {},
+      saveCurrentProgress: () => {},
+      endGame: () => {},
+    };
+    vm.createContext(ctx);
+    vm.runInContext(handleSrc, ctx);
+
+    // Wrong nationality fails closed
+    assert.strictEqual(
+      ctx.handleVarApproved('Cesc Fabregas', {
+        club: 'Arsenal',
+        nationality: 'Spain',
+        reason: 'Played for Arsenal.',
+      }),
+      false,
+      'client player_chain must reject wrong nationality'
+    );
+    assert.strictEqual(addCalls, 0);
+
+    // France via res.nationality
+    assert.strictEqual(
+      ctx.handleVarApproved('Olivier Giroud', {
+        club: 'Arsenal',
+        nationality: 'France',
+        reason: 'Played for Arsenal.',
+      }),
+      true,
+      'client player_chain must accept France via res.nationality'
+    );
+    assert.strictEqual(addCalls, 1);
+
+    // Ivory Coast via FootyUI.canonicalizeCountry("Côte d'Ivoire")
+    assert.strictEqual(
+      ctx.handleVarApproved('Didier Drogba', {
+        club: 'Chelsea',
+        nationality: "Côte d'Ivoire",
+        reason: 'Played for Chelsea.',
+      }),
+      true,
+      'client player_chain must accept Ivory Coast via canonicalizeCountry'
+    );
+    assert.strictEqual(addCalls, 2);
+
+    // Netherlands via server-populated canonical nationality
+    assert.strictEqual(
+      ctx.handleVarApproved('Frenkie de Jong', {
+        club: 'Barcelona',
+        nationality: 'Netherlands',
+        reason: 'Played for Barcelona.',
+      }),
+      true,
+      'client player_chain must accept Netherlands via res.nationality'
+    );
+    assert.strictEqual(addCalls, 3);
+
+    // United States via FootyUI.canonicalizeCountry("USA")
+    assert.strictEqual(
+      ctx.handleVarApproved('Christian Pulisic', {
+        club: 'Chelsea',
+        nationality: 'USA',
+        reason: 'Played for Chelsea.',
+      }),
+      true,
+      'client player_chain must accept United States via canonicalizeCountry'
+    );
+    assert.strictEqual(addCalls, 4);
+
+    // AS Monaco must NOT be satisfied by nationality: 'Monaco'
+    assert.strictEqual(
+      ctx.handleVarApproved('Monegasque Player', {
+        club: 'Arsenal',
+        nationality: 'Monaco',
+        reason: 'Played for Arsenal.',
+      }),
+      false,
+      'client player_chain must reject AS Monaco when only nationality Monaco is provided'
+    );
+    assert.strictEqual(addCalls, 4);
+  }
+
+  // 5. All 6 dotted transfer_destination clubs pass server & client checks and context parsing
+  const dottedTransferCases = [
+    ['Apol. Limassol', 'Apollon Limassol', 'AEK Larnaca'],
+    ['Argentinos Jrs.', 'Argentinos Juniors', 'Boca Juniors'],
+    ['Indep. Santa Fe', 'Independiente Santa Fe', 'Millonarios'],
+    ['Atl. Nacional', 'Atlético Nacional', 'River Plate'],
+    ['Recr. Huelva', 'Recreativo de Huelva', 'Sevilla'],
+    ['C. Rizespor', 'Çaykur Rizespor', 'Fenerbahçe'],
+  ];
+
+  dottedTransferCases.forEach(([abbrev, fullName, fromClub], idx) => {
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(fullName, abbrev),
+      true,
+      `GAS clubMatchesTheme_ must match "${fullName}" against "${abbrev}"`
+    );
+    assert.strictEqual(
+      isClubMatch(fullName, abbrev),
+      true,
+      `Client isClubMatch must match "${fullName}" against "${abbrev}"`
+    );
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(`Joined ${fullName} in 2021.`, abbrev),
+      true,
+      `GAS evidenceMentionsClub_ must match "${abbrev}" in "${fullName}"`
+    );
+    assert.strictEqual(
+      evidenceMentionsClub(`Joined ${fullName} in 2021.`, abbrev),
+      true,
+      `Client evidenceMentionsClub must match "${abbrev}" in "${fullName}"`
+    );
+    assert.strictEqual(
+      sandbox.parseTransferDestinationClubFromContext_(
+        `Transfer Destination Step 1: Player transferred TO ${abbrev}. Verify previous club.`
+      ),
+      abbrev,
+      `parseTransferDestinationClubFromContext_ must preserve "${abbrev}"`
+    );
+
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: 110 + idx,
+        theme: 'Transfer Player',
+        guess: fromClub,
+        context: `Transfer Destination Step 1 (2022): Transfer Player transferred TO ${abbrev}. Verify previous club.`,
+      },
+      {
+        accepted: true,
+        from_club: fromClub,
+        to_club: fullName,
+        year: '2022',
+        reason: `Completed paid permanent transfer from ${fromClub} to ${fullName} in 2022.`,
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      `transfer_destination must accept "${fullName}" for dotted destination "${abbrev}"`
+    );
+  });
+
+  // Negative homonym & reversed-direction checks for the new alias groups
+  assert.strictEqual(sandbox.clubMatchesTheme_('Atl. Nacional', 'Nacional'), false);
+  assert.strictEqual(sandbox.clubMatchesTheme_('Indep. Santa Fe', 'Unión Santa Fe'), false);
+  assert.strictEqual(sandbox.clubMatchesTheme_('Apol. Limassol', 'Aris Limassol'), false);
+  assertRejectedCleanly(
+    'transfer_destination reversed direction for Recr. Huelva',
+    invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: 120,
+        theme: 'Transfer Player',
+        guess: 'Sevilla',
+        destination_club: 'Recr. Huelva',
+        context: 'Transfer Destination Step 1 (2022): Transfer Player transferred TO Recr. Huelva.',
+      },
+      {
+        accepted: true,
+        from_club: 'Recreativo de Huelva',
+        to_club: 'Sevilla',
+        year: '2022',
+        reason: 'Transferred from Recreativo de Huelva to Sevilla.',
+      }
+    )
+  );
+
+  console.log(
+    '  ✓ player_chain nationality guards (server + client) and all 6 dotted transfer_destination clubs pass'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -2605,6 +3023,7 @@ function runAll() {
   testCommaFeeParsingReasonIsolationAndFailClosedMode();
   testTransferDestinationDottedClubNames();
   testHardenedFeeParsersGoalIsolationCriteriaAndAliases();
+  testPlayerChainNationalityAndDottedTransferAliases();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 

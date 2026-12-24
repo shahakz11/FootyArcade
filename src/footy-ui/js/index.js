@@ -28,6 +28,7 @@ import {
 import { runtimeState, varState } from './state.js';
 import {
   normalizeStr,
+  canonicalizeCountry,
   CLUB_ALIASES,
   canonicalClub,
   stripClubAffixes,
@@ -274,6 +275,7 @@ bootstrapFootyRuntime(
     resolveOverridePlayerId,
     upsertOverridePlayer,
     normalizeStr,
+    canonicalizeCountry,
     CLUB_ALIASES,
     canonicalClub,
     stripClubAffixes,

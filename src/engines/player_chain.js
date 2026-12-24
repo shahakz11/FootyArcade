@@ -1649,14 +1649,50 @@ FootyUI.bootGamePermalink(
           return false;
         }
 
-        const evidenceText = [res.club, res.from_club, res.to_club, res.stat, res.reason]
+        const clubEvidenceText = [res.club, res.from_club, res.to_club, res.stat, res.reason]
           .filter(Boolean)
           .join(' ');
+        const evidenceText = [clubEvidenceText, res.nationality].filter(Boolean).join(' ');
         if (!evidenceText.trim()) return false;
 
-        const allClubsMatched = currStep.active_clubs.every((clubName) =>
-          FootyUI.evidenceMentionsClub(evidenceText, clubName)
-        );
+        const normText = (val) =>
+          typeof FootyUI !== 'undefined' && typeof FootyUI.normalizeStr === 'function'
+            ? FootyUI.normalizeStr(val || '')
+            : String(val || '')
+                .toLowerCase()
+                .trim();
+        const canonCountry = (val) => {
+          if (!val || typeof val !== 'string') return '';
+          const mapped =
+            typeof FootyUI !== 'undefined' && typeof FootyUI.canonicalizeCountry === 'function'
+              ? FootyUI.canonicalizeCountry(val)
+              : val;
+          return normText(mapped);
+        };
+        const resNatCanon = canonCountry(res.nationality);
+        const clubAliases =
+          typeof FootyUI !== 'undefined' &&
+          FootyUI.CLUB_ALIASES &&
+          typeof FootyUI.CLUB_ALIASES === 'object'
+            ? FootyUI.CLUB_ALIASES
+            : null;
+        const allClubsMatched = currStep.active_clubs.every((clubName) => {
+          const reqNorm = normText(clubName);
+          const reqCanon = canonCountry(clubName);
+          const isClubOnly =
+            reqCanon === 'as monaco' || Boolean(clubAliases && clubAliases[reqNorm]);
+          if (!isClubOnly && resNatCanon && reqCanon && resNatCanon === reqCanon) {
+            return true;
+          }
+          if (FootyUI.evidenceMentionsClub(clubEvidenceText, clubName)) {
+            return true;
+          }
+          return (
+            !isClubOnly &&
+            Boolean(res.nationality) &&
+            FootyUI.evidenceMentionsClub(evidenceText, clubName)
+          );
+        });
         if (!allClubsMatched) {
           return false;
         }
