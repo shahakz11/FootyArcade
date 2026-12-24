@@ -281,6 +281,43 @@
   opacity: 0.7;
   cursor: wait;
 }
+.fa-offline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  padding: 0.125rem 0.45rem;
+  border-radius: 9999px;
+  background: var(--fa-surface-subtle-bg);
+  border: 1px solid var(--fa-border-default);
+  color: var(--fa-text-primary);
+  font-family: var(--fa-font-mono);
+  font-size: 0.625rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fa-offline-pill.is-ready {
+  background: var(--fa-badge-solved-bg);
+  border-color: var(--fa-badge-solved-border);
+  color: var(--fa-badge-solved-text);
+}
+.fa-offline-pill:disabled {
+  opacity: 0.85;
+  cursor: default;
+}
+:root[data-contrast=high] .fa-offline-pill.is-ready {
+  background: rgba(var(--fa-correct-rgb), 0.18);
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-correct-hex);
+}
+:root[data-contrast=high] .fa-offline-pill:not(.is-ready) {
+  border-color: var(--fa-border-strong);
+  color: var(--fa-text-strong);
+}
 .fa-lobby-empty {
   text-align: center;
   padding: 32px 20px;

@@ -100,6 +100,91 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const DAILY_PACK_BATCH_SIZE = 4;
+
+async function handleCacheDailyPack(data, event) {
+  const rawUrls = Array.isArray(data.urls) ? data.urls : [];
+  const dateKey = typeof data.dateKey === 'string' ? data.dateKey : '';
+  const seen = new Set();
+  const normalized = [];
+
+  for (const raw of rawUrls) {
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    let parsed;
+    try {
+      parsed = new URL(raw, self.location.origin);
+    } catch {
+      continue;
+    }
+    if (
+      (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+      parsed.origin !== self.location.origin
+    ) {
+      continue;
+    }
+    if (seen.has(parsed.href)) continue;
+    seen.add(parsed.href);
+    normalized.push(parsed);
+  }
+
+  let cachedCount = 0;
+  if (normalized.length > 0) {
+    const cache = await caches.open(CACHE_NAME);
+    for (let i = 0; i < normalized.length; i += DAILY_PACK_BATCH_SIZE) {
+      const batch = normalized.slice(i, i + DAILY_PACK_BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map(async (urlObj) => {
+          const isHtml = urlObj.pathname.endsWith('.html');
+          const cacheKey = isHtml
+            ? urlObj.origin + getCanonicalHtmlPathname(urlObj.pathname)
+            : urlObj.href;
+          if (!isHtml && urlObj.searchParams.has('v')) {
+            const existing = await cache.match(cacheKey);
+            if (existing && existing.status === 200) {
+              return true;
+            }
+          }
+          const response = await fetch(urlObj.href);
+          if (!response || response.status !== 200) {
+            return false;
+          }
+          await cache.put(cacheKey, response);
+          return true;
+        })
+      );
+      for (const result of results) {
+        if (result.status === 'fulfilled' && result.value === true) {
+          cachedCount += 1;
+        }
+      }
+    }
+  }
+
+  const payload = {
+    type: 'DAILY_PACK_STATUS',
+    cachedCount,
+    totalCount: normalized.length,
+    ready: normalized.length > 0 && cachedCount === normalized.length,
+    dateKey,
+  };
+  if (event.ports && event.ports[0] && typeof event.ports[0].postMessage === 'function') {
+    event.ports[0].postMessage(payload);
+  } else if (event.source && typeof event.source.postMessage === 'function') {
+    event.source.postMessage(payload);
+  }
+}
+
+self.addEventListener('message', (event) => {
+  const data = event && event.data;
+  if (!data || data.type !== 'CACHE_DAILY_PACK') {
+    return;
+  }
+  const work = handleCacheDailyPack(data, event);
+  if (typeof event.waitUntil === 'function') {
+    event.waitUntil(work.catch(() => {}));
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
 

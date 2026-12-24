@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, urljoin, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-MAX_PRECACHE_GZIP_BYTES = 212 * 1024  # 217,088 bytes
+MAX_PRECACHE_GZIP_BYTES = 214 * 1024  # 219,136 bytes
 
 
 def _read_png_dimensions(path: Path) -> tuple[int, int]:
