@@ -1517,11 +1517,60 @@
             });
         };
 
-        const manifestPromise = consumedPrefetch
+        const getSharedPackEntry = (leagueSlug, gid) => {
+          let cache;
+          if (typeof window !== 'undefined' && window) {
+            if (!window.__faLeaguePackCache || typeof window.__faLeaguePackCache !== 'object') {
+              window.__faLeaguePackCache = Object.create(null);
+            }
+            cache = window.__faLeaguePackCache;
+          } else {
+            cache = Object.create(null);
+          }
+          const cacheKey = `${leagueSlug}:${gid}`;
+          let entry = cache[cacheKey];
+          if (!entry || typeof entry !== 'object') {
+            entry = {
+              manifest: null,
+              manifestPromise: null,
+              chunks: Object.create(null),
+              chunkPromises: Object.create(null),
+            };
+            cache[cacheKey] = entry;
+          } else {
+            if (!entry.chunks || typeof entry.chunks !== 'object') {
+              entry.chunks = Object.create(null);
+            }
+            if (!entry.chunkPromises || typeof entry.chunkPromises !== 'object') {
+              entry.chunkPromises = Object.create(null);
+            }
+          }
+          return entry;
+        };
+
+        const sharedEntry = getSharedPackEntry(parsed.league, gameId);
+        const rawManifestPromise = consumedPrefetch
           ? Promise.resolve(consumedPrefetch.manifestPromise).catch((err) => {
               throw tagStageError(err, 'manifest');
             })
           : fetchJson(manifestUrl, 'manifest');
+
+        const manifestPromise = rawManifestPromise.then(
+          (manifest) => {
+            sharedEntry.manifest = manifest;
+            if (sharedEntry.manifestPromise === manifestPromise) {
+              sharedEntry.manifestPromise = null;
+            }
+            return manifest;
+          },
+          (err) => {
+            if (sharedEntry.manifestPromise === manifestPromise) {
+              sharedEntry.manifestPromise = null;
+            }
+            throw err;
+          }
+        );
+        sharedEntry.manifestPromise = manifestPromise;
 
         return manifestPromise
           .then((manifest) => {
@@ -1558,7 +1607,7 @@
               : '';
 
             loadStage = 'chunk';
-            const chunkPromise =
+            const rawChunkPromise =
               consumedPrefetch &&
               consumedPrefetch.chunkPromise &&
               normalizePrefetchUrl(consumedPrefetch.chunkUrl) === normalizePrefetchUrl(chunkUrl)
@@ -1566,6 +1615,22 @@
                     throw tagStageError(err, 'chunk');
                   })
                 : fetchJson(chunkUrl, 'chunk');
+            const chunkPromise = rawChunkPromise.then(
+              (chunk) => {
+                sharedEntry.chunks[chunkIdx] = chunk;
+                if (sharedEntry.chunkPromises[chunkIdx] === chunkPromise) {
+                  delete sharedEntry.chunkPromises[chunkIdx];
+                }
+                return chunk;
+              },
+              (err) => {
+                if (sharedEntry.chunkPromises[chunkIdx] === chunkPromise) {
+                  delete sharedEntry.chunkPromises[chunkIdx];
+                }
+                throw err;
+              }
+            );
+            sharedEntry.chunkPromises[chunkIdx] = chunkPromise;
             const poolPromise = prefetchedPoolId
               ? consumedPrefetch &&
                 consumedPrefetch.poolPromise &&

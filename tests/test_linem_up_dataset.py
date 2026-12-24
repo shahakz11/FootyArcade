@@ -138,6 +138,14 @@ class TestLinemUpDataset(unittest.TestCase):
             resolve_club_badge("Società Sportiva Lazio S.p.A.", existing_badges),
             "assets/badges/lazio.png",
         )
+        self.assertEqual(
+            resolve_club_badge("Lazio", existing_badges),
+            "assets/badges/lazio.png",
+        )
+        self.assertEqual(
+            resolve_club_badge("Roma", existing_badges),
+            "assets/badges/roma.png",
+        )
         # Short/unrelated names must not match unrelated badges by substring
         self.assertEqual(
             resolve_club_badge("AZ", {"az.png", "lazio.png"}),
@@ -147,6 +155,59 @@ class TestLinemUpDataset(unittest.TestCase):
             resolve_club_badge("FC Unknown Club 99", existing_badges),
             "assets/badges/mystery_origin.png",
         )
+
+    def test_build_match_record_normalizes_legal_club_names_and_dataset_has_zero_leaks(self):
+        from build_linem_up_datasets import build_match_record
+        from scripts.verify_daily_puzzles import _find_unnormalized_club_label_issue
+
+        badges_dir = os.path.join(BASE_DIR, "assets", "badges")
+        existing_badges = {f for f in os.listdir(badges_dir) if f.endswith(".png")}
+        fake_game = {
+            "game_id": 999999,
+            "competition_id": "IT1",
+            "competition_type": "domestic_league",
+            "season": 2024,
+            "round": "1. Matchday",
+            "date": "2024-09-01",
+            "stadium": "Stadio Olimpico",
+            "attendance": 65000,
+            "referee": "Referee",
+            "home_club_id": 12,
+            "home_club_name": "Associazione Sportiva Roma",
+            "home_club_goals": 2,
+            "home_club_formation": "4-3-3",
+            "away_club_id": 398,
+            "away_club_name": "Società Sportiva Lazio S.p.A.",
+            "away_club_goals": 1,
+            "away_club_formation": "4-2-3-1",
+        }
+        rec = build_match_record(1, fake_game, [], [], {"IT1": "Serie A"}, existing_badges)
+        self.assertEqual(rec["home_club_name"], "Roma")
+        self.assertEqual(rec["away_club_name"], "Lazio")
+        self.assertEqual(rec["clash_name"], "Roma vs Lazio")
+        self.assertEqual(rec["home_club_crest"], "assets/badges/roma.png")
+        self.assertEqual(rec["away_club_crest"], "assets/badges/lazio.png")
+
+        with open(JSON_PATH, encoding="utf-8") as f:
+            games = json.load(f)
+        for game in games:
+            day = game["game_day"]
+            for field in ("home_club_name", "away_club_name", "clash_name"):
+                val = game[field]
+                self.assertIsNone(
+                    _find_unnormalized_club_label_issue(val),
+                    f"Lin'em Up JSON day {day} {field} has leaked legal club name: {val!r}",
+                )
+
+        with open(CSV_PATH, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                day = row["game_day"]
+                for field in ("home_club_name", "away_club_name", "clash_name"):
+                    val = row[field]
+                    self.assertIsNone(
+                        _find_unnormalized_club_label_issue(val),
+                        f"Lin'em Up CSV day {day} {field} has leaked legal club name: {val!r}",
+                    )
 
     def test_dataset_has_no_resolvable_mystery_origin_badges(self):
         from build_linem_up_datasets import ALLOWED_MYSTERY_BADGE_CLUBS, resolve_club_badge
