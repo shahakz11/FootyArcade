@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=59"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=59"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=60"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=60"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=59" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=60" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=59"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=60"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=59",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=41fc55bb1755",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=60",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=0196d5bc86a2",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -239,7 +239,7 @@
           "name": "¿Qué tipo de cruces dominan Esto y Aquello en la Premier League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Muchos tableros mezclan rivales del Big Six con nacionalidades sudamericanas, nórdicas o africanas, además de ganadores de la Bota de Oro y traspasos millonarios (Jugó en el Manchester United × Jugó en el Arsenal)."
+            "text": "Muchos tableros mezclan rivales del Big Six con nacionalidades sudamericanas, nórdicas o africanas, además de ganadores de la Bota de Oro y traspasos millonarios (Jugó en el Arsenal × Jugó en el Tottenham Hotspur)."
           }
         },
         {
@@ -481,18 +481,6 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                                 <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Arsenal</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling, Nicolas Anelka, Alex Oxlade-Chamberlain, Kolo Touré, Yossi Benayoun, Jermaine Pennant, Alexander Manninger</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Manchester United</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Arsenal</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">6</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Alexis Sánchez, Andy Cole, Henrikh Mkhitaryan, Robin van Persie, Danny Welbeck, Mikaël Silvestre</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Liverpool</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Tottenham Hotspur</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Robbie Keane, Andrew Robertson, Dominic Solanke, Peter Crouch, Paul Konchesky, Steven Caulker, Brad Friedel, Jamie Redknapp, Danny Murphy</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Arsenal</td>
@@ -758,6 +746,18 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                                 <td class="py-2 pr-3 text-on-surface-variant">6</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Cristiano Ronaldo, Alex Telles, Chris Smalling, Joshua King, Odion Ighalo, Andrey Kanchelskis</td>
                             </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Manchester City</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jugó en el Bayern Munich</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Leroy Sané, Jérôme Boateng, João Cancelo, Martín Demichelis, Daniel Van Buyten, Roque Santa Cruz, Owen Hargreaves, Dietmar Hamann, Michael Tarnat</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Manchester United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Representó a Bélgica a nivel internacional</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">6</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Romelu Lukaku, Senne Lammens, Marouane Fellaini, Adnan Januzaj, Ritchie De Laet, Marnick Vermijl</td>
+                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -767,10 +767,10 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                         Datos Verificados de Cruces en Premier League
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Cruce más amplio de la Premier League: «Jugó en el Liverpool» + «Jugó en el Tottenham Hotspur» suma 9 futbolistas válidos (ej. Robbie Keane, Andrew Robertson).</li>
+                        <li class="leading-relaxed">Cruce más amplio de la Premier League: «Jugó en el Arsenal» + «Jugó en el Ajax» suma 9 futbolistas válidos (ej. Dennis Bergkamp, Thomas Vermaelen).</li>
                         <li class="leading-relaxed">Intersección más exigente en Premier League: «Jugó en el Sevilla» + «Jugó en el Chelsea» admite 4 respuestas verificadas (Saúl Ñíguez, César Azpilicueta).</li>
-                        <li class="leading-relaxed">Criterios más repetidos en Premier League: «Jugó en el Manchester United» (16 tableros) y «Jugó en el Liverpool» (14).</li>
-                        <li class="leading-relaxed">Cobertura de la Premier League: 70 cuadrículas verificadas que enlazan 358 futbolistas distintos.</li>
+                        <li class="leading-relaxed">Criterios más repetidos en Premier League: «Jugó en el Manchester United» (16 tableros) y «Jugó en el Arsenal» (13).</li>
+                        <li class="leading-relaxed">Cobertura de la Premier League: 70 cuadrículas verificadas que enlazan 357 futbolistas distintos.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -859,7 +859,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             <span>¿Qué tipo de cruces dominan Esto y Aquello en la Premier League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Muchos tableros mezclan rivales del Big Six con nacionalidades sudamericanas, nórdicas o africanas, además de ganadores de la Bota de Oro y traspasos millonarios (Jugó en el Manchester United × Jugó en el Arsenal).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Muchos tableros mezclan rivales del Big Six con nacionalidades sudamericanas, nórdicas o africanas, además de ganadores de la Bota de Oro y traspasos millonarios (Jugó en el Arsenal × Jugó en el Tottenham Hotspur).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1262,10 +1262,10 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
 </div>
 </div>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=59"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=59"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=59"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=59"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=60"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=60"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=60"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=60"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Datos actualizados a junio de 2026.";
@@ -1275,7 +1275,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../../games/footy-engine-kit.min.js?v=59"></script>
-<script defer src="../../../../games/engines/this_and_that.min.js?v=59"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=60"></script>
+<script defer src="../../../../games/engines/this_and_that.min.js?v=60"></script>
 </body>
 </html>

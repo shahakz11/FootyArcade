@@ -1867,6 +1867,11 @@
       }
       return '';
     },
+    isReplayMode(gameId) {
+      return Boolean(
+        activeState && activeState.isReplay && (!gameId || activeState.gameId === gameId)
+      );
+    },
   };
 
   if (typeof window !== 'undefined') {

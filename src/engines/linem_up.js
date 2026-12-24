@@ -1381,14 +1381,11 @@ FootyUI.bootGamePermalink(
 
       // Clear in-progress state
       storage.clearInProgress(puzzleNum, isBackInTime);
-      try {
-        const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
-        if (leagueScope) {
-          localStorage.removeItem(`footy_v2_${GAME_ID}${leagueScope}_progress_${puzzleNum}`);
-        } else {
-          localStorage.removeItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`);
-        }
-      } catch (e) {}
+      const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
+      FootyEngineKit.removeStorageItem(
+        `footy_v2_${GAME_ID}${leagueScope}_progress_${puzzleNum}`,
+        GAME_ID
+      );
 
       showResultModal(isFullWin, finalOutcome, false, null, Boolean(isSurrender));
     }

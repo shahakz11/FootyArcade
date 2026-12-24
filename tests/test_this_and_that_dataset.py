@@ -265,6 +265,45 @@ class TestThisAndThatDataset(unittest.TestCase):
         finally:
             os.unlink(tmp_path)
 
+    def test_all_fixture_clubs_covered_by_played_for_prompts(self):
+        """Verify every non-international club in fixtures_calendar.json has a 'Played for' prompt."""
+        import re
+        from scripts.contextual_puzzle_scheduler import (
+            INTERNATIONAL_COMPETITIONS,
+            canonicalize_club_name,
+            canonicalize_competition_name,
+        )
+
+        fixtures_path = os.path.join(PROJECT_ROOT, "data", "fixtures_calendar.json")
+        with open(fixtures_path, encoding="utf-8") as f:
+            fixtures = json.load(f)
+
+        fixture_clubs = {}
+        for fx in fixtures:
+            if not isinstance(fx, dict):
+                continue
+            comp = canonicalize_competition_name(fx.get("competition", ""))
+            if comp in INTERNATIONAL_COMPETITIONS:
+                continue
+            for field in ("home_club", "away_club"):
+                raw = (fx.get(field) or "").strip()
+                if raw:
+                    fixture_clubs[canonicalize_club_name(raw)] = raw
+
+        covered_clubs = set()
+        for r in self.rows:
+            for col in ("statement_a", "statement_b"):
+                m = re.match(r"^Played for (.+)$", (r.get(col) or "").strip())
+                if m:
+                    covered_clubs.add(canonicalize_club_name(m.group(1)))
+
+        missing = sorted(raw for canon, raw in fixture_clubs.items() if canon not in covered_clubs)
+        self.assertEqual(
+            missing,
+            [],
+            f"Fixture clubs missing 'Played for' prompts in daily_this_and_that_games.csv: {missing}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

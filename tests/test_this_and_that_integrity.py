@@ -671,14 +671,34 @@ class TestThisAndThatIntegrity(unittest.TestCase):
         self.assertIn("Alfredo Di Stéfano", day216_answers)
         self.assertIn(di_stefano_id, day216_pids)
 
-        c3_path = os.path.join(
-            PROJECT_ROOT, "games", "league-packs", "la-liga", "this_and_that", "c3.json"
+        la_dir = os.path.join(PROJECT_ROOT, "games", "league-packs", "la-liga", "this_and_that")
+        la_liga_rm = None
+        for fname in sorted(os.listdir(la_dir)):
+            if not (fname.startswith("c") and fname.endswith(".json")):
+                continue
+            with open(os.path.join(la_dir, fname), encoding="utf-8") as f:
+                chunk_payload = json.load(f)
+            puzzles = (
+                chunk_payload
+                if isinstance(chunk_payload, list)
+                else chunk_payload.get("puzzles", [])
+            )
+            la_liga_rm = next(
+                (
+                    p
+                    for p in puzzles
+                    if (p.get("data") or {}).get("statement_a") == "Won the Ballon d'Or"
+                    and (p.get("data") or {}).get("statement_b") == "Played for Real Madrid"
+                ),
+                None,
+            )
+            if la_liga_rm is not None:
+                break
+        self.assertIsNotNone(
+            la_liga_rm,
+            "Expected Real Madrid Ballon d'Or puzzle in games/league-packs/la-liga/this_and_that",
         )
-        with open(c3_path, encoding="utf-8") as f:
-            c3_payload = json.load(f)
-        puzzles = c3_payload if isinstance(c3_payload, list) else c3_payload.get("puzzles", [])
-        la_liga_40 = next(p for p in puzzles if p.get("id") == "la-liga-tat-40")
-        la_data = la_liga_40["data"]
+        la_data = la_liga_rm["data"]
         self.assertEqual(la_data["total_answers"], 10)
         self.assertIn("Alfredo Di Stéfano", la_data["answer_names"])
         self.assertIn(di_stefano_id, la_data["valid_player_ids"])

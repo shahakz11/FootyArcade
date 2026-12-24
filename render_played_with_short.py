@@ -78,18 +78,30 @@ DIFFICULTY_COLORS = {
 }
 
 
+def get_puzzle_ids_for_date(date_obj: datetime.date) -> tuple[int, int]:
+    """
+    Maps calendar date to `(chrono_pnum, content_id)` via schedule_resolver
+    using games.json launchDate/cycleDays and data/puzzle_schedule_ledger.json.
+    Falls back to `(1, 1)` for dates preceding launchDate.
+    """
+    chrono_pnum, content_id = resolve_game_puzzle_ids(
+        "played_with",
+        target_date=date_obj,
+        default_cycle_days=365,
+    )
+    if content_id is None:
+        return 1, 1
+    return (chrono_pnum if chrono_pnum is not None else content_id), content_id
+
+
 def get_puzzle_day_for_date(date_obj: datetime.date) -> int:
     """
     Maps calendar date to puzzle content ID (1 to 365) via schedule_resolver
     using games.json launchDate/cycleDays and data/puzzle_schedule_ledger.json.
     Falls back to 1 for dates preceding launchDate.
     """
-    _, content_id = resolve_game_puzzle_ids(
-        "played_with",
-        target_date=date_obj,
-        default_cycle_days=365,
-    )
-    return content_id if content_id is not None else 1
+    _, content_id = get_puzzle_ids_for_date(date_obj)
+    return content_id
 
 
 def load_played_with_puzzle(day: int | None = None, date_str: str | None = None) -> dict[str, Any]:
@@ -104,6 +116,7 @@ def load_played_with_puzzle(day: int | None = None, date_str: str | None = None)
             raise ValueError(f"Day must be an integer, got {day}")
         if day_int < 1 or day_int > 365:
             raise ValueError(f"Day {day_int} is out of bounds (1..365)")
+        chrono_pnum = day_int
         puzzle_day = day_int
     elif date_str is not None:
         try:
@@ -113,10 +126,10 @@ def load_played_with_puzzle(day: int | None = None, date_str: str | None = None)
                 dt = datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
         except Exception as e:
             raise ValueError(f"Invalid date format '{date_str}', expected YYYY-MM-DD: {e}")
-        puzzle_day = get_puzzle_day_for_date(dt)
+        chrono_pnum, puzzle_day = get_puzzle_ids_for_date(dt)
     else:
         target_date = get_n_minus_2_date()
-        puzzle_day = get_puzzle_day_for_date(target_date)
+        chrono_pnum, puzzle_day = get_puzzle_ids_for_date(target_date)
 
     if not os.path.exists(CSV_PATH):
         raise FileNotFoundError(f"Puzzle CSV not found at {CSV_PATH}")
@@ -150,6 +163,9 @@ def load_played_with_puzzle(day: int | None = None, date_str: str | None = None)
 
     return {
         "game_day": int(puzzle_day),
+        "content_id": int(puzzle_day),
+        "chrono_pnum": int(chrono_pnum),
+        "puzzle_num": int(chrono_pnum),
         "mystery_player": str(first_row["mystery_player"]),
         "mystery_position": str(first_row["mystery_position"]),
         "mystery_nationality": str(first_row["mystery_nationality"]),
@@ -231,7 +247,7 @@ class SocialCopy(dict):
 def generate_youtube_title(puzzle_data: dict, lang: str = "en") -> str:
     """Generates engaging YouTube Shorts title strictly < 95 characters."""
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    day = puzzle_data.get("game_day") or puzzle_data.get("day")
+    day = puzzle_data.get("chrono_pnum") or puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
 
     if norm_lang == "es":
@@ -286,7 +302,7 @@ def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
     comment CTA, and playmaker.best promo.
     """
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    day = puzzle_data.get("game_day") or puzzle_data.get("day")
+    day = puzzle_data.get("chrono_pnum") or puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
 
     from scripts.social_config import format_platform_cta_url, get_active_mode_count
