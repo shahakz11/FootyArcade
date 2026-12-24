@@ -173,6 +173,10 @@
       {
         "question": "Which transfers count in Transfer Destination?",
         "answer": "Transfer Destination uses Transfermarkt records updated to June 2026 and covers verified paid permanent senior transfers, excluding loans and free transfers."
+      },
+      {
+        "question": "Can I play Transfer Destination in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Transfer Destination for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -187,6 +191,10 @@
       {
         "question": "¿Qué traspasos se incluyen en Destino de Fichaje?",
         "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 y cubre traspasos sénior permanentes con coste verificado, excluyendo cesiones y agentes libres."
+      },
+      {
+        "question": "¿Se puede jugar Destino de Fichaje en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Destino de Fichaje para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Transfer Destination is a daily football and soccer career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Inspired by daily Wordle puzzles, each challenge starts from the footballer's most recent club and asks you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records cover paid permanent senior transfers updated to June 2026 and exclude loans and free transfers across top leagues. Track your daily streak and replay the last 7 days with daily resets at 00:00 UTC.",
@@ -471,6 +479,10 @@
       {
         "question": "What career records power Player Chain?",
         "answer": "Player Chain uses verified senior club career and transfer records from Transfermarkt, updated to June 2026."
+      },
+      {
+        "question": "Can I play Player Chain in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Player Chain for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -485,6 +497,10 @@
       {
         "question": "¿Qué datos respaldan Cadena de Jugadores?",
         "answer": "Cadena de Jugadores utiliza historiales verificados de trayectorias y traspasos sénior de Transfermarkt, actualizados a junio de 2026."
+      },
+      {
+        "question": "¿Se puede jugar Cadena de Jugadores en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Cadena de Jugadores para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Player Chain is a daily Guess the Football Player and football & soccer Wordle career chain puzzle by Playmaker where fans deduce the Mystery Player of the Day through an expanding chain of career clubs. Starting from a single anchor club, players advance step-by-step by naming footballers who played for all clubs currently listed in the chain. Each validated link reveals the next club plus optional nationality and position clues. You have 5 lives to climb the full ladder or trigger an instant win by naming the Mystery Player early. Powered by verified Transfermarkt career histories across top leagues, Player Chain resets daily at 00:00 UTC with a 7-day archive.",
@@ -979,6 +995,10 @@
       {
         "question": "Where are Lin'em Up starting lineups sourced from?",
         "answer": "Starting lineups are verified against Transfermarkt alongside official UEFA, FIFA, and domestic league match records updated to June 2026."
+      },
+      {
+        "question": "Can I play Lin'em Up in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Lin'em Up for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -993,6 +1013,10 @@
       {
         "question": "¿De dónde proceden las alineaciones de Once Inicial?",
         "answer": "Las alineaciones se verifican en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas actualizados a junio de 2026."
+      },
+      {
+        "question": "¿Se puede jugar Once Inicial en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Once Inicial para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Lin'em Up is a daily missing 11 football and soccer lineup quiz by Playmaker where fans reconstruct starting XIs from iconic historic matches. Each puzzle displays both teams in their tactical formations with six missing starters, three per side, shown as blank slots. Using position, shirt number, and optional nationality hints, players search and submit names checked against both teams simultaneously before running out of 5 lives. Verified through Transfermarkt alongside official UEFA, FIFA, and domestic league match records, Lin'em Up covers Champions League finals, World Cup classics, and famous derbies, resetting daily at 00:00 UTC with a 7-day archive.",
@@ -1078,6 +1102,10 @@
       {
         "question": "Where are Teammates portraits and co-appearances sourced from?",
         "answer": "Player portraits, peak market values, and competitive co-appearances are sourced from Transfermarkt records."
+      },
+      {
+        "question": "Can I play Teammates in 2-Player Pass & Play mode?",
+        "answer": "Yes. Tap Pass & Play in Teammates for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."
       }
     ],
     "faqs_es": [
@@ -1092,6 +1120,10 @@
       {
         "question": "¿De dónde proceden las fotos y partidos juntos?",
         "answer": "Los retratos de jugadores, valores de mercado y partidos competitivos juntos proceden de registros de Transfermarkt."
+      },
+      {
+        "question": "¿Se puede jugar Compañeros en modo Pasar y Jugar para 2 jugadores?",
+        "answer": "Sí. Pulsa Pasar y Jugar en Compañeros para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
       }
     ],
     "articleBody": "Teammates is a daily 10-round football and soccer portrait challenge by Playmaker. Each day spotlights one elite star from Europe's top five leagues and 10 of their verified career teammates, sorted in descending order of peak market value from Round 1 (easiest) to Round 10 (hardest). Examine each Transfermarkt portrait, type the footballer's name using fast autocomplete, or skip when stumped. Need a clue? Tap the Hint button to reveal the shared club or clubs where both players appeared together, along with their co-appearance count and playing position. Complete all 10 rounds to view your round-by-round breakdown and share your daily emoji grid. A new puzzle unlocks daily at 00:00 UTC with a 7-day archive.",

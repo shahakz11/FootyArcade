@@ -1041,6 +1041,70 @@ class TestPlayerCatalogCache(unittest.TestCase):
             reloaded = player_catalog_cache.load_json_cached(players_real)
             self.assertEqual(len(reloaded), 2)
 
+    def test_build_verifier_player_indexes_single_pass_fields_and_immutability(self):
+        sample_players = [
+            {
+                "Name": "Hakan Çalhanoğlu",
+                "Nationality": "Türkiye",
+                "Position": "Midfield",
+                "MarketValue": 40000000,
+                "player_id": 126414,
+                "Aliases": ["Calhanoglu"],
+            },
+            {
+                "Name": "Arda Güler",
+                "Nationality": "Türkiye",
+                "Position": "Midfield",
+                "MarketValue": 45000000,
+                "player_id": 861410,
+            },
+            {
+                "Name": "Danilo",
+                "Nationality": "Brazil",
+                "Position": "Defender",
+                "MarketValue": 10000000,
+                "player_id": 145707,
+            },
+            {
+                "Name": "Danilo",
+                "Nationality": "Brazil",
+                "Position": "Midfield",
+                "MarketValue": 25000000,
+                "player_id": 725912,
+            },
+            "Raw String Legacy Entry",
+        ]
+
+        with mock.patch(
+            "scripts.player_catalog_cache.normalize_nationality",
+            wraps=player_catalog_cache.normalize_nationality,
+        ) as mock_norm_nat:
+            idx = player_catalog_cache.build_verifier_player_indexes(sample_players)
+            # Only 2 distinct non-empty raw nationalities ("Türkiye", "Brazil")
+            self.assertEqual(mock_norm_nat.call_count, 2)
+
+        self.assertIsInstance(idx["player_set"], frozenset)
+        self.assertIn("hakan calhanoglu", idx["player_set"])
+        self.assertIn("calhanoglu", idx["player_set"])
+        self.assertIn("raw string legacy entry", idx["player_set"])
+
+        self.assertEqual(idx["pid_to_nationality"]["126414"], "Turkey")
+        self.assertEqual(idx["pid_to_nationality"]["861410"], "Turkey")
+        self.assertEqual(idx["pid_to_nationality"]["145707"], "Brazil")
+        with self.assertRaises(TypeError):
+            idx["pid_to_nationality"]["999"] = "France"
+
+        self.assertEqual(
+            idx["homonyms_by_norm_nat"][("danilo", "Brazil")],
+            frozenset({"145707", "725912"}),
+        )
+        self.assertIsInstance(idx["homonyms_by_norm_nat"][("danilo", "Brazil")], frozenset)
+        with self.assertRaises(TypeError):
+            idx["homonyms_by_norm_nat"][("x", "Brazil")] = frozenset()
+
+        self.assertEqual(idx["raw_nationalities"], frozenset({"Türkiye", "Brazil"}))
+        self.assertIsInstance(idx["raw_nationalities"], frozenset)
+
 
 if __name__ == "__main__":
     unittest.main()
