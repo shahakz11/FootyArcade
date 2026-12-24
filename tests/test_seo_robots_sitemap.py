@@ -617,6 +617,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/es/privacy",
             "/es/terms",
         )
+        game_extless_routes = tuple(
+            path for slug in self.live_slugs for path in (f"/games/{slug}", f"/es/games/{slug}")
+        )
+        self.assertEqual(len(game_extless_routes), 24, "Expected 12 EN + 12 ES game routes")
+
+        retired_historical_dates = ("2026-12-14", "2026-12-15", "2026-12-16")
         expected_redirects = {
             "/index.html": "/",
             "/es/index.html": "/es/",
@@ -635,13 +641,22 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/templates/linem_up_template.html": "/games/linem_up.html",
             "/templates/teammates_template.html": "/games/teammates.html",
         }
+        for slug in self.live_slugs:
+            expected_redirects[f"/games/{slug}"] = f"/games/{slug}.html"
+            expected_redirects[f"/es/games/{slug}"] = f"/es/games/{slug}.html"
+        for retired_date in retired_historical_dates:
+            expected_redirects[f"/answers/{retired_date}"] = "/answers/"
+            expected_redirects[f"/answers/{retired_date}/"] = "/answers/"
+            expected_redirects[f"/es/respuestas/{retired_date}"] = "/es/respuestas/"
+            expected_redirects[f"/es/respuestas/{retired_date}/"] = "/es/respuestas/"
+
         rewrites = hosting.get("rewrites", [])
         rewrite_sources = {r.get("source") for r in rewrites}
-        for extless in trust_extless_routes:
+        for extless in trust_extless_routes + game_extless_routes:
             self.assertNotIn(
                 extless,
                 rewrite_sources,
-                f"Extensionless trust route {extless} must use a 301 redirect instead of an HTTP 200 rewrite",
+                f"Extensionless route {extless} must use a 301 redirect instead of an HTTP 200 rewrite",
             )
 
         catch_all = redirect_by_source.get("/templates/**")
@@ -653,12 +668,42 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             dest, rtype, idx = redirect_by_source[source]
             self.assertEqual(dest, expected_dest, f"Wrong redirect destination for {source}")
             self.assertEqual(rtype, 301, f"Redirect for {source} must be HTTP 301")
-            if source.startswith("/templates/") or source in trust_extless_routes:
+            if (
+                source.startswith("/templates/")
+                or source in trust_extless_routes
+                or source in game_extless_routes
+            ):
                 self.assertLess(
                     idx,
                     catch_all_idx,
                     f"Redirect {source} must appear before /templates/** catch-all",
                 )
+
+        # Ensure zero redirects (exact or regex) intercept any retained dated archive directory on disk
+        retained_dated_dirs = sorted(
+            d
+            for d in os.listdir(os.path.join(self.root_dir, "answers"))
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
+            and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
+        )
+        regex_redirects = [re.compile(r["regex"]) for r in redirects if r.get("regex")]
+        for d in retained_dated_dirs:
+            for retained_path in (
+                f"/answers/{d}",
+                f"/answers/{d}/",
+                f"/es/respuestas/{d}",
+                f"/es/respuestas/{d}/",
+            ):
+                self.assertNotIn(
+                    retained_path,
+                    redirect_by_source,
+                    f"firebase.json redirect must not intercept retained static archive {retained_path}",
+                )
+                for rx in regex_redirects:
+                    self.assertIsNone(
+                        rx.match(retained_path),
+                        f"firebase.json regex {rx.pattern!r} must not intercept retained archive {retained_path}",
+                    )
 
     def test_archive_and_daily_meta_robots_tags(self):
         """Verify generated _d1-_d7 archive HTML files emit noindex, follow while daily pages keep index, follow."""
@@ -820,11 +865,28 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             d
             for d in os.listdir(os.path.join(self.root_dir, "answers"))
             if re.match(r"^\d{4}-\d{2}-\d{2}$", d)
-            and os.path.isdir(os.path.join(self.root_dir, "answers", d))
+            and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
+            and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         )
-        self.assertEqual(len(dated_dirs), 7, f"Expected 7 dated archive dirs, got {dated_dirs}")
+        self.assertGreaterEqual(
+            len(dated_dirs), 7, f"Expected at least 7 dated archive dirs, got {dated_dirs}"
+        )
+        self.assertLessEqual(
+            len(dated_dirs), 90, f"Expected at most 90 dated archive dirs, got {len(dated_dirs)}"
+        )
         en_dated_urls = [f"https://playmaker.best/answers/{d}/" for d in dated_dirs]
         es_dated_urls = [f"https://playmaker.best/es/respuestas/{d}/" for d in dated_dirs]
+        for d in dated_dirs:
+            for dated_url in (
+                f"https://playmaker.best/answers/{d}/",
+                f"https://playmaker.best/es/respuestas/{d}/",
+            ):
+                if dated_url in urls_by_loc:
+                    self.assertEqual(
+                        urls_by_loc[dated_url]["lastmod"],
+                        d,
+                        f"Dated archive {dated_url} must keep immutable lastmod {d}",
+                    )
 
         expected_pages = (
             ["https://playmaker.best/"]
@@ -941,6 +1003,73 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             for slug in self.live_slugs:
                 self.assertEqual(locs[f"https://playmaker.best/games/{slug}.html"], today_utc)
                 self.assertEqual(locs[f"https://playmaker.best/es/games/{slug}.html"], today_utc)
+
+    def test_generate_sitemap_xml_discovers_90_day_retained_archives_with_immutable_lastmod(self):
+        """Verify generate_sitemap_xml publishes retained dated archives within 90 days, skips expired ones, and leaks zero _d1-_d7 files."""
+        base_dt = datetime.strptime("2027-03-15", "%Y-%m-%d").date()
+        retained_offsets = (1, 3, 7, 15, 30, 60, 90)
+        expired_offsets = (91, 120)
+        retained_dates = [(base_dt - timedelta(days=d)).isoformat() for d in retained_offsets]
+        expired_dates = [(base_dt - timedelta(days=d)).isoformat() for d in expired_offsets]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for d_str in retained_dates + expired_dates:
+                for rel in (
+                    os.path.join("answers", d_str),
+                    os.path.join("es", "respuestas", d_str),
+                ):
+                    p = os.path.join(tmpdir, rel)
+                    os.makedirs(p, exist_ok=True)
+                    with open(os.path.join(p, "index.html"), "w", encoding="utf-8") as f:
+                        f.write("<html></html>")
+            # Create playable _d1.._d7 archive clones to ensure they never leak into sitemap.xml
+            for d in range(1, 8):
+                for rel_dir in ("games", os.path.join("es", "games")):
+                    os.makedirs(os.path.join(tmpdir, rel_dir), exist_ok=True)
+                    with open(
+                        os.path.join(tmpdir, rel_dir, f"top_transfers_d{d}.html"),
+                        "w",
+                        encoding="utf-8",
+                    ) as f:
+                        f.write("<html></html>")
+
+            out_path = fetch_daily.generate_sitemap_xml(
+                self.games, root_dir=tmpdir, build_date=base_dt.isoformat()
+            )
+            tree = ET.parse(out_path)
+            ns = {
+                "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
+                "xhtml": "http://www.w3.org/1999/xhtml",
+            }
+            url_nodes = tree.getroot().findall("sm:url", ns)
+            self.assertEqual(len(url_nodes), 146 + 2 * len(retained_dates))
+
+            by_loc = {}
+            for node in url_nodes:
+                loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
+                lm = node.findtext("sm:lastmod", default="", namespaces=ns).strip()
+                alts = {
+                    link.attrib.get("hreflang"): link.attrib.get("href")
+                    for link in node.findall("xhtml:link", ns)
+                    if link.attrib.get("rel") == "alternate"
+                }
+                by_loc[loc] = (lm, alts)
+                self.assertNotRegex(loc, r"_d[1-7]\.html$")
+
+            for d_str in retained_dates:
+                en_url = f"https://playmaker.best/answers/{d_str}/"
+                es_url = f"https://playmaker.best/es/respuestas/{d_str}/"
+                expected_alts = {"en": en_url, "es": es_url, "x-default": en_url}
+                self.assertIn(en_url, by_loc)
+                self.assertIn(es_url, by_loc)
+                self.assertEqual(by_loc[en_url][0], d_str)
+                self.assertEqual(by_loc[es_url][0], d_str)
+                self.assertEqual(by_loc[en_url][1], expected_alts)
+                self.assertEqual(by_loc[es_url][1], expected_alts)
+
+            for d_str in expired_dates:
+                self.assertNotIn(f"https://playmaker.best/answers/{d_str}/", by_loc)
+                self.assertNotIn(f"https://playmaker.best/es/respuestas/{d_str}/", by_loc)
 
     def test_static_hub_and_legal_pages_list_all_live_modes(self):
         """Verify index.html, es/index.html, privacy.html, and terms.html statically list all live modes."""
@@ -1185,10 +1314,18 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
+        dated_dirs = [
+            d
+            for d in os.listdir(os.path.join(self.root_dir, "answers"))
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
+            and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
+            and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
+        ]
+        expected_canonical_count = 146 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
-            160,
-            f"Expected 160 canonical URLs in sitemap.xml, found {len(url_nodes)}",
+            expected_canonical_count,
+            f"Expected {expected_canonical_count} canonical URLs in sitemap.xml, found {len(url_nodes)}",
         )
 
         for node in url_nodes:
@@ -1621,7 +1758,14 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 160)
+        dated_dirs = [
+            d
+            for d in os.listdir(os.path.join(self.root_dir, "answers"))
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
+            and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
+            and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
+        ]
+        self.assertEqual(len(url_nodes), 146 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2173,7 +2317,19 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             n.findtext("sm:loc", default="", namespaces=ns).strip()
             for n in tree.getroot().findall("sm:url", ns)
         ]
-        self.assertEqual(len(locs), 160, f"Expected 160 canonical sitemap URLs, got {len(locs)}")
+        dated_dirs = [
+            d
+            for d in os.listdir(os.path.join(self.root_dir, "answers"))
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
+            and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
+            and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
+        ]
+        expected_canonical_count = 146 + 2 * len(dated_dirs)
+        self.assertEqual(
+            len(locs),
+            expected_canonical_count,
+            f"Expected {expected_canonical_count} canonical sitemap URLs, got {len(locs)}",
+        )
 
         verified_images = {}
         max_bytes = 150 * 1024

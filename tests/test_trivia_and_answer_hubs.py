@@ -401,23 +401,72 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             )
 
     def test_prune_stale_dated_archives_removes_old_directories(self):
-        """Verify stale YYYY-MM-DD directories older than 7 days are pruned under answers/ and es/respuestas/."""
+        """Verify dates within the 90-day window survive while older dates prune and emit 301 fallbacks."""
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = pathlib.Path(tmpdir)
-            valid = ["2026-12-20", "2026-12-19"]
-            stale = "2026-12-01"
+            ref_date = date(2026, 12, 24)
+            valid = ["2026-12-23", "2026-12-22"]
+            retained_within_90 = [
+                (ref_date - timedelta(days=10)).isoformat(),
+                (ref_date - timedelta(days=45)).isoformat(),
+                (ref_date - timedelta(days=90)).isoformat(),
+            ]
+            stale_dates = [
+                (ref_date - timedelta(days=91)).isoformat(),
+                (ref_date - timedelta(days=120)).isoformat(),
+            ]
+            firebase_cfg = {
+                "hosting": {
+                    "public": "dist",
+                    "redirects": [
+                        {"source": "/templates/**", "destination": "/", "type": 301},
+                    ],
+                }
+            }
+            (tmp / "firebase.json").write_text(json.dumps(firebase_cfg, indent=2), encoding="utf-8")
+
             for base in ("answers", "es/respuestas"):
-                for d in valid + [stale]:
+                for d in valid + retained_within_90 + stale_dates:
                     p = tmp / base / d
                     p.mkdir(parents=True, exist_ok=True)
                     (p / "index.html").write_text("<html></html>", encoding="utf-8")
 
-            removed = build_trivia_and_answers.prune_stale_dated_archives(tmpdir, valid)
-            self.assertEqual(len(removed), 2)
+            removed = build_trivia_and_answers.prune_stale_dated_archives(
+                tmpdir, valid, reference_date=ref_date
+            )
+            self.assertEqual(len(removed), len(stale_dates) * 2)
             for base in ("answers", "es/respuestas"):
-                self.assertFalse((tmp / base / stale).exists())
-                for d in valid:
+                for stale in stale_dates:
+                    self.assertFalse((tmp / base / stale).exists())
+                for d in valid + retained_within_90:
                     self.assertTrue((tmp / base / d / "index.html").exists())
+
+            updated_fb = json.loads((tmp / "firebase.json").read_text(encoding="utf-8"))
+            redirects = updated_fb["hosting"]["redirects"]
+            redirect_map = {r["source"]: (r["destination"], r["type"]) for r in redirects}
+            for stale in stale_dates:
+                self.assertEqual(redirect_map.get(f"/answers/{stale}"), ("/answers/", 301))
+                self.assertEqual(redirect_map.get(f"/answers/{stale}/"), ("/answers/", 301))
+                self.assertEqual(
+                    redirect_map.get(f"/es/respuestas/{stale}"), ("/es/respuestas/", 301)
+                )
+                self.assertEqual(
+                    redirect_map.get(f"/es/respuestas/{stale}/"), ("/es/respuestas/", 301)
+                )
+            for kept in valid + retained_within_90:
+                self.assertNotIn(f"/answers/{kept}", redirect_map)
+                self.assertNotIn(f"/answers/{kept}/", redirect_map)
+                self.assertNotIn(f"/es/respuestas/{kept}", redirect_map)
+                self.assertNotIn(f"/es/respuestas/{kept}/", redirect_map)
+
+            # Re-registering retired dates must be idempotent (zero duplicate rules)
+            before_count = len(redirects)
+            added_again = build_trivia_and_answers.register_retired_dated_archive_redirects(
+                tmpdir, stale_dates
+            )
+            self.assertEqual(added_again, [])
+            after_fb = json.loads((tmp / "firebase.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(after_fb["hosting"]["redirects"]), before_count)
 
     def test_zero_overlap_with_today_day_offset_0_targets(self):
         """Automated verification confirming zero overlap between today's day_offset=0 targets and all 4 hubs."""
@@ -539,11 +588,23 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 160 URLs (146 core canonical pages including /leagues/, /es/ligas/, all 7 league hubs, 12 bilingual game modes, 54 curated League x Mode pages, and 18 bilingual guides + 14 rolling dated answer archives)
+        # sitemap.xml has 146 core canonical pages + 2 * retained dated answer archives (rolling 90-day window)
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(locs), 160)
+        dated_dirs = sorted(
+            d.name
+            for d in (REPO_ROOT / "answers").iterdir()
+            if d.is_dir()
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)
+            and (d / "index.html").is_file()
+            and (REPO_ROOT / "es" / "respuestas" / d.name / "index.html").is_file()
+        )
+        self.assertGreaterEqual(len(dated_dirs), 7)
+        self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
+        self.assertEqual(len(locs), 146 + 2 * len(dated_dirs))
+        for loc in locs:
+            self.assertNotRegex(loc, r"_d[1-7]\.html$")
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", locs)
 

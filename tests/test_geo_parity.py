@@ -1825,15 +1825,47 @@ class TestGeoParity(unittest.TestCase):
             self.assertIn(f"{SITE_URL}{es_path}", llms_full_txt)
 
         # Confirm dynamic count computation matches sitemap.xml and rejects stale hardcoded numbers
+        dated_dirs = sorted(
+            d
+            for d in os.listdir(os.path.join(ROOT_DIR, "answers"))
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
+            and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
+            and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
+        )
+        expected_dated_urls = len(dated_dirs) * 2
+        expected_core_urls = 146
+        expected_total_urls = expected_core_urls + expected_dated_urls
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
         )
-        self.assertEqual((total_urls, core_urls, dated_urls), (160, 146, 14))
+        self.assertEqual(
+            (total_urls, core_urls, dated_urls),
+            (expected_total_urls, expected_core_urls, expected_dated_urls),
+        )
         self.assertIn(
-            "160 canonical EN/ES URLs: 146 core pages + 14 rolling dated answer archives",
+            f"{expected_total_urls} canonical EN/ES URLs: {expected_core_urls} core pages + {expected_dated_urls} rolling dated answer archives",
             llms_full_txt,
         )
         self.assertNotIn("118 canonical EN/ES URLs", llms_full_txt)
+
+        # Confirm _resolve_dated_archive_dates does not cap at 7 when >7 retained dates exist on disk
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sample_dates = [f"2026-12-{day:02d}" for day in range(1, 13)]
+            for d_str in sample_dates:
+                for rel in (
+                    os.path.join("answers", d_str),
+                    os.path.join("es", "respuestas", d_str),
+                ):
+                    p = os.path.join(tmpdir, rel)
+                    os.makedirs(p, exist_ok=True)
+                    with open(os.path.join(p, "index.html"), "w", encoding="utf-8") as f:
+                        f.write("<html></html>")
+            resolved = build_geo_surfaces._resolve_dated_archive_dates(root_dir=tmpdir)
+            self.assertEqual(resolved, sorted(sample_dates, reverse=True))
+            tot_tmp, core_tmp, dated_tmp = build_geo_surfaces.compute_canonical_sitemap_counts(
+                self.games, root_dir=tmpdir
+            )
+            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (146 + 24, 146, 24))
 
         # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
         for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):
@@ -1856,7 +1888,7 @@ class TestGeoParity(unittest.TestCase):
         fewer_games = self.live_games[:-1]
         rendered_fewer = build_geo_surfaces.render_llms_full_txt(fewer_games, root_dir=ROOT_DIR)
         self.assertIn(
-            "158 canonical EN/ES URLs: 144 core pages + 14 rolling dated answer archives",
+            f"{expected_total_urls - 2} canonical EN/ES URLs: {expected_core_urls - 2} core pages + {expected_dated_urls} rolling dated answer archives",
             rendered_fewer,
         )
 
