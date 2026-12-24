@@ -1433,27 +1433,51 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
                 f"Row {idx} ({club} / {nat}) resolved to wrong pool",
             )
 
-        # Explicitly verify Ireland vs Northern Ireland collision rows (1114, 1150, 1217)
-        for row_num, expected_club, expected_nat in (
-            (1114, "Manchester City", "Northern Ireland"),
-            (1150, "Newcastle United", "Northern Ireland"),
-            (1217, "Manchester United", "Ireland"),
-        ):
-            row = rows[row_num - 1]
-            self.assertEqual(row["club"], expected_club)
-            self.assertEqual(row["nationality"], expected_nat)
-            expected_players = json.loads(row["valid_players"])
-
-            for caption in (
-                f"Name ONE {expected_nat} player for {expected_club} (No one else will say) ⚽️ #Shorts",
-                f"Name ONE {expected_nat} player to play for {expected_club} that NO ONE ELSE in the comments will say.",
-                f"Nombra UN jugador de {expected_nat} en {expected_club} (Nadie más lo dirá) ⚽️ #Shorts",
+        # Explicitly verify Ireland vs Northern Ireland collision pairs (clubs present for both)
+        ireland_by_club = {}
+        ni_by_club = {}
+        for row_num, row in enumerate(rows, start=1):
+            if row["nationality"] == "Ireland":
+                ireland_by_club.setdefault(row["club"], (row_num, row))
+            elif row["nationality"] == "Northern Ireland":
+                ni_by_club.setdefault(row["club"], (row_num, row))
+        collision_clubs = sorted(set(ireland_by_club) & set(ni_by_club))
+        self.assertTrue(
+            collision_clubs,
+            "Expected at least one club with both Ireland and Northern Ireland rows",
+        )
+        for club in collision_clubs:
+            for expected_nat, (row_num, row) in (
+                ("Ireland", ireland_by_club[club]),
+                ("Northern Ireland", ni_by_club[club]),
             ):
-                extracted = extract_pool_from_caption(caption, passport_pools)
+                expected_players = json.loads(row["valid_players"])
+                for caption in (
+                    f"Name ONE {expected_nat} player for {club} (No one else will say) ⚽️ #Shorts",
+                    f"Name ONE {expected_nat} player to play for {club} that NO ONE ELSE in the comments will say.",
+                    f"Nombra UN jugador de {expected_nat} en {club} (Nadie más lo dirá) ⚽️ #Shorts",
+                ):
+                    extracted = extract_pool_from_caption(caption, passport_pools)
+                    self.assertEqual(
+                        extracted,
+                        expected_players,
+                        f"Collision on row {row_num} ({club} / {expected_nat}) for {caption!r}",
+                    )
+
+        # Verify clubs containing abbreviation periods (e.g. R. Strasbourg, 1.FSV Mainz 05)
+        for sample in (r for r in rows if "." in r["club"]):
+            club = sample["club"]
+            nat = sample["nationality"]
+            expected_players = first_by_key[(normalize_text(club), normalize_text(nat))]
+            for caption in (
+                f"Name ONE {nat} player for {club} (No one else will say) ⚽️ #Shorts",
+                f"Name ONE {nat} player to play for {club}.",
+                f"Nombra UN jugador de {nat} en {club} (Nadie más lo dirá) ⚽️ #Shorts",
+            ):
                 self.assertEqual(
-                    extracted,
+                    extract_pool_from_caption(caption, passport_pools),
                     expected_players,
-                    f"Collision on row {row_num} ({expected_club} / {expected_nat}) for {caption!r}",
+                    f"Period-club mismatch ({club} / {nat}) for {caption!r}",
                 )
 
         # Verify multi-word and hyphenated nationalities resolve in both EN and ES
@@ -1462,7 +1486,7 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
             "Guinea-Bissau",
             "Central African Republic",
             "Trinidad and Tobago",
-            "United Arab Emirates",
+            "United States",
         ):
             sample = next(r for r in rows if r["nationality"] == target_nat)
             expected_players = json.loads(sample["valid_players"])
