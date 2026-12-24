@@ -693,6 +693,55 @@ class TestThisAndThatVerifier(unittest.TestCase):
                 self.assertTrue(tracker.is_unhealthy("gemini", "bad-model"))
                 self.assertEqual(attempted_models, ["bad-model", "good-model", "good-model"])
 
+    def test_league_membership_index_excludes_homonym_false_players_and_retains_valid_stars(self):
+        """ID-keyed league_membership_index.json excludes all non-SA1/MLS1 homonym players and retains valid stars."""
+        index_path = os.path.join(PROJECT_ROOT, "data", "league_membership_index.json")
+        self.assertTrue(os.path.exists(index_path))
+        with open(index_path, encoding="utf-8") as f:
+            comps = json.load(f)["competitions"]
+
+        sa1_pids = set(comps["SA1"]["player_ids"])
+        mls1_pids = set(comps["MLS1"]["player_ids"])
+
+        # Confirmed non-Saudi homonym players must be absent from SA1
+        false_sa1_pids = {
+            5775: "Fabio Cannavaro (Al-Ahli UAE)",
+            5438: "Olivier Kapo (Al-Ahli Doha)",
+            4188: "Ricardo Quaresma (Al-Ahli UAE)",
+            85148: "Julian Draxler (Al-Ahli Doha)",
+            5571: "Kaba Diawara (Al-Ittihad Doha / Al-Gharafa)",
+            13902: "Hussein Yasser (Al-Ahli Doha)",
+            1396: "Ewerthon (Al-Ahli Doha)",
+        }
+        for pid, desc in false_sa1_pids.items():
+            self.assertNotIn(pid, sa1_pids, f"{desc} (pid={pid}) must not be in SA1 player_ids")
+
+        # Confirmed non-MLS homonym player must be absent from MLS1
+        self.assertNotIn(
+            5974,
+            mls1_pids,
+            "Matuzalém (Miami FC, pid=5974) must not be in MLS1 player_ids",
+        )
+
+        # Valid Saudi Pro League & MLS players must be present
+        valid_sa1_pids = {
+            340879: "Merih Demiral (Al-Ahli Saudi)",
+            225083: "N'Golo Kanté (Al-Ittihad Jeddah)",
+            442531: "Edouard Mendy (Al-Ahli Saudi)",
+            141050: "Danilo Pereira (Al-Ittihad Jeddah)",
+            395516: "Moussa Diaby (Al-Ittihad Jeddah)",
+            68290: "Neymar (Al-Hilal)",
+        }
+        for pid, desc in valid_sa1_pids.items():
+            self.assertIn(pid, sa1_pids, f"{desc} (pid={pid}) must remain in SA1 player_ids")
+
+        valid_mls1_pids = {
+            39153: "Gonzalo Higuaín (Inter Miami)",
+            3182: "Ashley Cole (LA Galaxy)",
+        }
+        for pid, desc in valid_mls1_pids.items():
+            self.assertIn(pid, mls1_pids, f"{desc} (pid={pid}) must remain in MLS1 player_ids")
+
 
 if __name__ == "__main__":
     unittest.main()

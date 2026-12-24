@@ -560,6 +560,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/es/respuestas/**",
             "/trivia/**",
             "/es/trivia/**",
+            "/clubs/**",
+            "/nations/**",
+            "/es/clubes/**",
+            "/es/selecciones/**",
         ):
             self.assertEqual(
                 header_map.get(html_source, {}).get("Cache-Control"),
