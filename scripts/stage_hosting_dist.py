@@ -759,6 +759,7 @@ def _verify_staged_html_pwa_metadata(dist_dir: Path) -> tuple[list[str], int]:
 _ANSWERS_HUB_DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _LIVE_PUZZLE_NUMBER_RE = re.compile(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\b")
 _HTML_INTERNAL_HREF_RE = re.compile(r'href="(/[^"]*)"')
+_PERMALINK_HREF_RE = re.compile(r"^/(es/)?games/([a-z0-9_]+)_p(\d+)\.html$")
 _CARD_ARTICLE_RE = re.compile(r'<article\b[^>]*class="fa-acard"[^>]*>.*?</article>', flags=re.S)
 _CARD_LIVE_GAME_RE = re.compile(r'href="/(?:es/)?games/([a-z0-9_]+)\.html"')
 _CARD_PUZZLE_NUM_RE = re.compile(r"\b(?:PUZZLE|RETO)\s+#(\d+)\b")
@@ -854,12 +855,43 @@ def _verify_answers_hubs(dist_dir: Path) -> list[str]:
             errors.append(f"Unable to read answers hub {rel_hub}: {exc}")
             continue
 
-        # 1. Verify every root-relative internal link resolves to an existing file in dist/.
+        # 1. Verify every root-relative internal link resolves to an existing file in dist/
+        # (or, for Firebase Hosting _p{N}.html permalink rewrites, its shell HTML and staged JSON).
+        puzzles_dir = dist_dir / PUZZLES_ARCHIVE_SUBDIR
+        has_puzzles_dir = puzzles_dir.is_dir()
         seen_hrefs: set[str] = set()
         for raw_href in _HTML_INTERNAL_HREF_RE.findall(html):
             if raw_href in seen_hrefs:
                 continue
             seen_hrefs.add(raw_href)
+            clean_href = raw_href.split("#", 1)[0].split("?", 1)[0]
+            perm_match = _PERMALINK_HREF_RE.fullmatch(clean_href)
+            if perm_match is not None:
+                es_prefix = perm_match.group(1) or ""
+                gid = perm_match.group(2)
+                pnum = int(perm_match.group(3))
+                shell_rel = f"{es_prefix}games/{gid}.html"
+                shell_target = dist_dir / shell_rel
+                if not shell_target.is_file():
+                    errors.append(
+                        f"Broken internal link in {rel_hub}: {raw_href} "
+                        f"(missing permalink shell {shell_rel} in dist/)"
+                    )
+                    continue
+                if pnum < 1:
+                    errors.append(
+                        f"Broken internal link in {rel_hub}: {raw_href} "
+                        f"(invalid puzzle number {pnum})"
+                    )
+                    continue
+                if has_puzzles_dir:
+                    puzzle_json_rel = f"{PUZZLES_ARCHIVE_SUBDIR}/{gid}/p{pnum}.json"
+                    if not (dist_dir / puzzle_json_rel).is_file():
+                        errors.append(
+                            f"Broken internal link in {rel_hub}: {raw_href} "
+                            f"(missing {puzzle_json_rel} in dist/)"
+                        )
+                continue
             target = _resolve_internal_dist_target(dist_dir, raw_href)
             if target is None:
                 continue

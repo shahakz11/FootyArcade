@@ -1462,12 +1462,22 @@ def build_yesterday_answers_data(
                 if pd_num is not None and os.path.isfile(os.path.join(resolved_root, es_rel))
                 else None
             )
+            puzzle_json_rel = (
+                os.path.join("games", "puzzles", gid, f"p{pd_num}.json")
+                if pd_num is not None
+                else None
+            )
+            has_permalink_json = puzzle_json_rel is not None and os.path.isfile(
+                os.path.join(resolved_root, puzzle_json_rel)
+            )
+            dated_href_en = f"/games/{gid}_p{pd_num}.html" if has_permalink_json else None
+            dated_href_es = f"/es/games/{gid}_p{pd_num}.html" if has_permalink_json else None
             days_cells.append(
                 {
                     "offset": d,
                     "puzzle_num": pd_num,
-                    "href_en": href_en,
-                    "href_es": href_es,
+                    "href_en": dated_href_en,
+                    "href_es": dated_href_es,
                 }
             )
             gd_d = None
@@ -1506,8 +1516,8 @@ def build_yesterday_answers_data(
                         "color": g.get("accentHex", "#39ff14"),
                         "puzzle_num": pd_num,
                         "date_str": date_str,
-                        "href_en": href_en,
-                        "href_es": href_es,
+                        "href_en": dated_href_en,
+                        "href_es": dated_href_es,
                         "prompt_en": prompt_en,
                         "prompt_es": prompt_es,
                         "bullets_en": bullets_en,

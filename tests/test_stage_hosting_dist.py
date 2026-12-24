@@ -781,6 +781,82 @@ class TestStageHostingDist(unittest.TestCase):
                 f"Expected live PUZZLE_NUMBER spoiler error, got: {errors}",
             )
 
+    def test_verify_answers_hubs_validates_permalinks_and_excludes_firebase_json(self):
+        """Staging excludes firebase.json from dist/ and validates _p{N}.html permalink targets."""
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            # firebase.json must never be staged as a public file inside dist/
+            self.assertFalse((dist_dir / "firebase.json").exists())
+
+            # Ensure games/puzzles/top_transfers/p1.json exists in dist/ for permalink validation
+            puzzles_tt = dist_dir / "games" / "puzzles" / "top_transfers"
+            puzzles_tt.mkdir(parents=True, exist_ok=True)
+            if not (puzzles_tt / "p1.json").is_file():
+                (puzzles_tt / "p1.json").write_text(
+                    json.dumps({"puzzleNum": 1, "data": {}}), encoding="utf-8"
+                )
+
+            en_hub = dist_dir / "answers" / "index.html"
+            es_hub = dist_dir / "es" / "respuestas" / "index.html"
+            orig_en = en_hub.read_text(encoding="utf-8")
+            orig_es = es_hub.read_text(encoding="utf-8")
+
+            # 1. Valid permalink backed by shell HTML + p1.json passes
+            en_hub.write_text(
+                orig_en.replace(
+                    "</main>",
+                    '<a href="/games/top_transfers_p1.html">Valid permalink</a></main>',
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertEqual(
+                [err for err in errors if "/games/top_transfers_p1.html" in err],
+                [],
+                f"Expected valid permalink to pass, got: {errors}",
+            )
+
+            # 2. Permalink missing its backing p{N}.json fails verification
+            en_hub.write_text(
+                orig_en.replace(
+                    "</main>",
+                    '<a href="/games/top_transfers_p999999.html">Missing JSON permalink</a></main>',
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "Broken internal link in answers/index.html" in err
+                    and "/games/top_transfers_p999999.html" in err
+                    and "games/puzzles/top_transfers/p999999.json" in err
+                    for err in errors
+                ),
+                f"Expected missing permalink JSON error, got: {errors}",
+            )
+            en_hub.write_text(orig_en, encoding="utf-8")
+
+            # 3. Permalink referencing a missing shell HTML page fails verification
+            es_hub.write_text(
+                orig_es.replace(
+                    "</main>",
+                    '<a href="/es/games/nonexistent_mode_p1.html">Missing shell</a></main>',
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "Broken internal link in es/respuestas/index.html" in err
+                    and "/es/games/nonexistent_mode_p1.html" in err
+                    and "es/games/nonexistent_mode.html" in err
+                    for err in errors
+                ),
+                f"Expected missing permalink shell error, got: {errors}",
+            )
+
     def test_verify_fails_when_modulepreload_chunk_missing_or_drifted(self):
         """Verification fails if a staged game HTML page omits a static chunk modulepreload or points to a missing chunk."""
         import re
