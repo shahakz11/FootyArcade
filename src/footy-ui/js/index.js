@@ -107,7 +107,7 @@ const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
 const loadLeaderboard = _once(() => import('./leaderboard.js'));
-const _isOnline = () => globalThis.navigator?.onLine !== false;
+const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 
 function FootyModal(cfg) {
   const safeCfg = cfg && typeof cfg === 'object' ? cfg : {};
@@ -156,7 +156,8 @@ function scheduleModalPrefetch() {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
     const run = () => {
-      if (_isOnline()) _runLazy(loadModal, _noop);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      _runLazy(loadModal, _noop);
     };
     window.requestIdleCallback?.(run, { timeout: 4000 }) ?? setTimeout(run, 1500);
   };
@@ -178,7 +179,7 @@ function shouldAutoOpenHowToPlayLight(id) {
     if (!GAME_ID_SET.has(id) || ls.getItem(`footy_v2_${id}_htp_seen`)) return false;
     const keys = (o) => Object.keys(o || {}).length;
     const rec = (o) => o?.played > 0 || keys(o?.history);
-    const getJ = (k) => JSON.parse(ls.getItem(k));
+    const getJ = (k) => JSON.parse(ls.getItem(k) || 'null');
     const st = new FootyStorage(id);
     return !(
       rec(st.getStats()) ||
@@ -400,8 +401,8 @@ bootstrapFootyRuntime(
     }
     mountOpenChallengeTrigger(daily, gameId);
     mountSettingsTrigger();
-    if (_isOnline()) {
-      import('./header-overflow.js').then((m) => m.mountHeaderOverflowMenu(), _noop);
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      _runLazy(loadHeaderOverflow, (m) => m.mountHeaderOverflowMenu());
     }
     scheduleModalPrefetch();
     if (daily) {
