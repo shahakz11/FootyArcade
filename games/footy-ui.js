@@ -37,6 +37,22 @@
     );
   }
 
+  function resetVarState(snapshot) {
+    varState.checkedPlayers.clear();
+    if (snapshot && snapshot.checkedPlayers) {
+      for (const p of snapshot.checkedPlayers) {
+        varState.checkedPlayers.add(p);
+      }
+    }
+    varState.tokens = snapshot && typeof snapshot.tokens === 'number' ? snapshot.tokens : 1;
+    varState.successfulUses =
+      snapshot && typeof snapshot.successfulUses === 'number' ? snapshot.successfulUses : 0;
+    varState.maxSuccess =
+      snapshot && typeof snapshot.maxSuccess === 'number' ? snapshot.maxSuccess : 3;
+    activeWrongGuessesInstances.forEach((inst) => inst?.refreshVarButtons?.());
+    return varState;
+  }
+
   // ── Module: src/footy-ui/js/core.js ──
   // Core DOM helpers, configuration, i18n lookup, and shared formatting utilities
 
@@ -15726,7 +15742,11 @@
     const alreadyChecked = normGuess && varState.checkedPlayers.has(normGuess);
     const hasToken = varState.tokens > 0 && varState.successfulUses < varState.maxSuccess;
     const isVarEligibleGuess =
-      !opts.isCorrect && opts.canVar !== false && isVarSupportedGame(gameId) && Boolean(opts.guess);
+      !isPassAndPlayActive() &&
+      !opts.isCorrect &&
+      opts.canVar !== false &&
+      isVarSupportedGame(gameId) &&
+      Boolean(opts.guess);
     const canShowVar = isVarEligibleGuess && !alreadyChecked && hasToken;
 
     const lc = resolveLivesCtrl(opts);
@@ -18254,6 +18274,7 @@
         startVarReview,
         createVarLifecycleController,
         getVarState: () => varState,
+        resetVarState,
         trackOutreachReferralLanding,
         trackGuess: (params) => {
           if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive())
