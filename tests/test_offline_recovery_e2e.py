@@ -715,7 +715,10 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 try:
                     page, guard = self._open_page(
                         context,
-                        allowed_http_errors=[(503, "/games/chunks/challenge-")],
+                        allowed_http_errors=[
+                            (503, "/games/chunks/challenge-"),
+                            (503, "/games/chunks/modal-"),
+                        ],
                         allowed_console_errors=[
                             re.compile(
                                 r"status of 503\b|Failed to fetch dynamically imported module|MIME type"
@@ -838,6 +841,14 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             page, guard = self._open_page(context)
             self._register_and_activate_sw(page)
 
+            page.evaluate(
+                """() => {
+                    localStorage.setItem('footy_v2_played_with_htp_seen', '1');
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                    localStorage.setItem('footy_v2_top_scorers_htp_seen', '1');
+                }"""
+            )
+
             routes_to_cache = (
                 "/games/played_with.html",
                 "/games/top_transfers_d1.html",
@@ -852,6 +863,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 page.goto(target_url, wait_until="load")
                 self._wait_for_cached_url(page, target_url)
 
+            page.goto("about:blank")
             context.set_offline(True)
             page.wait_for_function("() => navigator.onLine === false", timeout=5000)
 

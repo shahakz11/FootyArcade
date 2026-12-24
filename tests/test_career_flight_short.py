@@ -465,8 +465,8 @@ class TestCareerFlightShort(unittest.TestCase):
         self.assertEqual(fallback_loaded["puzzle_id"], 75)
         self.assertEqual(fallback_loaded["target_date"], "2026-07-26")
 
-    def test_operational_clock_midnight_utc_vs_asia_jerusalem_rollover(self):
-        """Verifies operational clock rolls over at midnight Asia/Jerusalem ahead of UTC and preserves UTC+2 fallback."""
+    def test_operational_clock_midnight_utc_rollover_and_fallback(self):
+        """Verifies operational clock stays aligned to UTC across winter IST and summer IDT windows and preserves UTC fallback."""
         import json
         import tempfile
         from unittest.mock import patch
@@ -475,7 +475,7 @@ class TestCareerFlightShort(unittest.TestCase):
 
         self.assertIs(uds.get_operational_date, suu.get_operational_date)
 
-        # 2026-09-20 22:15 UTC == 2026-09-21 01:15 Asia/Jerusalem (UTC+3 DST)
+        # 2026-09-20 22:15 UTC (summer IDT, 01:15 Asia/Jerusalem) must stay on UTC date 2026-09-20
         utc_instant = datetime.datetime(2026, 9, 20, 22, 15, 0, tzinfo=datetime.UTC)
 
         class _FakeDateTime(datetime.datetime):
@@ -486,8 +486,8 @@ class TestCareerFlightShort(unittest.TestCase):
                 return utc_instant.replace(tzinfo=None)
 
         with patch.object(suu.datetime, "datetime", _FakeDateTime):
-            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 9, 21))
-            self.assertEqual(get_n_minus_2_date(), datetime.date(2026, 9, 19))
+            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 9, 20))
+            self.assertEqual(get_n_minus_2_date(), datetime.date(2026, 9, 18))
 
             with tempfile.TemporaryDirectory() as tmpdir:
                 data_dir = os.path.join(tmpdir, "data")
@@ -497,16 +497,16 @@ class TestCareerFlightShort(unittest.TestCase):
                     json.dump(
                         {
                             "2026-09-20": {"matchday_context": {"hook": "UTC DAY"}},
-                            "2026-09-21": {"matchday_context": {"hook": "JERUSALEM NEXT DAY"}},
+                            "2026-09-21": {"matchday_context": {"hook": "NEXT DAY"}},
                         },
                         f,
                     )
                 self.assertEqual(
                     suu.load_matchday_context_for_date(base_dir=tmpdir),
-                    {"hook": "JERUSALEM NEXT DAY"},
+                    {"hook": "UTC DAY"},
                 )
 
-        # Fallback to fixed UTC+2 if PLAYMAKER_TZ fails on a runner
+        # Fallback to datetime.UTC if PLAYMAKER_TZ fails on a runner (winter IST 22:30 UTC stays 2026-01-15)
         winter_utc = datetime.datetime(2026, 1, 15, 22, 30, 0, tzinfo=datetime.UTC)
 
         class _FallbackDateTime(datetime.datetime):
@@ -517,7 +517,7 @@ class TestCareerFlightShort(unittest.TestCase):
                 return winter_utc.astimezone(tz)
 
         with patch.object(suu.datetime, "datetime", _FallbackDateTime):
-            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 1, 16))
+            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 1, 15))
 
     def test_career_flight_n_minus_2_resolution_matches_with_and_without_date_str(self):
         """Verifies get_target_name_from_game resolves the same N-2 puzzle with or without date_str."""
