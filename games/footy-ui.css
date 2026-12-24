@@ -1646,7 +1646,7 @@ html[data-theme=light][data-contrast=high] .fa-2p-badge {
   gap: 8px 12px;
   padding: 0 8px;
 }
-div:has(> #fa-oc-lobby-btn) {
+:is(#fa-lives-bar, #status-hud) div:has(> #fa-oc-lobby-btn) {
   flex-wrap: wrap;
 }
 
@@ -2006,19 +2006,6 @@ footer {
   align-items: center;
   user-select: none;
 }
-@media (max-width: 640px), (pointer: coarse) {
-  .fa-footer-links {
-    gap: 4px 16px;
-  }
-  .fa-footer-links a,
-  .fa-footer-links button {
-    min-height: 44px;
-    padding: 0 8px;
-  }
-  .fa-footer-links > span {
-    display: none;
-  }
-}
 .fa-social-link {
   display: inline-flex;
   align-items: center;
@@ -2033,13 +2020,6 @@ footer {
 .fa-social-link:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
   outline-offset: 2px;
-}
-@media (max-width: 640px), (pointer: coarse) {
-  .fa-social-link {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 10px;
-  }
 }
 @media (max-width: 639px) {
   header .fa-social-link,
@@ -2073,11 +2053,6 @@ footer {
     box-sizing: border-box;
     flex-shrink: 0;
   }
-  header.fa-game-header #nav-back-btn,
-  header.fa-game-header #nav-front-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
   header #lang-switcher {
     margin-right: 0;
     flex-shrink: 0;
@@ -2109,6 +2084,36 @@ footer {
   header.fa-game-header img[src*=playmaker_header_logo] {
     max-height: 16px;
     width: auto;
+  }
+  header.fa-game-header {
+    position: fixed;
+    top: 0;
+    height: 3.5rem;
+    min-height: 3.5rem;
+    flex-wrap: nowrap;
+    column-gap: 4px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  header.fa-game-header ~ main {
+    padding-top: 4rem;
+  }
+  header.fa-game-header > .fa-game-header-brand {
+    order: 1;
+    flex-shrink: 0;
+  }
+  header.fa-game-header > #lang-switcher,
+  header.fa-game-header .fa-game-header-controls > :not(#how-to-play-btn):not(#fa-header-more-btn):not(#fa-header-overflow-menu) {
+    display: none;
+  }
+  header.fa-game-header > .fa-game-header-controls {
+    order: 3;
+    flex-shrink: 0;
+  }
+  .fa-game-header-title {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
   }
 }
 @media (max-width: 380px) {
@@ -2143,12 +2148,27 @@ footer {
   outline-offset: 2px;
 }
 @media (max-width: 640px), (pointer: coarse) {
+  .fa-footer-links {
+    gap: 4px 16px;
+  }
+  .fa-footer-links a,
+  .fa-footer-links button {
+    min-height: 44px;
+    padding: 0 8px;
+  }
+  .fa-footer-links > span {
+    display: none;
+  }
+  .fa-social-link {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 10px;
+  }
   .slot-hint-btn {
     min-height: 44px;
     padding: 8px 6px;
   }
-}
-@media (max-width: 640px), (pointer: coarse) {
+  #pnp-trigger-btn,
   #give-up-btn,
   #add-life-btn,
   #hint-btn,
@@ -2354,40 +2374,6 @@ footer {
     min-width: 40px;
     min-height: 40px;
   }
-}
-@media (max-width: 639px) {
-  header.fa-game-header {
-    position: fixed;
-    top: 0;
-    height: 3.5rem;
-    min-height: 3.5rem;
-    flex-wrap: nowrap;
-    column-gap: 4px;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-  header.fa-game-header ~ main {
-    padding-top: 4rem;
-  }
-  header.fa-game-header > .fa-game-header-brand {
-    order: 1;
-    flex-shrink: 0;
-  }
-  header.fa-game-header > #lang-switcher,
-  header.fa-game-header .fa-game-header-controls > :not(#how-to-play-btn):not(#fa-header-more-btn):not(#fa-header-overflow-menu) {
-    display: none;
-  }
-  header.fa-game-header > .fa-game-header-controls {
-    order: 3;
-    flex-shrink: 0;
-  }
-  .fa-game-header-title {
-    width: 100%;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-}
-@media (max-width: 400px) {
   div.fa-standings-stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
