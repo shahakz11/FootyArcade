@@ -329,6 +329,15 @@ class TestOutreachAttributionReporting(unittest.TestCase):
         self.assertEqual(report["funnel"]["shares_per_completion"], 0.2)
         self.assertEqual(report["top_pages"][0]["path"], "/games/top_transfers.html")
 
+    def test_count_csv_rows_handles_large_fields(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "daily_large.csv"
+            big_blob = "x" * 200_000
+            csv_path.write_text(f"id,payload\n1,{big_blob}\n2,small\n", encoding="utf-8")
+            self.assertEqual(send_stitch_loop_streams.count_csv_rows(csv_path), 2)
+
 
 class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
     ROLLUP_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "daily_outreach_attribution_rollup.yml"
