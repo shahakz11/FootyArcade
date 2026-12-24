@@ -86,6 +86,11 @@ from types import MappingProxyType
 
 _NON_LATIN_CLUB_LABEL_RE = re.compile(r"[\u0400-\u04FF\u0370-\u03FF\u0600-\u06FF\u4E00-\u9FFF]")
 _UNNORMALIZED_FUSSBALLCLUB_RE = re.compile(r"\bfu(?:ß|ss)ballclub\b", re.IGNORECASE)
+_UNNORMALIZED_SOCIETA_SPORTIVA_RE = re.compile(r"\bsociet[àa]\s+sportiva\b", re.IGNORECASE)
+_UNNORMALIZED_SPA_RE = re.compile(r"\bS\.p\.A\.", re.IGNORECASE)
+_UNNORMALIZED_ASSOCIAZIONE_SPORTIVA_RE = re.compile(r"\bassociazione\s+sportiva\b", re.IGNORECASE)
+_UNNORMALIZED_SYNDESMOS_FILATHLON_RE = re.compile(r"\bsyndesmos\s+filathlon\b", re.IGNORECASE)
+_UNNORMALIZED_LEGAL_PREFIX_RE = re.compile(r"^(AO|A\.G\.S\.?|APS|PFK|RFK)\s+")
 _CACHED_BADGE_FILENAMES: frozenset[str] | None = None
 _BALLON_DOR_RANGE_RE = re.compile(r"(1956)[–-](\d{4})")
 
@@ -153,6 +158,17 @@ def _find_unnormalized_club_label_issue(label: str) -> str | None:
         return f"contains non-Latin script characters ('{text}')"
     if _UNNORMALIZED_FUSSBALLCLUB_RE.search(text):
         return f"contains unnormalized 'Fußballclub' legal prefix ('{text}')"
+    if _UNNORMALIZED_SOCIETA_SPORTIVA_RE.search(text):
+        return f"contains unnormalized 'Società Sportiva' legal prefix ('{text}')"
+    if _UNNORMALIZED_SPA_RE.search(text):
+        return f"contains unnormalized 'S.p.A.' legal suffix ('{text}')"
+    if _UNNORMALIZED_ASSOCIAZIONE_SPORTIVA_RE.search(text):
+        return f"contains unnormalized 'Associazione Sportiva' legal prefix ('{text}')"
+    if _UNNORMALIZED_SYNDESMOS_FILATHLON_RE.search(text):
+        return f"contains unnormalized 'Syndesmos Filathlon' legal name ('{text}')"
+    prefix_match = _UNNORMALIZED_LEGAL_PREFIX_RE.match(text)
+    if prefix_match:
+        return f"contains unnormalized '{prefix_match.group(1)}' legal prefix ('{text}')"
     return None
 
 
@@ -5453,6 +5469,14 @@ class PuzzleVerifier:
                 )
             else:
                 for club_name in shared_clubs:
+                    club_label_issue = _find_unnormalized_club_label_issue(club_name)
+                    if club_label_issue:
+                        self.log_issue(
+                            "played_with",
+                            puzzle_num,
+                            "ERROR",
+                            f"Step {idx} ({t_name}) shared_clubs entry {club_label_issue}",
+                        )
                     self.ensure_club_exists(club_name, "played_with", puzzle_num)
 
             if apps <= 0:
