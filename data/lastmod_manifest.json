@@ -2,7 +2,7 @@
   "version": 1,
   "routes": {
     "about.html": {
-      "sha256": "4a8076f5698f4ff03a55650484366850686594b1ddab4c3f42b2f6d01142d95a",
+      "sha256": "d25713abc58cb6f88159ad4834b6335100206068f9136738e1d88480e01aa8af",
       "lastmod": "2026-12-24"
     },
     "clubs/ac-milan/index.html": {
@@ -38,11 +38,11 @@
       "lastmod": "2026-12-24"
     },
     "contact.html": {
-      "sha256": "56ad7ce37d6975e5031ee0a75d9a2d73eb0c70491eb301d4618f206f65733f75",
+      "sha256": "dd79a49fe020519df034b752f064c429777f317254beca19835a7dc24c503ec2",
       "lastmod": "2026-12-24"
     },
     "es/about.html": {
-      "sha256": "c3a5001c567412adf626810bec39e2f3ddc80a60b271de2055ad517b0d4b5f47",
+      "sha256": "33946cbfae2c410c351ddeecc67c64200780182683f14394f46b1e5cb69c637c",
       "lastmod": "2026-12-24"
     },
     "es/clubes/ac-milan/index.html": {
@@ -78,7 +78,7 @@
       "lastmod": "2026-12-24"
     },
     "es/contact.html": {
-      "sha256": "dd3afbbda05d522d34dd8cda14d7e9943c2f0af5d1de3932e5168f591744aa04",
+      "sha256": "a07649c2d96db5c41d510859689c9c50af612669c4bf2b6a5b52a87f79321792",
       "lastmod": "2026-12-24"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
@@ -354,11 +354,11 @@
       "lastmod": "2026-12-24"
     },
     "es/privacy.html": {
-      "sha256": "4bd730328025525ec7f923656ef6c21228f1b9b3e2c44324fe7ffced98a9ecaa",
+      "sha256": "62d40c19ef4df49cbf8a4296855890dcd2fa112cb994cc2e1b456f57f41784e7",
       "lastmod": "2026-12-24"
     },
     "es/report-bug.html": {
-      "sha256": "aa14a4c22d5b3c4210e3d694d7d2ed41d6c92759898a8c679aeb259100788994",
+      "sha256": "bbb7afe2b68c192607bee96cdb6109e9bbb21c1d514ff497581d83f8c8b92314",
       "lastmod": "2026-12-24"
     },
     "es/selecciones/alemania/index.html": {
@@ -394,11 +394,11 @@
       "lastmod": "2026-12-24"
     },
     "es/terms.html": {
-      "sha256": "eda10abe260f7bddbd63356f90f47d157aa47128b71728fa05dac0cfae89cc11",
+      "sha256": "2b4da3b7a09e54270e1bf9c488a7064de6803f6c5f8316efbf01b2326d71c6be",
       "lastmod": "2026-12-24"
     },
     "es/trivia/index.html": {
-      "sha256": "8a0b74cd738bd05111a71bed8e217b16c07ff5dadd6216e2c56a3ac4fb5caaac",
+      "sha256": "11213cf67d454894e1b60ab282cb57927120ae637c2bb45f0269ee790a8a3d6c",
       "lastmod": "2026-12-24"
     },
     "guides/2-player-football-trivia/index.html": {
@@ -706,19 +706,19 @@
       "lastmod": "2026-12-24"
     },
     "privacy.html": {
-      "sha256": "58d3d0f7a6ca0e8769258cc67e05479c5ce8ea17c245a99795a0feaf2e92a3e7",
+      "sha256": "2b4af3ed99b65def99992ec8121a2eceeca187ec4def763e25814d32a0f5dc37",
       "lastmod": "2026-12-24"
     },
     "report-bug.html": {
-      "sha256": "ae699a68cbae899cb23608eecc02810e7d2309f3b63985db3c8db63e3dc85868",
+      "sha256": "6c8835bd373a85bfd210f2bffb24e9f29e8d4b744757baf459403b52b2f88838",
       "lastmod": "2026-12-24"
     },
     "terms.html": {
-      "sha256": "2ae76ca545f508c00f80784b13f1261731bca91422148a2fefa329da947ed395",
+      "sha256": "ecfeadfd25354d879ae11a1de8331337750012e651486b3995e4b210ffa337a4",
       "lastmod": "2026-12-24"
     },
     "trivia/index.html": {
-      "sha256": "a509226127af9a48241bacfab3e87c439afb4faecb8e9cc567edc9b078f56b41",
+      "sha256": "f56fc1304d943f97a36bea2c30e3a8621c367092e045f4bb991e1dc185eea88f",
       "lastmod": "2026-12-24"
     }
   }

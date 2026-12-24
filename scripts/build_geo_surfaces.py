@@ -384,7 +384,7 @@ def _resolve_dated_archive_dates(root_dir=None, build_date=None):
 
 
 def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
-    """Dynamically computes (total_urls, core_urls, dated_archive_urls) for sitemap.xml."""
+    """Dynamically computes (total_urls, core_urls, dated_archive_urls) across sitemap-core.xml and sitemap-archive.xml."""
     live_games = get_live_games(games)
     dated_dates = _resolve_dated_archive_dates(root_dir=root_dir, build_date=build_date)
     home_urls = 2
@@ -405,6 +405,39 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     )
     dated_archive_urls = len(dated_dates) * 2
     return core_urls + dated_archive_urls, core_urls, dated_archive_urls
+
+
+def read_sitemap_urls(root_dir=None):
+    """Reads all canonical URLs from sitemap.xml (expanding <sitemapindex> child sitemaps when present)."""
+    import xml.etree.ElementTree as ET
+    from urllib.parse import urlparse
+
+    base_dir = root_dir or _ROOT_DIR
+    sitemap_path = os.path.join(base_dir, "sitemap.xml")
+    if not os.path.isfile(sitemap_path):
+        return []
+    ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+
+    def _collect(xml_path):
+        tree = ET.parse(xml_path)
+        root = tree.getroot()
+        if root.tag.endswith("sitemapindex"):
+            urls = []
+            for loc in root.findall("sm:sitemap/sm:loc", ns):
+                if not loc.text:
+                    continue
+                rel = urlparse(loc.text.strip()).path.lstrip("/")
+                child = os.path.join(base_dir, rel)
+                if os.path.isfile(child):
+                    urls.extend(_collect(child))
+            return urls
+        return [
+            el.text.strip()
+            for el in root.findall("sm:url/sm:loc", ns)
+            if el.text and el.text.strip()
+        ]
+
+    return _collect(sitemap_path)
 
 
 def render_llms_txt(games, root_dir=None, build_date=None):
@@ -1147,7 +1180,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         f"- **Canonical Site:** {SITE_URL}/ (English) | {SITE_URL}/es/ (Spanish)",
         f"- **Summary Index:** {SITE_URL}/llms.txt",
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
-        f"- **Sitemap:** {SITE_URL}/sitemap.xml ({total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
+        f"- **Sitemap:** {SITE_URL}/sitemap.xml (index: {SITE_URL}/sitemap-core.xml + {SITE_URL}/sitemap-archive.xml; {total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
         f"- **2-Player Pass & Play ({pnp_count} Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on {pnp_modes_bilingual_str} with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.",
         "- **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.",
