@@ -759,11 +759,18 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/guides/anyone-but-strategy/",
             "https://playmaker.best/guides/daily-football-trivia-alternatives/",
             "https://playmaker.best/guides/2-player-football-trivia/",
+            "https://playmaker.best/guides/football-trivia-mistakes/",
             *(
                 f"https://playmaker.best{en_path}"
                 for _, en_path, _ in __import__(
                     "scripts.jsonld_graph", fromlist=["CURATED_LEAGUE_MODE_ROUTES"]
                 ).CURATED_LEAGUE_MODE_ROUTES
+            ),
+            *(
+                f"https://playmaker.best{en_path}"
+                for en_path, _ in __import__(
+                    "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
+                ).ENTITY_HUB_ROUTES
             ),
             "https://playmaker.best/trivia/",
             "https://playmaker.best/answers/",
@@ -795,11 +802,18 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/guias/estrategia-cualquiera-menos/",
             "https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/",
             "https://playmaker.best/es/guias/trivia-futbol-2-jugadores/",
+            "https://playmaker.best/es/guias/errores-trivia-futbol/",
             *(
                 f"https://playmaker.best{es_path}"
                 for _, _, es_path in __import__(
                     "scripts.jsonld_graph", fromlist=["CURATED_LEAGUE_MODE_ROUTES"]
                 ).CURATED_LEAGUE_MODE_ROUTES
+            ),
+            *(
+                f"https://playmaker.best{es_path}"
+                for _, es_path in __import__(
+                    "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
+                ).ENTITY_HUB_ROUTES
             ),
             "https://playmaker.best/es/trivia/",
             "https://playmaker.best/es/respuestas/",
@@ -1187,8 +1201,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
             len(url_nodes),
-            160,
-            f"Expected 160 canonical URLs in sitemap.xml, found {len(url_nodes)}",
+            222,
+            f"Expected 222 canonical URLs in sitemap.xml, found {len(url_nodes)}",
         )
 
         for node in url_nodes:
@@ -1621,7 +1635,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 160)
+        self.assertEqual(len(url_nodes), 222)
 
         locs = []
         for node in url_nodes:
@@ -2034,8 +2048,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            118,
-            f"Expected exactly 118 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            180,
+            f"Expected exactly 180 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -2094,7 +2108,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in tree.getroot().findall("sm:url", ns)
             }
-            self.assertEqual(len(future_locs), 160)
+            self.assertEqual(len(future_locs), 222)
 
             future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
             future_dated_urls = {}
@@ -2173,7 +2187,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             n.findtext("sm:loc", default="", namespaces=ns).strip()
             for n in tree.getroot().findall("sm:url", ns)
         ]
-        self.assertEqual(len(locs), 160, f"Expected 160 canonical sitemap URLs, got {len(locs)}")
+        self.assertEqual(len(locs), 222, f"Expected 222 canonical sitemap URLs, got {len(locs)}")
 
         verified_images = {}
         max_bytes = 150 * 1024
@@ -2316,7 +2330,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         """Enforce 54 canonical League x Mode pages, unique metadata, Transfermarkt tables, and <40% 5-gram overlap."""
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 27)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 41)
         self.assertNotIn(
             ("world-cup", "club_connect"),
             build_league_mode_pages.PROMOTED_ROUTE_MAP,
@@ -2386,8 +2400,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     _visible_main_shingles(content)
                 )
 
-        self.assertEqual(len(seen_titles), 54)
-        self.assertEqual(len(seen_descs), 54)
+        self.assertEqual(len(seen_titles), 82)
+        self.assertEqual(len(seen_descs), 82)
 
         for (lang, game_id), league_map in shingles_by_group.items():
             leagues = sorted(league_map.keys())

@@ -354,6 +354,7 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     trust_legal_urls = len(TRUST_FOOTER_PAGES)
     league_hub_urls = len(LLMS_FULL_LEAGUE_HUBS) * 2
     league_mode_urls = len(CURATED_LEAGUE_MODE_ROUTES) * 2
+    entity_hub_urls = len(LLMS_FULL_ENTITY_HUBS) * 2
     guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
     core_urls = (
         home_urls
@@ -361,6 +362,7 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
         + trust_legal_urls
         + league_hub_urls
         + league_mode_urls
+        + entity_hub_urls
         + guide_trivia_answers_urls
     )
     dated_archive_urls = len(dated_dates) * 2
@@ -381,6 +383,11 @@ def render_llms_txt(games, root_dir=None, build_date=None):
     curated_league_mode_urls = " | ".join(
         f"{SITE_URL}{path}"
         for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES
+        for path in (en_path, es_path)
+    )
+    curated_entity_hub_urls = " | ".join(
+        f"{SITE_URL}{path}"
+        for _, en_path, es_path, _ in LLMS_FULL_ENTITY_HUBS
         for path in (en_path, es_path)
     )
     dated_archive_urls = " | ".join(
@@ -435,7 +442,9 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **Anyone But / Cualquiera Menos Strategy Guide (EN / ES):** {SITE_URL}/guides/anyone-but-strategy/ | {SITE_URL}/es/guias/estrategia-cualquiera-menos/",
         f"- **Daily Football Trivia Alternatives Guide (EN / ES):** {SITE_URL}/guides/daily-football-trivia-alternatives/ | {SITE_URL}/es/guias/alternativas-trivia-futbol-diaria/",
         f"- **2-Player Football Trivia & Pass & Play Guide (EN / ES):** {SITE_URL}/guides/2-player-football-trivia/ | {SITE_URL}/es/guias/trivia-futbol-2-jugadores/",
+        f"- **Football Trivia Mistakes & VAR Traps Guide (EN / ES):** {SITE_URL}/guides/football-trivia-mistakes/ | {SITE_URL}/es/guias/errores-trivia-futbol/",
         f"- **Curated Playable League x Mode Pages ({len(CURATED_LEAGUE_MODE_ROUTES)} EN / {len(CURATED_LEAGUE_MODE_ROUTES)} ES):** {curated_league_mode_urls}",
+        f"- **Curated Club & World Cup Nation Entity Hubs ({len(LLMS_FULL_ENTITY_HUBS)} EN / {len(LLMS_FULL_ENTITY_HUBS)} ES):** {curated_entity_hub_urls}",
         f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
         f"- **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
         f"- **Rolling 7-Day Dated Answer Archives ({len(dated_archive_dates)} EN / {len(dated_archive_dates)} ES):** {dated_archive_urls}",
@@ -936,6 +945,12 @@ LLMS_FULL_GUIDES = [
         "Complete rules and strategy guide for Playmaker's 2-Player Pass & Play local multiplayer across 6 modes (Top Transfers, Top Scorers, Passport FC, This & That, Anyone But, More or Less), Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards.",
     ),
     (
+        "Football Trivia Mistakes & VAR Traps / Errores y Trampas de Trivia de Fútbol",
+        "/guides/football-trivia-mistakes/",
+        "/es/guias/errores-trivia-futbol/",
+        "VAR-backed guide covering the 5 most frequent football trivia near-misses (loan vs. permanent fees, Euro vs. Pound conversions, academy vs. senior appearances, dual-nationality caps, and competition-era cutoffs) with Transfermarkt-verified benchmarks.",
+    ),
+    (
         "Football Trivia Bank / Banco de Preguntas de Trivia",
         "/trivia/",
         "/es/trivia/",
@@ -946,6 +961,106 @@ LLMS_FULL_GUIDES = [
         "/answers/",
         "/es/respuestas/",
         "Daily updated recap of yesterday's verified Playmaker puzzle answers and direct links to the 7-day playable archive.",
+    ),
+]
+
+
+LLMS_FULL_ENTITY_HUBS = [
+    (
+        "Real Madrid Club Hub",
+        "/clubs/real-madrid/",
+        "/es/clubes/real-madrid/",
+        "Verified Real Madrid Transfermarkt record signings, Passport FC nationality stamps, Clásico & UCL Lin'em Up lineups, and club legends.",
+    ),
+    (
+        "Barcelona Club Hub",
+        "/clubs/barcelona/",
+        "/es/clubes/barcelona/",
+        "Verified FC Barcelona Transfermarkt record signings, Passport FC stamps, iconic European lineups, and club legends.",
+    ),
+    (
+        "Arsenal Club Hub",
+        "/clubs/arsenal/",
+        "/es/clubes/arsenal/",
+        "Verified Arsenal Euro (€) transfer records, Passport FC nationality stamps, classic Premier League lineups, and club legends.",
+    ),
+    (
+        "Manchester United Club Hub",
+        "/clubs/manchester-united/",
+        "/es/clubes/manchester-united/",
+        "Verified Manchester United record transfers in Euros, Passport FC stamps, historic Old Trafford lineups, and club legends.",
+    ),
+    (
+        "Liverpool Club Hub",
+        "/clubs/liverpool/",
+        "/es/clubes/liverpool/",
+        "Verified Liverpool Transfermarkt record signings updated to June 2026, Passport FC stamps, European night lineups, and club legends.",
+    ),
+    (
+        "Bayern Munich Club Hub",
+        "/clubs/bayern-munich/",
+        "/es/clubes/bayern-munich/",
+        "Verified Bayern Munich Bundesliga-leading transfers, Passport FC stamps, 50+ Lin'em Up classics, and club legends.",
+    ),
+    (
+        "AC Milan Club Hub",
+        "/clubs/ac-milan/",
+        "/es/clubes/ac-milan/",
+        "Verified AC Milan Transfermarkt signings across Serie A eras, Passport FC stamps, San Siro lineups, and club legends.",
+    ),
+    (
+        "Juventus Club Hub",
+        "/clubs/juventus/",
+        "/es/clubes/juventus/",
+        "Verified Juventus Serie A record transfers, Passport FC stamps, historic Turin lineups, and club legends.",
+    ),
+    (
+        "Brazil World Cup Hub / Selección de Brasil",
+        "/nations/brazil/",
+        "/es/selecciones/brasil/",
+        "Five-time World Cup champions Brazil: Transfermarkt nationality transfer records, World Cup & UCL winners, and playable World Cup modes.",
+    ),
+    (
+        "France World Cup Hub / Selección de Francia",
+        "/nations/france/",
+        "/es/selecciones/francia/",
+        "Two-time World Cup champions France: Transfermarkt nationality transfer records, Les Bleus legends, and playable World Cup modes.",
+    ),
+    (
+        "England World Cup Hub / Selección de Inglaterra",
+        "/nations/england/",
+        "/es/selecciones/inglaterra/",
+        "1966 World Cup champions England: Transfermarkt Euro (€) transfer records, Three Lions legends, and playable World Cup modes.",
+    ),
+    (
+        "Germany World Cup Hub / Selección de Alemania",
+        "/nations/germany/",
+        "/es/selecciones/alemania/",
+        "Four-time World Cup champions Germany: Transfermarkt transfer records updated to June 2026, Mannschaft legends, and playable World Cup modes.",
+    ),
+    (
+        "Argentina World Cup Hub / Selección de Argentina",
+        "/nations/argentina/",
+        "/es/selecciones/argentina/",
+        "Three-time World Cup champions Argentina: Transfermarkt transfer records, Albiceleste World Cup icons, and playable World Cup modes.",
+    ),
+    (
+        "Uruguay World Cup Hub / Selección de Uruguay",
+        "/nations/uruguay/",
+        "/es/selecciones/uruguay/",
+        "Two-time World Cup champions Uruguay: Transfermarkt transfer records, Celeste legends, and playable World Cup modes.",
+    ),
+    (
+        "Spain World Cup Hub / Selección de España",
+        "/nations/spain/",
+        "/es/selecciones/espana/",
+        "2010 World Cup champions Spain: Transfermarkt transfer records, La Roja legends, and playable World Cup modes.",
+    ),
+    (
+        "Italy World Cup Hub / Selección de Italia",
+        "/nations/italy/",
+        "/es/selecciones/italia/",
+        "Four-time World Cup champions Italy: Transfermarkt transfer records, Azzurri legends, and playable World Cup modes.",
     ),
 ]
 
@@ -1032,6 +1147,13 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             *[
                 f"- **{label}:** {SITE_URL}{en_path} | {SITE_URL}{es_path}"
                 for label, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES
+            ],
+            "",
+            f"## Curated Club & World Cup Nation Entity Hubs ({len(LLMS_FULL_ENTITY_HUBS)} Bilingual Pairs)",
+            "",
+            *[
+                f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {summary}"
+                for title, en_path, es_path, summary in LLMS_FULL_ENTITY_HUBS
             ],
             "",
             f"## Rolling 7-Day Dated Answer Archives ({len(dated_archive_dates)} Bilingual Pairs)",
@@ -2027,6 +2149,7 @@ def get_footer_guide_links(lang="en"):
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
             ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
+            ("/es/guias/errores-trivia-futbol/", "Errores y Trampas VAR"),
         ]
         suffix = [
             ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
@@ -2038,6 +2161,7 @@ def get_footer_guide_links(lang="en"):
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
             ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
+            ("/guides/football-trivia-mistakes/", "Trivia Mistakes & VAR Traps"),
         ]
         suffix = [
             ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
@@ -2059,6 +2183,22 @@ FOOTER_HUB_LINKS = {
         ("/leagues/bundesliga/", "Bundesliga Trivia"),
         ("/leagues/ligue-1/", "Ligue 1 Trivia"),
         ("/leagues/world-cup/", "World Cup Trivia"),
+        ("/clubs/real-madrid/", "Real Madrid Hub"),
+        ("/clubs/barcelona/", "Barcelona Hub"),
+        ("/clubs/arsenal/", "Arsenal Hub"),
+        ("/clubs/manchester-united/", "Man United Hub"),
+        ("/clubs/liverpool/", "Liverpool Hub"),
+        ("/clubs/bayern-munich/", "Bayern Munich Hub"),
+        ("/clubs/ac-milan/", "AC Milan Hub"),
+        ("/clubs/juventus/", "Juventus Hub"),
+        ("/nations/brazil/", "Brazil Hub"),
+        ("/nations/france/", "France Hub"),
+        ("/nations/england/", "England Hub"),
+        ("/nations/germany/", "Germany Hub"),
+        ("/nations/argentina/", "Argentina Hub"),
+        ("/nations/uruguay/", "Uruguay Hub"),
+        ("/nations/spain/", "Spain Hub"),
+        ("/nations/italy/", "Italy Hub"),
         ("/trivia/", "Football Trivia Bank"),
         ("/answers/", "Yesterday's Answers"),
         *get_footer_guide_links("en"),
@@ -2072,6 +2212,22 @@ FOOTER_HUB_LINKS = {
         ("/es/ligas/bundesliga/", "Bundesliga"),
         ("/es/ligas/ligue-1/", "Ligue 1"),
         ("/es/ligas/mundial/", "Mundial"),
+        ("/es/clubes/real-madrid/", "Real Madrid"),
+        ("/es/clubes/barcelona/", "Barcelona"),
+        ("/es/clubes/arsenal/", "Arsenal"),
+        ("/es/clubes/manchester-united/", "Man United"),
+        ("/es/clubes/liverpool/", "Liverpool"),
+        ("/es/clubes/bayern-munich/", "Bayern Munich"),
+        ("/es/clubes/ac-milan/", "AC Milan"),
+        ("/es/clubes/juventus/", "Juventus"),
+        ("/es/selecciones/brasil/", "Brasil"),
+        ("/es/selecciones/francia/", "Francia"),
+        ("/es/selecciones/inglaterra/", "Inglaterra"),
+        ("/es/selecciones/alemania/", "Alemania"),
+        ("/es/selecciones/argentina/", "Argentina"),
+        ("/es/selecciones/uruguay/", "Uruguay"),
+        ("/es/selecciones/espana/", "España"),
+        ("/es/selecciones/italia/", "Italia"),
         ("/es/trivia/", "Preguntas de Trivia"),
         ("/es/respuestas/", "Respuestas de Ayer"),
         *get_footer_guide_links("es"),
@@ -2079,6 +2235,46 @@ FOOTER_HUB_LINKS = {
 }
 
 PROMOTED_MODE_LEAGUE_LINKS = {
+    "this_and_that": {
+        "en": [
+            ("/leagues/premier-league/this-and-that/", "Premier League"),
+            ("/leagues/la-liga/this-and-that/", "La Liga"),
+            ("/leagues/champions-league/this-and-that/", "Champions League"),
+            ("/leagues/world-cup/this-and-that/", "World Cup"),
+            ("/leagues/serie-a/this-and-that/", "Serie A"),
+            ("/leagues/bundesliga/this-and-that/", "Bundesliga"),
+            ("/leagues/ligue-1/this-and-that/", "Ligue 1"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/esto-y-aquello/", "Premier League"),
+            ("/es/ligas/la-liga/esto-y-aquello/", "LaLiga"),
+            ("/es/ligas/champions-league/esto-y-aquello/", "Champions League"),
+            ("/es/ligas/world-cup/esto-y-aquello/", "Mundial"),
+            ("/es/ligas/serie-a/esto-y-aquello/", "Serie A"),
+            ("/es/ligas/bundesliga/esto-y-aquello/", "Bundesliga"),
+            ("/es/ligas/ligue-1/esto-y-aquello/", "Ligue 1"),
+        ],
+    },
+    "player_chain": {
+        "en": [
+            ("/leagues/premier-league/player-chain/", "Premier League"),
+            ("/leagues/la-liga/player-chain/", "La Liga"),
+            ("/leagues/champions-league/player-chain/", "Champions League"),
+            ("/leagues/world-cup/player-chain/", "World Cup"),
+            ("/leagues/serie-a/player-chain/", "Serie A"),
+            ("/leagues/bundesliga/player-chain/", "Bundesliga"),
+            ("/leagues/ligue-1/player-chain/", "Ligue 1"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/cadena-de-jugadores/", "Premier League"),
+            ("/es/ligas/la-liga/cadena-de-jugadores/", "LaLiga"),
+            ("/es/ligas/champions-league/cadena-de-jugadores/", "Champions League"),
+            ("/es/ligas/world-cup/cadena-de-jugadores/", "Mundial"),
+            ("/es/ligas/serie-a/cadena-de-jugadores/", "Serie A"),
+            ("/es/ligas/bundesliga/cadena-de-jugadores/", "Bundesliga"),
+            ("/es/ligas/ligue-1/cadena-de-jugadores/", "Ligue 1"),
+        ],
+    },
     "club_connect": {
         "en": [
             ("/leagues/premier-league/club-connect/", "Premier League"),

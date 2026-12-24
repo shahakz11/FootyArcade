@@ -312,15 +312,29 @@ class TestContentHubsAndGuides(unittest.TestCase):
                         if lang == "es"
                         else "/leagues/world-cup/top-transfers/"
                     )
-                    self.assertIn(
-                        f'href="{wc_top_transfers_href}"',
-                        html,
-                        f"{rel_path} missing promoted canonical link to {wc_top_transfers_href}",
+                    wc_this_and_that_href = (
+                        "/es/ligas/world-cup/esto-y-aquello/"
+                        if lang == "es"
+                        else "/leagues/world-cup/this-and-that/"
                     )
+                    wc_player_chain_href = (
+                        "/es/ligas/world-cup/cadena-de-jugadores/"
+                        if lang == "es"
+                        else "/leagues/world-cup/player-chain/"
+                    )
+                    for promoted_href in (
+                        wc_top_transfers_href,
+                        wc_this_and_that_href,
+                        wc_player_chain_href,
+                    ):
+                        self.assertIn(
+                            f'href="{promoted_href}"',
+                            html,
+                            f"{rel_path} missing promoted canonical link to {promoted_href}",
+                        )
                     for mode in (
                         "passport_fc.html",
                         "transfer_destination.html",
-                        "this_and_that.html",
                         "teammates.html",
                     ):
                         self.assertIn(
@@ -545,7 +559,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 160, f"Expected 160 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 222, f"Expected 222 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -1589,7 +1603,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         """All 54 promoted League x Mode pages must have <40% pairwise 5-gram Jaccard overlap within each mode/lang."""
         from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
 
-        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 27)
+        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 41)
         by_lang_mode: dict[tuple[str, str], list[tuple[str, set[tuple[str, ...]]]]] = {}
 
         def _extract_main_5grams(rel_path: str) -> set[tuple[str, ...]]:
@@ -1802,6 +1816,143 @@ class TestContentHubsAndGuides(unittest.TestCase):
             build_league_mode_pages._strip_day_nav_links(no_class_sample),
             '<a id="nav-back-btn" aria-disabled="true" tabindex="-1" class="hidden">Prev</a>',
         )
+
+    @staticmethod
+    def _extract_jsonld_nodes(html: str) -> list[dict]:
+        nodes: list[dict] = []
+        for raw in re.findall(
+            r'<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+            html,
+            flags=re.S | re.I,
+        ):
+            data = json.loads(raw)
+            if isinstance(data, dict) and isinstance(data.get("@graph"), list):
+                nodes.extend(n for n in data["@graph"] if isinstance(n, dict))
+            elif isinstance(data, dict):
+                nodes.append(data)
+            elif isinstance(data, list):
+                nodes.extend(n for n in data if isinstance(n, dict))
+        return nodes
+
+    def test_promoted_this_and_that_and_player_chain_28_pages_jaccard_under_25_percent(self):
+        """All 28 newly promoted This & That and Player Chain League x Mode pages must have <25% 5-gram Jaccard overlap, tables, and 4 FAQs."""
+        from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
+
+        target_modes = {"this-and-that", "player-chain"}
+        selected = [
+            (label, en_p, es_p)
+            for label, en_p, es_p in CURATED_LEAGUE_MODE_ROUTES
+            if en_p.strip("/").split("/")[2] in target_modes
+        ]
+        self.assertEqual(
+            len(selected),
+            14,
+            "Expected 14 EN/ES pairs (28 pages) for This & That + Player Chain",
+        )
+
+        def _extract_main_5grams(html: str) -> set[tuple[str, ...]]:
+            m = re.search(r"<main\b[^>]*>(.*?)</main>", html, flags=re.S | re.I)
+            self.assertIsNotNone(m)
+            body = m.group(1)
+            body = re.sub(r"<script\b[^>]*>.*?</script>", " ", body, flags=re.S | re.I)
+            body = re.sub(r"<style\b[^>]*>.*?</style>", " ", body, flags=re.S | re.I)
+            text = re.sub(r"<[^>]+>", " ", body)
+            tokens = re.findall(r"[a-z0-9áéíóúüñ]+", text.lower())
+            return {tuple(tokens[i : i + 5]) for i in range(max(0, len(tokens) - 4))}
+
+        by_lang_mode: dict[tuple[str, str], list[tuple[str, set[tuple[str, ...]]]]] = {}
+        for _label, en_path, es_path in selected:
+            parts = en_path.strip("/").split("/")
+            league_slug, mode_slug = parts[1], parts[2]
+            for lang, p in (("en", en_path), ("es", es_path)):
+                rel = p.strip("/") + "/index.html"
+                html = (REPO_ROOT / rel).read_text(encoding="utf-8")
+                self.assertIn("<table", html, f"{rel} missing verified Transfermarkt record table")
+                nodes = self._extract_jsonld_nodes(html)
+                faq_nodes = [n for n in nodes if n.get("@type") == "FAQPage"]
+                self.assertEqual(len(faq_nodes), 1, f"{rel} missing FAQPage JSON-LD")
+                self.assertEqual(
+                    len(faq_nodes[0].get("mainEntity", [])),
+                    4,
+                    f"{rel} must have exactly 4 FAQ questions",
+                )
+                by_lang_mode.setdefault((lang, mode_slug), []).append(
+                    (league_slug, _extract_main_5grams(html))
+                )
+
+        for (lang, mode_slug), entries in by_lang_mode.items():
+            self.assertEqual(
+                len(entries), 7, f"{lang}/{mode_slug} must cover all 7 flagship leagues"
+            )
+            for i in range(len(entries)):
+                for j in range(i + 1, len(entries)):
+                    league_a, grams_a = entries[i]
+                    league_b, grams_b = entries[j]
+                    jaccard = len(grams_a & grams_b) / len(grams_a | grams_b)
+                    self.assertLess(
+                        jaccard,
+                        0.25,
+                        f"{lang}/{mode_slug} {league_a} vs {league_b} Jaccard {jaccard:.1%} >= 25%",
+                    )
+
+    def test_var_mistakes_pillar_word_counts_and_schema(self):
+        """Both EN and ES VAR pillar pages must have 5 Transfermarkt answer blocks (134-167 words each) and Article/Dataset/BreadcrumbList/FAQPage JSON-LD."""
+        for _lang, rel in (
+            ("en", "guides/football-trivia-mistakes/index.html"),
+            ("es", "es/guias/errores-trivia-futbol/index.html"),
+        ):
+            fpath = REPO_ROOT / rel
+            self.assertTrue(fpath.is_file(), f"Missing VAR pillar page: {rel}")
+            html = fpath.read_text(encoding="utf-8")
+            blocks = re.findall(
+                r'<article\b[^>]*data-var-trap-block="true"[^>]*>(.*?)</article>',
+                html,
+                flags=re.S | re.I,
+            )
+            self.assertEqual(len(blocks), 5, f"{rel} must have exactly 5 VAR trap answer blocks")
+            for idx, block_html in enumerate(blocks, 1):
+                p_match = re.search(r"<p\b[^>]*>(.*?)</p>", block_html, flags=re.S | re.I)
+                self.assertIsNotNone(p_match, f"{rel} block #{idx} missing answer paragraph")
+                plain = re.sub(r"<[^>]+>", " ", p_match.group(1))
+                words = re.findall(r"\S+", plain)
+                self.assertGreaterEqual(
+                    len(words),
+                    134,
+                    f"{rel} block #{idx} has {len(words)} words (< 134)",
+                )
+                self.assertLessEqual(
+                    len(words),
+                    167,
+                    f"{rel} block #{idx} has {len(words)} words (> 167)",
+                )
+            nodes = self._extract_jsonld_nodes(html)
+            types = {n.get("@type") for n in nodes}
+            for required_type in ("Article", "BreadcrumbList", "FAQPage", "Dataset"):
+                self.assertIn(required_type, types, f"{rel} missing {required_type} JSON-LD")
+            self.assertIn("overflow-x-auto", html, f"{rel} missing responsive table wrapper")
+
+    def test_curated_32_entity_hub_pages_schema_tables_and_links(self):
+        """All 32 curated club & World Cup champion nation entity hubs (16 EN + 16 ES) must exist with verified tables, deep links, and required JSON-LD."""
+        from scripts import build_entity_hubs
+
+        self.assertEqual(len(build_entity_hubs.ENTITY_HUB_ROUTES), 16)
+        for en_path, es_path in build_entity_hubs.ENTITY_HUB_ROUTES:
+            for _lang, p in (("en", en_path), ("es", es_path)):
+                rel = p.strip("/") + "/index.html"
+                fpath = REPO_ROOT / rel
+                self.assertTrue(fpath.is_file(), f"Missing entity hub page: {rel}")
+                html = fpath.read_text(encoding="utf-8")
+                self.assertIn("<table", html, f"{rel} missing Transfermarkt data table")
+                self.assertIn("overflow-x-auto", html, f"{rel} missing scrollable table wrapper")
+                self.assertIn("Transfermarkt", html, f"{rel} missing Transfermarkt attribution")
+                nodes = self._extract_jsonld_nodes(html)
+                types = {n.get("@type") for n in nodes}
+                for required_type in ("CollectionPage", "BreadcrumbList", "ItemList", "FAQPage"):
+                    self.assertIn(required_type, types, f"{rel} missing {required_type} JSON-LD")
+                self.assertTrue(
+                    "/games/" in html or "/leagues/" in html or "/es/ligas/" in html,
+                    f"{rel} missing playable mode deep links",
+                )
 
 
 class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
