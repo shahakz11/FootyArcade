@@ -242,6 +242,14 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             p0, _ = pfn(0, g.get("launchDate", ""), game_id=g["id"])
             today_pnums[g["id"]] = p0
 
+        fb_cfg = json.loads((REPO_ROOT / "firebase.json").read_text(encoding="utf-8"))
+        fb_rewrites = {
+            (r["source"], r["destination"])
+            for r in fb_cfg.get("hosting", {}).get("rewrites", [])
+            if isinstance(r, dict) and "source" in r and "destination" in r
+        }
+        has_puzzles_archive = (REPO_ROOT / "games" / "puzzles").is_dir()
+
         for idx, d_str in enumerate(expected_dates):
             d_off = idx + 1
             prev_date = expected_dates[idx + 1] if idx + 1 < len(expected_dates) else None
@@ -305,24 +313,34 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                     html,
                     f"Today's date ({today_str}) leaked into a card subtitle on {rel_dir}",
                 )
+                # Dated archive pages must emit zero rolling _d1..7.html links
+                self.assertEqual(
+                    re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_d[1-7]\.html)"', html),
+                    [],
+                    f"{rel_dir} must emit zero rolling _d1..7.html archive links",
+                )
                 puzzle_lbl = "RETO" if lang == "es" else "PUZZLE"
                 for g in self.live_games:
                     gid = g["id"]
                     pd_num, _ = pfn(d_off, g.get("launchDate", ""), game_id=gid)
                     if pd_num is None:
                         continue
-                    rel_archive = f"{game_prefix.lstrip('/')}{gid}_d{d_off}.html"
-                    if (REPO_ROOT / rel_archive).is_file():
-                        self.assertIn(
-                            f'href="{game_prefix}{gid}_d{d_off}.html"',
-                            html,
-                            f"{rel_dir} missing playable archive link for {gid} d{d_off}",
-                        )
-                    else:
-                        self.assertNotIn(
-                            f'href="{game_prefix}{gid}_d{d_off}.html"',
-                            html,
-                            f"{rel_dir} emitted dead archive link for missing file {rel_archive}",
+                    expected_perm = f"{game_prefix}{gid}_p{pd_num}.html"
+                    self.assertIn(
+                        f'href="{expected_perm}"',
+                        html,
+                        f"{rel_dir} missing permalink archive link {expected_perm}",
+                    )
+                    self.assertIn(
+                        (f"{game_prefix}{gid}_p*.html", f"{game_prefix}{gid}.html"),
+                        fb_rewrites,
+                        f"firebase.json missing permalink rewrite for {game_prefix}{gid}_p*.html",
+                    )
+                    if has_puzzles_archive:
+                        puzzle_json = REPO_ROOT / "games" / "puzzles" / gid / f"p{pd_num}.json"
+                        self.assertTrue(
+                            puzzle_json.is_file(),
+                            f"{rel_dir} links to {expected_perm} without {puzzle_json.relative_to(REPO_ROOT)}",
                         )
                     mname = g.get("name_es", g["name"]) if lang == "es" else g["name"]
                     p0 = today_pnums.get(gid)
@@ -333,19 +351,36 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                             f"Today's {gid} puzzle #{p0} leaked into {rel_dir}",
                         )
 
-                # Every emitted archive anchor on the dated archive page must resolve to an existing file on disk
-                emitted_archive_hrefs = set(
-                    re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_d[1-7]\.html)"', html)
+                # Every emitted permalink anchor on the dated archive page must have a shell HTML,
+                # matching firebase.json rewrite, and backing p{N}.json when archive JSONs are exported.
+                emitted_perm_hrefs = sorted(
+                    set(re.findall(r'href="(/(?:es/)?games/([a-z0-9_]+)_p(\d+)\.html)"', html))
                 )
-                for href in sorted(emitted_archive_hrefs):
-                    disk_path = REPO_ROOT / href.lstrip("/")
+                self.assertGreater(
+                    len(emitted_perm_hrefs),
+                    0,
+                    f"{rel_dir} must emit at least one _p{{N}}.html permalink",
+                )
+                for full_href, gid, pnum_str in emitted_perm_hrefs:
+                    shell_rel = f"{game_prefix.lstrip('/')}{gid}.html"
                     self.assertTrue(
-                        disk_path.is_file(),
-                        f"{rel_dir} links to non-existent archive file: {href}",
+                        (REPO_ROOT / shell_rel).is_file(),
+                        f"{rel_dir} permalink {full_href} missing shell page {shell_rel}",
                     )
+                    self.assertIn(
+                        (f"{game_prefix}{gid}_p*.html", f"{game_prefix}{gid}.html"),
+                        fb_rewrites,
+                        f"{rel_dir} permalink {full_href} missing firebase.json rewrite",
+                    )
+                    if has_puzzles_archive:
+                        puzzle_json = REPO_ROOT / "games" / "puzzles" / gid / f"p{pnum_str}.json"
+                        self.assertTrue(
+                            puzzle_json.is_file(),
+                            f"{rel_dir} permalink {full_href} missing {puzzle_json.relative_to(REPO_ROOT)}",
+                        )
 
     def test_missing_archive_files_omit_dead_links_and_keep_solution_recaps(self):
-        """Missing d1..d7 archive HTML files must produce href=None and omit dead archive links."""
+        """Missing d1..d7 HTML or p{N}.json files must produce href=None and omit dead archive links."""
         import os
 
         from scripts import build_content_hubs
@@ -354,11 +389,19 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         pfn = build_trivia_and_answers._default_puzzle_for_offset(
             str(REPO_ROOT), base_date=today_date
         )
+        tt_cfg = next(g for g in self.live_games if g["id"] == "top_transfers")
+        tt_p1, _ = pfn(1, tt_cfg.get("launchDate", ""), game_id="top_transfers")
+        self.assertIsNotNone(tt_p1)
         with tempfile.TemporaryDirectory() as tmpdir:
-            # Create only one archive file (top_transfers_d1.html) in EN and none in ES
-            os.makedirs(os.path.join(tmpdir, "games"), exist_ok=True)
+            # Create only one rolling d1 file (top_transfers_d1.html) in EN and none in ES,
+            # plus only one permalink JSON (games/puzzles/top_transfers/p{tt_p1}.json).
+            os.makedirs(os.path.join(tmpdir, "games", "puzzles", "top_transfers"), exist_ok=True)
             with open(os.path.join(tmpdir, "games", "top_transfers_d1.html"), "w") as f:
                 f.write("<html></html>")
+            with open(
+                os.path.join(tmpdir, "games", "puzzles", "top_transfers", f"p{tt_p1}.json"), "w"
+            ) as f:
+                json.dump({"puzzleNum": tt_p1, "data": {}}, f)
 
             answers_data = build_trivia_and_answers.build_yesterday_answers_data(
                 self.live_games, pfn, today_date, root_dir=tmpdir
@@ -383,7 +426,8 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             self.assertIn('id="recap-d1"', en_html)
             self.assertIn('id="recap-d1"', es_html)
 
-            # Dated archive pages must also omit dead links and never emit href="None"
+            # Dated archive pages must emit _p{N}.html ONLY for puzzles with p{N}.json on disk
+            # and never emit _d1..7.html or href="None".
             day1 = answers_data["recap_days"][0]
             dated_en = build_trivia_and_answers.render_dated_answers_archive_page(
                 build_content_hubs, answers_data, day1, lang="en"
@@ -391,13 +435,33 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             dated_es = build_trivia_and_answers.render_dated_answers_archive_page(
                 build_content_hubs, answers_data, day1, lang="es"
             )
-            self.assertIn('href="/games/top_transfers_d1.html"', dated_en)
+            self.assertEqual(
+                re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_p\d+\.html)"', dated_en),
+                [f"/games/top_transfers_p{tt_p1}.html"],
+            )
+            self.assertEqual(
+                re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_p\d+\.html)"', dated_es),
+                [f"/es/games/top_transfers_p{tt_p1}.html"],
+            )
+            self.assertEqual(
+                re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_d[1-7]\.html)"', dated_en),
+                [],
+            )
+            self.assertEqual(
+                re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_d[1-7]\.html)"', dated_es),
+                [],
+            )
             self.assertNotIn('href="None"', dated_en)
             self.assertNotIn('href="None"', dated_es)
+
+            # Day 2 has no p{N}.json on disk -> zero permalink links emitted
+            day2 = answers_data["recap_days"][1]
+            dated_en_d2 = build_trivia_and_answers.render_dated_answers_archive_page(
+                build_content_hubs, answers_data, day2, lang="en"
+            )
             self.assertEqual(
-                re.findall(r'href="/es/games/[a-z0-9_]+_d[1-7]\.html"', dated_es),
+                re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_p\d+\.html)"', dated_en_d2),
                 [],
-                "ES dated archive page must emit zero archive links when no ES archive files exist",
             )
 
     def test_prune_stale_dated_archives_removes_old_directories(self):
@@ -851,6 +915,11 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                     (tmp_path / "es" / "games" / f"{gid}_d{d}.html").write_text(
                         "<html></html>", encoding="utf-8"
                     )
+                    p_dir = tmp_path / "games" / "puzzles" / gid
+                    p_dir.mkdir(parents=True, exist_ok=True)
+                    (p_dir / f"p{pd_num}.json").write_text(
+                        json.dumps({"puzzleNum": pd_num, "data": {}}), encoding="utf-8"
+                    )
 
             # Confirm launch-day / newly launched archive absences on disk
             self.assertFalse((tmp_path / "games" / "more_or_less_d1.html").exists())
@@ -910,6 +979,16 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                     self.assertTrue(
                         (tmp_path / href.lstrip("/")).is_file(),
                         f"{hub_file.relative_to(tmp_path)} links to missing archive file {href}",
+                    )
+                for gid_match, pnum_match in set(
+                    re.findall(r'href="/(?:es/)?games/([a-z0-9_]+)_p(\d+)\.html"', hub_html)
+                ):
+                    self.assertTrue(
+                        (
+                            tmp_path / "games" / "puzzles" / gid_match / f"p{pnum_match}.json"
+                        ).is_file(),
+                        f"{hub_file.relative_to(tmp_path)} links to missing permalink JSON "
+                        f"games/puzzles/{gid_match}/p{pnum_match}.json",
                     )
 
     def test_live_puzzles_guard_blocks_spoilers_even_with_drifted_build_date(self):
@@ -1158,7 +1237,7 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                     fetch_daily,
                     "export_published_puzzle_archive",
                     return_value={"written": 0, "skipped": 0, "removed": 0},
-                ),
+                ) as mock_export_archive,
                 mock.patch.object(
                     fetch_daily.build_geo_surfaces,
                     "generate_all_geo_surfaces",
@@ -1187,6 +1266,7 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                 "stdout": stdout_buf.getvalue(),
                 "call_order": call_order,
                 "mock_compile": mock_compile,
+                "mock_export_archive": mock_export_archive,
                 "mock_geo": mock_geo,
                 "mock_sw": mock_sw,
                 "mock_hubs": mock_hubs,
@@ -1229,6 +1309,66 @@ class TestFetchDailyHubBuildGuard(unittest.TestCase):
                 self.assertEqual(result["en_archive_content"], "<html>en archive sentinel</html>")
                 self.assertEqual(result["es_archive_content"], "<html>es archive sentinel</html>")
                 self.assertIn("Skipping content hub", result["stdout"])
+                if label == "--game":
+                    result["mock_export_archive"].assert_called_once()
+                else:
+                    result["mock_export_archive"].assert_not_called()
+                    self.assertIn("Skipping games/puzzles/", result["stdout"])
+
+    def test_custom_flags_leave_published_puzzle_archive_untouched_on_disk(self):
+        """Running fetch_daily with --puzzle, --offset, or --random performs zero deletions or future writes in games/puzzles/."""
+        import io
+        from contextlib import redirect_stdout
+
+        cases = [
+            ("--puzzle", ["--game", self.sample_game_id, "--puzzle", "5", "--max-back-days", "0"]),
+            ("--offset", ["--game", self.sample_game_id, "--offset", "5", "--max-back-days", "0"]),
+            ("--random", ["--game", self.sample_game_id, "--random", "--max-back-days", "0"]),
+        ]
+        for label, cli_args in cases:
+            with self.subTest(flag=label), tempfile.TemporaryDirectory() as tmpdir:
+                tmp_root = pathlib.Path(tmpdir)
+                out_dir = tmp_root / "games"
+                es_out_dir = tmp_root / "es" / "games"
+                archive_dir = out_dir / "puzzles" / self.sample_game_id
+                archive_dir.mkdir(parents=True, exist_ok=True)
+                es_out_dir.mkdir(parents=True, exist_ok=True)
+
+                expected_files = {}
+                for pnum in range(1, 21):
+                    fname = f"p{pnum}.json"
+                    payload = json.dumps({"puzzleNum": pnum, "sentinel": f"keep-{pnum}"})
+                    (archive_dir / fname).write_text(payload, encoding="utf-8")
+                    expected_files[fname] = payload
+
+                stdout_buf = io.StringIO()
+                with (
+                    mock.patch.object(sys, "argv", ["fetch_daily.py", *cli_args]),
+                    mock.patch.object(fetch_daily, "ROOT_DIR", str(tmp_root)),
+                    mock.patch.object(fetch_daily, "OUTPUT_DIR", str(out_dir)),
+                    mock.patch.object(fetch_daily, "ES_OUTPUT_DIR", str(es_out_dir)),
+                    mock.patch.object(fetch_daily, "export_static_libraries"),
+                    mock.patch.object(
+                        fetch_daily, "verify_puzzle_entity_integrity", return_value=[]
+                    ),
+                    mock.patch.object(fetch_daily, "compile_game"),
+                    redirect_stdout(stdout_buf),
+                ):
+                    fetch_daily.main()
+
+                actual_files = {
+                    p.name: p.read_text(encoding="utf-8")
+                    for p in sorted(archive_dir.iterdir(), key=lambda x: x.name)
+                }
+                self.assertEqual(
+                    actual_files,
+                    expected_files,
+                    f"{label} run mutated games/puzzles/{self.sample_game_id}/",
+                )
+                self.assertIn(
+                    f"Skipping games/puzzles/{self.sample_game_id}/ archive export",
+                    stdout_buf.getvalue(),
+                )
 
     def test_full_build_runs_hubs_before_sitemap_including_force_and_max_back_days(self):
         """Default full builds (and --force / --max-back-days alone) regenerate hubs before sitemap."""

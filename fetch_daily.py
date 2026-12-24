@@ -5180,7 +5180,8 @@ def main():
             )
 
         # Export published-only compact JSON archive (1 <= N <= today_puzzle_num)
-        if pnum_today is not None:
+        should_export_archive = args.offset == 0 and args.puzzle == 0 and not args.random
+        if pnum_today is not None and should_export_archive:
             archive_stats = export_published_puzzle_archive(
                 game_cfg,
                 pnum_today,
@@ -5192,6 +5193,11 @@ def main():
                 f"  ✓ games/puzzles/{gid}/p1..p{pnum_today}.json "
                 f"(written={archive_stats['written']}, cached={archive_stats['skipped']}, "
                 f"pruned={archive_stats['removed']})"
+            )
+        elif pnum_today is not None:
+            print(
+                f"  ℹ Skipping games/puzzles/{gid}/ archive export "
+                "(custom --offset/--puzzle/--random flag active)"
             )
 
         print()

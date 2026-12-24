@@ -2419,7 +2419,14 @@ jobs:
             compile_block,
             r"compiled_site_sha256:\s*\$\{\{\s*steps\.package_site\.outputs\.sha256\s*\}\}",
         )
+        self.assertRegex(
+            compile_block,
+            r"firebase_config_sha256:\s*\$\{\{\s*steps\.package_site\.outputs\.firebase_config_sha256\s*\}\}",
+        )
         self.assertIn("sha256sum /tmp/compiled-site.tar.gz", compile_block)
+        self.assertIn("cp firebase.json /tmp/firebase.json", compile_block)
+        self.assertIn("sha256sum /tmp/firebase.json", compile_block)
+        self.assertIn("/tmp/firebase.json", compile_block)
         self.assertIn("$GITHUB_OUTPUT", compile_block)
 
         # attest_site: non-PR isolated job with scoped OIDC/attestation write permissions,
@@ -2461,13 +2468,23 @@ jobs:
             "EXPECTED_SHA256: ${{ needs.compile_and_stage.outputs.compiled_site_sha256 }}",
             attest_block,
         )
+        self.assertIn(
+            "EXPECTED_FIREBASE_SHA256: ${{ needs.compile_and_stage.outputs.firebase_config_sha256 }}",
+            attest_block,
+        )
         self.assertIn('if [ -z "$EXPECTED_SHA256" ]', attest_block)
+        self.assertIn('if [ -z "$EXPECTED_FIREBASE_SHA256" ]', attest_block)
 
         sha_check_cmd = (
             "printf '%s  %s\\n' \"$EXPECTED_SHA256\" "
             "/tmp/compiled-site/compiled-site.tar.gz | sha256sum -c -"
         )
+        firebase_sha_check_cmd = (
+            "printf '%s  %s\\n' \"$EXPECTED_FIREBASE_SHA256\" "
+            "/tmp/compiled-site/firebase.json | sha256sum -c -"
+        )
         self.assertIn(sha_check_cmd, attest_block)
+        self.assertIn(firebase_sha_check_cmd, attest_block)
 
         attest_match = re.search(
             r"uses:\s*actions/attest-build-provenance@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+\s*\n"
@@ -2487,6 +2504,24 @@ jobs:
             "attest_site must verify the SHA-256 digest before generating build provenance attestation",
         )
 
+        firebase_attest_match = re.search(
+            r"uses:\s*actions/attest-build-provenance@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+\s*\n"
+            r"\s+with:\s*\n"
+            r"\s+subject-path:\s*/tmp/compiled-site/firebase\.json",
+            attest_block,
+        )
+        self.assertIsNotNone(
+            firebase_attest_match,
+            "attest_site must attest /tmp/compiled-site/firebase.json with pinned "
+            "actions/attest-build-provenance",
+        )
+        assert firebase_attest_match is not None
+        self.assertLess(
+            attest_block.index(firebase_sha_check_cmd),
+            firebase_attest_match.start(),
+            "attest_site must verify firebase.json SHA-256 before attesting it",
+        )
+
         # deploy: depends on attest_site and requires it to succeed before deploying
         self.assertRegex(
             deploy_block,
@@ -2499,20 +2534,38 @@ jobs:
             "deploy must require needs.attest_site.result == 'success' in if",
         )
 
-        # deploy: fail-fast SHA-256 verification before tar extraction
+        # deploy: fail-fast SHA-256 verification before tar extraction and firebase.json restore
         self.assertIn(
             "EXPECTED_SHA256: ${{ needs.compile_and_stage.outputs.compiled_site_sha256 }}",
             deploy_block,
         )
+        self.assertIn(
+            "EXPECTED_FIREBASE_SHA256: ${{ needs.compile_and_stage.outputs.firebase_config_sha256 }}",
+            deploy_block,
+        )
         self.assertIn('if [ -z "$EXPECTED_SHA256" ]', deploy_block)
+        self.assertIn('if [ -z "$EXPECTED_FIREBASE_SHA256" ]', deploy_block)
 
         tar_extract_cmd = "tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C ."
+        firebase_restore_cmd = "cp /tmp/compiled-site/firebase.json ./firebase.json"
         self.assertIn(sha_check_cmd, deploy_block)
+        self.assertIn(firebase_sha_check_cmd, deploy_block)
         self.assertIn(tar_extract_cmd, deploy_block)
+        self.assertIn(firebase_restore_cmd, deploy_block)
         self.assertLess(
             deploy_block.index(sha_check_cmd),
             deploy_block.index(tar_extract_cmd),
             "deploy must verify the SHA-256 digest before extracting compiled-site.tar.gz",
+        )
+        self.assertLess(
+            deploy_block.index(firebase_sha_check_cmd),
+            deploy_block.index(firebase_restore_cmd),
+            "deploy must verify firebase.json SHA-256 before restoring ./firebase.json",
+        )
+        self.assertLess(
+            deploy_block.index(firebase_restore_cmd),
+            deploy_block.index("FirebaseExtended/action-hosting-deploy@"),
+            "deploy must restore ./firebase.json before calling FirebaseExtended/action-hosting-deploy",
         )
 
         # deploy: pin firebaseToolsVersion to a non-latest semver version
